@@ -2,7 +2,7 @@
 // (`session_workouts`, #6903), and what its blocks came to. Pure TS and
 // JSON-serialisable: the backend validates and derives with it, and mobile runs
 // the same derivation on its local run and tick log while the write is pending.
-// See docs/workout-stages.md, "Workouts on the server".
+// See docs/product/workout-stages.md, "Workouts on the server".
 
 /** How one logged rep or climb ended. The same three statuses a tick has. */
 export type SessionWorkoutRepOutcome = 'flash' | 'send' | 'attempt';
@@ -18,10 +18,14 @@ export type SessionWorkoutPacing = {
   advanceOn?: string;
   repsPerSet?: number;
   restBetweenSetsSeconds?: number;
+  roundCount?: number;
+  climbsPerRound?: number;
+  restBetweenRoundsSeconds?: number;
 };
 
 /** One queued climb of a stage. The climb fields are captured when the run is written. */
 export type SessionWorkoutPlanItem = {
+  position?: number;
   queueItemUuid: string;
   climbUuid: string;
   angle: number;

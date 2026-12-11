@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import type {
   BoardConnectionHolder,
+  BoardLayersSnapshot,
   BoardPresenceClimb,
   BoardPresenceEvent,
   BoardPresenceStats,
@@ -20,6 +21,7 @@ import {
 import type { BoardPresenceClient } from '../types';
 import { useBoardHistoryPagination } from '../use-board-history-pagination';
 import { useBoardClimbRecentSenders } from '../use-board-climb-recent-senders';
+import { BOARD_HISTORY_WINDOW_MS } from '@boardsesh/board-presence';
 
 // What the shared graphql-client subscribe wrapper hands an error sink: an
 // Error carrying the server's GraphQL errors (`GraphQLOperationError`).
@@ -33,10 +35,12 @@ const NOT_FOUND_ERROR = graphqlOperationError('NOT_FOUND', 'Board not found');
 const RATE_LIMITED_ERROR = graphqlOperationError('RATE_LIMITED', 'Rate limit exceeded. Try again in 30 seconds.');
 
 // Build a BoardPresenceClimb with only the fields the reducer/hook care about.
+const TEST_NOW = Date.parse('2026-11-24T12:00:00.000Z');
+
 const climb = (climbUuid: string, seq: number, overrides: Partial<BoardPresenceClimb> = {}): BoardPresenceClimb => ({
   climbUuid,
   seq,
-  sentAt: new Date(seq * 1000).toISOString(),
+  sentAt: new Date(TEST_NOW - 1_000_000 + seq * 1000).toISOString(),
   name: `Climb ${climbUuid}`,
   angle: 40,
   ...overrides,
@@ -49,7 +53,7 @@ const setEvent = (presenceClimb: BoardPresenceClimb): BoardPresenceEvent => ({
 
 const clearEvent = (seq: number): BoardPresenceEvent => ({
   __typename: 'BoardClimbCleared',
-  clearedAt: new Date(seq * 1000).toISOString(),
+  clearedAt: new Date(TEST_NOW - 1_000_000 + seq * 1000).toISOString(),
   seq,
 });
 
@@ -241,6 +245,12 @@ function makeClient() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(Date, 'now').mockReturnValue(TEST_NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('useBoardPresence — null inputs', () => {
@@ -271,7 +281,10 @@ describe('useBoardPresence — Kilter current climb', () => {
   it('keeps the newest display across mixed backfill, native backfill, and live events without reporting it', async () => {
     const harness = makeClient();
     const native = climb('native', 1);
-    const imported = climb('kilter', 100, { source: 'kilter', sentAt: new Date(2000).toISOString() });
+    const imported = climb('kilter', 100, {
+      source: 'kilter',
+      sentAt: new Date(TEST_NOW - 1_000_000 + 2000).toISOString(),
+    });
     harness.client.fetchRecentHistory = vi.fn(async () => [imported, native]);
     const { result } = renderHook(() => useBoardPresence(1, harness.client));
     await waitFor(() => expect(result.current.currentClimb).toEqual(imported));
@@ -280,13 +293,16 @@ describe('useBoardPresence — Kilter current climb', () => {
     });
     expect(result.current.currentClimb).toEqual(imported);
 
-    const nextNative = climb('new-native', 2, { sentAt: new Date(3000).toISOString() });
+    const nextNative = climb('new-native', 2, { sentAt: new Date(TEST_NOW - 1_000_000 + 3000).toISOString() });
     act(() => harness.emit(setEvent(nextNative)));
     expect(result.current.currentClimb).toEqual(nextNative);
     act(() => harness.emit({ __typename: 'BoardHistoryUpdated', climbs: [imported], seq: 100 }));
     expect(result.current.currentClimb).toEqual(nextNative);
 
-    const nextImport = climb('new-kilter', 101, { source: 'kilter', sentAt: new Date(4000).toISOString() });
+    const nextImport = climb('new-kilter', 101, {
+      source: 'kilter',
+      sentAt: new Date(TEST_NOW - 1_000_000 + 4000).toISOString(),
+    });
     act(() => harness.emit({ __typename: 'BoardHistoryUpdated', climbs: [nextImport, imported], seq: 101 }));
     expect(result.current.currentClimb).toEqual(nextImport);
     expect(result.current.history).toEqual([nextImport, nextNative, imported, native]);
@@ -297,7 +313,10 @@ describe('useBoardPresence — Kilter current climb', () => {
   it('recovers the latest Kilter display on reconnect without stale native backfill overriding it', async () => {
     const harness = makeClient();
     const native = climb('native', 1);
-    const imported = climb('kilter', 100, { source: 'kilter', sentAt: new Date(2000).toISOString() });
+    const imported = climb('kilter', 100, {
+      source: 'kilter',
+      sentAt: new Date(TEST_NOW - 1_000_000 + 2000).toISOString(),
+    });
     const fetchRecentHistory = vi.fn().mockResolvedValueOnce([native]).mockResolvedValue([imported, native]);
     harness.client.fetchRecentHistory = fetchRecentHistory;
     const { result } = renderHook(() => useBoardPresence(1, harness.client));
@@ -649,6 +668,136 @@ describe('useBoardPresence — reconnect / foreground / manual catch-up', () => 
     expect(onCatchUp).toHaveBeenCalledWith({ reason: 'manual', recoveredThroughSeqDelta: 3 });
   });
 
+  it('keeps a newer live release while an older holder snapshot waits for history', async () => {
+    const { harness, view } = await mountSeeded();
+    act(() => view.result.current.refresh());
+    await act(async () => {
+      await harness.resolveConnection(1, holder({ userId: 'seed' }));
+    });
+
+    act(() => harness.emit(connectionEvent(2, null)));
+    expect(view.result.current.holder).toBeNull();
+
+    await act(async () => {
+      await harness.resolveRecent(1, [climb('newer', 3), climb('first', 1)]);
+      await harness.resolveStats(1, { ...emptyStats, climbsSentCount: 2 });
+    });
+
+    expect(view.result.current.currentClimb?.seq).toBe(3);
+    expect(view.result.current.holder).toBeNull();
+    expect(view.result.current.lastConnectionSeq).toBe(3);
+    expect(view.result.current.lastHolderChangeSeq).toBe(2);
+  });
+
+  it('accepts a delayed holder release after catch-up history advances past its sequence', async () => {
+    const { harness, view } = await mountSeeded();
+    act(() => view.result.current.refresh());
+    await act(async () => {
+      await harness.resolveConnection(1, holder({ userId: 'seed' }));
+      await harness.resolveRecent(1, [climb('newer', 3), climb('first', 1)]);
+      await harness.resolveStats(1, { ...emptyStats, climbsSentCount: 2 });
+    });
+    expect(view.result.current.holder?.userId).toBe('seed');
+    expect(view.result.current.currentClimb?.seq).toBe(3);
+
+    // The history response raced ahead of this live holder event. Its climb
+    // sequence must not make an older holder snapshot authoritative through 3.
+    act(() => harness.emit(connectionEvent(2, null)));
+
+    expect(view.result.current.holder).toBeNull();
+    expect(view.result.current.lastConnectionSeq).toBe(3);
+  });
+
+  it('still repairs a missed holder when no live holder event intervenes', async () => {
+    const { harness, view } = await mountSeeded();
+    act(() => view.result.current.refresh());
+    await act(async () => {
+      await harness.resolveConnection(1, holder({ userId: 'new-holder' }));
+      await harness.resolveRecent(1, [climb('newer', 3), climb('first', 1)]);
+      await harness.resolveStats(1, { ...emptyStats, climbsSentCount: 2 });
+    });
+
+    expect(view.result.current.holder?.userId).toBe('new-holder');
+    expect(view.result.current.currentClimb?.seq).toBe(3);
+    expect(view.result.current.lastConnectionSeq).toBe(3);
+    expect(view.result.current.lastHolderChangeSeq).toBe(3);
+  });
+
+  it('keeps a delayed pre-take holder event below the repaired takeover cursor', async () => {
+    const { harness, view } = await mountSeeded();
+    act(() => view.result.current.refresh());
+    await act(async () => {
+      await harness.resolveConnection(1, holder({ userId: 'seed' }));
+      await harness.resolveRecent(1, [climb('newer', 13), climb('first', 1)]);
+      await harness.resolveStats(1, { ...emptyStats, climbsSentCount: 2 });
+    });
+    const connectionSeqAtTake = view.result.current.lastConnectionSeq;
+    expect(connectionSeqAtTake).toBe(13);
+
+    act(() => harness.emit(connectionEvent(2, holder({ userId: 'earlier-peer' }))));
+    expect(view.result.current.holder?.userId).toBe('earlier-peer');
+    expect(view.result.current.lastConnectionSeq).toBe(connectionSeqAtTake);
+    expect(view.result.current.lastHolderChangeSeq > connectionSeqAtTake).toBe(false);
+
+    act(() => harness.emit(connectionEvent(14, holder({ userId: 'later-peer' }))));
+    expect(view.result.current.holder?.userId).toBe('later-peer');
+    expect(view.result.current.lastConnectionSeq).toBe(14);
+    expect(view.result.current.lastHolderChangeSeq > connectionSeqAtTake).toBe(true);
+  });
+
+  it('does not let another stream advance an older layer catch-up over a live roster', async () => {
+    const harness = makeClient();
+    const initialLayers: BoardLayersSnapshot = {
+      boardId: 1,
+      layers: [],
+      observedAt: '2026-08-30T00:00:00.000Z',
+      stale: false,
+      seq: 10,
+    };
+    const delayedLayers = deferred<BoardLayersSnapshot | null>();
+    const fetchLayers = vi.fn().mockResolvedValueOnce(initialLayers).mockReturnValueOnce(delayedLayers.promise);
+    const client: BoardPresenceClient = { ...harness.client, fetchLayers };
+    const { result } = renderHook(() => useBoardPresence(1, client));
+
+    await act(async () => {
+      await harness.resolveRecent(1, [climb('first', 1)]);
+      await harness.resolveStats(1, { ...emptyStats });
+      await harness.resolveConnection(1, null);
+    });
+    await waitFor(() => expect(result.current.layers?.seq).toBe(10));
+
+    act(() => result.current.refresh());
+    expect(fetchLayers).toHaveBeenCalledTimes(2);
+    const liveLayers: BoardLayersSnapshot = {
+      ...initialLayers,
+      layers: [
+        {
+          color: '#00FF00',
+          remainingSeconds: 120,
+          climbUuid: 'live-layer',
+          angle: 40,
+          geometryKnown: true,
+          placementIds: [1_000_001],
+        },
+      ],
+      observedAt: '2026-08-30T00:00:10.000Z',
+      seq: 12,
+    };
+    act(() => {
+      harness.emit({ __typename: 'BoardLayersChanged', snapshot: liveLayers });
+    });
+
+    await act(async () => {
+      delayedLayers.resolve(initialLayers);
+      await delayedLayers.promise;
+      await harness.resolveRecent(1, [climb('newer-other-stream', 15), climb('first', 1)]);
+      await harness.resolveStats(1, { ...emptyStats });
+      await harness.resolveConnection(1, null);
+    });
+
+    await waitFor(() => expect(result.current.layers).toEqual(liveLayers));
+  });
+
   it('refresh("foreground") reports the foreground reason', async () => {
     const onCatchUp = vi.fn();
     const { harness, view } = await mountSeeded(onCatchUp);
@@ -933,7 +1082,7 @@ describe('useBoardPresence — actions', () => {
 describe('useBoardPresence — Turn off all lights (#7015)', () => {
   const clearOf = (seq: number, climbUuid: string | null): BoardPresenceEvent => ({
     __typename: 'BoardClimbCleared',
-    clearedAt: new Date(seq * 1000).toISOString(),
+    clearedAt: new Date(TEST_NOW - 1_000_000 + seq * 1000).toISOString(),
     seq,
     climbUuid,
   });
@@ -1065,6 +1214,145 @@ describe('useBoardPresence — connection holder', () => {
 });
 
 describe('BoardPresenceProvider — split contexts', () => {
+  it('expires retained history on foreground without changing the live hero, holder or sequence', async () => {
+    const harness = makeClient();
+    const pagedClimb = climb('paged', 0);
+    harness.client.fetchHistoryPage = vi.fn(async () => ({ entries: [pagedClimb], nextCursor: null }));
+    let feed: ReturnType<typeof useBoardPresenceFeed> | undefined;
+    let current: ReturnType<typeof useBoardPresenceCurrent> | undefined;
+    let actions: ReturnType<typeof useBoardPresenceActions> | undefined;
+    let pagination: ReturnType<typeof useBoardHistoryPagination> | undefined;
+    function Reader() {
+      feed = useBoardPresenceFeed();
+      current = useBoardPresenceCurrent();
+      actions = useBoardPresenceActions();
+      pagination = useBoardHistoryPagination();
+      return null;
+    }
+    await act(async () => {
+      render(
+        <BoardPresenceProvider boardId={1} client={harness.client}>
+          <Reader />
+        </BoardPresenceProvider>,
+      );
+    });
+    const liveClimb = climb('still-lit', 1);
+    act(() => {
+      harness.emit(setEvent(liveClimb));
+      harness.emit(connectionEvent(2, holder()));
+    });
+    expect(feed?.history).toEqual([liveClimb]);
+    expect(pagination?.olderHistory).toEqual([pagedClimb]);
+    const beforeExpiry = current;
+    vi.mocked(Date.now).mockReturnValue(TEST_NOW + BOARD_HISTORY_WINDOW_MS + 1);
+    act(() => actions?.refresh('foreground'));
+    expect(feed?.history).toEqual([]);
+    expect(pagination?.olderHistory).toEqual([]);
+    expect(current).toBe(beforeExpiry);
+    expect(current?.currentClimb).toEqual(liveClimb);
+    expect(current?.holder).toEqual(holder());
+    expect(current?.lastConnectionSeq).toBe(2);
+  });
+
+  it('keeps a cleared wall dark when its retained history expires', () => {
+    const harness = makeClient();
+    let feed: ReturnType<typeof useBoardPresenceFeed> | undefined;
+    let current: ReturnType<typeof useBoardPresenceCurrent> | undefined;
+    let actions: ReturnType<typeof useBoardPresenceActions> | undefined;
+    function Reader() {
+      feed = useBoardPresenceFeed();
+      current = useBoardPresenceCurrent();
+      actions = useBoardPresenceActions();
+      return null;
+    }
+    render(
+      <BoardPresenceProvider boardId={1} client={harness.client}>
+        <Reader />
+      </BoardPresenceProvider>,
+    );
+    act(() => {
+      harness.emit(setEvent(climb('cleared', 1)));
+      harness.emit(clearEvent(2));
+    });
+    const beforeExpiry = current;
+    vi.mocked(Date.now).mockReturnValue(TEST_NOW + BOARD_HISTORY_WINDOW_MS + 1);
+    act(() => actions?.refresh('foreground'));
+    expect(feed?.history).toEqual([]);
+    expect(current).toBe(beforeExpiry);
+    expect(current?.currentClimb).toBeNull();
+    expect(current?.clearedClimbUuid).toBe('cleared');
+  });
+
+  it('treats a fetched non-stale roster as untrusted until a live heartbeat arrives', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-30T00:00:29.000Z'));
+    const harness = makeClient();
+    const fetchedLayers: BoardLayersSnapshot = {
+      boardId: 1,
+      layers: [],
+      observedAt: '2026-08-30T00:00:00.000Z',
+      stale: false,
+      seq: 20,
+    };
+    const client: BoardPresenceClient = {
+      ...harness.client,
+      fetchLayers: vi.fn(async () => fetchedLayers),
+    };
+    const { result } = renderHook(() => useBoardPresence(1, client));
+
+    await act(async () => Promise.resolve());
+    expect(result.current.layers).toEqual({ ...fetchedLayers, stale: true });
+
+    act(() => {
+      harness.emit({
+        __typename: 'BoardLayersChanged',
+        snapshot: { ...fetchedLayers, observedAt: '2026-08-30T00:00:29.000Z' },
+      });
+    });
+    expect(result.current.layers?.stale).toBe(false);
+  });
+
+  it.each([
+    ['behind', '2026-08-29T23:00:00.000Z'],
+    ['ahead', '2026-08-30T01:00:00.000Z'],
+  ])('marks a live layer snapshot stale from receipt time when the device clock is %s', (_clockSkew, observedAt) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-30T00:00:00.000Z'));
+    const harness = makeClient();
+    const snapshot: BoardLayersSnapshot = {
+      boardId: 1,
+      layers: [
+        {
+          color: '#00FF00',
+          remainingSeconds: 120,
+          climbUuid: 'quantum-climb',
+          angle: 40,
+          geometryKnown: true,
+          placementIds: [1_000_001],
+        },
+      ],
+      observedAt,
+      stale: false,
+      seq: 20,
+    };
+    const { result } = renderHook(() => useBoardPresence(1, harness.client));
+
+    act(() => {
+      harness.emit({ __typename: 'BoardLayersChanged', snapshot });
+    });
+    expect(result.current.layers?.stale).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(29_999);
+    });
+    expect(result.current.layers?.stale).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current.layers?.stale).toBe(true);
+  });
+
   it('keeps action-only consumers stable when current/feed state changes', async () => {
     const harness = makeClient();
     const renderCounts = { actions: 0, current: 0, feed: 0 };
@@ -1428,9 +1716,13 @@ describe('terminal subscription recovery (#2713)', () => {
     act(() => harness.emitError(new Error('offline')));
     expect(result.current.isLive).toBe(false);
     expect(result.current.currentClimb?.climbUuid).toBe('loaded');
-    act(() => vi.advanceTimersByTime(999));
+    act(() => {
+      vi.advanceTimersByTime(999);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
     act(() => {
       retiredComplete?.();
@@ -1439,14 +1731,20 @@ describe('terminal subscription recovery (#2713)', () => {
     expect(result.current.isDenied).toBe(false);
     expect(result.current.currentClimb?.climbUuid).toBe('loaded');
     act(() => harness.emitError(new Error('still offline')));
-    act(() => vi.advanceTimersByTime(1999));
+    act(() => {
+      vi.advanceTimersByTime(1999);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(3);
     act(() => harness.emit(setEvent(climb('recovered', 11))));
     expect(result.current.currentClimb?.climbUuid).toBe('recovered');
     act(() => harness.emitError(new Error('new outage')));
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(4);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
@@ -1462,7 +1760,9 @@ describe('terminal subscription recovery (#2713)', () => {
       else result.current.refresh(reason);
     });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
     unmount();
   });
@@ -1475,10 +1775,14 @@ describe('terminal subscription recovery (#2713)', () => {
     });
     const { result, unmount } = renderHook(() => useBoardPresence(1, harness.client));
     expect(result.current.isLive).toBe(false);
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     act(() => harness.emitError(NOT_FOUND_ERROR));
     expect(result.current.isDenied).toBe(true);
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
     unmount();
   });
@@ -1490,9 +1794,13 @@ describe('terminal subscription recovery (#2713)', () => {
     for (const delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
       const attempts = harness.subscribeNowPlaying.mock.calls.length;
       act(() => harness.emitError(new Error('offline')));
-      act(() => vi.advanceTimersByTime(delay - 1));
+      act(() => {
+        vi.advanceTimersByTime(delay - 1);
+      });
       expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(attempts);
-      act(() => vi.advanceTimersByTime(1));
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
       expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(attempts + 1);
     }
     unmount();
@@ -1506,7 +1814,9 @@ describe('terminal subscription recovery (#2713)', () => {
     });
     act(() => harness.emitError(new Error('offline')));
     rerender({ boardId: 2 });
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(harness.subscribeNowPlaying).toHaveBeenCalledTimes(2);
     expect(harness.getSubscribedBoardId()).toBe(2);
     unmount();

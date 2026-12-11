@@ -27,6 +27,8 @@ const STRINGS: Record<string, string> = {
   'playView.wallState.previewNotOnWall': 'Preview · not on the wall',
   'playView.wallState.onlyYouSeeThis': 'Only you see this',
   'playView.wallState.onlyYouSeeThisWallOn': 'Only you see this · the wall is on {{name}}',
+  'playView.wallState.otherBoardClimb': '{{board}} climb',
+  'playView.wallState.otherBoardClimbYoureOn': "{{board}} climb · you're on {{active}}",
 };
 const t = ((key: string, values: Record<string, string> = {}) =>
   (STRINGS[key] ?? key).replace(
@@ -186,6 +188,28 @@ describe('formatBrowseCaption', () => {
   it('keeps the solo preview words under a list or a workout stage', () => {
     expect(formatBrowseCaption({ kind: 'preview' }, t, { sharesLine: true })).toBe('Preview · not on the wall');
   });
+
+  // #8510: a climb drawn on a board the climber isn't at names that board, and
+  // the one they are on. Board names are never cut.
+  it('names another board’s climb and the board the climber is on', () => {
+    expect(formatBrowseCaption({ kind: 'otherBoard', boardName: 'Spray wall', activeName: 'Kilter' }, t)).toBe(
+      "Spray wall climb · you're on Kilter",
+    );
+    expect(formatBrowseCaption({ kind: 'otherBoard', boardName: 'Spray wall', activeName: null }, t)).toBe(
+      'Spray wall climb',
+    );
+    expect(
+      formatBrowseCaption({ kind: 'otherBoard', boardName: 'Kilter Board Homewall Original', activeName: 'Kilter' }, t),
+    ).toBe("Kilter Board Homewall Original climb · you're on Kilter");
+  });
+
+  it('drops the board the climber is on under a list or a workout stage', () => {
+    expect(
+      formatBrowseCaption({ kind: 'otherBoard', boardName: 'Spray wall', activeName: 'Kilter' }, t, {
+        sharesLine: true,
+      }),
+    ).toBe('Spray wall climb');
+  });
 });
 
 // The "·" is for the eye: a screen reader would say "middle dot".
@@ -212,6 +236,10 @@ describe('spokenCaption', () => {
     const caption = catalog.playView.wallState.previewNotOnWall;
     expect(caption).toContain(' · ');
     expect(spokenCaption(caption)).not.toContain('·');
+    // #8510: another board's caption is read the same way.
+    const otherBoard = catalog.playView.wallState.otherBoardClimbYoureOn;
+    expect(otherBoard).toContain(' · ');
+    expect(spokenCaption(otherBoard)).not.toContain('·');
   });
 
   // The then-signposts' second-line captions ride the same line and are read the same way.

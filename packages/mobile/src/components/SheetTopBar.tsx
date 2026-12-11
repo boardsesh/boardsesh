@@ -3,7 +3,7 @@ import { LargeContentViewer } from './LargeContentViewer';
 // centred title, and a trailing confirm. Passed through `ModalSheet` / `Sheet`'s
 // `header` slot, which sits above the body and outside its scroll, so the bar
 // never moves with the keyboard, the bottom inset or error text. See
-// docs/mobile-sheets-vs-routes.md, "Where actions go".
+// docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
 //
 // Generalised from TickSheetHeader, which keeps its own grade-bar design.
 //
@@ -14,8 +14,10 @@ import { LargeContentViewer } from './LargeContentViewer';
 // The spacer gives way first when room runs short, so a long title goes
 // off-centre before it truncates. Only the title can move when the flanks
 // measure; the actions sit at the edges from the first frame.
-import React, { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useSheetPresentation } from './sheet-presentation-context';
+import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { textFontScale } from '../theme/dynamic-type';
 import { useTranslation } from 'react-i18next';
 import { Text } from './Text';
 import { Icon } from './Icon';
@@ -186,6 +188,7 @@ export const SheetTopBarLeadingButton = React.memo(function SheetTopBarLeadingBu
             color={look.labelColor}
             numberOfLines={1}
             maxFontSizeMultiplier={spec.labelMaxFontScale}
+            // text-dim-ok: a disabled button's label fades as a state, not a tone
             style={look.opacity < 1 ? { opacity: look.opacity } : null}
           >
             {label}
@@ -399,6 +402,10 @@ export const SheetTopBar = React.memo(function SheetTopBar({
   reserveErrorSlot = false,
   testID,
 }: SheetTopBarProps) {
+  const { setAccessibleTitle } = useSheetPresentation();
+  useEffect(() => {
+    setAccessibleTitle?.(title);
+  }, [setAccessibleTitle, title]);
   const { systemColors, brandColors, spacing, textStyles } = useTheme();
   const hasAccent = accentColor !== undefined;
   const { fontScale } = useWindowDimensions();
@@ -406,7 +413,9 @@ export const SheetTopBar = React.memo(function SheetTopBar({
   // One line of footnote at the capped font scale, plus padding. The error text
   // is capped to the same scale and one line, so a long or scaled error can't
   // make the slot taller than what was reserved.
-  const errorLineHeight = (textStyles.footnote.lineHeight ?? 0) * Math.min(fontScale, CHROME_LABEL_MAX_FONT_SCALE);
+  const errorLineHeight =
+    (textStyles.footnote.lineHeight ?? 0) *
+    Math.min(textFontScale('footnote', fontScale, Platform.OS), CHROME_LABEL_MAX_FONT_SCALE);
   const errorSlotHeight = Math.ceil(errorLineHeight) + spacing[1] * 2;
   const showErrorSlot = reserveErrorSlot || Boolean(error);
 

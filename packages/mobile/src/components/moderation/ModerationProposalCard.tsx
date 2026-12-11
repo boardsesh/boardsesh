@@ -18,6 +18,7 @@ import { rolesGrantAdmin, rolesGrantAdminOrLeader, type CommunityRoleScope } fro
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { Card } from '../Card';
+import { StatusPill } from '../StatusPill';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
 import { PressableSurface } from '../PressableSurface';
@@ -193,7 +194,7 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
 
             <View style={styles.climbDetails}>
               <View style={styles.nameRow}>
-                <Text variant="subheadline" numberOfLines={2} style={styles.climbName}>
+                <Text emphasized variant="subheadline" numberOfLines={2} style={styles.climbName}>
                   {proposal.climbName ?? t('mobile.moderation.unknownClimb')}
                 </Text>
                 {displayGrade ? (
@@ -211,27 +212,16 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
               {chip || proposal.climbIsHidden ? (
                 <View style={styles.chipRow}>
                   {proposal.climbIsHidden ? (
-                    <View style={[styles.chip, { backgroundColor: systemColors.fill }]}>
-                      <Icon name="visibility.off" size={12} color={systemColors.secondaryLabel} />
-                      <Text variant="caption2" color={systemColors.secondaryLabel}>
-                        {t('mobile.moderation.hiddenChip')}
-                      </Text>
-                    </View>
+                    <StatusPill icon="visibility.off" label={t('mobile.moderation.hiddenChip')} />
                   ) : null}
-                  {chip ? (
-                    <View style={[styles.chip, { backgroundColor: systemColors.fill }]}>
-                      <Text variant="caption2" color={systemColors.secondaryLabel}>
-                        {t(chip.labelI18nKey)}
-                      </Text>
-                    </View>
-                  ) : null}
+                  {chip ? <StatusPill label={t(chip.labelI18nKey)} /> : null}
                 </View>
               ) : null}
             </View>
           </View>
         </ClimbActionsPressable>
 
-        <Text variant="body" style={styles.typeLine}>
+        <Text emphasized variant="body" style={styles.typeLine}>
           {t(typeLine.textI18nKey, typeLine.params)}
         </Text>
 
@@ -260,12 +250,12 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
             accessibilityState={{ expanded: reasonsExpanded }}
             style={styles.expander}
           >
-            <Text variant="footnote" color={brandColors.primary}>
+            <Text variant="footnote" color={systemColors.accent}>
               {extraReasons > 0
                 ? t('mobile.moderation.moreReasons', { count: extraReasons })
                 : tCommon('mobile.reportRelease.title')}
             </Text>
-            <Icon name={reasonsExpanded ? 'chevron.up' : 'chevron.down'} size={12} color={brandColors.primary} />
+            <Icon name={reasonsExpanded ? 'chevron.up' : 'chevron.down'} size={12} color={systemColors.accent} />
           </PressableSurface>
         ) : null}
 
@@ -349,8 +339,9 @@ const VoteButton = memo(function VoteButton({
   disabled: boolean;
   onPress: () => void;
 }) {
-  const { systemColors, brandColors } = useTheme();
-  const tint = selected ? brandColors.primary : systemColors.secondaryLabel;
+  const { systemColors } = useTheme();
+  // A vote is a toggle you tap, so its on-state keeps the accent (tappable, not status).
+  const tint = selected ? systemColors.accent : systemColors.secondaryLabel;
 
   return (
     <PressableSurface
@@ -362,7 +353,7 @@ const VoteButton = memo(function VoteButton({
       accessibilityState={{ selected, disabled }}
       style={[
         styles.voteButton,
-        { borderColor: selected ? brandColors.primary : systemColors.separator },
+        { borderColor: selected ? systemColors.accent : systemColors.separator },
         disabled ? styles.voteButtonDisabled : undefined,
       ]}
     >
@@ -387,18 +378,10 @@ const styles = StyleSheet.create({
   },
   climbDetails: { flex: 1, gap: spacing[1], justifyContent: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
-  climbName: { flex: 1, fontWeight: '600' },
+  climbName: { flex: 1 },
   gradeText: { fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1], marginTop: 2 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing[2],
-    paddingVertical: 2,
-    borderRadius: borderRadius.full,
-  },
-  typeLine: { marginTop: spacing[3], fontWeight: '600' },
+  typeLine: { marginTop: spacing[3] },
   proposerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
   reason: { marginTop: spacing[2], fontStyle: 'italic' },
   expander: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], marginTop: spacing[2] },

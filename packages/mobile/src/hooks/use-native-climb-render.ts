@@ -1,3 +1,4 @@
+import type { BoardRenderStyle } from '../lib/board-render-style';
 import { useCallback, useEffect, useMemo, useState, useRef, useSyncExternalStore } from 'react';
 import type { BoardName } from '@boardsesh/shared-schema';
 import {
@@ -34,6 +35,9 @@ import {
   type BoardArtGeometry,
 } from '@boardsesh/board-art-geometry';
 import { getBoardRenderData } from '../lib/board-details';
+import { auraGpuRenderWidth } from '../lib/board-render/gpu-render-size';
+import { useGpuFailureStatus } from '../lib/board-render/gpu-failure-store';
+import { isGpuConfigWarm } from '../lib/board-render/gpu-warm-configs';
 import {
   activeSprayArt,
   ensureSprayWallLoaded,
@@ -82,7 +86,7 @@ import {
   type HoldColorOverrides,
   type HoldShapeOverrides,
 } from '../lib/hold-color-overrides';
-import { buildAuraRenderFields } from '@boardsesh/board-look';
+import { buildAuraRenderFields, supportsAuraGpu } from '@boardsesh/board-look';
 import {
   boardFieldColorForScheme,
   buildBoardRenderSignature,
@@ -196,6 +200,39 @@ type NativeClimbRenderParams = {
    *    climber is waiting on.
    */
   playSurface?: boolean;
+  /** Opt-in live GPU surface; callers gate native API compatibility and flag. */
+  gpuSurface?: boolean;
+  /** Binary advertises exact packed fields, annotations and catalogue roles. */
+  gpuCatalogueNative?: boolean;
+  gpuApiVersion?: number;
+  /** v3 editor keeps an empty transparent native scene as the first-edit baseline. */
+  gpuAllowEmpty?: boolean;
+  /**
+   * Render the overlay for empty `frames` too: the bare wall, the veil and LED
+   * covers with no lit holes, which the renderer draws for a climb with no
+   * holds. The PNG player board fades its climbs over it (`png-swap-layers.ts`).
+   * Without it empty frames render nothing, as every other surface expects.
+   */
+  bareWall?: boolean;
+  gpuFallbackConfigJson?: string | null;
+  /** Once this static configuration presented, the board keeps its GPU drawable: no PNG work at all. */
+  gpuPresentedConfigJson?: string | null;
+  /**
+   * GPU first. While a live GPU request is pending (`gpuSurface`, and a config
+   * that is ready or still loading), this hook still adopts a PNG already in the
+   * overlay cache, which costs nothing, but never schedules a render for one.
+   * The caller releases a render for exactly one cache key (`overlayCacheKey`)
+   * once the GPU has missed its grace period; see `BoardImageNative`.
+   */
+  gpuHedgeCacheKey?: string | null;
+  /**
+   * The tap prewarm for a board the player draws on the live GPU. Once that
+   * drawing is warm in this process (`gpu-warm-configs`), adopt an overlay that
+   * is already cached but never render one: the GPU draws the first holds. While
+   * it is cold the prewarm renders as it always did. Pass `gpuCatalogueNative`
+   * as the play board does, so both name the same drawing.
+   */
+  cachedOnlyOnceGpuWarm?: boolean;
   /**
    * The play board's own view layer writes here whether its live stack is held
    * invisible under the opening-art bridge (`BoardImageNative`). Read only when
@@ -210,6 +247,13 @@ type NativeClimbRenderParams = {
    * 'prefetch'`. Mutually exclusive with `playSurface`; `playSurface` wins.
    */
   prefetch?: boolean;
+  /**
+   * `false`: never ask the spray loader for this wall, not even to revalidate
+   * one already held. A playlist cover draws a spray climb only while the wall
+   * is already on the phone, and is no reason to fetch a climber's wall.
+   * Default `true`.
+   */
+  loadSprayWall?: boolean;
   /**
    * Draw under a DIFFERENT board-render settings bundle than the climber's
    * stored one — the board-look carousel, whose cards each show the same climb
@@ -231,6 +275,8 @@ type NativeClimbRenderParams = {
    * store.
    */
   renderSettingsOverride?: BoardRenderSettings;
+  /** Complete per-surface drawing; takes precedence over individual preview overrides. */
+  renderStyleOverride?: BoardRenderStyle;
   /**
    * Draw under a DIFFERENT set of hold role colours than the climber's stored
    * ones — the colour-vision palette rail, whose cards each show the same climb
@@ -270,6 +316,8 @@ type NativeClimbRenderParams = {
    * cache with) the uncapped one.
    */
   maxVeilOpacity?: number;
+  /** Explicit host ground for the veil; omitted surfaces retain their shared drawing. */
+  fieldColorOverride?: string;
   /**
    * Hold-state codes this surface draws that no board defines — the hold
    * heatmap's buckets (900–904) and grade colours (910+) — merged into the
@@ -307,6 +355,16 @@ type NativeClimbRenderResult = {
    * Expo Go). Consumers stack this on top of `backgroundPaths`.
    */
   overlayUri: string | null;
+  /** The PNG cache key this surface asks for now; names the climb a GPU hedge releases. */
+  overlayCacheKey: string;
+  /** Short name of the live GPU drawing, for `markGpuConfigWarm` on its first presentation. */
+  gpuWarmKey?: string | null;
+  /** This board's current GPU wait began before its drawing was warm in this process. */
+  gpuProcessCold?: boolean;
+  /** Stable full-layout config for a live GPU view; frames travel separately. */
+  gpuConfigJson?: string | null;
+  gpuStatus?: 'loading' | 'unavailable' | 'ready';
+  gpuFrames?: string;
   /**
    * Changes whenever this consumer must make expo-image perform a fresh load,
    * including a regeneration that writes back to the same file:// URI.
@@ -354,6 +412,7 @@ type NativeClimbRenderResult = {
    * be visible-broken to the user instead of invisibly-broken.
    */
   missingBackgroundCount: number;
+  backgroundsLoading: boolean;
   /**
    * Paint this under `backgroundPaths` (`LayeredClimbImage`'s `baseColor`), or
    * nothing when undefined. Set only for a spray wall drawn on its "Holds only"
@@ -458,11 +517,7 @@ export function ensureBoardseshSupportProbed(): void {
     // `getNativeModule` retries across renders and only latches its failure
     // after exhausting the budget. Once it HAS given up there will never be a
     // binary to ask, so leaving the answer at `null` strands every consumer
-    // that waits for one — notably queue-provider, whose `renderSettingsPending`
-    // gate holds back the resolved render mode (and the screenshot gate's log
-    // line) for the whole session. (That is reachable only now that the app
-    // default asks for the Boardsesh drawing: before, an unresolved answer
-    // simply meant classic.) Deferred through the probe slot for the same
+    // that waits for one. Deferred through the probe slot for the same
     // reason the real probe is: a synchronous store notification here would
     // fire during render.
     if (moduleLoadAttempted) {
@@ -998,6 +1053,9 @@ function warmupRenderedOverlaysOnce(): void {
       // File and Directory instances; File has a .name like "<key>.png".
       const name = entry.name;
       if (!name || !name.endsWith('.png')) continue;
+      // The capability probe owns these files and may still be comparing them.
+      // Deleting its first PNG here permanently misclassifies Aura as unavailable.
+      if (name.startsWith('boardsesh-probe-')) continue;
       if (!name.startsWith(currentVersionPrefix) || !isSprayOverlayCurrent(name.slice(0, -'.png'.length))) {
         // Stale leftover from a prior RENDERER_VERSION. Best-effort delete;
         // any failure (permissions, race with another writer) is non-fatal
@@ -1441,7 +1499,7 @@ export function buildCacheKey(
   // For a wall it is `-sv<version>`, and it has to be here rather than folded
   // into `sizeId` — a wall's size id is its layout id forever, and encoding the
   // version there would leak into `compatible_size_ids`, the offline key,
-  // `board_sessions.board_path` and share URLs (`docs/spray-walls.md`). Drop this
+  // `board_sessions.board_path` and share URLs (`docs/product/spray-walls.md`). Drop this
   // token and a reset serves the previous generation's overlay over the new
   // photo, which is the whole failure this exists to prevent.
   //
@@ -1850,20 +1908,32 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     renderWidth,
     backgroundVariant,
     renderSettingsOverride,
+    renderStyleOverride,
     holdColorOverride,
     verifyOverlayFile = false,
     playSurface = false,
+    gpuSurface = false,
+    gpuCatalogueNative = false,
+    gpuApiVersion = 0,
+    gpuAllowEmpty = false,
+    bareWall = false,
+    gpuFallbackConfigJson,
+    gpuPresentedConfigJson,
+    gpuHedgeCacheKey = null,
+    cachedOnlyOnceGpuWarm = false,
     paintBridgingRef,
     prefetch = false,
+    loadSprayWall = true,
     maxVeilOpacity,
+    fieldColorOverride,
     extraHoldStates,
     markStyleOverride,
   } = params;
   const {
     overrides: storedHoldColorOverrides,
-    shapes: holdShapeOverrides,
-    brushThickness,
-    shapeSize,
+    shapes: storedHoldShapeOverrides,
+    brushThickness: storedBrushThickness,
+    shapeSize: storedShapeSize,
     renderSignature: storedHoldRenderSignature,
   } = useHoldColorOverrides();
 
@@ -1873,18 +1943,29 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // cache key rather than painting palette pixels under the stored colours' key.
   // `{}` is a real value ("the board's own palette"), so the test is against
   // `undefined` rather than a truthiness check on an object that may be empty.
-  const holdColorOverrides = holdColorOverride ?? storedHoldColorOverrides;
+  const holdColorOverrides = renderStyleOverride?.holds.overrides ?? holdColorOverride ?? storedHoldColorOverrides;
+  const holdShapeOverrides = renderStyleOverride?.holds.shapes ?? storedHoldShapeOverrides;
+  const brushThickness = renderStyleOverride?.holds.brushThickness ?? storedBrushThickness;
+  const shapeSize = renderStyleOverride?.holds.shapeSize ?? storedShapeSize;
   const holdRenderSignature = useMemo(
     () =>
-      holdColorOverride === undefined
+      renderStyleOverride === undefined && holdColorOverride === undefined
         ? storedHoldRenderSignature
         : buildHoldRenderOverrideSignature({
-            colors: holdColorOverride,
+            colors: holdColorOverrides,
             shapes: holdShapeOverrides,
             brushThickness,
             shapeSize,
           }),
-    [holdColorOverride, storedHoldRenderSignature, holdShapeOverrides, brushThickness, shapeSize],
+    [
+      renderStyleOverride,
+      holdColorOverride,
+      holdColorOverrides,
+      storedHoldRenderSignature,
+      holdShapeOverrides,
+      brushThickness,
+      shapeSize,
+    ],
   );
 
   // Collapse a multi-frame route/circuit string to one static union snapshot —
@@ -1897,6 +1978,8 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // snapshots (PlayDrawer -> SwipeBoardCarousel -> BoardImageNative) are
   // comma-free, x-free `p{id}r{code}` strings and also pass through unchanged.
   const flatFrames = useMemo(() => toFlatFrames(frames, boardName), [frames, boardName]);
+  // Whether there is an overlay to render: lit holds, or the bare wall's veil.
+  const rendersOverlay = flatFrames !== '' || bareWall;
 
   // Small surfaces that pass a renderWidth want the bundled thumb-sized
   // background too, so neither the overlay nor the photo is a large source the
@@ -1953,7 +2036,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // in the cache key rather than painting preset pixels under the stored
   // settings' key.
   const { settings: storedRenderSettings } = useBoardRenderSettings();
-  const baseRenderSettings = renderSettingsOverride ?? storedRenderSettings;
+  const baseRenderSettings = renderStyleOverride?.settings ?? renderSettingsOverride ?? storedRenderSettings;
   // A mark-style override asks for the Aura drawing with that mark, whatever
   // mode the climber picked: the heatmap's fill has no classic counterpart. The
   // capability probe below still decides whether the binary can draw it.
@@ -1979,7 +2062,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // board. A preview card's bundle and a heatmap's mark override are asking for
   // one specific drawing, so the wall's look never applies to them.
   const boardRenderDefault = useBoardRenderDefault(boardName, layoutId, {
-    hasSettingsOverride: renderSettingsOverride !== undefined,
+    hasSettingsOverride: renderStyleOverride !== undefined || renderSettingsOverride !== undefined,
     hasMarkStyleOverride: markStyleOverride !== undefined,
   });
   // Two native renders per launch, so only for someone whose settings — or
@@ -2000,7 +2083,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // The play field the veil washes toward. Baked into the PNG, so it is part of
   // the cache key: a light-mode overlay reused in dark mode would show a wall
   // the veil never quieted.
-  const fieldColor = boardFieldColorForScheme(colorScheme);
+  const fieldColor = fieldColorOverride ?? boardFieldColorForScheme(colorScheme);
   const veilOpacity = useMemo(() => {
     if (effectiveRenderSettings.mode !== 'aura') return 0;
     const resolved = resolveVeilOpacity(
@@ -2013,10 +2096,14 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     // (which encodes this exact number) stays shared with the uncapped surfaces.
     return maxVeilOpacity != null ? Math.min(resolved, maxVeilOpacity) : resolved;
   }, [effectiveRenderSettings, boardName, layoutId, sizeId, fieldColor, maxVeilOpacity]);
-  const boardRenderSignature = useMemo(
-    () => buildBoardRenderSignature(effectiveRenderSettings, fieldColor, veilOpacity),
-    [effectiveRenderSettings, fieldColor, veilOpacity],
-  );
+  const boardRenderSignature = useMemo(() => {
+    const signature = buildBoardRenderSignature(effectiveRenderSettings, fieldColor, veilOpacity);
+    // A cutout base can change even with the veil off. Keep opening snapshots
+    // and GPU/PNG identities scoped to the explicit host ground as well.
+    return fieldColorOverride === undefined
+      ? signature
+      : `${signature}.field-${fieldColor.replace('#', '').toLowerCase()}`;
+  }, [effectiveRenderSettings, fieldColor, veilOpacity, fieldColorOverride]);
 
   // Marker overrides (colours included — a palette card's substituted map is
   // already inside `effectiveOverrideSignature`) and render mode are independent
@@ -2066,13 +2153,13 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // session. This is the ask, in the one place every board-drawing surface
   // already goes through. A Map lookup off spray, at most one request per wall.
   useEffect(() => {
-    if (boardName === 'spray') ensureSprayWallLoaded(layoutId);
+    if (boardName === 'spray' && loadSprayWall) ensureSprayWallLoaded(layoutId);
     // `sprayVersionToken` is here because a RESET moves it, and a wall whose
     // version changed under us is a wall worth asking about again. It says
     // nothing about time — it is `-sv<version>` — so it cannot be what refreshes
     // an expired presigned photo URL; `refreshSprayWall`, called by the photo
     // cache when a signature has lapsed, is what does that.
-  }, [boardName, layoutId, sprayVersionToken]);
+  }, [boardName, layoutId, loadSprayWall, sprayVersionToken]);
 
   // Web only, `false` everywhere else: is this board's traced-art chunk still in
   // flight? Read on every render rather than memoised, because the answer is not
@@ -2122,6 +2209,162 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // background-paths effect. Kept in sync with the strings that feed the keys.
   const setIdsArray = useMemo(() => setIds.split(',').map(Number).filter(Boolean), [setIds]);
 
+  const gpuRenderWidth = auraGpuRenderWidth(gpuCatalogueNative, renderWidth);
+  const gpuStaticConfig = useMemo(() => {
+    if (
+      !gpuSurface ||
+      filledStyle ||
+      prefetch ||
+      !supportsAuraGpu({ boardName, layoutId, catalogueNative: gpuCatalogueNative }) ||
+      effectiveRenderSettings.mode !== 'aura' ||
+      effectiveRenderSettings.boardsesh.softDisc ||
+      effectiveRenderSettings.boardsesh.markStyle === 'fill' ||
+      effectiveRenderSettings.boardsesh.markStyle === 'glow-fill' ||
+      extraHoldStates ||
+      boardArtChunkPending
+    )
+      return null;
+    const holdIds = getBoardHoldIds(boardName, layoutId, sizeId, setIds, setIdsArray);
+    if (!holdIds) return null;
+    const boardConfig = getBoardConfig(
+      boardName,
+      layoutId,
+      sizeId,
+      setIds,
+      false,
+      gpuRenderWidth,
+      effectiveOverrides.colors,
+      effectiveOverrides.shapes,
+      effectiveOverrides.brushThickness,
+      effectiveOverrides.shapeSize,
+      configRenderSignature,
+      {
+        settings: effectiveRenderSettings.boardsesh,
+        glowFalloff: effectiveRenderSettings.glowFalloff,
+        fieldColor,
+        veilOpacity,
+      },
+      holdIds,
+    );
+    if (!boardConfig) return null;
+    const roleMap = boardConfig.configBase.hold_state_map as Record<number, unknown>;
+    const holdStateMap = gpuCatalogueNative
+      ? roleMap
+      : Object.fromEntries([42, 43, 44, 45].map((code) => [code, roleMap[code]]));
+    const roleCodes = Object.keys(holdStateMap).map(Number);
+    const width = Number(boardConfig.configBase.output_width);
+    const height = Math.round(
+      (width * Number(boardConfig.configBase.board_height)) / Number(boardConfig.configBase.board_width),
+    );
+    if (
+      !supportsAuraGpu({
+        boardName,
+        layoutId,
+        catalogueNative: gpuCatalogueNative,
+        width,
+        height,
+        holdCount: holdIds.size,
+        roleCodes,
+        markStyle:
+          typeof boardConfig.configBase.mark_style === 'string' ? boardConfig.configBase.mark_style : undefined,
+      })
+    )
+      return null;
+    return {
+      holdIds,
+      roleCodes,
+      json: JSON.stringify({
+        ...boardConfig.configBase,
+        hold_state_map: holdStateMap,
+        frames: '',
+        geometry_cache_scope: `${boardName}/${layoutId}-${sizeId}`,
+      }),
+    };
+  }, [
+    gpuSurface,
+    gpuCatalogueNative,
+    filledStyle,
+    prefetch,
+    boardName,
+    layoutId,
+    sizeId,
+    setIds,
+    setIdsArray,
+    gpuRenderWidth,
+    effectiveRenderSettings,
+    effectiveOverrides,
+    configRenderSignature,
+    fieldColor,
+    veilOpacity,
+    extraHoldStates,
+    boardArtChunkPending,
+  ]);
+  const gpuFailureStatus = useGpuFailureStatus(gpuStaticConfig?.json ?? null, gpuApiVersion);
+  const gpuConfigJson = useMemo(() => {
+    if (
+      gpuFailureStatus !== 'allowed' ||
+      (!flatFrames && !gpuAllowEmpty) ||
+      !gpuStaticConfig ||
+      gpuStaticConfig.json === gpuFallbackConfigJson
+    )
+      return null;
+    const rolesSupported = supportsAuraGpu({
+      boardName,
+      layoutId,
+      catalogueNative: gpuCatalogueNative,
+      roleCodes: gpuStaticConfig.roleCodes,
+      frames: flatFrames,
+    });
+    if (!rolesSupported) return null;
+    const litIds = parseLitHoldIds(flatFrames);
+    if (litIds.size > 0 && ![...litIds].some((holdId) => gpuStaticConfig.holdIds.has(holdId))) return null;
+    return gpuStaticConfig.json;
+  }, [
+    gpuStaticConfig,
+    flatFrames,
+    gpuAllowEmpty,
+    gpuFallbackConfigJson,
+    boardName,
+    layoutId,
+    gpuCatalogueNative,
+    gpuFailureStatus,
+  ]);
+
+  // A stationary carousel must wait for geometry/capability discovery rather
+  // than permanently latching its PNG fallback during the first render.
+  const gpuStatus: 'loading' | 'unavailable' | 'ready' = gpuConfigJson
+    ? 'ready'
+    : gpuSurface &&
+        (!!flatFrames || gpuAllowEmpty) &&
+        requestedBoardRenderMode(boardRenderSettings, boardRenderDefault) === 'aura' &&
+        (boardArtChunkPending || getBoardseshRendererSupport() === null || gpuFailureStatus === 'loading')
+      ? 'loading'
+      : 'unavailable';
+
+  // Names the live GPU drawing (everything `gpuStaticConfig` is built from) in
+  // a short string, for the process-warm registry: O(1) to look up, unlike the
+  // config JSON itself.
+  const gpuWarmKey = useMemo(
+    () =>
+      gpuSurface || cachedOnlyOnceGpuWarm
+        ? [boardName, layoutId, sizeId, setIds, gpuRenderWidth, configRenderSignature].join('|')
+        : null,
+    [gpuSurface, cachedOnlyOnceGpuWarm, boardName, layoutId, sizeId, setIds, gpuRenderWidth, configRenderSignature],
+  );
+  // Whether this board's current wait for a GPU frame began before the drawing
+  // was warm in this process. Read once per climb and drawing, then held: a
+  // board that started cold keeps rendering its PNG even if a frame presents
+  // meanwhile, so a state change never withdraws a render already asked for.
+  // Cleared once this board shows the drawing, so the next wait (a return from
+  // the background) reads the registry afresh.
+  const gpuColdLatchRef = useRef<{ cacheKey: string; warmKey: string; cold: boolean } | null>(null);
+  if (!gpuSurface || gpuWarmKey === null || (gpuConfigJson !== null && gpuConfigJson === gpuPresentedConfigJson)) {
+    gpuColdLatchRef.current = null;
+  } else if (gpuColdLatchRef.current?.cacheKey !== currentCacheKey || gpuColdLatchRef.current.warmKey !== gpuWarmKey) {
+    gpuColdLatchRef.current = { cacheKey: currentCacheKey, warmKey: gpuWarmKey, cold: !isGpuConfigWarm(gpuWarmKey) };
+  }
+  const gpuProcessCold = gpuColdLatchRef.current?.cold ?? false;
+
   // Seed both pieces of state synchronously so the first paint already
   // shows whatever's available. Backgrounds in production are usually
   // available on the first frame (Asset.localUri pre-populated); the
@@ -2157,7 +2400,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       immediate: nativeRender?.key === currentCacheKey && nativeRender.entry != null,
     };
   } else if (overlayArrivalRef.current.key !== currentCacheKey) {
-    const existing = flatFrames ? getRenderedOverlay(currentCacheKey) : undefined;
+    const existing = rendersOverlay ? getRenderedOverlay(currentCacheKey) : undefined;
     overlayArrivalRef.current = { key: currentCacheKey, immediate: existing !== undefined };
     if (existing) setNativeRender({ key: currentCacheKey, entry: existing, loadAttempt: 0 });
   }
@@ -2186,6 +2429,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     key: string;
     paths: string[];
     missingCount: number;
+    settled: boolean;
   } | null>(() => {
     const sync = tryGetBackgroundPathsSync({
       boardName,
@@ -2196,7 +2440,12 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       colorScheme,
     });
     if (!sync) return null;
-    return { key: currentBoardKey, paths: sync.paths, missingCount: sync.missingCount };
+    return {
+      key: currentBoardKey,
+      paths: sync.paths,
+      missingCount: sync.missingCount,
+      settled: sync.missingCount === 0,
+    };
   });
 
   const mountedRef = useRef(true);
@@ -2247,7 +2496,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     // `frames`, not `frames.length`: the memo only captures the length, but the
     // effect below already depends on the whole string, so keying on the length
     // would save nothing and would put a `.length` dep in a hot hook — the one
-    // shape docs/react-native-performance.md tells reviewers to reject.
+    // shape docs/mobile/react-native-performance.md tells reviewers to reject.
     [boardName, layoutId, sizeId, effectiveRenderSettings, filledStyle, playSurface, prefetch, renderWidth, frames],
   );
 
@@ -2282,6 +2531,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
           key: currentBoardKey,
           paths: sync.paths,
           missingCount: sync.missingCount,
+          settled: sync.missingCount === 0,
         });
       }
     }
@@ -2311,6 +2561,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         // + first-path comparison is sufficient.
         if (
           prev?.key === currentBoardKey &&
+          prev.settled &&
           prev.missingCount === resolved.missingCount &&
           prev.paths.length === resolved.paths.length &&
           prev.paths[0] === resolved.paths[0]
@@ -2321,6 +2572,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
           key: currentBoardKey,
           paths: resolved.paths,
           missingCount: resolved.missingCount,
+          settled: true,
         };
       });
     })();
@@ -2353,7 +2605,18 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     // renderer refused, so this only trips on the pathological case where the
     // fallback itself was somehow recorded.
     setFailedOverlayKey((failedKey) => (failedKey === currentCacheKey ? null : failedKey));
-    if (!flatFrames || isRenderSignatureUnsupported(effectiveOverrideSignature)) return;
+    // The board already shows this configuration's GPU drawable: it stays on
+    // screen until the next frame presents, so there is nothing for a PNG to do.
+    if (gpuConfigJson && gpuConfigJson === gpuPresentedConfigJson) return;
+    // A v2 GPU binary has Aura support, but the ordinary capability probe may
+    // still be resolving on first mount. Do not launch a competing classic PNG.
+    if (
+      gpuSurface &&
+      requestedBoardRenderMode(boardRenderSettings, boardRenderDefault) === 'aura' &&
+      getBoardseshRendererSupport() === null
+    )
+      return;
+    if (!rendersOverlay || isRenderSignatureUnsupported(effectiveOverrideSignature)) return;
 
     // The lit placement ids the renderer will actually draw, parsed ONCE: the
     // hold-match check right below needs them, and so does the Aura outline
@@ -2493,6 +2756,22 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       });
       return;
     }
+
+    // GPU first: once the drawing is warm in this process, a pending GPU request
+    // is the first and only overlay. The cache read above is a free bridge; a
+    // render is not, so it waits until the caller hedges this exact key (the
+    // GPU missed its grace period). While the drawing is process-cold the PNG
+    // renders at once, as it always did: a first presentation takes most of a
+    // second. A native failure drops `gpuConfigJson` and the status leaves
+    // `loading`, so the PNG path starts on the very next run.
+    if (
+      gpuSurface &&
+      (gpuConfigJson !== null || gpuStatus === 'loading') &&
+      !gpuProcessCold &&
+      gpuHedgeCacheKey !== currentCacheKey
+    )
+      return;
+    if (cachedOnlyOnceGpuWarm && gpuWarmKey !== null && isGpuConfigWarm(gpuWarmKey)) return;
 
     const nativeModule = getNativeModule();
     if (!nativeModule) {
@@ -2757,10 +3036,19 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     currentCacheKey,
+    gpuConfigJson,
+    gpuPresentedConfigJson,
+    gpuSurface,
+    gpuStatus,
+    gpuHedgeCacheKey,
+    gpuProcessCold,
+    cachedOnlyOnceGpuWarm,
+    gpuWarmKey,
     // Redundant with `currentCacheKey`, which carries the `_geopending` token —
     // listed so the branch's own input is visible where the effect declares it.
     boardArtChunkPending,
     flatFrames,
+    rendersOverlay,
     boardName,
     layoutId,
     sizeId,
@@ -3099,9 +3387,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // Only surface the native URI if it matches the *current* cache key —
   // a stale render (from before a prop change) would otherwise show.
   const candidateOverlayUri =
-    flatFrames && nativeRender?.key === currentCacheKey ? (nativeRender.entry?.uri ?? null) : null;
+    rendersOverlay && nativeRender?.key === currentCacheKey ? (nativeRender.entry?.uri ?? null) : null;
   const overlayLoadKey =
-    flatFrames && nativeRender?.key === currentCacheKey && nativeRender.entry
+    rendersOverlay && nativeRender?.key === currentCacheKey && nativeRender.entry
       ? `${nativeRender.entry.generation}:${nativeRender.loadAttempt}`
       : null;
   const verifiedOverlayFile =
@@ -3259,21 +3547,26 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   );
   return {
     artworkIdentity,
+    gpuConfigJson,
+    gpuStatus,
+    gpuWarmKey,
+    gpuProcessCold,
+    gpuFrames: flatFrames,
     getReadyBoardArtSnapshot,
     overlayUri,
+    overlayCacheKey: currentCacheKey,
     overlayLoadKey,
     overlayFailed: failedOverlayKey === currentCacheKey,
     overlayImmediate: overlayArrivalRef.current?.key === currentCacheKey && overlayArrivalRef.current.immediate,
     overlayUnavailable:
-      rendererGaveUp ||
-      isNativeRendererUnavailable() ||
-      (flatFrames !== '' && unavailableOverlayKey === currentCacheKey),
+      rendererGaveUp || isNativeRendererUnavailable() || (rendersOverlay && unavailableOverlayKey === currentCacheKey),
     onOverlayLoad,
     onOverlayError,
     onOverlayMounted,
     verifyOverlayForNativeUse,
     backgroundPaths,
     missingBackgroundCount,
+    backgroundsLoading: storedBackgrounds?.key !== currentBoardKey || !storedBackgrounds.settled,
     backgroundBaseColor,
     effectiveRenderSettings,
     boardseshRendererAvailable: getBoardseshRendererSupport(),

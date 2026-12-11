@@ -17,6 +17,7 @@ import {
 import { SHARED_EVENTS, blePickerSessionProps, type BlePickerSessionInput } from '@boardsesh/analytics';
 import { parseSerialNumber } from '@boardsesh/ble-protocol';
 import { useBoardPresenceCurrent } from '@boardsesh/board-presence-react';
+import { resolveBoardPresenceAngle } from '@boardsesh/board-presence-react/presentation';
 import type { BoardPresenceClimb, ClimbQueueItemInput } from '@boardsesh/shared-schema';
 import { emitWallConfirm } from '@boardsesh/play-view';
 import {
@@ -30,7 +31,7 @@ import {
   type SendFramesToBoard,
 } from '../lib/ble/use-board-bluetooth';
 import { getBleEncodingSignature } from '../lib/ble/encoding-signature';
-import { unambiguousQueueMirror } from '../lib/queue-mirror-orientation';
+import { createQueueMirrorReader } from '../lib/queue-mirror-orientation';
 import { hasRenderableFrames } from '../lib/ble/renderable-frames';
 import { drivesWithoutBluetooth } from '../lib/boards/board-lighting';
 import {
@@ -82,7 +83,8 @@ import { DevicePickerSheet } from '../components/ble/DevicePickerSheet';
 import { visibleWallHeldByOtherUser } from '../components/play-drawer/lightbulb-control';
 import type { DevicePickerSeen } from '../lib/ble/picker-seen';
 import { BlePickerHostContext, type BlePickerHostValue } from './ble-picker-host';
-import { track } from '../lib/analytics';
+import { capture, track } from '../lib/analytics';
+import { bleEvidenceProperties, evidenceBatchFromDevices } from '../lib/ble/controller-evidence';
 import { getBluetoothColorOverrides, useHoldColorOverrides } from '../lib/hold-color-overrides';
 import { useSetting } from '../settings';
 import { createBleWriteActivityStore } from '../lib/ble/write-activity-store';
@@ -90,6 +92,7 @@ import { BluetoothWriteActivityProvider } from './bluetooth-write-activity';
 import { useLocalBluetoothHolder } from './use-local-bluetooth-holder';
 import { SHEET_SETTLE_MS } from './sheet-presentation-provider';
 import { useStaleCurrentHoldEnabled } from './feature-flags-provider';
+import { useSprayLedRouteSender } from '../lib/spray/use-spray-led-route-sender';
 
 export type ReassertWallOptions = {
   /** A press whose own connect brought the link up: carry the ask to that link. */
@@ -417,7 +420,11 @@ function physicalFramesSignature(frames: string, mirrored: boolean): string {
   return `${frames}::${mirrored ? 1 : 0}`;
 }
 
-function presenceClimbToQueueInput(climb: BoardPresenceClimb, mirrored: boolean): ClimbQueueItemInput {
+function presenceClimbToQueueInput(
+  climb: BoardPresenceClimb,
+  mirrored: boolean,
+  selectedAngle = 0,
+): ClimbQueueItemInput {
   return {
     uuid: climb.queueItemUuid ?? `undo:${climb.climbUuid}:${climb.seq}`,
     climb: {
@@ -425,7 +432,7 @@ function presenceClimbToQueueInput(climb: BoardPresenceClimb, mirrored: boolean)
       setter_username: climb.setter ?? '',
       name: climb.name ?? '',
       frames: climb.frames ?? '',
-      angle: climb.angle ?? 0,
+      angle: resolveBoardPresenceAngle(climb, selectedAngle),
       ascensionist_count: 0,
       difficulty: climb.grade ?? '',
       quality_average: '',
@@ -525,7 +532,7 @@ function BluetoothAutoSender({
   consumeBackgroundAdoptSendGate: () => boolean;
   // Reports a refused write so the gate is measurable in the field.
   onBackgroundAdoptSendSuppressed: (item: ClimbQueueItem) => void;
-  // #4979 stale-climb hold (docs/current-climb-outside-queue.md, section 6).
+  // #4979 stale-climb hold (docs/product/current-climb-outside-queue.md, section 6).
   // False with the kill switch on, and on a virtual hold (taking a wall with no
   // lights is itself the climber's ask).
   staleCurrentHoldEnabled: boolean;
@@ -982,7 +989,7 @@ function VirtualWallHolderWatch({
 }: {
   onHolderChange: (heldByOtherUser: boolean, connectionSeq: number) => void;
 }) {
-  const { holder, lastConnectionSeq } = useBoardPresenceCurrent();
+  const { holder, lastHolderChangeSeq } = useBoardPresenceCurrent();
   // Same `['profile']` query key every other profile reader uses, so this is a
   // React Query cache read, not another request. Declared inline rather than
   // through the `lib/graphql/hooks` barrel on purpose: the barrel would join the
@@ -1003,8 +1010,8 @@ function VirtualWallHolderWatch({
   const onHolderChangeRef = useRef(onHolderChange);
   onHolderChangeRef.current = onHolderChange;
   useEffect(() => {
-    onHolderChangeRef.current(heldByOtherUser, lastConnectionSeq);
-  }, [heldByOtherUser, lastConnectionSeq]);
+    onHolderChangeRef.current(heldByOtherUser, lastHolderChangeSeq);
+  }, [heldByOtherUser, lastHolderChangeSeq]);
   // Unmount-only, so a board that stops being watched doesn't strand a stale
   // "a peer holds it". Separate from the effect above: sharing one cleanup
   // would churn the value false on every holder change.
@@ -1013,6 +1020,8 @@ function VirtualWallHolderWatch({
 }
 
 type BluetoothProviderProps = {
+  /** Viewer-selected angle for explicit actions on angle-less Aurora display records. */
+  angle?: number;
   boardName?: string;
   layoutId?: number;
   sizeId?: number;
@@ -1041,6 +1050,7 @@ type BluetoothProviderProps = {
 };
 
 export function BluetoothProvider({
+  angle,
   boardName,
   layoutId,
   sizeId,
@@ -1071,6 +1081,9 @@ export function BluetoothProvider({
     useQueueSessionControls();
   const { t } = useTranslation('settings');
   const { t: tSession } = useTranslation('session');
+  const { t: tBoards } = useTranslation('boards');
+  const sprayTranslationRef = useRef(tBoards);
+  sprayTranslationRef.current = tBoards;
   // Board presence ("now on the wall"). Always-on now (the board-presence flag
   // was removed). `enabled` is true while the provider is mounted and false only
   // for the outside-provider DISABLED_CONTROLS fallback, where `boardId` is null
@@ -1102,6 +1115,7 @@ export function BluetoothProvider({
   const { setCurrentClimb, getQueueSnapshot } = useQueueActions();
   const { showToast } = useToast();
   const [moonboardLightAdjacentHolds, setMoonboardLightAdjacentHolds] = useSetting('moonboardLightAdjacentHolds');
+  const [spraywallLightAdjacentHolds] = useSetting('spraywallLightAdjacentHolds');
   const encodingSignature = getBleEncodingSignature(boardName, moonboardLightAdjacentHolds);
   const { overrides: holdColorOverrides, signature: holdColorSignature } = useHoldColorOverrides();
   const bluetoothColorOverrides = useMemo(
@@ -1115,6 +1129,8 @@ export function BluetoothProvider({
   // Mirror the rendered board config for identity-stable send/skip analytics.
   // Connection resolution uses BleConnectionHandle.config instead (the exact
   // adapter-generation snapshot), never these mutable route refs.
+  const selectedAngleRef = useRef(angle);
+  selectedAngleRef.current = angle;
   const boardNameRef = useRef(boardName);
   boardNameRef.current = boardName;
   const layoutIdRef = useRef(layoutId);
@@ -1195,10 +1211,8 @@ export function BluetoothProvider({
   // write path (auto-sender, undo, kiosk relight). Shared with the AutoSender so
   // its dedup-report branch never confirms a queue climb the wall isn't showing.
   const lastPhysicalFramesRef = useRef<string | null>(null);
-  const queueMirrorFor = useCallback(
-    (climbUuid: string | undefined) => unambiguousQueueMirror(getQueueSnapshot(), climbUuid),
-    [getQueueSnapshot],
-  );
+  const [reassertNonce, setReassertNonce] = useState(0);
+  const queueMirrorFor = useMemo(() => createQueueMirrorReader(getQueueSnapshot), [getQueueSnapshot]);
   // Monotonic id of the physical BLE link the auto-sender is writing over, fed
   // from BleConnectionHandle.generation. The auto-sender is mounted on the
   // rendered `isConnected` flag, which a connect that starts while the app
@@ -1628,11 +1642,12 @@ export function BluetoothProvider({
         disconnectTrigger: connection.disconnectTrigger,
         inSession: connection.inSession,
         connectionDurationSec: connection.connectionDurationSec,
+        ...(connection.controllerEvidence ? bleEvidenceProperties(connection.controllerEvidence) : {}),
       };
 
       if (connection.reason === 'unexpected') {
         const disconnectInfo = connection.disconnectInfo;
-        track(SHARED_EVENTS.BluetoothDisconnected, {
+        capture(SHARED_EVENTS.BluetoothDisconnected, {
           ...commonProperties,
           disconnectSource: disconnectInfo?.source,
           disconnectReason: disconnectInfo?.description,
@@ -1646,7 +1661,7 @@ export function BluetoothProvider({
         return;
       }
 
-      track(SHARED_EVENTS.BluetoothDisconnected, commonProperties);
+      capture(SHARED_EVENTS.BluetoothDisconnected, commonProperties);
     },
     [clearPendingWallReportAndUndoToastArm],
   );
@@ -1690,6 +1705,22 @@ export function BluetoothProvider({
     isConnected,
   });
 
+  const invalidateSprayLedFrames = useCallback((retry = false) => {
+    lastPhysicalFramesRef.current = null;
+    if (retry) setReassertNonce((nonce) => nonce + 1);
+  }, []);
+  const reportSprayLedFailure = useCallback(() => {
+    showToast(sprayTranslationRef.current('sprayLed.lightFailed'), 'error');
+  }, [showToast]);
+  const { send: sendSprayLedFrames, release: releaseSprayLedFrames } = useSprayLedRouteSender({
+    boardName,
+    layoutId,
+    colorOverrides: bluetoothColorOverrides,
+    lightAboveHolds: spraywallLightAdjacentHolds === true,
+    onInvalidated: invalidateSprayLedFrames,
+    onFailure: reportSprayLedFailure,
+  });
+
   /**
    * The single commit seam for "put this climb on the wall". Two backends, one
    * pipeline: everything downstream of a `true` — the latest-wins coalescing
@@ -1711,17 +1742,20 @@ export function BluetoothProvider({
       // physical write does, then report the climb as up.
       const virtualHold = virtualWallHoldRef.current;
       if (virtualHold) {
-        return settleVirtualWallWrite(VIRTUAL_WALL_SETTLE_MS, signal, virtualHold.controller.signal).then(
-          (settled) =>
-            settled &&
-            virtualWallHoldRef.current === virtualHold &&
-            boardUuidRef.current === virtualHold.boardUuid &&
-            !bleConnectedRef.current,
-        );
+        const stillHeld = () =>
+          virtualWallHoldRef.current === virtualHold &&
+          boardUuidRef.current === virtualHold.boardUuid &&
+          !bleConnectedRef.current;
+        return sendSprayLedFrames(frames, mirrored, signal).then(async (written) => {
+          if (!stillHeld()) return false;
+          if (written !== null) return written;
+          const settled = await settleVirtualWallWrite(VIRTUAL_WALL_SETTLE_MS, signal, virtualHold.controller.signal);
+          return settled && stillHeld();
+        });
       }
       return Promise.resolve(false);
     },
-    [isConnected, sendFramesToBoard],
+    [isConnected, sendFramesToBoard, sendSprayLedFrames],
   );
 
   /**
@@ -1785,6 +1819,9 @@ export function BluetoothProvider({
       wallOperationEpochRef.current += 1;
       virtualWallHoldRef.current = null;
       virtualHold.controller.abort();
+      // Letting go leaves the lights alone, as a Bluetooth hang-up does. After a
+      // takeover they are already the next climber's.
+      releaseSprayLedFrames();
       virtualWallHeldRef.current = false;
       setVirtualWallHeld(false);
       pendingReportSignatureRef.current = null;
@@ -1822,7 +1859,7 @@ export function BluetoothProvider({
         boardId: boardId ?? undefined,
       });
     },
-    [clearPendingWallReportAndUndoToastArm, noLightKit, wallDevice, showToast, tSession],
+    [clearPendingWallReportAndUndoToastArm, noLightKit, wallDevice, showToast, releaseSprayLedFrames, tSession],
   );
 
   const releaseVirtualWallForUser = useCallback(() => releaseVirtualWall('user'), [releaseVirtualWall]);
@@ -1987,6 +2024,9 @@ export function BluetoothProvider({
   // Monotonic id for the open picker session. A `check` that resolves after its
   // own session was flushed must not write into the next session's answer.
   const pickerSessionIdRef = useRef(0);
+  const pickerEvidenceDevicesRef = useRef<PickerState['devices'] | undefined>(undefined);
+  const pickerEvidenceContextRef = useRef<PickerState['getEvidenceContext']>(undefined);
+  const pickerEvidenceSessionRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     // Only a picker that showed its list counts (#5658). One still searching for
     // the saved board lists nothing, so a session that found it (or was
@@ -2002,6 +2042,12 @@ export function BluetoothProvider({
         });
         pickerSessionWatchRef.current = openPickerSessionWatch(pickerState);
       }
+      // The UI session identifies this partial cache, not the adapter's radio scan.
+      // The cache enriches these device objects between React updates. Build
+      // the partial evidence batch only when the existing summary is emitted.
+      pickerEvidenceDevicesRef.current = pickerState.devices;
+      pickerEvidenceContextRef.current = pickerState.getEvidenceContext;
+      pickerEvidenceSessionRef.current = pickerState.sessionId;
       pickerResolutionStatsRef.current = summarizePickerResolution(
         pickerState.devices,
         resolvedPickerBoards,
@@ -2014,6 +2060,12 @@ export function BluetoothProvider({
       return;
     }
     const finalStats = pickerResolutionStatsRef.current;
+    const finalEvidenceDevices = pickerEvidenceDevicesRef.current;
+    const finalEvidenceContext = pickerEvidenceContextRef.current?.();
+    const finalPickerSessionId = pickerEvidenceSessionRef.current;
+    pickerEvidenceDevicesRef.current = undefined;
+    pickerEvidenceContextRef.current = undefined;
+    pickerEvidenceSessionRef.current = undefined;
     if (!finalStats) {
       // No list showed this session: nothing the sheet saw belongs to the next.
       pickerSeenRef.current = emptyPickerSeen();
@@ -2029,7 +2081,19 @@ export function BluetoothProvider({
     const seen = pickerSeenRef.current;
     pickerSessionWatchRef.current = null;
     pickerSeenRef.current = emptyPickerSeen();
-    track(SHARED_EVENTS.BlePickerDevicesResolved, {
+    const finalEvidenceBatch = finalEvidenceDevices
+      ? evidenceBatchFromDevices(finalEvidenceDevices, 'connection_picker_cache', '', finalEvidenceContext)
+      : undefined;
+    const finalEvidenceProperties = bleEvidenceProperties(
+      finalEvidenceBatch
+        ? { scan: finalEvidenceBatch, selectedDeviceId: finalEvidenceContext?.selectedDeviceId }
+        : undefined,
+    );
+    // A picker cache has no authoritative radio scan token.
+    delete finalEvidenceProperties.bleScanId;
+    capture(SHARED_EVENTS.BlePickerDevicesResolved, {
+      ...finalEvidenceProperties,
+      blePickerSessionId: finalPickerSessionId,
       ...finalStats,
       boardName,
       androidLocationPermissionGranted,
@@ -2110,7 +2174,9 @@ export function BluetoothProvider({
       // never reached a scan, so without this it would leave no outcome at all.
       const expiredTarget = pendingConnectWaiterRef.current?.board;
       if (expiredTarget) {
-        track(SHARED_EVENTS.BluetoothConnectionFailed, {
+        capture(SHARED_EVENTS.BluetoothConnectionFailed, {
+          ...bleEvidenceProperties(),
+          bleEvidenceStatus: 'no_scan',
           boardName: expiredTarget.boardType,
           layoutId: expiredTarget.layoutId,
           sizeId: expiredTarget.sizeId,
@@ -2470,10 +2536,11 @@ export function BluetoothProvider({
       return false;
     }
 
+    const undoAngle = undoTarget.source === 'aurora' ? selectedAngleRef.current : undoTarget.angle;
+    if (undoTarget.source === 'aurora' && undoAngle == null) return false;
     lastAcceptedReportSignatureRef.current = null;
-    // Undo restores what was lit, so the orientation the feed recorded wins
-    // (#5238). An unambiguous queue occurrence only fills in for an older
-    // build that reported no orientation.
+    // Aurora and older native records have no orientation. Only a unique
+    // occurrence of the target climb can supply a local mirror choice.
     const undoMirrored = undoTarget.mirrored ?? queueMirrorFor(undoTarget.climbUuid) ?? false;
     const writeSucceeded = await commitWallFrames(frames, undoMirrored, undefined, {
       sendSource: 'undo',
@@ -2489,7 +2556,15 @@ export function BluetoothProvider({
 
     const accepted = await sendFencedClimbReport(isCurrentOperation, () =>
       reportClimbForBoardRef
-        .current(boardId, presenceClimbToQueueInput(undoTarget, undoMirrored), undoTarget.angle ?? null)
+        .current(
+          boardId,
+          presenceClimbToQueueInput(
+            undoTarget,
+            undoMirrored,
+            undoTarget.source === 'aurora' ? (undoAngle ?? undefined) : undefined,
+          ),
+          undoAngle ?? null,
+        )
         .catch((error: unknown) => {
           console.warn('[board-presence] undo report failed', error);
           return false;
@@ -2499,7 +2574,10 @@ export function BluetoothProvider({
       return false;
     }
 
-    lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(undoTarget, undoMirrored);
+    lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(
+      { ...undoTarget, angle: undoAngle },
+      undoMirrored,
+    );
     undoWallChangeTargetRef.current = null;
     return true;
   }, [commitWallFrames, queueMirrorFor, sendFencedClimbReport]);
@@ -2526,9 +2604,11 @@ export function BluetoothProvider({
         return false;
       }
 
+      const relightAngle = climb.source === 'aurora' ? selectedAngleRef.current : climb.angle;
+      if (climb.source === 'aurora' && relightAngle == null) return false;
       lastAcceptedReportSignatureRef.current = null;
       // Restore the recorded orientation, including an explicit unmirror.
-      // Older records can borrow an unambiguous queue occurrence's orientation.
+      // When it is unknown, consult only this climb's unique queue occurrence.
       const relightMirrored = climb.mirrored ?? queueMirrorFor(climb.climbUuid) ?? false;
       const writeSucceeded = await commitWallFrames(frames, relightMirrored, undefined, {
         sendSource: 'wall-relight',
@@ -2544,7 +2624,15 @@ export function BluetoothProvider({
 
       const accepted = await sendFencedClimbReport(isCurrentOperation, () =>
         reportClimbForBoardRef
-          .current(boardId, presenceClimbToQueueInput(climb, relightMirrored), climb.angle ?? null)
+          .current(
+            boardId,
+            presenceClimbToQueueInput(
+              climb,
+              relightMirrored,
+              climb.source === 'aurora' ? (relightAngle ?? undefined) : undefined,
+            ),
+            relightAngle ?? null,
+          )
           .catch((error: unknown) => {
             console.warn('[board-presence] kiosk relight report failed', error);
             return false;
@@ -2554,15 +2642,18 @@ export function BluetoothProvider({
         return false;
       }
 
-      lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(climb, relightMirrored);
+      lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(
+        { ...climb, angle: relightAngle },
+        relightMirrored,
+      );
       return true;
     },
     [commitWallFrames, queueMirrorFor, sendFencedClimbReport],
   );
 
   const clearBoard = useCallback(
-    () => sendFramesToBoard('', false, undefined, { sendSource: 'clear' }),
-    [sendFramesToBoard],
+    () => commitWallFrames('', false, undefined, { sendSource: 'clear' }),
+    [commitWallFrames],
   );
 
   // Blank the wall, keep the link, and tell the feed (#7015, #7047). The link
@@ -2656,8 +2747,10 @@ export function BluetoothProvider({
       // stays untagged (no sendSource): the user didn't press Clear Lights, so it
       // must not count towards Board Lights Cleared.
       const clearWall = () => {
-        blankWallAndReportClear(() => sendFramesToBoard('')).catch((error: unknown) =>
-          console.warn('[bluetooth] clearing the wall after a spill skip failed', error),
+        // Only a spray wall's LED hold has lights to blank without a radio.
+        const blankOnHold = !isConnected && boardName === 'spray';
+        blankWallAndReportClear(() => (blankOnHold ? commitWallFrames('') : sendFramesToBoard(''))).catch(
+          (error: unknown) => console.warn('[bluetooth] clearing the wall after a spill skip failed', error),
         );
       };
       // A climb on a board at this gym is not a spill. The climber moved onto
@@ -2706,7 +2799,16 @@ export function BluetoothProvider({
         clearWall();
       }
     },
-    [blankWallAndReportClear, setCurrentClimb, showToast, sendFramesToBoard, t],
+    [
+      blankWallAndReportClear,
+      setCurrentClimb,
+      showToast,
+      isConnected,
+      boardName,
+      sendFramesToBoard,
+      commitWallFrames,
+      t,
+    ],
   );
 
   // The auto-sender reached the current climb but it has no frames yet — a
@@ -2743,7 +2845,7 @@ export function BluetoothProvider({
     });
   }, []);
 
-  // #4979 stale-climb hold (docs/current-climb-outside-queue.md, section 6). The
+  // #4979 stale-climb hold (docs/product/current-climb-outside-queue.md, section 6). The
   // auto-sender decides; this keeps what it decided, for the player's Put on the
   // wall and "Last on the wall" line, and for the hold's telemetry. A ref beside
   // the state so the callbacks stay stable and read the hold synchronously.
@@ -2801,7 +2903,6 @@ export function BluetoothProvider({
 
   // Bumped by `reassertWall()` to force the auto-sender to re-push the current
   // climb once, bypassing the byte-identical dedup.
-  const [reassertNonce, setReassertNonce] = useState(0);
   // A reassert is the climber asking for the climb on the wall, so it is also
   // what releases a #4979 hold: released here, before the nonce reaches the
   // auto-sender, whose pending reassert then lets the write through.
@@ -2898,7 +2999,7 @@ export function BluetoothProvider({
       connectAfterBoardSwitch,
       hasRememberedDeviceForBoard,
       disconnect: wrappedDisconnect,
-      sendFramesToBoard,
+      sendFramesToBoard: commitWallFrames,
       clearBoard,
       turnOffAllLights,
       reassertWall,
@@ -2931,7 +3032,7 @@ export function BluetoothProvider({
       connectAfterBoardSwitch,
       hasRememberedDeviceForBoard,
       wrappedDisconnect,
-      sendFramesToBoard,
+      commitWallFrames,
       clearBoard,
       turnOffAllLights,
       reassertWall,

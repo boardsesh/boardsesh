@@ -109,6 +109,19 @@ vi.mock('../../../../src/lib/graphql/hooks', () => ({
   },
 }));
 
+// What the screen hands the cover hook each render: which rows, and whether
+// they are the list's own order (only those may re-pick the cover).
+const coverCalls = vi.hoisted(() => ({
+  calls: [] as Array<{ rows: string[]; inOwnOrder: boolean }>,
+  none: { candidates: [], pending: false },
+}));
+vi.mock('../../../../src/lib/playlists/playlist-detail-cover', () => ({
+  usePlaylistDetailCover: (options: { rows: readonly { uuid: string }[]; inOwnOrder: boolean }) => {
+    coverCalls.calls.push({ rows: options.rows.map((row) => row.uuid), inOwnOrder: options.inOwnOrder });
+    return coverCalls.none;
+  },
+}));
+
 const commentSheetProps = vi.hoisted(() => ({
   current: null as { entityType?: string; entityId: string | null; canComment?: boolean } | null,
 }));
@@ -212,10 +225,18 @@ vi.mock('@boardsesh/playlists-react', async (importOriginal) => ({
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 const routerNavigate = vi.hoisted(() => vi.fn());
+const routerPush = vi.hoisted(() => vi.fn());
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ playlist_uuid: 'p-1' }),
   useNavigation: () => ({ goBack: vi.fn() }),
-  useRouter: () => ({ navigate: routerNavigate, push: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ navigate: routerNavigate, push: routerPush, back: vi.fn() }),
+}));
+// Save (#8387): the write itself is send-playlist-save's job (outbox or
+// server); the screen only owns the optimistic state around it.
+const saveMock = vi.hoisted(() => ({ send: vi.fn() }));
+vi.mock('../../../../src/lib/playlists/send-playlist-save', () => ({ sendPlaylistSave: saveMock.send }));
+vi.mock('../../../../src/hooks/use-current-user-id', () => ({
+  useStoredUserId: () => ({ userId: 'viewer-1', isLoading: false }),
 }));
 
 vi.mock('react-native', () => ({
@@ -361,13 +382,11 @@ vi.mock('../../../../src/components/ClimbListRowSkeleton', () => ({
 vi.mock('../../../../src/components/GlassIconButton', () => ({
   GlassIconButton: () => createElement('div', { 'data-glass-button': 'true' }),
 }));
-vi.mock('../../../../src/components/FollowIconButton', () => ({
-  FollowIconButton: () => createElement('div', { 'data-follow-icon': 'true' }),
-}));
 vi.mock('../../../../src/components/ShareIconButton', () => ({
   ShareIconButton: ({ url }: { url: string }) => createElement('div', { 'data-share-url': url }),
 }));
-vi.mock('../../../../src/lib/analytics', () => ({ track: vi.fn() }));
+const trackMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../../src/lib/analytics', () => ({ track: trackMock }));
 vi.mock('../../../../src/hooks/use-native-glass', () => ({ useNativeGlass: () => false }));
 // PlaylistDetailView surfaces the hero title so we can prove the error branch
 // renders *instead of* a fallback-titled hero, and `editMode` so the overflow
@@ -393,8 +412,14 @@ vi.mock('../../../../src/components/playlist', () => ({
     filterBar,
     filterAction,
     scrollResetKey,
+    creatorSlot,
+    noticeSlot,
+    footerSlot,
   }: {
-    hero: { name: string; climbCount: number };
+    hero: { name: string; climbCount: number; savedLabel?: string };
+    creatorSlot?: ReactNode;
+    noticeSlot?: ReactNode;
+    footerSlot?: ReactNode;
     headerSlot?: ReactNode;
     actions?: (collapsed: boolean) => ReactNode;
     editMode?: boolean;
@@ -438,7 +463,11 @@ vi.mock('../../../../src/components/playlist', () => ({
         'data-detail-view': 'true',
         'data-hero-name': hero.name,
         'data-edit-mode': String(!!editMode),
+        'data-saved-label': hero.savedLabel ?? '',
       },
+      creatorSlot,
+      noticeSlot,
+      footerSlot,
       // Both forms: the expanded header controls, and the collapsed form the
       // header switches to once the hero scrolls away.
       createElement('div', { 'data-actions-expanded': 'true' }, actions?.(false)),
@@ -521,6 +550,35 @@ vi.mock('../../../../src/components/playlist', () => ({
   PlaylistOwnerToolbar: ({ onEdit }: { onEdit?: () => void }) =>
     createElement('button', { 'data-owner-edit': 'true', onClick: onEdit }, 'edit-climbs'),
   PlaylistStateHeader: () => createElement('div', { 'data-state-header': 'true' }),
+  PlaylistSaveButton: ({ isSaved, onToggle }: { isSaved: boolean; onToggle: () => void }) =>
+    createElement('button', { 'data-save-button': String(isSaved), onClick: onToggle }),
+  PlaylistCreatorRow: ({ creator }: { creator: { displayName: string } }) =>
+    createElement('div', { 'data-creator-row': creator.displayName }),
+  PlaylistMoreByShelf: ({ creatorId, playlistUuid }: { creatorId: string; playlistUuid: string }) =>
+    createElement('div', { 'data-more-by': creatorId, 'data-more-by-exclude': playlistUuid }),
+  // Its own behaviour (the message, Make public and share) is covered by
+  // playlist-share-button.test; here only where it shows and for whom.
+  PlaylistShareButton: ({ playlist, isOwner }: { playlist: { uuid: string; isPublic: boolean }; isOwner: boolean }) =>
+    createElement('div', {
+      'data-share-url': `https://www.boardsesh.com/playlists/${playlist.uuid}`,
+      'data-share-needs-publishing': String(!playlist.isPublic),
+      'data-share-owner': String(isOwner),
+    }),
+  // Covered by playlist-publish-nudge-card.test; here only what the screen hands it.
+  PlaylistPublishNudgeCard: ({
+    playlist,
+    userId,
+    hidden,
+  }: {
+    playlist: { uuid: string } | null | undefined;
+    userId: string | null | undefined;
+    hidden?: boolean;
+  }) =>
+    createElement('div', {
+      'data-publish-nudge': playlist?.uuid ?? '',
+      'data-publish-nudge-user': userId ?? '',
+      'data-publish-nudge-hidden': String(!!hidden),
+    }),
 }));
 
 import PlaylistDetail from '../[playlist_uuid]';
@@ -569,6 +627,9 @@ beforeEach(() => {
   commentSheetProps.current = null;
   detailViewProps.current = null;
   routerNavigate.mockClear();
+  routerPush.mockClear();
+  saveMock.send.mockReset();
+  trackMock.mockClear();
   snapToIndex.mockClear();
   authMock.isAuthenticated = true;
 });
@@ -919,7 +980,7 @@ describe('PlaylistDetail owner overflow menu', () => {
     expect(container.querySelector('[data-actions-collapsed="true"]')?.childElementCount).toBe(0);
   });
 
-  it('leaves a signed-out viewer of a public playlist only Share', async () => {
+  it('gives a signed-out viewer of a public playlist Share and a Save that asks them to sign in', async () => {
     authMock.isAuthenticated = false;
     requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'viewer', isPublic: true }) });
 
@@ -927,11 +988,14 @@ describe('PlaylistDetail owner overflow menu', () => {
 
     await waitFor(() => expect(container.querySelector('[data-detail-view="true"]')).not.toBeNull());
     const expanded = container.querySelector('[data-actions-expanded="true"]');
-    expect(expanded?.childElementCount).toBe(1);
+    expect(expanded?.childElementCount).toBe(2);
     expect(expanded?.querySelector('[data-share-url]')).not.toBeNull();
+    fireEvent.click(expanded?.querySelector('[data-save-button]') as HTMLButtonElement);
+    expect(routerPush).toHaveBeenCalledWith('/auth/login');
+    expect(saveMock.send).not.toHaveBeenCalled();
   });
 
-  it('gives a signed-in viewer Share and the Follow icon on a public playlist', async () => {
+  it('gives a signed-in viewer Share and Save (no Follow, no pin) on a public playlist', async () => {
     requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'viewer', isPublic: true }) });
 
     const { container } = renderDetail();
@@ -940,7 +1004,8 @@ describe('PlaylistDetail owner overflow menu', () => {
     for (const form of ['expanded', 'collapsed']) {
       const actions = container.querySelector(`[data-actions-${form}="true"]`);
       expect(actions?.querySelector('[data-share-url]')).not.toBeNull();
-      expect(actions?.querySelector('[data-follow-icon="true"]')).not.toBeNull();
+      expect(actions?.querySelector('[data-save-button="false"]')).not.toBeNull();
+      expect(actions?.querySelector('[data-glass-button="true"]')).toBeNull();
     }
   });
 
@@ -952,10 +1017,46 @@ describe('PlaylistDetail owner overflow menu', () => {
     expect(container.querySelector('[data-actions-collapsed="true"] [data-share-url]')).not.toBeNull();
   });
 
-  it('offers no Share on a private playlist', async () => {
+  it('gives the owner Share on a private playlist, which asks to make it public first (#8387)', async () => {
     const { container } = await renderOwnerDetail({ isPublic: false });
 
+    for (const form of ['expanded', 'collapsed']) {
+      const share = container.querySelector(`[data-actions-${form}="true"] [data-share-url]`);
+      expect(share?.getAttribute('data-share-needs-publishing')).toBe('true');
+      expect(share?.getAttribute('data-share-owner')).toBe('true');
+    }
+  });
+
+  it("offers no Share on someone else's private playlist", async () => {
+    requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'viewer', isPublic: false }) });
+
+    const { container } = renderDetail();
+
+    await waitFor(() => expect(container.querySelector('[data-detail-view="true"]')).not.toBeNull());
     expect(container.querySelector('[data-share-url]')).toBeNull();
+  });
+
+  it("puts the one-time Share it? card on the owner's playlist only, and steps it aside in edit mode", async () => {
+    const { container } = await renderOwnerDetail({ isPublic: false });
+
+    const nudge = container.querySelector('[data-publish-nudge]');
+    expect(nudge?.getAttribute('data-publish-nudge')).toBe('p-1');
+    expect(nudge?.getAttribute('data-publish-nudge-user')).toBe('viewer-1');
+    expect(nudge?.getAttribute('data-publish-nudge-hidden')).toBe('false');
+
+    fireEvent.click(container.querySelector('[data-owner-edit="true"]') as HTMLButtonElement);
+    await waitFor(() =>
+      expect(container.querySelector('[data-publish-nudge]')?.getAttribute('data-publish-nudge-hidden')).toBe('true'),
+    );
+  });
+
+  it("never puts the Share it? card on someone else's playlist", async () => {
+    requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'viewer', isPublic: false }) });
+
+    const { container } = renderDetail();
+
+    await waitFor(() => expect(container.querySelector('[data-detail-view="true"]')).not.toBeNull());
+    expect(container.querySelector('[data-publish-nudge]')).toBeNull();
   });
 
   it('drops Share while the climbs edit mode is open', async () => {
@@ -1161,6 +1262,22 @@ describe('PlaylistDetail sort and filters', () => {
     expect(playlistMocks.activationOptions?.allClimbs.map((climb) => climb.uuid)).toEqual(['plain-2', 'plain-1']);
     expect(await lastFetchInput()).toMatchObject({ view: { sortBy: 'difficulty', sortOrder: 'asc' } });
     expect(detailViewProps.current?.scrollResetKey).toBe(DIFFICULTY_VIEW_KEY);
+  });
+
+  it('never lets a sort re-pick the cover, even in the pass its rows first land', async () => {
+    answerBySort(true);
+    await renderPlaylist();
+    coverCalls.calls = [];
+
+    // The plain rows stand in while the sort loads: still the list's own order.
+    act(() => filterSession.setSelection?.(selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } })));
+    expect(coverCalls.calls.at(-1)).toEqual({ rows: ['plain-1', 'plain-2'], inOwnOrder: true });
+
+    answerBySort(false);
+    act(() => filterSession.setSelection?.(selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } })));
+    const sortedPasses = coverCalls.calls.filter(({ rows }) => rows.join() === 'plain-2,plain-1');
+    expect(sortedPasses.length).toBeGreaterThan(0);
+    expect(sortedPasses.every(({ inOwnOrder }) => !inOwnOrder)).toBe(true);
   });
 
   it('opens the editor on the playlist order once it is on screen, then gives the sort back', async () => {
@@ -1424,5 +1541,90 @@ describe('PlaylistDetail sort and filters', () => {
 
     expect(detailViewProps.current?.filterBar).toBeNull();
     expect(detailViewProps.current?.filterAction).toBeNull();
+  });
+});
+
+describe('PlaylistDetail Save + credit (#8387)', () => {
+  const creator = { userId: 'sam', displayName: 'Sam', avatarUrl: null };
+
+  async function renderOthers(overrides: Record<string, unknown> = {}) {
+    requestMock.mockResolvedValue({
+      playlist: makePlaylist({
+        userRole: 'viewer',
+        isPublic: true,
+        creator,
+        saveCount: 12,
+        isSavedByMe: false,
+        ...overrides,
+      }),
+    });
+    const rendered = renderDetail();
+    await waitFor(() => expect(rendered.container.querySelector('[data-save-button]')).not.toBeNull());
+    return rendered;
+  }
+
+  const savedLabel = (container: HTMLElement) =>
+    container.querySelector('[data-detail-view="true"]')?.getAttribute('data-saved-label');
+
+  it('says who made it, how many saved it, and shows more by them without this playlist', async () => {
+    const { container } = await renderOthers();
+    expect(container.querySelector('[data-creator-row="Sam"]')).not.toBeNull();
+    expect(savedLabel(container)).toBe('save.savedCount');
+    expect(container.querySelector('[data-more-by="sam"]')?.getAttribute('data-more-by-exclude')).toBe('p-1');
+  });
+
+  it('hides "Saved by" at zero and on a private playlist', async () => {
+    const zero = await renderOthers({ saveCount: 0 });
+    expect(savedLabel(zero.container)).toBe('');
+    zero.unmount();
+    const privateOne = await renderOthers({ isPublic: false, saveCount: 4 });
+    expect(savedLabel(privateOne.container)).toBe('');
+  });
+
+  it('gives the owner no creator row, no More by shelf and no Save', async () => {
+    requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'owner', isPublic: true, creator }) });
+    const { container } = renderDetail();
+    await waitFor(() => expect(container.querySelector('[data-actions-menu="true"]')).not.toBeNull());
+    expect(container.querySelector('[data-creator-row]')).toBeNull();
+    expect(container.querySelector('[data-more-by]')).toBeNull();
+    expect(container.querySelector('[data-save-button]')).toBeNull();
+  });
+
+  it('saves optimistically, counts the climber in, and tracks Playlist Saved', async () => {
+    let settle: (delivery: string) => void = () => {};
+    saveMock.send.mockReturnValue(
+      new Promise<string>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    const { container, queryClient } = await renderOthers();
+
+    fireEvent.click(container.querySelector('[data-actions-expanded="true"] [data-save-button]') as HTMLButtonElement);
+
+    // Flipped before the write settles.
+    await waitFor(() => expect(container.querySelector('[data-save-button="true"]')).not.toBeNull());
+    expect(saveMock.send).toHaveBeenCalledWith(queryClient, 'viewer-1', 'p-1', true);
+    expect(queryClient.getQueryData(['playlist', 'p-1'])).toMatchObject({
+      isSavedByMe: true,
+      isPinnedByMe: true,
+      saveCount: 13,
+    });
+    await act(async () => settle('sent'));
+    expect(trackMock).toHaveBeenCalledWith('Playlist Saved', { saved: true, boardType: 'tension' });
+    expect(toast.showToast).not.toHaveBeenCalled();
+  });
+
+  it('rolls an unsave back and says so when the write is not taken', async () => {
+    saveMock.send.mockRejectedValue(new Error('offline db busy'));
+    const { container, queryClient } = await renderOthers({ isSavedByMe: true, isPinnedByMe: true, saveCount: 3 });
+    expect(container.querySelector('[data-save-button="true"]')).not.toBeNull();
+
+    fireEvent.click(container.querySelector('[data-actions-expanded="true"] [data-save-button]') as HTMLButtonElement);
+
+    await waitFor(() => expect(toast.showToast).toHaveBeenCalledWith('save.unsaveFailed', 'error'));
+    expect(saveMock.send).toHaveBeenCalledWith(queryClient, 'viewer-1', 'p-1', false);
+    expect(container.querySelector('[data-save-button="true"]')).not.toBeNull();
+    expect(queryClient.getQueryData(['playlist', 'p-1'])).toMatchObject({ isSavedByMe: true, saveCount: 3 });
+    expect(trackMock).not.toHaveBeenCalledWith('Playlist Saved', expect.anything());
   });
 });

@@ -25,6 +25,21 @@ const NullableBoardSerialInputSchema = z.preprocess((value) => {
   return trimmed === '' ? null : trimmed;
 }, BoardSerialSchema.optional().nullable());
 
+/** Cap on `CreateBoardInput.acknowledgedWallUuids`; also the most candidates `existingWallCandidates` returns. */
+export const MAX_ACKNOWLEDGED_WALL_UUIDS = 40;
+
+const DEFAULT_BOARD_ANGLE_MAX = 70;
+const QUANTUM_BOARD_ANGLE_MAX = 90;
+
+export function boardAngleInputSchemaFor(boardType: string) {
+  return z
+    .number()
+    .int()
+    .min(-5)
+    .max(boardType === 'quantum' ? QUANTUM_BOARD_ANGLE_MAX : DEFAULT_BOARD_ANGLE_MAX)
+    .refine((angle) => isBoardAngleSupported(boardType, angle), BOARD_ANGLE_VALIDATION_MESSAGE);
+}
+
 /**
  * Create board input validation schema
  */
@@ -50,7 +65,7 @@ export const CreateBoardInputSchema = z
     hideLocation: z.boolean().optional(),
     isOwned: z.boolean().optional(),
     gymUuid: UUIDSchema.optional(),
-    angle: z.number().int().min(-5).max(70).optional(),
+    angle: z.number().int().min(-5).max(QUANTUM_BOARD_ANGLE_MAX).optional(),
     isAngleAdjustable: z.boolean().optional(),
     hasLeds: z.boolean().optional(),
     litByWallDevice: z.boolean().optional(),
@@ -67,11 +82,48 @@ export const CreateBoardInputSchema = z
     // has confirmed this really is a separate physical wall that happens to reuse
     // a serial, they pass true to skip the BOARD_SERIAL_EXISTS guard.
     allowDuplicateSerial: z.boolean().optional(),
+    // The existing-wall recheck (#8151). Absent (or null) means no check, so a
+    // client that never sends it gets exactly the old behaviour.
+    existingWallCheck: z.enum(['REJECT_IF_FOUND', 'CONFIRMED_SEPARATE']).nullish(),
+    acknowledgedWallUuids: z
+      .array(UUIDSchema)
+      .max(MAX_ACKNOWLEDGED_WALL_UUIDS, `At most ${MAX_ACKNOWLEDGED_WALL_UUIDS} acknowledged walls`)
+      .nullish(),
   })
   .refine((input) => isBoardAngleSupported(input.boardType, input.angle), {
     message: BOARD_ANGLE_VALIDATION_MESSAGE,
     path: ['angle'],
-  });
+  })
+  .refine(
+    (input) => input.angle === undefined || boardAngleInputSchemaFor(input.boardType).safeParse(input.angle).success,
+    {
+      message: 'Angle is outside the supported range for this board',
+      path: ['angle'],
+    },
+  );
+
+/**
+ * existingWallCandidates input. The draft setup is all-or-nothing: without all
+ * three of layoutId, sizeId and setIds there is nothing to classify against.
+ */
+export const ExistingWallCandidatesInputSchema = z
+  .object({
+    boardType: BoardNameSchema.refine((boardType) => boardType !== 'spray', {
+      message: 'Spray walls have their own setup',
+    }),
+    gymUuid: UUIDSchema,
+    layoutId: z.number().int().positive('Layout ID must be positive').nullish(),
+    sizeId: z.number().int().positive('Size ID must be positive').nullish(),
+    setIds: NumericCsvSchema.nullish(),
+    limit: z.number().int().min(1).max(MAX_ACKNOWLEDGED_WALL_UUIDS).nullish(),
+  })
+  .refine(
+    (input) => {
+      const draftFields = [input.layoutId, input.sizeId, input.setIds].filter((field) => field != null);
+      return draftFields.length === 0 || draftFields.length === 3;
+    },
+    { message: 'Send layoutId, sizeId and setIds together, or none of them', path: ['layoutId'] },
+  );
 
 /**
  * Update board input validation schema
@@ -90,7 +142,7 @@ export const UpdateBoardInputSchema = z.object({
   isOwned: z.boolean().optional(),
   // The board type comes from the stored board, so the resolver performs the
   // board-aware check after lookup.
-  angle: z.number().int().min(-5).max(70).optional(),
+  angle: z.number().int().min(-5).max(QUANTUM_BOARD_ANGLE_MAX).optional(),
   isAngleAdjustable: z.boolean().optional(),
   hasLeds: z.boolean().optional(),
   litByWallDevice: z.boolean().optional(),
@@ -126,6 +178,15 @@ export const MyBoardsInputSchema = z.object({
 });
 
 /**
+ * friendsBoards input validation schema
+ */
+export const FriendsBoardsInputSchema = z.object({
+  query: z.string().trim().max(100).nullish(),
+  limit: z.number().int().min(1).max(50).nullish(),
+  offset: z.number().int().min(0).max(10_000).nullish(),
+});
+
+/**
  * Follow board input validation schema
  */
 export const FollowBoardInputSchema = z.object({
@@ -155,11 +216,20 @@ export const SearchBoardsInputSchema = z.object({
   boardTypes: z.array(BoardNameSchema).max(10).optional(),
   layoutIds: z.array(z.number().int().nonnegative()).max(50).optional(),
   sizeIds: z.array(z.number().int().nonnegative()).max(50).optional(),
+  angles: z.array(z.number().int().min(-90).max(90)).max(50).optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
   radiusKm: z.number().min(0.1).max(500).optional().default(50),
   limit: z.number().int().min(1).max(50).optional().default(20),
   offset: z.number().int().min(0).optional().default(0),
+});
+
+/** The public directory always searches spray walls; catalogue selectors are ignored. */
+export const PublicSprayWallsInputSchema = SearchBoardsInputSchema.omit({
+  boardType: true,
+  boardTypes: true,
+  layoutIds: true,
+  sizeIds: true,
 });
 
 /**

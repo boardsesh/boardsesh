@@ -9,6 +9,7 @@ const settings = vi.hoisted(() => ({
   values: new Map<string, unknown>(),
 }));
 const analytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
+vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('../../../settings/hooks', () => ({
   subscribeSettings: (listener: (change: SettingsChange) => void) => {
     settings.listeners.add(listener);
@@ -149,18 +150,24 @@ describe('HomeCustomizeSheet', () => {
   it("lists today's Home with the feed last and without arrows", () => {
     renderSheet();
     expect(switchLabels()).toEqual([
-      `${SECTION_KEY}.board`,
+      `${SECTION_KEY}.week`,
       `${SECTION_KEY}.session`,
-      `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.climbingNow`,
+      `${SECTION_KEY}.projects`,
+      `${SECTION_KEY}.newBenchmarks`,
+      `${SECTION_KEY}.playlists`,
+      `${SECTION_KEY}.board`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.feed`,
     ]);
     expect(screen.getAllByRole('switch').map((element) => (element as HTMLInputElement).checked)).toEqual([
-      false,
-      false,
-      false,
       true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
       false,
       true,
     ]);
@@ -170,7 +177,7 @@ describe('HomeCustomizeSheet', () => {
     expect((screen.getByTestId('home-customize-restore-defaults') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('Focused turns on the three cards and hides the feed and Climbing now', () => {
+  it('Focused turns on Session, Back to your projects, At your level and Your board, and hides the feed and Climbing now', () => {
     renderSheet();
     act(() => {
       fireEvent.click(screen.getByTestId('home-customize-focused'));
@@ -187,14 +194,17 @@ describe('HomeCustomizeSheet', () => {
       fireEvent.click(screen.getByTestId('section-layout-move-up-climbingNow'));
     });
     expect(homeSectionsStore.getLayout().order).toEqual([
-      'board',
-      'session',
+      'week',
       'climbingNow',
+      'session',
+      'projects',
+      'newBenchmarks',
       'playlists',
+      'board',
       'beta',
       'feed',
     ]);
-    expect(switchLabels()[2]).toBe(`${SECTION_KEY}.climbingNow`);
+    expect(switchLabels()[1]).toBe(`${SECTION_KEY}.climbingNow`);
     expect(analytics.trackSettingChanged).toHaveBeenCalledWith('homeScreen', 'moveUp', 'climbingNow');
   });
 
@@ -225,11 +235,14 @@ describe('HomeCustomizeSheet', () => {
     });
     expect(moved).toBe(true);
     expect(homeSectionsStore.getLayout().order).toEqual([
+      'week',
       'session',
-      'board',
-      'playlists',
       'climbingNow',
+      'projects',
+      'newBenchmarks',
+      'playlists',
       'beta',
+      'board',
       'feed',
     ]);
   });

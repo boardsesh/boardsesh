@@ -51,9 +51,16 @@ import {
   type SnapshotArtifactHandle,
   type SnapshotBootstrapErrorReport,
   type SnapshotBootstrapErrorReporter,
+  type DownloadRequestCorrelation,
 } from './snapshot-bootstrap';
 import { classifySnapshotBootstrapFailure, type SnapshotBootstrapFailureReason } from './bootstrap-failure-reason';
+import { classifySnapshotTransferFailure } from './snapshot-transfer-failure';
 import { createDownloadFunnelGuard } from './download-funnel-guard';
+import {
+  createScopeDownloadLifecycle,
+  type ScopeDownloadContext,
+  type ScopeDownloadLifecycleReporter,
+} from './download-lifecycle';
 import { noteScopeDownloadTerminal } from './download-terminal-registry';
 import {
   classifyBootstrapFailure,
@@ -108,7 +115,6 @@ import {
 // Re-exported: the export job and the package index have always imported it from here.
 export { multiRowChunkSize } from './pull-write';
 import { getPendingCount } from '../mutation-queue/queue';
-import { isNetworkError } from '../mutation-queue/error-classification';
 import {
   isSigningOut,
   isBackgrounded,
@@ -361,7 +367,9 @@ export function emptyScopeDownloadPhases(): ScopeDownloadPhaseBreakdown {
  * device that was simply closed for a week is not a week-long download).
  */
 export type ScopeDownloadCompleteInfo = {
+  downloadContext?: ScopeDownloadContext;
   scopeKey: string;
+  downloadRequest?: DownloadRequestCorrelation;
   method: 'snapshot' | 'paged';
   /**
    * NOTE for path comparisons: a scope that was HEALED (an artifact imported
@@ -414,11 +422,21 @@ export type ScopeDownloadCompleteReporter = (info: ScopeDownloadCompleteInfo) =>
  * the size of the downloads people give up on is unknowable.
  */
 export type ScopeDownloadStartInfo = {
+  downloadContext?: ScopeDownloadContext;
   scopeKey: string;
+  downloadRequest?: DownloadRequestCorrelation;
   pathIntent: 'snapshot' | 'paged';
   artifactBytes: number | null;
 };
 export type ScopeDownloadStartReporter = (info: ScopeDownloadStartInfo) => void;
+
+/** Read-only observation of the durable completion marker, including cached scopes. */
+export type ScopeDownloadObservedInfo = {
+  scopeKey: string;
+  complete: boolean;
+  downloadRequest?: DownloadRequestCorrelation;
+};
+export type ScopeDownloadObservedReporter = (info: ScopeDownloadObservedInfo) => void;
 
 /**
  * Fired after one bootstrap scope reaches a coherent persisted decision (or is
@@ -590,6 +608,9 @@ export type RowsDeletedSink = (info: {
 }) => void | Promise<void>;
 
 export type SyncOptions = {
+  /** Captured before the FIFO wait; callbacks must never adopt a later request. */
+  getScopeDownloadContext?: (scopeKey: string) => ScopeDownloadContext | undefined;
+  onScopeDownloadLifecycle?: ScopeDownloadLifecycleReporter;
   /** Authenticated viewer captured for this cycle; absent retains legacy snapshot replay. */
   viewerUserId?: string;
   /**
@@ -638,6 +659,10 @@ export type SyncOptions = {
   /** Telemetry for comparing the snapshot vs paged download paths. See ScopeDownloadCompleteInfo. */
   onScopeDownloadComplete?: ScopeDownloadCompleteReporter;
   onScopeDownloadStart?: ScopeDownloadStartReporter;
+  /** Captured synchronously before this request waits behind an earlier pull. */
+  getDownloadRequestContext?: (scopeKey: string) => DownloadRequestCorrelation | undefined;
+  /** Observational only: never adds a read or changes download marker semantics. */
+  onScopeDownloadObserved?: ScopeDownloadObservedReporter;
   /** Telemetry for a forced deletions-coverage resync. See CoverageResetInfo. */
   onCoverageReset?: CoverageResetReporter;
   /**
@@ -1099,6 +1124,7 @@ async function syncTable(
           preserveNewerRows:
             !!refresh ||
             !!pageSupplement ||
+            boardScope?.boardType === 'quantum' ||
             (boardScope?.boardType === 'spray' && (tableName === 'board_climbs' || tableName === 'board_climb_stats')),
           afterUpsert: async (transaction) => {
             if (tableName === 'board_climbs' && boardScope?.boardType === 'spray') {
@@ -1510,8 +1536,9 @@ const MAX_MANIFEST_WAIT_FAILURES = 2;
 const MANIFEST_FAIL_OPEN_RETRY_DELAY_MS = 5 * 60_000;
 const manifestFailureCounts = new WeakMap<OfflineDatabase, { wipeEpoch: number; count: number }>();
 
-function isBackgroundTransferDecodeError(cause: unknown): boolean {
-  return cause instanceof Error && cause.name === 'SnapshotBackgroundTransferInterruptedError';
+function isSnapshotTransferInterruption(cause: unknown): boolean {
+  const failure = classifySnapshotTransferFailure(cause);
+  return failure?.reason === 'network' || failure?.reason === 'background-transfer-decode';
 }
 
 function settleManifestPublicationStateOnce(
@@ -1591,7 +1618,7 @@ async function settleBootstrapFailure(
 }> {
   const { state, cause, stage, builtAt, now, random } = input;
   const failureKind = classifyBootstrapFailure({ cause, stage });
-  const expected = isNetworkError(cause) || isBackgroundTransferDecodeError(cause);
+  const expected = classifySnapshotTransferFailure(cause)?.expected ?? false;
   if (stage === 'manifest') {
     // The manifest is one global object shared by every scope in this cycle.
     // Charging a per-scope budget for a bad response can terminal every board
@@ -2063,6 +2090,7 @@ async function runBootstrapPhase(params: {
       .then(() =>
         source.downloadGradesArtifact!(artifact, {
           signal: record.controller.signal,
+          downloadRequest: options?.getDownloadRequestContext?.(scope.scopeKey),
           onProgress: ({ bytesWritten, totalBytes }) => {
             if (record.aborted) return;
             if (!isBackgrounded()) record.suspensionWindowOpen = false;
@@ -2092,11 +2120,7 @@ async function runBootstrapPhase(params: {
         (cause: unknown) => {
           // A foreground byte closes the suspension window. Even with the
           // window open, HTTP, disk and programming errors spend real retries.
-          if (
-            !record.abortedReason &&
-            record.suspensionWindowOpen &&
-            (isNetworkError(cause) || isBackgroundTransferDecodeError(cause))
-          )
+          if (!record.abortedReason && record.suspensionWindowOpen && isSnapshotTransferInterruption(cause))
             record.abortedReason = 'aborted-background';
           return { file: null, cause };
         },
@@ -2173,7 +2197,7 @@ async function runBootstrapPhase(params: {
         stage: 'grades-download',
         attempt: counted.attempt,
         cause: result.cause,
-        expected: isNetworkError(result.cause),
+        expected: classifySnapshotTransferFailure(result.cause)?.expected ?? false,
       });
       record.progressScopeKey = null;
       return null;
@@ -2759,6 +2783,7 @@ async function runBootstrapPhase(params: {
             cachedDownload.file =
               (await source.downloadArtifact(entry, {
                 signal: abortController.signal,
+                downloadRequest: options?.getDownloadRequestContext?.(scope.scopeKey),
                 onProgress: ({ bytesWritten, totalBytes }) => {
                   // A byte arrived while nothing is tearing us down: this
                   // transfer demonstrably survived the pocket, so a later
@@ -2801,8 +2826,7 @@ async function runBootstrapPhase(params: {
           // HTTP 500, or programmer error still spends its real budget.
           if (!cachedDownload.file) {
             const suspensionKilledTransfer =
-              suspensionWindowOpen &&
-              (isNetworkError(cachedDownload.cause) || isBackgroundTransferDecodeError(cachedDownload.cause));
+              suspensionWindowOpen && isSnapshotTransferInterruption(cachedDownload.cause);
             cachedDownload.abortedReason =
               selfAbortedReason ?? (suspensionKilledTransfer ? 'aborted-background' : null);
           }
@@ -3502,6 +3526,47 @@ async function enforceDeletionsCoverage(
 // Keep each caller's cycle: joining an older pull could miss its newer publication.
 const pullTails = new WeakMap<OfflineDatabase, Promise<void>>();
 
+/**
+ * Correlation must belong to the enqueued request, not whichever account or enable
+ * is current after a FIFO wait. Clone scalar IDs before the first await. A broken
+ * telemetry probe/reporter is never allowed to change a valid pull's outcome.
+ */
+function captureDownloadRequestOptions(options: SyncOptions): SyncOptions {
+  const enabledBoards = options.enabledBoards?.slice();
+  const contexts = new Map<string, DownloadRequestCorrelation>();
+  for (const scopeKey of new Set(enabledBoards ?? [])) {
+    try {
+      const context = options.getDownloadRequestContext?.(scopeKey);
+      if (context) contexts.set(scopeKey, { requestId: context.requestId, batchId: context.batchId });
+    } catch {
+      // This request remains uncorrelated; do not borrow a later request's IDs.
+    }
+  }
+  const correlate = <Info extends { scopeKey: string }>(reporter: ((info: Info) => void) | undefined) =>
+    reporter
+      ? (info: Info): void => {
+          const downloadRequest = contexts.get(info.scopeKey);
+          try {
+            reporter(downloadRequest ? { ...info, downloadRequest: { ...downloadRequest } } : info);
+          } catch {
+            // Analytics and observations cannot turn a successful pull into a retry.
+          }
+        }
+      : undefined;
+  return {
+    ...options,
+    enabledBoards,
+    getDownloadRequestContext: (scopeKey) => {
+      const context = contexts.get(scopeKey);
+      return context ? { ...context } : undefined;
+    },
+    onScopeDownloadStart: correlate(options.onScopeDownloadStart),
+    onScopeDownloadComplete: correlate(options.onScopeDownloadComplete),
+    onSnapshotBootstrapError: correlate(options.onSnapshotBootstrapError),
+    onScopeDownloadObserved: correlate(options.onScopeDownloadObserved),
+  };
+}
+
 export function pullSync(
   db: OfflineDatabase,
   queryClient: QueryInvalidator,
@@ -3512,9 +3577,54 @@ export function pullSync(
   // adopt a later sign-in or re-download a scope removed during that wait.
   const purgeToken = capturePurgeToken();
   const signingOutAtEnqueue = isSigningOut();
-  const cycleOptions = options ? { ...options, enabledBoards: options.enabledBoards?.slice() } : undefined;
+  const capturedOptions = options ? captureDownloadRequestOptions(options) : undefined;
+  const contexts = new Map<string, ScopeDownloadContext>();
+  for (const scopeKey of options?.enabledBoards ?? []) {
+    try {
+      const context = options?.getScopeDownloadContext?.(scopeKey);
+      if (context) contexts.set(scopeKey, { ...context });
+    } catch {
+      // Correlation is optional; an unavailable ledger cannot stop a pull.
+    }
+  }
+  const lifecycle = createScopeDownloadLifecycle(contexts, options?.onScopeDownloadLifecycle);
+  const cycleOptions = capturedOptions
+    ? {
+        ...capturedOptions,
+        onScopeDownloadStart: (info: ScopeDownloadStartInfo) =>
+          capturedOptions.onScopeDownloadStart?.({ ...info, downloadContext: contexts.get(info.scopeKey) }),
+        onScopeDownloadComplete: (info: ScopeDownloadCompleteInfo) => {
+          capturedOptions.onScopeDownloadComplete?.({ ...info, downloadContext: contexts.get(info.scopeKey) });
+          lifecycle.complete(info.scopeKey, 'download');
+        },
+        onSnapshotBootstrapError: (report: SnapshotBootstrapErrorReport) => {
+          lifecycle.defer(report.scopeKey, report.reason, report.stage);
+          capturedOptions.onSnapshotBootstrapError?.({ ...report, downloadContext: contexts.get(report.scopeKey) });
+        },
+      }
+    : undefined;
   const previous = pullTails.get(db);
-  const start = () => performPullSync(db, queryClient, graphqlFetch, purgeToken, signingOutAtEnqueue, cycleOptions);
+  const start = async () => {
+    let exitReason = 'cycle-interrupted';
+    try {
+      await performPullSync(db, queryClient, graphqlFetch, purgeToken, signingOutAtEnqueue, cycleOptions, lifecycle);
+    } catch (error) {
+      exitReason = classifySnapshotBootstrapFailure(error);
+      throw error;
+    } finally {
+      // This extra connectivity read is observational and cannot replace the
+      // original rejection if a consumer-supplied probe throws.
+      let offline = false;
+      try {
+        offline = cycleOptions?.isOnline?.() === false;
+      } catch {
+        /* Preserve the pull result. */
+      }
+      lifecycle.close(
+        isSigningOut() ? 'signed-out' : isBackgrounded() ? 'background' : offline ? 'offline' : exitReason,
+      );
+    }
+  };
   const result = (previous ?? Promise.resolve()).then(start);
   // Only the queue tail swallows failure; the caller retains the original rejection.
   const tail = result.then(
@@ -3535,6 +3645,7 @@ async function performPullSync(
   purgeToken: PurgeToken,
   signingOutAtEnqueue: boolean,
   options?: SyncOptions,
+  lifecycle?: ReturnType<typeof createScopeDownloadLifecycle>,
 ): Promise<void> {
   let totalDocuments = 0;
   const reportInterruptedCycle = (): undefined => {
@@ -3550,8 +3661,10 @@ async function performPullSync(
   // Mirrors drainMutationQueue's entry guard: don't even start the snapshot
   // bootstrap phase below (which runs before the first cycleAborted() check)
   // when the app is already backgrounded.
-  if (signingOutAtEnqueue || isSigningOut() || hasPurgeLanded(purgeToken) || isBackgrounded())
+  if (signingOutAtEnqueue || isSigningOut() || hasPurgeLanded(purgeToken) || isBackgrounded()) {
+    lifecycle?.deferAll(isBackgrounded() ? 'background' : 'authority-changed');
     return reportInterruptedCycle();
+  }
 
   // Offline: every request this cycle would make is already lost, and the
   // bootstrap phase would spend a Sentry event per enabled-but-undownloaded
@@ -3559,12 +3672,17 @@ async function performPullSync(
   // edge and the next foreground both retrigger a cycle. Same posture as
   // drainMutationQueue's `if (!options.isOnline()) return`.
   const isOnline = options?.isOnline ?? (() => true);
-  if (!isOnline()) return reportInterruptedCycle();
+  if (!isOnline()) {
+    lifecycle?.deferAll('offline');
+    return reportInterruptedCycle();
+  }
 
   // Not this account's database (yet): see `requireOwnedDatabase`. Before the
   // bootstrap phase, which writes catalogue rows and download markers too.
-  if (options?.requireOwnedDatabase && !(await isLocalDataStampedFor(db, options.viewerUserId)))
+  if (options?.requireOwnedDatabase && !(await isLocalDataStampedFor(db, options.viewerUserId))) {
+    lifecycle?.deferAll('owner-unready');
     return reportInterruptedCycle();
+  }
 
   // The enqueue token covers the queue wait AND every phase; never rebase per table.
   // enabledBoards stays the captured snapshot after a namespace purge advances.
@@ -3655,9 +3773,17 @@ async function performPullSync(
     const pendingDownloads = new Set<string>();
     const snapshotDownloads = new Set<string>();
     for (const scope of boardScopes) {
-      if (!(await isScopeDownloadComplete(db, scope.scopeKey))) {
+      const complete = await isScopeDownloadComplete(db, scope.scopeKey);
+      // A purge/account boundary may land while the marker read awaits SQLite.
+      // Guard the observation without changing the loop's existing work decisions.
+      if (complete && !isSigningOut() && !hasPurgeLanded(purgeToken) && !scopePurged(scope)) {
+        options?.onScopeDownloadObserved?.({ scopeKey: scope.scopeKey, complete });
+      }
+      if (!complete) {
         pendingDownloads.add(scope.scopeKey);
         if (await isBootstrapDone(db, scope.scopeKey)) snapshotDownloads.add(scope.scopeKey);
+      } else {
+        lifecycle?.complete(scope.scopeKey, 'cached');
       }
     }
     if (cycleAborted()) return reportInterruptedCycle();
@@ -3731,6 +3857,7 @@ async function performPullSync(
       // Stamping it anyway was a write per board per cycle that the
       // completion marker then deleted again.
       if (!pendingDownloads.has(scopeKey)) return;
+      lifecycle?.start(scopeKey);
       // Read and written under one lock: the stamp is read-modify-write, and a
       // read on the main connection can be older than the last commit.
       const stamp: { startedAt?: number } = {};
@@ -3747,7 +3874,13 @@ async function performPullSync(
       // Refused: the board is being torn down, and the caller's own purge check
       // after this await takes it from here. A value an earlier, rolled-back
       // attempt captured is ignored with it.
-      if (stamped && stamp.startedAt !== undefined) scopeStartedAt.set(scopeKey, stamp.startedAt);
+      if (stamped && stamp.startedAt !== undefined) {
+        scopeStartedAt.set(scopeKey, stamp.startedAt);
+        // A re-enable after interrupted cancellation can retain the legacy
+        // once-ever Started marker. Observe this request when work actually
+        // touches its scope, independently of that older funnel marker.
+        if (scopeWritable(scopeKey)) options?.onScopeDownloadObserved?.({ scopeKey, complete: false });
+      }
     };
 
     // Per-scope phase breakdown for ScopeDownloadCompleteInfo.phases, accumulated

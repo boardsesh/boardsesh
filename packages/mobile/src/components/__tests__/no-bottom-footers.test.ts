@@ -5,7 +5,7 @@ import { join, relative, sep } from 'node:path';
 // Sheet and screen actions go in the top bar (SheetTopBar through a sheet's
 // `header`, useHeaderActions on a screen). A pinned bottom footer moves with
 // the keyboard, the bottom inset and any error text above it, which is the
-// yank this rule removes. See docs/mobile-sheets-vs-routes.md, "Where actions go".
+// yank this rule removes. See docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
 //
 // This is a source scan, not a render test: it fails when a file passes
 // `footer=` to ModalSheet / Sheet, imports TickActionBar, or imports
@@ -22,9 +22,9 @@ const MOBILE_ROOT = join(__dirname, '../../..');
 /** The two footers the rule keeps for good. */
 const PERMANENT_FOOTERS = [
   // Attempt / Save stay in thumb reach while logging an ascent.
-  'src/components/LogAscentSheet.tsx',
+  'src/components/LogAscentSheetView.tsx',
   // A composer: the input and Send sit at the bottom, Messages-style.
-  'src/components/you/CommentSheet.tsx',
+  'src/components/you/CommentSheetView.tsx',
 ];
 
 /** Footers still to move to the top bar. Each later PR deletes its lines. */
@@ -32,7 +32,7 @@ const PENDING_FOOTERS: string[] = [];
 
 const FOOTER_ALLOWLIST = new Set([...PERMANENT_FOOTERS, ...PENDING_FOOTERS]);
 
-const TICK_ACTION_BAR_ALLOWLIST = new Set(['src/components/LogAscentSheet.tsx']);
+const TICK_ACTION_BAR_ALLOWLIST = new Set(['src/components/LogAscentSheetView.tsx']);
 
 /** Hand-rolled sheets that bound their own column. Shrink-only. */
 const SHEET_COLUMN_STYLE_ALLOWLIST = new Set([

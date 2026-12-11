@@ -17,7 +17,7 @@ import { buildUserDataArchive } from '../services/user-data-export-archive';
 import { resetAllRateLimits } from '../utils/rate-limiter';
 
 /**
- * Real-DB coverage for "Email me project news" (docs/project-news-email.md):
+ * Real-DB coverage for "Email me project news" (docs/product/project-news-email.md):
  * off by default, a history row only when the answer changes, the signed
  * unsubscribe link, the send query, deletion and the data export.
  */

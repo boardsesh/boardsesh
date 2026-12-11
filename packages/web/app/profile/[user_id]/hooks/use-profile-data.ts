@@ -35,6 +35,7 @@ import {
   buildStatisticsSummary,
   buildVPointsTimeline,
 } from '../utils/chart-data-builders';
+import { guardedFetch, isSessionSuperseded, shouldRetryQuery } from '@/app/lib/auth/session-guard';
 
 type InitialData = {
   initialProfile?: UserProfile;
@@ -101,7 +102,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const profileQuery = useQuery<UserProfile>({
     queryKey: ['userProfile', userId],
     queryFn: async ({ signal }) => {
-      const response = await fetch(`/api/internal/profile/${userId}`, { signal });
+      const response = await guardedFetch(`/api/internal/profile/${userId}`, { signal });
       if (response.status === 404) throw new ProfileNotFoundError();
       if (!response.ok) throw new Error('Failed to fetch profile');
       const body = await response.json();
@@ -123,7 +124,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     staleTime: PROFILE_STALE_TIME_MS,
     gcTime: PROFILE_GC_TIME_MS,
     refetchOnMount: profileInitial ? true : 'always',
-    retry: (failureCount, error) => !(error instanceof ProfileNotFoundError) && failureCount < 3,
+    retry: (failureCount, error) => !(error instanceof ProfileNotFoundError) && shouldRetryQuery(failureCount, error),
     initialData: profileInitial,
     initialDataUpdatedAt: profileInitial ? Date.now() : undefined,
     meta: { persist: isOwnProfile },
@@ -143,10 +144,13 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const profileError = profileQuery.error;
   const notFound = (initialData?.initialNotFound ?? false) || profileError instanceof ProfileNotFoundError;
 
+  // showMessage changes when the account does, so remember which error was already shown.
+  const shownProfileErrorRef = useRef<unknown>(null);
   useEffect(() => {
-    if (!profileError) return;
+    if (!profileError || shownProfileErrorRef.current === profileError) return;
     if (profileError instanceof ProfileNotFoundError) return;
-    if (isAbortError(profileError)) return;
+    if (isAbortError(profileError) || isSessionSuperseded(profileError)) return;
+    shownProfileErrorRef.current = profileError;
     console.error('Failed to fetch profile:', profileError);
     showMessage('Failed to load profile data', 'error');
   }, [profileError, showMessage]);

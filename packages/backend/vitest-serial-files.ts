@@ -13,6 +13,7 @@
  * this list.
  */
 export const SERIAL_TEST_FILES = [
+  'src/__tests__/partner-webhooks-queue.test.ts',
   'src/workers/__tests__/jobs.test.ts',
   'src/workers/__tests__/snapshot-job-lease.test.ts',
   'src/workers/families/__tests__/aurora-user-sync.test.ts',
@@ -23,13 +24,19 @@ export const SERIAL_TEST_FILES = [
   'src/services/__tests__/job-queue-roles.test.ts',
   'src/services/__tests__/job-queue-roles-routine.test.ts',
   'src/services/__tests__/job-queue-roles-snapshots.test.ts',
+  'src/services/__tests__/job-queue-roles-integrations.test.ts',
   'src/services/__tests__/job-queue-transaction.test.ts',
+  'src/graphql/resolvers/feedback/__tests__/conversations.test.ts',
   'src/__tests__/aurora-credentials-enqueue.test.ts',
+  'src/__tests__/request-notification-push.test.ts',
   'src/__tests__/request-provider-sync.test.ts',
   'src/__tests__/provider-sync-control.test.ts',
   'src/__tests__/user-data-export-jobs.test.ts',
   'src/__tests__/spray-detection.test.ts',
+  'src/__tests__/revive-expired-spray-detections.test.ts',
   'src/__tests__/spray-wall-art-jobs.test.ts',
   'src/__tests__/spray-detection-notifications.test.ts',
   'src/__tests__/posthog-person-deletion-enqueue.test.ts',
+  'src/__tests__/cnc-generation.test.ts',
+  'src/__tests__/cnc-computations.test.ts',
 ];

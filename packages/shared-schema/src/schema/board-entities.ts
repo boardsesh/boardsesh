@@ -7,8 +7,33 @@ export const boardEntitiesTypeDefs = /* GraphQL */ `
     boardType: String!
     observedSerialNumber: String!
     candidates: [UserBoard!]!
+    """
+    Lined up with candidates: entry i is candidate i's request card, or null.
+    Only a signed-in viewer gets cards: an account at least 7 days old with a
+    verified email, only for an Invite-only home board they cannot open whose
+    owner they follow and who follows them back (the board is in their Friends'
+    boards), and at most 10 distinct boards an hour, 15 a UTC day and 40 in 30
+    days. Every other
+    entry is null, and the candidate stays the anonymous stub it always was.
+    """
+    candidateRequestCards: [SerialBoardRequestCard]!
   }
-  "A redacted snapshot of the last confirmed climb while its sender still holds the board."
+  """
+  A private home board heard over Bluetooth that the viewer cannot open: whose
+  it is, so they can ask to climb on it (requestResourceAccess with the
+  preview's uuid). The preview's name is the board type, never the board's own
+  name. Never the location, slug, serial, presence ids, counts or the owner's id.
+  """
+  type SerialBoardRequestCard {
+    preview: FriendBoardPreview!
+    "Profile display name, falling back to the account name"
+    ownerDisplayName: String
+    "Profile avatar, falling back to the account image"
+    ownerAvatarUrl: String
+    "The viewer already asked and the owner has not answered."
+    requested: Boolean!
+  }
+  "A public climb preview without sender identity. See each field for its presence or logbook source."
   type BoardDiscoveryClimb {
     uuid: ID!
     name: String
@@ -51,6 +76,8 @@ export const boardEntitiesTypeDefs = /* GraphQL */ `
     uniqueClimbers: Int!
     "Null when there is no verified live holder, including unavailable Redis. Not a live subscription."
     currentClimb: BoardDiscoveryClimb
+    "Most publicly logged climb on this physical board, at its most-logged angle. Gym-scoped reads only; null without eligible records."
+    popularClimb: BoardDiscoveryClimb
   }
 
   input BoardDiscoveryInput {
@@ -154,6 +181,18 @@ export const boardEntitiesTypeDefs = /* GraphQL */ `
     timerName: String
     "Whether the current viewer may edit this board (owner, community admin/leader for its board type, or owner/admin of its linked gym)"
     canEdit: Boolean!
+    "Whether the current viewer may delete this board with deleteBoard: its owner; the owner or an admin of its linked gym, on a synced (system-owned) board only; or a global admin. False for a deleted board and when signed out."
+    canDelete: Boolean!
+    """
+    Whether the current viewer may take this board off its gym's listing. True when
+    the board is linked to a gym and the viewer is its owner (call linkBoardToGym
+    with gymUuid null) or can edit that gym: its owner, a gym admin or editor, or a
+    community admin/leader covering it (call detachBoardFromGym). Gym staff use this
+    instead of deleting a climber's board. A synced (system-owned) board is deleted,
+    not removed: false for it unless the viewer is a global admin. False when
+    signed out.
+    """
+    canRemoveFromGym: Boolean!
     "Whether the current viewer has pinned this board to the front of their board list (false when unauthenticated)"
     isPinnedByMe: Boolean!
   }
@@ -168,6 +207,78 @@ export const boardEntitiesTypeDefs = /* GraphQL */ `
     totalCount: Int!
     "Whether more boards are available"
     hasMore: Boolean!
+  }
+
+  """
+  What the viewer may do on a friend's board (friendsBoards).
+  """
+  enum FriendBoardAccess {
+    "The viewer can open and climb on it: FriendBoard.board is set."
+    CAN_CLIMB
+    "An Invite-only board its owner shows to friends, with no approved grant. The viewer may ask to climb (requestResourceAccess)."
+    CAN_REQUEST
+    "The viewer asked to climb and the owner has not answered yet."
+    REQUESTED
+  }
+
+  """
+  The person who owns a friend's board: always a friend, someone the viewer follows who follows them back.
+  """
+  type FriendBoardOwner {
+    userId: ID!
+    "Profile display name, falling back to the account name"
+    displayName: String
+    "Profile avatar, falling back to the account image"
+    avatarUrl: String
+  }
+
+  """
+  The part of a friend's board every listed row may show, whatever the viewer's
+  access, and all a Bluetooth request card shows of a board. Never carries the
+  slug, serial number, location, presence ids or counts.
+  """
+  type FriendBoardPreview {
+    "The board's uuid: the resourceId for requestResourceAccess. Opens nothing by itself on a Followers or Invite-only board."
+    uuid: ID!
+    "The board's own name on a Friends' boards row. On a Bluetooth request card, the board type: a name can name a place."
+    name: String!
+    boardType: String!
+    layoutId: Int!
+    sizeId: Int!
+    setIds: String!
+    angle: Int!
+  }
+
+  """
+  One board owned by one of the viewer's friends (people who follow each other).
+  """
+  type FriendBoard {
+    viewerAccess: FriendBoardAccess!
+    owner: FriendBoardOwner!
+    preview: FriendBoardPreview!
+    "The full board, for CAN_CLIMB only. Null for CAN_REQUEST and REQUESTED."
+    board: UserBoard
+  }
+
+  """
+  A page of friends' boards.
+  """
+  type FriendBoardConnection {
+    items: [FriendBoard!]!
+    totalCount: Int!
+    hasMore: Boolean!
+  }
+
+  """
+  Input for friendsBoards.
+  """
+  input FriendsBoardsInput {
+    "Filter on the board name or the owner's display name (case-insensitive, up to 100 characters)."
+    query: String
+    "Max boards to return (1-50, default 20)"
+    limit: Int
+    "Offset for pagination"
+    offset: Int
   }
 
   """
@@ -290,6 +401,103 @@ export const boardEntitiesTypeDefs = /* GraphQL */ `
     allowDuplicateConfig: Boolean
     "Create even when the serial is already registered to another user's board with the same configuration (default false — such creates fail with BOARD_SERIAL_EXISTS so clients can route the user to the existing board)"
     allowDuplicateSerial: Boolean
+    """
+    Opt in to the existing-wall recheck (#8151). Absent: no check, exactly the
+    behaviour before it existed. Set: when the board has no serial and lands on a
+    gym (named, auto-attached or minted), the server looks for walls the caller
+    can see at that gym, its merged listings and public listings within 150 m,
+    and refuses with BOARD_EXISTING_WALLS per the mode.
+    """
+    existingWallCheck: ExistingWallCheck
+    """
+    With CONFIRMED_SEPARATE: the walls the climber was shown and said are
+    different from theirs. At most 40.
+    """
+    acknowledgedWallUuids: [ID!]
+  }
+
+  """
+  How createBoard treats walls that already exist where the new board lands.
+  """
+  enum ExistingWallCheck {
+    "Refuse when a wall with the same layout and size exists (same sets or not)."
+    REJECT_IF_FOUND
+    """
+    The climber confirmed theirs is a separate wall. Refuse only for a
+    same-setup wall missing from acknowledgedWallUuids. With an empty list, only
+    honoured when the server finds no same-layout wall at all.
+    """
+    CONFIRMED_SEPARATE
+  }
+
+  """
+  How an existing wall compares with the setup the climber is entering. Angle is
+  never compared.
+  """
+  enum WallMatchKind {
+    "Same layout, size and hold sets."
+    EXACT
+    "Same layout and size, different hold sets."
+    SETS_DIFFER
+    "Same board type, another layout or size. Advisory only; never blocks a create."
+    LAYOUT_OR_SIZE_DIFFERS
+  }
+
+  """
+  Where an existing wall was found relative to the chosen gym.
+  """
+  enum WallCandidateSource {
+    "Linked to the chosen gym."
+    SELECTED_GYM
+    "Linked to a listing an admin merged into the chosen gym."
+    MERGED_LISTING
+    "Linked to another public, listed gym within 150 m."
+    NEARBY_LISTING
+  }
+
+  """
+  Input for existingWallCandidates.
+  """
+  input ExistingWallCandidatesInput {
+    "Board type. Spray walls are not supported."
+    boardType: String!
+    "The chosen gym. A merged listing's uuid resolves to the gym it merged into."
+    gymUuid: ID!
+    "The draft's layout. Send layoutId, sizeId and setIds together, or none of them."
+    layoutId: Int
+    "The draft's size."
+    sizeId: Int
+    "The draft's comma-separated hold sets."
+    setIds: String
+    "Most candidates to return (default 20, max 40)."
+    limit: Int
+  }
+
+  """
+  A wall the climber can see that may be the one they are about to add.
+  """
+  type ExistingWallCandidate {
+    board: UserBoard!
+    "How it compares with the draft; null when no draft setup was sent."
+    matchKind: WallMatchKind
+    "Hold sets the draft has and the wall lacks (SETS_DIFFER only)."
+    missingSetIds: [Int!]!
+    "Hold sets the wall has and the draft lacks (SETS_DIFFER only)."
+    extraSetIds: [Int!]!
+    source: WallCandidateSource!
+    "Name of the gym the wall is linked to."
+    gymName: String!
+    "Metres from the chosen gym to a nearby listing; null for the chosen gym and merged listings."
+    gymDistanceMeters: Float
+  }
+
+  """
+  Existing walls at a gym, best match first.
+  """
+  type ExistingWallCandidates {
+    candidates: [ExistingWallCandidate!]!
+    "True when more walls matched than were returned."
+    truncated: Boolean!
   }
 
   """
@@ -414,6 +622,8 @@ export const boardEntitiesTypeDefs = /* GraphQL */ `
     layoutIds: [Int!]
     "Filter by size id (OR)"
     sizeIds: [Int!]
+    "Filter by the board's recorded angle (OR), including adjustable boards"
+    angles: [Int!]
     "Latitude for proximity search"
     latitude: Float
     "Longitude for proximity search"

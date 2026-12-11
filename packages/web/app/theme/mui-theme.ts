@@ -1,12 +1,18 @@
-import { createTheme, type ThemeOptions, type Components, type Theme } from '@mui/material/styles';
+import {
+  createTheme,
+  type ThemeOptions,
+  type Components,
+  type Theme,
+  type TypographyStyle,
+} from '@mui/material/styles';
 import { themeTokens } from './theme-config';
 
 // Velvet Send adds two brand channels MUI doesn't ship by default:
 // - `primaryFill`: the FILLED-surface violet (button bg + white text). Kept separate
 //   from `primary` (the FOREGROUND violet that MUI reads via palette.primary.main for
 //   links, text/outlined buttons, and selection controls) because in dark mode the
-//   two diverge — foreground #A78BFA vs fill #7C3AED.
-// - `accent`: the amber spark (#FF8A3D), fill-only with dark text.
+//   two diverge — foreground #9784FF vs fill #7855FF.
+// - `accent`: the mint spark (#3EE6C1 on www), fill-only with dark text.
 declare module '@mui/material/styles' {
   interface Palette {
     primaryFill: Palette['primary'];
@@ -15,6 +21,29 @@ declare module '@mui/material/styles' {
   interface PaletteOptions {
     primaryFill?: PaletteOptions['primary'];
     accent?: PaletteOptions['primary'];
+  }
+}
+// The marketing type layer (www comparison, home and gym marketing pages only):
+// a section heading bigger than the site h2, the lead paragraph under it, and the
+// small sentence-case label above it. Sentence case on purpose: locale-blind
+// uppercase is banned, and German and Italian need the room.
+declare module '@mui/material/styles' {
+  interface TypographyVariants {
+    marketingH2: TypographyStyle;
+    lead: TypographyStyle;
+    eyebrow: TypographyStyle;
+  }
+  interface TypographyVariantsOptions {
+    marketingH2?: TypographyStyle;
+    lead?: TypographyStyle;
+    eyebrow?: TypographyStyle;
+  }
+}
+declare module '@mui/material/Typography' {
+  interface TypographyPropsVariantOverrides {
+    marketingH2: true;
+    lead: true;
+    eyebrow: true;
   }
 }
 declare module '@mui/material/Button' {
@@ -29,15 +58,9 @@ declare module '@mui/material/Chip' {
     accent: true;
   }
 }
-declare module '@mui/material/Fab' {
-  interface FabPropsColorOverrides {
-    primaryFill: true;
-    accent: true;
-  }
-}
 // Note: `accent` is deliberately NOT exposed on SvgIcon. Accent is a FILL colour with
-// dark text (Button/Chip/Fab); as an icon FOREGROUND the amber #FF8A3D is only ~2.2:1
-// on the page and invites an inaccessible misuse. Icons must use a foreground role.
+// dark text (Button/Chip). The mint reads as a foreground on the dark page, but the spark is
+// spent once per page as a fill, and its light value is 3.32:1 on white. Icons use a foreground role.
 declare module '@mui/material/SvgIcon' {
   interface SvgIconPropsColorOverrides {
     primaryFill: true;
@@ -49,6 +72,13 @@ declare module '@mui/material/SvgIcon' {
 // palette (foreground in light vs dark); raw `themeTokens.*` is only for values that
 // are intentionally scheme-invariant.
 const sharedComponents: Components<Theme> = {
+  // The marketing variants render as the element their role implies when a caller
+  // forgets `component`; unmapped variants keep MUI's own defaults.
+  MuiTypography: {
+    defaultProps: {
+      variantMapping: { marketingH2: 'h2', lead: 'p', eyebrow: 'p' },
+    },
+  },
   // Keyboard focus ring for every ButtonBase-derived control (Button, IconButton, Tab,
   // MenuItem, ListItemButton, …). MUI ships `outline: 0` on ButtonBase root and the
   // branch's bare `:focus-visible` CSS rule in index.css loses the cascade to emotion
@@ -68,15 +98,46 @@ const sharedComponents: Components<Theme> = {
   MuiButton: {
     styleOverrides: {
       root: {
+        // A rounded rectangle, the same 10px as inputs and the segmented toggle.
+        // Every button was a full pill until 2026-11: beside 12px cards and 10px
+        // inputs, a 44-48px control with round ends and a hairline outline read
+        // as a capsule rather than a button. Chips keep `full` (MuiChip below):
+        // they are tags and filters, and the round end is what says so.
         borderRadius: themeTokens.borderRadius.button,
         fontWeight: themeTokens.typography.fontWeight.medium,
         textTransform: 'none' as const,
         // Velvet hover is a background TINT, never a lift. Contained variants carry
-        // their own fill-hover (see containedPrimary); text/outlined get the violet
-        // selected wash. No transform/shadow here — nothing to gate behind a hover
-        // media query on this element.
+        // their own fill-hover (see containedPrimary); text/outlined get the button
+        // hover wash, which is a hover, not a selected state. No transform/shadow
+        // here — nothing to gate behind a hover media query on this element. Only a
+        // primary TEXT button (a text action) lifts its violet label on hover; the
+        // outlined secondary keeps its grey ink.
         '&:not(:disabled):not(.MuiButton-contained):hover': {
-          backgroundColor: 'var(--semantic-selected-hover)',
+          backgroundColor: 'var(--semantic-button-hover)',
+          '&.MuiButton-textPrimary': {
+            color: 'var(--color-primary-hover)',
+          },
+        },
+      },
+      // Outlined PRIMARY is the grey secondary action: the label ink (#EDEDED, 4.5:1
+      // or more on every surface step) on a transparent button with the opaque
+      // `--control-border` edge, which stays put on hover (the wash carries hover).
+      // A page spends its violet on the one filled action, links and text actions.
+      // MUI's default outlined edge is the foreground violet at 50% alpha, which
+      // drifted from `brandCtaOutlinedSx` (the consent banner's Allow / No thanks
+      // and the gym search button wore one edge, the brand buttons another), so
+      // the edge is pinned here too. Set the v7 variant vars plus a direct
+      // fallback, like containedPrimary. Keep ONE `outlinedPrimary` key: a second
+      // one later in this object silently replaces this whole block.
+      outlinedPrimary: {
+        '--variant-outlinedColor': 'var(--neutral-900)',
+        '--variant-outlinedBorder': 'var(--control-border)',
+        color: 'var(--neutral-900)',
+        borderColor: 'var(--control-border)',
+        '@media (hover: hover)': {
+          '&:hover': {
+            '--variant-outlinedBorder': 'var(--control-border)',
+          },
         },
       },
       // Contained PRIMARY buttons render the FILL violet (white text), not the
@@ -107,15 +168,61 @@ const sharedComponents: Components<Theme> = {
       disableElevation: true,
     },
   },
-  MuiFab: {
+  // Inline links are the foreground violet and always underlined: the underline,
+  // not the hue, is what tells a link from body copy (#9784FF vs #EDEDED is 2.54:1,
+  // under WCAG 1.4.1's 3:1). Nav, footer and breadcrumb links opt out with their
+  // own grey recipe.
+  MuiLink: {
+    defaultProps: {
+      underline: 'always',
+    },
     styleOverrides: {
-      primary: ({ theme }) => ({
-        backgroundColor: theme.palette.primaryFill.main,
-        color: theme.palette.primaryFill.contrastText,
-        '&:hover': {
-          backgroundColor: theme.palette.primaryFill.dark,
+      root: {
+        textUnderlineOffset: '3px',
+      },
+    },
+  },
+  // Selected toggles and segments are the tonal container with its own ink, the same
+  // selected state as a filter chip. Rest is a grey control: transparent, the label
+  // ink, the opaque `--control-border` edge. A selected toggle that needs a
+  // non-colour cue renders `SelectedCheck` (the gyms radius control does).
+  MuiToggleButton: {
+    styleOverrides: {
+      root: {
+        textTransform: 'none' as const,
+        color: 'var(--neutral-900)',
+        borderColor: 'var(--control-border)',
+        // Pointer devices only, like MUI's own: on touch a tap would leave the
+        // wash stuck on the button it landed on.
+        '@media (hover: hover)': {
+          '&:hover': {
+            backgroundColor: 'var(--semantic-hover)',
+          },
         },
-      }),
+        '&.Mui-selected': {
+          color: 'var(--semantic-on-selected)',
+          backgroundColor: 'var(--semantic-selected)',
+          '&:hover': {
+            backgroundColor: 'var(--semantic-selected-hover)',
+          },
+        },
+      },
+    },
+  },
+  // The current item in a menu (the header menu's current page, the language
+  // menu's current locale) is a current state, so it takes the tonal container
+  // rather than MUI's translucent primary wash.
+  MuiMenuItem: {
+    styleOverrides: {
+      root: {
+        '&.Mui-selected, &.Mui-selected.Mui-focusVisible': {
+          color: 'var(--semantic-on-selected)',
+          backgroundColor: 'var(--semantic-selected)',
+        },
+        '&.Mui-selected:hover': {
+          backgroundColor: 'var(--semantic-selected-hover)',
+        },
+      },
     },
   },
   MuiCard: {
@@ -172,10 +279,10 @@ const sharedComponents: Components<Theme> = {
       }),
     },
   },
-  // Input surface + borders ride the scheme-aware `--input-*` CSS vars (light: white field,
-  // #7B7591 border; dark: elevated violet #2F234A, translucent border). The focused outline
-  // uses the FOREGROUND violet `palette.primary.main` (#6D28D9 light, #A78BFA dark) at 2px;
-  // the field surface itself never changes on hover/focus — hover is carried by the border.
+  // Input surface + borders ride the `--input-*` CSS vars: the raised Graphite field
+  // #262626 with the opaque #8A8A8A outline. The focused outline uses the FOREGROUND
+  // violet `palette.primary.main` (#9784FF, 5.09:1 on the field) at 2px; the field
+  // surface itself never changes on hover/focus — hover is carried by the border.
   MuiOutlinedInput: {
     styleOverrides: {
       root: ({ theme }) => ({
@@ -192,7 +299,7 @@ const sharedComponents: Components<Theme> = {
           borderWidth: 2,
         },
         '&.Mui-disabled': {
-          // Field surface dimmed + the disabled text tier (#7B7591 light, #6F6882 dark),
+          // Field surface dimmed + the disabled text tier (text.disabled, #636363),
           // never a light-scale grey stranded on the dark field. The hover surface is the
           // opaque fallback for browsers without color-mix() (Safari < 16.2).
           backgroundColor: 'var(--input-bg-hover)',
@@ -298,7 +405,7 @@ const sharedComponents: Components<Theme> = {
     styleOverrides: {
       root: {
         fontWeight: themeTokens.typography.fontWeight.medium,
-        backgroundColor: 'var(--neutral-50)',
+        backgroundColor: 'var(--semantic-fill-subtle)',
       },
     },
   },
@@ -364,22 +471,10 @@ const sharedComponents: Components<Theme> = {
       },
     },
   },
-  MuiBottomNavigationAction: {
-    styleOverrides: {
-      label: {
-        fontSize: '10px',
-        marginTop: '2px',
-        lineHeight: 1,
-        '&.Mui-selected': {
-          fontSize: '10px',
-        },
-      },
-    },
-  },
   MuiSkeleton: {
     styleOverrides: {
       root: {
-        backgroundColor: 'var(--neutral-100)',
+        backgroundColor: 'var(--semantic-fill)',
       },
     },
   },
@@ -461,6 +556,27 @@ const sharedOptions: Partial<ThemeOptions> = {
       fontWeight: themeTokens.typography.fontWeight.normal,
       lineHeight: 16 / 12,
     },
+    marketingH2: {
+      fontFamily: 'var(--font-display), sans-serif',
+      fontSize: 40,
+      fontWeight: themeTokens.typography.fontWeight.bold,
+      lineHeight: 1.1,
+      letterSpacing: '-0.02em',
+      textWrap: 'balance',
+      '@media (max-width: 600px)': { fontSize: 28 },
+    },
+    lead: {
+      fontSize: themeTokens.typography.fontSize.xl,
+      lineHeight: themeTokens.typography.lineHeight.normal,
+      color: themeTokens.neutral[500],
+      '@media (max-width: 600px)': { fontSize: themeTokens.typography.fontSize.lg },
+    },
+    eyebrow: {
+      fontSize: themeTokens.typography.fontSize.sm,
+      fontWeight: themeTokens.typography.fontWeight.semibold,
+      lineHeight: 1.4,
+      color: themeTokens.neutral[500],
+    },
   },
   shape: {
     borderRadius: themeTokens.borderRadius.button,
@@ -486,11 +602,11 @@ const sharedOptions: Partial<ThemeOptions> = {
 
 // Two things a dark palette needs from MUI that the shared overrides don't cover:
 // (1) MUI v7 composites a white elevation overlay onto every Paper in dark mode via
-//     `backgroundImage`. Kill it, or dialog paper drifts to ~#49415B where secondary
-//     text fails AA.
+//     `backgroundImage`. Kill it, or dialog paper drifts lighter than the ladder and
+//     stops matching the app's surfaces.
 // (2) Pin the floating surfaces (dialog/drawer/menu/popover) to the elevated surface
-//     (#2F234A) with a hairline separator border, so they read as one deliberate
-//     Velvet layer instead of an elevation-tinted grey.
+//     (#262626) with a hairline separator border, so they read as one deliberate
+//     layer instead of an elevation-tinted grey.
 const elevatedPaper = {
   backgroundColor: themeTokens.semantic.surfaceElevated,
   border: '1px solid var(--separator)',
@@ -608,11 +724,13 @@ function buildTheme(): Theme {
       // primary.main is the FOREGROUND violet (links, text/outlined buttons, selection
       // controls, tab indicator all read palette.primary.main). FILL goes to the
       // augmented `primaryFill` channel below. contrastText is the INK on the lifted
-      // foreground violet, and that ink is dark: white on #A78BFA is 2.5:1. Set
+      // foreground violet, and that ink is dark: white on #9784FF is 2.97:1. Set
       // explicitly so MUI's getContrastText never warns.
+      // `dark` is pinned to `main`: there is no darker foreground step, and MUI's
+      // auto-derived one would be a violet nothing else on the page uses.
       primary: {
         main: brand.primary,
-        dark: brand.primaryActive,
+        dark: brand.primary,
         contrastText: brand.onAccent,
       },
       secondary: {
@@ -641,12 +759,14 @@ function buildTheme(): Theme {
       text: {
         primary: neutral[800],
         secondary: neutral[500],
-        disabled: neutral[400],
+        // The label at 38% over the page (3.21:1). Disabled text is exempt from AA;
+        // neutral[400] is now the readable tertiary label, so it cannot double as this.
+        disabled: themeTokens.text.disabled,
       },
       divider: semantic.separator,
       action: {
-        hover: semantic.selectedLight,
-        selected: semantic.selected,
+        hover: semantic.hover,
+        selected: semantic.selectedRow,
       },
     },
     shadows,
@@ -668,9 +788,10 @@ function buildTheme(): Theme {
       accent: base.palette.augmentColor({
         color: {
           main: themeTokens.colors.accent,
-          // MUI would auto-derive accent.dark ≈ #B36127, where the dark-text brand rule
-          // (accent is fill-only, dark text) fails AA (4.11:1). Pin a compliant orange.
-          dark: '#F97316',
+          // Pin the hover step instead of MUI's auto-derived one, so the dark-text brand
+          // rule (accent is fill-only, dark text) is a known number: the mint's own hue,
+          // one lightness step down, with #16111F on it at 9.18:1.
+          dark: '#02CEAA',
           contrastText: themeTokens.colors.onAccent,
         },
         name: 'accent',

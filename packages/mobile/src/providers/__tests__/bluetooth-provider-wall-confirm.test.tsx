@@ -10,6 +10,14 @@ import type { ResolvedBoardEntry } from '../../lib/ble/resolve-serials';
 import type { BleConnectionEnded, BleConnectionHandle, PickerState } from '../../lib/ble/use-board-bluetooth';
 import type { CurrentChangeClock } from '../../lib/ble/stale-current-hold';
 import { setHoldColorOverridesPreference } from '../../lib/hold-color-overrides';
+import { BleEvidenceCollector } from '../../lib/ble/controller-evidence';
+import { upsertDiscoveredDevice } from '../../lib/ble/scan-device-cache';
+import type { DiscoveredDevice } from '../../lib/ble/types';
+
+vi.mock('../../lib/spray/use-spray-led-route-sender', () => {
+  const sender = { send: async () => null, release: () => undefined };
+  return { useSprayLedRouteSender: () => sender };
+});
 
 type TestResolvedBoard = { boardId: number };
 
@@ -216,12 +224,14 @@ vi.mock('../../lib/haptics', () => ({
 
 vi.mock('../../lib/analytics', () => ({
   track: analytics.track,
+  capture: analytics.track,
 }));
 
 // The provider calls useSetActiveBoard for the "switch to correct config" flow.
 // The real hook needs a QueryClientProvider this suite doesn't mount, so stub it.
 vi.mock('../../lib/graphql/use-active-board', () => ({
   useSetActiveBoard: () => vi.fn(async () => {}),
+  useActiveBoard: () => ({ data: undefined }),
 }));
 
 // The recorded-config switch path imports the GraphQL HTTP client, which
@@ -239,6 +249,7 @@ vi.mock('../../components/ble/DevicePickerSheet', () => ({
   },
 }));
 
+vi.mock('../../components/ble/QuantumBleControlSheet', () => ({ QuantumBleControlSheet: () => null }));
 vi.mock('../../components/ble/BleControlSheet', () => ({
   BleControlSheet: ({
     lightAdjacentHoldsEnabled,
@@ -262,6 +273,7 @@ vi.mock('../feature-flags-provider', async (importOriginal) => ({
 }));
 
 vi.mock('../queue-provider', () => ({
+  useQueueData: () => ({ currentClimbQueueItem: queue.currentClimbQueueItem }),
   useQueue: () => ({
     sessionId: queue.sessionId,
     state: { currentClimbQueueItem: queue.currentClimbQueueItem, queue: queue.items },
@@ -345,9 +357,10 @@ function makePresenceClimb(overrides: Partial<BoardPresenceClimb> = {}): BoardPr
   };
 }
 
-function renderProvider(children?: ReactNode) {
+function renderProvider(children?: ReactNode, angle?: number) {
   return render(
     createElement(BluetoothProvider, {
+      angle,
       boardName: 'kilter',
       layoutId: 1,
       sizeId: 10,
@@ -698,7 +711,7 @@ describe('BluetoothProvider wall-confirm integration', () => {
     });
   });
 
-  // #4979 (docs/current-climb-outside-queue.md, section 6): when the current
+  // #4979 (docs/product/current-climb-outside-queue.md, section 6): when the current
   // climb hasn't changed for 4 h or more, connecting must not light it.
   describe('stale-climb hold', () => {
     const HOUR = 60 * 60 * 1000;
@@ -3207,6 +3220,51 @@ describe('BluetoothProvider wall-confirm integration', () => {
       });
     });
 
+    it.each([
+      { scenario: 'ignore a different mirrored climb', targetQueued: false, angle: 0 },
+      { scenario: 'use the target climb’s unique mirrored occurrence', targetQueued: true, angle: 45 },
+    ])('Aurora undo and relight $scenario at the selected $angle degrees', async ({ targetQueued, angle }) => {
+      queue.sessionId = null;
+      presence.enabled = true;
+      presence.boardId = 99;
+      const imported = makePresenceClimb({
+        source: 'aurora',
+        climbUuid: 'aurora-climb',
+        queueItemUuid: null,
+        angle: null,
+        grade: null,
+        mirrored: null,
+      });
+      presence.currentClimb = imported;
+      queue.currentClimbQueueItem = makeQueueItem('different-climb', 'p1r12', !targetQueued);
+      if (targetQueued) queue.items = [makeQueueItem(imported.climbUuid, 'previous-frames', true)];
+      renderProvider(createElement(BluetoothProbe), angle);
+      await waitFor(() => expect(presence.reportClimbForBoard).toHaveBeenCalledTimes(1));
+      for (const sendSource of ['undo', 'wall-relight'] as const) {
+        await act(async () => {
+          const success =
+            sendSource === 'undo'
+              ? await capturedBluetooth?.undoWallChange()
+              : await capturedBluetooth?.relightPresenceClimb(imported);
+          expect(success).toBe(true);
+        });
+        expect(bluetooth.state.sendFramesToBoard).toHaveBeenLastCalledWith(
+          imported.frames,
+          targetQueued,
+          undefined,
+          expect.objectContaining({ sendSource }),
+        );
+        expect(presence.reportClimbForBoard).toHaveBeenLastCalledWith(
+          99,
+          expect.objectContaining({
+            climb: expect.objectContaining({ uuid: imported.climbUuid, angle, mirrored: targetQueued }),
+          }),
+          angle,
+        );
+      }
+      expect(imported).toMatchObject({ angle: null, grade: null, mirrored: null });
+    });
+
     it('relights an older presence record using its unique queued occurrence', async () => {
       queue.sessionId = null;
       // An older presence record has no direction, but this queued occurrence does.
@@ -3610,6 +3668,94 @@ describe('BluetoothProvider wall-confirm integration', () => {
       expect(allTrackedValues).not.toContain('SERIAL-SECRET-123');
     });
   });
+
+  it('flushes late evidence from the live picker cache without a scan-triggered rerender', async () => {
+    const collector = new BleEvidenceCollector('connection_picker', 'android', 'real-radio-scan');
+    const cachedDevices = new Map<string, DiscoveredDevice>();
+    upsertDiscoveredDevice(cachedDevices, {
+      deviceId: 'device-1',
+      name: 'Kilter Board',
+      rssi: -40,
+      evidence: collector.observe({ deviceId: 'device-1', localName: 'Kilter Board' }),
+    });
+    const liveDevices = [...cachedDevices.values()];
+    bluetooth.state.pickerState = {
+      devices: liveDevices,
+      isScanning: true,
+      handleSelect: vi.fn(),
+      handleCancel: vi.fn(),
+      sessionId: 53,
+      showAllBoards: false,
+      mode: 'list',
+      presented: true,
+      closing: false,
+      handleDisplaced: vi.fn(),
+      handleClosed: vi.fn(),
+    };
+    const { rerender } = renderProvider();
+    await act(async () => {});
+    expect(analytics.track.mock.calls.filter(([event]) => event === 'BLE Picker Devices Resolved')).toHaveLength(0);
+    // The same signal bucket produces no state push. The existing row changes
+    // in place, just as it does in both real connection adapters.
+    expect(
+      upsertDiscoveredDevice(cachedDevices, {
+        deviceId: 'device-1',
+        name: 'Kilter Board',
+        rssi: -40,
+        evidence: collector.observe({ deviceId: 'device-1', manufacturerData: '00001234' }),
+      }),
+    ).toBe(false);
+    bluetooth.state.pickerState = null;
+    rerenderProvider(rerender);
+    const summaries = analytics.track.mock.calls.filter(([event]) => event === 'BLE Picker Devices Resolved');
+    expect(summaries).toHaveLength(1);
+    const summary = summaries[0][1];
+    const evidence = JSON.parse(summary.bleEvidence);
+    expect(evidence.scan.complete).toBe(false);
+    expect(evidence.scan.devices).toEqual([expect.objectContaining({ manufacturerData: '00001234' })]);
+    expect(summary.blePickerSessionId).toBe(53);
+    expect(summary).not.toHaveProperty('bleScanId');
+  });
+
+  it.each(['supported', 'unsupported'] as const)(
+    'filters unselected UART evidence and carries live picker capability: %s',
+    async (capability) => {
+      const collector = new BleEvidenceCollector('native_ios_picker', 'ios');
+      const board = collector.observe({ deviceId: 'board', localName: 'MoonBoard' });
+      const sensor = collector.observe({
+        deviceId: 'sensor',
+        serviceUuids: ['6e400001-b5a3-f393-e0a9-e50e24dcca9e'],
+        manufacturerData: 'deadbeef',
+      });
+      bluetooth.state.pickerState = {
+        devices: [
+          { deviceId: 'board', name: 'MoonBoard', rssi: -40, evidence: board },
+          { deviceId: 'sensor', name: 'Sensor', rssi: -40, evidence: sensor },
+        ],
+        getEvidenceContext: () => ({ capability }),
+        isScanning: true,
+        handleSelect: vi.fn(),
+        handleCancel: vi.fn(),
+        sessionId: 54,
+        showAllBoards: false,
+        mode: 'list',
+        presented: true,
+        closing: false,
+        handleDisplaced: vi.fn(),
+        handleClosed: vi.fn(),
+      };
+      const { rerender } = renderProvider();
+      await act(async () => {});
+      bluetooth.state.pickerState = null;
+      rerenderProvider(rerender);
+      const summaries = analytics.track.mock.calls.filter(([event]) => event === 'BLE Picker Devices Resolved');
+      expect(summaries).toHaveLength(1);
+      const evidence = JSON.parse(summaries[0][1].bleEvidence);
+      expect(evidence.scan.capability).toBe(capability);
+      expect(evidence.scan.devices.map((device: { deviceId: string }) => device.deviceId)).toEqual(['board']);
+      expect(summaries[0][1].bleEvidence).not.toContain('deadbeef');
+    },
+  );
 
   it('forwards picker selection after refreshing a matching recorded config', async () => {
     const handleSelect = vi.fn();

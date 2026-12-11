@@ -1,5 +1,4 @@
 import { PressableSurface } from '../PressableSurface';
-import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PublicUserProfile, UserSearchResult } from '@boardsesh/shared-schema';
@@ -11,32 +10,14 @@ import { Button } from '../Button';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
+import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 
 export type SocialPerson = PublicUserProfile & {
   recentAscentCount?: number;
 };
 
-const SEARCH_DEBOUNCE_MS = 300;
-
-export function useDebouncedClimberSearch(searchQuery: string) {
-  const trimmedSearchQuery = searchQuery.trim();
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-
-  useEffect(() => {
-    if (trimmedSearchQuery.length < 2) {
-      setDebouncedSearchQuery('');
-      return;
-    }
-
-    const handle = setTimeout(() => setDebouncedSearchQuery(trimmedSearchQuery), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [trimmedSearchQuery]);
-
-  const searchIsDebouncing = trimmedSearchQuery.length >= 2 && debouncedSearchQuery !== trimmedSearchQuery;
-  const canUseSearchQuery = trimmedSearchQuery.length >= 2 && debouncedSearchQuery === trimmedSearchQuery;
-
-  return { trimmedSearchQuery, debouncedSearchQuery, searchIsDebouncing, canUseSearchQuery };
-}
+/** Climber search waits for a pause in typing and two letters. */
+export const useDebouncedClimberSearch = (searchQuery: string) => useDebouncedSearchQuery(searchQuery);
 
 export function mapSearchResults(results: UserSearchResult[]): SocialPerson[] {
   return results.map((result) => ({
@@ -121,7 +102,7 @@ export function ClimberSearchEmptyState({ query }: { query: string }) {
   return (
     <View style={styles.stateBlock}>
       <Icon name="search" size={48} color={systemColors.tertiaryLabel} />
-      <Text variant="headline" style={styles.stateTitle}>
+      <Text tone="secondary" variant="headline" style={styles.stateTitle}>
         {title}
       </Text>
       {query.length >= 2 ? (
@@ -140,7 +121,7 @@ export function ClimberSearchErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={styles.stateBlock}>
       <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
-      <Text variant="headline" style={styles.stateTitle}>
+      <Text tone="secondary" variant="headline" style={styles.stateTitle}>
         {t('mobile.social.loadError')}
       </Text>
       <PressableSurface
@@ -153,7 +134,7 @@ export function ClimberSearchErrorState({ onRetry }: { onRetry: () => void }) {
           pressed && { backgroundColor: `${brandColors.primary}1A` },
         ]}
       >
-        <Text variant="footnote" color={brandColors.primary}>
+        <Text variant="footnote" color={systemColors.accent}>
           {t('mobile.social.retry')}
         </Text>
       </PressableSurface>
@@ -175,7 +156,6 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     marginTop: spacing[3],
-    opacity: 0.65,
     textAlign: 'center',
   },
   stateSubtitle: {

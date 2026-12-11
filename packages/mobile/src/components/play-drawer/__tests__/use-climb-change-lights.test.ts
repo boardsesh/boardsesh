@@ -9,6 +9,7 @@ vi.mock('../drive-mode-store', () => ({
   // The store's at-pick read: a keep-lighting window past its end is no drive (#7038).
   drivingAtPick: (rendered: boolean) => rendered && !drive.windowLapsed,
   useDriveModePhase: () => drive.phase,
+  subscribeDriveMode: () => () => {},
 }));
 
 import { isDrivingWall, useDrivingWall } from '../use-climb-change-lights';

@@ -29,6 +29,9 @@
         "home": {
           "title": "Home"
         },
+        "discover": {
+          "title": "Scopri"
+        },
         "earlyAccess": {
           "title": "Accesso anticipato"
         },
@@ -224,6 +227,10 @@
           "title": "MoonBoard",
           "gridLabels": "Lettere e numeri della griglia",
           "footer": "Mostra da A a K e i numeri delle righe attorno al pannello, così puoi indicare le prese come F5."
+        },
+        "gpuAcceleration": {
+          "title": "Accelerazione GPU",
+          "description": "Disegna le prese accese con il chip grafico del telefono. Disattivala se il pannello sfarfalla o va a scatti."
         }
       },
       "accessibility": {
@@ -376,6 +383,15 @@
         "personalGrades": "Usa i miei gradi",
         "personalGradesDescription": "Mostra il grado che hai dato a un blocco al posto di quello della community, e ordina e filtra in base a quello."
       },
+      "tabBarSearch": {
+        "sectionTitle": "Barra delle schede",
+        "title": "Cerca dalla barra delle schede",
+        "footer": "Blocchi ha un pulsante tutto suo a destra della barra delle schede, con un campo per i nomi dei blocchi. Disattivato, è una scheda normale e cerchi i nomi in Filtri. Vale dopo aver riavviato Boardsesh.",
+        "restartTitle": "Riavviare Boardsesh?",
+        "restartMessage": "La nuova barra delle schede compare dopo il riavvio.",
+        "restartNow": "Riavvia ora",
+        "restartLater": "Più tardi"
+      },
       "offline": {
         "title": "Offline",
         "offlineMode": "Modalità offline",
@@ -488,17 +504,23 @@
         "focused": "Essenziale",
         "restoreDefaults": "Ripristina i predefiniti",
         "sections": {
+          "week": "Questa settimana",
           "board": "Il tuo pannello",
           "session": "Session",
-          "playlists": "Playlist",
+          "projects": "I tuoi progetti",
+          "newBenchmarks": "Nuovi blocchi benchmark",
+          "playlists": "Al tuo livello",
           "climbingNow": "In arrampicata ora",
           "beta": "Beta fresche",
           "feed": "Feed"
         },
         "descriptions": {
+          "week": "Session, ripetizioni e settimane di fila",
           "board": "Sfoglia i blocchi o cambia pannello",
-          "session": "Avvia una session o guarda il suo timer",
-          "playlists": "Blocchi preferiti e Progetti",
+          "session": "Il tuo ultimo allenamento, o avvia una session",
+          "projects": "Blocchi che hai provato e non hai ancora chiuso",
+          "newBenchmarks": "Compare quando i tuoi pannelli ricevono nuovi blocchi benchmark.",
+          "playlists": "Al tuo livello, Perle nascoste e Novità",
           "climbingNow": "Session in diretta a cui puoi unirti",
           "beta": "Nuovi video della beta per il tuo pannello",
           "feed": "Session e nuovi blocchi della tua crew. Sempre in fondo."
@@ -506,6 +528,31 @@
         "presets": {
           "default": "Predefinita",
           "custom": "Personalizzata"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "In Scopri",
+        "footer": "Le sezioni nascoste non si caricano. Le modifiche valgono subito, solo su questo telefono.",
+        "restoreDefaults": "Ripristina predefinito",
+        "sections": {
+          "yourPlaylists": "Le tue playlist",
+          "pick": "Scelta di Boardsesh",
+          "moreFromBoardsesh": "Altro da Boardsesh",
+          "newBenchmarks": "Nuovi blocchi benchmark",
+          "popular": "Popolari",
+          "setters": "Tracciatori",
+          "new": "Nuove",
+          "following": "Da chi segui"
+        },
+        "descriptions": {
+          "yourPlaylists": "Salvate, create da te e le tue liste smart, a portata di mano",
+          "pick": "Una lista di Boardsesh per il tuo pannello, pronta da scalare",
+          "moreFromBoardsesh": "Liste che Boardsesh rifà ogni notte, e altre scelte per te",
+          "newBenchmarks": "Liste di Boardsesh con i blocchi benchmark più recenti del tuo pannello",
+          "popular": "Le playlist pubbliche più salvate",
+          "setters": "Chi traccia sul tuo pannello",
+          "new": "Le playlist pubbliche più recenti",
+          "following": "Nuove playlist pubbliche della tua crew"
         }
       },
       "climbList": {
@@ -623,6 +670,8 @@
         "countdownCuesHint": "Una vibrazione a ogni secondo finale, così sei sulle prese quando si illumina il blocco successivo.",
         "sound": "Suono",
         "soundHint": "Riproduci un tono con i segnali. Suona anche con il tasto silenzioso e non interrompe la tua musica.",
+        "lockScreen": "Mostra nella schermata di blocco",
+        "lockScreenHint": "Guarda il conto alla rovescia del recupero senza aprire l'app.",
         "rogueTitle": "Timer della palestra",
         "rogueFooter": "Abbina un timer Rogue a un pannello e il suo cronometro riparte con il tuo recupero: quando registri un blocco, quando la coda avanza e a ogni scatto della finestra fissa. Lo controlla solo il telefono connesso al pannello.",
         "rogueNotPaired": "Non abbinato",
@@ -703,6 +752,8 @@
     "acknowledgements": {
       "title": "Ringraziamenti",
       "intro": "Boardsesh esiste grazie a chi lo costruisce, lo sostiene e sopporta discorsi infiniti sui pannelli. Grazie.",
+      "openSourceRootsTitle": "Radici open source",
+      "openSourceRootsBody": "Ho iniziato con un fork di Climbdex. Man mano che l'idea prendeva forma, ho creato un repository a parte per Boardsesh. Climbdex e BoardLib ci hanno dato le basi per sviluppare l'importazione dei blocchi. Grazie a Luke Emery-Fertitta per aver creato entrambi i progetti.",
       "contributorsTitle": "Collaboratori",
       "contributorsBody": "Tutti quelli che hanno contribuito con codice, correzioni e idee su GitHub.",
       "sponsorsTitle": "Sponsor",
@@ -735,36 +786,35 @@
       "replayError": "Impossibile riaprire il tutorial. Riprova.",
       "prompt": {
         "title": "Guarda in diretta cosa è illuminato sul tuo pannello",
-        "body": "Segui il pannello della tua palestra e Boardsesh mostra cosa è illuminato adesso: chi l'ha illuminato, il grado, chi l'ha tracciato, le ripetizioni recenti. Non devi avviare niente: è già lì.",
-        "footnote": "In più session con la crew, il creatore di allenamenti e il tracciamento delle ripetizioni, appena sei su un pannello.",
+        "body": "Segui il pannello della tua palestra per vedere cosa è illuminato adesso, chi l'ha tracciato e le ripetizioni recenti.",
+        "footnote": "Session con la crew, allenamenti e registro delle ripetizioni arrivano quando sei su un pannello.",
         "continue": "Scegli il mio pannello"
       },
       "board": {
         "title": "Su quale pannello arrampichi?",
-        "body": "Ogni pannello ha la sua storia. Scegli quello su cui arrampichi e vedrai cosa hanno chiuso tutti gli altri.",
-        "offlineHint": "Tocca la freccia per tenere un pannello su questo telefono. Si apre subito e funziona anche quando il wifi della palestra no.",
+        "body": "Ogni pannello ha la sua cronologia. Scegli il tuo per vedere cosa chiudono tutti gli altri.",
+        "offlineHint": "Scegli un pannello e ti proporremo di salvarlo su questo telefono. Funziona anche senza il wifi della palestra.",
         "findAnother": "Cerca un altro pannello",
         "findFirst": "Trova il mio pannello",
-        "offlineSkip": "Salta per ora",
-        "downloadAria": "Tieni {{name}} su questo telefono"
+        "offlineSkip": "Salta per ora"
       },
-      "boardRevealTip": "Tocca l'orologio per vedere cosa è stato illuminato su questo pannello.",
-      "quickActionsTip": "Tieni premuto su un blocco per le azioni rapide come coda, salita e playlist.",
+      "boardRevealTip": "Tocca l'orologio per vedere cosa è stato illuminato qui.",
+      "quickActionsTip": "Tieni premuto su un blocco per metterlo in coda, segnarlo o aggiungerlo a una playlist.",
       "tips": {
-        "workout": "Crea un allenamento: Volume, Piramide, Scala o Grado fisso. Imposta un grado, guarda in anteprima i blocchi e chiudili uno alla volta.",
-        "crew": "Arrampichi con altre persone? Avvia una session e condividete una sola coda. Chiunque può illuminare il blocco successivo, senza passarsi il telefono.",
-        "record": "Le tue ripetizioni finiscono nei grafici qui, in Progressi: distribuzione dei gradi e blocco più duro chiuso. Importa il tuo diario Kilter e Tension da Aurora per partire con la tua storia.",
-        "accessory": "La barra in basso tiene l'ultimo blocco che hai aperto, finché la tua coda non va avanti. Toccala per riaprirlo; la sua lampadina lo illumina in parete e ✓ lo registra. Il blocco in parete resta in alto in Blocchi.",
+        "workout": "Crea un allenamento: scegli uno stile e un grado, poi arrampica.",
+        "crew": "Arrampichi con altre persone? Avvia una session e condividi una sola coda.",
+        "record": "Progressi mostra le tue ripetizioni nei grafici. Importa il tuo diario Kilter o Tension per riempirlo.",
+        "accessory": "La barra in basso tiene l'ultimo blocco che hai aperto. Toccala per riaprirlo.",
         "previewFirst": {
-          "title": "Un tocco apre un'anteprima. Illumina il pannello mette il blocco in parete.",
-          "windowSeconds": "Poi guidi tu il pannello: per {{seconds}} secondi dopo ogni blocco illuminato, si illumina in parete anche ogni blocco che scegli.",
-          "windowMinute": "Poi guidi tu il pannello: per 1 minuto dopo ogni blocco illuminato, si illumina in parete anche ogni blocco che scegli.",
-          "windowMinutes": "Poi guidi tu il pannello: per {{minutes}} minuti dopo ogni blocco illuminato, si illumina in parete anche ogni blocco che scegli.",
-          "untilStop": "Poi guidi tu il pannello: ogni blocco che scegli si illumina in parete finché non smetti.",
-          "frost": "Il pulsante smerigliato vuol dire che guidi tu il pannello: ogni blocco che scegli si illumina in parete. La guida avviata da Illumina il pannello finisce dopo il tempo impostato in Smetti di guidare dopo (Impostazioni › Pannello): un cronometro scorre accanto all'etichetta e lo smerigliato si restringe mentre il tempo passa. Scorri il pulsante verso sinistra per guidare senza limiti (con il pannello connesso puoi anche tenerlo premuto e scegliere Illumina ogni blocco). Toccalo per smettere.",
-          "frostScreenReader": "Quando il pulsante dice Guidi tu il pannello, ogni blocco che scegli si illumina in parete. La guida avviata da Illumina il pannello finisce dopo il tempo impostato in Smetti di guidare dopo, in Impostazioni › Pannello. Usa l'azione Illumina ogni blocco per guidare senza limiti. Tocca il pulsante per smettere.",
-          "frostOpenEnded": "Il pulsante smerigliato vuol dire che guidi tu il pannello: ogni blocco che scegli si illumina in parete finché non lo tocchi per smettere. Scorri il pulsante verso sinistra per guidare (con il pannello connesso puoi anche tenerlo premuto e scegliere Illumina ogni blocco).",
-          "frostOpenEndedScreenReader": "Quando il pulsante dice Guidi tu il pannello, ogni blocco che scegli si illumina in parete finché non tocchi il pulsante per smettere. Usa l'azione Illumina ogni blocco per guidare.",
+          "title": "Tocca un blocco per vederlo in anteprima. Illumina il pannello lo illumina.",
+          "windowSeconds": "Per {{seconds}} secondi dopo ogni blocco illuminato, si illumina anche ogni blocco che scegli.",
+          "windowMinute": "Per 1 minuto dopo ogni blocco illuminato, si illumina anche ogni blocco che scegli.",
+          "windowMinutes": "Per {{minutes}} minuti dopo ogni blocco illuminato, si illumina anche ogni blocco che scegli.",
+          "untilStop": "Poi si illumina ogni blocco che scegli, finché non smetti.",
+          "frost": "Il pulsante smerigliato vuol dire che si illumina ogni blocco che scegli. Scorrilo verso sinistra per continuare finché non smetti. Toccalo per smettere.",
+          "frostScreenReader": "Quando il pulsante dice Guidi tu il pannello, si illumina ogni blocco che scegli. Usa l'azione Illumina ogni blocco per continuare finché non smetti. Tocca il pulsante per smettere.",
+          "frostOpenEnded": "Il pulsante smerigliato vuol dire che si illumina ogni blocco che scegli. Scorrilo verso sinistra per iniziare. Toccalo per smettere.",
+          "frostOpenEndedScreenReader": "Quando il pulsante dice Guidi tu il pannello, si illumina ogni blocco che scegli. Usa l'azione Illumina ogni blocco per iniziare. Tocca il pulsante per smettere.",
           "settings": "Impostazioni di illuminazione",
           "done": "Ok",
           "close": "Chiudi il suggerimento"
@@ -772,7 +822,7 @@
       },
       "link": {
         "title": "Porta con te le tue ripetizioni di {{boardName}}",
-        "body": "Il tuo account {{boardName}} e Boardsesh sono separati, anche se usi la stessa email. Collega il tuo account per sincronizzare nel diario le ripetizioni disponibili. Tempi di sincronizzazione e storico variano.",
+        "body": "Il tuo account {{boardName}} è separato da Boardsesh. Collegalo per portare le tue ripetizioni nel diario.",
         "footnote": "Il collegamento chiede il tuo username di {{boardName}}, non la tua email.",
         "continue": "Collega il mio account {{boardName}}",
         "skip": "Non ora",
@@ -840,9 +890,9 @@
       },
       "previewFirstSpotlight": {
         "title": "Sfoglia i blocchi senza illuminare il pannello",
-        "tap": "Un tocco apre un'anteprima. Illumina il pannello mette il blocco in parete, e poi guidi tu il pannello: si illuminano anche i blocchi che scegli, finché non finisce il tempo che hai scelto (45 secondi di default). Cambia il tempo in Smetti di guidare dopo, in Impostazioni › Pannello.",
-        "swipe": "Scorri verso sinistra il pulsante parete per guidare tu il pannello finché non smetti. Finché brilla dei colori del blocco, ogni blocco che scegli si illumina in parete. Toccalo per smettere. Quando la guida ha un limite di tempo, compare un cronometro accanto all'etichetta e lo smerigliato si restringe mentre il tempo passa.",
-        "back": "La freccia in alto a sinistra chiude l'anteprima e ti riporta al tuo blocco, o al blocco in parete. La barra in basso tiene l'ultimo blocco che hai aperto.",
+        "tap": "Tocca un blocco per vederlo in anteprima. Illumina il pannello lo illumina, insieme ai prossimi che scegli. Imposta per quanto tempo in Impostazioni › Pannello.",
+        "swipe": "Scorri verso sinistra il pulsante del pannello per illuminare ogni blocco che scegli. Toccalo per smettere.",
+        "back": "Tocca la freccia in alto a sinistra per chiudere un'anteprima.",
         "cta": "Scopri come funziona",
         "dismiss": "Ok"
       }
@@ -927,13 +977,63 @@
       "hideCard": "Nascondi questa scheda",
       "settingTitle": "Mostra le richieste di sostegno",
       "settingFooter": "Una voce Sostieni Boardsesh in Account e una scheda in Home nella prima settimana di ogni mese."
-    }
+    },
+    "more": {
+      "accessibility": {
+        "mode": {},
+        "sliders": {},
+        "shapes": {},
+        "preview": {},
+        "cvd": {},
+        "compare": {},
+        "brush": {},
+        "size": {},
+        "roles": {}
+      },
+      "storage": {},
+      "appearance": {},
+      "gradeFormat": {},
+      "displayOptions": {},
+      "offline": {},
+      "language": {},
+      "diagnostics": {},
+      "integrations": {},
+      "syncIssues": {},
+      "signOut": {}
+    },
+    "previewChannels": {}
   },
   "lightControl": {
     "turnOffAll": "Spegni tutte le luci",
     "lightAdjacentHolds": "Illumina la presa sopra",
     "lightAdjacentHoldsHelp": "Aggiunge un LED più tenue sopra ogni presa di partenza e intermedia illuminata. Richiede un controller MoonBoard con la funzione LED aggiuntivo.",
-    "disconnect": "Disconnetti il pannello"
+    "spraywallLightAdjacentHoldsHelp": "Accende i LED assegnati sopra ogni presa illuminata in bianco al 25% di luminosità.",
+    "disconnect": "Disconnetti il pannello",
+    "quantum": {
+      "open": "Apri i livelli Quantum",
+      "layerTitle": "Livello {{color}}",
+      "layerAction": "Livello {{color}}: {{action}}",
+      "colors": {
+        "green": "Verde",
+        "cyan": "Ciano",
+        "magenta": "Magenta",
+        "yellow": "Giallo"
+      },
+      "foreign": "In uso da un altro climber",
+      "boardFull": "Tutti e quattro i livelli del pannello sono occupati",
+      "noClimb": "Scegli un blocco da illuminare",
+      "routeMissing": "Questo blocco non ha un identificativo per il controller",
+      "saveFirst": "Salva questo blocco prima di illuminarlo",
+      "geometryMissing": "Le posizioni dei LED non sono pronte per questo blocco",
+      "tooManyHolds": "Questo blocco supera il limite di 92 luci di Boardsesh",
+      "actionFailed": "Impossibile aggiornare il pannello. Aggiorna e riprova.",
+      "multiFrameUnsupported": "I blocchi con più sequenze non possono ancora essere illuminati su Quantum",
+      "active": "Illuminato in parete",
+      "remove": "Spegni le mie luci",
+      "removeColor": "Spegni le mie luci ({{color}})",
+      "invalidFrames": "Impossibile leggere le prese del blocco",
+      "sessionDriver": "Il telefono che ha avviato la sessione controlla le luci"
+    }
   },
   "bluetooth": {
     "boardNotFound": "Impossibile trovare il tuo pannello. Controlla che sia acceso e vicino; se un altro telefono è connesso, disconnettilo prima da lì.",
@@ -949,7 +1049,6 @@
     "cancel": "Annulla",
     "clear": "Cancella",
     "delete": "Elimina",
-    "edit": "Modifica",
     "close": "Chiudi",
     "back": "Indietro",
     "done": "Fatto",
@@ -975,16 +1074,17 @@
     "statistics": "Statistiche",
     "sessions": "Session",
     "createdClimbs": "Blocchi creati",
-    "auroraMigration": "Porta il tuo diario",
     "startClimbing": "Inizia ad arrampicare",
     "signIn": "Accedi",
     "nav": {
       "gyms": "Palestre",
       "playlists": "Playlist",
-      "about": "Info",
-      "help": "Aiuto"
+      "help": "Aiuto",
+      "boards": "Pannelli",
+      "spray": "Spraywall"
     },
-    "navLabel": "Navigazione principale"
+    "navLabel": "Navigazione principale",
+    "getApp": "Scarica l’app"
   },
   "share": {
     "profileTitle": "Il profilo di arrampicata di {{name}}",
@@ -994,7 +1094,7 @@
     "shareFailed": "Condivisione non riuscita"
   },
   "myBoards": {
-    "title": "Gestisci i pannelli"
+    "title": "I tuoi pannelli"
   },
   "myGyms": {
     "roleOwner": "Proprietario",
@@ -1019,7 +1119,8 @@
       "testPlan": "Piano di test #{{prNumber}}",
       "badge": "QA"
     },
-    "accountTitle": "Account"
+    "accountTitle": "Account",
+    "myBugReports": "Le tue segnalazioni di bug"
   },
   "qa": {
     "shared": {
@@ -1207,10 +1308,12 @@
     "unfollow": "Smetti di seguire"
   },
   "betaVideos": {
-    "empty": "Ancora nessun video della beta"
-  },
-  "moonboardImport": {
-    "removeConfirmTitle": "Rimuovere questo blocco?"
+    "empty": "Ancora nessun video della beta",
+    "openClimb": "Guarda {{climb}} e la sua beta",
+    "openVideo": "Guarda la beta di {{creator}} su {{platform}}",
+    "watchOn": "Guarda la beta su {{platform}}",
+    "watch": "Guarda la beta",
+    "showAll": "Mostra tutti i {{total}} video"
   },
   "ascents": {
     "deleteTitle": "Elimina la salita",
@@ -1235,29 +1338,39 @@
     "fallbackCta": "Apri invece la pagina dello store"
   },
   "footer": {
-    "tagline": "I tuoi pannelli. Una sola app. Cambia pannello senza cambiare app.",
+    "tagline": "I tuoi pannelli. Una app. Gratis per la prossima sessione.",
     "navLabel": "Footer",
-    "trademarkNote": "Funziona con Kilter, Tension e MoonBoard. Non affiliato ad Aurora Climbing né a Moon Climbing.",
+    "trademarkNote": "Compatibile con i pannelli {{boards}}. Boardsesh è indipendente e non è creato né approvato da produttori di pannelli, incluso Aurora Climbing. I marchi appartengono ai rispettivi titolari.",
+    "storeTrademarks": "Apple e il logo Apple sono marchi di Apple Inc., registrati negli Stati Uniti e in altri Paesi. App Store è un marchio di servizio di Apple Inc. Google Play e il logo Google Play sono marchi di Google LLC.",
     "links": {
-      "home": "Home",
       "about": "Info",
       "support": "Sostieni Boardsesh",
       "help": "Aiuto",
-      "docs": "Documentazione per sviluppatori",
       "playlists": "Playlist",
       "auroraMigration": "Porta il tuo diario",
       "legal": "Note legali",
       "privacy": "Privacy",
-      "gymsKilter": "Palestre con un Kilter Board",
-      "gymsTension": "Palestre con un Tension Board",
-      "gymsMoonboard": "Palestre con una MoonBoard",
-      "gyms": "Tutte le palestre e pareti"
+      "gyms": "Tutte le palestre"
     },
-    "groups": {
-      "findAGym": "Trova una palestra",
-      "explore": "Esplora",
-      "smallPrint": "Informazioni legali"
-    }
+    "groups": {},
+    "journeys": {
+      "climb": "Arrampica",
+      "walls": "Per le pareti",
+      "project": "Progetto",
+      "help": "Aiuto",
+      "supportedBoards": "Pannelli compatibili",
+      "setupSpray": "Configura la tua Spraywall",
+      "claimGym": "Rivendica la palestra",
+      "partners": "Partner e produttori",
+      "source": "Codice sorgente",
+      "roadmap": "Sviluppi futuri",
+      "discord": "Discord",
+      "developers": "Sviluppatori",
+      "bluetooth": "Il pannello non si collega?",
+      "reportBug": "Segnala un problema",
+      "appGuides": "Guide alle app per pannelli (in inglese)"
+    },
+    "openBrowser": "Aprilo nel browser"
   },
   "unsavedChanges": {
     "title": "Scartare le modifiche?",
@@ -1270,5 +1383,19 @@
     "removedMany": "{{count}} voci rimosse",
     "undo": "Annulla",
     "cancelled": "Eliminazione annullata. La tua voce è stata mantenuta."
+  },
+  "chineseTranslation": {
+    "title": "Aiutaci con i termini di arrampicata in cinese",
+    "body": "Benvenuto su Boardsesh in cinese semplificato. Abbiamo usato l’IA per tradurre l’app e alcuni termini di arrampicata potrebbero suonare poco naturali.",
+    "terms": "Come chiami una ripetizione, un flash, una beta o una Spraywall? Aiutaci a scegliere le parole che usano davvero gli arrampicatori.",
+    "invitation": "Condividi i tuoi suggerimenti nel nostro modulo Google. È facoltativo e puoi ritrovarlo in Impostazioni → Generali → Aiuta a tradurre.",
+    "openForm": "Aiuta con i termini di arrampicata",
+    "continue": "Continua su Boardsesh",
+    "formPending": "Il nostro modulo sui termini di arrampicata non è ancora pronto. Puoi contribuire da Aiuta a tradurre in Impostazioni → Generali.",
+    "formDescription": "Compila il nostro modulo Google per aiutarci a scegliere termini di arrampicata naturali in cinese."
+  },
+  "moonboardImport": {},
+  "otaPreview": {
+    "metadata": {}
   }
 }

@@ -1,6 +1,7 @@
-Nouveautés de 2.7 :
-- Toucher affiche sans allumer. Allumer sur la board : tes choix s’allument jusqu’à la fin du minuteur (45 s). Balaye à gauche : sans limite ; touche pour arrêter.
-- Italien. Compte à rebours et son de repos dans la notification.
-- Entraînements en phases. Balaye dans ta liste ; mets les blocs après ou à la fin.
-- Trie et filtre playlists, Aimées et Projets.
-- Carnet, likes et playlists hors ligne. Les scans trouvent les MoonBoards.
+Nouveautés de la version 2.8.3
+
+- Découvre les playlists de ta board, les tiennes en haut et une sélection Boardsesh. Élargis à toutes les boards.
+- Cherche playlists et grimpeurs sur toutes les boards.
+- Enregistre les playlists d'autres grimpeurs et vois qui les a créées.
+- Partage une playlist avec un message qui dit ce qu'elle contient ; les liens s'ouvrent dans l'app. Les nouvelles playlists sont publiques.
+- Playlists faites par Boardsesh pour la MoonBoard et d'autres boards.

@@ -1,0 +1,262 @@
+---
+title: "Enciende bloques con tu propio hardware"
+description: "Monta un proyector láser, unos LED o una pantalla que muestre el bloque en un plafón de Boardsesh: consigue una clave de controlador, conéctate, sigue el feed en vivo del plafón y mantén la conexión."
+---
+
+Esta guía es para quien construye un dispositivo que muestra el bloque que un escalador ha puesto en su muro, como un proyector láser, unos LED a medida o una pantalla. El dispositivo se conecta a Boardsesh por WebSocket y sigue el feed en vivo de un plafón. Para convertir cada bloque en presas encendidas, lee después [Asigna las presas a tus LED](/es/help/wall-device-holds).
+
+## Qué puede usar un dispositivo [#contract]
+
+Un dispositivo habla con dos endpoints:
+
+- `wss://ws.boardsesh.com/graphql` para el feed en vivo y las consultas de abajo.
+- `https://ws.boardsesh.com/render/controller-preview` para las posiciones de las presas en plafones Kilter, Tension y MoonBoard.
+
+Construye solo sobre estas operaciones:
+
+| Operación | Qué te da |
+| --- | --- |
+| `controllerBoards` | Los plafones del dueño de la clave, para tu pantalla de configuración. |
+| `boardNowPlaying` | Un flujo en vivo de lo que pasa en el muro de un plafón. |
+| `boardRecentClimbs` | Los bloques encendidos hace poco en ese plafón, para empezar desde ahí. |
+| `sprayWallRenderData` | Las presas y la foto de un Spraywall. Mira [Spraywalls](/es/help/wall-device-holds#spray-coordinates). |
+| `/render/controller-preview` | Posiciones de las presas para una configuración de Kilter, Tension o MoonBoard. Mira [Kilter, Tension y MoonBoard](/es/help/wall-device-holds#board-coordinates). |
+
+El resto del esquema GraphQL es interno de las apps de Boardsesh y puede cambiar sin aviso, así que no construyas sobre él.
+
+## De dónde salen los bloques [#source]
+
+Un bloque llega al feed cuando alguien lo pone en el muro en la app de Boardsesh. Un móvil conectado al plafón por Bluetooth informa de cada bloque que enciende.
+
+¿Tu muro no tiene Bluetooth? El dueño del plafón, o cualquiera que pueda editarlo, lo activa en la app:
+
+<Steps>
+<Step>Toca tu avatar y luego Cambiar de plafón.</Step>
+<Step>Toca ⋯ en el plafón y luego Editar plafón. En un Spraywall dice Editar Spraywall.</Step>
+<Step>Abre Más opciones.</Step>
+<Step>En Luces, activa Iluminado por un dispositivo de pared. Salvo en un Spraywall, El plafón tiene luces LED tiene que estar activado para que salga.</Step>
+</Steps>
+
+Los escaladores de ese plafón tocan entonces Tomar el muro en vez de conectarse, y cada bloque que ponen llega a tu dispositivo. Un plafón con El plafón tiene luces LED desactivado funciona igual.
+
+## Consigue una clave de controlador [#key]
+
+El dispositivo nunca inicia sesión como persona. Usa una clave de controlador que el dueño del plafón crea en la web.
+
+<Steps>
+<Step>Inicia sesión en [boardsesh.com/settings](https://www.boardsesh.com/settings).</Step>
+<Step>En Controladores ESP32, toca Añadir controlador.</Step>
+<Step>En Tipo de plafón, elige Kilter, Tension o Spraywall.</Step>
+<Step>Toca Registrar controlador y luego Copiar clave API.</Step>
+</Steps>
+
+- La clave se muestra una sola vez. Si la pierdes, toca Eliminar controlador, luego Sí, eliminar, y registra una nueva.
+- Tipo de plafón no limita la clave. Spraywall no pide nada más. Kilter y Tension piden un Diseño, un Tamaño y Conjuntos de presas, y vale cualquier opción válida. El plafón que sigue el dispositivo sale del id de plafón al que se suscribe.
+- La clave pertenece a la cuenta que la creó. En los plafones de esa cuenta lee lo mismo que lee el dueño, incluidos los Spraywalls privados. Cualquier otro plafón se lee como lo vería una persona sin sesión, aunque el dueño lo siga o llegue a él por un rocódromo.
+- La clave no puede registrar bloques, editar un plafón ni leer la cuenta del dueño.
+- Trátala como una contraseña. Eliminar controlador en Ajustes la revoca. Un socket que ya está abierto pierde los plafones del dueño en menos de 30 segundos. Un socket nuevo con esa clave sigue conectando, pero solo como persona sin sesión.
+
+## Conéctate [#connect]
+
+| Ajuste | Valor |
+| --- | --- |
+| URL | `wss://ws.boardsesh.com/graphql` |
+| Subprotocolo | `graphql-transport-ws` (el protocolo graphql-ws) |
+| Parámetros de conexión | `{ "controllerApiKey": "<tu clave>" }` |
+
+No envíes una cabecera `Origin`. El servidor acepta una conexión sin ella y rechaza los orígenes que no conoce. El paquete `ws` de Node no envía ninguna.
+
+### Revisa tu user agent [#user-agent]
+
+Abrir el socket es un GET HTTP. Boardsesh rechaza un GET cuyo user agent dice que es automatización, con un HTTP 403 simple, antes de leer tu clave. Estas palabras en cualquier parte del user agent, en mayúsculas o minúsculas, lo activan: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La misma regla vale para la descarga de posiciones de presas. El 403 lleva la cabecera `Server: cloudflare`.
+
+El `ws` de Node no envía user agent, así que pasa. El `websockets` de Python envía uno como `Python/3.12 websockets/13.1`, que se rechaza.
+
+- Lo mejor: envía un user agent que nombre tu dispositivo y no contenga ninguna de esas palabras, como `myprojector/1.0`.
+- Si tu librería añade uno que no puedes quitar, pon primero el nombre de tu dispositivo, como `myprojector/1.0 Python/3.12 websockets/13.1`, y pídenos que permitamos el nombre de tu dispositivo. Escribe a support@boardsesh.com con el nombre y el user agent completo que envía tu dispositivo.
+
+### Una clave mala conecta igualmente [#bad-key]
+
+Una clave incorrecta o eliminada no hace fallar la conexión. Tampoco un error del servidor mientras se comprueba la clave. Recibes un socket que funciona y que se lee como una persona sin sesión: `controllerBoards` responde `UNAUTHENTICATED`, un plafón privado responde `Board not found` y los plafones públicos siguen funcionando.
+
+El socket se queda así hasta que se reconecta. Toma cualquiera de las dos respuestas como motivo para conectarte otra vez, con espera creciente.
+
+### Un cliente que funciona [#example]
+
+Un ejemplo corto en Node con graphql-ws 6 y `ws`. Sigue un muro, se pone al día tras cada conexión y reintenta cuando el servidor termina el feed.
+
+```js title="Sigue un muro (Node)"
+import { createClient } from 'graphql-ws';
+import WebSocket from 'ws';
+
+// De controllerBoards (mira Encuentra el plafón).
+const BOARD = { boardId: 1234, boardUuid: 'the-board-uuid' };
+
+const NOW_PLAYING = /* GraphQL */ `
+  subscription NowPlaying($boardId: Int!, $boardUuid: ID) {
+    boardNowPlaying(boardId: $boardId, boardUuid: $boardUuid) {
+      __typename
+      ... on BoardClimbSet {
+        climb { climbUuid name grade frames angle mirrored seq sentAt }
+      }
+      ... on BoardClimbCleared { clearedAt seq climbUuid }
+    }
+  }
+`;
+
+const RECENT = /* GraphQL */ `
+  query Recent($boardId: Int!, $boardUuid: ID) {
+    boardRecentClimbs(boardId: $boardId, boardUuid: $boardUuid) {
+      climbUuid name grade frames angle mirrored seq sentAt
+    }
+  }
+`;
+
+const client = createClient({
+  url: 'wss://ws.boardsesh.com/graphql',
+  webSocketImpl: WebSocket,
+  connectionParams: { controllerApiKey: process.env.BOARDSESH_CONTROLLER_KEY },
+  retryAttempts: Infinity,
+  // 1 s, 2 s, 4 s ... con tope de 60 s, con jitter.
+  retryWait: async (retries) => {
+    const base = Math.min(60_000, 1_000 * 2 ** retries);
+    await new Promise((resolve) => setTimeout(resolve, base / 2 + Math.random() * (base / 2)));
+  },
+  shouldRetry: () => true,
+  // Tras cada conexión y reconexión, lee lo que ya hay en el muro.
+  on: { connected: () => catchUp().catch(console.error) },
+});
+
+let lastSeq = 0;
+
+function show(seq, climb) {
+  if (seq <= lastSeq) return; // viejo o duplicado
+  lastSeq = seq;
+  if (climb?.frames) light(climb); // tu código: mira Asigna las presas a tus LED
+  else clearWall(); // tu código
+}
+
+async function catchUp() {
+  for await (const { data } of client.iterate({ query: RECENT, variables: BOARD })) {
+    const newest = data?.boardRecentClimbs?.[0];
+    if (newest) show(newest.seq, newest);
+    return;
+  }
+}
+
+function followWall() {
+  // retryAttempts cubre un socket caído. Cuando el servidor termina esta
+  // suscripción, nada la reintenta por ti.
+  const tryAgainSoon = () => setTimeout(followWall, 30_000);
+  client.subscribe(
+    { query: NOW_PLAYING, variables: BOARD },
+    {
+      next: ({ data, errors }) => {
+        if (errors) return console.error(errors);
+        const event = data.boardNowPlaying;
+        if (event.__typename === 'BoardClimbSet') show(event.climb.seq, event.climb);
+        if (event.__typename === 'BoardClimbCleared') show(event.seq, null);
+        // Los otros tipos de evento llegan solo con __typename. Ignóralos.
+      },
+      error: (error) => {
+        console.error('subscription failed', error);
+        tryAgainSoon();
+      },
+      complete: () => {
+        console.warn('server ended the feed');
+        tryAgainSoon();
+      },
+    },
+  );
+}
+
+followWall();
+```
+
+Un solo socket ejecuta la suscripción y las consultas, así que el dispositivo no necesita una segunda conexión.
+
+## Encuentra el plafón [#find-board]
+
+El dispositivo lista él mismo los plafones de su dueño, así que nadie tiene que copiar un id. Ejecuta esto en tu pantalla de configuración cuando el socket esté conectado, muestra los nombres y deja que el dueño elija uno.
+
+```graphql title="Los plafones del dueño"
+query MyBoards {
+  controllerBoards {
+    boardId
+    uuid
+    name
+    boardType
+    layoutId
+    sizeId
+    setIds
+    angle
+    hasLeds
+  }
+}
+```
+
+- Devuelve todos los plafones del dueño de la clave, también los privados.
+- Se dejan fuera los plafones eliminados y los Spraywalls archivados (el Spraywall viejo tras un reseteo). También los plafones que el dueño solo sigue o a los que lo invitaron.
+- Resetear un Spraywall crea un Spraywall nuevo con un `boardId` y un `uuid` nuevos, y archiva el viejo cuando se publica el nuevo. Nada en el feed del Spraywall viejo apunta al nuevo. Ejecuta esta consulta cada vez que arranque el dispositivo y, si el `boardId` guardado ya no aparece, pide al dueño que vuelva a elegir. El Spraywall nuevo conserva el nombre del viejo.
+- Solo funciona en un socket conectado con una clave de controlador válida. Cualquier otro caso recibe `UNAUTHENTICATED`, y también una clave eliminada, aunque el socket siga abierto.
+- Las apps no muestran el `boardId` numérico de un plafón, así que esta consulta es como un dispositivo lo consigue.
+
+Guarda el `boardId` y el `uuid` del plafón elegido y envía los dos a `boardNowPlaying` y `boardRecentClimbs`. Un Spraywall tiene `boardType: "spray"`, y su `uuid` es la clave de `sprayWallRenderData`. Para cualquier otro plafón, `boardType`, `layoutId`, `sizeId` y `setIds` son lo que necesita la [descarga de posiciones de presas](/es/help/wall-device-holds#board-coordinates). `setIds` es una cadena separada por comas.
+
+## Sigue el muro [#follow]
+
+`boardNowPlaying` emite una unión, `BoardPresenceEvent`. Cada evento lleva `seq`, un contador por plafón que solo sube y que comparten todos los tipos de evento. Úsalo para ordenar eventos y descartar duplicados. No avanza exactamente de uno en uno.
+
+Un dispositivo necesita dos eventos:
+
+| Evento | Cuándo | Campos |
+| --- | --- | --- |
+| `BoardClimbSet` | Alguien puso un bloque en el muro. | `climb`, con `seq` dentro |
+| `BoardClimbCleared` | El móvil que manda en el muro apagó todas sus luces. | `clearedAt`, `seq`, `climbUuid` (null si se desconoce) |
+
+La unión tiene otros miembros, para estadísticas, quién tiene el muro, historial y más. Selecciona solo lo que uses: un tipo de evento que no seleccionaste llega solo con `__typename`. Que un móvil se desconecte no apaga el muro. El último bloque sigue encendido hasta que llegue un nuevo `BoardClimbSet` o un `BoardClimbCleared`.
+
+### El bloque [#climb]
+
+| Campo | Significado |
+| --- | --- |
+| `climbUuid` | El bloque. |
+| `name`, `grade`, `gradeColor`, `setter` | Campos para mostrar. Null cuando la clave no puede ver el bloque, como el borrador de otra persona. |
+| `frames` | Las presas. Mira [Lee las presas](/es/help/wall-device-holds#frames). Null cuando la clave no puede ver el bloque: no hay nada que dibujar, así que trátalo como un apagado. |
+| `angle` | Ángulo del plafón en grados. Null significa desconocido; 0 es un ángulo real. |
+| `mirrored` | `true` cuando el bloque se encendió en espejo. Null significa que quien lo envió no lo dijo; trátalo como sin espejo. Mira [Bloques en espejo](/es/help/wall-device-holds#mirrored). |
+| `queueItemUuid` | La entrada de la cola que lo encendió, si hay alguna. |
+| `source` | `boardsesh`, o ausente, para un bloque puesto en Boardsesh. Otro valor significa que lo encendió otra app. |
+| `sentByUserId`, `sentByDisplayName`, `sentByAvatarUrl` | Quién lo encendió. Una clave no tiene sesión, así que esto sigue los ajustes de privacidad de cada escalador para alguien sin sesión, y a menudo es null. |
+| `sentAt` | ISO 8601, hora del servidor. |
+| `seq` | Orden, como arriba. |
+
+### Cuando te suscribes [#on-subscribe]
+
+La suscripción no reproduce el bloque que ya está en el muro. Justo después de suscribirte envía una cosa como mucho: un `BoardClimbCleared`, si el muro se apagó y no se ha encendido nada desde entonces. Después, solo eventos en vivo.
+
+Para mostrar el bloque actual enseguida, lee `boardRecentClimbs(boardId, boardUuid)` con la misma clave y los mismos argumentos. Devuelve hasta 50 bloques encendidos con Boardsesh en los últimos siete días, del más reciente al más antiguo. El más reciente está en el muro, salvo que un `BoardClimbCleared` posterior diga otra cosa. Suscríbete, luego consulta, y aplica los dos en orden de `seq`, para no perder un bloque puesto entre medias. El ejemplo de arriba consulta tras cada conexión.
+
+### Cuando el feed termina [#feed-ends]
+
+- `Board not found` (código `NOT_FOUND`) significa que la clave no puede leer este plafón, o que el plafón no existe. Comprueba el `boardId` contra `controllerBoards`: puede que el plafón se haya eliminado. También puede que el socket esté sin sesión (mira [Una clave mala conecta igualmente](#bad-key)), así que conéctate otra vez antes de decidir.
+- Si la clave pierde el acceso mientras estás suscrito, por ejemplo cuando el plafón cambia de dueño, el feed termina en el siguiente evento. Termina con `Board not found` o sin ningún error (`complete`). No te reconectes en un bucle apretado. Espera y vuelve a intentarlo con espera creciente.
+
+Si no queda nada que escuchar, graphql-ws cierra el socket, así que el reintento abre uno nuevo y se vuelve a comprobar la clave. Si tu cliente mantiene el socket abierto, ciérralo tú antes.
+
+## Mantén la conexión [#stay-connected]
+
+- Reconéctate con espera creciente. Reintenta sin parar, empezando cerca de 1 segundo y doblando hasta cerca de un minuto, con jitter. graphql-ws se vuelve a suscribir solo tras una reconexión; un cliente que no lo hace tiene que suscribirse otra vez. Sea como sea, vuelve a consultar `boardRecentClimbs`.
+- Responde a los pings. El servidor hace ping a cada socket cada 12 segundos y desconecta el que no ha respondido con un pong en 12 segundos. El `ws` de Node responde por ti.
+- Respeta los límites. Una clave no tiene sesión, así que sus límites cuentan por dirección IP pública, compartida con todos los clientes sin sesión detrás de esa dirección. Cada uno de estos permite 60 por minuto: suscribirse a `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` y `/render/controller-preview`.
+- Si pasas un límite, GraphQL responde con el código `RATE_LIMITED` y `extensions.retryAfterSeconds`, y la descarga responde `429` con `Retry-After`. Espera ese tiempo.
+- Mantén una suscripción de larga duración por plafón. No te vuelvas a suscribir con un temporizador.
+- Haz polling solo como último recurso. Si el socket no aguanta, consultar `boardRecentClimbs` cada 10 a 30 segundos funciona, pero es más lento y cuenta contra el mismo límite.
+- El servidor rechaza documentos anidados a más de 10 niveles. Los documentos de aquí quedan muy por debajo.
+
+## Sigue [#next]
+
+- [Asigna las presas a tus LED](/es/help/wall-device-holds)
+- [Monta tu Spraywall](/es/help/spray-walls)
+- [Pon un bloque en tu plafón](/es/help/board-and-bluetooth)
+- [Planos de construcción para un muro de casa](/es/help/build-plans)

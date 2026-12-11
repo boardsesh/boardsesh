@@ -19,27 +19,41 @@
  * the app stopped sending.
  */
 export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
+  // Only the explicit /bug-reports/[id] destination; capture flows never open a support conversation.
+  'AppBugReport',
+  'AppBugReportMessages',
+  'AppWorkout', // Only explicit /w launch links; capture flows never open a partner workout.
   'BetaLinkPreview',
   'BoardClimbRecentSenders',
-  'BoardConnection',
   'BoardHistory',
   'BoardHistoryPage',
-  'BoardPresenceStats',
-  'BoardRecentClimbs',
-  'BoardRecentHistory',
+  // Pinned wall feeds contain no Aurora imports; the grade hook stays disabled.
+  // screenshot-fixture-drift.test.ts guards that evidence before allowing this exemption.
+  'BoardPresenceClimbGrades',
   // The owner's invite link: only the Share sheet of a Followers or Invite-only board asks.
   'BoardShareLink',
-  'BoardShareLinkPreview', // Only incoming invite links; screenshot flows do not open one.
+  'BoardShareLinkEligibility', // Signed-in invite eligibility; no screenshot flow opens one.
   'BoardseshGrade',
   'BoardseshGradesForAngles',
   'BrowseProposals',
   'ClimbStatsHistory',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
+  // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
+  // reads wait for its first focus. No capture flow focuses Discover: store shots are view
+  // stories (the Discover shot draws fixture covers), and the smoke flow never opens Discover.
+  'DiscoverMixesWithCovers',
+  'DiscoverPlaylistsWithCover',
+  // The add-a-board wizard's gym steps (#8151): behind add-board-wizard, which capture flows don't open.
+  'ExistingWallCandidates',
+  // The add-a-board wizard's Add your gym step (/boards/add/new-gym): no capture flow adds a gym.
+  'FindSimilarGyms',
   'GetActivityFeed',
   'GetAngles',
   'GetBetaLinks',
   'GetBoardBySlug',
+  // Report a problem: only the report review sheet asks, behind a report notification or a menu row.
+  'GetBoardReports',
   'GetBoardsBySerialNumbers',
   'GetClimbLogs',
   'GetClimbLostHolds',
@@ -47,17 +61,29 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetComments',
   // Screenshot mode skips the consent gate, so the region is never asked.
   'GetConsentRegion',
-  'GetCrewFeed',
   'GetDeleteAccountInfo',
   'GetFollowers',
   'GetFollowing',
-  'GetFollowingClimbAscents',
+  // Friends' boards and Whose board?: only the board picker and the add-a-board wizard ask.
+  'GetFriendsBoards',
   'GetGroupedNotifications',
   'GetGym',
+  // The gym page: only a pasted gym link asks by slug, and no capture flow opens the page.
+  'GetGymBySlug',
   'GetGymMembers',
+  'GetGymPendingClaim',
+  'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
+  // The library list with chips (#8387): only /discover/all sends it, reached from Discover or the
+  // My playlists "See all"; no capture flow opens either (store shots are view stories, the
+  // smoke flow never opens Discover).
+  'GetLibraryPlaylists',
+  // Discover's quick grid, saved and own lists with their cover climbs (#8476): only the Discover
+  // hub sends them, after its first focus, and no capture flow focuses Discover (see above).
+  'GetLibraryPlaylistsWithCover',
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',
+  'GetMyConnectedApps', // Only Settings › Connected apps; no capture flow opens it.
   'GetMyGyms',
   // Settings › Account hides the project news switch in screenshot mode.
   'GetMyProjectNewsEmailConsent',
@@ -69,33 +95,42 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetNotifications',
   // Only a real BLE scan sends observed identities; capture flows do not scan.
   'GetObservedBoardSerialMatches',
+  // The picker's In range slot; a capture's scan goes through the screenshot transport and hears nothing.
+  'GetObservedBoardSerialMatchesWithRequestCards',
+  'GetOwnPlaylistsWithCover', // Discover's quick grid; see GetLibraryPlaylistsWithCover.
   'GetPlaylist',
   'GetPlaylistClimbs',
   // A playlist's or smart list's setter picker (#6651): only a tap inside its filter sheet asks.
+  // Discover's empty-state ladder (#8387). Discover's reads wait for its first focus, and no
+  // capture flow focuses it: store shots are view stories, the smoke flow never opens Discover.
+  'GetPlaylistScopeCounts',
   'GetPlaylistSetters',
   'GetPlaylistsForClimb',
   'GetPlaylistsForClimbs',
   'GetPopularBoardConfigs',
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',
+  // Strava session actions are gated off in native screenshot captures.
   'GetSessionHealthExport',
+  'GetSessionIntegrationExport',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
+  // Discover's setter row photos (#8475): only the Discover hub sends it, and no capture flow
+  // focuses Discover (see DiscoverPlaylistsWithCover).
+  'GetSetterAvatars',
   // Spray-only detail; the recorded capture flows use catalogue boards.
   'GetSprayClimb',
-  'GetSprayWallArchive',
-  'GetSprayWallArt',
-  'GetSprayWallByLayout',
   'GetSprayWallDraftRenderData',
   'GetSprayWallForLink',
-  'GetSprayWallHoldUsage',
-  'GetSprayWallLook',
-  'GetSprayWallRenderData',
+  // Only saving hold removals asks; capture flows never save changes to a live wall.
+  'GetSprayWallHoldUsageSummary',
+  'GetSprayWallLedSetup',
   'GetSprayWallReports',
+  // Recorded picker/summary boards are catalogue boards. Feed spray thumbnails use the climb renderer.
+  'GetSprayWallThumbnail',
   'GetSprayWallTrainingConsent',
   'GetSprayWallWithVersions',
   'GetUserAscentCaptionMatches',
-  'GetUserAscentsFeed',
   'GetUserClimbs',
   'GetUserDataExport',
   'GetUserDataExportDownload',
@@ -108,16 +143,26 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'IncomingFollowRequests',
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
+  'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
   'PrivacyRelationship',
   'ProfilePrivacy',
   'ProposalReportReleaseContexts', // Only expanded report reasons for scoped admins.
   'QaPreviews',
+  // Only a follow/board request push opens the inbox with request=UUID; captures never tap pushes.
+  'RequestNotification',
+  // Only explicit partner history links open this route; captures never visit it.
+  'ResolvePartnerSessionHistory',
   'ResourceAccessRequests',
   'ResourcePrivacy',
   'SavedClimbDocuments',
   'SearchBoards',
   'SearchClimbsCount',
   'SearchGyms',
+  // Town suggestions under a gym search field (/gyms, the add-a-board gym step): only sent
+  // once 3+ characters are typed there, and no capture flow types into a gym search.
+  'SearchPlaces',
+  // Discover's playlist search (#8387): only the header's search glyph opens it.
+  'SearchPlaylists',
   'SearchUsers',
   'SimilarClimbs',
   'SprayDetection',

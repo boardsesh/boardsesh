@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../config';
 
 const LOCALES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'locales');
 
@@ -13,7 +14,7 @@ const LOCALES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'l
 //   de  Spraywall         (die Spraywall, die Spraywalls)
 // Before this test the catalogs mixed five to six names per language (muro de
 // spray, plafones spray, mur de pan, Spraywand, "Spray Walls" ...). See the
-// "Spray wall" section of docs/i18n-{spanish,french,german}-glossary.md.
+// "Spray wall" section of docs/i18n/i18n-{spanish,french,german}-glossary.md.
 //
 // Two kinds of check:
 //   1. GLOBAL: the retired full names are banned in every string. They only ever
@@ -59,10 +60,20 @@ const EXTRA_SPRAY_KEYS = new Set([
 // It is the gym-wall sense, not the spray wall.
 const NOT_A_WALL_KEYS = ['boards.json:sprayModeration.reasons.notAWall', 'admin.json:sprayTraining.reason.NOT_A_WALL'];
 
+// Strings that say "Spray" but mean the Tension Board 2 Spray layout, a product
+// name like Mirror, never a spray wall. They are not spray-wall strings at all.
+const TB2_SPRAY_LAYOUT_KEYS = new Set([
+  'cnc.json:hero.firstBoard',
+  'cnc.json:configurator.options.tb2Engraving.values.spray',
+  'cnc.json:configurator.options.tb2Engraving.values.both',
+  'cnc.json:configurator.tb2.engraveHelp',
+  'cnc.json:configurator.tb2.engraveNote',
+]);
+
 function isSprayString(entry: CatalogEntry): boolean {
-  return (
-    /spray/i.test(entry.keyPath) || /spray/i.test(entry.value) || EXTRA_SPRAY_KEYS.has(`${entry.file}:${entry.keyPath}`)
-  );
+  const key = `${entry.file}:${entry.keyPath}`;
+  if (TB2_SPRAY_LAYOUT_KEYS.has(key)) return false;
+  return /spray/i.test(entry.keyPath) || /spray/i.test(entry.value) || EXTRA_SPRAY_KEYS.has(key);
 }
 
 // Store listing folders per locale. `keywords.txt` is skipped on purpose: it
@@ -101,6 +112,24 @@ function loadStoreTexts(locale: Locale): CatalogEntry[] {
   return entries;
 }
 
+// The Nov 2026 website brief deliberately uses two words in English public
+// prose. Keep native/store conventions, literal controls and other locales intact.
+const ENGLISH_LITERAL_UI_KEYS = new Set(['help.spray.add.step1']);
+function isEnglishWebsiteCopy(entry: CatalogEntry, locale: string): boolean {
+  // Only English guide URLs are published. Other catalogs are identical copies
+  // for key parity, not localized product prose (asserted below).
+  if (entry.file === 'appGuides.json') return true;
+  if (locale !== 'en-US') return false;
+  if (entry.file === 'website.json') return true;
+  if (entry.file === 'marketing.json') return !ENGLISH_LITERAL_UI_KEYS.has(entry.keyPath);
+  if (entry.file === 'common.json') return ['header.nav.spray', 'footer.journeys.setupSpray'].includes(entry.keyPath);
+  // Audited web front-door subtree; native reads climbs.mobile.*, not these keys.
+  return entry.file === 'climbs.json' && entry.keyPath.startsWith('spray.');
+}
+function hasWrongEnglishWebSpelling(entry: CatalogEntry): boolean {
+  return /\bspraywalls?\b|\bspray-walls?\b/i.test(entry.value);
+}
+
 type TermRule = {
   locale: Locale;
   // What the term is, for the failure message.
@@ -121,7 +150,7 @@ const RULES: TermRule[] = [
   {
     locale: 'en-US',
     term: '"Spraywall" / "Spraywalls", one word and capitalized',
-    glossary: 'docs/i18n-spanish-glossary.md',
+    glossary: 'docs/i18n/i18n-spanish-glossary.md',
     bannedEverywhere: /\bspray[ -]walls?\b/i,
     bannedInSprayStrings: /\bwalls?\b|\bspray\b/i,
     scopedAllowlist: new Set(NOT_A_WALL_KEYS),
@@ -131,7 +160,7 @@ const RULES: TermRule[] = [
   {
     locale: 'es',
     term: '"Spraywall" / "Spraywalls", untranslated and masculine (el Spraywall)',
-    glossary: 'docs/i18n-spanish-glossary.md',
+    glossary: 'docs/i18n/i18n-spanish-glossary.md',
     bannedEverywhere: /\bmuros?\s+(?:de\s+)?spray\b|\bplaf(?:ones|óns?)\s+(?:de\s+)?(?:presas|spray)\b/i,
     // Plafón is the Kilter/Tension/MoonBoard board; the spray wall is never one.
     bannedInSprayStrings: /\bmuros?\b|\bplaf(?:ones|ón)/i,
@@ -143,8 +172,8 @@ const RULES: TermRule[] = [
       'climbs.json:spray.gymsLink',
       // General board list/navigation also includes spray walls.
       'marketing.json:home.showcase.videoLabel',
-      'marketing.json:help.sprayWalls.add.step1',
-      'marketing.json:help.sprayWalls.later.p1',
+      'marketing.json:help.spray.add.step1',
+      'marketing.json:help.spray.edit.p1',
     ]),
     requiredTerm: /\bSpraywalls?\b/,
     requiredTermFloor: 99,
@@ -152,7 +181,7 @@ const RULES: TermRule[] = [
   {
     locale: 'fr',
     term: '"Spraywall" / "Spraywalls", one word, masculine',
-    glossary: 'docs/i18n-french-glossary.md',
+    glossary: 'docs/i18n/i18n-french-glossary.md',
     bannedEverywhere: /\bmurs?\s+(?:de\s+)?(?:spray|pan)\b|\bspray[ -]walls?\b/i,
     bannedInSprayStrings: /\bmurs?\b|\bspray\b/i,
     scopedAllowlist: new Set(NOT_A_WALL_KEYS),
@@ -162,7 +191,7 @@ const RULES: TermRule[] = [
   {
     locale: 'de',
     term: '"Spraywall" / "Spraywalls", one word, feminine',
-    glossary: 'docs/i18n-german-glossary.md',
+    glossary: 'docs/i18n/i18n-german-glossary.md',
     bannedEverywhere: /Spraywand|Spraywände|Spraywänden|Spray[ -]+Walls?\b/i,
     // `Board` is the device in German, never the spray wall. Compounds such as
     // Kletterwand, Wandfoto and Garagenwand are caught by the `wand` stem.
@@ -175,8 +204,8 @@ const RULES: TermRule[] = [
       'climbs.json:spray.gymsLink',
       // General board list/navigation also includes spray walls.
       'marketing.json:home.showcase.videoLabel',
-      'marketing.json:help.sprayWalls.add.step1',
-      'marketing.json:help.sprayWalls.later.p1',
+      'marketing.json:help.spray.add.step1',
+      'marketing.json:help.spray.edit.p1',
     ]),
     requiredTerm: /\bSpraywalls?\b/,
     requiredTermFloor: 97,
@@ -195,6 +224,7 @@ describe.each(RULES)('$locale spray wall terminology', (rule) => {
 
   it('never uses a retired full name for the spray wall', () => {
     const offenders = strings
+      .filter((entry) => !isEnglishWebsiteCopy(entry, rule.locale))
       .filter((entry) => rule.bannedEverywhere.test(entry.value))
       .map((entry) => `${entry.file}:${entry.keyPath} — ${entry.value}`);
 
@@ -213,6 +243,7 @@ describe.each(RULES)('$locale spray wall terminology', (rule) => {
   it('uses the exact Spraywall spelling in catalogs and store text', () => {
     const entries = [...strings, ...loadStoreTexts(rule.locale)];
     const offenders = entries
+      .filter((entry) => !isEnglishWebsiteCopy(entry, rule.locale))
       .filter((entry) =>
         [...entry.value.matchAll(/\bspray[ -]?walls?\b/gi)].some(
           ([term]) => term !== 'Spraywall' && term !== 'Spraywalls',
@@ -248,6 +279,7 @@ describe.each(RULES)('$locale spray wall terminology', (rule) => {
 
   it('never falls back to the bare word for the wall in a spray-wall string', () => {
     const offenders = sprayStrings
+      .filter((entry) => !isEnglishWebsiteCopy(entry, rule.locale))
       .filter((entry) => !rule.scopedAllowlist.has(`${entry.file}:${entry.keyPath}`))
       .filter((entry) => rule.bannedInSprayStrings.test(entry.value.replace(/\{\{.*?\}\}/g, '')))
       .map((entry) => `${entry.file}:${entry.keyPath} — ${entry.value}`);
@@ -282,5 +314,82 @@ describe('spray wall term pins', () => {
     expect(lookup('en-US').get('boards.json:mobile.boardDetail.spray.kind')).toBe('Spraywall');
     expect(lookup('fr').get('boards.json:mobile.boardDetail.spray.kind')).toBe('Spraywall');
     expect(lookup('de').get('boards.json:mobile.boardDetail.spray.kind')).toBe('Spraywall');
+  });
+});
+
+describe('English website spray wall spelling', () => {
+  it('keeps unpublished app-guide catalogs identical to the English source', () => {
+    const english = JSON.parse(readFileSync(join(LOCALES_DIR, 'en-US', 'appGuides.json'), 'utf8'));
+    for (const locale of SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)) {
+      expect(JSON.parse(readFileSync(join(LOCALES_DIR, locale, 'appGuides.json'), 'utf8'))).toEqual(english);
+    }
+  });
+
+  it('holds the app guides to two words too, with no quoted exception left', () => {
+    const fixture = {
+      file: 'appGuides.json',
+      keyPath: 'pages.spray-wall-apps.hero.lead',
+      value: 'Photograph your spray wall.',
+    };
+    expect(hasWrongEnglishWebSpelling(fixture)).toBe(false);
+    expect(hasWrongEnglishWebSpelling({ ...fixture, value: 'Choose Reset this Spraywall.' })).toBe(true);
+  });
+
+  it('keeps audited public prose in two words', () => {
+    const offenders = loadStrings('en-US')
+      .filter((entry) => isEnglishWebsiteCopy(entry, 'en-US'))
+      .filter(hasWrongEnglishWebSpelling);
+    expect(offenders.map((entry) => `${entry.file}:${entry.keyPath} — ${entry.value}`)).toEqual([]);
+  });
+  it('catches a broken web fixture and preserves the native/store and literal-UI rules', () => {
+    const brokenWeb = { file: 'website.json', keyPath: 'sprayTitle', value: 'Your Spraywall' };
+    expect(isEnglishWebsiteCopy(brokenWeb, 'en-US') && hasWrongEnglishWebSpelling(brokenWeb)).toBe(true);
+    const native = { file: 'common.json', keyPath: 'mobile.spray.title', value: 'Your spray wall' };
+    expect(isEnglishWebsiteCopy(native, 'en-US')).toBe(false);
+    expect(RULES[0].bannedEverywhere.test(native.value)).toBe(true);
+    const literal = { file: 'marketing.json', keyPath: 'help.spray.add.step1', value: 'Tap Spraywall' };
+    expect(isEnglishWebsiteCopy(literal, 'en-US')).toBe(false);
+    expect(RULES[0].bannedEverywhere.test(literal.value)).toBe(false);
+  });
+});
+
+// Both public FAQ strings must name their subject using the website spelling.
+const ENGLISH_WEBSITE_FAQ_KEYS = new Set([
+  'trust.questions.sprayPrivacy.question',
+  'trust.questions.sprayPrivacy.answer',
+]);
+
+function isEnglishWebsiteFaqCopy(entry: CatalogEntry, locale: string): boolean {
+  return locale === 'en-US' && entry.file === 'marketing.json' && ENGLISH_WEBSITE_FAQ_KEYS.has(entry.keyPath);
+}
+
+function hasWrongEnglishFaqSpelling(entry: CatalogEntry): boolean {
+  const terms = [...entry.value.matchAll(/\bspray[ -]?walls?\b/gi)].map(([term]) => term);
+  return terms.length === 0 || terms.some((term) => term !== 'spray wall' && term !== 'spray walls');
+}
+
+describe('English website trust FAQ spelling', () => {
+  it('requires lowercase spray wall in both public FAQ strings', () => {
+    const faqStrings = loadStrings('en-US').filter((entry) => isEnglishWebsiteFaqCopy(entry, 'en-US'));
+    expect(faqStrings).toHaveLength(2);
+    expect(faqStrings.filter(hasWrongEnglishFaqSpelling)).toEqual([]);
+  });
+
+  it('rejects retired web spellings while preserving the native, store and locale rules', () => {
+    const webQuestion = {
+      file: 'marketing.json',
+      keyPath: 'trust.questions.sprayPrivacy.question',
+      value: 'Your spray wall photo',
+    };
+    expect(isEnglishWebsiteFaqCopy(webQuestion, 'en-US')).toBe(true);
+    expect(hasWrongEnglishFaqSpelling(webQuestion)).toBe(false);
+    for (const value of ['Your Spraywall photo', 'Your spray-wall photo', 'Your Spray wall photo', 'Your photo']) {
+      expect(hasWrongEnglishFaqSpelling({ ...webQuestion, value })).toBe(true);
+    }
+    expect(isEnglishWebsiteFaqCopy(webQuestion, 'it')).toBe(false);
+    expect(isEnglishWebsiteFaqCopy({ ...webQuestion, file: 'common.json' }, 'en-US')).toBe(false);
+    expect(isEnglishWebsiteFaqCopy({ ...webQuestion, keyPath: 'help.spray.add.step1' }, 'en-US')).toBe(false);
+    expect(isEnglishWebsiteFaqCopy({ ...webQuestion, file: 'fastlane/metadata/en-US' }, 'en-US')).toBe(false);
+    expect(RULES[0].bannedEverywhere.test(webQuestion.value)).toBe(true);
   });
 });

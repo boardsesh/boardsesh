@@ -10,7 +10,7 @@ import {
   SWIPE_FRICTION,
   SWIPE_ACTIVATION_OFFSET,
 } from './swipe-action-model';
-import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, type ReactNode, type MutableRefObject } from 'react';
 import {
   View,
   Platform,
@@ -236,6 +236,7 @@ function PlaylistSwipeAction({
 }
 
 export type ClimbListRowRenderContentArgs = {
+  readyBoardArtRef?: MutableRefObject<ReadyBoardArtSource | null>;
   climb: Climb;
   boardName: BoardName;
   layoutId: number;
@@ -244,7 +245,7 @@ export type ClimbListRowRenderContentArgs = {
   angle: number;
 };
 
-type ClimbListRowProps = {
+export type ClimbListRowProps = {
   climb: Climb;
   boardName: BoardName;
   layoutId: number;
@@ -261,6 +262,8 @@ type ClimbListRowProps = {
   renderContent?: (args: ClimbListRowRenderContentArgs) => ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
   contentRowStyle?: StyleProp<ViewStyle>;
+  /** Use the lifted iOS menu without painting a native trigger background. */
+  liftedMenu?: boolean;
   separatorStyle?: StyleProp<ViewStyle>;
   showSeparator?: boolean;
   /**
@@ -301,16 +304,52 @@ type ClimbListRowProps = {
    * an unrelated climb list on the same screen.
    */
   testID?: string;
-  /**
-   * Screenshot mode only: lift this row's menu once it has rows, as a hold or
-   * the ⋮ does. The Climbs list sets it on its first row for the help flow's
-   * climb-actions shot (`screenshotOpenClimbActions`), since Maestro can't see
-   * the rows to hold one. Ignored in normal builds.
-   */
-  screenshotOpenMenu?: boolean;
+  /** Open the lifted actions menu after the row has laid out. */
+  openMenuRequest?: string;
+  onMenuPresented?: () => void;
 };
 
-const ClimbListRow = React.memo(function ClimbListRow({
+const ClimbListRow = React.memo(function ClimbListRow(props: ClimbListRowProps) {
+  const quickActionsEnabled = useClimbRowField('quickActions');
+  const thumbnailEnabled = useClimbRowField('thumbnail');
+  const { unsupported, onOpenActions, climb, boardName, layoutId, sizeId, setIds, angle } = props;
+  const menuTarget = useMemo(
+    () => (unsupported ? null : (onOpenActions?.(climb) ?? null)),
+    [unsupported, onOpenActions, climb, boardName, layoutId, sizeId, setIds, angle],
+  );
+  const menu = useClimbMenu(menuTarget);
+  const { showPlaylistChips, showProgress, showFavorite } = props;
+  const renderLiveContent = useCallback(
+    (args: ClimbListRowRenderContentArgs) => (
+      <ClimbListItemContent
+        {...args}
+        showPlaylistChips={showPlaylistChips}
+        showProgress={showProgress}
+        showFavorite={showFavorite}
+      />
+    ),
+    [showPlaylistChips, showProgress, showFavorite],
+  );
+  return (
+    <ClimbListRowView
+      {...props}
+      quickActionsEnabled={quickActionsEnabled}
+      thumbnailEnabled={thumbnailEnabled || props.renderContent !== undefined}
+      renderContent={props.renderContent ?? renderLiveContent}
+      menu={menu}
+    />
+  );
+});
+
+export type ClimbListRowViewProps = Omit<ClimbListRowProps, 'renderContent'> & {
+  renderContent: NonNullable<ClimbListRowProps['renderContent']>;
+  quickActionsEnabled: boolean;
+  thumbnailEnabled: boolean;
+  menu: ReturnType<typeof useClimbMenu>;
+};
+
+/** Row gestures and rendering; no account, preferences, or menu subscriptions. */
+export const ClimbListRowView = React.memo(function ClimbListRowView({
   climb,
   boardName,
   layoutId,
@@ -320,34 +359,33 @@ const ClimbListRow = React.memo(function ClimbListRow({
   onPress,
   onPlayNext,
   onOpenPlaylist,
-  onOpenActions,
   selected,
   unsupported,
   renderContent,
   containerStyle,
   contentRowStyle,
+  liftedMenu = false,
   separatorStyle,
   showSeparator = true,
   fillCell = false,
-  showPlaylistChips = false,
-  showProgress = false,
-  showFavorite = false,
   showMoreButton = false,
   testID = 'climb-row',
-  screenshotOpenMenu = false,
-}: ClimbListRowProps) {
+  openMenuRequest,
+  onMenuPresented,
+  quickActionsEnabled,
+  thumbnailEnabled,
+  menu,
+}: ClimbListRowViewProps) {
   const { t } = useTranslation('climbs');
-  const { systemColors, brandColors: brand } = useTheme();
-  const quickActionsEnabled = useClimbRowField('quickActions');
+  const { systemColors, brandColors: brand, colorScheme } = useTheme();
   // A host that draws its own content draws its own thumbnail too, so the row
   // around it keeps the geometry of a row that has one.
-  const thumbnailEnabled = useClimbRowField('thumbnail');
-  const hasThumbnail = thumbnailEnabled || renderContent !== undefined;
+  const hasThumbnail = thumbnailEnabled;
   // 88pt in a two-column Climbs list, 76pt everywhere else: where the separator starts.
   const thumbnailSize = useClimbListThumbnailSize();
-  // Active-row highlight colours, derived from the scheme-aware brand so the wash
-  // + accent stay visible in dark (lifted #A78BFA) as well as light.
-  const highlight = useMemo(() => selectedRowColors(brand.primary), [brand.primary]);
+  // Active-row highlight colours, derived from the scheme-aware brand: the wash is
+  // the selection role (fill at the scheme's alpha), the accent bar the tint.
+  const highlight = useMemo(() => selectedRowColors(brand, colorScheme), [brand, colorScheme]);
 
   const swipeableRef = useRef<SwipeableMethods>(null);
 
@@ -358,6 +396,7 @@ const ClimbListRow = React.memo(function ClimbListRow({
   // recycle (climb.uuid) and exposes a ref so the render callbacks below can
   // read the live value without taking it as a dep (see useSwipeArm for why).
   const { armedRef: dragArmedRef, arm, disarm } = useSwipeArm(climb.uuid);
+  const usesLiftedMenu = showMoreButton || liftedMenu;
 
   // FlashList recycles rows (same instance, new climb). Snap any open swipe
   // shut so a recycled row never shows the previous climb's open panel.
@@ -388,11 +427,6 @@ const ClimbListRow = React.memo(function ClimbListRow({
   readyScopeRef.current = { boardName, layoutId, sizeId, setIds };
   const unsupportedRef = useRef(unsupported);
   unsupportedRef.current = unsupported;
-  const menuTarget = useMemo(
-    () => (unsupported ? null : (onOpenActions?.(climb) ?? null)),
-    [unsupported, onOpenActions, climb, boardName, layoutId, sizeId, setIds, angle],
-  );
-  const menu = useClimbMenu(menuTarget);
 
   const handleRowPress = useCallback(() => {
     if (unsupportedRef.current) return;
@@ -505,15 +539,14 @@ const ClimbListRow = React.memo(function ClimbListRow({
     disarm();
   }, [disarm]);
   const openLiftedMenu = useCallback(() => rowMenuRef.current?.open(), []);
-  // Dead-strips in normal builds. The menu opens once its rows exist; a second
-  // open while it is up is a no-op.
-  const screenshotMenuReady = screenshotOpenMenu && menu.rows.length > 0;
+  const menuReady = openMenuRequest !== undefined && menu.rows.length > 0;
   useEffect(() => {
-    if (process.env.EXPO_PUBLIC_SCREENSHOT_MODE !== '1' || !screenshotMenuReady) return;
-    openLiftedMenu();
-  }, [screenshotMenuReady, openLiftedMenu]);
+    if (!menuReady) return;
+    const frame = requestAnimationFrame(openLiftedMenu);
+    return () => cancelAnimationFrame(frame);
+  }, [menuReady, openMenuRequest, openLiftedMenu]);
   const longPressGesture = useLongPressGesture({
-    enabled: Platform.OS === 'ios' && showMoreButton && menu.rows.length > 0,
+    enabled: Platform.OS === 'ios' && usesLiftedMenu && menu.rows.length > 0,
     minDuration: 400,
     maxDistance: 15,
     onActivate: () => {
@@ -557,22 +590,7 @@ const ClimbListRow = React.memo(function ClimbListRow({
     [dragArmedRef, pressTrailingAction, playlistActionLabel],
   );
 
-  const rowContent = renderContent ? (
-    renderContent({ climb, boardName, layoutId, sizeId, setIds, angle })
-  ) : (
-    <ClimbListItemContent
-      readyBoardArtRef={readyBoardArtRef}
-      climb={climb}
-      boardName={boardName}
-      layoutId={layoutId}
-      sizeId={sizeId}
-      setIds={setIds}
-      angle={angle}
-      showPlaylistChips={showPlaylistChips}
-      showProgress={showProgress}
-      showFavorite={showFavorite}
-    />
-  );
+  const rowContent = renderContent({ climb, boardName, layoutId, sizeId, setIds, angle, readyBoardArtRef });
   const rowBody = (
     <View
       ref={rowFocusRef}
@@ -580,7 +598,8 @@ const ClimbListRow = React.memo(function ClimbListRow({
       style={styles.menuBody}
       accessible
       accessibilityRole="button"
-      accessibilityState={{ selected: !!selected }}
+      // React Native Web requires the ARIA prop to expose selection in the DOM.
+      aria-selected={!!selected}
       onAccessibilityTap={handleRowPress}
       accessibilityActions={rowAccessibilityActions}
       onAccessibilityAction={handleRowAccessibilityAction}
@@ -636,7 +655,8 @@ const ClimbListRow = React.memo(function ClimbListRow({
           <ClimbListRowMenu
             ref={rowMenuRef}
             onBeforeOpen={prepareLiftedMenu}
-            enabled={showMoreButton}
+            onPresented={onMenuPresented}
+            enabled={usesLiftedMenu}
             rows={menu.rows}
             menuKey={menu.menuKey}
             title={climb.name}
@@ -690,10 +710,10 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
   },
   // Active-climb wash + left accent bar. The COLOUR is applied inline from the
-  // scheme-aware brand (see `highlight` / selectedRowColors) so dark mode uses the
-  // lifted #A78BFA tint instead of the near-invisible dark fill — only layout
-  // lives here. The 0.18 wash alpha reads on near-black OLED, where the accent bar
-  // scrolls off during a swipe and the wash is the only state cue left.
+  // scheme-aware brand (see `highlight` / selectedRowColors): the wash is the fill
+  // at the scheme's selection alpha (0.20 in dark, so it reads on near-black OLED,
+  // where the accent bar scrolls off during a swipe and the wash is the only state
+  // cue left) and the bar is the lifted tint — only layout lives here.
   selectedFill: {
     position: 'absolute',
     top: 0,

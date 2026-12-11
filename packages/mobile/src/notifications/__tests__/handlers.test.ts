@@ -33,6 +33,139 @@ describe('native import notification handlers', () => {
     mocks.lastResponse.mockReturnValue(null);
   });
 
+  it.each(['follow_request', 'board_access_requested'])('opens the exact inbox request for %s', async (type) => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(resolveNotificationRoute(notification({ type, notificationUuid: wallUuid }))).toEqual({
+      path: '/(tabs)/home/notifications',
+      params: { request: wallUuid },
+    });
+    for (const notificationUuid of [undefined, '../settings', 42]) {
+      expect(resolveNotificationRoute(notification({ type, notificationUuid }))).toBeNull();
+    }
+  });
+
+  it('ignores unknown push types without navigating or refreshing request caches', async () => {
+    const { setupNotificationHandlers } = await import('../handlers');
+    mocks.lastResponse.mockReturnValue(response({ type: 'future_request', notificationUuid: wallUuid }));
+    const router = { push: vi.fn() };
+    const refresh = vi.fn();
+    setupNotificationHandlers(router, { onRequestNotification: refresh });
+    expect(router.push).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each(['follow_request', 'board_access_requested'])(
+    'refreshes %s on foreground receipt and taps only after authenticated navigation is ready',
+    async (type) => {
+      const incoming = response({ type, notificationUuid: wallUuid }, type);
+      mocks.lastResponse.mockReturnValue(incoming);
+      const { setupNotificationHandlers } = await import('../handlers');
+      const router = { push: vi.fn() };
+      const refresh = vi.fn();
+      const cleanup = setupNotificationHandlers(router, { canNavigate: false, onRequestNotification: refresh });
+      expect(router.push).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+      cleanup();
+      setupNotificationHandlers(router, { canNavigate: true, onRequestNotification: refresh });
+      const receive = mocks.listenReceived.mock.calls[1][0] as (received: Notification) => void;
+      const tap = mocks.listenResponse.mock.calls[1][0] as (tapped: NotificationResponse) => void;
+      receive(incoming.notification);
+      tap(incoming);
+      receive(notification({ type, notificationUuid: '../settings' }));
+      expect(refresh).toHaveBeenCalledTimes(2);
+      expect(router.push).toHaveBeenCalledOnce();
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/(tabs)/home/notifications',
+        params: { request: wallUuid },
+      });
+    },
+  );
+
+  it('opens the review sheet for a board report push and rejects a malformed board uuid', async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(
+      resolveNotificationRoute(
+        notification({ type: 'board_report_opened', boardUuid: wallUuid, reportUuid: resetOfWallUuid }),
+      ),
+    ).toEqual({ path: '/boards', params: { board: wallUuid, review: '1' } });
+    expect(resolveNotificationRoute(notification({ type: 'board_report_opened', boardUuid: '../x' }))).toBeNull();
+    expect(resolveNotificationRoute(notification({ type: 'board_report_opened' }))).toBeNull();
+  });
+
+  it('opens the plain board for a report push once the flag is known to be off', async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    const push = notification({ type: 'board_report_opened', boardUuid: wallUuid });
+    expect(resolveNotificationRoute(push, { directoryReportsEnabled: false })).toEqual({
+      path: '/boards',
+      params: { board: wallUuid, details: '1' },
+    });
+    expect(resolveNotificationRoute(push, { directoryReportsEnabled: true })).toEqual({
+      path: '/boards',
+      params: { board: wallUuid, review: '1' },
+    });
+  });
+
+  it("opens the board's detail sheet for a climber's setup change, and drops a malformed board", async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(
+      resolveNotificationRoute(notification({ type: 'board_setup_changed_by_climber', boardUuid: wallUuid })),
+    ).toEqual({ path: '/boards', params: { board: wallUuid, details: '1' } });
+    // The push as the backend sends it, to the creator and the gym's owner and admins alike.
+    expect(
+      resolveNotificationRoute(
+        notification({
+          type: 'board_setup_changed_by_climber',
+          notificationUuid: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
+          boardUuid: wallUuid,
+          setupChangeEventId: '42',
+        }),
+      ),
+    ).toEqual({ path: '/boards', params: { board: wallUuid, details: '1' } });
+    expect(
+      resolveNotificationRoute(notification({ type: 'board_setup_changed_by_climber', boardUuid: '../x' })),
+    ).toBeNull();
+  });
+
+  it('opens bug report replies and rejects malformed or missing report ids', async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(resolveNotificationRoute(notification({ type: 'app_feedback_reply', reportId: '42' }))).toEqual({
+      path: '/bug-reports/[id]',
+      params: { id: '42' },
+    });
+    expect(resolveNotificationRoute(notification({ type: 'app_feedback_reply', reportId: '../settings' }))).toBeNull();
+    expect(resolveNotificationRoute(notification({ type: 'app_feedback_reply', reportId: 42 }))).toBeNull();
+    expect(resolveNotificationRoute(notification({ type: 'app_feedback_reply' }))).toBeNull();
+  });
+
+  it('refreshes report history after a push and consumes its tap once', async () => {
+    const incoming = response({ type: 'app_feedback_reply', reportId: '42' }, 'report-reply');
+    const { setupNotificationHandlers } = await import('../handlers');
+    const router = { push: vi.fn() };
+    const refresh = vi.fn();
+    const cleanup = setupNotificationHandlers(router, { onBugReportReply: refresh });
+    const receive = mocks.listenReceived.mock.calls[0][0] as (received: Notification) => void;
+    const tap = mocks.listenResponse.mock.calls[0][0] as (tapped: NotificationResponse) => void;
+    receive(incoming.notification);
+    tap(incoming);
+    tap(incoming);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(refresh.mock.calls).toEqual([['42'], ['42']]);
+    expect(router.push).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/bug-reports/[id]', params: { id: '42' } });
+    cleanup();
+  });
+
+  it('ignores malformed bug-reply pushes before refreshing caches', async () => {
+    const { setupNotificationHandlers } = await import('../handlers');
+    const refresh = vi.fn();
+    const cleanup = setupNotificationHandlers({ push: vi.fn() }, { onBugReportReply: refresh });
+    const receive = mocks.listenReceived.mock.calls[0][0] as (received: Notification) => void;
+    receive(notification({ type: 'app_feedback_reply', reportId: '../settings' }));
+    receive(notification({ type: 'app_feedback_reply' }));
+    expect(refresh).not.toHaveBeenCalled();
+    cleanup();
+  });
+
   it('resolves a new import to its exact draft and a reset import to the wall it replaces', async () => {
     const { resolveNotificationRoute } = await import('../handlers');
     expect(resolveNotificationRoute(notification(completed))).toEqual({
@@ -164,5 +297,28 @@ describe('native import notification handlers', () => {
       path: '/(tabs)/profile',
       params: { userId: 'friend' },
     });
+  });
+
+  it('opens the gym page for a claim that came through, and only for a real gym uuid', async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(resolveNotificationRoute(notification({ type: 'gym_claim_approved', gymUuid: wallUuid }))).toEqual({
+      path: '/gyms/[gym]',
+      params: { gym: wallUuid },
+    });
+    expect(resolveNotificationRoute(notification({ type: 'gym_claim_approved', entityId: wallUuid }))).toEqual({
+      path: '/gyms/[gym]',
+      params: { gym: wallUuid },
+    });
+    expect(resolveNotificationRoute(notification({ type: 'gym_claim_approved', gymUuid: '../settings' }))).toBeNull();
+    expect(resolveNotificationRoute(notification({ type: 'gym_claim_approved' }))).toBeNull();
+  });
+
+  it("opens the gym's page on the denial card for a denied claim", async () => {
+    const { resolveNotificationRoute } = await import('../handlers');
+    expect(resolveNotificationRoute(notification({ type: 'gym_claim_denied', gymUuid: wallUuid }))).toEqual({
+      path: '/gyms/[gym]',
+      params: { gym: wallUuid, claim: 'denied' },
+    });
+    expect(resolveNotificationRoute(notification({ type: 'gym_claim_denied', gymUuid: '../settings' }))).toBeNull();
   });
 });

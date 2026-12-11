@@ -2,6 +2,7 @@ import type { BoardName } from '@boardsesh/shared-schema';
 import { boardSupportsMirroring } from '@boardsesh/play-view';
 import {
   PRODUCT_SIZES,
+  hasProductSizeEdges,
   getProductSize,
   getLayout,
   getSetsForLayoutAndSize,
@@ -15,6 +16,9 @@ import {
   type SetIdList,
 } from '@boardsesh/board-config';
 import type { BoardRenderDetails, RenderableHold } from './types';
+import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
+import { getBoardImageDetailsForBoard } from '@boardsesh/board-config/image-metadata';
+import { getQuantumBoardDetails, projectQuantumBoardArtwork } from '@boardsesh/board-config';
 
 /** Tuple stored per hold in the generated placement tables. */
 type HoldTuple = [number, number | null, number, number];
@@ -42,6 +46,9 @@ export const getBoardDetails = ({
     throw new Error(
       `Size dimensions not found for board_name=${board_name}, size_id=${size_id}. Available sizes: [${availableSizes.join(', ')}]`,
     );
+  }
+  if (!hasProductSizeEdges(sizeData)) {
+    throw new Error(`Size geometry is not calibrated for board_name=${board_name}, size_id=${size_id}.`);
   }
 
   const layoutData = getLayout(board_name, layout_id);
@@ -102,7 +109,7 @@ export const getBoardDetails = ({
 };
 
 /**
- * Get board details for any board type (Aurora, MoonBoard, or Woods). Routes to
+ * Get static board details for any bundled board type (Aurora, MoonBoard, or Woods). Routes to
  * `getMoonBoardDetails` for MoonBoard and `getWoodsBoardDetails` for Woods (both
  * carry their own art + hold geometry); to `getBoardDetails` for Aurora boards.
  */
@@ -121,5 +128,46 @@ export function getBoardDetailsForBoard(params: {
   if (params.board_name === 'woods') {
     return getWoodsBoardDetails({ size_id: params.size_id });
   }
+  if (params.board_name === 'quantum') {
+    const metadata = getBoardImageDetailsForBoard(params);
+    const geometry = getQuantumBundledGeometry(params.layout_id, params.size_id);
+    if (!geometry) throw new Error('Quantum geometry is unavailable for this board configuration');
+    const details = getQuantumBoardDetails({
+      ...geometry,
+      placements: geometry.placements.map((placement) => ({
+        id: placement.placementId,
+        x: placement.x,
+        y: placement.y,
+      })),
+    });
+    if (!details) throw new Error('Quantum geometry is invalid for this board configuration');
+    return {
+      ...projectQuantumBoardArtwork(details),
+      ...metadata,
+      set_names: metadata.set_names ?? [],
+      images_to_holds: Object.fromEntries(metadata.backgroundImagePaths.map((imagePath) => [imagePath, []])),
+    };
+  }
   return getBoardDetails(params as BoardDetailsParams);
+}
+
+/**
+ * Whether a render of a logged climb is drawn mirrored. A tick records
+ * `mirrored` whatever board it was logged on, but only a board that mirrors
+ * (`boardSupportsMirroring`, from `board-mirroring.ts` in `@boardsesh/board-config`)
+ * has partner holds to draw it on. Anywhere else the climb is drawn as set:
+ * a MoonBoard tick marked mirrored still shows the MoonBoard climb.
+ *
+ * Pass the result to `buildRenderConfig`'s `mirrored`.
+ */
+export function resolveRenderMirrored({
+  boardName,
+  layoutId,
+  mirrored,
+}: {
+  boardName: string;
+  layoutId: number;
+  mirrored: boolean | null | undefined;
+}): boolean {
+  return mirrored === true && boardSupportsMirroring(boardName, layoutId);
 }

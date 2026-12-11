@@ -1,5 +1,5 @@
 // "Email me project news": the account's opt-in, its history, and the one
-// query a future send script reads. See docs/project-news-email.md.
+// query a future send script reads. See docs/product/project-news-email.md.
 
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';

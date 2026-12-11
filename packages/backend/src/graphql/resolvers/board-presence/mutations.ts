@@ -1,14 +1,19 @@
+import { isNativeBoardClimb } from '@boardsesh/board-presence';
 import { v4 as uuidv4 } from 'uuid';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type {
   ConnectionContext,
   ClimbQueueItemInput,
   ResolvedBoard,
   BoardPresenceClimb,
+  BoardLayerPresence,
+  BoardLayersSnapshot,
 } from '@boardsesh/shared-schema';
-import { normaliseSetIds } from '@boardsesh/board-config';
+import { normaliseSetIds, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
 import { getGradeColor } from '@boardsesh/board-constants';
+import { parseBoardLayerPlacementIds } from '@boardsesh/board-layers';
+import { publicClimbCondition } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
@@ -18,6 +23,7 @@ import {
   BoardPresenceAngleSchema,
   BoardPresenceConfigInputSchema,
   ReportBoardClimbInputSchema,
+  ReportBoardLayersInputSchema,
 } from '../../../validation/schemas';
 import { generateUniqueSlug } from '../social/boards';
 import { assertBoardCapNotReached } from '../social/board-limits';
@@ -33,6 +39,8 @@ import { isApnsConfigured, sendLiveActivityUpdate } from '../../../services/apns
 import { buildContentStateFromQueueState } from '../../../services/apns/content-state';
 import { publishBoardQueuePreviewForSession } from '../../../services/board-queue-preview';
 import { publishSessionWallChanged } from '../../../services/session-wall-refresh';
+import { markBoardLayersStale } from '../../../services/board-layers-presence';
+import { boardLayerCatalogFrames } from '../../../services/board-layer-catalog';
 import {
   assertValidBoardId,
   candidateToActiveBoard,
@@ -77,6 +85,73 @@ function validateAdvertisedBoardType(advertisedBoardType: string | null | undefi
   return validateInput(AdvertisedBoardTypeSchema, advertisedBoardType, 'advertisedBoardType') ?? undefined;
 }
 
+function boardLayerClaimToken(connectionId: string): string {
+  return `layer-connection:${connectionId}`;
+}
+
+type CommitBoardLayersForConnectionInput = Readonly<{
+  boardId: number;
+  proposedSnapshot: BoardLayersSnapshot;
+  emitterId: string;
+  layerClaimToken: string;
+  connectionId: string;
+  userId: string | null;
+}>;
+
+/**
+ * Commit a confirmed controller roster and bind its claim to the reporting
+ * WebSocket. The distributed write happens first; if the socket started
+ * closing before the in-memory note can be recorded, compensate the accepted
+ * claim with a newer conditional disconnect instead of leaving a dead writer.
+ */
+export async function commitBoardLayersForConnection({
+  boardId,
+  proposedSnapshot,
+  emitterId,
+  layerClaimToken,
+  connectionId,
+  userId,
+}: CommitBoardLayersForConnectionInput): Promise<BoardLayersSnapshot> {
+  const boardKey = String(boardId);
+  const commit = await pubsub.commitBoardLayers(boardKey, proposedSnapshot, emitterId, layerClaimToken);
+  if (!commit.accepted) return commit.snapshot;
+
+  const noteAccepted = roomManager.noteBoardWriter(connectionId, boardId, emitterId, layerClaimToken);
+  if (!noteAccepted) {
+    const disconnectSeq = await pubsub.clearBoardWriterIf(boardKey, emitterId, layerClaimToken);
+    if (disconnectSeq === null) return commit.snapshot;
+
+    pubsub.publishBoardPresenceEvent(boardKey, {
+      __typename: 'BoardConnectionChanged',
+      holder: null,
+      seq: disconnectSeq,
+    });
+    return (await markBoardLayersStale(boardId, layerClaimToken, disconnectSeq)) ?? commit.snapshot;
+  }
+
+  // Do not publish the accepted fresh state until the close handshake above
+  // succeeds. This prevents observers from seeing a roster whose reporter was
+  // already gone before its commit completed.
+  pubsub.publishBoardPresenceEvent(boardKey, {
+    __typename: 'BoardLayersChanged',
+    snapshot: commit.snapshot,
+  });
+  if (commit.previousWriter !== emitterId || commit.previousClaimToken !== layerClaimToken) {
+    const reportingClient = roomManager.getClient(connectionId);
+    pubsub.publishBoardPresenceEvent(boardKey, {
+      __typename: 'BoardConnectionChanged',
+      holder: {
+        userId,
+        displayName: reportingClient?.username || null,
+        avatarUrl: reportingClient?.avatarUrl ?? null,
+        lastSentAt: proposedSnapshot.observedAt,
+      },
+      seq: proposedSnapshot.seq,
+    });
+  }
+  return commit.snapshot;
+}
+
 type BoardCandidatePayload = {
   boardId: number;
   boardUuid: string;
@@ -104,7 +179,7 @@ type DurableBoardClimbEventInput = {
   name: string | null;
   grade: string | null;
   setter: string | null;
-  confirmedAt: string;
+  reportingMirrored?: boolean | null;
 };
 
 class DurableBoardClimbPersistenceError extends Error {
@@ -123,12 +198,25 @@ class DurableBoardClimbPersistenceError extends Error {
 export async function reserveAndPersistBoardClimbEvent(
   input: DurableBoardClimbEventInput,
   candidate: number,
-): Promise<number> {
+): Promise<{ seq: number; confirmedAt: string }> {
   try {
     return await db.transaction(async (tx) => {
       const seq = await reserveBoardPresenceSeq(tx, input.boardId, candidate);
-      await tx.insert(dbSchema.boardClimbEvents).values({ ...input, seq });
-      return seq;
+      // The reservation holds the board row lock. A move or alias merge cannot
+      // change the venue between this confirmation and the durable insert.
+      const [board] = await tx
+        .select({ id: dbSchema.userBoards.id, gymId: dbSchema.userBoards.gymId })
+        .from(dbSchema.userBoards)
+        .where(eq(dbSchema.userBoards.id, input.boardId));
+      const confirmedAt = new Date().toISOString();
+      await tx.insert(dbSchema.boardClimbEvents).values({
+        ...input,
+        seq,
+        confirmedAt,
+        reportingBoardId: board.id,
+        reportingGymId: board.gymId,
+      });
+      return { seq, confirmedAt };
     });
   } catch (error) {
     // Preserve the authoritative tombstone signal so reportBoardClimb fails a
@@ -841,6 +929,15 @@ export const boardPresenceMutations = {
       pubsub.getBoardReportGate(String(boardId), emitterId),
     ]);
 
+    // A layered board reports its whole roster through reportBoardLayers, which
+    // admits exactly these boards, so no board is accepted by both paths. The
+    // message keeps its wording: Quantum is the only layered board.
+    if (supportsLayerOverlapFiltering(board.boardType)) {
+      throw new GraphQLError('Quantum Board presence must be reported with board layers', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
     // Proof-of-presence: only an emitter that selected or connected to this board
     // (stamped in resolveBoardForUuid / resolveBoardForSerial /
     // resolveBoardForConfig) may post to its feed. Stops anyone injecting climbs
@@ -953,7 +1050,7 @@ export const boardPresenceMutations = {
     }
 
     const reportingSessionId = roomManager.getClient(ctx.connectionId)?.sessionId ?? null;
-    const sentAt = new Date().toISOString();
+    let sentAt = new Date().toISOString();
 
     // Logged-in senders with sustained presence get durable history. Reserve
     // the seq through an allocator override that keeps the board-row lock until
@@ -966,8 +1063,8 @@ export const boardPresenceMutations = {
     let seq: number;
     if (durableUserId !== null && hasDurableDwell) {
       try {
-        seq = await pubsub.nextBoardSeq(String(boardId), (resolvedBoardId, candidate) =>
-          reserveAndPersistBoardClimbEvent(
+        seq = await pubsub.nextBoardSeq(String(boardId), async (resolvedBoardId, candidate) => {
+          const durable = await reserveAndPersistBoardClimbEvent(
             {
               boardId: resolvedBoardId,
               boardType: board.boardType,
@@ -980,11 +1077,13 @@ export const boardPresenceMutations = {
               name: catalogClimb.name ?? null,
               grade: catalogClimb.grade ?? null,
               setter: catalogClimb.setterUsername ?? null,
-              confirmedAt: sentAt,
+              reportingMirrored: reportedMirrored,
             },
             candidate,
-          ),
-        );
+          );
+          sentAt = durable.confirmedAt;
+          return durable.seq;
+        });
       } catch (error) {
         // A merge/delete is authoritative: never publish a fresh event under a
         // tombstoned board id. Other persistence failures retain the existing
@@ -1137,16 +1236,18 @@ export const boardPresenceMutations = {
     await applyRateLimit(ctx, ctx.isAuthenticated ? 60 : 240, 'reportBoardDisconnect');
     assertValidBoardId(boardId);
     const emitterId = ctx.userId ?? `conn:${ctx.connectionId}`;
-    const cleared = await pubsub.clearBoardWriterIf(String(boardId), emitterId);
-    if (cleared) {
-      const seq = await pubsub.nextBoardSeq(String(boardId));
-      pubsub.publishBoardPresenceEvent(String(boardId), {
+    const layerClaimToken = boardLayerClaimToken(ctx.connectionId);
+    const boardKey = String(boardId);
+    const seq = await pubsub.clearBoardWriterIf(boardKey, emitterId, layerClaimToken);
+    if (seq !== null) {
+      pubsub.publishBoardPresenceEvent(boardKey, {
         __typename: 'BoardConnectionChanged',
         holder: null,
         seq,
       });
+      await markBoardLayersStale(boardId, layerClaimToken, seq);
     }
-    return cleared;
+    return seq !== null;
   },
 
   /**
@@ -1189,11 +1290,94 @@ export const boardPresenceMutations = {
     // Read after the seq is allocated, and only below it: a set that commits in
     // between with a higher seq outranks this clear and must not be named.
     const recentClimbs = await pubsub.getRecentBoardClimbs(boardKey);
-    const clearedClimb = recentClimbs.find((climb) => climb.seq < seq && climb.source !== 'kilter');
+    const clearedClimb = recentClimbs.find((climb) => climb.seq < seq && isNativeBoardClimb(climb));
     const climbUuid = clearedClimb?.climbUuid ?? null;
     const clearedAt = new Date().toISOString();
     await pubsub.commitBoardClear(boardKey, { seq, clearedAt, climbUuid });
     pubsub.publishBoardPresenceEvent(boardKey, { __typename: 'BoardClimbCleared', clearedAt, seq, climbUuid });
     return true;
+  },
+
+  /**
+   * Publish the controller-confirmed multi-climb roster. The payload is
+   * intentionally sanitized: no controller user or route UUID can enter the
+   * GraphQL boundary, Redis, subscriptions, or analytics.
+   */
+  reportBoardLayers: async (
+    _: unknown,
+    { boardId, layers }: { boardId: number; layers: unknown },
+    ctx: ConnectionContext,
+  ): Promise<BoardLayersSnapshot> => {
+    await applyRateLimit(ctx, ctx.isAuthenticated ? 60 : 240, 'reportBoardLayers');
+    assertValidBoardId(boardId);
+    const board = await requireActiveBoardWithVisibilityById(boardId);
+    if (!supportsLayerOverlapFiltering(board.boardType)) {
+      throw new GraphQLError('This board does not support simultaneous climbs', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    const emitterId = ctx.userId ?? `conn:${ctx.connectionId}`;
+    if (!(await pubsub.hasBoardMembership(String(boardId), emitterId))) {
+      throw new GraphQLError('Not connected to this board');
+    }
+
+    const validatedLayers = validateInput(ReportBoardLayersInputSchema, layers, 'layers');
+    const climbUuids = validatedLayers.flatMap((layer) => (layer.climbUuid ? [layer.climbUuid] : []));
+    const catalogRows =
+      climbUuids.length === 0
+        ? []
+        : await db
+            .select({
+              uuid: dbSchema.boardClimbs.uuid,
+              frames: boardLayerCatalogFrames(board.boardType, Number(board.sizeId)),
+            })
+            .from(dbSchema.boardClimbs)
+            .where(
+              and(
+                eq(dbSchema.boardClimbs.boardType, board.boardType),
+                eq(dbSchema.boardClimbs.layoutId, Number(board.layoutId)),
+                publicClimbCondition(dbSchema.boardClimbs),
+                inArray(dbSchema.boardClimbs.uuid, climbUuids),
+              ),
+            );
+    const catalogByUuid = new Map(catalogRows.map((row) => [row.uuid, row]));
+
+    const sanitizedLayers: BoardLayerPresence[] = validatedLayers.map((layer) => {
+      const catalogClimb = layer.climbUuid ? catalogByUuid.get(layer.climbUuid) : undefined;
+      const placementIds = parseBoardLayerPlacementIds(catalogClimb?.frames);
+      const geometryKnown = layer.geometryKnown && placementIds !== null;
+      return {
+        color: layer.color,
+        remainingSeconds: layer.remainingSeconds,
+        climbUuid: catalogClimb?.uuid ?? null,
+        angle: catalogClimb ? (layer.angle ?? null) : null,
+        geometryKnown,
+        placementIds: geometryKnown ? (placementIds ?? []) : [],
+      };
+    });
+
+    const layerClaimToken = boardLayerClaimToken(ctx.connectionId);
+    // A confirmed roster is the multi-layer equivalent of a confirmed
+    // single-climb send. The per-connection claim lets disconnect cleanup mark
+    // only this reporter's roster stale; an older phone cannot stale a newer
+    // reporter's state.
+    const seq = await pubsub.nextBoardSeq(String(boardId));
+    const observedAt = new Date().toISOString();
+    const proposedSnapshot: BoardLayersSnapshot = {
+      boardId,
+      layers: sanitizedLayers,
+      observedAt,
+      stale: false,
+      seq,
+    };
+    return commitBoardLayersForConnection({
+      boardId,
+      proposedSnapshot,
+      emitterId,
+      layerClaimToken,
+      connectionId: ctx.connectionId,
+      userId: ctx.userId ?? null,
+    });
   },
 };

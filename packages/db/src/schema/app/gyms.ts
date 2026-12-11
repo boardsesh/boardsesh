@@ -7,6 +7,8 @@ import {
   timestamp,
   doublePrecision,
   index,
+  integer,
+  primaryKey,
   uniqueIndex,
   pgEnum,
   type AnyPgColumn,
@@ -18,7 +20,11 @@ export const gymMemberRoleEnum = pgEnum('gym_member_role', ['admin', 'editor', '
 
 export const gymClaimMethodEnum = pgEnum('gym_claim_method', ['domain', 'admin']);
 
-export const gymClaimStatusEnum = pgEnum('gym_claim_status', ['pending', 'approved', 'denied', 'expired']);
+// `revoked`: an approved claim a global admin took back (`revertGymClaim`). The
+// gym went back to the SYSTEM account and the location sync curates it again;
+// readers of "an approved claim exists" (listing state, the sync's
+// owner-curated test) stop seeing it, which is the point.
+export const gymClaimStatusEnum = pgEnum('gym_claim_status', ['pending', 'approved', 'denied', 'expired', 'revoked']);
 
 /**
  * Gyms table — represents a physical gym location that can contain multiple boards.
@@ -61,6 +67,7 @@ export const gyms = pgTable(
     // Sat–Sun 9–20"), deliberately unstructured: a structured per-day model would
     // need a second copy kept in sync with whatever the gym already publishes, and
     // nothing syncs hours. Length is capped server-side (GymHoursSchema), not here.
+    reportingTimeZone: text('reporting_time_zone'),
     hours: text('hours'),
     // When someone with edit access last wrote `hours`. Rendered publicly as
     // "Confirmed <date>" so a schedule nobody has touched in a year reads as stale
@@ -113,6 +120,21 @@ export const gyms = pgTable(
       .on(table.mergedIntoGymId)
       .where(sql`${table.mergedIntoGymId} IS NOT NULL`),
   }),
+);
+
+/** Immutable forward observation start for the stored-record reporting contract. */
+export const gymReportingObservations = pgTable(
+  'gym_reporting_observations',
+  {
+    gymId: bigint('gym_id', { mode: 'number' })
+      .notNull()
+      .references(() => gyms.id, { onDelete: 'cascade' }),
+    contractVersion: integer('contract_version').notNull(),
+    startedAt: timestamp('started_at', { mode: 'string', withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (table) => [primaryKey({ columns: [table.gymId, table.contractVersion] })],
 );
 
 /**
@@ -215,6 +237,12 @@ export const gymClaims = pgTable(
  * `gymUuid` is the gym identity at decision time, with no FK and no merge-time
  * rewrite. This keeps a transfer on a duplicate from becoming a transfer on the
  * canonical gym when claim rows are moved during a merge.
+ *
+ * `previousOwnerId` is who owned the gym just before the approval: the SYSTEM
+ * import user for an unclaimed listing. A claim admins may revert must have
+ * taken the gym from SYSTEM (docs/product/gym-claims.md, "Revert"). Null on rows
+ * written before it was recorded, which reads as unknown. Not a FK: an audit
+ * snapshot that outlives an account deletion, like `gym_owner_reassignments`.
  */
 export const gymClaimOwnershipDecisions = pgTable(
   'gym_claim_ownership_decisions',
@@ -225,6 +253,7 @@ export const gymClaimOwnershipDecisions = pgTable(
     gymUuid: text('gym_uuid').notNull(),
     didTransfer: boolean('did_transfer').notNull(),
     decidedAt: timestamp('decided_at').notNull(),
+    previousOwnerId: text('previous_owner_id'),
   },
   (table) => ({
     transferredHistoryIdx: index('gym_claim_ownership_decisions_transfer_history_idx')

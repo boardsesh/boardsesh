@@ -1,4 +1,5 @@
 import { PostHog, PostHogPersistedProperty, type PostHogOptions } from 'posthog-react-native';
+import { createFeatureFlagRequestDeduplicator } from '@boardsesh/analytics';
 import { notifySuperPropertiesCleared } from './analytics-super-properties-cleared';
 import { resolveAnalyticsUserAgent } from './analytics-user-agent';
 import { resolveAppEnvironment } from './app-environment';
@@ -100,6 +101,9 @@ const apiKey = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 // then does the proxy forward the visitor IP for GeoIP.
 const host = `${BACKEND_URL}/api/posthog`;
 const captureRequests = new Set<AbortController>();
+// A superclass constructor can start SDK work before subclass fields exist.
+// Lazily key the burst cache by client, including that earliest flags request.
+const flagRequestDeduplicators = new WeakMap<PostHog, ReturnType<typeof createFeatureFlagRequestDeduplicator>>();
 let initializingIdentity = false;
 
 subscribeConsent(() => {
@@ -107,6 +111,13 @@ subscribeConsent(() => {
   for (const request of captureRequests) request.abort();
   captureRequests.clear();
 });
+
+function throwIfFlagRequestAborted(signal: AbortSignal | undefined): void {
+  if (!signal?.aborted) return;
+  const error = new Error('PostHog flag request aborted');
+  error.name = 'AbortError';
+  throw error;
+}
 
 export class ConsentPostHog extends PostHog {
   override setPersistedProperty<T>(key: PostHogPersistedProperty, property: T | null): void {
@@ -131,12 +142,14 @@ export class ConsentPostHog extends PostHog {
     if (operational) {
       const authority = getPosthogFlagAuthority();
       const flagsRequest = /\/flags\//.test(url);
+      const analyticsGranted = flagsRequest && isProductAnalyticsGranted();
+      if (flagsRequest) throwIfFlagRequestAborted(options.signal);
       // Flags can target an account without changing the product identity that
       // the later anonymous-to-account identify event must reconcile.
-      if (/\/flags\//.test(url) && typeof options.body === 'string') {
+      if (flagsRequest && typeof options.body === 'string') {
         const payload: unknown = JSON.parse(options.body);
         if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-          const granted = isProductAnalyticsGranted();
+          const granted = analyticsGranted;
           const flagsIdentity = authority.accountId;
           // Signed out, flags bucket on one id per install whatever the
           // consent answer, so a percentage rollout neither re-rolls every
@@ -173,8 +186,24 @@ export class ConsentPostHog extends PostHog {
           };
         }
       }
-      const response = await super.fetch(url, { ...options, credentials: 'omit' });
+      // The SDK queues a second reload when init and a subscriber ask together.
+      // Reuse only an identical burst, after privacy/identity rewriting. A new
+      // account epoch or consent state must still reach PostHog immediately.
+      const send = () => super.fetch(url, { ...options, credentials: 'omit' as const });
+      let response: Awaited<ReturnType<PostHog['fetch']>>;
+      if (flagsRequest) {
+        const deduplicateFlagRequest = flagRequestDeduplicators.get(this) ?? createFeatureFlagRequestDeduplicator();
+        flagRequestDeduplicators.set(this, deduplicateFlagRequest);
+        response = await deduplicateFlagRequest(
+          JSON.stringify([url, options.method, options.body, authority, analyticsGranted]),
+          send,
+          () => options.signal?.aborted ?? false,
+        );
+      } else {
+        response = await send();
+      }
       if (!flagsRequest) return response;
+      throwIfFlagRequestAborted(options.signal);
       return {
         status: response.status,
         text: () => response.text(),
@@ -217,7 +246,7 @@ export class ConsentPostHog extends PostHog {
 // Live only in non-dev builds with a key configured. Preview (TestFlight /
 // internal) and production builds are both `!__DEV__`, so telemetry flows from
 // them; local Metro dev never sends.
-export const isAnalyticsEnabled = !!apiKey && !isDevBuild() && process.env.EXPO_PUBLIC_SCREENSHOT_MODE !== '1';
+export const isAnalyticsEnabled = !!apiKey && !isDevBuild();
 
 let client: PostHog | null = null;
 let initAttempted = false;

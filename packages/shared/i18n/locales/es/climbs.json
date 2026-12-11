@@ -26,25 +26,30 @@
   "metadata": {
     "list": {
       "title": "Bloques de {{boardName}} a {{angle}}°",
-      "description": "Explora bloques en {{boardName}} a {{angle}}°",
+      "description": "Los bloques más encadenados en {{boardName}} a {{angle}}°. Elige uno e ilumínalo en tu plafón con Boardsesh.",
       "fallbackTitle": "Bloques",
       "fallbackDescription": "Explora bloques",
-      "paginatedTitle": "Bloques de {{boardName}} a {{angle}}° — Página {{page}}"
+      "paginatedTitle": "Bloques de {{boardName}} a {{angle}}° — Página {{page}}",
+      "ogTitle": "Bloques en {{name}} a {{angle}}°",
+      "ogDescription": "Elige uno, enciéndelo y registra el encadene."
     },
     "view": {
-      "title": "{{climbName}} - {{grade}}",
-      "description": "{{climbName}} - {{grade}} de {{setter}}. Calidad: {{quality}}/5. Encadenes: {{ascents}}",
+      "title": "{{climbName}}, {{grade}} en {{boardName}} a {{angle}}°",
+      "titleUngraded": "{{climbName}}, bloque en {{boardName}} a {{angle}}°",
+      "descriptionLead": "{{climbName}} es un {{grade}} en {{layoutName}} a {{angle}}°, de {{setter}}.",
+      "descriptionLeadNoSetter": "{{climbName}} es un {{grade}} en {{layoutName}} a {{angle}}°.",
+      "descriptionLeadUngraded": "{{climbName}} es un bloque en {{layoutName}} a {{angle}}°, de {{setter}}.",
+      "descriptionLeadUngradedNoSetter": "{{climbName}} es un bloque en {{layoutName}} a {{angle}}°.",
+      "descriptionSendsRated_one": "{{ascents}} encadene, valoración {{quality}} de 5.",
+      "descriptionSendsRated_other": "{{ascents}} encadenes, valoración {{quality}} de 5.",
+      "descriptionSends_one": "{{ascents}} encadene.",
+      "descriptionSends_other": "{{ascents}} encadenes.",
+      "descriptionRated": "Valoración {{quality}} de 5.",
+      "descriptionCta": "Ilumínalo en tu plafón con Boardsesh.",
       "imageAlt": "{{climbName}} - {{grade}} en plafón {{boardName}}",
+      "imageAltUngraded": "{{climbName}} en plafón {{boardName}}",
       "fallbackTitle": "Bloque",
-      "fallbackDescription": "Mira los detalles del bloque y vídeos de beta",
-      "seoHeading": "{{climbName}} — {{grade}}",
-      "seoSummary": "Bloque {{boardName}} {{layoutName}}",
-      "seoSetterSuffix": " creado por {{setter}}",
-      "seoAscentsSuffix": ". {{ascents}} encadenes registrados"
-    },
-    "import": {
-      "title": "Importar bloques",
-      "description": "Importa bloques de MoonBoard desde capturas de pantalla"
+      "fallbackDescription": "Mira los detalles del bloque y vídeos de beta"
     }
   },
   "list": {
@@ -53,15 +58,30 @@
       "heading": "Bloques de {{boardName}} a {{angle}}°",
       "intro": "Todos los bloques montados en esta configuración de {{boardName}} a {{angle}}°, los más escalados primero. Entra en cualquiera para ver el plafón, el grado en cada ángulo y la beta.",
       "empty": "Todavía no hay bloques en este plafón.",
-      "cta": "Escala en este plafón",
+      "cta": {
+        "getAppHelper": "Ilumina cualquiera de ellos en tu {{board}}.",
+        "openInBrowser": "Ábrela en el navegador",
+        "openInBrowserMobile": "O abre la lista en el navegador"
+      },
       "pagination": {
         "aria": "Paginación",
         "previous": "Página anterior",
         "next": "Página siguiente",
         "pageLabel": "Página {{page}}"
       },
-      "install": {
-        "helper": "¿Aún no tienes la app? Descárgala y enciende estos bloques en tu plafón."
+      "climbsHeading": "Más escalados a {{angle}}°",
+      "stage": {
+        "caption": "Primero de la lista: {{climb}}",
+        "captionLaterPage": "Primero de esta página: {{climb}}"
+      },
+      "qr": {
+        "title": "Escanea para abrir esta lista en tu móvil",
+        "imageLabel": "Código QR que abre los bloques de {{boardName}} a {{angle}}° en tu móvil"
+      },
+      "angles": {
+        "label": "El mismo plafón, otros ángulos",
+        "stop": "{{angle}}°",
+        "linkAria": "{{angle}}°, bloques de {{boardName}}"
       }
     }
   },
@@ -80,10 +100,6 @@
       "routesOnly": "Solo vías",
       "bouldersOnly": "Solo bloques",
       "bouldersAndRoutes": "Bloques y vías"
-    },
-    "holds": {
-      "include": "Incluir",
-      "exclude": "Excluir"
     }
   },
   "actions": {
@@ -206,7 +222,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Borrador",
-    "namePlaceholder": "Nombre del bloque",
     "descriptionPlaceholder": "Añade beta o notas sobre tu bloque...",
     "dismiss": "Descartar",
     "cannotOpen": {
@@ -229,15 +244,6 @@
     },
     "fields": {
       "description": "Descripción (opcional)"
-    },
-    "holds": {
-      "start": "Salida",
-      "hand": "Mano",
-      "finish": "Final",
-      "total": "Total"
-    },
-    "validation": {
-      "needsStartFinish": "Un bloque válido necesita al menos 1 presa de salida y 1 de final"
     }
   },
   "draftsDrawer": {
@@ -256,65 +262,7 @@
       "error": "No se pudo eliminar ese borrador. Inténtalo de nuevo."
     }
   },
-  "holdTypePicker": {
-    "toolbarAriaLabel": "Tipo de presa",
-    "applyModeAriaLabel": "Aplicar como incluir o excluir",
-    "clear": "Borrar",
-    "searchHelp": "Selecciona uno o más tipos de presa, luego toca en cualquier otra parte para cerrar el selector",
-    "includeAriaSuffix": "incluir",
-    "excludeAriaSuffix": "excluir",
-    "states": {
-      "starting": "Salida",
-      "hand": "Media",
-      "finish": "Final",
-      "foot": "Pie",
-      "any": "Cualquiera"
-    }
-  },
-  "moonboardImport": {
-    "picker": {
-      "title": "Elige tu MoonBoard",
-      "hint": "Elige el plafón y el ángulo desde los que importas y luego suelta tus capturas de pantalla.",
-      "angleOption": "{{angle}}°"
-    },
-    "card": {
-      "skipping": "Omitiendo",
-      "duplicate": "Omitiendo: ya existe",
-      "duplicateNamed": "Omitiendo: ya existe como \"{{name}}\"",
-      "removeAction": "Quitar",
-      "removeDescription": "Este bloque no se importará."
-    },
-    "bulk": {
-      "title": "Importar bloques de MoonBoard - {{layoutName}} @ {{angle}}°",
-      "loginRequired": "Inicia sesión para guardar bloques",
-      "loginRequiredTitle": "Inicio de sesión requerido",
-      "loginRequiredBody": "Inicia sesión para guardar bloques en la base de datos.",
-      "logIn": "Iniciar sesión",
-      "uploadPrompt": "Toca o arrastra capturas de pantalla a esta zona",
-      "uploadHelp": "Compatible con capturas de la app de MoonBoard. Suelta varios archivos para importar en lote.",
-      "processing": "Procesando capturas...",
-      "checkingDuplicates": "Comprobando los bloques importados con problemas de MoonBoard existentes...",
-      "reviewBeforeSaving": "Revisa los bloques de abajo. Puedes editar o quitar cualquiera antes de guardar.",
-      "saveAll": "Guardar todos ({{count}})",
-      "clearAndRestart": "Limpiar y empezar de nuevo",
-      "contributeImages": "Contribuir con imágenes para mejorar la precisión del OCR",
-      "tryAgain": "Reintentar",
-      "saveFailed": "No se pudieron guardar los bloques. Inténtalo de nuevo."
-    }
-  },
-  "moonboardEditModal": {
-    "title": "Editar bloque",
-    "nameLabel": "Nombre del bloque",
-    "nameRequired": "Introduce un nombre",
-    "save": "Guardar cambios",
-    "setter": "Aperturista: {{setter}}",
-    "grade": "Grado: {{grade}}",
-    "angle": "Ángulo: {{angle}}°",
-    "unknown": "Desconocido"
-  },
   "similarClimbs": {
-    "loadError": "No se pudieron cargar los bloques similares.",
-    "emptyDefault": "Aún no hay bloques similares.",
     "emptyOnLayout": "No hay bloques similares en este layout.",
     "untitledClimb": "Bloque sin título"
   },
@@ -324,7 +272,8 @@
       "viewOptions": "Opciones de vista",
       "history": "Historial del plafón, {{board}}",
       "historyTitle": "Historial del plafón",
-      "historyHint": "Mira los bloques que se han iluminado en este muro"
+      "historyHint": "Mira los bloques que se han iluminado en este muro",
+      "myClimbs": "Mis bloques"
     },
     "moderation": {
       "title": "Moderación",
@@ -449,6 +398,14 @@
       "noteAria": "Nota del encadene",
       "statusLabel": "Estado",
       "angleLabel": "Ángulo",
+      "detailsLabel": "Detalles",
+      "detailsNow": "Ahora",
+      "detailsToday": "Hoy {{time}}",
+      "detailsAria": "Detalles: {{angle}}, {{when}}. Abre los controles para cambiar el ángulo y la fecha.",
+      "detailsAriaNoAngle": "Detalles: {{when}}. Abre los controles para cambiar la fecha.",
+      "detailsAngleAria": "ángulo de {{angle}} grados",
+      "detailsAngleChangedAria": "ángulo cambiado a {{angle}} grados",
+      "detailsDateChangedAria": "fecha cambiada a {{when}}",
       "attempt": "Intento",
       "save": "Guardar",
       "deleteRow": "Eliminar este encadene",
@@ -466,7 +423,8 @@
       "setTriesAria_one": "Marcar {{count}} intento",
       "setTriesAria_other": "Marcar {{count}} intentos",
       "moreTriesAria": "Un intento más",
-      "firstAscent": "Primer ascenso: fija el grado del bloque para registrar un encadene."
+      "firstAscent": "Primer ascenso: fija el grado del bloque para registrar un encadene.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {
@@ -474,6 +432,16 @@
         "all": "Ambos",
         "boulders": "Bloques",
         "routes": "Rutas"
+      },
+      "layerOverlap": {
+        "label": "Solapamiento con presas encendidas",
+        "description": "Oculta bloques que reutilizan presas ya encendidas en el plafón.",
+        "unavailable": "Lee la lista del QuantumBoard para filtrar por presas encendidas.",
+        "off": "No",
+        "none": "0 presas",
+        "atMostOne": "≤1 presa",
+        "noneToken": "Sin solapamiento con presas encendidas",
+        "atMostOneToken": "≤1 presa encendida compartida"
       },
       "title": "Filtros",
       "sortBy": "Ordenar por",
@@ -633,7 +601,6 @@
       "gradeAction": "Ajustar el rango de grado",
       "gradeOpenHint": "Abre el selector de grado",
       "gradeCloseHint": "Cierra el selector de grado",
-      "allClimbs": "Todas las vías",
       "clearRecentSearches": "Borrar búsquedas recientes",
       "chips": {
         "filtersWithCount": "Filtros · {{count}}",
@@ -824,6 +791,7 @@
       "settings": {
         "draftLabel": "Guardar como borrador",
         "draftDescription": "Los borradores quedan privados hasta que los publiques.",
+        "draftDescriptionApps": "Los borradores quedan sin listar hasta que los publiques. Las apps conectadas por quien registre uno pueden verlo igualmente.",
         "noMatchLabel": "Sin igualar",
         "noMatchDescription": "No se pueden igualar las manos en la misma presa",
         "noKickboardLabel": "Sin repisa inferior",
@@ -832,7 +800,8 @@
         "campusDescription": "Solo manos, sin apoyar los pies",
         "anyFeetLabel": "Pies libres",
         "anyFeetDescription": "Los pies pueden usar cualquier presa, no solo las marcadas",
-        "wallDraftDescription": "Quienes tengan acceso a este Spraywall pueden escalar tus borradores guardados."
+        "wallDraftDescription": "Quienes tengan acceso a este Spraywall pueden escalar tus borradores guardados.",
+        "wallDraftDescriptionApps": "Quienes tengan acceso a este Spraywall pueden escalar tus borradores guardados. Las apps conectadas por quien registre uno también pueden verlo."
       },
       "drafts": {
         "holds_one": "{{count}} presa",
@@ -890,6 +859,15 @@
         "makeRoute": "Convertir en vía",
         "makeBoulder": "Convertir en bloque",
         "makeBoulderBlocked": "Convertir en bloque — elimina primero los fotogramas"
+      },
+      "holds": {
+        "add": "Añadir presas",
+        "hint": "¿Falta una presa? Añádela y vuelve a este bloque.",
+        "opening": "Abriendo el editor de presas…",
+        "openFailed": "No se pudo guardar tu bloque en este dispositivo. Vuelve a intentarlo antes de añadir presas.",
+        "missing_one": "{{count}} presa seleccionada ya no está en este Spraywall. Tu bloque se conserva.",
+        "missing_other": "{{count}} presas seleccionadas ya no están en este Spraywall. Tu bloque se conserva.",
+        "removeMissing": "Quitar las presas que faltan"
       }
     },
     "holdFilter": {
@@ -1004,49 +982,121 @@
       "board": "{{boardName}}",
       "list": "Bloques a {{angle}}°"
     },
+    "hero": {
+      "gradeForSearch": ", {{grade}}",
+      "unnamedClimb": "Bloque de {{board}} sin nombre",
+      "qualityAria": "Valoración de {{quality}} sobre 5",
+      "setBy": "creado por {{setter}}",
+      "boardAtAngle": "{{board}} a {{angle}}°"
+    },
     "boardImageAlt": "{{climbName}} iluminado en el plafón {{boardName}} {{layoutName}} a {{angle}}°",
+    "legend": {
+      "aria": "Presas de este bloque",
+      "start_one": "{{formattedCount}} de inicio",
+      "start_other": "{{formattedCount}} de inicio",
+      "hand_one": "{{formattedCount}} de mano",
+      "hand_other": "{{formattedCount}} de mano",
+      "finish_one": "{{formattedCount}} final",
+      "finish_other": "{{formattedCount}} finales",
+      "foot_one": "{{formattedCount}} de pie",
+      "foot_other": "{{formattedCount}} de pie"
+    },
     "setterLink": "Más bloques de {{setter}}",
     "facts": {
-      "grade": "Grado",
       "setter": "Setter",
-      "ascents": "Encadenes",
-      "quality": "Calidad",
-      "angle": "Ángulo",
       "board": "Plafón",
-      "firstAscent": "Primer encadene",
+      "firstAscent": "Primer encadene a {{angle}}°",
       "firstAscentUnknown": "Sin registrar",
       "unknown": "Desconocido",
       "angleValue": "{{angle}}°",
-      "qualityValue": "{{quality}} de 5",
-      "firstAscentValue": "{{setter}}, {{date}}"
+      "firstAscentValue": "{{setter}}, {{date}}",
+      "qualityAtAngle": "Calidad a {{angle}}°"
     },
     "setterNotes": {
       "heading": "Notas del setter"
     },
+    "about": {
+      "heading": "Sobre este bloque",
+      "intro": "{{climbName}} es un {{grade}} en el {{board}} a {{angle}}°.",
+      "introWithSetter": "{{climbName}} es un {{grade}} en el {{board}} a {{angle}}°, creado por {{setter}}.",
+      "introUngraded": "{{climbName}} es un bloque en el {{board}} a {{angle}}°.",
+      "introUngradedWithSetter": "{{climbName}} es un bloque en el {{board}} a {{angle}}°, creado por {{setter}}.",
+      "firstAscent": "{{climber}} hizo el primer encadene a {{angle}}° el {{date}}.",
+      "gradeRange": "Se escala como {{easiest}} a {{easiestAngle}}° y como {{hardest}} a {{hardestAngle}}°.",
+      "sendsHere_one": "{{formattedCount}} encadene registrado en este ángulo.",
+      "sendsHere_other": "{{formattedCount}} encadenes registrados en este ángulo."
+    },
     "angles": {
-      "heading": "El mismo bloque en otros ángulos",
-      "link": "{{angle}}° · {{grade}}",
-      "current": "{{angle}}° · {{grade}} — estás aquí"
+      "heading": "Grados en cada ángulo",
+      "colAngle": "Ángulo",
+      "colGrade": "Grado",
+      "colSends": "Encadenes",
+      "colQuality": "Calidad",
+      "thisPage": "esta página",
+      "linkName": "{{climbName}} a {{angle}}°",
+      "notRated": "Sin valorar",
+      "total_one": "{{formattedCount}} encadene registrado en {{angleCount}} ángulos",
+      "total_other": "{{formattedCount}} encadenes registrados en {{angleCount}} ángulos"
     },
     "beta": {
       "heading": "Vídeos de beta",
       "empty": "Todavía nadie ha grabado beta.",
-      "unavailable": "La beta no cargó esta vez. Recarga la página para volver a intentarlo."
+      "unavailable": "La beta no cargó esta vez. Recarga la página para volver a intentarlo.",
+      "headingCount_one": "Beta · {{count}} vídeo",
+      "headingCount_other": "Beta · {{count}} vídeos"
     },
-    "community": {
-      "heading": "Comunidad"
+    "app": {
+      "heading": "Lo que tienes en la app",
+      "lead": "Gratis en iPhone y Android. Todo funciona en tu plafón esta misma noche.",
+      "beta": {
+        "title": "Beta al momento",
+        "body": "Cuando alguien enlaza un vídeo de beta, aparece en el bloque para todos al momento."
+      },
+      "wall": {
+        "title": "Mira qué hay en el plafón",
+        "body": "Todos en el plafón ven qué bloque está iluminado ahora y cuáles lo estuvieron antes, en directo.",
+        "alt": "Boardsesh mostrando el bloque iluminado en el plafón encima de la lista de bloques"
+      },
+      "boards": {
+        "title": "Todos tus plafones, una app",
+        "body": "Una app para todos tus plafones. Funciona con Kilter, Tension, MoonBoard y más.",
+        "alt": "Boardsesh en un Kilter Board, un Spraywall y un Tension Board"
+      },
+      "logbook": {
+        "title": "Un solo logbook",
+        "body": "Cada encadene de cada plafón, en un solo sitio.",
+        "link": "Trae tu logbook",
+        "alt": "Encadenes y progreso de todos tus plafones en el perfil de Boardsesh"
+      },
+      "workouts": {
+        "title": "Entrenamientos",
+        "body": "4×4 y sesiones de volumen a tu grado, con temporizador incluido.",
+        "alt": "Preparando un entrenamiento de volumen en V2 en Boardsesh"
+      }
     },
     "similar": {
+      "nearbyHeading": "Más bloques de {{layout}} de grado cercano a {{grade}} a {{angle}}°",
+      "nearbyUnavailable": "Estos bloques no cargaron.",
       "heading": "Bloques parecidos a este",
-      "unavailable": "Los bloques parecidos no cargaron. Volviendo a intentarlo…"
+      "unavailable": "Los bloques parecidos no cargaron. Volviendo a intentarlo…",
+      "allAtAngle": "Todos los bloques de {{board}} a {{angle}}°"
     },
     "cta": {
-      "climbThis": "Escala este bloque",
-      "ariaLabel": "Abre {{climbName}} en la app de Boardsesh",
-      "helper": "Abre la app, ilumina las presas y registra el encadene."
+      "getAppHelper": "Ilumina este bloque en tu {{board}} y apunta el encadene.",
+      "openInBrowser": "Ábrelo en el navegador",
+      "openInBrowserMobile": "O ábrelo en el navegador"
     },
-    "install": {
-      "helper": "¿Aún no tienes la app? Descárgala y enciende este bloque en tu plafón."
+    "qr": {
+      "title": "Escanea para abrir este bloque en tu móvil",
+      "body": "Gratis en iPhone y Android.",
+      "imageLabel": "Código QR que abre {{climbName}} en tu móvil"
+    },
+    "stickyBar": {
+      "free": "Gratis",
+      "cta": "Descarga la app",
+      "dismiss": "Ocultar esta barra",
+      "ctaAriaIos": "Descarga la app en la App Store",
+      "ctaAriaAndroid": "Descarga la app en Google Play"
     }
   },
   "spray": {
@@ -1054,8 +1104,10 @@
     "unknownSetter": "un equipador desconocido",
     "heading": "{{climbName}} — {{grade}}",
     "summary": "En {{wallName}}, un Spraywall a {{angle}}° con {{holdCount}} presas.",
-    "setterLine": "Equipado por {{setter}}. {{ascents}} ascensiones registradas.",
-    "ascentsLine": "{{ascents}} ascensiones registradas.",
+    "setterLine": "Equipado por {{setter}}. {{senders}}",
+    "sendersLine_one": "{{formattedCount}} persona ha registrado un encadene.",
+    "sendersLine_many": "{{formattedCount}} personas han registrado un encadene.",
+    "sendersLine_other": "{{formattedCount}} personas han registrado un encadene.",
     "setterNotesHeading": "Notas del equipador",
     "keepLookingHeading": "Sigue buscando",
     "setterLink": "Más bloques de {{setter}}",
@@ -1079,7 +1131,10 @@
       },
       "metadata": {
         "title": "{{wallName}} | Spraywall",
-        "description": "{{wallName}}, un Spraywall a {{angle}}°. Mira el Spraywall y ábrelo en la app de Boardsesh."
+        "description": "{{wallName}}, un Spraywall a {{angle}}°. Mira el Spraywall y ábrelo en la app de Boardsesh.",
+        "ogTitle": "{{wallName}} · Spraywall",
+        "ogDescription_one": "Un Spraywall a {{angle}}° con {{count}} presa. Mira el Spraywall y prueba lo que hay montado.",
+        "ogDescription_other": "Un Spraywall a {{angle}}° con {{count}} presas. Mira el Spraywall y prueba lo que hay montado."
       }
     },
     "install": {

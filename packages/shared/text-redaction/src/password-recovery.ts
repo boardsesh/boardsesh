@@ -1,12 +1,33 @@
-/** Pure telemetry redaction for legacy and versioned password-recovery and email-verification capabilities. */
+/**
+ * Pure telemetry redaction for legacy and versioned password-recovery and
+ * email-verification capabilities, and for a partner app's signed OAuth request
+ * on the www sign-in and consent pages (`/oauth/sign-in`, `/oauth/consent`).
+ */
 const RECOVERY_PATH =
-  /(?:\/|%(?:25)*2f)auth(?:\/|%(?:25)*2f)(?:reset-password|forgot-password|verify-email)(?:(?:\/|%(?:25)*2f))?(?=\?|#|%(?:25)*(?:3f|23)|$)/i;
+  /(?:\/|%(?:25)*2f)(?:auth(?:\/|%(?:25)*2f)(?:reset-password|forgot-password|verify-email|confirm-first-password|first-password(?:\/|%(?:25)*2f)(?:context|request|read|submit|acknowledge|status|confirm|recover))|oauth(?:\/|%(?:25)*2f)(?:sign-in|consent))(?:(?:\/|%(?:25)*2f))?(?=\?|#|%(?:25)*(?:3f|23)|$)/i;
 const RECOVERY_URL =
-  /((?:\/|%(?:25)*2f)auth(?:\/|%(?:25)*2f)(?:reset-password|forgot-password|verify-email)(?:(?:\/|%(?:25)*2f))?)([?#]|%(?:25)*(?:3f|23))([^\s"'<>\\]*)/gi;
+  /((?:\/|%(?:25)*2f)(?:auth(?:\/|%(?:25)*2f)(?:reset-password|forgot-password|verify-email|confirm-first-password|first-password(?:\/|%(?:25)*2f)(?:context|request|read|submit|acknowledge|status|confirm|recover))|oauth(?:\/|%(?:25)*2f)(?:sign-in|consent))(?:(?:\/|%(?:25)*2f))?)([?#]|%(?:25)*(?:3f|23))([^\s"'<>\\]*)/gi;
 const VERSIONED_SECRET = /\b(?:pr|ev)\d+_[A-Za-z0-9_-]+/gi;
 const REDACTED = '[redacted]';
 const QUERY_FIELDS = new Set(['query_string', 'http.query', 'url.query', 'http.fragment', 'url.fragment']);
-const RECOVERY_FIELDS = new Set(['token', 'email', 'password', 'confirmpassword', 'recipient']);
+const RECOVERY_FIELDS = new Set(['token', 'confirmationtoken', 'email', 'password', 'confirmpassword', 'recipient']);
+/** Body fields that are secrets wherever they appear. `oauth_query` is the consent pages' signed request. */
+const SECRET_FIELD = /^(?:token|confirmationToken|password|confirmPassword|oauth_query)$/i;
+const CUSTODY_COOKIE_PREFIXES = [
+  '__host-boardsesh.browser-renewal',
+  '__host-boardsesh.expired-binding',
+  '__host-boardsesh.password-signin',
+  // The signed first-party browser session cookies (#7596), with and without
+  // the `__Secure-` prefix. Names live in @boardsesh/auth-protocol/browser-session-cookie.
+  '__secure-boardsesh.session_token',
+  '__secure-boardsesh.bridged_session_token',
+  'boardsesh.session_token',
+  'boardsesh.bridged_session_token',
+];
+const CUSTODY_COOKIE_ASSIGNMENT =
+  /(__Host-boardsesh\.(?:browser-renewal|expired-binding|password-signin)[^\s;=,"'<>\\]{0,160}\s*=\s*)[^\s;,"'<>\\]+/gi;
+/** Also matches the `__Secure-` spelling, which ends in the same name. */
+const SESSION_COOKIE_ASSIGNMENT = /(boardsesh\.(?:bridged_)?session_token\s*=\s*)[^\s;,"'<>\\]+/gi;
 
 function decodedName(name: string): string {
   const characters: string[] = [];
@@ -30,6 +51,10 @@ function decodedName(name: string): string {
 function isRecoveryField(name: string): boolean {
   return RECOVERY_FIELDS.has(decodedName(name));
 }
+function isRenewalCookieField(name: string): boolean {
+  const decoded = decodedName(name);
+  return CUSTODY_COOKIE_PREFIXES.some((prefix) => decoded.startsWith(prefix));
+}
 
 /**
  * A recognized recovery or verification URL loses its entire query/fragment,
@@ -40,6 +65,8 @@ function isRecoveryField(name: string): boolean {
  */
 export function redactPasswordRecoveryUrls(text: string): string {
   return text
+    .replace(CUSTODY_COOKIE_ASSIGNMENT, (_match, prefix: string) => `${prefix}${REDACTED}`)
+    .replace(SESSION_COOKIE_ASSIGNMENT, (_match, prefix: string) => `${prefix}${REDACTED}`)
     .replace(RECOVERY_URL, (_match, path: string, marker: string) => `${path}${marker}${REDACTED}`)
     .replace(VERSIONED_SECRET, REDACTED);
 }
@@ -115,7 +142,13 @@ export function scrubPasswordRecoveryEvent<TEvent>(event: TEvent): TEvent {
     if (Array.isArray(input)) {
       const result: unknown[] = [];
       copies.set(input, result);
-      for (const item of input) result.push(scrub(item, recoveryContext || sensitiveObjects.has(input)));
+      const cookiePair = input.length === 2 && typeof input[0] === 'string' && isRenewalCookieField(input[0]);
+      for (const [index, item] of input.entries()) {
+        if (cookiePair && index === 1 && item !== null && item !== undefined) {
+          result.push(REDACTED);
+          if (item !== REDACTED) changed = true;
+        } else result.push(scrub(item, recoveryContext || sensitiveObjects.has(input)));
+      }
       return result;
     }
     if (!isPlainObject(input)) return input;
@@ -123,7 +156,12 @@ export function scrubPasswordRecoveryEvent<TEvent>(event: TEvent): TEvent {
     const result: Record<string, unknown> = Object.create(Object.getPrototypeOf(input)) as Record<string, unknown>;
     copies.set(input, result);
     for (const [key, item] of Object.entries(input)) {
-      const secretField = /^(?:token|password|confirmPassword)$/i.test(key) || (context && isRecoveryField(key));
+      const namedCookie = typeof input.name === 'string' && isRenewalCookieField(input.name);
+      const secretField =
+        SECRET_FIELD.test(key) ||
+        isRenewalCookieField(key) ||
+        (namedCookie && ['value', 'content'].includes(decodedName(key))) ||
+        (context && isRecoveryField(key));
       const next =
         secretField && item !== null && item !== undefined
           ? REDACTED

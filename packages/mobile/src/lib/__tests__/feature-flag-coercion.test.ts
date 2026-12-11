@@ -4,7 +4,12 @@ const posthogClientMocks = vi.hoisted(() => ({ getPostHogClient: vi.fn() }));
 
 vi.mock('../posthog-client', () => ({ getPostHogClient: posthogClientMocks.getPostHogClient }));
 
-import { readPosthogFeatureFlags, readPosthogFeatureFlagsRequestId, registerRenderSuperProperties } from '../analytics';
+import {
+  readPosthogFeatureFlags,
+  readPosthogFeatureFlagSnapshot,
+  readPosthogFeatureFlagsRequestId,
+  registerRenderSuperProperties,
+} from '../analytics';
 import {
   getPosthogFlagAuthority,
   rememberPosthogFlagResponse,
@@ -44,6 +49,24 @@ describe('readPosthogFeatureFlags', () => {
   it('returns an empty bag when analytics is disabled (null client)', () => {
     posthogClientMocks.getPostHogClient.mockReturnValue(null);
     expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({});
+  });
+
+  it.each([true, false, 'true', 'false', 'control', undefined])(
+    'keeps board launch flags strictly boolean (%s)',
+    (rawFlag) => {
+      getFeatureFlag.mockReturnValue(rawFlag);
+      expect(readPosthogFeatureFlags([{ key: 'quantum-board' }])).toEqual(
+        typeof rawFlag === 'boolean' ? { 'quantum-board': rawFlag } : {},
+      );
+    },
+  );
+
+  it('does not open a board launch gate through an SDK fallback that coerces variants', () => {
+    posthogClientMocks.getPostHogClient.mockReturnValue({
+      isFeatureEnabled: () => true,
+      getFeatureFlagDetails: () => ({ requestId: 'coercion-response' }),
+    });
+    expect(readPosthogFeatureFlags([{ key: 'quantum-board' }])).toEqual({});
   });
 
   describe('a plain boolean flag (no variants)', () => {
@@ -155,6 +178,56 @@ describe('registerRenderSuperProperties', () => {
         glowFalloffSource: 'default',
       }),
     ).not.toThrow();
+  });
+});
+
+describe('atomic flag and payload snapshot', () => {
+  const definitions = [{ key: 'aura-gpu-enabled' }];
+  const payload = { version: 1, enabledFamilies: ['tension'], disabledFamilies: [] };
+
+  it('reads the policy and switch from one authorized response without exposure events', () => {
+    rememberPosthogFlagResponse(getPosthogFlagAuthority(), { requestId: 'gpu-response' });
+    const getFeatureFlag = vi.fn(() => false);
+    const getFeatureFlagPayload = vi.fn(() => payload);
+    posthogClientMocks.getPostHogClient.mockReturnValue({
+      getFeatureFlag,
+      getFeatureFlagPayload,
+      getFeatureFlagDetails: () => ({ requestId: 'gpu-response' }),
+    });
+    expect(readPosthogFeatureFlagSnapshot(definitions, ['aura-gpu-enabled'])).toEqual({
+      flags: { 'aura-gpu-enabled': false },
+      payloads: { 'aura-gpu-enabled': payload },
+    });
+    expect(getFeatureFlag).toHaveBeenCalledWith('aura-gpu-enabled', { sendEvent: false });
+    expect(getFeatureFlagPayload).toHaveBeenCalledWith('aura-gpu-enabled');
+  });
+
+  it('discards both answers when account authority changes during the read', () => {
+    rememberPosthogFlagResponse(getPosthogFlagAuthority(), { requestId: 'gpu-response' });
+    posthogClientMocks.getPostHogClient.mockReturnValue({
+      getFeatureFlag: () => true,
+      getFeatureFlagPayload: () => {
+        setPosthogFlagAuthority('replacement-account');
+        return payload;
+      },
+      getFeatureFlagDetails: () => ({ requestId: 'gpu-response' }),
+    });
+    expect(readPosthogFeatureFlagSnapshot(definitions, ['aura-gpu-enabled'])).toEqual({ flags: {}, payloads: {} });
+  });
+
+  it('keeps an explicit kill when only payload decoding fails', () => {
+    rememberPosthogFlagResponse(getPosthogFlagAuthority(), { requestId: 'gpu-response' });
+    posthogClientMocks.getPostHogClient.mockReturnValue({
+      getFeatureFlag: () => false,
+      getFeatureFlagPayload: () => {
+        throw new Error('bad payload');
+      },
+      getFeatureFlagDetails: () => ({ requestId: 'gpu-response' }),
+    });
+    expect(readPosthogFeatureFlagSnapshot(definitions, ['aura-gpu-enabled'])).toEqual({
+      flags: { 'aura-gpu-enabled': false },
+      payloads: {},
+    });
   });
 });
 

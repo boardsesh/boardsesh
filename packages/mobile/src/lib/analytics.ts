@@ -1,5 +1,6 @@
+import { isBoardLaunchFlag } from '@boardsesh/board-config/visibility';
 import type { PostHog } from 'posthog-react-native';
-import { createAnalytics, type GlowFalloffSource } from '@boardsesh/analytics';
+import { createAnalytics, createSessionEventSampler, type GlowFalloffSource } from '@boardsesh/analytics';
 import { resetScreenSessionGate, shouldEmitScreenForSession } from './analytics-screen-session-gate';
 import { getPostHogClient, registerAppSuperProperties } from './posthog-client';
 import { registerConnectivitySuperProperty } from './analytics-connectivity';
@@ -17,6 +18,8 @@ import {
   isPosthogFlagResponseCurrent,
   isPosthogFlagBagCurrent,
   subscribePosthogFlagAuthority,
+  getPosthogFlagAuthority,
+  isPosthogFlagAuthorityCurrent,
 } from './posthog-flag-authority';
 
 // `sendEvent: false` suppresses the SDK's `$feature_flag_called` capture. Verified
@@ -30,6 +33,7 @@ type PosthogFeatureFlagClient = {
   reloadFeatureFlags?: () => unknown;
   onFeatureFlags?: (callback: () => void) => unknown;
   getFeatureFlagDetails?: () => { requestId?: unknown } | undefined;
+  getFeatureFlagPayload?: (key: string) => unknown;
 };
 
 // Lazily construct a single PostHog client. Returns null in dev / when unkeyed,
@@ -201,16 +205,51 @@ export function readPosthogFeatureFlags(
     let rawFlagValue: unknown;
     if (typeof featureFlagClient.getFeatureFlag === 'function') {
       rawFlagValue = featureFlagClient.getFeatureFlag(definition.key, READ_WITHOUT_EXPOSURE_EVENT);
-    } else if (typeof featureFlagClient.isFeatureEnabled === 'function') {
+    } else if (typeof featureFlagClient.isFeatureEnabled === 'function' && !isBoardLaunchFlag(definition.key)) {
       rawFlagValue = featureFlagClient.isFeatureEnabled(definition.key, READ_WITHOUT_EXPOSURE_EVENT);
     }
-    const flagValue = coerceFeatureFlagValue(rawFlagValue, definition.variants);
+    const flagValue = isBoardLaunchFlag(definition.key)
+      ? typeof rawFlagValue === 'boolean'
+        ? rawFlagValue
+        : undefined
+      : coerceFeatureFlagValue(rawFlagValue, definition.variants);
     if (flagValue !== undefined) {
       flags[definition.key] = flagValue;
     }
   }
 
   return flags;
+}
+
+/** Values and payloads must belong to the same account and flags response. */
+export function readPosthogFeatureFlagSnapshot(
+  definitions: readonly FeatureFlagDefinitionLike[],
+  payloadKeys: readonly string[],
+): { flags: Record<string, boolean | string>; payloads: Record<string, unknown> } {
+  const empty = { flags: {}, payloads: {} };
+  const authority = getPosthogFlagAuthority();
+  const posthog = getClient();
+  if (!posthog) return empty;
+  const requestId = readPosthogFeatureFlagsRequestId();
+  if (requestId === undefined && !isPosthogFlagBagCurrent(posthog)) return empty;
+  const flags = readPosthogFeatureFlags(definitions);
+  const featureFlagClient = asFeatureFlagClient(posthog);
+  const payloads: Record<string, unknown> = {};
+  for (const key of payloadKeys) {
+    try {
+      // The installed PostHog core explicitly suppresses exposure events here.
+      payloads[key] = featureFlagClient.getFeatureFlagPayload?.(key);
+    } catch {
+      // A bad payload must not hide an already resolved global kill switch.
+    }
+  }
+  if (
+    !isPosthogFlagAuthorityCurrent(authority) ||
+    readPosthogFeatureFlagsRequestId() !== requestId ||
+    (requestId === undefined && !isPosthogFlagBagCurrent(posthog))
+  )
+    return empty;
+  return { flags, payloads };
 }
 
 /**
@@ -279,6 +318,7 @@ export function subscribePosthogFeatureFlags(onChange: () => void): () => void {
 
 const analytics = createAnalytics(() => (isProductAnalyticsGranted() ? getClient() : null), {
   onDebug: __DEV__ ? (name, properties) => console.info('[analytics]', name, properties ?? {}) : undefined,
+  eventSampler: createSessionEventSampler(() => getClient()?.getSessionId()),
 });
 
 export const { track, capture, setPersonProperties } = analytics;

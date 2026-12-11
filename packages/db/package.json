@@ -6,6 +6,11 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
+    "./auth-web-acl": {
+      "types": "./src/auth-web-acl.ts",
+      "import": "./src/auth-web-acl.ts",
+      "default": "./src/auth-web-acl.ts"
+    },
     "./background-jobs": {
       "types": "./src/background-jobs.ts",
       "import": "./src/background-jobs.ts",
@@ -71,6 +76,11 @@
       "import": "./src/queries/index.ts",
       "default": "./src/queries/index.ts"
     },
+    "./queries/account-email": {
+      "types": "./src/queries/account-email.ts",
+      "import": "./src/queries/account-email.ts",
+      "default": "./src/queries/account-email.ts"
+    },
     "./queries/constants": {
       "default": "./src/queries/constants.ts",
       "import": "./src/queries/constants.ts",
@@ -101,10 +111,20 @@
       "import": "./src/testing/moonboard-residual-dedup-replay.ts",
       "default": "./src/testing/moonboard-residual-dedup-replay.ts"
     },
-    "./auth-prototype": {
-      "types": "./src/auth-prototype/index.ts",
-      "import": "./src/auth-prototype/index.ts",
-      "default": "./src/auth-prototype/index.ts"
+    "./credential-writer-acl": {
+      "types": "./src/credential-writer-acl.ts",
+      "import": "./src/credential-writer-acl.ts",
+      "default": "./src/credential-writer-acl.ts"
+    },
+    "./queries/sitemap": {
+      "types": "./src/queries/sitemap/index.ts",
+      "import": "./src/queries/sitemap/index.ts",
+      "default": "./src/queries/sitemap/index.ts"
+    },
+    "./moonboard": {
+      "types": "./src/moonboard/index.ts",
+      "import": "./src/moonboard/index.ts",
+      "default": "./src/moonboard/index.ts"
     }
   },
   "scripts": {
@@ -156,6 +176,7 @@
     "@boardsesh/board-look": "workspace:*",
     "@boardsesh/climb-filters": "workspace:*",
     "@boardsesh/kiosk": "workspace:*",
+    "@boardsesh/play-view": "workspace:*",
     "@boardsesh/playlist-generator": "workspace:*",
     "@boardsesh/shared-schema": "workspace:*",
     "@boardsesh/sync-runtime": "workspace:*",

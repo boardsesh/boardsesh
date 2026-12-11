@@ -27,6 +27,7 @@
  * Nothing here maps to canonical coordinates; that is the write path's job.
  */
 
+import { MAX_HOLDS_PER_WALL } from '@boardsesh/board-config';
 import { mergeHoldGeometry, SPRAY_ON_CUTOFF, type HoldGeometry } from './spray-hold-tools';
 
 /** How many undo steps are kept. Matches the create-climb history limit. */
@@ -114,12 +115,18 @@ export type SprayEditorPresent = {
 };
 
 export type SprayEditorState = SprayEditorPresent & {
+  /** Ephemeral add-mode resize focus; not part of recovery or undo snapshots. */
+  lastAddedId?: number | null;
+  /** A cold recovery still holds decisions even though its undo history is empty. */
+  recovered?: boolean;
   past: readonly SprayEditorPresent[];
   /** What Redo brings back, the next one LAST. Emptied by every new edit. */
   future: readonly SprayEditorPresent[];
 };
 
 export type SprayEditorAction =
+  /** Restore a validated local working copy without re-minting its local ids or removals. */
+  | { type: 'RESTORE'; present: SprayEditorPresent }
   /** Replace everything and start a fresh undo baseline (the wall's holds landed). */
   | { type: 'LOAD'; holds: readonly SprayEditorHold[] }
   /** Go back to a seed, as one undoable step ("Start over"). */
@@ -132,6 +139,7 @@ export type SprayEditorAction =
   | { type: 'SWITCH_OFF'; id: number }
   /** `select` picks the new hold in the same step, so nothing can take its id in between. */
   | { type: 'ADD_HOLD'; geometry: HoldGeometry; select?: boolean }
+  | { type: 'CLEAR_ADD_FOCUS' }
   | { type: 'MOVE_HOLD'; id: number; cx: number; cy: number }
   | { type: 'RESIZE_HOLD'; id: number; r: number }
   | { type: 'SET_OUTLINE'; id: number; geometry: HoldGeometry }
@@ -291,8 +299,10 @@ function switchOff(state: SprayEditorState, hold: SprayEditorHold): SprayEditorS
 
 export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorAction): SprayEditorState {
   switch (action.type) {
+    case 'RESTORE':
+      return { ...action.present, past: [], future: [], recovered: true };
     case 'LOAD': {
-      return { ...state, ...presentFromHolds(action.holds), past: [], future: [] };
+      return { ...state, ...presentFromHolds(action.holds), past: [], future: [], recovered: false, lastAddedId: null };
     }
 
     case 'START_OVER': {
@@ -320,7 +330,11 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       return switchOff(state, hold);
     }
 
+    case 'CLEAR_ADD_FOCUS':
+      return state.lastAddedId == null ? state : { ...state, lastAddedId: null };
+
     case 'ADD_HOLD': {
+      if (countEditorHolds(state.holds, state.removedIds.length).on >= MAX_HOLDS_PER_WALL) return state;
       const id = state.nextLocalId;
       const hold: SprayEditorHold = {
         ...action.geometry,
@@ -332,12 +346,15 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
         review: 'accepted',
         dirty: true,
       };
-      return commit(state, {
-        ...snapshotOf(state),
-        holds: { ...state.holds, [id]: hold },
-        nextLocalId: id - 1,
-        ...(action.select ? { selectedId: id } : {}),
-      });
+      return {
+        ...commit(state, {
+          ...snapshotOf(state),
+          holds: { ...state.holds, [id]: hold },
+          nextLocalId: id - 1,
+          ...(action.select ? { selectedId: id } : {}),
+        }),
+        lastAddedId: id,
+      };
     }
 
     case 'MOVE_HOLD': {
@@ -365,7 +382,7 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       delete holds[action.id];
       // A hold this session drew is dropped outright; one the wall already had is
       // recorded so `removeSprayWallHolds` can stamp it off the draft. That split
-      // is the server's own (docs/spray-walls.md, "Adding and removing holds").
+      // is the server's own (docs/product/spray-walls.md, "Adding and removing holds").
       return commit(state, {
         ...snapshotOf(state),
         holds,
@@ -461,14 +478,14 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
     case 'MARK_SAVED': {
       const written = new Set(action.writtenIds);
       const holds: Record<number, SprayEditorHold> = {};
-      let changed = state.removedIds.length > 0;
+      let changed = state.removedIds.length > 0 || state.recovered === true;
       for (const hold of Object.values(state.holds)) {
         const clears = hold.dirty && written.has(hold.id);
         holds[hold.id] = clears ? { ...hold, dirty: false } : hold;
         if (clears) changed = true;
       }
       if (!changed) return state;
-      return { ...state, holds, removedIds: [], past: [], future: [] };
+      return { ...state, holds, removedIds: [], past: [], future: [], recovered: false };
     }
 
     case 'UNDO': {
@@ -477,6 +494,7 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       return {
         ...state,
         ...previous,
+        lastAddedId: null,
         past: state.past.slice(0, -1),
         future: capHistory([...state.future, snapshotOf(state)]),
       };
@@ -488,6 +506,7 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       return {
         ...state,
         ...next,
+        lastAddedId: null,
         past: capHistory([...state.past, snapshotOf(state)]),
         future: state.future.slice(0, -1),
       };
@@ -613,5 +632,11 @@ export function editorCounts(state: SprayEditorState): SprayEditorCounts {
  * and unsaved, and nothing re-detects them when the draft is resumed.
  */
 export function editorIsDirty(state: SprayEditorState, counts: SprayEditorCounts): boolean {
-  return state.past.length > 0 || counts.unsavedWrites > 0 || counts.unsavedFinds > 0 || counts.unsavedRemovals > 0;
+  return (
+    state.recovered === true ||
+    state.past.length > 0 ||
+    counts.unsavedWrites > 0 ||
+    counts.unsavedFinds > 0 ||
+    counts.unsavedRemovals > 0
+  );
 }

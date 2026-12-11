@@ -13,6 +13,7 @@ import { GlassSurface } from '../GlassSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
 import { spacing } from '../../theme/tokens';
+import { selectByVariant } from '../../theme/variants/select-by-variant';
 import { readableTextColor } from './grade-chip-colors';
 
 export type GradeChipTone = 'neutral' | 'selected' | 'range' | 'consensus';
@@ -29,7 +30,9 @@ export type GradeChipTone = 'neutral' | 'selected' | 'range' | 'consensus';
  * - `selection`: the chip carries SELECTION state instead of grade identity —
  *   violet for "your choice", an amber ring for "the crowd's". Used by the tick
  *   sheets, where the grade ramp lives in the header's identity bar and the rail
- *   only has to answer "which one did I pick?".
+ *   only has to answer "which one did I pick?". On Material the pick is M3's tonal
+ *   container with a 1pt primary ring, so a chip stays quieter than the Flash
+ *   button and its state is not carried by fill alone.
  */
 export type GradeChipColorway = 'grade' | 'selection';
 
@@ -43,8 +46,8 @@ const GLASS_CHIP_HEIGHT = 28;
 const GLASS_CHIP_INSET = (GRADE_CHIP_HEIGHT - GLASS_CHIP_HEIGHT) / 2;
 
 // The chip's border. Every `grade` tone keeps this width, so none of them
-// resizes the box; the `selection` colorway's 2pt consensus ring is the one
-// deliberate exception.
+// resizes the box; the `selection` colorway's 2pt consensus ring on Liquid Glass
+// is the one deliberate exception. Material keeps it at this width too.
 const CHIP_BORDER_WIDTH = 1;
 // The ring round a selected `grade` chip: the label colour at just under half
 // strength, so a dark grade colour still has an edge on a dark background.
@@ -86,7 +89,7 @@ export function GradeChip({
   onLayout,
   style,
 }: GradeChipProps) {
-  const { systemColors, brandColors, chartColors } = useTheme();
+  const { systemColors, brandColors, chartColors, variant, m3 } = useTheme();
   const accentColor = gradeColor ?? brandColors.primary;
   const selected = tone === 'selected';
   const ranged = tone === 'range';
@@ -103,16 +106,19 @@ export function GradeChip({
   if (colorway === 'selection') {
     textColor = systemColors.label;
     if (selected) {
-      backgroundColor = brandColors.primaryFill;
-      // The ring stays 1pt and matches the fill, so it is invisible but keeps the
-      // box geometry identical to the neutral tone. React Native is border-box:
+      backgroundColor = selectByVariant(variant, {
+        material: m3.secondaryContainer,
+        liquidGlass: brandColors.primaryFill,
+      });
+      // On Liquid Glass the 1pt ring matches the fill, so it is invisible but
+      // keeps the box geometry identical to the neutral tone. React Native is border-box:
       // dropping to 0 here grew the inner content box by 2pt and nudged the label
       // every time a chip went from unselected to selected.
-      borderColor = brandColors.primaryFill;
-      textColor = brandColors.onPrimary;
+      borderColor = selectByVariant(variant, { material: brandColors.primary, liquidGlass: brandColors.primaryFill });
+      textColor = selectByVariant(variant, { material: m3.onSecondaryContainer, liquidGlass: brandColors.onPrimary });
     } else if (consensus) {
       borderColor = brandColors.warning;
-      borderWidth = 2;
+      borderWidth = selectByVariant(variant, { material: CHIP_BORDER_WIDTH, liquidGlass: 2 });
     }
   } else if (selected) {
     // The ring is the border every tone already has, in another colour, so a
@@ -166,6 +172,7 @@ export function GradeChip({
         >
           <View style={[styles.content, styles.glassContent]}>
             <Text
+              emphasized
               variant="footnote"
               // Glass tint remains translucent: its label follows the theme,
               // rather than assuming the grade RGB is an opaque background.
@@ -199,7 +206,7 @@ export function GradeChip({
       style={[styles.pressable, { backgroundColor, borderColor, borderWidth }, style]}
     >
       <View style={styles.content}>
-        <Text variant="footnote" color={textColor} numberOfLines={1} style={styles.label}>
+        <Text emphasized variant="footnote" color={textColor} numberOfLines={1} style={styles.label}>
           {label}
         </Text>
       </View>
@@ -244,7 +251,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
 });

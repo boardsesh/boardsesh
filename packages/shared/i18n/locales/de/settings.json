@@ -51,9 +51,14 @@
     "settings": {
       "title": "Einstellungen",
       "description": "Verwalte dein Boardsesh-Konto, dein Profil und deine Einstellungen"
+    },
+    "firstPassword": {
+      "title": "Passwort hinzufügen",
+      "description": "Füge deinem Boardsesh-Konto ein Passwort hinzu"
     }
   },
   "title": "Einstellungen",
+  "signOut": "Abmelden",
   "loading": {
     "profileError": "Profil konnte nicht geladen werden"
   },
@@ -122,7 +127,10 @@
       "mismatch": "Die Passwörter stimmen nicht überein",
       "saveError": "Passwort konnte nicht gesetzt werden",
       "retryError": "Passwort konnte nicht gesetzt werden. Versuch es nochmal."
-    }
+    },
+    "reauthenticationRequired": "Melde dich erneut an, um ein Passwort festzulegen.",
+    "reauthenticate": "Erneut anmelden",
+    "accountChanged": "Dein Konto hat sich geändert. Prüfe das angezeigte Konto und versuche es erneut."
   },
   "controllers": {
     "title": "ESP32-Controller",
@@ -359,6 +367,85 @@
         "attemptsSummary": "{{imported}} importiert, {{skipped}} übersprungen (schon vorhanden), {{failed}} ohne Zuordnung",
         "unresolvedTitle": "{{count}} MoonBoard-Boulder ließen sich nicht zuordnen",
         "partialBody": "Vielleicht sind nicht alle MoonBoard-Daten durchgekommen. Dieselbe Datei nochmal zu importieren ist unbedenklich und füllt die Lücken."
+      },
+      "logbookImport": {
+        "title": "Hol dein MoonBoard-Routenbuch, deine Favoriten und Listen rüber",
+        "intro": "Deine Begehungen, Grade und Notizen landen in deinem Boardsesh-Routenbuch. Deine Favoriten bleiben Favoriten, und deine Listen werden zu Playlists.",
+        "points": {
+          "login": "Melde dich mit deinem MoonBoard-Login an, damit wir dein Routenbuch, deine Favoriten und Listen kopieren können. Wir speichern es verschlüsselt, nutzen es für nichts anderes und löschen dein Passwort, sobald alles kopiert ist.",
+          "once": "Wir kopieren alles einmal. Das kann dauern, und alles taucht in Boardsesh auf, sobald es fertig ist.",
+          "unlink": "Trenn die Verbindung jederzeit unter Einstellungen › Verbundene Apps. Schon Kopiertes bleibt."
+        },
+        "fields": {
+          "username": "MoonBoard-E-Mail oder -Benutzername",
+          "password": "MoonBoard-Passwort",
+          "showPassword": "Passwort anzeigen",
+          "hidePassword": "Passwort verbergen"
+        },
+        "connect": "MoonBoard verbinden",
+        "notNow": "Jetzt nicht",
+        "close": "Schließen",
+        "disclaimer": "Funktioniert mit MoonBoard. Boardsesh ist weder von Moon Climbing gemacht noch unterstützt.",
+        "loading": "Deine MoonBoard-Verbindung wird geprüft",
+        "loadFailed": "Wir konnten deine MoonBoard-Verbindung nicht prüfen.",
+        "retry": "Nochmal versuchen",
+        "ready": {
+          "title": "MoonBoard verbunden",
+          "body": "Kopier dein Routenbuch, deine Favoriten und Listen, wenn du so weit bist. Wir machen das einmal, trag also vorher deine letzten Sessions auf MoonBoard ein.",
+          "stopped": "Die letzte Kopie hat vor dem Ende aufgehört. Versuch es nochmal.",
+          "request": "Alles kopieren"
+        },
+        "relink": {
+          "title": "Melde dich nochmal bei MoonBoard an",
+          "body": "MoonBoard hat dein gespeichertes Passwort nicht akzeptiert. Gib es nochmal ein, um deine Boulder zu kopieren.",
+          "submit": "Verbinden und kopieren"
+        },
+        "inProgress": {
+          "title": "Deine MoonBoard-Boulder sind unterwegs",
+          "queued": "Wartet, bis es dran ist",
+          "copying": "Wird gerade kopiert",
+          "retrying": "Kleiner Hänger, neuer Versuch läuft",
+          "body": "Das kann dauern. Dein Routenbuch, deine Favoriten und Playlists füllen sich, sobald es fertig ist, und du kannst diesen Bildschirm schließen."
+        },
+        "done": {
+          "title": "Deine MoonBoard-Boulder sind da",
+          "body": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Deinen MoonBoard-Login brauchen wir nicht mehr, du kannst die Verbindung also trennen.",
+          "loginDeleted": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Dein MoonBoard-Passwort haben wir gelöscht.",
+          "close": "Fertig"
+        },
+        "unlink": "MoonBoard trennen",
+        "unlinkConfirm": {
+          "title": "MoonBoard trennen?",
+          "message": "Wir löschen deinen MoonBoard-Login und stoppen eine Kopie, die noch nicht fertig ist. Schon Kopiertes bleibt in Boardsesh.",
+          "confirm": "Trennen",
+          "cancel": "Abbrechen"
+        },
+        "unlinked": "MoonBoard getrennt",
+        "errors": {
+          "wrongLogin": "MoonBoard hat diese E-Mail bzw. diesen Benutzernamen und dieses Passwort nicht akzeptiert. Prüf sie und versuch es in einer Minute nochmal.",
+          "rateLimited_one": "Zu viele Versuche. Probier es in {{count}} Minute nochmal.",
+          "rateLimited_other": "Zu viele Versuche. Probier es in {{count}} Minuten nochmal.",
+          "moonboardUnavailable_one": "Wir erreichen MoonBoard gerade nicht. Probier es in {{count}} Minute nochmal.",
+          "moonboardUnavailable_other": "Wir erreichen MoonBoard gerade nicht. Probier es in {{count}} Minuten nochmal.",
+          "notOpen": "Das Rüberholen deiner MoonBoard-Boulder ist noch nicht eingeschaltet. Schau bald wieder vorbei.",
+          "notLinked": "Verbinde zuerst dein MoonBoard-Konto.",
+          "signedOut": "Melde dich nochmal bei Boardsesh an und versuch es dann erneut.",
+          "network": "Keine Verbindung. Prüf deinen Empfang und versuch es nochmal.",
+          "failed": "Das hat nicht geklappt. Versuch es nochmal."
+        },
+        "card": {
+          "copy": "Hol dein MoonBoard-Routenbuch, deine Favoriten und Listen mit deinem MoonBoard-Login rüber. Du hast schon einen MoonBoard-CSV-Export? Importier die Datei hier.",
+          "start": "Alles rüberholen",
+          "request": "Alles kopieren",
+          "progress": "Fortschritt ansehen",
+          "manage": "Verbindung verwalten",
+          "status": {
+            "connected": "Verbunden",
+            "copying": "Wird kopiert",
+            "copied": "Kopiert",
+            "stopped": "Gestoppt"
+          }
+        }
       }
     },
     "mobile": {
@@ -374,6 +461,10 @@
       "rateLimited": "Zu viele Versuche. Probier es später nochmal.",
       "requestFailed": "Die Verknüpfung ließ sich nicht speichern. Versuch es nochmal.",
       "loadFailed": "Deine Board-Konten ließen sich nicht laden.",
+      "importPreparingTitle": "Aurora-Import vorbereiten",
+      "importSelecting": "Wähl deinen Aurora-JSON-Export aus.",
+      "importPreparing": "Dein Export wird gelesen...",
+      "importChooseAnother": "Andere Datei wählen",
       "importMissingUser": "Wähl eine Aurora-JSON-Exportdatei aus.",
       "importNotJson": "Diese Datei ist kein JSON-Export. Wähl den Aurora-Export aus, der auf .json endet.",
       "importBoardWarning": "Das sieht nach {{layoutName}} aus. Importier nur nach {{boardName}}, wenn das so stimmt.",
@@ -398,7 +489,8 @@
     "successRating": "Danke — ist notiert.",
     "successBug": "Fehler notiert — danke.",
     "errorRating": "Ging nicht raus — versuch es gleich noch mal.",
-    "joinDiscord": "Discord beitreten"
+    "joinDiscord": "Discord beitreten",
+    "successBugSignedIn": "Fehler gemeldet. Du findest ihn unter „Deine Fehlermeldungen“."
   },
   "feedbackForm": {
     "bugPlaceholder": "Was hast du gemacht? Was hast du erwartet, was kam stattdessen?",
@@ -406,10 +498,11 @@
     "remainingChars": "Noch {{count}} Zeichen",
     "bluetoothBugLabel": "Ich habe Bluetooth-Probleme",
     "bluetoothBugDescription": "Sucht nach Boards in der Nähe und schickt uns, was sie funken, damit wir rausfinden, warum deins nicht verbindet. Es wird kein Board gesteuert — wir hören nur zu.",
-    "contactConsentLabel": "Dürfen wir dich dazu anschreiben?",
-    "contactConsentDescription": "So können wir dir den Link zum Issue mailen und nachfragen, wenn uns Details fehlen.",
+    "contactConsentLabel": "E-Mails zu dieser Meldung erhalten",
+    "contactConsentDescription": "Wir dürfen dir den Issue-Link und Rückfragen per E-Mail schicken. Antworten in der App sind immer verfügbar.",
     "starRating_one": "{{count}} Stern",
-    "starRating_other": "{{count}} Sterne"
+    "starRating_other": "{{count}} Sterne",
+    "inAppRepliesDescription": "Lies und beantworte unsere Nachrichten unter „Deine Fehlermeldungen“. Deine Antworten erscheinen öffentlich in unserer Fehlerübersicht."
   },
   "boardConfigMismatch": {
     "title": "Board-Konfiguration passt nicht",
@@ -509,6 +602,8 @@
     "boardControls": "Board-Steuerung",
     "sendFailedTitle": "Board ließ sich nicht beleuchten",
     "connectionFailedTitle": "Verbindung fehlgeschlagen",
+    "authenticationFailedTitle": "Verbindung wegen eines Bluetooth-Fehlers getrennt",
+    "authenticationFailedBody": "Die Bluetooth-Authentifizierung ist fehlgeschlagen. Tippe auf Am Board beleuchten, um es erneut zu versuchen. Falls das Problem weiter auftritt, schalte Bluetooth aus und wieder ein und probiere die App des Board-Herstellers.",
     "permissionRequired": "Bluetooth-Berechtigung nötig",
     "errorPermissionDenied": "Erlaube Bluetooth, um ein Board zu verbinden.",
     "tryAgain": "Erneut versuchen",
@@ -545,7 +640,17 @@
       "stopDrivingHint": "Die nächsten Boulder, die du wählst, öffnen sich als Vorschau"
     },
     "relayToWall": "Deinen Boulder am Board beleuchten",
-    "peerDrivingBoard": "Jemand anderes hat das Board"
+    "peerDrivingBoard": "Jemand anderes hat das Board",
+    "browserBlocked": {
+      "title": "Der Bluetooth-Zugriff ist blockiert",
+      "message": "Dein Browser hat den Bluetooth-Zugriff blockiert. Erlaube Boardsesh in den Browsereinstellungen den Zugriff auf Bluetooth und versuche es erneut.\n\nNutzt du Brave? Aktiviere Web Bluetooth unter brave://flags/#brave-web-bluetooth-api, starte Brave neu und versuche es erneut."
+    },
+    "browserUnavailable": "Bluetooth ist gerade nicht verfügbar. Prüfe, ob dieses Gerät Bluetooth unterstützt, schalte es ein und versuche es erneut.",
+    "browserUnsupported": {
+      "title": "Bluetooth in deinem Browser",
+      "message": "Dieser Browser kann sich noch nicht mit deinem Board verbinden. Installiere in Firefox auf deinem Computer WebBT und WebBT Server und lade Boardsesh dann neu. Die Linux-Unterstützung ist experimentell. Du kannst weiterhin Boulder und ihre Grade ansehen.",
+      "setup": "WebBT einrichten"
+    }
   },
   "integrations": {
     "title": "Verbundene Apps",
@@ -562,21 +667,68 @@
       "connectedAs": "Verbunden als {{name}}",
       "connected": "Verbunden",
       "autoSync": "Sessions automatisch hochladen",
-      "autoSyncDescription": "Beendete Sessions tauchen als Klettereinheiten in deinem Strava-Feed auf.",
+      "autoSyncDescription": "Wenn aktiviert, werden deine abgeschlossenen, aufgezeichneten Sessions als Kletteraktivitäten hochgeladen. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
       "disconnect": "Trennen",
       "disconnectConfirmTitle": "Strava trennen?",
       "disconnectConfirmBody": "Neue Sessions gehen nicht mehr zu Strava. Was schon hochgeladen ist, bleibt dort.",
       "reconnect": "Neu verbinden",
-      "expired": "Die Verbindung ist abgelaufen. Verbinde neu, damit weiter hochgeladen wird."
+      "expired": "Die Verbindung ist abgelaufen. Verbinde neu, damit weiter hochgeladen wird.",
+      "connectDescription": "Verbinde dein Konto, um deine aufgezeichneten Sessions zu teilen. Automatische Uploads starten erst, wenn du sie aktivierst. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
+      "unavailable": "Die Verbindung mit Strava ist noch nicht verfügbar. Du kannst trotzdem eine Session-Karte speichern.",
+      "loadFailed": "Deine Strava-Verbindung konnte nicht geprüft werden. Versuche es erneut."
     },
     "toast": {
       "connected": "Strava verbunden",
       "connectFailed": "Verbindung zu Strava fehlgeschlagen",
-      "disconnected": "Strava getrennt",
-      "disconnectFailed": "Strava ließ sich nicht trennen. Versuch es nochmal."
+      "disconnected": "Verbindung getrennt. Deine gespeicherten Strava-Daten wurden entfernt.",
+      "disconnectFailed": "Strava ließ sich nicht trennen. Versuch es nochmal.",
+      "autoSyncFailed": "Automatische Uploads konnten nicht geändert werden. Versuche es erneut."
     },
     "garmin": {
       "title": "Garmin"
+    },
+    "partnerApps": {
+      "title": "Apps mit Zugriff",
+      "empty": "Noch keine Apps verbunden. Apps, die du mit deinem Boardsesh-Konto verbindest, erscheinen hier.",
+      "footer": "Wenn du eine App trennst, endet ihr Zugriff. Bereits kopierte Informationen bleiben bei der App.",
+      "gone": "Diese App ist nicht mehr verbunden.",
+      "loadFailed": "Diese App konnte nicht geladen werden. Prüf deine Verbindung und versuch es noch mal.",
+      "retry": "Erneut versuchen",
+      "scopesHeading": "Was {{app}} tun darf",
+      "unnamedApp": "Unbenannte App",
+      "publisher": "Von {{publisher}}",
+      "connected": "Verbunden am {{date}}",
+      "lastUsed": "Zuletzt genutzt {{time}}",
+      "lastUsedRecently": "In der letzten Stunde genutzt",
+      "notUsedYet": "Noch nicht genutzt",
+      "suspended": "Boardsesh hat diese App pausiert. Sie kann gerade nicht auf dein Konto zugreifen.",
+      "suspendedShort": "Von Boardsesh pausiert",
+      "scopes": {
+        "logbookRead": "Sieht jeden Eintrag in deinem Routenbuch, auf jedem Board",
+        "logbookOnlyMe": "Auch Einträge, die du auf „Nur ich“ gestellt hast",
+        "logbookUnlisted": "Auch nicht gelistete Boulder und Entwürfe von anderen, die du eingetragen hast",
+        "logbookSpraywall": "Boulder von der Spraywall einer anderen Person mit „Privat“ oder „Nur mit Link“ kommen ohne Namen an",
+        "profileRead": "Sieht deinen Anzeigenamen und dein Profilbild",
+        "offlineAccess": "Behält diesen Zugriff, bis du die App trennst",
+        "other": "Weiterer Zugriff: {{scope}}",
+        "workoutsRead": "Ergebnisse der von dieser App geplanten Trainings lesen",
+        "workoutsWrite": "Trainings für dich planen und absagen",
+        "sessionsRead": "Liest deine abgeschlossenen Sessions, privaten Rückblicknotizen und vollständigen Workouts, auch Workouts aus anderen Apps",
+        "gymsRead": "Die Hallen lesen, die du verwalten kannst, samt Boards, Mitgliedern und Aktivitätsberichten",
+        "gymsWrite": "Deine Hallen, Boards, Bildschirme und Diskussionen im Rahmen deiner aktuellen Rechte ändern",
+        "gymsAccessWrite": "Teamzugriffe ändern, soweit deine aktuelle Rolle es erlaubt",
+        "gymAccess": "Der Zugriff umfasst alle Hallen, die du jetzt oder später verwalten kannst. Verlierst du eine Rolle, endet dieser Zugriff.",
+        "gymsAdminRead": "Als globale*r Administrator*in doppelte Hallen- und Boardeinträge in Boardsesh prüfen",
+        "gymsAdminWrite": "Als globale*r Administrator*in Hallen- und Boardeinträge korrigieren und zusammenführen, einschließlich der Veröffentlichung von Boardstandorten"
+      },
+      "disconnect": "Trennen",
+      "disconnectA11y": "{{app}} trennen",
+      "disconnectConfirmTitle": "{{app}} trennen?",
+      "disconnectConfirmBody": "{{app}} sieht dein Konto ab sofort nicht mehr. Was die App schon kopiert hat, bleibt bei ihr. Um sie wieder zu nutzen, verbinde sie aus der App heraus.",
+      "disconnected": "{{app}} getrennt",
+      "disconnectFailed": "{{app}} konnte nicht getrennt werden. Versuch es noch mal.",
+      "cancel": "Abbrechen",
+      "close": "Schließen"
     }
   },
   "watchPairing": {
@@ -651,6 +803,9 @@
     "postAudience": "Wer kann das sehen?",
     "revisionChanged": "Deine Privatsphäre-Einstellungen haben sich geändert. Wähle die Zielgruppe erneut.",
     "allowFollowers": "Bestätigte Follower zulassen",
+    "listedToFollowers": "Freund*innen zeigen",
+    "listedToFollowersUnlistedHint": "Freund*innen (Leute, denen du folgst und die dir folgen) sehen es unter „Boards von Freund*innen“ und können darauf klettern.",
+    "listedToFollowersInviteHint": "Freund*innen sehen es unter „Boards von Freund*innen“ und können anfragen, ob sie klettern dürfen. Du bestätigst jede Anfrage.",
     "manageAccess": "Zugriff verwalten",
     "removeAccess": "Zugriff entfernen",
     "invite": "Einladen",
@@ -667,5 +822,94 @@
     "description": "Ein paar E-Mails im Jahr darüber, was es Neues bei Boardsesh gibt und wie du es unterstützen kannst. Aus, bis du es einschaltest, und du kannst es hier oder in jeder E-Mail wieder ausschalten.",
     "loadFailed": "Deine E-Mail-Einstellung konnte nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen. Deine E-Mail-Einstellung bleibt bestehen. Verbinde dich und versuche es erneut."
+  },
+  "reloadRequired": {
+    "message": "Diese Seite ist nicht mehr aktuell. Lade sie neu, um weiterzumachen.",
+    "action": "Neu laden"
+  },
+  "writeRefused": {
+    "tryAgain": "Das hat nicht geklappt. Versuch es nochmal."
+  },
+  "signInMethods": {
+    "title": "Anmeldemethoden",
+    "description": "So meldest du dich bei Boardsesh an. Jede Änderung fragt nach, ob du es bist, und meldet dich auf deinen anderen Geräten ab.",
+    "password": "Passwort",
+    "passwordSet": "Festgelegt",
+    "passwordNotSet": "Nicht festgelegt",
+    "connect": "{{provider}} verbinden",
+    "disconnect": "Trennen",
+    "notAvailableYet": "Noch nicht verfügbar",
+    "onlyMethod": "Das ist deine einzige Anmeldemethode. Füge eine weitere hinzu, bevor du sie trennst.",
+    "noPassword": "Du hast noch kein Passwort. Lege eins fest, um dich mit deiner E-Mail-Adresse anzumelden und Änderungen hier zu bestätigen.",
+    "setPassword": "Passwort festlegen",
+    "confirmLink": "Bestätige, dass du es bist, um {{provider}} zu verbinden.",
+    "confirmUnlink": "Bestätige, dass du es bist, um {{provider}} zu trennen.",
+    "passwordLabel": "Passwort",
+    "confirm": "Bestätigen",
+    "continueWithGoogle": "Weiter mit Google",
+    "cancel": "Abbrechen",
+    "wrongPassword": "Dieses Passwort hat nicht funktioniert. Versuch es erneut.",
+    "tryAgainSoon": "Das hat nicht geklappt. Versuch es in einer Minute erneut.",
+    "loadFailed": "Wir konnten deine Anmeldemethoden nicht laden.",
+    "retry": "Erneut versuchen",
+    "results": {
+      "linked": "{{provider}} ist verbunden. Deine anderen Geräte fragen dich erneut nach der Anmeldung.",
+      "unlinked": "{{provider}} ist getrennt. Deine anderen Geräte fragen dich erneut nach der Anmeldung.",
+      "cancelled": "Nichts geändert: Du hast beim Anbieter abgebrochen.",
+      "expired": "Das hat zu lange gedauert. Fang noch einmal an.",
+      "state_mismatch": "Diese Antwort passt nicht zu dieser Anfrage. Fang noch einmal an.",
+      "session_required": "Melde dich erneut an und fang dann noch einmal an.",
+      "identity_changed": "Du bist jetzt mit einem anderen Konto angemeldet.",
+      "provider_not_verified": "Der Anbieter konnte dieses Konto nicht bestätigen. Versuch es erneut.",
+      "unavailable": "Das hat nicht geklappt. Versuch es in einer Minute erneut.",
+      "reauthentication_required": "Diese Anmeldung war nicht frisch genug. Bestätige noch einmal, dass du es bist.",
+      "last_usable_method": "Du kannst deine einzige Anmeldemethode nicht entfernen.",
+      "ownership_conflict": "Dieses Konto ist schon mit einem anderen Boardsesh-Konto verbunden.",
+      "too_many_pending": "Zu viele Änderungen warten noch. Versuch es in 15 Minuten erneut.",
+      "provider_unavailable": "Dieser Anbieter ist gerade nicht verfügbar.",
+      "replayed": "Diese Anfrage wurde schon verwendet. Fang noch einmal an.",
+      "failed": "Das hat nicht funktioniert. Versuch es erneut."
+    },
+    "disconnectProvider": "{{provider}} trennen",
+    "cancelPending": "Offene Änderungen abbrechen",
+    "pendingCancelled": "Abgebrochen. Versuch es jetzt erneut; was noch wartet, endet innerhalb von 15 Minuten."
+  },
+  "firstPassword": {
+    "title": "Passwort hinzufügen",
+    "description": "Wir schicken einen Link an {{email}}. Öffne ihn innerhalb von fünf Minuten in diesem Browser, um dein Passwort zu wählen.",
+    "send": "Link per E-Mail schicken",
+    "sendAgain": "Neuen Link schicken",
+    "sent": "Link an {{email}} geschickt. Öffne ihn innerhalb von fünf Minuten in diesem Browser.",
+    "notEligible": "Wir können diesem Konto hier kein Passwort hinzufügen. Wenn es schon eins hat, melde dich damit an.",
+    "tryAgainSoon": "Wir konnten den Link nicht schicken. Versuch es später erneut.",
+    "back": "Zurück zu den Einstellungen"
+  },
+  "bugReports": {
+    "title": "Deine Fehlermeldungen",
+    "detailTitle": "Fehlermeldung",
+    "empty": "Deine Fehlermeldungen erscheinen hier.",
+    "signIn": "Melde dich an, um deine Fehlermeldungen zu sehen",
+    "loadError": "Deine Meldungen konnten nicht geladen werden.",
+    "threadError": "Diese Unterhaltung konnte nicht geladen werden.",
+    "notFound": "Diese Meldung ist nicht mehr verfügbar.",
+    "retry": "Erneut versuchen",
+    "loadOlder": "Ältere Nachrichten laden",
+    "loadMore": "Weitere Meldungen laden",
+    "replyPlaceholder": "Antwort hinzufügen",
+    "send": "Antwort senden",
+    "sendError": "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
+    "staff": "Boardsesh",
+    "you": "Du",
+    "readOnly": "Du kannst antworten, sobald deine Meldung mit einem GitHub-Issue verknüpft ist.",
+    "github": "Öffentliche Fehlermeldungen",
+    "statusNew": "Erhalten",
+    "statusInProgress": "In Bearbeitung",
+    "statusResolved": "Behoben",
+    "statusWontFix": "Geschlossen",
+    "noMessages": "Antworten von Boardsesh erscheinen hier.",
+    "publicNotice": "Deine Antwort erscheint öffentlich in unserer Fehlerübersicht auf GitHub. Alle können sie lesen. Du brauchst kein GitHub-Konto. Gib keine persönlichen Informationen an.",
+    "pending": "Wartet auf Veröffentlichung…",
+    "failed": "Diese Antwort ist noch nicht in der Fehlerübersicht angekommen.",
+    "retrySend": "Erneut senden"
   }
 }

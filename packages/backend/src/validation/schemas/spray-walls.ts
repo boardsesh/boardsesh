@@ -3,7 +3,17 @@ import { OptionalReleaseContextInputSchema } from './release-context';
 import { MAX_RING_NUMBERS, MIN_RING_NUMBERS, isValidOutlineRing } from '@boardsesh/board-art-geometry/ring';
 import { MAX_HOLDS_PER_WALL, SPRAY_ANGLES } from '@boardsesh/board-config';
 import { BOARD_RENDER_SETTING_BOUNDS, type BoardseshRenderSettings } from '@boardsesh/board-look';
-import { SPRAY_WALL_BACKGROUNDS, isSolvableAnchorQuad } from '@boardsesh/spray-wall-geometry';
+import {
+  LedControllerError,
+  normalizeLocalControllerUrl,
+  SPRAY_WALL_LED_AUTO_OFF_CHOICES,
+} from '@boardsesh/led-controller';
+import {
+  MAX_TNUT_LAYOUT_BYTES,
+  SPRAY_WALL_BACKGROUNDS,
+  isSolvableAnchorQuad,
+  readTnutLayout,
+} from '@boardsesh/spray-wall-geometry';
 import { UUIDSchema } from './primitives';
 
 /**
@@ -86,7 +96,7 @@ export const SPRAY_VERSION_STATUS_WIRE_NAME = {
 /**
  * The retired climb-edit policy (#6025). Older apps still send it, so it is
  * accepted on create and update and then ignored: only a climb's setter edits
- * it, within 24 hours of first publish (docs/spray-walls.md, "Editing a climb").
+ * it, within 24 hours of first publish (docs/product/spray-walls.md, "Editing a climb").
  */
 const RetiredSprayClimbEditPolicySchema = z.enum(['SETTER', 'COLLABORATORS']);
 
@@ -153,7 +163,7 @@ export const CreateSprayWallInputSchema = z.object({
   // firmware to encode for, and BLE suppression today is the per-row
   // `has_leds` data rather than the board type (`scanFamilyForBoard('spray')`
   // still answers 'aurora'), so the column is written false by the resolver and
-  // never taken from a client. See docs/spray-walls.md.
+  // never taken from a client. See docs/product/spray-walls.md.
 });
 
 /** Most holds one `sprayWallHoldUsage` call may ask about: a hold editor removes a few at a time. */
@@ -163,6 +173,11 @@ export const MAX_HOLD_USAGE_HOLD_IDS = 500;
 export const SprayWallHoldUsageArgsSchema = z.object({
   wallUuid: UUIDSchema,
   holdIds: z.array(z.number().int().positive()).max(MAX_HOLD_USAGE_HOLD_IDS),
+});
+
+/** Count the whole save together so a climb spanning multiple holds counts once. */
+export const SprayWallHoldUsageSummaryArgsSchema = SprayWallHoldUsageArgsSchema.extend({
+  holdIds: z.array(z.number().int().positive()).max(MAX_HOLDS_PER_WALL),
 });
 
 /** `resetSprayWall`: the wall to clone. Everything else is copied from it server-side. */
@@ -207,6 +222,8 @@ export const SprayWallHoldInputSchema = z.object({
 });
 
 export const UpsertSprayWallHoldsInputSchema = z.object({
+  // An old GraphQL schema rejects this capability requirement before writing.
+  preserveClimbLinks: z.literal(true).optional(),
   wallUuid: UUIDSchema,
   versionId: BigIntIdSchema,
   // The batch cap is the per-wall cap: a client may legitimately send a whole
@@ -229,6 +246,8 @@ export const UpsertSprayWallHoldsInputSchema = z.object({
 });
 
 export const RemoveSprayWallHoldsInputSchema = z.object({
+  // An old GraphQL schema rejects this capability requirement before writing.
+  preserveClimbLinks: z.literal(true).optional(),
   wallUuid: UUIDSchema,
   versionId: BigIntIdSchema,
   holdIds: z
@@ -242,6 +261,8 @@ export const RemoveSprayWallHoldsInputSchema = z.object({
 });
 
 export const PublishSprayWallVersionInputSchema = z.object({
+  // An old GraphQL schema rejects this capability requirement before writing.
+  preserveClimbLinks: z.literal(true).optional(),
   versionId: BigIntIdSchema,
 });
 
@@ -249,7 +270,7 @@ export const PublishSprayWallVersionInputSchema = z.object({
  * `commitSprayWallVersion`, which older apps use to publish. Only the wall and the
  * draft are read. The reset decisions are shape-checked by GraphQL and bounded
  * here so a hostile payload is not parsed into memory, then ignored: the
- * in-place reset they described is retired (docs/spray-walls.md).
+ * in-place reset they described is retired (docs/product/spray-walls.md).
  */
 export const CommitSprayWallVersionInputSchema = z.object({
   wallUuid: UUIDSchema,
@@ -393,6 +414,90 @@ export const SetSprayWallRenderSettingsInputSchema = z
     renderSettings: SprayWallRenderSettingsSchema,
   })
   .strict();
+
+/**
+ * The LED setup of one wall. A value here reaches other climbers' phones, so the
+ * address is held to the same local-network rule the phone applies before it
+ * contacts anything, and the layout is rebuilt through `readTnutLayout` so the
+ * stored JSON holds only the fields the app reads.
+ */
+const SprayWallLedControllerUrlSchema = z
+  .string()
+  .max(2048, 'controllerUrl is too long')
+  .transform((url, context) => {
+    // Clearing the address is allowed; the owner may not have one yet.
+    if (url.trim() === '') return '';
+    if (/^wled-ble:wled-[a-f0-9]{12}$/i.test(url)) return url.toLowerCase();
+    try {
+      return normalizeLocalControllerUrl(url);
+    } catch (urlError) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          urlError instanceof LedControllerError && urlError.code === 'not-local'
+            ? 'controllerUrl must be a local network address'
+            : 'controllerUrl is not a valid controller address',
+      });
+      return z.NEVER;
+    }
+  });
+
+const SprayWallLedLayoutSchema = z.unknown().transform((layout, context) => {
+  if (Buffer.byteLength(JSON.stringify(layout) ?? '') > MAX_TNUT_LAYOUT_BYTES) {
+    context.addIssue({ code: 'custom', message: 'layout is too large' });
+    return z.NEVER;
+  }
+  const readLayout = readTnutLayout(layout);
+  if (!readLayout) {
+    context.addIssue({ code: 'custom', message: 'layout is not a valid T-nut layout' });
+    return z.NEVER;
+  }
+  return readLayout;
+});
+
+export const SaveSprayWallLedSetupInputSchema = z
+  .object({
+    boardUuid: UUIDSchema,
+    controllerType: z.enum(['wled', 'wled-ble'], { error: 'Unsupported LED controller type' }).nullish(),
+    controllerUrl: SprayWallLedControllerUrlSchema.nullish(),
+    enabled: z.boolean().nullish(),
+    brightness: z.number().int().min(1).max(255).nullish(),
+    // Exactly the app's choices, so every saved value shows as one of them.
+    autoOffMinutes: z
+      .number()
+      .refine((minutes) => (SPRAY_WALL_LED_AUTO_OFF_CHOICES as readonly number[]).includes(minutes), {
+        message: `Auto-off is one of ${SPRAY_WALL_LED_AUTO_OFF_CHOICES.join(', ')} minutes`,
+      })
+      .nullish(),
+    layout: SprayWallLedLayoutSchema.nullish(),
+  })
+  .strict()
+  .superRefine(({ controllerType, controllerUrl }, context) => {
+    if (controllerType != null && controllerUrl == null) {
+      context.addIssue({ code: 'custom', message: 'Send controllerUrl with controllerType' });
+    }
+    if (controllerType == null && controllerUrl?.startsWith('wled-ble:')) {
+      context.addIssue({ code: 'custom', message: 'Send wled-ble controllerType with controllerUrl' });
+    }
+    if (
+      controllerType != null &&
+      controllerUrl != null &&
+      controllerUrl !== '' &&
+      (controllerType === 'wled-ble') !== controllerUrl.startsWith('wled-ble:')
+    ) {
+      context.addIssue({ code: 'custom', message: 'Controller type and address do not match' });
+    }
+  })
+  .refine(
+    ({ controllerType, controllerUrl, enabled, brightness, autoOffMinutes, layout }) =>
+      controllerType != null ||
+      controllerUrl != null ||
+      enabled != null ||
+      brightness != null ||
+      autoOffMinutes != null ||
+      layout != null,
+    'Nothing to save: send at least one field',
+  );
 
 export type CreateSprayWallInput = z.infer<typeof CreateSprayWallInputSchema>;
 export type CreateSprayWallVersionInput = z.infer<typeof CreateSprayWallVersionInputSchema>;

@@ -12,7 +12,13 @@
  */
 
 import type { BoardConnectionHolder, BoardPresenceClimb } from '@boardsesh/shared-schema';
-import { compareBoardDisplayTimes, mergeBoardHistory } from './history';
+import {
+  compareBoardDisplayTimes,
+  isImportedBoardClimb,
+  isNativeBoardClimb,
+  isSupportedBoardClimb,
+  mergeBoardHistory,
+} from './history';
 import type { BoardPresenceState, BoardPresenceAction } from './types';
 
 /** Newest-first history is capped so a long session can't grow unbounded. */
@@ -28,8 +34,11 @@ export const initialBoardPresenceState: BoardPresenceState = {
   stats: null,
   lastStatsSeq: 0,
   holder: null,
+  lastConnectionWireSeq: 0,
   lastConnectionSeq: 0,
   lastHolderChangeSeq: 0,
+  layers: null,
+  lastLayersSeq: 0,
 };
 
 /**
@@ -85,11 +94,13 @@ function updateWallFromHistory(
   lastClearedAt = state.lastClearedAt,
 ): BoardPresenceState {
   const native =
-    history.find((climb) => climb.source !== 'kilter' && climb.seq === lastSeq) ??
-    (state.currentClimb?.source !== 'kilter' && state.currentClimb?.seq === lastSeq ? state.currentClimb : null);
+    history.find((climb) => isNativeBoardClimb(climb) && climb.seq === lastSeq) ??
+    (state.currentClimb && isNativeBoardClimb(state.currentClimb) && state.currentClimb.seq === lastSeq
+      ? state.currentClimb
+      : null);
   const imported = history.find(
     (climb) =>
-      climb.source === 'kilter' &&
+      isImportedBoardClimb(climb) &&
       Number.isFinite(Date.parse(climb.sentAt)) &&
       (lastClearedAt === null ||
         (Number.isFinite(Date.parse(lastClearedAt)) && compareBoardDisplayTimes(climb.sentAt, lastClearedAt) > 0)),
@@ -129,13 +140,17 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     case 'MERGE_HISTORY': {
       const history = mergeHistory(state.history, action.payload);
       const lastSeq = action.payload.reduce(
-        (highest, climb) => (climb.source === 'kilter' ? highest : Math.max(highest, climb.seq)),
+        (highest, climb) => (isNativeBoardClimb(climb) ? Math.max(highest, climb.seq) : highest),
         state.lastSeq,
       );
       return updateWallFromHistory(state, history, lastSeq);
     }
     case 'APPLY_CLIMB_SET': {
       const incomingClimb = action.payload;
+      if (!isSupportedBoardClimb(incomingClimb)) return state;
+      if (isImportedBoardClimb(incomingClimb)) {
+        return updateWallFromHistory(state, mergeHistory(state.history, [incomingClimb]), state.lastSeq);
+      }
 
       // A stale native set can fill history, but cannot regress native wall state.
       if (incomingClimb.seq <= state.lastSeq) {
@@ -159,7 +174,7 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     }
 
     case 'BACKFILL_HISTORY': {
-      const backfill = action.payload.filter((climb) => climb.source !== 'kilter');
+      const backfill = action.payload.filter((climb) => isNativeBoardClimb(climb));
       if (backfill.length === 0) return state;
       const history = mergeHistory(state.history, backfill);
       const lastSeq = backfill.reduce((highest, climb) => Math.max(highest, climb.seq), state.lastSeq);
@@ -210,14 +225,15 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
       // with climb + stats events, so a stale/duplicate push (out-of-order Redis
       // fan-out) is ignored. The highest-seq holder wins; `holder: null` frees
       // the board.
-      if (action.payload.seq <= state.lastConnectionSeq) {
+      if (action.payload.seq <= state.lastConnectionWireSeq) {
         return state;
       }
       return {
         ...state,
         holder: action.payload.holder,
-        lastConnectionSeq: action.payload.seq,
-        lastHolderChangeSeq: action.payload.seq,
+        lastConnectionWireSeq: action.payload.seq,
+        lastConnectionSeq: Math.max(state.lastConnectionSeq, action.payload.seq),
+        lastHolderChangeSeq: Math.max(state.lastHolderChangeSeq, action.payload.seq),
       };
     }
 
@@ -236,18 +252,73 @@ export function boardPresenceReducer(state: BoardPresenceState, action: BoardPre
     }
 
     case 'REFRESH_CONNECTION': {
-      if (action.payload.upToSeq < state.lastConnectionSeq) {
-        return state;
+      if (action.payload.startedAtSeq < state.lastConnectionWireSeq) {
+        // The holder read is stale, but completed history still advances the
+        // boundary a later local take/drive captures. It is not a holder change.
+        const lastConnectionSeq = Math.max(state.lastConnectionSeq, action.payload.upToSeq);
+        return lastConnectionSeq === state.lastConnectionSeq ? state : { ...state, lastConnectionSeq };
       }
-      // A snapshot, not an event: it only says the holder changed when it reads
-      // a different one (`lastHolderChangeSeq`).
+      // The holder snapshot cannot outrank a live holder event received since
+      // its request started. Public progress still covers the repaired history.
       return {
         ...state,
         holder: action.payload.holder,
-        lastConnectionSeq: action.payload.upToSeq,
+        lastConnectionWireSeq: Math.max(state.lastConnectionWireSeq, action.payload.startedAtSeq),
+        lastConnectionSeq: Math.max(state.lastConnectionSeq, action.payload.upToSeq),
         lastHolderChangeSeq: isSameHolder(state.holder, action.payload.holder)
           ? state.lastHolderChangeSeq
-          : action.payload.upToSeq,
+          : Math.max(state.lastHolderChangeSeq, action.payload.upToSeq),
+      };
+    }
+
+    case 'APPLY_LAYERS_CHANGED': {
+      if (action.payload.seq < state.lastLayersSeq) return state;
+      if (action.payload.seq === state.lastLayersSeq) {
+        const currentLayers = state.layers;
+        const promotesFetchedSnapshot =
+          !action.payload.stale &&
+          (currentLayers === null || (currentLayers.boardId === action.payload.boardId && currentLayers.stale));
+        if (!promotesFetchedSnapshot) return state;
+      }
+      return {
+        ...state,
+        layers: action.payload,
+        lastLayersSeq: action.payload.seq,
+      };
+    }
+
+    case 'SEED_LAYERS': {
+      if (state.lastLayersSeq !== 0 || state.layers !== null) return state;
+      return {
+        ...state,
+        layers: action.payload,
+        lastLayersSeq: action.payload?.seq ?? 0,
+      };
+    }
+
+    case 'REFRESH_LAYERS': {
+      // Fetches lose equal-sequence ties to live events. This also prevents a
+      // forced-stale catch-up snapshot from downgrading a fresh heartbeat.
+      if (action.payload.upToSeq <= state.lastLayersSeq) return state;
+      return {
+        ...state,
+        layers: action.payload.snapshot,
+        lastLayersSeq: action.payload.upToSeq,
+      };
+    }
+
+    case 'MARK_LAYERS_STALE': {
+      if (
+        state.layers === null ||
+        state.layers.stale ||
+        state.layers.boardId !== action.payload.boardId ||
+        state.layers.seq !== action.payload.seq
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        layers: { ...state.layers, stale: true },
       };
     }
 

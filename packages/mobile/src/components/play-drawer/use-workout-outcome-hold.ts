@@ -14,6 +14,7 @@
 // ⋯, the connect pill, the opening layout key), so the swap is one change, at
 // the end of the hold, never one at the beat and another after it.
 import { useEffect, useMemo, useState } from 'react';
+import { useClimbTargetAvailable } from '../../hooks/use-climb-target-availability';
 import { WALL_MOVED_GRACE_MS, type WorkoutOutcomeTarget } from './workout-outcome';
 
 /** What the Fell / Sent row shows, and whether it is held for the climb the wall left. */
@@ -35,7 +36,7 @@ export type WorkoutOutcomeHoldInput = {
   displayedQueueItemUuid: string | null;
   /** The session on screen. */
   sessionId: string | null;
-  /** The climber can log from here: signed in, and no switch-board gate up. */
+  /** The climber can log from here: signed in, and the climb isn't on a board elsewhere. */
   canLog: boolean;
 };
 
@@ -73,9 +74,7 @@ export function useWorkoutOutcomeHold({
       const left = previousLive;
       // Keeps a hold already made for this climb, so Strict Mode's second run
       // of this render (and of the updater) leaves the same single hold.
-      // Wall-clock, not `nowMs()`: this times the grace against the taps'
-      // `Date.now()` and the swap's timer, and screenshot mode freezes `nowMs()`,
-      // which would end every hold the moment it starts.
+      // Time the grace period against the taps' wall clock and the swap's timer.
       setHold((current) => (current?.target === left ? current : { target: left, wallLeftAtMs: Date.now() }));
     }
   }
@@ -92,8 +91,14 @@ export function useWorkoutOutcomeHold({
     return () => clearTimeout(timeout);
   }, [hold, held]);
 
+  // The saved hold has its own board and route. Testing the wall's new climb
+  // would keep the old controls visible after withdrawal or a rollout change.
+  const candidate = live ?? held?.target ?? null;
+  const available = useClimbTargetAvailable(candidate?.climb ?? null, candidate);
+
   return useMemo<WorkoutOutcomeShown | null>(() => {
+    if (!available) return null;
     if (live !== null) return { target: live, wallLeftAtMs: null };
     return held !== null ? { target: held.target, wallLeftAtMs: held.wallLeftAtMs } : null;
-  }, [live, held]);
+  }, [live, held, available]);
 }

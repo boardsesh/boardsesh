@@ -20,7 +20,7 @@ import { executeGraphQL } from '@/app/lib/graphql/client';
 
 /**
  * "Email me project news", the same switch the app has under Settings, Account.
- * Off until the climber turns it on; see docs/project-news-email.md.
+ * Off until the climber turns it on; see docs/product/project-news-email.md.
  */
 export default function ProjectNewsEmailCard() {
   const { t } = useTranslation('settings');

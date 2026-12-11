@@ -1,6 +1,7 @@
-Neu in 2.7:
-- Antippen stöbert ohne Licht. Am Board beleuchten: deine Wahl leuchtet bis zum Timer (45 s). Taste nach links wischen: ohne Ende; antippen stoppt.
-- Jetzt auf Italienisch. Pausen-Countdown und Endton in der Benachrichtigung.
-- Workouts in Blöcken. Wischen bleibt in deiner Liste; als Nächstes oder Letztes spielen.
-- Playlists, Gelikt und Projekte sortieren/filtern.
-- Routenbuch, Likes und Playlists offline. Scans finden MoonBoards.
+Neu in 2.8.3
+
+- „Entdecken“ zeigt Playlists für dein Board, deine eigenen ganz oben und einen Boardsesh-Tipp. Erweitere jederzeit auf alle Boards.
+- Suche Playlists und Kletterer*innen auf allen Boards.
+- Speichere Playlists anderer Kletterer*innen und sieh, wer sie erstellt hat.
+- Teile jede Playlist mit einer Nachricht, die sagt, was drin ist. Links öffnen sich in der App. Neue Playlists sind öffentlich.
+- Playlists von Boardsesh gibt es jetzt auch für MoonBoard und weitere Boards.

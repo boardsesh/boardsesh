@@ -52,7 +52,7 @@ const resolved = {
 };
 
 describe('independent web OAuth identity v1 contract', () => {
-  it('uses a distinct namespace and leaves all six V2 paths and version unchanged', () => {
+  it('uses a distinct namespace and preserves V2 paths and version in a distinct namespace', () => {
     expect(WEB_OAUTH_PROTOCOL_VERSION).toBe(1);
     expect(WEB_OAUTH_PATH_PREFIX).toBe('/api/internal/auth/current-store/web-oauth/v1');
     expect(WEB_OAUTH_COMMAND_PATHS).toEqual({
@@ -67,6 +67,8 @@ describe('independent web OAuth identity v1 contract', () => {
       'resend-verification',
       'forgot-password',
       'reset-password',
+      'set-password',
+      'signout',
     ]);
     expect(authCommandSchema.safeParse(intent).success).toBe(false);
     expect(authCommandSchema.safeParse(resolve).success).toBe(false);
@@ -82,7 +84,7 @@ describe('independent web OAuth identity v1 contract', () => {
     ).toBe(false);
   });
 
-  it.each(['google', 'apple', 'facebook'])('admits only the configured provider family: %s', (provider) => {
+  it.each(['google', 'apple'])('admits only the configured provider family: %s', (provider) => {
     expect(
       webOAuthIntentCommandSchema.parse({ ...intent, payload: { ...intent.payload, provider } }).payload.provider,
     ).toBe(provider);
@@ -91,10 +93,16 @@ describe('independent web OAuth identity v1 contract', () => {
     ).toBe(true);
   });
 
-  it.each(['credentials', 'native-oauth', 'Google', 'unknown'])(
+  it.each(['facebook', 'credentials', 'native-oauth', 'Google', 'unknown'])(
     'rejects another provider identifier: %s',
     (provider) => {
       expect(webOAuthCommandSchema.safeParse({ ...intent, payload: { ...intent.payload, provider } }).success).toBe(
+        false,
+      );
+      expect(webOAuthCommandSchema.safeParse({ ...resolve, payload: { ...resolve.payload, provider } }).success).toBe(
+        false,
+      );
+      expect(webOAuthReplySchema.safeParse({ ...resolved, account: { ...resolved.account, provider } }).success).toBe(
         false,
       );
     },
@@ -229,7 +237,7 @@ describe('independent web OAuth identity v1 contract', () => {
     ).toBe(false);
   });
 
-  it.each(['email_conflict', 'email_required'])('lets only resolve carry the %s denial', (code) => {
+  it.each(['email_conflict', 'email_required', 'link_required'])('lets only resolve carry the %s denial', (code) => {
     const reply = webOAuthReplySchema.parse({ ...metadata, operation: 'resolve', outcome: 'denied', code });
     expect(webOAuthReplyStatus(reply)).toBe(409);
     expect(webOAuthReplySchema.safeParse({ ...metadata, operation: 'intent', outcome: 'denied', code }).success).toBe(

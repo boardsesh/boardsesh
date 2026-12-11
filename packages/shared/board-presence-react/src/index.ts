@@ -24,6 +24,7 @@ export {
   useBoardPresenceClient,
   useBoardPresenceCurrent,
   useBoardPresenceFeed,
+  useBoardPresenceLayers,
   useBoardPresenceHasClimb,
   useBoardPresenceWallClimb,
   BoardPresenceActionsContext,
@@ -31,6 +32,7 @@ export {
   BoardPresenceClientContext,
   BoardPresenceCurrentContext,
   BoardPresenceFeedContext,
+  BoardPresenceLayersContext,
   BoardPresenceHasClimbContext,
   BoardPresenceWallClimbContext,
 } from './board-presence-provider';
@@ -54,3 +56,10 @@ export type { BoardHistoryPageLoadedInfo, BoardHistoryPagination } from './use-b
 
 export { useBoardClimbRecentSenders } from './use-board-climb-recent-senders';
 export type { BoardClimbRecentSendersOptions, BoardClimbRecentSendersState } from './use-board-climb-recent-senders';
+
+export { useBoardConnectionHolder } from './use-board-connection-holder';
+export type {
+  BoardConnectionHolderClient,
+  BoardConnectionHolderOptions,
+  BoardConnectionHolderState,
+} from './use-board-connection-holder';

@@ -32,6 +32,11 @@ export type PlaylistListRowProps = {
    */
   gradeLabel?: string | null;
   /**
+   * The board the playlist is for ("Tension 2 Mirror"), drawn under the name
+   * when it differs from the board the list is scoped to. Omitted, no line.
+   */
+  boardLabel?: string | null;
+  /**
    * Called with this row's `uuid`. Passing the uuid back (rather than a
    * per-row closure) lets the parent supply one stable callback for the whole
    * list, so `React.memo` here actually prevents re-renders on page appends.
@@ -58,10 +63,11 @@ export const PlaylistListRow = memo(function PlaylistListRow({
   index = 0,
   meta,
   gradeLabel,
+  boardLabel,
   onPressUuid,
 }: PlaylistListRowProps) {
   const { t } = useTranslation('playlists');
-  const { systemColors } = useTheme();
+  const { systemColors, brandColors } = useTheme();
 
   const metaLabel = meta ?? t('detail.climbCount', { count: climbCount ?? 0 });
 
@@ -76,23 +82,33 @@ export const PlaylistListRow = memo(function PlaylistListRow({
       feedback="opacity"
       opacityTo={0.7}
       accessibilityRole="button"
-      accessibilityLabel={
-        gradeLabel ? `${name}, ${metaLabel}, ${t('library.gradeBand', { band: gradeLabel })}` : `${name}, ${metaLabel}`
-      }
+      accessibilityLabel={[
+        name,
+        boardLabel,
+        metaLabel,
+        gradeLabel ? t('library.gradeBand', { band: gradeLabel }) : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
       <View style={styles.row}>
         <PlaylistPreviewSquare color={color} icon={icon} index={index} size={THUMB_SIZE} />
         <View style={styles.info}>
-          <Text variant="body" numberOfLines={1} style={styles.name}>
+          <Text emphasized variant="body" numberOfLines={1}>
             {name}
           </Text>
-          <Text variant="subheadline" numberOfLines={1} style={styles.meta}>
+          {boardLabel ? (
+            <Text variant="footnote" numberOfLines={1} color={brandColors.primary}>
+              {boardLabel}
+            </Text>
+          ) : null}
+          <Text tone="secondary" variant="subheadline" numberOfLines={1}>
             {metaLabel}
           </Text>
         </View>
         {gradeLabel ? (
           <View style={[styles.gradePill, { backgroundColor: systemColors.tertiaryFill }]}>
-            <Text variant="caption1" numberOfLines={1} style={styles.gradeText}>
+            <Text emphasized variant="caption1" numberOfLines={1}>
               {gradeLabel}
             </Text>
           </View>
@@ -117,19 +133,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 2,
   },
-  name: {
-    fontWeight: '600',
-  },
-  meta: {
-    opacity: 0.6,
-  },
   gradePill: {
     paddingHorizontal: spacing[2],
     paddingVertical: 2,
     borderRadius: spacing[2],
-  },
-  gradeText: {
-    fontWeight: '600',
   },
 });
 

@@ -24,13 +24,63 @@
         "hint": "Change les voies que vous voyez"
       },
       "sections": {
+        "week": {
+          "title": "Cette semaine",
+          "sessions_one": "{{count}} session",
+          "sessions_other": "{{count}} sessions",
+          "sends_one": "{{count}} croix",
+          "sends_other": "{{count}} croix",
+          "hardest": "Le plus dur cette semaine : {{grade}}",
+          "weeksRunning_one": "{{count}} semaine d’affilée",
+          "weeksRunning_other": "{{count}} semaines d’affilée",
+          "recordFirstGrade": "Nouveau : ton premier {{grade}}",
+          "recordHardestFlash": "Nouveau : ton flash le plus dur, {{grade}}",
+          "recordClimb": "{{record}} · {{climb}}",
+          "empty": "Enregistre une croix pour lancer ta semaine",
+          "dayClimbed": "{{day}} : séance de grimpe",
+          "openRecord": "Ouvrir {{climb}}"
+        },
         "session": {
           "startTitle": "Démarre une session",
           "startBody": "Choisis un entraînement ou grimpe librement",
           "running": "Session en cours",
-          "open": "Ouvrir la session"
+          "open": "Ouvrir la session",
+          "lastWorkoutToday": "Dernier entraînement · Aujourd’hui",
+          "lastWorkoutYesterday": "Dernier entraînement · Hier",
+          "lastWorkoutOn": "Dernier entraînement · {{day}}",
+          "lastWorkoutSends_one": "{{count}} croix",
+          "lastWorkoutSends_other": "{{count}} croix"
+        },
+        "projects": {
+          "title": "Retour à tes projets",
+          "tries_one": "{{count}} essai",
+          "tries_other": "{{count}} essais",
+          "seeAll": "Tout voir",
+          "unknownClimb": "Bloc inconnu"
+        },
+        "newBenchmarks": {
+          "titleVerified": "Nouveaux blocs vérifiés",
+          "titleBenchmarks": "Nouveaux blocs benchmark",
+          "titleMixed": "Du nouveau sur tes boards",
+          "caption_one": "{{count}} nouveau sur ta board {{size}}",
+          "caption_other": "{{count}} nouveaux sur ta board {{size}}",
+          "captionBoards_one": "{{count}} nouveau sur tes boards",
+          "captionBoards_other": "{{count}} nouveaux sur tes boards",
+          "eyebrowVerified": "Vérifié {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "Voir {{count}} bloc",
+          "seeAll_other": "Voir les {{count}}",
+          "markSeen": "Marquer comme vu",
+          "markSeenA11y": "Marquer ces nouveaux blocs benchmark comme vus",
+          "listCaptionVerified_one": "{{count}} nouveau bloc vérifié",
+          "listCaptionVerified_other": "{{count}} nouveaux blocs vérifiés",
+          "listCaptionBenchmark_one": "{{count}} nouveau bloc benchmark",
+          "listCaptionBenchmark_other": "{{count}} nouveaux blocs benchmark",
+          "listEmpty": "Rien de nouveau sur tes boards pour le moment",
+          "listError": "Impossible de charger les nouveaux blocs benchmark"
         },
         "playlists": {
+          "title": "À ton niveau, pas encore enchaînées",
           "all": "Toutes les listes"
         },
         "empty": {

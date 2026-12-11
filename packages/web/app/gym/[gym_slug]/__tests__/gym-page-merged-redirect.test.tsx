@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import type { Gym } from '@boardsesh/shared-schema';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({ getAdmittedServerSession: vi.fn(async () => null) }));
+vi.mock('@/app/lib/server-board-discovery', () => ({ getBoardDiscovery: vi.fn(async () => []) }));
 
 // Next's real `permanentRedirect` throws NEXT_REDIRECT and nothing after it
 // runs. A plain spy would let the page fall through into rendering, so the
@@ -37,7 +39,8 @@ vi.mock('@/app/lib/auth/server-auth', () => ({
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
 
-const GymPage = (await import('../page')).default;
+const { getLocale } = await import('@/app/lib/i18n/get-locale');
+const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 
 function mergedGym(canonicalSlug: string): Gym {
   return {
@@ -69,9 +72,16 @@ async function redirectTargetFor(
 
 beforeEach(() => {
   executeAuthenticatedGraphQL.mockReset();
+  vi.mocked(getLocale).mockResolvedValue('en-US');
 });
 
 describe('merged-gym 308 redirect', () => {
+  it('preserves the locale when a crawler follows a merged listing', async () => {
+    vi.mocked(getLocale).mockResolvedValue('fr');
+    executeAuthenticatedGraphQL.mockResolvedValue({ gymBySlug: mergedGym('canonical-fr') });
+    await expect(redirectTargetFor('old-fr', {})).resolves.toBe('/fr/gym/canonical-fr');
+  });
+
   it('keeps a printed poster attributable after the gym is merged into another listing', async () => {
     // #4379's headline acceptance criterion. The poster is laminated and on a
     // wall; the gym it names gets merged a year later. Before this change the

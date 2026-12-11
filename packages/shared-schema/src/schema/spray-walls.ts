@@ -45,7 +45,7 @@ export const sprayWallsTypeDefs = /* GraphQL */ `
 
   Spray-wall photos live in the PRIVATE bucket, never the public \`media\` one:
   the photograph is of somebody's home, and \`media\` is world-readable under
-  guessable keys (\`docs/user-media-storage.md\`). So there is no stable URL to
+  guessable keys (\`docs/operations/user-media-storage.md\`). So there is no stable URL to
   store on a row — every read mints a fresh signature, and \`expiresAt\` is when
   the one in hand stops working.
   """
@@ -375,6 +375,12 @@ export const sprayWallsTypeDefs = /* GraphQL */ `
     draftClimbCount: Int!
   }
 
+  "Distinct climbs on a wall that use any of the requested holds."
+  type SprayWallHoldUsageSummary {
+    publishedClimbCount: Int!
+    draftClimbCount: Int!
+  }
+
   input ResetSprayWallInput {
     "The published, live wall to replace."
     wallUuid: ID!
@@ -427,6 +433,8 @@ export const sprayWallsTypeDefs = /* GraphQL */ `
   }
 
   input UpsertSprayWallHoldsInput {
+    "Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true."
+    preserveClimbLinks: Boolean
     wallUuid: ID!
     "The DRAFT version being edited. Published versions are immutable."
     versionId: ID!
@@ -434,12 +442,16 @@ export const sprayWallsTypeDefs = /* GraphQL */ `
   }
 
   input RemoveSprayWallHoldsInput {
+    "Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true."
+    preserveClimbLinks: Boolean
     wallUuid: ID!
     versionId: ID!
     holdIds: [Int!]!
   }
 
   input PublishSprayWallVersionInput {
+    "Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true."
+    preserveClimbLinks: Boolean
     versionId: ID!
   }
 
@@ -490,6 +502,60 @@ export const sprayWallsTypeDefs = /* GraphQL */ `
     of them are retired within 24 hours. true switches it on for this wall only.
     """
     trainingConsent: Boolean
+  }
+
+  """
+  The LED setup of one spray wall: which controller drives it, whether it is on,
+  and the hole, LED and cable layout that maps holds to physical LEDs.
+
+  Lives on the board, so every climber at the wall can light it from their own
+  phone. The phone talks to the controller directly over the local network; the
+  server only stores the setup and never contacts the address.
+  """
+  type SprayWallLedSetup {
+    boardUuid: ID!
+    "The driver for this controller. \`wled\` (local HTTP) or \`wled-ble\` (stable Bluetooth controller ID)."
+    controllerType: String!
+    "A local HTTP base address or wled-ble:wled-<hardware ID>; empty until selected."
+    controllerUrl: String!
+    enabled: Boolean!
+    "WLED master brightness, 1–255, the same on every phone that lights the wall."
+    brightness: Int!
+    "Minutes after the wall was last lit before the controller turns it off; 0 never does."
+    autoOffMinutes: Int!
+    "A saved T-nut layout. Null until the setup screen has saved one."
+    layout: JSON
+    "When this setup last changed, ISO 8601."
+    updatedAt: String!
+  }
+
+  """
+  A wall's LED setup as this viewer may use it. Null at the query, not here, when
+  the viewer cannot read the wall: the same answer \`sprayWall(uuid)\` gives.
+  """
+  type SprayWallLedSetupView {
+    "Whether this viewer may save changes: the wall's owner, on a wall still in use."
+    viewerCanEdit: Boolean!
+    "Null when nobody has saved a setup for this wall yet."
+    setup: SprayWallLedSetup
+  }
+
+  """
+  Save part of a wall's LED setup. A field left out (or null) keeps its stored
+  value, so the settings and the layout save from separate code paths without
+  overwriting each other.
+  """
+  input SaveSprayWallLedSetupInput {
+    boardUuid: ID!
+    controllerType: String
+    "Local HTTP address or stable WLED Bluetooth target matching controllerType."
+    controllerUrl: String
+    enabled: Boolean
+    "1–255."
+    brightness: Int
+    "0–255 minutes; 0 turns auto-off off."
+    autoOffMinutes: Int
+    layout: JSON
   }
 
   input SetSprayWallRenderSettingsInput {

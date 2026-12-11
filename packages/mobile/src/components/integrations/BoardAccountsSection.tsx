@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { LinkBoardAccountModal, errorMessageFor } from './LinkBoardAccountModal';
+import { MoonBoardLogbookImportEntry } from './MoonBoardLogbookImportEntry';
 import {
   AURORA_CREDENTIALS_QUERY_KEY,
   AURORA_UNSYNCED_QUERY_KEY,
@@ -28,12 +29,16 @@ import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { OfflineState } from '../OfflineState';
 import { SectionHeader } from '../SectionHeader';
+import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
+import { useFeatureFlag, useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-provider';
+import { useAuth } from '../../providers/auth-provider';
+import { useMoonBoardImportStatus } from '../../lib/moonboard-import/use-moonboard-import-status';
+import { moonBoardCardMode } from '../../lib/moonboard-import/moonboard-import-flow';
 import { getHttpClient } from '../../lib/graphql/client';
 import {
   REQUEST_PROVIDER_SYNC,
@@ -56,6 +61,13 @@ import {
 } from '../../lib/aurora-credentials';
 
 type ImportPhase = 'preview' | 'importing' | 'complete' | 'error';
+type AuroraImportPhase = ImportPhase | 'selecting' | 'preparing';
+type AuroraImportSession = {
+  boardType: AuroraBoardName;
+  pickerStarted: boolean;
+  importStarted: boolean;
+  canRetry: boolean;
+};
 type ImportStep = 'climbs' | 'resolving' | 'dedup' | 'ascents' | 'attempts' | 'circuits';
 type MoonBoardExportPreview = {
   username?: string;
@@ -313,9 +325,18 @@ export function BoardAccountsSection() {
   const [importBoard, setImportBoard] = useState<AuroraBoardName | null>(null);
   const [importPreview, setImportPreview] = useState<AuroraExportPreview | null>(null);
   const [importData, setImportData] = useState<StrippedAuroraExportData | null>(null);
-  const [importPhase, setImportPhase] = useState<ImportPhase | null>(null);
+  const [importPhase, setImportPhase] = useState<AuroraImportPhase | null>(null);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [importFileError, setImportFileError] = useState<string | null>(null);
+  const [importWarning, setImportWarning] = useState<string | null>(null);
+  const importSession = useRef<AuroraImportSession | null>(null);
+  useEffect(
+    () => () => {
+      importSession.current = null;
+    },
+    [],
+  );
 
   const deleteCredentialMutation = useMutation({
     mutationFn: deleteAuroraCredential,
@@ -383,6 +404,9 @@ export function BoardAccountsSection() {
   );
 
   const resetImport = useCallback(() => {
+    importSession.current = null;
+    setImportFileError(null);
+    setImportWarning(null);
     setImportBoard(null);
     setImportPreview(null);
     setImportData(null);
@@ -418,62 +442,104 @@ export function BoardAccountsSection() {
     [confirm, deleteCredentialMutation, t, tCommon],
   );
 
-  const handleImportPress = useCallback(
-    (boardType: AuroraBoardName) => {
-      setImportBoard(boardType);
+  const selectAuroraFile = useCallback(
+    (session: AuroraImportSession) => {
+      if (importSession.current !== session || session.pickerStarted) return;
+      session.pickerStarted = true;
       void (async () => {
+        let parsingFile = false;
         try {
           const DocumentPicker = await import('expo-document-picker');
+          if (importSession.current !== session) return;
           const document = await DocumentPicker.getDocumentAsync({
             type: getImportPickerTypes('auroraJson', Platform.OS),
             copyToCacheDirectory: true,
           });
+          if (importSession.current !== session) return;
           if (document.canceled) {
-            setImportBoard(null);
+            resetImport();
             return;
           }
 
           const asset = document.assets[0];
-          if (!asset) {
-            setImportBoard(null);
-            return;
-          }
+          if (!asset) throw new Error('missing_file');
           if (asset.size != null && asset.size > MAX_IMPORT_SIZE_BYTES) {
-            showToast(t('aurora.import.tooLarge'), 'error');
-            setImportBoard(null);
+            session.canRetry = true;
+            setImportFileError(t('aurora.import.tooLarge'));
+            setImportPhase('error');
             return;
           }
 
+          setImportPhase('preparing');
           const text = await new File(asset.uri).text();
+          if (importSession.current !== session) return;
+          parsingFile = true;
           const parsedJson = JSON.parse(text) as unknown;
           if (!isRecord(parsedJson)) throw new Error('invalid_json');
-          const parsed = parseAuroraExportJson(parsedJson, boardType);
+          const parsed = parseAuroraExportJson(parsedJson, session.boardType);
 
-          if (parsed.boardMismatchLayoutName) {
-            showToast(
-              t('aurora.mobile.importBoardWarning', {
-                layoutName: parsed.boardMismatchLayoutName,
-                boardName: boardTypeLabel(boardType),
-              }),
-              'warning',
-              5000,
-            );
-          }
-
+          setImportWarning(
+            parsed.boardMismatchLayoutName
+              ? t('aurora.mobile.importBoardWarning', {
+                  layoutName: parsed.boardMismatchLayoutName,
+                  boardName: boardTypeLabel(session.boardType),
+                })
+              : null,
+          );
           setImportData(parsed.data);
           setImportPreview(parsed.preview);
           setImportPhase('preview');
         } catch (error) {
-          showToast(getAuroraFileErrorMessage(t, error), 'error');
-          setImportBoard(null);
+          if (importSession.current !== session) return;
+          session.canRetry = true;
+          setImportFileError(parsingFile ? getAuroraFileErrorMessage(t, error) : t('aurora.import.readError'));
+          setImportPhase('error');
         }
       })();
     },
-    [showToast, t],
+    [resetImport, t],
   );
 
+  const handleImportPress = useCallback(
+    (boardType: AuroraBoardName) => {
+      if (importSession.current) return;
+      const session = { boardType, pickerStarted: false, importStarted: false, canRetry: false };
+      importSession.current = session;
+      setImportBoard(boardType);
+      setImportPhase('selecting');
+      // Browsers require the file chooser to start from the user's tap. Native
+      // waits for onShow, so Files is presented above an already-visible host.
+      if (Platform.OS === 'web') selectAuroraFile(session);
+    },
+    [selectAuroraFile],
+  );
+
+  const handleImportShown = useCallback(() => {
+    if (importSession.current) selectAuroraFile(importSession.current);
+  }, [selectAuroraFile]);
+
+  const handleImportRetry = useCallback(() => {
+    const previousSession = importSession.current;
+    if (!previousSession?.canRetry) return;
+    previousSession.canRetry = false;
+    const session = {
+      boardType: previousSession.boardType,
+      pickerStarted: false,
+      importStarted: false,
+      canRetry: false,
+    };
+    importSession.current = session;
+    setImportFileError(null);
+    setImportWarning(null);
+    setImportPhase('selecting');
+    // The host is already presented when retry is tapped.
+    selectAuroraFile(session);
+  }, [selectAuroraFile]);
+
   const handleImportConfirm = useCallback(() => {
-    if (!importBoard || !importData) return;
+    const session = importSession.current;
+    if (!session || session.importStarted || !importBoard || !importData) return;
+    session.importStarted = true;
 
     setImportPhase('importing');
     setImportPreview(null);
@@ -483,6 +549,7 @@ export function BoardAccountsSection() {
     void (async () => {
       try {
         await streamAuroraImport(importBoard, importData, (event: ImportProgressEvent) => {
+          if (importSession.current !== session) return;
           if (event.type === 'progress') {
             setImportProgress({
               step: event.step,
@@ -510,10 +577,9 @@ export function BoardAccountsSection() {
           showToast(t('aurora.mobile.importFailed'), 'error');
         });
       } catch {
-        setImportPhase('error');
-        showToast(t('aurora.mobile.importFailed'), 'error');
+        if (importSession.current === session) setImportPhase('error');
       } finally {
-        setImportData(null);
+        if (importSession.current === session) setImportData(null);
       }
     })();
   }, [importBoard, importData, queryClient, showToast, t]);
@@ -613,6 +679,10 @@ export function BoardAccountsSection() {
       <ImportDialog
         visible={importPhase !== null}
         phase={importPhase}
+        fileError={importFileError}
+        warning={importWarning}
+        onShow={handleImportShown}
+        onRetry={handleImportRetry}
         boardName={importBoard ? boardTypeLabel(importBoard) : ''}
         preview={importPreview}
         progress={importProgress}
@@ -631,6 +701,19 @@ export function BoardAccountsSection() {
 const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
+  // On, and once the backend says the import is open, the card offers "Bring it
+  // all over" in place of "Request your data" (the email to Moon Climbing).
+  // Until then it stays as it was, so climbers keep a working way to get their
+  // data. A climber who already linked can always reach their link.
+  const logbookImportFlagOn = useMoonBoardLogbookImportEnabled();
+  const { isAuthenticated } = useAuth();
+  const { data: logbookImportStatus } = useMoonBoardImportStatus({
+    enabled: logbookImportFlagOn && isAuthenticated,
+  });
+  const { showEntry: showLogbookImportEntry, replaceEmail: logbookImportReplacesEmail } = moonBoardCardMode(
+    logbookImportFlagOn,
+    logbookImportStatus,
+  );
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -780,8 +863,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
         </View>
       </View>
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
-        {t('aurora.moonboard.copy')}
+        {logbookImportReplacesEmail ? t('aurora.moonboard.logbookImport.card.copy') : t('aurora.moonboard.copy')}
       </Text>
+      {showLogbookImportEntry ? <MoonBoardLogbookImportEntry /> : null}
       <View style={styles.actionRow}>
         <Button
           title={t('aurora.moonboard.import')}
@@ -792,13 +876,15 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
           disabled={importPhase === 'importing'}
           onPress={handleImportPress}
         />
-        <Button
-          title={t('aurora.moonboard.requestData')}
-          icon="open.external"
-          variant="text"
-          size="small"
-          onPress={handleRequestData}
-        />
+        {logbookImportReplacesEmail ? null : (
+          <Button
+            title={t('aurora.moonboard.requestData')}
+            icon="open.external"
+            variant="text"
+            size="small"
+            onPress={handleRequestData}
+          />
+        )}
       </View>
 
       <MoonBoardImportDialog
@@ -1119,17 +1205,16 @@ function BoardAccountCard({
           ) : null}
         </View>
         {showStatus ? (
-          <View
-            style={[styles.statusPill, { backgroundColor: credential ? brandColors.primaryFill : systemColors.fill }]}
-          >
-            <Text variant="caption1" color={credential ? brandColors.onPrimary : systemColors.secondaryLabel}>
-              {!credential
+          <StatusPill
+            tone={credential ? 'positive' : 'neutral'}
+            label={
+              !credential
                 ? t('aurora.mobile.notConnected')
                 : isSyncing && !isExpired
                   ? t('aurora.status.syncing')
-                  : t('aurora.status.connected')}
-            </Text>
-          </View>
+                  : t('aurora.status.connected')
+            }
+          />
         ) : null}
       </View>
 
@@ -1235,8 +1320,12 @@ function BoardAccountCard({
 }
 
 type ImportDialogProps = {
+  fileError: string | null;
+  warning: string | null;
+  onShow: () => void;
+  onRetry: () => void;
   visible: boolean;
-  phase: ImportPhase | null;
+  phase: AuroraImportPhase | null;
   boardName: string;
   preview: AuroraExportPreview | null;
   progress: ImportProgress | null;
@@ -1248,6 +1337,10 @@ type ImportDialogProps = {
 };
 
 function ImportDialog({
+  fileError,
+  warning,
+  onShow,
+  onRetry,
   visible,
   phase,
   boardName,
@@ -1262,7 +1355,9 @@ function ImportDialog({
   const { t } = useTranslation('settings');
   const { t: tCommon } = useTranslation('common');
   let title = t('aurora.import.dialog.errorTitle');
-  if (phase === 'preview') {
+  if (phase === 'selecting' || phase === 'preparing') {
+    title = t('aurora.mobile.importPreparingTitle');
+  } else if (phase === 'preview') {
     title = t('aurora.import.dialog.previewTitle');
   } else if (phase === 'importing') {
     title = t('aurora.import.dialog.importingTitle');
@@ -1275,7 +1370,8 @@ function ImportDialog({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={phase === 'importing' ? undefined : onCancel}
+      onShow={onShow}
+      onRequestClose={phase === 'importing' || phase === 'selecting' ? undefined : onCancel}
     >
       <View style={styles.modalBackdrop}>
         <View style={[styles.modalCard, styles.importModalCard, { backgroundColor: systemColors.secondaryBackground }]}>
@@ -1283,11 +1379,22 @@ function ImportDialog({
             {title}
           </Text>
 
+          {phase === 'selecting' || phase === 'preparing' ? (
+            <View style={styles.importProgressBlock}>
+              <ActivityIndicator />
+              <Text variant="subheadline" color={systemColors.secondaryLabel}>
+                {phase === 'selecting' ? t('aurora.mobile.importSelecting') : t('aurora.mobile.importPreparing')}
+              </Text>
+              <Button title={tCommon('actions.cancel')} variant="text" role="cancel" onPress={onCancel} />
+            </View>
+          ) : null}
+
           {phase === 'preview' && preview ? (
             <>
               <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.modalCopy}>
                 {t('aurora.mobile.importPreviewIntro', { username: preview.username, boardName })}
               </Text>
+              {warning ? <Text variant="subheadline">{warning}</Text> : null}
               <View style={[styles.summaryBox, { backgroundColor: systemColors.tertiaryBackground }]}>
                 <SummaryLine label={t('aurora.import.dialog.draftClimbs', { count: preview.climbs })} />
                 <SummaryLine label={t('aurora.import.dialog.ascents', { count: preview.ascents })} />
@@ -1328,10 +1435,11 @@ function ImportDialog({
           {phase === 'error' ? (
             <>
               <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.modalCopy}>
-                {t('aurora.mobile.importInterrupted')}
+                {fileError ?? t('aurora.mobile.importInterrupted')}
               </Text>
               <View style={styles.modalActions}>
                 <Button title={tCommon('actions.close')} onPress={onCancel} />
+                {fileError ? <Button title={t('aurora.mobile.importChooseAnother')} onPress={onRetry} /> : null}
               </View>
             </>
           ) : null}
@@ -1455,11 +1563,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing[3],
-  },
-  statusPill: {
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
   },
   accountCopy: {
     marginTop: spacing[3],

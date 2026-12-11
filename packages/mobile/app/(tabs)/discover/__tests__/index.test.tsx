@@ -12,11 +12,13 @@ vi.mock('../../../../src/components/PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, act, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { variantFeatures } from '../../../../src/theme/variants/variant-features';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render as renderDom } from '@testing-library/react';
+import { assertNativeTextChildren, renderWithNativeTextCheck as render } from '../../../../test/native-text-contract';
 import { router } from 'expo-router';
+import { createElement, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type PlaylistItem = {
   uuid: string;
@@ -27,22 +29,17 @@ type PlaylistItem = {
   color?: string;
   icon?: string;
   isPinnedByMe?: boolean;
+  isPublic?: boolean;
   boardType?: string;
+  layoutId?: number | null;
+  primaryLayoutId?: number | null;
   gradeSummary?: { gradedClimbCount: number; p10Difficulty: number; p90Difficulty: number } | null;
+  coverClimbs?: { uuid: string; frames: string; layoutId: number; compatibleSizeIds?: number[] | null }[];
 };
 
 type SmartCountItem = {
   type: string;
   count: number;
-};
-
-type DiscoverOptions = {
-  enabled?: boolean;
-  generatedRecommendation?: boolean;
-  boardType?: string;
-  layoutId?: number;
-  sizeId?: number;
-  angle?: number;
 };
 
 // Mutable hook return values — each test sets the slice it needs. The two
@@ -55,29 +52,24 @@ const userHook = vi.hoisted(() => ({
   loadMore: vi.fn(),
   refetch: vi.fn(),
 }));
-const exactForYouHook = vi.hoisted(() => ({
-  popular: [] as PlaylistItem[],
-  recent: [] as PlaylistItem[],
-  isLoading: false,
-  isLoadingMore: false,
-  hasError: false,
-  loadMore: vi.fn(),
-  refetch: vi.fn(),
-}));
 const smartCountsHook = vi.hoisted(() => ({
   data: undefined as SmartCountItem[] | undefined,
   isLoading: false,
   isError: false,
   refetch: vi.fn(),
 }));
-const followedSettersHook = vi.hoisted(() => ({
+const setterHook = vi.hoisted(() => ({
   data: [] as { setterUsername: string; climbCount: number }[],
   isLoading: false,
   isError: false,
   refetch: vi.fn(),
 }));
-const setterStats = vi.hoisted(() =>
-  vi.fn((_input: Record<string, unknown>, _enabled: boolean) => followedSettersHook),
+const setterStats = vi.hoisted(() => vi.fn((_input: Record<string, unknown>, _enabled: boolean) => setterHook));
+const setterAvatarHook = vi.hoisted(() => ({
+  data: undefined as { setterUsername: string; userId: string; avatarUrl: string }[] | undefined,
+}));
+const setterAvatars = vi.hoisted(() =>
+  vi.fn((_boardType: string | undefined, _usernames: readonly string[], _enabled: boolean) => setterAvatarHook),
 );
 const authState = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }));
 const connectivityState = vi.hoisted(() => ({ effectiveOffline: false, reason: null as string | null }));
@@ -94,22 +86,69 @@ const activeBoardState = vi.hoisted(() => ({
   } | null,
   isLoading: false,
 }));
-const communityHook = vi.hoisted(() => ({
-  popular: [] as PlaylistItem[],
-  recent: [] as PlaylistItem[],
+type CommunityShelfHook = {
+  playlists: PlaylistItem[];
+  totalCount: number;
+  isLoading: boolean;
+  isLoadingMore: boolean;
+  hasMore: boolean;
+  hasError: boolean;
+  hasLoadMoreError: boolean;
+  loadMore: ReturnType<typeof vi.fn>;
+  retryLoadMore: ReturnType<typeof vi.fn>;
+  refetch: ReturnType<typeof vi.fn>;
+};
+const makeShelfHook = (): CommunityShelfHook => ({
+  playlists: [],
+  totalCount: 0,
   isLoading: false,
   isLoadingMore: false,
+  hasMore: false,
   hasError: false,
+  hasLoadMoreError: false,
   loadMore: vi.fn(),
+  retryLoadMore: vi.fn(),
+  refetch: vi.fn(),
+});
+// One stream per community shelf: Popular, New, and From climbers you follow.
+const popularHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+const newHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+const followingHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+const madeHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+const newBenchmarksHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+// The ladder's whole read of the climber's owned playlists on this scope.
+const ownedCountHook = vi.hoisted(() => ({ playlists: [] as PlaylistItem[], refetch: vi.fn() }));
+const savedHook = vi.hoisted(() => ({
+  playlists: [] as PlaylistItem[],
+  otherBoardsCount: null as number | null,
+  isLoading: false,
+  hasError: false,
   refetch: vi.fn(),
 }));
-const pinnedHook = vi.hoisted(() => ({
-  pinned: [] as PlaylistItem[],
-  refetch: vi.fn(),
-}));
+const scopeCountsHook = vi.hoisted(() => ({ data: undefined as unknown, options: [] as { enabled?: boolean }[] }));
+const scopeState = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all', setWidth: vi.fn() }));
+const DEFAULT_ORDER = [
+  'yourPlaylists',
+  'pick',
+  'moreFromBoardsesh',
+  'newBenchmarks',
+  'popular',
+  'setters',
+  'new',
+  'following',
+];
+const ALL_VISIBLE: Record<string, boolean> = {
+  yourPlaylists: true,
+  pick: true,
+  moreFromBoardsesh: true,
+  newBenchmarks: true,
+  popular: true,
+  setters: true,
+  new: true,
+  following: true,
+};
+const sectionsState = vi.hoisted(() => ({ order: [] as string[], visible: {} as Record<string, boolean> }));
 const createPlaylist = vi.hoisted(() => vi.fn());
-const pinPlaylist = vi.hoisted(() => vi.fn());
-const unpinPlaylist = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 // Theme variant + bottom-chrome metrics, so the Material create FAB's offset can
 // be asserted. Defaults keep every other test on the variant-less glass path.
@@ -117,36 +156,100 @@ const chromeState = vi.hoisted(() => ({
   variant: undefined as 'material' | 'liquidGlass' | undefined,
   metrics: { scrollBottomPadding: 0, fixedFooterBottom: 0, floatingControlBottom: 0 },
 }));
-const discoverOptions = vi.hoisted(() => [] as DiscoverOptions[]);
-type UserPlaylistsOptions = { token: string | null; boardType?: string; layoutId?: number };
+type CommunityOptions = { input: Record<string, unknown>; enabled?: boolean; pageSize?: number; document?: string };
+const communityOptions = vi.hoisted(() => [] as CommunityOptions[]);
+type UserPlaylistsOptions = {
+  token: string | null;
+  source?: string;
+  boardType?: string;
+  layoutId?: number;
+  pageSize?: number;
+  document?: string;
+};
 const userPlaylistsOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
-const asyncStorage = vi.hoisted(() => ({
-  storage: new Map<string, string>(),
-  getItem: vi.fn(async (key: string) => asyncStorage.storage.get(key) ?? null),
-  setItem: vi.fn(async (key: string, value: string) => {
-    asyncStorage.storage.set(key, value);
-  }),
+const ownedCountOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
+const savedOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
+vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@boardsesh/playlists-react')>();
+  return {
+    buildCommunityPlaylistsInput: actual.buildCommunityPlaylistsInput,
+    DEFAULT_COMMUNITY_PLAYLIST_FILTERS: actual.DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
+    useUserPlaylists: (options: UserPlaylistsOptions) => {
+      if (options.source === 'SAVED') {
+        savedOptions.push(options);
+        return { ...userHook, ...savedHook };
+      }
+      if (options.pageSize === 500) {
+        ownedCountOptions.push(options);
+        return { ...userHook, ...ownedCountHook };
+      }
+      userPlaylistsOptions.push(options);
+      return userHook;
+    },
+    useCommunityPlaylists: (options: CommunityOptions) => {
+      communityOptions.push(options);
+      if (options.input.followedOnly) return followingHook;
+      if (options.input.generatedKind === 'new-benchmarks') return newBenchmarksHook;
+      if (options.input.generatedRecommendation) return madeHook;
+      return options.input.sortBy === 'popular' ? popularHook : newHook;
+    },
+    usePlaylistScopeCounts: (options: { enabled?: boolean }) => {
+      scopeCountsHook.options.push(options);
+      return { data: options.enabled ? scopeCountsHook.data : undefined };
+    },
+    useSmartPlaylistCounts: () => smartCountsHook,
+    usePlaylistMutations: () => ({ createPlaylist }),
+  };
+});
+vi.mock('../../../../src/lib/discover/discover-scope', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../src/lib/discover/discover-scope')>();
+  return {
+    ...actual,
+    useDiscoverScope: (board: { boardType: string; layoutId: number } | null | undefined) => ({
+      scope: actual.resolveDiscoverScope(board, scopeState.width),
+      widths: actual.availableDiscoverWidths(board),
+      setWidth: scopeState.setWidth,
+    }),
+  };
+});
+vi.mock('../../../../src/lib/discover/discover-sections', () => ({
+  useDiscoverSectionLayout: () => sectionsState,
 }));
-
-vi.mock('@boardsesh/playlists-react', () => ({
-  useUserPlaylists: (options: UserPlaylistsOptions) => {
-    userPlaylistsOptions.push(options);
-    return userHook;
-  },
-  useDiscoverPlaylists: (options: DiscoverOptions) => {
-    discoverOptions.push(options);
-    return options.generatedRecommendation ? exactForYouHook : communityHook;
-  },
-  usePinnedPlaylists: () => pinnedHook,
-  useSmartPlaylistCounts: () => smartCountsHook,
-  usePlaylistMutations: () => ({ createPlaylist, pinPlaylist, unpinPlaylist }),
+vi.mock('../../../../src/components/playlist/DiscoverScopeCapsule', () => ({
+  DiscoverScopeCapsule: ({ width }: { width: string }) => createElement('span', { 'data-scope': width }),
 }));
-
-vi.mock('@react-native-async-storage/async-storage', () => ({
-  default: {
-    getItem: asyncStorage.getItem,
-    setItem: asyncStorage.setItem,
-  },
+vi.mock('../../../../src/components/playlist/DiscoverScopeLadder', () => ({
+  DiscoverScopeLadder: ({
+    ladder,
+    onWiden,
+    onMakePublic,
+  }: {
+    ladder: { count: number; privatePlaylistCount: number; widen: { target: string }[] };
+    onWiden: (width: string) => void;
+    onMakePublic: () => void;
+  }) =>
+    createElement(
+      'section',
+      { 'data-ladder': ladder.count, 'data-private': ladder.privatePlaylistCount },
+      ladder.widen.map((row) =>
+        createElement('button', {
+          key: row.target,
+          'aria-label': `widen-${row.target}`,
+          onClick: () => onWiden(row.target),
+        }),
+      ),
+      ladder.privatePlaylistCount > 0
+        ? createElement('button', { 'aria-label': 'make-public', onClick: onMakePublic }, 'make public')
+        : null,
+    ),
+}));
+vi.mock('../../../../src/components/TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement('button', { 'aria-label': label, onClick: onPress }, label),
+}));
+vi.mock('../../../../src/components/Button', () => ({
+  Button: ({ title, icon, onPress }: { title: string; icon?: string; onPress: () => void }) =>
+    createElement('button', { 'aria-label': title, 'data-button-icon': icon, onClick: onPress }, title),
 }));
 
 // @tanstack/react-query is NOT mocked — the create flow writes to the real
@@ -162,8 +265,31 @@ vi.mock('expo-router', () => ({
   },
 }));
 vi.mock('../../../../src/lib/connectivity/use-connectivity', () => ({ useConnectivity: () => connectivityState }));
-vi.mock('../../../../src/components/OfflineState', () => ({
-  OfflineState: () => createElement('div', { 'data-offline-state': true }),
+// The cover board rule has its own tests; here, a climb draws on the climber's
+// board when there is one, else at a made-up size 0 on its own layout.
+vi.mock('../../../../src/lib/playlists/playlist-cover-board', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../src/lib/playlists/playlist-cover-board')>();
+  return {
+    ...actual,
+    resolvePlaylistCoverRender: (
+      boardType: string,
+      climb: { uuid: string; frames: string; layoutId: number } | null | undefined,
+      board: { boardName: string; layoutId: number; sizeId: number; setIds: string } | null,
+    ) =>
+      climb
+        ? {
+            climbUuid: climb.uuid,
+            frames: climb.frames,
+            boardName: board?.boardName ?? boardType,
+            layoutId: board?.layoutId ?? climb.layoutId,
+            sizeId: board?.sizeId ?? 0,
+            setIds: board?.setIds ?? '',
+          }
+        : null,
+  };
+});
+vi.mock('../../../../src/components/OfflineStateView', () => ({
+  OfflineStateView: () => createElement('div', { 'data-offline-state': true }),
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
@@ -181,7 +307,7 @@ vi.mock('react-native-reanimated', () => ({
 }));
 
 vi.mock('react-native', () => ({
-  View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  View: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-native-view': true }, children),
   ScrollView: ({
     children,
     refreshControl,
@@ -233,7 +359,8 @@ vi.mock('../../../../src/providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({
     brandColors: { primary: '#6D28D9' },
-    variant: chromeState.variant,
+    variant: chromeState.variant ?? 'liquidGlass',
+    features: variantFeatures[chromeState.variant ?? 'liquidGlass'],
     systemColors: {
       separator: 'theme-separator',
       secondaryLabel: 'theme-secondary-label',
@@ -260,7 +387,9 @@ vi.mock('../../../../src/lib/graphql/use-auth-token', () => ({
 }));
 vi.mock('../../../../src/lib/graphql/hooks', () => ({
   useProfile: () => ({ data: { id: 'me' } }),
-  useSetterStats: setterStats,
+  useSetterStats: (input: Record<string, unknown>, enabled: boolean) => setterStats(input, enabled),
+  useSetterAvatars: (boardType: string | undefined, usernames: readonly string[], enabled: boolean) =>
+    setterAvatars(boardType, usernames, enabled),
 }));
 vi.mock('../../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => activeBoardState,
@@ -275,6 +404,13 @@ vi.mock('../../../../src/lib/smart-playlists', () => ({
     params: { type, source },
   }),
   SMART_PLAYLISTS: [
+    {
+      type: 'CREATED_CLIMBS',
+      slug: 'created-climbs',
+      icon: '🛠️',
+      color: '#9C27B0',
+      titleI18nKey: 'library.smart.createdClimbs.title',
+    },
     {
       type: 'RECOMMENDED_CROWD_FAVORITES',
       slug: 'crowd-favorites',
@@ -356,35 +492,142 @@ const FORM_VALUES = {
   icon: undefined,
   isPublic: false,
 };
-vi.mock('../../../../src/components/playlist/PlaylistCard', () => ({
-  PlaylistCard: ({
-    name,
-    metaLabel,
-    isPinned,
-    onTogglePin,
-    onPress,
-    climbCount,
-    gradeLabel,
-  }: {
-    name: string;
-    metaLabel?: string;
-    gradeLabel?: string | null;
-    isPinned?: boolean;
-    onTogglePin?: () => void;
-    onPress?: () => void;
-    climbCount: number;
-  }) =>
+type CardMockProps = {
+  name: string;
+  size?: string;
+  mutedGrade?: string | null;
+  mutedDetail?: string | null;
+  boardType?: string;
+  coverClimbUuid?: string;
+  coverBoardName?: string;
+  coverLayoutId?: number;
+  coverSizeId?: number;
+  onOpen: (key: string) => void;
+};
+/** A cover's climb and the board it draws on, `''` for the colour cover. */
+const coverAttribute = (props: Omit<CardMockProps, 'name' | 'onOpen'>) =>
+  props.coverClimbUuid
+    ? `${props.coverClimbUuid}@${props.coverBoardName}:${props.coverLayoutId}:${props.coverSizeId}`
+    : '';
+const cardAttributes = (props: CardMockProps) => ({
+  'data-card': props.name,
+  'data-size': props.size,
+  'data-muted': [props.mutedGrade, props.mutedDetail].filter(Boolean).join(' · '),
+  'data-cover': coverAttribute(props),
+});
+vi.mock('../../../../src/components/playlist/DiscoverPlaylistCard', () => ({
+  DiscoverPlaylistCard: (props: CardMockProps & { uuid: string }) =>
     createElement(
       'div',
+      cardAttributes(props),
+      createElement(
+        'button',
+        { 'aria-label': `open-${props.name}`, onClick: () => props.onOpen(props.uuid) },
+        props.name,
+      ),
+    ),
+  DiscoverSmartPlaylistCard: (props: CardMockProps & { smartType: string }) =>
+    createElement(
+      'div',
+      { ...cardAttributes(props), 'data-smart-card': props.smartType },
+      createElement(
+        'button',
+        { 'aria-label': `open-${props.name}`, onClick: () => props.onOpen(props.smartType) },
+        props.name,
+      ),
+    ),
+  DiscoverPlaylistQuickTile: (
+    props: Omit<CardMockProps, 'name' | 'onOpen'> & { uuid: string; title: string; onOpen: (uuid: string) => void },
+  ) =>
+    createElement(
+      'button',
       {
-        'data-card': name,
-        'data-pinned': isPinned ? 'true' : 'false',
-        'data-count': climbCount,
-        'data-grade': gradeLabel ?? '',
+        'data-tile': props.uuid,
+        'data-cover': coverAttribute(props),
+        'aria-label': `tile-${props.title}`,
+        onClick: () => props.onOpen(props.uuid),
       },
-      createElement('span', null, metaLabel ? `${name} ${metaLabel}` : name),
-      createElement('button', { 'aria-label': `open-${name}`, onClick: onPress }, 'open'),
-      onTogglePin ? createElement('button', { 'aria-label': `pin-${name}`, onClick: onTogglePin }, 'pin') : null,
+      props.title,
+    ),
+  DiscoverSmartQuickTile: (props: { smartType: string; title: string; onOpen: (type: string) => void }) =>
+    createElement(
+      'button',
+      {
+        'data-tile': `smart:${props.smartType}`,
+        'aria-label': `tile-${props.title}`,
+        onClick: () => props.onOpen(props.smartType),
+      },
+      props.title,
+    ),
+}));
+vi.mock('../../../../src/components/playlist/DiscoverQuickGrid', () => ({
+  DiscoverQuickGrid: ({ tiles, footer }: { tiles: { key: string; element: ReactNode }[]; footer?: ReactNode }) =>
+    createElement(
+      'section',
+      { 'data-grid': tiles.length },
+      tiles.map((tile) => createElement('div', { key: tile.key }, tile.element)),
+      footer,
+    ),
+  DiscoverQuickGridLink: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement('button', { 'aria-label': label, onClick: onPress }, label),
+}));
+vi.mock('../../../../src/components/playlist/DiscoverHeroSection', () => ({
+  DiscoverHeroSection: ({
+    playlist,
+    title,
+    muted,
+    covers,
+    onOpen,
+  }: {
+    playlist: { uuid: string };
+    title: string;
+    muted: { grade: string | null; detail: string | null };
+    covers: { climbUuid: string; boardName: string; layoutId: number; sizeId: number }[];
+    onOpen: (uuid: string) => void;
+  }) =>
+    createElement(
+      'section',
+      {
+        'data-hero': playlist.uuid,
+        'data-muted': [muted.grade, muted.detail].filter(Boolean).join(' · '),
+        'data-covers': covers
+          .map((cover) => `${cover.climbUuid}@${cover.boardName}:${cover.layoutId}:${cover.sizeId}`)
+          .join(','),
+      },
+      createElement('button', { 'aria-label': 'open-hero', onClick: () => onOpen(playlist.uuid) }, title),
+    ),
+}));
+vi.mock('../../../../src/components/playlist/DiscoverSetterShelf', () => ({
+  DiscoverSetterShelf: ({
+    title,
+    setters,
+    loading,
+    countLabel,
+    avatars,
+    onOpen,
+  }: {
+    title: string;
+    setters: { username: string; climbCount: number }[];
+    loading: boolean;
+    countLabel: (count: number) => string;
+    avatars?: { setterUsername: string; avatarUrl?: string | null }[];
+    onOpen: (username: string) => void;
+  }) =>
+    createElement(
+      'section',
+      {
+        'data-setters': title,
+        'data-loading': loading,
+        'data-avatars': (avatars ?? []).map((avatar) => avatar.setterUsername).join(','),
+      },
+      createElement('h2', null, title),
+      setters.map((setter) =>
+        createElement(
+          'button',
+          { key: setter.username, 'data-setter': setter.username, onClick: () => onOpen(setter.username) },
+          `${setter.username} ${countLabel(setter.climbCount)}`,
+        ),
+      ),
     ),
 }));
 vi.mock('../../../../src/components/playlist', () => ({
@@ -409,10 +652,6 @@ vi.mock('../../../../src/components/playlist', () => ({
         )
       : null,
 }));
-vi.mock('../../../../src/components/HorizontalScrollSection', () => ({
-  HorizontalScrollSection: ({ children, title }: { children?: ReactNode; title: string }) =>
-    createElement('section', { 'data-scroll-section': title }, createElement('h2', null, title), children),
-}));
 vi.mock('../../../../src/components/playlist/PlaylistShelf', () => ({
   PlaylistShelf: ({
     items,
@@ -423,7 +662,9 @@ vi.mock('../../../../src/components/playlist/PlaylistShelf', () => ({
     isLoadingMore,
     actionLabel,
     onActionPress,
+    cardSize,
   }: {
+    cardSize?: string;
     items: PlaylistItem[];
     renderItem: (entry: { item: PlaylistItem; index: number }) => ReactNode;
     title: string;
@@ -435,7 +676,12 @@ vi.mock('../../../../src/components/playlist/PlaylistShelf', () => ({
   }) =>
     createElement(
       'section',
-      { 'data-scroll-section': title, 'data-loading': loading, 'data-loading-more': isLoadingMore },
+      {
+        'data-scroll-section': title,
+        'data-loading': loading,
+        'data-loading-more': isLoadingMore,
+        'data-card-size': cardSize,
+      },
       createElement('h2', null, title),
       actionLabel && onActionPress
         ? createElement('button', { 'aria-label': `${title} ${actionLabel}`, onClick: onActionPress }, actionLabel)
@@ -445,11 +691,58 @@ vi.mock('../../../../src/components/playlist/PlaylistShelf', () => ({
 }));
 // The chrome exposes the create button so the test can open + submit the flow.
 vi.mock('../../../../src/components/chrome', () => ({
-  DiscoverTopChrome: ({ onCreate }: { onCreate: () => void }) =>
-    createElement('button', { 'aria-label': 'open-create', onClick: onCreate }, 'create'),
+  DiscoverTopChrome: ({ onCreate, children }: { onCreate: () => void; children?: ReactNode }) =>
+    createElement(
+      'div',
+      { 'data-chrome': true },
+      createElement('button', { 'aria-label': 'open-create', onClick: onCreate }, 'create'),
+      children,
+    ),
 }));
 
 import DiscoverLibrary from '../index';
+import {
+  DISCOVER_MIXES_WITH_COVERS,
+  DISCOVER_PLAYLISTS_WITH_COVER,
+  GET_LIBRARY_PLAYLISTS_WITH_COVER,
+  GET_OWN_PLAYLISTS_WITH_COVER,
+} from '../../../../src/lib/graphql/operations';
+import { View } from 'react-native';
+import { Text } from '../../../../src/components/Text';
+
+describe('native text host contract', () => {
+  it.each([' ', 'unwrapped text', 0])('rejects raw %j inside nested fragments', (rawText) => {
+    const { container } = renderDom(
+      <View>
+        <>
+          <>{rawText}</>
+        </>
+      </View>,
+    );
+    expect(() => assertNativeTextChildren(container)).toThrow('Text strings must be rendered within a <Text>');
+  });
+
+  it('accepts text inside Text through fragments', () => {
+    const { getByText } = render(
+      <View>
+        <>
+          <Text>Pinned climbs</Text>
+        </>
+      </View>,
+    );
+    expect(getByText('Pinned climbs')).toBeTruthy();
+  });
+
+  it('rejects raw text beside a route root through fragments', () => {
+    const { container } = renderDom(
+      <>
+        <View />
+        <> </>
+      </>,
+    );
+    expect(() => assertNativeTextChildren(container)).toThrow('Text strings must be rendered within a <Text>');
+  });
+});
 
 // The hub calls useQueryClient(); give it a real client so cache writes/reads
 // behave. Surface the client so the create test can read ['userPlaylists'].
@@ -467,11 +760,13 @@ beforeEach(() => {
   rootHeaderState.native = false;
   chromeState.variant = undefined;
   chromeState.metrics = { scrollBottomPadding: 0, fixedFooterBottom: 0, floatingControlBottom: 0 };
-  followedSettersHook.data = [];
-  followedSettersHook.isLoading = false;
-  followedSettersHook.isError = false;
-  followedSettersHook.refetch.mockClear();
+  setterHook.data = [];
+  setterHook.isLoading = false;
+  setterHook.isError = false;
+  setterHook.refetch.mockClear();
   setterStats.mockClear();
+  setterAvatarHook.data = undefined;
+  setterAvatars.mockClear();
   authState.isAuthenticated = true;
   connectivityState.effectiveOffline = false;
   connectivityState.reason = null;
@@ -484,16 +779,12 @@ beforeEach(() => {
   userHook.isLoading = false;
   userHook.hasError = false;
   userHook.refetch.mockClear();
-  exactForYouHook.popular = [];
-  exactForYouHook.recent = [];
-  exactForYouHook.isLoading = false;
-  exactForYouHook.hasError = false;
-  exactForYouHook.refetch.mockClear();
   smartCountsHook.data = [
+    { type: 'CREATED_CLIMBS', count: 4 },
     { type: 'RECOMMENDED_CROWD_FAVORITES', count: 748 },
     { type: 'RECOMMENDED_HIDDEN_GEMS', count: 1178 },
     { type: 'RECOMMENDED_AT_LEVEL', count: 719 },
-    { type: 'RECOMMENDED_FRESH', count: 5485 },
+    { type: 'RECOMMENDED_FRESH', count: 0 },
     { type: 'FIVE_STARS', count: 523 },
     { type: 'MOST_REPEATED', count: 292 },
     { type: 'PROJECTS', count: 92 },
@@ -502,22 +793,66 @@ beforeEach(() => {
   smartCountsHook.isLoading = false;
   smartCountsHook.isError = false;
   smartCountsHook.refetch.mockClear();
-  asyncStorage.storage.clear();
-  asyncStorage.getItem.mockClear();
-  asyncStorage.setItem.mockClear();
-  communityHook.popular = [];
-  communityHook.recent = [];
-  communityHook.isLoading = false;
-  communityHook.hasError = false;
-  communityHook.refetch.mockClear();
-  pinnedHook.pinned = [];
-  pinnedHook.refetch.mockClear();
+  Object.assign(popularHook, makeShelfHook());
+  Object.assign(newHook, makeShelfHook());
+  Object.assign(followingHook, makeShelfHook());
+  Object.assign(madeHook, makeShelfHook());
+  Object.assign(newBenchmarksHook, makeShelfHook());
+  // Enough playlists that the empty-state ladder stays away unless a test asks.
+  popularHook.totalCount = 50;
+  newHook.totalCount = 50;
+  savedHook.playlists = [];
+  savedHook.otherBoardsCount = null;
+  savedHook.isLoading = false;
+  savedHook.hasError = false;
+  savedHook.refetch.mockClear();
+  savedOptions.length = 0;
+  scopeCountsHook.data = undefined;
+  scopeCountsHook.options = [];
+  scopeState.width = 'layout';
+  scopeState.setWidth.mockClear();
+  sectionsState.order = [...DEFAULT_ORDER];
+  sectionsState.visible = { ...ALL_VISIBLE };
+  ownedCountHook.playlists = [];
+  ownedCountHook.refetch.mockClear();
+  ownedCountOptions.length = 0;
   createPlaylist.mockReset();
-  pinPlaylist.mockReset();
-  unpinPlaylist.mockReset();
   toast.showToast.mockClear();
-  discoverOptions.length = 0;
+  communityOptions.length = 0;
+  vi.mocked(router.push).mockClear();
 });
+
+const community = (uuid: string, extra: Partial<PlaylistItem> = {}): PlaylistItem => ({
+  uuid,
+  name: uuid,
+  climbCount: 10,
+  creatorId: 'someone',
+  creatorName: 'Sam',
+  boardType: 'kilter',
+  layoutId: 1,
+  ...extra,
+});
+/** A Boardsesh list, named the way the nightly job names them. */
+const made = (uuid: string, name: string, extra: Partial<PlaylistItem> = {}): PlaylistItem =>
+  community(uuid, { name, creatorId: 'boardsesh', creatorName: 'Boardsesh', ...extra });
+const GRADE_SUMMARY = { gradedClimbCount: 20, p10Difficulty: 16, p90Difficulty: 22 };
+const popularInput = () =>
+  communityOptions
+    .filter((options) => options.input.sortBy === 'popular' && !options.input.generatedRecommendation)
+    .at(-1);
+const madeOptions = () =>
+  communityOptions
+    .filter((options) => options.input.generatedRecommendation && options.input.generatedKind !== 'new-benchmarks')
+    .at(-1);
+const newBenchmarksOptions = () =>
+  communityOptions.filter((options) => options.input.generatedKind === 'new-benchmarks').at(-1);
+const sectionOrder = (container: HTMLElement): string[] =>
+  Array.from(container.querySelectorAll('[data-grid], [data-hero], [data-scroll-section], [data-setters]')).map(
+    (element) =>
+      element.getAttribute('data-scroll-section') ??
+      element.getAttribute('data-setters') ??
+      (element.hasAttribute('data-grid') ? 'grid' : 'hero'),
+  );
 
 describe('DiscoverLibrary first focus', () => {
   it('lets UIKit own the title and top inset from the first render', () => {
@@ -542,7 +877,7 @@ describe('DiscoverLibrary first focus', () => {
     const { rerender, queryClient } = renderHub();
     expect(userPlaylistsOptions.at(-1)?.token).toBeNull();
     expect(setterStats.mock.calls.at(-1)?.[1]).toBe(false);
-    expect(discoverOptions.at(-1)?.enabled).toBe(false);
+    expect(communityOptions.at(-1)?.enabled).toBe(false);
     focusState.active = true;
     rerender(
       <QueryClientProvider client={queryClient}>
@@ -551,7 +886,7 @@ describe('DiscoverLibrary first focus', () => {
     );
     expect(userPlaylistsOptions.at(-1)?.token).toBe('token');
     expect(setterStats.mock.calls.at(-1)?.[1]).toBe(true);
-    expect(discoverOptions.at(-1)?.enabled).toBe(true);
+    expect(communityOptions.at(-1)?.enabled).toBe(true);
     focusState.active = false;
     rerender(
       <QueryClientProvider client={queryClient}>
@@ -559,155 +894,468 @@ describe('DiscoverLibrary first focus', () => {
       </QueryClientProvider>,
     );
     expect(userPlaylistsOptions.at(-1)?.token).toBe('token');
-    expect(setterStats.mock.calls.at(-1)?.[1]).toBe(true);
-    expect(discoverOptions.at(-1)?.enabled).toBe(true);
+    expect(communityOptions.at(-1)?.enabled).toBe(true);
   });
 });
 
-describe('DiscoverLibrary followed setter playlists', () => {
-  it('queries the complete active board and appends setters after personal smart playlists', () => {
-    followedSettersHook.data = [
-      { setterUsername: 'Setter / One', climbCount: 12 },
-      { setterUsername: 'Empty setter', climbCount: 0 },
+describe('DiscoverLibrary layout (#8387, Hub B)', () => {
+  beforeEach(() => {
+    savedHook.playlists = [{ uuid: 'saved-1', name: 'Saved one', climbCount: 12 }];
+    madeHook.playlists = [
+      made('hidden', 'Hidden Gems · Kilter Original 12 x 12 @ 40°', { icon: 'DiamondOutlined' }),
+      made('crowd', 'Crowd Favorites · Kilter Original 12 x 12 @ 40°', { icon: 'LocalFireDepartmentOutlined' }),
     ];
-    const { container, getByLabelText, queryByText } = renderHub();
+    popularHook.playlists = [community('popular-1')];
+    newHook.playlists = [community('new-1')];
+    followingHook.playlists = [community('crew-1')];
+    setterHook.data = [{ setterUsername: 'CrimpLord', climbCount: 8 }];
+  });
+
+  it('puts the scope capsule in the scroll content, not the floating chrome', () => {
+    const { container } = renderHub();
+    expect(container.querySelector('[data-chrome] [data-scope]')).toBeNull();
+    expect(container.querySelector('[data-scope="layout"]')).not.toBeNull();
+  });
+
+  it('asks every shelf and the grid for cover climbs through the app’s own documents', () => {
+    renderHub();
+    // Web shares the default documents, so the app names its own.
+    expect(popularInput()?.document).toBe(DISCOVER_PLAYLISTS_WITH_COVER);
+    expect(madeOptions()?.document).toBe(DISCOVER_MIXES_WITH_COVERS);
+    expect(communityOptions.every((options) => options.document !== undefined)).toBe(true);
+    expect(savedOptions.at(-1)?.document).toBe(GET_LIBRARY_PLAYLISTS_WITH_COVER);
+    expect(userPlaylistsOptions.at(-1)?.document).toBe(GET_OWN_PLAYLISTS_WITH_COVER);
+    // The ladder only counts lists: no covers.
+    expect(ownedCountOptions.at(-1)?.document).toBeUndefined();
+  });
+
+  it('hands each card and tile its first climb on the climber’s board, and none to a list without one', () => {
+    const cover = (uuid: string) => [{ uuid, frames: 'p1r12', layoutId: 1 }];
+    popularHook.playlists = [community('popular-1', { coverClimbs: cover('popular-climb') }), community('bare')];
+    savedHook.playlists = [{ uuid: 'saved-1', name: 'Saved one', climbCount: 12, coverClimbs: cover('saved-climb') }];
+    const { container } = renderHub();
+    const popular = container.querySelector('[data-scroll-section="library.sections.popular"]');
+    expect(popular?.querySelector('[data-card="popular-1"]')?.getAttribute('data-cover')).toBe(
+      'popular-climb@kilter:1:10',
+    );
+    expect(popular?.querySelector('[data-card="bare"]')?.getAttribute('data-cover')).toBe('');
+    expect(container.querySelector('[data-tile="saved-1"]')?.getAttribute('data-cover')).toBe(
+      'saved-climb@kilter:1:10',
+    );
+  });
+
+  it('draws grid, pick, More from Boardsesh, Popular, Setters, New, then Following', () => {
+    const { container } = renderHub();
+    expect(sectionOrder(container)).toEqual([
+      'grid',
+      'hero',
+      'library.sections.moreFromBoardsesh',
+      'library.sections.popular',
+      'library.sections.setters',
+      'library.sections.new',
+      'library.sections.following',
+    ]);
+  });
+
+  it('draws large cards for More from Boardsesh and Popular, small ones for New', () => {
+    const { container } = renderHub();
+    const size = (title: string) =>
+      container.querySelector(`[data-scroll-section="${title}"]`)?.getAttribute('data-card-size');
+    expect(size('library.sections.moreFromBoardsesh')).toBe('large');
+    expect(size('library.sections.popular')).toBe('large');
+    expect(size('library.sections.new')).toBe('small');
+  });
+
+  it('draws the sections in the order Settings › Discover keeps', () => {
+    sectionsState.order = ['popular', 'yourPlaylists', 'pick', 'moreFromBoardsesh', 'setters', 'new', 'following'];
+    const { container } = renderHub();
+    expect(sectionOrder(container).slice(0, 2)).toEqual(['library.sections.popular', 'grid']);
+  });
+
+  it('does no fetch work for a hidden section (#6726)', () => {
+    sectionsState.visible = {
+      yourPlaylists: false,
+      pick: false,
+      moreFromBoardsesh: false,
+      newBenchmarks: false,
+      popular: false,
+      setters: false,
+      new: true,
+      following: false,
+    };
+    const { container } = renderHub();
+    expect(setterStats.mock.calls.at(-1)?.[1]).toBe(false);
+    expect(savedOptions.at(-1)?.token).toBeNull();
+    expect(userPlaylistsOptions.at(-1)?.token).toBeNull();
+    expect(madeOptions()?.enabled).toBe(false);
+    expect(newBenchmarksOptions()?.enabled).toBe(false);
+    expect(popularInput()?.enabled).toBe(false);
+    expect(communityOptions.filter((options) => options.input.followedOnly).at(-1)?.enabled).toBe(false);
+    expect(
+      communityOptions
+        .filter(
+          (options) =>
+            options.input.sortBy === 'recent' && !options.input.followedOnly && !options.input.generatedRecommendation,
+        )
+        .at(-1)?.enabled,
+    ).toBe(true);
+    expect(sectionOrder(container)).toEqual(['library.sections.new']);
+  });
+
+  it('keeps asking for Boardsesh lists while either the pick or More from Boardsesh shows', () => {
+    sectionsState.visible = { ...ALL_VISIBLE, pick: false };
+    const { container } = renderHub();
+    expect(madeOptions()?.enabled).toBe(true);
+    expect(container.querySelector('[data-hero]')).toBeNull();
+    // With no pick, every Boardsesh list stays on the shelf.
+    expect(container.querySelector('[data-card="Crowd Favorites"]')).not.toBeNull();
+  });
+
+  it('links to Settings › Discover', () => {
+    const { getByLabelText } = renderHub();
+    const customize = getByLabelText('library.customizeDiscover');
+    // An outlined button with the sliders glyph, not a bare text link.
+    expect(customize.getAttribute('data-button-icon')).toBe('view.options');
+    fireEvent.click(customize);
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/settings/discover');
+  });
+
+  it('draws no pin control on any card', () => {
+    const { container } = renderHub();
+    expect(container.querySelector('[aria-label^="pin-"]')).toBeNull();
+  });
+});
+
+describe('DiscoverLibrary quick grid', () => {
+  const tiles = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('[data-tile]')).map((tile) => tile.getAttribute('data-tile'));
+
+  it('puts saved first, then your own, then your smart lists with climbs, six at most', () => {
+    savedHook.playlists = [
+      { uuid: 'saved-a', name: 'Saved A', climbCount: 3 },
+      { uuid: 'mine-b', name: 'Mine B', climbCount: 5 },
+    ];
+    userHook.playlists = [
+      { uuid: 'mine-b', name: 'Mine B', climbCount: 5 },
+      { uuid: 'mine-c', name: 'Mine C', climbCount: 7 },
+    ];
+    const { container } = renderHub();
+    expect(tiles(container)).toEqual([
+      'saved-a',
+      'mine-b',
+      'mine-c',
+      'smart:LIKED_CLIMBS',
+      'smart:FIVE_STARS',
+      'smart:CREATED_CLIMBS',
+    ]);
+    // A tile shows its title alone: no count.
+    expect(container.querySelector('[data-tile="saved-a"]')?.textContent).toBe('Saved A');
+  });
+
+  it('asks for six of each, scoped like the shelves', () => {
+    renderHub();
+    expect(savedOptions.at(-1)).toMatchObject({ token: 'token', pageSize: 6, boardType: 'kilter', layoutId: 1 });
+    expect(userPlaylistsOptions.at(-1)).toMatchObject({
+      token: 'token',
+      pageSize: 6,
+      boardType: 'kilter',
+      layoutId: 1,
+    });
+  });
+
+  it('falls back to smart lists when the climber has nothing of their own here (MoonBoard)', () => {
+    activeBoardState.data = { boardType: 'moonboard', layoutId: 3, sizeId: 1, setIds: '1', angle: 40 };
+    smartCountsHook.data = [
+      { type: 'FIVE_STARS', count: 1073 },
+      { type: 'LIKED_CLIMBS', count: 0 },
+      { type: 'CREATED_CLIMBS', count: 0 },
+      { type: 'PROJECTS', count: 0 },
+      { type: 'MOST_REPEATED', count: 0 },
+    ];
+    savedHook.otherBoardsCount = 5;
+    const { container, getByLabelText } = renderHub();
+    // The list with climbs first, then empty ones only up to two rows.
+    expect(tiles(container)).toEqual([
+      'smart:FIVE_STARS',
+      'smart:LIKED_CLIMBS',
+      'smart:CREATED_CLIMBS',
+      'smart:PROJECTS',
+    ]);
+    fireEvent.click(getByLabelText('library.quickGrid.seeAll'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/discover/all', params: { source: 'saved' } });
+  });
+
+  it('opens tiles: a playlist by uuid, a smart list by type', () => {
+    savedHook.playlists = [{ uuid: 'saved-a', name: 'Saved A', climbCount: 3 }];
+    const { getByLabelText } = renderHub();
+    fireEvent.click(getByLabelText('tile-Saved A'));
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/saved-a');
+    fireEvent.click(getByLabelText('tile-library.smart.likedClimbs.title'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/(tabs)/discover/smart/[type]',
+      params: { type: 'LIKED_CLIMBS', source: 'discover' },
+    });
+  });
+
+  it('links to the whole library only when the grid could not show it all', () => {
+    userHook.playlists = [{ uuid: 'mine-a', name: 'Mine A', climbCount: 3 }];
+    const few = renderHub();
+    expect(few.queryByLabelText('library.quickGrid.seeAll')).toBeNull();
+    few.unmount();
+
+    Object.assign(userHook, { totalCount: 9 });
+    const many = renderHub();
+    fireEvent.click(many.getByLabelText('library.quickGrid.seeAll'));
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/all');
+    Object.assign(userHook, { totalCount: undefined });
+  });
+
+  it('waits for the smart counts before adding smart tiles, so the grid never reshuffles', () => {
+    smartCountsHook.data = undefined;
+    savedHook.playlists = [{ uuid: 'saved-a', name: 'Saved A', climbCount: 3 }];
+    const { container } = renderHub();
+    expect(tiles(container)).toEqual(['saved-a']);
+  });
+
+  it('is not drawn signed out', () => {
+    authState.isAuthenticated = false;
+    const { container } = renderHub();
+    expect(container.querySelector('[data-grid]')).toBeNull();
+  });
+});
+
+describe('DiscoverLibrary Made by Boardsesh pick', () => {
+  it("asks for Boardsesh's lists on the active layout, most saved first", () => {
+    madeHook.playlists = [made('crowd', 'Crowd Favorites · Kilter Original 12 x 12 @ 40°')];
+    renderHub();
+    expect(madeOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      // The new-benchmarks lists have their own shelf.
+      excludeGeneratedKinds: ['new-benchmarks'],
+      sortBy: 'popular',
+      boardType: 'kilter',
+      layoutId: 1,
+    });
+    expect(madeOptions()?.enabled).toBe(true);
+  });
+
+  it('picks Crowd Favorites at the climber’s angle, titled by its kind, grade then angle', () => {
+    madeHook.playlists = [
+      made('hidden', 'Hidden Gems · Kilter Original 12 x 12 @ 40°'),
+      made('crowd-45', 'Crowd Favorites · Kilter Original 12 x 12 @ 45°'),
+      made('crowd-40', 'Crowd Favorites · Kilter Original 12 x 12 @ 40°', { gradeSummary: GRADE_SUMMARY }),
+    ];
+    madeHook.playlists[2].coverClimbs = ['one', 'two', 'three', 'four'].map((uuid) => ({
+      uuid,
+      frames: 'p1r12',
+      layoutId: 1,
+    }));
+    const { container, getByLabelText } = renderHub();
+    const hero = container.querySelector('[data-hero]');
+    expect(hero?.getAttribute('data-hero')).toBe('crowd-40');
+    expect(hero?.textContent).toBe('Crowd Favorites');
+    expect(hero?.getAttribute('data-muted')).toMatch(/· 40°$/);
+    // The art draws its first three climbs, on the climber's board.
+    expect(hero?.getAttribute('data-covers')).toBe('one@kilter:1:10,two@kilter:1:10,three@kilter:1:10');
+    fireEvent.click(getByLabelText('open-hero'));
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/crowd-40');
+    // The pick never repeats on the shelf after it, and the 45° copy of it stays off:
+    // the shelf shows each mix at the climber's angle only.
+    const more = container.querySelector('[data-scroll-section="library.sections.moreFromBoardsesh"]');
+    expect(more?.querySelector('[data-card="Crowd Favorites"]')).toBeNull();
+    expect(more?.querySelector('[data-card="Hidden Gems"]')?.getAttribute('data-muted')).toBe('40°');
+  });
+
+  it('keeps the pick when a later page of Boardsesh lists loads', () => {
+    madeHook.playlists = [
+      made('crowd-45', 'Crowd Favorites · Kilter Original 12 x 12 @ 45°'),
+      ...Array.from({ length: 9 }, (_, index) => made(`gems-${index}`, `Hidden Gems · Board ${index} @ 40°`)),
+      // Page two: at the climber's angle, but the pick is already on screen.
+      made('crowd-40', 'Crowd Favorites · Kilter Original 12 x 14 @ 40°'),
+    ];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-hero]')?.getAttribute('data-hero')).toBe('crowd-45');
+  });
+
+  it('keeps a later page’s copy of the pick at another angle off the shelf', () => {
+    madeHook.playlists = [
+      made('crowd-45', 'Crowd Favorites · Kilter Original 12 x 12 @ 45°'),
+      ...Array.from({ length: 9 }, (_, index) => made(`gems-${index}`, `Hidden Gems · Board ${index} @ 40°`)),
+      // Page two: the same list at the climber's angle.
+      made('crowd-40', 'Crowd Favorites · Kilter Original 12 x 12 @ 40°'),
+    ];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-hero]')?.getAttribute('data-hero')).toBe('crowd-45');
+    const more = container.querySelector('[data-scroll-section="library.sections.moreFromBoardsesh"]');
+    expect(more?.querySelector('[data-card="Crowd Favorites"]')).toBeNull();
+  });
+
+  it('adds the smart lists Boardsesh picks for the climber after its nightly lists', () => {
+    madeHook.playlists = [made('hidden', 'Hidden Gems · Kilter Original 12 x 12 @ 40°')];
+    const { container } = renderHub();
+    const more = container.querySelector('[data-scroll-section="library.sections.moreFromBoardsesh"]');
+    const cards = Array.from(more?.querySelectorAll('[data-card]') ?? []).map(
+      (card) => card.getAttribute('data-smart-card') ?? card.getAttribute('data-card'),
+    );
+    // Fresh has no climbs for this climber, so it stays out.
+    expect(cards).toEqual(['RECOMMENDED_AT_LEVEL', 'RECOMMENDED_HIDDEN_GEMS', 'RECOMMENDED_CROWD_FAVORITES']);
+    expect(more?.querySelector('[data-smart-card="RECOMMENDED_AT_LEVEL"]')?.getAttribute('data-muted')).toBe(
+      'library.moreFromBoardsesh.forYou',
+    );
+  });
+
+  it('widens with the capsule and names the board in the muted line', () => {
+    scopeState.width = 'all';
+    madeHook.playlists = [
+      made('mirror', 'Crowd Favorites · TB2 Mirror 12 x 12 @ 40°', { boardType: 'tension', layoutId: 10 }),
+    ];
+    const { container } = renderHub();
+    expect(madeOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      excludeGeneratedKinds: ['new-benchmarks'],
+      sortBy: 'popular',
+    });
+    expect(container.querySelector('[data-hero]')?.getAttribute('data-muted')).toBe('Tension 2 Mirror');
+    expect(
+      container.querySelector('[data-scroll-section="library.sections.moreFromBoardseshEverywhere"]'),
+    ).not.toBeNull();
+  });
+
+  it('hides when Boardsesh has no lists for this board', () => {
+    smartCountsHook.data = [];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-hero]')).toBeNull();
+    expect(container.querySelector('[data-scroll-section="library.sections.moreFromBoardsesh"]')).toBeNull();
+  });
+});
+
+describe('DiscoverLibrary card muted line', () => {
+  it('reads grade first, then the creator, with no climb count and no board line', () => {
+    popularHook.playlists = [community('graded', { gradeSummary: GRADE_SUMMARY }), community('ungraded')];
+    const { container } = renderHub();
+    const graded = container.querySelector('[data-card="graded"]')?.getAttribute('data-muted') ?? '';
+    expect(graded).toMatch(/^V\d+–V\d+ · Sam$/);
+    expect(container.querySelector('[data-card="ungraded"]')?.getAttribute('data-muted')).toBe('Sam');
+  });
+
+  it('hides the community See all while the shelf is still loading', () => {
+    popularHook.isLoading = true;
+    const { container, queryByLabelText } = renderHub();
+    expect(container.querySelector('[data-scroll-section="library.sections.popular"]')).not.toBeNull();
+    expect(queryByLabelText('library.sections.popular library.allPlaylists.seeAll')).toBeNull();
+  });
+
+  it('names the board instead of the creator once widened, the climber’s own layout included', () => {
+    scopeState.width = 'brand';
+    popularHook.playlists = [community('original'), community('homewall', { layoutId: 8 })];
+    const { container } = renderHub();
+    expect(popularInput()?.input).toMatchObject({ boardType: 'kilter' });
+    expect(popularInput()?.input).not.toHaveProperty('layoutId');
+    expect(container.querySelector('[data-card="original"]')?.getAttribute('data-muted')).toBe('Kilter Original');
+    expect(container.querySelector('[data-card="homewall"]')?.getAttribute('data-muted')).toBe('Kilter Homewall');
+  });
+
+  it('drops the board filter at every board and says so in the titles', () => {
+    scopeState.width = 'all';
+    popularHook.playlists = [community('mirror', { boardType: 'tension', layoutId: 10 })];
+    const { container } = renderHub();
+    expect(popularInput()?.input).not.toHaveProperty('boardType');
+    expect(container.querySelector('[data-scroll-section="library.sections.popularEverywhere"]')).not.toBeNull();
+    expect(container.querySelector('[data-card="mirror"]')?.getAttribute('data-muted')).toBe('Tension 2 Mirror');
+  });
+
+  it("keeps the viewer's own playlists and Boardsesh's lists off the community shelves", () => {
+    popularHook.playlists = [community('mine', { creatorId: 'me' }), community('theirs')];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-scroll-section="library.sections.popular"] [data-card="mine"]')).toBeNull();
+    expect(popularInput()?.input).toMatchObject({ generatedRecommendation: false });
+  });
+});
+
+describe('DiscoverLibrary setters', () => {
+  it('shows the layout’s setters as people, a dozen at most, without the empty ones', () => {
+    setterHook.data = [
+      { setterUsername: 'lee', climbCount: 40 },
+      { setterUsername: 'nobody', climbCount: 0 },
+      ...Array.from({ length: 14 }, (_, index) => ({ setterUsername: `setter-${index}`, climbCount: 3 })),
+    ];
+    const { container } = renderHub();
     expect(setterStats).toHaveBeenLastCalledWith(
-      {
-        boardName: 'kilter',
-        layoutId: 1,
-        sizeId: 10,
-        setIds: '1,2',
-        angle: 40,
-        onlyFollowedAuthors: true,
-      },
+      expect.objectContaining({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 }),
       true,
     );
-    const cards = container.querySelectorAll('[data-scroll-section="library.sections.forYou"] [data-card]');
-    expect(cards[cards.length - 1]?.getAttribute('data-card')).toBe('Setter / One');
-    expect(cards[cards.length - 1]?.getAttribute('data-count')).toBe('12');
-    expect(queryByText('Empty setter')).toBeNull();
-    expect(container.querySelector('[aria-label="pin-Setter / One"]')).toBeNull();
-    fireEvent.click(getByLabelText('open-Setter / One'));
-    // Pushed inside Discover, never into the Climbs tab, so Back stays in Discover.
+    const setters = Array.from(container.querySelectorAll('[data-setter]')).map((setter) =>
+      setter.getAttribute('data-setter'),
+    );
+    expect(setters).toHaveLength(12);
+    expect(setters[0]).toBe('lee');
+    expect(setters).not.toContain('nobody');
+  });
+
+  it('counts every angle on an angle-bound board, like the setter page a circle opens (#5642)', () => {
+    activeBoardState.data = { boardType: 'woods', layoutId: 1, sizeId: 1, setIds: '1', angle: 40 };
+    renderHub();
+    expect(setterStats.mock.calls.at(-1)?.[0]).toMatchObject({ crossAngleStats: true });
+  });
+
+  it('opens the setter in the Discover stack', () => {
+    setterHook.data = [{ setterUsername: 'lee', climbCount: 40 }];
+    const { container } = renderHub();
+    fireEvent.click(container.querySelector('[data-setter="lee"]') as HTMLElement);
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/(tabs)/discover/setter/[username]',
-      params: { username: 'Setter / One' },
+      params: { username: 'lee' },
     });
   });
 
-  it.each(['signed out', 'no board'] as const)('disables setters with %s', (scenario) => {
-    if (scenario === 'signed out') authState.isAuthenticated = false;
-    else activeBoardState.data = null;
-    followedSettersHook.data = [{ setterUsername: 'Hidden setter', climbCount: 3 }];
-    const { queryByText } = renderHub();
-    expect(setterStats.mock.calls.at(-1)?.[1]).toBe(false);
-    expect(queryByText('Hidden setter')).toBeNull();
-  });
-
-  it('updates the setter query when the active board changes', () => {
-    const { rerender, queryClient } = renderHub();
-    activeBoardState.data = { boardType: 'tension', layoutId: 8, sizeId: 12, setIds: '20', angle: 25 };
-    rerender(
-      <QueryClientProvider client={queryClient}>
-        <DiscoverLibrary />
-      </QueryClientProvider>,
-    );
-    expect(setterStats).toHaveBeenLastCalledWith(
-      {
-        boardName: 'tension',
-        layoutId: 8,
-        sizeId: 12,
-        setIds: '20',
-        angle: 25,
-        onlyFollowedAuthors: true,
-      },
-      true,
-    );
-  });
-
-  it('counts every angle on Woods, like the setter page a row opens (#5642)', () => {
-    activeBoardState.data = { boardType: 'woods', layoutId: 1, sizeId: 2, setIds: '1', angle: 40 };
-    renderHub();
-    expect(setterStats).toHaveBeenLastCalledWith(
-      {
-        boardName: 'woods',
-        layoutId: 1,
-        sizeId: 2,
-        setIds: '1',
-        angle: 40,
-        onlyFollowedAuthors: true,
-        crossAngleStats: true,
-      },
-      true,
-    );
-  });
-
-  it('keeps personal cards visible while setters load', () => {
-    followedSettersHook.isLoading = true;
-    const { container, getByText } = renderHub();
-    expect(getByText('library.smart.likedClimbs.title')).toBeTruthy();
-    const shelf = container.querySelector('[data-scroll-section="library.sections.forYou"]');
-    expect(shelf?.getAttribute('data-loading')).toBe('false');
-    expect(shelf?.getAttribute('data-loading-more')).toBe('true');
-  });
-
-  it('retries a failed setter request instead of showing an empty library', () => {
-    smartCountsHook.data = undefined;
-    followedSettersHook.isError = true;
-    const { getByLabelText, queryByText } = renderHub();
-    expect(queryByText('library.empty.title')).toBeNull();
-    fireEvent.click(getByLabelText('library.errors.tryAgain'));
-    expect(followedSettersHook.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('refreshes followed setters on subsequent focus', () => {
-    renderHub();
-    act(() => {
-      focusState.callback?.();
-    });
-    expect(followedSettersHook.refetch).not.toHaveBeenCalled();
-    act(() => {
-      focusState.callback?.();
-    });
-    expect(followedSettersHook.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not refetch setters on focus without an active board', () => {
+  it('needs an active board', () => {
     activeBoardState.data = null;
+    setterHook.data = [{ setterUsername: 'lee', climbCount: 40 }];
+    const { container } = renderHub();
+    expect(setterStats.mock.calls.at(-1)?.[1]).toBe(false);
+    expect(setterAvatars.mock.calls.at(-1)?.[2]).toBe(false);
+    expect(container.querySelector('[data-setters]')).toBeNull();
+  });
+
+  it('asks for photos of exactly the setters the row shows, on its board', () => {
+    setterHook.data = [
+      { setterUsername: 'lee', climbCount: 40 },
+      { setterUsername: 'nobody', climbCount: 0 },
+      ...Array.from({ length: 14 }, (_, index) => ({ setterUsername: `setter-${index}`, climbCount: 3 })),
+    ];
     renderHub();
-    act(() => {
-      focusState.callback?.();
-    });
-    expect(followedSettersHook.refetch).not.toHaveBeenCalled();
-    act(() => {
-      focusState.callback?.();
-    });
-    expect(followedSettersHook.refetch).not.toHaveBeenCalled();
+    const [boardType, usernames, enabled] = setterAvatars.mock.calls.at(-1) ?? [];
+    expect(boardType).toBe('kilter');
+    expect(enabled).toBe(true);
+    expect(usernames).toHaveLength(12);
+    expect(usernames?.[0]).toBe('lee');
+    expect(usernames).not.toContain('nobody');
   });
 
-  it('shows locally available setters offline instead of an empty-state placard', () => {
-    connectivityState.effectiveOffline = true;
-    connectivityState.reason = 'device_offline';
-    smartCountsHook.data = undefined;
-    followedSettersHook.data = [{ setterUsername: 'Offline setter', climbCount: 8 }];
-    const { container, getByText, queryByText } = renderHub();
-    expect(getByText('Offline setter')).toBeTruthy();
-    expect(queryByText('library.empty.title')).toBeNull();
-    expect(container.querySelector('[data-offline-state]')).toBeNull();
+  it('hands the photos to the row, and nothing before they arrive', () => {
+    setterHook.data = [
+      { setterUsername: 'lee', climbCount: 40 },
+      { setterUsername: 'sam', climbCount: 12 },
+    ];
+    const first = renderHub();
+    expect(first.container.querySelector('[data-setters]')?.getAttribute('data-avatars')).toBe('');
+    first.unmount();
+
+    setterAvatarHook.data = [{ setterUsername: 'sam', userId: 'user-2', avatarUrl: 'https://cdn.example/sam.jpg' }];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-setters]')?.getAttribute('data-avatars')).toBe('sam');
   });
 
-  it('shows offline fallback when no cards are locally available', () => {
-    connectivityState.effectiveOffline = true;
-    connectivityState.reason = 'device_offline';
-    smartCountsHook.data = undefined;
-    const { container, queryByText } = renderHub();
-    expect(container.querySelector('[data-offline-state]')).not.toBeNull();
-    expect(queryByText('library.empty.title')).toBeNull();
+  it('asks for no photos while the setters row is hidden', () => {
+    sectionsState.visible = { ...sectionsState.visible, setters: false };
+    setterHook.data = [{ setterUsername: 'lee', climbCount: 40 }];
+    renderHub();
+    expect(setterAvatars.mock.calls.at(-1)?.[2]).toBe(false);
   });
 });
 
 describe('DiscoverLibrary owned playlists and the active board', () => {
-  it('holds the owned-playlists query until the stored active board has been read', () => {
+  it('holds the playlist reads until the stored active board has been read', () => {
     // A cold start reads the board from storage. Asking before it lands sends
     // an unfiltered page that is dropped the moment the board filter arrives.
     activeBoardState.data = null;
@@ -719,13 +1367,7 @@ describe('DiscoverLibrary owned playlists and the active board', () => {
     for (const options of userPlaylistsOptions) expect(options.token).toBeNull();
   });
 
-  it('asks for the active board\u2019s playlists once the board has resolved', () => {
-    renderHub();
-
-    expect(userPlaylistsOptions.at(-1)).toMatchObject({ token: 'token', boardType: 'kilter', layoutId: 1 });
-  });
-
-  it('asks for every board\u2019s playlists when the read settles with no active board', () => {
+  it('asks for every board’s playlists when the read settles with no active board', () => {
     activeBoardState.data = null;
 
     renderHub();
@@ -742,7 +1384,7 @@ describe('DiscoverLibrary owned playlists in a screenshot capture', () => {
     vi.unstubAllEnvs();
   });
 
-  it('waits for the capture to bind its board instead of asking for every board\u2019s playlists', () => {
+  it('uses the ordinary unscoped query when no board is selected', () => {
     // A capture boots with no stored board and binds one a moment later. The
     // recorded fixture set holds only board-filtered pages.
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
@@ -751,15 +1393,76 @@ describe('DiscoverLibrary owned playlists in a screenshot capture', () => {
     renderHub();
 
     expect(userPlaylistsOptions.length).toBeGreaterThan(0);
-    for (const options of userPlaylistsOptions) expect(options.token).toBeNull();
+    for (const options of userPlaylistsOptions) expect(options.token).toBe('token');
+  });
+});
+
+describe('DiscoverLibrary New benchmarks shelf', () => {
+  const newList = (uuid: string, name: string, extra: Partial<PlaylistItem> = {}) => made(uuid, name, extra);
+
+  it("asks for the layout's new-benchmarks lists sized to the climber's board, newest first", () => {
+    renderHub();
+    expect(newBenchmarksOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      generatedKind: 'new-benchmarks',
+      sortBy: 'recent',
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+    });
+    expect(newBenchmarksOptions()?.enabled).toBe(true);
   });
 
-  it('asks for the bound board\u2019s playlists once the capture has one', () => {
-    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
+  it("uses Kilter's word, leads with the climber's angle and opens that list from See all", () => {
+    newBenchmarksHook.playlists = [
+      newList('nb-45', 'New Verified climbs · Kilter Board Original @ 45°', { climbCount: 7 }),
+      newList('nb-40', 'New Verified climbs · Kilter Board Original @ 40°', { climbCount: 12 }),
+    ];
+    const { container, getByLabelText } = renderHub();
+    const shelf = container.querySelector('[data-scroll-section="library.sections.newVerified"]');
+    expect(shelf).not.toBeNull();
+    const cards = Array.from(shelf?.querySelectorAll('[data-card]') ?? []).map((card) =>
+      card.getAttribute('data-card'),
+    );
+    expect(cards).toEqual(['Kilter Board Original @ 40°', 'Kilter Board Original @ 45°']);
+    expect(shelf?.querySelector('[data-card="Kilter Board Original @ 40°"]')?.getAttribute('data-muted')).toBe(
+      'detail.climbCount',
+    );
+    fireEvent.click(getByLabelText('library.sections.newVerified library.allPlaylists.seeAll'));
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/nb-40');
+  });
 
+  it('says benchmark on other boards and drops the size once the capsule widens', () => {
+    activeBoardState.data = { boardType: 'tension', layoutId: 11, sizeId: 6, setIds: '1', angle: 40 };
+    scopeState.width = 'brand';
+    newBenchmarksHook.playlists = [newList('nb-mirror', 'New benchmarks · Tension Board 2 Mirror @ 40°')];
+    const { container } = renderHub();
+    expect(newBenchmarksOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      generatedKind: 'new-benchmarks',
+      sortBy: 'recent',
+      boardType: 'tension',
+    });
+    expect(container.querySelector('[data-scroll-section="library.sections.newBenchmarksOn"]')).not.toBeNull();
+  });
+
+  it('draws nothing with no list, and never asks for a spray wall', () => {
+    const empty = renderHub();
+    expect(empty.container.querySelector('[data-scroll-section="library.sections.newVerified"]')).toBeNull();
+    empty.unmount();
+
+    communityOptions.length = 0;
+    activeBoardState.data = { boardType: 'spray', layoutId: 900, sizeId: 1, setIds: '', angle: 40 };
     renderHub();
+    expect(newBenchmarksOptions()?.enabled).toBe(false);
+  });
 
-    expect(userPlaylistsOptions.at(-1)).toMatchObject({ token: 'token', boardType: 'kilter', layoutId: 1 });
+  it('does no fetch work when hidden', () => {
+    sectionsState.visible = { ...ALL_VISIBLE, newBenchmarks: false };
+    newBenchmarksHook.playlists = [newList('nb-40', 'New Verified climbs · Kilter Board Original @ 40°')];
+    const { container } = renderHub();
+    expect(newBenchmarksOptions()?.enabled).toBe(false);
+    expect(container.querySelector('[data-scroll-section="library.sections.newVerified"]')).toBeNull();
   });
 });
 
@@ -779,24 +1482,34 @@ describe('DiscoverLibrary error handling', () => {
 
   it('retries only the community stream when only it failed', () => {
     smartCountsHook.data = undefined;
-    communityHook.hasError = true;
+    popularHook.hasError = true;
     const { getByLabelText } = renderHub();
 
     fireEvent.click(getByLabelText('library.errors.tryAgain'));
-    expect(communityHook.refetch).toHaveBeenCalledTimes(1);
-    expect(exactForYouHook.refetch).not.toHaveBeenCalled();
+    expect(popularHook.refetch).toHaveBeenCalledTimes(1);
+    expect(newHook.refetch).not.toHaveBeenCalled();
     expect(userHook.refetch).not.toHaveBeenCalled();
   });
 
-  it('retries only the for-you smart count stream when only it failed', () => {
+  it('retries the smart counts and the setters when they failed', () => {
     smartCountsHook.data = undefined;
     smartCountsHook.isError = true;
+    setterHook.isError = true;
     const { getByLabelText } = renderHub();
 
     fireEvent.click(getByLabelText('library.errors.tryAgain'));
     expect(smartCountsHook.refetch).toHaveBeenCalledTimes(1);
-    expect(communityHook.refetch).not.toHaveBeenCalled();
-    expect(userHook.refetch).not.toHaveBeenCalled();
+    expect(setterHook.refetch).toHaveBeenCalledTimes(1);
+    expect(popularHook.refetch).not.toHaveBeenCalled();
+  });
+
+  it('retries Boardsesh’s lists when they alone failed on an empty hub', () => {
+    smartCountsHook.data = undefined;
+    madeHook.hasError = true;
+    const { getByLabelText } = renderHub();
+    fireEvent.click(getByLabelText('library.errors.tryAgain'));
+    expect(madeHook.refetch).toHaveBeenCalledTimes(1);
+    expect(popularHook.refetch).not.toHaveBeenCalled();
   });
 
   it('keeps showing content (no error block) when a section errored but data is present', () => {
@@ -807,288 +1520,19 @@ describe('DiscoverLibrary error handling', () => {
     expect(queryByText('library.errors.loadTitle')).toBeNull();
   });
 
-  it('renders for-you smart cards and community playlists', () => {
-    communityHook.popular = [
-      {
-        uuid: 'community',
-        name: 'Setter picks',
-        climbCount: 7,
-        creatorId: 'creator-2',
-        creatorName: 'Jess',
-      },
-    ];
-
-    const { getByText } = renderHub();
-
-    expect(getByText('library.smart.crowdFavorites.title')).toBeTruthy();
-    expect(getByText('library.smart.hiddenGems.title')).toBeTruthy();
-    expect(getByText('library.smart.atYourLevel.title')).toBeTruthy();
-    expect(getByText('library.smart.fresh.title')).toBeTruthy();
-    expect(getByText('library.smart.fiveStars.title')).toBeTruthy();
-    expect(getByText('library.smart.mostRepeated.title')).toBeTruthy();
-    expect(getByText('library.smart.projects.title')).toBeTruthy();
-    expect(getByText('library.smart.likedClimbs.title')).toBeTruthy();
-    expect(getByText('Setter picks library.communityByline')).toBeTruthy();
-  });
-
-  it("opens the full community list from the shelf's See all", () => {
-    communityHook.popular = [
-      {
-        uuid: 'community',
-        name: 'Setter picks',
-        climbCount: 7,
-        creatorId: 'creator-2',
-        creatorName: 'Jess',
-      },
-    ];
-
-    const { getByLabelText } = renderHub();
-    fireEvent.click(getByLabelText('library.sections.community library.allPlaylists.seeAll'));
-    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/community');
-  });
-
-  it('hides the community See all while the shelf is still loading', () => {
-    communityHook.isLoading = true;
-    const { container, queryByLabelText } = renderHub();
-    expect(container.querySelector('[data-scroll-section="library.sections.community"]')).not.toBeNull();
-    expect(queryByLabelText('library.sections.community library.allPlaylists.seeAll')).toBeNull();
-  });
-
-  it('shows each community playlist\u2019s grade band, and none for a playlist without graded climbs', () => {
-    communityHook.popular = [
-      {
-        uuid: 'graded',
-        name: 'Graded picks',
-        climbCount: 12,
-        creatorId: 'creator-2',
-        creatorName: 'Jess',
-        boardType: 'kilter',
-        gradeSummary: { gradedClimbCount: 12, p10Difficulty: 16, p90Difficulty: 20 },
-      },
-      {
-        uuid: 'ungraded',
-        name: 'Fresh sets',
-        climbCount: 3,
-        creatorId: 'creator-3',
-        creatorName: 'Sam',
-        boardType: 'kilter',
-        gradeSummary: null,
-      },
-    ];
-
+  it('shows locally available content offline instead of a placard', () => {
+    connectivityState.effectiveOffline = true;
+    savedHook.playlists = [{ uuid: 'saved-a', name: 'Saved A', climbCount: 3 }];
     const { container } = renderHub();
-
-    expect(container.querySelector('[data-card="Graded picks"]')?.getAttribute('data-grade')).toBe('V3\u2013V5');
-    expect(container.querySelector('[data-card="Fresh sets"]')?.getAttribute('data-grade')).toBe('');
+    expect(container.querySelector('[data-offline-state]')).toBeNull();
+    expect(container.querySelector('[data-tile="saved-a"]')).not.toBeNull();
   });
 
-  it('orders for-you smart cards in the mobile product order', () => {
-    const { container } = renderHub();
-    const forYouSection = container.querySelector('[data-scroll-section="library.sections.forYou"]');
-    const sectionText = forYouSection?.textContent ?? '';
-    const expectedTitles = [
-      'library.smart.likedClimbs.title',
-      'library.smart.fiveStars.title',
-      'library.smart.projects.title',
-      'library.smart.mostRepeated.title',
-      'library.smart.crowdFavorites.title',
-      'library.smart.hiddenGems.title',
-      'library.smart.atYourLevel.title',
-      'library.smart.fresh.title',
-    ];
-
-    let previousIndex = -1;
-    for (const title of expectedTitles) {
-      const currentIndex = sectionText.indexOf(title);
-      expect(currentIndex).toBeGreaterThan(previousIndex);
-      previousIndex = currentIndex;
-    }
-  });
-
-  it('does not request generated discover playlists for the for-you shelf', () => {
-    renderHub();
-
-    expect(discoverOptions).not.toContainEqual(expect.objectContaining({ generatedRecommendation: true }));
-  });
-
-  it('renders pinned grid, owned playlists, for-you smart cards, and community in order', () => {
-    pinnedHook.pinned = [{ uuid: 'pinned', name: 'Pinned list', climbCount: 2, isPinnedByMe: true }];
-    userHook.playlists = [
-      { uuid: 'pinned', name: 'Pinned list', climbCount: 2, isPinnedByMe: true },
-      { uuid: 'owned', name: 'Project drawer', climbCount: 5, isPinnedByMe: false },
-    ];
-    communityHook.popular = [
-      {
-        uuid: 'community',
-        name: 'Setter picks',
-        climbCount: 7,
-        creatorId: 'creator-2',
-        creatorName: 'Jess',
-      },
-    ];
-
-    const { container, getByText } = renderHub();
-    const bodyText = container.textContent ?? '';
-    const pinnedIndex = bodyText.indexOf('library.sections.pinned');
-    const pinnedItemIndex = bodyText.indexOf('Pinned list');
-    const userPlaylistsIndex = bodyText.indexOf('library.allPlaylists.title');
-    const forYouIndex = bodyText.indexOf('library.sections.forYou');
-    const communityIndex = bodyText.indexOf('library.sections.community');
-
-    expect(getByText('Pinned list')).toBeTruthy();
-    expect(getByText('Project drawer')).toBeTruthy();
-    expect(pinnedIndex).toBeGreaterThanOrEqual(0);
-    expect(pinnedItemIndex).toBeGreaterThan(pinnedIndex);
-    expect(pinnedItemIndex).toBeLessThan(userPlaylistsIndex);
-    expect(userPlaylistsIndex).toBeLessThan(forYouIndex);
-    expect(forYouIndex).toBeLessThan(communityIndex);
-  });
-
-  it('renders for-you smart cards when generated discover playlists are empty', () => {
-    userHook.playlists = [{ uuid: 'owned', name: 'Project drawer', climbCount: 5, isPinnedByMe: false }];
-    communityHook.popular = [
-      {
-        uuid: 'community',
-        name: 'Setter picks',
-        climbCount: 7,
-        creatorId: 'creator-2',
-        creatorName: 'Jess',
-      },
-    ];
-
-    const { getByText } = renderHub();
-
-    expect(getByText('library.sections.forYou')).toBeTruthy();
-    expect(getByText('library.smart.crowdFavorites.title')).toBeTruthy();
-  });
-
-  it('does not show see all in the pinned header', () => {
-    pinnedHook.pinned = [{ uuid: 'pinned', name: 'Pinned list', climbCount: 2, isPinnedByMe: true }];
-    userHook.playlists = [
-      { uuid: 'pinned', name: 'Pinned list', climbCount: 2, isPinnedByMe: true },
-      { uuid: 'owned', name: 'Project drawer', climbCount: 5, isPinnedByMe: false },
-    ];
-
-    const { container } = renderHub();
-    const pinnedHeader = container.querySelector('[data-section="library.sections.pinned"]');
-
-    expect(pinnedHeader?.textContent).toBe('library.sections.pinned');
-  });
-
-  it('shows pin controls on community playlist cards', async () => {
-    communityHook.popular = [
-      {
-        uuid: 'community',
-        name: 'Setter picks',
-        climbCount: 7,
-        creatorId: 'creator-2',
-        creatorName: 'Jess',
-      },
-    ];
-    pinPlaylist.mockResolvedValue(true);
-
-    const { getByLabelText } = renderHub();
-
-    await act(async () => {
-      fireEvent.click(getByLabelText('pin-Setter picks'));
-    });
-
-    expect(pinPlaylist).toHaveBeenCalledWith('community');
-    expect(pinnedHook.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('pins for-you smart cards into the pinned grid without calling playlist pin mutations', async () => {
-    const { container, findByLabelText } = renderHub();
-
-    fireEvent.click(await findByLabelText('pin-library.smart.likedClimbs.title'));
-
-    const bodyText = container.textContent ?? '';
-    const pinnedIndex = bodyText.indexOf('library.sections.pinned');
-    const pinnedSmartIndex = bodyText.indexOf('library.smart.likedClimbs.title');
-    const pinnedSmartLastIndex = bodyText.lastIndexOf('library.smart.likedClimbs.title');
-    const forYouIndex = bodyText.indexOf('library.sections.forYou');
-    const forYouSection = container.querySelector('[data-scroll-section="library.sections.forYou"]');
-
-    expect(pinnedIndex).toBeGreaterThanOrEqual(0);
-    expect(pinnedSmartIndex).toBeGreaterThan(pinnedIndex);
-    expect(pinnedSmartIndex).toBeLessThan(forYouIndex);
-    expect(pinnedSmartLastIndex).toBe(pinnedSmartIndex);
-    expect(forYouSection?.textContent).not.toContain('library.smart.likedClimbs.title');
-    expect(asyncStorage.setItem).toHaveBeenCalledWith(
-      'boardsesh_pinned_smart_playlists_v1_me',
-      JSON.stringify(['LIKED_CLIMBS']),
-    );
-    expect(pinPlaylist).not.toHaveBeenCalled();
-    expect(unpinPlaylist).not.toHaveBeenCalled();
-  });
-
-  it('shows a retry when smart counts fail even with stored smart pins', async () => {
+  it('shows the offline placard when nothing is available', () => {
+    connectivityState.effectiveOffline = true;
     smartCountsHook.data = undefined;
-    smartCountsHook.isError = true;
-    asyncStorage.storage.set('boardsesh_pinned_smart_playlists_v1_me', JSON.stringify(['LIKED_CLIMBS']));
-
-    const { findByText, queryByText } = renderHub();
-
-    expect(await findByText('library.errors.loadTitle')).toBeTruthy();
-    expect(queryByText('library.sections.pinned')).toBeNull();
-  });
-
-  it('reserves pinned-grid slots for regular playlist pins when many smart playlists are pinned', async () => {
-    pinnedHook.pinned = Array.from({ length: 8 }, (_, index) => ({
-      uuid: `pinned-${index}`,
-      name: `Pinned ${index + 1}`,
-      climbCount: index,
-      isPinnedByMe: true,
-    }));
-    asyncStorage.storage.set(
-      'boardsesh_pinned_smart_playlists_v1_me',
-      JSON.stringify([
-        'LIKED_CLIMBS',
-        'FIVE_STARS',
-        'PROJECTS',
-        'MOST_REPEATED',
-        'RECOMMENDED_CROWD_FAVORITES',
-        'RECOMMENDED_HIDDEN_GEMS',
-        'RECOMMENDED_AT_LEVEL',
-        'RECOMMENDED_FRESH',
-      ]),
-    );
-
-    const { getByText, queryByText } = renderHub();
-
-    await waitFor(() => expect(getByText('library.smart.mostRepeated.title')).toBeTruthy());
-    expect(getByText('Pinned 1')).toBeTruthy();
-    expect(getByText('Pinned 4')).toBeTruthy();
-    expect(queryByText('Pinned 5')).toBeNull();
-  });
-
-  it('deduplicates appended owned pages while excluding pinned playlists from the shelf', () => {
-    pinnedHook.pinned = [{ uuid: 'pinned', name: 'Pinned list', climbCount: 2, isPinnedByMe: true }];
-    userHook.playlists = [
-      { uuid: 'pinned', name: 'Pinned list', climbCount: 2, isPinnedByMe: true },
-      { uuid: 'owned', name: 'Owned list', climbCount: 5 },
-      { uuid: 'owned', name: 'Owned list', climbCount: 5 },
-      { uuid: 'later', name: 'Later page', climbCount: 1 },
-    ];
     const { container } = renderHub();
-    const shelf = container.querySelector('[data-scroll-section="library.allPlaylists.title"]');
-    expect(shelf?.querySelectorAll('[data-card="Owned list"]')).toHaveLength(1);
-    expect(shelf?.querySelector('[data-card="Pinned list"]')).toBeNull();
-    expect(shelf?.querySelector('[data-card="Later page"]')).not.toBeNull();
-  });
-  it('caps the pinned grid at eight playlists', () => {
-    pinnedHook.pinned = Array.from({ length: 9 }, (_, index) => ({
-      uuid: `pinned-${index}`,
-      name: `Pinned ${index + 1}`,
-      climbCount: index,
-      isPinnedByMe: true,
-    }));
-
-    const { getByText, queryByText } = renderHub();
-
-    expect(getByText('Pinned 1')).toBeTruthy();
-    expect(getByText('Pinned 8')).toBeTruthy();
-    expect(queryByText('Pinned 9')).toBeNull();
+    expect(container.querySelector('[data-offline-state]')).not.toBeNull();
   });
 });
 
@@ -1121,6 +1565,7 @@ describe('DiscoverLibrary create flow', () => {
 
     const cached = queryClient.getQueryData<Array<{ uuid: string }>>(['userPlaylists']);
     expect(cached?.map((playlist) => playlist.uuid)).toEqual(['p-new', 'p-old']);
+    expect(userHook.refetch).toHaveBeenCalled();
   });
 
   it('shows the create failure inline in the sheet (not a toast) and keeps the sheet open', async () => {
@@ -1133,15 +1578,10 @@ describe('DiscoverLibrary create flow', () => {
       fireEvent.click(getByLabelText('submit-create'));
     });
 
-    // The error renders in the sheet's inline slot, not via the root toast (which
-    // would be hidden behind the native sheet).
     expect(container.querySelector('[data-create-error="true"]')?.textContent).toBe(
       'bottomTabBar.createPlaylistFailed',
     );
-    // No toast at all on create failure — a root toast would be hidden behind the
-    // native sheet.
     expect(toast.showToast).not.toHaveBeenCalled();
-    // The sheet stays open so the user can correct and retry.
     expect(getByLabelText('submit-create')).toBeTruthy();
   });
 
@@ -1160,12 +1600,11 @@ describe('DiscoverLibrary create flow', () => {
     expect(queryByLabelText('submit-create')).toBeNull();
 
     fireEvent.click(getByLabelText('open-create'));
-    // Reopened with a clean slate — no stale error from the previous attempt.
     expect(container.querySelector('[data-create-error="true"]')).toBeNull();
   });
 });
 
-// HIG Refresh content controls: a pull refetches every shelf on the hub.
+// HIG Refresh content controls: a pull refetches every section on the hub.
 describe('DiscoverLibrary pull to refresh', () => {
   function pull(container: HTMLElement) {
     fireEvent.click(container.querySelector('[data-refresh-control]') as HTMLElement);
@@ -1181,17 +1620,17 @@ describe('DiscoverLibrary pull to refresh', () => {
     );
   }
 
-  it('refetches owned, pinned, community, smart and setter shelves on a pull', async () => {
-    followedSettersHook.data = [{ setterUsername: 'setter', climbCount: 3 }];
+  it('refetches the grid, Boardsesh, community, smart and setter reads on a pull', async () => {
     const { container } = renderHub();
 
     await act(async () => pull(container));
 
     expect(userHook.refetch).toHaveBeenCalledTimes(1);
-    expect(pinnedHook.refetch).toHaveBeenCalledTimes(1);
-    expect(communityHook.refetch).toHaveBeenCalledTimes(1);
+    expect(savedHook.refetch).toHaveBeenCalledTimes(1);
+    expect(popularHook.refetch).toHaveBeenCalledTimes(1);
+    expect(madeHook.refetch).toHaveBeenCalledTimes(1);
     expect(smartCountsHook.refetch).toHaveBeenCalledTimes(1);
-    expect(followedSettersHook.refetch).toHaveBeenCalledTimes(1);
+    expect(setterHook.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the spinner until the playlist shelves finish loading', async () => {
@@ -1208,6 +1647,19 @@ describe('DiscoverLibrary pull to refresh', () => {
     rerender(hub());
     expect(spinnerOn(container)).toBe('false');
   });
+
+  it('refetches the grid when Discover comes back into focus, not on the first focus', () => {
+    renderHub();
+    act(() => {
+      focusState.callback?.();
+    });
+    expect(userHook.refetch).not.toHaveBeenCalled();
+    act(() => {
+      focusState.callback?.();
+    });
+    expect(userHook.refetch).toHaveBeenCalledTimes(1);
+    expect(savedHook.refetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('DiscoverLibrary Material create FAB', () => {
@@ -1220,9 +1672,6 @@ describe('DiscoverLibrary Material create FAB', () => {
 
   it('sits 16dp above the fixed-footer offset, which already carries the queue bar and rest pill', () => {
     chromeState.variant = 'material';
-    // Material, climb on the wall, rest timer armed: 48dp queue bar + 54dp pill.
-    // floatingControlBottom also carries the 64dp in-flow tab bar plus the inset,
-    // which this screen already sits above, so the FAB must not read it.
     chromeState.metrics = {
       scrollBottomPadding: 0,
       fixedFooterBottom: 48 + 54,
@@ -1243,5 +1692,89 @@ describe('DiscoverLibrary Material create FAB', () => {
     chromeState.variant = 'liquidGlass';
     const { container } = renderHub();
     expect(container.querySelector('[data-create-fab]')).toBeNull();
+  });
+});
+
+describe('DiscoverLibrary when the board has few public playlists', () => {
+  beforeEach(() => {
+    popularHook.playlists = [community('only-one')];
+    popularHook.totalCount = 1;
+    newHook.playlists = [community('only-one')];
+    newHook.totalCount = 1;
+    scopeCountsHook.data = {
+      boardType: 'kilter',
+      layoutId: 1,
+      layoutCount: 1,
+      boardTypeCount: 6,
+      allBoardsCount: 900,
+      otherLayouts: [{ layoutId: 8, layoutName: 'Kilter Board Homewall', count: 5 }],
+    };
+  });
+
+  it('asks for the wider counts only then, and shows the ladder in place of New', () => {
+    const { container } = renderHub();
+    expect(scopeCountsHook.options.at(-1)?.enabled).toBe(true);
+    expect(container.querySelector('[data-ladder="1"]')).not.toBeNull();
+    expect(container.querySelector('[data-scroll-section="library.sections.new"]')).toBeNull();
+  });
+
+  it('keeps the pick and the setters in their own sections beside the ladder', () => {
+    madeHook.playlists = [made('crowd', 'Crowd Favorites · MoonBoard 2024 @ 40°')];
+    setterHook.data = [{ setterUsername: 'lee', climbCount: 40 }];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-hero="crowd"]')).not.toBeNull();
+    expect(container.querySelector('[data-ladder] [data-hero]')).toBeNull();
+    expect(container.querySelector('[data-setters] [data-setter="lee"]')).not.toBeNull();
+  });
+
+  it('widens the capsule from a ladder row, never the active board', () => {
+    const { getByLabelText } = renderHub();
+    fireEvent.click(getByLabelText('widen-brand'));
+    expect(scopeState.setWidth).toHaveBeenLastCalledWith('brand');
+    fireEvent.click(getByLabelText('widen-all'));
+    expect(scopeState.setWidth).toHaveBeenLastCalledWith('all');
+  });
+
+  it('counts every private playlist on the scope, not just the grid’s six', () => {
+    ownedCountHook.playlists = Array.from({ length: 25 }, (_, index) => ({
+      uuid: `private-${index}`,
+      name: `Private ${index}`,
+      climbCount: 3,
+      isPublic: false,
+    }));
+    const { container } = renderHub();
+    expect(ownedCountOptions.at(-1)).toMatchObject({ token: 'token', boardType: 'kilter', layoutId: 1, pageSize: 500 });
+    expect(container.querySelector('[data-private="25"]')).not.toBeNull();
+  });
+
+  it('rereads the private count when Discover comes back into focus', () => {
+    renderHub();
+    act(() => {
+      focusState.callback?.();
+    });
+    expect(ownedCountHook.refetch).not.toHaveBeenCalled();
+    act(() => {
+      focusState.callback?.();
+    });
+    expect(ownedCountHook.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the one private playlist for Make public, flipping nothing', () => {
+    ownedCountHook.playlists = [
+      { uuid: 'public-one', name: 'Shared', climbCount: 3, isPublic: true },
+      { uuid: 'private-one', name: 'Secret', climbCount: 3, isPublic: false },
+    ];
+    const { container, getByLabelText } = renderHub();
+    expect(container.querySelector('[data-private="1"]')).not.toBeNull();
+    fireEvent.click(getByLabelText('make-public'));
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/private-one');
+    expect(createPlaylist).not.toHaveBeenCalled();
+  });
+
+  it('never shows at every board', () => {
+    scopeState.width = 'all';
+    const { container } = renderHub();
+    expect(container.querySelector('[data-ladder]')).toBeNull();
+    expect(scopeCountsHook.options.at(-1)?.enabled).toBe(false);
   });
 });

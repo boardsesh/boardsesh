@@ -23,6 +23,7 @@ import {
   type WorkoutTranslate,
 } from '@boardsesh/workout-summary';
 import { db } from '../db/client';
+import { buildCardWorkoutBlocks, workoutPlaceOfTick, type CardWorkoutBlock } from './session-card-model';
 
 export type ExportWorkout = {
   /** The main block(s), for the title: "4x4 at V4", "4x4 at V4 + Pyramid". */
@@ -48,6 +49,13 @@ export const englishSessionT: WorkoutTranslate = (key, options) => {
   return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
     options && name in options ? String(options[name]) : match,
   );
+};
+
+/** What the session card adds: each block's rep marks and where each workout tick sits. */
+export type LoadedExportWorkout = ExportWorkout & {
+  blocks: CardWorkoutBlock[];
+  /** Tick uuid -> "4x4 set 3, 3 of 4 reps", for every tick placed on the plan. */
+  tickPlaces: Map<string, string>;
 };
 
 /** "V4" from "6b/V4"; a label with no V grade stays as it is. */
@@ -97,7 +105,7 @@ const boardTypeFromPath = (boardPath: string | null): string | null =>
  * can't be read, or (on the creator's workout) none of the exporter's ticks
  * landed on it: a crewmate who climbed their own thing keeps today's title.
  */
-export async function loadExportWorkout(sessionId: string, userId: string): Promise<ExportWorkout | null> {
+export async function loadExportWorkout(sessionId: string, userId: string): Promise<LoadedExportWorkout | null> {
   const [session] = await db
     .select({ createdByUserId: boardSessions.createdByUserId, boardPath: boardSessions.boardPath })
     .from(boardSessions)
@@ -124,6 +132,7 @@ export async function loadExportWorkout(sessionId: string, userId: string): Prom
       status: boardseshTicks.status,
       climbedAt: boardseshTicks.climbedAt,
       boardType: boardseshTicks.boardType,
+      difficulty: boardseshTicks.difficulty,
     })
     .from(boardseshTicks)
     .where(and(eq(boardseshTicks.sessionId, sessionId), eq(boardseshTicks.userId, userId)));
@@ -136,8 +145,22 @@ export async function loadExportWorkout(sessionId: string, userId: string): Prom
   );
   if (row.userId !== userId && derived.offPlan >= ticks.length) return null;
   const boardType = ticks[0].boardType ?? boardTypeFromPath(session?.boardPath ?? null);
-  return buildExportWorkout(derived, (difficulty) => {
+  const gradeOf = (difficulty: number) => {
     const label = getGradeLabel(difficulty, boardType);
     return label ? vGrade(label) : null;
-  });
+  };
+  const workout = buildExportWorkout(derived, gradeOf);
+  if (!workout) return null;
+  const blocks = buildCardWorkoutBlocks(
+    derived,
+    gradeOf,
+    new Map(ticks.map((tick) => [tick.uuid, tick.difficulty])),
+    englishSessionT,
+  );
+  const tickPlaces = new Map<string, string>();
+  for (const tick of ticks) {
+    const place = workoutPlaceOfTick(derived, blocks, tick.uuid);
+    if (place) tickPlaces.set(tick.uuid, place);
+  }
+  return { ...workout, blocks, tickPlaces };
 }

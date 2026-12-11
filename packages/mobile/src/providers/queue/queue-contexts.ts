@@ -13,8 +13,9 @@ import type {
 import type { PublishPlaybackStateInput, SessionRestCadenceSendOptions } from '@boardsesh/queue-react';
 import type { SessionRestCadenceInput, SetSessionRestCadencePayload } from '@boardsesh/shared-schema/generated';
 import type { PlaybackStateChangedEvent, SessionSummary, SessionUser, UserBoard } from '@boardsesh/shared-schema';
-import type { SessionLiveStatsEvent } from '../../lib/graphql/operations';
+import type { AppWorkoutInitialSeed, SessionLiveStatsEvent } from '../../lib/graphql/operations';
 import type { CurrentChangeClock } from '../../lib/ble/stale-current-hold';
+export type { AppWorkoutInitialSeed } from '../../lib/graphql/operations';
 
 /** What triggered a queue reorder — attribution for `SHARED_EVENTS.QueueReordered`. */
 export type QueueReorderSource = 'drag' | 'play-next';
@@ -42,6 +43,8 @@ export type EndSessionOptions = {
 };
 
 export type StartSessionConfig = {
+  appWorkoutId?: string;
+  appWorkoutSeed?: AppWorkoutInitialSeed;
   audience?: 'public' | 'unlisted' | 'followers' | 'invite_only';
   name?: string;
   goal?: string;
@@ -74,7 +77,7 @@ type QueueContextValue = {
   isSessionWallLit: boolean;
   /**
    * When the current climb last became a different climb (#4979,
-   * docs/current-climb-outside-queue.md section 6). Read by the Bluetooth
+   * docs/product/current-climb-outside-queue.md section 6). Read by the Bluetooth
    * auto-sender's stale-climb hold. Stamped for the current queue-item uuid; it
    * changes identity only when that uuid changes or a FullSync reseeds it.
    */
@@ -204,7 +207,7 @@ type QueueContextValue = {
    * intentional leave (e.g. switching sessions) to emit LEAVE_SESSION so peers
    * see the departure immediately instead of after the disconnect grace timer.
    */
-  clearSession: (options?: { notifyServer?: boolean }) => Promise<void>;
+  clearSession: (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => Promise<void>;
   /**
    * End the active session. An optional recap (`notes`) is trimmed and sent only
    * when non-empty; the returned SessionSummary echoes it back for the summary
@@ -223,14 +226,15 @@ type QueueContextValue = {
   /**
    * Join an existing session created by someone else (party mode). Switches the
    * active board to the session's board, sets + persists the sessionId, and
-   * relies on the session effect to run JOIN_SESSION + open the realtime
-   * subscriptions. No-ops if already in this session. Differs from
+   * opens realtime subscriptions. Invite confirmations require server
+   * acceptance of the expected board before changing local state.
+   * No-ops if already in this session. Differs from
    * `startSession`, which *reads* the active board to create a new session;
    * `joinSession` *writes* the active board from the session's boardPath.
    */
   joinSession: (
     sessionId: string,
-    opts: { boardPath: string; userBoard: UserBoard; isOperationCurrent?: () => boolean },
+    opts: { boardPath: string; expectedBoardPath?: string; userBoard: UserBoard; isOperationCurrent?: () => boolean },
   ) => Promise<boolean>;
   /**
    * Broadcast the session's boardPath so every party member follows the same
@@ -319,6 +323,13 @@ export const QueueSessionControlContext = createContext<QueueSessionControlConte
  */
 type QueueSessionIdContextValue = {
   sessionId: string | null;
+  /** Includes explicit session transitions before their render commits. */
+  getCurrentSessionId?: () => string | null;
+  getSessionContextRevision?: () => number;
+  isSessionLeavePending?: () => boolean;
+  /** A saved crew was verified, removed, or confirmed absent. */
+  sessionAuthorityReady?: boolean;
+  accountId?: string | null;
   /** Scope for Undo offers: session, physical board configuration and account. */
   undoScope: string;
 };

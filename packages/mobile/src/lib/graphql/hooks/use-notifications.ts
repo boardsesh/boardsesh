@@ -5,6 +5,7 @@ import {
   GET_UNREAD_NOTIFICATION_COUNT,
   MARK_GROUP_NOTIFICATIONS_READ,
   MARK_ALL_NOTIFICATIONS_READ,
+  REQUEST_NOTIFICATION,
   type GetGroupedNotificationsQueryResponse,
   type GetGroupedNotificationsQueryVariables,
   type GetNotificationActorsQueryResponse,
@@ -19,7 +20,12 @@ import type {
   NotificationType,
   SocialEntityType,
 } from '@boardsesh/shared-schema';
-import { APPROVE_FOLLOW_REQUEST, DECLINE_FOLLOW_REQUEST } from '@boardsesh/graphql/operations/privacy';
+import {
+  APPROVE_FOLLOW_REQUEST,
+  APPROVE_RESOURCE_ACCESS,
+  DECLINE_FOLLOW_REQUEST,
+  DECLINE_RESOURCE_ACCESS,
+} from '@boardsesh/graphql/operations/privacy';
 import { getHttpClient } from '../client';
 // The stored-token read, NOT `useAuth`: this module is re-exported from the
 // hooks barrel, and `auth-provider` drags react-native's Flow source into the
@@ -31,21 +37,37 @@ import { useAuthToken } from '../use-auth-token';
 // Neither file can import the other (see that module's note), so the constant
 // lives on its own rather than as a literal in both.
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
-import { screenshotModeNextPageParam } from '../../screenshot-mode';
+import { GROUPED_NOTIFICATIONS_QUERY_KEY, NOTIFICATIONS_UNREAD_COUNT_QUERY_KEY } from '../notification-read-cache';
+export { GROUPED_NOTIFICATIONS_QUERY_KEY, NOTIFICATIONS_UNREAD_COUNT_QUERY_KEY } from '../notification-read-cache';
 
 /** Groups per page — matches web's `use-grouped-notifications.ts`. */
 const PAGE_SIZE = 20;
 
 const NOTIFICATIONS_STALE_TIME_MS = 60 * 1000;
+const REQUEST_NOTIFICATION_QUERY_KEY = ['notifications', 'request'] as const;
+const REQUEST_NOTIFICATION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Keys stay next to their hooks rather than in `query-keys.ts`: nothing reads
- * either cache imperatively (`queryClient.getQueryData`), which is that file's
- * stated admission rule. The mutations below write through `queryClient`, but
- * they import the keys from this module, so the compiler links them.
- */
-export const GROUPED_NOTIFICATIONS_QUERY_KEY = ['notifications', 'grouped'] as const;
-export const NOTIFICATIONS_UNREAD_COUNT_QUERY_KEY = ['notifications', 'unreadCount'] as const;
+export function isRequestNotificationUuid(candidate: unknown): candidate is string {
+  return typeof candidate === 'string' && REQUEST_NOTIFICATION_UUID.test(candidate);
+}
+
+/** One still-pending ask, independent of inbox grouping and pagination. */
+export function useRequestNotification(notificationUuid: string | undefined, enabled = true) {
+  const { data: authToken } = useAuthToken();
+  return useQuery({
+    queryKey: [...REQUEST_NOTIFICATION_QUERY_KEY, notificationUuid],
+    queryFn: async () => {
+      const response = await getHttpClient().request<{ requestNotification: GroupedNotification | null }>(
+        REQUEST_NOTIFICATION,
+        { notificationUuid },
+      );
+      return response.requestNotification;
+    },
+    enabled: !!authToken && enabled && isRequestNotificationUuid(notificationUuid),
+    // A request can have been answered on another device since the push arrived.
+    staleTime: 0,
+  });
+}
 
 /** The shape React Query stores for the infinite grouped-notifications query. */
 type GroupedNotificationPages = { pages: GroupedNotificationConnection[]; pageParams: unknown[] };
@@ -60,7 +82,7 @@ type GroupedNotificationPages = { pages: GroupedNotificationConnection[]; pagePa
  * key, so the Home bell's badge settles the moment the list loads instead of
  * waiting for its own request to come back.
  */
-export function useGroupedNotifications() {
+export function useGroupedNotifications(enabled = true) {
   const { data: authToken } = useAuthToken();
   const queryClient = useQueryClient();
 
@@ -82,11 +104,8 @@ export function useGroupedNotifications() {
     // `lastPageParam + lastPage.groups.length` because the resolver derives
     // `hasMore` from `offset + groups.length < totalCount`.
     getNextPageParam: (lastPage, allPages) =>
-      screenshotModeNextPageParam(
-        lastPage.hasMore ? allPages.reduce((total, page) => total + page.groups.length, 0) : undefined,
-        allPages.length,
-      ),
-    enabled: !!authToken,
+      lastPage.hasMore ? allPages.reduce((total, page) => total + page.groups.length, 0) : undefined,
+    enabled: !!authToken && enabled,
     staleTime: NOTIFICATIONS_STALE_TIME_MS,
   });
 }
@@ -110,10 +129,7 @@ type ActorPage = { users: unknown[]; hasMore: boolean };
  */
 export function nextActorsOffset(lastPage: ActorPage, allPages: ActorPage[]): number | undefined {
   if (!lastPage.hasMore || lastPage.users.length === 0) return undefined;
-  return screenshotModeNextPageParam(
-    allPages.reduce((total, page) => total + page.users.length, 0),
-    allPages.length,
-  );
+  return allPages.reduce((total, page) => total + page.users.length, 0);
 }
 
 /**
@@ -191,6 +207,14 @@ export function useMarkGroupAsRead() {
       return response.markGroupNotificationsRead;
     },
     onSuccess: (markedCount, notification) => {
+      queryClient.setQueriesData<GroupedNotification | null>({ queryKey: REQUEST_NOTIFICATION_QUERY_KEY }, (previous) =>
+        previous &&
+        previous.type === notification.type &&
+        previous.entityType === notification.entityType &&
+        previous.entityId === notification.entityId
+          ? { ...previous, isRead: true }
+          : previous,
+      );
       queryClient.setQueriesData<GroupedNotificationPages>({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY }, (previous) =>
         previous
           ? {
@@ -198,7 +222,11 @@ export function useMarkGroupAsRead() {
               pages: previous.pages.map((page) => ({
                 ...page,
                 groups: page.groups.map((group) =>
-                  group.uuid === notification.uuid ? { ...group, isRead: true } : group,
+                  group.type === notification.type &&
+                  group.entityType === notification.entityType &&
+                  group.entityId === notification.entityId
+                    ? { ...group, isRead: true }
+                    : group,
                 ),
               })),
             }
@@ -221,6 +249,9 @@ export function useMarkAllAsRead() {
       await getHttpClient().request(MARK_ALL_NOTIFICATIONS_READ);
     },
     onSuccess: () => {
+      queryClient.setQueriesData<GroupedNotification | null>({ queryKey: REQUEST_NOTIFICATION_QUERY_KEY }, (previous) =>
+        previous ? { ...previous, isRead: true } : previous,
+      );
       queryClient.setQueriesData<GroupedNotificationPages>({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY }, (previous) =>
         previous
           ? {
@@ -268,7 +299,12 @@ export function useAnswerFollowRequest() {
         userId: requesterId,
       });
     },
-    onSuccess: (_result, { notification, answer }) => {
+    onSuccess: async (_result, { notification, answer }) => {
+      await queryClient.cancelQueries({
+        queryKey: [...REQUEST_NOTIFICATION_QUERY_KEY, notification.uuid],
+        exact: true,
+      });
+      queryClient.setQueryData([...REQUEST_NOTIFICATION_QUERY_KEY, notification.uuid], null);
       queryClient.setQueriesData<GroupedNotificationPages>({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY }, (previous) =>
         previous
           ? {
@@ -296,6 +332,81 @@ export function useAnswerFollowRequest() {
         void queryClient.invalidateQueries({ queryKey: ['publicProfile'] });
         void queryClient.invalidateQueries({ queryKey: ['privacyRelationship'] });
       }
+    },
+  });
+
+  return mutateAsync;
+}
+
+/**
+ * The variables for answering a `board_access_requested` row, or null when the
+ * row can't be answered from the inbox. The group is one board (the entity);
+ * only a row with exactly one climber asking names whom to let in. A row with
+ * several opens the board's Manage access instead.
+ */
+export function boardAccessAnswerVariables(
+  notification: GroupedNotification,
+): { kind: 'board'; resourceId: string; userId: string } | null {
+  if (notification.type !== 'board_access_requested') return null;
+  const requesterId = notification.actors[0]?.id;
+  if (notification.actorCount !== 1 || !requesterId || !notification.entityId) return null;
+  return { kind: 'board', resourceId: notification.entityId, userId: requesterId };
+}
+
+/**
+ * Let a climber climb on the owner's board, or say no, from their
+ * `board_access_requested` row. Approve and decline both delete the row on the
+ * server, so on success it leaves the loaded pages straight away; the access
+ * list on Manage access shows the same request and is read again.
+ *
+ * Returns `mutateAsync`, stable, like `useAnswerFollowRequest`.
+ */
+export function useAnswerBoardAccessRequest() {
+  const queryClient = useQueryClient();
+
+  const { mutateAsync } = useMutation({
+    networkMode: 'always',
+    mutationFn: async ({
+      notification,
+      answer,
+    }: {
+      notification: GroupedNotification;
+      answer: FollowRequestAnswer;
+    }) => {
+      const variables = boardAccessAnswerVariables(notification);
+      if (!variables) throw new Error('A board access row names no single climber.');
+      await getHttpClient().request(
+        answer === 'approve' ? APPROVE_RESOURCE_ACCESS : DECLINE_RESOURCE_ACCESS,
+        variables,
+      );
+    },
+    onSuccess: async (_result, { notification }) => {
+      await queryClient.cancelQueries({
+        queryKey: [...REQUEST_NOTIFICATION_QUERY_KEY, notification.uuid],
+        exact: true,
+      });
+      queryClient.setQueryData([...REQUEST_NOTIFICATION_QUERY_KEY, notification.uuid], null);
+      queryClient.setQueriesData<GroupedNotificationPages>({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY }, (previous) =>
+        previous
+          ? {
+              ...previous,
+              pages: previous.pages.map((page) => ({
+                ...page,
+                groups: page.groups.filter((group) => group.uuid !== notification.uuid),
+              })),
+            }
+          : previous,
+      );
+      if (!notification.isRead) {
+        queryClient.setQueryData<number>(NOTIFICATIONS_UNREAD_COUNT_QUERY_KEY, (previousCount) =>
+          Math.max(0, (previousCount ?? 0) - 1),
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: ['resourceAccessRequests'] });
+      void queryClient.invalidateQueries({ queryKey: ['resourceGrantStatuses'] });
+      // A targeted push row represents one asker; the normal group may still
+      // contain other pending asks on this board.
+      void queryClient.invalidateQueries({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY });
     },
   });
 

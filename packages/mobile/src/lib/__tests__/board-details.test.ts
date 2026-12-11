@@ -4,6 +4,7 @@ vi.mock('@boardsesh/board-constants/product-sizes', () => ({
   getImageFilename: vi.fn(),
   getProductSize: vi.fn(),
   getHolePlacements: vi.fn(),
+  hasProductSizeEdges: vi.fn(),
 }));
 
 // `getWoodsBoardDetails` is deliberately NOT mocked: the Woods cases below assert
@@ -13,6 +14,7 @@ vi.mock('@boardsesh/board-constants/product-sizes', () => ({
 vi.mock('@boardsesh/board-config', async () => {
   const actual = await vi.importActual<typeof import('@boardsesh/board-config')>('@boardsesh/board-config');
   return {
+    ...actual,
     BOARD_IMAGE_DIMENSIONS: {
       kilter: {},
       tension: {},
@@ -33,14 +35,17 @@ vi.mock('../env', () => ({
 }));
 
 import { getImageFilename } from '@boardsesh/board-constants/product-sizes';
+import { getQuantumSourceDiodeBindings } from '@boardsesh/board-constants/quantum';
 import { BOARD_IMAGE_DIMENSIONS, getMoonBoardDetails } from '@boardsesh/board-config';
 import type { MoonBoardLayoutKey } from '@boardsesh/board-config';
 import {
   clearBoardRenderDataCache,
   getBoardAspectRatio,
   getBoardRenderData,
+  getBoardRenderDimensions,
   moonBoardGridLabelsImageKey,
 } from '../board-details';
+import { getQuantumGeometry } from '../quantum-geometry-store';
 
 const mockedGetImageFilename = vi.mocked(getImageFilename);
 const mockedGetMoonBoardDetails = vi.mocked(getMoonBoardDetails);
@@ -107,6 +112,12 @@ describe('getBoardAspectRatio', () => {
   it('uses the real Woods board-art dimensions per size', () => {
     expect(getBoardAspectRatio({ boardName: 'woods', layoutId: 1, sizeId: 2, setIds: [1] })).toBeCloseTo(1225 / 1400);
     expect(getBoardAspectRatio({ boardName: 'woods', layoutId: 1, sizeId: 1, setIds: [1] })).toBeCloseTo(720 / 1000);
+  });
+
+  it('falls back for a Quantum size from another layout', () => {
+    expect(getBoardAspectRatio({ boardName: 'quantum', layoutId: 9104, sizeId: 9201, setIds: [1] })).toBeCloseTo(
+      1080 / 1920,
+    );
   });
 });
 
@@ -184,6 +195,43 @@ describe('getBoardRenderData', () => {
 
     expect(result).toBeNull();
     expect(mockedGetMoonBoardDetails).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [9101, 9201, 1964, 1984, 657, 2105, 43.078, 284.95],
+    [9101, 9202, 1964, 1692, 549, 2110, 43.035, 494.859],
+    [9101, 9203, 1548, 1692, 432, 2020, 101.856, 1142.935],
+    [9104, 9204, 1176, 1892, 252, 1090, 89.077, 1140.219],
+  ])(
+    'keeps Quantum %i/%i hold identities and projects them into cropped artwork pixels',
+    (layoutId, sizeId, boardWidth, boardHeight, count, anchorId, observedX, observedY) => {
+      const config = { boardName: 'quantum' as const, layoutId, sizeId, setIds: [1] };
+      const geometry = getQuantumGeometry(layoutId, sizeId)!;
+      const render = getBoardRenderData(config);
+      const anchor = getQuantumSourceDiodeBindings(layoutId, sizeId)?.find(({ autocadId }) => autocadId === anchorId);
+      const hold = render?.holdsData.find(({ id }) => id === anchor?.placementId);
+      if (!render || !hold) throw new Error('Expected a known artwork anchor');
+
+      expect(render.holdsData).toHaveLength(count);
+      expect(render.holdsData.map(({ id }) => id)).toEqual(geometry.placements.map(({ placementId }) => placementId));
+      const model = sizeId === 9204 ? 's-fitness' : sizeId === 9203 ? 'm' : sizeId === 9202 ? 'l' : 'xl';
+      const canvasScale = Math.min(1, 1536 / boardWidth, 2304 / boardHeight);
+      expect(render.backgroundImageKeys).toEqual([`quantum/quantum-${model}.webp`]);
+      expect(getBoardRenderDimensions(config)).toEqual({
+        boardWidth: Math.round(boardWidth * canvasScale),
+        boardHeight: Math.round(boardHeight * canvasScale),
+      });
+      expect(getBoardAspectRatio(config)).toBe(
+        Math.round(boardWidth * canvasScale) / Math.round(boardHeight * canvasScale),
+      );
+      expect(Math.hypot(hold.cx - observedX * canvasScale, hold.cy - observedY * canvasScale)).toBeLessThan(2.3);
+    },
+  );
+
+  it('rejects an unrelated Quantum set or layout', () => {
+    expect(getBoardRenderData({ boardName: 'quantum', layoutId: 9105, sizeId: 9205, setIds: [1] })).toBeNull();
+    expect(getBoardRenderData({ boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: [2] })).toBeNull();
+    expect(getBoardRenderData({ boardName: 'quantum', layoutId: 9104, sizeId: 9201, setIds: [1] })).toBeNull();
   });
 
   it('warns and returns null when MoonBoard details cannot be resolved', () => {

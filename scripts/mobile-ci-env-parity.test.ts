@@ -10,6 +10,7 @@ import buildExpoConfig, {
   ANDROID_BOARD_LINK_PREFIXES,
   ANDROID_LINK_LOCALE_SEGMENTS,
   ANDROID_LOCALISED_BOARD_LINK_PREFIXES,
+  ANDROID_PLAYLIST_LINK_PREFIXES,
 } from '../packages/mobile/app.config';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../packages/shared/i18n/src/config';
 import { SUPPORTED_BOARDS } from '../packages/shared-schema/src/types/board-config';
@@ -162,7 +163,7 @@ describe('Expo web export telemetry (app.boardsesh.com)', () => {
 
   it('pins the browser app auth origin to www, not app.boardsesh.com', () => {
     // The SPA does credentialed cross-origin auth against www.boardsesh.com
-    // (see docs/expo-web-deployment.md, "Browser authentication"). Pointing
+    // (see docs/operations/expo-web-deployment.md, "Browser authentication"). Pointing
     // this at app.boardsesh.com is a plausible-looking "fix" — the bundle IS
     // the app subdomain — that would break sign-in for every browser-app user.
     // The in-workflow post-export grep (checks the emitted JS for the
@@ -307,18 +308,19 @@ describe('mobile CI env parity (OTA fingerprint invariant)', () => {
 
   it('resolves every explicit workflow fingerprint through expo-updates from packages/mobile', () => {
     const expectedWorkflowResolvers = [
-      { name: NATIVE_IOS, platform: 'ios' },
-      { name: NATIVE_ANDROID, platform: 'android' },
-      { name: OTA_BACKPORT, platform: '"$PLATFORM"' },
+      { name: NATIVE_IOS, platform: 'ios', count: 1 },
+      { name: NATIVE_ANDROID, platform: 'android', count: 1 },
+      // Verify the deployed baseline and the patched tree independently.
+      { name: OTA_BACKPORT, platform: '"$PLATFORM"', count: 2 },
       // The republish guard: a native build asks the OTA workflow to publish under
       // the fingerprint it just shipped, and the workflow re-resolves to confirm
       // main hasn't moved to a new native change in the meantime.
-      { name: OTA, platform: '"$PLATFORM"' },
+      { name: OTA, platform: '"$PLATFORM"', count: 7 },
     ];
-    for (const { name, platform } of expectedWorkflowResolvers) {
+    for (const { name, platform, count } of expectedWorkflowResolvers) {
       const source = readWorkflow(name);
       const resolverCalls = source.match(/vp exec expo-updates runtimeversion:resolve/g) ?? [];
-      expect(resolverCalls, `${name} must resolve each explicit fingerprint`).toHaveLength(name === OTA ? 7 : 1);
+      expect(resolverCalls, `${name} must resolve each explicit fingerprint`).toHaveLength(count);
       expect(source).toContain(
         `cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform ${platform}`,
       );
@@ -636,7 +638,10 @@ describe('mobile OTA preview branch isolation + S3 lifecycle coupling', () => {
     ]) {
       expect(preview).toContain(nativePath);
     }
-    expect(preview).toContain('needsReset = files.some((file) => affectsNativeFingerprint(file.filename));');
+    expect(preview).toContain(
+      'const paths = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));',
+    );
+    expect(preview).toContain('needsReset = paths.some(affectsNativeFingerprint);');
     expect(preview).toMatch(
       /^  reset:\n\s+needs: gate\n\s+if: needs\.gate\.outputs\.action == 'publish' && needs\.gate\.outputs\.needs_reset == 'true'$/m,
     );
@@ -817,7 +822,7 @@ describe('mobile OTA preview branch isolation + S3 lifecycle coupling', () => {
     const s3Prefix = `${appId}/${branchConst}`;
     expect(s3Prefix.endsWith(branchPrefix), 'the composed S3 prefix must end with the branch-name prefix').toBe(true);
 
-    const docs = readFileSync(resolve(REPO_ROOT, 'docs/mobile-ota-updates.md'), 'utf8');
+    const docs = readFileSync(resolve(REPO_ROOT, 'docs/operations/mobile-ota-updates.md'), 'utf8');
     expect(docs.toLowerCase(), 'docs must describe the S3 lifecycle rule').toContain('lifecycle');
     expect(docs, `docs must document the appId-scoped lifecycle prefix \`${s3Prefix}\``).toContain(s3Prefix);
   });
@@ -889,6 +894,9 @@ describe('mobile OTA preview branch isolation + S3 lifecycle coupling', () => {
 });
 
 describe('Android App Links (verified intent filters)', () => {
+  // Quantum's runtime geometry has no static www climb view or sharing route.
+  const STATIC_CLIMB_LINK_BOARDS = SUPPORTED_BOARDS.filter((board) => board !== 'quantum');
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -908,14 +916,16 @@ describe('Android App Links (verified intent filters)', () => {
       .flatMap((filter) => (Array.isArray(filter.data) ? filter.data : filter.data ? [filter.data] : []));
   }
 
-  it('claims one prefix per supported board, and nothing else from that list', () => {
+  it('claims one prefix per board with static climb links, and nothing else', () => {
     // A shared climb is https://www.boardsesh.com/{board}/.../view/{climb}. A board
     // missing here means its share links open Chrome instead of the app, with no
     // failing build to say so.
-    expect([...ANDROID_BOARD_LINK_PREFIXES].sort()).toEqual(SUPPORTED_BOARDS.map((board) => `/${board}/`).sort());
+    expect([...ANDROID_BOARD_LINK_PREFIXES].sort()).toEqual(
+      STATIC_CLIMB_LINK_BOARDS.map((board) => `/${board}/`).sort(),
+    );
   });
 
-  it.each([...SUPPORTED_BOARDS])('opens www %s climb and list links in the app', (board) => {
+  it.each(STATIC_CLIMB_LINK_BOARDS)('opens www %s climb and list links in the app', (board) => {
     expect(verifiedLinkData()).toContainEqual({
       scheme: 'https',
       host: 'www.boardsesh.com',
@@ -929,13 +939,15 @@ describe('Android App Links (verified intent filters)', () => {
     // Chrome on Android while the same link opens the app on iOS.
     const prefixedLocales = SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
     expect([...ANDROID_LINK_LOCALE_SEGMENTS].sort()).toEqual([...prefixedLocales].sort());
-    expect(ANDROID_LOCALISED_BOARD_LINK_PREFIXES).toHaveLength(prefixedLocales.length * SUPPORTED_BOARDS.length);
+    expect(ANDROID_LOCALISED_BOARD_LINK_PREFIXES).toHaveLength(
+      prefixedLocales.length * STATIC_CLIMB_LINK_BOARDS.length,
+    );
   });
 
   it('opens a locale-prefixed climb link for every board and locale', () => {
     const linkData = verifiedLinkData();
     for (const locale of SUPPORTED_LOCALES.filter((candidate) => candidate !== DEFAULT_LOCALE)) {
-      for (const board of SUPPORTED_BOARDS) {
+      for (const board of STATIC_CLIMB_LINK_BOARDS) {
         expect(linkData).toContainEqual({
           scheme: 'https',
           host: 'www.boardsesh.com',
@@ -945,16 +957,39 @@ describe('Android App Links (verified intent filters)', () => {
     }
   });
 
-  it('claims nothing under a locale except board links', () => {
+  it('leaves Quantum paths unclaimed while static climb sharing is disabled', () => {
+    const prefixes = verifiedLinkData().map((entry) => entry.pathPrefix);
+    expect(prefixes).not.toContain('/quantum/');
+    for (const locale of SUPPORTED_LOCALES.filter((candidate) => candidate !== DEFAULT_LOCALE)) {
+      expect(prefixes).not.toContain(`/${locale}/quantum/`);
+    }
+  });
+
+  it('opens shared playlist links, plain and locale-prefixed, but not the directory', () => {
+    const prefixes = verifiedLinkData().map((entry) => entry.pathPrefix);
+    expect(ANDROID_PLAYLIST_LINK_PREFIXES).toHaveLength(SUPPORTED_LOCALES.length);
+    for (const prefix of ANDROID_PLAYLIST_LINK_PREFIXES) {
+      expect(prefixes).toContain(prefix);
+      expect(prefix.endsWith('/playlists/')).toBe(true);
+    }
+    for (const localeRoot of ['', ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}`)]) {
+      expect(prefixes).not.toContain(`${localeRoot}/playlists`);
+    }
+  });
+
+  it('claims nothing under a locale except board and playlist links', () => {
     // /es/auth/..., /es/b/... and the bare /es/ landing stay in the browser: the
     // app's locale retry drops the query string an unlisted wall link needs, and
     // a locale-wide prefix would be a catch-all for a quarter of the site.
-    const boardSegments = new Set<string>(SUPPORTED_BOARDS);
+    const boardSegments = new Set<string>(STATIC_CLIMB_LINK_BOARDS);
     const localeSegments = new Set<string>(SUPPORTED_LOCALES);
     for (const { pathPrefix } of verifiedLinkData()) {
       const [, firstSegment, secondSegment] = (pathPrefix ?? '').split('/');
       if (!localeSegments.has(firstSegment ?? '')) continue;
-      expect(boardSegments.has(secondSegment ?? ''), `${pathPrefix} is not a board link`).toBe(true);
+      expect(
+        boardSegments.has(secondSegment ?? '') || secondSegment === 'playlists',
+        `${pathPrefix} is not a board or playlist link`,
+      ).toBe(true);
       expect(pathPrefix?.endsWith('/')).toBe(true);
     }
   });

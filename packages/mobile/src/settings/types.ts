@@ -1,3 +1,4 @@
+import type { DownloadRequestLedger } from '@boardsesh/offline-sync';
 import type { StoredClimbRowDisplay } from '../lib/climb-row-display';
 import type { RestTimerMode } from '../lib/rest-timer';
 import type { SectionLayoutRecord } from '../lib/section-layout';
@@ -19,11 +20,41 @@ export type OwnedSprayWallPinLedger = {
   wallUuids: string[];
 };
 
+/**
+ * One entry of Discover's recent playlist searches (#8387): a query searched
+ * again on tap, or a playlist or climber opened again on tap. Only what the
+ * row draws is kept, so a tap never needs a request to show the row.
+ */
+export type StoredPlaylistSearchRecent =
+  | { kind: 'query'; query: string }
+  | { kind: 'playlist'; uuid: string; name: string; creatorName: string; color?: string | null; icon?: string | null }
+  | { kind: 'climber'; userId: string; displayName: string; avatarUrl?: string | null };
+
+/** One board's widened Discover scope in `discoverScopesV1`. Values are validated on read. */
+export type StoredDiscoverScope = {
+  /** `boardType:layoutId`. */
+  boardKey: string;
+  /** 'brand' or 'all'; the layout default is never stored. */
+  width: string;
+};
+
 /** One remembered list sort in `playlistSortsV1`. Values are validated on read. */
 export type StoredListSort = {
   listKey: string;
   sortBy: string;
   sortOrder: string;
+};
+
+/**
+ * One account's answers to the "Share it?" card on its own private playlists
+ * (`playlistPublishNudgeV1`). Values are validated on read.
+ */
+export type PlaylistPublishNudgeAccount = {
+  userId: string;
+  /** Playlists the card has shown on, newest last and capped. */
+  shownPlaylistUuids: string[];
+  /** "Not now" taps, across every playlist. Two and the card stops. */
+  notNowCount: number;
 };
 
 /** The tab an ordinary launch opens on (Settings › Home, #6289). */
@@ -49,6 +80,8 @@ export type AppSettings = {
    * short-lived entries.
    */
   offlineDownloadTriggers: Record<string, string>;
+  /** Durable request attribution; no account IDs or mutation payloads (#7989). */
+  offlineDownloadRequestsV1: DownloadRequestLedger;
   /**
    * A "download all my boards" tap waiting for My Boards to resolve (issue
    * #4316). Same reason as the map above: the enable it causes runs from a mount
@@ -109,6 +142,8 @@ export type AppSettings = {
    * `@boardsesh/ble-protocol/moonboard`. No-op on Aurora boards.
    */
   moonboardLightAdjacentHolds: boolean;
+  /** Add the assigned upper LED, dimmer, on Spraywalls with LEDs below or between holds. */
+  spraywallLightAdjacentHolds: boolean;
   /**
    * Draw the MoonBoard's A-K column letters and 1-18 row numbers (1-12 on the
    * Minis) on the large boards: play, create, search by holds, the wall kiosk,
@@ -116,6 +151,16 @@ export type AppSettings = {
    * (issue #6234). Display only; no effect on other boards or on the LEDs.
    */
   moonboardGridLabels: boolean;
+  /**
+   * Draw lit holds with the phone's graphics chip (the native Aura GPU overlay).
+   * On by default. Off sends every board surface to the PNG renderer, for a
+   * phone where the board flickers or stutters. It can only turn the GPU off:
+   * the remote `aura-gpu-enabled` switch and rollout still decide whether the
+   * GPU is used when this is on (`auraGpuRolloutEnabled`,
+   * docs/rendering/gpu-climb-overlay-experiment.md). Read synchronously, so a board
+   * never mounts on the GPU and then drops to PNG.
+   */
+  gpuAcceleration: boolean;
   /**
    * Always drive the wall: this phone drives the wall whenever it holds the board. While this phone's own
    * Bluetooth link holds the board (never a relay, never a wall with no
@@ -175,6 +220,14 @@ export type AppSettings = {
    */
   gradeRowShown: boolean;
   /**
+   * The Climbs tab is the iOS 26 search tab: it sits apart at the right of the
+   * bottom bar and carries a climb-name search field, like Apple Music's Search.
+   * Off, Climbs is an ordinary tab and the name search lives in Filters. Only
+   * the iPhone's Liquid Glass bar reads it (`useClimbsTabBarSearch`), once per
+   * launch: a flip applies from the next start. On by default.
+   */
+  climbsTabBarSearch: boolean;
+  /**
    * Rest timer (#5378) — the shape of the timer, not whether it is armed.
    * Arming is deliberately in-memory (see `rest-timer-store.ts`): a flag set
    * three weeks ago must never silently start moving someone's wall on app open.
@@ -223,6 +276,13 @@ export type AppSettings = {
    * it is — an in-memory claim would re-explain it on every cold start.
    */
   browseNoticeSeen: boolean;
+  /**
+   * The climber said Not now to the board picker's Bluetooth card. From then on
+   * the In range slot asks in one line with Allow Bluetooth instead of the card,
+   * and never stops asking: a board can't be lit without Bluetooth. Per device;
+   * survives sign-out.
+   */
+  pickerBluetoothNotNow: boolean;
   /** Show the live bottom-chrome geometry overlay (dev / preview / pr-channel only). */
   bottomChromeDiagnostics: boolean;
   /**
@@ -341,6 +401,29 @@ export type AppSettings = {
    */
   homeSectionsV1: SectionLayoutRecord | null;
   /**
+   * Which Discover shelves show, and in what order (#6726). `null` means the
+   * defaults. In this store for the same reason as Home's: a hidden shelf never
+   * mounts, so its queries never start. Read and written ONLY by
+   * `discoverSectionsStore` (`lib/discover/discover-sections.ts`).
+   */
+  discoverSectionsV1: SectionLayoutRecord | null;
+  /**
+   * How wide Discover looks on each board (#8387): an entry per board the
+   * climber widened, newest first, capped. A board on its own layout (the
+   * default) has no entry. Read and written ONLY by
+   * `lib/discover/discover-scope.ts`.
+   */
+  discoverScopesV1: { entries: StoredDiscoverScope[] } | null;
+  /**
+   * What the climber last searched for or opened from Discover's playlist
+   * search (#8387): queries, playlists and climbers, newest first, capped at a
+   * handful. Per device and never synced or logged. A search can be someone's
+   * name, so sign-out clears it (`auth-provider`). Values are validated on read
+   * (a bare string from the first preview builds reads as a query). Read and
+   * written ONLY by `lib/discover/playlist-search.ts`.
+   */
+  playlistSearchRecentsV1: StoredPlaylistSearchRecent[] | null;
+  /**
    * The sort a climber last picked inside each playlist (#6651), newest first
    * and capped at 100 lists. A playlist on its own order has no entry, and
    * Random is kept without its seed so every visit is a new shuffle. Filters
@@ -363,6 +446,44 @@ export type AppSettings = {
    * `useSupportCard` (`lib/support-asks.ts`); never `useSetting` this key.
    */
   supportCardV1: SupportCardRecord | null;
+  /**
+   * When the "See gyms near you" card may ask for location again (epoch ms).
+   * "Not now" on any surface sets it 14 days out, so a no in the picker also
+   * quiets the gym map. `null` until the first "Not now". Read and written
+   * only through `lib/location-ask.ts`. Per device; survives sign-out.
+   */
+  locationAskSnoozedUntil: number | null;
+  /**
+   * The accounts already shown the MoonBoard logbook import invite on
+   * this install, newest last and capped (`lib/moonboard-import/moonboard-import-invite.ts`).
+   * Written before the invite opens, so a dismissal, a link or a force-quit all
+   * count as seen. Kept through sign-out, so signing back in does not ask again.
+   */
+  moonboardImportInviteSeenBy: string[];
+  /**
+   * The MoonBoard logbook import requests whose finished copy this install has
+   * already refreshed the logbook, playlists and favorites for, newest last and
+   * capped (`lib/moonboard-import/moonboard-import-completion.ts`). A request id
+   * is random per request and belongs to one account, so the record needs no
+   * account id and is kept through sign-out.
+   */
+  moonboardImportRefreshedRequestIds: string[];
+  /**
+   * The accounts whose MoonBoard logbook import was last seen under way on this
+   * install, newest last and capped (`lib/moonboard-import/moonboard-import-under-way.ts`).
+   * At launch or sign-in, only an account listed here reads the import status,
+   * so a copy still running after a relaunch is followed to the end. Account ids
+   * only; kept through sign-out.
+   */
+  moonboardImportUnderWayFor: string[];
+  /**
+   * The "Share it?" card on an owner's private playlist (#8387): which
+   * playlists it has shown on and how many times the climber said Not now, per
+   * account, newest last and capped. Written when the card shows, so a
+   * force-quit still counts it as asked. Read and written only through
+   * `lib/playlists/playlist-publish-nudge.ts`. Kept through sign-out.
+   */
+  playlistPublishNudgeV1: { accounts: PlaylistPublishNudgeAccount[] } | null;
 };
 
 export type SettingsKey = keyof AppSettings;

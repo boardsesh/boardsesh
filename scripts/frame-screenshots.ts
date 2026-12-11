@@ -1,3 +1,4 @@
+import { assertCppStoryCapture, cppStorySourceSha256, type CppStoryCapture } from './lib/cpp-story-provenance';
 /// <reference types="node" />
 
 import {
@@ -196,10 +197,10 @@ export async function frameComposition(
     const panelWidth = Math.floor(width * scale);
     panels.push({ raw: sources[0], left: Math.floor((width - panelWidth) / 2), top: screenshotTop, width: panelWidth });
   } else if (layout === 'wall-status') {
-    // The actual Android rail occupies y270–418 in the 1080×1920 capture.
+    // The current-climb row occupies y390–620 in the 1080×1920 capture.
     // Enlarge those pixels separately; retain the complete native screen below
     // so the different locally selected climb remains visible in its context.
-    const crop = { top: 270 / 1920, height: 148 / 1920 };
+    const crop = { top: 390 / 1920, height: 230 / 1920 };
     const railHeight = Math.round((textWidth * height * crop.height) / width);
     const screenTop = screenshotTop + railHeight + Math.round(height * 0.028);
     const scale = Math.min(textWidth / width, (height * 0.96 - screenTop) / height);
@@ -518,8 +519,9 @@ export async function frameShowcaseComposition(
     }
   } else if (!wide && (layout === 'store-queue' || layout === 'store-wall')) {
     // These details are lifted from the same full native capture shown below.
-    // Queue: first two rows and their contributor avatars. Wall: native status chip.
-    const crop = layout === 'store-queue' ? { top: 0.195, height: 0.34 } : { top: 0.075, height: 0.06 };
+    // Queue: first two rows and their contributor avatars. Wall: the current-climb
+    // card in the expanded wall sheet (the presenting header is empty in this story).
+    const crop = layout === 'store-queue' ? { top: 0.195, height: 0.34 } : { top: 0.26, height: 0.125 };
     const detailWidth = region.width;
     const detailHeight = detailWidth * aspect * crop.height;
     const screenTop = region.top + detailHeight + height * 0.025;
@@ -839,6 +841,7 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
   const catalog = readCaptionCatalog(options.locale);
   const cppCapture = options.cpp
     ? (JSON.parse(readFileSync(join(input, 'cpp-capture.json'), 'utf8')) as {
+        kind?: string;
         target?: string;
         fixtureSha256?: string;
         verified?: boolean;
@@ -846,6 +849,13 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
     : undefined;
   if (options.cpp && cppCapture?.target !== options.cpp)
     throw new Error('CPP raw captures lack target and fixture provenance');
+  if (options.cpp && cppCapture?.kind === 'view-stories') {
+    assertCppStoryCapture(
+      cppCapture,
+      { target: options.cpp, locale: options.locale, device: options.device, sourceSha256: cppStorySourceSha256() },
+      input,
+    );
+  }
   const capturesByName = new Map(captures.map((capture) => [capture.name, capture.buffer]));
   mkdirSync(dirname(output), { recursive: true });
   const staging = mkdtempSync(join(dirname(output), '.framing-'));
@@ -858,7 +868,9 @@ export async function frameDirectory(options: FrameDirectoryOptions): Promise<st
           cpp: {
             target: options.cpp,
             manifestSha256: sha256Screenshot(readFileSync(CPP_MANIFEST_PATH)),
-            fixtureSha256: cppCapture?.fixtureSha256,
+            ...(cppCapture?.kind === 'view-stories'
+              ? { storyCapture: cppCapture as CppStoryCapture }
+              : { fixtureSha256: cppCapture?.fixtureSha256 }),
           },
         }
       : {}),
@@ -985,7 +997,7 @@ export function parseFrameArguments(argv: readonly string[]): {
   const output = flags.get('--output');
   if ((platform !== 'ios' && platform !== 'android') || !input || !output) {
     throw new Error(
-      'Usage: screenshot:frame --platform ios|android --input <raw tree> --output <store tree> [--device <slug> --locale en-US|es|fr|de|it]',
+      'Usage: screenshot:frame --platform ios|android --input <raw tree> --output <store tree> [--device <slug> --locale en-US|es|fr|de|it|zh-CN]',
     );
   }
   const cpp = flags.get('--cpp');

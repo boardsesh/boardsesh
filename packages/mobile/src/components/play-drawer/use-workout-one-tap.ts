@@ -40,6 +40,7 @@ import { announceQueued } from '../../lib/announce-queued';
 import { hapticSuccess } from '../../lib/haptics';
 import { getWorkoutRunLog } from '../../lib/workout-run-store';
 import { nowDate } from '../../lib/clock';
+import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
 import { isFirstAscentTick, useHasPriorTickHistory, useTickSaver } from './use-tick-saver';
 import { WALL_MOVED_GRACE_MS, type WorkoutOutcomeTarget } from './workout-outcome';
 import {
@@ -128,8 +129,6 @@ export function useWorkoutOneTap(
 
   /** The logger this tap goes to, or null when the tap guard or a spent hold drops it. */
   const claimTap = useCallback((): OneTapLogger | null => {
-    // Wall-clock, not `nowMs()`: screenshot mode freezes that, and a frozen
-    // clock would drop every tap after the first.
     const tappedAtMs = Date.now();
     // Held for the climb the wall left, and the swap is late: the climber is on
     // the next climb by now, and it has no Fell / Sent.
@@ -232,6 +231,7 @@ function useOneTapLogger(
 ): OneTapLogger {
   const { t } = useTranslation('session');
   const { climb, queueItemUuid, sessionId, boardName, layoutId, sizeId, setIds, angle, isMirror } = target;
+  const runClimbAction = useRunAvailableClimbAction(climb, target);
   // No `active`: the tap is the commit, so each save takes the wall as it is.
   const { save, tickBoardName } = useTickSaver({
     climb,
@@ -246,7 +246,7 @@ function useOneTapLogger(
   const hasPriorHistory = useHasPriorTickHistory(climb.uuid, tickBoardName, angle);
   const boardLogbook = useOptionalBoardLogbook();
 
-  const logGo = useCallback(
+  const saveGo = useCallback(
     (status: TickStatus) => {
       // A save for this queue item from another surface hasn't settled yet.
       if (isOneTapSavePending(queueItemUuid)) return;
@@ -262,9 +262,8 @@ function useOneTapLogger(
           quality: null,
           difficulty: null,
           comment: '',
-          // The app clock, so a screenshot capture dates the go at its frozen now,
-          // the same instant the rest timer reads it against.
           climbedAtIso: nowDate().toISOString(),
+          reportingTime: { precision: 'instant' },
           baseAscensionistCount,
           gradeName: null,
           // The climb this row was showing, even when the wall has since moved on.
@@ -296,6 +295,9 @@ function useOneTapLogger(
     [save, climb, angle, isMirror, queueItemUuid, report, t],
   );
 
+  // The tap may have selected the previous climb's logger during the wall
+  // grace period. Check that logger's route just before dispatching its save.
+  const logGo = useCallback((status: TickStatus) => runClimbAction(() => saveGo(status)), [runClimbAction, saveGo]);
   const logFell = useCallback(() => logGo('attempt'), [logGo]);
 
   const logSent = useCallback(() => {

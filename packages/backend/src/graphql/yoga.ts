@@ -1,7 +1,7 @@
 import { createYoga } from 'graphql-yoga';
 import { v4 as uuidv4 } from 'uuid';
 import { GraphQLError } from 'graphql';
-import { isAuthAdmissionUnavailable } from '../auth/human-admission';
+import { AuthCredentialRefusedError, isAuthAdmissionUnavailable } from '../auth/human-admission';
 import * as Sentry from '@sentry/node';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { schema } from './index';
@@ -11,8 +11,7 @@ import type { AuthResult } from '../middleware/auth';
 import { resolveWebSocketClientIp, resolveWebSocketSocketPeerIp } from '../websocket/client-ip';
 import { CLIENT_PLATFORM_HEADER, type ConnectionContext } from '@boardsesh/shared-schema';
 import { CLIENT_IDENTITY_HEADER } from '@boardsesh/shared-schema/client-identity';
-import { maxDepthPlugin } from '@escape.tech/graphql-armor-max-depth';
-import { costLimitPlugin } from '@escape.tech/graphql-armor-cost-limit';
+import { operationLimitsPlugin } from './query-validation';
 import { isLocalDevelopment, isTestEnvironment } from '@boardsesh/db/client/config';
 import { logger } from '../utils/logger';
 import { wasErrorReported } from '../utils/sentry-dedupe';
@@ -22,10 +21,14 @@ import { recordUserActivity, resolveActivityPlatform } from '../services/user-ac
 import { clientUsagePlugin, resolveClientIdentity } from '../services/client-usage';
 import { appleAdsTokenPrivacyPlugin, sanitizeAppleAdsLogArgument } from './apple-ads-token-privacy';
 import { resolveEdgeRegionCode, resolveFlagCountry } from '../utils/flag-country';
+import { getTrustedClientIp } from '../utils/client-ip';
 import { boardShareTokenPrivacyPlugin, sanitizeBoardShareLogArgument } from './board-share-token-privacy';
+import { addressLookupPrivacyPlugin, sanitizeAddressLookupLogArgument } from './address-lookup-privacy';
+import { OFFLINE_WRITE_DELIVERY_HEADER, OFFLINE_WRITE_RELEASE_HEADER } from '@boardsesh/shared-schema';
+import { parseOfflineWriteDeliveryId, parseOfflineWriteRelease } from './offline-write-delivery';
 
 function sanitizeTokenLogArgument(argument: unknown): unknown {
-  return sanitizeBoardShareLogArgument(sanitizeAppleAdsLogArgument(argument));
+  return sanitizeAddressLookupLogArgument(sanitizeBoardShareLogArgument(sanitizeAppleAdsLogArgument(argument)));
 }
 
 async function authenticateHttpBearer(authHeader: string | null): Promise<AuthResult | null> {
@@ -37,9 +40,17 @@ async function authenticateHttpBearer(authHeader: string | null): Promise<AuthRe
   const token = bearerMatch[1]?.trim() ?? '';
   // Preserve the deployed transport contract: an invalid or expired optional
   // credential degrades to anonymous so public operations remain available.
+  // A refused one does not. Anonymous would leave the app showing a signed-in
+  // climber whose every action fails; a 401 makes every shipped app refresh,
+  // and the refresh's own 401 signs it out.
   try {
-    return token ? await validateToken(token) : null;
+    return token ? await validateToken(token, { throwOnRefusal: true }) : null;
   } catch (error) {
+    if (error instanceof AuthCredentialRefusedError) {
+      throw new GraphQLError('Authentication is required', {
+        extensions: { code: 'UNAUTHENTICATED', http: { status: 401 } },
+      });
+    }
     if (!isAuthAdmissionUnavailable(error)) throw error;
     throw new GraphQLError('Authentication is temporarily unavailable', {
       extensions: { code: 'SERVICE_UNAVAILABLE', http: { status: 503 } },
@@ -103,14 +114,19 @@ export async function buildHttpConnectionContext({
   return {
     connectionId: `http-${uuidv4()}`,
     transport: 'http' as const,
+    offlineWriteDeliveryId: parseOfflineWriteDeliveryId(request.headers.get(OFFLINE_WRITE_DELIVERY_HEADER)),
+    offlineWriteRelease: parseOfflineWriteRelease(request.headers.get(OFFLINE_WRITE_RELEASE_HEADER)),
     sessionId: undefined,
     userId: authResult?.userId,
     credentialExpiresAt: authResult?.credentialExpiresAt,
+    webSignIn: authResult?.webSignIn,
     isAuthenticated: authResult !== null,
     authCredentialProvided: authHeader !== null,
     isCronAuthenticated,
     clientIp,
     socketPeerIp: resolveWebSocketSocketPeerIp(req),
+    // Unlike clientIp, believes cf-connecting-ip only from a verified edge.
+    trustedClientIp: req ? getTrustedClientIp(req) : undefined,
     // The trusted-edge country decides whether the analytics prompt is shown
     // (consentRegion). Without the Node request there is no peer to trust.
     edgeCountry: req ? resolveFlagCountry(req) : undefined,
@@ -133,19 +149,18 @@ export function createYogaInstance() {
   const yoga = createYoga<NodeServerContext>({
     schema,
     graphqlEndpoint: '/graphql',
-    // Depth/cost limiting for HTTP GraphQL requests.
-    // WebSocket subscriptions are protected separately via onSubscribe in websocket/setup.ts
+    // HTTP and WebSocket requests share the same depth and cost validation rules.
     // Response compression: Railway bills uncompressed egress even though
     // Cloudflare compresses to the client. See ./response-compression.ts.
     // clientUsagePlugin counts operations per client identity for the
     // once-a-minute usage summary (services/client-usage.ts); it gates nothing.
     plugins: [
-      maxDepthPlugin({ n: 10 }),
-      costLimitPlugin({ maxCost: 5000 }),
+      operationLimitsPlugin(),
       responseCompressionPlugin(),
       clientUsagePlugin(),
       appleAdsTokenPrivacyPlugin(),
       boardShareTokenPrivacyPlugin(),
+      addressLookupPrivacyPlugin(),
     ],
     // Context function - extract auth and the trusted client IP from HTTP requests.
     // `req` is the Node request `server.ts` hands to `yoga.handle`; it carries the

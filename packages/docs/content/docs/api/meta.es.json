@@ -1,0 +1,6 @@
+{
+  "title": "Referencia de la API pública de bloques",
+  "description": "Lee datos públicos de bloques sin cuenta",
+  "root": true,
+  "pages": ["index", "rest", "partner", "graphql"]
+}

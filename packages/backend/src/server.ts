@@ -1,3 +1,11 @@
+import { assertNativeRevocationActivationConfiguration } from './auth/authority/native-revocation-configuration';
+import { assertWebSessionWriterActivationConfiguration } from './auth/current-store/web-session-configuration';
+import { assertBrowserSessionModeConfiguration } from './auth/authority/browser-session-mode';
+import { assertAccountGuessLimitConfiguration } from './auth/password-guess-limit';
+import { handleCurrentStoreWebSignOut } from './handlers/current-store-web-signout';
+import { handleCurrentStoreWebSession } from './handlers/current-store-web-session';
+import { handleProviderSecurity } from './handlers/provider-security';
+import { handleFirstPassword } from './handlers/first-password';
 import { handleControllerPreview } from './handlers/controller-preview';
 import { createServer, type IncomingMessage, type ServerResponse } from 'http';
 import { createServer as createHttpsServer } from 'https';
@@ -16,6 +24,9 @@ import {
   parseRequestUrl,
   refuseMalformedRequest,
 } from './handlers/request-guard';
+import { createPartnerAuthHandler } from './handlers/partner-auth';
+import { createPublicApiHandler } from './handlers/public-api/router';
+import { createGymMcpHandler } from './mcp/gyms/transport';
 import { handleDatabaseHealthCheck, handleHealthCheck } from './handlers/health';
 import { recordDbConnectRetry } from './services/db-health';
 import { handleSessionJoin } from './handlers/join';
@@ -23,6 +34,7 @@ import { handleAvatarUpload } from './handlers/avatars';
 import { handleGymLogoUpload } from './handlers/gym-logos';
 import { handleGymPhotoDelete, handleGymPhotoUpload } from './handlers/gym-photos';
 import { handleSprayWallPhotoUpload } from './handlers/spray-wall-photos';
+import { handleGithubFeedbackWebhook } from './handlers/github-feedback-webhook';
 import { handleFeedbackScreenshotUpload } from './handlers/feedback-screenshots';
 import {
   handleStaticAvatar,
@@ -49,10 +61,15 @@ import { handleOcrTestDataUpload } from './handlers/ocr-test-data';
 import { handleSprayWallTestDataUpload } from './handlers/spray-wall-test-data';
 import { handlePosthogProxy } from './handlers/posthog';
 import { handleUserDataExport, handleUserDataExportDownload } from './handlers/user-data-export';
+import { handleCncArtUpload } from './handlers/cnc-art-upload';
+import { handleCncStripeWebhook } from './handlers/cnc-stripe-webhook';
+import { handleCncWorkerApi } from './handlers/cnc-worker';
+import { handleCncPackDownload, handleCncPackPreviewImage } from './handlers/cnc-download';
 import { pruneSyncDeletions } from './services/sync-deletions-prune';
 import { handleAuroraCredentials, handleAuroraCredentialsUnsynced } from './handlers/aurora-credentials';
 import { handleAuroraImport } from './handlers/aurora-import';
 import { handleMoonBoardImport } from './handlers/moonboard-import';
+import { handleGatedMoonBoardMigration } from './handlers/moonboard-migration-gate';
 import {
   handleKilterCredentialsCallback,
   handleKilterCredentialsFinalize,
@@ -82,9 +99,15 @@ import {
 } from './handlers/native-auth';
 import { handleApnsStats } from './handlers/apns-stats';
 import { handleCurrentStoreWebAuth } from './handlers/current-store-web-auth';
+import { handleCurrentStorePasswordLogin } from './handlers/current-store-password-login';
+import { handleCurrentStoreRegistration } from './handlers/current-store-registration';
+import { handleGuessLimitCommand } from './handlers/guess-limit-commands';
+import { GUESS_LIMIT_PREFIX } from '@boardsesh/auth-protocol';
 import { handleCurrentStoreWebOAuth } from './handlers/current-store-web-oauth';
 import { handleCurrentStoreBatchSystemUsers } from './handlers/current-store-batch-system-users';
+import { handleCurrentStoreLocationSync } from './handlers/current-store-location-sync';
 import { handleIntegrationOAuthStart, handleIntegrationOAuthCallback } from './handlers/integrations-oauth';
+import { handleStravaWebhook } from './handlers/strava-webhook';
 import { createYogaInstance } from './graphql/yoga';
 import { setupWebSocketServer } from './websocket/setup';
 import { warmRecentBetaLinksCache } from './graphql/resolvers/beta-videos/queries';
@@ -100,10 +123,13 @@ import { startApnsStaleTokenCleanup, stopApnsStaleTokenCleanup } from './service
 import { buildContentStateFromQueueState } from './services/apns/content-state';
 import { allocateBoardPresenceSeq, resolveBoardHolder } from './graphql/resolvers/board-presence/shared';
 import { kilterLiveSync } from './services/kilter-live-sync';
+import { auroraLiveSync } from './services/aurora-live-sync';
 import { registerBoardQueuePreviewHook } from './services/board-queue-preview';
 import { logger, setInstanceIdProvider } from './utils/logger';
 import { startBackendMemoryMonitoring } from './services/memory-monitor';
 import { startClientUsageReporter, stopClientUsageReporter } from './services/client-usage';
+import { startPublicApiUsageReporter, stopPublicApiUsageReporter } from './services/public-api-usage';
+import { readPartnerOAuthMode } from './auth/partner/mode';
 import { isClientAbortError } from './utils/http-errors';
 import { setDbConnectObserver } from '@boardsesh/db/client';
 import { captureFixedSystemOwnerOrderMode } from '@boardsesh/db/fixed-system-owner-order';
@@ -138,6 +164,10 @@ async function dispatchLiveActivityForSession(sessionId: string): Promise<void> 
 }
 
 export async function startServer(options: { host?: string } = {}): Promise<ServerResources> {
+  assertNativeRevocationActivationConfiguration();
+  assertWebSessionWriterActivationConfiguration();
+  assertBrowserSessionModeConfiguration();
+  assertAccountGuessLimitConfiguration();
   // A typo in this mode would otherwise turn every adopted writer (account
   // deletion, spray publish, gym merge, stray attach) into a quiet 503, one
   // request at a time. Refuse to serve instead, so the deploy fails visibly.
@@ -372,6 +402,11 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
   const malformedRequests = createMalformedRequestRecorder();
 
+  // Both read PARTNER_OAUTH_MODE once. A request can never change it.
+  const handlePartnerAuth = createPartnerAuthHandler();
+  const handlePublicApi = createPublicApiHandler();
+  const handleGymMcp = createGymMcpHandler();
+
   /**
    * Custom request handler that routes requests to appropriate handlers
    */
@@ -385,6 +420,13 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     const pathname = url.pathname;
 
     try {
+      // Partner OAuth's exact routes and the public /v1 API on
+      // api.boardsesh.com. With the mode off, the default, both answer false
+      // for everything.
+      if (await handlePartnerAuth(req, res)) return;
+      if (await handlePublicApi(req, res)) return;
+      if (await handleGymMcp(req, res)) return;
+
       // api.boardsesh.com answers only its own route list, so this stays ahead
       // of every route below.
       if (rejectApiHostRequest(req, res, pathname)) return;
@@ -546,6 +588,63 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
+      // Stripe webhook for CNC build packs. Deliberately no CORS and no bearer
+      // token: the only caller is Stripe, and the `stripe-signature` header
+      // over the raw body is the authentication. 404s when Stripe is not
+      // configured rather than accepting unverifiable bodies. The method check
+      // is the handler's — it answers 405, which is the honest code for a GET
+      // to a route that exists, and it is covered by a test.
+      if (pathname === '/api/github/feedback-webhook') {
+        await handleGithubFeedbackWebhook(req, res);
+        return;
+      }
+
+      if (pathname === '/api/cnc/stripe/webhook') {
+        await handleCncStripeWebhook(req, res);
+        return;
+      }
+
+      // Buyer artwork upload. CORS-enabled and Bearer-authenticated: the
+      // configurator posts a multipart body to it from the browser, the same
+      // shape the gym image uploads use. Registered BEFORE the worker prefix
+      // only for readability — the paths do not overlap.
+      if (pathname === '/api/cnc/art' && (req.method === 'POST' || req.method === 'OPTIONS')) {
+        await handleCncArtUpload(req, res);
+        return;
+      }
+
+      // The pack generator's job API: claim, heartbeat, complete, fail and the
+      // art-asset stream. One prefix rather than five exact matches because the
+      // paths are parameterised (`:orderId`, `:assetId`); `handleCncWorkerApi`
+      // owns the dispatch. Bearer CNC_WORKER_SECRET on every route, and 404s
+      // wholesale when that secret is unset. Deliberately no CORS: no browser
+      // calls any of it.
+      if (pathname.startsWith('/api/cnc/worker/')) {
+        await handleCncWorkerApi(req, res, url);
+        return;
+      }
+
+      // Authenticated build-pack download. CORS-enabled for the Bearer path —
+      // the app calls it cross-origin — and it also accepts a short-lived
+      // `?token=` grant for a plain browser navigation.
+      if (/^\/api\/cnc\/packs\/[^/]+\/download$/.test(pathname) && (req.method === 'GET' || req.method === 'OPTIONS')) {
+        await handleCncPackDownload(req, res, url);
+        return;
+      }
+
+      // One watermarked preview sheet. Its own route rather than a `kind` on
+      // the download above because it is the only thing here a browser fetches
+      // as an `<img src>`: it answers `image/png` with a private hour-long
+      // cache, where every other route in this family is a `no-store`
+      // attachment.
+      if (
+        /^\/api\/cnc\/packs\/[^/]+\/preview\/[^/]+$/.test(pathname) &&
+        (req.method === 'GET' || req.method === 'OPTIONS')
+      ) {
+        await handleCncPackPreviewImage(req, res, url);
+        return;
+      }
+
       if (
         pathname === '/api/aurora-credentials' &&
         (req.method === 'GET' || req.method === 'POST' || req.method === 'DELETE' || req.method === 'OPTIONS')
@@ -561,6 +660,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
       if (pathname === '/api/aurora-import' && (req.method === 'POST' || req.method === 'OPTIONS')) {
         await handleAuroraImport(req, res);
+        return;
+      }
+
+      if (
+        [
+          '/api/moonboard-migration/account',
+          '/api/moonboard-migration/request',
+          '/api/moonboard-migration/status',
+          '/api/moonboard-migration/cancel',
+        ].includes(pathname)
+      ) {
+        await handleGatedMoonBoardMigration(req, res);
         return;
       }
 
@@ -723,8 +834,40 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       }
 
       // Default-off service commands. Browser cookies do not authorize them.
+      if (pathname.startsWith('/api/internal/auth/current-store/location-sync/v1/')) {
+        await handleCurrentStoreLocationSync(req, res);
+        return;
+      }
+      if (pathname.startsWith('/api/internal/auth/current-store/provider-security/v1/')) {
+        await handleProviderSecurity(req, res);
+        return;
+      }
+      if (pathname.startsWith(GUESS_LIMIT_PREFIX + '/')) {
+        await handleGuessLimitCommand(req, res);
+        return;
+      }
+      if (pathname.startsWith('/api/internal/auth/current-store/first-password/v1/')) {
+        await handleFirstPassword(req, res);
+        return;
+      }
       if (pathname.startsWith('/api/internal/auth/current-store/batch-system-users/v1/')) {
         await handleCurrentStoreBatchSystemUsers(req, res);
+        return;
+      }
+      if (pathname.startsWith('/api/internal/auth/current-store/password/v1/')) {
+        await handleCurrentStorePasswordLogin(req, res);
+        return;
+      }
+      if (pathname.startsWith('/api/internal/auth/current-store/registration/v1/')) {
+        await handleCurrentStoreRegistration(req, res);
+        return;
+      }
+      if (pathname === '/api/internal/auth/current-store/signout') {
+        await handleCurrentStoreWebSignOut(req, res);
+        return;
+      }
+      if (pathname.startsWith('/api/internal/auth/current-store/web-session/v1/')) {
+        await handleCurrentStoreWebSession(req, res);
         return;
       }
       if (pathname.startsWith('/api/internal/auth/current-store/web-oauth/v1/')) {
@@ -737,7 +880,8 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         pathname === '/api/internal/auth/current-store/verify-email' ||
         pathname === '/api/internal/auth/current-store/resend-verification' ||
         pathname === '/api/internal/auth/current-store/forgot-password' ||
-        pathname === '/api/internal/auth/current-store/reset-password'
+        pathname === '/api/internal/auth/current-store/reset-password' ||
+        pathname === '/api/internal/auth/current-store/set-password'
       ) {
         await handleCurrentStoreWebAuth(req, res);
         return;
@@ -783,6 +927,11 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       }
       if (pathname === '/api/watch/pair' && (req.method === 'POST' || req.method === 'OPTIONS')) {
         await handleWatchPair(req, res);
+        return;
+      }
+
+      if (pathname === '/integrations/strava/webhook') {
+        await handleStravaWebhook(req, res, url);
         return;
       }
 
@@ -866,6 +1015,8 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   const intervals: NodeJS.Timeout[] = [pingInterval, malformedRequests.flushTimer];
 
   logger.info(`Boardsesh Backend starting on port ${PORT}...`);
+  // Dev-only Stripe bypass. Loud, once, at boot: a stack that hands out
+  // licensed packs without a payment must never be a surprise.
   // Whether this process reports to the production Sentry/PostHog projects is
   // inferred, not configured (see @boardsesh/db/client/config), so say the answer
   // out loud at boot: a developer chasing a missing event shouldn't have to guess
@@ -901,6 +1052,10 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     logger.info(`  Spray wall test data: ${httpScheme}://${urlHost}:${PORT}/api/spray-wall-test-data`);
     logger.info(`  PostHog proxy: ${httpScheme}://${urlHost}:${PORT}/api/posthog/*`);
     logger.info(`  User data export: ${httpScheme}://${urlHost}:${PORT}/api/user-data-export`);
+    logger.info(`  CNC worker API: ${httpScheme}://${urlHost}:${PORT}/api/cnc/worker/claim`);
+    logger.info(`  CNC pack download: ${httpScheme}://${urlHost}:${PORT}/api/cnc/packs/:licenceId/download`);
+    logger.info(`  CNC preview image: ${httpScheme}://${urlHost}:${PORT}/api/cnc/packs/:licenceId/preview/:name`);
+    logger.info(`  CNC artwork upload: ${httpScheme}://${urlHost}:${PORT}/api/cnc/art`);
     logger.info(`  Aurora credentials: ${httpScheme}://${urlHost}:${PORT}/api/aurora-credentials`);
     logger.info(`  Aurora import: ${httpScheme}://${urlHost}:${PORT}/api/aurora-import`);
     logger.info(`  MoonBoard import: ${httpScheme}://${urlHost}:${PORT}/api/moonboard-import`);
@@ -921,6 +1076,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
     // Once-a-minute per-client operation summary (services/client-usage.ts).
     startClientUsageReporter();
+    if (readPartnerOAuthMode() !== 'off') startPublicApiUsageReporter();
 
     // Popular board configs have no boot step: a pg-boss job refreshes them
     // (services/popular-board-configs.ts), so a deploy costs the database
@@ -954,6 +1110,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   async function shutdownServices(): Promise<void> {
     eventBroker.shutdown();
     await kilterLiveSync.shutdown().catch((error: unknown) => logger.warn('[KilterLive] Shutdown failed', { error }));
+    await auroraLiveSync.shutdown().catch((error: unknown) => logger.warn('[AuroraLive] Shutdown failed', { error }));
 
     // Detach the board-queue-preview producer first: it clears any pending
     // debounce timers, so no preview publish can race the Redis/DB teardown
@@ -972,6 +1129,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
     try {
       stopClientUsageReporter();
+      stopPublicApiUsageReporter();
     } catch (error) {
       logger.error('[Server] Error stopping client usage reporter:', error);
     }

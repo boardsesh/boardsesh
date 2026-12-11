@@ -426,13 +426,6 @@ function generateProductDataFile(boardData: Record<GeneratedBoardName, Generated
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { LayoutData, ProductSizeData, SetData } from '../types';
 
-// Hole placements are sharded per board and loaded lazily so Hermes only ever
-// evaluates the active board's holds. The all-boards \`HOLE_PLACEMENTS\` record is
-// re-exported here for backwards compatibility (Node-side consumers that iterate
-// every board), but it is a lazy proxy — touching a board key requires only that
-// board's shard.
-export { HOLE_PLACEMENTS } from '../hole-placements';
-
 export const AURORA_PRODUCT_SIZES: Record<BoardName, Record<number, ProductSizeData>> = {
 ${generateSizesTypeScript('kilter', boardData.kilter.sizes)},
 ${generateSizesTypeScript('tension', boardData.tension.sizes)},
@@ -443,6 +436,7 @@ ${generateSizesTypeScript('soill', boardData.soill.sizes)},
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 
 export const LAYOUTS: Record<BoardName, Record<number, LayoutData>> = {
@@ -455,6 +449,7 @@ ${generateLayoutsTypeScript('soill', boardData.soill.layouts)},
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 
 export const SETS: Record<BoardName, Record<string, SetData[]>> = {
@@ -467,6 +462,7 @@ ${generateSetsTypeScript('soill', boardData.soill.sets)},
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 
 export const IMAGE_FILENAMES: Record<BoardName, Record<string, string>> = {
@@ -479,6 +475,7 @@ ${generateImageFilenamesTypeScript('soill', boardData.soill.imageFilenames)},
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 `;
 }
@@ -525,6 +522,7 @@ function generateHolePlacementsLoaderFile(): string {
 
 import { BOARD_DISPLAY_ORDER, SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
 import type { HoldTuple } from './types';
+import { getQuantumHolePlacements } from './quantum-geometry-data';
 
 type BoardHolePlacements = Record<string, HoldTuple[]>;
 
@@ -586,6 +584,7 @@ const shardCache = new Map<string, BoardHolePlacements>();
  * handwritten helpers, not the Aurora generator) resolve to an empty record.
  */
 export function getBoardHolePlacements(boardName: BoardName): BoardHolePlacements {
+  if (boardName === 'quantum') return getQuantumHolePlacements();
   const cached = shardCache.get(boardName);
   if (cached) return cached;
 
@@ -676,6 +675,7 @@ ${generateLedPlacementsTypeScript('soill', boardData.soill.ledPlacements)},
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 `;
 }

@@ -18,11 +18,12 @@
  * equal bytes, so an unchanged input set cannot move runtimeVersion. A changed
  * input set refreshes even if the fingerprint would have survived it, so this
  * errs toward refreshing. Metadata only: no checkout of either base, no install,
- * no PR code. See docs/mobile-ota-updates.md, "When an open preview is
+ * no PR code. See docs/operations/mobile-ota-updates.md, "When an open preview is
  * republished".
  */
 
 import { createHash } from 'node:crypto';
+import { isNativeAppAffecting as affectsMobilePreview } from './lib/app-build-inputs.mjs';
 import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -79,42 +80,8 @@ export const RUNTIME_INPUTS: readonly RuntimeInput[] = [
   { path: 'scripts/lib/eoas.ts', platforms: BOTH },
 ];
 
-const MOBILE_PREVIEW_PREFIXES = [
-  'packages/mobile/',
-  'packages/shared/',
-  'packages/board-constants/',
-  'packages/shared-schema/',
-  'patches/',
-];
-const MOBILE_PREVIEW_FILES = new Set([
-  'package.json',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  'scripts/mobile-publish.ts',
-  'scripts/lib/mobile-publish-retry.ts',
-  'scripts/lib/ota-branch-probe.ts',
-  'scripts/lib/eoas.ts',
-  'scripts/mobile-ota-boot-check.ts',
-  'scripts/mobile-ota-boot-fixture.gradle',
-  'scripts/mobile-ota-boot-preview.ts',
-  'scripts/mobile-ota-preview-candidates.ts',
-  'scripts/mobile-ota-preview-source.ts',
-  'scripts/lib/mobile-release-policy.ts',
-  'scripts/lib/ota-boot-check.ts',
-  'scripts/lib/ota-preview-boot-receipt.ts',
-  'scripts/lib/ota-publish-protocol.ts',
-  '.github/workflows/mobile-ota-boot-check.yml',
-  '.github/workflows/mobile-ota-preview.yml',
-]);
-
-/**
- * PR files that make the publisher gate publish rather than clean up. Exactly
- * the gate's `affectsMobilePreview` (the test compares them): a broader list
- * would dispatch PRs the gate only cleans up, on every base push.
- */
-export function affectsMobilePreview(path: string): boolean {
-  return MOBILE_PREVIEW_PREFIXES.some((prefix) => path.startsWith(prefix)) || MOBILE_PREVIEW_FILES.has(path);
-}
+// Publication, fork prompts and base refreshes share one path policy.
+export { isNativeAppAffecting as affectsMobilePreview } from './lib/app-build-inputs.mjs';
 
 export interface BaseSnapshot {
   sha: string;
@@ -155,16 +122,20 @@ export function runtimeInputChanges(before: BaseSnapshot, after: BaseSnapshot): 
 }
 
 export interface PreviewBases {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   mainSha: string;
   trainSha?: string;
   sourceBaseRef: string;
   sourceBaseSha: string;
+  releaseTag?: string;
+  releaseSha?: string;
+  releaseRuntime?: string;
 }
 
 /** Keep in sync with the gate's `baseKeys` in mobile-ota-preview.yml (the test checks). */
 export const PREVIEW_BASE_KEYS = ['version', 'mainSha', 'sourceBaseRef', 'sourceBaseSha'] as const;
 const LEGACY_PREVIEW_BASE_KEYS = [...PREVIEW_BASE_KEYS, 'trainSha'] as const;
+const RELEASE_PREVIEW_BASE_KEYS = [...PREVIEW_BASE_KEYS, 'releaseTag', 'releaseSha', 'releaseRuntime'] as const;
 
 /** The same validation the publisher's pin step applies before it trusts a record. */
 export function parsePreviewBases(payload: unknown): PreviewBases | null {
@@ -180,12 +151,12 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
   const bases = (parsed as Record<string, unknown>).otaPreviewBases;
   if (typeof bases !== 'object' || bases === null || Array.isArray(bases)) return null;
   const record = bases as Record<string, unknown>;
-  const { version, mainSha, trainSha, sourceBaseRef, sourceBaseSha } = record;
-  const keys = version === 1 ? LEGACY_PREVIEW_BASE_KEYS : PREVIEW_BASE_KEYS;
+  const { version, mainSha, trainSha, sourceBaseRef, sourceBaseSha, releaseTag, releaseSha, releaseRuntime } = record;
+  const keys = version === 1 ? LEGACY_PREVIEW_BASE_KEYS : version === 3 ? RELEASE_PREVIEW_BASE_KEYS : PREVIEW_BASE_KEYS;
   if (
     Object.keys(record).length !== keys.length ||
     !keys.every((key) => Object.hasOwn(record, key)) ||
-    (version !== 1 && version !== 2) ||
+    (version !== 1 && version !== 2 && version !== 3) ||
     typeof mainSha !== 'string' ||
     !FULL_SHA.test(mainSha) ||
     (version === 1 && (typeof trainSha !== 'string' || !/^(?:[0-9a-f]{40})?$/.test(trainSha))) ||
@@ -195,7 +166,27 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
     !FULL_SHA.test(sourceBaseSha)
   )
     return null;
-  return { version, mainSha, ...(version === 1 ? { trainSha: trainSha as string } : {}), sourceBaseRef, sourceBaseSha };
+  if (
+    version === 3 &&
+    (typeof releaseTag !== 'string' ||
+      !/^release\/ios-v\d+\.\d+\.\d+-[0-9a-f]{12}$/.test(releaseTag) ||
+      typeof releaseSha !== 'string' ||
+      !FULL_SHA.test(releaseSha) ||
+      typeof releaseRuntime !== 'string' ||
+      !FULL_SHA.test(releaseRuntime) ||
+      !releaseTag.endsWith(`-${releaseRuntime.slice(0, 12)}`))
+  )
+    return null;
+  return {
+    version,
+    mainSha,
+    ...(version === 1 ? { trainSha: trainSha as string } : {}),
+    sourceBaseRef,
+    sourceBaseSha,
+    ...(version === 3
+      ? { releaseTag: releaseTag as string, releaseSha: releaseSha as string, releaseRuntime: releaseRuntime as string }
+      : {}),
+  };
 }
 
 export interface PreviewAttempt {
@@ -289,6 +280,11 @@ export function decidePreviewRefresh(
   if (record.kind === 'missing') return conservative('no preview record, refreshing');
   if (record.kind === 'unreadable')
     return resetHold(record, now) ?? conservative(`unreadable preview record (${record.detail}), refreshing`);
+  // A maintainer explicitly chose an approved binary. Main's next native bump
+  // must not replace that preview with one its testers cannot install.
+  // PR pushes preserve the target; an explicit dispatch can retry or clear it.
+  if (record.bases.version === 3)
+    return { dispatch: false, reason: 'approved iOS release pinned; explicit preview dispatch controls refresh' };
   if (!recorded) return conservative('recorded bases unavailable, refreshing');
   if (record.bases.version === 1)
     return resetHold(record, now) ?? { dispatch: true, reason: 'legacy preview bases retired, refreshing' };
@@ -376,7 +372,7 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
   for (const pull of pulls) {
     try {
       const files = await api.pullFiles(pull.number);
-      if (files.some(affectsMobilePreview)) {
+      if (files.some((filePath) => affectsMobilePreview(filePath))) {
         pending.push({ pull: pull.number, headSha: pull.headSha, record: await api.latestPreview(pull.number) });
         continue;
       }
@@ -558,10 +554,12 @@ export function createGitHubRefreshApi(options: {
       });
     },
     async pullFiles(pull) {
-      return (await paged(`/pulls/${pull}/files`)).map((input) => {
-        const filename = objectRecord(input, 'Pull request file').filename;
-        if (typeof filename !== 'string') throw new Error('Pull request file has no name.');
-        return filename;
+      const files = await paged(`/pulls/${pull}/files`);
+      if (files.length >= 3000) throw new Error('PR exceeds the complete changed-file listing limit.');
+      return files.flatMap((input) => {
+        const file = objectRecord(input, 'Pull request file');
+        if (typeof file.filename !== 'string') throw new Error('Pull request file has no name.');
+        return typeof file.previous_filename === 'string' ? [file.filename, file.previous_filename] : [file.filename];
       });
     },
     async branchHead(branch) {

@@ -2,7 +2,8 @@
 /**
  * Two-way static check over the i18n catalogs and the code that reads them,
  * across `packages/web/app/`, `packages/web/scripts/`, `packages/mobile/{src,app}/`,
- * `packages/backend/src/` and `packages/shared/workout-summary/src/`:
+ * `packages/backend/src/`, `packages/shared/workout-summary/src/` and
+ * `packages/shared/connected-apps/src/`, plus the shared gym report copy:
  *
  *   - ORPHANS — a key in `packages/shared/i18n/locales/en-US/<ns>.json` with no
  *     live reference. en-US is the source of truth — `es`, `fr`, `de`, and `it` fall
@@ -68,6 +69,8 @@ const mobileAppRoot = join(packagesRoot, 'mobile', 'app');
 const backendSrcRoot = join(packagesRoot, 'backend', 'src');
 // Shared copy helpers that take a `t` from web and mobile alike (#6903).
 const workoutSummarySrcRoot = join(packagesRoot, 'shared', 'workout-summary', 'src');
+// Connected apps' copy, the same way (#6981 F16).
+const connectedAppsSrcRoot = join(packagesRoot, 'shared', 'connected-apps', 'src');
 const catalogRoot = join(packagesRoot, 'shared', 'i18n', 'locales', 'en-US');
 const repoRoot = join(webRoot, '..', '..');
 
@@ -197,8 +200,8 @@ function getTAliasName(name: ts.BindingName): string | undefined {
   return undefined;
 }
 
-function extractNsArg(callNode: ts.CallExpression): NsContext | undefined {
-  const arg = callNode.arguments[0];
+function extractNsArg(callNode: ts.CallExpression, argumentIndex = 0): NsContext | undefined {
+  const arg = callNode.arguments[argumentIndex];
   if (!arg) {
     return { primary: DEFAULT_NAMESPACE, bound: [DEFAULT_NAMESPACE] };
   }
@@ -222,6 +225,17 @@ function extractNsArg(callNode: ts.CallExpression): NsContext | undefined {
 
 function isI18nDestructureCall(initializer: ts.Expression): NsContext | undefined {
   const inner = ts.isAwaitExpression(initializer) ? initializer.expression : initializer;
+  if (ts.isParenthesizedExpression(inner)) return isI18nDestructureCall(inner.expression);
+  if (ts.isConditionalExpression(inner)) {
+    const explicitContext = isI18nDestructureCall(inner.whenTrue);
+    const fallbackContext = isI18nDestructureCall(inner.whenFalse);
+    return explicitContext &&
+      fallbackContext &&
+      explicitContext.primary === fallbackContext.primary &&
+      explicitContext.bound.join(',') === fallbackContext.bound.join(',')
+      ? explicitContext
+      : undefined;
+  }
   if (!ts.isCallExpression(inner)) return undefined;
   const callee = inner.expression;
   let fnName: string | undefined;
@@ -230,6 +244,7 @@ function isI18nDestructureCall(initializer: ts.Expression): NsContext | undefine
   } else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.name)) {
     fnName = callee.name.text;
   }
+  if (fnName === 'getServerTranslationForLocale') return extractNsArg(inner, 1);
   if (fnName !== 'useTranslation' && fnName !== 'getServerTranslation') return undefined;
   return extractNsArg(inner);
 }
@@ -755,14 +770,19 @@ type Report = {
 function run(): Report {
   const namespaces = discoverNamespaces();
   const catalog = loadCatalog(namespaces);
-  const files = discoverFiles([
-    appRoot,
-    scriptsRoot,
-    mobileSrcRoot,
-    mobileAppRoot,
-    backendSrcRoot,
-    workoutSummarySrcRoot,
-  ]);
+  const files = [
+    ...discoverFiles([
+      appRoot,
+      scriptsRoot,
+      mobileSrcRoot,
+      mobileAppRoot,
+      backendSrcRoot,
+      workoutSummarySrcRoot,
+      connectedAppsSrcRoot,
+    ]),
+    join(packagesRoot, 'shared', 'graphql', 'src', 'gym-reporting-overview.ts'),
+    join(packagesRoot, 'shared', 'graphql', 'src', 'gym-busy-times.ts'),
+  ];
   const usedKeys = new Map<string, Set<string>>();
   const globs = new Map<string, GlobPattern[]>();
   const references: KeyReference[] = [];

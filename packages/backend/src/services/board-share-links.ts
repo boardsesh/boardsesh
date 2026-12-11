@@ -215,7 +215,22 @@ export async function resetBoardShareLink(boardUuid: string, ownerId: string): P
 }
 
 /**
- * Make `userId` an approved member of the board the token names.
+ * Put a board the climber just became a member of in their Your boards
+ * (`board_follows`, which `myBoards` reads). Kept when access is later revoked:
+ * `myBoards` hides a board the climber can no longer open, and a re-invite
+ * brings it back.
+ */
+export async function saveToYourBoards(
+  executor: Pick<typeof db, 'insert'>,
+  userId: string,
+  boardUuid: string,
+): Promise<void> {
+  await executor.insert(schema.boardFollows).values({ userId, boardUuid }).onConflictDoNothing();
+}
+
+/**
+ * Make `userId` an approved member of the board the token names, and save the
+ * board to their Your boards.
  *
  * NOT_FOUND, with nothing written, for: a malformed, unknown or revoked token;
  * a deleted board; a board that is no longer Followers or Invite-only; and a
@@ -258,7 +273,11 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
         )
         .for('update');
       if (grant?.status === 'revoked') notFound();
-      if (grant?.status === 'approved') return { boardUuid: board.uuid, slug: board.slug, granted: false };
+      if (grant?.status === 'approved') {
+        // Joining again puts the board back in Your boards if they had dropped it.
+        await saveToYourBoards(transaction, userId, board.uuid);
+        return { boardUuid: board.uuid, slug: board.slug, granted: false };
+      }
 
       const written = await transaction
         .insert(schema.resourceGrants)
@@ -271,19 +290,26 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
         })
         .returning({ status: schema.resourceGrants.status });
       if (written.length === 0) notFound();
+      await saveToYourBoards(transaction, userId, board.uuid);
       return { boardUuid: board.uuid, slug: board.slug, granted: true };
     }),
   );
 }
 
-/** The board's name for a signed-out visitor holding an active link, or null. */
-export async function previewBoardShareLink(token: string): Promise<{ name: string } | null> {
+/** Active link holders see its name. Signed-in clients can also check board rollout eligibility. */
+export async function previewBoardShareLink(
+  token: string,
+  { includeBoardConfiguration = false }: { includeBoardConfiguration?: boolean } = {},
+): Promise<{ name: string; boardType?: string; layoutId?: number; sizeId?: number; setIds?: string } | null> {
   if (!isBoardShareTokenShape(token)) return null;
   const [row] = await withoutTokenInErrors(() =>
     db
       .select({
         name: schema.userBoards.name,
         boardType: schema.userBoards.boardType,
+        layoutId: schema.userBoards.layoutId,
+        sizeId: schema.userBoards.sizeId,
+        setIds: schema.userBoards.setIds,
         audience: schema.resourcePrivacy.audience,
       })
       .from(schema.boardShareLinks)
@@ -302,5 +328,7 @@ export async function previewBoardShareLink(token: string): Promise<{ name: stri
       .limit(1),
   );
   if (!row || row.boardType === 'spray' || !isShareLinkAudience(row.audience)) return null;
-  return { name: row.name };
+  const { name, boardType, layoutId, sizeId, setIds } = row;
+  if (!includeBoardConfiguration) return { name };
+  return boardType === 'quantum' ? { name, boardType, layoutId, sizeId, setIds } : { name, boardType };
 }

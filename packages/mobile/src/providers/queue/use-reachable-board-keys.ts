@@ -29,9 +29,42 @@ import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
  * decides the next swipe target.
  */
 export function useReachableBoardKeys(activeBoard: UserBoard | null | undefined): ReadonlySet<string> {
-  const { data: gymBoards } = useGymBoards(activeBoard?.gymUuid ?? null);
+  return useGymWallKeys(activeBoard).keys;
+}
 
-  return useMemo(() => {
+export type GymWallKeys = {
+  /** The same set `useReachableBoardKeys` returns. */
+  keys: ReadonlySet<string>;
+  /**
+   * Whether the listing behind `keys` has loaded, so a model missing from it is
+   * not just a listing still on its way. True at once for a board at no gym,
+   * which has no listing to wait for. False while it loads or after a fetch that
+   * failed, while it is only the stand-in built from the climber's own boards,
+   * and when the answer leaves out the active board itself: a private gym answers
+   * with no boards, and a listing without the board the climber stands at is not
+   * this room's.
+   *
+   * Loaded is not complete. The server lists a gym's unlisted and private walls
+   * to the gym's editors only, and the client hides board types not launched for
+   * this climber, so a loaded listing can still leave out a wall in this room.
+   */
+  listingKnown: boolean;
+};
+
+/**
+ * `useReachableBoardKeys`, plus whether the listing behind it has loaded. For a
+ * caller that must not read "not loaded yet" as "not at this gym": a tick reads
+ * it to decide whether it leaves the session, and a wrong "leave" is written to
+ * the server for good.
+ */
+export function useGymWallKeys(activeBoard: UserBoard | null | undefined): GymWallKeys {
+  const gymUuid = activeBoard?.gymUuid ?? null;
+  const { data: gymBoards, isPlaceholderData } = useGymBoards(gymUuid);
+  const listingKnown =
+    !!activeBoard &&
+    (gymUuid == null || (!isPlaceholderData && gymBoards?.some((board) => board.uuid === activeBoard.uuid) === true));
+
+  const keys = useMemo(() => {
     const reachableKeys = new Set<string>();
     if (!gymBoards || !activeBoard) return reachableKeys;
 
@@ -46,8 +79,8 @@ export function useReachableBoardKeys(activeBoard: UserBoard | null | undefined)
       // size, so a gym with a Kilter 12x12 beside a Kilter 12x14 produces one
       // key for both — and that pair is the single most common multi-board gym
       // there is. Dropping the key because it matches the active board would
-      // send exactly those climbs back to being skipped with a blocking scrim,
-      // which is the case this whole change exists for.
+      // send exactly those climbs back to being skipped, and to Switch to
+      // {board} in the player, which is the case this whole change exists for.
       //
       // Nothing downstream misreads it: a climb this board CAN draw is
       // 'compatible' and never reaches the reachability question, and the add
@@ -57,4 +90,6 @@ export function useReachableBoardKeys(activeBoard: UserBoard | null | undefined)
     }
     return reachableKeys;
   }, [gymBoards, activeBoard]);
+
+  return useMemo(() => ({ keys, listingKnown }), [keys, listingKnown]);
 }

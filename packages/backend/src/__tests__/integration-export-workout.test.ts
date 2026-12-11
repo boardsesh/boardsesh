@@ -2,12 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { inArray } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { deriveWorkoutStages, type SessionWorkoutPlan, type SessionWorkoutTick } from '@boardsesh/workout-summary';
-import type { SessionSummary } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import * as schema from '@boardsesh/db/schema';
-import { autoSyncSessionToIntegrations, buildSessionActivity } from '../integrations/export-service';
+import { autoSyncSessionForUser } from '../integrations/export-service';
 import * as exportWorkout from '../integrations/export-workout';
 import { buildExportWorkout, englishSessionT } from '../integrations/export-workout';
+
+import { installIntegrationExportQueue, executeAllIntegrationExports } from './helpers/integration-export-queue';
+installIntegrationExportQueue();
+vi.mock('../integrations/availability', () => ({
+  assertIntegrationAvailable: vi.fn(),
+  assertIntegrationWorkerAvailable: vi.fn(),
+  isIntegrationExportEnabled: () => true,
+}));
 
 const { uploadSessionActivity } = vi.hoisted(() => ({ uploadSessionActivity: vi.fn() }));
 vi.mock('../integrations/credentials', () => ({
@@ -122,41 +129,6 @@ describe('buildExportWorkout', () => {
   });
 });
 
-describe('buildSessionActivity with a workout', () => {
-  const summary: SessionSummary = {
-    sessionId: 'session-1',
-    totalSends: 15,
-    totalFlashes: 1,
-    totalAttempts: 7,
-    gradeDistribution: [],
-    hardestClimb: null,
-    participants: [],
-    startedAt: '2026-06-01T10:00:00.000Z',
-    endedAt: '2026-06-01T11:00:00.000Z',
-    durationMinutes: 60,
-  } as unknown as SessionSummary;
-  const participant = { userId: 'user-1', sends: 13, flashes: 1, attempts: 7 };
-
-  it('titles the activity with the main block and leads the description with the workout', () => {
-    const activity = buildSessionActivity(summary, 'kilter/1/10/1/40', participant, null, {
-      title: '4x4 at V4',
-      line: 'Workout: Warm-up 4/4 · 4x4 V4 9/16 reps · Cool-down 2/3',
-    });
-    expect(activity.name).toBe('4x4 at V4 — 13 sends');
-    expect(activity.description.split('\n')).toEqual([
-      'Workout: Warm-up 4/4 · 4x4 V4 9/16 reps · Cool-down 2/3',
-      '13 sends / 7 attempts',
-      'Logged with Boardsesh',
-    ]);
-  });
-
-  it("keeps today's text without a workout", () => {
-    const activity = buildSessionActivity(summary, 'kilter/1/10/1/40', participant, null, null);
-    expect(activity.name).toBe('Kilter Board session — 13 sends');
-    expect(activity.description.split('\n')).toEqual(['13 sends / 7 attempts', 'Logged with Boardsesh']);
-  });
-});
-
 // --- Against the database: the auto-sync path reads the stored workout. ---
 
 const fixtureUsers: string[] = [];
@@ -173,7 +145,9 @@ async function createClimber(): Promise<string> {
   fixtureUsers.push(userId);
   await db.insert(schema.users).values({ id: userId, name: 'Workout climber', email: `${userId}@test.com` });
   await db.insert(schema.userProfiles).values({ userId, isPrivate: false });
-  await db.insert(schema.integrationCredentials).values({ userId, provider: 'strava', autoSyncEnabled: true });
+  await db
+    .insert(schema.integrationCredentials)
+    .values({ userId, provider: 'strava', autoSyncEnabled: true, autoSyncEnabledAt: new Date('2026-01-01T00:00:00Z') });
   return userId;
 }
 
@@ -254,7 +228,8 @@ describe('automatic Strava export of a workout session', () => {
     });
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'workout-export' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await autoSyncSessionForUser(sessionId, ownerId);
+    await executeAllIntegrationExports();
 
     expect(uploadSessionActivity).toHaveBeenCalledTimes(1);
     const [, activity] = uploadSessionActivity.mock.calls[0];
@@ -279,7 +254,9 @@ describe('automatic Strava export of a workout session', () => {
     });
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'crew-export' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await autoSyncSessionForUser(sessionId, ownerId);
+    await autoSyncSessionForUser(sessionId, crewId);
+    await executeAllIntegrationExports();
 
     const crewCall = uploadSessionActivity.mock.calls.find(([token]) => token === `token:${crewId}`);
     expect(crewCall?.[1].name).toBe('4x4 at V4 — 2 sends');
@@ -303,14 +280,16 @@ describe('automatic Strava export of a workout session', () => {
     });
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'crew-off-plan' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await autoSyncSessionForUser(sessionId, ownerId);
+    await autoSyncSessionForUser(sessionId, crewId);
+    await executeAllIntegrationExports();
 
     const crewCall = uploadSessionActivity.mock.calls.find(([token]) => token === `token:${crewId}`);
-    expect(crewCall?.[1].name).toBe('Kilter Board session — 1 send');
+    expect(crewCall?.[1].name).toBe('Kilter session — 1 send');
     expect(crewCall?.[1].description).not.toContain('Workout:');
   });
 
-  it("exports today's text when the workout can't be read", async () => {
+  it('does not freeze an incomplete snapshot when the workout cannot be read', async () => {
     const { climbs, ownerId, sessionId } = await workoutSession();
     await logTicks(ownerId, sessionId, workoutTicks(climbs).slice(0, 2));
     await db.insert(schema.sessionWorkouts).values({
@@ -324,10 +303,13 @@ describe('automatic Strava export of a workout session', () => {
     loader.mockRejectedValueOnce(new Error('boom'));
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'fallback-export' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await expect(autoSyncSessionForUser(sessionId, ownerId)).rejects.toThrow('boom');
+    await executeAllIntegrationExports();
 
     expect(loader).toHaveBeenCalled();
-    expect(uploadSessionActivity.mock.calls[0][1].name).toBe('Kilter Board session — 2 sends');
+    expect(uploadSessionActivity).not.toHaveBeenCalled();
+    // The transient load failed before the durable claim; the next finalization can retry.
+    expect(await db.select().from(schema.integrationExports)).toEqual([]);
   });
 
   it('keeps the board name without a workout', async () => {
@@ -335,9 +317,10 @@ describe('automatic Strava export of a workout session', () => {
     await logTicks(ownerId, sessionId, workoutTicks(climbs).slice(0, 2));
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'plain-export' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await autoSyncSessionForUser(sessionId, ownerId);
+    await executeAllIntegrationExports();
 
-    expect(uploadSessionActivity.mock.calls[0][1].name).toBe('Kilter Board session — 2 sends');
+    expect(uploadSessionActivity.mock.calls[0][1].name).toBe('Kilter session — 2 sends');
     expect(uploadSessionActivity.mock.calls[0][1].description).not.toContain('Workout:');
   });
 });

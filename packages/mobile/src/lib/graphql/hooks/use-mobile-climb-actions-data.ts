@@ -1,3 +1,4 @@
+import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 // Mobile's data hook for FavoritesProvider + PlaylistsProvider — the analog of
 // web's `useClimbActionsData`. Returns provider-shaped props the layout passes
 // straight in.
@@ -42,6 +43,7 @@ import { useAuth } from '../../../providers/auth-provider';
 import { useOfflineDownloadsEnabled } from '../../../providers/feature-flags-provider';
 import { useActiveBoard } from '../use-active-board';
 import type { PlaylistCreateBoard } from '../../../providers/playlists-provider';
+import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
 import { getDatabaseHandle } from '../../../db';
 import { addFavoriteLocal, removeFavoriteLocal } from '../../../hooks/use-offline-mutations';
 import type { GraphQLFetch } from '@boardsesh/offline-sync';
@@ -50,7 +52,7 @@ import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 const PLAYLISTS_QUERY_KEY = ['userPlaylists'] as const;
 
 function graphqlFetchFromClient(): GraphQLFetch {
-  return (query, variables) => getHttpClient().request(query, variables);
+  return offlineWriteFetch;
 }
 
 function scheduleDrain(db: NonNullable<ReturnType<typeof getDatabaseHandle>>, queryClient: QueryClient) {
@@ -103,6 +105,7 @@ type MobileClimbActionsData = {
       color?: string,
       icon?: string,
       board?: PlaylistCreateBoard,
+      privacy?: PrivacyPublicationInput,
     ) => Promise<Playlist>;
     isLoading: boolean;
     isAuthenticated: boolean;
@@ -240,6 +243,7 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
       color?: string;
       icon?: string;
       board?: PlaylistCreateBoard;
+      privacy?: PrivacyPublicationInput;
     }) => {
       const board = vars.board ?? mutationDepsRef.current.activeBoard;
       if (!board) throw new Error('Cannot create playlist: no active board selected.');
@@ -255,6 +259,8 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
           description: vars.description,
           color: vars.color,
           icon: vars.icon,
+          // Omitted, the server stores the playlist as private (older builds).
+          ...(vars.privacy ? { privacy: vars.privacy } : {}),
         },
       });
       return response.createPlaylist;
@@ -294,8 +300,9 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
       color?: string,
       icon?: string,
       board?: PlaylistCreateBoard,
+      privacy?: PrivacyPublicationInput,
     ): Promise<Playlist> => {
-      const created = await createPlaylistMutateRef.current({ name, description, color, icon, board });
+      const created = await createPlaylistMutateRef.current({ name, description, color, icon, board, privacy });
       const { queryClient: client } = mutationDepsRef.current;
       // The picker query can still be in flight when a user creates from the
       // sheet. Cancel it after create succeeds but before the optimistic prepend

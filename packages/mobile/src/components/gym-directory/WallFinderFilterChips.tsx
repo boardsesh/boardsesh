@@ -4,12 +4,13 @@ import { useCallback } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-import { SUPPORTED_BOARDS, formatBoardDisplayName } from '@boardsesh/board-config';
+import { formatBoardDisplayName } from '@boardsesh/board-config';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
 import { spacing } from '../../theme/tokens';
 import { springs } from '../../theme/animations';
 import { hapticSelection } from '../../lib/haptics';
+import { useAvailableCatalogBoards } from '../../hooks/use-board-catalog';
 import type { WallFinderLayoutOption, WallFinderSizeOption } from '../../lib/wall-finder-filter';
 import { useTheme } from '../../providers/theme-provider';
 
@@ -30,7 +31,7 @@ function Chip({
   onPress: () => void;
   accessibilityLabel?: string;
 }) {
-  const { brandColors, systemColors } = useTheme();
+  const { selection, systemColors } = useTheme();
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -55,11 +56,11 @@ function Chip({
         animatedStyle,
         styles.chip,
         active
-          ? { borderColor: brandColors.primary, backgroundColor: `${brandColors.primary}14` }
+          ? { borderColor: selection.checkmark, backgroundColor: selection.fill }
           : { borderColor: systemColors.separator },
       ]}
     >
-      <Text variant="caption1" color={active ? brandColors.primary : undefined} style={styles.chipLabel}>
+      <Text variant="caption1" color={selection.text} emphasized={active}>
         {label}
       </Text>
     </AnimatedPressable>
@@ -110,7 +111,8 @@ export function WallFinderFilterChips({
   onClear,
 }: WallFinderFilterChipsProps) {
   const { t } = useTranslation('common');
-  const { brandColors } = useTheme();
+  const { systemColors } = useTheme();
+  const availableBoardTypes = useAvailableCatalogBoards();
 
   const hasActive =
     multiBoardTypeOnly || selected.length > 0 || selectedLayoutIds.length > 0 || selectedSizeIds.length > 0;
@@ -124,7 +126,7 @@ export function WallFinderFilterChips({
     >
       <Chip label={multiBoardLabel} active={multiBoardTypeOnly} onPress={onToggleMultiBoardType} />
 
-      {SUPPORTED_BOARDS.map((boardType) => (
+      {availableBoardTypes.map((boardType) => (
         // Brand product names — never translated.
         <Chip
           key={`type:${boardType}`}
@@ -157,7 +159,7 @@ export function WallFinderFilterChips({
 
       {hasActive ? (
         <PressableSurface onPress={onClear} hitSlop={8} accessibilityRole="button" style={styles.clear}>
-          <Text variant="caption1" color={brandColors.primary} style={styles.chipLabel}>
+          <Text variant="caption1" color={systemColors.accent}>
             {t('actions.clear')}
           </Text>
         </PressableSurface>
@@ -176,9 +178,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[2],
     borderRadius: 20,
     borderWidth: 1,
-  },
-  chipLabel: {
-    fontWeight: '500',
   },
   clear: {
     paddingHorizontal: spacing[2],

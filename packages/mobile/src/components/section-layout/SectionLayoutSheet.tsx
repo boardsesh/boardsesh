@@ -1,4 +1,4 @@
-import { memo, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { memo, useMemo, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type FlatListProps, type ViewStyle } from 'react-native';
 import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
 import { ModalSheet } from '../ModalSheet';
@@ -8,6 +8,7 @@ import { Text } from '../Text';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { useIosSheetBackgroundStyle } from '../use-ios-sheet-background-style';
 import { useTheme } from '../../providers/theme-provider';
+import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { spacing } from '../../theme/tokens';
 import {
   SectionLayoutList,
@@ -65,10 +66,12 @@ export function SectionLayoutSheetFrame({
   const ground = useSectionLayoutSheetGround();
   return (
     <ModalSheet
+      surfaceSize="list"
       visible={visible}
       onClose={onClose}
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
       scrollable={false}
+      bodyClearsBottomInset
       header={
         <View>
           <SheetTopBar title={title} leading={{ kind: 'close', onPress: onClose }} />
@@ -134,7 +137,13 @@ export const SectionLayoutSheetIntro = memo(function SectionLayoutSheetIntro({
 export function SectionLayoutSheetGroupTitle({ title }: { title: string }) {
   const { systemColors } = useTheme();
   return (
-    <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.groupTitle} accessibilityRole="header">
+    <Text
+      emphasized
+      variant="footnote"
+      color={systemColors.secondaryLabel}
+      style={styles.groupTitle}
+      accessibilityRole="header"
+    >
       {title}
     </Text>
   );
@@ -189,12 +198,16 @@ function SectionLayoutSheetListBase<Id extends string>({
   ListFooterComponent,
 }: SectionLayoutSheetListProps<Id>) {
   const ground = useSectionLayoutSheetGround();
+  // The list clears the home indicator inside its scroll content, so its rows
+  // scroll right to the sheet's edge (the frame leaves the body unpadded).
+  const bottomInset = useWindowBottomInset();
+  const contentContainerStyle = useMemo(() => [styles.listContent, { paddingBottom: bottomInset }], [bottomInset]);
   const ListComponent = BottomSheetFlatList as ComponentType<FlatListProps<PlacedSectionLayoutRow<Id>>>;
   return (
     <SectionLayoutList
       ListComponent={ListComponent}
       style={[styles.list, ground]}
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={contentContainerStyle}
       rows={rows}
       disabled={disabled}
       onVisibleChange={onVisibleChange}
@@ -221,7 +234,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing[2] },
   actionSlot: { flex: 1 },
   actionButton: { width: '100%' },
-  groupTitle: { paddingHorizontal: spacing[4], fontWeight: '600' },
+  groupTitle: { paddingHorizontal: spacing[4] },
   footer: { paddingVertical: spacing[3], gap: spacing[2] },
   // Lines the action up with the guidance above it.
   restoreDefaults: { paddingHorizontal: spacing[4] },

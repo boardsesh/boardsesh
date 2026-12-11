@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ModalSheet } from '../ModalSheet';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
@@ -12,6 +12,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { hapticSelection } from '../../lib/haptics';
+import { useShareLinkAction } from '../../hooks/use-share-link-action';
 import { openExternalUrl } from '../../lib/open-url';
 import { spacing, borderRadius } from '../../theme/tokens';
 import type { SprayWallVisibility } from '../../lib/spray/spray-share';
@@ -26,6 +27,7 @@ export type BoardShareVisibility = Exclude<SprayWallVisibility, 'private'> | 'in
 type BoardShareSheetProps = {
   visible: boolean;
   onDismiss: () => void;
+  onPresented?: () => void;
   onFullyDismissed?: () => void;
   /**
    * The share URL, already built. `null` only while an invite link is on its
@@ -70,6 +72,7 @@ const QR_TILE_BACKGROUND = '#FFFFFF';
 export function BoardShareSheet({
   visible,
   onDismiss,
+  onPresented,
   onFullyDismissed,
   shareUrl,
   wallName,
@@ -81,6 +84,7 @@ export function BoardShareSheet({
   posterUrl = null,
 }: BoardShareSheetProps) {
   const { t } = useTranslation('boards');
+  const { t: tSession } = useTranslation('session');
   const { systemColors } = useTheme();
   const { showToast } = useToast();
 
@@ -92,11 +96,12 @@ export function BoardShareSheet({
     });
   }, [shareUrl, showToast, t]);
 
-  const handleShare = useCallback(() => {
-    if (!shareUrl) return;
-    hapticSelection();
-    void Share.share({ message: shareUrl, url: shareUrl });
-  }, [shareUrl]);
+  const handleShare = useShareLinkAction({
+    url: shareUrl,
+    message: shareUrl ?? '',
+    copiedMessage: t('mobile.sprayShare.copied'),
+    errorMessage: tSession('detail.shareError'),
+  });
 
   // An invite token printed and taped to a wall is no longer an invite, so the
   // sheet refuses the poster for one even if a caller passes a URL.
@@ -115,6 +120,7 @@ export function BoardShareSheet({
 
   return (
     <ModalSheet
+      onPresented={onPresented}
       visible={visible}
       onClose={onDismiss}
       onFullyDismissed={onFullyDismissed}
@@ -123,7 +129,7 @@ export function BoardShareSheet({
       contentContainerStyle={styles.content}
       header={<SheetTopBar title={title} leading={{ kind: 'close', onPress: onDismiss }} />}
     >
-      <Text variant="body" color={systemColors.label} style={styles.wallName} numberOfLines={2}>
+      <Text emphasized variant="body" color={systemColors.label} style={styles.wallName} numberOfLines={2}>
         {wallName}
       </Text>
       {/* Full label colour, not secondary: on the glass sheet the grey body
@@ -142,6 +148,9 @@ export function BoardShareSheet({
             <QRCode value={shareUrl} size={QR_SIZE} backgroundColor={QR_TILE_BACKGROUND} />
           </View>
 
+          <Text variant="footnote" emphasized color={systemColors.label} style={styles.subtitle}>
+            {t('mobile.boardShare.qrCaption')}
+          </Text>
           <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={2} style={styles.url}>
             {shareUrl}
           </Text>
@@ -232,7 +241,6 @@ const styles = StyleSheet.create({
   },
   wallName: {
     textAlign: 'center',
-    fontWeight: '600',
   },
   subtitle: {
     textAlign: 'center',

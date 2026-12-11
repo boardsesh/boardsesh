@@ -7,7 +7,6 @@ import {
   UNKNOWN_CLIENT,
 } from '@boardsesh/shared-schema';
 import { logger } from '../utils/logger';
-import { captureBackendEvent } from './analytics/posthog';
 
 /**
  * Per-client operation counters behind the once-a-minute usage summary.
@@ -40,8 +39,6 @@ export const CLIENT_USAGE_REPORTED_BUCKETS = 50;
  */
 export const CLIENT_USAGE_MAX_TRACKED_BUCKETS = 1_000;
 export const CLIENT_USAGE_OVERFLOW_CLIENT = '(overflow)';
-
-const ANALYTICS_DISTINCT_ID = 'system:client-usage';
 
 let buckets = new Map<string, ClientUsageBucket>();
 let reporterTimer: ReturnType<typeof setInterval> | null = null;
@@ -118,18 +115,6 @@ export function flushClientUsage(): void {
     droppedBuckets: sorted.length - reported.length,
     totalOperations,
   });
-
-  for (const bucket of reported) {
-    captureBackendEvent('Client Usage Summary', {
-      systemDistinctId: ANALYTICS_DISTINCT_ID,
-      properties: {
-        client_name: bucket.clientName,
-        client_version: bucket.clientVersion,
-        transport: bucket.transport,
-        operations: bucket.operations,
-      },
-    });
-  }
 }
 
 export function startClientUsageReporter(): void {
@@ -145,9 +130,7 @@ export function startClientUsageReporter(): void {
 }
 
 /**
- * Stop the reporter. The partial minute is discarded rather than flushed:
- * shutdown tears PostHog down too, and a capture after that would re-create
- * the client.
+ * Stop the reporter and discard the partial minute.
  */
 export function stopClientUsageReporter(): void {
   if (reporterTimer !== null) {

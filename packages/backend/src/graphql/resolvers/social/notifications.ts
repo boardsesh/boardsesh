@@ -9,8 +9,11 @@ import { batchEnrichUserProfiles } from './helpers';
 import { pubsub } from '../../../pubsub/index';
 import { createEagerAsyncIterator } from '../shared/async-iterators';
 import { enrichSprayNotificationTargets } from './spray-notification-targets';
+import { enrichDirectoryNotices } from './directory-reports/notices';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { readRequestNotification } from '../../../services/request-notification-push';
 import { notificationPrivacyCondition } from '../shared/activity-privacy';
 
 type NotificationRow = {
@@ -79,7 +82,7 @@ type ClimbBoardFields = {
  * `frames` + `compatibleSizeIds` ride along so a row can draw the board art
  * without a follow-up climb query per row. The size list is not decoration:
  * boards that number holds independently per size (Woods) render a completely
- * different climb on the layout's default size — see docs/board-art-geometry.md.
+ * different climb on the layout's default size — see docs/rendering/board-art-geometry.md.
  */
 function applyClimbBoardFields(group: ClimbBoardFields, climb: NotificationClimb): void {
   group.climbLayoutId = climb.layoutId;
@@ -88,6 +91,19 @@ function applyClimbBoardFields(group: ClimbBoardFields, climb: NotificationClimb
   group.climbCompatibleSizeIds = climb.compatibleSizeIds ?? undefined;
   group.climbCharacteristics = climb.characteristics ?? undefined;
 }
+
+/**
+ * Types whose entity is a gym uuid and whose row names the gym. The directory
+ * report types name theirs through `directoryNotice` (enrichDirectoryNotices).
+ */
+/** Asking to climb on a board: the entity is the board, so the row carries its board type. */
+const BOARD_ACCESS_TYPES: ReadonlySet<string> = new Set(['board_access_requested', 'board_access_approved']);
+
+const GYM_NAMED_TYPES: ReadonlySet<string> = new Set([
+  'gym_claim_approved',
+  'gym_claim_denied',
+  'gym_claimed_with_your_board',
+]);
 
 function truncateCommentBody(commentBody: string | null): string | undefined {
   if (!commentBody) return undefined;
@@ -115,6 +131,16 @@ function mapNotificationRow(row: NotificationRow) {
 }
 
 export const socialNotificationQueries = {
+  requestNotification: async (_: unknown, args: { notificationUuid: string }, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, 60, 'requestNotification');
+    const { notificationUuid } = validateInput(
+      z.object({ notificationUuid: z.string().uuid() }),
+      args,
+      'requestNotification',
+    );
+    return readRequestNotification(notificationUuid, ctx.userId!);
+  },
   notifications: async (
     _: unknown,
     { unreadOnly, limit = 20, offset = 0 }: { unreadOnly?: boolean; limit?: number; offset?: number },
@@ -170,6 +196,7 @@ export const socialNotificationQueries = {
 
     const notifications = rows.map(mapNotificationRow);
     await enrichSprayNotificationTargets(notifications, userId);
+    await enrichDirectoryNotices(notifications, userId);
     const totalCount = rows.length > 0 ? Number(rows[0].totalCount) : 0;
     const unreadCount = rows.length > 0 ? Number(rows[0].unreadCount) : 0;
 
@@ -341,8 +368,10 @@ export const socialNotificationQueries = {
         climbEntityIds.push(group.entityId);
       } else if (proposalTypes.includes(group.type)) {
         proposalEntityIds.push(group.entityId);
-      } else if (group.type === 'gym_claim_approved') {
+      } else if (GYM_NAMED_TYPES.has(group.type)) {
         gymEntityIds.push(group.entityId);
+      } else if (BOARD_ACCESS_TYPES.has(group.type)) {
+        boardEntityIds.push(group.entityId);
       } else if (threadTypes.includes(group.type)) {
         // A vote on a comment names the COMMENT; the thread it lives in is the
         // comment's own entity, one hop away. Every other thread type already
@@ -481,8 +510,10 @@ export const socialNotificationQueries = {
     for (const group of groups) {
       if (!group.entityId) continue;
 
-      if (group.type === 'gym_claim_approved') {
+      if (GYM_NAMED_TYPES.has(group.type)) {
         group.gymName = gymNameMap.get(group.entityId) ?? undefined;
+      } else if (BOARD_ACCESS_TYPES.has(group.type)) {
+        group.boardType = boardTypeMap.get(group.entityId) ?? undefined;
       } else if (group.type === 'new_climbs_synced') {
         const climb = climbMap.get(group.entityId);
         if (climb) {
@@ -565,6 +596,7 @@ export const socialNotificationQueries = {
     }
 
     await enrichSprayNotificationTargets(groups, userId);
+    await enrichDirectoryNotices(groups, userId);
 
     // Unread count (individual notifications, not groups)
     const unreadCountResult = await db

@@ -1,4 +1,4 @@
-import { clearScreenshotDriveRequest, getScreenshotDriveRequest } from '../../../../src/lib/screenshot-driving';
+import { ContentRenderObserverProvider } from '../../../../src/components/ContentRenderObserver';
 // @vitest-environment jsdom
 vi.mock('../../../../src/lib/schedule-idle-task', () => ({
   scheduleIdleTask: (callback: () => void) => {
@@ -24,7 +24,6 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement, useEffect, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb, Grade } from '@boardsesh/shared-schema';
-import type { ScreenshotSelectableBoard } from '../../../../src/lib/screenshot-board-selection';
 import type { NativeStackNavigationOptions } from 'expo-router';
 import type { ScrollEdgeBackdrop } from '../../../../src/hooks/use-scroll-edge-backdrop';
 import type { ClimbFilterSheet } from '../../../../src/components/ClimbFilterSheet';
@@ -88,7 +87,6 @@ const mocks = vi.hoisted(() => ({
     | ((input: { filters: unknown; boardFilters: unknown; name: string } | undefined) => Climb[])
     | null,
   carrySearchGeometry: false,
-  screenshotBoards: [] as ScreenshotSelectableBoard[],
   grades: [] as Grade[],
   gradesLoaded: true,
   gradesPlaceholder: false,
@@ -195,6 +193,8 @@ const mocks = vi.hoisted(() => ({
   refocusCount: 0,
   // What the screen asks to run when its tab is tapped again while it is showing.
   tabReselect: undefined as (() => void) | undefined,
+  // Climbs is the iOS 26 bar's search tab (`useClimbsTabBarSearch`).
+  tabBarSearch: false,
   scrollToOffset: vi.fn(),
   stackOptions: [] as NativeStackNavigationOptions[],
   // The system text size, and whether the list is fetching another page: the
@@ -210,6 +210,7 @@ const mocks = vi.hoisted(() => ({
   // What the list was last rendered with, and how many times it mounted.
   listNumColumns: undefined as number | undefined,
   listMounts: 0,
+  listKeyExtractor: undefined as ((item: Climb) => string) | undefined,
   listOnLoad: undefined as (() => void) | undefined,
   listViewableItemsChanged: undefined as
     | ((info: { viewableItems: Array<{ index: number | null }> }) => void)
@@ -223,6 +224,7 @@ type FlashListProps<Item> = {
     scrollToIndex: (params: { index: number; animated?: boolean }) => void;
   }>;
   numColumns?: number;
+  keyExtractor?: (item: Item) => string;
   onLoad?: () => void;
   onViewableItemsChanged?: (info: { viewableItems: Array<{ index: number | null }> }) => void;
   scrollToOverflowEnabled?: boolean;
@@ -310,10 +312,12 @@ vi.mock('@shopify/flash-list', () => ({
     onCommitLayoutEffect,
     contentContainerStyle,
     numColumns,
+    keyExtractor,
     onLoad,
     onViewableItemsChanged,
   }: FlashListProps<Item>) => {
     mocks.listCommitLayout = onCommitLayoutEffect;
+    mocks.listKeyExtractor = keyExtractor as ((item: Climb) => string) | undefined;
     mocks.listNumColumns = numColumns;
     mocks.listOnLoad = onLoad;
     mocks.listViewableItemsChanged = onViewableItemsChanged;
@@ -834,6 +838,9 @@ vi.mock('../../../../src/hooks/use-bottom-accessory', () => ({
   useNativeAccessoryActive: () => false,
   useLiquidGlassTabBar: () => false,
 }));
+vi.mock('../../../../src/hooks/use-climbs-tab-bar-search', () => ({
+  useClimbsTabBarSearch: () => mocks.tabBarSearch,
+}));
 vi.mock('../../../../src/hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({
     scrollBottomPadding: 96,
@@ -849,9 +856,6 @@ vi.mock('../../../../src/lib/graphql/hooks', () => ({
 }));
 // Screenshot-only board roster. Real in a capture build; here it would be the
 // screen's only live useQuery, and this test renders without a QueryClientProvider.
-vi.mock('../../../../src/hooks/use-screenshot-boards', () => ({
-  useScreenshotBoards: () => mocks.screenshotBoards,
-}));
 vi.mock('../../../../src/hooks/use-grade-format', () => ({
   useGradeFormat: () => ({
     gradeFormat: 'v-grade',
@@ -967,8 +971,6 @@ vi.mock('../../../../src/lib/recent-filter-store', () => ({
 vi.mock('../../../../src/lib/last-search-store', () => ({
   getLastSearch: mocks.getLastSearch,
   saveLastSearch: mocks.saveLastSearch,
-  boardConfigKey: (board: BoardSearchConfig) =>
-    `${board.boardName}|${board.layoutId}|${board.sizeId}|${board.setIds}|${board.angle}`,
 }));
 
 vi.mock('../../../../src/lib/filter-summary', () => ({
@@ -984,8 +986,10 @@ vi.mock('../../../../src/lib/filter-tokens', async (importOriginal) => {
       mocks.realFilterTokens ? original.getActiveFilterTokens(...args) : [],
   };
 });
+vi.mock('@boardsesh/board-presence-react', () => ({ useBoardPresenceLayers: () => null }));
 vi.mock('../../../../src/lib/search-name', () => ({
   normalizeSearchName: (text: string) => text.trim(),
+  visibleSearchTextNeedsSync: (visibleText: string, name: string) => visibleText.trim() !== name,
 }));
 vi.mock('../../../../src/lib/analytics', () => ({ track: mocks.track }));
 vi.mock('../../../../src/theme/ios-colors', () => ({
@@ -1050,7 +1054,6 @@ beforeEach(() => {
   mocks.searchInput = undefined;
   mocks.searchClimbsForInput = null;
   mocks.carrySearchGeometry = false;
-  mocks.screenshotBoards = [];
   mocks.grades = [];
   mocks.gradesLoaded = true;
   mocks.gradesPlaceholder = false;
@@ -1131,6 +1134,7 @@ beforeEach(() => {
   mocks.setGrade.mockClear();
   mocks.refocusCount = 0;
   mocks.tabReselect = undefined;
+  mocks.tabBarSearch = false;
   mocks.scrollToOffset.mockClear();
   mocks.stackOptions.length = 0;
   mocks.fontScale = 1;
@@ -1314,6 +1318,55 @@ describe('ClimbList second tap on the Climbs tab', () => {
     expect(trackedPayloads('Climb Filters Closed')).toEqual([
       { source: 'filters_chip', activeFilterCount: 0, hasName: false },
     ]);
+  });
+});
+
+describe('ClimbList with Climbs as the bar search tab', () => {
+  const searchBarOptions = () =>
+    mocks.stackOptions.findLast((options) => options.headerSearchBarOptions)?.headerSearchBarOptions;
+
+  it('hands the bar a climb-name field that searches as the climber types', async () => {
+    mocks.tabBarSearch = true;
+    const { findByText } = render(<ClimbList />);
+    await findByText('Moonage');
+
+    const field = searchBarOptions();
+    expect(field).toMatchObject({ placement: 'automatic', placeholder: 'search.placeholders.climbs' });
+    // Throttled: the first keystroke searches at once, the rest within 300 ms.
+    act(() => field?.onChangeText?.({ nativeEvent: { text: 'c' } } as never));
+    expect(mocks.setName).toHaveBeenLastCalledWith('c');
+    act(() => field?.onChangeText?.({ nativeEvent: { text: 'crimp ' } } as never));
+    expect(mocks.setName).not.toHaveBeenCalledWith('crimp');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    });
+    expect(mocks.setName).toHaveBeenLastCalledWith('crimp');
+  });
+
+  it('empties the name on Cancel', async () => {
+    mocks.tabBarSearch = true;
+    mocks.searchState = { filters: {}, boardFilters: {}, name: 'crimp' };
+    const { findByText } = render(<ClimbList />);
+    await findByText('Moonage');
+
+    act(() => searchBarOptions()?.onCancelButtonPress?.({} as never));
+    expect(mocks.setName).toHaveBeenLastCalledWith('');
+  });
+
+  it('focuses the search field on a second tap instead of opening Filters', async () => {
+    mocks.tabBarSearch = true;
+    const { findByText, queryByTestId } = render(<ClimbList />);
+    await findByText('Moonage');
+    const ref = searchBarOptions()?.ref as { current: unknown } | undefined;
+    if (!ref) throw new Error('Expected the tab bar search field');
+    const focus = vi.fn();
+    ref.current = { focus, blur: vi.fn(), setText: vi.fn(), clearText: vi.fn() };
+
+    expect(mocks.tabReselect).toBeDefined();
+    act(() => mocks.tabReselect?.());
+
+    expect(focus).toHaveBeenCalledOnce();
+    expect(queryByTestId('filter-sheet')).toBeNull();
   });
 });
 
@@ -2149,539 +2202,37 @@ describe('ClimbList Always drive the wall setting', () => {
   });
 });
 
-// The App Store capture drives the app by deep link rather than coordinate taps
-// (Maestro can't reliably match RN rows on this iOS build). These two params are
-// the only way into the drawer's wall-state shots, so a silent regression here
-// ships a store screenshot of the wrong state.
-describe('ClimbList screenshot-mode wall-state deep links', () => {
-  const withScreenshotMode = async (run: () => Promise<void>) => {
-    const original = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-    const originalPrimary = process.env.EXPO_PUBLIC_SCREENSHOT_PRIMARY_BOARD_URL;
-    const originalCpp = process.env.EXPO_PUBLIC_SCREENSHOT_CPP_URL;
-    process.env.EXPO_PUBLIC_SCREENSHOT_MODE = '1';
-    try {
-      await run();
-    } finally {
-      if (original === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-      else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = original;
-      if (originalPrimary === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_PRIMARY_BOARD_URL;
-      else process.env.EXPO_PUBLIC_SCREENSHOT_PRIMARY_BOARD_URL = originalPrimary;
-      if (originalCpp === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_URL;
-      else process.env.EXPO_PUBLIC_SCREENSHOT_CPP_URL = originalCpp;
-    }
-  };
-
-  const gradeScene = () => {
-    mocks.carrySearchGeometry = true;
-    const requested = {
-      uuid: 'requested-owned',
-      name: 'Boardsesh HQ',
-      createdAt: '2026-01-01',
-      boardType: 'kilter',
-      layoutId: 1,
-      sizeId: 10,
-      setIds: '1',
-      angle: 40,
-    };
-    mocks.screenshotBoards = [requested];
-    mocks.activeBoard = requested;
-    mocks.grades = [
-      { difficultyId: 17, name: '6a/V3' },
-      { difficultyId: 19, name: '6b/V4' },
-    ];
+describe('ClimbList presentation injection boundary', () => {
+  it('reports rendered production rows through an optional observer', async () => {
+    mocks.searchClimbs = [mocks.climb];
+    const observed = vi.fn();
+    render(
+      <ContentRenderObserverProvider onContentRendered={observed}>
+        <ClimbList />
+      </ContentRenderObserverProvider>,
+    );
+    await waitFor(() => expect(observed).toHaveBeenCalledWith({ route: '/climbs', count: 1 }));
+  });
+  it('ignores retired capture params without opening a player or editing live filters', async () => {
     mocks.searchParams = {
-      screenshotBoardIndex: '0',
+      screenshotOpenFirst: '1',
       screenshotOpenFilters: '1',
-      screenshotCppScene: 'search-grade',
+      screenshotWallStatus: 'on-wall',
       screenshotMinGrade: '17',
       screenshotMaxGrade: '19',
     };
-    return requested;
-  };
-
-  const excludedSavedSearch: LastSearch = {
-    filters: { ...DEFAULT_FILTERS, minGrade: 24, maxGrade: 26, sortBy: 'quality' },
-    boardFilters: { onlyBenchmarks: true },
-    searchText: 'old project',
-    updatedAt: 1,
-  };
-
-  it.each(['isClimbsLoading', 'searchFailed', 'isPlaceholderData', 'isRefetching', 'isFetchingNextPage'] as const)(
-    'withdraws the capture-settled marker while %s and restores it after settling',
-    async (busyFlag) => {
-      await withScreenshotMode(async () => {
-        const view = render(<ClimbList />);
-        await view.findByTestId('climbs-capture-settled');
-
-        mocks[busyFlag] = true;
-        view.rerender(<ClimbList />);
-        expect(view.queryByTestId('climbs-capture-settled')).toBeNull();
-        if (busyFlag === 'isRefetching') {
-          expect(view.container.querySelector('[data-refresh-control]')?.getAttribute('data-refreshing')).toBe('false');
-        }
-
-        mocks[busyFlag] = false;
-        view.rerender(<ClimbList />);
-        expect(view.getByTestId('climbs-capture-settled')).toBeTruthy();
-        expect(view.container.querySelector('[data-refresh-control]')?.getAttribute('data-refreshing')).toBe('false');
-      });
-    },
-  );
-
-  it('waits for saved-search restoration and nonempty rows before marking capture settled', async () => {
-    await withScreenshotMode(async () => {
-      let finishRestore: (saved: LastSearch | null) => void = () => {
-        throw new Error('Expected saved-search restoration to start');
-      };
-      mocks.getLastSearch.mockReturnValueOnce(
-        new Promise<LastSearch | null>((resolve) => {
-          finishRestore = resolve;
-        }),
-      );
-      const view = render(<ClimbList />);
+    const prior = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+    process.env.EXPO_PUBLIC_SCREENSHOT_MODE = '1';
+    try {
+      render(<ClimbList />);
       await waitFor(() => expect(mocks.getLastSearch).toHaveBeenCalled());
-      expect(view.queryByTestId('climbs-capture-settled')).toBeNull();
-      await act(async () => finishRestore(null));
-      await view.findByTestId('climbs-capture-settled');
-
-      mocks.searchClimbs = [];
-      view.rerender(<ClimbList />);
-      expect(view.queryByTestId('climbs-capture-settled')).toBeNull();
-      mocks.searchClimbs = [mocks.climb];
-      view.rerender(<ClimbList />);
-      expect(view.getByTestId('climbs-capture-settled')).toBeTruthy();
-    });
-  });
-
-  it('never marks a resolving board or ordinary app mode as capture settled', async () => {
-    await withScreenshotMode(async () => {
-      mocks.activeBoard = undefined;
-      mocks.boardStatus = 'pending';
-      mocks.boardFetchStatus = 'fetching';
-      const view = render(<ClimbList />);
-      expect(view.queryByTestId('climbs-capture-settled')).toBeNull();
-      mocks.activeBoard = { boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1', angle: 40 };
-      mocks.boardStatus = 'success';
-      mocks.boardFetchStatus = 'idle';
-      view.rerender(<ClimbList />);
-      await view.findByTestId('climbs-capture-settled');
-      delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-      view.rerender(<ClimbList />);
-      expect(view.queryByTestId('climbs-capture-settled')).toBeNull();
-    });
-  });
-
-  it.each([false, true])(
-    'leaves board selection to the regular command controller when enabled: %s',
-    async (commandMode) => {
-      await withScreenshotMode(async () => {
-        const previousBoard = gradeScene();
-        const nextBoard = { ...previousBoard, uuid: 'next-moonboard', boardType: 'moonboard', layoutId: 2 };
-        mocks.activeBoard = nextBoard;
-        mocks.isFocused = true;
-        mocks.searchParams = { screenshotBoardIndex: '0', screenshotOpenFirst: '1' };
-        process.env.EXPO_PUBLIC_SCREENSHOT_PRIMARY_BOARD_URL = commandMode ? 'http://localhost:19870/cpp' : '';
-        delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_URL;
-        render(<ClimbList />);
-        await act(async () => {});
-        if (commandMode) expect(mocks.setActiveBoard).not.toHaveBeenCalled();
-        else expect(mocks.setActiveBoard).toHaveBeenCalledWith(previousBoard, expect.any(Function));
-        expect(mocks.activeBoard).toBe(nextBoard);
-        expect(mocks.activateClimb).not.toHaveBeenCalled();
-      });
-    },
-  );
-
-  it('leaves the current board alone behind a retained capture route and consumes its open only once', async () => {
-    await withScreenshotMode(async () => {
-      const retainedBoard = gradeScene();
-      const currentBoard = { ...retainedBoard, uuid: 'current-moonboard', boardType: 'moonboard', layoutId: 2 };
-      mocks.activeBoard = currentBoard;
-      mocks.isFocused = false;
-      mocks.searchParams = { screenshotBoardIndex: '0', screenshotOpenFirst: '1' };
-      mocks.searchClimbs = [{ ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 }];
-      const view = render(<ClimbList />);
-      await act(async () => {});
-      expect(mocks.setActiveBoard).not.toHaveBeenCalled();
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-
-      // Even matching results arriving behind another route cannot open a player.
-      mocks.activeBoard = retainedBoard;
-      view.rerender(<ClimbList />);
-      await act(async () => {});
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-
-      mocks.isFocused = true;
-      view.rerender(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-      mocks.isFocused = false;
-      view.rerender(<ClimbList />);
-      mocks.isFocused = true;
-      view.rerender(<ClimbList />);
-      await act(async () => {});
-      expect(mocks.activateClimb).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('publishes an exact driving intent before a board hero opens and retains it across blur', async () => {
-    await withScreenshotMode(async () => {
-      const originalDriving = process.env.EXPO_PUBLIC_SCREENSHOT_DRIVING;
-      const originalFakeBle = process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE;
-      process.env.EXPO_PUBLIC_SCREENSHOT_DRIVING = '1';
-      process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE = '1';
-      try {
-        clearScreenshotDriveRequest();
-        const board = gradeScene();
-        mocks.searchClimbs = [{ ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 }];
-        mocks.searchParams = { screenshotOpenFirst: '1', screenshotDrive: '1' };
-        const view = render(<ClimbList />);
-        await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-        expect(getScreenshotDriveRequest()).toMatchObject({ boardUuid: board.uuid, climbUuid: mocks.climb.uuid });
-        const requested = getScreenshotDriveRequest();
-        mocks.isFocused = false;
-        view.rerender(<ClimbList />);
-        expect(getScreenshotDriveRequest()).toBe(requested);
-        mocks.isFocused = true;
-        mocks.searchParams = { screenshotOpenFirst: '1', screenshotCppScene: 'accessory-prepare' };
-        view.rerender(<ClimbList />);
-        await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(2));
-        expect(getScreenshotDriveRequest()).toBeNull();
-      } finally {
-        clearScreenshotDriveRequest();
-        if (originalDriving === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_DRIVING;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_DRIVING = originalDriving;
-        if (originalFakeBle === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE = originalFakeBle;
-      }
-    });
-  });
-
-  it('cancels a queued screenshot board selection when its route loses focus', async () => {
-    await withScreenshotMode(async () => {
-      const requestedBoard = gradeScene();
-      const currentBoard = { ...requestedBoard, uuid: 'current-moonboard', boardType: 'moonboard', layoutId: 2 };
-      mocks.activeBoard = currentBoard;
-      mocks.searchParams = { screenshotBoardIndex: '0', screenshotOpenFirst: '1' };
-      let finishWrite = () => {};
-      const queuedWrite = new Promise<void>((resolve) => (finishWrite = resolve));
-      const committedBoards: ScreenshotSelectableBoard[] = [];
-      mocks.setActiveBoard.mockImplementation(
-        async (board: ScreenshotSelectableBoard, isOperationCurrent: () => boolean) => {
-          await queuedWrite;
-          if (!isOperationCurrent()) return false;
-          committedBoards.push(board);
-          return true;
-        },
-      );
-      const view = render(<ClimbList />);
-      await waitFor(() => expect(mocks.setActiveBoard).toHaveBeenCalledTimes(1));
-      expect(mocks.setActiveBoard.mock.calls[0][0]).toBe(requestedBoard);
-      mocks.isFocused = false;
-      view.rerender(<ClimbList />);
-      await act(async () => finishWrite());
-      expect(committedBoards).toHaveLength(0);
-      expect(mocks.activeBoard).toBe(currentBoard);
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-    });
-  });
-
-  it.each(['loading', 'placeholder'] as const)(
-    'clears a reused simulator only after restoration and waits for real default rows (%s)',
-    async (pending) => {
-      await withScreenshotMode(async () => {
-        mocks.statefulSearch = true;
-        gradeScene();
-        const requestedClimb = { ...mocks.secondClimb, boardType: 'kilter', layoutId: 1, angle: 40 };
-        const firstClimb = { ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 };
-        mocks.searchClimbsForInput = (input) =>
-          input?.name ||
-          Object.keys(input?.filters as object).length ||
-          Object.keys(input?.boardFilters as object).length
-            ? [firstClimb]
-            : [firstClimb, requestedClimb];
-        mocks.searchParams = {
-          screenshotBoardIndex: '0',
-          screenshotCppScene: 'hero-1',
-          screenshotClimbId: requestedClimb.uuid,
-        };
-        let finishRestore: (saved: LastSearch) => void = () => {};
-        mocks.getLastSearch.mockReturnValueOnce(new Promise<LastSearch>((resolve) => (finishRestore = resolve)));
-        const view = render(<ClimbList />);
-        await act(async () => {});
-        expect(mocks.replaceSearch).not.toHaveBeenCalled();
-        expect(mocks.activateClimb).not.toHaveBeenCalled();
-        mocks.isClimbsLoading = pending === 'loading';
-        mocks.isPlaceholderData = pending === 'placeholder';
-        await act(async () => finishRestore(excludedSavedSearch));
-        expect(mocks.replaceSearch).toHaveBeenNthCalledWith(
-          1,
-          excludedSavedSearch.filters,
-          excludedSavedSearch.searchText,
-          excludedSavedSearch.boardFilters,
-        );
-        expect(mocks.searchState).toEqual({ filters: {}, boardFilters: {}, name: '' });
-        expect(mocks.setName).toHaveBeenCalledWith('');
-        expect(mocks.activateClimb).not.toHaveBeenCalled();
-        const resetCalls = () =>
-          mocks.replaceSearch.mock.calls.filter(([filters]) => Object.keys(filters).length === 0);
-        expect(resetCalls()).toHaveLength(1);
-        view.rerender(<ClimbList />);
-        expect(resetCalls()).toHaveLength(1);
-        mocks.isClimbsLoading = false;
-        mocks.isPlaceholderData = false;
-        view.rerender(<ClimbList />);
-        await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-        expect(mocks.activateClimb.mock.calls[0][0].uuid).toBe(requestedClimb.uuid);
-        expect(mocks.searchInput).toMatchObject({ filters: {}, boardFilters: {}, name: '' });
-      });
-    },
-  );
-
-  it('resets and reopens the same explicit hero after leaving and changing normal search', async () => {
-    await withScreenshotMode(async () => {
-      mocks.statefulSearch = true;
-      gradeScene();
-      const climb = { ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 };
-      const hero = { screenshotBoardIndex: '0', screenshotClimbId: climb.uuid, screenshotCppScene: 'hero-1' };
-      mocks.searchParams = hero;
-      mocks.searchClimbsForInput = (input) =>
-        input?.name || Object.keys(input?.filters as object).length ? [] : [climb];
-      const view = render(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-      mocks.searchParams = {};
-      view.rerender(<ClimbList />);
-      act(() => {
-        mocks.replaceSearch(excludedSavedSearch.filters, excludedSavedSearch.searchText, {});
-      });
-      expect(mocks.searchState.name).toBe('old project');
-      mocks.searchParams = hero;
-      view.rerender(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(2));
-      expect(mocks.searchState).toEqual({ filters: {}, boardFilters: {}, name: '' });
-      view.rerender(<ClimbList />);
-      expect(mocks.activateClimb).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  it('clears restored grade-scene text before waiting for loaded results and never reapplies after Reset', async () => {
-    await withScreenshotMode(async () => {
-      mocks.statefulSearch = true;
-      gradeScene();
-      mocks.getLastSearch.mockResolvedValueOnce(excludedSavedSearch);
-      mocks.isClimbsLoading = true;
-      mocks.searchClimbsForInput = (input) =>
-        input?.name ? [] : [{ ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 }];
-      const view = render(<ClimbList />);
-      await waitFor(() => expect(mocks.setName).toHaveBeenCalledWith(''));
-      expect(mocks.searchState.name).toBe('');
-      expect(mocks.filterSheetProps?.searchName).toBe('');
-      const gradeCalls = () => mocks.replaceSearch.mock.calls.filter(([filters]) => filters.minGrade === 17);
-      expect(gradeCalls()).toHaveLength(0);
-      mocks.isClimbsLoading = false;
-      mocks.isPlaceholderData = true;
-      view.rerender(<ClimbList />);
-      expect(gradeCalls()).toHaveLength(0);
-      mocks.isPlaceholderData = false;
-      view.rerender(<ClimbList />);
-      await waitFor(() => expect(gradeCalls()).toHaveLength(1));
-      await waitFor(() =>
-        expect(mocks.searchInput).toMatchObject({ filters: { minGrade: 17, maxGrade: 19 }, name: '' }),
-      );
-      act(() => mocks.filterSheetProps?.onSelectionChange(DEFAULT_FILTERS, {}));
-      view.rerender(<ClimbList />);
-      expect(mocks.searchState.filters).toEqual({});
-      expect(gradeCalls()).toHaveLength(1);
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-    });
-  });
-
-  it('preserves restored filters and search text for ordinary app navigation', async () => {
-    mocks.statefulSearch = true;
-    mocks.getLastSearch.mockResolvedValueOnce(excludedSavedSearch);
-    render(<ClimbList />);
-    await waitFor(() => expect(mocks.searchState.name).toBe(excludedSavedSearch.searchText));
-    expect(mocks.searchState.filters).toEqual(excludedSavedSearch.filters);
-    expect(mocks.searchState.boardFilters).toEqual(excludedSavedSearch.boardFilters);
-    expect(mocks.replaceSearch).toHaveBeenCalledTimes(1);
-    expect(mocks.setName).not.toHaveBeenCalled();
-  });
-
-  it('cancels a pending sheet name debounce when entering the grade capture', async () => {
-    await withScreenshotMode(async () => {
-      mocks.statefulSearch = true;
-      gradeScene();
-      mocks.searchParams = { ...mocks.searchParams, screenshotCppScene: 'search' };
-      mocks.getLastSearch.mockResolvedValueOnce(excludedSavedSearch);
-      mocks.isClimbsLoading = true;
-      const view = render(<ClimbList />);
-      await waitFor(() => expect(mocks.filterSheetProps?.searchName).toBe(excludedSavedSearch.searchText));
-      await act(async () => {});
-      vi.useFakeTimers();
-      try {
-        act(() => mocks.filterSheetProps?.onNameChange('late pending'));
-        expect(mocks.searchState.name).toBe(excludedSavedSearch.searchText);
-        mocks.searchParams = { ...mocks.searchParams, screenshotCppScene: 'search-grade' };
-        view.rerender(<ClimbList />);
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-        expect(mocks.searchState.name).toBe('');
-        expect(mocks.setName).not.toHaveBeenCalledWith('late pending');
-        const gradeCalls = () => mocks.replaceSearch.mock.calls.filter(([filters]) => filters.minGrade === 17);
-        expect(gradeCalls()).toHaveLength(0);
-        mocks.isClimbsLoading = false;
-        view.rerender(<ClimbList />);
-        act(() => {
-          vi.advanceTimersByTime(250);
-        });
-        expect(gradeCalls()).toHaveLength(1);
-        expect(mocks.searchInput).toMatchObject({ filters: { minGrade: 17, maxGrade: 19 }, name: '' });
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-  });
-
-  it('waits for the requested owned board before clearing its restored hero search', async () => {
-    await withScreenshotMode(async () => {
-      mocks.statefulSearch = true;
-      const requested = gradeScene();
-      mocks.activeBoard = { ...requested, uuid: 'previous-owned' };
-      mocks.getLastSearch.mockResolvedValueOnce(excludedSavedSearch);
-      const climb = { ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 };
-      mocks.searchParams = {
-        screenshotBoardIndex: '0',
-        screenshotClimbId: climb.uuid,
-        screenshotCppScene: 'hero-1',
-      };
-      mocks.searchClimbsForInput = (input) => (input?.name ? [] : [climb]);
-      const view = render(<ClimbList />);
-      await waitFor(() => expect(mocks.searchState.name).toBe(excludedSavedSearch.searchText));
-      expect(mocks.setName).not.toHaveBeenCalled();
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-      mocks.activeBoard = requested;
-      view.rerender(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-      expect(mocks.searchState).toEqual({ filters: {}, boardFilters: {}, name: '' });
-    });
-  });
-
-  it('applies a genuine grade range once through the live filter action without a hero selection', async () => {
-    await withScreenshotMode(async () => {
-      gradeScene();
-      const { rerender } = render(<ClimbList />);
-      await waitFor(() => expect(mocks.replaceSearch).toHaveBeenCalledWith({ minGrade: 17, maxGrade: 19 }, '', {}));
-      const gradeCalls = () => mocks.replaceSearch.mock.calls.filter(([filters]) => filters.minGrade === 17);
-      expect(gradeCalls()).toHaveLength(1);
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-      rerender(<ClimbList />);
-      expect(gradeCalls()).toHaveLength(1);
-    });
-  });
-
-  it.each(['stale-board', 'pending-grades', 'placeholder-grades', 'invalid-grade'] as const)(
-    'does not dispatch a screenshot grade action before genuine scope/grades are ready (%s)',
-    async (reason) => {
-      await withScreenshotMode(async () => {
-        const requested = gradeScene();
-        if (reason === 'stale-board') mocks.activeBoard = { ...requested, uuid: 'previous-owned' };
-        if (reason === 'pending-grades') mocks.gradesLoaded = false;
-        if (reason === 'placeholder-grades') mocks.gradesPlaceholder = true;
-        if (reason === 'invalid-grade') mocks.searchParams.screenshotMinGrade = '999';
-        const { rerender } = render(<ClimbList />);
-        await act(async () => {});
-        expect(mocks.replaceSearch.mock.calls.filter(([filters]) => filters.minGrade != null)).toHaveLength(0);
-        mocks.activeBoard = requested;
-        mocks.gradesLoaded = true;
-        mocks.gradesPlaceholder = false;
-        mocks.searchParams.screenshotMinGrade = '17';
-        rerender(<ClimbList />);
-        await waitFor(() => expect(mocks.replaceSearch).toHaveBeenCalledWith({ minGrade: 17, maxGrade: 19 }, '', {}));
-      });
-    },
-  );
-
-  it('opens an explicit second real row, then restores the first status selection on the same board', async () => {
-    await withScreenshotMode(async () => {
-      mocks.carrySearchGeometry = true;
-      const first = { ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 };
-      const second = { ...mocks.secondClimb, boardType: 'kilter', layoutId: 1, angle: 40 };
-      mocks.searchClimbs = [first, second];
-      mocks.searchParams = { screenshotClimbId: second.uuid, screenshotCppScene: 'hero-1' };
-      const { rerender } = render(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-      expect(mocks.activateClimb.mock.calls[0][0].uuid).toBe(second.uuid);
-      mocks.searchParams = { screenshotClimbId: first.uuid, screenshotCppScene: 'status' };
-      rerender(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(2));
-      expect(mocks.activateClimb.mock.calls[1][0].uuid).toBe(first.uuid);
-    });
-  });
-
-  it('never falls back when the explicit requested climb is missing or results are placeholders', async () => {
-    await withScreenshotMode(async () => {
-      mocks.carrySearchGeometry = true;
-      mocks.searchClimbs = [{ ...mocks.climb, boardType: 'kilter', layoutId: 1, angle: 40 }];
-      mocks.searchParams = { screenshotOpenFirst: '1', screenshotClimbId: 'missing' };
-      const { rerender } = render(<ClimbList />);
-      await act(async () => {});
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-      mocks.searchParams = { screenshotOpenFirst: '1', screenshotClimbId: mocks.climb.uuid };
-      mocks.isPlaceholderData = true;
-      rerender(<ClimbList />);
-      await act(async () => {});
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-      mocks.isPlaceholderData = false;
-      rerender(<ClimbList />);
-      await waitFor(() => expect(mocks.activateClimb).toHaveBeenCalledTimes(1));
-    });
-  });
-
-  it('opens the first climb as a browse preview for the browsing shot', async () => {
-    await withScreenshotMode(async () => {
-      mocks.searchParams = { screenshotOpenPreview: '1' };
-      render(<ClimbList />);
-
-      await waitFor(() => expect(mocks.openPlayDrawer).toHaveBeenCalledTimes(1));
-      const [openedClimb, options] = mocks.openPlayDrawer.mock.calls[0];
-      expect(openedClimb).toBe(mocks.climb);
-      expect(options?.previewQueueItem?.climb?.uuid).toBe('climb-1');
-      // Browsing, not on the wall — otherwise the shot shows the wrong pill.
-      expect(options?.previewIsWallClimb).toBe(false);
-      // A preview commits nothing, so the capture can't drift into the queue.
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-      // The drawer only claims "Browsing" while a swipe genuinely stays
-      // view-only, so the capture puts the device in that state rather than
-      // photographing a promise the app wouldn't keep.
-      expect(mocks.setSetting).toHaveBeenCalledWith('alwaysDrive', false);
-      // And the one-shot card that same setting triggers is spent up front: a
-      // store shot is the steady state, not a climber's first five seconds.
-      expect(mocks.setSetting).toHaveBeenCalledWith('browseNoticeSeen', true);
-    });
-  });
-
-  it('marks the preview as the lit climb for the on-the-wall shot', async () => {
-    await withScreenshotMode(async () => {
-      mocks.searchParams = { screenshotOpenWallPreview: '1' };
-      render(<ClimbList />);
-
-      await waitFor(() => expect(mocks.openPlayDrawer).toHaveBeenCalledTimes(1));
-      const [, options] = mocks.openPlayDrawer.mock.calls[0];
-      expect(options?.previewIsWallClimb).toBe(true);
-      expect(mocks.activateClimb).not.toHaveBeenCalled();
-      // The on-the-wall pill comes from displayed-equals-lit, not from the
-      // latch, so this shot leaves the climber's own setting alone.
-      expect(mocks.setSetting).not.toHaveBeenCalled();
-    });
-  });
-
-  it('leaves the plain climb list alone', async () => {
-    await withScreenshotMode(async () => {
-      const { findByText } = render(<ClimbList />);
-      await findByText('Moonage');
-
       expect(mocks.openPlayDrawer).not.toHaveBeenCalled();
-    });
+      expect(mocks.activateClimb).not.toHaveBeenCalled();
+      expect(mocks.setGrade).not.toHaveBeenCalled();
+    } finally {
+      if (prior === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+      else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = prior;
+    }
   });
 });
 
@@ -3421,6 +2972,62 @@ describe('ClimbList scroll reset on a new search', () => {
   });
 });
 
+// FlashList 2 keeps its place across a data change by finding the key of the row
+// that was first on screen. A climb that is in both the old and the new results
+// then drags the new search's render window to where that climb sits in it (row
+// 7 of an 8B search: 2,751 px down) while the scroll stays at the top, and the
+// list shows nothing until a drag. Rows from a new search get new keys, so the
+// old first row is never found.
+describe('ClimbList row keys across a new search', () => {
+  const GRADED_SEARCH = { filters: { minGrade: 28, maxGrade: 28 }, boardFilters: {}, name: '' };
+  const rowKey = (climb: Climb) => {
+    if (!mocks.listKeyExtractor) throw new Error('Expected the list to be rendered');
+    return mocks.listKeyExtractor(climb);
+  };
+  const climbsBefore = () => [mocks.climb, mocks.secondClimb];
+  // The previous first row is still in the new results, further down.
+  const climbsAfter = () => {
+    const graded = Array.from({ length: 7 }, (_, index) => ({ ...mocks.climb, uuid: `graded-${index}` }));
+    return [...graded, mocks.climb] as unknown as Climb[];
+  };
+
+  beforeEach(() => {
+    mocks.listMounts = 0;
+  });
+
+  it("gives the new search's rows keys the previous first row cannot match", () => {
+    mocks.searchClimbs = climbsBefore();
+    const { rerender } = render(<ClimbList />);
+    const firstRowKey = rowKey(mocks.climb);
+    const mounts = mocks.listMounts;
+
+    // The filter changes; the previous rows stand in, keeping their keys so the
+    // stale rows are not re-keyed under the climber.
+    mocks.searchState = GRADED_SEARCH;
+    mocks.isPlaceholderData = true;
+    rerender(<ClimbList />);
+    expect(rowKey(mocks.climb)).toBe(firstRowKey);
+
+    // The new page lands with the same climb at row 7.
+    mocks.isPlaceholderData = false;
+    mocks.searchClimbs = climbsAfter();
+    rerender(<ClimbList />);
+    expect(rowKey(mocks.climb)).not.toBe(firstRowKey);
+    // Re-keyed in place: the list keeps its mounted rows to recycle.
+    expect(mocks.listMounts).toBe(mounts);
+  });
+
+  it('keeps row keys through a re-render of the same search', () => {
+    mocks.searchClimbs = climbsBefore();
+    const { rerender } = render(<ClimbList />);
+    const firstRowKey = rowKey(mocks.climb);
+
+    mocks.searchClimbs = [...climbsBefore(), { ...mocks.climb, uuid: 'climb-3' } as unknown as Climb];
+    rerender(<ClimbList />);
+    expect(rowKey(mocks.climb)).toBe(firstRowKey);
+  });
+});
+
 describe('ClimbList live filter session integration', () => {
   const selectedFilters: ClimbFilters = { sortBy: 'ascents', sortOrder: 'desc', status: 'any', minGrade: 14 };
   const selectedBoardFilters: ClimbBoardFilterState = { onlyBenchmarks: true };
@@ -3440,7 +3047,35 @@ describe('ClimbList live filter session integration', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it.each(['board arrival', 'board switch'] as const)(
+  it('writes a name typed in Filters into the tab bar field, never one typed in the field itself', async () => {
+    mocks.tabBarSearch = true;
+    const fieldCommands = { setText: vi.fn(), blur: vi.fn(), clearText: vi.fn() };
+    mocks.statefulSearch = true;
+    const view = render(<ClimbList />);
+    await view.findByText('Moonage');
+    const field = mocks.stackOptions.findLast((options) => options.headerSearchBarOptions)?.headerSearchBarOptions;
+    const ref = field?.ref as { current: unknown } | undefined;
+    if (!ref) throw new Error('Expected the tab bar search field');
+    ref.current = fieldCommands;
+    vi.useFakeTimers();
+
+    act(() => {
+      field?.onChangeText?.({ nativeEvent: { text: 'crimp ' } } as never);
+      vi.advanceTimersByTime(300);
+    });
+    expect(mocks.searchState.name).toBe('crimp');
+    expect(fieldCommands.setText).not.toHaveBeenCalled();
+
+    act(() => mocks.openFilters?.());
+    act(() => {
+      latestSheet().onNameChange('Moonlight');
+      vi.advanceTimersByTime(300);
+    });
+    expect(mocks.searchState.name).toBe('Moonlight');
+    expect(fieldCommands.setText).toHaveBeenLastCalledWith('Moonlight');
+  });
+
+  it.each(['board arrival', 'sign-out'] as const)(
     'blocks both Filters entry points until a deferred restore finishes after %s',
     async (arrival) => {
       mocks.statefulSearch = true;
@@ -3449,6 +3084,7 @@ describe('ClimbList live filter session integration', () => {
         filters: { ...selectedFilters, minGrade: 8 },
         boardFilters: {},
         searchText: 'saved climb',
+        boardKey: 'kilter|1|10|1',
         updatedAt: 1,
       };
       let resolveRestore: (saved: LastSearch) => void = () => {
@@ -3460,11 +3096,11 @@ describe('ClimbList live filter session integration', () => {
       if (arrival === 'board arrival') mocks.getLastSearch.mockReturnValueOnce(pendingRestore);
       const view = render(<ClimbList />);
       let previousBoardOpen: (() => void) | undefined;
-      if (arrival === 'board switch') {
+      if (arrival === 'sign-out') {
         await view.findByText('Moonage');
         previousBoardOpen = mocks.openFilters;
         mocks.getLastSearch.mockReturnValueOnce(pendingRestore);
-        mocks.activeBoard = { boardType: 'tension', layoutId: 10, sizeId: 7, setIds: '4', angle: 35 };
+        mocks.isAuthenticated = false;
         view.rerender(<ClimbList />);
       }
       mocks.replaceSearch.mockClear();
@@ -3505,7 +3141,7 @@ describe('ClimbList live filter session integration', () => {
         boardFilters: selectedBoardFilters,
         name: 'saved climb',
       });
-      expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', finalFilters, 'saved climb');
+      expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', finalFilters, 'saved climb', 'kilter|1|10|1');
     },
   );
 
@@ -3515,11 +3151,12 @@ describe('ClimbList live filter session integration', () => {
     const finalFilters = { ...selectedFilters, minGrade: 20 };
     act(() => {
       sheet.onSelectionChange(selectedFilters, selectedBoardFilters);
+      // The first keystroke commits at once (throttled); the rest waits.
+      sheet.onNameChange('  c');
       sheet.onNameChange('  crimp  ');
       sheet.onSelectionChange(finalFilters, selectedBoardFilters);
     });
-    expect(mocks.searchState).toEqual({ filters: finalFilters, boardFilters: selectedBoardFilters, name: '' });
-    expect(mocks.searchInput).toMatchObject({ filters: {}, boardFilters: {}, name: '' });
+    expect(mocks.searchState).toEqual({ filters: finalFilters, boardFilters: selectedBoardFilters, name: 'c' });
     expect(mocks.addRecentFilter).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -3529,7 +3166,7 @@ describe('ClimbList live filter session integration', () => {
     expect(view.queryByTestId('filter-sheet')).toBeNull();
     expect(mocks.searchState).toEqual({ filters: finalFilters, boardFilters: selectedBoardFilters, name: 'crimp' });
     expect(mocks.searchInput).toEqual({ filters: finalFilters, boardFilters: selectedBoardFilters, name: 'crimp' });
-    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', finalFilters, 'crimp');
+    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', finalFilters, 'crimp', 'kilter|1|10|1');
 
     act(() => mocks.openFilters?.());
     expect(view.getByTestId('filter-sheet')).toBeDefined();
@@ -3541,29 +3178,30 @@ describe('ClimbList live filter session integration', () => {
     expect(mocks.addRecentFilter).toHaveBeenCalledTimes(1);
   });
 
-  it('runs the name query at 300 ms without another filter delay or intermediate recent', async () => {
+  it('runs the name query on the first keystroke and then every 300 ms, with no intermediate recent', async () => {
     await openSheet();
     const sheet = latestSheet();
     act(() => {
       sheet.onSelectionChange(selectedFilters, selectedBoardFilters);
+      sheet.onNameChange('c');
+    });
+    expect(mocks.searchState.name).toBe('c');
+    act(() => {
+      vi.advanceTimersByTime(100);
       sheet.onNameChange('crimp');
     });
     act(() => {
-      vi.advanceTimersByTime(250);
+      vi.advanceTimersByTime(199);
     });
-    expect(mocks.searchInput).toEqual({ filters: selectedFilters, boardFilters: selectedBoardFilters, name: '' });
+    expect(mocks.searchState.name).toBe('c');
     expect(mocks.addRecentFilter).not.toHaveBeenCalled();
-    act(() => {
-      vi.advanceTimersByTime(49);
-    });
-    expect(mocks.searchState.name).toBe('');
     act(() => {
       vi.advanceTimersByTime(1);
     });
     expect(mocks.searchInput).toEqual({ filters: selectedFilters, boardFilters: selectedBoardFilters, name: 'crimp' });
     expect(mocks.addRecentFilter).not.toHaveBeenCalled();
     await act(async () => latestSheet().onDismiss());
-    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', selectedFilters, 'crimp');
+    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', selectedFilters, 'crimp', 'kilter|1|10|1');
   });
 
   it('records only the final grade-only preset after rapid edits and a close', async () => {
@@ -3579,7 +3217,7 @@ describe('ClimbList live filter session integration', () => {
       sheet.onDismiss();
       sheet.onDismiss();
     });
-    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', finalFilters, '');
+    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', finalFilters, '', 'kilter|1|10|1');
   });
 
   it('normalizes a signed-out restored draft before rendering, querying and recording the final preset', async () => {
@@ -3605,23 +3243,32 @@ describe('ClimbList live filter session integration', () => {
     expect(latestSheet().currentFilters).toEqual(expectedFilters);
     expect(mocks.searchInput).toEqual({ filters: expectedFilters, boardFilters: selectedBoardFilters, name: '' });
     await act(async () => latestSheet().onDismiss());
-    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', expectedFilters, '');
+    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', expectedFilters, '', 'kilter|1|10|1');
     expect(mocks.searchState.filters).toEqual(expectedFilters);
   });
 
-  it.each(['board', 'angle', 'signed out'] as const)(
+  it.each([
+    ['board', ''],
+    ['signed out', 'new scope'],
+  ] as const)(
     'rejects pending and stale field/selection/close callbacks after changing %s',
-    async (scopeChange) => {
+    async (scopeChange, nameAfterChange) => {
       const view = await openSheet();
       const oldSheet = latestSheet();
       act(() => oldSheet.onNameChange('unfinished old name'));
-      mocks.getLastSearch.mockResolvedValue({ filters: {}, boardFilters: {}, searchText: 'new scope', updatedAt: 1 });
+      mocks.getLastSearch.mockResolvedValue({
+        filters: {},
+        boardFilters: {},
+        searchText: 'new scope',
+        boardKey: 'kilter|1|10|1',
+        updatedAt: 1,
+      });
       if (scopeChange === 'signed out') mocks.isAuthenticated = false;
-      else if (scopeChange === 'angle') mocks.activeBoard = { ...mocks.activeBoard!, angle: 45 };
       else mocks.activeBoard = { boardType: 'tension', layoutId: 10, sizeId: 7, setIds: '4', angle: 35 };
       await act(async () => view.rerender(<ClimbList />));
       expect(view.queryByTestId('filter-sheet')).toBeNull();
-      expect(mocks.searchState.name).toBe('new scope');
+      expect(mocks.searchState.name).toBe(nameAfterChange);
+      const searchAfterChange = mocks.searchState;
       mocks.setName.mockClear();
       mocks.replaceSearch.mockClear();
 
@@ -3634,12 +3281,48 @@ describe('ClimbList live filter session integration', () => {
       });
       expect(mocks.setName).not.toHaveBeenCalled();
       expect(mocks.replaceSearch).not.toHaveBeenCalled();
-      expect(mocks.searchState).toEqual({ filters: {}, boardFilters: {}, name: 'new scope' });
+      expect(mocks.searchState).toEqual(searchAfterChange);
       expect(mocks.addRecentFilter).not.toHaveBeenCalled();
       // The app cancelled the sheet; the climber did not close it.
       expect(mocks.track.mock.calls.some(([eventName]) => eventName === 'Climb Filters Closed')).toBe(false);
     },
   );
+
+  it('keeps the open sheet, a pending name and the search when only the angle changes', async () => {
+    const view = await openSheet();
+    const sheet = latestSheet();
+    const readsBefore = mocks.getLastSearch.mock.calls.length;
+    act(() => {
+      sheet.onSelectionChange(selectedFilters, selectedBoardFilters);
+      sheet.onNameChange('crimp');
+    });
+    mocks.activeBoard = { ...mocks.activeBoard!, angle: 45 };
+    await act(async () => view.rerender(<ClimbList />));
+    expect(view.getByTestId('filter-sheet')).toBeDefined();
+    expect(mocks.getLastSearch.mock.calls.length).toBe(readsBefore);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(mocks.searchState).toEqual({ filters: selectedFilters, boardFilters: selectedBoardFilters, name: 'crimp' });
+    await act(async () => latestSheet().onDismiss());
+    expect(mocks.addRecentFilter).toHaveBeenCalledExactlyOnceWith('', selectedFilters, 'crimp', 'kilter|1|10|1');
+  });
+
+  it('keeps the filters but clears the name on another board, without reading storage again', async () => {
+    const view = await openSheet();
+    const sheet = latestSheet();
+    act(() => {
+      sheet.onSelectionChange(selectedFilters, selectedBoardFilters);
+      sheet.onNameChange('crimp');
+      vi.advanceTimersByTime(300);
+    });
+    await act(async () => latestSheet().onDismiss());
+    const readsBefore = mocks.getLastSearch.mock.calls.length;
+    mocks.activeBoard = { boardType: 'tension', layoutId: 10, sizeId: 7, setIds: '4', angle: 35 };
+    await act(async () => view.rerender(<ClimbList />));
+    expect(mocks.getLastSearch.mock.calls.length).toBe(readsBefore);
+    expect(mocks.searchState).toEqual({ filters: selectedFilters, boardFilters: selectedBoardFilters, name: '' });
+  });
 
   it('clears a pending name through Reset without closing or restoring it later', async () => {
     const view = await openSheet();

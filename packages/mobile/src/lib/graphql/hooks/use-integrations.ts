@@ -1,10 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   GET_INTEGRATIONS,
   DISCONNECT_INTEGRATION,
   SET_INTEGRATION_AUTO_SYNC,
   SYNC_SESSION_TO_INTEGRATION,
+  GET_SESSION_INTEGRATION_EXPORT,
+  GET_INTEGRATION_SESSION_PREVIEW,
   type GetIntegrationsResponse,
   type DisconnectIntegrationVariables,
   type DisconnectIntegrationResponse,
@@ -12,108 +15,328 @@ import {
   type SetIntegrationAutoSyncResponse,
   type SyncSessionToIntegrationVariables,
   type SyncSessionToIntegrationResponse,
+  type GetSessionIntegrationExportResponse,
+  type GetIntegrationSessionPreviewResponse,
+  type GetIntegrationSessionPreviewVariables,
 } from '@boardsesh/graphql/operations/integrations';
-import type { IntegrationProvider } from '@boardsesh/shared-schema';
+import type { IntegrationProvider, SessionCardFormat } from '@boardsesh/shared-schema';
 import { useAuth } from '../../../providers/auth-provider';
 import { track } from '../../analytics';
+import {
+  captureAuthCredentialGeneration,
+  isAuthCredentialGenerationCurrent,
+  subscribeAuthCredentialGenerationChanges,
+} from '../../auth-store';
+import { assertSessionExportReady, readSessionExportPendingWrites } from '../../integrations/session-export-readiness';
+import { subscribeMutationDelivery } from '../../../offline/mutation-delivery-store';
+import { useOutboxSummary } from '../../../offline/outbox-store';
+import { getDatabaseHandle } from '../../../db';
+import { useIsOffline } from '../../../hooks/use-is-offline';
+import {
+  rememberIntegrationSessionEnd,
+  subscribeIntegrationFinalizationChanges,
+} from '../../integrations/session-finalization-events';
 import { getHttpClient } from '../client';
 
 const INTEGRATION_STATUSES_KEY = ['integrationStatuses'] as const;
+const SESSION_EXPORT_KEY = ['sessionIntegrationExport'] as const;
+export const INTEGRATION_EXPORT_POLL_MS = 5_000;
+export const INTEGRATION_EXPORT_POLL_LIMIT_MS = 2 * 60_000;
 
-/** Analytics name for a provider ('STRAVA' → 'strava') — never hardcode one
- *  provider here or future providers' events get misattributed. */
-function analyticsIntegrationName(provider: IntegrationProvider): string {
-  return provider.toLowerCase();
+function requireCurrentAccount(generation: number): void {
+  if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Integration account changed');
 }
 
-/**
- * Server-side integration statuses (Strava today). Gated on auth like the other
- * authenticated hooks in this directory — integrations are per-user, so there's
- * nothing to fetch while signed out. The query unwraps to
- * `IntegrationStatus[] | undefined`.
- */
-export function useIntegrationStatuses() {
+/** A login generation owns every private query and in-flight mutation result. */
+function useIntegrationAccount() {
   const { isAuthenticated } = useAuth();
+  const generation = useSyncExternalStore(
+    subscribeAuthCredentialGenerationChanges,
+    captureAuthCredentialGeneration,
+    captureAuthCredentialGeneration,
+  );
+  return { isAuthenticated, generation };
+}
+
+export function integrationExportQueryKey(generation: number, provider: IntegrationProvider, sessionId: string) {
+  return [...SESSION_EXPORT_KEY, generation, provider, sessionId] as const;
+}
+
+async function purgeIntegrationCachedData(queryClient: QueryClient, generation: number, provider: IntegrationProvider) {
+  const exportKey = [...SESSION_EXPORT_KEY, generation, provider];
+  const previewKey = ['integrationSessionPreview', generation];
+  await Promise.all([
+    queryClient.cancelQueries({ queryKey: exportKey }),
+    queryClient.cancelQueries({ queryKey: previewKey }),
+  ]);
+  if (!isAuthCredentialGenerationCurrent(generation)) return;
+  queryClient.setQueriesData<GetSessionIntegrationExportResponse>(
+    { queryKey: exportKey },
+    (response) =>
+      response && {
+        sessionIntegrationExport: response.sessionIntegrationExport
+          ? {
+              ...response.sessionIntegrationExport,
+              externalActivityId: null,
+              externalActivityUrl: null,
+              error: null,
+            }
+          : null,
+      },
+  );
+  queryClient.removeQueries({ queryKey: previewKey });
+}
+
+export function useIntegrationStatuses() {
+  const queryClient = useQueryClient();
+  const { isAuthenticated, generation } = useIntegrationAccount();
   return useQuery({
-    queryKey: INTEGRATION_STATUSES_KEY,
-    queryFn: () => getHttpClient().request<GetIntegrationsResponse>(GET_INTEGRATIONS),
-    select: (data) => data.integrations,
+    queryKey: [...INTEGRATION_STATUSES_KEY, generation],
+    queryFn: async () => {
+      requireCurrentAccount(generation);
+      const response = await getHttpClient().request<GetIntegrationsResponse>(GET_INTEGRATIONS);
+      requireCurrentAccount(generation);
+      for (const status of response.integrations) {
+        if (status.status === 'revoked') await purgeIntegrationCachedData(queryClient, generation, status.provider);
+      }
+      return response;
+    },
+    select: (response) => response.integrations,
     enabled: isAuthenticated,
     staleTime: 30_000,
+    retry: false,
   });
 }
 
-/** Disconnect a server-side integration. Refetches statuses and tracks the
- *  disconnection on success. */
 export function useDisconnectIntegration() {
   const queryClient = useQueryClient();
+  const { generation } = useIntegrationAccount();
   return useMutation({
-    mutationFn: (variables: DisconnectIntegrationVariables) =>
-      getHttpClient().request<DisconnectIntegrationResponse>(DISCONNECT_INTEGRATION, variables),
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: INTEGRATION_STATUSES_KEY });
-      track(SHARED_EVENTS.IntegrationDisconnected, { integration: analyticsIntegrationName(variables.provider) });
+    mutationFn: async (variables: DisconnectIntegrationVariables) => {
+      requireCurrentAccount(generation);
+      const response = await getHttpClient().request<DisconnectIntegrationResponse>(DISCONNECT_INTEGRATION, variables);
+      requireCurrentAccount(generation);
+      return response;
+    },
+    onSuccess: async (_response, variables) => {
+      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      await purgeIntegrationCachedData(queryClient, generation, variables.provider);
+      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      queryClient.setQueryData<GetIntegrationsResponse>(
+        [...INTEGRATION_STATUSES_KEY, generation],
+        (response) =>
+          response && {
+            integrations: response.integrations.map((status) =>
+              status.provider === variables.provider
+                ? {
+                    provider: status.provider,
+                    available: status.available,
+                    unavailableReason: status.unavailableReason,
+                    connected: false,
+                    autoSyncEnabled: false,
+                  }
+                : status,
+            ),
+          },
+      );
+      void queryClient.invalidateQueries({ queryKey: [...INTEGRATION_STATUSES_KEY, generation] });
+      void queryClient.invalidateQueries({ queryKey: [...SESSION_EXPORT_KEY, generation] });
+      track(SHARED_EVENTS.IntegrationDisconnected, { integration: variables.provider.toLowerCase() });
     },
   });
 }
 
-/**
- * Toggle server-side auto-sync for an integration, with an optimistic update so
- * the switch flips instantly: cancel in-flight fetches, snapshot, patch the
- * matching provider's `autoSyncEnabled`, roll back on error, and refetch on
- * settle to reconcile with the server.
- */
 export function useSetIntegrationAutoSync() {
   const queryClient = useQueryClient();
+  const { generation } = useIntegrationAccount();
+  const queryKey = [...INTEGRATION_STATUSES_KEY, generation];
   return useMutation({
-    mutationFn: (variables: SetIntegrationAutoSyncVariables) =>
-      getHttpClient().request<SetIntegrationAutoSyncResponse>(SET_INTEGRATION_AUTO_SYNC, variables),
+    // Serialize toggles so an older server response cannot undo the last choice.
+    scope: { id: `integrationAutoSync:${generation}` },
+    mutationFn: async (variables: SetIntegrationAutoSyncVariables) => {
+      requireCurrentAccount(generation);
+      const response = await getHttpClient().request<SetIntegrationAutoSyncResponse>(
+        SET_INTEGRATION_AUTO_SYNC,
+        variables,
+      );
+      requireCurrentAccount(generation);
+      return response;
+    },
     onMutate: async (variables) => {
-      await queryClient.cancelQueries({ queryKey: INTEGRATION_STATUSES_KEY });
-      const previous = queryClient.getQueryData<GetIntegrationsResponse>(INTEGRATION_STATUSES_KEY);
-      queryClient.setQueryData<GetIntegrationsResponse>(INTEGRATION_STATUSES_KEY, (current) => {
-        if (!current) return current;
-        return {
-          integrations: current.integrations.map((status) =>
-            status.provider === variables.provider ? { ...status, autoSyncEnabled: variables.enabled } : status,
-          ),
-        };
-      });
+      requireCurrentAccount(generation);
+      await queryClient.cancelQueries({ queryKey });
+      requireCurrentAccount(generation);
+      const previous = queryClient.getQueryData<GetIntegrationsResponse>(queryKey);
+      queryClient.setQueryData<GetIntegrationsResponse>(
+        queryKey,
+        (current) =>
+          current && {
+            integrations: current.integrations.map((status) =>
+              status.provider === variables.provider ? { ...status, autoSyncEnabled: variables.enabled } : status,
+            ),
+          },
+      );
       return { previous };
     },
     onError: (_error, _variables, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(INTEGRATION_STATUSES_KEY, context.previous);
+      if (context?.previous && isAuthCredentialGenerationCurrent(generation)) {
+        queryClient.setQueryData(queryKey, context.previous);
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: INTEGRATION_STATUSES_KEY });
+      if (isAuthCredentialGenerationCurrent(generation)) void queryClient.invalidateQueries({ queryKey });
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (_response, variables) => {
+      if (!isAuthCredentialGenerationCurrent(generation)) return;
       track(SHARED_EVENTS.IntegrationAutoSyncToggled, {
-        integration: analyticsIntegrationName(variables.provider),
+        integration: variables.provider.toLowerCase(),
         enabled: variables.enabled,
       });
     },
   });
 }
 
-/** Sync a single finished session to a server-side integration (manual export
- *  from the summary screen). Tracks the export on success. */
+/** Durable server state survives navigation, auto-upload and an app restart. */
+export function useSessionIntegrationExport(sessionId: string, enabled = true) {
+  const { generation, isAuthenticated } = useIntegrationAccount();
+  const scope = `${generation}:${sessionId}`;
+  const pollWindow = useRef<{ scope: string; startedAt: number } | null>(null);
+  return useQuery({
+    queryKey: integrationExportQueryKey(generation, 'STRAVA', sessionId),
+    queryFn: async ({ signal }) => {
+      requireCurrentAccount(generation);
+      const response = await getHttpClient().request<GetSessionIntegrationExportResponse>({
+        document: GET_SESSION_INTEGRATION_EXPORT,
+        variables: { provider: 'STRAVA', sessionId },
+        signal,
+      });
+      requireCurrentAccount(generation);
+      return response;
+    },
+    select: (response) => response.sessionIntegrationExport,
+    enabled: isAuthenticated && enabled && Boolean(sessionId),
+    staleTime: 0,
+    retry: false,
+    refetchIntervalInBackground: false,
+    refetchInterval: (query) => {
+      const state = query.state.data?.sessionIntegrationExport?.state;
+      if (state !== 'QUEUED' && state !== 'UPLOADING') {
+        pollWindow.current = null;
+        return false;
+      }
+      if (pollWindow.current?.scope !== scope) pollWindow.current = { scope, startedAt: Date.now() };
+      return Date.now() - pollWindow.current.startedAt < INTEGRATION_EXPORT_POLL_LIMIT_MS
+        ? INTEGRATION_EXPORT_POLL_MS
+        : false;
+    },
+  });
+}
+
 export function useSyncSessionToIntegration() {
+  const queryClient = useQueryClient();
+  const { generation } = useIntegrationAccount();
   return useMutation({
-    mutationFn: (variables: SyncSessionToIntegrationVariables) =>
-      getHttpClient().request<SyncSessionToIntegrationResponse>(SYNC_SESSION_TO_INTEGRATION, variables),
-    onSuccess: (data, variables) => {
-      // A resolved mutation can still carry a domain-level upload failure in
-      // `error` (the resolver returns rather than throws so the UI can toast
-      // it) — that must not count as a successful export.
-      if (!data.syncSessionToIntegration.error) {
+    mutationFn: async (variables: SyncSessionToIntegrationVariables) => {
+      requireCurrentAccount(generation);
+      await assertSessionExportReady(variables.sessionId);
+      requireCurrentAccount(generation);
+      const response = await getHttpClient().request<SyncSessionToIntegrationResponse>(
+        SYNC_SESSION_TO_INTEGRATION,
+        variables,
+      );
+      requireCurrentAccount(generation);
+      return response;
+    },
+    onSuccess: (response, variables) => {
+      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      queryClient.setQueryData<GetSessionIntegrationExportResponse>(
+        integrationExportQueryKey(generation, variables.provider, variables.sessionId),
+        { sessionIntegrationExport: response.syncSessionToIntegration },
+      );
+      if (
+        response.syncSessionToIntegration.state === 'SUCCEEDED' &&
+        response.syncSessionToIntegration.externalActivityId
+      ) {
         track(SHARED_EVENTS.SessionExportedToIntegration, {
-          integration: analyticsIntegrationName(variables.provider),
+          integration: variables.provider.toLowerCase(),
           trigger: 'manual',
         });
       }
     },
   });
+}
+
+/** Card bytes are private, transient UI state, never a persisted public URL. */
+export function useIntegrationSessionPreview(sessionId: string, format: SessionCardFormat, enabled: boolean) {
+  const { generation, isAuthenticated } = useIntegrationAccount();
+  return useQuery({
+    queryKey: ['integrationSessionPreview', generation, sessionId, format],
+    queryFn: async ({ signal }) => {
+      requireCurrentAccount(generation);
+      await assertSessionExportReady(sessionId);
+      requireCurrentAccount(generation);
+      const variables: GetIntegrationSessionPreviewVariables = { sessionId, format };
+      const response = await getHttpClient().request<GetIntegrationSessionPreviewResponse>({
+        document: GET_INTEGRATION_SESSION_PREVIEW,
+        variables,
+        signal,
+      });
+      requireCurrentAccount(generation);
+      return { ...response.integrationSessionPreview, credentialGeneration: generation };
+    },
+    enabled: enabled && isAuthenticated,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** Re-read on delivery instead of polling or trusting summary-screen counters. */
+export function useSessionExportReadiness(sessionId: string) {
+  const queryClient = useQueryClient();
+  const { generation, isAuthenticated } = useIntegrationAccount();
+  const offline = useIsOffline();
+  const outbox = useOutboxSummary(getDatabaseHandle());
+  const queryKey = ['integrationSessionReadiness', generation, sessionId] as const;
+  const pending = useQuery({
+    queryKey,
+    queryFn: () => readSessionExportPendingWrites(sessionId),
+    enabled: isAuthenticated,
+    networkMode: 'always',
+    staleTime: 0,
+    retry: false,
+  });
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey: ['integrationSessionReadiness', generation, sessionId] });
+  }, [generation, queryClient, sessionId, outbox?.pendingCount, outbox?.deadLetterCount]);
+  useEffect(
+    () =>
+      subscribeMutationDelivery((event) => {
+        if (event.tableName === 'boardsesh_ticks' || event.tableName === 'session_workouts') {
+          void queryClient.invalidateQueries({ queryKey: ['integrationSessionReadiness', generation, sessionId] });
+        }
+      }),
+    [generation, queryClient, sessionId],
+  );
+  useEffect(
+    () =>
+      subscribeIntegrationFinalizationChanges(() => {
+        void queryClient.invalidateQueries({ queryKey: ['integrationSessionReadiness', generation, sessionId] });
+      }),
+    [generation, queryClient, sessionId],
+  );
+  return {
+    ready: !offline && pending.isSuccess && pending.data.ticks === 0 && pending.data.workouts === 0,
+    offline,
+  };
+}
+
+/** Recap fallback records the same durable intent as local/remote session end. */
+export function useFinalizeIntegrationSession(sessionId: string, enabled: boolean, _offline: boolean) {
+  const { generation } = useIntegrationAccount();
+  useEffect(() => {
+    if (enabled && isAuthCredentialGenerationCurrent(generation)) {
+      void rememberIntegrationSessionEnd(sessionId).catch(() => undefined);
+    }
+  }, [enabled, generation, sessionId]);
 }

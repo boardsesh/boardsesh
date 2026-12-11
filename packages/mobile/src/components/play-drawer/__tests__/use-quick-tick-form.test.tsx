@@ -95,6 +95,15 @@ const activeBoardState = vi.hoisted(() => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: activeBoardState.current }),
 }));
+// The gym roster and the climber's boards are queries; these tests run with the
+// active board alone.
+vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
+  useReachableBoardKeys: () => new Set<string>(),
+  useGymWallKeys: () => ({ keys: new Set<string>(), listingKnown: false }),
+}));
+vi.mock('../../../hooks/use-climber-boards', () => ({
+  useClimberBoards: () => ({ viewerUserId: null, boards: [] }),
+}));
 vi.mock('../../../hooks/use-local-ticks', () => ({ useLocalPendingTicks: () => ({ data: 0 }) }));
 // Connectivity drives which save-failure message the form shows (issue #4315).
 const connectivityState = vi.hoisted(() => ({ isOffline: false }));
@@ -150,6 +159,7 @@ function Harness(props: QuickTickFormInput) {
       'data-testid': 'climbedat-date',
       onClick: () => form.onClimbedAtChange(new Date('2025-03-15T12:00:00.000Z')),
     }),
+    createElement('span', { 'data-testid': 'climbed-at-edited' }, String(form.climbedAtEdited)),
     createElement('button', { 'data-testid': 'future-adjusted', onClick: form.onFutureAdjusted }),
     createElement('span', { 'data-testid': 'ascent-type' }, form.ascentType),
     createElement('span', { 'data-testid': 'last-error' }, form.lastError ?? ''),
@@ -301,6 +311,28 @@ describe('useQuickTickForm hasPriorHistory', () => {
 });
 
 describe('useQuickTickForm climbedAt', () => {
+  it('reports an edited date in render, and forgets it on a new climb', () => {
+    boardState.current = null;
+    const { getByTestId, rerender } = renderForm();
+    expect(getByTestId('climbed-at-edited').textContent).toBe('false');
+
+    fireEvent.click(getByTestId('climbedat-date'));
+    expect(getByTestId('climbed-at-edited').textContent).toBe('true');
+
+    rerender(
+      createElement(Harness, {
+        climbUuid: 'another-climb',
+        boardName: 'kilter',
+        angle: ANGLE,
+        isMirror: false,
+        isBenchmark: false,
+        baseAscensionistCount: 37,
+        onDismiss: vi.fn(),
+      }),
+    );
+    expect(getByTestId('climbed-at-edited').textContent).toBe('false');
+  });
+
   it('threads the picked climb date into saveTick instead of always sending now', () => {
     boardState.current = null;
     const { getByTestId } = renderForm();

@@ -16,7 +16,8 @@ vi.mock('next-auth/jwt', () => ({
 
 // Real names, stubbed predicate: the route's job here is to try BOTH, and a
 // stub that invented names would not prove that.
-vi.mock('@/app/lib/auth/secure-cookies', () => ({
+vi.mock('@/app/lib/auth/secure-cookies', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/lib/auth/secure-cookies')>()),
   isSecureCookieContext: () => true,
   sessionCookieNameCandidates: () => ['__Secure-next-auth.session-token', 'next-auth.session-token'],
 }));
@@ -178,6 +179,20 @@ describe('GET /api/internal/ws-auth', () => {
     });
   });
 
+  it('names a pre-claim cookie’s login by its jti, as the jwt callback does on every session read', async () => {
+    getTokenMock.mockResolvedValue('legacy-encrypted-session-token');
+    decodeMock.mockResolvedValue({ sub: 'user-1', jti: 'jti-of-this-cookie' });
+
+    const response = await GET(request());
+
+    await expect(response.json()).resolves.toEqual({
+      token: 'legacy-encrypted-session-token',
+      authenticated: true,
+      userId: 'user-1',
+      authSessionId: 'jti-of-this-cookie',
+    });
+  });
+
   it('keeps failures private and non-cacheable', async () => {
     getTokenMock.mockRejectedValue(new Error('cookie read failed'));
     const stderr = captureStderr();
@@ -196,6 +211,19 @@ describe('GET /api/internal/ws-auth', () => {
       expect(stderr.lines.join('')).toContain('cookie read failed');
     } finally {
       stderr.restore();
+    }
+  });
+
+  it('answers 503 for an unknown mode value, and reads no cookie and writes none (#7596)', async () => {
+    vi.stubEnv('AUTH_BROWSER_SESSION_MODE', 'Better-Auth');
+    try {
+      const response = await GET(request());
+      expect(response.status).toBe(503);
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(getTokenMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });

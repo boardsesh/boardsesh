@@ -319,6 +319,7 @@ vi.mock('../../../providers/theme-provider', () => ({
       tertiaryBackground: '#f5f5f5',
     },
     brandColors: { primary: '#6D28D9', warning: '#FF9500' },
+    selection: { fill: '#SELECTION_WASH' },
   }),
 }));
 
@@ -335,6 +336,11 @@ vi.mock('../../../lib/boards/use-set-board-angle', () => ({
 vi.mock('../../../providers/bluetooth-provider', () => ({
   useOptionalBluetoothContext: () => ctrl.bluetooth,
 }));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () => null,
+  useOptionalQuantumBluetoothActions: () => null,
+}));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../providers/ble-control-sheet-provider', () => ({
   useBleControlSheet: () => ({ open: vi.fn(), close: vi.fn() }),
 }));
@@ -679,7 +685,11 @@ describe('ClimbTopChrome', () => {
     expect(history?.querySelector('[data-icon="history"]')).not.toBeNull();
     expect(angle?.compareDocumentPosition(history!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const menuRows = [...container.querySelectorAll('[data-menu] button')].map((row) => row.textContent);
-    expect(menuRows).toEqual(['mobile.listOptions.viewOptions', 'mobile.boardPresence.switchBoard']);
+    expect(menuRows).toEqual([
+      'mobile.listOptions.myClimbs',
+      'mobile.listOptions.viewOptions',
+      'mobile.boardPresence.switchBoard',
+    ]);
   });
 
   it.each([
@@ -1188,14 +1198,27 @@ describe('ClimbTopChrome', () => {
     expect(lightbulb(container)).toBeNull();
   });
 
-  // The Material angle is the first chip of the persistent filter row
-  // (FilterChipRow on Android and the web), which this component test doesn't
-  // render; filter-chip-row.test.tsx covers it. The app bar has no angle button.
-  it('keeps the angle out of the Material app bar', () => {
+  it.each([false, true])('keeps Material angle beside the avatar with persistent chips %s', (showPersistentChips) => {
     ctrl.variant = 'material';
     ctrl.board = typedBoard;
+    const { container } = render(<ClimbTopChrome {...makeProps({ showPersistentChips })} />);
+    const angle = container.querySelector('[data-appbar-action^="mobile.angleSelector"]')!;
+    expect(angle).not.toBeNull();
+    expect(angle.nextElementSibling?.querySelector('[data-role="header"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-appbar-action^="mobile.angleSelector"]')).toHaveLength(1);
+    fireEvent.click(angle);
+    expect(container.querySelector('[data-angle-selector]')?.getAttribute('data-angle-selector')).toBe('kilter:1:40');
+    fireEvent.click(container.querySelector('[data-angle-selector]')!);
+    expect(ctrl.setBoardAngle).toHaveBeenCalledWith(typedBoard, 45);
+  });
+
+  it.each([
+    ['fixed angle', { ...typedBoard, isAngleAdjustable: false }],
+    ['missing board', null],
+  ] as const)('omits the Material angle action for %s', (_label, board) => {
+    ctrl.variant = 'material';
+    ctrl.board = board;
     const { container } = render(<ClimbTopChrome {...makeProps()} />);
-    expect(angleAction(container)).toBeNull();
     expect(container.querySelector('[data-appbar-action^="mobile.angleSelector"]')).toBeNull();
   });
 

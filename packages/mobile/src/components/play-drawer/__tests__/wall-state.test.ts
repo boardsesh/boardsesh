@@ -317,7 +317,7 @@ describe('resolveCommitBarModel', () => {
         { mode: 'commit', showPutOnWall: false, showConfirm: false },
       ],
       [
-        'wrong board: no commit controls under the switch-board overlay',
+        'a board elsewhere: no commit controls, the wall button says Switch to {board} (#8510)',
         { previewPinned: true, displayedClimbUuid: THEIR_CLIMB, boardMismatch: true },
         { mode: 'actions', showPutOnWall: false, showConfirm: false },
       ],
@@ -446,7 +446,7 @@ describe('resolveCommitBarModel with no board connected', () => {
   it.each([
     ['a wall is driven (the tap would not connect anyway)', { wallDriven: true }],
     ['the viewer is anonymous', { isAnonymous: true }],
-    ['the climb is on another board', { boardMismatch: true }],
+    ['the climb is on a board elsewhere', { boardMismatch: true }],
     ['there is no current climb', { committedHeadUuid: null }],
   ] as Array<[string, Partial<CommitBarModelInput>]>)(
     'stays off on the current climb when %s',
@@ -675,6 +675,37 @@ describe('resolveBrowseCaption', () => {
     ['not a preview, in a crew', { isPreview: false, inCrew: true }, null],
     ['no climb on screen', { climbUuid: null }, null],
     ['anonymous viewer', { isAnonymous: true, inCrew: true }, null],
+    // #8510: a climb drawn on a board the climber isn't at names that board,
+    // preview or not, solo or in a crew, wall lit or dark: which board the
+    // climb is on matters more there than who can see it.
+    ...(
+      [
+        ['a preview', {}],
+        ['the committed climb', { isPreview: false }],
+        ['a crew preview', { inCrew: true }],
+        ['no link and nothing lit', { ...unlinked, wallClimbUuid: null }],
+        ['the climb on screen is the lit one', { climbUuid: WALL_CLIMB, wallClimbUuid: WALL_CLIMB }],
+      ] as const
+    ).map(([scenario, overrides]): [string, Partial<BrowseCaptionInput>, BrowseCaption] => [
+      `another board's climb, ${scenario}`,
+      { ...overrides, otherBoard: { boardName: 'Spray wall', activeName: 'Kilter' } },
+      { kind: 'otherBoard', boardName: 'Spray wall', activeName: 'Kilter' },
+    ]),
+    [
+      "another board's climb, the board the climber is on still loading",
+      { otherBoard: { boardName: 'Spray wall', activeName: null } },
+      { kind: 'otherBoard', boardName: 'Spray wall', activeName: null },
+    ],
+    [
+      "another board's climb, anonymous viewer",
+      { isAnonymous: true, otherBoard: { boardName: 'Spray wall', activeName: 'Kilter' } },
+      null,
+    ],
+    [
+      "another board's climb, no climb on screen",
+      { climbUuid: null, otherBoard: { boardName: 'Spray wall', activeName: 'Kilter' } },
+      null,
+    ],
   ];
 
   it.each(cases)('%s', (_scenario, overrides, expected) => {

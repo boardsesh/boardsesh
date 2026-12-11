@@ -34,6 +34,16 @@ function request(path: string, body: Record<string, string>): NextRequest {
   });
 }
 
+async function expectForwardedRequest(original: NextRequest) {
+  expect(nextAuthHandlerMock).toHaveBeenCalledWith(expect.any(NextRequest), routeContext(original));
+  const forwarded: unknown = nextAuthHandlerMock.mock.calls[0]?.[0];
+  if (!(forwarded instanceof NextRequest)) throw new Error('Expected the actual forwarded request');
+  expect(forwarded.url).toBe(original.url);
+  expect(forwarded.method).toBe(original.method);
+  expect([...forwarded.headers]).toEqual([...original.headers]);
+  expect(await forwarded.clone().text()).toBe(await original.clone().text());
+}
+
 function hostOnlySessionCookieCleared(response: Response): boolean {
   const setCookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
   return setCookies.some(
@@ -57,12 +67,54 @@ describe('POST /api/auth/[...nextauth]', () => {
     vi.stubEnv('NEXTAUTH_SECRET', 'test-nextauth-secret');
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
     vi.stubEnv('CURRENT_STORE_WEB_OAUTH_MODE', 'legacy');
-    nextAuthHandlerMock.mockResolvedValue(new Response(null, { status: 200 }));
+    nextAuthHandlerMock.mockImplementation(async (_request: NextRequest, context: ReturnType<typeof routeContext>) => {
+      const [action] = (await context.params).nextauth;
+      return new Response(null, {
+        status: 200,
+        headers: action === 'signout' ? { 'Set-Cookie': '__Secure-next-auth.session-token=; Path=/; Max-Age=0' } : {},
+      });
+    });
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+
+  it.each(['GET', 'POST'] as const)(
+    'refuses Facebook %s starts and callbacks without touching the handler or cookies',
+    async (method) => {
+      for (const action of ['signin', 'callback']) {
+        for (const suffix of ['', '/', '/extra']) {
+          const facebookRequest = new NextRequest(`https://www.boardsesh.com/api/auth/${action}/facebook${suffix}`, {
+            method,
+          });
+          const response = await (method === 'GET' ? GET : POST)(facebookRequest, routeContext(facebookRequest));
+          expect(response.status).toBe(404);
+          expect(await response.json()).toEqual({ error: 'unsupported_provider' });
+          expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+          expect(response.headers.get('Set-Cookie')).toBeNull();
+        }
+      }
+      expect(nextAuthHandlerMock).not.toHaveBeenCalled();
+      expect(getTokenMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['url', 'params'] as const)(
+    'refuses Facebook when only the %s names the removed provider',
+    async (authority) => {
+      const facebookRequest = new NextRequest(
+        `https://www.boardsesh.com/api/auth/callback/${authority === 'url' ? '%66acebook' : 'google'}`,
+      );
+      const context = {
+        params: Promise.resolve({ nextauth: ['callback', authority === 'params' ? 'facebook' : 'google'] }),
+      };
+      const response = await GET(facebookRequest, context);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('Set-Cookie')).toBeNull();
+      expect(nextAuthHandlerMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects an unscoped legacy NextAuth sign-out', async () => {
     const signOutRequest = request('/api/auth/signout', { csrfToken: 'csrf-token' });
@@ -113,15 +165,19 @@ describe('POST /api/auth/[...nextauth]', () => {
       expectedAuthSessionId: 'login-1',
     });
 
+    signOutRequest.headers.set('Cookie', '__Secure-next-auth.session-token=synthetic-cookie');
+    signOutRequest.headers.set('Authorization', 'Bearer must-not-select-the-cookie');
+
     await expect(POST(signOutRequest, routeContext(signOutRequest))).resolves.toMatchObject({ status: 200 });
 
-    expect(getTokenMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        req: signOutRequest,
-        secureCookie: true,
-        cookieName: '__Secure-next-auth.session-token',
-      }),
-    );
+    const decodedRead = getTokenMock.mock.calls.find(([settings]) => settings.raw !== true)?.[0];
+    expect(decodedRead).toMatchObject({
+      secureCookie: true,
+      cookieName: '__Secure-next-auth.session-token',
+    });
+    expect(decodedRead.req.url).toBe(signOutRequest.url);
+    expect(decodedRead.req.headers.get('cookie')).toBe(signOutRequest.headers.get('cookie'));
+    expect(decodedRead.req.headers.get('authorization')).toBeNull();
     expect(nextAuthHandlerMock).toHaveBeenCalledOnce();
   });
 
@@ -162,7 +218,7 @@ describe('POST /api/auth/[...nextauth]', () => {
 
     await expect(POST(callbackRequest, routeContext(callbackRequest))).resolves.toMatchObject({ status: 200 });
 
-    expect(nextAuthHandlerMock).toHaveBeenCalledWith(callbackRequest, routeContext(callbackRequest));
+    await expectForwardedRequest(callbackRequest);
     expect(getTokenMock).not.toHaveBeenCalled();
   });
 
@@ -232,7 +288,6 @@ describe('POST /api/auth/[...nextauth]', () => {
     vi.stubEnv('VERCEL_URL', '');
     vi.stubEnv('NEXTAUTH_URL', 'https://42.preview.boardsesh.com');
     getTokenMock.mockResolvedValue({ sub: 'user-1', authSessionId: 'login-1' });
-    nextAuthHandlerMock.mockResolvedValue(new Response(null, { status: 200 }));
     const signOutRequest = request('/api/auth/signout', {
       csrfToken: 'csrf-token',
       expectedUserId: 'user-1',
@@ -360,6 +415,98 @@ describe('POST /api/auth/[...nextauth]', () => {
     expect(callbackResponse.headers.getSetCookie()).toContainEqual(
       expect.stringMatching(/^boardsesh\.oauth-return\..*=; .*Max-Age=0/),
     );
+  });
+
+  describe('a social sign-in started on the partner sign-in page', () => {
+    const partnerReturn =
+      'https://www.boardsesh.com/oauth/sign-in?client_id=bsk_sequence&state=app-state&sig=signed&boardsesh_signed_in=1';
+    const callbackCookie = `__Secure-next-auth.callback-url=${encodeURIComponent(partnerReturn)}`;
+
+    it('sends a failed Google callback back to that page, not to /auth/login', async () => {
+      nextAuthHandlerMock.mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'https://www.boardsesh.com/api/auth/error?error=OAuthAccountNotLinked' },
+        }),
+      );
+      const callbackRequest = new NextRequest(
+        'https://www.boardsesh.com/api/auth/callback/google?state=google-state&code=provider-code',
+        { headers: { Cookie: callbackCookie } },
+      );
+
+      const response = await GET(callbackRequest, routeContext(callbackRequest));
+      const location = response.headers.get('Location') ?? '';
+      expect(location.startsWith('/oauth/sign-in?')).toBe(true);
+      const query = new URLSearchParams(location.split('?')[1]);
+      expect(query.get('error')).toBe('OAuthAccountNotLinked');
+      expect(query.get('state')).toBe('app-state');
+      expect(query.has('boardsesh_signed_in')).toBe(false);
+    });
+
+    it('sends a failed Apple form-post callback back to that page as well', async () => {
+      nextAuthHandlerMock.mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'https://www.boardsesh.com/api/auth/error?error=Callback' },
+        }),
+      );
+      const callbackRequest = new NextRequest('https://www.boardsesh.com/api/auth/callback/apple', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: callbackCookie },
+        body: new URLSearchParams({ state: 'apple-state', code: 'provider-code' }),
+      });
+
+      const response = await POST(callbackRequest, routeContext(callbackRequest));
+      expect(response.headers.get('Location')).toMatch(/^\/oauth\/sign-in\?.*error=Callback/);
+    });
+
+    it('leaves a failed phone fallback start alone despite a stale partner cookie', async () => {
+      const nativeCallback =
+        'https://www.boardsesh.com/api/auth/native/callback?attemptId=0123456789abcdef0123456789abcdef';
+      const headers = new Headers({ Location: 'https://www.boardsesh.com/api/auth/error?error=OAuthSignin' });
+      headers.append('Set-Cookie', `__Secure-next-auth.callback-url=${encodeURIComponent(nativeCallback)}; Path=/`);
+      nextAuthHandlerMock.mockResolvedValueOnce(new Response(null, { status: 302, headers }));
+      // The /auth/native-start form POST, from a browser still holding an old partner callback.
+      const startRequest = new NextRequest('https://www.boardsesh.com/api/auth/signin/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: callbackCookie },
+        body: new URLSearchParams({ csrfToken: 'csrf-token', callbackUrl: nativeCallback }),
+      });
+
+      const response = await POST(startRequest, routeContext(startRequest));
+      expect(response.headers.get('Location')).toBe('https://www.boardsesh.com/api/auth/error?error=OAuthSignin');
+    });
+
+    it('judges a refused sign-in start by the callbackUrl it posted, not the stale partner cookie', async () => {
+      const refused = { url: 'https://www.boardsesh.com/auth/error?error=AuthBackendUnavailable' };
+      nextAuthHandlerMock.mockResolvedValueOnce(Response.json(refused, { status: 503 }));
+      const startRequest = new NextRequest('https://www.boardsesh.com/api/auth/signin/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: callbackCookie },
+        body: new URLSearchParams({
+          csrfToken: 'csrf-token',
+          callbackUrl: 'https://www.boardsesh.com/auth/login',
+          json: 'true',
+        }),
+      });
+
+      const response = await POST(startRequest, routeContext(startRequest));
+      expect(response.status).toBe(503);
+      await expect(response.json()).resolves.toEqual(refused);
+    });
+
+    it('lets a successful callback continue to the page as NextAuth sends it', async () => {
+      nextAuthHandlerMock.mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { Location: partnerReturn } }),
+      );
+      const callbackRequest = new NextRequest(
+        'https://www.boardsesh.com/api/auth/callback/google?state=google-state&code=provider-code',
+        { headers: { Cookie: callbackCookie } },
+      );
+
+      const response = await GET(callbackRequest, routeContext(callbackRequest));
+      expect(response.headers.get('Location')).toBe(partnerReturn);
+    });
   });
 
   it('returns a successful Google callback to the exact Expo login attempt', async () => {
@@ -661,7 +808,7 @@ describe('POST /api/auth/[...nextauth]', () => {
     expect(response.headers.getSetCookie().some((setCookie) => setCookie.startsWith('boardsesh.oauth-return.'))).toBe(
       false,
     );
-    expect(nextAuthHandlerMock).toHaveBeenCalledWith(lookalikeRequest, routeContext(lookalikeRequest));
+    await expectForwardedRequest(lookalikeRequest);
   });
 
   it('fails explicitly when Expo return binding has no signing secret', async () => {

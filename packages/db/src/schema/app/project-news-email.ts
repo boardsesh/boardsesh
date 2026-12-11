@@ -14,7 +14,7 @@ import { users } from '../auth/users';
  *
  * `source` is where the answer was given: `web`, `ios` or `android` for the
  * Settings switch, `email_link` for the signed unsubscribe link in an email.
- * See `docs/project-news-email.md`.
+ * See `docs/product/project-news-email.md`.
  */
 export const userProjectNewsEmailEvents = pgTable(
   'user_project_news_email_events',

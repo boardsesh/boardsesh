@@ -5,7 +5,7 @@
 // name it (prefilled) → publish. One route: the steps share
 // state that must survive going back (`add-wall-machine.ts` is the transition
 // table), and two of them — the anchors and the hold editor — are full-screen
-// pan-and-pinch surfaces, which `docs/mobile-sheets-vs-routes.md` rule 3 puts on
+// pan-and-pinch surfaces, which `docs/mobile/mobile-sheets-vs-routes.md` rule 3 puts on
 // a route rather than in a sheet.
 //
 // Everything that can fail, fails into somewhere the climber can act:
@@ -19,13 +19,13 @@
 //
 // And leaving mid-flow is not a failure at all: from the upload onwards the wall
 // and its one draft version live on the server, so closing the app and coming
-// back tomorrow finds the work waiting (`docs/spray-walls.md`, "One open draft
+// back tomorrow finds the work waiting (`docs/product/spray-walls.md`, "One open draft
 // per wall").
 //
 // The same flow builds a RESET (`resetOfWallUuid`). `resetSprayWall` clones the
 // old wall's settings into a new, unfinished wall, so the run skips the details
 // step and rejoins at the photo like any resumed wall. Its first publish
-// archives the old wall (`docs/spray-walls.md`, "Archive and reset").
+// archives the old wall (`docs/product/spray-walls.md`, "Archive and reset").
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
@@ -124,6 +124,7 @@ import { SprayDetectionStep } from './SprayDetectionStep';
 import { SprayScanPhoto } from './SprayScanPhoto';
 import { SprayWallDetailsStep } from './SprayWallDetailsStep';
 import { SprayWallLookStep, type SprayLookChoice } from './SprayWallLookStep';
+import type { SprayHoldPersistence } from '../outline-editor/use-spray-hold-autosave';
 import { useSprayWizardLeaveGuard } from './use-spray-wizard-leave-guard';
 import { exitSprayWizard } from './exit-spray-wizard';
 import { canPhotographWall } from '../../lib/spray/camera-capability';
@@ -204,6 +205,12 @@ type SprayWallWizardScreenProps = {
   /** Which tab the flow dismisses back to once the wall is bound. */
   returnTo: BoardReturnTo;
   /**
+   * `'onboarding'` when the first-run picker opened the flow: the wall's bind
+   * is then the activation bind (the event, the Climbs reveal banner, first
+   * run closed out), as the builder's is. See `useActivateBoard`.
+   */
+  source?: 'onboarding';
+  /**
    * The published wall this run replaces, or null for a brand new wall. Set,
    * the run builds that wall's reset clone instead of offering an unfinished
    * wall back.
@@ -222,6 +229,7 @@ function selectConnectivityReason(snapshot: ConnectivitySnapshot): ConnectivityS
 
 export function SprayWallWizardScreen({
   returnTo,
+  source,
   resetOfWallUuid = null,
   wallUuid,
   versionId,
@@ -274,8 +282,8 @@ export function SprayWallWizardScreen({
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  // Launch-fixed, like the presentation it follows: an iPad's flow is a full-screen
-  // cover however its window is later resized.
+  // Launch-fixed: on an iPad the form keeps its capped column inside the Boards
+  // sheet however the window is later resized.
   const formColumnCapped = isIpadSprayFlow();
   const bottomInset = useWindowBottomInset();
 
@@ -409,6 +417,8 @@ export function SprayWallWizardScreen({
   // screen's own inline error, because the toast overlay draws behind this modal
   // route; the publish tap already buzzed.
   const finish = useActivateBoard({
+    // A reset's replacement is never a first board.
+    source: isReset ? undefined : source,
     returnTo,
     navigate: LEAVE_AFTER_BIND,
     isLocalOnly: true,
@@ -1281,6 +1291,10 @@ export function SprayWallWizardScreen({
    * them, and every way out reads them at the moment it is taken.
    */
   const editorDirtyRef = useRef(false);
+  const editorPersistenceRef = useRef<SprayHoldPersistence | null>(null);
+  const onEditorPersistenceReady = useCallback((persistence: SprayHoldPersistence | null) => {
+    editorPersistenceRef.current = persistence;
+  }, []);
   const editorHandingOverRef = useRef(false);
   const onEditorDirtyChange = useCallback((dirty: boolean) => {
     editorDirtyRef.current = dirty;
@@ -1303,6 +1317,34 @@ export function SprayWallWizardScreen({
    */
   const confirmLeave = useCallback(
     (onConfirm: () => void) => {
+      if (state.step === 'review' && editorPersistenceRef.current) {
+        if (editorHandingOverRef.current || consentSavingNow()) return;
+        if (editorPersistenceRef.current.recoveryPending) {
+          onConfirm();
+          return;
+        }
+        const checkpoint = leaveCheckpoint(state);
+        void editorPersistenceRef.current
+          .flush()
+          .then(() => {
+            if (leaveStillApplies(checkpoint, stateRef.current, readEditorLeaveState())) onConfirm();
+          })
+          .catch(() =>
+            confirmDiscardSprayEdits(
+              true,
+              () => {
+                if (leaveStillApplies(checkpoint, stateRef.current, readEditorLeaveState())) onConfirm();
+              },
+              {
+                title: t('sprayEditor.draft.leaveTitle'),
+                message: t('sprayEditor.draft.leaveBody'),
+                keep: t('sprayWizard.leave.stay'),
+                discard: t('sprayEditor.draft.leaveAnyway'),
+              },
+            ),
+          );
+        return;
+      }
       const decision = leaveDecision(state, readEditorLeaveState(), consentSavingNow());
       if (decision === 'block') return;
       if (decision === 'leave') {
@@ -1567,6 +1609,8 @@ export function SprayWallWizardScreen({
         notice={reviewNotice}
         onCommitted={onHoldsCommitted}
         onDirtyChange={onEditorDirtyChange}
+        onPersistenceReady={onEditorPersistenceReady}
+        showAddLaterHint
         onHandoverChange={onEditorHandoverChange}
       />
     );

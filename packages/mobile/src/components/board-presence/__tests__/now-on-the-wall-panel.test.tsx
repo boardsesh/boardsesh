@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../../hooks/use-aurora-presence-grades', () => ({ useAuroraPresenceGrades: () => new Map() }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
@@ -49,6 +50,8 @@ const historyPagination = vi.hoisted(() => ({
   capturedOnPageLoaded: null as ((info: { pageSize: number; returnedCount: number }) => void) | null,
 }));
 
+const cardSurface = vi.hoisted(() => ({ background: '#f2f2f7' }));
+
 type ViewMockProps = { children?: ReactNode; style?: unknown };
 type PressableMockProps = ViewMockProps & {
   onPress?: () => void;
@@ -77,6 +80,8 @@ type ClimbListRowMockProps = {
     setIds?: string;
     angle?: number;
   }) => ReactNode;
+  contentRowStyle?: unknown;
+  liftedMenu?: boolean;
   onPress?: () => void;
   onPlayNext?: () => void;
   onOpenPlaylist?: () => void;
@@ -130,7 +135,8 @@ vi.mock('react-native', () => {
       create: (styles: Record<string, unknown>) => styles,
       hairlineWidth: 1,
     },
-    View: ({ children }: ViewMockProps) => createElement('div', null, children),
+    View: ({ children, style }: ViewMockProps) =>
+      createElement('div', { 'data-background': flattenStyle(style).backgroundColor }, children),
     Pressable: ({ children, onPress, accessibilityLabel, style }: PressableMockProps) => {
       const flatStyle = flattenStyle(style);
       return createElement(
@@ -253,7 +259,11 @@ vi.mock('../../ClimbListRow', () => ({
     const climbUuid = props.climb?.uuid ?? 'unknown';
     return createElement(
       'div',
-      { 'data-climb-row': climbUuid },
+      {
+        'data-climb-row': climbUuid,
+        'data-background': Object.assign({}, ...[props.contentRowStyle].flat(10).filter(Boolean)).backgroundColor,
+        'data-lifted-menu': String(props.liftedMenu ?? false),
+      },
       createElement('button', { 'aria-label': `press ${climbUuid}`, onClick: props.onPress }, content),
       createElement('button', { 'aria-label': `queue ${climbUuid}`, onClick: props.onPlayNext }, 'queue'),
       createElement('button', { 'aria-label': `playlist ${climbUuid}`, onClick: props.onOpenPlaylist }, 'playlist'),
@@ -271,7 +281,7 @@ vi.mock('../../../providers/theme-provider', () => ({
       label: '#000',
       secondaryLabel: '#666',
       tertiaryLabel: '#999',
-      secondaryBackground: '#f2f2f7',
+      secondaryBackground: cardSurface.background,
       separator: '#ccc',
     },
     brandColors: { warning: '#B45309', primary: '#6D28D9' },
@@ -385,6 +395,7 @@ function panelElement(overrides: Partial<NowOnTheWallPanelProps> = {}) {
 
 describe('NowOnTheWallPanel', () => {
   beforeEach(() => {
+    cardSurface.background = '#f2f2f7';
     presence.currentClimb = null;
     presence.holder = null;
     presence.history = [];
@@ -397,6 +408,28 @@ describe('NowOnTheWallPanel', () => {
     presence.refresh.mockClear();
     // mockReset, not mockClear: the tap-ordering test installs an implementation.
     analytics.track.mockReset();
+  });
+
+  it.each([
+    ['sheet', '#f2f2f7'],
+    ['sheet', '#2c2c2e'],
+    ['column', '#f2f2f7'],
+    ['column', '#2c2c2e'],
+  ] as const)('matches the %s current-climb card to the stat tiles on %s', (variant, background) => {
+    cardSurface.background = background;
+    presence.currentClimb = makeClimb('hero', 3);
+    presence.stats = { climbsSentCount: 7, distinctClimbersCount: 2 };
+    const { getByText, container, rerender } = render(panelElement({ variant }));
+    const tileBackground = () => getByText('7').closest('[data-background]')?.getAttribute('data-background');
+    expect(tileBackground()).toBe(background);
+    expect(getByText('Climb hero').closest('[data-background]')?.getAttribute('data-background')).toBe(
+      tileBackground(),
+    );
+
+    rerender(panelElement({ variant, onClimbPress: vi.fn() }));
+    const interactiveHero = container.querySelector('[data-climb-row="hero"]');
+    expect(interactiveHero?.getAttribute('data-background')).toBe(tileBackground());
+    expect(interactiveHero?.getAttribute('data-lifted-menu')).toBe('true');
   });
 
   const sprayWall: UserBoard = {
@@ -607,6 +640,49 @@ describe('NowOnTheWallPanel', () => {
 
     expect(callOrder).toEqual(['track:Board Swap Tapped', 'onSwitchBoard']);
     expect(analytics.track).toHaveBeenCalledWith('Board Swap Tapped', expect.objectContaining({ historyCount: 2 }));
+  });
+
+  it('drops an Aurora action when the physical wall changes with identical geometry', async () => {
+    presence.currentClimb = makeClimb('aurora-climb', 3, { source: 'aurora', angle: null, grade: null });
+    const onPlayNext = vi.fn();
+    const climbRequest = createDeferred<{ climb: Climb | null }>();
+    graphql.request.mockReturnValueOnce(climbRequest.promise);
+    presenceControls.boardId = 123;
+    const { getByLabelText, rerender } = render(panelElement({ onPlayNext }));
+    fireEvent.click(getByLabelText('queue aurora-climb'));
+    presenceControls.boardId = 456;
+    rerender(panelElement({ onPlayNext, boardLabel: 'Other physical wall' }));
+    await act(async () => {
+      climbRequest.resolve({ climb: makeFullClimb('aurora-climb') });
+      await climbRequest.promise;
+    });
+    expect(onPlayNext).not.toHaveBeenCalled();
+    presenceControls.boardId = 123;
+  });
+
+  it('reads the imported climb’s own queue orientation on each action, including cached actions', async () => {
+    const imported = makeClimb('aurora-climb', 3, { source: 'aurora', angle: null, grade: null, mirrored: null });
+    presence.currentClimb = imported;
+    const catalog = makeFullClimb('aurora-climb', { mirrored: false });
+    graphql.request.mockResolvedValue({ climb: catalog });
+    const onPlayNext = vi.fn();
+    const mirroredClimbs = new Set(['aurora-climb', 'different-climb']);
+    const { getByLabelText } = render(panelElement({ onPlayNext, getClimbMirror: (uuid) => mirroredClimbs.has(uuid) }));
+    fireEvent.click(getByLabelText('queue aurora-climb'));
+    await waitFor(() =>
+      expect(onPlayNext).toHaveBeenLastCalledWith(
+        expect.objectContaining({ climb: expect.objectContaining({ mirrored: true }) }),
+      ),
+    );
+    mirroredClimbs.delete('aurora-climb');
+    fireEvent.click(getByLabelText('queue aurora-climb'));
+    await waitFor(() =>
+      expect(onPlayNext).toHaveBeenLastCalledWith(
+        expect.objectContaining({ climb: expect.objectContaining({ mirrored: false }) }),
+      ),
+    );
+    expect(catalog.mirrored).toBe(false);
+    expect(imported).toMatchObject({ angle: null, mirrored: null, grade: null });
   });
 
   it('drops in-flight action results and clears loading when the board config changes', async () => {

@@ -1,0 +1,17 @@
+{
+  "title": "Développeurs",
+  "description": "Connecte une app au carnet d’un grimpeur, avec la référence de l’API",
+  "root": true,
+  "pages": [
+    "index",
+    "auth",
+    "sync",
+    "webhooks",
+    "workouts",
+    "errors",
+    "reference",
+    "changelog",
+    "---Référence de l’API---",
+    "...../api"
+  ]
+}

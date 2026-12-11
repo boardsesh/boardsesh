@@ -27,7 +27,48 @@
     "gymDuplicates": "Doppelte Hallen",
     "locationSync": "Standort-Sync-Sperren",
     "sprayWalls": "Trainingsdaten der Spraywalls",
-    "boards": "Registrierte Boards"
+    "boards": "Registrierte Boards",
+    "buildPlans": "Baupaket-Bestellungen",
+    "partnerApps": "Partner-Apps",
+    "boardReports": "Board-Meldungen"
+  },
+  "buildPlans": {
+    "title": "Baupaket-Bestellungen",
+    "subtitle": "Alle Bestellungen, Gratis-Vorschauen inklusive, neueste zuerst. Lies den Fehler des Generators und stell das Pack wieder in die Warteschlange.",
+    "previewsLastHour_one": "{{count}} Vorschau in der letzten Stunde gezeichnet, von den hier geladenen Bestellungen.",
+    "previewsLastHour_other": "{{count}} Vorschauen in der letzten Stunde gezeichnet, von den hier geladenen Bestellungen.",
+    "backToAdmin": "Zurück zum Admin-Panel",
+    "statusFilter": {
+      "all": "Alle"
+    },
+    "table": {
+      "licence": "Lizenz",
+      "licensee": "Lizenznehmer*in",
+      "tier": "Tarif",
+      "wall": "Wand",
+      "status": "Status",
+      "attempts": "Versuche",
+      "created": "Erstellt",
+      "actions": "Aktionen"
+    },
+    "actions": {
+      "regenerate": "Neu erzeugen"
+    },
+    "confirm": {
+      "title": "Dieses Paket neu erzeugen?",
+      "body": "{{licenceId}} wird unter derselben Lizenz-ID neu erzeugt und ersetzt die Datei, die Käufer*innen herunterladen. Die bezahlte Lizenz bleibt bestehen.",
+      "cancel": "So lassen",
+      "confirm": "Neu erzeugen"
+    },
+    "snackbar": {
+      "regenerated": "Wieder in der Warteschlange",
+      "regenerateFailed": "Das Paket ließ sich nicht neu einreihen"
+    },
+    "empty": "Keine Bestellung passt zu diesen Filtern.",
+    "error": "Die Bestellungen ließen sich nicht laden.",
+    "retry": "Nochmal versuchen",
+    "loadMore": "Mehr laden",
+    "unknown": "Nicht angegeben"
   },
   "feedback": {
     "title": "Bug-Reports & Feedback",
@@ -65,8 +106,9 @@
     "reporter": {
       "anonymous": "Anonym",
       "copyEmail": "E-Mail kopieren",
-      "consentYes": "Kontakt OK",
-      "consentNo": "Keine Zustimmung"
+      "consentYes": "E-Mail erlaubt",
+      "consentNo": "E-Mail abgelehnt",
+      "showReports": "Fehler dieser Person anzeigen"
     },
     "rating": {
       "value": "{{rating}}/5"
@@ -108,6 +150,26 @@
       "updateFailed": "Der Status ließ sich nicht ändern",
       "emailCopied": "E-Mail kopiert",
       "copyFailed": "Kopieren fehlgeschlagen"
+    },
+    "conversation": {
+      "title": "Unterhaltung",
+      "open": "Unterhaltung lesen",
+      "loadError": "Diese Unterhaltung konnte nicht geladen werden.",
+      "loadOlder": "Ältere Nachrichten laden",
+      "empty": "Antworten auf diese Meldung erscheinen hier.",
+      "staff": "Boardsesh",
+      "reporter": "Meldende Person",
+      "close": "Schließen",
+      "retry": "Erneut versuchen",
+      "latestReply": "Letzte Antwort",
+      "publicNotice": "Antworten werden im verlinkten öffentlichen GitHub-Issue geteilt.",
+      "openGithub": "Auf GitHub antworten",
+      "githubHint": "Um der meldenden Person zu schreiben, setze /reply allein in die erste Zeile eines GitHub-Kommentars. Nur autorisierte Boardsesh-Mitwirkende können diese Nachrichten senden."
+    },
+    "filters": {
+      "reporter": "Konto-ID der meldenden Person",
+      "needsReply": "Antwort ausstehend",
+      "clearReporter": "Alle meldenden Personen anzeigen"
     }
   },
   "retention": {
@@ -243,6 +305,13 @@
       "disabled": "Automatische Bestätigung ist aus.",
       "saveFailed": "Konnte nicht gespeichert werden. Versuch es nochmal.",
       "loadFailed": "Hallen-Einstellungen konnten nicht geladen werden."
+    },
+    "dailyCap": {
+      "label": "Tageslimit",
+      "description": "Wie viele Ansprüche sich in 24 Stunden über alle Konten hinweg selbst bestätigen dürfen. Darüber hinaus warten sie auf eine Prüfung. Bei 0 geht jeder Anspruch in die Prüfung.",
+      "save": "Limit speichern",
+      "invalid": "Gib eine ganze Zahl von 0 bis 1000 ein.",
+      "saved": "Tageslimit gespeichert."
     }
   },
   "gymClaims": {
@@ -254,6 +323,7 @@
     "retry": "Nochmal versuchen",
     "approve": "Annehmen",
     "deny": "Ablehnen",
+    "claimantHistory": "Konto: {{days}} Tage · Logbuch: {{ticks}} · Betreute Hallen: {{gyms}}",
     "method": {
       "domain": "Domain",
       "admin": "Prüfung"
@@ -272,7 +342,36 @@
       "date": "Datum",
       "actions": "Aktionen"
     },
-    "loadMore": "Mehr laden"
+    "loadMore": "Mehr laden",
+    "autoApproved": {
+      "heading": "Automatisch bestätigte Ansprüche",
+      "intro": "Jeder hat eine nicht beanspruchte Halle ohne Prüfung übernommen. Zurücknehmen gibt die Halle an die öffentlichen Board-Daten zurück.",
+      "empty": "Bisher wurde kein Anspruch automatisch bestätigt.",
+      "error": "Diese Ansprüche konnten nicht geladen werden. Versuch es noch einmal.",
+      "approvedOn": "Bestätigt am {{date}}",
+      "reverted": "Zurückgenommen",
+      "revert": "Zurücknehmen",
+      "revertAria": "Anspruch von {{claimant}} auf {{gym}} zurücknehmen"
+    },
+    "revert": {
+      "title": "Anspruch von {{claimant}} auf {{gym}} zurücknehmen?",
+      "body": "{{gym}} ist danach wieder nicht beansprucht. {{claimant}} und alle, die seit dem Anspruch als Mitglied oder Redakteur*in hinzugekommen sind, verlieren den Zugang, die Standort-Synchronisierung pflegt den Eintrag wieder, und wir schreiben {{claimant}} eine E-Mail.",
+      "notUndone": "Änderungen an Boards, Kiosks sowie Beschreibung, Öffnungszeiten und Foto der Halle bleiben, wie sie sind. Korrigiere sie von Hand.",
+      "reasonLabel": "Grund (optional)",
+      "confirm": "Anspruch zurücknehmen",
+      "cancel": "Abbrechen",
+      "done": "{{gym}} ist wieder nicht beansprucht.",
+      "missing": "Anspruch {{claimId}} wurde nicht automatisch bestätigt oder existiert nicht mehr. Um eine Halle zurückzugeben, nutze unten Hallen-Besitz übertragen.",
+      "alreadyReverted": "Anspruch {{claimId}} wurde schon zurückgenommen.",
+      "errors": {
+        "notFound": "Dieser Anspruch oder seine Halle existiert nicht mehr.",
+        "notApproved": "Dieser Anspruch ist nicht mehr bestätigt, es gibt also nichts zurückzunehmen.",
+        "notTransferred": "Dieser Anspruch hat die Halle nie übertragen, es gibt also nichts zurückzunehmen. Nutze unten Hallen-Besitz übertragen.",
+        "ownerChanged": "Die Halle hat nach diesem Anspruch den Besitzer gewechselt. Nutze unten Hallen-Besitz übertragen.",
+        "priorOwner": "Dieser Anspruch hat die Halle einer Person abgenommen, nicht den öffentlichen Board-Daten. Nutze unten Hallen-Besitz übertragen, um sie zurückzugeben.",
+        "failed": "Der Anspruch konnte nicht zurückgenommen werden. Versuch es noch einmal."
+      }
+    }
   },
   "gymOwnerReassign": {
     "title": "Hallen-Besitz übertragen",
@@ -540,6 +639,220 @@
       "public": "Öffentlich",
       "unlisted": "Nicht gelistet",
       "private": "Privat"
+    }
+  },
+  "partnerApps": {
+    "title": "Partner-Apps",
+    "description": "Registrierte Apps, verbundene Kletterer*innen und Verbindungslimits.",
+    "limitsHelp": "Die Limits gelten für neue Verbindungen. Niedrigere Limits lassen bestehende Verbindungen weiter funktionieren. Null blockiert neue Verbindungen. Änderungen werden mit deinem Admin-Konto protokolliert.",
+    "search": "App, Herausgeber*in oder Entwickler*in suchen",
+    "searchAction": "Suchen",
+    "app": "App",
+    "developer": "Entwickler*in",
+    "connections": "Verbindungen",
+    "limits": "Limits",
+    "actions": "Aktionen",
+    "activeLimit": "Maximale aktive Verbindungen",
+    "dailyLimit": "Maximale neue Verbindungen pro 24 Stunden",
+    "usage": "{{active}} aktiv · {{recent}} neu in 24 Stunden",
+    "invalidLimit": "Verwende eine ganze Zahl von 0 bis 2147483647.",
+    "save": "Limits speichern",
+    "saved": "Limits gespeichert",
+    "saveError": "Die Limits konnten nicht gespeichert werden. Versuch es erneut.",
+    "loading": "Partner-Apps werden geladen",
+    "loadError": "Partner-Apps konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "empty": "Keine App passt zu dieser Suche.",
+    "total_one": "{{count}} registrierte App",
+    "total_other": "{{count}} registrierte Apps",
+    "previous": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "active": "Aktiv",
+    "boardseshApp": "Boardsesh-App",
+    "suspended": "Gesperrt",
+    "banned": "Entwickler*in ausgeschlossen",
+    "emailVerified": "E-Mail bestätigt",
+    "emailNotVerified": "E-Mail nicht bestätigt",
+    "reason": "Grund: {{reason}}",
+    "suspendedBy": "Gesperrt von {{name}} am {{date}}",
+    "bannedBy": "Ausgeschlossen von {{name}} am {{date}}",
+    "bannedByAddress": "Gegen ein früheres Konto mit dieser Adresse verhängt. Du kannst ihn hier aufheben.",
+    "unknownAdmin": "einem Admin",
+    "suspendAction": "App sperren",
+    "unsuspendAction": "Sperre aufheben",
+    "banAction": "Entwickler*in ausschließen",
+    "unbanAction": "Ausschluss aufheben",
+    "verifyEmailAction": "E-Mail als bestätigt markieren",
+    "unsuspendNeedsUnban": "Heb den Ausschluss der Entwickler*in auf, bevor du die Sperre dieser App aufhebst.",
+    "signInAgainBody": "Eine App sperren, Entwickler*innen ausschließen oder ihre E-Mail als bestätigt markieren geht nur mit einer Anmeldung aus den letzten {{minutes}} Minuten. So kann das niemand, der deine Sitzung übernommen hat.",
+    "moderation": {
+      "suspend": {
+        "title": "{{name}} sperren?",
+        "body": "Die App bekommt sofort keine Tokens mehr, die API lehnt ihre vorhandenen Tokens ab, und niemand kann sie neu verbinden. Ihre Verbindungen bleiben erhalten, sodass sie nach dem Aufheben der Sperre wieder funktioniert. Die Entwickler*in bekommt eine E-Mail, wenn ihre Adresse bestätigt ist.",
+        "reasonHelp": "Die Entwickler*in sieht das auf der Karte der App. Es wird im Protokoll gespeichert.",
+        "confirm": "App sperren",
+        "done": "{{name}} ist gesperrt."
+      },
+      "unsuspend": {
+        "title": "Sperre für {{name}} aufheben?",
+        "body": "Die App kann wieder Tokens bekommen, und Kletterer*innen, die sie vorher verbunden hatten, sind wieder verbunden. Die Entwickler*in bekommt eine E-Mail, wenn ihre Adresse bestätigt ist.",
+        "reasonHelp": "Wird nur im Protokoll gespeichert.",
+        "confirm": "Sperre aufheben",
+        "done": "{{name}} funktioniert wieder."
+      },
+      "ban": {
+        "title": "{{name}} ausschließen?",
+        "body": "Das Konto kann die Entwicklerkonsole nicht mehr nutzen, und alle seine Apps werden gesperrt. Der Rest des Boardsesh-Kontos funktioniert weiter. Die Entwickler*in bekommt eine E-Mail, wenn ihre Adresse bestätigt ist.",
+        "reasonHelp": "Wird beim Ausschluss gespeichert und als Grund bei jeder gesperrten App angezeigt.",
+        "confirm": "Entwickler*in ausschließen",
+        "done": "{{name}} ist ausgeschlossen, und die Apps sind gesperrt."
+      },
+      "unban": {
+        "title": "Ausschluss von {{name}} aufheben?",
+        "body": "Das Konto kann die Entwicklerkonsole wieder nutzen. Seine Apps bleiben gesperrt, bis du jede einzeln entsperrst. Es wird keine E-Mail verschickt.",
+        "reasonHelp": "Wird nur beim Ausschluss gespeichert.",
+        "confirm": "Ausschluss aufheben",
+        "done": "{{name}} kann die Entwicklerkonsole wieder nutzen. Die Apps sind weiter gesperrt."
+      },
+      "verifyEmail": {
+        "title": "E-Mail von {{name}} als bestätigt markieren?",
+        "body": "{{email}} gilt dann für die Entwicklerkonsole als bestätigt, als wäre der Bestätigungslink geöffnet worden. Mach das nur für Entwickler*innen, die du kennst. Ändert die Person später ihre E-Mail, muss sie die neue bestätigen. Es wird keine E-Mail verschickt.",
+        "reasonHelp": "Wird nur im Protokoll gespeichert. Schreib, woher du die Entwickler*in kennst.",
+        "confirm": "Als bestätigt markieren",
+        "done": "Die E-Mail von {{name}} ist bestätigt. Die Entwicklerkonsole steht jetzt offen.",
+        "unchanged": "Die E-Mail von {{name}} war schon bestätigt. Nichts geändert."
+      },
+      "reason": "Grund",
+      "confirmName": "Gib {{name}} zur Bestätigung ein",
+      "confirmNameHelp": "Das ist eine eigene App von Boardsesh. Eine Sperre stoppt sie für alle Kletterer*innen, die sie nutzen.",
+      "message": "Nachricht an die Entwickler*in (optional)",
+      "messageHelp": "Wird in die E-Mail übernommen. Der Grund wird nicht gemailt.",
+      "cancel": "Abbrechen",
+      "unchanged": "Nichts geändert: Der Zustand war schon so.",
+      "errors": {
+        "notFound": "Diese App oder dieses Konto gibt es nicht mehr. Lade die Seite neu.",
+        "invalid": "Prüf den Grund: 1 bis 500 Zeichen. Die Nachricht darf bis zu 1000 Zeichen haben.",
+        "generic": "Das konnte nicht gespeichert werden. Versuch es erneut.",
+        "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App.",
+        "verifyEmailBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann bestätige die E-Mail.",
+        "emailUndeliverable": "An die E-Mail-Adresse dieses Kontos kann keine Mail zugestellt werden, daher lässt sie sich nicht bestätigen.",
+        "emailChanged": "Die E-Mail dieser Entwickler*in hat sich seit dem Laden der Seite geändert. Lade die Seite neu und prüfe die neue Adresse, bevor du sie bestätigst.",
+        "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute und versuch es dann erneut.",
+        "targetIsAdmin": "Admins können nicht ausgeschlossen werden. Entzieh zuerst die Admin-Rolle."
+      }
+    },
+    "history": {
+      "title": "Moderationsverlauf",
+      "titleFor": "Moderationsverlauf für {{name}}",
+      "loading": "Verlauf wird geladen",
+      "loadError": "Der Verlauf konnte nicht geladen werden.",
+      "empty": "Noch keine Sperren, Ausschlüsse oder Limitänderungen.",
+      "suspended": "Gesperrt von {{actor}}",
+      "unsuspended": "Sperre aufgehoben von {{actor}}",
+      "developerBanned": "Entwickler*in ausgeschlossen von {{actor}}",
+      "developerUnbanned": "Ausschluss aufgehoben von {{actor}}",
+      "developerEmailVerified": "Entwickler-E-Mail bestätigt von {{actor}}",
+      "limitsChanged": "Limits geändert von {{actor}}: {{previousActive}} → {{active}} aktiv, {{previousDaily}} → {{daily}} neu pro 24 Stunden",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
+  },
+  "boardReports": {
+    "title": "Meldungen zu Boards und Hallen",
+    "backToAdmin": "Zurück zum Admin-Panel",
+    "description": "Meldungen, die sonst niemand bearbeiten kann, und alle, die nach 14 Tagen noch offen sind. Direkt an uns gesendete zuerst, dann die ältesten.",
+    "filters": {
+      "status": "Status",
+      "kind": "Anzeigen",
+      "kindAll": "Boards und Hallen",
+      "kindBoard": "Boards",
+      "kindGym": "Hallen"
+    },
+    "status": {
+      "escalated": "Bei unserem Team",
+      "open": "Bei der Person, die es angelegt hat, oder beim Hallenteam",
+      "fixed": "Behoben",
+      "removed": "Entfernt",
+      "deleted": "Gelöscht",
+      "kept": "Bleibt so",
+      "merged": "Zusammengeführt"
+    },
+    "kind": {
+      "board": "Board",
+      "gym": "Halle"
+    },
+    "chips": {
+      "sentToTeam": "Direkt an uns",
+      "waited": "14 Tage offen"
+    },
+    "meta_one": "{{count}} Person · geöffnet {{age}}",
+    "meta_other": "{{count}} Personen · geöffnet {{age}}",
+    "ageToday": "heute",
+    "ageDays_one": "vor {{count}} Tag",
+    "ageDays_other": "vor {{count}} Tagen",
+    "routedToLine": "Gesendet an: {{recipients}}",
+    "routedTo": {
+      "creator": "die Person, die es angelegt hat",
+      "gymStaff": "das Hallenteam",
+      "admin": "unser Team"
+    },
+    "duplicateOf": "Dasselbe wie {{name}}",
+    "note": "{{name}}: {{note}}",
+    "reporterUnknown": "Gelöschtes Konto",
+    "closedOn": "Geschlossen am {{date}}: {{outcome}}",
+    "actions": {
+      "deleteBoard": "Board löschen",
+      "removeFromGym": "Aus der Halle entfernen",
+      "hideGym": "Halle in der Suche ausblenden",
+      "keep": "So lassen",
+      "mergeGyms": "In Doppelte Hallen zusammenführen",
+      "openGym": "Halle verwalten öffnen"
+    },
+    "confirm": {
+      "deleteTitle": "{{board}} für alle löschen?",
+      "deleteBody": "Es verschwindet für alle, die es gespeichert haben. Eingetragene Begehungen bleiben in den Logbüchern. Die Meldung wird als gelöscht geschlossen.",
+      "removeTitle": "{{board}} aus {{gym}} entfernen?",
+      "removeBody": "Es verschwindet von der Seite, den Kiosken und der Karte der Halle. Die Person, die es angelegt hat, behält es. Die Meldung wird als entfernt geschlossen.",
+      "hideTitle": "{{gym}} in der Suche ausblenden?",
+      "hideBody": "Die Halle erscheint nicht mehr im Hallenverzeichnis und in der Suche. Ihre Seite bleibt über den Link erreichbar. Die Meldung wird als entfernt geschlossen.",
+      "keepTitle": "So lassen?",
+      "keepBody": "Die Meldung wird geschlossen, und alle, die sie gesendet haben, erfahren, dass es so bleibt.",
+      "keepNoteLabel": "Eine Nachricht an sie (optional)",
+      "cancel": "Abbrechen"
+    },
+    "snackbar": {
+      "deleted": "Board gelöscht. Die Meldung ist geschlossen.",
+      "removed": "Aus der Halle entfernt. Die Meldung ist geschlossen.",
+      "hidden": "Halle in der Suche ausgeblendet. Die Meldung ist geschlossen.",
+      "hiddenStillOpen": "Halle in der Suche ausgeblendet, aber die Meldung ist noch offen. Versuch es erneut.",
+      "kept": "Meldung geschlossen.",
+      "failed": "Das hat nicht geklappt. Versuch es erneut."
+    },
+    "empty": "Hier ist nichts.",
+    "error": "Meldungen konnten nicht geladen werden. Versuch es erneut.",
+    "retry": "Nochmal versuchen",
+    "loadMore": "Mehr laden",
+    "tabs": {
+      "reports": "Meldungen",
+      "setupChanges": "Einrichtungen, die Kletterer*innen geändert haben"
+    },
+    "setupChanges": {
+      "description": "Jede Board-Einrichtung, die ein Vorschlag von Kletterer*innen geändert hat, die neuesten zuerst. Das passiert nur in Hallen, die niemand leitet. Rückgängig stellt die alte Einrichtung wieder her, solange das Board noch die vorgeschlagene hat.",
+      "before": "Vorher",
+      "after": "Nachher",
+      "byLine": "Geändert von {{name}} {{when}}",
+      "state": {
+        "live": "Aktiv",
+        "undone": "Rückgängig gemacht",
+        "changedSince": "Seitdem geändert"
+      },
+      "undo": "Rückgängig",
+      "confirmTitle": "Änderung an {{board}} rückgängig machen?",
+      "confirmBody": "Es bekommt für alle wieder {{setup}}. Vorschläge für dieses Board werden die nächsten {{days}} Tage zuerst geprüft.",
+      "undone": "Einrichtung wiederhergestellt.",
+      "changedSinceError": "Seitdem geändert: Das Board hat jetzt eine andere Einrichtung, deshalb lässt sich das nicht rückgängig machen.",
+      "alreadyUndone": "Jemand hat die alte Einrichtung schon wiederhergestellt.",
+      "empty": "Noch hat niemand ein Board geändert.",
+      "error": "Die Änderungen konnten nicht geladen werden. Versuch es erneut."
     }
   }
 }

@@ -19,13 +19,19 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.format.DateUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.Log
 import android.util.LruCache
 import android.view.View
@@ -115,6 +121,20 @@ class BoardSessionService : Service() {
     private var overlayPath: String? = null
     private var backgroundPaths: List<String> = emptyList()
 
+    // The lock screen card (#7327). Null is the classic card: an older bundle, the
+    // kill switch, a service restarted with no JS, or a payload that didn't parse.
+    private var cardJson: String? = null
+    private var cardPayload: CardPayload? = null
+
+    @Volatile
+    private var currentCardKey: String? = null
+
+    @Volatile
+    private var failedCardKey: String? = null
+
+    // The art last painted, kept up while the next climb's composes. Main thread only.
+    private var lastCardArt: CardArt? = null
+
     // The rest countdown (null = hidden). Epoch-ms from JS; converted to the
     // Chronometer's elapsedRealtime timebase at build time.
     private var restTimer: RestTimerSnapshot? = null
@@ -124,6 +144,10 @@ class BoardSessionService : Service() {
     // older bundle) mean off, so the card is today's.
     private var lightState: String = LIGHT_STATE_OFF
     private var lightWindowEndMs: Long? = null
+
+    // How long the current timed drive ran for when it began, so the card's ring
+    // can drain from full.
+    private var lightWindowTotalMs: Long = 0L
 
     // The overlay path whose composited bitmap is currently displayed; the async
     // compose only applies its result if this still matches (stale guard).
@@ -154,6 +178,11 @@ class BoardSessionService : Service() {
     // a Robolectric test can drive the async image path on the calling thread.
     internal var imageExecutor: Executor = sharedImageExecutor
     internal var postToMain: (Runnable) -> Unit = { mainHandler.post(it) }
+    internal var notificationPoster: (Notification) -> Unit = { notification ->
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
+    }
+    private val reportedPostFailures = HashSet<String>()
+    internal var cardArtComposer: (CardPayload) -> CardArt? = SessionCardPainter::compose
     internal var imageComposer: (String, List<String>) -> Bitmap? = { overlay, backgrounds ->
         composeThumbnail(overlay, backgrounds)
     }
@@ -162,6 +191,9 @@ class BoardSessionService : Service() {
     // capture the deadline re-post instead of waiting on the main looper.
     internal var wallClockMs: () -> Long = { System.currentTimeMillis() }
     internal var elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() }
+    internal var screenInteractive: () -> Boolean = {
+        getSystemService(PowerManager::class.java)?.isInteractive != false
+    }
     internal var scheduleOnMain: (Runnable, Long) -> Unit = { task, delayMs -> mainHandler.postDelayed(task, delayMs) }
     internal var cancelOnMain: (Runnable) -> Unit = { mainHandler.removeCallbacks(it) }
 
@@ -174,6 +206,7 @@ class BoardSessionService : Service() {
     // Re-posts the notification just after a timed drive ends, so the
     // header drops its clock and the bulb icon even while JS is suspended.
     private val lightTransition = Runnable { onLightTransition() }
+    private val lightRingTick = Runnable { onLightRingTick() }
 
     // The re-post above runs on the main Handler, whose clock is uptime: it stops
     // while the phone is in deep sleep. The Chronometer's base is elapsedRealtime,
@@ -226,6 +259,7 @@ class BoardSessionService : Service() {
     override fun onDestroy() {
         cancelOnMain(restTransition)
         cancelOnMain(lightTransition)
+        cancelOnMain(lightRingTick)
         unregisterScreenOnReceiver()
         foregrounded = false
         super.onDestroy()
@@ -266,11 +300,23 @@ class BoardSessionService : Service() {
                 val lightSessionId = intent.getStringExtra(EXTRA_SESSION_ID) ?: ""
                 if (sessionId.isNotEmpty() && lightSessionId == sessionId) {
                     lightState = intent.getStringExtra(EXTRA_LIGHT_STATE)?.takeIf { it in LIGHT_STATES } ?: LIGHT_STATE_OFF
-                    lightWindowEndMs = if (intent.hasExtra(EXTRA_LIGHT_WINDOW_END_MS)) {
+                    val nextWindowEndMs = if (intent.hasExtra(EXTRA_LIGHT_WINDOW_END_MS)) {
                         intent.getLongExtra(EXTRA_LIGHT_WINDOW_END_MS, 0L)
                     } else {
                         null
                     }
+                    // A new end is a new or renewed window. The drive's own length comes
+                    // first: a service restarted mid-drive must not read what's left as
+                    // the whole drive, or the ring would start full and drain too fast.
+                    if (nextWindowEndMs != lightWindowEndMs) {
+                        val driveMs = if (intent.hasExtra(EXTRA_LIGHT_WINDOW_SECONDS)) {
+                            (intent.getDoubleExtra(EXTRA_LIGHT_WINDOW_SECONDS, 0.0) * 1000).toLong()
+                        } else {
+                            0L
+                        }
+                        lightWindowTotalMs = driveMs.takeIf { it > 0L } ?: nextWindowEndMs?.let { it - wallClockMs() } ?: 0L
+                    }
+                    lightWindowEndMs = nextWindowEndMs
                 }
             }
             ACTION_REST_TIMER -> {
@@ -309,6 +355,13 @@ class BoardSessionService : Service() {
                     // thumbnail doesn't flicker out between updates.
                     intent.getStringExtra(EXTRA_OVERLAY_PATH)?.let { overlayPath = it }
                     intent.getStringArrayListExtra(EXTRA_BACKGROUND_PATHS)?.let { backgroundPaths = it }
+                    // Unlike the thumbnail, absent means something: an older bundle
+                    // or the kill switch, and either one wants the classic card.
+                    val nextCardJson = intent.getStringExtra(EXTRA_CARD_JSON)
+                    if (nextCardJson != cardJson) {
+                        cardJson = nextCardJson
+                        cardPayload = nextCardJson?.let { CardPayload.parse(it) }
+                    }
                 }
             }
         }
@@ -327,6 +380,7 @@ class BoardSessionService : Service() {
             foregrounded = false
             cancelOnMain(restTransition)
             cancelOnMain(lightTransition)
+            cancelOnMain(lightRingTick)
             unregisterScreenOnReceiver()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -337,9 +391,11 @@ class BoardSessionService : Service() {
         registerScreenOnReceiver()
         scheduleRestTransition()
         scheduleLightTransition()
+        scheduleLightRingTick()
         // Image compositing never runs before promotion: the notification was
         // already built (with the cached bitmap or a placeholder) and posted above.
         maybeComposeImage()
+        maybeComposeCardArt()
 
         // START_NOT_STICKY: don't let the OS recreate the service in the background
         // after a kill — a null-intent restart on a frozen/cold-starting process
@@ -370,16 +426,23 @@ class BoardSessionService : Service() {
         } else {
             0
         }
+        if (promote(notification, type)) return true
+        // A failed promotion stops the service and drops the BLE keepalive, so a
+        // card that only failed because of its own content (a bad bitmap, say) must
+        // not cost that. Only a recovery is reported: a permission or background-
+        // start refusal fails the plain card too and says nothing about the card.
+        val recovered = promote(buildFallbackNotification(), type)
+        if (recovered) reportPostFailure("promotion", null)
+        return recovered
+    }
+
+    private fun promote(notification: Notification, type: Int): Boolean {
         if (tryStartForeground(notification, type)) return true
         // On API < 34 a typeless FGS is a valid promotion, so retry to satisfy the
         // contract. On API 34+ type 0 throws MissingForegroundServiceTypeException
         // for a typed service, so the caller gates the start on BLUETOOTH_CONNECT.
-        if (type != 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+        return type != 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
             tryStartForeground(notification, 0)
-        ) {
-            return true
-        }
-        return false
     }
 
     private fun tryStartForeground(notification: Notification, type: Int): Boolean {
@@ -428,13 +491,27 @@ class BoardSessionService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(withArt: Boolean = true): Notification {
+        val art = planArt(withArt)
+        val card = cardPayload
+        val tone = cardTone()
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_boardsesh_notification)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(buildContentView(R.layout.notification_session_collapsed))
-            .setCustomBigContentView(buildContentView(R.layout.notification_session_expanded))
-            .setColor(ContextCompat.getColor(this, R.color.session_accent))
+        if (card != null) {
+            // Colorized so the system header matches the card and no box edge shows.
+            builder
+                .setCustomContentView(buildCardView(R.layout.notification_card_collapsed, card, tone, art))
+                .setCustomBigContentView(buildCardView(R.layout.notification_card_expanded, card, tone, art))
+                .setColor(SessionCardPainter.edgeColorFor(tone))
+                .setColorized(true)
+        } else {
+            builder
+                .setCustomContentView(buildContentView(R.layout.notification_session_collapsed, art.thumbnail))
+                .setCustomBigContentView(buildContentView(R.layout.notification_session_expanded, art.thumbnail))
+                .setColor(ContextCompat.getColor(this, R.color.session_accent))
+        }
+        builder
             .setOngoing(true)
             .setSilent(true)
             // DEFAULT-importance channel: alert once on first post so re-posting on
@@ -446,40 +523,194 @@ class BoardSessionService : Service() {
             .setContentIntent(launchAppIntent())
         applyLighting(builder)
 
-        // Controls follow ownership: only the driver (connectedByMe) gets
-        // Previous/Next; everyone else gets just the outline bulb to (re)connect.
-        if (boardConnection == CONNECTION_CONNECTED_BY_ME) {
+        val actions = sessionActions()
+        if (card != null) {
+            // The card draws its own controls. A watch still needs real actions, and
+            // these reach it without adding a second row to the phone's card.
+            builder.extend(NotificationCompat.WearableExtender().addActions(actions))
+        } else {
+            actions.forEach { builder.addAction(it) }
+        }
+        return builder.build()
+    }
+
+    // Controls follow ownership: only the driver (connectedByMe) gets
+    // Previous/Next; everyone else gets just the outline bulb to (re)connect.
+    private fun sessionActions(): List<NotificationCompat.Action> {
+        if (boardConnection != CONNECTION_CONNECTED_BY_ME) {
+            return listOf(
+                NotificationCompat.Action(
+                    R.drawable.ic_lightbulb_outline,
+                    if (boardConnecting) connectingLabel else reconnectLabel,
+                    outlineBulbPendingIntent(),
+                ),
+            )
+        }
+        val stopLabel = stopDrivingBulbLabel()
+        return listOfNotNull(
             if (hasPrevious) {
-                builder.addAction(R.drawable.ic_skip_previous, previousLabel, actionPendingIntent(ACTION_NAV_PREVIOUS, REQ_PREVIOUS))
-            }
-            // While this phone drives, the lit bulb stops driving, as the
-            // frosted button does in the app. The re-post at a timed drive's
-            // end (and JS's own "off") turns it back into a relight.
-            val stopLabel = stopDrivingLabel?.takeIf {
-                resolveLighting(lightState, lightWindowEndMs, wallClockMs(), boardConnection) != LightingDisplay.Off
-            }
-            builder.addAction(
+                NotificationCompat.Action(R.drawable.ic_skip_previous, previousLabel, actionPendingIntent(ACTION_NAV_PREVIOUS, REQ_PREVIOUS))
+            } else {
+                null
+            },
+            NotificationCompat.Action(
                 R.drawable.ic_lightbulb_filled,
                 stopLabel ?: relightLabel,
                 bulbPendingIntent(stopsDrive = stopLabel != null),
-            )
+            ),
             if (hasNext) {
-                builder.addAction(R.drawable.ic_skip_next, nextLabel, actionPendingIntent(ACTION_NAV_NEXT, REQ_NEXT))
-            }
-        } else {
-            builder.addAction(
-                R.drawable.ic_lightbulb_outline,
-                if (boardConnecting) connectingLabel else reconnectLabel,
-                outlineBulbPendingIntent(),
-            )
+                NotificationCompat.Action(R.drawable.ic_skip_next, nextLabel, actionPendingIntent(ACTION_NAV_NEXT, REQ_NEXT))
+            } else {
+                null
+            },
+        )
+    }
+
+    // While this phone drives, the lit bulb stops driving, as the frosted button
+    // does in the app. The re-post at a timed drive's end (and JS's own "off")
+    // turns it back into a relight.
+    private fun stopDrivingBulbLabel(): String? = stopDrivingLabel?.takeIf { currentLighting() != LightingDisplay.Off }
+
+    private fun currentLighting(): LightingDisplay =
+        resolveLighting(lightState, lightWindowEndMs, wallClockMs(), boardConnection)
+
+    // Native owns this: a timed drive ends while Android has JS timers paused.
+    private fun cardTone(): CardTone = if (currentLighting() == LightingDisplay.Off) CardTone.Grey else CardTone.Colour
+
+    private fun currentCardArt(): CardArt? {
+        val key = cardJson ?: return null
+        return cardArtCache.get(key) ?: lastCardArt?.takeIf { key != failedCardKey }
+    }
+
+    // The lock screen card (#7327). Colours come from the layout or are set on every
+    // build, so a RemoteViews that SystemUI reapplies can't leave a stale one behind.
+    @VisibleForTesting
+    internal fun buildCardView(layoutId: Int, card: CardPayload, tone: CardTone, art: ArtPlan): RemoteViews {
+        val views = RemoteViews(packageName, layoutId)
+        // Colorized notifications are unavailable before API 26 and may be
+        // overridden by SystemUI. Keep the pinned light ink readable even while
+        // art is pending, failed, or stripped by the Binder-budget fallback.
+        views.setInt(R.id.session_card_root, "setBackgroundColor", SessionCardPainter.surfaceFor(tone))
+        val expanded = layoutId == R.layout.notification_card_expanded
+        val restShown = restTimer?.let { resolveRestDisplay(it, wallClockMs()) } != null
+        val connected = boardConnection == CONNECTION_CONNECTED_BY_ME
+        val holder = holderDisplayName?.takeIf { boardConnection == CONNECTION_HELD_BY_PEER && it.isNotBlank() }
+        val holderLine = holder?.let { onWallTemplate.replace("{{name}}", it) }
+
+        views.setTextViewText(R.id.session_title, climbName ?: contentTitleFallback)
+
+        val position = if (totalClimbs > 0) "${currentIndex + 1} / $totalClimbs" else null
+        val gradeInSlot = expanded && !restShown && card.gradeLabel != null
+        val lead = if (expanded) position else (holderLine ?: position)
+        views.setTextViewText(
+            R.id.session_subtitle,
+            cardMetadata(card, showGrade = !gradeInSlot, parts = listOfNotNull(lead, card.angleLabel)),
+        )
+
+        if (expanded) {
+            views.setViewVisibility(R.id.session_card_grade, if (gradeInSlot) View.VISIBLE else View.GONE)
+            views.setTextViewText(R.id.session_card_grade, card.gradeLabel.orEmpty())
+            views.setTextColor(R.id.session_card_grade, card.gradeColor ?: ContextCompat.getColor(this, R.color.session_card_ink))
+            bindMirror(views)
         }
-        return builder.build()
+        views.setViewVisibility(R.id.session_card_rest_scrim, if (restShown) View.VISIBLE else View.GONE)
+
+        bindCardArt(views, expanded, tone, art.cardArt)
+        bindCardControls(views, expanded, connected, restShown, holderLine)
+        bindThumbnail(views, art.thumbnail)
+        bindRestTimer(views)
+        return views
+    }
+
+    private fun cardMetadata(card: CardPayload, showGrade: Boolean, parts: List<String>): CharSequence {
+        val grade = card.gradeLabel?.takeIf { showGrade }
+        val text = (listOfNotNull(grade) + parts).joinToString(" · ")
+        if (grade == null) return text
+        return SpannableString(text).apply {
+            card.gradeColor?.let { setSpan(ForegroundColorSpan(it), 0, grade.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            setSpan(StyleSpan(Typeface.BOLD), 0, grade.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    private fun bindCardArt(views: RemoteViews, expanded: Boolean, tone: CardTone, show: Boolean) {
+        val cardArt = if (show) currentCardArt() else null
+        // Holds this climb's art up while the next climb's composes, so the card
+        // doesn't blink to a plain surface on every Next.
+        if (cardArt != null) lastCardArt = cardArt
+        val panels = cardArt?.forTone(tone)
+        if (panels == null) {
+            views.setImageViewResource(R.id.session_card_art, 0)
+            views.setViewVisibility(R.id.session_card_art, View.GONE)
+            return
+        }
+        views.setViewVisibility(R.id.session_card_art, View.VISIBLE)
+        views.setImageViewBitmap(R.id.session_card_art, if (expanded) panels.expanded else panels.collapsed)
+    }
+
+    // 10000 is a full ring: the drawable's level scale.
+    private fun ringLevel(): Int {
+        val window = currentLighting() as? LightingDisplay.Window ?: return RING_FULL_LEVEL
+        if (lightWindowTotalMs <= 0L) return RING_FULL_LEVEL
+        return ((window.endMs - wallClockMs()) * RING_FULL_LEVEL / lightWindowTotalMs).toInt().coerceIn(0, RING_FULL_LEVEL)
+    }
+
+    private fun bindCardControls(
+        views: RemoteViews,
+        expanded: Boolean,
+        connected: Boolean,
+        restShown: Boolean,
+        holderLine: String?,
+    ) {
+        val connectLabel = if (boardConnecting) connectingLabel else reconnectLabel
+        val stopLabel = if (connected) stopDrivingBulbLabel() else null
+        val bulbIcon = when {
+            !connected -> R.drawable.session_card_bulb_outline
+            currentLighting() is LightingDisplay.Window -> R.drawable.session_card_bulb_ring
+            currentLighting() == LightingDisplay.Driving -> R.drawable.session_card_bulb_disc
+            else -> R.drawable.session_card_bulb_bare
+        }
+        views.setImageViewResource(R.id.session_bulb, bulbIcon)
+        // After the resource: this is how far round the timed drive's ring is drawn.
+        views.setInt(R.id.session_bulb, "setImageLevel", ringLevel())
+        views.setContentDescription(R.id.session_bulb, if (connected) stopLabel ?: relightLabel else connectLabel)
+        views.setOnClickPendingIntent(
+            R.id.session_bulb,
+            if (connected) bulbPendingIntent(stopsDrive = stopLabel != null) else outlineBulbPendingIntent(),
+        )
+
+        // The collapsed strip has no room for Next beside a rest clock.
+        bindCardNav(
+            views, R.id.session_next, nextLabel, hasNext, ACTION_NAV_NEXT, REQ_NEXT,
+            visible = connected && (expanded || !restShown),
+        )
+        if (expanded) {
+            bindCardNav(views, R.id.session_previous, previousLabel, hasPrevious, ACTION_NAV_PREVIOUS, REQ_PREVIOUS, visible = connected)
+            views.setViewVisibility(R.id.session_card_status, if (connected) View.GONE else View.VISIBLE)
+            views.setTextViewText(R.id.session_card_status, holderLine ?: connectLabel)
+        }
+    }
+
+    // A button with nowhere to go keeps its slot, so the row doesn't jump between climbs.
+    private fun bindCardNav(
+        views: RemoteViews,
+        viewId: Int,
+        label: String,
+        enabled: Boolean,
+        navAction: String,
+        requestCode: Int,
+        visible: Boolean,
+    ) {
+        views.setViewVisibility(viewId, if (visible) View.VISIBLE else View.GONE)
+        views.setContentDescription(viewId, label)
+        views.setBoolean(viewId, "setEnabled", enabled)
+        views.setInt(viewId, "setImageAlpha", if (enabled) 255 else DISABLED_CONTROL_ALPHA)
+        views.setOnClickPendingIntent(viewId, if (visible && enabled) actionPendingIntent(navAction, requestCode) else null)
     }
 
     // internal so a test can inflate the result and assert the rendered holder line
     // without going through the DecoratedCustomViewStyle framework wrapper.
     @VisibleForTesting
-    internal fun buildContentView(layoutId: Int): RemoteViews {
+    internal fun buildContentView(layoutId: Int, withArt: Boolean = true): RemoteViews {
         val views = RemoteViews(packageName, layoutId)
         views.setTextViewText(R.id.session_title, climbName ?: contentTitleFallback)
 
@@ -510,29 +741,50 @@ class BoardSessionService : Service() {
             views.setTextViewText(R.id.session_subtitle, collapsedSubtitle)
         }
 
+        bindMirror(views)
+        bindThumbnail(views, withArt)
+        bindRestTimer(views)
+        return views
+    }
+
+    private fun bindMirror(views: RemoteViews) {
         val showMirror = supportsMirroring && sessionId.isNotEmpty() && queueItemUuid.isNotEmpty() &&
             boardConnection == CONNECTION_CONNECTED_BY_ME
         views.setViewVisibility(R.id.session_mirror, if (showMirror) android.view.View.VISIBLE else android.view.View.GONE)
         views.setContentDescription(R.id.session_mirror, if (mirrored) unmirrorLabel else mirrorLabel)
         views.setInt(R.id.session_mirror, "setImageAlpha", if (mirrored) 255 else 140)
         if (showMirror) views.setOnClickPendingIntent(R.id.session_mirror, mirrorPendingIntent())
-        bindThumbnail(views)
-        bindRestTimer(views)
-        return views
     }
 
-    // Every branch sets both the image and the visibility. SystemUI may reapply a
-    // later RemoteViews onto the view tree it already shows, so a branch that set
-    // nothing would leave the previous climb's board (or a hidden slot) in place.
-    private fun bindThumbnail(views: RemoteViews) {
-        val overlay = overlayPath?.takeIf { it.isNotBlank() }
-        val key = overlay?.let { imageKey(it, backgroundPaths, mirrored) }
-        val bitmap = key?.let { bitmapCache.get(it) }
+    private fun currentThumbnail(): Bitmap? {
+        val overlay = overlayPath?.takeIf { it.isNotBlank() } ?: return null
+        return bitmapCache.get(imageKey(overlay, backgroundPaths, mirrored))
             // Same climb, new variant (mirror toggled, backgrounds resolved late):
             // keep its last board up while that variant composes, rather than flash
             // the placeholder, and keep it if the variant's compose fails, since the
             // climb's own board beats a hidden slot.
             ?: lastShownThumbnail?.takeIf { it.first == overlay }?.second
+    }
+
+    // The check runs before posting because a Binder failure on the promotion path
+    // may never reach our catch. The thumbnail is parcelled once per layout, and the
+    // bokeh goes first: the climb's own board is the part worth keeping.
+    private fun planArt(withArt: Boolean): ArtPlan {
+        if (!withArt) return ArtPlan(thumbnail = false, cardArt = false)
+        val thumbnailBytes = (currentThumbnail()?.byteCount ?: 0) * LAYOUTS_CARRYING_ART
+        val cardBytes = if (cardPayload != null) currentCardArt()?.forTone(cardTone())?.byteCount ?: 0 else 0
+        if (thumbnailBytes + cardBytes <= MAX_PARCELLED_ART_BYTES) return ArtPlan(thumbnail = true, cardArt = true)
+        reportPostFailure("art-over-budget", null)
+        return ArtPlan(thumbnail = thumbnailBytes <= MAX_PARCELLED_ART_BYTES, cardArt = false)
+    }
+
+    // Every branch sets both the image and the visibility. SystemUI may reapply a
+    // later RemoteViews onto the view tree it already shows, so a branch that set
+    // nothing would leave the previous climb's board (or a hidden slot) in place.
+    private fun bindThumbnail(views: RemoteViews, withArt: Boolean) {
+        val overlay = overlayPath?.takeIf { it.isNotBlank() }
+        val key = overlay?.let { imageKey(it, backgroundPaths, mirrored) }
+        val bitmap = if (withArt) currentThumbnail() else null
         if (overlay != null && bitmap != null) {
             lastShownThumbnail = overlay to bitmap
             views.setViewVisibility(R.id.session_image, View.VISIBLE)
@@ -544,8 +796,34 @@ class BoardSessionService : Service() {
         // Nothing of this climb to show. The placeholder holds the slot while its
         // compose runs. With no overlay, or once the compose failed, hide it: an
         // empty black box reads as a broken picture.
-        val composing = key != null && key != failedImageKey
+        val composing = withArt && key != null && key != failedImageKey
         views.setViewVisibility(R.id.session_image, if (composing) View.VISIBLE else View.GONE)
+    }
+
+    // Every re-post goes through here. A failed post leaves the last card up, which
+    // keeps showing a climb the wall has moved on from, so retry once without art:
+    // art is the only part of the card large enough to fail on its own.
+    private fun postNotification(stage: String) {
+        try {
+            notificationPoster(buildNotification())
+        } catch (error: Exception) {
+            reportPostFailure(stage, error)
+            try {
+                notificationPoster(buildNotification(withArt = false))
+            } catch (retryError: Exception) {
+                Log.w(TAG, "$stage re-post without art failed: ${retryError.message}")
+            }
+        }
+    }
+
+    // Once per stage per service, so a card that fails on every climb can't crowd
+    // real taps out of the bounded event buffer. Only the error's class crosses to
+    // JS: a message could carry payload values.
+    private fun reportPostFailure(stage: String, error: Exception?) {
+        Log.w(TAG, "notification post failed at $stage: ${error?.javaClass?.simpleName}: ${error?.message}")
+        if (reportedPostFailures.add(stage)) {
+            SessionPresenceModule.dispatchNotificationPostFailed(stage, error?.javaClass?.simpleName)
+        }
     }
 
     // --- Rest countdown ---
@@ -646,11 +924,7 @@ class BoardSessionService : Service() {
 
     private fun onRestTransition() {
         if (!foregrounded) return
-        try {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
-        } catch (error: Exception) {
-            Log.w(TAG, "rest transition re-post failed: ${error.message}")
-        }
+        postNotification("rest-transition")
         scheduleRestTransition()
     }
 
@@ -689,12 +963,27 @@ class BoardSessionService : Service() {
 
     private fun onLightTransition() {
         if (!foregrounded) return
-        try {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
-        } catch (error: Exception) {
-            Log.w(TAG, "lighting transition re-post failed: ${error.message}")
-        }
+        postNotification("lighting-transition")
         scheduleLightTransition()
+        scheduleLightRingTick()
+    }
+
+    // RemoteViews can't animate, so the ring drains in steps of a re-post. Only with
+    // the screen on: nobody can see it otherwise, and turning the screen on re-posts.
+    private fun scheduleLightRingTick() {
+        cancelOnMain(lightRingTick)
+        if (cardPayload == null || !screenInteractive()) return
+        val window = currentLighting() as? LightingDisplay.Window ?: return
+        val delayMs = (lightWindowTotalMs / RING_STEPS).coerceAtLeast(MIN_RING_TICK_MS)
+        // The end's own re-post finishes the job.
+        if (wallClockMs() + delayMs >= window.endMs) return
+        scheduleOnMain(lightRingTick, delayMs)
+    }
+
+    private fun onLightRingTick() {
+        if (!foregrounded) return
+        postNotification("lighting-ring")
+        scheduleLightRingTick()
     }
 
     // One re-post for whatever the phone slept through, then both transitions
@@ -702,13 +991,10 @@ class BoardSessionService : Service() {
     private fun onScreenOn() {
         if (restTimer == null && lightState == LIGHT_STATE_OFF) return
         if (!foregrounded) return
-        try {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
-        } catch (error: Exception) {
-            Log.w(TAG, "screen-on re-post failed: ${error.message}")
-        }
+        postNotification("screen-on")
         scheduleRestTransition()
         scheduleLightTransition()
+        scheduleLightRingTick()
     }
 
     // Minimal notification for when buildNotification() throws: no RemoteViews,
@@ -848,11 +1134,40 @@ class BoardSessionService : Service() {
                 // Stale guard: the climb may have moved on (or the session ended)
                 // while the compose was in flight.
                 if (currentImageKey != key || !foregrounded) return@postToMain
-                try {
-                    getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
-                } catch (error: Exception) {
-                    Log.w(TAG, "thumbnail re-post failed: ${error.message}")
-                }
+                postNotification("thumbnail")
+            }
+        }
+    }
+
+    // Paints the card's bokeh off the main thread, then re-posts. Keyed on the JSON
+    // itself, which changes exactly when the picture does.
+    private fun maybeComposeCardArt() {
+        // Before the returns, so a payload the kill switch dropped mid-compose goes stale.
+        currentCardKey = cardJson
+        val key = cardJson ?: return
+        val payload = cardPayload ?: return
+        if (cardArtCache.get(key) != null) return
+        if (!inFlight.add(key)) return
+        imageExecutor.execute {
+            val art = try {
+                cardArtComposer(payload)
+            } catch (error: Throwable) {
+                // Throwable: an OutOfMemoryError here must only cost the bokeh.
+                Log.w(TAG, "card art compose failed: ${error.javaClass.simpleName}: ${error.message}")
+                null
+            } finally {
+                inFlight.remove(key)
+            }
+            if (art == null) {
+                if (failedCardKey == key) return@execute
+                failedCardKey = key
+            } else {
+                cardArtCache.put(key, art)
+                if (failedCardKey == key) failedCardKey = null
+            }
+            postToMain {
+                if (currentCardKey != key || !foregrounded) return@postToMain
+                postNotification("card-art")
             }
         }
     }
@@ -946,6 +1261,23 @@ class BoardSessionService : Service() {
         // downscale ceiling. ~256 KB per thumbnail → ~8 entries at 2 MB.
         private const val BITMAP_CACHE_BYTES = 2 * 1024 * 1024
 
+        // Ceiling for bitmap bytes in one posted notification, under the ~1 MB Binder
+        // transaction limit with room left for the views, extras and intents.
+        private const val MAX_PARCELLED_ART_BYTES = 700 * 1024
+        private const val LAYOUTS_CARRYING_ART = 2
+
+        // 38%: the Material figure for a disabled icon.
+        private const val DISABLED_CONTROL_ALPHA = 97
+
+        // Both tones of a climb's two panels are about 175 KB, so roughly six climbs.
+        private const val CARD_ART_CACHE_BYTES = 1024 * 1024
+
+        const val EXTRA_CARD_JSON = "cardJson"
+
+        private const val RING_FULL_LEVEL = 10_000
+        private const val RING_STEPS = 40L
+        private const val MIN_RING_TICK_MS = 1_000L
+
         /**
          * The filesystem path for an overlay or background JS handed over. A
          * scheme-less path is used as is. A `file://` URI is read raw when that file
@@ -983,6 +1315,7 @@ class BoardSessionService : Service() {
         // ACTION_START.
         const val EXTRA_LIGHT_STATE = "lightState"
         const val EXTRA_LIGHT_WINDOW_END_MS = "lightWindowEndMs"
+        const val EXTRA_LIGHT_WINDOW_SECONDS = "lightWindowSeconds"
         const val EXTRA_LIGHT_DRIVING_LABEL = "lightDrivingLabel"
         // The lit bulb's Stop driving label (from JS, on ACTION_START), and the
         // bulb intent's flag that it was drawn as Stop driving.
@@ -1018,6 +1351,7 @@ class BoardSessionService : Service() {
                 putExtra(EXTRA_SESSION_ID, sessionId)
                 putExtra(EXTRA_LIGHT_STATE, snapshot?.mode ?: LIGHT_STATE_OFF)
                 snapshot?.endsAtMs?.let { putExtra(EXTRA_LIGHT_WINDOW_END_MS, it) }
+                snapshot?.windowSeconds?.let { putExtra(EXTRA_LIGHT_WINDOW_SECONDS, it) }
             }
 
         const val EXTRA_REST_CLEAR = "restClear"
@@ -1167,6 +1501,10 @@ class BoardSessionService : Service() {
         private val bitmapCache = object : LruCache<String, Bitmap>(BITMAP_CACHE_BYTES) {
             override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
         }
+        private val cardArtCache = object : LruCache<String, CardArt>(CARD_ART_CACHE_BYTES) {
+            override fun sizeOf(key: String, value: CardArt): Int = value.byteCount
+        }
+
         private val inFlight: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val sharedImageExecutor: Executor = Executors.newSingleThreadExecutor()
 
@@ -1176,6 +1514,7 @@ class BoardSessionService : Service() {
         @VisibleForTesting
         internal fun resetImageStateForTest() {
             bitmapCache.evictAll()
+            cardArtCache.evictAll()
             inFlight.clear()
         }
     }

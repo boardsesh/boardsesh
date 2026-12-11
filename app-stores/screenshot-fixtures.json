@@ -3,5 +3,11 @@
   "url": "https://pub-ce4091dbd55b4b71b1c59a2461a28360.r2.dev/screenshot-fixtures/03ddb626f41d3627f587f3bff1686e2d0cc098630973d14a730f348dfe546ed1.json.gz",
   "sha256": "03ddb626f41d3627f587f3bff1686e2d0cc098630973d14a730f348dfe546ed1",
   "bytes": 1663568,
-  "files": 346
+  "files": 346,
+  "overlay": {
+    "path": "app-stores/screenshot-fixture-overlays/7c9f3b035e7d9051cd862953a8b9c455cff2c3cd0911ca79e7310e5775912d53.json.gz",
+    "sha256": "7c9f3b035e7d9051cd862953a8b9c455cff2c3cd0911ca79e7310e5775912d53",
+    "bytes": 1541132,
+    "files": 373
+  }
 }

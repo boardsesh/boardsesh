@@ -1,3 +1,7 @@
+import { useIsBoardConfigVisible } from '../hooks/use-board-visibility';
+import { isClimbBoardAvailable } from '../lib/boards/climb-render-board';
+import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
+import { isClimbWithdrawn } from '../db/queries/withdrawn-climb';
 import { useCurrentClimbSurface } from '../hooks/use-current-climb-surface';
 import type { TickClimbIdentity } from '@boardsesh/board-config';
 /**
@@ -19,7 +23,7 @@ import { router, useNavigationContainerRef, useSegments } from 'expo-router';
 import { isTabsRoute } from '../lib/route-segments';
 import { useWallDisplayOpen } from '../lib/wall-display-presence';
 import type { BoardName, Climb, UserBoard } from '@boardsesh/shared-schema';
-import { buildBoardPath, formatBoardDisplayName } from '@boardsesh/board-config';
+import { buildBoardPath } from '@boardsesh/board-config';
 import { buildSessionBoardPath } from '../lib/boards/session-board-path';
 import { SHARED_EVENTS, type AnalyticsEventProperties } from '@boardsesh/analytics';
 import type { PlayDrawerOpenOptions, PlayDrawerOpenTarget } from '../components/play-drawer';
@@ -28,17 +32,19 @@ import { QueueSheet, type QueueSheetHandle } from '../components/play-drawer/Que
 import { useQueueSheetHandlers } from '../components/play-drawer/use-queue-sheet-handlers';
 import { QueueAddedSnackbar } from '../components/QueueAddedSnackbar';
 import { UndoWallChangeSnackbar } from '../components/board-presence/UndoWallChangeSnackbar';
+import { SavedFriendBoardUndoSnackbar } from '../components/board-discovery/SavedFriendBoardUndoSnackbar';
 import { BoardSheet, type BoardSheetClimbAction, type BoardSheetHandle } from '../components/board-presence/BoardSheet';
 import type { QueueItemRowBoard } from '../components/QueueItemRow';
-import { useActiveBoard, useSetActiveBoard } from '../lib/graphql/use-active-board';
+import { useActiveBoard } from '../lib/graphql/use-active-board';
 import { useSetBoardAngle } from '../lib/boards/use-set-board-angle';
-import { useSwitchBoard } from '../lib/boards/use-switch-board';
+import { useSwitchBoard, type SwitchBoardOutcome } from '../lib/boards/use-switch-board';
 import { useGymBoards } from '../lib/graphql/hooks/use-gym-boards';
 import { useReachableBoardKeys } from './queue/use-reachable-board-keys';
 import { formatActiveBoardLabel } from '../lib/boards/active-board-label';
 import { track } from '../lib/analytics';
 import { trackQueueSheetOpened } from '../lib/queue-navigation-analytics';
 import { queueSheetOpenContext } from '../lib/queue-sheet-open-context';
+import { createQueueMirrorReader } from '../lib/queue-mirror-orientation';
 import { addErrorBreadcrumb } from '../lib/error-reporting';
 import { ClimbMenusProvider } from '../components/climb-actions/ClimbActionsMenu';
 import { AddBetaVideoSheet } from '../components/AddBetaVideoSheet';
@@ -51,7 +57,12 @@ import { usePrivacyCredentialScope, usePrivacyScopedState } from '../hooks/use-p
 import { useDeferredSheetData } from '../hooks/use-deferred-sheet-data';
 import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
 import { boardLooselyMatches } from '../lib/boards/board-matches';
-import { findGymBoardForClimb, findGymBoardToConnectForClimb } from '../lib/boards/gym-board-for-climb';
+import { findGymBoardToConnectForClimb } from '../lib/boards/gym-board-for-climb';
+import {
+  resolveSwitchBoardTarget,
+  type SwitchBoardLabels,
+  type SwitchBoardTarget,
+} from '../lib/boards/switch-board-target';
 import {
   ClimbBoardConnectContext,
   type ClimbBoardConnectValue,
@@ -111,7 +122,7 @@ export type OpenClimbActionsOptions = {
   dismissPlayerAndWait?: () => Promise<DismissAndWaitResult>;
   /** Add to playlist hosted inside the modal route the menu was opened from
    * (the moderation feed). The root sheet would present under that route and
-   * vanish (docs/mobile-sheets-vs-routes.md, rule 1). Inside `/play` the
+   * vanish (docs/mobile/mobile-sheets-vs-routes.md, rule 1). Inside `/play` the
    * player's own sheet wins. */
   openPlaylistInRoute?: (climb: Climb, boardConfig: BoardConfig) => void;
 };
@@ -162,8 +173,6 @@ export function boardConfigsMatch(left: BoardConfig | null, right: BoardConfig |
 }
 
 export type OpenPlayDrawerOptions = PlayDrawerOpenOptions & {
-  /** A Link owns navigation when it supplies the native zoom source. */
-  navigate?: false;
   /** Switch the drawer to a different board config before opening (e.g. the
    *  caller is opening a climb that belongs to a board other than the user's
    *  default). The override is applied via state, so the actual open happens
@@ -182,11 +191,15 @@ export type PlayDrawerPaneProps = {
   isAngleAdjustable: boolean;
   onOpenQueue: () => void;
   boardMismatch: boolean;
-  mismatchBoardLabel: string | undefined;
   /** Board models standing at this gym. A climb on one of them invites the walk
-   *  instead of raising the blocking scrim. */
+   *  (Put on {board}) instead of Switch to {board}. */
   reachableBoardKeys: ReadonlySet<string>;
-  onSwitchBoard: (climbBoardConfig?: BoardConfig) => void;
+  /**
+   * Where Switch to {board} goes for a climb's board, and what it is called
+   * (#8510), in the words the caller's catalogue hands in.
+   */
+  resolveSwitchBoard: (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
+  onSwitchBoard: (climbBoardConfig?: BoardConfig) => Promise<SwitchBoardOutcome> | void;
   /** The climb to show in the pane, with a bumped nonce per selection so the pane
    *  re-applies even when the same climb is re-tapped. Set by `openPlayDrawer` on
    *  iPad regular width (where it drives the pane instead of the `/play` route). */
@@ -198,6 +211,7 @@ export type PlayDrawerPaneProps = {
  *  rendered inline. Mirrors the BoardSheet props passed below; null while no board
  *  is resolved. Consumed by `IpadWallColumn`. */
 export type NowOnTheWallColumnProps = {
+  getClimbMirror?: (climbUuid: string) => boolean | undefined;
   boardLabel: string | null;
   boardConfig: BoardConfig | null;
   onSwitchBoard: () => void;
@@ -287,12 +301,16 @@ type PlayDrawerRouteValue = {
   activeBoardConfig: BoardConfig | null;
   isAngleAdjustable: boolean;
   boardMismatch: boolean;
-  mismatchBoardLabel?: string;
   /** Board models standing at this gym. A climb on one of them invites the walk
-   *  instead of raising the blocking scrim. */
+   *  (Put on {board}) instead of Switch to {board}. */
   reachableBoardKeys: ReadonlySet<string>;
   onAngleChange: (angle: number, analyticsContext?: AnalyticsEventProperties) => void;
-  onSwitchBoard: (climbBoardConfig?: BoardConfig) => void;
+  /**
+   * Where Switch to {board} goes for a climb's board, and what it is called
+   * (#8510), in the words the caller's catalogue hands in.
+   */
+  resolveSwitchBoard: (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
+  onSwitchBoard: (climbBoardConfig?: BoardConfig) => Promise<SwitchBoardOutcome> | void;
   /** Run from the route's unmount cleanup: clears the board override + open
    *  target so the next open starts clean. */
   onPlayDrawerClosed: (consumedNonce: number | null) => void;
@@ -354,6 +372,10 @@ function navigateToPlayer() {
 export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const navigationRef = useNavigationContainerRef();
   const composerCredentialScope = usePrivacyCredentialScope();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boardVisibilityRef = useRef(isBoardConfigVisible);
+  boardVisibilityRef.current = isBoardConfigVisible;
+  const playOpenAttemptRef = useRef(0);
   // The climb to show in the player route, with a per-open nonce so a re-tap
   // while `/play` is already up still re-applies (navigate is a no-op then). The
   // route consumes this via usePlayDrawerRoute and runs PlayDrawer's openDrawer.
@@ -509,7 +531,6 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   } = useDeferredSheetData<{ climb: Climb; boardConfig: BoardConfig }>();
   const { playNext, setSessionBoardPath, setCurrentClimb, getQueueSnapshot } = useQueueActions();
   const { sessionId } = useQueueSessionControls();
-  const setActiveBoard = useSetActiveBoard();
   const setBoardAngle = useSetBoardAngle();
   const {
     visible: snackbarVisible,
@@ -538,8 +559,8 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const sprayViewerUserId = profile?.id ?? storedUserId ?? null;
   // The user's STORED active board as a BoardConfig (never the override). Used
   // by non-drawer surfaces and to decide whether a climb opened with a board
-  // override is genuinely a different board (→ switch-board gate) or the same
-  // board (→ drop the override and render against the user's precise board).
+  // override is genuinely a different board (→ the player's Switch to {board})
+  // or the same board (→ drop the override and render against the user's precise board).
   const storedActiveBoardConfig = useMemo<BoardConfig | null>(() => {
     if (!activeBoard) return null;
     return {
@@ -552,8 +573,11 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   }, [activeBoard]);
 
   const activeBoardConfig: BoardConfig | null = useMemo(
-    () => boardConfigOverride ?? storedActiveBoardConfig,
-    [boardConfigOverride, storedActiveBoardConfig],
+    () =>
+      boardConfigOverride && !isBoardConfigVisible(boardConfigOverride)
+        ? null
+        : (boardConfigOverride ?? storedActiveBoardConfig),
+    [boardConfigOverride, storedActiveBoardConfig, isBoardConfigVisible],
   );
 
   // A spray wall's photo and holds are runtime data, not bundled assets, so
@@ -599,16 +623,12 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   activeBoardConfigRef.current = activeBoardConfig;
   const storedActiveBoardConfigRef = useRef(storedActiveBoardConfig);
   storedActiveBoardConfigRef.current = storedActiveBoardConfig;
-  const boardConfigOverrideRef = useRef(boardConfigOverride);
-  boardConfigOverrideRef.current = boardConfigOverride;
-  const myBoardsRef = useRef(myBoardsConn);
-  myBoardsRef.current = myBoardsConn;
 
-  const openPlayDrawer = useCallback(
+  const commitOpenPlayDrawer = useCallback(
     (climb: Climb, options?: OpenPlayDrawerOptions) => {
       if (composerCredentialScope !== getCredentialGeneration()) return;
       // Pull `boardConfig` out so it doesn't reach the open target.
-      const { boardConfig: override, navigate = true, ...requestedOptions } = options ?? {};
+      const { boardConfig: override, ...requestedOptions } = options ?? {};
       const openOptions =
         !requestedOptions.previewQueueItem &&
         !requestedOptions.committedExternally &&
@@ -657,15 +677,39 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       const target = { climb, options: openOptions, nonce: playTargetNonceRef.current };
       playTargetRef.current = target;
       setPlayTarget(target);
-      if (navigate) {
-        navigationRequestedTargetRef.current = {
-          nonce: target.nonce,
-          credentialGeneration: getCredentialGeneration(),
-        };
-        navigateToPlayer();
-      }
+      navigationRequestedTargetRef.current = {
+        nonce: target.nonce,
+        credentialGeneration: getCredentialGeneration(),
+      };
+      navigateToPlayer();
     },
     [setPaneTarget, setPlayTarget, composerCredentialScope],
+  );
+
+  const openPlayDrawer = useCallback(
+    (climb: Climb, options?: OpenPlayDrawerOptions) => {
+      const attempt = ++playOpenAttemptRef.current;
+      const board = options?.boardConfig ?? storedActiveBoardConfigRef.current;
+      const targetClimb = options?.previewQueueItem?.climb ?? climb;
+      const canOpen = () =>
+        composerCredentialScope === getCredentialGeneration() &&
+        (!!options?.boardConfig || board === storedActiveBoardConfigRef.current) &&
+        isClimbBoardAvailable(targetClimb, board, boardVisibilityRef.current);
+      if (!canOpen()) return;
+      if (!boardHidesWithdrawnClimbs(targetClimb.boardType) && !boardHidesWithdrawnClimbs(board?.boardName)) {
+        commitOpenPlayDrawer(climb, options);
+        return;
+      }
+      void isClimbWithdrawn(targetClimb.uuid)
+        .then((withdrawn) => {
+          if (withdrawn || !hostMountedRef.current || attempt !== playOpenAttemptRef.current || !canOpen()) return;
+          commitOpenPlayDrawer(climb, options);
+        })
+        .catch(() => {
+          // A failed local read must not surface a potentially withdrawn cached route.
+        });
+    },
+    [commitOpenPlayDrawer, composerCredentialScope],
   );
 
   // Drop the pane's selected climb when the pane goes away (a resize into compact,
@@ -848,14 +892,21 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     [activeBoard, boardConfigOverride, sessionId, setBoardAngle, setSessionBoardPath],
   );
 
-  const openLogAscent = openLogAscentSheet;
+  const openLogAscent = useCallback(
+    (input: LogAscentInput) => {
+      if (boardVisibilityRef.current(input)) openLogAscentSheet(input);
+    },
+    [openLogAscentSheet],
+  );
 
   // Resolve a menu snapshot during render; native long-press owns presentation.
   const getClimbActions = useCallback(
     (climb: Climb, boardConfigOverride?: BoardConfig, options?: OpenClimbActionsOptions): ClimbActionsTarget | null => {
       if (composerCredentialScope !== getCredentialGeneration()) return null;
       const boardConfig = boardConfigOverride ?? storedActiveBoardConfigRef.current;
-      return boardConfig ? { climb, boardConfig, ...options } : null;
+      return boardConfig && isClimbBoardAvailable(climb, boardConfig, boardVisibilityRef.current)
+        ? { climb, boardConfig, ...options }
+        : null;
     },
     [composerCredentialScope],
   );
@@ -863,7 +914,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const openAddToPlaylist = useCallback(
     (climb: Climb, boardConfigOverride?: BoardConfig, anchorPoint?: WindowAnchorPoint) => {
       const boardConfig = boardConfigOverride ?? storedActiveBoardConfigRef.current;
-      if (!boardConfig) return;
+      if (!boardConfig || !isClimbBoardAvailable(climb, boardConfig, boardVisibilityRef.current)) return;
       openPlaylistSheet({ climb, boardConfig, anchorPoint });
     },
     [openPlaylistSheet],
@@ -878,7 +929,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const openAddBetaVideo = useCallback(
     (climb: Climb, boardConfigOverride?: BoardConfig) => {
       const boardConfig = boardConfigOverride ?? storedActiveBoardConfigRef.current;
-      if (!boardConfig) return;
+      if (!boardConfig || !isClimbBoardAvailable(climb, boardConfig, boardVisibilityRef.current)) return;
       openBetaVideoSheet({ climb, boardConfig });
     },
     [openBetaVideoSheet],
@@ -897,7 +948,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     (climb: Climb, boardConfigOverride?: BoardConfig) => {
       if (!moderationEnabled) return;
       const boardConfig = boardConfigOverride ?? storedActiveBoardConfigRef.current;
-      if (!boardConfig) return;
+      if (!boardConfig || !isClimbBoardAvailable(climb, boardConfig, boardVisibilityRef.current)) return;
       openReportClimbSheet({ climb, boardConfig });
     },
     [moderationEnabled, openReportClimbSheet],
@@ -1014,13 +1065,14 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     [setSessionBoardPath],
   );
 
-  // Hop to another board at the same gym, from the sheet's own list.
+  // Hop to another board. The sheet's own list of the gym's walls, the player's
+  // Switch board and a connect that follows the climb all run this one switch.
   //
-  // The sheet deliberately stays open: it is "now on the wall", and after the
-  // hop it is showing the other board's feed, which is the answer the climber
-  // tapped for. Dismissing would make them re-open it to confirm anything
-  // happened, and it would put this through the sheet-presentation coordinator
-  // for no reason.
+  // A hop from the sheet deliberately leaves it open: it is "now on the wall",
+  // and after the hop it is showing the other board's feed, which is the answer
+  // the climber tapped for. Dismissing would make them re-open it to confirm
+  // anything happened, and it would put this through the sheet-presentation
+  // coordinator for no reason.
   const switchBoard = useSwitchBoard({
     source: 'presence_sheet_sibling',
     // A deliberate hop outranks a pinned foreign climb. Left live, every drawer
@@ -1050,10 +1102,10 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   gymBoardsRef.current = gymBoards;
   const activeBoardRef = useRef(activeBoard);
   activeBoardRef.current = activeBoard;
-  // Handed to both player surfaces so a climb on a board at this gym invites the
-  // walk instead of raising the blocking scrim. The iPad pane renders its own
-  // PlayDrawer from `playDrawerPaneProps`, so computing this only in the phone
-  // route would leave the pane on the old lock overlay.
+  // Handed to both player surfaces so a climb on a board at this gym offers the
+  // walk (Put on {board}) rather than Switch to {board}. The iPad pane renders
+  // its own PlayDrawer from `playDrawerPaneProps`, so computing this only in the
+  // phone route would leave the pane offering the switch.
   const reachableBoardKeys = useReachableBoardKeys(activeBoard);
 
   const handleSelectGymWall = useCallback(
@@ -1071,64 +1123,58 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     router.push('/boards');
   }, [requestCloseBoardSheet]);
 
-  // Switch-board control inside the play drawer's mismatch overlay. One-tap when
-  // the user already owns the climb's board (set it active and clear the override
-  // so the drawer shows the now-active board and the overlay clears); otherwise
-  // route to the board picker, mirroring the playlist mismatch banner.
-  const handleSwitchBoardFromDrawer = useCallback(
-    (climbBoardConfig?: BoardConfig) => {
-      // The board the drawer resolved for the climb it is SHOWING wins; the
-      // opener's override is only the fallback. An override is pinned once, at
-      // open time, but the drawer can then be swiped onto a climb from a third
-      // board — and it is the shown climb that the overlay names, so switching
-      // to the opener's board would send the climber somewhere the prompt never
-      // mentioned (#5099).
-      const override = climbBoardConfig ?? boardConfigOverrideRef.current;
-      if (!override) return;
+  // Where the player's Switch to {board} goes (#8510), for its label and its
+  // tap alike, so the button can't name one board and land on another.
+  //
+  // The board the drawer resolved for the climb it is SHOWING wins; the
+  // opener's override is only the fallback. An override is pinned once, at open
+  // time, but the drawer can then be swiped onto a climb from a third board,
+  // and it is the shown climb the button names, so switching to the opener's
+  // board would send the climber somewhere the button never mentioned (#5099).
+  const myOwnedBoards = myBoardsConn?.boards;
+  const resolveSwitchBoardForDrawer = useCallback(
+    (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) =>
+      resolveSwitchBoardTarget({
+        climbBoard: climbBoardConfig ?? boardConfigOverride,
+        activeBoard,
+        gymBoards,
+        ownedBoards: myOwnedBoards,
+        isBoardVisible: isBoardConfigVisible,
+        sprayKindLabel: labels?.sprayKindLabel,
+      }),
+    [boardConfigOverride, activeBoard, gymBoards, myOwnedBoards, isBoardConfigVisible],
+  );
+  const resolveSwitchBoardRef = useRef(resolveSwitchBoardForDrawer);
+  resolveSwitchBoardRef.current = resolveSwitchBoardForDrawer;
 
-      // A board at this gym goes through the real switch first. The legacy path
-      // below only writes the active board, so a move made during a party
-      // session left every peer bound to the board the climber walked away from
-      // — and board presence with them. `switchBoard` broadcasts the session
-      // board path, clears the override and adopts the board's own angle.
-      const gymSibling = findGymBoardForClimb(override, activeBoardRef.current?.uuid, gymBoardsRef.current);
-      if (gymSibling) {
-        void switchBoard(gymSibling, activeBoardRef.current ?? null, 'move_to_wall_callout');
+  // The player's Switch to {board}. A board at this gym, or one of the
+  // climber's own boards elsewhere, is one tap through the same switch the
+  // board sheet's hops use (#8510): it lands on the board's remembered angle,
+  // clears the override so the drawer shows the now-active board, and reports
+  // itself, or says so when it fails. Anything else routes to the board
+  // picker, mirroring the playlist mismatch banner. Read through a ref, so this
+  // keeps one identity. The one-tap switch hands its outcome back, so the
+  // drawer can let go of the climb it kept for a switch that never landed.
+  const handleSwitchBoardFromDrawer = useCallback(
+    (climbBoardConfig?: BoardConfig): Promise<SwitchBoardOutcome> | void => {
+      const target = resolveSwitchBoardRef.current(climbBoardConfig);
+      if (!target) return;
+      if (target.via === 'picker') {
+        // Dismiss the player route, then route to the board picker.
+        router.dismiss();
+        router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/home' } });
         return;
       }
-
-      const owned = myBoardsRef.current?.boards.find((board) =>
-        boardLooselyMatches({ boardName: board.boardType, layoutId: board.layoutId }, override),
+      // Only a board at this gym moves the crew with it: `useSwitchBoard` tells
+      // the session about a move between two boards in one room and never about
+      // a board in another building.
+      return switchBoard(
+        target.board,
+        activeBoardRef.current ?? null,
+        target.via === 'gym' ? 'move_to_wall_callout' : 'switch_board_button',
       );
-      if (owned) {
-        // boardLooselyMatches ignores angle, so `owned`'s stored angle can differ
-        // from the climb's override angle. Switch to the board CARRYING the override
-        // angle so the climb keeps rendering at the same angle and the now-enabled
-        // queue/tick/favorite/LED controls act on it — unless the board's angle is
-        // fixed, in which case its own angle stands.
-        const switchedBoard = owned.isAngleAdjustable === false ? owned : { ...owned, angle: override.angle };
-        const switchedConfig: BoardConfig = {
-          boardName: switchedBoard.boardType,
-          layoutId: switchedBoard.layoutId,
-          sizeId: switchedBoard.sizeId,
-          setIds: switchedBoard.setIds,
-          angle: switchedBoard.angle,
-        };
-        // `boardLooselyMatches` only compares name + layout, so the "owned" board
-        // it found can BE the board the climber is already on. Setting it active
-        // changes nothing and the prompt that sent them here never clears, so
-        // hand them the picker instead of a button that does nothing (#5099).
-        if (!boardConfigsMatch(switchedConfig, storedActiveBoardConfigRef.current)) {
-          void setActiveBoard(switchedBoard);
-          setBoardConfigOverride(null);
-          return;
-        }
-      }
-      // Dismiss the player route, then route to the board picker.
-      router.dismiss();
-      router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/home' } });
     },
-    [setActiveBoard, switchBoard],
+    [switchBoard],
   );
 
   // Connect follows the climb (#7001). A connect on a MoonBoard climb while the
@@ -1147,18 +1193,14 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   );
   const climbBoardConnectValue = useMemo<ClimbBoardConnectValue>(() => ({ moveToClimbBoard }), [moveToClimbBoard]);
 
-  // The switch-board gate fires only when the drawer is showing a climb from a
-  // genuinely DIFFERENT board model (board name + layout) than the user's stored
-  // active board — not merely a different size/sets/angle on the same board
-  // (e.g. a board-sheet climb logged at another angle keeps its override without
-  // a gate). A null stored board (user hasn't picked one) also counts as a
-  // mismatch, prompting them to choose a board to control.
+  // A board mismatch (the player's Switch to {board}, #8510) means the drawer is
+  // showing a climb from a genuinely DIFFERENT board model (board name + layout)
+  // than the user's stored active board — not merely a different size/sets/angle
+  // on the same board (e.g. a board-sheet climb logged at another angle keeps
+  // its override and plays as this board's climb). A null stored board (user
+  // hasn't picked one) also counts as a mismatch: the switch opens the board picker.
   const boardMismatch =
     boardConfigOverride != null && !boardLooselyMatches(boardConfigOverride, storedActiveBoardConfig);
-  const mismatchBoardLabel = useMemo(
-    () => (boardConfigOverride ? formatBoardDisplayName(boardConfigOverride.boardName) : undefined),
-    [boardConfigOverride],
-  );
 
   // A board-history row (the sheet and the iPad wall column) plays from the
   // wall's history like any list (issue #6665): swipes walk back through what
@@ -1259,10 +1301,13 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
             isAngleAdjustable,
             onOpenQueue: openQueueSheet,
             boardMismatch,
-            mismatchBoardLabel,
             reachableBoardKeys,
+            resolveSwitchBoard: resolveSwitchBoardForDrawer,
             onSwitchBoard: handleSwitchBoardFromDrawer,
-            openTarget: paneTarget,
+            openTarget:
+              paneTarget && isClimbBoardAvailable(paneTarget.climb, activeBoardConfig, isBoardConfigVisible)
+                ? paneTarget
+                : null,
           }
         : null,
     [
@@ -1271,12 +1316,15 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       isAngleAdjustable,
       openQueueSheet,
       boardMismatch,
-      mismatchBoardLabel,
       reachableBoardKeys,
+      resolveSwitchBoardForDrawer,
       handleSwitchBoardFromDrawer,
       paneTarget,
+      isBoardConfigVisible,
     ],
   );
+
+  const getClimbMirror = useMemo(() => createQueueMirrorReader(getQueueSnapshot), [getQueueSnapshot]);
 
   // Props for the iPad "Now on the wall" column — the same handlers passed to the
   // BoardSheet modal below, surfaced via context so the inline column renders the
@@ -1285,6 +1333,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     () =>
       storedActiveBoardConfig
         ? {
+            getClimbMirror,
             boardLabel: boardSheetLabel,
             boardConfig: storedActiveBoardConfig,
             onSwitchBoard: handleSwitchBoardFromSheet,
@@ -1302,6 +1351,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       handleBoardSheetPlayNext,
       handleBoardSheetOpenPlaylist,
       handleBoardPanelOpenActions,
+      getClimbMirror,
     ],
   );
 
@@ -1348,25 +1398,29 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       activeBoardConfig,
       isAngleAdjustable,
       boardMismatch,
-      mismatchBoardLabel,
       reachableBoardKeys,
       onAngleChange: handleAngleChange,
+      resolveSwitchBoard: resolveSwitchBoardForDrawer,
       onSwitchBoard: handleSwitchBoardFromDrawer,
       onPlayDrawerClosed,
       onPlayDrawerTargetConsumed,
-      playTarget,
+      playTarget:
+        playTarget && isClimbBoardAvailable(playTarget.climb, activeBoardConfig, isBoardConfigVisible)
+          ? playTarget
+          : null,
     }),
     [
       activeBoardConfig,
       isAngleAdjustable,
       boardMismatch,
-      mismatchBoardLabel,
       reachableBoardKeys,
       handleAngleChange,
+      resolveSwitchBoardForDrawer,
       handleSwitchBoardFromDrawer,
       onPlayDrawerClosed,
       onPlayDrawerTargetConsumed,
       playTarget,
+      isBoardConfigVisible,
     ],
   );
 
@@ -1383,7 +1437,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
             <ClimbBoardConnectContext.Provider value={climbBoardConnectValue}>
               {children}
             </ClimbBoardConnectContext.Provider>
-            {logAscentData ? (
+            {logAscentData && isBoardConfigVisible(logAscentData) ? (
               <LogAscentSheet
                 key={composerCredentialScope}
                 visible={logAscentVisible}
@@ -1403,7 +1457,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
                 consensusGradeName={logAscentData.consensusGradeName}
               />
             ) : null}
-            {betaVideoData ? (
+            {betaVideoData && isBoardConfigVisible(betaVideoData.boardConfig) ? (
               <AddBetaVideoSheet
                 key={composerCredentialScope}
                 visible={betaVideoVisible}
@@ -1415,7 +1469,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
                 onFullyDismissed={clearBetaVideoSheet}
               />
             ) : null}
-            {reportClimbData ? (
+            {reportClimbData && isBoardConfigVisible(reportClimbData.boardConfig) ? (
               <ReportClimbSheet
                 key={composerCredentialScope}
                 visible={reportClimbVisible}
@@ -1429,7 +1483,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
                 onFullyDismissed={clearReportClimbSheet}
               />
             ) : null}
-            {playlistData ? (
+            {playlistData && isBoardConfigVisible(playlistData.boardConfig) ? (
               <AddToPlaylistSheet
                 key={composerCredentialScope}
                 visible={playlistVisible}
@@ -1466,6 +1520,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
               onShareSprayWall={sprayWallActions.openShare}
               viewerUserId={sprayViewerUserId}
               onSelectGymWall={handleSelectGymWall}
+              getClimbMirror={getClimbMirror}
               onClimbPress={handleBoardSheetClimbPress}
               onPlayNext={handleBoardSheetPlayNext}
               onOpenPlaylist={handleBoardSheetOpenPlaylist}
@@ -1506,6 +1561,9 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
               onDismiss={dismissUndoWallChangeSnackbar}
               onUndo={handleUndoWallChange}
             />
+            {/* "Saved to Your boards · Undo" after a friend's board is picked:
+                the pick closed the boards modal, so it shows here. */}
+            <SavedFriendBoardUndoSnackbar />
           </ClimbMenusProvider>
         </PlayDrawerRouteContext.Provider>
       </PreviewedClimbContext.Provider>

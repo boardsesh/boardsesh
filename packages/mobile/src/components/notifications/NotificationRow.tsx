@@ -13,6 +13,9 @@ import { spacing } from '../../theme/tokens';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { actorSummary, notificationCopy, notificationIconName } from './notification-copy';
 import { FollowRequestNotificationRow, type AnswerFollowRequest } from './FollowRequestNotificationRow';
+import { SetupChangeNotificationRow } from './SetupChangeNotificationRow';
+import type { UndoSetupChange } from './setup-change-notice';
+import { isAnswerableBoardAccessRequest } from './answerable-notification';
 
 const AVATAR_SIZE = 40;
 const GROUP_AVATAR_SIZE = 28;
@@ -29,6 +32,20 @@ type NotificationRowProps = {
    * the plain layout, which still opens the requester's profile.
    */
   onAnswerFollowRequest?: AnswerFollowRequest;
+  /**
+   * Stable handler from the screen that lets a climber onto the owner's board,
+   * or says no. Only a `board_access_requested` row with one climber asking
+   * reads it (`isAnswerableBoardAccessRequest`); one with several keeps the
+   * plain layout, whose tap opens the board's Manage access.
+   */
+  onAnswerBoardAccessRequest?: AnswerFollowRequest;
+  /**
+   * Stable handler from the screen that puts back the setup a climber's
+   * suggestion replaced. Only a `board_setup_changed_by_climber` row reads it;
+   * without one (the `directory-setup-suggestions` flag off) that row keeps the
+   * plain layout, which still opens the board.
+   */
+  onUndoSetupChange?: UndoSetupChange;
 };
 
 /**
@@ -50,6 +67,8 @@ export const NotificationRow = memo(function NotificationRow({
   notification,
   onPress,
   onAnswerFollowRequest,
+  onAnswerBoardAccessRequest,
+  onUndoSetupChange,
 }: NotificationRowProps) {
   // A follow request carries its own Approve / Decline buttons, so it cannot be
   // one tap target like the rest: it gets its own layout.
@@ -58,10 +77,29 @@ export const NotificationRow = memo(function NotificationRow({
       <FollowRequestNotificationRow notification={notification} onPress={onPress} onAnswer={onAnswerFollowRequest} />
     );
   }
+  // So does one climber asking to climb on the owner's board: the same
+  // Approve / Decline, answered for that board.
+  if (isAnswerableBoardAccessRequest(notification) && onAnswerBoardAccessRequest) {
+    return (
+      <FollowRequestNotificationRow
+        notification={notification}
+        onPress={onPress}
+        onAnswer={onAnswerBoardAccessRequest}
+        request="board_access"
+      />
+    );
+  }
+  // So does a climber's setup change, for its Undo.
+  if (notification.type === 'board_setup_changed_by_climber' && onUndoSetupChange) {
+    return <SetupChangeNotificationRow notification={notification} onPress={onPress} onUndo={onUndoSetupChange} />;
+  }
   return <ActivityNotificationRow notification={notification} onPress={onPress} />;
 });
 
-function ActivityNotificationRow({ notification, onPress }: Omit<NotificationRowProps, 'onAnswerFollowRequest'>) {
+function ActivityNotificationRow({
+  notification,
+  onPress,
+}: Omit<NotificationRowProps, 'onAnswerFollowRequest' | 'onAnswerBoardAccessRequest' | 'onUndoSetupChange'>) {
   const { t } = useTranslation('notifications');
   const { systemColors, brandColors } = useTheme();
 

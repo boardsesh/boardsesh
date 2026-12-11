@@ -5,8 +5,8 @@
  * appends to every `/render/board` and `/og/climb` URL as `&v=` (issue #4773).
  *
  * Usage:
- *   vp run generate:board-render-version            # write the constant
- *   vp run check:board-render-version               # fail if the committed one is stale
+ *   vp run generate:board-render-version            # write both constants (board + partner)
+ *   vp run check:board-render-version               # fail if either committed one is stale
  *
  * Why the version exists
  * ----------------------
@@ -41,6 +41,15 @@
  * Plus the SHA-256 of every board photo the catalogue actually composites — resolved
  * from the projection, so an unreferenced image under `public/images/` does not churn
  * the version and a newly referenced one cannot be missed.
+ *
+ * The partner image version
+ * -------------------------
+ * The same run writes `PARTNER_RENDER_VERSION`, the cache version for climb images
+ * served to partner apps. It hashes `BOARD_RENDER_VERSION` plus the partner credit
+ * band (`partner-watermark.ts`, the badge manifest and each badge PNG it lists),
+ * so a board change moves both versions and a badge change moves only the
+ * partner one. The partner inputs stay out of `OPAQUE_RENDER_INPUTS` on purpose:
+ * a badge edit must not turn over every public board image URL.
  */
 
 import { createHash } from 'node:crypto';
@@ -48,6 +57,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
+  BOARD_RENDER_VERSION_LENGTH,
   buildBoardRenderProjections,
   combineBoardRenderVersion,
 } from '../packages/shared/board-render/src/render-version-projection';
@@ -55,6 +65,7 @@ import {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
 export const GENERATED_VERSION_FILE = 'packages/shared/board-render/src/generated/render-version.ts';
+export const GENERATED_PARTNER_VERSION_FILE = 'packages/shared/board-render/src/generated/partner-render-version.ts';
 
 /**
  * Inputs the catalogue projection cannot express, hashed by content.
@@ -85,6 +96,16 @@ export const OPAQUE_RENDER_INPUTS: readonly string[] = [
   'packages/shared/board-render/src/frosted-bokeh.ts',
   'packages/shared/board-render/src/og-card.ts',
   'packages/backend/src/services/spray-og-card.ts',
+  // The share-card family grid the climb card is drawn on: the scrim, the text
+  // stack, the hero fit, the wordmark and the grade-colour lift. Not
+  // `og-family-blocks.ts`: the avatar, pill, dots and bars live there because the
+  // climb card never draws them, so editing them must not turn over every URL.
+  'packages/shared/board-render/src/og-family.ts',
+  // The app icon beside the wordmark. `og-family.ts` places it; these are its pixels.
+  'packages/shared/board-render/assets/og-app-icon.png',
+  // The grade scale's colours behind the hero. The board line's words are not
+  // here: the projection records the line itself for every catalogue entry.
+  'packages/board-constants/src/grade-colors.ts',
 ];
 
 /**
@@ -119,6 +140,37 @@ export const BOARD_ART_GEOMETRY_ROOT = 'packages/shared/board-art-geometry/src/g
  * is still hashed, and `shards-web.test.ts` fails if they ever disagree.
  */
 export const BOARD_ART_GEOMETRY_UNRENDERED = ['shards.web.ts'];
+
+/**
+ * Inputs to `PARTNER_RENDER_VERSION` alone: the code that decides a partner
+ * image's bytes and no public image's. Never add these to `OPAQUE_RENDER_INPUTS`,
+ * which would turn over every public board image URL for a partner edit.
+ *
+ * - `partner-watermark.ts`: the credit band and the card's credit check.
+ * - `partner-render.ts`: the presets (thumbnail vs native width), the theme's
+ *   field colour and art pick, the card's font, words and theme.
+ * - `dark-art.ts`: which boards draw their dark art in the dark theme. A public
+ *   render carries its colour scheme in its URL, so this set moves no public
+ *   bytes; a partner URL names only the theme, so it moves partner bytes.
+ *
+ * `board-render.ts` (backend) is left out like it is from the public version:
+ * what it draws is projected through `buildRenderConfig` and the opaque inputs.
+ */
+export const PARTNER_RENDER_INPUTS: readonly string[] = [
+  'packages/shared/board-render/src/partner-watermark.ts',
+  'packages/backend/src/services/partner-render.ts',
+  'packages/shared/board-render/src/dark-art.ts',
+];
+
+/** The committed credit-band badges and their manifest. */
+export const PARTNER_BADGE_ROOT = 'packages/shared/board-render/assets/partner-badge';
+
+/**
+ * The badges' manifest (written by `vp run generate:partner-badges`). The version
+ * hashes it and exactly the badge files it lists, never a directory walk, so an
+ * untracked file such as `.DS_Store` beside the badges cannot move the version.
+ */
+export const PARTNER_BADGE_MANIFEST = `${PARTNER_BADGE_ROOT}/manifest.json`;
 
 /** Board photos live in web's public tree; the backend gets a copy of the same files. */
 const PUBLIC_IMAGE_ROOT = 'packages/web/public';
@@ -244,26 +296,139 @@ export function checkBoardRenderVersion(repoRoot: string): BoardRenderVersionChe
   return { version, drift: { committedSource, expectedSource } };
 }
 
+/**
+ * Compute the partner image version from the working tree. `boardRenderVersion`
+ * defaults to the tree's own, which is what the drift check wants; pass it in to
+ * skip walking the catalogue twice.
+ */
+export function computePartnerRenderVersion(
+  repoRoot: string,
+  boardRenderVersion: string = computeBoardRenderVersion(repoRoot),
+): string {
+  const versionHash = createHash('sha256');
+  // Schema tag, as in `combineBoardRenderVersion`.
+  versionHash.update('partner-render-version/1\n');
+  versionHash.update(`board-render-version=${boardRenderVersion}\n`);
+  for (const relativePath of PARTNER_RENDER_INPUTS) {
+    const absolutePath = path.join(repoRoot, relativePath);
+    if (!existsSync(absolutePath)) {
+      throw new Error(`partner render version input is missing: ${relativePath}. Fix PARTNER_RENDER_INPUTS.`);
+    }
+    versionHash.update(`file:${relativePath}=${hashFile(absolutePath)}\n`);
+  }
+  const manifestPath = path.join(repoRoot, PARTNER_BADGE_MANIFEST);
+  if (!existsSync(manifestPath)) {
+    throw new Error(
+      `partner render version input is missing: ${PARTNER_BADGE_MANIFEST}. Run \`vp run generate:partner-badges\`.`,
+    );
+  }
+  versionHash.update(`file:${PARTNER_BADGE_MANIFEST}=${hashFile(manifestPath)}\n`);
+  for (const badgeFile of listPartnerBadgeFiles(repoRoot)) {
+    const badgePath = path.join(repoRoot, PARTNER_BADGE_ROOT, badgeFile);
+    if (!existsSync(badgePath)) {
+      throw new Error(
+        `partner render version input is missing: ${PARTNER_BADGE_ROOT}/${badgeFile}, listed in ` +
+          `${PARTNER_BADGE_MANIFEST}. Run \`vp run generate:partner-badges\`.`,
+      );
+    }
+    versionHash.update(`file:${PARTNER_BADGE_ROOT}/${badgeFile}=${hashFile(badgePath)}\n`);
+  }
+  return versionHash.digest('hex').slice(0, BOARD_RENDER_VERSION_LENGTH);
+}
+
+/** The badge file names the manifest lists, sorted. Throws if the manifest lists none. */
+export function listPartnerBadgeFiles(repoRoot: string): string[] {
+  const manifest: unknown = JSON.parse(readFileSync(path.join(repoRoot, PARTNER_BADGE_MANIFEST), 'utf8'));
+  const badges =
+    typeof manifest === 'object' && manifest !== null && 'badges' in manifest ? manifest.badges : undefined;
+  const badgeFiles = typeof badges === 'object' && badges !== null ? Object.keys(badges).sort() : [];
+  if (badgeFiles.length === 0 || badgeFiles.some((badgeFile) => badgeFile !== path.basename(badgeFile))) {
+    throw new Error(
+      `${PARTNER_BADGE_MANIFEST} must list badge files by bare name. Run \`vp run generate:partner-badges\`.`,
+    );
+  }
+  return badgeFiles;
+}
+
+/** The exact text of the generated partner module, prettier-clean for the same reason. */
+export function partnerRenderVersionModuleSource(version: string): string {
+  return `// GENERATED FILE - DO NOT EDIT.
+// Run \`vp run generate:board-render-version\` to refresh it.
+//
+// Cache version for climb images served to partner apps. Derived from
+// BOARD_RENDER_VERSION plus the partner credit band (partner-watermark.ts and its
+// badge PNGs), so a badge edit mints new partner image URLs without moving any
+// public /render/board or /og/climb URL.
+//
+// Deliberately import-free, like render-version.ts.
+export const PARTNER_RENDER_VERSION = '${version}';
+`;
+}
+
+export function writePartnerRenderVersion(
+  repoRoot: string,
+  boardRenderVersion: string = computeBoardRenderVersion(repoRoot),
+): { version: string; changed: boolean } {
+  const version = computePartnerRenderVersion(repoRoot, boardRenderVersion);
+  const targetPath = path.join(repoRoot, GENERATED_PARTNER_VERSION_FILE);
+  const nextSource = partnerRenderVersionModuleSource(version);
+  const currentSource = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : null;
+  if (currentSource === nextSource) return { version, changed: false };
+  writeFileSync(targetPath, nextSource);
+  return { version, changed: true };
+}
+
+export function checkPartnerRenderVersion(
+  repoRoot: string,
+  boardRenderVersion: string = computeBoardRenderVersion(repoRoot),
+): BoardRenderVersionCheck {
+  const version = computePartnerRenderVersion(repoRoot, boardRenderVersion);
+  const targetPath = path.join(repoRoot, GENERATED_PARTNER_VERSION_FILE);
+  const committedSource = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : null;
+  const expectedSource = partnerRenderVersionModuleSource(version);
+  if (committedSource === expectedSource) return { version, drift: null };
+  return { version, drift: { committedSource, expectedSource } };
+}
+
 function main(): void {
   const isCheck = process.argv.includes('--check');
 
   if (isCheck) {
-    const { version, drift } = checkBoardRenderVersion(REPO_ROOT);
-    if (drift === null) {
-      console.log(`board-render version is up to date (${version}).`);
-      return;
+    const board = checkBoardRenderVersion(REPO_ROOT);
+    const partner = checkPartnerRenderVersion(REPO_ROOT, board.version);
+    if (board.drift === null) console.log(`board-render version is up to date (${board.version}).`);
+    else {
+      console.error(
+        `${GENERATED_VERSION_FILE} is out of date.\n` +
+          `  expected BOARD_RENDER_VERSION = '${board.version}'\n` +
+          '  run `vp run generate:board-render-version` and commit the result.',
+      );
+      process.exitCode = 1;
     }
-    console.error(
-      `${GENERATED_VERSION_FILE} is out of date.\n` +
-        `  expected BOARD_RENDER_VERSION = '${version}'\n` +
-        '  run `vp run generate:board-render-version` and commit the result.',
-    );
-    process.exitCode = 1;
+    if (partner.drift === null) console.log(`partner render version is up to date (${partner.version}).`);
+    else {
+      console.error(
+        `${GENERATED_PARTNER_VERSION_FILE} is out of date.\n` +
+          `  expected PARTNER_RENDER_VERSION = '${partner.version}'\n` +
+          '  run `vp run generate:board-render-version` and commit the result.',
+      );
+      process.exitCode = 1;
+    }
     return;
   }
 
-  const { version, changed } = writeBoardRenderVersion(REPO_ROOT);
-  console.log(changed ? `Wrote BOARD_RENDER_VERSION = '${version}'.` : `BOARD_RENDER_VERSION already '${version}'.`);
+  const board = writeBoardRenderVersion(REPO_ROOT);
+  console.log(
+    board.changed
+      ? `Wrote BOARD_RENDER_VERSION = '${board.version}'.`
+      : `BOARD_RENDER_VERSION already '${board.version}'.`,
+  );
+  const partner = writePartnerRenderVersion(REPO_ROOT, board.version);
+  console.log(
+    partner.changed
+      ? `Wrote PARTNER_RENDER_VERSION = '${partner.version}'.`
+      : `PARTNER_RENDER_VERSION already '${partner.version}'.`,
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {

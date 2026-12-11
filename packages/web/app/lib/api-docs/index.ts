@@ -5,12 +5,12 @@
  *
  * Usage:
  * - Import generateOpenApiDocument() to get the full OpenAPI spec
- * - Schemas are defined in openapi-registry.ts
- * - Routes are registered in openapi-routes.ts
+ * - Schemas are defined in packages/shared/web-api-docs/src/openapi-registry.ts
+ * - Routes are registered in packages/shared/web-api-docs/src/openapi-routes.ts
  *
  * Adding new endpoints:
- * 1. If the endpoint has new request/response types, add schemas to openapi-registry.ts
- * 2. Register the endpoint in openapi-routes.ts using registry.registerPath()
+ * 1. If the endpoint has new request/response types, add schemas to packages/shared/web-api-docs/src/openapi-registry.ts
+ * 2. Register the endpoint in packages/shared/web-api-docs/src/openapi-routes.ts using registry.registerPath()
  */
 
 export { generateOpenApiDocument } from './generate-openapi';

@@ -29,6 +29,9 @@
         "home": {
           "title": "Home"
         },
+        "discover": {
+          "title": "Discover"
+        },
         "earlyAccess": {
           "title": "Early access"
         },
@@ -224,6 +227,10 @@
           "title": "MoonBoard",
           "gridLabels": "Grid letters and numbers",
           "footer": "Shows A to K and the row numbers around the board, so you can call holds like F5."
+        },
+        "gpuAcceleration": {
+          "title": "GPU acceleration",
+          "description": "Draws lit holds with your phone's graphics chip. Turn off if the board flickers or stutters."
         }
       },
       "accessibility": {
@@ -376,6 +383,15 @@
         "personalGrades": "Use my grades",
         "personalGradesDescription": "Show the grade you gave a climb instead of the crowd's, and sort and filter by it."
       },
+      "tabBarSearch": {
+        "sectionTitle": "Tab bar",
+        "title": "Search from the tab bar",
+        "footer": "Climbs gets its own button at the right of the tab bar, with a field for climb names. Off, it's a regular tab and you search names in Filters. Takes effect after you restart Boardsesh.",
+        "restartTitle": "Restart Boardsesh?",
+        "restartMessage": "The new tab bar shows after a restart.",
+        "restartNow": "Restart now",
+        "restartLater": "Later"
+      },
       "offline": {
         "title": "Offline",
         "offlineMode": "Offline mode",
@@ -488,17 +504,23 @@
         "focused": "Focused",
         "restoreDefaults": "Restore defaults",
         "sections": {
+          "week": "This week",
           "board": "Your board",
           "session": "Session",
-          "playlists": "Playlists",
+          "projects": "Your projects",
+          "newBenchmarks": "New benchmarks",
+          "playlists": "At your level",
           "climbingNow": "Climbing now",
           "beta": "Fresh beta",
           "feed": "Feed"
         },
         "descriptions": {
+          "week": "Sessions, sends and weeks running",
           "board": "Browse climbs or change board",
-          "session": "Start a session or see its timer",
-          "playlists": "Liked climbs and Projects",
+          "session": "Your last workout, or start a session",
+          "projects": "Climbs you tried and haven't sent",
+          "newBenchmarks": "Shows when your boards get new benchmarks.",
+          "playlists": "At your level, Hidden gems and Fresh",
           "climbingNow": "Live sessions you can join",
           "beta": "New beta videos for your board",
           "feed": "Sessions and new climbs from your crew. Always last."
@@ -506,6 +528,31 @@
         "presets": {
           "default": "Default",
           "custom": "Custom"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "On Discover",
+        "footer": "Hidden shelves don't load at all. Changes apply right away, on this phone only.",
+        "restoreDefaults": "Restore default",
+        "sections": {
+          "yourPlaylists": "Your playlists",
+          "pick": "Boardsesh pick",
+          "moreFromBoardsesh": "More from Boardsesh",
+          "newBenchmarks": "New benchmarks",
+          "popular": "Popular",
+          "setters": "Setters",
+          "new": "New",
+          "following": "From climbers you follow"
+        },
+        "descriptions": {
+          "yourPlaylists": "Saved, made by you and your smart lists, as quick tiles",
+          "pick": "One Boardsesh list for your board, ready to play",
+          "moreFromBoardsesh": "Lists Boardsesh rebuilds every night, and ones picked for you",
+          "newBenchmarks": "Boardsesh lists of the newest benchmarks on your board",
+          "popular": "The most saved public playlists",
+          "setters": "Climbers who set on your board",
+          "new": "The newest public playlists",
+          "following": "New public playlists from your crew"
         }
       },
       "climbList": {
@@ -623,6 +670,8 @@
         "countdownCuesHint": "A buzz on each of the final seconds, so you are on the holds when the next climb lights up.",
         "sound": "Sound",
         "soundHint": "Play a tone with the cues. It plays over the silent switch and keeps your music going.",
+        "lockScreen": "Show on Lock Screen",
+        "lockScreenHint": "See your rest count down without opening the app.",
         "rogueTitle": "Gym timer",
         "rogueFooter": "Pair a Rogue timer to a board and its stopwatch restarts with your rest: when you log a climb, when the queue moves on and on every fixed-window beat. Only the phone connected to the board drives it.",
         "rogueNotPaired": "Not paired",
@@ -703,6 +752,8 @@
     "acknowledgements": {
       "title": "Acknowledgements",
       "intro": "Boardsesh exists because of the people who build it, back it, and put up with endless board talk. Thank you.",
+      "openSourceRootsTitle": "Open source roots",
+      "openSourceRootsBody": "I started with a fork of Climbdex. As the idea grew, I started a separate repo for Boardsesh. Climbdex and BoardLib laid the groundwork for how we import climbs. Thanks to Luke Emery-Fertitta for creating both.",
       "contributorsTitle": "Contributors",
       "contributorsBody": "Everyone who's shipped code, fixes, and ideas on GitHub.",
       "sponsorsTitle": "Sponsors",
@@ -735,36 +786,35 @@
       "replayError": "Couldn't reopen the walkthrough. Try again.",
       "prompt": {
         "title": "See what's lit on your wall, live",
-        "body": "Follow your gym's board and Boardsesh shows what's lit right now: who lit it, the grade, who set it, recent sends. You don't start anything; it's just there.",
-        "footnote": "Plus crew sessions, the workout builder, and send tracking once you're on a wall.",
+        "body": "Follow your gym's board to see what's lit now, who set it, and recent sends.",
+        "footnote": "Crew sessions, workouts and send tracking come once you're on a wall.",
         "continue": "Pick my board"
       },
       "board": {
         "title": "Which board do you climb on?",
-        "body": "Every board keeps its own history. Pick the one you climb on and you'll see what everyone else on it has been sending.",
-        "offlineHint": "Tap the arrow to keep a board on this phone. It opens instantly and still works when the gym wifi doesn't.",
+        "body": "Every board keeps its own history. Pick yours to see what everyone on it is sending.",
+        "offlineHint": "Pick a board and we'll offer to save it on this phone. It works without gym Wi-Fi.",
         "findAnother": "Find another board",
         "findFirst": "Find my board",
-        "offlineSkip": "Skip for now",
-        "downloadAria": "Keep {{name}} on this phone"
+        "offlineSkip": "Skip for now"
       },
-      "boardRevealTip": "Tap the clock to see what's been lit on this wall.",
-      "quickActionsTip": "Long-press a climb for quick actions like queue, tick and playlists.",
+      "boardRevealTip": "Tap the clock to see what's been lit here.",
+      "quickActionsTip": "Long-press a climb to queue, tick or add it to a playlist.",
       "tips": {
-        "workout": "Build a workout: Volume, Pyramid, Ladder or Grade Focus. Set a grade, preview the burns, send them one at a time.",
-        "crew": "Climbing with people? Start a session and share one queue. Anyone sends the next burn, no passing the phone.",
-        "record": "Your sends chart out here on Progress: grade spread and hardest send. Import your Kilter and Tension logbook from Aurora to start with your history.",
-        "accessory": "The bar at the bottom keeps the last climb you opened, until your queue moves on. Tap it to reopen that climb; its lightbulb puts it on the board and ✓ logs it. The climb on the wall stays at the top of Climbs.",
+        "workout": "Build a workout: pick a style and a grade, then climb.",
+        "crew": "Climbing with friends? Start a session and share one queue.",
+        "record": "Progress charts your sends. Import your Kilter or Tension logbook to fill it.",
+        "accessory": "The bottom bar keeps the last climb you opened. Tap it to reopen.",
         "previewFirst": {
-          "title": "A tap opens a preview. Put on board lights it.",
-          "windowSeconds": "Then you drive the wall: for {{seconds}} seconds after each climb lights, every climb you pick lights too.",
-          "windowMinute": "Then you drive the wall: for 1 minute after each climb lights, every climb you pick lights too.",
-          "windowMinutes": "Then you drive the wall: for {{minutes}} minutes after each climb lights, every climb you pick lights too.",
-          "untilStop": "Then you drive the wall: every climb you pick lights until you stop.",
-          "frost": "The frosted button means you are driving the wall: every climb you pick lights up. A drive from Put on board stops after the time set under Stop driving after (Settings › Board): a clock counts down beside the label and the frost shrinks as it runs out. Swipe the button left to drive with no end (once connected, you can also hold it and pick Light every climb). Tap it to stop.",
-          "frostScreenReader": "When the button reads You are driving the wall, every climb you pick lights up. A drive from Put on board stops after the time set under Stop driving after, in Settings › Board. Use the Light every climb action to drive with no end. Tap the button to stop.",
-          "frostOpenEnded": "The frosted button means you are driving the wall: every climb you pick lights up until you tap it to stop. Swipe the button left to start driving (once connected, you can also hold it and pick Light every climb).",
-          "frostOpenEndedScreenReader": "When the button reads You are driving the wall, every climb you pick lights up until you tap the button to stop. Use the Light every climb action to start driving.",
+          "title": "Tap a climb to preview it. Put on board lights it.",
+          "windowSeconds": "For {{seconds}} seconds after each climb lights, every climb you pick lights too.",
+          "windowMinute": "For 1 minute after each climb lights, every climb you pick lights too.",
+          "windowMinutes": "For {{minutes}} minutes after each climb lights, every climb you pick lights too.",
+          "untilStop": "After that, every climb you pick lights until you stop.",
+          "frost": "The frosted button means every climb you pick lights. Swipe it left to keep lighting until you stop. Tap it to stop.",
+          "frostScreenReader": "When the button reads You are driving the wall, every climb you pick lights. Use the Light every climb action to keep lighting until you stop. Tap the button to stop.",
+          "frostOpenEnded": "The frosted button means every climb you pick lights. Swipe it left to start. Tap it to stop.",
+          "frostOpenEndedScreenReader": "When the button reads You are driving the wall, every climb you pick lights. Use the Light every climb action to start. Tap the button to stop.",
           "settings": "Lighting settings",
           "done": "Got it",
           "close": "Close tip"
@@ -772,11 +822,11 @@
       },
       "link": {
         "title": "Bring your {{boardName}} sends with you",
-        "body": "Your {{boardName}} account and Boardsesh are separate, even if you use the same email. Link your account to sync available sends into your logbook. Sync timing and history vary.",
-        "footnote": "Linking asks for your {{boardName}} username, not your email.",
+        "body": "Your {{boardName}} account is separate from Boardsesh. Link it to bring your sends into your logbook.",
+        "footnote": "Linking needs your {{boardName}} username, not your email.",
         "continue": "Link my {{boardName}} account",
         "skip": "Not now",
-        "skipHint": "You can do this any time in Settings › Connected apps."
+        "skipHint": "Do it any time in Settings › Connected apps."
       }
     },
     "nav": {
@@ -839,10 +889,10 @@
         "earlyUpdatesHelp": "Early updates may have rough edges. Changes apply next launch."
       },
       "previewFirstSpotlight": {
-        "title": "Look through climbs without lighting the board",
-        "tap": "A tap opens a preview. Put on board lights it, and then you drive the wall: the climbs you pick light too, until the time you chose runs out (45 seconds by default). Change it under Stop driving after in Settings › Board.",
-        "swipe": "Swipe the wall button left to drive the wall until you stop. While it glows in the climb's colours, every climb you pick lights up. Tap it to stop. When a drive has a time limit, a clock shows beside the label and the frost shrinks as the time runs out.",
-        "back": "The arrow at the top left ends a preview and takes you back to your pick, or to the climb on the wall. The bar at the bottom keeps the last climb you opened.",
+        "title": "Browse climbs without lighting the board",
+        "tap": "Tap a climb to preview it. Put on board lights it, and your next picks too. Set how long in Settings › Board.",
+        "swipe": "Swipe the wall button left to light every climb you pick. Tap it to stop.",
+        "back": "Tap the arrow at the top left to end a preview.",
         "cta": "See how it works",
         "dismiss": "Got it"
       }
@@ -927,13 +977,63 @@
       "hideCard": "Hide this card",
       "settingTitle": "Show support asks",
       "settingFooter": "A Support Boardsesh row in Account, and a card on Home in the first week of each month."
-    }
+    },
+    "more": {
+      "accessibility": {
+        "mode": {},
+        "sliders": {},
+        "shapes": {},
+        "preview": {},
+        "cvd": {},
+        "compare": {},
+        "brush": {},
+        "size": {},
+        "roles": {}
+      },
+      "storage": {},
+      "appearance": {},
+      "gradeFormat": {},
+      "displayOptions": {},
+      "offline": {},
+      "language": {},
+      "diagnostics": {},
+      "integrations": {},
+      "syncIssues": {},
+      "signOut": {}
+    },
+    "previewChannels": {}
   },
   "lightControl": {
     "turnOffAll": "Turn off all lights",
     "lightAdjacentHolds": "Light the hold above",
     "lightAdjacentHoldsHelp": "Adds a dimmer LED above each lit start and hand hold. Needs a MoonBoard controller with the additional-LED feature.",
-    "disconnect": "Disconnect board"
+    "spraywallLightAdjacentHoldsHelp": "Lights the assigned LEDs above each lit hold in white at 25% brightness.",
+    "disconnect": "Disconnect board",
+    "quantum": {
+      "open": "Open Quantum layers",
+      "layerTitle": "{{color}} layer",
+      "layerAction": "{{color}} layer: {{action}}",
+      "colors": {
+        "green": "Green",
+        "cyan": "Cyan",
+        "magenta": "Magenta",
+        "yellow": "Yellow"
+      },
+      "foreign": "In use by another climber",
+      "boardFull": "All four wall slots are in use",
+      "noClimb": "Choose a climb to light",
+      "routeMissing": "This climb has no controller route",
+      "saveFirst": "Save this climb before lighting it",
+      "geometryMissing": "LED positions aren't ready for this climb",
+      "multiFrameUnsupported": "Multi-frame climbs can't be lit on Quantum yet",
+      "tooManyHolds": "This climb exceeds the 92-light limit in Boardsesh",
+      "actionFailed": "Couldn't update the wall. Refresh and try again.",
+      "active": "On the wall",
+      "remove": "Turn off my lights",
+      "removeColor": "Turn off my {{color}} lights",
+      "invalidFrames": "This climb's holds couldn't be read",
+      "sessionDriver": "The phone that started this session controls the lights"
+    }
   },
   "bluetooth": {
     "boardNotFound": "Couldn't find your board. Make sure it's on and nearby — and if another phone is connected to it, disconnect there first.",
@@ -949,7 +1049,6 @@
     "cancel": "Cancel",
     "clear": "Clear",
     "delete": "Delete",
-    "edit": "Edit",
     "close": "Close",
     "back": "Back",
     "done": "Done",
@@ -975,16 +1074,17 @@
     "statistics": "Statistics",
     "sessions": "Sessions",
     "createdClimbs": "Created Climbs",
-    "auroraMigration": "Bring your logbook",
     "startClimbing": "Start climbing",
     "signIn": "Sign in",
     "nav": {
       "gyms": "Gyms",
       "playlists": "Playlists",
-      "about": "About",
-      "help": "Help"
+      "help": "Help",
+      "boards": "Boards",
+      "spray": "Spray walls"
     },
-    "navLabel": "Main navigation"
+    "navLabel": "Main navigation",
+    "getApp": "Get the app"
   },
   "share": {
     "profileTitle": "{{name}}'s climbing profile",
@@ -994,7 +1094,7 @@
     "shareFailed": "Failed to share"
   },
   "myBoards": {
-    "title": "Manage boards"
+    "title": "Your boards"
   },
   "myGyms": {
     "roleOwner": "Owner",
@@ -1019,7 +1119,8 @@
       "testPlan": "Test plan #{{prNumber}}",
       "badge": "QA"
     },
-    "accountTitle": "Account"
+    "accountTitle": "Account",
+    "myBugReports": "Your bug reports"
   },
   "qa": {
     "shared": {
@@ -1207,10 +1308,12 @@
     "unfollow": "Unfollow"
   },
   "betaVideos": {
-    "empty": "No beta videos yet"
-  },
-  "moonboardImport": {
-    "removeConfirmTitle": "Remove this climb?"
+    "empty": "No beta videos yet",
+    "openClimb": "See {{climb}} and its beta",
+    "openVideo": "Watch {{creator}}’s beta on {{platform}}",
+    "watchOn": "Watch beta on {{platform}}",
+    "watch": "Watch the beta",
+    "showAll": "Show all {{total}} videos"
   },
   "ascents": {
     "deleteTitle": "Delete ascent",
@@ -1235,29 +1338,39 @@
     "fallbackCta": "Open the store page instead"
   },
   "footer": {
-    "tagline": "Your boards. One app. Switch boards without switching apps.",
+    "tagline": "Your boards. One app. Free for your next session.",
     "navLabel": "Footer",
-    "trademarkNote": "Works with Kilter, Tension and MoonBoard. Not affiliated with Aurora Climbing or Moon Climbing.",
+    "trademarkNote": "Works with {{boards}} boards. Boardsesh is independent and is not made or endorsed by any board maker, including Aurora Climbing. Trademarks belong to their owners.",
+    "storeTrademarks": "Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.",
     "links": {
-      "home": "Home",
       "about": "About",
       "support": "Support Boardsesh",
       "help": "Help",
-      "docs": "Developer docs",
       "playlists": "Playlists",
       "auroraMigration": "Bring your logbook",
       "legal": "Legal",
       "privacy": "Privacy",
-      "gymsKilter": "Gyms with a Kilter board",
-      "gymsTension": "Gyms with a Tension board",
-      "gymsMoonboard": "Gyms with a MoonBoard",
-      "gyms": "All gyms and walls"
+      "gyms": "All gyms"
     },
-    "groups": {
-      "findAGym": "Find a gym",
-      "explore": "Explore",
-      "smallPrint": "Small print"
-    }
+    "groups": {},
+    "journeys": {
+      "climb": "Climb",
+      "walls": "For walls",
+      "project": "Project",
+      "help": "Help",
+      "supportedBoards": "Supported boards",
+      "setupSpray": "Set up your spray wall",
+      "claimGym": "Claim your gym",
+      "partners": "Partners and hold makers",
+      "source": "Source code",
+      "roadmap": "Roadmap",
+      "discord": "Discord",
+      "developers": "Developers",
+      "bluetooth": "Board won’t connect?",
+      "reportBug": "Report a bug",
+      "appGuides": "Board app comparisons"
+    },
+    "openBrowser": "Open it in your browser"
   },
   "unsavedChanges": {
     "title": "Discard changes?",
@@ -1270,5 +1383,19 @@
     "removedMany": "{{count}} entries removed",
     "undo": "Undo",
     "cancelled": "Deletion cancelled. Your entry was kept."
+  },
+  "chineseTranslation": {
+    "title": "Help us speak climbing Chinese",
+    "body": "Welcome to Boardsesh in Simplified Chinese. We used AI to translate the app, and some climbing terms may sound unnatural.",
+    "terms": "What do you call a send, a flash, beta, or a Spraywall? Help us choose the words climbers actually use.",
+    "invitation": "Share your suggestions in our Google Form. It is optional, and you can find it again under Settings → General → Help translate.",
+    "openForm": "Help with climbing terms",
+    "continue": "Continue to Boardsesh",
+    "formPending": "Our terminology form is not ready yet. You can still help through Help translate in Settings → General.",
+    "formDescription": "Fill out our Google Form to help us choose natural Chinese climbing terms."
+  },
+  "moonboardImport": {},
+  "otaPreview": {
+    "metadata": {}
   }
 }

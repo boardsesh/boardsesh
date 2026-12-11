@@ -190,7 +190,8 @@ vi.mock('../../Button', () => ({
     createElement('button', { onClick: onPress, disabled }, title),
 }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('i') }));
-vi.mock('../../board-discovery/GymPickerSheet', () => ({ GymPickerSheet: () => null }));
+// The gym row pushes a route; its own suite covers the handoff.
+vi.mock('../../../lib/boards/use-gym-picker-route', () => ({ useGymPickerRoute: () => () => undefined }));
 vi.mock('../../board-discovery/BoardMetaFields', () => ({
   BuilderTextInput: () => null,
   BoardGymField: () => null,
@@ -463,6 +464,24 @@ describe('SprayWallWizardScreen — publish and bind', () => {
     // The second road: the first may be the one that is not landing.
     expect(mocks.rootGoBack).toHaveBeenCalledTimes(1);
     expect(mocks.dismissTo).not.toHaveBeenCalled();
+  });
+});
+
+// The first-run picker's My Spraywall: the wall's bind has to close out first
+// run as the builder's does, so the onboarding source reaches the bind.
+describe('SprayWallWizardScreen — the onboarding source', () => {
+  it.each([
+    { name: 'a first wall from first run', props: { source: 'onboarding' as const }, expected: 'onboarding' },
+    { name: 'an ordinary wall', props: {}, expected: undefined },
+    {
+      name: "a reset's replacement, never a first board",
+      props: { source: 'onboarding' as const, resetOfWallUuid: 'old-wall' },
+      expected: undefined,
+    },
+  ])('binds $name with source $expected', async ({ props, expected }) => {
+    render(createElement(SprayWallWizardScreen, { returnTo: '/(tabs)/climbs', ...props }));
+    await flush();
+    expect((mocks.activateBoardOptions.current as { source?: string } | null)?.source).toBe(expected);
   });
 });
 

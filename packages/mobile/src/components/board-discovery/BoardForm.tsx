@@ -17,11 +17,12 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { SUPPORTED_BOARDS } from '@boardsesh/board-config';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { useTheme } from '../../providers/theme-provider';
 import { useNavigation, useRouter } from 'expo-router';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useKeyboardHeight } from '../../hooks/use-keyboard-height';
+import { useAndroidKeyboardScroll } from '../../hooks/use-android-keyboard-scroll';
 import { useHeaderActions } from '../../hooks/use-header-actions';
 import { useTransparentHeaderInset } from '../../hooks/use-transparent-header-inset';
 import { useForeignSerialBoard } from '../../lib/boards/use-foreign-serial-board';
@@ -29,10 +30,19 @@ import { serialReuseDisclosure } from '../../lib/boards/serial-reuse';
 import type { useBoardBuilder } from './use-board-builder';
 import type { LockedConfigReason } from './locked-config-reason';
 import { BoardConfigChips } from './BoardConfigChips';
-import { boardTypeLabel, cleanLayoutName, formatSizeLabel } from './board-builder-labels';
+import { BoardSetupRows, type SetupRowModel } from './BoardSetupRows';
+import { StepCounter } from '../spray-wall/StepCounter';
+import {
+  createSetupOptionHandoffId,
+  subscribeToSetupOptionPicks,
+  type SetupOptionField,
+} from '../../lib/boards/setup-option-handoff';
+import { BoardHoldsSummary } from './BoardHoldsSummary';
+import { formatSizeLabel } from './board-builder-labels';
+import { useBoardFormCatalog } from './use-board-form-catalog';
 import { BoardImageNative } from '../BoardImageNative';
-import { getBoardRenderData } from '../../lib/board-details';
-import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
+import { getBoardRenderDimensions } from '../../lib/board-details';
+import { useBoardRenderData } from '../../lib/use-board-render-data';
 import { AngleSlider } from '../play-drawer/AngleSlider';
 import { AngleBoardDiagram } from '../play-drawer/AngleBoardDiagram';
 import { SwitchRow } from '../SwitchRow';
@@ -40,7 +50,8 @@ import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { Button } from '../Button';
 import { TimerPairingSheet } from '../ble/TimerPairingSheet';
-import { GymPickerSheet } from './GymPickerSheet';
+import { useGymPickerRoute } from '../../lib/boards/use-gym-picker-route';
+import type { GymPick } from '../../lib/boards/gym-pick-handoff';
 import {
   BoardIdentityFields,
   BoardVisibilityFields,
@@ -52,6 +63,8 @@ import { spacing, borderRadius } from '../../theme/tokens';
 import { iosSystemColors } from '../../theme/ios-colors';
 
 const PREVIEW_MAX_HEIGHT = 260;
+/** The restyled Set up's art (`setupStyle="rows"`): smaller, so the rows under it start on the first screen. */
+const ROWS_PREVIEW_MAX_HEIGHT = 200;
 
 type BoardBuilder = ReturnType<typeof useBoardBuilder>;
 
@@ -87,12 +100,46 @@ type BoardFormProps = {
   currentBoardUuid?: string;
   /** A spray wall's background picker, drawn under its visibility rows. */
   sprayBackgroundSection?: ReactNode;
+  /** Device-local spray wall lighting, immediately above More options. */
+  sprayLedSection?: ReactNode;
   /**
    * The owner's "Help train hold finding" switch. Drawn beside whichever control
    * says who sees the wall: under the three-way one, or directly above the
    * audience control once the privacy rollout has replaced it. Owner only.
    */
   sprayTrainingSection?: ReactNode;
+  /** Hold Save off without a spinner: something the board needs is still loading (the prefilled gym). */
+  submitBlocked?: boolean;
+  /**
+   * A way out of `errorMessage`, drawn under it (Try again). `opensGymPicker`
+   * also opens the gym picker, for a prefilled gym that turned out to be gone.
+   */
+  errorAction?: { label: string; onPress: () => void; opensGymPicker?: boolean };
+  /**
+   * A setup the catalogue doesn't list (#8151), from the app's own check of the
+   * bundled catalogue or the server's `UNKNOWN_BOARD_CONFIG` refusal: drawn
+   * under the row it is about. The caller clears it once the setup changes.
+   */
+  configError?: BoardConfigError | null;
+  /**
+   * How Board, Layout and Size are picked: `chips` (wrapping chip rows, the
+   * edit screen and the builder with the `add-board-wizard` flag off) or `rows`
+   * (inset-grouped rows opening a menu or a pushed checklist, the wizard's Set
+   * up). `rows` also draws the art at 200 pt with no tile behind it.
+   */
+  setupStyle?: 'chips' | 'rows';
+  /** The gym was picked earlier in the wizard: its row shows it and can't change it. */
+  gymLocked?: boolean;
+  /** The locked gym row's spoken hint, when it differs from "picked on the last step". */
+  gymLockedHint?: string;
+  /** "Step 4 of 4", above the art, when the wizard counts this screen. */
+  stepLabel?: string | null;
+};
+
+/** The setup row a catalogue refusal is about, and the set ids it refused. */
+export type BoardConfigError = {
+  field: 'boardType' | 'layoutId' | 'sizeId' | 'setIds';
+  invalidSetIds: readonly number[];
 };
 
 /**
@@ -113,8 +160,17 @@ export function BoardForm({
   errorMessage = null,
   currentBoardUuid,
   sprayBackgroundSection,
+  sprayLedSection,
   sprayTrainingSection,
+  submitBlocked = false,
+  errorAction,
+  configError = null,
+  setupStyle = 'chips',
+  gymLocked = false,
+  gymLockedHint,
+  stepLabel = null,
 }: BoardFormProps) {
+  const setupRows = setupStyle === 'rows';
   const headerHeight = useHeaderHeight();
   const { t } = useTranslation('boards');
   const { data: privacySettings } = usePrivacySettings();
@@ -138,36 +194,57 @@ export function BoardForm({
   const foreignSerialBoard = useForeignSerialBoard(builder.serialNumber, currentBoardUuid, serialConflictConfig);
   const foreignSerialDisclosure = foreignSerialBoard ? serialReuseDisclosure(foreignSerialBoard) : null;
   const bottomChrome = useBottomChromeMetrics();
+  // Android draws the keyboard over edge-to-edge routes instead of resizing
+  // them. Keep the lower fields scrollable above it, as on the profile form.
+  const keyboardHeight = useKeyboardHeight(Platform.OS === 'android');
   const { width: windowWidth } = useWindowDimensions();
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const openAdvanced = useCallback(() => setAdvancedOpen(true), []);
+  // The set chips, under "Holds: 3 of 4 sets" in the main form. Closed by
+  // default: nearly every wall has every set, which the size picks for it.
+  const [setsOpen, setSetsOpen] = useState(false);
+  const toggleSetsOpen = useCallback(() => setSetsOpen((open) => !open), []);
+  // A refused set has to be reachable to fix, so its chips show with the error.
+  // A locked setup has no Change, so its (disabled) chips always show which
+  // sets it has.
+  const setsShown = setsOpen || configError?.field === 'setIds' || lockedConfig;
+  // The refused sets still picked: one tap takes them off ("Remove them").
+  const { toggleSet } = builder;
+  const refusedSelectedSetIds = useMemo(
+    () =>
+      configError?.field === 'setIds'
+        ? configError.invalidSetIds.filter((setId) => builder.setIds.includes(setId))
+        : [],
+    [configError, builder.setIds],
+  );
+  const removeRefusedSets = useCallback(() => {
+    for (const setId of refusedSelectedSetIds) toggleSet(setId);
+  }, [refusedSelectedSetIds, toggleSet]);
   const [timerPairingOpen, setTimerPairingOpen] = useState(false);
-  const [gymPickerOpen, setGymPickerOpen] = useState(false);
+  // The gym row pushes the gym picker in this stack (never a sheet on the
+  // Boards sheet); its answer comes back here.
+  const { setSelectedGym } = builder;
+  const onGymPick = useCallback(
+    (pick: GymPick) => {
+      if (pick.kind === 'gym') {
+        setSelectedGym(pick.gym);
+        return;
+      }
+      setSelectedGym(null);
+      // "My gym isn't listed": say where the board is instead.
+      if (pick.kind === 'not_listed') setAdvancedOpen(true);
+    },
+    [setSelectedGym],
+  );
+  const openGymPicker = useGymPickerRoute({
+    currentGymUuid: builder.selectedGym?.uuid ?? null,
+    boardCoords: builder.coords,
+    showsOnMap: builder.isPublic,
+    onPick: onGymPick,
+  });
+  const { boardOptions, layoutOptions, boardVisible, requiresCatalogAngles, geometryReady, catalogAnglesLoading } =
+    useBoardFormCatalog(builder);
 
-  // Chip options — memoised so the per-snap angle re-render doesn't rebuild them
-  // (they don't depend on angle), letting the memoised chip rows bail out.
-  // `SUPPORTED_BOARDS` already drops spray (`board-data.ts`): a wall is not a
-  // catalogue board you pick a layout and a size for, it is a photograph you
-  // take, and it gets its own front door in SW-09.
-  const boardOptions = useMemo(
-    () =>
-      SUPPORTED_BOARDS.map((board) => ({
-        key: board,
-        label: boardTypeLabel(board),
-        value: board,
-        selected: board === builder.boardName,
-      })),
-    [builder.boardName],
-  );
-  const layoutOptions = useMemo(
-    () =>
-      builder.layouts.map((layout) => ({
-        key: layout.id,
-        label: cleanLayoutName(layout.name, builder.boardName),
-        value: layout.id,
-        selected: layout.id === builder.layoutId,
-      })),
-    [builder.layouts, builder.boardName, builder.layoutId],
-  );
   const sizeOptions = useMemo(
     () =>
       builder.sizes.map((size) => ({
@@ -189,6 +266,58 @@ export function BoardForm({
     [builder.sets, builder.setIds],
   );
 
+  // The restyled Set up's rows: the same options as the chips, picked by index
+  // from a menu, or by id from the pushed checklist (more than eight options).
+  const { selectBoard, selectLayout, selectSize } = builder;
+  const setupRowModels = useMemo<SetupRowModel[]>(
+    () => [
+      {
+        label: t('mobile.custom.board'),
+        options: boardOptions,
+        onSelectIndex: (index: number) => {
+          const option = boardOptions[index];
+          if (option) selectBoard(option.value);
+        },
+        testID: 'setup-row-board',
+      },
+      {
+        label: t('mobile.custom.layout'),
+        options: layoutOptions,
+        onSelectIndex: (index: number) => {
+          const option = layoutOptions[index];
+          if (option) selectLayout(option.value);
+        },
+        listField: 'layout',
+        testID: 'setup-row-layout',
+      },
+      {
+        label: t('mobile.custom.size'),
+        options: sizeOptions,
+        onSelectIndex: (index: number) => {
+          const option = sizeOptions[index];
+          if (option) selectSize(option.value);
+        },
+        listField: 'size',
+        testID: 'setup-row-size',
+      },
+    ],
+    [t, boardOptions, layoutOptions, sizeOptions, selectBoard, selectLayout, selectSize],
+  );
+  // The checklist hands its pick back to this form only.
+  const [setupHandoffId] = useState(createSetupOptionHandoffId);
+  const selectLayoutRef = useRef(selectLayout);
+  selectLayoutRef.current = selectLayout;
+  const selectSizeRef = useRef(selectSize);
+  selectSizeRef.current = selectSize;
+  useEffect(
+    () =>
+      subscribeToSetupOptionPicks(setupHandoffId, (pick) => {
+        if (pick.field === 'layout') selectLayoutRef.current(pick.value);
+        else selectSizeRef.current(pick.value);
+      }),
+    [setupHandoffId],
+  );
+
   // Editing a wall. `SUPPORTED_BOARDS` drops spray, so a wall can never be PICKED
   // here — this branch is only reached by opening an existing wall for editing,
   // and each thing it hides is a question a wall has no answer to: there is no
@@ -198,10 +327,13 @@ export function BoardForm({
   // screen was the sharp edge: flipping it would put a Bluetooth scan and a
   // device picker on a photograph.
   const isSprayWall = builder.boardName === 'spray';
-  const showPreview = builder.layoutId != null && builder.sizeId != null && builder.setIds.length > 0;
+  const showPreview = boardVisible && builder.layoutId != null && builder.sizeId != null && builder.setIds.length > 0;
+  const layoutLabel = t('mobile.custom.layout');
   const setIdsWire = builder.setIds.join(',');
-  // Account for both the scroll content padding and the preview tile's padding.
-  const previewMaxWidth = windowWidth - (spacing[4] + spacing[3]) * 2;
+  // Account for both the scroll content padding and the preview tile's padding
+  // (the rows style draws no tile).
+  const previewMaxWidth = setupRows ? windowWidth - spacing[4] * 2 : windowWidth - (spacing[4] + spacing[3]) * 2;
+  const previewMaxHeight = setupRows ? ROWS_PREVIEW_MAX_HEIGHT : PREVIEW_MAX_HEIGHT;
 
   // The submit lives in the header, so it never moves with the keyboard. The
   // create/edit screens are pushed onto the boards modal stack and keep the
@@ -210,6 +342,17 @@ export function BoardForm({
   // there no way out, so Cancel takes the leading slot then.
   const router = useRouter();
   const navigation = useNavigation();
+  const { boardName: currentBoardName, layoutId: currentLayoutId, sizeId: currentSizeId } = builder;
+  const openSetupList = useCallback(
+    (field: SetupOptionField) => {
+      const selected = field === 'layout' ? currentLayoutId : currentSizeId;
+      const params: Record<string, string> = { field, boardType: currentBoardName, handoffId: setupHandoffId };
+      if (currentLayoutId != null) params.layoutId = String(currentLayoutId);
+      if (selected != null) params.selected = String(selected);
+      router.push({ pathname: '/boards/add/setup-option', params });
+    },
+    [router, currentBoardName, currentLayoutId, currentSizeId, setupHandoffId],
+  );
   const isStackRoot = (navigation.getState()?.index ?? 0) === 0;
   // Counts Save taps, so a second failure with the same words still brings the
   // error into view and says it again.
@@ -224,7 +367,7 @@ export function BoardForm({
       kind: 'confirm',
       label: submitLabel,
       onPress: submit,
-      disabled: !builder.canCreate || submitting,
+      disabled: !builder.canCreate || !boardVisible || !geometryReady || submitting || submitBlocked,
       loading: submitting,
       prominent: true,
     },
@@ -233,11 +376,12 @@ export function BoardForm({
     clearOnUnmount: true,
   });
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardScroll = useAndroidKeyboardScroll(scrollRef, keyboardHeight, headerHeight + spacing[4]);
   // A submit failure shows at the top of the form, so the form scrolls back up
   // to it from wherever the climber was, and a screen reader hears it. The
   // header inset is the rest offset under `automatic` on a glass header. Runs
   // once per attempt, when the save has settled with an error.
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const headerInset = useTransparentHeaderInset();
   const headerInsetRef = useRef(headerInset);
   headerInsetRef.current = headerInset;
@@ -256,9 +400,10 @@ export function BoardForm({
       <ScrollView
         ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: bottomChrome.scrollBottomPadding }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomChrome.scrollBottomPadding + keyboardHeight }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        {...keyboardScroll}
       >
         {/* Above everything, so it never pushes a control the climber is
             looking at; the scroll above brings it into view. */}
@@ -273,8 +418,23 @@ export function BoardForm({
             {errorMessage}
           </Text>
         ) : null}
+        {errorMessage && errorAction ? (
+          <Button
+            title={errorAction.label}
+            variant="text"
+            onPress={() => {
+              errorAction.onPress();
+              if (errorAction.opensGymPicker) openGymPicker();
+            }}
+          />
+        ) : null}
+        {stepLabel ? <StepCounter label={stepLabel} /> : null}
         {/* Live board art — turns layout/size/set IDs into a recognizable wall. */}
-        <View style={[styles.preview, { backgroundColor: systemColors.secondaryBackground }]}>
+        <View
+          style={
+            setupRows ? styles.rowsPreview : [styles.preview, { backgroundColor: systemColors.secondaryBackground }]
+          }
+        >
           {showPreview ? (
             <BoardConfigPreview
               boardName={builder.boardName}
@@ -282,6 +442,7 @@ export function BoardForm({
               sizeId={builder.sizeId!}
               setIds={setIdsWire}
               maxWidth={previewMaxWidth}
+              maxHeight={previewMaxHeight}
             />
           ) : (
             <View style={styles.previewPlaceholder}>
@@ -292,6 +453,12 @@ export function BoardForm({
             </View>
           )}
         </View>
+
+        {showPreview && !geometryReady ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.catalogStatusHint}>
+            {t('mobile.create.geometryLoading')}
+          </Text>
+        ) : null}
 
         {lockedConfig ? (
           <View style={[styles.lockedHint, { backgroundColor: systemColors.secondaryBackground }]}>
@@ -307,7 +474,44 @@ export function BoardForm({
           </View>
         ) : null}
 
-        {isSprayWall ? null : (
+        {/* The serial the In range slot heard, said where it can be seen: the
+            field itself is under More options. Change opens it. */}
+        {builder.heardSerial ? (
+          <View
+            style={[styles.lockedHint, { backgroundColor: systemColors.secondaryBackground }]}
+            testID="heard-serial"
+          >
+            <Icon name="bluetooth" size={16} color={systemColors.secondaryLabel} />
+            <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.lockedHintText}>
+              {t('mobile.create.heardSerial', { serial: builder.heardSerial })}
+            </Text>
+            <Button title={t('mobile.create.heardSerialChange')} variant="text" onPress={openAdvanced} />
+          </View>
+        ) : null}
+
+        {setupRows && !isSprayWall ? (
+          <BoardSetupRows
+            rows={setupRowModels}
+            placeholder={t('mobile.setupSuggestion.choose')}
+            disabled={lockedConfig}
+            onOpenList={openSetupList}
+          />
+        ) : null}
+        {setupRows && !isSprayWall ? (
+          <>
+            {configError?.field === 'boardType' ? (
+              <ConfigFieldError message={t('mobile.create.configError.boardType')} testID="config-error-boardType" />
+            ) : null}
+            {configError?.field === 'layoutId' ? (
+              <ConfigFieldError message={t('mobile.create.configError.layoutId')} testID="config-error-layoutId" />
+            ) : null}
+            {configError?.field === 'sizeId' ? (
+              <ConfigFieldError message={t('mobile.create.configError.sizeId')} testID="config-error-sizeId" />
+            ) : null}
+          </>
+        ) : null}
+
+        {setupRows || isSprayWall ? null : (
           <>
             <SectionLabel>{t('mobile.custom.board')}</SectionLabel>
             <BoardConfigChips
@@ -316,6 +520,9 @@ export function BoardForm({
               onSelect={builder.selectBoard}
               disabled={lockedConfig}
             />
+            {configError?.field === 'boardType' ? (
+              <ConfigFieldError message={t('mobile.create.configError.boardType')} testID="config-error-boardType" />
+            ) : null}
           </>
         )}
 
@@ -323,19 +530,24 @@ export function BoardForm({
             PICKED here, but an existing wall can still be opened for editing, and
             a wall has no catalogue layouts at all — its layout IS the wall — so
             without this it would show a "Layout" heading over an empty row. */}
-        {builder.layouts.length > 0 ? (
+        {!setupRows && builder.layouts.length > 0 ? (
           <>
-            <SectionLabel>{t('mobile.custom.layout')}</SectionLabel>
+            <SectionLabel>{layoutLabel}</SectionLabel>
             <BoardConfigChips
-              groupLabel={t('mobile.custom.layout')}
+              groupLabel={layoutLabel}
               options={layoutOptions}
               onSelect={builder.selectLayout}
               disabled={lockedConfig}
             />
           </>
         ) : null}
+        {/* Outside the row's gate: a layout the catalogue lacks is exactly the
+            case where the row may have nothing to draw. */}
+        {!setupRows && configError?.field === 'layoutId' ? (
+          <ConfigFieldError message={t('mobile.create.configError.layoutId')} testID="config-error-layoutId" />
+        ) : null}
 
-        {builder.sizes.length > 0 ? (
+        {!setupRows && builder.sizes.length > 0 ? (
           <>
             <SectionLabel>{t('mobile.custom.size')}</SectionLabel>
             <BoardConfigChips
@@ -345,6 +557,49 @@ export function BoardForm({
               disabled={lockedConfig}
             />
           </>
+        ) : null}
+        {!setupRows && configError?.field === 'sizeId' ? (
+          <ConfigFieldError message={t('mobile.create.configError.sizeId')} testID="config-error-sizeId" />
+        ) : null}
+
+        {/* The hold sets, in the main form (#8151): a setup missing a set shows
+            here, not behind More options. */}
+        {builder.sets.length > 0 && !isSprayWall ? (
+          <>
+            <SectionLabel>{t('mobile.custom.sets')}</SectionLabel>
+            <BoardHoldsSummary
+              boardName={builder.boardName}
+              layoutId={builder.layoutId}
+              sets={builder.sets}
+              selectedSetIds={builder.setIds}
+              expanded={setsShown}
+              onToggleExpanded={toggleSetsOpen}
+              onAddSet={toggleSet}
+              disabled={lockedConfig}
+            />
+            {setsShown ? (
+              <BoardConfigChips
+                groupLabel={t('mobile.custom.sets')}
+                options={setOptions}
+                onSelect={toggleSet}
+                disabled={lockedConfig}
+              />
+            ) : null}
+          </>
+        ) : null}
+        {configError?.field === 'setIds' ? (
+          <ConfigFieldError
+            message={t('mobile.create.configError.setIds', { count: Math.max(1, configError.invalidSetIds.length) })}
+            action={
+              refusedSelectedSetIds.length > 0
+                ? {
+                    label: t('mobile.create.configError.removeSets', { count: refusedSelectedSetIds.length }),
+                    onPress: removeRefusedSets,
+                  }
+                : undefined
+            }
+            testID="config-error-setIds"
+          />
         ) : null}
 
         {builder.angles.length > 0 && !isSprayWall ? (
@@ -369,6 +624,12 @@ export function BoardForm({
               onValueChange={builder.setIsAngleAdjustable}
             />
           </>
+        ) : requiresCatalogAngles && builder.layoutId != null ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.catalogStatusHint}>
+            {catalogAnglesLoading
+              ? t('mobile.create.catalogAnglesLoading')
+              : t('mobile.create.catalogAnglesUnavailable')}
+          </Text>
         ) : null}
 
         {builder.layoutId != null ? (
@@ -376,7 +637,9 @@ export function BoardForm({
             <BoardIdentityFields
               builder={builder}
               namePlaceholder={defaultName}
-              onOpenGymPicker={() => setGymPickerOpen(true)}
+              onOpenGymPicker={openGymPicker}
+              gymLocked={gymLocked}
+              gymLockedHint={gymLockedHint}
             />
 
             {/* Visibility on a WALL lives in the main form, beside the name and
@@ -410,7 +673,12 @@ export function BoardForm({
         ) : null}
 
         {privacySettings?.enabled && currentBoardUuid ? (
-          <ResourcePrivacyControl kind="board" resourceId={currentBoardUuid} gymUuid={builder.selectedGym?.uuid} />
+          <ResourcePrivacyControl
+            kind="board"
+            resourceId={currentBoardUuid}
+            gymUuid={builder.selectedGym?.uuid}
+            isSprayWall={isSprayWall}
+          />
         ) : null}
 
         {privacySettings?.enabled && !currentBoardUuid ? (
@@ -442,7 +710,9 @@ export function BoardForm({
           </View>
         ) : null}
 
-        {/* Advanced — hold sets (default all), visibility, location, serial. */}
+        {isSprayWall ? sprayLedSection : null}
+
+        {/* Advanced — ownership, visibility, location, serial. */}
         <PressableSurface
           onPress={() => setAdvancedOpen((open) => !open)}
           accessibilityRole="button"
@@ -455,18 +725,6 @@ export function BoardForm({
 
         {advancedOpen ? (
           <View style={styles.advancedBody}>
-            {builder.sets.length > 0 ? (
-              <>
-                <SectionLabel>{t('mobile.custom.sets')}</SectionLabel>
-                <BoardConfigChips
-                  groupLabel={t('mobile.custom.sets')}
-                  options={setOptions}
-                  onSelect={builder.toggleSet}
-                  disabled={lockedConfig}
-                />
-              </>
-            ) : null}
-
             <SwitchRow label={t('mobile.create.ownBoard')} value={builder.isOwned} onValueChange={builder.setIsOwned} />
             {!privacySettings?.enabled ? (
               <BoardVisibilityFields builder={builder} hideVisibilitySwitches={isSprayWall} />
@@ -578,28 +836,37 @@ export function BoardForm({
           onDismiss={() => setTimerPairingOpen(false)}
         />
       ) : null}
-
-      {/* Presence-driven, like TimerPairingSheet — the two are never open at
-          once and the sheet coordinator serialises them. A SIBLING of the
-          ScrollView, never a child of it. */}
-      {gymPickerOpen ? (
-        <GymPickerSheet
-          selectedUuid={builder.selectedGym?.uuid ?? null}
-          boardCoords={builder.coords}
-          showsOnMap={builder.isPublic}
-          onSelect={(gym) => {
-            builder.setSelectedGym(gym);
-            setGymPickerOpen(false);
-          }}
-          onRequestManualLocation={() => {
-            builder.setSelectedGym(null);
-            setGymPickerOpen(false);
-            setAdvancedOpen(true);
-          }}
-          onDismiss={() => setGymPickerOpen(false)}
-        />
-      ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * A setup row the catalogue refused, said under that row, with the fix when
+ * there is a one-tap one. Announced as it appears, like the form's top error.
+ */
+function ConfigFieldError({
+  message,
+  action,
+  testID,
+}: {
+  message: string;
+  action?: { label: string; onPress: () => void };
+  testID: string;
+}) {
+  const { systemColors } = useTheme();
+  return (
+    <View style={styles.fieldError} testID={testID}>
+      <Text
+        variant="footnote"
+        color={systemColors.error}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={styles.fieldErrorText}
+      >
+        {message}
+      </Text>
+      {action ? <Button title={action.label} variant="text" size="small" onPress={action.onPress} /> : null}
+    </View>
   );
 }
 
@@ -610,27 +877,22 @@ function BoardConfigPreview({
   sizeId,
   setIds,
   maxWidth,
+  maxHeight,
 }: {
   boardName: BoardName;
   layoutId: number;
   sizeId: number;
   setIds: string;
   maxWidth: number;
+  maxHeight: number;
 }) {
-  // The preview of a wall being edited resolves synchronously too, so it needs
-  // the same subscription as every other board surface. `''` off spray.
-  const sprayToken = useSprayWallToken(boardName, layoutId);
-  const renderData = useMemo(() => {
-    const setIdValues = setIds.split(',').map(Number).filter(Number.isFinite);
-    if (setIdValues.length === 0) return null;
-    return getBoardRenderData({ boardName, layoutId, sizeId, setIds: setIdValues });
-    // `sprayToken` recomputes this when the wall lands or is reset.
-  }, [boardName, layoutId, sizeId, setIds, sprayToken]);
-
-  if (!renderData) return null;
-
-  const aspect = renderData.boardWidth / renderData.boardHeight;
-  let height = PREVIEW_MAX_HEIGHT;
+  const config = useMemo(() => ({ boardName, layoutId, sizeId, setIds }), [boardName, layoutId, sizeId, setIds]);
+  const renderData = useBoardRenderData(config);
+  const dimensions = renderData ?? getBoardRenderDimensions(config);
+  if (!dimensions) return null;
+  const { boardWidth, boardHeight } = dimensions;
+  const aspect = boardWidth / boardHeight;
+  let height = maxHeight;
   let width = height * aspect;
   if (width > maxWidth) {
     width = maxWidth;
@@ -648,8 +910,8 @@ function BoardConfigPreview({
         layoutId={layoutId}
         sizeId={sizeId}
         setIds={setIds}
-        boardWidth={renderData.boardWidth}
-        boardHeight={renderData.boardHeight}
+        boardWidth={boardWidth}
+        boardHeight={boardHeight}
         renderWidth={Math.round(width)}
         style={boardStyle}
       />
@@ -658,6 +920,7 @@ function BoardConfigPreview({
 }
 
 const styles = StyleSheet.create({
+  catalogStatusHint: { marginTop: spacing[3] },
   flex: {
     flex: 1,
   },
@@ -671,6 +934,14 @@ const styles = StyleSheet.create({
     minHeight: PREVIEW_MAX_HEIGHT,
     borderRadius: borderRadius.lg,
     padding: spacing[3],
+    marginBottom: spacing[2],
+  },
+  // The restyled Set up: the art alone, its own hairline-free board on the
+  // screen's background, no tile behind it.
+  rowsPreview: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: ROWS_PREVIEW_MAX_HEIGHT,
     marginBottom: spacing[2],
   },
   previewPlaceholder: {
@@ -738,5 +1009,13 @@ const styles = StyleSheet.create({
   },
   errorMessage: {
     textAlign: 'center',
+  },
+  fieldError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+  },
+  fieldErrorText: {
+    flex: 1,
   },
 });

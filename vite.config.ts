@@ -2,6 +2,11 @@ import { defineConfig } from 'vite-plus';
 
 const shellQuote = (filePath: string) => `'${filePath.replaceAll("'", "'\\''")}'`;
 const isGeneratedFile = (filePath: string) => filePath.includes('/generated/');
+// Shipped SQLite definitions preserve their recorded bytes. Validate this file
+// without letting the staged formatter rewrite historical migration content.
+const isHistoricalMigrationSource = (filePath: string) =>
+  filePath.endsWith('/packages/shared/offline-sync/src/db/migrations.ts') ||
+  filePath === 'packages/shared/offline-sync/src/db/migrations.ts';
 // board-controller is a vendored minified bundle — re-formatting it
 // in the pre-commit hook produces noisy diffs (Prettier rewraps long
 // minified lines) every time someone stages an unrelated file
@@ -28,7 +33,7 @@ export default defineConfig({
     //
     // Markdown is not formatted at all. The formatter rewrites emphasis spans,
     // and its pairing does not follow CommonMark's intraword-underscore rule:
-    // on docs/websocket-implementation.md it paired the `_` inside the bare
+    // on docs/backend/websocket-implementation.md it paired the `_` inside the bare
     // identifier `NOT_FOUND` with a later `_signed-in_` and emitted
     // `NOT*FOUND` + `\_signed-in*`, silently corrupting an identifier in prose.
     // Reproducible on every run. Prose gains little from auto-formatting and
@@ -45,9 +50,11 @@ export default defineConfig({
     ignore: [
       'design/**',
       '**/generated/**',
+      'docs/quantum-board-geometry/catalogue-snapshot.json',
       '**/board-controller/**',
       'CHANGELOG.md',
       '**/*.md',
+      '**/*.mdx',
       'ml/holds/**/*.json',
       'packages/shared/hold-detection/src/__tests__/fixtures/*.json',
     ],
@@ -62,7 +69,15 @@ export default defineConfig({
     // design/, **/generated/** and the drizzle SQL journal are generated or
     // hand-off artefacts nobody edits to satisfy a linter. Matches the fmt
     // ignore list above.
-    ignorePatterns: ['**/board-controller/**', 'embedded/**', 'design/**', '**/generated/**', 'packages/db/drizzle/**'],
+    ignorePatterns: [
+      'packages/docs/.source/**',
+      'packages/docs/public/**',
+      '**/board-controller/**',
+      'embedded/**',
+      'design/**',
+      '**/generated/**',
+      'packages/db/drizzle/**',
+    ],
     options: {
       typeAware: true,
       typeCheck: true,
@@ -71,7 +86,7 @@ export default defineConfig({
       // Catch unmemoized React context values (the inline `value={{ ... }}`
       // anti-pattern that re-renders every consumer). Warn repo-wide so the
       // pre-existing web/test violations don't fail CI; promoted to `error` for
-      // the mobile + shared-react surfaces below. See docs/react-native-performance.md.
+      // the mobile + shared-react surfaces below. See docs/mobile/react-native-performance.md.
       //
       // NOTE: vite-plus's bundled linter (@oxlint/plugins) does not currently
       // *execute* these two off-by-default `react/*` rules — they show in
@@ -129,8 +144,19 @@ export default defineConfig({
     ],
   },
   test: {
+    // Preserve mock history from setup and beforeAll when upgrading from Vitest 4.
+    clearMocks: false,
+    // Keep project Vite servers separate, matching the previous runner.
+    sharedViteServer: false,
     projects: [
+      './packages/mcp/vite.config.ts',
       './packages/web/vite.config.ts',
+      './packages/docs/vite.config.ts',
+      './deploy/docs-subdomain/vite.config.ts',
+      './packages/shared/docs-links/vite.config.ts',
+      './packages/shared/web-api-docs/vite.config.ts',
+      './packages/shared/developer-docs/vite.config.ts',
+      './packages/shared/store-links/vite.config.ts',
       './packages/backend/vite.config.ts',
       './packages/backend/vite.serial.config.ts',
       './packages/moonboard-ocr/vite.config.ts',
@@ -139,11 +165,18 @@ export default defineConfig({
       './packages/kilter-sync/vite.config.ts',
       './packages/location-sync/vite.config.ts',
       './packages/moonboard-sync/vite.config.ts',
+      './packages/quantum-sync/vite.config.ts',
       './packages/sync-runtime/vite.config.ts',
       './packages/scheduler/vite.config.ts',
       './packages/hold-detector/vite.config.ts',
       './packages/crypto/vite.config.ts',
       './packages/shared/ble-protocol/vite.config.ts',
+      './packages/shared/ble-core/vite.config.ts',
+      './packages/shared/aurora-ble-protocol/vite.config.ts',
+      './packages/shared/kilter-ble-protocol/vite.config.ts',
+      './packages/shared/moonboard-ble-protocol/vite.config.ts',
+      './packages/shared/quantum-ble-protocol/vite.config.ts',
+      './packages/shared/woods-ble-protocol/vite.config.ts',
       './packages/shared/board-config/vite.config.ts',
       './packages/shared/board-art-geometry/vite.config.ts',
       './packages/shared/hold-detection/vite.config.ts',
@@ -157,6 +190,8 @@ export default defineConfig({
       './packages/shared/board-react/vite.config.ts',
       './packages/shared/create-climb-react/vite.config.ts',
       './packages/shared/queue/vite.config.ts',
+      './packages/shared/led-controller/vite.config.ts',
+      './packages/shared/wled-ble-protocol/vite.config.ts',
       './packages/shared/privacy/vite.config.ts',
       './packages/shared/offline-sync/vite.config.ts',
       './packages/shared/logbook/vite.config.ts',
@@ -177,11 +212,16 @@ export default defineConfig({
       './packages/shared/session-inference/vite.config.ts',
       './packages/shared/playlist-generator/vite.config.ts',
       './packages/shared/workout-summary/vite.config.ts',
+      './packages/shared/new-benchmarks/vite.config.ts',
+      './packages/shared/playlist-covers/vite.config.ts',
+      './packages/shared/connected-apps/vite.config.ts',
       './packages/shared/climb-filters/vite.config.ts',
+      './packages/shared/board-layers/vite.config.ts',
       './packages/shared/gym-filters/vite.config.ts',
       './packages/shared/community-roles/vite.config.ts',
       './packages/shared/consent/vite.config.ts',
       './packages/shared/gym-claim/vite.config.ts',
+      './packages/shared/directory-moderation/vite.config.ts',
       './packages/shared/public-api/vite.config.ts',
       './packages/shared/kiosk/vite.config.ts',
       './packages/shared/i18n/vite.config.ts',
@@ -198,9 +238,16 @@ export default defineConfig({
   staged: {
     '*.{ts,tsx,js,mjs,cjs}': (stagedFileNames) => {
       const lintableFileNames = stagedFileNames.filter(
-        (fileName) => !isGeneratedFile(fileName) && !isVendoredBundle(fileName),
+        (fileName) =>
+          !isGeneratedFile(fileName) && !isVendoredBundle(fileName) && !isHistoricalMigrationSource(fileName),
       );
-      return lintableFileNames.length > 0 ? `vp check --fix ${lintableFileNames.map(shellQuote).join(' ')}` : [];
+      const historicalMigrationSources = stagedFileNames.filter(isHistoricalMigrationSource);
+      return [
+        ...(lintableFileNames.length > 0 ? [`vp check --fix ${lintableFileNames.map(shellQuote).join(' ')}`] : []),
+        ...(historicalMigrationSources.length > 0
+          ? [`vp check ${historicalMigrationSources.map(shellQuote).join(' ')}`]
+          : []),
+      ];
     },
     'packages/web/app/**/*.{ts,tsx}': () => ['vp run check:i18n', 'vp run check:i18n:orphans'],
     'packages/mobile/{src,app}/**/*.{ts,tsx}': () => 'vp run check:i18n:orphans',
@@ -216,13 +263,47 @@ export default defineConfig({
     // seam crossfade, the veil buckets), and the traced-art shards are hashed
     // into the version directly — both change pixels without touching anything
     // else listed here.
-    '{packages/board-renderer/wasm/pkg/**,packages/shared/board-look/src/**,packages/shared/board-art-geometry/src/generated/**,packages/shared/board-render/src/**,packages/shared/frosted-bokeh/{src/**,assets/**},packages/backend/src/services/spray-og-card.ts,packages/shared/board-config/src/**,packages/board-constants/src/**,packages/web/public/images/**}':
+    '{packages/board-renderer/wasm/pkg/**,packages/shared/board-look/src/**,packages/shared/board-art-geometry/src/generated/**,packages/shared/board-render/{src/**,assets/**},packages/shared/frosted-bokeh/{src/**,assets/**},packages/backend/src/services/spray-og-card.ts,packages/shared/board-config/src/**,packages/board-constants/src/**,packages/web/public/images/**}':
       () => 'vp run check:board-render-version',
   },
   run: {
     tasks: {
+      'auth:rehearsal': {
+        command: 'tsx scripts/auth-rehearsal/index.ts',
+        cache: false,
+      },
+      'auth:rehearsal:synthetic': {
+        command: 'tsx scripts/auth-rehearsal/index.ts synthetic',
+        cache: false,
+      },
+      'auth:revoke-sessions': {
+        command: 'tsx packages/backend/src/scripts/auth-revoke-sessions.ts',
+        cache: false,
+      },
+      'auth:import-identities': {
+        command: 'tsx packages/backend/src/scripts/auth-import-identities.ts',
+        cache: false,
+      },
+      'auth:reconcile-identities': {
+        command: 'tsx packages/backend/src/scripts/auth-reconcile-identities.ts',
+        cache: false,
+      },
+      // BA-04 web writer fence (docs/auth/better-auth-writer-fence-proof.md). `plan` is the
+      // default and read-only; `verify` is read-only; `apply` needs the plan's SHA-256.
+      'auth:fence': {
+        command: 'tsx packages/backend/src/scripts/auth-fence.ts',
+        cache: false,
+      },
+      'test:auth-identities': {
+        command: 'vp test run --config packages/backend/vite.auth-identities.config.ts --maxWorkers=2 --reporter=agent',
+        cache: false,
+      },
       'qa:boards': {
         command: 'tsx scripts/board-qa.ts',
+        cache: false,
+      },
+      'qa:boards:auth-drop': {
+        command: 'tsx scripts/board-qa-auth-drop.ts',
         cache: false,
       },
       'qa:boards:ios-driver': {
@@ -492,17 +573,19 @@ export default defineConfig({
       codegen: {
         command:
           'tsx packages/shared-schema/scripts/print-schema.ts && graphql-codegen && vp fmt packages/shared-schema/src/generated/ packages/shared/graphql/src/generated/',
-        input: [
-          'codegen.ts',
-          'packages/shared-schema/scripts/print-schema.ts',
-          'packages/shared-schema/src/schema/**/*.ts',
-          'packages/shared-schema/src/types/**/*.ts',
-          'packages/shared/graphql/src/**/*.ts',
-          '!packages/shared/graphql/src/generated/**',
-          'packages/web/app/**/*.{ts,tsx}',
-          '!packages/web/app/lib/graphql/**',
-          '!packages/web/**/*.test.{ts,tsx}',
-        ],
+        cache: {
+          input: [
+            'codegen.ts',
+            'packages/shared-schema/scripts/print-schema.ts',
+            'packages/shared-schema/src/schema/**/*.ts',
+            'packages/shared-schema/src/types/**/*.ts',
+            'packages/shared/graphql/src/**/*.ts',
+            '!packages/shared/graphql/src/generated/**',
+            'packages/web/app/**/*.{ts,tsx}',
+            '!packages/web/app/lib/graphql/**',
+            '!packages/web/**/*.test.{ts,tsx}',
+          ],
+        },
       },
 
       // --- Build (topological order via dependsOn) ---
@@ -539,6 +622,10 @@ export default defineConfig({
         command: 'pnpm --filter @boardsesh/moonboard-sync run build',
         dependsOn: ['build:db', 'build:location-sync'],
       },
+      'build:quantum-sync': {
+        command: 'pnpm --filter @boardsesh/quantum-sync run build',
+        dependsOn: ['build:sync-runtime'],
+      },
       'build:aurora': {
         command: 'pnpm --filter @boardsesh/aurora-sync run build',
         dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:location-sync', 'build:sync-runtime'],
@@ -549,7 +636,35 @@ export default defineConfig({
       },
       'build:backend': {
         command: 'pnpm --filter boardsesh-backend run build',
-        dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:constants', 'build:aurora', 'build:kilter'],
+        dependsOn: [
+          'build:shared',
+          'build:crypto',
+          'build:db',
+          'build:constants',
+          'build:aurora',
+          'build:kilter',
+          'build:quantum-sync',
+        ],
+      },
+      'build:docs': {
+        command: 'pnpm --filter @boardsesh/docs run build',
+        cache: false,
+      },
+      'typecheck:docs': {
+        command: 'pnpm --filter @boardsesh/docs run typecheck',
+        cache: false,
+      },
+      'typecheck:store-links': {
+        command: 'pnpm --filter @boardsesh/store-links run typecheck',
+      },
+      'typecheck:developer-docs': {
+        command: 'pnpm --filter @boardsesh/developer-docs run typecheck',
+      },
+      'typecheck:web-api-docs': {
+        command: 'pnpm --filter @boardsesh/web-api-docs run typecheck',
+      },
+      'typecheck:docs-links': {
+        command: 'pnpm --filter @boardsesh/docs-links run typecheck',
       },
       'build:web': {
         command: 'pnpm --filter @boardsesh/web run build',
@@ -559,8 +674,9 @@ export default defineConfig({
         // bakes any /app rewrite into a production build — next.config.mjs gates
         // the static fallback on NODE_ENV=development — but the flag is still
         // read at request time (the Expo auth bridge in app/layout.tsx, the
-        // middleware /app carve-out), so keep it in the key.
-        env: ['BOARDSESH_WEB'],
+        // middleware /app carve-out), so keep it in the key. Retained Next
+        // assets are a separate build-time production opt-in.
+        cache: { env: ['BOARDSESH_WEB', 'NEXT_PUBLIC_RETAINED_NEXT_ASSETS'] },
       },
       'build:expo-web': {
         // Static Expo web export into packages/web/public/app (gitignored) —
@@ -590,6 +706,18 @@ export default defineConfig({
         command: 'tsx packages/web/scripts/check-untranslated-strings.ts',
         cache: false,
       },
+      // Writer copy for /apps and /compare/spray-wall-apps -> appGuides.json + the page registry.
+      // `vp run app-guides:import -- <copy-dir> [--allow-pending] [--check]`; see the script header.
+      'app-guides:import': {
+        command: 'tsx scripts/app-guides/import-copy.ts',
+        cache: false,
+      },
+      // The all-storefront App Store rating the app guides show; prints the JSON for
+      // BOARDSESH_APP_STORE_RATING. One public lookup per storefront, 300 ms apart.
+      'app-guides:rating': {
+        command: 'tsx scripts/app-guides/app-store-rating.ts',
+        cache: false,
+      },
       // Render design previews, publish them to dev storage, and update links.
       'design:mockups': {
         command: 'tsx packages/web/scripts/capture-design-mockups.ts',
@@ -611,17 +739,25 @@ export default defineConfig({
         command: 'tsx scripts/convert-help-shots.ts',
         cache: false,
       },
+      // Website screenshots for the gym help pages: drives the Manage gym screens
+      // on the local dev stack (`vp run dev`) and writes
+      // packages/docs/media/images/help/gym/*.webp. Runbook: docs/operations/docs-site.md.
+      'help:gym-shots': {
+        command:
+          'TEST_USER_EMAIL=test@boardsesh.com TEST_USER_PASSWORD=test PLAYWRIGHT_SKIP_CLASSIC_SETUP=1 PLAYWRIGHT_TEST_BASE_URL=${PLAYWRIGHT_TEST_BASE_URL:-http://localhost:3000} pnpm --filter @boardsesh/web exec playwright test --project=help-screenshots --trace off',
+        cache: false,
+      },
       // Silent screen recordings, for the gestures a still cannot teach. The raw
       // .mov files are gitignored device captures under .boardsesh/help-clips/raw;
       // this writes the committed mp4/webm pair plus a webp poster frame.
-      // Recording contract and size budget: docs/help-clips.md.
+      // Recording contract and size budget: docs/marketing/help-clips.md.
       'help:convert-clips': {
         command: 'tsx scripts/help-convert-clips.ts',
         cache: false,
       },
       // Homepage showcase video. `video:record` drives the simulators and
       // writes the footage + anchors under .boardsesh/showcase-video/work
-      // (runbook: docs/showcase-video.md); `video:render` renders
+      // (runbook: docs/marketing/showcase-video.md); `video:render` renders
       // marketing/showcase-video/ frame by frame in Chromium and encodes
       // its targets: homepage + social by default, `--target all` for the store
       // and ad cuts (see its --help). `video` runs both.
@@ -680,19 +816,23 @@ export default defineConfig({
         command: 'tsx scripts/upload-static-assets.ts',
         cache: false,
       },
+      'upload:next-static-assets': {
+        command: 'tsx scripts/upload-next-static-assets.ts',
+        cache: false,
+      },
       'storage:migrate-static-assets': {
         command: 'tsx scripts/migrate-static-assets.ts',
         cache: false,
       },
       // One-shot migration of the Railway object-storage bucket into the two
       // Cloudflare R2 buckets. Needs both credential sets; see
-      // docs/user-media-storage.md for the runbook.
+      // docs/operations/user-media-storage.md for the runbook.
       'storage:migrate-user-media': {
         command: 'tsx scripts/migrate-user-media.ts',
         cache: false,
       },
       // One-shot, no-delete copy of the live XPRem bucket from Tigris to R2.
-      // Source credentials are read from Railway; see docs/mobile-ota-updates.md.
+      // Source credentials are read from Railway; see docs/operations/mobile-ota-updates.md.
       'storage:migrate-ota': {
         command: 'tsx scripts/migrate-ota-storage.ts',
         cache: false,
@@ -707,6 +847,13 @@ export default defineConfig({
       },
       'generate:dark-board-art': {
         command: 'node --import tsx scripts/generate-dark-board-art.ts',
+        cache: false,
+      },
+      // The partner image credit band's icon + wordmark, one PNG per tier and
+      // theme (partner-watermark.ts). Committed so no request runs Pango; rerun
+      // `generate:board-render-version` after it to move PARTNER_RENDER_VERSION.
+      'generate:partner-badges': {
+        command: 'node --import tsx scripts/generate-partner-badges.ts',
         cache: false,
       },
       // Traced hold silhouettes, per-hold art lightness and painted-LED offsets
@@ -753,6 +900,20 @@ export default defineConfig({
         command: 'node --import tsx scripts/generate-board-render-version.ts --check',
         cache: false,
       },
+      // The token tables in docs/design/ai-design-guidelines.md, generated from the real
+      // token sources between `velvet-tokens` markers. `check:` is the drift gate.
+      'docs:velvet-tokens': {
+        command: 'node --import tsx scripts/generate-velvet-token-tables.ts',
+        cache: false,
+      },
+      'check:velvet-tokens': {
+        command: 'node --import tsx scripts/generate-velvet-token-tables.ts --check',
+        cache: false,
+      },
+      'check:docs': {
+        command: 'node --import tsx scripts/check-docs.ts',
+        cache: false,
+      },
       // The public /v1 contract as a committed document, so a contract change is
       // a reviewable JSON diff. `check:` is the drift gate.
       'generate:public-api-openapi': {
@@ -761,6 +922,12 @@ export default defineConfig({
       },
       'check:public-api-openapi': {
         command: 'node --import tsx scripts/generate-public-api-openapi.ts --check',
+        cache: false,
+      },
+      // A change to that document needs a changelog entry: the newest entry names
+      // its hash, and on a PR (PR_BASE_SHA) published entries may not change.
+      'check:public-api-changelog': {
+        command: 'node --import tsx scripts/check-public-api-changelog.ts',
         cache: false,
       },
       'check:changelog': {
@@ -814,7 +981,7 @@ export default defineConfig({
       },
       'test:service-deploy-inputs': {
         command:
-          'node --test scripts/check-service-deploy-inputs.test.mjs scripts/production-backend-smoke.test.mjs scripts/production-deploy-changes.test.mjs scripts/production-deploy-watchdog.test.mjs scripts/production-web-deploy-targets.test.mjs scripts/railway-deployment-rollback.test.mjs scripts/railway-deployment-status.test.mjs scripts/mobile-ota-schema-ready.test.mjs scripts/mobile-ota-server-ready.test.mjs scripts/mobile-ota-unlock-wait.test.mjs',
+          'node --test scripts/check-service-deploy-inputs.test.mjs scripts/production-backend-smoke.test.mjs scripts/production-deploy-changes.test.mjs scripts/production-deploy-watchdog.test.mjs scripts/production-web-deploy-targets.test.mjs scripts/railway-deployment-rollback.test.mjs scripts/railway-deployment-status.test.mjs scripts/mobile-ota-schema-ready.test.mjs scripts/mobile-ota-server-ready.test.mjs scripts/ota-server-deploy.test.mjs scripts/mobile-ota-unlock-wait.test.mjs',
         cache: false,
       },
       'check:service-deploy-inputs': {
@@ -824,7 +991,7 @@ export default defineConfig({
       },
       build: {
         command: 'true',
-        dependsOn: ['build:backend', 'build:web', 'build:moonboard-sync'],
+        dependsOn: ['build:backend', 'build:web', 'build:moonboard-sync', 'build:quantum-sync'],
       },
 
       // --- Typecheck (depends on build for type declarations) ---
@@ -857,8 +1024,28 @@ export default defineConfig({
         command: 'pnpm --filter @boardsesh/web run typecheck',
         dependsOn: ['build:web'],
       },
-      'typecheck:auth-prototype-browser': {
-        command: 'tsc -p packages/web/auth-prototype/tsconfig.json --noEmit',
+      'typecheck:auth-proofs': {
+        command: 'tsc -p packages/web/auth-proofs/tsconfig.json --noEmit',
+        // The proofs import both packages; always verify their explicit TS project.
+        cache: false,
+      },
+      'typecheck:ble-core': {
+        command: 'pnpm --filter @boardsesh/ble-core run typecheck',
+      },
+      'typecheck:aurora-ble-protocol': {
+        command: 'pnpm --filter @boardsesh/aurora-ble-protocol run typecheck',
+      },
+      'typecheck:kilter-ble-protocol': {
+        command: 'pnpm --filter @boardsesh/kilter-ble-protocol run typecheck',
+      },
+      'typecheck:moonboard-ble-protocol': {
+        command: 'pnpm --filter @boardsesh/moonboard-ble-protocol run typecheck',
+      },
+      'typecheck:quantum-ble-protocol': {
+        command: 'pnpm --filter @boardsesh/quantum-ble-protocol run typecheck',
+      },
+      'typecheck:woods-ble-protocol': {
+        command: 'pnpm --filter @boardsesh/woods-ble-protocol run typecheck',
       },
       'typecheck:ble-protocol': {
         command: 'pnpm --filter @boardsesh/ble-protocol run typecheck',
@@ -916,6 +1103,13 @@ export default defineConfig({
       'typecheck:public-api': {
         command: 'pnpm --filter @boardsesh/public-api run typecheck',
       },
+      'typecheck:mcp': {
+        command: 'vp exec tsc --noEmit -p packages/mcp/tsconfig.json',
+      },
+      'package:mcp': {
+        command: 'node packages/mcp/scripts/package.mjs',
+        cache: false,
+      },
       'typecheck:analytics': {
         command: 'pnpm --filter @boardsesh/analytics run typecheck',
       },
@@ -932,12 +1126,23 @@ export default defineConfig({
       'typecheck:key-value-storage': {
         command: 'pnpm --filter @boardsesh/key-value-storage run typecheck',
       },
+      'typecheck:wled-ble-protocol': {
+        command: 'pnpm --filter @boardsesh/wled-ble-protocol run typecheck',
+        cache: false,
+      },
+      'typecheck:led-controller': {
+        command: 'pnpm --filter @boardsesh/led-controller run typecheck',
+      },
       'typecheck:board-config': {
         command: 'pnpm --filter @boardsesh/board-config run typecheck',
         dependsOn: ['codegen'],
       },
       'typecheck:frosted-bokeh': {
         command: 'pnpm --filter @boardsesh/frosted-bokeh run typecheck',
+      },
+      'typecheck:board-layers': {
+        command: 'pnpm --filter @boardsesh/board-layers run typecheck',
+        dependsOn: ['codegen'],
       },
       'typecheck:board-render': {
         command: 'pnpm --filter @boardsesh/board-render run typecheck',
@@ -971,6 +1176,15 @@ export default defineConfig({
       'typecheck:workout-summary': {
         command: 'pnpm --filter @boardsesh/workout-summary run typecheck',
       },
+      'typecheck:new-benchmarks': {
+        command: 'pnpm --filter @boardsesh/new-benchmarks run typecheck',
+      },
+      'typecheck:playlist-covers': {
+        command: 'pnpm --filter @boardsesh/playlist-covers run typecheck',
+      },
+      'typecheck:connected-apps': {
+        command: 'pnpm --filter @boardsesh/connected-apps run typecheck',
+      },
       'typecheck:climb-filters': {
         command: 'pnpm --filter @boardsesh/climb-filters run typecheck',
         dependsOn: ['codegen'],
@@ -981,6 +1195,9 @@ export default defineConfig({
       },
       'typecheck:community-roles': {
         command: 'pnpm --filter @boardsesh/community-roles run typecheck',
+      },
+      'typecheck:directory-moderation': {
+        command: 'pnpm --filter @boardsesh/directory-moderation run typecheck',
       },
       'typecheck:consent': {
         command: 'pnpm --filter @boardsesh/consent run typecheck',
@@ -1025,13 +1242,17 @@ export default defineConfig({
         command: 'pnpm --filter @boardsesh/moonboard-sync run typecheck',
         dependsOn: ['build:moonboard-sync'],
       },
+      'typecheck:quantum-sync': {
+        command: 'pnpm --filter @boardsesh/quantum-sync run typecheck',
+        dependsOn: ['build:quantum-sync'],
+      },
       'typecheck:sync-runtime': {
         command: 'pnpm --filter @boardsesh/sync-runtime run typecheck',
         dependsOn: ['build:sync-runtime'],
       },
-      // The eight `build:*` entries in this list stand in for the `typecheck:*`
+      // The nine `build:*` entries in this list stand in for the `typecheck:*`
       // tasks of the same packages (shared-schema, db, backend, aurora-sync,
-      // kilter-sync, location-sync, moonboard-sync, sync-runtime). Each of them
+      // kilter-sync, location-sync, moonboard-sync, quantum-sync, sync-runtime). Each of them
       // runs plain `tsc` for `build` and `tsc --noEmit` for `typecheck` against
       // the SAME tsconfig.json — same `include: ["src/**/*"]`, which covers
       // their test files too — and every `typecheck:X` already dependsOn
@@ -1042,7 +1263,7 @@ export default defineConfig({
       // diagnostics over the same files (it adds declaration-emit errors).
       //
       // THE INVARIANT THIS BUYS INTO, which is invisible from this file: it
-      // holds only while those eight packages' `build` script stays plain `tsc`
+      // holds only while those nine packages' `build` script stays plain `tsc`
       // over the same tsconfig their `typecheck` script uses. The day one of
       // them gains a `tsconfig.build.json` that excludes tests, or switches
       // `build` to a bundler (tsup/esbuild/`bun build`), this aggregate
@@ -1051,7 +1272,7 @@ export default defineConfig({
       // same commit. The `typecheck:X` task definitions above are deliberately
       // kept so `vp run typecheck:backend` still works on its own locally.
       //
-      // All eight `build:*` are named here even though build:aurora,
+      // All nine `build:*` are named here even though build:aurora,
       // build:kilter, build:location-sync and build:sync-runtime arrive
       // transitively via build:backend today, and build:shared/build:db via
       // build:web: spelling them out means an unrelated edit to someone else's
@@ -1066,14 +1287,26 @@ export default defineConfig({
       typecheck: {
         command: 'true',
         dependsOn: [
+          'typecheck:mcp',
           'typecheck:scripts',
           'typecheck:pr-body',
           'build:shared',
           'build:db',
           'build:backend',
           'typecheck:web',
-          'typecheck:auth-prototype-browser',
+          'typecheck:docs',
+          'typecheck:docs-links',
+          'typecheck:web-api-docs',
+          'typecheck:developer-docs',
+          'typecheck:store-links',
+          'typecheck:auth-proofs',
           'typecheck:ble-protocol',
+          'typecheck:ble-core',
+          'typecheck:aurora-ble-protocol',
+          'typecheck:kilter-ble-protocol',
+          'typecheck:moonboard-ble-protocol',
+          'typecheck:quantum-ble-protocol',
+          'typecheck:woods-ble-protocol',
           'typecheck:queue',
           'typecheck:privacy',
           'typecheck:queue-runtime',
@@ -1091,7 +1324,10 @@ export default defineConfig({
           'typecheck:analytics',
           'typecheck:climb-actions',
           'typecheck:key-value-storage',
+          'typecheck:led-controller',
+          'typecheck:wled-ble-protocol',
           'typecheck:board-config',
+          'typecheck:board-layers',
           'typecheck:board-render',
           'typecheck:frosted-bokeh',
           'typecheck:board-art-geometry',
@@ -1103,9 +1339,13 @@ export default defineConfig({
           'typecheck:profile-stats',
           'typecheck:playlist-generator',
           'typecheck:workout-summary',
+          'typecheck:new-benchmarks',
+          'typecheck:playlist-covers',
+          'typecheck:connected-apps',
           'typecheck:climb-filters',
           'typecheck:gym-filters',
           'typecheck:community-roles',
+          'typecheck:directory-moderation',
           'typecheck:consent',
           'typecheck:kiosk',
           'typecheck:i18n',
@@ -1117,6 +1357,7 @@ export default defineConfig({
           'build:aurora',
           'build:location-sync',
           'build:moonboard-sync',
+          'build:quantum-sync',
           'build:sync-runtime',
           'build:scheduler',
         ],
@@ -1144,13 +1385,71 @@ export default defineConfig({
         command: 'vp test run --project backend && vp test run --project backend-serial',
         cache: false,
       },
-      'test:auth-prototype': {
-        command: 'vp test run --config packages/backend/vite.auth-prototype.config.ts --reporter=agent',
+      'test:native-contract': {
+        command: 'vp test run --config packages/backend/vite.native-contract.config.ts --maxWorkers=1 --reporter=agent',
         cache: false,
       },
-      'test:auth-prototype:browser': {
-        command: 'cd packages/web && vp exec playwright test --config=playwright.auth-prototype.config.ts',
-        dependsOn: ['typecheck:auth-prototype-browser'],
+      'test:auth-mirror': {
+        command:
+          'BOARDSESH_MIRROR_PROOF_MODE=on vp test run --config packages/backend/vite.auth-mirror.config.ts --maxWorkers=2 --reporter=agent',
+        cache: false,
+      },
+      // BA-04 identity mirror boot and import preconditions, end to end on a copy
+      // of the fresh canonical proof database (docs/auth/better-auth-identity-import.md).
+      'test:identity-import-proof': {
+        command:
+          'vp test run --config packages/backend/vite.identity-import-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.credential-writer-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:provider-credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.provider-credential-writer-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:first-password-credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.first-password-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:native-handoff-credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.native-handoff-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:browser-renewal-credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.browser-renewal-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:auth-authority': {
+        command: 'vp test run --config packages/backend/vite.auth-authority.config.ts --maxWorkers=2 --reporter=agent',
+        cache: false,
+      },
+      // The full-schema case needs AUTH_FENCE_TEST_SCHEMA_FILE and a loopback
+      // AUTH_FENCE_TEST_DATABASE_URL; without them only the unit cases run.
+      'test:auth-fence': {
+        command: 'vp test run --config packages/backend/vite.auth-fence.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:password-login-backend': {
+        command:
+          'vp test run --config packages/backend/vite.password-login-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:registration-credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.registration-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:auth-web-credential-proof': {
+        command:
+          'vp test run --config packages/web/auth-proofs/credential-proof.vite.config.ts --maxWorkers=1 --reporter=agent',
+        dependsOn: ['typecheck:auth-proofs'],
         cache: false,
       },
       // The offline-sync engine suites live in their own Vitest project
@@ -1271,13 +1570,13 @@ export default defineConfig({
       },
       // The record/replay backend the store capture points the app at, so the
       // screenshots are a pure function of the JS bundle rather than of what
-      // PROD happened to answer. See docs/mobile-screenshot-fixtures.md.
+      // PROD happened to answer. See docs/qa/mobile-screenshot-fixtures.md.
       'mobile:screenshot-backend': {
         command: 'tsx scripts/screenshot-backend.ts',
         cache: false,
       },
       // Fold the per-shard fixture sets a recording fan-out produced into the
-      // single snapshot published to dev storage. See docs/mobile-screenshot-fixtures.md.
+      // single snapshot published to dev storage. See docs/qa/mobile-screenshot-fixtures.md.
       'mobile:screenshot-fixtures-fetch': {
         command: 'tsx scripts/screenshot-fixtures-fetch.ts',
         cache: false,
@@ -1294,7 +1593,7 @@ export default defineConfig({
       // across an already-recorded set. The recorder does this itself now; this
       // is the one-off for a set recorded before it did (and the `--check` a
       // downloaded recording artifact should pass). See
-      // docs/mobile-screenshot-fixtures.md.
+      // docs/qa/mobile-screenshot-fixtures.md.
       'mobile:screenshot-fixtures-pseudonymise': {
         command: 'tsx scripts/screenshot-fixtures-pseudonymise.ts',
         cache: false,
@@ -1360,7 +1659,7 @@ export default defineConfig({
         cache: false,
       },
       // The verdict of mobile-e2e-gate.yml: reads each job's result and prints
-      // the one line and the table. See docs/mobile-e2e-gate.md.
+      // the one line and the table. See docs/qa/mobile-e2e-gate.md.
       'mobile:e2e-gate-verdict': {
         command: 'tsx scripts/mobile-e2e-gate-verdict.ts',
         cache: false,
@@ -1403,7 +1702,7 @@ export default defineConfig({
       // Installs a release build on a booted simulator or emulator, pinned to
       // an update branch, launches it twice and fails unless the second launch
       // ran the update staged for the given commit. No credentials.
-      // See scripts/mobile-ota-boot-check.ts + docs/mobile-ota-updates.md.
+      // See scripts/mobile-ota-boot-check.ts + docs/operations/mobile-ota-updates.md.
       'mobile:ota-boot-check': {
         command: 'tsx scripts/mobile-ota-boot-check.ts',
         cache: false,
@@ -1439,7 +1738,7 @@ export default defineConfig({
       // Cloudflare config-as-code for the boardsesh.com zone (DNS proxied flag,
       // the edge-cache rules and the WAF crawler rules). Dry-run by default;
       // forward `-- --apply` (and optionally `--allow-zone-ssl`) to converge.
-      // See scripts/cloudflare-apply.ts + docs/cloudflare.md.
+      // See scripts/cloudflare-apply.ts + docs/operations/cloudflare.md.
       'cf:apply': {
         command: 'tsx scripts/cloudflare-apply.ts',
         cache: false,
@@ -1449,7 +1748,7 @@ export default defineConfig({
       // settings, domains, variables and the ClickHouse retention check). Dry-run
       // by default and exits non-zero on drift; forward `-- --apply` to converge,
       // and `--allow-image-change` to let it roll a new server image.
-      // See scripts/railway-apply.ts + docs/railway.md.
+      // See scripts/railway-apply.ts + docs/operations/railway.md.
       'railway:apply': {
         command: 'tsx scripts/railway-apply.ts',
         cache: false,
@@ -1459,7 +1758,7 @@ export default defineConfig({
       // Surfing, and the long-lived branches and their protection. Plans by
       // default and exits non-zero on drift; forward `-- --apply` to converge.
       // Never deletes and never touches a per-PR preview branch.
-      // See scripts/ota-apply.ts + docs/mobile-ota-updates.md.
+      // See scripts/ota-apply.ts + docs/operations/mobile-ota-updates.md.
       'ota:apply': {
         command: 'tsx scripts/ota-apply.ts',
         cache: false,
@@ -1467,7 +1766,7 @@ export default defineConfig({
 
       // Read and steer per-update rollouts on the xprem server: status, set,
       // finish, revert, health. Needs the dashboard admin login.
-      // See scripts/mobile-ota-rollout.ts + docs/mobile-ota-updates.md.
+      // See scripts/mobile-ota-rollout.ts + docs/operations/mobile-ota-updates.md.
       'ota:rollout': {
         command: 'tsx scripts/mobile-ota-rollout.ts',
         cache: false,
@@ -1483,7 +1782,7 @@ export default defineConfig({
       // has, runs start / set / finish / revert against the LIVE server and
       // prints what it did. Needs the admin login and the publish token. Run it
       // through .github/workflows/ota-rollout-proof.yml, not from a laptop.
-      // See scripts/ota-rollout-proof.ts + docs/mobile-ota-updates.md.
+      // See scripts/ota-rollout-proof.ts + docs/operations/mobile-ota-updates.md.
       'ota:rollout-proof': {
         command: 'tsx scripts/ota-rollout-proof.ts',
         cache: false,
@@ -1500,7 +1799,7 @@ export default defineConfig({
       // Reports newer xprem releases — stable and prerelease tracked separately so
       // a beta never displaces a stable upgrade — and rewrites the repo onto one
       // with `-- --write <version>`. Drives .github/workflows/ota-image-bump.yml.
-      // See scripts/ota-image-bump.ts + docs/railway.md.
+      // See scripts/ota-image-bump.ts + docs/operations/railway.md.
       'ota:image-bump': {
         command: 'tsx scripts/ota-image-bump.ts',
         cache: false,
@@ -1509,6 +1808,12 @@ export default defineConfig({
       // --- Dev servers ---
       'dev:mobile': {
         command: 'tsx scripts/mobile-dev-start.ts',
+        cache: false,
+      },
+      // A fake WLED controller on this machine, for testing spray-wall LEDs
+      // without hardware. Pass `-- --leds 120 --port 8090` to change the strip.
+      'dev:wled-sim': {
+        command: 'tsx scripts/wled-simulator.ts',
         cache: false,
       },
       'dev:mobile:web': {
@@ -1550,6 +1855,28 @@ export default defineConfig({
       'test:e2e:setup': {
         command: 'true',
         dependsOn: ['db:up'],
+        cache: false,
+      },
+      // Partner OAuth journey (#6981 F18): starts its own backend and www with
+      // partner OAuth on, behind a local edge that answers as the production
+      // hosts, and drives register → consent → sync → disconnect in Chromium and WebKit
+      // with PARTNER_OAUTH_MODE=allowlist; then a second stack with `open` drives
+      // email proof → console registration → consent → disconnect in Chromium.
+      // Both passes always run; extra arguments reach both. See
+      // scripts/partner-oauth-e2e.ts and docs/integrations/integration-platform.md,
+      // "End-to-end journey".
+      'test:e2e:partner-oauth': {
+        command: 'tsx scripts/partner-oauth-e2e.ts',
+        dependsOn: ['db:up'],
+        cache: false,
+      },
+      // Browser-session harness (#7596, B7a): www and the Expo web app on two
+      // HTTPS subdomains of one parent domain, in Chromium and WebKit, against
+      // the real backend and database. See scripts/browser-session-e2e.ts and
+      // docs/auth/better-auth-browser-session.md, "Browser-session e2e harness".
+      'test:e2e:browser-session': {
+        command: 'tsx scripts/browser-session-e2e.ts',
+        dependsOn: ['db:up', 'mobile:web-runtime:install'],
         cache: false,
       },
       // Expo-web smoke: boots the full expo-web stack (backend + Next proxy +

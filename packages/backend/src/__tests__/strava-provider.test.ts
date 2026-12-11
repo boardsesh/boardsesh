@@ -132,7 +132,7 @@ describe('stravaProvider', () => {
 
       const result = await stravaProvider.uploadSessionActivity('access-token', {
         name: 'Kilter Board session — 3 sends',
-        description: 'Logged with Boardsesh',
+        description: 'Session notes',
         startDateLocal: '2026-06-11T10:00:00.000Z',
         elapsedSeconds: 3600,
       });
@@ -148,7 +148,7 @@ describe('stravaProvider', () => {
       expect(body.get('sport_type')).toBe('RockClimbing');
       expect(body.get('start_date_local')).toBe('2026-06-11T10:00:00.000Z');
       expect(body.get('elapsed_time')).toBe('3600');
-      expect(body.get('description')).toBe('Logged with Boardsesh');
+      expect(body.get('description')).toBe('Session notes');
       expect(body.get('trainer')).toBe('0');
       expect(body.get('commute')).toBe('0');
     });
@@ -166,5 +166,50 @@ describe('stravaProvider', () => {
       expect(error).toBeInstanceOf(IntegrationHttpError);
       expect(error.statusCode).toBe(401);
     });
+  });
+});
+
+describe('Strava release transport requirements', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  it('uses the current revoke endpoint with application authentication and an empty success body', async () => {
+    const request = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', request);
+    await stravaProvider.revoke('athlete-token');
+    const [url, options] = request.mock.calls[0];
+    expect(url).toBe('https://www.strava.com/oauth/revoke');
+    expect(options.headers.Authorization).toBe(
+      `Basic ${Buffer.from('test-client-id:test-client-secret').toString('base64')}`,
+    );
+    expect(new URLSearchParams(options.body).get('token')).toBe('athlete-token');
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+  });
+  it('reports Retry-After for safely rejected rate-limited creates', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('{}', { status: 429, headers: { 'Retry-After': '900' } })),
+    );
+    await expect(
+      stravaProvider.uploadSessionActivity('token', {
+        name: 'Climbing',
+        description: '',
+        startDateLocal: '2026-12-05T10:00:00',
+        elapsedSeconds: 60,
+      }),
+    ).rejects.toMatchObject({ statusCode: 429, retryAfterSeconds: 900 });
+  });
+  it('passes worker cancellation to the network request', async () => {
+    const request = vi.fn().mockResolvedValue(jsonResponse({ id: 123 }));
+    vi.stubGlobal('fetch', request);
+    const controller = new AbortController();
+    await stravaProvider.uploadSessionActivity(
+      'token',
+      { name: 'Climbing', description: '', startDateLocal: '2026-12-05T10:00:00', elapsedSeconds: 60 },
+      controller.signal,
+    );
+    controller.abort();
+    expect(request.mock.calls[0][1].signal.aborted).toBe(true);
   });
 });

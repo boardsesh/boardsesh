@@ -38,6 +38,17 @@ const wallConfirm = vi.hoisted(() => ({ emitWallConfirm: vi.fn() }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 const haptics = vi.hoisted(() => ({ hapticLight: vi.fn(), hapticSuccess: vi.fn(), hapticError: vi.fn() }));
+const lan = vi.hoisted(() => ({
+  send: vi.fn<(...arguments_: unknown[]) => Promise<boolean | null>>(async () => null),
+  release: vi.fn(),
+  invalidate: null as ((retry?: boolean) => void) | null,
+}));
+vi.mock('../../lib/spray/use-spray-led-route-sender', () => ({
+  useSprayLedRouteSender: ({ onInvalidated }: { onInvalidated: (retry?: boolean) => void }) => {
+    lan.invalidate = onInvalidated;
+    return lan;
+  },
+}));
 
 const queue = vi.hoisted(() => ({
   currentClimbQueueItem: null as ClimbQueueItem | null,
@@ -78,6 +89,7 @@ const presence = vi.hoisted(() => ({
   currentClimb: null as BoardPresenceClimb | null,
   holder: null as { userId?: string | null; displayName?: string | null } | null,
   lastConnectionSeq: 0,
+  lastHolderChangeSeq: null as number | null,
   resolveAndBindBoard: vi.fn(async () => null),
   resolveAndBindBoardByConfig: vi.fn(async () => null),
   resolveAndBindBoardByUuid: vi.fn(async () => null),
@@ -130,6 +142,7 @@ vi.mock('@boardsesh/board-presence-react', () => ({
     undoTarget: null,
     holder: presence.holder,
     lastConnectionSeq: presence.lastConnectionSeq,
+    lastHolderChangeSeq: presence.lastHolderChangeSeq ?? presence.lastConnectionSeq,
     isLive: true,
   }),
 }));
@@ -159,7 +172,7 @@ vi.mock('../../lib/ble/use-board-bluetooth', () => ({ useBoardBluetooth: bluetoo
 vi.mock('../../lib/ble/resolve-serials', () => ({ useResolvedBleDeviceBoards: () => resolvedBoards.value }));
 vi.mock('../../lib/ble/bluetooth-status-store', () => ({ registerBluetoothConnection: vi.fn(() => vi.fn()) }));
 vi.mock('../../lib/haptics', () => haptics);
-vi.mock('../../lib/analytics', () => ({ track: analytics.track }));
+vi.mock('../../lib/analytics', () => ({ track: analytics.track, capture: analytics.track }));
 vi.mock('../../lib/graphql/use-active-board', () => ({ useSetActiveBoard: () => vi.fn(async () => {}) }));
 vi.mock('../../lib/graphql/client', () => ({
   getHttpClient: () => ({ request: graphql.request }),
@@ -255,8 +268,12 @@ function renderProvider(options?: Parameters<typeof providerElement>[0]) {
 }
 
 beforeEach(() => {
+  lan.send.mockReset();
+  lan.send.mockResolvedValue(null);
+  lan.release.mockClear();
   queue.items = [];
   presence.lastConnectionSeq = 0;
+  presence.lastHolderChangeSeq = null;
   presence.currentClimb = null;
   bluetooth.state.pickerState = null;
   capturedPickerHost = null;
@@ -374,6 +391,79 @@ describe('BluetoothProvider — taking a wall with no LED light kit', () => {
     );
     // Zero bytes: nothing reached the radio.
     expect(bluetooth.state.sendFramesToBoard).not.toHaveBeenCalled();
+  });
+
+  it('waits for the configured LAN write before confirming the route', async () => {
+    let complete!: (written: boolean) => void;
+    lan.send.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    renderProvider();
+    await takeTheWall();
+    await settle();
+    expect(lan.send).toHaveBeenCalledTimes(1);
+    expect(presence.reportClimbForBoard).not.toHaveBeenCalled();
+    await act(async () => complete(true));
+    await settle();
+    expect(presence.reportClimbForBoard).toHaveBeenCalledTimes(1);
+    expect(wallConfirm.emitWallConfirm).toHaveBeenCalledWith('climb-1', 'self');
+    expect(bluetooth.state.sendFramesToBoard).not.toHaveBeenCalled();
+  });
+
+  it('never falls back to a virtual confirmation after a failed LAN write', async () => {
+    lan.send.mockResolvedValue(false);
+    renderProvider();
+    await takeTheWall();
+    await settle();
+    expect(lan.send).toHaveBeenCalledTimes(1);
+    expect(presence.reportClimbForBoard).not.toHaveBeenCalled();
+    expect(wallConfirm.emitWallConfirm).not.toHaveBeenCalled();
+  });
+
+  it('uses the same LAN commit for create previews and explicit clearing', async () => {
+    lan.send.mockResolvedValue(true);
+    renderProvider();
+    expect(await capturedBluetooth?.sendFramesToBoard('p7r1')).toBe(false);
+    expect(lan.send).not.toHaveBeenCalled();
+    await takeTheWall();
+    await settle();
+    await act(async () => {
+      expect(await capturedBluetooth?.sendFramesToBoard('p7r1')).toBe(true);
+      expect(await capturedBluetooth?.clearBoard()).toBe(true);
+    });
+    expect(lan.send).toHaveBeenCalledWith('p7r1', undefined, undefined);
+    expect(lan.send).toHaveBeenLastCalledWith('', false, undefined);
+    await act(async () => capturedBluetooth?.releaseVirtualWall());
+    expect(lan.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('reasserts identical frames after the setup configuration changes', async () => {
+    lan.send.mockResolvedValue(true);
+    renderProvider();
+    await takeTheWall();
+    await settle();
+    expect(lan.send).toHaveBeenCalledTimes(1);
+    await act(async () => lan.invalidate?.(true));
+    await settle();
+    expect(lan.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards a late physical acknowledgement after the wall was released', async () => {
+    let complete!: (written: boolean) => void;
+    lan.send.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    renderProvider();
+    await takeTheWall();
+    await act(async () => capturedBluetooth?.releaseVirtualWall());
+    await act(async () => complete(true));
+    await settle();
+    expect(lan.release).toHaveBeenCalledTimes(1);
+    expect(presence.reportClimbForBoard).not.toHaveBeenCalled();
   });
 
   it('coalesces a fast swipe, so the gym kiosk history gets two entries and not five', async () => {
@@ -693,6 +783,42 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
       expect(presence.reportDisconnectForBoard).not.toHaveBeenCalled();
     },
   );
+
+  it('keeps a virtual take while catch-up advances progress without a new holder change', async () => {
+    presence.holder = { userId: 'earlier-peer' };
+    presence.lastConnectionSeq = 2;
+    presence.lastHolderChangeSeq = 2;
+    const { rerender } = renderProvider({ hasLeds: true });
+    await takeTheWall();
+
+    // A history repair completes after the take. It adds no new holder event.
+    presence.lastConnectionSeq = 13;
+    await act(async () => rerender(providerElement({ hasLeds: true })));
+
+    expect(capturedBluetooth?.virtualWallHeld).toBe(true);
+    await settle();
+    expect(presence.reportClimbForBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a repaired-baseline take for a delayed old peer but releases for a newer peer', async () => {
+    presence.holder = { userId: 'earlier-peer' };
+    presence.lastConnectionSeq = 13;
+    presence.lastHolderChangeSeq = 0;
+    const { rerender } = renderProvider({ hasLeds: true });
+    await takeTheWall();
+
+    presence.holder = { userId: 'delayed-peer' };
+    presence.lastHolderChangeSeq = 3;
+    await act(async () => rerender(providerElement({ hasLeds: true })));
+    expect(capturedBluetooth?.virtualWallHeld).toBe(true);
+
+    presence.holder = { userId: 'later-peer' };
+    presence.lastConnectionSeq = 14;
+    presence.lastHolderChangeSeq = 14;
+    await act(async () => rerender(providerElement({ hasLeds: true })));
+    expect(capturedBluetooth?.virtualWallHeld).toBe(false);
+    expect(takeLinkEnd()).toMatchObject({ deliberate: false, takenByPeer: true });
+  });
 
   it('takes over an existing peer when the no-lights picker first mounts the watch', async () => {
     presence.holder = { userId: 'someone-else' };

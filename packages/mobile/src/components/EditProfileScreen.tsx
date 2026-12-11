@@ -105,8 +105,10 @@ export function EditProfileScreen() {
     savingRef.current = true;
     setIsSaving(true);
     try {
+      // Only what the climber changed. A form reopened before an earlier save
+      // landed still shows the old name, and sending it would undo that save.
       const input: UpdateProfileInput = {};
-      if (trimmedName.length > 0) {
+      if (trimmedName.length > 0 && trimmedName !== savedName) {
         input.displayName = trimmedName;
       }
 

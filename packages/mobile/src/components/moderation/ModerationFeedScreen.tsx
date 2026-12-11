@@ -3,7 +3,7 @@
 //
 // Hosted by ONE route, `app/moderation.tsx`, a root-stack modal: the play
 // drawer links in here and `/play` is itself a root transparentModal, so a
-// tab-stack copy would sit beneath the player. See docs/mobile-sheets-vs-routes.md.
+// tab-stack copy would sit beneath the player. See docs/mobile/mobile-sheets-vs-routes.md.
 //
 // Deep links: a notification about a proposal lands here with that proposal's
 // uuid. If it is in the loaded pages the list scrolls to it and outlines it; if
@@ -204,7 +204,7 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
   );
 
   // A card menu's Add to playlist presents HERE, inside this modal route: the
-  // root sheet would open under the modal and vanish (docs/mobile-sheets-vs-routes.md,
+  // root sheet would open under the modal and vanish (docs/mobile/mobile-sheets-vs-routes.md,
   // rule 1). Kept mounted through its dismiss animation, like the root host.
   const credentialScope = usePrivacyCredentialScope();
   const {
@@ -380,7 +380,7 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
           ) : showError ? (
             <View style={styles.stateBlock}>
               <Icon name="error" size={32} color={systemColors.error} />
-              <Text variant="headline" style={styles.stateTitle}>
+              <Text tone="secondary" variant="headline" style={styles.stateTitle}>
                 {t('mobile.moderation.loadError')}
               </Text>
               <View style={styles.stateCta}>
@@ -447,7 +447,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[8],
     gap: spacing[2],
   },
-  stateTitle: { marginTop: spacing[3], opacity: 0.75, textAlign: 'center' },
+  stateTitle: { marginTop: spacing[3], textAlign: 'center' },
   stateBody: { textAlign: 'center' },
   stateCta: { marginTop: spacing[3] },
   footer: { paddingVertical: spacing[5], alignItems: 'center' },

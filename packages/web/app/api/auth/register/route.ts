@@ -3,7 +3,9 @@ import * as Sentry from '@sentry/nextjs';
 import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
 import { hash } from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { PASSWORD_HASH_COST } from '@boardsesh/auth-protocol/password-hash';
+import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
+import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
 import { z } from 'zod';
 import { sendVerificationEmail } from '@boardsesh/email';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
@@ -13,6 +15,7 @@ import {
   registerWithPasswordCommand,
 } from '@/app/lib/auth/register-password-command.server';
 import { stagedPasswordClientKey } from '@/app/lib/auth/trusted-client-ip.server';
+import { LEGACY_EMAIL_VERIFICATION_LIFETIME_MS } from '@/app/lib/auth/legacy-link-account';
 
 const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'true';
 
@@ -54,13 +57,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: validationResult.error.issues[0].message }, { status: 400 });
     }
 
-    const { email, password, name } = validationResult.data;
+    const { password, name } = validationResult.data;
+    const typedEmail = validationResult.data.email;
+    // Stored in the one normalized form, so the planned unique index on
+    // lower(email) holds and any capitalisation signs in.
+    const email = normalizeAccountEmail(typedEmail);
     const db = getDb();
 
-    // Check if user already exists
-    const existingUser = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
+    // Taken in any capitalisation, including by several accounts at once:
+    // never add another account for the same address.
+    const existingUser = await findAccountsByEmail(db, typedEmail);
 
-    if (existingUser.length > 0) {
+    if (existingUser.kind !== 'none') {
       // An account with this email already exists
       // Do not allow registering again - user should use their existing authentication method
       // This prevents account takeover attacks where someone registers with an OAuth user's email
@@ -74,9 +82,9 @@ export async function POST(request: NextRequest) {
 
     // Create new user
     const userId = crypto.randomUUID();
-    const passwordHash = await hash(password, 12);
+    const passwordHash = await hash(password, PASSWORD_HASH_COST);
     const verificationToken = emailVerificationEnabled ? crypto.randomUUID() : null;
-    const tokenExpires = emailVerificationEnabled ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null; // 24 hours
+    const tokenExpires = emailVerificationEnabled ? new Date(Date.now() + LEGACY_EMAIL_VERIFICATION_LIFETIME_MS) : null;
 
     // Use transaction to ensure user, credentials, profile, and token are created atomically
     // If any insert fails, all changes are rolled back
@@ -86,7 +94,7 @@ export async function POST(request: NextRequest) {
         await tx.insert(schema.users).values({
           id: userId,
           email,
-          name: name || email.split('@')[0],
+          name: name || typedEmail.split('@')[0],
           emailVerified: emailVerificationEnabled ? null : new Date(),
         });
 

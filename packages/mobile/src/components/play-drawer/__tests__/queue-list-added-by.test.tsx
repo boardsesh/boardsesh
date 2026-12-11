@@ -411,46 +411,6 @@ describe('QueueList authenticated account identity transitions', () => {
   });
 });
 
-// The showcase video's `queue-row-avatar` callout needs exactly one row to report
-// its avatar, and a shipped build must hand every row the same constant `false`
-// so a queue advance never re-renders a row over the anchor prop.
-describe('QueueList showcase avatar anchor', () => {
-  const longQueue = [makeItem('a'), makeItem('b'), makeItem('c'), makeItem('d'), makeItem('e')];
-
-  beforeEach(() => {
-    capturedRows.props = [];
-    session.set({ sessionId: 'session-1', profile: { id: 'me' } });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('anchors only the first upcoming row in screenshot mode', () => {
-    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
-    renderList(longQueue);
-
-    // History (a), current (b), future (c, d, e).
-    expect(capturedRows.props).toHaveLength(5);
-    expect(capturedRows.props.map((props) => props.showcaseAvatarAnchor)).toEqual([
-      undefined,
-      undefined,
-      true,
-      false,
-      false,
-    ]);
-    expect((capturedRows.props[2].item as ClimbQueueItem).uuid).toBe('c');
-  });
-
-  it('anchors no row outside screenshot mode', () => {
-    renderList(longQueue);
-
-    expect(capturedRows.props).toHaveLength(5);
-    expect(capturedRows.props.every((props) => !props.showcaseAvatarAnchor)).toBe(true);
-    expect(capturedRows.props.slice(2).map((props) => props.showcaseAvatarAnchor)).toEqual([false, false, false]);
-  });
-});
-
 describe('QueueList bottom inset', () => {
   beforeEach(() => {
     insetProbe.localBottom = 0;
@@ -475,7 +435,14 @@ describe('mixed-board compact queue reorder', () => {
     rowGeometry.fontScale = 1;
     resetClimbRowDisplayForTests();
   });
-  it.each([1, 1.5])('gives every future row the mirror budget at font scale %s', (fontScale) => {
+  // 1.353 is React Native's iOS fontScale at xxxLarge. A text-only row with the
+  // mirror budget: a body name, a footnote detail line, one caption2 direction
+  // line, two 2pt gaps and 16pt of padding, each line on its ramp (body 23/17,
+  // footnote 19/13, caption2 17/11).
+  it.each([
+    { fontScale: 1, expectedHeight: 73 },
+    { fontScale: 1.353, expectedHeight: Math.ceil(22 * (23 / 17) + 18 * (19 / 13) + 13 * (17 / 11) + 4 + 16) },
+  ])('gives every future row the mirror budget at font scale $fontScale', ({ fontScale, expectedHeight }) => {
     rowGeometry.fontScale = fontScale;
     applyClimbRowPreset('textOnly');
     capturedRows.props = [];
@@ -486,10 +453,7 @@ describe('mixed-board compact queue reorder', () => {
     renderList([...queue, tensionItem]);
     const futureRows = capturedRows.props.filter((row) => row.isDraggable);
     expect(futureRows).toHaveLength(2);
-    expect(futureRows.map((row) => row.minimumHeight)).toEqual([
-      fontScale === 1 ? 73 : 100,
-      fontScale === 1 ? 73 : 100,
-    ]);
+    expect(futureRows.map((row) => row.minimumHeight)).toEqual([expectedHeight, expectedHeight]);
     expect(
       capturedRows.props
         .filter((row) => row.isCurrentClimb || row.isHistoryItem)

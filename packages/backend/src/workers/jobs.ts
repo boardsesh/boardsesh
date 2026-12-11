@@ -1,3 +1,4 @@
+import { createLocationBatchWriter } from '../auth/current-store/location-sync-client';
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { PgBoss, JobWithMetadata } from 'pg-boss';
@@ -87,6 +88,8 @@ export type EnqueueBackgroundJobInput = {
   role?: BackgroundWorkerRole;
   /** Doubles as the caller's idempotency key, including after a lost acknowledgement. */
   runId?: string;
+  /** Backend-selected priority; bounded before queue insertion. */
+  priority?: number;
   /** Overrides the family's own key. Defaults to the family's key, then the run ID. */
   singletonKey?: string;
   /**
@@ -129,6 +132,8 @@ export async function enqueueBackgroundJobOn(
   const runId = requireRunId(input.runId ?? randomUUID());
   const singletonKey = input.singletonKey ?? family.singletonKey?.(payload) ?? runId;
   if (!singletonKey || singletonKey.length > 200) throw new Error('INVALID_SINGLETON_KEY');
+  if (input.priority !== undefined && (!Number.isInteger(input.priority) || input.priority < 0 || input.priority > 100))
+    throw new Error('INVALID_JOB_PRIORITY');
   const queue = BACKGROUND_JOB_QUEUES[role];
   const queueSingletonKey = `${family.name}:${singletonKey}`;
   const { deadlineSeconds, ...jobOptions } = family.options;
@@ -160,6 +165,7 @@ export async function enqueueBackgroundJobOn(
         { runId },
         {
           ...jobOptions,
+          ...(input.priority !== undefined ? { priority: input.priority } : {}),
           id: runId,
           singletonKey: queueSingletonKey,
           ...(startAfterSeconds > 0 ? { startAfter: startAfterSeconds } : {}),
@@ -368,6 +374,14 @@ export async function executeBackgroundJob(
         expiresAt: job.startedOn.getTime() + job.expireInSeconds * 1000,
         database,
         systemUserAuthority,
+        locationBatchWriter:
+          workerRole === 'routine-provider' &&
+          (familyName === 'aurora-shared-sync' ||
+            (familyName === 'moonboard-locations-sync' &&
+              Boolean(systemUserEnvironment.MOONBOARD_USERNAME?.trim()) &&
+              Boolean(systemUserEnvironment.MOONBOARD_PASSWORD)))
+            ? createLocationBatchWriter({ runId, attemptToken: token, signal, environment: systemUserEnvironment })
+            : undefined,
         enqueue: (transaction, input) => enqueueBackgroundJobOn(transaction, boss, input),
         transaction: (callback) =>
           withBackgroundJobAttempt(database, runId, token, async (transaction) => {

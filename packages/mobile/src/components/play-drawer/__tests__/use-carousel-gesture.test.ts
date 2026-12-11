@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
-import { SWIPE_OFFSCREEN_PAD, SWIPE_THRESHOLD } from '@boardsesh/play-view';
+import { SWIPE_THRESHOLD } from '@boardsesh/play-view';
 import type { BoardArtReadiness } from '../../../lib/board-render/ready-board-art';
 
 const platform = vi.hoisted(() => ({ OS: 'ios' }));
@@ -19,6 +19,9 @@ vi.mock('react-native', () => ({ Platform: platform }));
 // is the pager's.
 
 const springCallbacks = vi.hoisted(() => [] as ((finished: boolean) => void)[]);
+// What each spring was started from and with, for the settle's own contract.
+type SpringStart = { toValue: number; config: { stiffness: number; damping: number; mass: number; velocity: number } };
+const springStarts = vi.hoisted(() => [] as SpringStart[]);
 // A waiting release's clock: a delayed no-op timing whose callback the test runs.
 type Deadline = { delayMs: number; reduceMotion: unknown; finish: (finished: boolean) => void };
 const deadlines = vi.hoisted(() => [] as Deadline[]);
@@ -55,7 +58,8 @@ vi.mock('react-native-reanimated', async () => {
     },
     // Resolves to its target at once, like the rest of this mock, and hands the
     // completion callback to the test, which decides when the fling lands.
-    withSpring: (toValue: unknown, _config?: unknown, onFinished?: (finished: boolean) => void) => {
+    withSpring: (toValue: unknown, config?: unknown, onFinished?: (finished: boolean) => void) => {
+      springStarts.push({ toValue, config } as SpringStart);
       if (onFinished) springCallbacks.push(onFinished);
       return toValue;
     },
@@ -113,8 +117,8 @@ import {
 type Options = Parameters<typeof useCarouselGesture>[0];
 
 const BOARD_WIDTH = 320;
-const SCREEN_WIDTH = 390;
-const FLING_TARGET = SCREEN_WIDTH + SWIPE_OFFSCREEN_PAD;
+// A release settles where the incoming board rests: one board width along.
+const FLING_TARGET = BOARD_WIDTH;
 
 function shared<Value>(value: Value) {
   return { value } as unknown as SharedValue<Value>;
@@ -166,7 +170,6 @@ function makeOptions(overrides: Partial<Options> = {}): Options {
   return {
     pager: makePager(),
     boardWidth: BOARD_WIDTH,
-    screenWidth: SCREEN_WIDTH,
     ...overrides,
   };
 }
@@ -221,7 +224,7 @@ describe('useCarouselGesture', () => {
     platform.OS = 'ios';
   });
 
-  it.each(['ios', 'android'])('allows %s scrolling simultaneously with the carousel', (platformName) => {
+  it.each(['ios', 'web'])('allows %s scrolling simultaneously with the carousel', (platformName) => {
     platform.OS = platformName;
     const scrollRef = { current: null };
     renderHook(() => useCarouselGesture(makeOptions({ scrollRef })));
@@ -231,16 +234,16 @@ describe('useCarouselGesture', () => {
     expect(settings.maxPointers).toBe(1);
   });
 
-  it('retains simultaneous browser scrolling', () => {
-    platform.OS = 'web';
+  it('makes Android scrolling wait for the carousel', () => {
+    platform.OS = 'android';
     const scrollRef = { current: null };
     renderHook(() => useCarouselGesture(makeOptions({ scrollRef })));
     const settings = recordedBuilders[0].settings;
-    expect(settings.simultaneousWithExternalGesture).toBe(scrollRef);
-    expect(settings.blocksExternalGesture).toBeUndefined();
+    expect(settings.blocksExternalGesture).toBe(scrollRef);
+    expect(settings.simultaneousWithExternalGesture).toBeUndefined();
   });
 
-  it('keeps the gesture identity stable across enabled, board-width and screen-width changes', () => {
+  it('keeps the gesture identity stable across enabled and board-width changes', () => {
     const pager = makePager();
     const { result, rerender } = renderHook((props: Options) => useCarouselGesture(props), {
       initialProps: makeOptions({ pager }),
@@ -249,7 +252,7 @@ describe('useCarouselGesture', () => {
     const firstGesture = result.current.gesture;
 
     rerender(makeOptions({ pager, enabled: false, boardWidth: 280 }));
-    rerender(makeOptions({ pager, screenWidth: 430 }));
+    rerender(makeOptions({ pager, boardWidth: 300 }));
 
     expect(result.current.gesture).toBe(firstGesture);
     // One composition total — recomposing mid-session is the iOS RNGH wedge.
@@ -1149,6 +1152,43 @@ describe('useCarouselGesture', () => {
     });
   });
 
+  // The release used to spring toward the screen width plus 80 pt while the
+  // content was clamped at the board width: it stopped dead there at up to
+  // 3,400 pt/s. Now it settles at the board width, from the finger's speed,
+  // critically damped and stiff enough that it cannot pass the middle.
+  it('settles a release at the board width, carrying the finger’s speed without overshooting', () => {
+    const pager = makePager();
+    renderHook(() => useCarouselGesture(makeOptions({ pager })));
+    springStarts.length = 0;
+    const handlers = latestHandlers();
+    handlers.onStart({ translationX: 0 });
+    handlers.onUpdate({ translationX: -250 });
+    handlers.onEnd({ translationX: -250, velocityX: -2950 });
+
+    const [{ toValue, config }] = springStarts;
+    expect(toValue).toBe(-BOARD_WIDTH);
+    expect(config.velocity).toBe(-2950);
+    // Critically damped: damping² = 4·k·m.
+    expect(config.damping ** 2).toBeCloseTo(4 * config.stiffness * config.mass, 6);
+    // Stiff enough for this speed over the 70 pt left: k ≥ (v / d)².
+    expect(config.stiffness).toBeGreaterThanOrEqual((2950 / (BOARD_WIDTH - 250)) ** 2 - 1e-6);
+  });
+
+  it('springs a short swipe back with the same settle', () => {
+    const pager = makePager();
+    renderHook(() => useCarouselGesture(makeOptions({ pager })));
+    springStarts.length = 0;
+    const handlers = latestHandlers();
+    handlers.onStart({ translationX: 0 });
+    handlers.onUpdate({ translationX: -(SWIPE_THRESHOLD - 1) });
+    handlers.onEnd({ translationX: -(SWIPE_THRESHOLD - 1), velocityX: 300 });
+
+    const [{ toValue, config }] = springStarts;
+    expect(toValue).toBe(0);
+    expect(config.damping ** 2).toBeCloseTo(4 * config.stiffness * config.mass, 6);
+    expect(config.velocity).toBe(300);
+  });
+
   it('springs back without committing below the threshold', () => {
     const pager = makePager();
     renderHook(() => useCarouselGesture(makeOptions({ pager })));
@@ -1238,6 +1278,8 @@ describe('useCarouselGesture', () => {
       const pager = makePager();
       const { unmount } = renderHook(() => useCarouselGesture(makeOptions({ pager })));
       swipe(latestHandlers(), -(SWIPE_THRESHOLD + 1));
+      // Starting the fling clears whatever ran before it; only the teardown counts here.
+      cancelAnimation.mockClear();
 
       unmount();
 
@@ -1448,6 +1490,36 @@ describe('useCarouselGesture', () => {
     expect(state.activate).not.toHaveBeenCalled();
   });
 
+  it('lets an Android swipe start with slight vertical drift and then lock horizontal', () => {
+    platform.OS = 'android';
+    renderHook(() => useCarouselGesture(makeOptions({ scrollRef: { current: null } })));
+    const handlers = latestHandlers();
+    const state = makeState();
+    lockFrom(handlers, 1, 12, state);
+    expect(state.fail).not.toHaveBeenCalled();
+    expect(state.activate).not.toHaveBeenCalled();
+
+    handlers.onTouchesMove({ allTouches: [{ absoluteX: 112, absoluteY: 113 }] }, state);
+    expect(state.activate).toHaveBeenCalledTimes(1);
+    expect(state.fail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['android', 14],
+    ['ios', 10],
+  ])('hands a clearly vertical drag to %s scrolling past %i points', (platformName, threshold) => {
+    platform.OS = platformName;
+    renderHook(() => useCarouselGesture(makeOptions({ scrollRef: { current: null } })));
+    const handlers = latestHandlers();
+    const state = makeState();
+    lockFrom(handlers, 0, -threshold, state);
+    expect(state.fail).not.toHaveBeenCalled();
+
+    handlers.onTouchesMove({ allTouches: [{ absoluteX: 100, absoluteY: 99 - threshold }] }, state);
+    expect(state.fail).toHaveBeenCalledTimes(1);
+    expect(state.activate).not.toHaveBeenCalled();
+  });
+
   it('stays committed to horizontal once locked, even if the finger then drifts vertically', () => {
     renderHook(() => useCarouselGesture(makeOptions()));
     const handlers = latestHandlers();
@@ -1508,5 +1580,119 @@ describe('useCarouselGesture', () => {
       expect(state.activate).not.toHaveBeenCalled();
       handlers.onFinalize();
     }
+  });
+});
+
+describe('useCarouselGesture virtual finger', () => {
+  beforeEach(() => {
+    reactions.length = 0;
+    vi.clearAllMocks();
+    recordedBuilders.length = 0;
+    springCallbacks.length = 0;
+    springStarts.length = 0;
+    deadlines.length = 0;
+    timingCallbacks.length = 0;
+    platform.OS = 'ios';
+  });
+
+  /** What a swipe leaves behind on the pager and in the springs it started. */
+  function outcome(pager: ReturnType<typeof makePager>) {
+    return {
+      translateX: pager.translateX.value,
+      anchorPage: pager.anchorPage.value,
+      flingDirection: pager.flingDirection.value,
+      uiSteps: pager.uiSteps.value,
+      untoldStep: pager.untoldStep.value,
+      springs: springStarts.splice(0, springStarts.length),
+    };
+  }
+
+  it.each([
+    ['a drag past the threshold', [-30, -60, -(SWIPE_THRESHOLD + 10)], -120],
+    ['a short hard flick', [-10, -40], -1500],
+    ['a drag let go short', [-20, -50], 0],
+    ['a drag back the other way', [40, SWIPE_THRESHOLD + 20], 300],
+  ])('runs %s exactly as a touch does', (_name, moves, velocityX) => {
+    const touched = makePager();
+    renderHook(() => useCarouselGesture(makeOptions({ pager: touched })));
+    const handlers = latestHandlers();
+    handlers.onStart({ translationX: 0 });
+    for (const translationX of moves) handlers.onUpdate({ translationX });
+    handlers.onEnd({ translationX: moves.at(-1), velocityX });
+    const byTouch = outcome(touched);
+
+    const scripted = makePager();
+    const { result } = renderHook(() => useCarouselGesture(makeOptions({ pager: scripted })));
+    const finger = result.current.virtualFinger;
+    finger.down();
+    for (const translationX of moves) finger.move(translationX);
+    finger.up(velocityX);
+
+    expect(outcome(scripted)).toEqual(byTouch);
+  });
+
+  it('takes over a running fling like a touch', () => {
+    const pager = makePager();
+    const { result } = renderHook(() => useCarouselGesture(makeOptions({ pager })));
+    const finger = result.current.virtualFinger;
+    finger.down();
+    finger.move(-(SWIPE_THRESHOLD + 1));
+    finger.up(0);
+    pager.translateX.value = -200;
+
+    finger.down();
+
+    expect(pager.anchorPage.value).toBe(1);
+    expect(pager.translateX.value).toBe(120);
+    finger.move(-50);
+    expect(pager.translateX.value).toBe(70);
+  });
+
+  it('is refused while the swipe is off or the board zoomed, as a touch would be', () => {
+    const pager = makePager();
+    const { result, rerender } = renderHook((options: Options) => useCarouselGesture(options), {
+      initialProps: makeOptions({ pager, enabled: false }),
+    });
+    result.current.virtualFinger.down();
+    result.current.virtualFinger.move(-(SWIPE_THRESHOLD + 20));
+    result.current.virtualFinger.up(-2000);
+    expect(pager.translateX.value).toBe(0);
+    expect(pager.uiSteps.value).toBe(0);
+
+    const isZoomedSV = shared(true);
+    rerender(makeOptions({ pager, isZoomedSV }));
+    result.current.virtualFinger.down();
+    result.current.virtualFinger.move(-(SWIPE_THRESHOLD + 20));
+    expect(pager.translateX.value).toBe(0);
+  });
+
+  it('lets go where it was when the swipe is switched off under it', () => {
+    const pager = makePager();
+    const { result, rerender } = renderHook((options: Options) => useCarouselGesture(options), {
+      initialProps: makeOptions({ pager }),
+    });
+    const finger = result.current.virtualFinger;
+    finger.down();
+    finger.move(-30);
+    expect(pager.translateX.value).toBe(-30);
+
+    rerender(makeOptions({ pager, enabled: false }));
+    finger.move(-(SWIPE_THRESHOLD + 20));
+    // Ended at -30, short of the threshold: back to the middle, no step.
+    expect(pager.translateX.value).toBe(0);
+    expect(pager.uiSteps.value).toBe(0);
+    // The finger is up: nothing more moves the board.
+    finger.up(-2000);
+    expect(pager.uiSteps.value).toBe(0);
+  });
+
+  it('keeps the same worklets across renders', () => {
+    const pager = makePager();
+    const { result, rerender } = renderHook((options: Options) => useCarouselGesture(options), {
+      initialProps: makeOptions({ pager }),
+    });
+    const first = result.current.virtualFinger;
+    rerender(makeOptions({ pager, enabled: false, boardWidth: 280 }));
+    expect(result.current.virtualFinger).toBe(first);
   });
 });

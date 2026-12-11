@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createAnalytics } from '../create-analytics';
 import type { PostHogClient } from '../client';
+import { createSessionEventSampler } from '../event-sampling';
+import { SHARED_EVENTS } from '../events';
 
 function fakeClient() {
   const capture = vi.fn();
@@ -98,5 +100,81 @@ describe('createAnalytics', () => {
     analytics.track('Session Started');
 
     expect(onDebug).not.toHaveBeenCalled();
+  });
+
+  it('accepts intentional impression drops without sending or retrying them', () => {
+    const fake = fakeClient();
+    const onDebug = vi.fn();
+    const analytics = createAnalytics(() => fake.client, {
+      eventSampler: createSessionEventSampler(() => 'session-0'),
+      onDebug,
+    });
+
+    expect(analytics.capture(SHARED_EVENTS.PlayDrawerActionsShown, { climbUuid: 'climb-1' })).toBe(true);
+    analytics.track(SHARED_EVENTS.WallControlShown, { climbUuid: 'climb-1' });
+
+    expect(fake.capture).not.toHaveBeenCalled();
+    expect(onDebug).toHaveBeenCalledExactlyOnceWith(SHARED_EVENTS.WallControlShown, { climbUuid: 'climb-1' });
+  });
+
+  it('does not read session state before the skip gate or a missing client', () => {
+    const readSessionId = vi.fn(() => 'session-5');
+    const eventSampler = createSessionEventSampler(readSessionId);
+    const getClient = vi.fn(() => fakeClient().client);
+    const gatedAnalytics = createAnalytics(getClient, { shouldSkip: () => true, eventSampler });
+    const missingClientAnalytics = createAnalytics(() => null, { eventSampler });
+
+    gatedAnalytics.track(SHARED_EVENTS.WallControlShown);
+    expect(gatedAnalytics.capture(SHARED_EVENTS.PlayDrawerActionsShown)).toBe(false);
+    missingClientAnalytics.track(SHARED_EVENTS.WallControlShown);
+    expect(missingClientAnalytics.capture(SHARED_EVENTS.PlayDrawerActionsShown)).toBe(false);
+
+    expect(getClient).not.toHaveBeenCalled();
+    expect(readSessionId).not.toHaveBeenCalled();
+  });
+
+  it('preserves sampling metadata, undefined sanitization, UUID and timestamp on both capture paths', () => {
+    const fake = fakeClient();
+    const analytics = createAnalytics(() => fake.client, {
+      eventSampler: createSessionEventSampler(() => 'session-5'),
+    });
+    const options = { timestamp: new Date('2026-12-01T00:00:00.000Z'), uuid: 'event-uuid' };
+    const properties = { climbUuid: 'climb-1', absent: undefined };
+    const capturedProperties = {
+      climbUuid: 'climb-1',
+      analytics_sampling_version: 1,
+      analytics_sample_cohort: 'included',
+      analytics_sample_rate: 0.1,
+      analytics_sample_weight: 10,
+    };
+
+    analytics.track(SHARED_EVENTS.WallControlShown, properties, options);
+    expect(analytics.capture(SHARED_EVENTS.PlayDrawerActionsShown, properties, options)).toBe(true);
+    analytics.track(SHARED_EVENTS.WallControlShown, properties);
+    expect(analytics.capture(SHARED_EVENTS.PlayDrawerActionsShown, properties)).toBe(true);
+
+    expect(fake.capture.mock.calls).toEqual([
+      [SHARED_EVENTS.WallControlShown, capturedProperties, options],
+      [SHARED_EVENTS.PlayDrawerActionsShown, capturedProperties, options],
+      [SHARED_EVENTS.WallControlShown, capturedProperties],
+      [SHARED_EVENTS.PlayDrawerActionsShown, capturedProperties],
+    ]);
+  });
+
+  it('does not sample identity, person properties or reset operations', () => {
+    const fake = fakeClient();
+    const readSessionId = vi.fn(() => 'session-0');
+    const analytics = createAnalytics(() => fake.client, {
+      eventSampler: createSessionEventSampler(readSessionId),
+    });
+
+    expect(analytics.identify('user-1', { language: 'en' })).toBe(true);
+    expect(analytics.setPersonProperties({ language: 'en' })).toBe(true);
+    expect(analytics.reset()).toBe(true);
+
+    expect(readSessionId).not.toHaveBeenCalled();
+    expect(fake.identify).toHaveBeenCalledExactlyOnceWith('user-1', { language: 'en' });
+    expect(fake.setPersonProperties).toHaveBeenCalledExactlyOnceWith({ language: 'en' }, undefined);
+    expect(fake.reset).toHaveBeenCalledOnce();
   });
 });

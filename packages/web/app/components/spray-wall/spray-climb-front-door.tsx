@@ -18,6 +18,7 @@ import type { SprayWallPageData } from '@/app/lib/spray/spray-wall-render-data.s
 import { resolveClimbDisplayName } from '@/app/lib/string-utils';
 import { themeTokens } from '@/app/theme/theme-config';
 import type { Climb } from '@/app/lib/types';
+import { frontDoorSectionHeadingSx, frontDoorTitleSx } from '@/app/components/climb-front-door/front-door-heading-sx';
 
 type SprayClimbFrontDoorProps = {
   climb: Climb;
@@ -41,7 +42,7 @@ const setterNotesSx = { whiteSpace: 'pre-line', margin: 0 };
 
 const sectionSx = { mt: 4 };
 
-const sectionHeadingSx = { fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1.5 };
+const sectionHeadingSx = frontDoorSectionHeadingSx;
 
 /**
  * The server-rendered page for one climb on a spray wall.
@@ -67,12 +68,21 @@ export default async function SprayClimbFrontDoor({
   artUrl,
   angle,
 }: SprayClimbFrontDoorProps) {
-  const [{ t }, storeButtonLabels] = await Promise.all([getServerTranslation('climbs'), getStoreButtonLabels()]);
+  const [{ t, locale }, storeButtonLabels] = await Promise.all([
+    getServerTranslation('climbs'),
+    getStoreButtonLabels(),
+  ]);
 
   const climbName = resolveClimbDisplayName(climb.name, 'spray');
   const wallName = wallData.wall.name;
   const grade = climb.difficulty || t('spray.unknownGrade');
   const setter = climb.setter_username;
+  // The stats bigint can arrive as a string. i18next selects plurals only for numeric counts.
+  const senderCount = Number(climb.ascensionist_count ?? 0);
+  const senders = t('spray.sendersLine', {
+    count: senderCount,
+    formattedCount: new Intl.NumberFormat(locale).format(senderCount),
+  });
   // The setter's own words: the one piece of genuinely unique prose on the
   // page. User-written, so it renders verbatim and never through `t()`.
   const setterNotes = getDisplayDescription(climb.description);
@@ -96,7 +106,7 @@ export default async function SprayClimbFrontDoor({
 
   return (
     <Box component="main" sx={containerSx}>
-      <Typography variant="h1" sx={{ fontSize: '1.75rem', fontWeight: themeTokens.typography.fontWeight.bold, mb: 1 }}>
+      <Typography variant="h1" sx={{ ...frontDoorTitleSx, fontSize: '1.75rem', mb: 1 }}>
         {t('spray.heading', { climbName, grade })}
       </Typography>
 
@@ -123,9 +133,7 @@ export default async function SprayClimbFrontDoor({
       )}
 
       <Typography variant="body1" sx={{ mt: 2 }}>
-        {setter
-          ? t('spray.setterLine', { setter, ascents: climb.ascensionist_count ?? 0 })
-          : t('spray.ascentsLine', { ascents: climb.ascensionist_count ?? 0 })}
+        {setter ? t('spray.setterLine', { setter, senders }) : senders}
       </Typography>
 
       {setterNotes ? (

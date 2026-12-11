@@ -1,5 +1,9 @@
-import { playlistVisibilityCondition } from '@boardsesh/db/queries';
-import { eq, and, inArray, sql } from 'drizzle-orm';
+import {
+  parseGeneratedRecommendationKey,
+  playlistVisibilityCondition,
+  unavailableCatalogClimbCondition,
+} from '@boardsesh/db/queries';
+import { eq, and, inArray, not, sql } from 'drizzle-orm';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 
@@ -33,7 +37,8 @@ export async function getClimbCounts(playlistIds: bigint[]): Promise<Map<string,
       count: sql<number>`count(*)::int`,
     })
     .from(dbSchema.playlistClimbs)
-    .where(inArray(dbSchema.playlistClimbs.playlistId, playlistIds))
+    .leftJoin(dbSchema.boardClimbs, eq(dbSchema.boardClimbs.uuid, dbSchema.playlistClimbs.climbUuid))
+    .where(and(inArray(dbSchema.playlistClimbs.playlistId, playlistIds), not(unavailableCatalogClimbCondition())))
     .groupBy(dbSchema.playlistClimbs.playlistId);
 
   return new Map(climbCounts.map((c) => [c.playlistId.toString(), c.count]));
@@ -119,6 +124,8 @@ export function formatGradeSummary(
 
 /** Transform a public playlist DB row into the GraphQL response shape. */
 export function formatPublicPlaylist(p: PublicPlaylistRow) {
+  // Read from the key already on the row: no query. Null for a climber's list.
+  const generatedKey = parseGeneratedRecommendationKey(p.generatedRecommendation);
   return {
     id: p.id.toString(),
     uuid: p.uuid,
@@ -134,6 +141,8 @@ export function formatPublicPlaylist(p: PublicPlaylistRow) {
     creatorId: p.creatorId,
     creatorName: p.creatorName,
     isGeneratedRecommendation: p.generatedRecommendation !== null,
+    generatedKind: generatedKey?.kind ?? null,
+    generatedAngle: generatedKey?.angle ?? null,
     gradeSummary: formatGradeSummary(p),
   };
 }

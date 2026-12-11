@@ -26,25 +26,30 @@
   "metadata": {
     "list": {
       "title": "{{boardName}} climbs at {{angle}}°",
-      "description": "Browse climbs on {{boardName}} at {{angle}}°",
+      "description": "The most-sent climbs on {{boardName}} at {{angle}}°. Pick one and light it on your board with Boardsesh.",
       "fallbackTitle": "Climbs",
       "fallbackDescription": "Browse climbs",
-      "paginatedTitle": "{{boardName}} Climbs at {{angle}}° — Page {{page}}"
+      "paginatedTitle": "{{boardName}} Climbs at {{angle}}° — Page {{page}}",
+      "ogTitle": "Climbs on {{name}} at {{angle}}°",
+      "ogDescription": "Pick one, light it up and log the send."
     },
     "view": {
-      "title": "{{climbName}} - {{grade}}",
-      "description": "{{climbName}} - {{grade}} by {{setter}}. Quality: {{quality}}/5. Ascents: {{ascents}}",
+      "title": "{{climbName}}, {{grade}} {{boardName}} climb at {{angle}}°",
+      "titleUngraded": "{{climbName}}, {{boardName}} climb at {{angle}}°",
+      "descriptionLead": "{{climbName}} is {{grade}} on {{layoutName}} at {{angle}}°, set by {{setter}}.",
+      "descriptionLeadNoSetter": "{{climbName}} is {{grade}} on {{layoutName}} at {{angle}}°.",
+      "descriptionLeadUngraded": "{{climbName}} is a climb on {{layoutName}} at {{angle}}°, set by {{setter}}.",
+      "descriptionLeadUngradedNoSetter": "{{climbName}} is a climb on {{layoutName}} at {{angle}}°.",
+      "descriptionSendsRated_one": "{{ascents}} send, rated {{quality}} of 5.",
+      "descriptionSendsRated_other": "{{ascents}} sends, rated {{quality}} of 5.",
+      "descriptionSends_one": "{{ascents}} send.",
+      "descriptionSends_other": "{{ascents}} sends.",
+      "descriptionRated": "Rated {{quality}} of 5.",
+      "descriptionCta": "Light it on your board with Boardsesh.",
       "imageAlt": "{{climbName}} - {{grade}} on {{boardName}} board",
+      "imageAltUngraded": "{{climbName}} on {{boardName}} board",
       "fallbackTitle": "Climb",
-      "fallbackDescription": "View climb details and beta videos",
-      "seoHeading": "{{climbName}} — {{grade}}",
-      "seoSummary": "{{boardName}} {{layoutName}} climb",
-      "seoSetterSuffix": " set by {{setter}}",
-      "seoAscentsSuffix": ". {{ascents}} ascents logged"
-    },
-    "import": {
-      "title": "Import climbs",
-      "description": "Import MoonBoard climbs from screenshots"
+      "fallbackDescription": "View climb details and beta videos"
     }
   },
   "list": {
@@ -53,15 +58,30 @@
       "heading": "{{boardName}} climbs at {{angle}}°",
       "intro": "Every climb set on this {{boardName}} configuration at {{angle}}°, most-climbed first. Tap any of them for the board render, the grade at every angle and the beta.",
       "empty": "No climbs on this board yet.",
-      "cta": "Climb this board",
+      "cta": {
+        "getAppHelper": "Light any of these on your {{board}}.",
+        "openInBrowser": "Open in your browser",
+        "openInBrowserMobile": "Or open the list in your browser"
+      },
       "pagination": {
         "aria": "Pagination",
         "previous": "Previous page",
         "next": "Next page",
         "pageLabel": "Page {{page}}"
       },
-      "install": {
-        "helper": "No app yet? Get it and light these climbs on your board."
+      "climbsHeading": "Most-climbed at {{angle}}°",
+      "stage": {
+        "caption": "First on the list: {{climb}}",
+        "captionLaterPage": "First on this page: {{climb}}"
+      },
+      "qr": {
+        "title": "Scan to open this list on your phone",
+        "imageLabel": "QR code that opens {{boardName}} climbs at {{angle}}° on your phone"
+      },
+      "angles": {
+        "label": "Same board, other angles",
+        "stop": "{{angle}}°",
+        "linkAria": "{{angle}}°, {{boardName}} climbs"
       }
     }
   },
@@ -80,10 +100,6 @@
       "routesOnly": "Routes only",
       "bouldersOnly": "Boulders only",
       "bouldersAndRoutes": "Boulders & routes"
-    },
-    "holds": {
-      "include": "Include",
-      "exclude": "Exclude"
     }
   },
   "actions": {
@@ -198,8 +214,6 @@
     }
   },
   "similarClimbs": {
-    "loadError": "Couldn't load similar climbs.",
-    "emptyDefault": "No similar climbs yet.",
     "emptyOnLayout": "No similar climbs on this layout.",
     "untitledClimb": "Untitled climb"
   },
@@ -212,7 +226,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Draft",
-    "namePlaceholder": "Climb name",
     "descriptionPlaceholder": "Add beta or notes about your climb...",
     "dismiss": "Dismiss",
     "cannotOpen": {
@@ -235,15 +248,6 @@
     },
     "fields": {
       "description": "Description (optional)"
-    },
-    "holds": {
-      "start": "Start",
-      "hand": "Hand",
-      "finish": "Finish",
-      "total": "Total"
-    },
-    "validation": {
-      "needsStartFinish": "A valid climb needs at least 1 start hold and 1 finish hold"
     }
   },
   "draftsDrawer": {
@@ -262,69 +266,14 @@
       "error": "Couldn't delete that draft. Try again."
     }
   },
-  "holdTypePicker": {
-    "toolbarAriaLabel": "Hold type",
-    "applyModeAriaLabel": "Apply as include or exclude",
-    "clear": "Clear",
-    "searchHelp": "Select 1 or more hold types, then press anywhere else to close the picker",
-    "includeAriaSuffix": "include",
-    "excludeAriaSuffix": "exclude",
-    "states": {
-      "starting": "Start",
-      "hand": "Mid",
-      "finish": "Finish",
-      "foot": "Foot",
-      "any": "Any"
-    }
-  },
-  "moonboardImport": {
-    "picker": {
-      "title": "Pick your MoonBoard",
-      "hint": "Choose the board and angle you're importing from, then drop in your screenshots.",
-      "angleOption": "{{angle}}°"
-    },
-    "card": {
-      "skipping": "Skipping",
-      "duplicate": "Skipping: Already Exists",
-      "duplicateNamed": "Skipping: Already Exists as \"{{name}}\"",
-      "removeAction": "Remove",
-      "removeDescription": "This climb will not be imported."
-    },
-    "bulk": {
-      "title": "Import MoonBoard Climbs - {{layoutName}} @ {{angle}}°",
-      "loginRequired": "Please log in to save climbs",
-      "loginRequiredTitle": "Login Required",
-      "loginRequiredBody": "Please log in to save climbs to the database.",
-      "logIn": "Log in",
-      "uploadPrompt": "Click or drag screenshot files to this area",
-      "uploadHelp": "Support for MoonBoard app screenshots. Drop multiple files to bulk import.",
-      "processing": "Processing Screenshots...",
-      "checkingDuplicates": "Checking imported climbs against existing MoonBoard problems...",
-      "reviewBeforeSaving": "Review the climbs below. You can edit or remove any before saving.",
-      "saveAll": "Save All ({{count}})",
-      "clearAndRestart": "Clear & Start Over",
-      "contributeImages": "Contribute images to improve OCR accuracy",
-      "tryAgain": "Try Again",
-      "saveFailed": "Failed to save climbs. Please try again."
-    }
-  },
-  "moonboardEditModal": {
-    "title": "Edit Climb",
-    "nameLabel": "Climb Name",
-    "nameRequired": "Please enter a name",
-    "save": "Save Changes",
-    "setter": "Setter: {{setter}}",
-    "grade": "Grade: {{grade}}",
-    "angle": "Angle: {{angle}}°",
-    "unknown": "Unknown"
-  },
   "mobile": {
     "listOptions": {
       "title": "Climb list options",
       "viewOptions": "View options",
       "history": "Board history, {{board}}",
       "historyTitle": "Board history",
-      "historyHint": "See what has been lit on this wall"
+      "historyHint": "See what has been lit on this wall",
+      "myClimbs": "My climbs"
     },
     "moderation": {
       "title": "Moderation",
@@ -449,6 +398,14 @@
       "noteAria": "Tick note",
       "statusLabel": "Status",
       "angleLabel": "Angle",
+      "detailsLabel": "Details",
+      "detailsNow": "Now",
+      "detailsToday": "Today {{time}}",
+      "detailsAria": "Details: {{angle}}, {{when}}. Opens controls to change the angle and date.",
+      "detailsAriaNoAngle": "Details: {{when}}. Opens controls to change the date.",
+      "detailsAngleAria": "angle {{angle}} degrees",
+      "detailsAngleChangedAria": "angle changed to {{angle}} degrees",
+      "detailsDateChangedAria": "date changed to {{when}}",
       "attempt": "Attempt",
       "save": "Save",
       "deleteRow": "Delete this ascent",
@@ -466,7 +423,8 @@
       "setTriesAria_one": "Set to {{count}} try",
       "setTriesAria_other": "Set to {{count}} tries",
       "moreTriesAria": "One more try",
-      "firstAscent": "First ascent: set the climb’s grade to log a send."
+      "firstAscent": "First ascent: set the climb’s grade to log a send.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {
@@ -474,6 +432,16 @@
         "all": "Both",
         "boulders": "Boulders",
         "routes": "Routes"
+      },
+      "layerOverlap": {
+        "label": "Lit hold overlap",
+        "description": "Hide climbs that reuse holds already lit on the wall.",
+        "unavailable": "Read the QuantumBoard roster to filter by lit holds.",
+        "off": "Off",
+        "none": "0 holds",
+        "atMostOne": "≤1 hold",
+        "noneToken": "No lit hold overlap",
+        "atMostOneToken": "≤1 lit hold overlap"
       },
       "title": "Filters",
       "sortBy": "Sort by",
@@ -633,7 +601,6 @@
       "gradeAction": "Set grade range",
       "gradeOpenHint": "Opens the grade picker",
       "gradeCloseHint": "Closes the grade picker",
-      "allClimbs": "All climbs",
       "clearRecentSearches": "Clear recent searches",
       "chips": {
         "filtersWithCount": "Filters · {{count}}",
@@ -824,6 +791,7 @@
       "settings": {
         "draftLabel": "Save as draft",
         "draftDescription": "Drafts stay private until you publish them.",
+        "draftDescriptionApps": "Drafts stay unlisted until you publish them. Apps connected by climbers who log one can still see it.",
         "noMatchLabel": "No matching",
         "noMatchDescription": "Hands can't match on the same hold",
         "noKickboardLabel": "No kickboard",
@@ -832,7 +800,8 @@
         "campusDescription": "Hands only — no feet allowed",
         "anyFeetLabel": "Any feet",
         "anyFeetDescription": "Feet can use any hold, not just the marked ones",
-        "wallDraftDescription": "Everyone with access to this Spraywall can climb your saved drafts."
+        "wallDraftDescription": "Everyone with access to this Spraywall can climb your saved drafts.",
+        "wallDraftDescriptionApps": "Everyone with access to this Spraywall can climb your saved drafts. Apps connected by climbers who log one can see it too."
       },
       "drafts": {
         "holds_one": "{{count}} hold",
@@ -890,6 +859,15 @@
         "makeRoute": "Make it a route",
         "makeBoulder": "Make it a boulder",
         "makeBoulderBlocked": "Make it a boulder — delete frames first"
+      },
+      "holds": {
+        "add": "Add holds",
+        "hint": "Missing a hold? Add it, then return to this climb.",
+        "opening": "Opening hold editor…",
+        "openFailed": "Your climb couldn’t be kept on this device. Try again before adding holds.",
+        "missing_one": "{{count}} selected hold is no longer on this wall. Your climb is kept.",
+        "missing_other": "{{count}} selected holds are no longer on this wall. Your climb is kept.",
+        "removeMissing": "Remove missing holds"
       }
     },
     "holdFilter": {
@@ -1004,87 +982,164 @@
       "board": "{{boardName}}",
       "list": "Climbs at {{angle}}°"
     },
+    "hero": {
+      "gradeForSearch": ", {{grade}}",
+      "unnamedClimb": "Unnamed {{board}} climb",
+      "qualityAria": "Rated {{quality}} out of 5",
+      "setBy": "set by {{setter}}",
+      "boardAtAngle": "{{board}} at {{angle}}°"
+    },
     "boardImageAlt": "{{climbName}} lit up on the {{boardName}} {{layoutName}} at {{angle}}°",
+    "legend": {
+      "aria": "Holds on this climb",
+      "start_one": "{{formattedCount}} start",
+      "start_other": "{{formattedCount}} start",
+      "hand_one": "{{formattedCount}} hand",
+      "hand_other": "{{formattedCount}} hand",
+      "finish_one": "{{formattedCount}} finish",
+      "finish_other": "{{formattedCount}} finish",
+      "foot_one": "{{formattedCount}} foot",
+      "foot_other": "{{formattedCount}} foot"
+    },
     "setterLink": "More climbs from {{setter}}",
     "facts": {
-      "grade": "Grade",
       "setter": "Setter",
-      "ascents": "Sends",
-      "quality": "Quality",
-      "angle": "Angle",
       "board": "Board",
-      "firstAscent": "First ascent",
+      "firstAscent": "First ascent at {{angle}}°",
       "firstAscentUnknown": "Not recorded",
       "unknown": "Unknown",
       "angleValue": "{{angle}}°",
-      "qualityValue": "{{quality}} out of 5",
-      "firstAscentValue": "{{setter}}, {{date}}"
+      "firstAscentValue": "{{setter}}, {{date}}",
+      "qualityAtAngle": "Quality at {{angle}}°"
     },
     "setterNotes": {
       "heading": "Setter's notes"
     },
+    "about": {
+      "heading": "About this climb",
+      "intro": "{{climbName}} is a {{grade}} on the {{board}} at {{angle}}°.",
+      "introWithSetter": "{{climbName}} is a {{grade}} on the {{board}} at {{angle}}°, set by {{setter}}.",
+      "introUngraded": "{{climbName}} is a climb on the {{board}} at {{angle}}°.",
+      "introUngradedWithSetter": "{{climbName}} is a climb on the {{board}} at {{angle}}°, set by {{setter}}.",
+      "firstAscent": "{{climber}} made the first ascent at {{angle}}° on {{date}}.",
+      "gradeRange": "It climbs as {{easiest}} at {{easiestAngle}}° and {{hardest}} at {{hardestAngle}}°.",
+      "sendsHere_one": "{{formattedCount}} send logged at this angle.",
+      "sendsHere_other": "{{formattedCount}} sends logged at this angle."
+    },
     "angles": {
-      "heading": "Same climb, other angles",
-      "link": "{{angle}}° · {{grade}}",
-      "current": "{{angle}}° · {{grade}} — you are here"
+      "heading": "Grades at every angle",
+      "colAngle": "Angle",
+      "colGrade": "Grade",
+      "colSends": "Sends",
+      "colQuality": "Quality",
+      "thisPage": "this page",
+      "linkName": "{{climbName}} at {{angle}}°",
+      "notRated": "Not rated",
+      "total_one": "{{formattedCount}} send logged across {{angleCount}} angles",
+      "total_other": "{{formattedCount}} sends logged across {{angleCount}} angles"
     },
     "beta": {
       "heading": "Beta videos",
       "empty": "No beta filmed yet.",
-      "unavailable": "Beta didn't load this time. Reload the page to try again."
+      "unavailable": "Beta didn't load this time. Reload the page to try again.",
+      "headingCount_one": "Beta · {{count}} video",
+      "headingCount_other": "Beta · {{count}} videos"
     },
-    "community": {
-      "heading": "Community"
+    "app": {
+      "heading": "What you get in the app",
+      "lead": "Free on iPhone and Android. All of it works on your board tonight.",
+      "beta": {
+        "title": "Instant beta",
+        "body": "When someone links a beta video, it shows up on the climb for everyone straight away."
+      },
+      "wall": {
+        "title": "Know what's on the board",
+        "body": "Everyone at the board sees what's lit now and what was up before it, as it happens.",
+        "alt": "Boardsesh showing the climb lit on the board above the climb list"
+      },
+      "boards": {
+        "title": "Every board, one app",
+        "body": "One app for all your boards. Works with Kilter, Tension, MoonBoard and more.",
+        "alt": "Boardsesh on a Kilter board, a Spraywall and a Tension board"
+      },
+      "logbook": {
+        "title": "One logbook",
+        "body": "Every send from every board in one place.",
+        "link": "Bring your logbook",
+        "alt": "Sends and progress across boards in the Boardsesh profile"
+      },
+      "workouts": {
+        "title": "Workouts",
+        "body": "4×4s and volume sessions at your grade, with a built-in timer.",
+        "alt": "Setting up a volume workout at V2 in Boardsesh"
+      }
     },
     "similar": {
+      "nearbyHeading": "More {{layout}} climbs around {{grade}} at {{angle}}°",
+      "nearbyUnavailable": "These climbs didn't load.",
       "heading": "Climbs like this one",
-      "unavailable": "Climbs like this one didn't load. Trying again…"
+      "unavailable": "Climbs like this one didn't load. Trying again…",
+      "allAtAngle": "All {{board}} climbs at {{angle}}°"
     },
     "cta": {
-      "climbThis": "Climb this",
-      "ariaLabel": "Open {{climbName}} in the Boardsesh app",
-      "helper": "Opens the app, lights the holds, logs the send."
+      "getAppHelper": "Light this climb on your {{board}} and log the send.",
+      "openInBrowser": "Open in your browser",
+      "openInBrowserMobile": "Or open it in your browser"
     },
-    "install": {
-      "helper": "No app yet? Get it and light this climb on your board."
+    "qr": {
+      "title": "Scan to open this climb on your phone",
+      "body": "Free on iPhone and Android.",
+      "imageLabel": "QR code that opens {{climbName}} on your phone"
+    },
+    "stickyBar": {
+      "free": "Free",
+      "cta": "Get the app",
+      "dismiss": "Hide this bar",
+      "ctaAriaIos": "Get the app on the App Store",
+      "ctaAriaAndroid": "Get the app on Google Play"
     }
   },
   "spray": {
     "unknownGrade": "Ungraded",
     "unknownSetter": "an unknown setter",
     "heading": "{{climbName}} — {{grade}}",
-    "summary": "On {{wallName}}, a Spraywall at {{angle}}° with {{holdCount}} holds.",
-    "setterLine": "Set by {{setter}}. {{ascents}} ascents logged.",
-    "ascentsLine": "{{ascents}} ascents logged.",
+    "summary": "On {{wallName}}, a spray wall at {{angle}}° with {{holdCount}} holds.",
+    "setterLine": "Set by {{setter}}. {{senders}}",
+    "sendersLine_one": "{{formattedCount}} climber logged a send.",
+    "sendersLine_many": "{{formattedCount}} climbers logged a send.",
+    "sendersLine_other": "{{formattedCount}} climbers logged a send.",
     "setterNotesHeading": "Setter notes",
     "keepLookingHeading": "Keep looking",
     "setterLink": "More climbs by {{setter}}",
     "gymsLink": "Find a gym with boards",
     "homeLink": "Boardsesh home",
-    "photoAlt": "{{climbName}}, {{grade}}, lit up on the {{wallName}} Spraywall",
-    "noPhoto": "This Spraywall has no photo to show yet.",
+    "photoAlt": "{{climbName}}, {{grade}}, lit up on the {{wallName}} spray wall",
+    "noPhoto": "This spray wall has no photo to show yet.",
     "metadata": {
-      "title": "{{climbName}} {{grade}} on {{wallName}} | Spraywall",
-      "description": "{{climbName}}, {{grade}}, on the {{wallName}} Spraywall at {{angle}}°, set by {{setter}}. See the holds on the Spraywall photo."
+      "title": "{{climbName}} {{grade}} on {{wallName}} | spray wall",
+      "description": "{{climbName}}, {{grade}}, on the {{wallName}} spray wall at {{angle}}°, set by {{setter}}. See the holds on the spray wall photo."
     },
     "wall": {
-      "summary": "A Spraywall at {{angle}}° with {{holdCount}} holds.",
-      "photoAlt": "The {{wallName}} Spraywall",
-      "openInApp": "Open this Spraywall in the Boardsesh app to browse its climbs, set your own and log your sends.",
+      "summary": "A spray wall at {{angle}}° with {{holdCount}} holds.",
+      "photoAlt": "The {{wallName}} spray wall",
+      "openInApp": "Open this spray wall in the Boardsesh app to browse its climbs, set your own and log your sends.",
       "openButton": "Open in the app",
       "haveApp": "Already have Boardsesh?",
       "install": {
-        "helper": "No app yet? Get it and climb on this Spraywall.",
-        "scanAgain": "Just installed? Scan again to open this Spraywall."
+        "helper": "No app yet? Get it and climb on this spray wall.",
+        "scanAgain": "Just installed? Scan again to open this spray wall."
       },
       "metadata": {
-        "title": "{{wallName}} | Spraywall",
-        "description": "{{wallName}}, a Spraywall at {{angle}}°. See the Spraywall and open it in the Boardsesh app."
+        "title": "{{wallName}} | spray wall",
+        "description": "{{wallName}}, a spray wall at {{angle}}°. See the spray wall and open it in the Boardsesh app.",
+        "ogTitle": "{{wallName}} · spray wall",
+        "ogDescription_one": "A spray wall at {{angle}}° with {{count}} hold. See the spray wall and try what's been set.",
+        "ogDescription_other": "A spray wall at {{angle}}° with {{count}} holds. See the spray wall and try what's been set."
       }
     },
     "install": {
       "heading": "Get the app",
-      "body": "Log your sends on this Spraywall and set climbs of your own."
+      "body": "Log your sends on this spray wall and set climbs of your own."
     }
   }
 }

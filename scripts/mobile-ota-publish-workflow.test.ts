@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { isNativeAppAffecting } from './lib/app-build-inputs.mjs';
 
 import {
   minimumPublishJobTimeoutMinutes,
@@ -145,6 +146,10 @@ describe('production OTA workflow reliability', () => {
     const gateSource = readFileSync(resolve(REPO_ROOT, 'scripts', 'mobile-ota-server-ready.mjs'), 'utf8');
     const waitMinutes = Number(gateSource.match(/WAIT_BUDGET_MS = (\d+) \* 60_000/)?.[1]);
     expect(waitMinutes).toBeGreaterThan(0);
+    for (const name of ['promote-mobile-ota', 'promote-early-mobile-ota']) {
+      const promotionTimeout = Number(jobBlock(pipeline, name).match(/timeout-minutes: (\d+)/)?.[1]);
+      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes);
+    }
     const timeout = Number(jobBlock(production, 'publish').match(/timeout-minutes: (\d+)/)?.[1]);
     expect(timeout).toBeGreaterThanOrEqual(minimumPublishJobTimeoutMinutes(2, false, true) + waitMinutes);
   });
@@ -267,14 +272,15 @@ describe('production OTA workflow reliability', () => {
       on: { push: { paths: string[]; branches: string[] } };
     };
     const gateSource = readFileSync(resolve(REPO_ROOT, 'scripts', 'mobile-ota-server-ready.mjs'), 'utf8');
-    const listed = gateSource.match(/RAILWAY_APPLY_PATHS = \[([\s\S]*?)\];/)?.[1] ?? '';
+    const hostingSource = readFileSync(resolve(REPO_ROOT, 'scripts', 'lib', 'ota-hosting.mjs'), 'utf8');
+    const listed = hostingSource.match(/RAILWAY_APPLY_PATHS = \[([\s\S]*?)\];/)?.[1] ?? '';
     const gatePaths = [...listed.matchAll(/'([^']+)'/g)].map(([, path]) => path);
     expect(gatePaths.map((path) => (path.endsWith('/') ? `${path}**` : path)).sort()).toEqual(
       [...railway.on.push.paths].sort(),
     );
     // The gate only expects a run on the one branch whose pushes start one.
     expect(railway.on.push.branches).toEqual(['main']);
-    expect(gateSource).toContain("RAILWAY_APPLY_REF = 'refs/heads/main'");
+    expect(gateSource).toContain("ref === 'refs/heads/main'");
   });
 
   it('keeps the job-overhead allowance above the steps it is meant to cover', () => {
@@ -390,11 +396,49 @@ describe('production OTA workflow reliability', () => {
     const assertion = stepBlock(production, 'Assert only the changelog is uncommitted');
 
     expect(assertion).toContain('git status --porcelain --untracked-files=all');
-    expect(assertion).toContain('CHANGELOG.md packages/mobile/src/data/changelog.generated.json');
+    expect(assertion).toContain("'CHANGELOG.md' | 'packages/mobile/src/data/changelog.generated.json'");
     expect(assertion).toContain('exit 1');
     expect(production.indexOf('      - name: Assert only the changelog is uncommitted\n')).toBeLessThan(
       production.indexOf('      - name: Publish iOS OTA\n'),
     );
+  });
+
+  it.each([
+    ['empty', '', true],
+    ['markdown only', ' M CHANGELOG.md\n', true],
+    ['JSON only', ' M packages/mobile/src/data/changelog.generated.json\n', true],
+    ['both', ' M packages/mobile/src/data/changelog.generated.json\n M CHANGELOG.md\n', true],
+    ['unrelated tracked file', ' M packages/mobile/app/index.tsx\n', false],
+    ['unrelated untracked file', '?? unexpected.txt\n', false],
+    ['markdown plus foreign file', ' M CHANGELOG.md\n?? unexpected.txt\n', false],
+    ['JSON plus foreign file', ' M packages/mobile/src/data/changelog.generated.json\n?? unexpected.txt\n', false],
+    [
+      'both plus foreign file',
+      ' M CHANGELOG.md\n M packages/mobile/src/data/changelog.generated.json\n?? unexpected.txt\n',
+      false,
+    ],
+    ['foreign path ending in permitted filename', '?? unexpected CHANGELOG.md\n', false],
+    [
+      'foreign path resembling the old joined pair',
+      '?? CHANGELOG.md packages/mobile/src/data/changelog.generated.json\n',
+      false,
+    ],
+    ['rename from foreign path', 'R  unexpected.txt -> CHANGELOG.md\n', false],
+  ])('runs the changelog-only guard for %s', (_description, porcelainStatus, permitted) => {
+    const workflow = parse(production) as {
+      jobs: { publish: { steps: { name?: string; run?: string }[] } };
+    };
+    const assertion = workflow.jobs.publish.steps.find(
+      (step) => step.name === 'Assert only the changelog is uncommitted',
+    );
+    expect(assertion?.run).toBeDefined();
+    const outcome = spawnSync('bash', ['-c', `git() { printf '%s' "$GUARD_STATUS"; }\n${assertion!.run}`], {
+      encoding: 'utf8',
+      env: { ...process.env, GUARD_STATUS: porcelainStatus },
+    });
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.status).toBe(permitted ? 0 : 1);
+    expect(outcome.stdout.includes('Unexpected working-tree changes')).toBe(!permitted);
   });
 
   // A native build dispatches a republish under the fingerprint it just shipped.
@@ -486,7 +530,7 @@ describe('production OTA workflow reliability', () => {
       expect(parse(production).on.push).toBeUndefined();
       // Preview intentionally has no trigger paths filter: every synchronize
       // must run so removing the final mobile change tears down the old branch.
-      expect(preview).toContain(`path === '${implementationPath}'`);
+      expect(isNativeAppAffecting(implementationPath), implementationPath).toBe(true);
     }
   });
 
@@ -594,15 +638,10 @@ describe('publisher helper preview routing', () => {
       const boot = parse(readFileSync(resolve(WORKFLOW_DIR, 'mobile-ota-boot-check.yml'), 'utf8')) as {
         on: { pull_request: { paths: string[] } };
       };
-      const declaration = /const affectsMobilePreview = \(path\) =>[\s\S]*?;\n/.exec(workflow);
-      if (!declaration) throw new Error(`${filename} has no preview predicate`);
-      // Execute the actual workflow classifier so a source-only PR cannot wait
-      // for boot proof while the publication workflow silently skips its path.
-      // oxlint-disable-next-line no-implied-eval
-      const affectsPreview = new Function('path', `${declaration[0]} return affectsMobilePreview(path);`) as (
-        path: string,
-      ) => boolean;
-      for (const path of boot.on.pull_request.paths) expect(affectsPreview(path), `${filename}: ${path}`).toBe(true);
+      expect(workflow).toContain('nativeAppAffectingPaths');
+      expect(workflow).toContain('scripts/lib/app-build-inputs.mjs');
+      for (const path of boot.on.pull_request.paths)
+        expect(isNativeAppAffecting(path), `${filename}: ${path}`).toBe(true);
     },
   );
 
@@ -610,15 +649,9 @@ describe('publisher helper preview routing', () => {
     '%s treats a probe-only diff as a mobile preview change',
     (filename) => {
       const workflow = readFileSync(resolve(WORKFLOW_DIR, filename), 'utf8');
-      const declaration = /const affectsMobilePreview = \(path\) =>[\s\S]*?;\n/.exec(workflow);
-      if (!declaration) throw new Error(`${filename} has no preview predicate`);
-      // Execute the workflow's own predicate so this cannot pass against a copied test implementation.
-      // oxlint-disable-next-line no-implied-eval
-      const affectsPreview = new Function('path', `${declaration[0]} return affectsMobilePreview(path);`) as (
-        path: string,
-      ) => boolean;
-      expect(affectsPreview('scripts/lib/ota-branch-probe.ts')).toBe(true);
-      expect(affectsPreview('docs/unrelated.md')).toBe(false);
+      expect(workflow).toContain('scripts/lib/app-build-inputs.mjs');
+      expect(isNativeAppAffecting('scripts/lib/ota-branch-probe.ts')).toBe(true);
+      expect(isNativeAppAffecting('docs/unrelated.md')).toBe(false);
     },
   );
 });
@@ -1180,5 +1213,67 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     ].map(position);
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((left, right) => left - right));
+  });
+});
+
+describe('preview OTA Metro transform cache', () => {
+  type PreviewStep = {
+    id?: string;
+    if?: string;
+    run?: string;
+    uses?: string;
+    env?: Record<string, string>;
+    with?: Record<string, string | number>;
+    'continue-on-error'?: boolean;
+  };
+  const workflow = parse(preview) as {
+    env: Record<string, string>;
+    jobs: Record<string, { permissions: Record<string, string>; steps: PreviewStep[] }>;
+  };
+  const publish = workflow.jobs.publish;
+  const step = (id: string) => publish.steps.find((entry) => entry.id === id)!;
+
+  it('isolates cache eligibility to automatic same-repository previews', () => {
+    expect(step('metro_preview_key').if).toBe(
+      "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+    );
+    expect(step('metro_preview_key').run).toContain('$RUNNER_TEMP/preview-candidates/candidates/main');
+    expect(publish.permissions.actions).toBe('read');
+    expect(step('metro_preview_find').env?.GH_TOKEN).toBe('${{ github.token }}');
+    expect(preview).not.toContain('METRO_CACHE_HMAC_KEY');
+    expect(preview).not.toContain('actions/cache@');
+  });
+
+  it('downloads by vetted artifact identity and only exposes a prepared store to publishing', () => {
+    expect(step('metro_preview_download').with).toMatchObject({
+      'artifact-ids': '${{ steps.metro_preview_find.outputs.artifact_id }}',
+      'run-id': '${{ steps.metro_preview_find.outputs.run_id }}',
+      path: '${{ runner.temp }}/metro-preview-download',
+    });
+    expect(step('metro_preview_unpack').if).toBe("steps.metro_preview_key.outputs.store_artifact != ''");
+    expect(step('candidates').env?.TMPDIR).toBe(
+      "${{ steps.metro_preview_unpack.outputs.store_ready == 'true' && format('{0}/metro-preview', runner.temp) || runner.temp }}",
+    );
+    expect(workflow.env.TMPDIR).toBeUndefined();
+    expect(step('metro_preview_pack').if).toContain("steps.candidates.outputs.published == 'true'");
+    expect(step('metro_preview_pack').if).toContain("steps.metro_preview_unpack.outputs.store_ready == 'true'");
+  });
+
+  it('keeps every cache operation optional and never gives it the publisher credential', () => {
+    const cacheSteps = publish.steps.filter(
+      (entry) =>
+        entry.id?.startsWith('metro_preview_') ||
+        entry.with?.name === '${{ steps.metro_preview_key.outputs.store_artifact }}',
+    );
+    expect(cacheSteps).toHaveLength(6);
+    for (const entry of cacheSteps) {
+      expect(entry['continue-on-error'], entry.id).toBe(true);
+      expect(entry.env?.EOO_TOKEN).toBeUndefined();
+      expect(entry.env?.GOOGLE_MAPS_API_KEY).toBeUndefined();
+    }
+    const save = cacheSteps.find((entry) => entry.uses?.startsWith('actions/upload-artifact@'))!;
+    expect(save.if).toBe("steps.metro_preview_pack.outputs.archive_ready == 'true'");
+    expect(save.with?.['retention-days']).toBe(7);
+    expect(save.with?.path).toBe('${{ runner.temp }}/metro-preview-upload/metro-cache.tar');
   });
 });

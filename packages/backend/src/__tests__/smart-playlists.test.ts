@@ -3,6 +3,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
 import { playlistQueries } from '../graphql/resolvers/playlists/queries';
 import { sqlText } from '@boardsesh/db/test-utils';
+import { unavailableCatalogClimbBoardCondition } from '@boardsesh/db/queries';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 
@@ -140,6 +141,7 @@ function makeChain(resolveValue: unknown = []) {
       return chain;
     });
   }
+  // oxlint-disable-next-line unicorn/no-thenable -- Drizzle query builders are intentionally awaitable.
   chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(resolveValue).then(resolve);
   return { chain, calls };
 }
@@ -300,13 +302,25 @@ describe('smartPlaylist resolver', () => {
       expect(calls.having).toHaveLength(1);
       expect(sqlText(calls.having[0][0])).toMatch(/NOT bool_or\(\s*IN \('flash', 'send'\)\)/);
       expect(calls.as[0]).toEqual(['projects']);
-      // The climb row is not joined, only probed by the tick privacy rule (a
-      // listed or own climb behind the canonical uuid), so the page and the
-      // count skip a tick the hydrator would drop (#6661). That rule is
-      // stricter than the hydrator's readable rule, so no second probe runs.
+      // Legacy ticks retain their listed-or-own privacy rule. The additional
+      // probe applies only on boards whose climbs can be unavailable (Quantum
+      // today) and checks the canonical climb for both the page and its count.
       const where = renderedSql(calls.where[0][0]);
+      const unavailableBoardGate = renderedSql(
+        unavailableCatalogClimbBoardCondition(dbSchema.boardseshTicks.boardType),
+      );
       expect(where).toContain('"privacy_tick_climb"');
-      expect(where).not.toContain('privacy_reference_climb');
+      expect(where).toContain(
+        `(NOT (${unavailableBoardGate}) OR EXISTS (SELECT 1 FROM board_climbs privacy_reference_climb`,
+      );
+      // Typed out too, so a regression in the gate helper itself fails here.
+      expect(where).toContain(`NOT ("boardsesh_ticks"."board_type" IN ('quantum'))`);
+      expect(where).toContain(
+        'privacy_reference_climb.uuid = COALESCE("board_climb_aliases"."canonical_uuid", "boardsesh_ticks"."climb_uuid")',
+      );
+      expect(where).toContain('privacy_reference_climb.is_listed IS NOT TRUE');
+      expect(where).toContain('privacy_reference_climb.is_boardsesh_authored IS FALSE');
+      expect(where).toContain('privacy_reference_climb.controller_route_uuid IS NOT NULL');
     }
     expect(pageCalls.leftJoin).toHaveLength(0);
     expect(pageCalls.limit[0]).toEqual([20]);
@@ -616,6 +630,7 @@ function countsSqlArg() {
 describe('mySmartPlaylistCounts resolver', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockDb.select.mockReturnValue(makeChain([]).chain);
   });
 
   it('requires authentication', async () => {
@@ -642,6 +657,7 @@ describe('mySmartPlaylistCounts resolver', () => {
       { type: 'MOST_REPEATED', count: 3 },
       { type: 'PROJECTS', count: 5 },
       { type: 'LIKED_CLIMBS', count: 0 },
+      { type: 'CREATED_CLIMBS', count: 0 },
     ]);
     // The guard plus the CTE — still one roundtrip for all four counts.
     expect(mockDb.execute).toHaveBeenCalledTimes(2);
@@ -664,6 +680,7 @@ describe('mySmartPlaylistCounts resolver', () => {
       { type: 'MOST_REPEATED', count: 2 },
       { type: 'PROJECTS', count: 3 },
       { type: 'LIKED_CLIMBS', count: 0 },
+      { type: 'CREATED_CLIMBS', count: 0 },
     ]);
   });
 
@@ -678,6 +695,7 @@ describe('mySmartPlaylistCounts resolver', () => {
       { type: 'MOST_REPEATED', count: 0 },
       { type: 'PROJECTS', count: 0 },
       { type: 'LIKED_CLIMBS', count: 0 },
+      { type: 'CREATED_CLIMBS', count: 0 },
     ]);
   });
 
@@ -752,6 +770,6 @@ describe('mySmartPlaylistCounts resolver', () => {
 
     const result = await playlistQueries.mySmartPlaylistCounts(null, undefined, ctx);
     expect(result.some((entry) => entry.type.startsWith('RECOMMENDED_'))).toBe(false);
-    expect(result).toHaveLength(4);
+    expect(result).toHaveLength(5);
   });
 });

@@ -8,15 +8,12 @@ import {
 import { parseSetIds } from '@boardsesh/board-config';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import {
-  climbDraftVisibilityCondition,
-  playlistBoardScopeConditions,
-  sprayClimbVisibilityCondition,
-} from '@boardsesh/db/queries';
+import { playlistBoardScopeConditions } from '@boardsesh/db/queries';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { GetPlaylistClimbsInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES, isValidBoardName } from '../../../../db/queries/util/table-select';
 import { verifyPlaylistAccess } from '../helpers/enrichment';
+import { playlistClimbVisibilityConditions } from '../helpers/playlist-climb-visibility';
 import { hydrateClimbsByRefs, type HydrateClimbsOptions } from '../helpers/hydrate-climbs';
 import {
   activeBoardFromFields,
@@ -80,21 +77,9 @@ function buildSpecificBoardClimbJoinConditions(
 ) {
   const climbJoinConditions = [
     eq(tables.climbs.uuid, dbSchema.playlistClimbs.climbUuid),
-    // The draft rule: a playlist anyone can open must not substitute its own
-    // visibility for a draft's, which is its owner's alone. A published climb
-    // shows whoever set it, unlisted included.
-    climbDraftVisibilityCondition(
-      { boardType: tables.climbs.boardType, userId: tables.climbs.userId, isDraft: tables.climbs.isDraft },
-      viewerUserId,
-    ),
     eq(tables.climbs.boardType, boardName),
-    // A PUBLIC playlist would otherwise substitute its own visibility for the wall's:
-    // add a private spray wall's climb to one and anybody who can open the playlist
-    // reads its name and frames.
-    sprayClimbVisibilityCondition(
-      { boardType: tables.climbs.boardType, layoutId: tables.climbs.layoutId },
-      viewerUserId,
-    ),
+    // Drafts, spray walls and Quantum: the rule every read of a playlist's climbs shares.
+    ...playlistClimbVisibilityConditions(viewerUserId),
   ];
 
   // Layout, size and hold-set scope — `playlistBoardScopeConditions` explains
@@ -146,21 +131,7 @@ function specificBoardHydrateOptions(
  * join for the same reason.
  */
 function allBoardsWhereConditions(playlistId: bigint, viewerUserId: string | null | undefined): SQL[] {
-  return [
-    eq(dbSchema.playlistClimbs.playlistId, playlistId),
-    climbDraftVisibilityCondition(
-      {
-        boardType: dbSchema.boardClimbs.boardType,
-        userId: dbSchema.boardClimbs.userId,
-        isDraft: dbSchema.boardClimbs.isDraft,
-      },
-      viewerUserId,
-    ),
-    sprayClimbVisibilityCondition(
-      { boardType: UNIFIED_TABLES.climbs.boardType, layoutId: UNIFIED_TABLES.climbs.layoutId },
-      viewerUserId,
-    ),
-  ];
+  return [eq(dbSchema.playlistClimbs.playlistId, playlistId), ...playlistClimbVisibilityConditions(viewerUserId)];
 }
 
 /**

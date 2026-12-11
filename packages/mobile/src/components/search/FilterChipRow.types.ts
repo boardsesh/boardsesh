@@ -48,7 +48,7 @@ export type FilterChipRowProps = {
   onOpenFilters: () => void;
 
   /** Saved searches for the Recent menu. A list without saved searches (a playlist) leaves these out. */
-  recentFilters?: RecentFilter[];
+  recentFilters?: readonly RecentFilter[];
   /** Current committed filters + name, to mark the active recent. */
   currentFilters?: ClimbFilters;
   currentSearchText?: string;
@@ -126,12 +126,6 @@ export type FilterChipRowProps = {
 
   /** "Fits my board": a toggle chip before Sort, shown while pinned. Playlist-only; absent without an active board. */
   boardFit?: { active: boolean; onToggle: () => void };
-
-  /**
-   * Material only: lead with the Angle capsule (default true). A playlist passes
-   * false, matching Liquid Glass, where no list but Climbs carries an angle control.
-   */
-  showAngle?: boolean;
 
   /**
    * The Climbs bar's 48dp row: no vertical padding around the Compose chips

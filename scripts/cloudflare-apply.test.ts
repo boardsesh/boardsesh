@@ -1,6 +1,7 @@
 /// <reference types="node" />
 
 import { readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { diffR2Bucket, r2CorsHasUnmanagedRules } from '../infra/cloudflare/plan';
@@ -8,17 +9,28 @@ import { API_HOSTNAME as BACKEND_API_HOSTNAME } from '../packages/backend/src/ha
 import { CloudflareApiRequestError, isAuthorizationError } from './cloudflare-apply';
 import {
   API_HOSTNAME,
+  API_RAILWAY_CNAME_TARGET,
+  API_RAILWAY_VERIFY_HOSTNAME,
+  API_RAILWAY_VERIFY_VALUE,
   APEX_HOSTNAME,
+  DOCS_HOSTNAME,
   APEX_ORIGINLESS_ADDRESS,
   APEX_REDIRECT_RULE_DESCRIPTION,
+  ASSETS_CACHE_RULE_DESCRIPTION,
   ASSETS_CNAME_TARGET,
+  NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION,
+  NEXT_STATIC_CACHE_RULE_DESCRIPTION,
   ASSETS_HOSTNAME,
   ASSETS_STAGING_HOSTNAME,
   SNAPSHOTS_HOSTNAME,
   OTA_ASSETS_HOSTNAME,
   OTA_ASSETS_CACHE_RULE_DESCRIPTION,
   OTA_ASSETS_COMPRESSION_RULE_DESCRIPTION,
+  NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION,
+  NEXT_STATIC_COMPRESSION_EXPRESSION,
   COMPRESSION_RULE_PHASE,
+  CONFIGURATION_RULE_PHASE,
+  MARKETING_EMAIL_RULE_DESCRIPTION,
   CACHE_RULE_PHASE,
   USER_EXPORT_LIFECYCLE_RULE,
   desiredR2Buckets,
@@ -28,6 +40,8 @@ import {
   AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION,
   CACHE_RULE_DESCRIPTION,
   CRAWLER_ALLOW_RULE_DESCRIPTION,
+  CLAUDE_SEARCH_RESTRICTED_EXPRESSION,
+  PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
   CRAWLER_ALLOW_TOKENS,
   CRAWLER_BLOCK_RULE_DESCRIPTION,
   CRAWLER_BLOCK_TOKENS,
@@ -45,6 +59,9 @@ import {
   RSC_QUERY_PARAM,
   RSC_REQUEST_HEADER_NAME,
   SESSION_COOKIE_NAME_SUBSTRING,
+  FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS,
+  WWW_API_PATH_PREFIX,
+  BOARD_RENDER_CACHE_EXPRESSION,
   SPRAY_WALL_CAPABILITY_QUERY,
   BOARD_INVITE_QUERY,
   WWW_HOSTNAME,
@@ -52,11 +69,33 @@ import {
   WWW_HTML_CACHE_LOCALE_PREFIXES,
   WWW_HTML_CACHE_ROOT_SEGMENTS,
   WWW_HTML_CACHE_RULE_DESCRIPTION,
+  WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
+  LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+  OG_CACHE_EXPRESSION,
+  PARTNER_IMAGES_CACHE_EXPRESSION,
+  WWW_MARKETING_HTML_CACHE_EXPRESSION,
   WWW_RAILWAY_CNAME_TARGET,
   WS_HOSTNAME,
   UPDATES_HOSTNAME,
   buildWwwHtmlCachePathPrefixes,
   desiredCloudflareState,
+  CLOUDFLARE_WORKER_EGRESS_ADDRESS,
+  CLOUDFLARE_ZONE_PLAN,
+  MINIMUM_PLAN_BY_RULE,
+  PARTNER_API_FLOOD_EXEMPT_ADDRESSES,
+  PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES,
+  buildPartnerApiFloodExemptExpression,
+  partnerApiFloodExemptRules,
+  zonePlanAllows,
+  PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+  PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+  PARTNER_API_FLOOD_REQUESTS_PER_MINUTE,
+  WAF_RULE_PHASE,
+  ZONE_PLANS,
+  ZONE_PLAN_RULE_QUOTAS,
+  declaredCloudflareState,
+  resolveCloudflareStateForPlan,
+  withheldCloudflareRules,
 } from '../infra/cloudflare/config';
 import { isBlockedCrawler } from '../packages/web/app/lib/crawler-policy';
 import type {
@@ -65,11 +104,17 @@ import type {
   R2BucketDesired,
   R2Cors,
   R2LifecycleRule,
+  CloudflareDesiredState,
+  PlanGatedRuleDescription,
+  WithheldCloudflareRule,
+  ZonePlan,
 } from '../infra/cloudflare/config';
 import {
   MANAGED_RULE_PHASES,
   buildPlan,
   cacheRuleMatches,
+  checkZonePlan,
+  ruleQuotaProblems,
   diffCacheRule,
   diffManagedRules,
   diffDnsRecord,
@@ -115,7 +160,10 @@ const assetsDnsRecord: FullyManagedDnsRecordDesired = {
   settings: { flatten_cname: false },
 };
 const wwwDnsRecord = requiredFullyManagedDnsRecord(WWW_HOSTNAME);
+const docsDnsRecord = requiredFullyManagedDnsRecord(DOCS_HOSTNAME);
 const apexDnsRecord = requiredFullyManagedDnsRecord(APEX_HOSTNAME);
+const apiDnsRecord = requiredFullyManagedDnsRecord(API_HOSTNAME);
+const apiVerifyDnsRecord = requiredFullyManagedDnsRecord(API_RAILWAY_VERIFY_HOSTNAME);
 const drPrimaryDnsRecord = requiredFullyManagedDnsRecord(DR_PRIMARY_HOSTNAME);
 /** The og cache rule — the one the pre-existing cases in this file were written against. */
 const ogCacheRule = desired.cacheRules[0];
@@ -141,6 +189,44 @@ function liveWwwDnsRecord(overrides: Partial<LiveDnsRecord> = {}): LiveDnsRecord
     content: wwwDnsRecord.content,
     ttl: wwwDnsRecord.ttl,
     proxied: wwwDnsRecord.proxied,
+    ...overrides,
+  };
+}
+
+/** The docs Pages domain once its proxied CNAME is converged. */
+function liveDocsDnsRecord(overrides: Partial<LiveDnsRecord> = {}): LiveDnsRecord {
+  return {
+    id: 'docs-dns-record-id',
+    name: DOCS_HOSTNAME,
+    type: docsDnsRecord.type,
+    content: docsDnsRecord.content,
+    ttl: docsDnsRecord.ttl,
+    proxied: docsDnsRecord.proxied,
+    ...overrides,
+  };
+}
+
+/** Railway's ownership proof as Cloudflare returns it: the value wrapped in double quotes. */
+function liveApiVerifyDnsRecord(overrides: Partial<LiveDnsRecord> = {}): LiveDnsRecord {
+  return {
+    id: 'api-verify-dns-record-id',
+    name: API_RAILWAY_VERIFY_HOSTNAME,
+    type: 'TXT',
+    content: `"${API_RAILWAY_VERIFY_VALUE}"`,
+    ttl: 1,
+    proxied: false,
+    ...overrides,
+  };
+}
+
+function liveApiDnsRecord(overrides: Partial<LiveDnsRecord> = {}): LiveDnsRecord {
+  return {
+    id: 'api-dns-record-id',
+    name: API_HOSTNAME,
+    type: apiDnsRecord.type,
+    content: apiDnsRecord.content,
+    ttl: apiDnsRecord.ttl,
+    proxied: apiDnsRecord.proxied,
     ...overrides,
   };
 }
@@ -276,6 +362,9 @@ function inSyncDnsRecords(): LiveState['dnsRecords'] {
     [wsDnsRecord.name]: liveDnsRecord(),
     [assetsDnsRecord.name]: liveAssetsDnsRecord(),
     [wwwDnsRecord.name]: liveWwwDnsRecord(),
+    [docsDnsRecord.name]: liveDocsDnsRecord(),
+    [apiDnsRecord.name]: liveApiDnsRecord(),
+    [apiVerifyDnsRecord.name]: liveApiVerifyDnsRecord(),
     [apexDnsRecord.name]: liveApexDnsRecord(),
     [drPrimaryDnsRecord.name]: liveDrPrimaryDnsRecord(),
   };
@@ -637,6 +726,7 @@ describe('assets.boardsesh.com routing and historical generic DNS fixture', () =
     // starts resolving to R2.
     const assetsRule = desired.cacheRules.find((rule) => rule.expression.includes(ASSETS_HOSTNAME));
     expect(assetsRule?.action_parameters.cache).toBe(true);
+    expect(assetsRule?.expression).toContain('starts_with(http.request.uri.path, "/_next/static/")');
     expect(assetsRule?.action_parameters.edge_ttl?.mode).toBe('bypass_by_default');
     expect(assetsRule?.action_parameters.browser_ttl?.mode).toBe('respect_origin');
   });
@@ -659,26 +749,131 @@ describe('assets.boardsesh.com routing and historical generic DNS fixture', () =
   });
 });
 
+describe('public Next.js asset delivery', () => {
+  const cacheRules = desired.cacheRules.filter((rule) => rule.description === NEXT_STATIC_CACHE_RULE_DESCRIPTION);
+  const headerRules = desired.requestHeaderRules.filter(
+    (rule) => rule.description === NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION,
+  );
+
+  it('strips credentials and the referring page only on the three public Next asset paths', () => {
+    expect(headerRules).toEqual([
+      {
+        description: NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION,
+        expression:
+          '(http.host in {"www.boardsesh.com" "assets.boardsesh.com" "assets-r2.boardsesh.com"} and starts_with(http.request.uri.path, "/_next/static/"))',
+        action: 'rewrite',
+        action_parameters: {
+          headers: {
+            cookie: { operation: 'remove' },
+            authorization: { operation: 'remove' },
+            referer: { operation: 'remove' },
+          },
+        },
+        enabled: true,
+      },
+    ]);
+  });
+
+  it('overrides only public Next asset GET and HEAD requests, after the catalogue rule', () => {
+    expect(cacheRules).toHaveLength(1);
+    expect(cacheRules[0].expression).toBe(
+      '(http.host in {"www.boardsesh.com" "assets.boardsesh.com" "assets-r2.boardsesh.com"} and http.request.method in {"GET" "HEAD"} and starts_with(http.request.uri.path, "/_next/static/"))',
+    );
+    const catalogueIndex = desired.cacheRules.findIndex((rule) => rule.description === ASSETS_CACHE_RULE_DESCRIPTION);
+    expect(catalogueIndex).toBeGreaterThanOrEqual(0);
+    expect(desired.cacheRules.indexOf(cacheRules[0])).toBeGreaterThan(catalogueIndex);
+    expect(desired.cacheRules[catalogueIndex].action_parameters.edge_ttl).toEqual({ mode: 'bypass_by_default' });
+  });
+
+  it('respects origin TTLs and prevents storing 400–599 on www and the retained asset hosts', () => {
+    expect(cacheRules[0]).toMatchObject({ action: 'set_cache_settings', enabled: true });
+    expect(cacheRules[0].action_parameters).toEqual({
+      cache: true,
+      edge_ttl: {
+        mode: 'bypass_by_default',
+        status_code_ttl: [{ status_code_range: { from: 400, to: 599 }, value: -1 }],
+      },
+      browser_ttl: { mode: 'respect_origin' },
+    });
+  });
+
+  it('plans updates for a missing error override or omitted header removal and converges after applying', () => {
+    const staleCache = cacheRules.map((rule) => ({
+      ...rule,
+      action_parameters: { ...rule.action_parameters, edge_ttl: { mode: 'bypass_by_default' } },
+    }));
+    const staleHeaders = headerRules.map((rule) => ({
+      ...rule,
+      action_parameters: { headers: { cookie: { operation: 'remove' }, authorization: { operation: 'remove' } } },
+    }));
+    expect(diffManagedRules(matchingLiveRules(staleCache), cacheRules, 'cache-rule')).toHaveLength(1);
+    expect(diffManagedRules(matchingLiveRules(staleHeaders), headerRules, 'request-header-rule')).toHaveLength(1);
+    expect(diffManagedRules(matchingLiveRules(cacheRules), cacheRules, 'cache-rule')).toEqual([]);
+    expect(diffManagedRules(matchingLiveRules(headerRules), headerRules, 'request-header-rule')).toEqual([]);
+  });
+});
+
 describe('api.boardsesh.com (#6981)', () => {
   it('names the host the backend filter guards', () => {
     expect(API_HOSTNAME).toBe('api.boardsesh.com');
     expect(API_HOSTNAME).toBe(BACKEND_API_HOSTNAME);
   });
 
-  it('is not a desired DNS record yet, so a merge cannot create one', () => {
-    // A proxied-only entry would also make every apply throw while the record
-    // is missing, and deploy-cloudflare runs on each merge touching this config.
-    expect(desired.dnsRecords.some((record) => record.name === API_HOSTNAME)).toBe(false);
-
-    const plan = buildPlan(desired, inSyncLiveState(), { allowZoneSsl: false });
-    expect(plan.filter((change) => change.dnsName === API_HOSTNAME)).toEqual([]);
-    expect(JSON.stringify(plan)).not.toContain(API_HOSTNAME);
+  it('is a fully managed proxied CNAME to the Railway backend service', () => {
+    expect(apiDnsRecord).toEqual({
+      management: 'full',
+      name: API_HOSTNAME,
+      type: 'CNAME',
+      content: API_RAILWAY_CNAME_TARGET,
+      ttl: 1,
+      proxied: true,
+    });
+    expect(apiDnsRecord.content).toMatch(/\.up\.railway\.app$/);
+    expect('settings' in fullyManagedDnsBody(apiDnsRecord)).toBe(false);
   });
 
-  it('is not named by any managed rule', () => {
+  it('is created when absent and is zero drift once live matches', () => {
+    const { [API_HOSTNAME]: _absent, ...withoutApi } = inSyncDnsRecords();
+    const plan = buildPlan(desired, { ...inSyncLiveState(), dnsRecords: withoutApi }, { allowZoneSsl: false });
+    expect(plan.map((change) => change.dnsName)).toEqual([API_HOSTNAME]);
+
+    expect(diffDnsRecord(apiDnsRecord, liveApiDnsRecord())).toBeNull();
+  });
+
+  it('declares the Railway ownership proof as a DNS-only TXT record, ahead of the CNAME', () => {
+    expect(apiVerifyDnsRecord).toEqual({
+      management: 'full',
+      name: '_railway-verify.api.boardsesh.com',
+      type: 'TXT',
+      content: API_RAILWAY_VERIFY_VALUE,
+      ttl: 1,
+      proxied: false,
+    });
+    const names = desired.dnsRecords.map((record) => record.name);
+    expect(names.indexOf(API_RAILWAY_VERIFY_HOSTNAME)).toBeLessThan(names.indexOf(API_HOSTNAME));
+  });
+
+  it('sends the proof quoted, and reads the quoted live value as in sync', () => {
+    expect(fullyManagedDnsBody(apiVerifyDnsRecord).content).toBe(`"${API_RAILWAY_VERIFY_VALUE}"`);
+    // A record added by hand in the dashboard comes back quoted; a bare one must match too.
+    expect(diffDnsRecord(apiVerifyDnsRecord, liveApiVerifyDnsRecord())).toBeNull();
+    expect(diffDnsRecord(apiVerifyDnsRecord, liveApiVerifyDnsRecord({ content: API_RAILWAY_VERIFY_VALUE }))).toBeNull();
+    expect(
+      diffDnsRecord(apiVerifyDnsRecord, liveApiVerifyDnsRecord({ content: '"railway-verify=stale"' }))?.detail,
+    ).toContain('content railway-verify=stale');
+  });
+
+  it('is named by no managed rule but the partner API flood rules and the image cache rule, on any plan', () => {
     const phases: readonly ManagedRulePhase[] = MANAGED_RULE_PHASES;
-    const managedRules = phases.flatMap((phase) => phase.selectDesired(desired));
-    expect(managedRules.filter((rule) => rule.expression.includes(API_HOSTNAME))).toEqual([]);
+    const managedRules = phases.flatMap((phase) => phase.selectDesired(declaredCloudflareState));
+    expect(
+      managedRules.filter((rule) => rule.expression.includes(API_HOSTNAME)).map((rule) => rule.description),
+    ).toEqual([
+      // Only the bearer-free image URLs are cached; every other API host path answers no-store.
+      CACHE_RULE_DESCRIPTION,
+      ...(exemptionDeclared ? [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION] : []),
+      PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+    ]);
   });
 
   it('is not a bucket domain', () => {
@@ -796,6 +991,7 @@ describe('www.boardsesh.com under Cloudflare management (#4655)', () => {
       requestHeaderRules: [],
       responseHeaderRules: [],
       compressionRules: [],
+      configurationRules: [],
       ssl: desired.ssl,
     };
     const flattenedZone: LiveState = {
@@ -839,6 +1035,15 @@ describe('selectManagedDnsRecord', () => {
     expect(() =>
       selectManagedDnsRecord([recordAt('A', '203.0.113.1'), recordAt('AAAA', '2001:db8::1')], WWW_HOSTNAME),
     ).toThrow('ambiguous');
+  });
+
+  it('matches only TXT records for a desired TXT, and refuses two of them', () => {
+    const records = [recordAt('TXT', '"railway-verify=abc"'), recordAt('CNAME', 'cname.vercel-dns.com')];
+    expect(selectManagedDnsRecord(records, WWW_HOSTNAME, 'TXT')?.type).toBe('TXT');
+    expect(selectManagedDnsRecord([recordAt('CNAME', 'cname.vercel-dns.com')], WWW_HOSTNAME, 'TXT')).toBeNull();
+    expect(() => selectManagedDnsRecord([recordAt('TXT', '"a"'), recordAt('TXT', '"b"')], WWW_HOSTNAME, 'TXT')).toThrow(
+      'ambiguous',
+    );
   });
 
   it('ignores a different name, and reports absence as null', () => {
@@ -969,10 +1174,9 @@ describe('www cost-control rules (#4650)', () => {
   it('matches the scrapers it is meant to block', () => {
     const blockedUserAgents = [
       'Mozilla/5.0 (compatible; GPTBot/1.4; +https://openai.com/gptbot)',
-      'Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +searchbot@anthropic.com)',
-      'Mozilla/5.0 (compatible; Amzn-SearchBot/0.1)',
-      'OAI-SearchBot/1.0',
-      'PerplexityBot/1.0',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
+      'Mozilla/5.0 (compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)',
+      'CCBot/2.0 (https://commoncrawl.org/faq/)',
       'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
       'Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)',
       'Mozilla/5.0 (compatible; DataForSeoBot/1.0; +https://dataforseo.com/dataforseo-bot)',
@@ -1004,7 +1208,7 @@ describe('www cost-control rules (#4650)', () => {
     // and was measured POSTing 190 of its 253 www requests to the Sentry
     // tunnel on 2026-09-10.
     expect(allowRule?.expression.startsWith('(http.request.method eq "GET" and (')).toBe(true);
-    expect(allowRule?.expression.endsWith('))')).toBe(true);
+    expect(allowRule?.expression).toContain('and not (lower(http.user_agent) contains "claude-searchbot")');
     for (const token of CRAWLER_ALLOW_TOKENS) {
       expect(allowRule?.expression).toContain(`lower(http.user_agent) contains "${token}"`);
     }
@@ -1146,6 +1350,71 @@ describe('www cost-control rules (#4650)', () => {
   });
 });
 
+/** Interpret the small grammar shipped by these WAF rules, including scoped exceptions. */
+function evaluateCrawlerExpression(
+  expression: string,
+  request: { pathname: string; userAgent: string; method: string; host: string },
+): boolean {
+  const quotedStrings = (set: string): string[] => [...set.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
+  let parsed = expression
+    .replace(/substring\(http\.request\.uri\.path, 0, (\d+)\) in \{([^}]*)\}/g, (_match, length: string, set: string) =>
+      String(quotedStrings(set).includes(request.pathname.slice(0, Number(length)))),
+    )
+    .replace(/http\.request\.uri\.path in \{([^}]*)\}/g, (_match, set: string) =>
+      String(quotedStrings(set).includes(request.pathname)),
+    )
+    .replace(/lower\(http\.user_agent\) contains "([^"]*)"/g, (_match, token: string) =>
+      String(request.userAgent.toLowerCase().includes(token)),
+    )
+    .replace(/http\.host eq "([^"]*)"/g, (_match, host: string) => String(request.host === host))
+    .replace(/http\.request\.method eq "([^"]*)"/g, (_match, method: string) => String(request.method === method))
+    .replace(/http\.request\.uri\.path eq "([^"]*)"/g, (_match, path: string) => String(request.pathname === path))
+    .replace(/http\.request\.uri\.path contains "([^"]*)"/g, (_match, segment: string) =>
+      String(request.pathname.includes(segment)),
+    )
+    .replace(/starts_with\(http\.request\.uri\.path, "([^"]*)"\)/g, (_match, prefix: string) =>
+      String(request.pathname.startsWith(prefix)),
+    )
+    .replace(/ends_with\(http\.request\.uri\.path, "([^"]*)"\)/g, (_match, suffix: string) =>
+      String(request.pathname.endsWith(suffix)),
+    );
+  const tokens = parsed.match(/true|false|not|and|or|[()]/g) ?? [];
+  if (tokens.join('') !== parsed.replaceAll(/\s/g, '')) throw new Error(`Unexpected WAF grammar: ${parsed}`);
+  let cursor = 0;
+  const atom = (): boolean => {
+    const token = tokens[cursor++];
+    if (token === 'not') return !atom();
+    if (token === '(') {
+      const result = disjunction();
+      if (tokens[cursor++] !== ')') throw new Error('Unbalanced WAF expression');
+      return result;
+    }
+    if (token !== 'true' && token !== 'false') throw new Error('Unexpected WAF token');
+    return token === 'true';
+  };
+  const conjunction = (): boolean => {
+    let result = atom();
+    while (tokens[cursor] === 'and') {
+      cursor++;
+      const next = atom();
+      result = result && next;
+    }
+    return result;
+  };
+  const disjunction = (): boolean => {
+    let result = conjunction();
+    while (tokens[cursor] === 'or') {
+      cursor++;
+      const next = conjunction();
+      result = result || next;
+    }
+    return result;
+  };
+  const result = disjunction();
+  if (cursor !== tokens.length) throw new Error('Unconsumed WAF tokens');
+  return result;
+}
+
 describe('automation default-deny (allow-list model)', () => {
   const ruleByDescription = (description: string) => {
     const rule = desired.wafRules.find((candidate) => candidate.description === description);
@@ -1161,16 +1430,16 @@ describe('automation default-deny (allow-list model)', () => {
   // what Cloudflare will evaluate rather than a restatement of the lists.
   const tokensIn = (expression: string): string[] =>
     [...expression.matchAll(/lower\(http\.user_agent\) contains "([^"]*)"/g)].map(([, token]) => token);
-  const allowTokens = tokensIn(allowRule.expression);
-  const blockTokens = tokensIn(blockRule.expression);
-  const signatureTokens = tokensIn(defaultDenyRule.expression);
+  const signatureTokens = tokensIn(defaultDenyRule.expression).filter((token) => token !== 'claude-searchbot');
 
-  /** The edge verdict for a GET of a www page: allow (skip) → block → default-deny. */
+  /** Full shipped expressions preserve boolean/path scopes, not just UA token membership. */
   const blockedAtEdge = (userAgent: string): boolean => {
-    const normalized = userAgent.toLowerCase();
-    if (allowTokens.some((token) => normalized.includes(token))) return false;
-    if (blockTokens.some((token) => normalized.includes(token))) return true;
-    return signatureTokens.some((token) => normalized.includes(token));
+    const request = { userAgent, pathname: '/kilter', method: 'GET', host: WWW_HOSTNAME };
+    if (evaluateCrawlerExpression(allowRule.expression, request)) return false;
+    return (
+      evaluateCrawlerExpression(blockRule.expression, request) ||
+      evaluateCrawlerExpression(defaultDenyRule.expression, request)
+    );
   };
 
   // Every self-identified agent seen in 6,012 Railway HTTP log entries (12
@@ -1192,6 +1461,17 @@ describe('automation default-deny (allow-list model)', () => {
       'Mozilla/5.0 (Phone; OpenHarmony 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36 ArkWeb/4.1.6.1 Mobile HuaweiBrowser/5.0.4.300',
     ],
     ['Samsung Pass', 'SamsungPass (Android; Samsung Electronics)'],
+    // AI search crawlers, allowed since 2026-11-24: they cite pages with a link.
+    [
+      'OAI-SearchBot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+    ],
+    ['Claude-SearchBot', 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +searchbot@anthropic.com)'],
+    [
+      'PerplexityBot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+    ],
+    ['Amzn-SearchBot', 'Mozilla/5.0 (compatible; Amzn-SearchBot/0.1)'],
     // In-app and OEM browsers whose UAs carry app or device tokens a bare
     // `bot` or `python` could collide with. None of these do today.
     [
@@ -1333,6 +1613,7 @@ describe('automation default-deny (allow-list model)', () => {
       '/health',
       '/health/db',
       '/api/health',
+      '/integrations/strava/webhook',
       '/robots.txt',
       '/developers',
       ...localeSegments.map((localeSegment) => `/${localeSegment}/developers`),
@@ -1398,6 +1679,70 @@ describe('automation default-deny (allow-list model)', () => {
   });
 });
 
+describe('Perplexity public-guide bot exception (#8122)', () => {
+  const exception = desired.wafRules.find((rule) => rule.description === PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION)!;
+  // Parse only the shipped expression's deliberately small grammar, rather than
+  // trusting a second copy of the config's path list to decide what matches.
+  const expressionParts = exception.expression.match(
+    /^\(http\.request\.method eq "([^"]+)" and http\.host eq "([^"]+)" and lower\(http\.user_agent\) contains "([^"]+)" and http\.request\.uri\.path in \{((?:"[^"]+" ?)+)\}\)$/,
+  );
+  if (!expressionParts) throw new Error('Unexpected public-guide exception grammar');
+  const [, allowedMethod, allowedHost, agentToken, pathSet] = expressionParts;
+  const allowedPaths = [...pathSet.matchAll(/"([^"]+)"/g)].map(([, path]) => path);
+  const matches = (path: string, method = 'GET', host = 'www.boardsesh.com', agent = 'PerplexityBot') =>
+    method === allowedMethod &&
+    host === allowedHost &&
+    agent.toLowerCase().includes(agentToken) &&
+    allowedPaths.includes(path);
+
+  it.each([
+    '/',
+    '/boards',
+    '/apps',
+    '/apps/kilter',
+    '/apps/aurora',
+    '/apps/moonboard',
+    '/apps/woods',
+    '/compare/spray-wall-apps',
+    '/sitemap.xml',
+    '/sitemaps/app-guides.xml',
+    '/robots.txt',
+  ])('exempts the public rollout document %s', (path) => {
+    expect(matches(path)).toBe(true);
+    expect(matches(path, 'GET', 'www.boardsesh.com', 'Mozilla/5.0 (compatible; perplexitybot/1.0)')).toBe(true);
+  });
+
+  it.each([
+    '/api/auth/session',
+    '/auth/login',
+    '/settings',
+    '/apps/kilter/private',
+    '/apps/other',
+    '/sitemaps/climbs/1.xml.gz',
+    '/b/kilter/40/view/climb-id',
+  ])('retains bot protection outside the rollout document %s', (path) => {
+    expect(matches(path)).toBe(false);
+  });
+
+  it('does not exempt writes, backend hosts, other crawlers or ordinary browsers', () => {
+    expect(matches('/apps/kilter', 'POST')).toBe(false);
+    expect(matches('/apps/kilter', 'HEAD')).toBe(false);
+    expect(matches('/apps/kilter', 'GET', 'ws.boardsesh.com')).toBe(false);
+    for (const agent of ['GPTBot', 'ClaudeBot', 'Amzn-SearchBot', 'Mozilla/5.0']) {
+      expect(matches('/apps/kilter', 'GET', 'www.boardsesh.com', agent)).toBe(false);
+    }
+  });
+
+  it('skips only bot protections before the general allow rule can bypass it', () => {
+    expect(exception.action).toBe('skip');
+    expect(exception.action_parameters).toEqual({ phases: ['http_request_sbfm'] });
+    expect(exception.enabled).toBe(true);
+    const allowIndex = desired.wafRules.findIndex((rule) => rule.description === CRAWLER_ALLOW_RULE_DESCRIPTION);
+    expect(desired.wafRules.indexOf(exception)).toBeLessThan(allowIndex);
+    expect(desired.wafRules.length).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('managed rule ordering and foreign-rule safety', () => {
   const liveRule = (description: string, extra: Partial<RulesetRule> = {}): RulesetRule => ({
     id: `${description}-id`,
@@ -1418,6 +1763,7 @@ describe('managed rule ordering and foreign-rule safety', () => {
 
     expect(changed).toBe(true);
     expect(rules.map((rule) => rule.description)).toEqual([
+      PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
       CRAWLER_ALLOW_RULE_DESCRIPTION,
       CRAWLER_BLOCK_RULE_DESCRIPTION,
       AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION,
@@ -1427,7 +1773,7 @@ describe('managed rule ordering and foreign-rule safety', () => {
     ]);
     // The pre-existing rule keeps its Cloudflare-assigned id rather than being
     // recreated, so its analytics and history survive.
-    expect(rules[1].id).toBe(`${CRAWLER_BLOCK_RULE_DESCRIPTION}-id`);
+    expect(rules[2].id).toBe(`${CRAWLER_BLOCK_RULE_DESCRIPTION}-id`);
   });
 
   it('reports an out-of-order group as drift even when each rule matches', () => {
@@ -1916,6 +2262,9 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       [WS_HOSTNAME]: [liveDnsRecord()],
       [ASSETS_HOSTNAME]: [liveAssetsDnsRecord()],
       [WWW_HOSTNAME]: [liveWwwDnsRecord()],
+      [DOCS_HOSTNAME]: [liveDocsDnsRecord()],
+      [API_HOSTNAME]: [liveApiDnsRecord()],
+      [API_RAILWAY_VERIFY_HOSTNAME]: [liveApiVerifyDnsRecord()],
       [DR_PRIMARY_HOSTNAME]: [liveDrPrimaryDnsRecord()],
       // The apex carries the mail and verification records every zone has.
       // Cloudflare returns them from the same by-name lookup, and they must not
@@ -1934,6 +2283,9 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     dnsByName: Record<string, LiveDnsRecord[]>,
     readLifecycleRules: (bucketName: string) => unknown = () => [],
     readCustomDomains: (bucketName: string) => { domain: string; enabled: boolean }[] = () => [],
+    phaseResponses: Readonly<Record<string, Response>> = {},
+    /** The plan Cloudflare reports for the zone; the declared one unless a test says otherwise. */
+    zonePlanId: string = CLOUDFLARE_ZONE_PLAN,
   ): RecordedRequest[] {
     const requests: RecordedRequest[] = [];
     const envelope = (result: unknown) =>
@@ -1949,13 +2301,23 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       });
 
       if (url.pathname === '/client/v4/zones') return envelope([{ id: 'zone-1', name: desired.zoneName }]);
+      if (url.pathname === '/client/v4/zones/zone-1') {
+        return (
+          phaseResponses[`${method} ${url.pathname}`] ??
+          envelope({ id: 'zone-1', name: desired.zoneName, plan: { legacy_id: zonePlanId } })
+        );
+      }
       if (url.pathname === '/client/v4/zones/zone-1/dns_records') {
         return envelope(dnsByName[url.searchParams.get('name') ?? ''] ?? []);
       }
       if (url.pathname.startsWith('/client/v4/zones/zone-1/dns_records/')) return envelope({});
       if (url.pathname === '/client/v4/zones/zone-1/settings/ssl') return envelope({ id: 'ssl', value: 'strict' });
       if (url.pathname === '/client/v4/zones/zone-1/dns_settings') return envelope({ flatten_all_cnames: false });
-      if (url.pathname.includes('/rulesets/phases/')) return envelope({ id: 'ruleset-id', rules: [] });
+      if (url.pathname.includes('/rulesets/phases/')) {
+        const response = phaseResponses[`${method} ${url.pathname}`];
+        if (response) return response;
+        return envelope({ id: 'ruleset-id', rules: [] });
+      }
       // R2 is only fetched when CLOUDFLARE_ACCOUNT_ID is set.
       if (url.pathname.endsWith('/r2/buckets')) {
         return envelope({ buckets: desiredR2Buckets.map((bucket) => ({ name: bucket.name })) });
@@ -2016,22 +2378,8 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     ['the compression phase', COMPRESSION_RULE_PHASE],
     ['a long-standing phase', CACHE_RULE_PHASE],
   ])('fails the run when %s refuses its write', async (_label, refusedPhase) => {
-    // No phase is optional any more, so a refused write is a lost scope and must
-    // stop the deploy. The skip-and-warn path in the apply loop only applies to
-    // a phase the registry marks optional while its scope is being rolled out.
-    stubCloudflareApi(dnsResponses(liveApexDnsRecord()));
-    const stubbedFetch = globalThis.fetch as unknown as (
-      input: string,
-      init?: { method?: string; body?: string },
-    ) => Response;
-    vi.stubGlobal('fetch', (input: string, init?: { method?: string; body?: string }) => {
-      if (init?.method === 'PUT' && new URL(input).pathname === phaseEntrypoint(refusedPhase)) {
-        return new Response(
-          JSON.stringify({ success: false, errors: [{ code: 10_000, message: 'Authentication error' }] }),
-          { status: 403 },
-        );
-      }
-      return stubbedFetch(input, init);
+    stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {
+      [`PUT ${phaseEntrypoint(refusedPhase)}`]: refusedPhaseResponse(403),
     });
 
     await expect(runCloudflareApply(['--apply'])).rejects.toThrow();
@@ -2121,7 +2469,7 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       const lifecyclePuts = requests
         .filter((request) => request.method === 'PUT' && request.pathname.endsWith('/lifecycle'))
         .map((request) => request.pathname.split('/').at(-2));
-      expect(lifecyclePuts).toEqual(['boardsesh-store-creatives', 'boardsesh-ota-sourcemaps']);
+      expect(lifecyclePuts).toEqual(['boardsesh-ota-backups', 'boardsesh-store-creatives', 'boardsesh-ota-sourcemaps']);
       expect(
         requests.some((request) => request.method === 'POST' && request.pathname.endsWith('/domains/custom')),
       ).toBe(true);
@@ -2163,7 +2511,143 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       const lifecyclePuts = requests
         .filter((request) => request.method === 'PUT' && request.pathname.endsWith('/lifecycle'))
         .map((request) => request.pathname.split('/').at(-2));
-      expect(lifecyclePuts).toEqual(['boardsesh-store-creatives', 'boardsesh-ota-sourcemaps']);
+      expect(lifecyclePuts).toEqual(['boardsesh-ota-backups', 'boardsesh-store-creatives', 'boardsesh-ota-sourcemaps']);
+    },
+  );
+
+  it('preserves existing configuration rules when disabling email obfuscation for the two marketing pages', async () => {
+    const pathname = phaseEntrypoint('http_config_settings');
+    const foreign = {
+      id: 'operator-managed-id',
+      ref: 'operator-managed',
+      description: 'Disable Rocket Loader for the app',
+      expression: '(http.host eq "app.boardsesh.com")',
+      action: 'set_config',
+      action_parameters: { rocket_loader: false },
+      enabled: true,
+    };
+    const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {
+      [`GET ${pathname}`]: Response.json({ success: true, result: { id: 'configuration-id', rules: [foreign] } }),
+    });
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+    expect(requests.filter((request) => request.pathname === pathname)).toEqual([
+      { method: 'GET', pathname, body: undefined },
+      {
+        method: 'PUT',
+        pathname,
+        body: {
+          rules: [
+            foreign,
+            {
+              description: MARKETING_EMAIL_RULE_DESCRIPTION,
+              expression:
+                '(http.host eq "www.boardsesh.com" and http.request.method in {"GET" "HEAD"} and http.request.uri.path in {"/" "/apps/kilter"})',
+              action: 'set_config',
+              action_parameters: { email_obfuscation: false },
+              enabled: true,
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  function refusedPhaseResponse(status: number): Response {
+    // The production 403 on http_config_settings had a message and no numeric error code.
+    const message =
+      status === 400 ? 'invalid expression' : status === 500 ? 'internal error' : 'request is not authorized';
+    return Response.json({ success: false, errors: [{ message }] }, { status });
+  }
+
+  function stubUnreadableConfig(apex: LiveDnsRecord): RecordedRequest[] {
+    const phaseRules = inSyncRules();
+    const phaseResponses = Object.fromEntries(
+      MANAGED_RULE_PHASES.map(({ phase, resource }) => [
+        `GET ${phaseEntrypoint(phase)}`,
+        phase === CONFIGURATION_RULE_PHASE
+          ? refusedPhaseResponse(403)
+          : Response.json({ success: true, result: { rules: phaseRules[resource] } }),
+      ]),
+    );
+    return stubCloudflareApi(dnsResponses(apex), undefined, undefined, phaseResponses);
+  }
+
+  it('applies outstanding apex DNS drift and reports the unreadable configuration rule as unapplied', async () => {
+    const requests = stubUnreadableConfig(liveVercelApexDnsRecord());
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+
+    expect(requests).toContainEqual({
+      method: 'GET',
+      pathname: phaseEntrypoint(CONFIGURATION_RULE_PHASE),
+      body: undefined,
+    });
+    expect(requests.filter(({ method }) => method !== 'GET')).toEqual([
+      {
+        method: 'PATCH',
+        pathname: '/client/v4/zones/zone-1/dns_records/apex-dns-record-id',
+        body: { type: 'A', name: APEX_HOSTNAME, content: APEX_ORIGINLESS_ADDRESS, ttl: 1, proxied: true },
+      },
+    ]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/unapplied.*http_config_settings/i));
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/zone converged/i));
+  });
+
+  it.each([
+    { args: [], status: 1 },
+    { args: ['--apply'], status: 0 },
+  ])('reports an unreadable configuration phase when everything else is in sync ($args)', async ({ args, status }) => {
+    const requests = stubUnreadableConfig(liveApexDnsRecord());
+
+    expect(await runCloudflareApply(args)).toBe(status);
+
+    expect(requests.filter(({ method }) => method !== 'GET')).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/unreadable and unapplied.*http_config_settings/i));
+    expect(console.warn).not.toHaveBeenCalledWith(expect.stringMatching(/(?:was|were) still applied/i));
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/In sync — nothing to do|zone converged/i));
+  });
+
+  it.each([401, 403])('reports a configuration write refusal (HTTP %i) as partial convergence', async (status) => {
+    const pathname = phaseEntrypoint(CONFIGURATION_RULE_PHASE);
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {
+      [`PUT ${pathname}`]: refusedPhaseResponse(status),
+    });
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+
+    expect(requests.filter((request) => request.pathname === pathname).map(({ method }) => method)).toEqual([
+      'GET',
+      'PUT',
+    ]);
+    expect(requests).toContainEqual(
+      expect.objectContaining({ method: 'PATCH', pathname: '/client/v4/zones/zone-1/dns_records/apex-dns-record-id' }),
+    );
+    expect(console.warn).not.toHaveBeenCalledWith(expect.stringMatching(/(?:was|were) still applied/i));
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/unapplied.*http_config_settings/i));
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/zone converged/i));
+  });
+
+  it.each([400, 500])('fails the run when the configuration write returns HTTP %i', async (status) => {
+    stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {
+      [`PUT ${phaseEntrypoint(CONFIGURATION_RULE_PHASE)}`]: refusedPhaseResponse(status),
+    });
+
+    await expect(runCloudflareApply(['--apply'])).rejects.toThrow(
+      new RegExp(`PUT .*http_config_settings.*HTTP ${status}`),
+    );
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/zone converged/i));
+  });
+
+  it.each(MANAGED_RULE_PHASES.filter(({ phase }) => phase !== CONFIGURATION_RULE_PHASE))(
+    'stops before every write when the existing $phase phase refuses its read',
+    async ({ phase }) => {
+      const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {
+        [`GET ${phaseEntrypoint(phase)}`]: refusedPhaseResponse(403),
+      });
+
+      await expect(runCloudflareApply(['--apply'])).rejects.toThrow(new RegExp(`GET .*${phase}.*HTTP 403`));
+      expect(requests.filter(({ method }) => method !== 'GET')).toEqual([]);
     },
   );
 
@@ -2226,6 +2710,182 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
 
     expect(requests.every((request) => request.method === 'GET')).toBe(true);
   });
+
+  /** Every rule description sent in the PUT to one phase. */
+  function writtenDescriptions(requests: RecordedRequest[], phase: string): string[] {
+    const write = requests.find((request) => request.method === 'PUT' && request.pathname === phaseEntrypoint(phase));
+    const rules = (write?.body?.rules ?? []) as RulesetRule[];
+    return rules.map((rule) => rule.description ?? '');
+  }
+
+  // Every expectation below is derived from CLOUDFLARE_ZONE_PLAN, so moving the
+  // zone to another plan is a one-line change to that constant.
+  const descriptionsOf = (rules: readonly { description: string }[]) => rules.map((rule) => rule.description);
+
+  it('reads the plan first, lists every withheld rule, and writes only what the plan holds', async () => {
+    const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()));
+    const logged = vi.mocked(console.log);
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+
+    // The plan read comes before any phase read, so a plan mismatch stops the
+    // run before it has looked at, let alone written, anything else.
+    const planRead = requests.findIndex((request) => request.pathname === '/client/v4/zones/zone-1');
+    const firstPhaseRead = requests.findIndex((request) => request.pathname.includes('/rulesets/phases/'));
+    expect(planRead).toBeGreaterThan(-1);
+    expect(planRead).toBeLessThan(firstPhaseRead);
+
+    const printed = logged.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(printed).toContain(`[cf-apply] Plan: ${CLOUDFLARE_ZONE_PLAN}`);
+    for (const rule of withheldCloudflareRules) {
+      expect(printed).toContain(`"${rule.description}" needs the ${rule.minimumPlan} plan`);
+    }
+
+    // A rule over the plan's quota is a 400 for the whole phase.
+    const writtenRateLimits = writtenDescriptions(requests, RATE_LIMIT_RULE_PHASE);
+    const writtenWafRules = writtenDescriptions(requests, WAF_RULE_PHASE);
+    expect(writtenRateLimits).toEqual(descriptionsOf(desiredCloudflareState.rateLimitRules));
+    expect(writtenWafRules).toEqual(descriptionsOf(desiredCloudflareState.wafRules));
+    expect(writtenRateLimits.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].rateLimitRules);
+    expect(writtenWafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].customRules);
+    for (const rule of withheldCloudflareRules) {
+      expect([...writtenRateLimits, ...writtenWafRules]).not.toContain(rule.description);
+    }
+  });
+
+  it('writes only what the declared plan holds when the zone was upgraded but the config was not', async () => {
+    const livePlan = 'enterprise';
+    const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {}, livePlan);
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+
+    const allowedByLivePlan = withheldCloudflareRules.filter((rule) => zonePlanAllows(livePlan, rule.minimumPlan));
+    if (allowedByLivePlan.length > 0) {
+      const warned = vi
+        .mocked(console.warn)
+        .mock.calls.map((call) => String(call[0]))
+        .join('\n');
+      expect(warned).toContain(
+        `The zone is on the ${livePlan} plan, which has room for ${allowedByLivePlan.length} withheld rule(s)`,
+      );
+      expect(warned).toContain(`to '${livePlan}' to apply them`);
+    }
+    expect(writtenDescriptions(requests, RATE_LIMIT_RULE_PHASE)).toEqual(
+      descriptionsOf(desiredCloudflareState.rateLimitRules),
+    );
+    expect(writtenDescriptions(requests, WAF_RULE_PHASE)).toEqual(descriptionsOf(desiredCloudflareState.wafRules));
+  });
+
+  it('carries on with the declared plan when Cloudflare will not say which plan the zone is on', async () => {
+    stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {
+      'GET /client/v4/zones/zone-1': refusedPhaseResponse(403),
+    });
+    const warned = vi.mocked(console.warn);
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+    expect(warned.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+      `Could not read the zone's plan (got nothing); using CLOUDFLARE_ZONE_PLAN = '${CLOUDFLARE_ZONE_PLAN}'.`,
+    );
+  });
+
+  it('makes no write, and reads no phase, when the declared plan is dearer than the zone', async () => {
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {}, 'free');
+
+    await expect(runCloudflareApply(['--apply'], 'enterprise')).rejects.toThrowError(
+      /The zone is on the free plan, but CLOUDFLARE_ZONE_PLAN .* says 'enterprise'/,
+    );
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+    expect(requests.some((request) => request.pathname.includes('/rulesets/phases/'))).toBe(false);
+  });
+
+  it('makes no write when dashboard rules would push a phase past the plan quota', async () => {
+    // The live custom-rule phase already holds every declared rule plus enough
+    // hand-made ones that the PUT would exceed the quota by one.
+    const quota = ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].customRules;
+    const handMade = Array.from({ length: quota - desiredCloudflareState.wafRules.length + 1 }, (_, index) => ({
+      ...foreignRule(`dashboard-${index}`),
+      action: 'block',
+      action_parameters: undefined,
+    }));
+    const liveWafPhase = Response.json({
+      success: true,
+      errors: [],
+      messages: [],
+      result: { id: 'waf-ruleset', rules: [...matchingLiveRules(desiredCloudflareState.wafRules), ...handMade] },
+    });
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {
+      [`GET ${phaseEntrypoint(WAF_RULE_PHASE)}`]: liveWafPhase,
+    });
+
+    await expect(runCloudflareApply(['--apply'])).rejects.toThrowError(
+      new RegExp(
+        `${WAF_RULE_PHASE} would hold ${quota + 1} WAF custom rules \\(${handMade.length} not managed here, ` +
+          `${desiredCloudflareState.wafRules.length} declared\\), but the ${CLOUDFLARE_ZONE_PLAN} plan allows ${quota}`,
+      ),
+    );
+    // The apex record drifts in this fixture, so a run that got past the
+    // check would have written it.
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+  });
+
+  it('makes no write when a cache update would exceed the live plan quota', async () => {
+    const plan = CLOUDFLARE_ZONE_PLAN;
+    const limit = ZONE_PLAN_RULE_QUOTAS[plan].cacheRules;
+    const otherRules = Array.from({ length: limit - desired.cacheRules.length + 1 }, (_, index) =>
+      foreignRule(`dashboard-cache-${index}`),
+    );
+    const liveCachePhase = Response.json({
+      success: true,
+      result: { id: 'cache-ruleset', rules: [...matchingLiveRules(desired.cacheRules.slice(1)), ...otherRules] },
+    });
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {
+      [`GET ${phaseEntrypoint(CACHE_RULE_PHASE)}`]: liveCachePhase,
+    });
+
+    await expect(runCloudflareApply(['--apply'])).rejects.toThrowError(
+      `${CACHE_RULE_PHASE} would hold ${limit + 1} cache rules (${otherRules.length} not managed here, ` +
+        `${desired.cacheRules.length} declared), but the ${plan} plan allows ${limit}. Nothing was written.`,
+    );
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+  });
+
+  it('replaces an already-deployed standalone image rule in the same cache phase write on a paid zone', async () => {
+    const cacheRules = matchingLiveRules(desired.cacheRules);
+    const shareCard = { ...cacheRules[0], expression: OG_CACHE_EXPRESSION };
+    const standalone = {
+      ...shareCard,
+      id: 'legacy-partner-image',
+      description: LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+      expression: PARTNER_IMAGES_CACHE_EXPRESSION,
+    };
+    const dashboardRule = foreignRule('dashboard-cache');
+    const entrypoint = phaseEntrypoint(CACHE_RULE_PHASE);
+    const requests = stubCloudflareApi(
+      dnsResponses(liveApexDnsRecord()),
+      undefined,
+      undefined,
+      {
+        [`GET ${entrypoint}`]: Response.json({
+          success: true,
+          result: { id: 'cache-ruleset', rules: [shareCard, ...cacheRules.slice(1), standalone, dashboardRule] },
+        }),
+      },
+      'pro',
+    );
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+    const writes = requests.filter((request) => request.method === 'PUT' && request.pathname === entrypoint);
+    expect(writes).toHaveLength(1);
+    const writtenRules = writes[0].body?.rules;
+    expect(writtenRules).toHaveLength(cacheRules.length + 1);
+    expect(writtenRules).toContainEqual(
+      expect.objectContaining({ id: shareCard.id, expression: ogCacheRule.expression }),
+    );
+    expect(writtenRules).toContainEqual(
+      expect.objectContaining({ id: dashboardRule.id, expression: dashboardRule.expression }),
+    );
+    expect(writtenRules).not.toContainEqual(expect.objectContaining({ id: standalone.id }));
+  });
 });
 
 describe('www list + climb-view HTML cache rule (#4652)', () => {
@@ -2269,8 +2929,8 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
     const pathPrefixes = buildWwwHtmlCachePathPrefixes();
     const admitted = (pathname: string) => pathPrefixes.some((pathPrefix) => pathname.startsWith(pathPrefix));
 
-    // Both trees, plus a locale twin of each — the four shapes getListPageCacheTTL
-    // and getClimbViewPageCacheTTL decorate.
+    // Both trees, plus locale twins. Lists opt in with origin TTL headers;
+    // climb documents opt out with no-store despite matching this URL rule.
     expect(admitted('/kilter/homewall/7x10-full-ride/main_aux/40/list')).toBe(true);
     expect(admitted('/b/some-gym-kilter/40/list')).toBe(true);
     expect(admitted('/de/tension/8/25/15,17/40/view/abc-uuid')).toBe(true);
@@ -2349,6 +3009,35 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
     }
   });
 
+  it('bypasses a signed-in request on both first-party session cookie names, secure and plain (#7596)', () => {
+    // Under better-auth the legacy cookie stops sliding and ends 30 days after
+    // its last write, while the first-party cookie lives on: without these
+    // clauses a signed-in response could fill the shared anonymous entry.
+    expect(expression).toContain('not (http.cookie contains "boardsesh.session_token")');
+    expect(expression).toContain('not (http.cookie contains "boardsesh.bridged_session_token")');
+    const codec = readFileSync('packages/shared/auth-protocol/src/browser-session-cookie.ts', 'utf8');
+    const baseNames = [codec.match(/login: '([^']+)'/)?.[1], codec.match(/bridged: '([^']+)'/)?.[1]];
+    expect(baseNames).toEqual(['boardsesh.session_token', 'boardsesh.bridged_session_token']);
+    for (const baseName of baseNames)
+      for (const cookieName of [`__Secure-${baseName}`, `${baseName}`])
+        expect(FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS.some((substring) => cookieName.includes(substring))).toBe(
+          true,
+        );
+    // Each name is matched by its own substring: neither covers the other.
+    expect('__Secure-boardsesh.bridged_session_token').not.toContain('boardsesh.session_token');
+  });
+
+  it('never caches the www auth and token endpoints, whatever they answer (#7596)', () => {
+    expect(WWW_API_PATH_PREFIX).toBe('/api/');
+    expect(expression).toContain('not starts_with(http.request.uri.path, "/api/")');
+    for (const path of ['/api/auth/session', '/api/auth/csrf', '/api/internal/ws-auth'])
+      expect(path.startsWith(WWW_API_PATH_PREFIX)).toBe(true);
+    // The only other www cache rule is the board render's own prefix.
+    expect(BOARD_RENDER_CACHE_EXPRESSION).toBe(
+      '(http.host eq "www.boardsesh.com" and starts_with(http.request.uri.path, "/api/internal/board-render"))',
+    );
+  });
+
   it('bypasses RSC requests on BOTH the header and the ?_rsc query', () => {
     // The trap. `RSC: 1` on a list page returns a 307 to `?_rsc` carrying
     // `CDN-Cache-Control: s-maxage=86400` and no Cache-Control, and Cloudflare
@@ -2396,11 +3085,12 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
   it('stays well inside the 4096-character ruleset expression limit', () => {
     // Cloudflare caps a rule expression at 4096 characters and the locale ×
     // board prefix set is a cross product, so it grows multiplicatively. Failing
-    // at 3072 leaves room to compact the prefix set deliberately (e.g. down to
-    // `contains "/{root}/"`) instead of discovering a 400 during a production
-    // apply.
+    // The six-locale prefix set is 3323 characters. Reserve at least 512
+    // characters below the real limit, while keeping exact starts_with paths
+    // rather than broadening the rule to nested occurrences of board names.
+    // Another locale will require deliberate compaction before production apply.
     expect(expression.length).toBeGreaterThan(0);
-    expect(expression.length).toBeLessThan(3072);
+    expect(expression.length).toBeLessThan(3584);
   });
 
   it('is planned as a create against a zone that only has the three older rules', () => {
@@ -2430,7 +3120,9 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
     const middleware = readFileSync('packages/web/middleware.ts', 'utf8');
     expect(middleware).toContain("response.headers.set('CDN-Cache-Control', cdnCacheValue)");
     expect(middleware).toContain('getListPageCacheTTL');
-    expect(middleware).toContain('getClimbViewPageCacheTTL');
+    // Climb documents carry revocable SSR content; only lists retain this TTL.
+    expect(middleware).not.toContain('getClimbViewPageCacheTTL');
+    expect(middleware).toContain('isClimbViewRequest');
   });
 });
 
@@ -2456,12 +3148,10 @@ describe('a rule phase this token cannot read', () => {
     expect(changes.some((change) => change.resource === 'cache-rule')).toBe(true);
   });
 
-  it('has no optional rule phases after every scope was confirmed', () => {
-    // Each phase's scope has been confirmed against the production token by an
-    // apply that wrote it, so losing one must fail loudly instead of degrading
-    // a rule.
+  it('keeps all seven established phases mandatory during the configuration-rule permission rollout', () => {
     const optional = MANAGED_RULE_PHASES.filter((phase) => phase.optional).map((phase) => phase.resource);
-    expect(optional).toEqual([]);
+    expect(optional).toEqual(['configuration-rule']);
+    expect(MANAGED_RULE_PHASES.filter((phase) => !phase.optional)).toHaveLength(7);
   });
 });
 
@@ -2713,20 +3403,62 @@ describe('desiredR2Buckets', () => {
     });
   });
 
+  it('prefers Brotli only for public Next scripts and styles with both transport fallbacks', () => {
+    const compressionRule = desired.compressionRules.find(
+      (rule) => rule.description === NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION,
+    );
+    expect(NEXT_STATIC_COMPRESSION_EXPRESSION).toBe(
+      '(http.host in {"www.boardsesh.com" "assets.boardsesh.com" "assets-r2.boardsesh.com"}' +
+        ' and http.request.method in {"GET" "HEAD"}' +
+        ' and starts_with(http.request.uri.path, "/_next/static/")' +
+        ' and (ends_with(http.request.uri.path, ".js")' +
+        ' or ends_with(http.request.uri.path, ".mjs")' +
+        ' or ends_with(http.request.uri.path, ".css")))',
+    );
+    expect(compressionRule).toEqual({
+      description: NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION,
+      expression: NEXT_STATIC_COMPRESSION_EXPRESSION,
+      action: 'compress_response',
+      action_parameters: { algorithms: [{ name: 'brotli' }, { name: 'zstd' }, { name: 'gzip' }] },
+      enabled: true,
+    });
+  });
+
+  it('reconciles Next compression preference without changing the OTA policy', () => {
+    const existing = matchingLiveRules(desired.compressionRules);
+    const otaBefore = existing.find((rule) => rule.description === OTA_ASSETS_COMPRESSION_RULE_DESCRIPTION);
+    const drifted = existing.map((rule) =>
+      rule.description === NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION
+        ? { ...rule, action_parameters: { algorithms: [{ name: 'zstd' }, { name: 'brotli' }, { name: 'gzip' }] } }
+        : rule,
+    );
+    const differences = diffManagedRules(drifted, desired.compressionRules, 'compression-rule');
+    expect(differences).toHaveLength(1);
+    expect(differences[0].summary).toContain(NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION);
+    const reconciled = upsertCacheRule(drifted, desired.compressionRules);
+    expect(reconciled.rules.find((rule) => rule.description === OTA_ASSETS_COMPRESSION_RULE_DESCRIPTION)).toMatchObject(
+      {
+        id: otaBefore?.id,
+        ...desired.compressionRules.find((rule) => rule.description === OTA_ASSETS_COMPRESSION_RULE_DESCRIPTION),
+      },
+    );
+    expect(diffManagedRules(reconciled.rules, desired.compressionRules, 'compression-rule')).toEqual([]);
+  });
+
   it('plans the compression rule in its own phase and re-plans a changed algorithm list', () => {
     expect(MANAGED_RULE_PHASES.find((phase) => phase.resource === 'compression-rule')?.phase).toBe(
       COMPRESSION_RULE_PHASE,
     );
 
     const missing = diffManagedRules([], desired.compressionRules, 'compression-rule');
-    expect(missing).toHaveLength(1);
+    expect(missing).toHaveLength(2);
     expect(missing[0].summary).toContain('missing — will create');
 
     const gzipOnly = matchingLiveRules(desired.compressionRules).map((rule) => ({
       ...rule,
       action_parameters: { algorithms: [{ name: 'gzip' }] },
     }));
-    expect(diffManagedRules(gzipOnly, desired.compressionRules, 'compression-rule')).toHaveLength(1);
+    expect(diffManagedRules(gzipOnly, desired.compressionRules, 'compression-rule')).toHaveLength(2);
     expect(
       diffManagedRules(matchingLiveRules(desired.compressionRules), desired.compressionRules, 'compression-rule'),
     ).toEqual([]);
@@ -2768,5 +3500,581 @@ describe('isAuthorizationError', () => {
     expect(isAuthorizationError(new FakeCfError(403))).toBe(false);
     expect(isAuthorizationError(new Error('403'))).toBe(false);
     expect(isAuthorizationError(null)).toBe(false);
+  });
+});
+
+describe('share-card and partner climb image cache rule', () => {
+  it('caches share cards and bearer-free climb image URLs according to their origin headers', () => {
+    expect(PARTNER_IMAGES_CACHE_EXPRESSION).toBe(
+      `(http.host eq "${BACKEND_API_HOSTNAME}" and starts_with(http.request.uri.path, "/v1/images/"))`,
+    );
+    expect(OG_CACHE_EXPRESSION).toBe(`(http.host eq "${WS_HOSTNAME}" and starts_with(http.request.uri.path, "/og/"))`);
+    expect(ogCacheRule.expression).toBe(`(${OG_CACHE_EXPRESSION} or ${PARTNER_IMAGES_CACHE_EXPRESSION})`);
+    expect(ogCacheRule.enabled).toBe(true);
+    // The origin sends `public, max-age=N, s-maxage=N` on an image and
+    // `no-store` on every error, so honouring it caches the first only.
+    expect(ogCacheRule.action_parameters).toEqual({
+      cache: true,
+      edge_ttl: { mode: 'bypass_by_default' },
+      browser_ttl: { mode: 'respect_origin' },
+    });
+  });
+
+  it('updates the existing share-card rule and keeps the dashboard rule within the Free plan quota', () => {
+    const dashboardRule = foreignRule('dashboard-cache');
+    const live = inSyncLiveState();
+    const cacheRules = live.rules['cache-rule'].map((rule) =>
+      rule.description === CACHE_RULE_DESCRIPTION ? { ...rule, expression: OG_CACHE_EXPRESSION } : rule,
+    );
+    const liveRules = [...cacheRules, dashboardRule];
+    const production = { ...live, rules: { ...live.rules, 'cache-rule': liveRules } };
+    expect(ruleQuotaProblems(desired, production, 'free')).toEqual([]);
+
+    const { rules, changed } = upsertCacheRule(liveRules, desired.cacheRules);
+    expect(changed).toBe(true);
+    expect(rules).toHaveLength(liveRules.length);
+    expect(rules[0]).toMatchObject({ id: cacheRules[0].id, expression: ogCacheRule.expression });
+    expect(rules.at(-1)).toBe(dashboardRule);
+  });
+
+  it('plans retirement alone when the combined rule is already live', () => {
+    const liveRules = matchingLiveRules(desired.cacheRules);
+    const standalone = {
+      ...liveRules[0],
+      id: 'legacy-partner-image',
+      description: LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+      expression: PARTNER_IMAGES_CACHE_EXPRESSION,
+    };
+    const duplicateRules = [...liveRules, standalone];
+    expect(diffManagedRules(duplicateRules, desired.cacheRules, 'cache-rule')).toEqual([
+      expect.objectContaining({ summary: expect.stringContaining('will remove standalone rule') }),
+    ]);
+    const merged = upsertCacheRule(duplicateRules, desired.cacheRules);
+    expect(diffManagedRules(merged.rules, desired.cacheRules, 'cache-rule')).toEqual([]);
+    expect(upsertCacheRule(duplicateRules, desired.cacheRules.slice(1)).rules).toContain(standalone);
+  });
+});
+
+describe('anonymous marketing HTML cache rule (#8140)', () => {
+  const rule = desired.cacheRules.find(
+    (candidate) => candidate.description === WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
+  );
+  const expression = WWW_MARKETING_HTML_CACHE_EXPRESSION;
+
+  it('uses a separate bounded rule and honors origin cache headers', () => {
+    expect(rule?.enabled).toBe(true);
+    expect(rule?.expression).toBe(expression);
+    expect(rule?.action_parameters).toEqual({
+      cache: true,
+      edge_ttl: { mode: 'bypass_by_default' },
+      browser_ttl: { mode: 'respect_origin' },
+    });
+    expect(expression.length).toBeLessThan(3584);
+    expect(desired.cacheRules.length).toBeLessThanOrEqual(10);
+  });
+  it('admits only the exact published unprefixed documents', () => {
+    const paths = [...expression.matchAll(/http.request.uri.path in \{([^}]+)\}/g)].flatMap((match) =>
+      [...match[1].matchAll(/"([^"]+)"/g)].map((quoted) => quoted[1]),
+    );
+    expect(paths).toEqual([
+      '/',
+      '/apps',
+      '/apps/kilter',
+      '/apps/aurora',
+      '/apps/moonboard',
+      '/apps/woods',
+      '/compare/spray-wall-apps',
+    ]);
+    expect(expression).toContain('http.host eq "www.boardsesh.com"');
+    expect(expression).toContain('http.request.method in {"GET" "HEAD"}');
+    expect(expression).toContain('http.request.uri.query eq ""');
+    expect(expression).not.toContain('starts_with');
+  });
+  it('bypasses credentials and router variants before looking up the document cache', () => {
+    for (const cookie of [SESSION_COOKIE_NAME_SUBSTRING, ...FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS]) {
+      expect(expression).toContain(`not (http.cookie contains "${cookie}")`);
+    }
+    for (const header of [
+      'authorization',
+      'rsc',
+      'next-router-state-tree',
+      'next-router-prefetch',
+      'next-router-segment-prefetch',
+    ]) {
+      expect(expression).toContain(`not (any(http.request.headers["${header}"][*] != ""))`);
+    }
+    expect(expression).toContain('not (http.request.uri.path eq "/" and http.cookie contains "boardsesh-locale")');
+  });
+});
+
+describe('Claude search path scope at the edge (#8122)', () => {
+  const userAgent = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+  const rules = desired.wafRules.filter((rule) => rule.description !== PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION);
+  const verdict = (pathname: string, agent = userAgent, method = 'GET', host = WWW_HOSTNAME): string => {
+    for (const rule of rules) {
+      if (evaluateCrawlerExpression(rule.expression, { pathname, userAgent: agent, method, host })) {
+        return rule.action === 'skip' ? 'allow' : rule.action;
+      }
+    }
+    return 'allow';
+  };
+
+  it.each(['', '/es', '/fr', '/de', '/it', '/zh-CN'])(
+    'blocks only the requested entity surfaces under %s',
+    (locale) => {
+      for (const path of [
+        '/b/board/40/view/climb',
+        '/b/board/40/list',
+        '/b/board/40/list/',
+        '/kilter/original/12x12/sets/40/view/climb',
+        '/spray/layout/size/sets/40/view/climb',
+        '/setter',
+        '/setter/jimmy/',
+      ]) {
+        expect(verdict(`${locale}${path}`)).toBe('block');
+        expect(isBlockedCrawler(userAgent, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+      }
+    },
+  );
+  it.each([
+    '/',
+    '/apps',
+    '/apps/kilter',
+    '/apps/aurora',
+    '/apps/moonboard',
+    '/apps/woods',
+    '/compare/spray-wall-apps',
+    '/boards',
+    '/sitemap.xml',
+    '/sitemaps/app-guides.xml',
+    '/robots.txt',
+    '/gyms',
+    '/api/v1/b/board/40/view/climb',
+    '/api/og/setter/jimmy',
+    '/developers/kilter/list',
+    '/gyms/kilter/list',
+    '/playlists/abc/list',
+    '/setterish/jimmy',
+    '/boulder/40/view/climb',
+    '/b/board/40/listing',
+    '/es/api/v1/kilter/list',
+    '/zh-CN/developers/setter/example',
+  ])('preserves allowed access to %s through the final rule', (pathname) => {
+    expect(verdict(pathname)).toBe('allow');
+    expect(isBlockedCrawler(userAgent, { method: 'GET', pathname })).toBe(false);
+  });
+  it('does not let another allow token override the scoped Claude restriction', () => {
+    const mixedAgent = `${userAgent} OAI-SearchBot Googlebot`;
+    expect(verdict('/b/board/40/view/climb', mixedAgent)).toBe('block');
+    expect(isBlockedCrawler(mixedAgent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(true);
+  });
+  it('retains other bots and human-triggered fetchers on entity surfaces', () => {
+    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'PerplexityBot', 'Amzn-SearchBot', 'Slackbot']) {
+      expect(verdict('/b/board/40/view/climb', agent)).toBe('allow');
+      expect(verdict('/setter/jimmy', agent)).toBe('allow');
+    }
+    expect(verdict('/b/board/40/view/climb', 'GPTBot')).toBe('block');
+  });
+  it('leaves HEAD, writes and other hostnames outside the new scope', () => {
+    for (const method of ['HEAD', 'POST', 'PUT', 'OPTIONS']) {
+      expect(
+        evaluateCrawlerExpression(CLAUDE_SEARCH_RESTRICTED_EXPRESSION, {
+          pathname: '/b/board/40/view/climb',
+          userAgent,
+          method,
+          host: WWW_HOSTNAME,
+        }),
+      ).toBe(false);
+    }
+    for (const host of [WS_HOSTNAME, 'app.boardsesh.com', 'assets.boardsesh.com']) {
+      expect(verdict('/b/board/40/view/climb', userAgent, 'GET', host)).toBe('allow');
+      expect(verdict('/setter/jimmy', userAgent, 'GET', host)).toBe('allow');
+    }
+  });
+  it('preserves the five-rule quota and Free-plan expression limits', () => {
+    expect(desired.wafRules).toHaveLength(5);
+    for (const rule of desired.wafRules) expect(rule.expression.length).toBeLessThan(4096);
+  });
+});
+
+/** A numeric `const NAME = 123;` from a backend source file, read as text so no backend module loads here. */
+function backendConstant(path: string, name: string): number {
+  const match = new RegExp(`const ${name} = ([\\d_]+);`).exec(readFileSync(path, 'utf8'));
+  if (!match) throw new Error(`${name} is no longer a numeric constant in ${path}`);
+  return Number(match[1].replaceAll('_', ''));
+}
+
+const PARTNER_AUTH_HANDLER = 'packages/backend/src/handlers/partner-auth.ts';
+const PUBLIC_API_ROUTER = 'packages/backend/src/handlers/public-api/router.ts';
+
+/** True when the declared config holds an exemption rule today (it does once either exempt list has an entry). */
+const exemptionDeclared = declaredCloudflareState.wafRules.some(
+  (rule) => rule.description === PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+);
+
+/** The declared state with an example exemption in its real place, for tests that need one to exist. */
+function declaredWithExampleExemption(): CloudflareDesiredState {
+  const exemption = partnerApiFloodExemptRules(['203.0.113.7'], ['partner.example']);
+  return {
+    ...declaredCloudflareState,
+    wafRules: [
+      ...exemption,
+      ...declaredCloudflareState.wafRules.filter(
+        (rule) => rule.description !== PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      ),
+    ],
+  };
+}
+
+describe('partner API flood rule (api.boardsesh.com)', () => {
+  const floodRule = declaredCloudflareState.rateLimitRules.find(
+    (rule) => rule.description === PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+  );
+
+  it('counts the whole API host, and reads no field a rate limit below Business may not', () => {
+    // The host is the backend service that also serves ws.boardsesh.com, so a
+    // flood of made-up paths costs it as much as a flood of real routes.
+    expect(API_HOSTNAME).toBe(BACKEND_API_HOSTNAME);
+    expect(floodRule?.expression).toBe(`http.host eq "${API_HOSTNAME}"`);
+    for (const field of ['http.request.headers', 'ip.src', 'http.request.method', 'http.user_agent']) {
+      expect(floodRule?.expression).not.toContain(field);
+    }
+  });
+
+  it('blocks with a 429 rather than challenging, because an API client cannot run a challenge', () => {
+    expect(floodRule?.action).toBe('block');
+    expect(floodRule?.enabled).toBe(true);
+  });
+
+  it('counts per address and data centre over the same one-minute window as the backend', () => {
+    expect(floodRule?.ratelimit.characteristics).toEqual(['ip.src', 'cf.colo.id']);
+    const backendWindowMs = backendConstant(
+      'packages/backend/src/handlers/partner-rate-limits.ts',
+      'PARTNER_LIMIT_WINDOW_MS',
+    );
+    expect((floodRule?.ratelimit.period ?? 0) * 1000).toBe(backendWindowMs);
+    // Pro accepts a 10 or 60 second period and a mitigation of up to an hour.
+    expect(floodRule?.ratelimit.period).toBe(60);
+    expect(floodRule?.ratelimit.mitigation_timeout).toBe(60);
+  });
+
+  it('refuses only an address carrying more than two apps at full budget', () => {
+    // Read from the backend source, so raising a backend limit past the edge
+    // threshold fails here instead of in production.
+    const fullApp =
+      backendConstant(PUBLIC_API_ROUTER, 'API_PER_APP') +
+      backendConstant(PARTNER_AUTH_HANDLER, 'REFRESH_PER_APP_AND_IP') +
+      backendConstant(PARTNER_AUTH_HANDLER, 'TOKEN_PER_APP_AND_IP');
+    expect(fullApp).toBe(6660);
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBeGreaterThan(2 * fullApp);
+    // Not a ceiling the backend shares: three full apps behind one address
+    // are within every backend limit and over this one.
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBeLessThan(3 * fullApp);
+
+    const perAddressLimits = [
+      backendConstant(PARTNER_AUTH_HANDLER, 'AUTHORIZE_PER_IP'),
+      backendConstant(PARTNER_AUTH_HANDLER, 'CONSENT_PER_IP'),
+      backendConstant(PARTNER_AUTH_HANDLER, 'BODY_READS_PER_IP'),
+      backendConstant(PUBLIC_API_ROUTER, 'INVALID_TOKENS_PER_IP'),
+    ];
+    expect(Math.max(...perAddressLimits)).toBe(1200);
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBeGreaterThanOrEqual(10 * Math.max(...perAddressLimits));
+    expect(floodRule?.ratelimit.requests_per_period).toBe(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE);
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBe(15_000);
+  });
+
+  it('stays inside the 4096-character expression limit', () => {
+    expect(floodRule?.expression.length).toBeLessThan(4096);
+    const example = buildPartnerApiFloodExemptExpression(['203.0.113.7'], ['partner.example']);
+    expect(example?.length).toBeLessThan(4096);
+  });
+});
+
+describe('partner API flood exemption', () => {
+  it('declares no rule while both exempt lists are empty, so it takes no custom-rule slot', () => {
+    expect(partnerApiFloodExemptRules([], [])).toEqual([]);
+    expect(buildPartnerApiFloodExemptExpression([], [])).toBeNull();
+    expect(exemptionDeclared).toBe(
+      PARTNER_API_FLOOD_EXEMPT_ADDRESSES.length + PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES.length > 0,
+    );
+  });
+
+  it('never exempts the Worker address alone: a Worker must also belong to a listed zone', () => {
+    // Every Worker on every Cloudflare account arrives from this address, so
+    // exempting it would let any Worker skip the rule.
+    const workerEgress = /CLOUDFLARE_WORKER_EGRESS_ADDRESS = '([^']+)'/.exec(
+      readFileSync('packages/backend/src/utils/client-ip.ts', 'utf8'),
+    )?.[1];
+    expect(CLOUDFLARE_WORKER_EGRESS_ADDRESS).toBe(workerEgress);
+    expect(PARTNER_API_FLOOD_EXEMPT_ADDRESSES).not.toContain(CLOUDFLARE_WORKER_EGRESS_ADDRESS);
+    expect(buildPartnerApiFloodExemptExpression([], ['partner.example'])).toBe(
+      `(http.host eq "${API_HOSTNAME}" and ((ip.src eq ${CLOUDFLARE_WORKER_EGRESS_ADDRESS}` +
+        ' and cf.worker.upstream_zone in {"partner.example"})))',
+    );
+  });
+
+  it('matches the Worker zone through the field Cloudflare sets, not the CF-Worker header', () => {
+    // Cloudflare adds CF-Worker after custom rules have run, so a rule on the
+    // header never matches (developers.cloudflare.com/fundamentals/reference/http-headers/).
+    const expression = buildPartnerApiFloodExemptExpression([], ['partner.example']) ?? '';
+    expect(expression).toContain('cf.worker.upstream_zone');
+    expect(expression).not.toContain('http.request.headers');
+    expect(expression.toLowerCase()).not.toContain('cf-worker');
+  });
+
+  it('exempts a listed partner server by address or prefix', () => {
+    expect(buildPartnerApiFloodExemptExpression(['203.0.113.7', '2001:db8:1234::/48'], [])).toBe(
+      `(http.host eq "${API_HOSTNAME}" and (ip.src in {203.0.113.7 2001:db8:1234::/48}))`,
+    );
+  });
+
+  it('keeps every listed address and zone well formed', () => {
+    for (const entry of PARTNER_API_FLOOD_EXEMPT_ADDRESSES) {
+      const [address, prefix] = entry.split('/');
+      expect(isIP(address ?? ''), entry).not.toBe(0);
+      if (prefix !== undefined) expect(prefix, entry).toMatch(/^\d{1,3}$/);
+    }
+    for (const zone of PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES) {
+      expect(zone).toMatch(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/);
+    }
+  });
+
+  it('skips the rate-limit phase and nothing else, on the API host only', () => {
+    const [exemption] = partnerApiFloodExemptRules(['203.0.113.7'], ['partner.example']);
+    expect(exemption?.action).toBe('skip');
+    expect(exemption?.action_parameters).toEqual({ phases: ['http_ratelimit'] });
+    expect(exemption?.expression.startsWith(`(http.host eq "${API_HOSTNAME}" and `)).toBe(true);
+    for (const host of [WWW_HOSTNAME, WS_HOSTNAME]) expect(exemption?.expression).not.toContain(host);
+  });
+
+  it('lists every API-host rate-limit rule the exemption would also skip', () => {
+    // A skip of http_ratelimit skips EVERY rate-limit rule for the requests it
+    // matches, including one added to the API host later. Adding one means
+    // deciding that exempt partners skip it too, then updating this list.
+    const apiHostRateLimits = declaredCloudflareState.rateLimitRules
+      .filter((rule) => rule.expression.includes(`"${API_HOSTNAME}"`))
+      .map((rule) => rule.description);
+    expect(apiHostRateLimits).toEqual([PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]);
+  });
+
+  it('runs before the allow rule, whose skip of the remaining custom rules would jump over it', () => {
+    const order = declaredWithExampleExemption().wafRules.map((rule) => rule.description);
+    expect(order[0]).toBe(PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION);
+    // The example puts it first; this pins that the real config does too.
+    const config = readFileSync('infra/cloudflare/config.ts', 'utf8');
+    const wafRules = config.indexOf('  wafRules: [');
+    const spread = config.indexOf('...declaredPartnerApiFloodExemptRules,', wafRules);
+    expect(spread).toBeGreaterThan(wafRules);
+    expect(spread).toBeLessThan(config.indexOf('description: PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION', wafRules));
+  });
+
+  it('is gated on the same plan as the flood rule whenever it is declared', () => {
+    expect(MINIMUM_PLAN_BY_RULE[PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]).toBe(
+      exemptionDeclared ? MINIMUM_PLAN_BY_RULE[PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION] : undefined,
+    );
+  });
+});
+
+describe('zone plan gate', () => {
+  /** What the gate must withhold on `plan`, worked out from the declarations rather than pinned. */
+  function expectedWithheld(plan: ZonePlan): WithheldCloudflareRule[] {
+    const gated = (phase: WithheldCloudflareRule['phase'], rules: readonly { description: string }[]) =>
+      rules.flatMap(({ description }) => {
+        const minimumPlan = MINIMUM_PLAN_BY_RULE[description as PlanGatedRuleDescription];
+        return minimumPlan && !zonePlanAllows(plan, minimumPlan) ? [{ phase, description, minimumPlan }] : [];
+      });
+    return [
+      ...gated(WAF_RULE_PHASE, declaredCloudflareState.wafRules),
+      ...gated(RATE_LIMIT_RULE_PHASE, declaredCloudflareState.rateLimitRules),
+    ];
+  }
+
+  it('withholds exactly the gated rules the declared plan has no room for', () => {
+    expect(withheldCloudflareRules).toEqual(expectedWithheld(CLOUDFLARE_ZONE_PLAN));
+    const converged = MANAGED_RULE_PHASES.flatMap((phase) =>
+      phase.selectDesired(desiredCloudflareState).map((rule) => rule.description),
+    );
+    for (const rule of withheldCloudflareRules) expect(converged).not.toContain(rule.description);
+    const withheldDescriptions = new Set(withheldCloudflareRules.map((rule) => rule.description));
+    expect(desiredCloudflareState.wafRules).toEqual(
+      declaredCloudflareState.wafRules.filter((rule) => !withheldDescriptions.has(rule.description)),
+    );
+    expect(desiredCloudflareState.rateLimitRules).toEqual(
+      declaredCloudflareState.rateLimitRules.filter((rule) => !withheldDescriptions.has(rule.description)),
+    );
+    // The flood rule is live exactly when the plan is Pro or dearer.
+    expect(withheldDescriptions.has(PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION)).toBe(
+      !zonePlanAllows(CLOUDFLARE_ZONE_PLAN, 'pro'),
+    );
+  });
+
+  it('turns the flood rule on from Pro up, and an exemption with it', () => {
+    for (const plan of ZONE_PLANS) {
+      const { desired: planState } = resolveCloudflareStateForPlan(declaredWithExampleExemption(), plan, {
+        ...MINIMUM_PLAN_BY_RULE,
+        [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro',
+      });
+      const hasExemption = planState.wafRules.some(
+        (rule) => rule.description === PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      );
+      const hasFloodRule = planState.rateLimitRules.some(
+        (rule) => rule.description === PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+      );
+      expect(hasExemption, plan).toBe(hasFloodRule);
+      expect(hasFloodRule, plan).toBe(zonePlanAllows(plan, 'pro'));
+    }
+  });
+
+  it('fits every plan’s rule quotas', () => {
+    for (const plan of ZONE_PLANS) {
+      const { desired: planState } = resolveCloudflareStateForPlan(declaredCloudflareState, plan, MINIMUM_PLAN_BY_RULE);
+      expect(planState.cacheRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].cacheRules);
+      expect(planState.wafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].customRules);
+      expect(planState.rateLimitRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].rateLimitRules);
+    }
+  });
+
+  it('refuses more declared cache rules than the zone plan allows', () => {
+    const cacheRules = Array.from({ length: 11 }, (_, index) => ({ ...ogCacheRule, description: `cache-${index}` }));
+    expect(() =>
+      resolveCloudflareStateForPlan({ ...declaredCloudflareState, cacheRules }, 'free', MINIMUM_PLAN_BY_RULE),
+    ).toThrowError(/11 cache rules declared for the free plan, which allows 10/);
+  });
+
+  it('refuses a declared state the plan has no room for, before any API call', () => {
+    // The mistake this catches: a sixth custom rule or a second rate limit
+    // added without a gate. Cloudflare would refuse the whole phase write.
+    const withoutExemption: CloudflareDesiredState = {
+      ...declaredCloudflareState,
+      wafRules: declaredCloudflareState.wafRules.filter(
+        (rule) => rule.description !== PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      ),
+    };
+    expect(() => resolveCloudflareStateForPlan(withoutExemption, 'free', {})).toThrowError(
+      /2 rate-limit rules declared for the free plan, which allows 1/,
+    );
+    expect(() =>
+      resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'free', {
+        [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
+      }),
+    ).toThrowError(/6 WAF custom rules declared for the free plan, which allows 5/);
+    expect(() => resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'pro', {})).not.toThrow();
+  });
+
+  it('refuses a gate that names no declared rule, which would otherwise apply on every plan', () => {
+    expect(() =>
+      resolveCloudflareStateForPlan(declaredCloudflareState, CLOUDFLARE_ZONE_PLAN, {
+        ...MINIMUM_PLAN_BY_RULE,
+        'boardsesh:partner-api-flod (managed by scripts/cloudflare-apply.ts)': 'pro',
+      }),
+    ).toThrowError(/not a declared WAF or rate-limit rule/);
+    if (!exemptionDeclared) {
+      expect(() =>
+        resolveCloudflareStateForPlan(declaredCloudflareState, CLOUDFLARE_ZONE_PLAN, {
+          [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro',
+        }),
+      ).toThrowError(/not a declared WAF or rate-limit rule/);
+    }
+  });
+
+  it('sends Cloudflare nothing but rule fields: the gate is not a property of the rule', () => {
+    const { desired: proState } = resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'pro', {});
+    const ruleFields = new Set(['description', 'expression', 'action', 'action_parameters', 'ratelimit', 'enabled']);
+    for (const rule of [...proState.wafRules, ...proState.rateLimitRules]) {
+      for (const key of Object.keys(rule)) expect(ruleFields, `${rule.description}: ${key}`).toContain(key);
+    }
+  });
+
+  it('adds only the gated rules to a zone moving up from Free, and leaves the Free rules in place', () => {
+    const freeState = resolveCloudflareStateForPlan(declaredCloudflareState, 'free', MINIMUM_PLAN_BY_RULE).desired;
+    const proState = resolveCloudflareStateForPlan(declaredCloudflareState, 'pro', MINIMUM_PLAN_BY_RULE).desired;
+    const liveOnFree: LiveState = {
+      ...inSyncLiveState(),
+      rules: rulesForEveryPhase((phase) => matchingLiveRules([...phase.selectDesired(freeState)])),
+    };
+
+    const changes = buildPlan(proState, liveOnFree, { allowZoneSsl: false });
+    expect(changes.map((change) => change.resource)).toEqual(
+      exemptionDeclared ? ['waf-rule', 'rate-limit-rule'] : ['rate-limit-rule'],
+    );
+    expect(changes.at(-1)?.summary).toContain(PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION);
+    const rateLimit = upsertCacheRule(liveOnFree.rules['rate-limit-rule'], [...proState.rateLimitRules]);
+    expect(rateLimit.rules.map((rule) => rule.description)).toEqual([
+      CLIMB_VIEW_RATE_LIMIT_RULE_DESCRIPTION,
+      PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+    ]);
+  });
+});
+
+describe('checkZonePlan', () => {
+  const withheld: WithheldCloudflareRule[] = [
+    { phase: RATE_LIMIT_RULE_PHASE, description: 'boardsesh:example', minimumPlan: 'pro' },
+  ];
+
+  it('lists the withheld rules when the zone is on the declared plan', () => {
+    expect(checkZonePlan('free', 'free', withheld)).toEqual({
+      level: 'info',
+      lines: ['[cf-apply] Plan: free', '  withheld: Rate-limit rule "boardsesh:example" needs the pro plan'],
+      effectivePlan: 'free',
+    });
+  });
+
+  it('stops the run when the zone is on a cheaper plan than declared', () => {
+    const check = checkZonePlan('pro', 'free', []);
+    expect(check.level).toBe('error');
+    expect(check.lines.join('\n')).toContain('The zone is on the free plan, but CLOUDFLARE_ZONE_PLAN');
+    expect(check.lines.join('\n')).toContain("Set it to 'free'");
+  });
+
+  it('warns when the zone was upgraded and has room for withheld rules, and holds rules to the live quota', () => {
+    const check = checkZonePlan('free', 'pro', withheld);
+    expect(check.level).toBe('warn');
+    expect(check.lines[0]).toContain('has room for 1 withheld rule(s)');
+    expect(check.effectivePlan).toBe('pro');
+  });
+
+  it('stays quiet about an upgrade that changes nothing withheld', () => {
+    expect(checkZonePlan('free', 'business', []).level).toBe('info');
+  });
+
+  it('warns and uses the declared plan when the live one is unreadable or unknown', () => {
+    for (const livePlanId of [null, 'partners']) {
+      const check = checkZonePlan('free', livePlanId, withheld);
+      expect(check.level).toBe('warn');
+      expect(check.lines[0]).toContain("using CLOUDFLARE_ZONE_PLAN = 'free'");
+      expect(check.effectivePlan).toBe('free');
+    }
+  });
+});
+
+describe('ruleQuotaProblems (live phases against the plan)', () => {
+  const quota = ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN];
+
+  it('passes a zone holding exactly the desired rules', () => {
+    expect(ruleQuotaProblems(desiredCloudflareState, inSyncLiveState(), CLOUDFLARE_ZONE_PLAN)).toEqual([]);
+  });
+
+  it('counts rules this tool does not own, which the declared-state check cannot see', () => {
+    const live = inSyncLiveState();
+    const spare = quota.rateLimitRules - desiredCloudflareState.rateLimitRules.length;
+    const handMade = Array.from({ length: spare + 1 }, (_, index) => foreignRule(`dashboard-rate-limit-${index}`));
+    const crowded: LiveState = {
+      ...live,
+      rules: { ...live.rules, 'rate-limit-rule': [...live.rules['rate-limit-rule'], ...handMade] },
+    };
+    expect(ruleQuotaProblems(desiredCloudflareState, crowded, CLOUDFLARE_ZONE_PLAN)).toEqual([
+      `${RATE_LIMIT_RULE_PHASE} would hold ${quota.rateLimitRules + 1} rate-limit rules (${handMade.length} not ` +
+        `managed here, ${desiredCloudflareState.rateLimitRules.length} declared), but the ${CLOUDFLARE_ZONE_PLAN} ` +
+        `plan allows ${quota.rateLimitRules}. Nothing was written. Remove a rule in the dashboard, fold one into ` +
+        'another, or gate one in MINIMUM_PLAN_BY_RULE.',
+    ]);
+    // A phase this token cannot read is skipped, as everywhere else.
+    expect(
+      ruleQuotaProblems(
+        desiredCloudflareState,
+        { ...crowded, unavailableRulePhases: new Set(['rate-limit-rule' as const]) },
+        CLOUDFLARE_ZONE_PLAN,
+      ),
+    ).toEqual([]);
   });
 });

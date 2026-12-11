@@ -21,7 +21,6 @@ import {
   type WorkoutStageKind,
   type WorkoutType,
 } from '@boardsesh/playlist-generator';
-import { SCREENSHOT_WORKOUT } from '../../../lib/screenshot-mode';
 
 /**
  * One block's climb filters. A workout block's options carry copies of these
@@ -51,47 +50,19 @@ export const MAX_WORKOUT_BLOCKS = 5;
 // from its chip.
 const UNTIMED_WORKOUT_TYPES: readonly WorkoutType[] = ['volume', 'pyramid', 'ladder', 'gradeFocus'];
 
-function isTimedWorkoutType(type: WorkoutBlockType): boolean {
-  return type !== 'warmUp' && TIMED_WORKOUT_TYPES.includes(type);
-}
-
-/**
- * Whether the chips offer the timed types (on the minute, 4x4, limit) until they
- * launch (#5380): in every dev build, and in a store build where the
- * `workout-timed-blocks` flag is on (testers, through PostHog or the Feature
- * Flags screen). `flagEnabled` is that flag, read by the component through
- * `useWorkoutTimedBlocksFlag`; it is off by default, so an OTA that reaches store
- * binaries shows climbers today's chips. Screenshot mode runs dev builds too
- * (the store captures and the E2E smokes), so there they show only when the
- * capture opens on a timed block, and the store shots keep today's chips.
- */
-export function timedWorkoutBlocksOffered(flagEnabled: boolean): boolean {
-  if (!__DEV__ && !flagEnabled) return false;
-  if (process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1') {
-    return SCREENSHOT_WORKOUT !== null && isTimedWorkoutType(SCREENSHOT_WORKOUT);
-  }
-  return true;
-}
-
-// Both lists stay the same arrays between renders, so a caller can pass them as
-// props or effect deps.
-const UNTIMED_BLOCK_TYPES: readonly WorkoutBlockType[] = ['warmUp', ...UNTIMED_WORKOUT_TYPES];
-const ALL_BLOCK_TYPES: readonly WorkoutBlockType[] = [...UNTIMED_BLOCK_TYPES, ...TIMED_WORKOUT_TYPES];
-const UNTIMED_ADD_BLOCK_TYPES = UNTIMED_BLOCK_TYPES.filter((type) => type !== 'warmUp');
-const ALL_ADD_BLOCK_TYPES = ALL_BLOCK_TYPES.filter((type) => type !== 'warmUp');
-
 /**
  * Picker order for a block's type chips: warm-up, the untimed types, then the
- * timed ones when `timedBlocksOffered` (`timedWorkoutBlocksOffered`).
+ * timed ones (on the minute, 4x4, limit). Every build offers all eight. The same
+ * array between renders, so a caller can pass it as a prop or effect dep.
  */
-export function workoutBlockTypes(timedBlocksOffered: boolean): readonly WorkoutBlockType[] {
-  return timedBlocksOffered ? ALL_BLOCK_TYPES : UNTIMED_BLOCK_TYPES;
-}
+export const WORKOUT_BLOCK_TYPES: readonly WorkoutBlockType[] = [
+  'warmUp',
+  ...UNTIMED_WORKOUT_TYPES,
+  ...TIMED_WORKOUT_TYPES,
+];
 
 /** The chips of the in-session "Add a block" sheet: the workout types only, since mid-session the climber is warm. */
-export function addBlockTypes(timedBlocksOffered: boolean): readonly WorkoutBlockType[] {
-  return timedBlocksOffered ? ALL_ADD_BLOCK_TYPES : UNTIMED_ADD_BLOCK_TYPES;
-}
+export const ADD_BLOCK_TYPES: readonly WorkoutBlockType[] = WORKOUT_BLOCK_TYPES.filter((type) => type !== 'warmUp');
 
 /** Just the filter fields, from any object that carries them (a block's options, say). */
 export function filtersOf({
@@ -361,7 +332,7 @@ export function changeBlockType(
 /**
  * The block types in run order as one comma-joined string, warm-ups included
  * (`warmUp,pyramid,volume`), for analytics. A string, not an array: the web
- * `track()` types arrays out (docs/gym-funnel-analytics.md). Not sorted, because
+ * `track()` types arrays out (docs/analytics/gym-funnel-analytics.md). Not sorted, because
  * the order is the workout.
  */
 export function selectionWorkoutTypes(selection: GeneratorSelection): string {

@@ -1,9 +1,10 @@
 {
   "metadata": {
     "home": {
-      "title": "App de grimpe compatible avec Kilter, Tension et MoonBoard",
-      "description": "Partage une file en direct avec ton crew et suis tes croix sur chaque board. Compatible avec Kilter, Tension, MoonBoard et plus.",
-      "ogDescription": "Partage une file en direct avec ton crew et suis tes croix sur chaque board. Compatible avec Kilter, Tension, MoonBoard et plus."
+      "title": "Appli d’escalade compatible Kilter, Tension et MoonBoard",
+      "description": "Choisissez un bloc, allumez-le sur le board et partagez une file avec votre groupe. Gratuit. Compatible avec des boards comme Kilter, Tension et MoonBoard.",
+      "ogDescription": "Choisissez un bloc, allumez-le sur le board et partagez une file avec votre groupe.",
+      "ogTitle": "Changez de board, pas d’appli"
     },
     "about": {
       "title": "Créée par des grimpeurs, ouverte à tous",
@@ -13,14 +14,6 @@
       "title": "Faire un don pour garder les serveurs allumés",
       "description": "Boardsesh est gratuit et open source. Participez aux factures d'hébergement, de base de données et d'infrastructure qui le font tourner."
     },
-    "help": {
-      "title": "Aide Boardsesh",
-      "description": "Guides courts pour l'app Boardsesh, comment récupérer ton carnet Kilter ou Tension, et où poser une question."
-    },
-    "docs": {
-      "title": "Documentation API",
-      "description": "Documentation des API REST et WebSocket de Boardsesh - intégration des boards d'entraînement interactives"
-    },
     "legal": {
       "title": "Politique légale et de propriété intellectuelle",
       "description": "Politique légale et de propriété intellectuelle de Boardsesh : notre position sur les données de blocs, l'interopérabilité et l'usage des marques."
@@ -28,80 +21,31 @@
     "privacy": {
       "title": "Politique de confidentialité",
       "description": "Politique de confidentialité de Boardsesh - comment nous gérons vos données."
-    },
-    "helpPlaylists": {
-      "title": "Crée une playlist de board et grimpe-la dans l'ordre",
-      "description": "Crée une playlist pour ta Kilter, ta Tension ou ta MoonBoard, ajoute et retire des blocs, charge-la dans ta file, et sers-toi des huit listes que Boardsesh construit."
-    },
-    "helpSessions": {
-      "title": "Lance ou rejoins une session en direct et partage une seule file",
-      "description": "Lance une session depuis l'onglet Session, invite ta crew par QR code ou par lien, et partage une file et une board sans allumer les blocs des autres."
-    },
-    "helpFindingClimbs": {
-      "title": "Filtre les blocs par prise, zone du mur et ouvreur",
-      "description": "Plage de cotation, types de prise, zone du mur, ouvreurs suivis, gestes sur une ligne de bloc et filtres épinglés dans l'app Boardsesh."
-    },
-    "helpLogbook": {
-      "title": "Note, modifie et supprime des croix dans ton carnet",
-      "description": "Note une croix depuis la board dans l'app Boardsesh, change la cotation, les étoiles, les essais ou le statut plus tard, supprime une entrée, et retrouve une vieille croix."
-    },
-    "helpBoardAndBluetooth": {
-      "title": "Connecte-toi à ta board en Bluetooth",
-      "description": "Connecte Boardsesh à un contrôleur Kilter, Tension ou MoonBoard, choisis combien de temps Allumer sur la board te fait piloter, règle une connexion qui échoue, et commande-la depuis l’écran verrouillé avec Live Activity."
-    },
-    "helpClimbActions": {
-      "title": "Toucher pour un aperçu, appuyer long pour faire la croix ou ajouter à une playlist",
-      "description": "Comment un toucher sur une ligne de bloc dans l'app Boardsesh ouvre un aperçu sans allumer la board, et ce que fait le menu d'appui long : faire la croix ou ajouter à une playlist."
-    },
-    "helpBetaVideos": {
-      "title": "Partager un reel Instagram ou TikTok en beta",
-      "description": "Partage un reel Instagram ou un TikTok vers Boardsesh depuis sa fiche de partage, joins-le à un bloc, filme une nouvelle beta, et trouve la beta des autres."
-    },
-    "helpSprayWalls": {
-      "title": "Comment photographier et configurer ton Spraywall",
-      "description": "Photographie ton Spraywall bien en face, en portrait et incliné comme le Spraywall, puis ajoute-le à Boardsesh, corrige les prises trouvées et modifie-les après un changement de prises."
     }
   },
   "home": {
     "hero": {
-      "title": "Tes boards. Une seule app.",
-      "eyebrow": "Compatible avec Kilter, Tension, MoonBoard et bien d’autres",
-      "playShotAlt": "Un bloc ouvert dans Boardsesh avec ses prises allumées sur la board",
-      "subtitle": "Change de board sans changer d’app.",
-      "startClimbingAria": "Commencer à grimper dans l'appli",
-      "startClimbingWeb": "Commencer à grimper sur le web →",
-      "ctaInstallIos": "Télécharger sur l'App Store",
+      "title": "Changez de board, pas d’appli",
+      "eyebrow": "Gratuit. Compatible avec des boards comme Kilter, Tension et MoonBoard.",
+      "subtitle": "Choisissez un bloc, allumez-le sur le board et partagez une file avec votre groupe.",
+      "compareApps": "Comparez Boardsesh avec l'appli de votre board (en anglais)",
+      "ctaInstallIos": "Télécharger dans l'App Store",
       "ctaInstallAndroid": "Disponible sur Google Play",
       "ctaUpdate": "Mettre à jour l'appli",
+      "qrTitle": "Scanne pour avoir l'appli sur ton téléphone",
+      "qrBody": "Gratuit sur iPhone et Android.",
+      "qrImageLabel": "QR code qui ouvre Boardsesh sur ton téléphone",
+      "proof": "Ces 30 derniers jours, environ {{formattedClimbers}} grimpeurs ont utilisé Boardsesh pour allumer un bloc sur leur board {{formattedClimbs}} fois.",
       "tensionShotAlt": "Un bloc sur une board Tension dans Boardsesh",
       "moonboardShotAlt": "Un bloc sur une MoonBoard dans Boardsesh",
-      "proof": "{{formattedClimbers}} grimpeurs ont allumé {{formattedClimbs}} blocs sur de vraies boards ces 30 derniers jours.",
-      "proofNoCount": "Gratuit, open source, et financé par les grimpeurs qui l'utilisent."
+      "playShotAlt": "Un bloc ouvert dans Boardsesh avec ses prises allumées sur la board"
     },
-    "onboardingHeader": "Faites-en votre app",
-    "cards": {
-      "auroraTitle": "Vous venez de Kilter ?",
-      "auroraDescription": "Importez votre carnet et votre historique en une étape",
-      "playlistTitle": "Préparez une playlist",
-      "playlistDescription": "Alignez vos blocs avant d'arriver à la salle",
-      "bluetoothTitle": "Connectez votre board",
-      "bluetoothDescription": "Appairez en Bluetooth et allumez votre prochain bloc",
-      "gymTitle": "Trouve une salle près de chez toi",
-      "gymDescription": "Vois quels murs ont une board Kilter, une board Tension ou un MoonBoard"
-    },
-    "gymCard": {
-      "ownerSubtitle": "La salle de votre crew, à portée de main",
-      "manage": "Gérer",
-      "viewPage": "Voir la page"
-    },
+    "cards": {},
     "gymSearch": {
-      "eyebrow": "Annuaire des salles",
       "title": "Trouve une board près de chez toi",
-      "lead_one": "{{formattedCount}} salle, mur de club ou garage a déjà une board référencée. Cherche par nom ou par ville, ou laisse le navigateur te localiser.",
-      "lead_other": "{{formattedCount}} salles, murs de club et garages ont déjà une board référencée. Cherche par nom ou par ville, ou laisse le navigateur te localiser.",
-      "leadNoCount": "Des salles, des murs de club et des garages avec une board au mur sont déjà référencés. Cherche par nom ou par ville, ou laisse le navigateur te localiser.",
-      "geoHint": "Localisation désactivée ? Tape une ville : mêmes résultats, sans demande d'autorisation.",
-      "browseAll": "Voir tout l'annuaire des salles"
+      "lead_one": "L’annuaire des boards répertorie {{formattedCount}} salles, clubs et murs à domicile.",
+      "lead_other": "L’annuaire des boards répertorie {{formattedCount}} salles, clubs et murs à domicile.",
+      "leadNoCount": "Des salles, des murs de club et des garages avec une board au mur sont déjà référencés. Cherche par nom ou par ville, ou laisse le navigateur te localiser."
     },
     "boards": {
       "title": "Boards populaires",
@@ -112,10 +56,11 @@
       "preview": "Aperçu de la board : {{board}}",
       "typeAngle": "{{board}} · {{angle}}°",
       "selectedClimb": "Bloc sélectionné : {{climb}}",
-      "open": "Ouvrir cette board"
+      "open": "Grimper sur cette board"
     },
     "recentBeta": {
-      "title": "Beta fraîche"
+      "title": "Beta fraîche",
+      "lead": "Découvre le bloc et sa beta : des vidéos que les grimpeurs viennent de lier."
     },
     "showcase": {
       "videoLabel": "Démo : toutes les boards dans une appli, y compris un Spraywall, puis une file de groupe, un plan de séance et une croix notée.",
@@ -124,8 +69,8 @@
         "spray": "Ton Spraywall aussi.",
         "wall": "Vois ce qu'il y a sur le mur.",
         "crew": "Ton crew. Une seule file.",
-        "workouts": "Donne un plan à ta séance.",
-        "island": "Pilote le mur depuis la Dynamic Island.",
+        "workouts": "Planifiez un entraînement, puis grimpez.",
+        "island": "Le prochain bloc, depuis votre écran verrouillé.",
         "log": "Garde la trace de chaque croix.",
         "outro": "Moins de téléphone. Plus de mur."
       },
@@ -134,7 +79,7 @@
       "play": "Lancer la démo"
     },
     "features": {
-      "title": "La soirée board, réglée",
+      "title": "À quoi ressemble une session",
       "lead": "Du premier bloc à la dernière croix, partage toute la séance.",
       "queue": {
         "title": "Ton crew. Une file en direct.",
@@ -151,18 +96,12 @@
         "body": "Suis tes croix et tes progrès sur chaque board.",
         "shotAlt": "Tes croix et tes progrès sur chaque board dans ton profil Boardsesh"
       },
-      "spray": {
-        "title": "Ton Spraywall aussi.",
-        "body": "Photographie n'importe quel Spraywall. Ouvre des blocs et fais la croix dessus.",
-        "shotAlt": "Un bloc mis en évidence sur la photo d'un Spraywall dans Boardsesh"
-      }
+      "spray": {}
     },
     "support": {
       "eyebrow": "Gratuit, et ça ne changera pas",
       "title": "Boardsesh tourne parce que des grimpeurs participent",
-      "p1": "Pas de pub, pas d'écran verrouillé, pas de deuxième catégorie. Tout Boardsesh reste ouvert à tout le monde, sponsor ou non, auto-hébergement compris.",
-      "p2": "Le temps qu'il faut pour le construire est payé par les gens qui s'en servent.",
-      "chipIn": "Participer",
+      "chipIn": "Contribuer",
       "source": "Lire le code",
       "otherWays": "Pas de budget ?"
     },
@@ -179,57 +118,58 @@
     },
     "openSource": {
       "title": "Open Source",
-      "body": "Boardsesh est open source sous licence Apache. Parcourez le code, envoyez une PR, signalez un bug ou forkez le projet en entier.",
+      "body": "Le code est public sous licence Apache 2.0 : tu peux donc faire tourner ta propre copie. CONTRIBUTING.md est le point de départ actuel ; un guide d’auto-hébergement maintenu reste à venir.",
       "cta": "Voir sur GitHub →"
     },
     "api": {
       "title": "Documentation de l'API",
-      "body": "Envie de construire avec les données d'escalade ? L'API est publique. Régalez-vous.",
-      "cta": "Explorer la documentation de l'API →"
+      "body": "L’API de lecture des blocs et des cotations est publique. Une application peut lire le carnet d’un grimpeur avec son accord via l’API OAuth distincte ; le guide développeur précise les conditions d’accès actuelles.",
+      "cta": "Explorer la documentation de l'API →",
+      "status": {
+        "open": "L’inscription des applications est ouverte.",
+        "invitation": "L’inscription des applications est sur invitation pendant les tests.",
+        "unavailable": "Les connexions avec d’autres applications sont indisponibles pour le moment."
+      }
     },
     "community": {
       "title": "Rejoignez la communauté",
       "body": "Que vous codiez, ouvriez des blocs ou que vous vouliez juste nous dire ce qui cloche, on vous écoute.",
       "discord": "Rejoins le crew sur Discord",
-      "support": "Soutenir Boardsesh"
+      "support": "Contribuer"
     },
     "legalLink": "Politique légale et de propriété intellectuelle",
     "footer": "Fait par des grimpeurs. Ouvert à tous.",
-    "profile": {
-      "title": "Toutes tes boards. Un seul profil.",
-      "shotAlt": "Tes croix et tes progrès sur chaque board dans ton profil Boardsesh"
-    },
     "story": {
       "title": "Pourquoi ça existe",
       "p1": "Chaque board a son app, son compte et son carnet. Tu grimpes sur un Kilter dans ta salle et sur un MoonBoard en vacances, et tu te retrouves avec deux historiques qui ne se croisent jamais.",
-      "p2": "Puis une de ces apps a disparu du jour au lendemain et les grimpeurs ont perdu leur carnet avec. Voilà ce qui arrive quand une seule boîte contrôle le seul accès à du matériel que tu as déjà payé.",
+      "p2": "Quand l’ancienne application Kilter a cessé de fonctionner en mars 2026, certains grimpeurs ont perdu l’accès à leur historique. Ton carnet Boardsesh est déjà téléchargeable : ouvre Réglages → Compte → Exporter les données d’escalade et choisis une board. Le code est public sous Apache 2.0.",
       "link": "Ce qui s'est passé, et comment récupérer tes données"
     },
     "who": {
       "title": "Qui le construit",
-      "body": "Ça a commencé en 2024 avec un grimpeur et un dépôt, et c'est toujours le genre de projet sur lequel on bosse le soir. Les bugs, c'est quelqu'un devant le mur qui les trouve, pas une équipe QA.",
+      "body": "Boardsesh est géré par Marco de Jongh, grimpeur de board installé à Sydney, en Australie, avec le code, les traductions et les signalements d’autres grimpeurs. Écris-lui à support@boardsesh.com.",
       "cta": "Vois qui a contribué"
     },
     "next": {
       "title": "La suite",
-      "body": "Plus de boards, un meilleur mode hors ligne, et sortir tes données aussi facilement qu'elles sont entrées. La feuille de route est publique et on en débat sur Discord.",
+      "body": "Plus de boards, une meilleure pratique hors ligne et l’import d’historiques depuis d’autres applications. Suis la feuille de route et participe sur Discord.",
       "cta": "Lis la feuille de route"
+    },
+    "profile": {
+      "title": "Toutes tes boards. Un seul profil.",
+      "shotAlt": "Tes croix et tes progrès sur chaque board dans ton profil Boardsesh"
     }
   },
   "support": {
     "hero": {
       "title": "Gardez Boardsesh en vie",
-      "subtitle": "Gratuit, open source, et payé par des grimpeurs",
       "ctaMonthly": "Soutenez-nous"
     },
-    "promise": "Pas d'écran verrouillé, pas de deuxième catégorie, pas de pub. Participer paie la facture, rien d'autre.",
-    "promiseMonthly": "Pas d'écran verrouillé, pas de deuxième catégorie, pas de pub. Participer paie les heures passées à construire Boardsesh, rien d'autre.",
+    "promise": "Tout le monde a la même application, avec ou sans contribution. Sans publicité dans l’application.",
     "why": {
       "title": "Pourquoi cette page",
-      "p1": "Boardsesh est gratuit et open source, et le restera. Le faire tourner coûte pourtant de l'argent : l'hébergement, la base de données et l'infrastructure s'additionnent à chaque nouveau grimpeur.",
-      "p2": "On promet de ne pas gâcher Boardsesh, et l'auto-hébergement restera toujours possible. Si l'app vous sert et que vous pouvez vous le permettre, un coup de main garde les serveurs allumés.",
-      "p1Monthly": "Boardsesh est gratuit et open source, et le restera. Le construire prend des heures chaque semaine, et le soutien mensuel paie ce temps.",
-      "p2Monthly": "On promet de ne pas gâcher Boardsesh, et l'auto-hébergement restera toujours possible. Si l'app vous sert et que vous pouvez vous le permettre, un coup de main fait avancer le travail."
+      "p1": "Faire tourner Boardsesh demande de payer l’hébergement, la base de données et le temps de développement.",
+      "p2": "Le code est public sous Apache 2.0 : tu peux faire tourner ta propre copie. Si tu le peux, contribuer aide le travail à continuer."
     },
     "rails": {
       "title": "Façons de participer"
@@ -266,11 +206,11 @@
       },
       "translate": {
         "title": "Traduire un écran",
-        "body": "Les catalogues espagnol, français et allemand sont dans le dépôt. Corrigez une phrase ou ajoutez une langue.",
+        "body": "Les catalogues espagnol, français, allemand et italien sont dans le dépôt. Corrige une phrase ou ajoute une langue.",
         "cta": "Parcourir les catalogues de langues →"
       },
       "patch": {
-        "title": "Proposer du code",
+        "title": "Corriger quelque chose dans le code",
         "body": "Toute l'app est publique : web, mobile, backend, et les données de board derrière.",
         "cta": "Voir comment c'est construit →"
       },
@@ -282,10 +222,8 @@
     },
     "honesty": {
       "title": "Les petits caractères",
-      "p1": "Les dons ne sont pas déductibles des impôts. Boardsesh n'est pas une association, juste des grimpeurs qui paient la facture du serveur.",
-      "p1Monthly": "Les dons ne sont pas déductibles des impôts. Boardsesh n'est pas une association, juste des grimpeurs qui paient le temps qu'il faut pour le construire.",
-      "p2": "Votre argent part dans l'hébergement, la base de données et l'infrastructure. Il n'achète rien de plus dans l'app : tout Boardsesh reste ouvert à tout le monde, donateur ou pas.",
-      "p2Monthly": "Votre argent paie le temps qu'il faut pour construire Boardsesh. Il n'achète rien de plus dans l'app : tout Boardsesh reste ouvert à tout le monde, donateur ou pas."
+      "p1": "Les dons ne sont pas déductibles des impôts. Boardsesh n’est pas un organisme caritatif.",
+      "p2": "Les contributions paient les serveurs et le développement. Elles n’achètent rien de plus dans l’application."
     },
     "thanks": {
       "title": "Merci",
@@ -296,13 +234,15 @@
       "body": "Votre soutien est bien passé. Il sert directement à construire Boardsesh."
     },
     "aboutLink": "En savoir plus sur le projet →",
-    "docsLink": "Voyez comment c'est construit dans la doc développeur →",
-    "footer": "Gratuit pour tous, financé par ceux qui le peuvent."
+    "docsLink": "Lis le code sur GitHub",
+    "footer": "Gratuit pour tous, financé par ceux qui le peuvent.",
+    "legalLink": "Lis la politique juridique",
+    "privacyLink": "Lis la politique de confidentialité"
   },
   "legal": {
     "intro": {
       "title": "Politique légale et de propriété intellectuelle",
-      "p1": "Boardsesh est une alternative gratuite, open source et communautaire pour parcourir et interagir avec les boards d'entraînement à LED standardisées (Kilter Board, Tension Board, MoonBoard et autres). Le projet est non commercial et entièrement maintenu par des bénévoles.",
+      "p1": "Boardsesh est une application gratuite, open source et créée par la communauté pour trouver des blocs et utiliser des boards compatibles, dont Kilter, Tension et MoonBoard.",
       "p2": "Nous pensons que les grimpeurs doivent être libres de choisir comment ils interagissent avec le matériel qu'ils ont acheté, et que les données créées par la communauté doivent rester accessibles à la communauté."
     },
     "climbData": {
@@ -353,7 +293,8 @@
       "p2Start": "L'API publique documentée sur la",
       "p2Link": "page de documentation de l'API",
       "p2End": "est destinée aux intégrations : des outils qui lisent les données de blocs, ou qui agissent au nom d'un grimpeur connecté depuis son propre compte, dans le respect des limites de débit appliquées par le service.",
-      "p3": "Le service hébergé n'est pas un backend pour d'autres apps. Une app ou un fork distribué publiquement qui utilise les comptes, les données ou les serveurs de Boardsesh comme son service a besoin de notre autorisation écrite, et nous n'en accordons pas pour le moment. Si vous forkez Boardsesh, faites aussi tourner votre propre backend. Le code est là précisément pour ça. La configuration de développement décrite dans CONTRIBUTING.md est le point de départ aujourd'hui ; la documentation officielle d'auto-hébergement reste à venir.",
+      "p3": "Le service hébergé n'est pas un backend pour d'autres apps. Une app ou un fork distribué publiquement dont les comptes, l'escalade, le contrôle des boards ou les sessions tournent sur les serveurs de Boardsesh a besoin de notre autorisation écrite, et nous n'en accordons pas pour le moment. Connecter le compte Boardsesh d'un grimpeur à votre app avec son accord, c'est autre chose : fait via l'API OAuth, dans les limites des scopes de la documentation pour les développeurs et selon les conditions pour les développeurs que vous acceptez en enregistrant l'app, c'est une intégration, et elle ne demande aucune autre autorisation de notre part. Si vous forkez Boardsesh, faites aussi tourner votre propre backend. Le code est là précisément pour ça. La configuration de développement décrite dans CONTRIBUTING.md est le point de départ aujourd'hui ; la documentation officielle d'auto-hébergement reste à venir.",
+      "partnerImages": "Les images que Boardsesh génère pour les apps partenaires portent la marque Boardsesh. Cette marque indique quel logiciel a dessiné l'image. Elle ne revendique ni le design de la board, ni ses prises, ni les visuels d'aucun fabricant.",
       "p4Start": "Vous n'avez pas non plus à partir d'une base de données vide. Les",
       "p4Link": "snapshots nocturnes des boards",
       "p4End": "sont des fichiers SQLite publics des catalogues de blocs, peu coûteux à servir pour nous, et vous êtes libres de les utiliser. Nous sommes aussi ouverts à discuter d'une synchronisation des données non liées aux utilisateurs, comme les blocs et les cotations, vers un service alternatif.",
@@ -392,689 +333,21 @@
     },
     "footer": "Ce document est fourni à titre informatif et ne constitue pas un avis juridique. Dernière mise à jour : 08-10-2026"
   },
-  "help": {
-    "clip": {
-      "unsupported": "Ton navigateur ne peut pas lire cette vidéo.",
-      "playHint": "Appuie sur lecture pour voir le geste."
-    },
-    "hero": {
-      "title": "Aide",
-      "subtitle": "Des guides pour l'app, comment récupérer ton carnet Kilter ou Tension, et où poser une question."
-    },
-    "web": {
-      "title": "Sur ce site",
-      "intro": "Tout boardsesh.com marche dans un navigateur, sans compte.",
-      "item1": "Voir la cotation d'un bloc, son ouvreur, ses ascensions et ses vidéos de beta.",
-      "item2": "Parcourir le catalogue d'une board par layout, taille et angle.",
-      "item3": "Partager un bloc, une playlist ou un profil par lien.",
-      "item4": "Trouve des salles avec des boards près de chez toi.",
-      "playlistsLink": "Voir les playlists",
-      "aboutLink": "À propos de Boardsesh"
-    },
-    "app": {
-      "title": "Dans l'app",
-      "intro": "Tout ce qui touche au mur ou à ton carnet se passe dans l'app.",
-      "item1": "Monte une file et enchaîne les blocs avec ta crew.",
-      "item2": "Lancer une session en direct pour que tous les téléphones partagent une seule file.",
-      "item3": "Allumer les prises en Bluetooth sur les murs Kilter, Tension et MoonBoard.",
-      "item4": "Noter tes croix et tes essais, et joindre des vidéos de beta."
-    },
-    "aurora": {
-      "title": "Récupère ton carnet Kilter ou Tension",
-      "intro": "Relie ton compte de board une fois et tes croix arrivent.",
-      "item1": "Touche ton avatar, puis Paramètres, puis Applications connectées. Sous Comptes de board, touche Relier sur la carte Tension ou Se connecter à Kilter sur la carte Kilter, et saisis l'identifiant et le mot de passe de cette board.",
-      "item2": "Tu utilisais l'ancienne app Kilter ? La carte Kilter (Aurora) prend un export JSON à la place.",
-      "link": "Lire le guide de migration",
-      "item3": "La synchro va dans un seul sens, de leurs apps vers Boardsesh, toutes les 12 heures environ. Rien ne repart."
-    },
-    "climbCounts": {
-      "title": "Pourquoi l'app Kilter affiche plus de blocs ?",
-      "intro": "Les deux apps ont les mêmes blocs et les comptent différemment.",
-      "item1": "Boardsesh compte chaque bloc une fois.",
-      "item2": "L'app Kilter semble compter un bloc une fois par angle où il a été grimpé.",
-      "item3": "Sur un mur Kilter 8x12 à la maison, ça fait environ 18 000 blocs dans Boardsesh et environ 36 000 dans l'app Kilter."
-    },
-    "ask": {
-      "title": "Pose une question",
-      "intro": "Discord est l'endroit le plus rapide pour avoir une réponse.",
-      "discord": "Demander sur Discord",
-      "github": "Ouvrir un ticket sur GitHub",
-      "docs": "Lire la doc développeur",
-      "bugLead": "Un bug ?",
-      "devLead": "Tu développes sur l'API ?"
-    },
-    "nav": {
-      "label": "Fil d'Ariane",
-      "home": "Accueil",
-      "help": "Aide"
-    },
-    "guides": {
-      "title": "Guides",
-      "intro": "Huit pages courtes avec des captures de l'app.",
-      "playlists": {
-        "title": "Playlists",
-        "body": "Créer une playlist, en ressortir un bloc, mettre toute la liste en file, et utiliser les huit listes intégrées."
-      },
-      "climbActions": {
-        "title": "Actions sur un bloc",
-        "body": "Touche un bloc pour le voir en aperçu sans allumer le mur. Garde-le appuyé pour faire la croix ou l'ajouter à une playlist."
-      },
-      "sessions": {
-        "title": "Sessions en direct",
-        "body": "Lancer une session, inviter ta crew par QR code ou par lien, et explorer sans bouger le mur."
-      },
-      "findingClimbs": {
-        "title": "Trouver des blocs",
-        "body": "Filtrer les blocs par cotation, par prise, par partie du mur ou par ouvreur, et épingler les filtres que tu utilises."
-      },
-      "logbook": {
-        "title": "Ton carnet",
-        "body": "Faire la croix au pied de la board, puis changer sa cotation, ses étoiles, ses essais ou son statut plus tard."
-      },
-      "bluetooth": {
-        "title": "Board et Bluetooth",
-        "body": "Te connecter à la board, choisir combien de temps Allumer sur la board continue d’allumer, régler une connexion qui échoue, et utiliser l’écran verrouillé."
-      },
-      "betaVideos": {
-        "title": "Vidéos beta",
-        "body": "Partager un reel Instagram ou TikTok vers Boardsesh, le joindre à un bloc, et trouver la beta des autres."
-      },
-      "sprayWalls": {
-        "title": "Spraywalls",
-        "body": "Photographie ton Spraywall pour que les prises ressortent bien, ajoute-le, et corrige ses prises quand tu veux."
-      }
-    },
-    "playlists": {
-      "breadcrumb": "Playlists",
-      "hero": {
-        "title": "Crée une playlist et grimpe-la dans l'ordre",
-        "subtitle": "Garde des blocs pour plus tard et grimpe la liste dans l'ordre."
-      },
-      "build": {
-        "title": "Créer une playlist",
-        "intro": "Chaque playlist appartient à une seule board.",
-        "step1": "Ouvre Découvrir. Vérifie la pastille de board en haut.",
-        "step2": "Touche le plus. Donne-lui un nom, choisis une couleur, touche Créer.",
-        "step3": "Elle apparaît sous Mes playlists.",
-        "p1": "Pour ajouter un bloc, fais glisser sa ligne vers la gauche, ou garde-la appuyée et touche Ajouter à la playlist.",
-        "p2": "Le sélecteur n'affiche que les playlists de la board et du layout du bloc.",
-        "clipAlt": "Faire glisser la ligne d'un bloc vers la gauche pour l'ajouter à une playlist",
-        "clipCaption": "Glisse à gauche pour le ranger dans une playlist. À droite, tu le mets juste après.",
-        "shotAlt": "L'onglet Découvrir",
-        "shotCaption": "Épinglée, puis Mes playlists, puis Pour vous.",
-        "playlistShotAlt": "Ta propre playlist",
-        "playlistShotCaption": "Épingler, modifier, réorganiser ou retirer."
-      },
-      "remove": {
-        "title": "Retirer un bloc",
-        "p1": "Depuis le bloc, ouvre Ajouter à la playlist et touche la playlist cochée.",
-        "p2": "Depuis la playlist, touche le crayon, ou choisis Réorganiser et retirer des blocs dans le menu ⋯. Touche le moins rouge et confirme. Fais glisser la poignée pour réordonner.",
-        "p3": "Les listes Pour vous n'ont pas de mode édition. Enlève le cœur d'un bloc ou fais la croix à la place.",
-        "clipAlt": "Décocher une playlist",
-        "clipCaption": "Touche une playlist cochée et le bloc en ressort."
-      },
-      "queue": {
-        "title": "Grimper toute la liste",
-        "intro": "Touche un bloc dans une playlist et tu le vois en aperçu, en parcourant cette playlist. Ta file reste telle quelle.",
-        "p1": "Fais défiler pour parcourir la liste dans l'ordre à partir du bloc touché. Le bouton lecture de l'en-tête fait pareil depuis le premier bloc. Mettre juste après place toute la liste en tête de ta file, Mettre à la fin la place en bas. Pour qu'un toucher ou le bouton lecture charge plutôt la playlist dans ta file, active Toucher une playlist la charge dans ma file dans Paramètres, puis Board. La board garde son bloc et tu vois en aperçu celui que tu as touché. Quand tu pilotes la board, le toucher remplace plutôt toute ta file par la playlist et allume le bloc.",
-        "p2": "En session, toucher n'ouvre le bloc que pour toi et la file partagée ne bouge pas, sauf si tu pilotes la board : le bloc touché s'allume alors pour tout le monde.",
-        "sessionsLink": "Comment une session partage une seule file",
-        "clipAlt": "La fiche Lancer la playlist ?",
-        "clipCaption": "Avec ce réglage activé et des blocs déjà en file, Lancer la playlist ? demande d'abord."
-      },
-      "smart": {
-        "title": "Les huit listes que Boardsesh monte pour toi",
-        "crowdFavorites": "Favoris de la communauté. Des blocs bien notés, souvent enchaînés, encore à faire.",
-        "hiddenGems": "Pépites cachées. Notées 4,5 étoiles ou plus, enchaînées par peu de monde.",
-        "atYourLevel": "À votre niveau. Des blocs populaires autour de ta cotation du moment.",
-        "fresh": "Nouveautés. Du neuf sur ta board, les ouvreurs suivis d'abord.",
-        "fiveStars": "Cinq étoiles. Les blocs que tu as notés cinq étoiles.",
-        "mostRepeated": "Les plus répétées. Les blocs avec plus d'un essai noté.",
-        "projects": "Projets. Les blocs notés mais jamais enchaînés.",
-        "likedClimbs": "Voies aimées. Tous les blocs auxquels tu as mis un cœur.",
-        "p1": "Elles sont sous Pour vous dans Découvrir. Les quatre premières lisent ta board à ton angle et sautent tes croix. Les quatre dernières viennent de tes entrées et de tes cœurs.",
-        "p2": "Touche l'épingle d'une carte pour la faire monter dans Épinglée. Les listes Pour vous épinglées restent sur ce téléphone."
-      },
-      "tags": {
-        "title": "Voir dans quelles playlists est un bloc",
-        "p1": "Sous Paramètres, puis Blocs et cotations, puis Liste des blocs, active Afficher les étiquettes de playlist. Les lignes rangées dans une playlist gagnent des étiquettes. Toucher une étiquette n'ouvre pas la playlist."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "climbActions": "Ce que fait un appui long",
-        "browse": "Parcourir les playlists publiques sur le web",
-        "hub": "Tous les sujets d'aide"
-      }
-    },
-    "sessions": {
-      "breadcrumb": "Sessions en direct",
-      "hero": {
-        "title": "Sessions en direct avec ta crew",
-        "subtitle": "Lance une session, partage le lien, et tous les téléphones travaillent une seule file."
-      },
-      "start": {
-        "title": "Lancer une session",
-        "intro": "Chaque session part de l'onglet Session.",
-        "step1": "Ouvre l'onglet Session. Vérifie la board en haut.",
-        "step2": "Afficher cette session en direct laisse ta crew la voir et la rejoindre. Désactivé, seul ton lien d'invitation marche.",
-        "step3": "Touche Démarrer, puis Inviter des grimpeurs pour un QR code, Copier le lien et Partager.",
-        "shotAlt": "Une session en direct",
-        "shotCaption": "Qui a rejoint, ce qui est en file et ce qui est allumé.",
-        "liveShotAlt": "Le rail En train de grimper",
-        "liveShotCaption": "En train de grimper, sur l'onglet Accueil, liste les sessions à rejoindre."
-      },
-      "join": {
-        "title": "Rejoindre une session",
-        "way1": "Scanne le QR code de l'hôte ou ouvre son lien.",
-        "way2": "Sur l'onglet Accueil, regarde sous En train de grimper.",
-        "way3": "Touche la board en haut de l'onglet Blocs, puis En train de grimper ici.",
-        "p1": "Chacun ouvre une carte Rejoindre la session de Sam ?. Touche Rejoindre la session."
-      },
-      "queue": {
-        "title": "Une file, tous les téléphones",
-        "p1": "Tout le monde dans la session peut ajouter, réordonner ou retirer des blocs. Ton avatar marque tes lignes. Touche un bloc de la file pour le voir en aperçu ; toi seul le vois jusqu’à ce que tu touches Allumer sur la board.",
-        "p2": "Seul le grimpeur qui a lancé la session peut la terminer. Les autres touchent Quitter la session."
-      },
-      "wall": {
-        "title": "Qui allume le mur",
-        "p1": "Une board prend une connexion Bluetooth à la fois. Sur les autres téléphones, ouvre l’aperçu d’un bloc et touche Allumer sur la board : le téléphone connecté l’allume pour toi.",
-        "p2": "Sur un mur sans lumières, le bouton sous la board dit Prendre le mur.",
-        "bluetoothLink": "Se connecter à une board"
-      },
-      "crowd": {
-        "title": "Explorer sans bouger le mur",
-        "p1": "Avec quelqu’un d’autre dans ta session, faire défiler permet d’explorer sans changer le mur, sauf si ton téléphone tient la board et que tu pilotes. Touche Allumer sur la board pour allumer un bloc, ou la flèche en haut à gauche, avec le visage de qui a allumé le mur, pour revenir au bloc allumé.",
-        "p2": "Si ton téléphone tient la board et qu’Aussi en session est activé, Allumer sur la board allume le bloc et tu pilotes la board : les blocs que tu choisis ensuite s’allument aussi, jusqu’à la fin du temps réglé dans Arrêter de piloter après, compté depuis le dernier bloc (45 secondes au départ ; avec Tout de suite, seul ce bloc s’allume). Le bouton affiche Tu pilotes la board avec un chrono, et le givre rétrécit à mesure que le temps passe. Touche-le pour arrêter plus tôt ; ton téléphone reste connecté, sauf si Déconnecter le Bluetooth quand le pilotage s’arrête est activé. Un bloc allumé par quelqu’un de ta crew met fin à un pilotage avec chrono ; si tu as glissé pour piloter, tu continues et son bloc s’allume.",
-        "p3": "Sur les autres téléphones, Allumer sur la board allume ce seul bloc. Quand tu ne pilotes pas, toucher et faire défiler ouvrent des aperçus. Toujours piloter la board ne vaut que pour le téléphone qui a la board et, en session, seulement si Aussi en session est activé.",
-        "previewLink": "Toucher un bloc pour le voir en aperçu",
-        "drivingLink": "Comment commencer et arrêter de piloter la board"
-      },
-      "history": {
-        "title": "Les sessions de ton profil",
-        "p1": "L'onglet Sessions de ton profil liste chaque session avec ses blocs et ses croix.",
-        "p2": "Le résumé de fin de session a Enregistrer dans Apple Santé et Partager sur Strava. Applications connectées, dans Paramètres, automatise tout ça."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "playlists": "Charger une playlist dans la file",
-        "hub": "Tous les sujets d'aide"
-      }
-    },
-    "findingClimbs": {
-      "breadcrumb": "Trouver des blocs",
-      "hero": {
-        "title": "Trouve des blocs par prise, par zone ou par ouvreur",
-        "subtitle": "Où se trouve chaque filtre de l'onglet Blocs."
-      },
-      "start": {
-        "title": "Cotation et inclinaison d'abord",
-        "p1": "Touche Cotation pour ouvrir la rangée des cotations. Touche une cotation pour n'afficher qu'elle, une deuxième dans les trois secondes pour une plage, et la cotation sélectionnée à nouveau pour effacer. Tu peux aussi appuyer longuement sur une deuxième cotation pour créer une plage.",
-        "p2": "Chaque cotation et chaque compte de croix se lit à l'angle de la board. Touche la pastille des degrés pour le changer.",
-        "p3": "Connecté, les étiquettes Progression filtrent sur ton historique. Non enchaînées cache tes croix, Projets garde les blocs essayés mais pas enchaînés, Non essayées garde les blocs jamais notés.",
-        "clipAlt": "Construire une plage de cotation",
-        "clipCaption": "Deux touches rapides forment une plage. Retouche la même cotation pour tout effacer."
-      },
-      "holds": {
-        "title": "Filtrer par prise",
-        "intro": "Ouvre Filtres, descends jusqu'à Le bloc et touche Types de prise.",
-        "step1": "Choisis Inclure ou Exclure.",
-        "step2": "Choisis un type de prise.",
-        "step3": "Pince pour zoomer, puis touche des prises. Touche à nouveau avec le même pinceau pour effacer une marque.",
-        "p2": "Une prise peut porter plusieurs marques. Tout effacer nettoie la board.",
-        "p3": "La MoonBoard n'a pas de pinceau Pied.",
-        "clipAlt": "Marquer des prises",
-        "clipCaption": "Choisis d'abord un pinceau, puis touche des prises."
-      },
-      "zone": {
-        "title": "Délimiter une partie du mur",
-        "intro": "Ouvre Filtres, descends jusqu'à Le bloc et touche Zone du mur.",
-        "p1": "Touche Ajouter une zone. Fais glisser le milieu pour déplacer le cadre, un coin pour le redimensionner. Toutes les prises garde les blocs entièrement dedans, Une prise garde les blocs qui y touchent.",
-        "p2": "Effacer la zone retire le cadre. Les filtres de prise et de zone ont besoin d'une connexion.",
-        "clipAlt": "Déplacer et redimensionner la zone",
-        "clipCaption": "Fais glisser le milieu pour déplacer le cadre, un coin pour le redimensionner."
-      },
-      "setters": {
-        "title": "Suis des ouvreurs, puis ne cherche qu'eux",
-        "p1": "Suivre est sur la page d'un ouvreur et sur l'écran Ouvreurs, sous Filtres. Ensuite, active Blocs des personnes que je suis, juste sous Ouvreurs.",
-        "p2": "L'écran Ouvreurs est aussi un sélecteur. Coche une case pour filtrer, ou touche un nom pour parcourir ses blocs.",
-        "shotAlt": "L'écran Ouvreurs",
-        "shotCaption": "Coche une case pour filtrer. Touche un nom pour parcourir."
-      },
-      "rows": {
-        "title": "Ce que fait une ligne de bloc",
-        "p1": "Fais glisser vers la droite pour mettre le bloc juste après, en tête de ta file. Vers la gauche pour le sélecteur de playlist. Ni l'un ni l'autre n'allume la board.",
-        "p2": "Le petit symbole, c'est ton historique. Un éclair veut dire flashé, une coche cerclée enchaîné, une croix cerclée essayé, un C cerclé référence.",
-        "actionsLink": "Tout le menu d'appui long",
-        "p3": "Garde une ligne appuyée pour le menu d'actions complet.",
-        "clipAlt": "Faire glisser une ligne dans les deux sens",
-        "clipCaption": "À droite ça le met juste après, à gauche ça ouvre le sélecteur de playlist."
-      },
-      "keep": {
-        "title": "Garde les filtres que tu utilises",
-        "p1": "La plupart des filtres ont une épingle à côté de leur nom. Touche-la et le filtre devient une étiquette au-dessus de la liste.",
-        "p2": "Le bouton du bas affiche combien de blocs correspondent. Réinitialiser efface tout."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "climbActions": "Ce que donne un appui long",
-        "playlists": "Ranger tes trouvailles dans une playlist",
-        "hub": "Tous les sujets d'aide"
-      }
-    },
-    "logbook": {
-      "breadcrumb": "Ton carnet",
-      "hero": {
-        "title": "Enregistre une croix, puis modifie-la plus tard",
-        "subtitle": "Fais la croix depuis la board en deux touches, et change-la quand tu veux."
-      },
-      "log": {
-        "title": "Enregistre-la au pied du mur",
-        "p1": "Touche la grosse coche dans le lecteur, ou ✓ sur la barre du bas, qui montre le dernier bloc que tu as ouvert. Date et Heure sont déjà à maintenant, le reste est optionnel.",
-        "p2": "Essai note un essai manqué. L'autre bouton affiche Flash à ton premier essai noté à cet angle, sinon Enchaîné.",
-        "shotAlt": "Le bouton coche",
-        "shotCaption": "La coche ouvre la fiche de notation.",
-        "logbookShotAlt": "Le carnet",
-        "logbookShotCaption": "Glisse à droite pour modifier, à gauche pour supprimer."
-      },
-      "edit": {
-        "title": "Modifier une entrée déjà notée",
-        "p1": "Ouvre l'onglet Profil, puis Carnet. Fais glisser une ligne vers la droite, ou garde-la appuyée et choisis Modifier l'entrée du carnet.",
-        "field1": "Statut. Flash, Enchaîné ou Essai.",
-        "field2": "Angle et Essais. La date et l'heure restent comme notées.",
-        "field3": "Cotation, Étoiles et Note.",
-        "p2": "Si une ligne regroupe plusieurs essais du même jour, l'app demande Quelle entrée modifier ?",
-        "p3": "Les modifications ont besoin d'une connexion. Une nouvelle croix s'enregistre hors ligne et se synchronise plus tard.",
-        "clipAlt": "Faire glisser une ligne du carnet",
-        "clipCaption": "Un petit glissement montre le crayon ou la corbeille. Un glissement complet à gauche demande avant de supprimer."
-      },
-      "delete": {
-        "title": "Supprimer une entrée",
-        "p1": "Fais glisser la ligne vers la gauche, ou touche Supprimer cette croix en bas de la fiche de modification. Les deux demandent confirmation. Il n'y a pas de retour en arrière.",
-        "p2": "Supprimer retire les commentaires et les votes de l'ascension et recalcule tes stats."
-      },
-      "repeats": {
-        "title": "Essais, croix et répétitions",
-        "p1": "Une ligne par bloc, par jour, par angle. Quatre essais ce soir font une ligne, essais additionnés et meilleur résultat affiché. Les essais en miroir ont leur propre ligne.",
-        "p2": "Les essais de la semaine prochaine font une nouvelle ligne."
-      },
-      "find": {
-        "title": "Retrouver une vieille entrée",
-        "p1": "La recherche porte sur les noms de blocs. Filtres trie par Récents ou Plus dur et affine par statut, Flash seulement, cotation, angle, date et Références seulement. Il n'y a pas de filtre de board.",
-        "p2": "Les croix d'un compte Kilter ou Tension relié arrivent aussi. Touche ton avatar, puis Paramètres, puis Applications connectées.",
-        "auroraLink": "Lire le guide de migration"
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "climbActions": "Faire la croix depuis n'importe quelle liste",
-        "findingClimbs": "Retrouver le bloc",
-        "hub": "Tous les sujets d'aide",
-        "betaVideos": "Joindre une vidéo de beta"
-      }
-    },
-    "bluetooth": {
-      "breadcrumb": "Board et Bluetooth",
-      "hero": {
-        "title": "Connecte ton téléphone à la board",
-        "subtitle": "Un toucher ouvre un aperçu. Allumer sur la board l’allume, et tu pilotes la board : le bouton affiche Tu pilotes la board avec un chrono, et chaque bloc choisi s’allume jusqu’à la fin du temps (45 secondes par défaut). Sans chrono, ça dure jusqu’à ce que tu le touches."
-      },
-      "connect": {
-        "title": "Se connecter",
-        "p1": "Dans un bloc, touche le grand bouton Allumer sur la board. Il se connecte si besoin, allume le bloc à l’écran, puis tu pilotes la board : les blocs suivants que tu choisis s’allument aussi (voir Savoir quand tu pilotes la board). Si Sélectionner une board s’ouvre, ta board est en premier, puis celles que l’app ne sait pas identifier, comme les MoonBoard et les boîtiers sans numéro de série. Tu ne vois pas la tienne ? Touche Chercher n’importe quelle board. L’ampoule de la barre du haut permet aussi de se connecter.",
-        "p2": "La première fois, iOS demande le Bluetooth. Android demande les appareils à proximité, ou la localisation sur Android 11 et antérieur.",
-        "litShotAlt": "Le lecteur avec son grand bouton du mur",
-        "litShotCaption": "Lis le bouton du mur : Tu pilotes la board signifie que les blocs que tu choisis s’allument aussi. Avec un chrono, ça s’arrête tout seul ; sans chrono, ça dure jusqu’à ce que tu le touches.",
-        "timedClipAlt": "Appuyer sur Allumer sur la board lance un pilotage chronométré, avec une horloge et un fond givré qui diminue",
-        "timedClipCaption": "Appuie sur Allumer sur la board pour piloter la board. L’horloge et le givre diminuent ; changer de bloc les remplit. Appuie à nouveau pour arrêter.",
-        "p3": "Sur un autre mur ? Changer de board est la première ligne derrière ton avatar.",
-        "p4": "Tu préfères l’ampoule ? Dans un bloc, touche ⋯, puis Options d’affichage, Boutons, et mets Commande de la board sur Ampoule. Elle prend le bout droit de la rangée du haut. Les deux commandes connectent et allument les blocs ; maintiens-les pour les options quand la board est connectée. Le bouton du mur permet aussi de glisser pour piloter et de toucher pour arrêter. L’ampoule n’a pas de givre : quand le pilotage a une durée limite, un anneau ambre autour d’elle se vide à mesure que le temps passe. Toucher l’ampoule pendant que tu pilotes arrête le pilotage, comme le bouton du mur."
-      },
-      "hidden": {
-        "title": "Commandes de la board",
-        "p1": "Une fois connecté, maintiens le bouton du mur pour ouvrir Commandes de la board. Dans un bloc, ⋯ puis Commandes de la board les ouvre aussi, tout comme maintenir l’ampoule du haut. Dans un bloc, le menu commence par une ligne qui dit où tu en es : aperçu, allumé au mur, en train de piloter, ou le temps qui reste avant la fin du pilotage. Une touche brève sur le bouton du mur suit son libellé : Tu pilotes la board arrête le pilotage en gardant la connexion, sauf si Déconnecter le Bluetooth quand le pilotage s’arrête est activé ; alors ton téléphone libère la board et le bouton affiche de nouveau Allumer sur la board. Déconnecter la board déconnecte.",
-        "rowStopDriving": "Arrêter de piloter après. Change combien de temps Allumer sur la board te fait piloter, ou choisis Tout de suite, sans quitter le mur.",
-        "row1": "Rallumer la board. Renvoie le bloc aux LED.",
-        "row2": "Tout éteindre. Ça arrête aussi le pilotage. Ton téléphone reste connecté, sauf si Déconnecter le Bluetooth quand le pilotage s’arrête est activé.",
-        "row3": "Déconnecter la board. Sers-t'en quand tu t'es connecté au mauvais mur.",
-        "row4": "Allumer la prise du dessus. MoonBoard uniquement.",
-        "p2": "Le reste est dans Paramètres, puis Board. Arrêter de piloter après règle combien de temps les blocs que tu choisis s’allument après le dernier bloc allumé : Tout de suite (Allumer sur la board n’allume que ce bloc), de 30 secondes à 5 minutes (45 secondes par défaut), ou Jusqu’à ce que j’arrête. Aussi en session (activé par défaut) laisse Allumer sur la board te faire piloter en crew. Déconnecter le Bluetooth quand le pilotage s’arrête (désactivé par défaut) libère la board pour le grimpeur suivant à la fin du pilotage. Il remplace Déconnexion automatique : si tu l’avais activée, il est activé, et ton ancien délai, arrondi au choix supérieur (5 minutes au plus), est devenu ton temps dans Arrêter de piloter après.",
-        "autoLight": "Toujours piloter la board (désactivé par défaut) te garde aux commandes chaque fois que ton téléphone a la board : chaque bloc que tu choisis s’allume, sans chrono, donc Arrêter de piloter après ne s’applique pas. En session, il faut Aussi en session. Touche Tu pilotes la board pour arrêter ; tes choix s’ouvrent en aperçu jusqu’à ce que tu te déconnectes ou touches Allumer sur la board. Le menu de l’ampoule du haut reprend la plupart de ces réglages.",
-        "p3": "Sans board connectée, Allumer sur la board connecte, allume le bloc à l’écran et te fait piloter ; en crew, seulement sur le téléphone qui tient la board, et si Aussi en session est activé. Après Déconnecter le Bluetooth quand le pilotage s’arrête, Allumer sur la board se reconnecte à la même board. Après Déconnecter la board, l’app oublie cette board et la connexion suivante cherche de nouveau.",
-        "shotAlt": "Les commandes d’une board connectée",
-        "shotCaption": "Rallume, éteins toutes les lumières ou déconnecte, et change Arrêter de piloter après sans quitter le mur. Allumer chaque bloc commence le pilotage quand l’option est disponible.",
-        "lightingShotAlt": "Réglages d’éclairage de la board avec durée du pilotage et éclairage automatique",
-        "lightingShotCaption": "Choisis quand le pilotage s’arrête, s’il s’applique aussi en session et si l’arrêt déconnecte le Bluetooth."
-      },
-      "failed": {
-        "title": "Quand ça ne se connecte pas",
-        "intro": "L'alerte Connexion impossible nomme le problème.",
-        "fix1": "Board introuvable. Vérifie qu'elle est allumée et que tu es à côté. Si un autre téléphone y est connecté, déconnecte-le d'abord.",
-        "fix2": "Connexion impossible. Rapproche-toi et réessaie.",
-        "fix3": "Connecté, mais la board n'a pas répondu. Éteins et rallume la board.",
-        "fix4": "Le Bluetooth est éteint. Active-le.",
-        "fix5": "Connexion à la board impossible. Réessaie. Si ça continue, éteins et rallume le Bluetooth.",
-        "p1": "Sur Android, si rien n'est trouvé, touche Autoriser la localisation ou Activer la localisation en bas de la fiche."
-      },
-      "twoBoards": {
-        "title": "Deux boards à portée",
-        "p1": "Quand tu te connectes à une board que tu as déjà utilisée ou à celle d’une salle, elle est en premier, puis celles que l’app ne sait pas identifier. Les boards que l’app reconnaît comme une autre restent cachées jusqu’à ce que tu touches Chercher n’importe quelle board. Lis le numéro de série avant de toucher. Les barres de signal ne bougent pas pendant que tu es planté là.",
-        "p2": "Une alerte La configuration de la board ne correspond pas veut dire que le contrôleur appartient à une autre board. Choisis Annuler, Connecter quand même ou Changer de board."
-      },
-      "duplicate": {
-        "title": "La même board deux fois dans la liste",
-        "p1": "Deux lignes avec des numéros de série différents, ce sont deux contrôleurs. Une ligne qui affiche seulement Kilter Board, sans numéro de série, est un boîtier LED récent fait par le fabricant. Deux de ces boîtiers dans la même salle apparaissent sur deux lignes, après ta board. Celle qui a le plus de barres de signal est en général le mur devant toi. Si le mauvais mur s'allume, ouvre Commandes de la board, touche Déconnecter la board et réessaie.",
-        "p2": "Il n'y a pas de liste d'appareils à oublier. L'app ne retient que ta dernière board.",
-        "p3": "Une board affichée deux fois sous Tes boards, c'est autre chose. Touche Modifier à côté de Tes boards, puis Supprimer ou Se désabonner."
-      },
-      "control": {
-        "title": "Quand quelqu'un d'autre a la board",
-        "p1": "En session, un seul téléphone tient la board. Sur les autres, ouvre l’aperçu d’un bloc et touche Allumer sur la board : le téléphone connecté l’allume. Son avatar indique qui tient la connexion. Ce bouton de relais ne permet pas de glisser pour piloter.",
-        "p2": "Sur les murs sans lumières, le bouton affiche Prendre le mur.",
-        "sessionsLink": "Plus sur le partage d'un mur"
-      },
-      "liveActivity": {
-        "title": "Piloter la board depuis l'écran verrouillé (Live Activity)",
-        "intro": "Lance ou rejoins une session d'abord. Une file solo n'en a pas.",
-        "p1": "Sur iPhone, une session pose une Live Activity sur l'écran verrouillé et dans la Dynamic Island, avec le bloc allumé au mur, sa cotation et ta place dans la file. Les aperçus que tu ouvres dans l'app ne la changent pas. Tant que ton téléphone tient la board, elle a aussi Précédent, Suivant, une ampoule qui rallume le mur, et Miroir du bloc là où c'est géré. Précédent et Suivant font bouger la file, allument le bloc et lancent ou prolongent le pilotage comme Allumer sur la board. Pendant que tu pilotes, un anneau ambre autour de l'ampoule se vide à mesure que le temps passe, avec le temps restant à côté ; sans durée limite, l'ampoule repose sur un disque ambre plein.",
-        "p2": "Android affiche les mêmes commandes dans une notification permanente appelée Session d'escalade active. Pendant que tu pilotes, elle affiche Tu pilotes la board, avec un compte à rebours si le pilotage a une durée limite.",
-        "p3": "Verrouiller l'écran ne déconnecte pas la board."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "findingClimbs": "Trouver quelque chose à mettre au mur",
-        "hub": "Tous les sujets d'aide"
-      },
-      "driving": {
-        "title": "Savoir quand tu pilotes la board",
-        "p1": "Un toucher sur un bloc ouvre un aperçu, et le mur garde son bloc. Allumer sur la board l’allume et tu pilotes la board : le bouton devient givré et affiche Tu pilotes la board, et chaque bloc choisi s’allume aussi. Si le pilotage a une durée limite, un chrono s’affiche à côté du libellé ; chaque bloc allumé le relance, et le givre rétrécit vers l’ampoule à mesure que le temps passe. Ensuite, le bloc suivant que tu choisis s’ouvre de nouveau en aperçu. Choisis la durée dans Arrêter de piloter après, dans Paramètres, puis Board : 45 secondes par défaut, Jusqu’à ce que j’arrête (sans chrono) ou Tout de suite pour n’allumer que ce bloc. Glisse le bouton vers la gauche, ou, une fois la board connectée, garde-le appuyé et choisis Allumer chaque bloc, pour piloter sans chrono jusqu’à ce que tu le touches. Le givre veut toujours dire que tu pilotes.",
-        "p2": "Pour piloter quand le bouton affiche ‹‹, glisse le bouton du mur vers la gauche. Relâche quand il affiche Relâche pour allumer chaque bloc. Il se connecte si besoin, allume le bloc à l’écran et ceux que tu choisis ensuite. Si tu pilotes déjà avec un chrono, le même glissement te fait piloter jusqu’à ce que tu arrêtes. Glisser sur le dessin de la board change de bloc.",
-        "p3": "Touche Tu pilotes la board pour arrêter de piloter et explorer. Ton téléphone reste connecté et le libellé devient Déconnecter la board ; le toucher déconnecte. Avec Déconnecter le Bluetooth quand le pilotage s’arrête activé, l’arrêt libère la board et le bouton affiche de nouveau Allumer sur la board. Le pilotage lancé par Allumer sur la board s’arrête aussi tout seul à la fin de son chrono ; le bloc suivant que tu choisis s’ouvre en aperçu. Tu peux aussi commencer avec Allumer chaque bloc dans ⋯, puis Commandes de la board, ou dans les actions du lecteur d’écran du bouton.",
-        "p4": "La première fois que tu ouvres un aperçu sur une board avec des lumières, une carte sous le bouton du mur explique l’aperçu et le givre. Son bouton Paramètres d’éclairage ouvre Paramètres, puis Board.",
-        "clipAlt": "Glisser le bouton du mur à gauche pour piloter, puis le toucher pour arrêter",
-        "clipCaption": "Glisse le bouton à gauche et relâche pour allumer chaque bloc. Touche Tu pilotes la board pour arrêter ; ton téléphone reste connecté, sauf si Déconnecter le Bluetooth quand le pilotage s’arrête est activé."
-      }
-    },
-    "climbActions": {
-      "breadcrumb": "Actions sur un bloc",
-      "hero": {
-        "title": "Fais un appui long sur un bloc",
-        "subtitle": "Touche un bloc pour le voir en aperçu. Fais un appui long sur sa ligne pour tout le reste."
-      },
-      "open": {
-        "title": "Ouvrir le menu",
-        "p1": "Garde une ligne de bloc appuyée et ses actions s'ouvrent dans un menu. Sur iPhone, la ligne se soulève au-dessus de la liste assombrie, avec le menu en dessous. Touche une action, ou touche à côté pour fermer.",
-        "p2": "Tu préfères une touche ? Sous Paramètres, puis Blocs et cotations, puis Liste des blocs, active Afficher le bouton d'actions rapides pour un ⋮ sur chaque ligne de Blocs. Il ouvre le même menu.",
-        "shotAlt": "Une ligne de bloc soulevée au-dessus de la liste, avec ses actions en dessous",
-        "shotCaption": "La ligne en haut, ses actions en groupes en dessous.",
-        "clipAlt": "Garder une ligne de bloc appuyée",
-        "clipCaption": "Garde la ligne appuyée et le menu s'ouvre tout seul."
-      },
-      "preview": {
-        "title": "Touche un bloc pour le voir en aperçu",
-        "intro": "Toucher un bloc dans n’importe quelle liste ou dans ta file l’ouvre en aperçu, tout comme le bouton lecture d’une playlist. Le mur garde son bloc.",
-        "p1": "Un aperçu ouvre le bloc dans le lecteur sans toucher à ta file ni au mur. Les glissements parcourent la liste nommée en haut. Ta file démarre depuis ton propre bloc, puis sa liste reprend. Un aperçu isolé peut ne pas avoir de bloc suivant. Quand tu pilotes la board, un toucher allume le bloc. Pour piloter chaque fois que ton téléphone a la board, active Toujours piloter la board dans Paramètres, puis Board.",
-        "p2": "Pendant un aperçu, la flèche en haut à gauche le ferme et te ramène : à ton bloc ou, quand elle montre un visage, au bloc allumé au mur. Sous le nom, tu lis Toi seul le vois en session, ou Aperçu · pas au mur quand ton téléphone tient une board ou qu’un bloc a été allumé dans la dernière heure. Touche Allumer sur la board quand tu veux ce bloc. Il s’allume et tu pilotes la board : par défaut, les blocs suivants que tu choisis s’allument jusqu’à 45 secondes après le dernier. Activer le choisit sans l’allumer. Si le bouton du lecteur affiche Tu pilotes la board, les changements de bloc suivants allument le mur ; touche-le d’abord pour arrêter de piloter.",
-        "p3": "La barre du bas garde le dernier bloc que tu as ouvert, aperçu compris, jusqu’à ce que ta file passe à un autre. Touche-la pour y revenir avec sa liste. Son ampoule allume ce bloc sur la board, et ✓ fait la croix. Quand tu pilotes la board, touche l’ampoule pour arrêter de piloter. Ouvrir un aperçu ne change jamais ta file ni le mur. Le haut de Blocs, et l’écran verrouillé en session, montrent toujours le bloc allumé au mur.",
-        "sessionsLink": "Comment une session garde le mur tranquille",
-        "clipAlt": "Explorer une liste dans le lecteur sans allumer ses blocs",
-        "clipCaption": "Explore la liste pendant que le mur garde son bloc. Allumer sur la board l’allume, et les blocs que tu choisis ensuite s’allument aussi jusqu’à la fin de ton temps.",
-        "shotAlt": "Aperçu d’un bloc avec le bouton de retour, Aperçu · pas au mur et un bouton d’éclairage sans givre",
-        "shotCaption": "L’aperçu reste sur ton téléphone. Le bouton de retour revient au bloc sur la board ; le bouton d’éclairage allume celui-ci.",
-        "drivingLink": "Comment commencer et arrêter de piloter la board"
-      },
-      "quick": {
-        "title": "Les actions que tu utiliseras le plus",
-        "tick": "Enregistrer une croix ouvre la fiche d'ascension.",
-        "playlist": "Ajouter à la playlist ouvre une liste à cocher de tes playlists. Coche pour ajouter, décoche pour retirer.",
-        "share": "Partager passe un lien à la fiche de partage de ton téléphone.",
-        "p1": "Le menu se ferme dès que tu choisis une action."
-      },
-      "rest": {
-        "title": "Le reste de la liste",
-        "queue": "Mettre juste après place le bloc en tête de ta file. Mettre à la fin le place en bas.",
-        "replay": "Reprendre d'ici, quand il apparaît sur un bloc de l'Historique de ta file : ouvre ce bloc comme un toucher, en aperçu par défaut. Allumer sur la board le rallume, et les blocs qui venaient après lui redeviennent les suivants.",
-        "favorite": "Basculer favori, c'est le cœur. Les blocs avec un cœur remplissent Voies aimées.",
-        "editEntry": "Modifier l'entrée du carnet, quand tu viens de ton carnet.",
-        "betaVideo": "Ajouter une vidéo beta, quand tu es connecté.",
-        "edit": "Modifier le bloc, pour tes propres blocs en brouillon ou dans les 24 heures après publication.",
-        "remix": "Remixer ce bloc démarre un nouveau bloc à partir de ces prises.",
-        "openInAurora": "Ouvrir dans l'app Aurora, pour Tension et les autres boards Aurora. Kilter n'en a pas.",
-        "report": "Signaler le bloc, quand tu es connecté et que la modération est active."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "logbook": "Modifier ce que tu as noté",
-        "playlists": "Playlists",
-        "hub": "Tous les sujets d'aide",
-        "betaVideos": "Vidéos de beta"
-      }
-    },
-    "betaVideos": {
-      "breadcrumb": "Vidéos beta",
-      "hero": {
-        "title": "Attache une vidéo beta à un bloc",
-        "subtitle": "Boardsesh relie les reels Instagram et les TikToks aux blocs."
-      },
-      "share": {
-        "title": "Partager un reel Instagram ou TikTok",
-        "step1": "Sur ton reel ou ton TikTok, touche Partager. Choisis Boardsesh. Dans Instagram, ça peut se cacher sous Plus.",
-        "step2": "Boardsesh ouvre Joindre ta beta, avec la publication en haut et tes blocs notés en dessous.",
-        "step3": "Touche le bloc que montre la vidéo. Un message Video beta jointe confirme.",
-        "p1": "Il n'y a pas d'étape de confirmation et aucun moyen de retirer une vidéo une fois jointe, alors vérifie le nom du bloc d'abord.",
-        "p2": "Il te faut un compte, et le bloc doit être dans ton carnet en croix ou en essai. Pas connecté ? Connecte-toi et le lien t'attend. Seuls les liens Instagram et TikTok publics marchent."
-      },
-      "find": {
-        "title": "Trouver la beta d'un bloc",
-        "p1": "Ouvre un bloc et descends jusqu'à Vidéos de beta. Touche une carte et elle s'ouvre dans Instagram ou TikTok.",
-        "p2": "Connecté, le plus dans l'en-tête de section ouvre Partage ton beta, décrit plus bas.",
-        "p3": "Pour ne lister que les blocs avec de la beta, ouvre Filtres et active Avec vidéo de beta uniquement.",
-        "filtersLink": "En savoir plus sur les filtres"
-      },
-      "add": {
-        "title": "Filmer une nouvelle beta depuis un bloc",
-        "step1": "Garde un bloc appuyé et choisis Ajouter une vidéo beta, ou touche le plus dans sa section Vidéos de beta.",
-        "step2": "Touche Copier la légende. Elle porte le nom du bloc, l'angle et la board.",
-        "step3": "Touche Ouvrir Instagram et publie ta vidéo avec cette légende.",
-        "step4": "Partage le reel publié vers Boardsesh comme ci-dessus, ou colle son lien sous Tu as déjà un lien ? et touche Joindre.",
-        "p1": "Garde le nom du bloc entre guillemets dans la légende. C'est comme ça que Boardsesh reconnaît le reel. Les légendes MoonBoard n'ont pas de guillemets, alors choisis le bloc toi-même."
-      },
-      "shelf": {
-        "title": "Ta beta sur ton profil",
-        "p1": "Ouvre l'onglet Profil et descends en bas de Progression. L'étagère Vidéos de beta montre tes dernières, et Tout voir ouvre l'ensemble.",
-        "p2": "Tout le monde peut les regarder. Un lien de bloc affiche sa beta sur boardsesh.com sans compte."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "climbActions": "Tout le reste derrière l'appui long",
-        "logbook": "Note d'abord le bloc",
-        "hub": "Tous les sujets d'aide"
-      }
-    },
-    "topics": {
-      "label": "Rubriques d’aide",
-      "guides": "Guides",
-      "using": "Utiliser Boardsesh",
-      "logbook": "Retrouve ton carnet",
-      "counts": "Nombre de blocs",
-      "ask": "Obtenir de l’aide"
-    },
-    "install": {
-      "title": "Prends l'app",
-      "intro": "Tout ce qui est sur cette page se passe dans l'app."
-    },
-    "sprayWalls": {
-      "breadcrumb": "Spraywalls",
-      "hero": {
-        "title": "Configuration du Spraywall",
-        "subtitle": "Chaque prise et chaque bloc de ton Spraywall sont posés sur une seule photo, alors soigne-la."
-      },
-      "watch": {
-        "title": "Regarde le guide vidéo",
-        "videoAlt": "Vidéo montrant comment ajouter un Spraywall et modifier ses prises dans l'app Boardsesh",
-        "p1": "Boardsesh trouve les prises sur ta photo, et chaque bloc du Spraywall est posé sur cette même photo. Une bonne photo, c'est moins de prises à corriger à la main."
-      },
-      "photo": {
-        "title": "Prendre la photo",
-        "p1": "Avant de choisir ou de prendre la photo du Spraywall, garde ces conseils en tête :",
-        "square": "Place-toi bien en face du Spraywall, dans l'axe de son centre. Décalé sur le côté, les prises lointaines rétrécissent et se tassent.",
-        "portrait": "Tiens le téléphone en portrait. Tu grimpes avec le téléphone à la verticale, et une photo en paysage se réduit à une bande où les prises sont trop petites pour être touchées.",
-        "tilt": "Incline le téléphone selon l'angle du Spraywall, pour qu'il soit parallèle à sa surface. Sur un dévers, un téléphone tenu bien droit fait grossir le haut du Spraywall et rétrécir le bas.",
-        "frame": "Cadre tout le Spraywall, de haut en bas et d'un bord à l'autre.",
-        "zoom": "Shoote en 1x. Si le Spraywall ne rentre pas, recule plutôt que de passer au grand-angle.",
-        "lighting": "Utilise un éclairage vif et uniforme pour que les prises se détachent du Spraywall. Un bon contraste aide Boardsesh à les repérer.",
-        "why": "Pourquoi c'est important : le détecteur de prises lit ta photo telle quelle. Photographiées de biais, les prises ressortent petites et étirées, donc il en rate davantage et tu finis par les ajouter toi-même.",
-        "exampleAlt": "Spraywall couvert de prises, photographié de face avec toute la surface de grimpe visible",
-        "exampleCaption": "Cadre tout le Spraywall pour trouver et marquer les prises plus facilement."
-      },
-      "add": {
-        "title": "Ajouter le Spraywall",
-        "step1": "Ouvre Boards et touche Spraywall.",
-        "step2": "Donne un nom au Spraywall et règle son angle. L'angle est figé une fois publié.",
-        "step3": "Choisis ou prends une photo. Utilise Recadrer ou pivoter si tu dois ajuster les bords.",
-        "step4": "Marque les quatre coins du Spraywall pour accéder à d'autres fonds si la photo le permet ; si tu passes cette étape, tu gardes la photo.",
-        "step5": "Laisse Boardsesh analyser la photo, puis vérifie les cercles autour des prises."
-      },
-      "fix": {
-        "title": "Corriger les prises avant de publier",
-        "p1": "Les prises trouvées par Boardsesh s'affichent en cercles sur ta photo. Vérifie-les avant que quelqu'un grimpe dessus.",
-        "maybe": "Les cercles en pointillés sont des prises incertaines. Touche-en un, puis Garder.",
-        "toggle": "Touche un cercle pour le sélectionner. Touche-le à nouveau pour désactiver la prise ; tu peux réactiver ou supprimer son fantôme.",
-        "longPress": "Appuie longuement sur un cercle pour le déplacer. Appuie longuement sur une zone vide du Spraywall pour placer une prise.",
-        "p2": "Touche Choisir le rendu. Choisis un fond disponible, puis comment allumer les prises. Sans les coins marqués, seule la photo est proposée. Publie le Spraywall.",
-        "select": "Choisir : touche une prise pour la sélectionner, la déplacer, la redimensionner ou l’activer et la désactiver.",
-        "add": "Ajouter : marque une prise manquante avec Dessiner ou Coins.",
-        "trace": "Tracer : redessine le contour de la prise choisie d’un seul geste.",
-        "refine": "Retoucher : passe le pinceau sur le contour pour l’agrandir ou le rogner.",
-        "join": "Réunir : choisis une prise, puis touche une autre pour réunir leurs contours en une seule prise.",
-        "imageAlt": "Éditeur du Spraywall avec une prise choisie et les outils Choisir, Ajouter, Tracer, Retoucher et Réunir",
-        "imageCaption": "Choisis un cercle pour voir ses commandes. Corrige les prises sur la photo avec les cinq outils.",
-        "gestures": "Utilise deux doigts pour déplacer la photo ou pince pour zoomer. Annuler et Rétablir te permettent de revenir sur tes modifications."
-      },
-      "later": {
-        "title": "Modifier les prises plus tard",
-        "p1": "Dans Boards, touche ton Spraywall pour l'activer. Touche l'onglet Blocs (la loupe), puis le nom du Spraywall en haut. Touche Modifier les prises, puis Publier les prises.",
-        "p2": "Si tu as changé les prises sur tout le Spraywall, touche Réinitialiser ce Spraywall dans la même fiche. Ajoute une nouvelle photo et marque les prises de zéro. Quand tu publies le nouveau Spraywall, l'ancien est archivé avec ses blocs.",
-        "missed": "Tu as oublié quelques prises au premier passage ? Reviens ici pour les ajouter quand tu veux. Ajouter de nouvelles prises ne change pas les blocs existants ; publie quand tu veux que tout le monde puisse les utiliser."
-      },
-      "next": {
-        "title": "Pour aller plus loin",
-        "logbook": "Faire la croix sur tes blocs",
-        "sessions": "Grimper avec ta crew",
-        "hub": "Tous les sujets d'aide"
-      },
-      "editor": {
-        "title": "Marquer les prises oubliées par la détection",
-        "p1": "La détection est un point de départ. Utilise l’éditeur pour marquer les vraies prises sans cercle, avant de publier ou dès que tu les remarques plus tard.",
-        "videoAlt": "Guide pour ajouter les prises manquantes, corriger les contours, revenir dans l’éditeur et publier les modifications",
-        "step1": "Pince pour zoomer jusqu’à bien voir la prise manquante.",
-        "step2": "Choisis Ajouter, puis Dessiner.",
-        "step3": "Dessine un contour fermé autour de la prise. Pour une petite prise ronde, touche la photo pour placer un cercle.",
-        "step4": "Recommence pour les autres prises manquantes. Déplace la photo avec deux doigts et utilise Annuler en cas d’erreur.",
-        "step5": "Termine avec Choisir le rendu pendant la configuration, ou Publier les prises pour un Spraywall existant.",
-        "corners": "Tu préfères les bords droits ? Choisis Ajouter → Coins. Touche au moins trois points autour d’une prise, puis Terminer pour fermer le contour. Recommence pour la prise suivante.",
-        "drawAlt": "Outil Ajouter en mode Dessiner avec le contour d’une prise tracé à la main sur la photo",
-        "drawCaption": "Ajouter → Dessiner : trace chaque prise manquante, ou touche pour placer un cercle.",
-        "cornersAlt": "Outil Ajouter en mode Coins avec des points autour d’une prise et la commande Terminer",
-        "cornersCaption": "Ajouter → Coins : place au moins trois points, puis touche Terminer."
-      },
-      "used": {
-        "title": "Que deviennent les blocs quand tu modifies des prises ?",
-        "removal": "Si tu retires ou désactives une prise utilisée par un bloc publié, le bloc reste disponible avec un avertissement de prise manquante après publication. Ses ascensions enregistrées sont aussi conservées.",
-        "confirm": "Quand tu touches Publier les prises, Boardsesh demande confirmation si tes modifications retirent des prises utilisées par des blocs publiés. Garder les prises annule la publication pour te permettre de revoir les modifications. Retirer quand même les publie.",
-        "changes": "Déplacer, redimensionner, redessiner ou réunir une prise publiée fait aussi apparaître un avertissement de prise manquante sur les blocs qui utilisaient son ancien marquage, après publication. Leurs ascensions enregistrées sont conservées.",
-        "remix": "Utilise Remixer sur un bloc concerné pour créer une version à jour avec les prises disponibles. Cela crée un nouveau bloc ; l’original n’est pas réparé automatiquement."
-      },
-      "pencil": {
-        "title": "Utiliser Apple Pencil sur iPad",
-        "layout": "Ces gestes au Pencil sont disponibles dans l’éditeur iPad en pleine largeur. Une fenêtre compacte utilise la disposition du téléphone.",
-        "draw": "Avec Apple Pencil, dessine autour d’une prise non marquée pour ajouter son contour, ou touche une zone non marquée pour ajouter un cercle. Touche une prise marquée avec le Pencil pour l’activer ou la désactiver.",
-        "setting": "Pencil uniquement s’active au premier contact ou survol de l’éditeur avec Apple Pencil, sauf si tu as déjà choisi un réglage. Ton choix est mémorisé. Avec Pencil uniquement activé, les doigts peuvent toujours sélectionner les prises, déplacer la prise choisie, déplacer la photo ou zoomer ; le Pencil sert à dessiner et à activer ou désactiver les prises."
-      }
-    }
-  },
-  "docs": {
-    "loading": "Chargement de la documentation…",
-    "headerTitle": "Documentation API",
-    "headerSubtitle": "Référence complète des API REST et WebSocket de Boardsesh",
-    "tabs": {
-      "overview": "Aperçu",
-      "rest": "API REST",
-      "graphql": "Schéma GraphQL",
-      "websocket": "Guide WebSocket"
-    },
-    "overview": {
-      "title": "Aperçu de l'API Boardsesh",
-      "intro": "Boardsesh fournit deux API complémentaires pour interagir avec les boards d'entraînement interactives (Kilter, Tension) :",
-      "usagePolicy": "Cette API est destinée aux intégrations. Publier une app qui utilise le backend de Boardsesh comme son service demande une autorisation écrite, que nous n'accordons pas pour le moment. Voir notre",
-      "usagePolicyLink": "page légale",
-      "rest": {
-        "title": "API REST",
-        "intro": "Utilisez l'API REST pour des opérations sans état comme la recherche de blocs, la récupération de la configuration de la board et l'authentification utilisateur. L'API REST est idéale pour :",
-        "feature1": "Récupérer les données et statistiques de blocs",
-        "feature2": "Inscription et authentification des utilisateurs",
-        "feature3": "Gestion de profil",
-        "feature4": "Résolution des slugs d'URL en identifiants",
-        "baseUrlLabel": "URL de base :"
-      },
-      "ws": {
-        "title": "API GraphQL WebSocket",
-        "intro": "Utilisez l'API WebSocket pour les fonctionnalités temps réel comme les sessions party et la synchronisation de file. L'API GraphQL fournit :",
-        "feature1": "Mises à jour de file en temps réel via les abonnements",
-        "feature2": "Gestion de session (créer, rejoindre, quitter)",
-        "feature3": "Collaboration multi-utilisateur",
-        "feature4": "Toutes les fonctionnalités de l'API REST via les queries et mutations",
-        "endpointLabel": "Endpoint :",
-        "endpointSuffix": "(via le protocole graphql-ws)"
-      },
-      "auth": {
-        "title": "Authentification",
-        "restLabel": "API REST :",
-        "restBody": "Utilise les cookies de session NextAuth. Authentifiez-vous via les endpoints",
-        "restBodyEnd": ".",
-        "wsLabel": "API WebSocket :",
-        "wsBody": "Récupérez un jeton JWT depuis",
-        "wsBodyEnd": "et incluez-le dans les paramètres de connexion :"
-      },
-      "rateLimit": {
-        "title": "Limitation de débit",
-        "body": "Les endpoints d'authentification sont limités en débit pour éviter les abus. Les en-têtes de limite sont inclus dans les réponses. Les endpoints de lecture publics ont des limites généreuses."
-      }
-    },
-    "ws": {
-      "title": "Guide de connexion WebSocket",
-      "introStart": "L'API WebSocket de Boardsesh utilise le protocole",
-      "introEnd": "pour les abonnements GraphQL en temps réel.",
-      "connection": {
-        "title": "Configuration de la connexion"
-      },
-      "session": {
-        "title": "Gestion des sessions",
-        "body": "Les sessions sont l'unité centrale de collaboration. Les utilisateurs rejoignent une session pour partager une file de blocs."
-      },
-      "delta": {
-        "title": "Synchronisation delta",
-        "body": "Lors d'une reconnexion, utilisez la sync delta pour vous remettre à jour sans transfert d'état complet :"
-      },
-      "connectionHandling": {
-        "title": "Gestion de la connexion",
-        "body": "La connexion WebSocket peut être interrompue par des changements de réseau. Implémentez une logique de reconnexion avec les options de retry de graphql-ws et utilisez la sync delta pour maintenir la cohérence d'état."
-      }
-    }
-  },
   "privacy": {
     "title": "Politique de confidentialité",
-    "lastUpdated": "Dernière mise à jour : 3 novembre 2026",
+    "lastUpdated": "Dernière mise à jour : 18 novembre 2026",
     "intro1": "Boardsesh est une app open source pour piloter les boards d'entraînement (Kilter, Tension, MoonBoard) en Bluetooth. Cette politique explique quelles données nous collectons, pourquoi, et ce que nous en faisons.",
     "intro2ProductAnalytics": "La version courte : nous collectons uniquement ce qui est nécessaire au fonctionnement de l'app. Nous ne vendons pas vos données, il n'y a pas de publicité dans Boardsesh, et nous ne partageons pas vos données avec des courtiers en données. Nous faisons de la pub pour Boardsesh sur Reddit et Instagram, et sur notre site les statistiques incluent la mesure de ces pubs avec Meta et Reddit, comme expliqué plus bas.",
     "collect": {
       "title": "Ce que nous collectons",
       "accountLabel": "Informations de compte.",
-      "accountBody": "Quand vous créez un compte, nous stockons votre adresse e-mail et votre nom d'utilisateur. Votre e-mail sert à l'authentification et, seulement si vous l'activez, à vous envoyer les nouvelles du projet. Votre nom d'utilisateur est affiché sur votre profil et visible par les autres utilisateurs dans les sessions Mode Party et les fonctionnalités sociales.",
+      "accountBody": "Quand tu crées un compte, nous conservons ton adresse e-mail et ton nom d’utilisateur. Ton e-mail sert à l’authentification et, seulement si tu l’actives, à t’envoyer les nouvelles du projet. Ton nom d’utilisateur figure sur ton profil et est visible par les autres dans les sessions et les fonctions sociales.",
       "projectNewsLabel": "E-mails sur les nouvelles du projet.",
-      "projectNewsBody": "Uniquement si vous activez « Recevoir les nouvelles du projet par e-mail » (dans l’app sous Paramètres → Compte, ou sur la page Paramètres du site), nous utilisons votre adresse e-mail pour vous envoyer quelques e-mails par an sur les nouveautés de Boardsesh et sur la façon de le soutenir. C’est désactivé tant que vous ne l’activez pas, où que vous viviez. La base légale est votre consentement. Nous conservons quand et où vous l’avez activé ou désactivé, comme preuve du consentement, jusqu’à la suppression de votre compte. Chaque e-mail indique qui l’envoie et contient un lien de désabonnement qui fonctionne sans connexion, et vous pouvez le désactiver à tout moment dans Paramètres. Le désactiver arrête les envois suivants. Nous n’envoyons jamais ces e-mails à quelqu’un qui ne l’a pas activé.",
+      "projectNewsBody": "Uniquement si tu actives « Recevoir les nouvelles du projet par e-mail » (dans l’app sous Paramètres → Compte, ou sur la page Paramètres du site), nous utilisons ton adresse e-mail pour t’envoyer quelques e-mails par an sur les nouveautés de Boardsesh et sur la façon de le soutenir. C’est désactivé tant que tu ne l’actives pas, où que tu vives. La base légale est ton consentement. Nous conservons quand et où tu l’as activé ou désactivé, comme preuve du consentement, jusqu’à la suppression de ton compte. Chaque e-mail indique qui l’envoie et contient un lien de désabonnement qui fonctionne sans connexion, et tu peux le désactiver à tout moment dans Paramètres. Le désactiver arrête les envois suivants. Nous n’envoyons jamais ces e-mails à quelqu’un qui ne l’a pas activé.",
       "activityLabel": "Activité de grimpe.",
       "activityBody": "Quand vous enregistrez une croix ou un essai, nous stockons les détails du bloc, la cotation, la date et les notes que vous ajoutez. Cela alimente votre carnet et le suivi de progression.",
       "locationLabel": "Localisation.",
-      "locationBody": "Si vous accordez la permission de localisation, nous utilisons votre position approximative pour vous aider à découvrir des sessions Mode Party à proximité. Nous ne suivons pas votre position en arrière-plan et ne stockons pas d'historique de localisation.",
+      "locationBody": "Si tu autorises la localisation, nous utilisons ta position approximative pour te proposer des sessions à proximité. Nous ne suivons pas ta position en arrière-plan et ne conservons pas d’historique de localisation.",
       "productAnalyticsLabel": "Analytique produit.",
       "productAnalyticsBody": "Nous utilisons PostHog pour l’utilisation des fonctionnalités, les pages vues, les performances et l’enregistrement facultatif des sessions dans l’app. Dans l’UE, l’EEE, au Royaume-Uni, en Suisse, à Gibraltar, à Jersey, à Guernesey, sur l’île de Man, en Chine, en Corée du Sud, en Andorre, à Monaco, à Saint-Marin, dans la Cité du Vatican, aux îles Féroé et au Québec, et chaque fois que nous ne pouvons pas savoir où tu te trouves, nous te demandons d’abord et PostHog ne fonctionne que si tu autorises les statistiques. Ailleurs, les statistiques sont activées par défaut, au titre de notre intérêt légitime à améliorer Boardsesh, et tu peux les désactiver à tout moment dans les paramètres ou dans Choix de confidentialité ; si ton navigateur envoie un signal Global Privacy Control, nous le traitons comme un refus. Nous le déterminons à partir du pays et, au Canada, de la province que Cloudflare indique pour ta connexion, que nous ne conservons pas. Les statistiques des utilisateurs connectés peuvent être liées à leur compte Boardsesh. L’attribution des installations demande partout ta propre autorisation ; le réglage par défaut ne l’active pas. Avec ton autorisation, l’attribution des installations Android peut inclure la référence d’installation du Play Store et des informations de campagne, et sur iOS nous utilisons Apple AdServices via notre propre serveur pour mesurer quelles campagnes Apple Ads mènent à des inscriptions et à une activité d’escalade. Nous partageons avec PostHog les identifiants de campagne validés et le statut du téléchargement, jamais le jeton d’attribution. Nous n’utilisons pas ces données pour te montrer des publicités.",
       "adMeasurementLabel": "Mesure publicitaire sur notre site.",
@@ -1088,7 +361,7 @@
     },
     "location": {
       "title": "Données de localisation",
-      "body1": "L'accès à la localisation est optionnel. Lorsqu'il est accordé, il sert un seul objectif : rendre votre session Mode Party visible aux grimpeurs à proximité. Votre localisation n'est partagée avec le serveur que pendant qu'une session Mode Party est active. Nous ne stockons pas votre historique de localisation, ne construisons pas de profil de localisation et ne partageons pas de données de localisation en dehors de la fonctionnalité de découverte de sessions party.",
+      "body1": "L’accès à la localisation est facultatif. Si tu l’autorises, il sert à rendre ta session visible aux grimpeurs à proximité. Ta position est partagée avec le serveur uniquement pendant une session active. Nous ne conservons pas d’historique, ne créons pas de profil de localisation et ne partageons pas ces données en dehors de la découverte de sessions.",
       "body2": "Vous pouvez révoquer la permission de localisation à tout moment dans les paramètres de votre appareil. L'app fonctionne pleinement sans elle."
     },
     "sprayPhotos": {
@@ -1098,6 +371,13 @@
       "body3": "L'interrupteur est activé quand tu ajoutes un Spraywall, et tu peux le modifier à ce moment-là ou plus tard dans « Modifier la board ». Les Spraywalls ajoutés avant l'arrivée de l'interrupteur, ou avec une version de l'app qui ne l'affiche pas, commencent avec l'interrupteur désactivé. Nous entraînons avec un Spraywall dont l'interrupteur est activé au titre de l'intérêt légitime pour améliorer la détection des prises ; le désactiver est ta façon de t'y opposer, avec l'effet décrit plus bas.",
       "body4": "Si tu le désactives, supprimes le Spraywall ou supprimes ton compte, le Spraywall sort sous 24 heures du jeu de données d'entraînement que nous stockons. Une copie déjà téléchargée pour un entraînement peut encore servir pendant 7 jours au plus, et elle est supprimée au prochain téléchargement de ce jeu de données. Les modèles déjà entraînés gardent ce qu'ils ont appris, mais n'ont aucune copie de ta photo.",
       "body5": "Si un Spraywall est signalé, un admin Boardsesh peut voir sa photo pour traiter le signalement, quel que soit le réglage de l'interrupteur. Quand tu supprimes un Spraywall, nous supprimons sa photo au bout de 30 jours. Quand tu supprimes ton compte, les photos de tes Spraywalls sont supprimées avec lui ; la copie d'entraînement sort dans les délais indiqués plus haut. Quand tu réinitialises un Spraywall, l'ancien est conservé avec sa photo comme Spraywall archivé jusqu'à ce que tu le supprimes aussi. Désactiver l'interrupteur sur l'un des deux vaut pour les deux."
+    },
+    "connectedApps": {
+      "title": "Les apps que tu connectes",
+      "intro": "Tu peux connecter une autre app à ton compte Boardsesh, par exemple un planificateur d'entraînement. Avant tout partage, Boardsesh te montre l'app, qui la fait, un lien vers sa politique de confidentialité et ce qu'elle demande à voir. Rien n'est partagé tant que tu n'as pas choisi Autoriser.",
+      "whatItGets": "Selon ce que tu autorises, l'app peut voir ton nom affiché et ta photo de profil, et toutes les entrées de ton carnet, y compris celles que tu gardes en « Moi uniquement ». Chaque entrée est accompagnée du bloc concerné : son nom, sa cotation, la board et le layout. Cela vaut aussi pour un bloc ouvert par quelqu'un d'autre qui est encore un brouillon ou non répertorié, car l'entrée fait partie de ton carnet. Sur le Spraywall de quelqu'un d'autre qui n'est pas public, l'app reçoit ton entrée, mais ni le nom du bloc ni celui du Spraywall.",
+      "afterSharing": "Une fois que l'app a tes données, ce qu'elle en fait relève de sa propre politique de confidentialité.",
+      "disconnect": "Tu peux déconnecter une app à tout moment dans les réglages de Boardsesh. Tout changement de mot de passe, y compris une réinitialisation ou la création d'un premier mot de passe, déconnecte toutes les apps. Ensuite, l'app ne peut plus rien lire de nouveau. La déconnecter, ou supprimer ton compte Boardsesh, ne supprime pas ce qu'elle a déjà copié : demande à l'app de le supprimer."
     },
     "thirdParty": {
       "title": "Services tiers",
@@ -1110,10 +390,6 @@
       "adPixelsJoin": " et ",
       "redditLink": "la politique de confidentialité de Reddit",
       "adPixelsBodyEnd": ".",
-      "auroraLabel": "API Aurora Climbing.",
-      "auroraBody": "Si vous liez votre compte Aurora Climbing (utilisé par les boards Kilter et Tension), nous synchronisons vos données de blocs avec les serveurs d'Aurora afin que votre carnet reste cohérent entre les apps. Cette synchronisation n'a lieu que lorsque vous la déclenchez. Voir ",
-      "auroraLink": "Aurora Climbing",
-      "auroraBodyEnd": " pour leurs pratiques de données.",
       "hostingLabel": "Railway et Cloudflare.",
       "hostingLink": "la politique de confidentialité de Railway",
       "cloudflareLink": "la politique de confidentialité de Cloudflare",
@@ -1131,13 +407,13 @@
     "sharing": {
       "title": "Partage de données",
       "body1ProductAnalytics": "Nous ne vendons pas tes données, n’affichons pas de publicités dans Boardsesh et ne partageons pas d’informations avec des courtiers en données. Les prestataires décrits ci-dessus traitent les données pour l’hébergement, le stockage, les paiements, la fiabilité du service et les statistiques facultatives, qui sur notre site incluent la mesure publicitaire avec Meta et Reddit. La synchronisation Aurora Climbing fonctionne quand tu l’actives.",
-      "body2": "Les autres utilisateurs de Boardsesh peuvent voir ton nom d'utilisateur, ton profil et tes blocs enregistrés si tu participes à des fonctionnalités sociales comme le Mode Party. C'est visible dans l'app et fait partie du fonctionnement du produit.",
+      "body2": "Les autres utilisateurs de Boardsesh peuvent voir ton nom d'utilisateur, ton profil et tes blocs enregistrés si tu participes à des fonctionnalités sociales comme les sessions. C'est visible dans l'app et fait partie du fonctionnement du produit.",
       "body3SprayPhotos": "Nous ne donnons à personne d'autre les photos de Spraywalls ni les prises que tu marques pour entraîner des modèles. Le seul modèle entraîné avec elles est notre propre détecteur de prises. Les autres voient la photo d'un Spraywall selon sa visibilité, et les membres d'une salle voient les Spraywalls rattachés à cette salle, Spraywalls privés compris. La photo d'un Spraywall public est sur le web ouvert."
     },
     "retention": {
       "title": "Conservation des données",
       "body": "Nous conservons les données de votre compte et votre historique de blocs tant que votre compte est actif. Si vous arrêtez d'utiliser Boardsesh, vos données restent jusqu'à ce que vous supprimiez votre compte.",
-      "donations": "Les justificatifs de dons restent chez Stripe et dans notre comptabilité aussi longtemps que la loi fiscale l'exige. Ils ne sont pas liés à votre compte Boardsesh : supprimer votre compte ne les efface pas. Une question sur un don ? Écrivez-nous."
+      "donations": "Si tu as fait un don, les traces de paiement restent chez le prestataire de paiement et dans nos comptes pendant la durée imposée par le droit fiscal. Elles sont distinctes de ton compte Boardsesh. Pour toute question, écris-nous."
     },
     "deletion": {
       "title": "Suppression du compte",
@@ -1148,7 +424,7 @@
       "onWebBody": " Connectez-vous sur ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " et ouvrez Paramètres, puis Compte, depuis le menu de votre avatar pour trouver le même bouton Supprimer le compte.",
-      "permanent": "La suppression est immédiate et définitive. Une fois confirmée, nous retirons de nos serveurs votre adresse e-mail, votre nom d'utilisateur, vos entrées de carnet, vos données de file et l'historique de vos sessions party. Cela ne peut pas être annulé."
+      "permanent": "La suppression est immédiate et définitive. Une fois confirmée, nous retirons de nos serveurs votre adresse e-mail, votre nom d'utilisateur, vos entrées de carnet, vos données de file et l'historique de vos sessions. Cela ne peut pas être annulé."
     },
     "children": {
       "title": "Enfants",
@@ -1172,11 +448,61 @@
       "storageBody": "Le stockage nécessaire comprend les cookies de connexion NextAuth, ta langue (boardsesh-locale), les préférences du téléphone et le cookie boardsesh-consent. Ce dernier dure un an et est partagé entre boardsesh.com et app.boardsesh.com. En dehors des régions où nous demandons, le site le règle sur les statistiques par défaut lors de ta première visite. Quand les statistiques sont activées (par ton autorisation, ou par défaut en dehors des régions où nous demandons), PostHog stocke des identifiants et des événements (ph_* sur le site et stockage du SDK dans l’app). Refuser ou retirer l’autorisation supprime les identifiants statistiques et arrête les statistiques facultatives, les enregistrements et les événements d’attribution des installations. Les diagnostics de base sur les erreurs et les performances sur nos propres serveurs restent activés. Les options de fonctionnalités utilisent toujours un client en mémoire ; avec une connexion, elles peuvent utiliser ton identifiant de compte.",
       "adCookiesBody": "Tant que la mesure publicitaire est activée, le pixel Meta dépose _fbp (et _fbc si tu arrives depuis une pub Meta) et le pixel Reddit dépose _rdt_uuid (et _rdt_cid si tu arrives depuis une pub Reddit), chacun pour 90 jours maximum. Dire non dans Choix de confidentialité arrête les deux pixels tout de suite et supprime ces cookies.",
       "changeBody": "Utilise Choix de confidentialité dans le pied de page du site ou Statistiques d’utilisation dans Paramètres → Confidentialité pour changer ta réponse. Nous enregistrons ta décision sur ton appareil et, si tu es connecté, sur ton compte. Là où les statistiques sont activées par défaut, ce réglage reste sur l’appareil et n’est jamais enregistré sur ton compte comme un consentement. Un refus du compte remplace les autorisations des appareils ; une autorisation du compte s’applique aux appareils sans réponse. Nous conservons l’historique des décisions comme preuve du consentement jusqu’à la suppression du compte. Les événements anonymes et éphémères sur les mises à jour et les écrans des salles restent actifs pour la fiabilité du service."
+    },
+    "operator": "Marco de Jongh gère Boardsesh et est responsable des données décrites dans cette politique. Écris à support@boardsesh.com pour toute question sur tes données.",
+    "boardAccounts": {
+      "title": "Comptes de boards liés",
+      "sync": "Après avoir lié ton compte, Boardsesh cherche de nouvelles croix en arrière-plan. Le délai varie. Les imports vont uniquement vers Boardsesh ; rien de ce que tu notes ici ne repart vers leurs applications. Délie le compte dans Réglages → Applications connectées pour arrêter les futurs imports.",
+      "credentials": "Pour Kilter, Boardsesh conserve un jeton de connexion chiffré, pas ton mot de passe Kilter. Pour Tension et les autres comptes de boards Aurora (Decoy, Touchstone, Grasshopper et So iLL), nous conservons ton identifiant et ton mot de passe chiffrés afin de récupérer de nouvelles croix. Ces identifiants servent uniquement à la connexion demandée. Délier le compte supprime les identifiants conservés, pas les blocs déjà importés.",
+      "legalBasis": "Nous traitons ces identifiants pour fournir la connexion de compte que tu demandes. La base juridique est l’exécution de ce service. Après la déconnexion, nous pouvons aussi demander la révocation du jeton Kilter ; sa suppression locale ne dépend pas d’une réponse de Kilter."
     }
   },
   "preview": {
     "label": "Aperçu de l’app",
     "ios": "iOS",
     "android": "Android"
+  },
+  "funding": {
+    "title": "Qui paie",
+    "body": "Boardsesh est gratuit. Toutes les fonctions, pour tout le monde. Les grimpeurs qui le peuvent contribuent : cela paie les serveurs et les heures de développement. Un don n’achète rien de plus dans l’application."
+  },
+  "trust": {
+    "title": "Les premières questions des grimpeurs",
+    "legal": "Lis les règles de compatibilité et la politique juridique",
+    "import": "Importe ton carnet",
+    "privacy": "Lis la politique de confidentialité",
+    "questions": {
+      "operator": {
+        "question": "Qui gère Boardsesh ?",
+        "answer": "Marco de Jongh, grimpeur de board installé à Sydney, en Australie, gère Boardsesh avec les contributions d’autres grimpeurs. Contact : support@boardsesh.com."
+      },
+      "funding": {
+        "question": "Comment est-ce gratuit ?"
+      },
+      "compatibility": {
+        "question": "Puis-je l’utiliser avec ma Kilter, Tension ou MoonBoard ?",
+        "answer": "Boardsesh est un logiciel indépendant pour les boards compatibles. Il n’est ni créé ni approuvé par Aurora Climbing, Kilter ou Moon Climbing. La politique juridique explique la compatibilité et les règles du service hébergé."
+      },
+      "import": {
+        "question": "Puis-je importer mon historique Kilter ou Tension ?",
+        "answer": "Oui. Lie ton compte dans Réglages → Applications connectées. Les imports vont uniquement vers Boardsesh ; rien de ce que tu notes ici ne repart vers leurs applications. Le guide couvre aussi les anciens exports Aurora."
+      },
+      "password": {
+        "question": "Que devient mon mot de passe de board ?",
+        "answer": "Pour Kilter, saisis tes identifiants dans Applications connectées. Boardsesh les échange contre un jeton chiffré et ne conserve pas ton mot de passe Kilter. Pour Tension et les autres comptes de boards Aurora, ton identifiant et ton mot de passe sont chiffrés pour récupérer ton historique. Délier le compte supprime ces identifiants et arrête les futurs imports."
+      },
+      "shutdown": {
+        "question": "Et si Boardsesh ferme ?",
+        "answer": "Tu peux déjà télécharger ton carnet, board par board, dans Réglages → Compte → Exporter les données d’escalade. Le code et les catalogues de blocs publiés chaque nuit sont publics : garde une copie hors de Boardsesh."
+      },
+      "tracking": {
+        "question": "Boardsesh me suit-il ?",
+        "answer": "Choix de confidentialité sur le site et Analytique dans Réglages → Confidentialité contrôlent les statistiques facultatives. Les diagnostics de base des erreurs et des performances maintiennent le service. La politique explique ce que reçoit chaque prestataire."
+      },
+      "sprayPrivacy": {
+        "question": "La photo de mon Spraywall peut-elle rester privée ?",
+        "answer": "Choisis un Spraywall privé plutôt que public. Les membres d’une salle peuvent voir les Spraywalls privés rattachés à cette salle. Les photos de Spraywalls publics sont sur le web ouvert."
+      }
+    }
   }
 }

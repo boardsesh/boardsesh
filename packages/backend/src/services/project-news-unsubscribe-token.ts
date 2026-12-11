@@ -1,4 +1,4 @@
-// Signed unsubscribe tokens for project news email (docs/project-news-email.md).
+// Signed unsubscribe tokens for project news email (docs/product/project-news-email.md).
 //
 // The token is the credential: whoever holds it can switch project news email
 // off for one account, and nothing else. It never signs anyone in and never

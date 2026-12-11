@@ -32,9 +32,7 @@ const toggleFavoriteMutate = vi.hoisted(() => vi.fn());
 const profile = vi.hoisted(() => ({ id: 'me' as string | undefined, reads: [] as { enabled?: boolean }[] }));
 const favoriteStatusReads = vi.hoisted(() => [] as { enabled?: boolean }[]);
 
-// A plain double for the native menu that counts mounts and, unlike every real
-// platform menu, reports a tap on a disabled row too — so the component's own
-// guard is the one under test.
+// A plain double for the native menu that counts mounts and reports each tap.
 vi.mock('../../AppMenu', () => ({
   AppMenu: (props: AppMenuProps) => {
     useEffect(() => {
@@ -132,7 +130,6 @@ function makeProps(overrides: Partial<PlayDrawerActionsMenuProps> = {}): PlayDra
     boardConfig: TENSION,
     isAuthenticated: true,
     hidden: EVERYTHING_HIDDEN,
-    boardMismatch: false,
     isFavorited: false,
     isMirrored: false,
     onToggleFavorite: vi.fn(),
@@ -260,40 +257,11 @@ describe('PlayDrawerActionsMenu', () => {
     expect(container.textContent).not.toContain('session:playView.actionBar.changeAngle');
   });
 
-  it('refuses Mirror and Change angle on another board', () => {
-    const props = makeProps({ boardMismatch: true });
-    const { container } = render(createElement(PlayDrawerActionsMenu, props));
-    tap(container, 'session:playView.actionBar.mirrorAria');
-    tap(container, 'session:playView.actionBar.changeAngle');
-    expect(props.onToggleMirror).not.toHaveBeenCalled();
-    expect(props.onOpenAngle).not.toHaveBeenCalled();
-  });
-
   it('offers no tick row: the hero button is always there', () => {
     const props = makeProps();
     const { container } = render(createElement(PlayDrawerActionsMenu, props));
     expect(container.textContent).not.toContain('mobile.climbActions.tick');
     expect(props.onTick).not.toHaveBeenCalled();
-  });
-
-  it('refuses a tap on a write row while the climb belongs to another board, and still shares', () => {
-    const props = makeProps({ boardMismatch: true });
-    const { container } = render(createElement(PlayDrawerActionsMenu, props));
-
-    tap(container, 'mobile.climbActions.addBetaVideo');
-    tap(container, 'mobile.climbActions.report');
-    tap(container, 'actions.playlist.popover.title');
-    tap(container, 'mobile.climbActions.playLast');
-    tap(container, 'session:playView.actionBar.addFavoriteAria');
-    expect(props.onAddBetaVideo).not.toHaveBeenCalled();
-    expect(props.onReportClimb).not.toHaveBeenCalled();
-    expect(props.onSelectPlaylist).not.toHaveBeenCalled();
-    expect(props.onToggleFavorite).not.toHaveBeenCalled();
-    expect(queue.addToQueue).not.toHaveBeenCalled();
-
-    tap(container, 'common:mobile.settings.climbDrawer.sheetTitle');
-    expect(props.onOpenViewOptions).toHaveBeenCalledTimes(1);
-    expect(menu.props.at(-1)?.actions.find((action) => action.label === 'share.actionLabel')?.disabled).toBe(false);
   });
 
   // A tap reports a position. A row set that changes under an open menu would
@@ -314,22 +282,13 @@ describe('PlayDrawerActionsMenu', () => {
     rerender(
       createElement(
         PlayDrawerActionsMenu,
-        makeProps({ hidden: { ...EVERYTHING_HIDDEN, favorite: false }, boardMismatch: true }),
-      ),
-    );
-    expect(menu.mounts).toBe(3);
-
-    rerender(
-      createElement(
-        PlayDrawerActionsMenu,
         makeProps({
           hidden: { ...EVERYTHING_HIDDEN, favorite: false },
-          boardMismatch: true,
           climb: { ...CLIMB, uuid: 'climb-2' } as Climb,
         }),
       ),
     );
-    expect(menu.mounts).toBe(4);
+    expect(menu.mounts).toBe(3);
   });
 
   // Edit, Delete and Report hang on who is looking. The answer comes from the

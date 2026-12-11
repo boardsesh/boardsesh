@@ -38,8 +38,9 @@
 //   9. The mirror toggle doesn't push a previewed climb's frames to a board that
 //      is lit with the LIVE climb.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderInitial, act, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import { configKey, type ClimbQueueItem, type PlaylistSuggestionSource } from '@boardsesh/queue';
 
@@ -87,6 +88,10 @@ const activeBoard = vi.hoisted(() => ({
   } | null,
 }));
 const gymBoards = vi.hoisted(() => ({ current: undefined as UserBoard[] | undefined }));
+const crewGymHolder = vi.hoisted(() => ({ held: false, memberUserIds: new Set<string>() }));
+vi.mock('../../../lib/boards/use-crew-gym-board-held', () => ({
+  useCrewGymBoardHeld: (board: Pick<UserBoard, 'boardId' | 'uuid'> | null) => board !== null && crewGymHolder.held,
+}));
 const queueActions = vi.hoisted(() => ({
   setCurrentClimb: vi.fn(),
   nextClimb: vi.fn(),
@@ -189,6 +194,8 @@ const drawerSections = vi.hoisted(() => ({
   ready: true,
 }));
 
+// The wall button's frost follows the board only without Reduce Motion (PlayCore); off here.
+vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
 vi.mock('../../../lib/play-drawer-sections-preference', () => {
   const order = [
     'activeHolds',
@@ -352,7 +359,7 @@ vi.mock('../WallStatePill', () => ({
 // Recorded, not stubbed: only the host decides when the explainer opens, and
 // there is no card of its own any more when a browse begins.
 // Record the real resolver's result, including a climb for another board at
-// the same gym, where the switch-board scrim stays hidden.
+// the same gym, which gets Put on {board} rather than a switch.
 // Recorded: the end of a list (#6664) is a join this file pins, see below.
 vi.mock('../TrackEndCard', () => ({
   TrackEndCard: (props: Props) => {
@@ -380,8 +387,8 @@ vi.mock('../DeferredSections', () => ({
     return createElement('div', { 'data-testid': 'deferred-sections' });
   },
 }));
-vi.mock('../PanePlaceholder', () => ({
-  PanePlaceholder: () => {
+vi.mock('../../EmptyState', () => ({
+  EmptyState: () => {
     recorded.panePlaceholder += 1;
     return createElement('div', { 'data-testid': 'pane-placeholder' });
   },
@@ -413,24 +420,27 @@ vi.mock('../../playback/PlaybackControls', () => ({ PlaybackControls: () => null
 // that swallowed it would hide whether PlayDrawer passes one at all.
 vi.mock('../PlayDrawerStatusBarScrim', () => ({ PlayDrawerStatusBarScrim: () => null }));
 vi.mock('../PlayDrawerHeader', () => ({
+  // The climb's name and a fixed grade, for the board's spoken value.
   useLivePlayDrawerHeaderModel: (props: Props) =>
     recorded.liveHeader.push(props) && props.climb
       ? {
-          headerProps: props,
+          headerProps: { ...props, name: (props.climb as { name: string }).name, difficulty: 'V5' },
           reduceMotion: false,
           layoutFingerprint: JSON.stringify(props.climb),
         }
       : null,
+  describePlayDrawerGrade: (headerProps: Props) => headerProps.difficulty,
   PreparedPlayDrawerHeader: ({ leading }: { leading?: ReactNode }) => createElement('div', null, leading),
   LivePlayDrawerHeader: ({ leading }: { leading?: ReactNode }) => createElement('div', null, leading),
 }));
 vi.mock('../SwipeableHeader', () => ({
-  SwipeableHeader: (props: { current?: ReactNode; next?: ReactNode; previous?: ReactNode }) => {
+  // Renders the pinned `leading` chip after the current header's reserve, so
+  // the last WallStatePill recorded is the one a climber taps.
+  SwipeableHeader: (props: { current?: ReactNode; next?: ReactNode; previous?: ReactNode; leading?: ReactNode }) => {
     recorded.swipeableHeader.push(props);
-    return createElement('div', null, props.current);
+    return createElement('div', null, props.current, props.leading);
   },
 }));
-vi.mock('../SwitchBoardOverlay', () => ({ SwitchBoardOverlay: () => null }));
 vi.mock('../AngleSelectorSheet', () => ({ AngleSelectorSheet: () => null }));
 vi.mock('../../LogAscentSheet', () => ({ LogAscentSheet: () => null }));
 // The player's ⋯: whether it is there at all, and what the drawer hands it.
@@ -493,6 +503,7 @@ vi.mock('../../../providers/queue-provider', () => ({
   }),
   useQueueActions: () => queueActions,
   useQueueSessionId: () => ({ sessionId: session.sessionId }),
+  useQueueSessionControls: () => ({ sessionMemberUserIds: crewGymHolder.memberUserIds }),
   useIsSharedSession: () => session.isShared,
   useIsCrewSession: () => session.isCrew ?? session.isShared,
   usePlaylistSuggestionSource: () => session.suggestionSource,
@@ -651,8 +662,12 @@ function flushOpeningFrame() {
   openingFrames.clear();
   act(() => scheduled.forEach((callback) => callback(0)));
 }
-function render(...args: Parameters<typeof renderInitial>) {
-  const rendered = renderInitial(...args);
+function render(ui: Parameters<typeof renderInitial>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function QueryWrapper({ children }: { children: ReactNode }) {
+    return createElement(QueryClientProvider, { client }, children);
+  }
+  const rendered = renderInitial(ui, { wrapper: QueryWrapper });
   flushOpeningFrame();
   return rendered;
 }
@@ -741,6 +756,7 @@ beforeEach(() => {
   recorded.board = [];
   resetPreviewNotesForTests();
   queueActions.addToQueue.mockResolvedValue('added');
+  crewGymHolder.held = false;
   session.isShared = false;
   session.isCrew = null;
   session.useRealNavigation = false;
@@ -2501,6 +2517,7 @@ describe('PlayDrawer — busy-wall confirmation on another gym board (#7126)', (
   });
 
   it('relays an answer to the crew’s gym board without taking its connection', () => {
+    crewGymHolder.held = true;
     browseGymClimbThenLoseTheWall({ crewBoardPath: '/b/gym-moonboard' });
     expect(lastActionBarProps().wallControlState).toBe('put_on_wall');
     act(() => (lastActionBarProps().onWallControl as () => void)());
@@ -3063,7 +3080,7 @@ describe('PlayDrawer — the mirror toggle and the wall', () => {
   };
 
   it.each(['normal', 'legacy-cpp', 'selected-cpp'] as const)(
-    'isolates a restored shared-session mirror only for new explicit CPP selections (%s)',
+    'mirrors the restored shared session regardless of retired capture flags (%s)',
     (mode) => {
       const previousMode = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
       const previousCommands = process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
@@ -3083,9 +3100,8 @@ describe('PlayDrawer — the mirror toggle and the wall', () => {
           (lastActionBarProps().onMirror as () => void)();
         });
         // mirrorCurrentClimb is the provider's setQueueMirrored dispatch path.
-        expect(queueActions.mirrorCurrentClimb).toHaveBeenCalledTimes(mode === 'selected-cpp' ? 0 : 1);
-        if (mode !== 'selected-cpp')
-          expect(queueActions.mirrorCurrentClimb).toHaveBeenCalledWith(true, 'queue-item-current');
+        expect(queueActions.mirrorCurrentClimb).toHaveBeenCalledTimes(1);
+        expect(queueActions.mirrorCurrentClimb).toHaveBeenCalledWith(true, 'queue-item-current');
       } finally {
         if (previousMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
         else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
@@ -3770,13 +3786,16 @@ describe('PlayDrawer — the list it walks, and its end (#6664)', () => {
       render(drawerElement('member', committedTargetFor(first)));
       expect(lastCaption()).toBeNull();
       expect(lastListParts()).not.toHaveProperty('thenTail');
-      expect(lastBoardProps().accessibilityValueText).toBeUndefined();
+      // The climb and its place in the list, and nothing about Up next.
+      expect(lastBoardProps().accessibilityValueText).toBe('playView.track.climbPositionAria');
       expect(lastBoardProps().nextActionLabel).toBeUndefined();
     });
 
     it('names the list for a screen reader on the board, and ticks once on the swipe across', () => {
       onTheLastOfUpNext();
-      expect(lastBoardProps().accessibilityValueText).toBe('playView.track.upNextPositionThenAria');
+      expect(lastBoardProps().accessibilityValueText).toBe(
+        'playView.track.climbAria, playView.track.upNextPositionThenAria',
+      );
       expect(lastBoardProps().nextActionLabel).toBe('playView.track.nextIn');
       swipeNext();
       expect(haptics.selection).toHaveBeenCalledTimes(1);
@@ -3824,16 +3843,81 @@ describe('PlayDrawer — the list it walks, and its end (#6664)', () => {
       swipeNext();
       expect(lastCaption()).toBe('playView.track.previewUpNextWaiting');
       // A screen reader hears it too: the board's value after the swipe.
-      expect(lastBoardProps().accessibilityValueText).toBe('playView.track.previewUpNextWaiting');
+      expect(lastBoardProps().accessibilityValueText).toBe(
+        'playView.track.climbPositionAria, playView.track.previewUpNextWaiting',
+      );
       swipeNext();
       expect(lastCaption()).not.toBe('playView.track.previewUpNextWaiting');
-      expect(lastBoardProps().accessibilityValueText).toBeUndefined();
+      expect(lastBoardProps().accessibilityValueText).toBe('playView.track.climbPositionAria');
       // A look at a list never crosses anything: no tick.
       expect(haptics.selection).not.toHaveBeenCalled();
       // Once per open: a new open of the list earns it once more.
       view.rerender(openSearch(2));
       swipeNext();
       expect(lastCaption()).toBe('playView.track.previewUpNextWaiting');
+    });
+
+    // The commit turns the next climb's header into the current one. The two
+    // must be the same component, or React remounts the header at the commit.
+    it('draws the current and neighbouring headers with one component', () => {
+      const searchA = climb('climb-search-a', 'Sloper Town');
+      const searchB = climb('climb-search-b', 'B');
+      const search = {
+        playlistUuid: 'search',
+        activatedClimbUuid: searchA.uuid,
+        boardKey: 'kilter:1:10:1,20',
+        climbs: [searchA, searchB],
+        label: 'Search results',
+        total: 2,
+      } as unknown as PlaylistSuggestionSource;
+      session.useRealNavigation = true;
+      session.suggestionSource = projects;
+      session.queue = [itemFirst];
+      session.currentItem = itemFirst;
+      render(
+        drawerElement('member', {
+          climb: searchA,
+          options: { previewQueueItem: { uuid: 'preview-a', climb: searchA }, playlistSuggestionSource: search },
+          nonce: 1,
+        } as unknown as Parameters<typeof drawerElement>[1]),
+      );
+      const { current, next } = recorded.swipeableHeader.at(-1) as { current: ReactElement; next: ReactElement };
+      expect(next).toBeTruthy();
+      expect(current.type).toBe(next.type);
+    });
+
+    // The board's value used to be set only in Up next, so a swipe from Search
+    // results said nothing, and no screen reader ever heard the climb's name or
+    // grade. Now it names the climb, its grade and its place in the list, and a
+    // step announces that where it lands.
+    it('names the climb and its place in Search results, and announces it after a swipe', () => {
+      const searchA = climb('climb-search-a', 'Sloper Town');
+      const searchB = climb('climb-search-b', 'B');
+      const search = {
+        playlistUuid: 'search',
+        activatedClimbUuid: searchA.uuid,
+        boardKey: 'kilter:1:10:1,20',
+        climbs: [searchA, searchB],
+        label: 'Search results',
+        total: 2,
+      } as unknown as PlaylistSuggestionSource;
+      session.useRealNavigation = true;
+      session.suggestionSource = projects;
+      session.queue = [itemFirst];
+      session.currentItem = itemFirst;
+      render(
+        drawerElement('member', {
+          climb: searchA,
+          options: { previewQueueItem: { uuid: 'preview-a', climb: searchA }, playlistSuggestionSource: search },
+          nonce: 1,
+        } as unknown as Parameters<typeof drawerElement>[1]),
+      );
+      expect(lastBoardProps().accessibilityValueText).toBe('playView.track.climbPositionAria');
+      announceMock.mockClear();
+
+      swipeNext();
+
+      expect(announceMock).toHaveBeenCalledWith('playView.track.climbPositionAria');
     });
 
     // The end card from a preview names the climb back goes to, as "On the

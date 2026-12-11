@@ -1,3 +1,14 @@
+import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
+import { assertLegacyIdentityWriterAllowed } from './identity-writer-gate';
+import { bindIdentityAuthority } from '../authority/identity-authority';
+import { mirrorAuthorityToCurrentStore } from '../authority/reverse-identity';
+import {
+  captureIdentityAuthority,
+  revalidateIdentityAuthority,
+  type IdentityAuthorityReceipt,
+  type IdentityAuthorityQualification,
+} from '../authority/router';
+import { mirrorIdentityIfEnabled } from '../authority/sync-identity';
 import {
   BATCH_SYSTEM_USERS,
   SYSTEM_BOARD_OWNER_ID,
@@ -6,6 +17,8 @@ import {
 } from '@boardsesh/db/queries/constants';
 import {
   accounts,
+  authAccount,
+  authSession,
   authEmailReservationMembers,
   authEmailReservations,
   authSubjectCutoffs,
@@ -14,15 +27,16 @@ import {
   userCredentials,
   users,
 } from '@boardsesh/db/schema/auth';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { lockFixedSystemOwnerTransaction } from '@boardsesh/db/fixed-system-owner-order';
 import { normalizeAccountEmail } from '../normalize-email';
-import { reserveEnforcedEmail } from './email-reservations';
+import { lockKeyReservation, reserveEnforcedEmail } from './email-reservations';
 import {
   captureExpectedAuthority,
   CurrentStoreFoundationError,
+  lockEmailKeyForCreation,
   lockEnforcedProjection,
-  lockUserRowUnderManifest,
+  lockSubjectRow,
   type CurrentStoreTransaction,
   type ExpectedCurrentStoreAuthority,
 } from './foundation-context';
@@ -56,7 +70,17 @@ async function assertNoAuthenticationArtifacts(transaction: CurrentStoreTransact
     .from(mobileRefreshTokens)
     .where(eq(mobileRefreshTokens.userId, userId))
     .limit(1);
-  if (credential || providerAccount || session || refresh)
+  const [canonicalAccount] = await transaction
+    .select({ id: authAccount.id })
+    .from(authAccount)
+    .where(eq(authAccount.userId, userId))
+    .limit(1);
+  const [canonicalSession] = await transaction
+    .select({ id: authSession.id })
+    .from(authSession)
+    .where(eq(authSession.userId, userId))
+    .limit(1);
+  if (credential || providerAccount || session || refresh || canonicalAccount || canonicalSession)
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
 }
 
@@ -69,24 +93,38 @@ export async function ensureReservedSystemIdentity(
   transaction: CurrentStoreTransaction,
   authorityInput: ExpectedCurrentStoreAuthority,
   kind: SystemIdentityKind,
+  selectedAuthority?: IdentityAuthorityReceipt,
 ): Promise<void> {
   const authority = captureExpectedAuthority(authorityInput);
+  const receipt = selectedAuthority ? Object.freeze({ ...selectedAuthority }) : undefined;
+  if (receipt) await revalidateIdentityAuthority(transaction, receipt);
+  else await assertLegacyIdentityWriterAllowed(transaction);
   if (!Object.hasOwn(identities, kind)) throw new CurrentStoreFoundationError('INVALID_COMMAND');
   const { id: userId, email, name } = identities[kind];
   const key = normalizeAccountEmail(email);
   const manifest = await lockEnforcedProjection(transaction, authority);
+  // Serialize creation for this identity and registrations naming its address.
+  // The email queue does not guarantee the separate fixed-owner key is free;
+  // a busy key still rejects immediately without waiting or replaying.
+  await lockEmailKeyForCreation(transaction, key);
   await lockFixedSystemOwnerTransaction(transaction);
+  // The identity's own row first, before its cutoff and reservation: section 4's
+  // lock order, which a forgot-password naming this address takes too.
+  // FOR UPDATE, not NO KEY UPDATE: conflicting with FK KEY SHARE is the point.
+  // It waits out an uncommitted credential, session or refresh-token insert for
+  // this UID, so the artifact check below cannot miss one that is in flight.
+  // The wait is short because this holds the exclusive fixed-owner key, which
+  // content writers try once and report busy; an unavailable reply is safe. It
+  // stays in force to commit, and nothing after this waits on another climber.
+  await transaction.execute(sql`SET LOCAL lock_timeout = '250ms'`);
+  const user = await lockSubjectRow(transaction, userId);
   const [cutoff] = await transaction
     .select()
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, userId))
     .for('update');
   if (cutoff?.deletedAt) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
-  const [reservation] = await transaction
-    .select()
-    .from(authEmailReservations)
-    .where(eq(authEmailReservations.normalizedEmail, key))
-    .for('update');
+  const reservation = await lockKeyReservation(transaction, key);
   const [otherReservation] = await transaction
     .select({ normalizedEmail: authEmailReservations.normalizedEmail })
     .from(authEmailReservations)
@@ -99,11 +137,6 @@ export async function ensureReservedSystemIdentity(
     .where(and(eq(authEmailReservationMembers.userId, userId), ne(authEmailReservationMembers.normalizedEmail, key)))
     .limit(1);
   if (otherReservation || otherMembership) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-  // FOR UPDATE, not NO KEY UPDATE: conflicting with FK KEY SHARE is the point.
-  // It waits out an uncommitted credential, session or refresh-token insert for
-  // this UID, so the artifact check below cannot miss one that is in flight.
-  // The wait is short: this holds the manifest, and an unavailable reply is safe.
-  const user = await lockUserRowUnderManifest(transaction, userId);
   await assertNoAuthenticationArtifacts(transaction, userId);
 
   if (user) {
@@ -122,6 +155,7 @@ export async function ensureReservedSystemIdentity(
       .limit(2);
     if (members.length !== 1 || members[0].userId !== userId)
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (receipt) await revalidateIdentityAuthority(transaction, receipt);
     return;
   }
 
@@ -130,7 +164,7 @@ export async function ensureReservedSystemIdentity(
   const [existingEmail] = await transaction
     .select({ userId: users.id })
     .from(users)
-    .where(eq(users.email, email))
+    .where(accountEmailCandidates(email))
     .limit(1);
   if (existingEmail) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
   await reserveEnforcedEmail(transaction, {
@@ -138,9 +172,37 @@ export async function ensureReservedSystemIdentity(
     rawEmail: email,
     requestedUserId: userId,
   });
-  const [created] = await transaction
-    .insert(users)
-    .values({ id: userId, email: email, name: name })
-    .returning({ userId: users.id });
-  if (created?.userId !== userId) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (receipt) {
+    const created = await bindIdentityAuthority(transaction, receipt).createUser({ id: userId, email, name });
+    if (created.id !== userId) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  } else {
+    const [created] = await transaction
+      .insert(users)
+      .values({ id: userId, email, name })
+      .returning({ userId: users.id });
+    if (created?.userId !== userId) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
+  if (receipt?.authority === 'better-auth') await mirrorAuthorityToCurrentStore(transaction, userId);
+  else await mirrorIdentityIfEnabled(transaction, userId);
+  if (receipt) await revalidateIdentityAuthority(transaction, receipt);
+}
+
+/** Actual staged commands select a fresh writer receipt inside their existing transaction. */
+export async function ensureSelectedSystemIdentity(
+  transaction: CurrentStoreTransaction,
+  qualificationInput: IdentityAuthorityQualification,
+  kind: SystemIdentityKind,
+): Promise<void> {
+  const qualification = { ...qualificationInput };
+  const receipt = await captureIdentityAuthority(transaction, qualification);
+  await ensureReservedSystemIdentity(
+    transaction,
+    {
+      expectedProjectionId: receipt.projectionId,
+      expectedNormalizerVersion: receipt.normalizerVersion,
+      expectedWriterEpoch: receipt.epoch,
+    },
+    kind,
+    receipt,
+  );
 }

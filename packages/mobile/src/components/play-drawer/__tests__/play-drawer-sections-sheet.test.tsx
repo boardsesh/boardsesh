@@ -53,6 +53,7 @@ const playerButtons = vi.hoisted(() => ({
   setPosition: vi.fn(),
   restoreDefaults: vi.fn(),
 }));
+vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('../../../lib/player-buttons-preference', () => ({
   usePlayerButtonsEditor: () => playerButtons,
   isDefaultPlayerButtons: ({

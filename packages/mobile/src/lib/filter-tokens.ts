@@ -296,5 +296,16 @@ export function getActiveFilterTokens({
     });
   }
 
+  if (boardFilters.quantumOverlap != null && boardFilters.quantumOverlap !== 'off') {
+    tokens.push({
+      key: 'layerOverlap',
+      label:
+        boardFilters.quantumOverlap === 'none'
+          ? t('mobile.filter.layerOverlap.noneToken')
+          : t('mobile.filter.layerOverlap.atMostOneToken'),
+      clear: () => patchBoardFilters({ quantumOverlap: undefined }),
+    });
+  }
+
   return tokens;
 }

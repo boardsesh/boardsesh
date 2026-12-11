@@ -1,0 +1,120 @@
+---
+title: "Connecte une app au carnet d'un grimpeur"
+description: "Laisse un planificateur d'entraînement, un carnet ou ton propre script lire les entrées du carnet Boardsesh d'un grimpeur une fois qu'il a approuvé. Il peut la déconnecter à tout moment."
+---
+
+
+import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitationTitle={"L'inscription se fait sur invitation"} invitation={`L’inscription est sur invitation pendant les tests. Chaque application commence avec ${EARLY_ACCESS_LIVE_CLIMBERS} grimpeurs connectés à la fois et ${EARLY_ACCESS_NEW_PER_DAY} nouveaux par jour. Pour demander l’accès, écris à : support@boardsesh.com`} openTitle={"Enregistre ton app"} open={"Connecte-toi à Boardsesh. Dans la console développeur, demande l’e-mail de confirmation et ouvre son lien dans les 30 minutes. Accepte les conditions développeur, puis enregistre ton app. Tu reçois un client ID et, si ton serveur échange le code, un client secret. Aucune invitation n’est nécessaire."} action={"Ouvre la console développeur"} />
+
+## Ce que peut faire une app [#capabilities]
+
+- Lire chaque entrée que le grimpeur a enregistrée, sur toutes les boards, y compris celles qu'il garde privées sur Boardsesh.
+- Télécharger tout le carnet une fois, puis ne récupérer que ce qui a changé. Un changement apparaît en général en moins d'une seconde.
+- Lire son nom affiché et son avatar, si tu demandes ce scope.
+- Le grimpeur peut déconnecter ton app à tout moment dans Réglages, Apps connectées. Ton prochain appel échoue alors, et tu supprimes ce que tu avais stocké.
+- Créer des entraînements pour le grimpeur et lire les résultats de ceux créés par ton app. Le [guide des entraînements](/fr/developers/workouts) explique comment.
+- Des webhooks facultatifs te disent quand synchroniser ou quand un grimpeur se déconnecte. Le [guide des webhooks](/fr/developers/webhooks) couvre la configuration et les signatures. La [référence de l’API partenaire](/fr/developers/reference) liste seulement les routes REST : Boardsesh envoie les webhooks vers toi, ils ne figurent donc pas dans le document OpenAPI.
+- La synchronisation complète des séances et entraînements nécessite sessions:read. Les vidéos de beta et le contrôle de la board sont exclus.
+
+## Comment ça marche [#steps]
+
+1. Enregistre une app dans la console développeur et garde le client ID.
+2. Envoie le grimpeur vers l'URL d'autorisation dans le navigateur du système. Il se connecte et touche Autoriser.
+3. Échange le code que reçoit ton redirect URI contre un access token et un refresh token.
+4. Appelle l'endpoint des changements sans curseur et suis chaque page jusqu'à ce que hasMore vaille false. C'est le carnet complet.
+5. Ensuite, appelle-le avec ton dernier curseur pour obtenir les entrées nouvelles, modifiées et supprimées.
+
+## Scopes [#scopes]
+
+Demande le plus petit ensemble dont tu as besoin. L'écran de consentement liste chacun en termes simples.
+
+- `logbook:read`: Chaque entrée sur toutes les boards, y compris celles que le grimpeur garde privées.
+- `sessions:read`: Séances terminées, notes de bilan privées, durée enregistrée et entraînements complets, y compris ceux d’autres applications. Nécessite logbook:read.
+- `profile:read`: Nom affiché et avatar.
+- `workouts:write`: Créer et annuler des entraînements pour le grimpeur.
+- `workouts:read`: Lire les entraînements créés par ton app, résultats inclus.
+- `offline_access`: Un refresh token, pour continuer à lire pendant que le grimpeur est absent. Il n'ouvre aucune donnée à lui seul.
+
+## Les règles qui piègent les développeurs [#rules]
+
+- Une app sans client secret, et toute app native, affiche l'écran de consentement à chaque autorisation. prompt=none ne renvoie jamais de code ; il renvoie error=consent_required. Garde le refresh token plutôt que d'autoriser de nouveau. Seule une app web confidentielle avec une redirection https est mémorisée.
+- Les redirect URI sont comparés comme des chaînes exactes, {REDIRECT_URIS_PER_APP} par app au plus. Utilise https, une adresse loopback (http://127.0.0.1 ou http://[::1], port ignoré) ou un schéma privé contenant un point, sans hôte et avec une seule barre oblique : com.example.app:/oauth/boardsesh. http://localhost et les jokers sont refusés.
+- Ajouter ou remplacer un redirect URI oblige chaque grimpeur qui a approuvé ton app à l'approuver de nouveau. En retirer un, ou modifier le nom ou les liens, non. Les tokens que tu as déjà continuent de marcher jusqu'à ce que le grimpeur soit sollicité de nouveau.
+- Ajouter, remplacer ou retirer un redirect URI, renouveler le client secret et supprimer une app exigent chacun une connexion datant de moins de {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} minutes. Si la tienne est plus ancienne, la console te demande de te reconnecter.
+- Tu reçois un e-mail quand les redirect URI changent, quand le secret est renouvelé, quand une app est supprimée ou quand une nouvelle app est enregistrée sur ton compte.
+- PKCE avec S256 est obligatoire pour toute app. Envoie resource=https://api.boardsesh.com/v1 pour autoriser, échanger un code et renouveler. L'API refuse les tokens émis sans lui.
+- Un code dure {CODE_SECONDS} secondes et ne sert qu'une fois. L'envoyer deux fois met aussi fin aux tokens qu'il a émis : relance l'autorisation au lieu de réessayer.
+- Un access token dure 1 heure. Un refresh token dure {REFRESH_TOKEN_DAYS} jours et change à chaque usage : stocke le nouveau avant d'utiliser le nouvel access token, et ne renouvelle jamais en parallèle pour un même grimpeur.
+- Un grimpeur dont la dernière connexion remonte à plus de 30 jours, ou précède son dernier changement de mot de passe, se reconnecte avant l'écran de consentement.
+- Si un grimpeur déconnecte ton app, réinitialise son mot de passe ou supprime son compte, l'API répond 401 invalid_token et un renouvellement répond invalid_grant. Affiche un état Reconnecter Boardsesh, arrête d'appeler pour ce grimpeur et supprime ce que tu avais stocké.
+
+## Une première connexion [#requests]
+
+Ouvre l'URL d'autorisation dans le navigateur du système, jamais dans une webview intégrée. Remplace par ton client ID, ton redirect URI, ton state et ton code.
+
+Envoie le grimpeur ici :
+
+<CodeSample id="authorize" title={"Requête d'autorisation"} />
+
+Ton redirect URI reçoit un code. Échange-le :
+
+<CodeSample id="token" title={"Requête de token"} />
+
+<CodeSample id="tokenResponse" title={"Réponse de token"} />
+
+Une app confidentielle, qui garde un client secret sur son serveur, envoie aussi client_secret dans le corps (client_secret_post) ou en HTTP Basic (client_secret_basic), selon ce qu'elle a enregistré. Une app publique n'envoie que client_id.
+
+Lis ensuite le carnet. La première fois, omets cursor et suis le curseur de chaque réponse. Synchronise quand le grimpeur ouvre ton app, et en arrière-plan au plus toutes les 15 minutes par grimpeur.
+
+<CodeSample id="sync" title={"Requête et réponse des changements du carnet"} />
+
+## Limites [#limits]
+
+- API : {API_PER_CLIMBER} requêtes par minute par grimpeur et {new Intl.NumberFormat('fr').format(API_PER_APP)} par minute par app.
+- Endpoint de tokens : {REFRESH_PER_CLIMBER} renouvellements par minute par connexion (un grimpeur connecté à ton app), et {TOKEN_EXCHANGE_PER_APP_AND_IP} échanges de code ou révocations par minute par app et par IP cliente.
+- Lancer un téléchargement complet : 2 par minute par grimpeur. Un 503 avec Retry-After sur un téléchargement veut dire d'attendre au moins ce délai.
+- limit va de 1 à 200 et vaut 100 par défaut. Une page peut être vide et avoir quand même hasMore: true.
+- Les changements sont gardés 90 jours. Un curseur plus ancien répond 410 cursor_expired ; relance un téléchargement complet sans curseur.
+- Un corps de requête de plus de 64 Ko répond 413.
+- Limites : {APPS_PER_DEVELOPER} apps par compte développeur et, par app, {EARLY_ACCESS_LIVE_CLIMBERS} grimpeurs connectés en même temps et {EARLY_ACCESS_NEW_PER_DAY} nouveaux en 24 heures. Pour des limites plus élevées, écris à support@boardsesh.com avec le client ID de ton app.
+- Nouvelles apps : {APP_REGISTRATIONS_PER_WINDOW} par compte développeur sur {APP_REGISTRATION_WINDOW_DAYS} jours glissants, apps supprimées comprises.
+- Chaque réponse porte Boardsesh-Request-Id et les en-têtes RateLimit. Un 429 porte Retry-After en secondes.
+
+## Erreurs [#errors]
+
+Les erreurs sont du JSON avec error, message et requestId. Décide d'abord d'après le statut HTTP ; de nouveaux codes peuvent apparaître.
+
+- `401 invalid_token`: L'access token a expiré ou a été révoqué. Renouvelle une fois et réessaie. Si le renouvellement échoue, demande au grimpeur de se reconnecter. Si un renouvellement se termine par une panne réseau et que tu ne sais pas s’il est arrivé, ne le renvoie pas : le premier a peut-être consommé ton refresh token, demande donc au grimpeur de se reconnecter.
+- `403 insufficient_scope`: Le token ne porte pas le scope que cet appel exige.
+- `410 cursor_expired`: Le curseur est trop ancien ou n'est plus valide. Relance un téléchargement complet sans curseur.
+- `429 rate_limited`: Une limite est dépassée. Attends le nombre de secondes de Retry-After.
+- `503`: Boardsesh est occupé ou a mis l'accès des apps en pause un instant. Attends Retry-After et réessaie. Cela ne veut jamais dire que le grimpeur s'est déconnecté.
+
+## Versions [#versions]
+
+La version est dans le chemin, /v1. Les nouveaux champs, routes, scopes et valeurs d'énumération arrivent sur v1 sans préavis : lis ce que tu connais et ignore le reste. Retirer ou renommer un champ devient v2, et v1 continue de tourner au moins six mois avec un en-tête Sunset sur chaque réponse.
+
+La description OpenAPI 3.1 de chaque route :
+
+<a href={OPENAPI_URL}>{OPENAPI_URL}</a>
+
+## Pour aller plus loin [#related]
+
+- [Connecte un compte avec OAuth](/fr/developers/auth)
+- [Synchronise le carnet complet](/fr/developers/sync)
+- [Sois prévenu quand les données d’un grimpeur changent](/fr/developers/webhooks)
+- [Crée des entraînements et lis les résultats](/fr/developers/workouts)
+- [Gère les erreurs et limites de l’API](/fr/developers/errors)
+- [Référence de l’API pour applications](/fr/developers/reference)
+- [Historique de l’API Boardsesh](/fr/developers/changelog)
+- [L'API publique de lecture des blocs et des cotations](/fr/api)
+- [Comment Boardsesh traite tes données](https://www.boardsesh.com/fr/privacy)
+- [Conditions et usage des marques](https://www.boardsesh.com/fr/legal)
+- [Pose ta question à l'équipe Boardsesh](https://www.boardsesh.com/fr/support)
+
+<a href={EXAMPLE_URL}>Télécharger l’exemple de synchronisation</a>

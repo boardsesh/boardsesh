@@ -1,6 +1,11 @@
-import { type SQL, desc, eq, gt, isNotNull, ne, sql, like, notLike, inArray, isNull, or, and } from 'drizzle-orm';
+import { type SQL, desc, eq, gt, isNotNull, sql, like, notLike, inArray, isNull, or, and } from 'drizzle-orm';
 import { QueryBuilder, alias } from 'drizzle-orm/pg-core';
-import { getMoonBoardGeometryByLayoutId, isSizeScopedBoard, woodsHoldIdsInZone } from '@boardsesh/board-config';
+import {
+  getMoonBoardGeometryByLayoutId,
+  isSizeScopedBoard,
+  supportsLayerOverlapFiltering,
+  woodsHoldIdsInZone,
+} from '@boardsesh/board-config';
 import { getTallWideScope } from '@boardsesh/board-constants/product-sizes';
 import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
@@ -17,6 +22,7 @@ import {
   userFavorites,
 } from '../../schema/index';
 import { hasNameQuery, type BoardRouteParams, type ClimbSearchParams } from './types';
+import { realBenchmarkCondition } from './benchmark';
 import { followedAuthorCondition } from './followed-authors';
 import { climbHoldPlacementMatchSql } from './placement-match';
 import {
@@ -593,6 +599,27 @@ export const createClimbFilters = (
     ...climbTypeFilterConditions,
   ];
 
+  // A layered controller keeps `maxActiveWallClimbs` routes live (four on
+  // Quantum). Filter by the union of the confirmed layers' placement ids before
+  // pagination/count/random/heatmap.
+  // Unknown geometry is represented by omitting maxOccupiedOverlap, which
+  // deliberately disables this condition instead of hiding every climb.
+  const occupiedPlacementIds = searchParams.occupiedPlacementIds ?? [];
+  const overlapConditions: SQL[] =
+    supportsLayerOverlapFiltering(params.board_name) &&
+    searchParams.maxOccupiedOverlap !== undefined &&
+    occupiedPlacementIds.length > 0
+      ? [
+          sql`(
+            SELECT COUNT(DISTINCT ${boardClimbHolds.holdId})
+            FROM ${boardClimbHolds}
+            WHERE ${boardClimbHolds.boardType} = ${params.board_name}
+              AND ${boardClimbHolds.climbUuid} = ${boardClimbs.uuid}
+              AND ${boardClimbHolds.holdId} = ANY(${intArrayLiteral(occupiedPlacementIds)})
+          ) <= ${searchParams.maxOccupiedOverlap}`,
+        ]
+      : [];
+
   // Size filter: check if this climb fits on the selected board size.
   // Uses denormalized compatible_size_ids array (pre-computed from edge comparison).
   // Use array containment so PostgreSQL can use board_climbs_compatible_size_ids_idx.
@@ -724,10 +751,7 @@ export const createClimbFilters = (
   // Benchmarks only and buried the real ones (#6232). The literal stays SQL: a
   // bound NaN is not portable across drivers (JSON turns it into null).
   if (searchParams.onlyBenchmarks) {
-    const benchmarkDifficulty = statsCol('benchmarkDifficulty');
-    climbStatsConditions.push(
-      sql`(${gt(benchmarkDifficulty, 0)} AND ${ne(benchmarkDifficulty, sql`'NaN'::double precision`)})`,
-    );
+    climbStatsConditions.push(realBenchmarkCondition(statsCol('benchmarkDifficulty')));
   }
 
   // Name search condition. The shared pattern builder escapes the user's own
@@ -1182,6 +1206,7 @@ export const createClimbFilters = (
     getClimbWhereConditions: () => [
       ...baseConditions,
       ...browsedAngleConditions,
+      ...overlapConditions,
       ...nameCondition,
       ...setterNameCondition,
       ...(searchParams.onlyFollowedAuthors ? [followedAuthorCondition(userId)] : []),
@@ -1442,6 +1467,9 @@ export const PLAYLIST_FILTER_SCOPE = {
   draftScope: 'unsupported',
   holdIntegrity: 'unsupported',
   crossAngleStats: 'unsupported',
+  // Live Quantum occupancy belongs to the board browser, never saved playlists.
+  occupiedPlacementIds: 'unsupported',
+  maxOccupiedOverlap: 'unsupported',
   setternameSuggestion: 'unsupported',
 } as const satisfies Record<PlaylistFilterParamKey, 'allRows' | 'activeBoardOnly' | 'modifier' | 'unsupported'>;
 

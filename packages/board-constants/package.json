@@ -64,6 +64,26 @@
       "types": "./src/woods.ts",
       "import": "./src/woods.ts",
       "default": "./src/woods.ts"
+    },
+    "./catalog-metadata": {
+      "types": "./src/catalog-metadata.ts",
+      "import": "./src/catalog-metadata.ts",
+      "default": "./src/catalog-metadata.ts"
+    },
+    "./board-type-labels": {
+      "types": "./src/board-type-labels.ts",
+      "import": "./src/board-type-labels.ts",
+      "default": "./src/board-type-labels.ts"
+    },
+    "./woods-dimensions": {
+      "types": "./src/woods-dimensions.ts",
+      "import": "./src/woods-dimensions.ts",
+      "default": "./src/woods-dimensions.ts"
+    },
+    "./quantum": {
+      "types": "./src/quantum.ts",
+      "import": "./src/quantum.ts",
+      "default": "./src/quantum.ts"
     }
   },
   "scripts": {
@@ -74,13 +94,15 @@
     "generate": "node --import tsx scripts/generate-board-constants.ts"
   },
   "dependencies": {
-    "@boardsesh/shared-schema": "workspace:*"
+    "@boardsesh/moonboard-ble-protocol": "workspace:*",
+    "@boardsesh/shared-schema": "workspace:*",
+    "@boardsesh/woods-ble-protocol": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^25.9.5",
     "dotenv": "^17.4.2",
     "tsx": "^4.23.1",
     "typescript": "~7.0.2",
-    "vitest": "^4.1.10"
+    "vitest": "5.1.0"
   }
 }

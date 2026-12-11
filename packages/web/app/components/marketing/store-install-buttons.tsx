@@ -3,35 +3,55 @@
 import React, { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import SystemUpdateOutlined from '@mui/icons-material/SystemUpdateOutlined';
 import { useInstallPlatform } from '@/app/hooks/use-install-platform';
 import { useInboundCampaign } from '@/app/hooks/use-inbound-campaign';
-import { useBoardQrLandingMedium } from '@/app/hooks/use-board-qr-landing-medium';
+import { useQrLandingMedium } from '@/app/hooks/use-qr-landing-medium';
 import { resolveHeroInstall, type HeroInstall } from '@/app/lib/hero-install';
 import { buildStoreUrl } from '@/app/lib/store-links';
 import { brandCtaSx, brandCtaOutlinedSx } from '@/app/components/ui/brand-cta';
 import { type AppInstallPlacement } from '@/app/lib/app-install-event';
 import { trackAppInstallClick } from '@/app/lib/track-app-install-click';
+import type { QrLandingKind } from '@/app/lib/qr-landing';
+import type { Locale } from '@/app/lib/i18n/config';
+import StoreBadgeLink, { LONE_BADGE_HEIGHT, PAIRED_BADGE_HEIGHT } from './store-badge-link';
 
 /**
- * The three things a store button can say, already translated by whoever
+ * The three things a store link can say, already translated by whoever
  * renders the island. Passed in rather than read with `useTranslation` so the
  * island works on pages whose client i18n bundle has no `marketing` namespace:
  * the climb front doors and the gym directory. See `getStoreButtonLabels`.
  */
 export type StoreButtonLabels = {
+  /** The App Store badge's own words in this language ("Download on the App Store"): its image's alt text. */
   ios: string;
+  /** The Google Play badge's own words ("Get it on Google Play"): its image's alt text. */
   android: string;
   /** For someone still on the retired Capacitor app, who needs an update and not an install. */
   update: string;
+  /**
+   * The language these words are in, which picks the badge artwork too. Carried
+   * here rather than read from `useTranslation()` in the island: whoever
+   * translated the words already knows it, and a bare `useTranslation()` can
+   * suspend on a page that loaded no default namespace.
+   */
+  locale: Locale;
 };
 
 /**
- * `brand` is the violet pill pair of the marketing pages: filled first, outlined
+ * How the UPDATE button looks. An install is always the official store badge,
+ * whatever the appearance; only a visitor still on the retired Capacitor app
+ * gets a text button ("Update the app"), since "Download on the App Store"
+ * would be the wrong words for them.
+ *
+ * `brand` is the violet pair of the marketing pages: filled first, outlined
  * second. `plain` is for a page that already has a filled primary action next
- * to it (the climb front door's "Climb this"): every store button is outlined,
- * so the page keeps one primary, and on a desktop both stores weigh the same.
+ * to it (the climb front door's "Climb this"): outlined, so the page keeps one
+ * primary. `brand-outlined` is the brand button, outlined and with the update
+ * icon: a page's second store block that should look like the brand's without
+ * adding a filled button (the climb page's app module).
  */
-export type StoreButtonAppearance = 'brand' | 'plain';
+export type StoreButtonAppearance = 'brand' | 'plain' | 'brand-outlined';
 
 type StoreInstallButtonsProps = {
   /**
@@ -50,12 +70,14 @@ type StoreInstallButtonsProps = {
    */
   sharedHtml?: boolean;
   /**
-   * Set on a page a printed board code lands on (`/b/{slug}/{angle}/list`).
-   * After a scan, the link id and the click say which code it was
-   * (`spray-wall.board`), read in the browser after mount, so the shared HTML
-   * stays the same for everyone.
+   * Which kind of code lands on this page: `board` on a page a printed board
+   * code lands on (`/b/{slug}/{angle}/list`), `climb` on a climb page, whose
+   * desktop layout shows a code for the phone. After a scan, the link id and
+   * the click say which code it was (`spray-wall.board`, `climb-view.desktop`),
+   * read in the browser after mount, so the shared HTML stays the same for
+   * everyone. Leave it out on a page no code points at.
    */
-  qrLanding?: boolean;
+  qrLanding?: QrLandingKind;
 };
 
 /** What a shared page says before the browser has been asked: both stores, App Store first. */
@@ -68,7 +90,8 @@ const BRAND_SECONDARY_SX = brandCtaOutlinedSx({ size: 'large' });
 const PLAIN_SX = { textTransform: 'none' };
 
 /**
- * The store button for the phone in the visitor's hand, on any www page (#6027).
+ * The official store badge for the phone in the visitor's hand, on any www
+ * page (#6027). A text button only in update mode.
  *
  * WHICH STORE. `useInstallPlatform` decides after hydration: Google Play on
  * Android, the App Store on an iPhone or iPad, both on a desktop.
@@ -100,10 +123,10 @@ export default function StoreInstallButtons({
   appearance = 'brand',
   align = 'center',
   sharedHtml = false,
-  qrLanding = false,
+  qrLanding,
 }: StoreInstallButtonsProps) {
   const inboundCampaign = useInboundCampaign();
-  const qrMedium = useBoardQrLandingMedium(qrLanding);
+  const qrMedium = useQrLandingMedium(qrLanding ?? null);
   const { platform, nativeStore } = useInstallPlatform();
   // Flips in the same commit as `useInstallPlatform`'s own effect, so the pair
   // goes straight from both stores to this visitor's, with no frame in between
@@ -111,14 +134,58 @@ export default function StoreInstallButtons({
   const [hasMounted, setHasMounted] = useState(false);
   useEffect(() => setHasMounted(true), []);
   const { stores, mode } = sharedHtml && !hasMounted ? SHARED_HTML_INSTALL : resolveHeroInstall(platform, nativeStore);
+  // Whether the FIRST render, the one in the server HTML, showed one store. A
+  // pair that narrows after mount keeps the pair's look: an iPad's Safari sends
+  // a Mac user agent, so its server render is a desktop pair, and only the
+  // browser's touch points say iPad. Without this the App Store badge would
+  // turn white and grow as Google Play disappears.
+  const [firstRenderWasLone] = useState(stores.length === 1);
+  const justifyContent = align === 'center' ? 'center' : 'flex-start';
+
+  const trackClick = (store: 'ios' | 'android') => {
+    trackAppInstallClick({
+      platform: store,
+      source: store === 'ios' ? 'app-store' : 'google-play',
+      placement,
+      mode,
+      ...(qrMedium ? { qrMedium } : {}),
+    });
+  };
+
+  if (mode === 'install') {
+    // A lone badge on a page rendered for this visitor is the phone's install
+    // action: a size up, and on an iPhone the white App Store badge, which reads
+    // far better on the dark page and which Apple allows only when it stands
+    // alone. A badge that started as one of a pair keeps the paired size and the
+    // black artwork: shared HTML starts as a pair for everyone, and so does an
+    // iPad's server render, and a badge that grew or turned white at hydration
+    // would jump.
+    const isLoneBadge = stores.length === 1 && firstRenderWasLone && !sharedHtml;
+    const badgeHeight = isLoneBadge ? LONE_BADGE_HEIGHT : PAIRED_BADGE_HEIGHT;
+    return (
+      // 12px between badges is more than the quarter-height clear space both stores ask for.
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, justifyContent }}>
+        {stores.map((store) => (
+          <StoreBadgeLink
+            key={store}
+            store={store}
+            href={buildStoreUrl(store, { placement, inbound: inboundCampaign, qrMedium })}
+            labels={labels}
+            height={badgeHeight}
+            tone={isLoneBadge ? 'white' : 'black'}
+            onClick={() => trackClick(store)}
+          />
+        ))}
+      </Box>
+    );
+  }
 
   return (
-    <Box
-      sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: align === 'center' ? 'center' : 'flex-start' }}
-    >
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent }}>
       {stores.map((store, index) => {
         const isPrimary = appearance === 'brand' && index === 0;
         const brandSx = isPrimary ? BRAND_PRIMARY_SX : BRAND_SECONDARY_SX;
+        const usesBrandSize = appearance !== 'plain';
         return (
           <Button
             key={store}
@@ -127,19 +194,12 @@ export default function StoreInstallButtons({
             rel="noopener noreferrer"
             variant={isPrimary ? 'contained' : 'outlined'}
             // The brand recipe carries its own size step; the plain one takes MUI's.
-            size={appearance === 'brand' ? undefined : 'large'}
-            sx={appearance === 'brand' ? brandSx : PLAIN_SX}
-            onClick={() => {
-              trackAppInstallClick({
-                platform: store,
-                source: store === 'ios' ? 'app-store' : 'google-play',
-                placement,
-                mode,
-                ...(qrMedium ? { qrMedium } : {}),
-              });
-            }}
+            size={usesBrandSize ? undefined : 'large'}
+            sx={usesBrandSize ? brandSx : PLAIN_SX}
+            startIcon={appearance === 'brand-outlined' ? <SystemUpdateOutlined aria-hidden /> : undefined}
+            onClick={() => trackClick(store)}
           >
-            {mode === 'update' ? labels.update : labels[store]}
+            {labels.update}
           </Button>
         );
       })}

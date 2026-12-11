@@ -43,6 +43,61 @@ export const playlistsTypeDefs = /* GraphQL */ `
     isPinnedByMe: Boolean!
     "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
     gradeSummary: PlaylistGradeSummary
+    "Who made it: the owner's public name and picture. Null only for a playlist with no owner."
+    creator: PlaylistCreatorSummary
+    """
+    "Saved by N": climbers other than the owner who saved it. Saving writes a pin;
+    a follow from an older app counts too, and a climber who did both counts once.
+    """
+    saveCount: Int!
+    "Whether the current user saved it: pinned it, or followed it from an older app. False when unauthenticated."
+    isSavedByMe: Boolean!
+    """
+    The layout it is for: layoutId, else the layout most of its climbs are on
+    (how Discover scopes a synced circuit). Null when neither says one layout.
+    """
+    primaryLayoutId: Int
+    "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
+    layoutName: String
+    """
+    The list's first climbs in the author's order that the viewer may see, for
+    its cover art. Only published, listed climbs not hidden by moderation, on
+    the playlist's board, that have holds; private spray walls and unreleased
+    Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+    place goes to the next one. limit is clamped to 1-3. Empty when there is
+    nothing to draw, or when the lookup fails.
+    """
+    coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
+  }
+
+  """
+  One climb on a playlist's cover: enough to draw it on the playlist's board.
+  Build the size and sets from layoutId (and compatibleSizeIds on Woods).
+  """
+  type PlaylistCoverClimb {
+    "Climb UUID"
+    uuid: ID!
+    "Encoded hold positions and colors"
+    frames: String!
+    "Layout the climb was set on"
+    layoutId: Int!
+    "Product sizes the climb fits on. Null when the server has no compatibility data for it."
+    compatibleSizeIds: [Int!]
+    "The angle it was added to the playlist at, else the setter's angle. Null when neither is known."
+    angle: Int
+  }
+
+  """
+  A playlist creator's public name and picture, the same two fields their
+  public profile shows. Open their profile with userId.
+  """
+  type PlaylistCreatorSummary {
+    "User ID"
+    userId: ID!
+    "Display name"
+    displayName: String!
+    "Avatar URL"
+    avatarUrl: String
   }
 
   """
@@ -165,9 +220,25 @@ export const playlistsTypeDefs = /* GraphQL */ `
   }
 
   """
+  Which playlists a library list holds. OWNED is the ones you made, SAVED the
+  ones you saved (pinned, or followed from an older app), your own pinned ones
+  included, and ALL both.
+  """
+  enum PlaylistLibrarySource {
+    OWNED
+    SAVED
+    ALL
+  }
+
+  """
   Input for getting all user's playlists across boards.
   """
   input GetAllUserPlaylistsInput {
+    """
+    Which playlists to list. Omitted means OWNED, the list this query always
+    returned. SAVED and ALL are ordered by when you last saved or used each one.
+    """
+    source: PlaylistLibrarySource
     "Optional filter by board type"
     boardType: String
     "Optional filter by layout ID (includes playlists with null layoutId)"
@@ -188,6 +259,36 @@ export const playlistsTypeDefs = /* GraphQL */ `
     totalCount: Int!
     "Whether more are available"
     hasMore: Boolean!
+    """
+    Playlists of the same source that the board filter left out: "4 more saved
+    on other boards". Null when no boardType or layoutId was given. Only counted
+    when selected.
+    """
+    otherBoardsCount: Int
+  }
+
+  """
+  Input for saving or unsaving a playlist.
+  """
+  input SavePlaylistInput {
+    "The playlist UUID"
+    playlistUuid: ID!
+  }
+
+  """
+  Input for a climber's public playlists, for their profile and "More by".
+  """
+  input UserPublicPlaylistsInput {
+    "Whose playlists"
+    userId: ID!
+    "Optional filter by board type. Omit for every board."
+    boardType: String
+    "Sort by: 'recent' (default) or 'popular' (most saved, then size)"
+    sortBy: String
+    "Page number (0-indexed)"
+    page: Int
+    "Page size (max 100)"
+    pageSize: Int
   }
 
   """
@@ -432,6 +533,8 @@ export const playlistsTypeDefs = /* GraphQL */ `
     userId: ID!
     "Display name"
     displayName: String!
+    "Avatar URL. Set by search's creators; playlistCreators with a board and layout leaves it null."
+    avatarUrl: String
     "Number of public playlists"
     playlistCount: Int!
   }
@@ -466,10 +569,40 @@ export const playlistsTypeDefs = /* GraphQL */ `
     creatorId: ID!
     "Creator's display name"
     creatorName: String!
+    "Who made it, with their profile picture. Open their profile with creator.userId."
+    creator: PlaylistCreatorSummary!
+    """
+    "Saved by N": climbers other than the owner who saved it (pinned, or followed
+    from an older app). The 'popular' sort orders by this number.
+    """
+    saveCount: Int!
+    """
+    The layout it is for: layoutId, else the layout most of its climbs are on
+    (how Discover scopes a synced circuit). Null when neither says one layout.
+    """
+    primaryLayoutId: Int
+    "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
+    layoutName: String
     "Whether this is a system-generated recommendation playlist"
     isGeneratedRecommendation: Boolean!
+    """
+    Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems', 'fresh' or
+    'new-benchmarks' today (more may come). Null for a playlist a climber made.
+    """
+    generatedKind: String
+    "The board angle a Boardsesh mix was picked for. Null for a playlist a climber made."
+    generatedAngle: Int
     "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
     gradeSummary: PlaylistGradeSummary
+    """
+    The list's first climbs in the author's order that the viewer may see, for
+    its cover art. Only published, listed climbs not hidden by moderation, on
+    the playlist's board, that have holds; private spray walls and unreleased
+    Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+    place goes to the next one. limit is clamped to 1-3. Empty when there is
+    nothing to draw, or when the lookup fails.
+    """
+    coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
   }
 
   """
@@ -502,7 +635,11 @@ export const playlistsTypeDefs = /* GraphQL */ `
     boardType: String
     "Layout ID (optional — omit to discover across all layouts)"
     layoutId: Int
-    "Board size ID for generated recommendation filters"
+    """
+    Board size ID for generated recommendation filters. With generatedRecommendation:
+    true, boardType and layoutId, a new-benchmarks list counts only the climbs that
+    fit this size, and drops out when none does.
+    """
     sizeId: Int
     "Board angle for generated recommendation filters"
     angle: Int
@@ -518,6 +655,18 @@ export const playlistsTypeDefs = /* GraphQL */ `
     maxClimbs: Int
     "Filter by generated recommendation status"
     generatedRecommendation: Boolean
+    """
+    Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems', 'fresh' or
+    'new-benchmarks', the same slug DiscoverablePlaylist.generatedKind returns. Read
+    from the stored key, not the list's name. Any other value is a validation error,
+    and so is combining it with generatedRecommendation: false.
+    """
+    generatedKind: String
+    """
+    Leave out Boardsesh mixes of these kinds (same slugs as generatedKind); a
+    climber's playlist is never left out by it. Any other value is a validation error.
+    """
+    excludeGeneratedKinds: [String!]
     """
     Only playlists whose grade band starts at or above this difficulty id: the
     10th-percentile grade is >= minGrade, so one easy warm-up does not let a hard
@@ -535,7 +684,7 @@ export const playlistsTypeDefs = /* GraphQL */ `
     from the viewer's follows. Signed out, the result is empty.
     """
     followedOnly: Boolean
-    "Sort by: 'recent' (default) or 'popular' (climbers who pinned or followed it, then size)"
+    "Sort by: 'recent' (default) or 'popular' (saveCount, then size)"
     sortBy: String
     "Page number"
     page: Int
@@ -563,6 +712,17 @@ export const playlistsTypeDefs = /* GraphQL */ `
     query: String!
     "Optional board type filter"
     boardType: String
+    "Optional layout filter, with boardType. Same layout rule as discoverPlaylists."
+    layoutId: Int
+    "Rank playlists on this board type first without filtering the others out"
+    preferBoardType: String
+    "With preferBoardType: rank this layout above the rest of the board type"
+    preferLayoutId: Int
+    """
+    true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+    for both. totalCount counts the same rows.
+    """
+    generatedRecommendation: Boolean
     "Max results to return"
     limit: Int
     "Offset for pagination"
@@ -579,18 +739,62 @@ export const playlistsTypeDefs = /* GraphQL */ `
     totalCount: Int!
     "Whether more are available"
     hasMore: Boolean!
+    """
+    Climbers whose name matches the query and who made public playlists, most
+    playlists first (on preferBoardType first, when given), at most 10. Counted
+    on boardType when it is set. Empty on later pages (offset > 0).
+    """
+    creators: [PlaylistCreator!]!
   }
 
   """
   Input for getting playlist creators.
   """
   input GetPlaylistCreatorsInput {
-    "Board type"
-    boardType: String!
-    "Layout ID"
-    layoutId: Int!
+    "Board type. Omit for creators on every board."
+    boardType: String
+    "Layout ID, with boardType. Omit for every layout."
+    layoutId: Int
     "Search query for autocomplete"
     searchQuery: String
+  }
+
+  """
+  Input for playlistScopeCounts.
+  """
+  input PlaylistScopeCountsInput {
+    "The active board type"
+    boardType: String!
+    "The active layout. Omit and layoutCount is 0, every layout is listed in otherLayouts."
+    layoutId: Int
+  }
+
+  """
+  How many community playlists Discover has at each width. Counted like the
+  community shelves: public, at least one climb, not generated, visible to the
+  viewer, and not the viewer's own.
+  """
+  type PlaylistScopeCounts {
+    boardType: String!
+    layoutId: Int
+    "On this layout (by the same layout rule as discoverPlaylists)"
+    layoutCount: Int!
+    "On every layout of this board type, including playlists on no single layout"
+    boardTypeCount: Int!
+    "On every board"
+    allBoardsCount: Int!
+    "Each other layout of this board type with at least one, most first. Always empty for spray walls."
+    otherLayouts: [PlaylistLayoutCount!]!
+  }
+
+  """
+  Community playlists on one layout.
+  """
+  type PlaylistLayoutCount {
+    layoutId: Int!
+    "Catalogue name, e.g. MoonBoard 2016. Null when unknown."
+    layoutName: String
+    count: Int!
   }
 
   """
@@ -620,6 +824,9 @@ export const playlistsTypeDefs = /* GraphQL */ `
   """
   A computed playlist generated from a user's logbook or favourites, or a
   recommendation computed from the catalog for the user's board.
+  CREATED_CLIMBS is the owner's published work, including linked setter
+  accounts, and is private to that owner. It supports board geometry scoping
+  for playback but does not accept a sort/filter view.
 
   Logbook-derived:
   - FIVE_STARS: climbs the user has rated 5/5
@@ -639,6 +846,7 @@ export const playlistsTypeDefs = /* GraphQL */ `
     MOST_REPEATED
     PROJECTS
     LIKED_CLIMBS
+    CREATED_CLIMBS
     RECOMMENDED_CROWD_FAVORITES
     RECOMMENDED_HIDDEN_GEMS
     RECOMMENDED_AT_LEVEL

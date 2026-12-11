@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createInitialTickState, deriveAscentType, type QuickTickState, type TickStatus } from '@boardsesh/play-view';
 import type { TickClimbIdentity } from '@boardsesh/board-config';
-import { clampToNow, MAXIMUM_CLIMBED_AT_REFRESH_MS } from '../logbook/climbed-at';
+import { clampToNow, MAXIMUM_CLIMBED_AT_REFRESH_MS, selectedTickReportingTime } from '../logbook/climbed-at';
 import { useGrades } from '../../lib/graphql/hooks';
 import { useToast } from '../../providers/toast-provider';
 import { getDifficultyIdForGradeName } from '../../lib/grade-label';
@@ -89,6 +89,9 @@ export type QuickTickForm = {
   firstAscent: boolean;
   /** True while a first-ascent flash or send is still missing its grade. */
   saveBlockedByGrade: boolean;
+  /** Whether the climber has picked a date or time. Until they do the tick saves
+   *  at save-time now, which is why a summary should say "Now" and not `climbedAt`. */
+  climbedAtEdited: boolean;
   /** The picked difficulty id resolved back to its grade name, for the header's
    *  identity bar and for analytics. */
   resolvedGradeName: string | undefined;
@@ -102,7 +105,7 @@ export type QuickTickForm = {
   onGradeSelect: (difficultyId: number | undefined) => void;
   onTriesSelect: (value: number) => void;
   onCommentChange: (next: string) => void;
-  onClimbedAtChange: (next: Date) => void;
+  onClimbedAtChange: (next: Date, editedPart?: 'date' | 'time') => void;
   onFutureAdjusted: () => void;
   onSave: () => void;
   onAttempt: () => void;
@@ -169,6 +172,16 @@ export function useQuickTickForm({
   // visibility), so a value frozen at mount would otherwise save a stale
   // timestamp minutes/hours in the past.
   const hasEditedClimbedAtRef = useRef(false);
+  const hasPickedTimeRef = useRef(false);
+  // The same fact for render. The ref stays because the save path and the
+  // refresh interval read it from stable closures; every write goes through
+  // markClimbedAtEdited so the two can't disagree.
+  const [climbedAtEdited, setClimbedAtEdited] = useState(false);
+  const markClimbedAtEdited = useCallback((edited: boolean) => {
+    hasEditedClimbedAtRef.current = edited;
+    if (!edited) hasPickedTimeRef.current = false;
+    setClimbedAtEdited(edited);
+  }, []);
   // Rendered in the action bar's reserved error slot when the last save attempt
   // failed. Cleared on the next attempt or on success.
   const [lastError, setLastError] = useState<string | null>(null);
@@ -226,8 +239,8 @@ export function useQuickTickForm({
     setLastError(null);
     setClimbedAt(new Date());
     setMaximumClimbedAtDate(new Date());
-    hasEditedClimbedAtRef.current = false;
-  }, [climbUuid]);
+    markClimbedAtEdited(false);
+  }, [climbUuid, markClimbedAtEdited]);
 
   // Keep "now" fresh while the sheet lives on. The picker's upper bound tracks
   // now so a long-open sheet can't select a future minute; and, until the user
@@ -250,10 +263,14 @@ export function useQuickTickForm({
     [angle],
   );
 
-  const handleClimbedAtChange = useCallback((next: Date) => {
-    hasEditedClimbedAtRef.current = true;
-    setClimbedAt(next);
-  }, []);
+  const handleClimbedAtChange = useCallback(
+    (next: Date, editedPart: 'date' | 'time' = 'date') => {
+      if (editedPart === 'time') hasPickedTimeRef.current = true;
+      markClimbedAtEdited(true);
+      setClimbedAt(next);
+    },
+    [markClimbedAtEdited],
+  );
 
   const handleFutureAdjusted = useCallback(() => {
     showToast(tClimbs('mobile.tick.futureTimeAdjusted'), 'warning');
@@ -281,7 +298,12 @@ export function useQuickTickForm({
       // `hasEditedClimbedAtRef`.
       // Untouched: log a fresh save-time "now". Edited: honour the pick
       // (clamped, in case the sheet sat open past the chosen minute).
-      const climbedAtIso = (hasEditedClimbedAtRef.current ? clampToNow(climbedAt) : new Date()).toISOString();
+      const selectedDate = hasEditedClimbedAtRef.current ? clampToNow(climbedAt) : new Date();
+      const climbedAtIso = selectedDate.toISOString();
+      const reportingTime = selectedTickReportingTime(
+        selectedDate,
+        !hasEditedClimbedAtRef.current || hasPickedTimeRef.current,
+      );
 
       saveTick(
         {
@@ -294,6 +316,7 @@ export function useQuickTickForm({
           difficulty: tickState.difficulty ?? null,
           comment,
           climbedAtIso,
+          reportingTime,
           // The count the sheet opened with is the opening angle's senders. Sent
           // with a tick at another angle, it would floor THAT angle's optimistic
           // count at one above the opening angle's (37 senders at 40° shows 38 at
@@ -314,7 +337,7 @@ export function useQuickTickForm({
             setLastError(null);
             setClimbedAt(new Date());
             setMaximumClimbedAtDate(new Date());
-            hasEditedClimbedAtRef.current = false;
+            markClimbedAtEdited(false);
             showToast(tClimbs('mobile.logAscent.savedToast'), 'success');
             // Tell LogAscentSheet this close is a completed save, not an
             // abandon, so its wrapped onClose doesn't fire QuickTickDismissed.
@@ -341,6 +364,7 @@ export function useQuickTickForm({
       tClimbs,
       resolvedGradeName,
       savedRef,
+      markClimbedAtEdited,
     ],
   );
 
@@ -357,6 +381,7 @@ export function useQuickTickForm({
     tickState,
     comment,
     climbedAt,
+    climbedAtEdited,
     maximumClimbedAtDate,
     grades,
     consensusDifficultyId,

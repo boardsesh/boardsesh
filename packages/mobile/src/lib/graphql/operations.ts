@@ -7,6 +7,7 @@ import type {
   Climb,
   ClimbSearchInput,
   Grade,
+  SetterAvatar,
   SetterStat,
   SetterStatsInput,
   Angle,
@@ -31,8 +32,11 @@ import type {
   DeleteHoldOutlineOverrideInput,
 } from '@boardsesh/shared-schema';
 import { BOARD_FIELDS } from '@boardsesh/graphql/operations/boards';
-export { GET_SPRAY_CLIMB } from '@boardsesh/graphql/operations/climb-search';
+import { PLAYLIST_FIELDS } from '@boardsesh/graphql/operations/playlists';
+import type { ClimbQueueItem } from '@boardsesh/queue';
+import type { SessionWorkoutPlan } from '@boardsesh/workout-summary';
 import type { SubscriptionQueueItem } from '../queue-conversion';
+export { GET_SPRAY_CLIMB } from '@boardsesh/graphql/operations/climb-search';
 
 // ============================================
 // Field Fragments (string interpolation, not GQL fragments)
@@ -47,6 +51,7 @@ const CLIMB_SEARCH_FIELDS = `
   name
   description
   frames
+  controllerRouteUuid
   angle
   statsAngle
   ascensionist_count
@@ -80,6 +85,7 @@ const CLIMB_DETAIL_FIELDS = `
   name
   description
   frames
+  controllerRouteUuid
   angle
   statsAngle
   ascensionist_count
@@ -350,6 +356,33 @@ export type GetSetterStatsQueryResponse = {
   setterStats: SetterStat[];
 };
 
+/**
+ * Photos for the Discover setter row. Network only: `setterStats` answers from
+ * the device once a board is downloaded, and the device has no photos.
+ *
+ * `userId` is selected though the row never reads it: the screenshot recorder's
+ * pseudonymiser only blanks an `avatarUrl` that sits beside a `userId`, so
+ * without it a recording would keep other climbers' photos.
+ */
+export const GET_SETTER_AVATARS = gql`
+  query GetSetterAvatars($boardType: String!, $usernames: [String!]!) {
+    setterAvatars(boardType: $boardType, usernames: $usernames) {
+      setterUsername
+      userId
+      avatarUrl
+    }
+  }
+`;
+
+export type GetSetterAvatarsQueryVariables = {
+  boardType: string;
+  usernames: string[];
+};
+
+export type GetSetterAvatarsQueryResponse = {
+  setterAvatars: SetterAvatar[];
+};
+
 export const SEARCH_CLIMBS_COUNT = gql`
   query SearchClimbsCount($input: ClimbSearchInput!) {
     searchClimbs(input: $input) {
@@ -486,7 +519,17 @@ export const CREATE_SESSION = gql`
   }
 `;
 
+export type AppWorkoutInitialSeed = {
+  queue: ClimbQueueItem[];
+  currentClimbQueueItem: ClimbQueueItem | null;
+  historyCount?: number;
+  plan: Array<{ index: number; climbUuids: string[] }>;
+  sessionPlan: SessionWorkoutPlan;
+};
+
 export type CreateSessionInput = {
+  appWorkoutId?: string;
+  appWorkoutSeed?: AppWorkoutInitialSeed;
   audience?: 'public' | 'unlisted' | 'followers' | 'invite_only';
   boardPath: string;
   latitude: number;
@@ -518,6 +561,12 @@ export type CreateSessionMutationResponse = {
     isPermanent: boolean;
     color: string | null;
     startedAt: string;
+    queueState?: {
+      sequence: number;
+      queue: SubscriptionQueueItem[];
+      currentClimbQueueItem: SubscriptionQueueItem | null;
+      historyCount?: number | null;
+    } | null;
   };
 };
 
@@ -697,16 +746,19 @@ export type GetSessionOwnerQueryResponse = {
 // Presence-independent lifecycle check, read on cold start to decide whether a
 // persisted session id should be restored or dropped (#2683). Unlike GET_SESSION
 // (gated on live roster, so an ended session and a dormant-but-active solo
-// session both read as null), this hits the durable session row. Returns the
-// SessionStatus enum directly; null means the session does not exist.
+// session both read as null), this hits the durable session row. The access-
+// checked geometry also verifies that the current board is available before a
+// reconnect. A null status means that the row no longer exists.
 export const SESSION_STATUS = gql`
   query SessionStatus($sessionId: ID!) {
     sessionStatus(sessionId: $sessionId)
+    sessionRestoreBoardPath(sessionId: $sessionId)
   }
 `;
 
 export type SessionStatusQueryResponse = {
   sessionStatus: SessionStatus | null;
+  sessionRestoreBoardPath: string | null;
 };
 
 // Authoritative queue snapshot for the active session, fetched after a queue
@@ -1169,6 +1221,8 @@ export type SessionRestCadenceWire = {
   lastFiredBeatAt?: string | null;
   lastTickQueueItemUuid?: string | null;
   lastTickStatus?: string | null;
+  tickAcceptedAt?: string | null;
+  tickAcceptanceId?: string | null;
   setByParticipantId?: string | null;
 };
 
@@ -1256,6 +1310,7 @@ export const SUBSCRIPTION_CLIMB_FIELDS = `
   name
   description
   frames
+  controllerRouteUuid
   setter_username
   angle
   ascensionist_count
@@ -1294,6 +1349,20 @@ export const SUBSCRIPTION_QUEUE_ITEM_FIELDS = `
   addedByUser { id username avatarUrl }
   tickedBy
   suggested
+`;
+
+/** Partner creation commits its complete first queue before this response is exposed. */
+export const CREATE_PARTNER_WORKOUT_SESSION = gql`
+  mutation CreatePartnerWorkoutSession($input: CreateSessionInput!) {
+    createSession(input: $input) {
+      id name boardPath goal isPublic isPermanent color startedAt
+      queueState {
+        sequence historyCount
+        queue { ${SUBSCRIPTION_QUEUE_ITEM_FIELDS} }
+        currentClimbQueueItem { ${SUBSCRIPTION_QUEUE_ITEM_FIELDS} }
+      }
+    }
+  }
 `;
 
 // QueueItemAdded.item is ClimbQueueItem! and CurrentClimbChanged.item is
@@ -1979,3 +2048,125 @@ export type RequestProviderSyncMutationVariables = {
 export type RequestProviderSyncMutationResponse = {
   requestProviderSync: { runId: string; status: string; coalesced: boolean };
 };
+
+// ============================================
+// Discover playlist covers (mobile only)
+// ============================================
+//
+// The hub draws each playlist's first climb (the pick, its first three) beside
+// a colour spine. Web keeps DISCOVER_PLAYLISTS and the library documents as
+// they are; these copies add `coverClimbs` and go through the same hooks'
+// `document` option. Each returns exactly what its original returns, plus the
+// covers, so the hooks and the offline readers handle them unchanged.
+
+/** What a cover needs to draw one climb: its holds and the layout and sizes it fits. */
+const PLAYLIST_COVER_CLIMB_FIELDS = `
+  uuid
+  frames
+  layoutId
+  compatibleSizeIds
+`;
+
+/** DISCOVER_PLAYLISTS' row, as `@boardsesh/graphql` selects it. */
+const DISCOVER_PLAYLIST_ROW_FIELDS = `
+  id
+  uuid
+  boardType
+  layoutId
+  name
+  description
+  color
+  icon
+  createdAt
+  updatedAt
+  climbCount
+  creatorId
+  creatorName
+  primaryLayoutId
+  isGeneratedRecommendation
+  gradeSummary {
+    gradedClimbCount
+    p10Difficulty
+    p90Difficulty
+  }
+`;
+
+/** A Discover shelf's page with each list's first climb (Popular, New, Following, New benchmarks). */
+export const DISCOVER_PLAYLISTS_WITH_COVER = gql`
+  query DiscoverPlaylistsWithCover($input: DiscoverPlaylistsInput!) {
+    discoverPlaylists(input: $input) {
+      playlists {
+        ${DISCOVER_PLAYLIST_ROW_FIELDS}
+        coverClimbs(limit: 1) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/** Made by Boardsesh with each list's first three climbs: the pick draws all three. */
+export const DISCOVER_MIXES_WITH_COVERS = gql`
+  query DiscoverMixesWithCovers($input: DiscoverPlaylistsInput!) {
+    discoverPlaylists(input: $input) {
+      playlists {
+        ${DISCOVER_PLAYLIST_ROW_FIELDS}
+        coverClimbs(limit: 3) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/**
+ * How many climbs a quick-grid tile's cover asks for. The offline reader that
+ * answers the two documents below fills the same number.
+ */
+export const QUICK_GRID_COVER_CLIMBS = 1;
+
+/** GET_ALL_USER_PLAYLISTS (your own lists, for the quick grid) with each list's first climb. */
+export const GET_OWN_PLAYLISTS_WITH_COVER = gql`
+  ${PLAYLIST_FIELDS}
+  query GetOwnPlaylistsWithCover($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+        coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/** GET_LIBRARY_PLAYLISTS (the saved lists on the quick grid) with each list's first climb. */
+export const GET_LIBRARY_PLAYLISTS_WITH_COVER = gql`
+  ${PLAYLIST_FIELDS}
+  query GetLibraryPlaylistsWithCover($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+        creator {
+          userId
+          displayName
+          avatarUrl
+        }
+        primaryLayoutId
+        layoutName
+        coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+      otherBoardsCount
+    }
+  }
+`;

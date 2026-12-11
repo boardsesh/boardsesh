@@ -12,8 +12,13 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { getGradeLabel } from '@boardsesh/db/queries';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { RecordSessionWorkoutInput } from '@boardsesh/shared-schema/generated';
+import { parseSessionWorkoutPlan, parseSessionWorkoutTickMap } from '@boardsesh/workout-summary';
+import { buildWorkoutResults } from '../services/public-api/workout-results';
+import type { AppWorkoutRow } from '../services/public-api/workouts';
+import type { PartnerDatabase } from '../auth/partner/tables';
 import { db } from '../db/client';
 import {
+  MAX_PENDING_TICK_MAP_ENTRIES,
   MAX_SESSION_WORKOUT_HEADLINE_IDS,
   sessionWorkoutMutations,
   sessionWorkoutQueries,
@@ -74,11 +79,21 @@ const workoutInput = (sessionId: string, revision: number, ticks: RecordSessionW
   ticks,
 });
 
-async function hostSession(): Promise<string> {
+/** The same workout with climb A queued twice in the 4x4 (`qi-a1`, `qi-a2`), so only the map tells them apart. */
+const twiceQueuedInput = (sessionId: string, revision: number, ticks: RecordSessionWorkoutInput['ticks'] = []) => {
+  const input = workoutInput(sessionId, revision, ticks);
+  input.stages[1].items = [
+    { queueItemUuid: 'qi-a1', climbUuid: CLIMB_A, angle: 40 },
+    { queueItemUuid: 'qi-a2', climbUuid: CLIMB_A, angle: 40 },
+  ];
+  return input;
+};
+
+async function hostSession(boardPath = 'kilter/1/10/1/40'): Promise<string> {
   const sessionId = `workouts-${randomUUID()}`;
   await db.insert(dbSchema.boardSessions).values({
     id: sessionId,
-    boardPath: 'kilter/1/10/1/40',
+    boardPath,
     createdByUserId: CLIMBER,
     boardId,
     isPublic: true,
@@ -94,8 +109,8 @@ async function logTick(
   status: 'flash' | 'send' | 'attempt',
   minute: number,
   userId = CLIMBER,
+  uuid = `workouts-tick-${randomUUID()}`,
 ): Promise<string> {
-  const uuid = `workouts-tick-${randomUUID()}`;
   await db.insert(dbSchema.boardseshTicks).values({
     uuid,
     userId,
@@ -191,7 +206,224 @@ afterEach(async () => {
   await db.execute(sql`DELETE FROM resource_privacy WHERE owner_id = ${CLIMBER}`);
 });
 
+const roundInput = (
+  sessionId: string,
+  revision: number,
+  ticks: RecordSessionWorkoutInput['ticks'] = [],
+): RecordSessionWorkoutInput => ({
+  sessionId,
+  revision,
+  ticks,
+  stages: [
+    {
+      id: 'wk_rollback:0',
+      kind: 'fourByFour',
+      targetGrade: TARGET_GRADE,
+      pacing: {
+        mode: 'afterTick',
+        advanceOn: 'round',
+        restSeconds: 0,
+        roundCount: 2,
+        climbsPerRound: 2,
+        restBetweenRoundsSeconds: 180,
+      },
+      items: [CLIMB_A, CLIMB_B, CLIMB_A, CLIMB_B].map((climbUuid, position) => ({
+        queueItemUuid: `qi-round-${position}`,
+        climbUuid,
+        angle: 40,
+        position,
+      })),
+    },
+  ],
+});
+
+const legacyRoundInput = (
+  sessionId: string,
+  revision: number,
+  ticks: RecordSessionWorkoutInput['ticks'] = [],
+): RecordSessionWorkoutInput => {
+  const input = roundInput(sessionId, revision, ticks);
+  return {
+    ...input,
+    stages: input.stages.map((stage) => ({
+      ...stage,
+      pacing: undefined,
+      items: stage.items.map((item) => ({
+        queueItemUuid: item.queueItemUuid,
+        climbUuid: item.climbUuid,
+        angle: item.angle,
+      })),
+    })),
+  };
+};
+
+/** Exercise the real partner result reader without creating an unrelated OAuth connection. */
+async function readRoundResults(sessionId: string) {
+  const endedAt = new Date('2026-10-20T10:30:00Z');
+  await db
+    .update(dbSchema.boardSessions)
+    .set({ status: 'ended', endedAt })
+    .where(eq(dbSchema.boardSessions.id, sessionId));
+  const workout: AppWorkoutRow = {
+    id: 'wk_rollback',
+    clientId: 'rollback-fixture',
+    userId: CLIMBER,
+    connectionId: 'rollback-fixture',
+    connectionGeneration: 1,
+    externalRef: 'rollback-round',
+    title: 'Round workout',
+    spec: {
+      externalRef: 'rollback-round',
+      title: 'Round workout',
+      blocks: [
+        {
+          type: 'fourByFour',
+          targetGrade: { scale: 'v', value: 4 },
+          climbCount: 2,
+          rounds: 2,
+          restBetweenClimbsSeconds: 0,
+          restBetweenRoundsSeconds: 180,
+        },
+      ],
+    },
+    planSnapshot: null,
+    status: 'completed',
+    sessionId,
+    openedByMismatch: false,
+    createdAt: endedAt,
+    openedAt: null,
+    startedAt: null,
+    completedAt: endedAt,
+    expiresAt: endedAt,
+    scrubbedAt: null,
+  };
+  return buildWorkoutResults(db as unknown as PartnerDatabase, workout);
+}
+
 describe('recordSessionWorkout', () => {
+  it('preserves seeded round dimensions and positions across a higher-revision legacy write', async () => {
+    const sessionId = await hostSession();
+    const native = roundInput(sessionId, 0);
+    await db.insert(dbSchema.sessionWorkouts).values({
+      sessionId,
+      userId: CLIMBER,
+      revision: 0,
+      plan: { version: 1, stages: native.stages },
+      tickMap: [],
+    });
+    const ticks: RecordSessionWorkoutInput['ticks'] = [];
+    for (const [index, climbUuid] of [CLIMB_A, CLIMB_B, CLIMB_A, CLIMB_B].entries()) {
+      ticks.push({
+        tickUuid: await logTick(sessionId, climbUuid, index === 3 ? 'attempt' : 'send', index + 1),
+        queueItemUuid: `qi-round-${index}`,
+      });
+    }
+    await record(legacyRoundInput(sessionId, 1, ticks));
+    const stored = await storedRow(sessionId);
+    expect(stored.revision).toBe(1);
+    expect(stored.plan).toEqual({ version: 1, stages: native.stages });
+    expect(stored.tickMap).toEqual(ticks);
+    const changed = roundInput(sessionId, 2, ticks);
+    changed.stages[0].pacing = {
+      mode: 'afterTick',
+      advanceOn: 'round',
+      restSeconds: 9,
+      roundCount: 1,
+      climbsPerRound: 4,
+      restBetweenRoundsSeconds: 0,
+    };
+    changed.stages[0].items = changed.stages[0].items.map((item, index) => ({ ...item, position: 3 - index }));
+    await record(changed);
+    expect((await storedRow(sessionId)).plan).toEqual({ version: 1, stages: native.stages });
+    const results = await readRoundResults(sessionId);
+    expect(results?.blocks[0].progress).toEqual({
+      status: 'completed',
+      completedRounds: 2,
+      plannedRounds: 2,
+      sends: 3,
+      falls: 1,
+    });
+    expect(results?.ticks.map((tick) => tick.position)).toEqual([
+      { roundIndex: 0, climbIndex: 0 },
+      { roundIndex: 0, climbIndex: 1 },
+      { roundIndex: 1, climbIndex: 0 },
+      { roundIndex: 1, climbIndex: 1 },
+    ]);
+  });
+
+  it('retains earlier round pins as restored phones submit only their new tick log', async () => {
+    const sessionId = await hostSession();
+    const otherSession = await hostSession();
+    const foreign = await logTick(sessionId, CLIMB_A, 'send', 1, MEMBER);
+    const elsewhere = await logTick(otherSession, CLIMB_A, 'send', 1);
+    const first = await logTick(sessionId, CLIMB_A, 'send', 1);
+    const firstMap = { tickUuid: first, queueItemUuid: 'qi-round-0' };
+    await record(roundInput(sessionId, 1, [firstMap]));
+    // Even a previously stored bad pin must be rechecked before carrying it.
+    await db
+      .update(dbSchema.sessionWorkouts)
+      .set({
+        tickMap: [
+          firstMap,
+          { tickUuid: foreign, queueItemUuid: 'qi-round-0' },
+          { tickUuid: elsewhere, queueItemUuid: 'qi-round-0' },
+        ],
+      })
+      .where(and(eq(dbSchema.sessionWorkouts.sessionId, sessionId), eq(dbSchema.sessionWorkouts.userId, CLIMBER)));
+    const expected = [firstMap];
+    for (const [index, climbUuid] of [CLIMB_B, CLIMB_A, CLIMB_B].entries()) {
+      const mapping = {
+        tickUuid: await logTick(sessionId, climbUuid, 'send', index + 2),
+        queueItemUuid: `qi-round-${index + 1}`,
+      };
+      expected.push(mapping);
+      await record(legacyRoundInput(sessionId, index + 2, [mapping]));
+      expect((await storedRow(sessionId)).tickMap).toEqual(expected);
+    }
+    expect((await readRoundResults(sessionId))?.blocks[0].progress).toMatchObject({
+      status: 'completed',
+      completedRounds: 2,
+      sends: 4,
+    });
+  });
+
+  it('preserves original round metadata while accepting removals, explicit remaps and new stages atomically', async () => {
+    const sessionId = await hostSession();
+    const tick = await logTick(sessionId, CLIMB_A, 'send', 1);
+    const removedTick = await logTick(sessionId, CLIMB_B, 'send', 2);
+    await record(
+      roundInput(sessionId, 1, [
+        { tickUuid: tick, queueItemUuid: 'qi-round-0' },
+        { tickUuid: removedTick, queueItemUuid: 'qi-round-1' },
+      ]),
+    );
+    const incoming = legacyRoundInput(sessionId, 5, [{ tickUuid: tick, queueItemUuid: 'qi-extra' }]);
+    incoming.stages[0].items = [incoming.stages[0].items[3], incoming.stages[0].items[0], incoming.stages[0].items[2]];
+    incoming.stages[0].pacing = { mode: 'afterTick', advanceOn: 'tick', restSeconds: 7 };
+    incoming.stages.push({
+      id: 'extra-volume',
+      kind: 'volume',
+      items: [{ queueItemUuid: 'qi-extra', climbUuid: CLIMB_A, angle: 40 }],
+    });
+    await record(incoming);
+    const stored = await storedRow(sessionId);
+    const plan = parseSessionWorkoutPlan(stored.plan)!;
+    expect(plan.stages[0].pacing).toEqual(roundInput(sessionId, 1).stages[0].pacing);
+    expect(plan.stages[0].items.map((item) => item.position)).toEqual([3, 0, 2]);
+    expect(plan.stages[1]).toEqual(incoming.stages[1]);
+    expect(stored.tickMap).toEqual(incoming.ticks);
+    await record({ ...incoming, revision: 4, stages: [] });
+    expect((await storedRow(sessionId)).plan).toEqual(stored.plan);
+    await Promise.all([record({ ...incoming, revision: 6 }), record({ ...incoming, revision: 7 })]);
+    expect((await storedRow(sessionId)).revision).toBe(7);
+    expect(
+      parseSessionWorkoutPlan((await storedRow(sessionId)).plan)?.stages[0].items.map((item) => item.position),
+    ).toEqual([3, 0, 2]);
+    await record({ ...incoming, revision: 8, stages: [incoming.stages[1]], ticks: [] });
+    expect(parseSessionWorkoutPlan((await storedRow(sessionId)).plan)?.stages).toEqual([incoming.stages[1]]);
+    expect(parseSessionWorkoutTickMap((await storedRow(sessionId)).tickMap)).toEqual([]);
+  });
+
   it('needs a signed-in caller', async () => {
     const sessionId = await hostSession();
     await expect(record(workoutInput(sessionId, 1), null)).rejects.toThrow('Authentication required');
@@ -241,7 +473,7 @@ describe('recordSessionWorkout', () => {
     expect((await storedRow(sessionId, MEMBER))?.revision).toBe(99);
   });
 
-  it('keeps only tick-map entries that are the caller’s own ticks in the session', async () => {
+  it('drops tick-map entries naming another climber’s tick or a tick from another session', async () => {
     const sessionId = await hostSession();
     const otherSession = await hostSession();
     const own = await logTick(sessionId, CLIMB_A, 'send', 1);
@@ -255,7 +487,86 @@ describe('recordSessionWorkout', () => {
         { tickUuid: 'no-such-tick', queueItemUuid: 'qi-a' },
       ]),
     );
+    // A tick the server has not seen yet keeps its entry: it may still be on its way.
+    expect((await storedRow(sessionId))?.tickMap).toEqual([
+      { tickUuid: own, queueItemUuid: 'qi-a' },
+      { tickUuid: 'no-such-tick', queueItemUuid: 'qi-a' },
+    ]);
+  });
+
+  it('places a tick that lands after the workout write on the block its map entry names', async () => {
+    // A dead-lettered tick retried after End, or a spray tick held behind its
+    // climb write, reaches the server after the last workout write (#7028).
+    const sessionId = await hostSession();
+    const lateTick = `workouts-late-tick-${randomUUID()}`;
+    await record(twiceQueuedInput(sessionId, 1, [{ tickUuid: lateTick, queueItemUuid: 'qi-a2' }]));
+    expect((await storedRow(sessionId))?.tickMap).toEqual([{ tickUuid: lateTick, queueItemUuid: 'qi-a2' }]);
+
+    await logTick(sessionId, CLIMB_A, 'send', 1, CLIMBER, lateTick);
+    const [workout] = await sessionWorkoutQueries.sessionWorkouts(null, { sessionId }, viewer(CLIMBER));
+    const [first, second] = workout.stages[1].climbs;
+    expect(first).toMatchObject({ climbUuid: CLIMB_A, reps: [], tickUuids: [], skipped: true });
+    expect(second).toMatchObject({ climbUuid: CLIMB_A, reps: ['SEND'], tickUuids: [lateTick], skipped: false });
+  });
+
+  it('leaves a pending entry inert when its tick lands in another session', async () => {
+    const sessionId = await hostSession();
+    const otherSession = await hostSession();
+    // One visible tick of the owner's in the session, so the workout shows at all.
+    await logTick(sessionId, WARM_CLIMB, 'send', 1);
+    const strayTick = `workouts-stray-tick-${randomUUID()}`;
+    await record(twiceQueuedInput(sessionId, 1, [{ tickUuid: strayTick, queueItemUuid: 'qi-a2' }]));
+
+    await logTick(otherSession, CLIMB_A, 'send', 2, CLIMBER, strayTick);
+    const [workout] = await sessionWorkoutQueries.sessionWorkouts(null, { sessionId }, viewer(CLIMBER));
+    expect(workout.offPlan).toBe(0);
+    expect(workout.stages[1].climbs.map((climb) => climb.reps)).toEqual([[], []]);
+    expect(JSON.stringify(workout)).not.toContain(strayTick);
+  });
+
+  it('never applies a pending entry to another climber’s tick that lands under its uuid', async () => {
+    const sessionId = await hostSession();
+    await db.insert(dbSchema.boardSessionParticipants).values({ sessionId, userId: MEMBER });
+    await logTick(sessionId, WARM_CLIMB, 'send', 1);
+    const sharedUuid = `workouts-shared-tick-${randomUUID()}`;
+    await record(twiceQueuedInput(sessionId, 1, [{ tickUuid: sharedUuid, queueItemUuid: 'qi-a2' }]));
+    await record(twiceQueuedInput(sessionId, 1), MEMBER);
+
+    await logTick(sessionId, CLIMB_A, 'send', 2, MEMBER, sharedUuid);
+    const workouts = await sessionWorkoutQueries.sessionWorkouts(null, { sessionId }, viewer(CLIMBER));
+    const climbers = workouts.find((workout) => workout.userId === CLIMBER);
+    const members = workouts.find((workout) => workout.userId === MEMBER);
+    expect(climbers?.offPlan).toBe(0);
+    expect(climbers?.stages[1].climbs.map((climb) => climb.reps)).toEqual([[], []]);
+    expect(JSON.stringify(climbers)).not.toContain(sharedUuid);
+    // The member's own workout places their tick by climb, untouched by the climber's map.
+    expect(members?.stages[1].climbs.map((climb) => climb.tickUuids)).toEqual([[sharedUuid], []]);
+  });
+
+  it('drops tick-map entries naming a queue item the plan does not hold', async () => {
+    const sessionId = await hostSession();
+    const own = await logTick(sessionId, CLIMB_A, 'send', 1);
+    const ownOffPlan = await logTick(sessionId, CLIMB_A, 'send', 2);
+    await record(
+      workoutInput(sessionId, 1, [
+        { tickUuid: own, queueItemUuid: 'qi-a' },
+        { tickUuid: ownOffPlan, queueItemUuid: 'qi-not-in-plan' },
+        { tickUuid: 'pending-off-plan', queueItemUuid: 'qi-not-in-plan' },
+      ]),
+    );
     expect((await storedRow(sessionId))?.tickMap).toEqual([{ tickUuid: own, queueItemUuid: 'qi-a' }]);
+  });
+
+  it('keeps only the last pending entries past the cap, and every own tick', async () => {
+    const sessionId = await hostSession();
+    const own = await logTick(sessionId, CLIMB_A, 'send', 1);
+    const pending = Array.from({ length: MAX_PENDING_TICK_MAP_ENTRIES + 2 }, (_, index) => ({
+      tickUuid: `pending-${index}`,
+      queueItemUuid: 'qi-a',
+    }));
+    const ownEntry = { tickUuid: own, queueItemUuid: 'qi-b' };
+    await record(workoutInput(sessionId, 1, [...pending.slice(0, 1), ownEntry, ...pending.slice(1)]));
+    expect((await storedRow(sessionId))?.tickMap).toEqual([ownEntry, ...pending.slice(2)]);
   });
 
   it('writes only a higher revision; a replay is a no-op that still answers true', async () => {
@@ -514,11 +825,67 @@ describe('sessionWorkoutHeadlines', () => {
         userId: CLIMBER,
         mainKind: 'fourByFour',
         mainTargetGrade: getGradeLabel(TARGET_GRADE, 'kilter'),
+        mainTargetBoardType: 'kilter',
         secondMainKind: null,
         blockCount: 2,
         extraMainBlocks: 0,
       },
     ]);
+  });
+
+  it('names the session’s board as the scale when the main climb has no catalogue row', async () => {
+    // 6A+ is the one grade MoonBoard's scale reads differently (V3, not V3+),
+    // so a client must know the board to format the label.
+    const moonboardTarget = 17;
+    const sessionId = await hostSession('moonboard/1/1/1/40');
+    await logTick(sessionId, CLIMB_A, 'send', 1);
+    await record({
+      sessionId,
+      revision: 1,
+      stages: [
+        {
+          id: 'stage-pyramid',
+          kind: 'pyramid',
+          targetGrade: moonboardTarget,
+          items: [{ queueItemUuid: 'qi-moon', climbUuid: 'workouts-climb-not-catalogued', angle: 40 }],
+        },
+      ],
+      ticks: [],
+    });
+
+    const [headline] = await sessionWorkoutQueries.sessionWorkoutHeadlines(
+      null,
+      { sessionIds: [sessionId] },
+      viewer(STRANGER),
+    );
+    expect(headline).toMatchObject({
+      mainTargetGrade: getGradeLabel(moonboardTarget, 'moonboard'),
+      mainTargetBoardType: 'moonboard',
+    });
+  });
+
+  it('names no board when the main block has no target grade', async () => {
+    const sessionId = await hostSession();
+    await logTick(sessionId, CLIMB_A, 'send', 1);
+    await record({
+      sessionId,
+      revision: 1,
+      stages: [
+        {
+          id: 'stage-limit',
+          kind: 'limit',
+          items: [{ queueItemUuid: 'qi-limit', climbUuid: CLIMB_A, angle: 40 }],
+        },
+      ],
+      ticks: [],
+    });
+
+    const [headline] = await sessionWorkoutQueries.sessionWorkoutHeadlines(
+      null,
+      { sessionIds: [sessionId] },
+      viewer(STRANGER),
+    );
+    expect(headline).toMatchObject({ mainTargetGrade: null, mainTargetBoardType: null });
   });
 
   it(`refuses more than ${MAX_SESSION_WORKOUT_HEADLINE_IDS} sessions`, async () => {

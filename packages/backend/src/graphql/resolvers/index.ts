@@ -1,4 +1,5 @@
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
+import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
 import { boardSessionPrivacyResolvers } from './shared/board-session-privacy';
 import {
   privacyQueries,
@@ -17,6 +18,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { boardQueries } from './board/queries';
 import { holdOutlineMutations, holdOutlineQueries } from './board/hold-outline-overrides';
 import { sprayWallMutations, sprayWallQueries } from './board/spray-walls';
+import { sprayWallLedSetupMutations, sprayWallLedSetupQueries } from './board/spray-wall-led-setup';
 import { sprayDetectionMutations, sprayDetectionQueries } from './board/spray-detection';
 import { sprayWallModerationMutations, sprayWallModerationQueries } from './board/spray-wall-moderation';
 import { sprayTrainingMutations, sprayTrainingQueries } from './board/spray-training';
@@ -38,9 +40,10 @@ import { climbFieldResolvers } from './climbs/field-resolvers';
 import { favoriteQueries } from './favorites/queries';
 import { favoriteClimbsQuery } from './favorites/favorite-climbs-query';
 import { favoriteMutations } from './favorites/mutations';
-import { playlistFieldResolvers, playlistQueries } from './playlists/queries';
+import { discoverablePlaylistFieldResolvers, playlistFieldResolvers, playlistQueries } from './playlists/queries';
 import { playlistMutations } from './playlists/mutations';
 import { sessionQueries } from './sessions/queries';
+import { partnerSessionHistoryQueries } from './sessions/partner-session-history';
 import { liveSessionQueries } from './sessions/live-sessions';
 import { sessionMutations } from './sessions/mutations';
 import { pushTokenMutations } from './sessions/push-tokens';
@@ -66,20 +69,28 @@ import { sessionWorkoutMutations, sessionWorkoutQueries } from './sessions/sessi
 import { socialCommentQueries, socialCommentMutations } from './social/comments';
 import { socialVoteQueries, socialVoteMutations } from './social/votes';
 import { socialBoardQueries, socialBoardMutations } from './social/boards';
+import { friendsBoardsQueries } from './social/friends-boards';
 import { boardDiscoveryQueries } from './social/board-discovery';
 import { communityStatsQueries } from './social/community-stats';
 import { socialGymQueries, socialGymMutations } from './social/gyms';
 import { placeQueries } from './social/places';
+import { gymAddressLookupQueries } from './social/gym-address-lookup';
 import { gymActivityStatsMutations } from './social/gym-activity-stats';
+import { setterSitemapMutations } from './social/setter-sitemap';
 import { socialGymMatchQueries } from './social/gym-matching';
 import { socialGymStrayBoardQueries, socialGymStrayBoardMutations } from './social/gym-stray-boards';
+import { socialBoardWallCandidateQueries } from './social/board-wall-candidates';
 import { socialGymKioskQueries, socialGymKioskMutations } from './social/gym-kiosks';
 import { socialGymInsightsQueries } from './social/gym-insights';
+import { gymGradeComparisonQueries, gymGradeComparisonMutations } from './social/gym-grade-comparison';
+import { gymReportingSettingsMutations } from './social/gym-reporting-settings';
 import { socialGymClaimQueries, socialGymClaimMutations, gymClaimFieldResolvers } from './social/gym-claims';
 import { socialGymDuplicateQueries, socialGymDuplicateMutations } from './social/gym-duplicates';
 import { socialLocationSyncFreezeQueries, socialLocationSyncFreezeMutations } from './social/location-sync-freezes';
 import { socialGymOwnerReassignQueries, socialGymOwnerReassignMutations } from './social/gym-owner-reassign';
+import { socialGymClaimRevertMutations } from './social/gym-claim-revert';
 import { socialGymReportMutations } from './social/gym-reports';
+import { directoryReportQueries, directoryReportMutations } from './social/directory-reports';
 import {
   socialNotificationQueries,
   socialNotificationMutations,
@@ -93,6 +104,8 @@ import { socialCommunitySettingsQueries, socialCommunitySettingsMutations } from
 import { newClimbSubscriptionResolvers } from './social/new-climb-subscriptions';
 import { newClimbFeedSubscription } from './social/new-climb-feed-subscription';
 import { boardPresenceResolvers } from './board-presence';
+import { feedbackConversationSubscriptions } from './feedback/subscriptions';
+import { feedbackConversationQueries, feedbackConversationMutations } from './feedback/conversations';
 import { feedbackMutations } from './feedback/mutations';
 import { feedbackQueries } from './feedback/queries';
 import { mobileReleaseStatusQueries } from './mobile-release-status';
@@ -100,12 +113,24 @@ import { qaMutations } from './qa/mutations';
 import { qaQueries } from './qa/queries';
 import { integrationQueries } from './integrations/queries';
 import { integrationMutations } from './integrations/mutations';
+import { oauthClientMutations, oauthClientQueries } from './oauth-clients/partner-registration';
+import { adminPartnerAppMutations, adminPartnerAppQueries } from './oauth-clients/admin-partner-apps';
+import {
+  adminPartnerModerationMutations,
+  adminPartnerModerationQueries,
+} from './oauth-clients/admin-partner-moderation';
+import { partnerWebhookMutations, partnerWebhookQueries } from './oauth-clients/partner-webhooks';
+import { appWorkoutMutations, appWorkoutQueries } from './app-workouts';
+import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/connected-apps';
 import { betaLinkQueries } from './beta-videos/queries';
 import { instagramBetaImportQueries } from './beta-videos/instagram-beta-import';
 import { syncQueries } from './sync/queries';
 import { resolveClimbNoMatchField } from './climbs/climb-no-match-field';
 import { resolveClimbLostHolds, type ClimbLostHoldsParent } from './climbs/lost-holds';
 import { resolveClimbAuthorId } from './climbs/climb-author';
+import { cncComputationQueries, cncComputationMutations } from './cnc-packs/computations';
+import { cncPackQueries } from './cnc-packs/queries';
+import { cncPackMutations } from './cnc-packs/mutations';
 
 export const resolvers = {
   // Scalar types
@@ -117,10 +142,12 @@ export const resolvers = {
     ...privacyQueries,
     ...boardShareLinkQueries,
     ...sessionQueries,
+    ...partnerSessionHistoryQueries,
     ...liveSessionQueries,
     ...boardQueries,
     ...holdOutlineQueries,
     ...sprayWallQueries,
+    ...sprayWallLedSetupQueries,
     ...sprayDetectionQueries,
     ...sprayWallModerationQueries,
     ...sprayTrainingQueries,
@@ -143,15 +170,19 @@ export const resolvers = {
     ...socialCommentQueries,
     ...socialVoteQueries,
     ...socialBoardQueries,
+    ...friendsBoardsQueries,
     ...adminBoardQueries,
     ...boardDiscoveryQueries,
     ...communityStatsQueries,
     ...socialGymQueries,
     ...placeQueries,
+    ...gymAddressLookupQueries,
     ...socialGymMatchQueries,
     ...socialGymStrayBoardQueries,
+    ...socialBoardWallCandidateQueries,
     ...socialGymKioskQueries,
     ...socialGymInsightsQueries,
+    ...gymGradeComparisonQueries,
     ...socialGymClaimQueries,
     ...socialGymDuplicateQueries,
     ...socialLocationSyncFreezeQueries,
@@ -162,6 +193,7 @@ export const resolvers = {
     ...followedAuthorQueries,
     ...crewFeedQueries,
     ...socialNotificationQueries,
+    ...directoryReportQueries,
     ...socialProposalQueries,
     ...proposalReportReleaseContextQueries,
     ...socialRoleQueries,
@@ -171,17 +203,28 @@ export const resolvers = {
     ...instagramBetaImportQueries,
     ...boardPresenceResolvers.Query,
     ...integrationQueries,
+    ...oauthClientQueries,
+    ...adminPartnerAppQueries,
+    ...adminPartnerModerationQueries,
+    ...partnerWebhookQueries,
+    ...appWorkoutQueries,
+    ...connectedAppsQueries,
     ...syncQueries,
     ...feedbackQueries,
+    ...feedbackConversationQueries,
     ...qaQueries,
+    ...cncPackQueries,
+    ...cncComputationQueries,
   },
 
   Mutation: {
+    ...offlineWriteDeliveryMutations,
     ...privacyMutations,
     ...boardShareLinkMutations,
     ...sessionMutations,
     ...holdOutlineMutations,
     ...sprayWallMutations,
+    ...sprayWallLedSetupMutations,
     ...sprayDetectionMutations,
     ...sprayWallModerationMutations,
     ...sprayTrainingMutations,
@@ -206,14 +249,19 @@ export const resolvers = {
     ...socialBoardMutations,
     ...adminBoardMutations,
     ...socialGymMutations,
+    ...gymReportingSettingsMutations,
+    ...gymGradeComparisonMutations,
     ...gymActivityStatsMutations,
+    ...setterSitemapMutations,
     ...socialGymStrayBoardMutations,
     ...socialGymKioskMutations,
     ...socialGymClaimMutations,
     ...socialGymDuplicateMutations,
     ...socialLocationSyncFreezeMutations,
     ...socialGymOwnerReassignMutations,
+    ...socialGymClaimRevertMutations,
     ...socialGymReportMutations,
+    ...directoryReportMutations,
     ...socialNotificationMutations,
     ...notificationDeviceMutations,
     ...socialProposalMutations,
@@ -223,9 +271,18 @@ export const resolvers = {
     ...sessionEditMutations,
     ...sessionWorkoutMutations,
     ...feedbackMutations,
+    ...feedbackConversationMutations,
     ...qaMutations,
     ...boardPresenceResolvers.Mutation,
     ...integrationMutations,
+    ...oauthClientMutations,
+    ...adminPartnerAppMutations,
+    ...adminPartnerModerationMutations,
+    ...partnerWebhookMutations,
+    ...appWorkoutMutations,
+    ...connectedAppsMutations,
+    ...cncPackMutations,
+    ...cncComputationMutations,
   },
 
   Subscription: {
@@ -234,6 +291,7 @@ export const resolvers = {
     ...queueSubscriptions,
     ...controllerSubscriptions,
     ...socialNotificationSubscriptions,
+    ...feedbackConversationSubscriptions,
     ...socialCommentSubscriptions,
     ...newClimbFeedSubscription,
     ...boardPresenceResolvers.Subscription,
@@ -244,6 +302,7 @@ export const resolvers = {
   PublicUserProfile: privacyProfileFields,
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
+  DiscoverablePlaylist: discoverablePlaylistFieldResolvers,
   PrivacySettings: privacySettingsFields,
 
   // Field-level resolvers

@@ -16,8 +16,10 @@ import { logger } from '../../../utils/logger';
 import { encodeOffsetCursor, decodeOffsetCursor } from '../../../utils/feed-cursor';
 import { sprayClimbVisibilityCondition, sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { readableSocialEntityIds } from './entity-read-access';
+import { GraphQLError } from 'graphql';
 import { validateEntityExists } from './entity-validation';
 import { lockReferencedClimb } from '../climbs/spray-climb-lock';
+import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
 import { publishSocialEvent } from '../../../events/index';
 import { pubsub } from '../../../pubsub/index';
 import crypto from 'crypto';
@@ -44,6 +46,12 @@ type CommentRow = {
   downvotes: number;
   userVote: number | null;
 };
+
+/** Author-only edits and removals, including receipt reauthorization, share this rule. */
+export function requireCommentAuthor(comment: { userId: string }, userId: string, action: 'edit' | 'delete'): void {
+  if (comment.userId !== userId)
+    throw new GraphQLError(`You can only ${action} your own comments`, { extensions: { code: 'FORBIDDEN' } });
+}
 
 function mapCommentRow(row: CommentRow) {
   const isDeleted = row.deletedAt !== null;
@@ -570,6 +578,50 @@ export const socialCommentMutations = {
     // where it would be orphaned and could notify about a climb that is gone.
     const commentResult = await db.transaction(async (tx) => {
       if (entityType === 'climb') await lockReferencedClimb(tx, entityId);
+      if (entityType === 'board') {
+        if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) throw new Error('Content not available');
+      } else if (entityType === 'gym') {
+        const [gym] = await tx
+          .select({ id: dbSchema.gyms.id })
+          .from(dbSchema.gyms)
+          .where(
+            and(
+              eq(dbSchema.gyms.uuid, entityId),
+              isNull(dbSchema.gyms.deletedAt),
+              isNull(dbSchema.gyms.mergedIntoGymId),
+            ),
+          )
+          .for('share')
+          .limit(1);
+        if (!gym) throw new Error('Content not available');
+      }
+      if (entityType === 'board' || entityType === 'gym') {
+        // A merge either waits for this insert or wins first and refuses the
+        // stale identity. Recheck visibility after acquiring its shared lock.
+        const [visibility] = await tx
+          .select({
+            allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
+          })
+          .from(sql`(SELECT 1) privacy_check`);
+        if (visibility?.allowed !== true) throw new Error('Content not available');
+        if (parentCommentUuid) {
+          const [parent] = await tx
+            .select({ id: dbSchema.comments.id })
+            .from(dbSchema.comments)
+            .where(
+              and(
+                eq(dbSchema.comments.uuid, parentCommentUuid),
+                eq(dbSchema.comments.entityType, entityType),
+                eq(dbSchema.comments.entityId, entityId),
+                isNull(dbSchema.comments.deletedAt),
+                commentPrivacyCondition(userId, dbSchema.comments, { entityType, entityId }),
+              ),
+            )
+            .for('share')
+            .limit(1);
+          if (!parent) throw new Error('Parent comment not found');
+        }
+      }
       const inserted = await insertComment({ ...commentParams, executor: tx });
       if (validated.privacy) {
         await setContentPrivacy(
@@ -616,9 +668,7 @@ export const socialCommentMutations = {
     if (!comment) {
       throw new Error('Comment not found');
     }
-    if (comment.userId !== userId) {
-      throw new Error('You can only edit your own comments');
-    }
+    requireCommentAuthor(comment, userId, 'edit');
     if (comment.deletedAt) {
       throw new Error('Cannot edit a deleted comment');
     }
@@ -741,9 +791,7 @@ export const socialCommentMutations = {
     if (!comment) {
       throw new Error('Comment not found');
     }
-    if (comment.userId !== userId) {
-      throw new Error('You can only delete your own comments');
-    }
+    requireCommentAuthor(comment, userId, 'delete');
     if (comment.deletedAt) {
       return true; // Already deleted
     }

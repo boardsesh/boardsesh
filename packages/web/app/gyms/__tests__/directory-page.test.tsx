@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/boards/board-visibility.server', () => ({ getBoardVisibilityFlags: async () => ({}) }));
 
 const notFound = vi.hoisted(() =>
   vi.fn(() => {
@@ -63,7 +64,8 @@ describe('store button (#6027)', () => {
 
     expect(serialised).toContain('Get the app');
     expect(serialised).toContain("Light up your gym's boards from your phone and log every send.");
-    expect(serialised).toContain('"ios":"Install from App Store"');
+    // The badges' own words, which are their images' alt text.
+    expect(serialised).toContain('"ios":"Download on the App Store"');
     expect(serialised).toContain('"android":"Get it on Google Play"');
   });
 
@@ -77,6 +79,18 @@ describe('store button (#6027)', () => {
     fetchDirectoryPage.mockResolvedValue({ ok: false });
 
     expect(storeButtons(JSON.stringify(await renderGymDirectory('all', props)))).toBe(0);
+  });
+});
+
+describe('claim search entry', () => {
+  it('passes the claim query to input focus and keeps the active facet', async () => {
+    const tree = JSON.stringify(
+      await renderGymDirectory('kilter', { searchParams: Promise.resolve({ claim: '1', q: 'Nine' }) }),
+    );
+    expect(tree).toContain('"focusSearch":true');
+    // One anchor for every claim prompt: the search card, which clears the fixed header.
+    expect(tree).toContain('/gyms/kilter?q=Nine&claim=1#gym-directory-search');
+    expect(tree).not.toContain('#gym-directory-query');
   });
 });
 
@@ -226,11 +240,5 @@ describe('the closing claim prompt', () => {
     fetchDirectoryPage.mockResolvedValue({ ok: true, gyms: [], totalCount: 0 });
 
     expect(claimPrompts(JSON.stringify(await renderGymDirectory('all', props)))).toBe(0);
-  });
-
-  it('points at the search box it scrolls back to', async () => {
-    fetchDirectoryPage.mockResolvedValue({ ok: true, gyms: [listedGym], totalCount: 1 });
-
-    expect(JSON.stringify(await renderGymDirectory('all', props))).toContain('"id":"gym-directory-search"');
   });
 });

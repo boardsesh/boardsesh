@@ -9,8 +9,7 @@ import { BoardImageNative } from '../BoardImageNative';
 import { BoardOfflineToggle } from './BoardOfflineToggle';
 import type { BoardDownloadNotice, BoardDownloadProgress, BoardDownloadState } from './board-offline-state';
 import { OfflineDownloadProgressBar } from './OfflineDownloadProgressBar';
-import { getBoardRenderData } from '../../lib/board-details';
-import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
+import { useBoardRenderData } from '../../lib/use-board-render-data';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
 import { formatBytes } from '../../lib/format-bytes';
 import { Text } from '../Text';
@@ -100,21 +99,19 @@ function BoardManageRowComponent({
 }: BoardManageRowProps) {
   const { t, i18n } = useTranslation('boards');
   const importCopy = board.sprayImport ? sprayImportCopy(board.sprayImport, importStatusStale) : null;
-  const { systemColors, brandColors } = useTheme();
+  const { systemColors, brandColors, selection } = useTheme();
 
   const boardName = toBoardName(board.boardType);
-  // Every wall in Manage Boards, not just the active one. A non-active spray wall
-  // would otherwise read `getBoardRenderData() === null`, draw the generic icon,
-  // and never ask for its photo or subscribe to its arrival — so a climber with
-  // two walls would see one photo and one icon, permanently.
-  const sprayToken = useSprayWallToken(boardName, board.layoutId);
-  const renderData = useMemo(() => {
-    if (!boardName) return null;
-    const setIdValues = board.setIds.split(',').map(Number).filter(Number.isFinite);
-    if (setIdValues.length === 0) return null;
-    return getBoardRenderData({ boardName, layoutId: board.layoutId, sizeId: board.sizeId, setIds: setIdValues });
-    // `sprayToken` recomputes this when the wall lands or is reset.
-  }, [boardName, board.layoutId, board.sizeId, board.setIds, sprayToken]);
+  const renderData = useBoardRenderData(
+    boardName
+      ? {
+          boardName,
+          layoutId: board.layoutId,
+          sizeId: board.sizeId,
+          setIds: board.setIds,
+        }
+      : null,
+  );
 
   // Board art isn't square; fit it inside the square thumb at its native aspect
   // (passing height:'100%' would override BoardImageNative's aspectRatio and stretch it).
@@ -239,7 +236,7 @@ function BoardManageRowComponent({
           styles.thumb,
           {
             backgroundColor: systemColors.tertiaryBackground,
-            borderColor: isActive ? brandColors.primary : systemColors.separator,
+            borderColor: isActive ? selection.checkmark : systemColors.separator,
             borderWidth: isActive ? 2 : StyleSheet.hairlineWidth,
           },
         ]}
@@ -341,8 +338,8 @@ function BoardManageRowComponent({
 
       {isActive ? (
         <View style={styles.activeBadge}>
-          <Icon name="tick.fill" size={14} color={brandColors.primary} />
-          <Text variant="caption1" color={brandColors.primary}>
+          <Icon name="tick.fill" size={14} color={selection.checkmark} />
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
             {t('mobile.boardDetail.alreadyActive')}
           </Text>
         </View>

@@ -45,7 +45,10 @@ vi.mock('../../../providers/theme-provider', () => ({
     actionColors: { success: 'green', favorite: 'pink', accent: 'purple' },
   }),
 }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useClimbModerationEnabled: () => true }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useClimbModerationEnabled: () => true,
+  useFeatureFlag: () => false,
+}));
 vi.mock('../../../lib/spray/use-spray-wall-archive', () => ({ useSprayWallIsArchived: () => false }));
 vi.mock('../../../hooks/use-is-climb-favorited', () => ({ useIsClimbFavorited: () => false }));
 vi.mock('../../../hooks/use-privacy-scoped-state', () => ({ usePrivacyScopedState: useState }));
@@ -63,6 +66,8 @@ vi.mock('../../../providers/queue-provider', () => ({
     nowSlotMode: runtime.nowSlotMode,
   }),
 }));
+// The provider owns the delete flow; climb-menus-provider-delete.test.tsx runs it.
+vi.mock('../use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn(async () => {}) }));
 vi.mock('../use-climb-actions', () => ({
   useClimbActions: (args: { climb: Climb; onAfterAction?: () => void }) => {
     runtime.commands(args);

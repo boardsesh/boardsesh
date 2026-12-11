@@ -20,6 +20,11 @@
       "import": "./src/moonboard.ts",
       "default": "./src/moonboard.ts"
     },
+    "./quantum": {
+      "types": "./src/quantum.ts",
+      "import": "./src/quantum.ts",
+      "default": "./src/quantum.ts"
+    },
     "./rogue-timer": {
       "types": "./src/rogue-timer.ts",
       "import": "./src/rogue-timer.ts",
@@ -55,9 +60,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@boardsesh/board-constants": "workspace:*"
+    "@boardsesh/aurora-ble-protocol": "workspace:*",
+    "@boardsesh/ble-core": "workspace:*",
+    "@boardsesh/board-constants": "workspace:*",
+    "@boardsesh/kilter-ble-protocol": "workspace:*",
+    "@boardsesh/moonboard-ble-protocol": "workspace:*",
+    "@boardsesh/quantum-ble-protocol": "workspace:*",
+    "@boardsesh/woods-ble-protocol": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^25.9.5",
     "typescript": "~7.0.2"
   }
 }

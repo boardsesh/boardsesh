@@ -1,3 +1,4 @@
+import { grantIdentityMirrorBackendTables, revokeIdentityMirrorBackendTables } from './fixtures/mirror-grants';
 import { randomBytes, randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -9,6 +10,7 @@ import {
   authEmailReservations,
   authSecurityMutationEvents,
   authSubjectCutoffs,
+  authSessionDenials,
   authWebOAuthCommands,
   authWebOAuthIntents,
   sessions,
@@ -32,7 +34,16 @@ const writerRole = `ba03_weboauth_router_${salt}`;
 const password = randomBytes(32).toString('hex');
 const trackedRoles: string[] = [];
 const resources: { close(): Promise<void> }[] = [];
-const readTables = [users, accounts, userCredentials, userProfiles, sessions, verificationTokens, authSubjectCutoffs];
+const readTables = [
+  users,
+  accounts,
+  userCredentials,
+  userProfiles,
+  sessions,
+  verificationTokens,
+  authSubjectCutoffs,
+  authSessionDenials,
+];
 const backendTables = [
   users,
   accounts,
@@ -284,6 +295,7 @@ describe('shipping App Router identity delegation over actual provider and backe
       expectedWriterEpoch: 1,
     };
     await db.transaction(async (transaction) => {
+      await grantIdentityMirrorBackendTables(transaction, writerRole);
       await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
       await transaction.update(authEmailProjection).set({ phase: 'enforced' });
     });
@@ -303,6 +315,7 @@ describe('shipping App Router identity delegation over actual provider and backe
     for (const role of trackedRoles) {
       let roleMayExist = true;
       try {
+        await revokeIdentityMirrorBackendTables(db, role);
         roleMayExist = (await admin(sql`SELECT 1 FROM pg_roles WHERE rolname=${role}`)).length > 0;
       } catch {
         failures.push(new Error('Owned identity role lookup failed'));
@@ -325,7 +338,7 @@ describe('shipping App Router identity delegation over actual provider and backe
     if (failures.length) throw new AggregateError(failures, 'Owned web OAuth identity cleanup failed');
   }, 30000);
 
-  it.each<ConfiguredProvider>(['google', 'apple', 'facebook'])(
+  it.each<ConfiguredProvider>(['google', 'apple'])(
     'creates %s through actual configured callbacks and backend writes while the web role cannot write',
     async (provider) => {
       const current = await fixture();
@@ -337,10 +350,10 @@ describe('shipping App Router identity delegation over actual provider and backe
       expect(result.response.location).toBe(`${current.harness.origin}/signed-in`);
       if (provider === 'apple') expect(result.handoff.status).toBe(303);
       const [owner] = await db.select().from(users);
-      // The installed public getProfile lowercases upstream email before signIn.
-      // Preserve that exact asserted string, including whitespace; only the
-      // reservation key is independently trimmed/lowercased by the backend.
-      expect(owner.email).toBe(profile.email!.toLowerCase());
+      // The installed public getProfile lowercases upstream email before signIn;
+      // the backend stores the normalized form (BA-02), so surrounding
+      // whitespace is trimmed too, matching the reservation key.
+      expect(owner.email).toBe(profile.email!.trim().toLowerCase());
       expect(owner.name).toBe(profile.name);
       expect(owner.emailVerified).toBe(null);
       expect(await db.select({ userId: userProfiles.userId }).from(userProfiles)).toEqual([{ userId: owner.id }]);
@@ -366,7 +379,7 @@ describe('shipping App Router identity delegation over actual provider and backe
     },
     30000,
   );
-  for (const provider of ['google', 'apple', 'facebook'] as const)
+  for (const provider of ['google', 'apple'] as const)
     it.each(['missing', 'changed'] as const)(
       `keeps linked ${provider} owner/profile/verification with %s upstream email`,
       async (change) => {
@@ -433,7 +446,7 @@ describe('shipping App Router identity delegation over actual provider and backe
     const owner = await seedOwner(local, 'google');
     const current = await fixture();
     const incumbent = await setActor(current, owner);
-    const result = await current.browser.complete('facebook', identity());
+    const result = await current.browser.complete('apple', identity());
     expectUnavailable(current, result.response);
     expect(current.browser.session() === incumbent).toBe(true);
     expect(await db.select().from(users)).toHaveLength(1);
@@ -441,20 +454,23 @@ describe('shipping App Router identity delegation over actual provider and backe
     expect(current.requests.at(-1)).toEqual({ operation: 'resolve', status: 503 });
     await expectConsumedIntent();
   }, 30000);
-  it('never attaches a new Facebook subject to an occupied matching email', async () => {
+  it('rejects Facebook product requests without identity RPC or cookie publication', async () => {
     const profile = identity();
-    const owner = await seedOwner(profile, 'google');
+    const owner = await seedOwner(profile, 'facebook');
     const current = await fixture();
-    const result = await current.browser.complete('facebook', { ...profile, subject: randomUUID() });
-    expectNoAuthCookie(result.response);
-    expect(current.browser.session().length).toBe(0);
-    expect(new URL(result.response.location!, current.harness.origin).searchParams.get('error')).toBe(
-      'OAuthAccountNotLinked',
-    );
+    const incumbent = await setActor(current, owner);
+    for (const method of ['GET', 'POST']) {
+      for (const action of ['signin', 'callback']) {
+        const response = await current.browser.request(`/api/auth/${action}/facebook`, { method });
+        expect(response.status).toBe(404);
+        expectNoAuthCookie(response);
+        expect(current.browser.session()).toBe(incumbent);
+      }
+    }
+    expect(current.requests).toEqual([]);
     expect(await db.select({ id: users.id }).from(users)).toEqual([{ id: owner }]);
-    expect(await db.select().from(accounts)).toHaveLength(1);
-    expect(current.requests.at(-1)).toEqual({ operation: 'resolve', status: 409 });
-    await expectConsumedIntent();
+    expect(await db.select({ provider: accounts.provider }).from(accounts)).toEqual([{ provider: 'facebook' }]);
+    expect(await db.select().from(authWebOAuthIntents)).toEqual([]);
   }, 30000);
   it.each(['different-owner', 'same-owner-new-SID'] as const)(
     'rejects callback actor change: %s',
@@ -497,10 +513,9 @@ describe('shipping App Router identity delegation over actual provider and backe
     expectUnavailable(current, result.response);
     expect(current.browser.session().length).toBe(0);
     const [owner] = await db.select().from(users);
-    // The installed public getProfile lowercases upstream email before signIn.
-    // Preserve that exact asserted string, including whitespace; only the
-    // reservation key is independently trimmed/lowercased by the backend.
-    expect(owner.email).toBe(profile.email!.toLowerCase());
+    // The installed public getProfile lowercases upstream email before signIn;
+    // the backend stores the normalized form (BA-02), trimmed as well.
+    expect(owner.email).toBe(profile.email!.trim().toLowerCase());
     expect(await db.select({ userId: accounts.userId }).from(accounts)).toEqual([{ userId: owner.id }]);
     expect(current.requests).toEqual([
       { operation: 'intent', status: 200 },

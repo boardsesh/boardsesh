@@ -3,7 +3,7 @@ name: Mobile OTA Preview (Per-PR Branch)
 # Publishes a PR's JS bundle to its own self-hosted OTA branch `pr-<number>` so
 # anyone on a compatible store / TestFlight binary can load it through Test a PR
 # preview in More or the user drawer. Native config keeps the `production` channel fixed;
-# `pr-<number>` is only the eoas upload branch. See docs/mobile-ota-updates.md.
+# `pr-<number>` is only the eoas upload branch. See docs/operations/mobile-ota-updates.md.
 #
 # ─── SECURITY — READ BEFORE EDITING ──────────────────────────────────────────────
 # EOO_TOKEN is the app-scoped expo-open-ota publish key, so ANY job holding it can
@@ -71,6 +71,10 @@ on:
       pr:
         description: 'PR number to build a preview for (works for fork PRs)'
         required: true
+      release_tag:
+        description: 'Optional approved iOS release tag, e.g. release/ios-v2.8.1-137b88c15bce'
+        required: false
+        default: ''
 
 # Least-privilege DEFAULT for every job (read-only). The jobs that write —
 # announce / cleanup (sticky comment + deployment status) — re-grant the narrow write
@@ -115,13 +119,13 @@ env:
   # Manifest base for the offline snapshot bootstrap (bundle-only, no fingerprint
   # effect). Public R2 host; keep in sync with SNAPSHOT_PUBLIC_BASE_URL in
   # blackheathdc-ansible/inventories/boardsesh_workers.yml (batch defaults).
-  # Cutover: docs/board-snapshots.md#batch-worker-owner-export-board-snapshots-family.
+  # Cutover: docs/data/board-snapshots.md#batch-worker-owner-export-board-snapshots-family.
   EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.boardsesh.com/board-snapshots/v1-gzip
   EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
   # Pin RN's fetch as the global `fetch` (not expo/fetch), which crashes Hermes by
   # tearing down JSI promises off-thread (Sentry 7595562195). Bundle-only flag — it
   # doesn't enter the resolved config, so it never moves the fingerprint. Kept in
-  # lockstep with the other mobile fingerprint workflows. See docs/mobile-ota-updates.md.
+  # lockstep with the other mobile fingerprint workflows. See docs/operations/mobile-ota-updates.md.
   EXPO_PUBLIC_USE_RN_FETCH: '1'
   # Preview-only tag: pr-<number> OTA bundles report `environment: preview` to BOTH
   # Sentry and PostHog, so testers' crashes and product events stay out of the
@@ -162,7 +166,7 @@ jobs:
       deployments: read
       pull-requests: read
     outputs:
-      action: ${{ steps.decide.outputs.action }}
+      action: ${{ steps.reuse.outputs.reuse == 'true' && 'reuse' || steps.decide.outputs.action }}
       pr_number: ${{ steps.decide.outputs.pr_number }}
       branch: ${{ steps.decide.outputs.branch }}
       fork_skip: ${{ steps.decide.outputs.fork_skip }}
@@ -178,11 +182,32 @@ jobs:
       source_base_sha: ${{ steps.pin.outputs.source_base_sha }}
       source_base_ref: ${{ steps.pin.outputs.source_base_ref }}
       main_sha: ${{ steps.pin.outputs.main_sha }}
+      release_tag: ${{ steps.pin.outputs.release_tag }}
+      release_sha: ${{ steps.pin.outputs.release_sha }}
+      release_runtime: ${{ steps.pin.outputs.release_runtime }}
     steps:
+      # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
+      # every workflow. An app installation token has its own, larger budget (#7659).
+      # Falls back to GITHUB_TOKEN if the app is not configured.
+      - name: Check out app input policy
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Mint API token
+        id: api_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
       - name: Decide action + resolve PR
         id: decide
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
+          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const repoFull = `${context.repo.owner}/${context.repo.repo}`;
             let action = 'skip';
@@ -197,30 +222,8 @@ jobs:
             // directly; for comment / dispatch we resolve it via the API below.
             let headSha = '';
 
-            const affectsMobilePreview = (path) =>
-              path.startsWith('packages/mobile/') ||
-              path.startsWith('packages/shared/') ||
-              path.startsWith('packages/board-constants/') ||
-              path.startsWith('packages/shared-schema/') ||
-              path.startsWith('patches/') ||
-              path === 'package.json' ||
-              path === 'pnpm-lock.yaml' ||
-              path === 'pnpm-workspace.yaml' ||
-              path === 'scripts/mobile-publish.ts' ||
-              path === 'scripts/lib/mobile-publish-retry.ts' ||
-              path === 'scripts/lib/ota-branch-probe.ts' ||
-              path === 'scripts/lib/eoas.ts' ||
-              path === 'scripts/mobile-ota-boot-check.ts' ||
-              path === 'scripts/mobile-ota-boot-fixture.gradle' ||
-              path === 'scripts/mobile-ota-boot-preview.ts' ||
-              path === 'scripts/mobile-ota-preview-candidates.ts' ||
-              path === 'scripts/mobile-ota-preview-source.ts' ||
-              path === 'scripts/lib/mobile-release-policy.ts' ||
-              path === 'scripts/lib/ota-boot-check.ts' ||
-              path === 'scripts/lib/ota-preview-boot-receipt.ts' ||
-              path === 'scripts/lib/ota-publish-protocol.ts' ||
-              path === '.github/workflows/mobile-ota-boot-check.yml' ||
-              path === '.github/workflows/mobile-ota-preview.yml';
+            const { nativeAppAffectingPaths } =
+              await import(`${process.env.GITHUB_WORKSPACE}/scripts/lib/app-build-inputs.mjs`);
 
             // Paths that can move the native fingerprint, and therefore turn a
             // platform native-only mid-PR. Mirrors the native-input globs the
@@ -260,8 +263,12 @@ jobs:
                 pull_number: Number(number),
                 per_page: 100,
               });
-              needsReset = files.some((file) => affectsNativeFingerprint(file.filename));
-              return files.some((file) => affectsMobilePreview(file.filename));
+              if (files.length >= 3000) throw new Error('PR exceeds the complete changed-file listing limit. Split the PR.');
+              const paths = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
+              needsReset = paths.some(affectsNativeFingerprint);
+              const inputs = nativeAppAffectingPaths(paths);
+              core.info(`Native preview inputs: ${inputs.join(', ') || '(none; skipping build)'}`);
+              return inputs.length > 0;
             };
 
             if (context.eventName === 'pull_request') {
@@ -383,17 +390,13 @@ jobs:
           PR_NUMBER: ${{ steps.decide.outputs.pr_number }}
           HEAD_SHA: ${{ steps.decide.outputs.head_sha }}
           PR_NATIVE_RESET: ${{ steps.decide.outputs.needs_reset }}
+          REQUESTED_RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
         with:
+          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.PR_NUMBER) });
             if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) throw new Error('Preview head moved before base pinning.');
             const { data: main } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
-            const bases = {
-              version: 2,
-              mainSha: main.commit.sha,
-              sourceBaseRef: pr.base.ref,
-              sourceBaseSha: pr.base.sha,
-            };
             const task = `ota-preview-pr-${process.env.PR_NUMBER}`;
             // Inspect every publish, including coalesced PR events. Refresh dispatch
             // flags are not durable and cannot prove which runtimes remain surfable.
@@ -416,15 +419,84 @@ jobs:
             }
             const previousBases = previousPayload && typeof previousPayload === 'object' && !Array.isArray(previousPayload)
               ? previousPayload.otaPreviewBases : null;
+            const releasePattern = /^release\/ios-v\d+\.\d+\.\d+-([0-9a-f]{12})$/;
+            const fullSha = /^[0-9a-f]{40}$/;
+            const inheritedRelease = context.eventName === 'pull_request' && previousBases?.version === 3;
+            let releaseTag = context.eventName === 'workflow_dispatch' ? (process.env.REQUESTED_RELEASE_TAG || '') : '';
+            if (inheritedRelease) {
+              if (typeof previousBases.releaseTag !== 'string' || !releasePattern.test(previousBases.releaseTag) ||
+                  typeof previousBases.releaseSha !== 'string' || !fullSha.test(previousBases.releaseSha) ||
+                  typeof previousBases.releaseRuntime !== 'string' || !fullSha.test(previousBases.releaseRuntime)) {
+                throw new Error('Invalid pinned release metadata; an explicit preview dispatch is required.');
+              }
+              releaseTag = previousBases.releaseTag;
+            }
+            let baseInferredRelease = false;
+            const frozenBase = /^codex\/ios-store-(\d+\.\d+\.\d+)$/.exec(pr.base.ref);
+            if (context.eventName === 'pull_request' && !releaseTag && frozenBase) {
+              if (!fullSha.test(pr.base.sha)) throw new Error('Frozen iOS preview base must be a commit.');
+              const { data: baseCommit } = await github.rest.repos.getCommit({ ...context.repo, ref: pr.base.sha });
+              const versions = [...baseCommit.commit.message.matchAll(/^Native-Version: (\d+\.\d+\.\d+)$/gm)];
+              const fingerprints = [...baseCommit.commit.message.matchAll(/^Native-iOS-Fingerprint: ([0-9a-f]{40})$/gm)];
+              if (versions.length !== 1 || versions[0][1] !== frozenBase[1] || fingerprints.length !== 1) {
+                throw new Error('Frozen iOS preview base does not attest its version and native fingerprint.');
+              }
+              releaseTag = `release/ios-v${versions[0][1]}-${fingerprints[0][1].slice(0, 12)}`;
+              baseInferredRelease = true;
+            }
+            let releaseSha = '';
+            let releaseRuntime = '';
+            if (releaseTag) {
+              const releaseMatch = releasePattern.exec(releaseTag);
+              if (!releaseMatch) throw new Error('Expected an approved iOS release tag.');
+              const { data: tagRef } = await github.rest.git.getRef({ ...context.repo, ref: `tags/${releaseTag}` });
+              let tagObject = tagRef.object;
+              for (let depth = 0; tagObject.type === 'tag' && depth < 4; depth++) {
+                const { data: tag } = await github.rest.git.getTag({ ...context.repo, tag_sha: tagObject.sha });
+                tagObject = tag.object;
+              }
+              if (tagObject.type !== 'commit' || !fullSha.test(tagObject.sha)) throw new Error('Release tag must resolve to a commit.');
+              releaseSha = tagObject.sha;
+              if (baseInferredRelease && releaseSha !== pr.base.sha) {
+                throw new Error('Approved iOS release tag must match the frozen PR base.');
+              }
+              const { data: releaseCommit } = await github.rest.repos.getCommit({ ...context.repo, ref: releaseSha });
+              const fingerprints = [...releaseCommit.commit.message.matchAll(/^Native-iOS-Fingerprint: ([0-9a-f]{40})$/gm)];
+              if (fingerprints.length !== 1 || !fingerprints[0][1].startsWith(releaseMatch[1])) {
+                throw new Error('Release tag does not match its native fingerprint trailer.');
+              }
+              releaseRuntime = fingerprints[0][1];
+              const { data: ancestry } = await github.rest.repos.compareCommitsWithBasehead({
+                ...context.repo, basehead: `${releaseSha}...${main.commit.sha}`,
+              });
+              if (!['ahead', 'identical'].includes(ancestry.status)) throw new Error('Approved release must be an ancestor of main.');
+              if (inheritedRelease && (releaseSha !== previousBases.releaseSha || releaseRuntime !== previousBases.releaseRuntime)) {
+                throw new Error('Pinned release tag moved; refusing to replace its runtime.');
+              }
+            }
+            const bases = {
+              version: releaseTag ? 3 : 2,
+              mainSha: main.commit.sha,
+              sourceBaseRef: pr.base.ref,
+              sourceBaseSha: pr.base.sha,
+              ...(releaseTag ? { releaseTag, releaseSha, releaseRuntime } : {}),
+            };
             const baseKeys = ['version', 'mainSha', 'sourceBaseRef', 'sourceBaseSha'];
+            const previousKeys = previousBases?.version === 3
+              ? [...baseKeys, 'releaseTag', 'releaseSha', 'releaseRuntime'] : baseKeys;
             const validBases = previousBases && typeof previousBases === 'object' && !Array.isArray(previousBases) &&
-              Object.keys(previousBases).length === baseKeys.length &&
-              baseKeys.every((key) => Object.hasOwn(previousBases, key)) &&
-              previousBases.version === 2 &&
-              typeof previousBases.mainSha === 'string' && /^[0-9a-f]{40}$/.test(previousBases.mainSha) &&
+              Object.keys(previousBases).length === previousKeys.length &&
+              previousKeys.every((key) => Object.hasOwn(previousBases, key)) &&
+              [2, 3].includes(previousBases.version) &&
+              typeof previousBases.mainSha === 'string' && fullSha.test(previousBases.mainSha) &&
               typeof previousBases.sourceBaseRef === 'string' && previousBases.sourceBaseRef.length > 0 &&
-              typeof previousBases.sourceBaseSha === 'string' && /^[0-9a-f]{40}$/.test(previousBases.sourceBaseSha);
-            const sameBases = validBases && baseKeys.every((key) => previousBases[key] === bases[key]);
+              typeof previousBases.sourceBaseSha === 'string' && fullSha.test(previousBases.sourceBaseSha) &&
+              (previousBases.version !== 3 ||
+                (typeof previousBases.releaseTag === 'string' && releasePattern.test(previousBases.releaseTag) &&
+                 typeof previousBases.releaseSha === 'string' && fullSha.test(previousBases.releaseSha) &&
+                 typeof previousBases.releaseRuntime === 'string' && fullSha.test(previousBases.releaseRuntime)));
+            const sameBases = validBases && Object.keys(bases).length === previousKeys.length &&
+              previousKeys.every((key) => previousBases[key] === bases[key]);
             const sameDeployment = previous?.environment === 'pr-preview' && previous.task === task &&
               previous.description === `OTA preview pr-${process.env.PR_NUMBER}` &&
               previous.transient_environment === true && previous.production_environment === false;
@@ -438,6 +510,33 @@ jobs:
             core.setOutput('source_base_sha', bases.sourceBaseSha);
             core.setOutput('source_base_ref', bases.sourceBaseRef);
             core.setOutput('main_sha', bases.mainSha);
+            core.setOutput('release_tag', releaseTag);
+            core.setOutput('release_sha', releaseSha);
+            core.setOutput('release_runtime', releaseRuntime);
+            // Only automatic pushes can reuse; an explicit request always retries publication.
+            const canCheckReuse = !releaseTag && context.eventName === 'pull_request' && !nativeReset &&
+              sameDeployment && sameBases && previousStatus === 'success';
+            core.setOutput('reuse_candidate', canCheckReuse
+              ? JSON.stringify({ deployment: previous, status: previousStatus }) : '');
+
+      - name: Set up the reuse verifier
+        if: steps.pin.outputs.reuse_candidate != ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.x'
+
+      - name: Keep a verified unchanged preview
+        id: reuse
+        if: steps.pin.outputs.reuse_candidate != ''
+        env:
+          OTA_REUSE_CANDIDATE: ${{ steps.pin.outputs.reuse_candidate }}
+          HEAD_SHA: ${{ steps.decide.outputs.head_sha }}
+          PR_NUMBER: ${{ steps.decide.outputs.pr_number }}
+          MAIN_SHA: ${{ steps.pin.outputs.main_sha }}
+          SOURCE_BASE_SHA: ${{ steps.pin.outputs.source_base_sha }}
+          SOURCE_BASE_REF: ${{ steps.pin.outputs.source_base_ref }}
+          GH_TOKEN: ${{ steps.api_token.outputs.token || github.token }}
+        run: node --experimental-strip-types scripts/mobile-ota-preview-reuse.ts
 
   # ── Default-branch runs never execute PR code. Re-dispatch this workflow on a
   # fresh `ci-sandbox/ota-preview/pr-<n>/<run id>` branch at the same trusted commit;
@@ -452,6 +551,8 @@ jobs:
       actions: write
       contents: write
     steps:
+      # GITHUB_TOKEN only, not the App token (#7659): a sandbox branch created or
+      # deleted with GITHUB_TOKEN starts no `on: push` / `on: create` runs, an App token would.
       - name: Check out the sandbox helper
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -464,6 +565,7 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+          RELEASE_TAG: ${{ inputs.release_tag || '' }}
         with:
           script: |
             const { handOffToSandbox } = require(`${process.env.GITHUB_WORKSPACE}/scripts/lib/ci-sandbox.cjs`);
@@ -472,7 +574,7 @@ jobs:
               workflowKey: 'ota-preview',
               workflowFile: 'mobile-ota-preview.yml',
               prNumber: process.env.PR_NUMBER,
-              inputs: { pr: process.env.PR_NUMBER },
+              inputs: { pr: process.env.PR_NUMBER, release_tag: process.env.RELEASE_TAG || '' },
               sha: context.sha,
             });
 
@@ -491,6 +593,16 @@ jobs:
       pull-requests: write
       issues: write
     steps:
+      # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
+      # every workflow. An app installation token has its own, larger budget (#7659).
+      # Falls back to GITHUB_TOKEN if the app is not configured.
+      - name: Mint API token
+        id: api_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
       - name: Note that the preview branch is rebuilding
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
@@ -498,6 +610,7 @@ jobs:
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
         with:
+          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const branch = process.env.BRANCH;
             const prNumber = Number(process.env.PR_NUMBER);
@@ -561,33 +674,135 @@ jobs:
       pull-requests: read
     environment: ota-preview-unattended
     steps:
+      # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
+      # every workflow. An app installation token has its own, larger budget (#7659).
+      # Falls back to GITHUB_TOKEN if the app is not configured.
+      - name: Mint API token
+        id: api_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
       # The delete below wipes what the latest deployment says is live. If this run
       # then dies before `publish` creates a new deployment, that old `success`
       # would tell the base-push refresh the preview is intact. Mark it first; a
       # failure here stops before the delete, so record and branch never disagree.
       - name: Mark the previous preview record stale
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: mark-reset
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
-        with:
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+        with: &preview_metadata
+          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
-            const task = `ota-preview-pr-${process.env.PR_NUMBER}`;
-            const { data: deployments } = await github.rest.repos.listDeployments({
-              ...context.repo, environment: 'pr-preview', task, per_page: 1,
-            });
-            if (!Array.isArray(deployments)) throw new Error('Preview deployment history is unreadable.');
-            const latest = deployments[0];
-            if (!latest) return core.info('No previous preview record to mark.');
-            await github.rest.repos.createDeploymentStatus({ ...context.repo,
-              deployment_id: latest.id, state: 'error', description: 'Reset, republish pending',
-            });
+            // The App and the job token have separate primary REST quotas. Switch
+            // only after GitHub explicitly rejected a request against the App's
+            // quota, so a mutation with an ambiguous outcome is never replayed.
+            let client = github;
+            const request = async (call) => {
+              try {
+                return await call(client);
+              } catch (error) {
+                if (client !== github || !process.env.FALLBACK_TOKEN ||
+                    ![403, 429].includes(error.status) ||
+                    error.response?.headers?.['x-ratelimit-remaining'] !== '0' ||
+                    error.response?.headers?.['retry-after'] !== undefined ||
+                    !/^API rate limit exceeded\b/i.test(error.message)) throw error;
+                core.warning('Preview GitHub App REST quota exhausted; using the job-scoped GITHUB_TOKEN.');
+                client = getOctokit(process.env.FALLBACK_TOKEN);
+                return call(client);
+              }
+            };
+
+            const operation = process.env.METADATA_OPERATION;
+            const logUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            if (operation === 'verify-head' || operation === 'mark-reset') {
+              const { data: pr } = await request((api) => api.rest.pulls.get({
+                ...context.repo, pull_number: Number(process.env.PR_NUMBER),
+              }));
+              if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) {
+                core.setFailed('Preview publish is stale: the PR closed or its head commit changed.');
+                return;
+              }
+              if (operation === 'verify-head') return;
+            }
+
+            if (operation === 'mark-reset') {
+              const task = `ota-preview-pr-${process.env.PR_NUMBER}`;
+              const { data: deployments } = await request((api) => api.rest.repos.listDeployments({
+                ...context.repo, environment: 'pr-preview', task, per_page: 1,
+              }));
+              if (!Array.isArray(deployments)) throw new Error('Preview deployment history is unreadable.');
+              const latest = deployments[0];
+              if (!latest) return core.info('No previous preview record to mark.');
+              await request((api) => api.rest.repos.createDeploymentStatus({ ...context.repo,
+                deployment_id: latest.id, state: 'error', description: 'Reset, republish pending', log_url: logUrl,
+              }));
+              return;
+            }
+
+            if (operation === 'finalize') {
+              const failed = process.env.FAILED === 'true' || process.env.CANDIDATE_OUTCOME !== 'success';
+              const state = failed ? 'failure' : process.env.PUBLISHED === 'true' ? 'success' : 'inactive';
+              await request((api) => api.rest.repos.createDeploymentStatus({ ...context.repo,
+                deployment_id: Number(process.env.DEPLOYMENT_ID), state, log_url: logUrl,
+                description: failed ? 'OTA preview failed' : state === 'success' ? 'OTA runtime variants ready' : 'No compatible preview candidate',
+              }));
+              return;
+            }
+
+            if (operation !== 'start') throw new Error(`Unknown preview metadata operation: ${operation}`);
+            const dep = await request((api) => api.rest.repos.createDeployment({
+              ...context.repo,
+              ref: process.env.HEAD_SHA,
+              environment: 'pr-preview',
+              task: `ota-preview-pr-${process.env.PR_NUMBER}`,
+              payload: {
+                otaPreviewRunId: context.runId,
+                otaPreviewBases: {
+                  version: process.env.RELEASE_TAG ? 3 : 2,
+                  mainSha: process.env.MAIN_SHA,
+                  sourceBaseRef: process.env.SOURCE_BASE_REF,
+                  sourceBaseSha: process.env.SOURCE_BASE_SHA,
+                  ...(process.env.RELEASE_TAG ? {
+                    releaseTag: process.env.RELEASE_TAG,
+                    releaseSha: process.env.RELEASE_SHA,
+                    releaseRuntime: process.env.RELEASE_RUNTIME,
+                  } : {}),
+                },
+              },
+              auto_merge: false,
+              required_contexts: [],
+              transient_environment: true,
+              production_environment: false,
+              description: `OTA preview ${process.env.BRANCH}`,
+            }));
+            if (!dep.data || !dep.data.id) {
+              core.setFailed('GitHub did not return the authoritative preview deployment id.');
+              return;
+            }
+            core.setOutput('deployment_id', String(dep.data.id));
+            await request((api) => api.rest.repos.createDeploymentStatus({
+              ...context.repo, deployment_id: dep.data.id, state: 'in_progress', log_url: logUrl,
+              description: `Publishing ${process.env.BRANCH}…`,
+            }));
+
+      - name: Reject a stale reset
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          METADATA_OPERATION: verify-head
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
+          PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+        with: *preview_metadata
 
       - name: Reset preview branch before publish
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           BRANCH: ${{ needs.gate.outputs.branch }}
-          PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
-          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
           EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
           OTA_ADMIN_EMAIL: ${{ vars.OTA_ADMIN_EMAIL }}
           OTA_ADMIN_PASSWORD: ${{ secrets.OTA_ADMIN_PASSWORD }}
@@ -597,15 +812,6 @@ jobs:
             const branch = process.env.BRANCH;
             if (!/^pr-[1-9][0-9]*$/.test(branch || '')) {
               core.setFailed(`Refusing to reset non-preview branch '${branch || ''}'.`);
-              return;
-            }
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: Number(process.env.PR_NUMBER),
-            });
-            if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) {
-              core.setFailed('Preview request is stale: the PR closed or its head commit changed after the gate.');
               return;
             }
             const configuredUrl = process.env.EXPO_UPDATES_URL;
@@ -676,6 +882,7 @@ jobs:
     # NO issues / pull-requests write — those stay on trusted announce / cleanup.
     permissions:
       contents: read
+      actions: read
       deployments: write
       pull-requests: read
     environment: ota-preview
@@ -699,24 +906,27 @@ jobs:
       summary: ${{ steps.candidates.outputs.summary }}
       failed: ${{ steps.candidates.outputs.failed }}
     steps:
+      # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
+      # every workflow. An app installation token has its own, larger budget (#7659).
+      # Falls back to GITHUB_TOKEN if the app is not configured.
+      - name: Mint API token
+        id: api_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
       # A manual request can wait behind another branch mutation. Re-check the
       # gate's pinned SHA before any deployment or PR-code execution so a queued
       # stale request cannot republish an older commit.
       - name: Reject a stale queued publish
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: verify-head
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
-        with:
-          script: |
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: Number(process.env.PR_NUMBER),
-            });
-            if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) {
-              core.setFailed('Queued preview publish is stale: the PR closed or its head commit changed.');
-            }
+        with: *preview_metadata
 
       - name: Assert preview branch name
         run: |
@@ -728,48 +938,22 @@ jobs:
 
       - name: Start deployment (preview building)
         id: deploy
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: start
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           BRANCH: ${{ needs.gate.outputs.branch }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           # The commit the gate pinned — the SAME one the checkout below uses. No fresh
           # github.rest.pulls.get here: re-resolving could pick up a post-gate push.
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
           MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          RELEASE_TAG: ${{ needs.gate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.release_sha }}
+          RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
-        with:
-          script: |
-            const headSha = process.env.HEAD_SHA;
-            const dep = await github.rest.repos.createDeployment({
-              owner: context.repo.owner, repo: context.repo.repo,
-              ref: headSha,
-              environment: 'pr-preview',
-              task: `ota-preview-pr-${process.env.PR_NUMBER}`,
-              payload: {
-                otaPreviewBases: {
-                  version: 2,
-                  mainSha: process.env.MAIN_SHA,
-                  sourceBaseRef: process.env.SOURCE_BASE_REF,
-                  sourceBaseSha: process.env.SOURCE_BASE_SHA,
-                },
-              },
-              auto_merge: false,
-              required_contexts: [],
-              transient_environment: true,
-              production_environment: false,
-              description: `OTA preview ${process.env.BRANCH}`,
-            });
-            if (!dep.data || !dep.data.id) {
-              core.setFailed('GitHub did not return the authoritative preview deployment id.');
-              return;
-            }
-            core.setOutput('deployment_id', String(dep.data.id));
-            await github.rest.repos.createDeploymentStatus({
-              owner: context.repo.owner, repo: context.repo.repo,
-              deployment_id: dep.data.id, state: 'in_progress',
-              description: `Publishing ${process.env.BRANCH}…`,
-            });
+        with: *preview_metadata
 
       - name: Check out trusted preview tooling
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -777,7 +961,9 @@ jobs:
           # Same-repository PRs already run author code with the publish key;
           # their pinned tooling also lets changes to this pipeline test themselves.
           # Fork/manual dispatch tooling stays on trusted default-branch code.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.event.repository.default_branch }}
+          # A write-authorized manual dispatch can carry new preview tooling before
+          # it lands on main. Default-branch dispatches hand off before this job.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.workflow_sha }}
           path: tooling
           persist-credentials: false
 
@@ -805,28 +991,73 @@ jobs:
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          RELEASE_TAG: ${{ needs.gate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.release_sha }}
+          RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
         run: |
           git -C source fetch origin "$SOURCE_BASE_SHA" "$MAIN_SHA"
+          if [ -n "$RELEASE_SHA" ]; then
+            git -C source fetch origin "$RELEASE_SHA" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          fi
           node --experimental-strip-types tooling/scripts/mobile-ota-preview-candidates.ts prepare \
             "$GITHUB_WORKSPACE/source" "$RUNNER_TEMP/preview-candidates" "$RUNNER_TEMP/preview-artifacts"
 
       - name: Reject a stale prepared publish
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: verify-head
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+        with: *preview_metadata
+
+      # Only automatic, same-repository PR runs share a store, and only with
+      # earlier successful runs of this same PR. Fork/manual/sandbox runs stay
+      # cold. Production never selects these artifacts; its HMAC key stays there.
+      # Hash the replayed candidate (not the tooling checkout) and its .env.
+      - name: Key the preview Metro cache
+        id: metro_preview_key
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        run: >-
+          node --experimental-strip-types tooling/scripts/ci/metro-preview-cache.ts key
+          "$RUNNER_TEMP/preview-candidates/candidates/main"
+
+      - name: Find this PR's previous Metro cache
+        id: metro_preview_find
+        if: steps.metro_preview_key.outputs.store_artifact != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          METRO_STORE_ARTIFACT: ${{ steps.metro_preview_key.outputs.store_artifact }}
+        run: node --experimental-strip-types tooling/scripts/ci/metro-preview-cache.ts select
+
+      - name: Download the preview Metro cache
+        id: metro_preview_download
+        if: steps.metro_preview_find.outputs.artifact_id != '' && steps.metro_preview_find.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          script: |
-            const { data: currentPr } = await github.rest.pulls.get({
-              ...context.repo, pull_number: Number(process.env.PR_NUMBER),
-            });
-            if (currentPr.state !== 'open' || currentPr.head.sha !== process.env.HEAD_SHA) {
-              core.setFailed('Prepared preview is stale: the PR closed or its head changed while candidates built.');
-            }
+          artifact-ids: ${{ steps.metro_preview_find.outputs.artifact_id }}
+          run-id: ${{ steps.metro_preview_find.outputs.run_id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/metro-preview-download
+
+      - name: Prepare the preview Metro store
+        id: metro_preview_unpack
+        if: steps.metro_preview_key.outputs.store_artifact != ''
+        continue-on-error: true
+        run: >-
+          node --experimental-strip-types tooling/scripts/ci/metro-preview-cache.ts unpack
+          "$RUNNER_TEMP/metro-preview-download/metro-cache.tar" "$RUNNER_TEMP/metro-preview"
 
       - name: Publish compatible preview runtime variants
         id: candidates
         env:
+          # Only validated files (or a newly initialized empty store) reach Metro.
+          # Keep TMPDIR step-local so compatibility/native environments stay intact.
+          TMPDIR: ${{ steps.metro_preview_unpack.outputs.store_ready == 'true' && format('{0}/metro-preview', runner.temp) || runner.temp }}
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
@@ -834,9 +1065,31 @@ jobs:
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          RELEASE_TAG: ${{ needs.gate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.release_sha }}
+          RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
         run: |
           node --experimental-strip-types tooling/scripts/mobile-ota-preview-candidates.ts publish \
             "$GITHUB_WORKSPACE/source" "$RUNNER_TEMP/preview-candidates" "$RUNNER_TEMP/preview-artifacts"
+
+      - name: Pack the preview Metro cache
+        id: metro_preview_pack
+        if: steps.candidates.outputs.published == 'true' && steps.metro_preview_unpack.outputs.store_ready == 'true'
+        continue-on-error: true
+        run: >-
+          node --experimental-strip-types tooling/scripts/ci/metro-preview-cache.ts pack
+          "$RUNNER_TEMP/metro-preview" "$RUNNER_TEMP/metro-preview-upload/metro-cache.tar"
+
+      - name: Save this PR's Metro cache
+        if: steps.metro_preview_pack.outputs.archive_ready == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.metro_preview_key.outputs.store_artifact }}
+          path: ${{ runner.temp }}/metro-preview-upload/metro-cache.tar
+          retention-days: 7
+          compression-level: 1
+          if-no-files-found: error
 
       - name: Archive the frozen preview receipt
         if: always() && steps.candidates.outputs.published == 'true'
@@ -858,25 +1111,20 @@ jobs:
 
       - name: Finalize authoritative deployment state
         if: always() && steps.deploy.outputs.deployment_id != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: finalize
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
           PUBLISHED: ${{ steps.candidates.outputs.published }}
           FAILED: ${{ steps.candidates.outputs.failed }}
           CANDIDATE_OUTCOME: ${{ steps.candidates.outcome }}
-        with:
-          script: |
-            const failed = process.env.FAILED === 'true' || process.env.CANDIDATE_OUTCOME !== 'success';
-            const state = failed ? 'failure' : process.env.PUBLISHED === 'true' ? 'success' : 'inactive';
-            await github.rest.repos.createDeploymentStatus({ ...context.repo,
-              deployment_id: Number(process.env.DEPLOYMENT_ID), state,
-              description: failed ? 'OTA preview failed' : state === 'success' ? 'OTA runtime variants ready' : 'No compatible preview candidate',
-            });
+        with: *preview_metadata
 
       # Source bundles contain committed files only, without generated .env,
       # exports or source maps. SENTRY_AUTH_TOKEN never reaches PR execution.
 
-  # ── Sticky comment + deployment status. Needs only the default GITHUB_TOKEN (no OTA
+  # ── Sticky PR comment. Needs only the default GITHUB_TOKEN (no OTA
   # secrets); runs even when nothing shipped (native-only) or the publish failed, so
   # testers always learn what happened.
   announce:
@@ -888,12 +1136,11 @@ jobs:
       group: mobile-ota-preview-mutation-${{ needs.gate.outputs.pr_number }}
       cancel-in-progress: false
     # Trusted job (no OTA secrets, no PR-author code): keeps the write set to post the
-    # sticky comment (pull-requests / issues) and the deployment status.
+    # sticky comment as the Actions bot that owns it.
     permissions:
       contents: read
       pull-requests: write
       issues: write
-      deployments: write
     steps:
       - name: Announce preview on the PR
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -901,12 +1148,12 @@ jobs:
           BRANCH: ${{ needs.publish.outputs.branch }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.publish.outputs.head_sha }}
-          DEPLOYMENT_ID: ${{ needs.publish.outputs.deployment_id }}
           PUBLISHED: ${{ needs.publish.outputs.published }}
           SUMMARY: ${{ needs.publish.outputs.summary }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           NEEDS_RESET: ${{ needs.gate.outputs.needs_reset }}
         with:
+          github-token: ${{ github.token }}
           script: |
             const branch = process.env.BRANCH;
             const prNumber = Number(process.env.PR_NUMBER);
@@ -998,6 +1245,16 @@ jobs:
       HAS_OTA_ADMIN: ${{ secrets.OTA_ADMIN_PASSWORD != '' }}
       BRANCH: ${{ needs.gate.outputs.branch }}
     steps:
+      # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
+      # every workflow. An app installation token has its own, larger budget (#7659).
+      # Falls back to GITHUB_TOKEN if the app is not configured.
+      - name: Mint API token
+        id: api_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
       - name: Reject a stale cleanup decision
         id: fresh
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -1006,6 +1263,7 @@ jobs:
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
           CLEANUP_REASON: ${{ needs.gate.outputs.cleanup_reason }}
         with:
+          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner,
@@ -1063,6 +1321,7 @@ jobs:
           # wording so we don't claim "Removed" when the delete was skipped or failed.
           DELETE_OUTCOME: ${{ steps.delete.outcome }}
         with:
+          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const branch = process.env.BRANCH;
             const prNumber = Number(process.env.PR_NUMBER);
@@ -1147,6 +1406,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      # GITHUB_TOKEN only, not the App token (#7659): a sandbox branch created or
+      # deleted with GITHUB_TOKEN starts no `on: push` / `on: create` runs, an App token would.
       - name: Check out the sandbox helper
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

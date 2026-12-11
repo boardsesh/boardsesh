@@ -1,0 +1,354 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+@import 'fumadocs-openapi/css/preset.css';
+@import './velvet.generated.css';
+
+/*
+ * Reading styles for the docs. Colours come from velvet.generated.css (light by
+ * default, a softer dark behind the theme switch), so every rule here reads
+ * `--color-fd-*` variables and works in both themes.
+ *
+ * Unlayered CSS beats Tailwind v4's layered utilities, so no !important is needed.
+ */
+:root {
+  --doc-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --doc-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  /* 17px body at 1.65 (28px) in a 40rem column: 65-80 characters a line. */
+  --doc-body: 1.0625rem;
+  --doc-leading: 1.65;
+  --doc-measure: 40rem;
+  /* Body copy sits a step under the heading colour: 13:1 light, 11.5:1 dark. */
+  --doc-text: color-mix(in srgb, var(--color-fd-foreground) 90%, var(--color-fd-background));
+  --doc-bullet: color-mix(in srgb, var(--color-fd-muted-foreground) 70%, var(--color-fd-background));
+  font-family: var(--doc-sans);
+}
+body {
+  margin: 0;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* API method badges. fumadocs-openapi uses Tailwind -600s in light; stock green-600
+   is 3.08:1 and yellow-600 2.74:1 on the #F7F7F7 code frame. One step darker clears
+   4.5:1. Dark keeps the stock -400s. */
+:root:not(.dark) {
+  --color-green-600: #15803d;
+  --color-blue-600: #1d4ed8;
+  --color-yellow-600: #a16207;
+  --color-amber-600: #b45309;
+  --color-orange-600: #c2410c;
+  --color-red-600: #c81e1e;
+  /* Required-field asterisk and playground errors: stock #F87171 is 2.8:1 on white. */
+  --color-red-400: #c81e1e;
+}
+
+/* ---------- Title and description ---------- */
+#nd-page > h1 {
+  max-width: var(--doc-measure);
+  margin-top: 0;
+  font-size: 2.25rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+#nd-page > h1 + p {
+  max-width: var(--doc-measure);
+  margin-top: 0.25rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-fd-border);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  color: var(--color-fd-muted-foreground);
+  text-wrap: pretty;
+}
+
+/* ---------- Body prose ---------- */
+#nd-page .prose {
+  --tw-prose-body: var(--doc-text);
+  --tw-prose-headings: var(--color-fd-foreground);
+  --tw-prose-bold: var(--color-fd-foreground);
+  --tw-prose-bullets: var(--doc-bullet);
+  --tw-prose-counters: var(--color-fd-muted-foreground);
+  --tw-prose-links: var(--color-fd-primary);
+  font-size: var(--doc-body);
+  line-height: var(--doc-leading);
+  color: var(--doc-text);
+}
+/* Text blocks keep the reading measure; code, tables, diagrams and API panels
+   keep the full column. */
+#nd-page .prose > :is(p, ul, ol, h2, h3, h4, blockquote, dl, hr) {
+  max-width: var(--doc-measure);
+}
+#nd-page .prose > :first-child {
+  margin-top: 0;
+}
+#nd-page .prose p:not(.not-prose *) {
+  margin-block: 1.1em;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+#nd-page .prose strong {
+  font-weight: 600;
+}
+
+/* Headings: 36 / 25 / 20 / 17px. More space above than below, so a heading reads
+   as the start of what follows. */
+#nd-page .prose h2:not(.not-prose *) {
+  margin-top: 2.4em;
+  margin-bottom: 0.55em;
+  font-size: 1.5625rem;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  clear: both;
+}
+#nd-page .prose h3:not(.not-prose *) {
+  margin-top: 1.9em;
+  margin-bottom: 0.45em;
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+#nd-page .prose h4:not(.not-prose *) {
+  margin-top: 1.6em;
+  margin-bottom: 0.35em;
+  font-size: var(--doc-body);
+  line-height: 1.4;
+  font-weight: 620;
+}
+#nd-page .prose :is(h2, h3, h4) a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+/* ---------- Links ---------- */
+/* Colour carries the link; a thin tinted underline confirms it and firms up on hover. */
+#nd-page .prose a:not([data-card], .not-prose a, :is(h2, h3, h4) a) {
+  color: var(--color-fd-primary);
+  font-weight: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--boardsesh-link-underline);
+  text-underline-offset: 0.2em;
+  border-bottom: 0;
+  overflow-wrap: anywhere;
+  transition: text-decoration-color 0.15s;
+}
+#nd-page .prose a:not([data-card], .not-prose a, :is(h2, h3, h4) a):hover {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+#nd-page .prose a:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- Lists ---------- */
+#nd-page .prose :is(ul, ol):not(.not-prose *) {
+  margin-block: 1.1em;
+  padding-inline-start: 1.4em;
+}
+#nd-page .prose li:not(.not-prose *) {
+  margin-block: 0.35em;
+  padding-inline-start: 0.2em;
+}
+#nd-page .prose li > p {
+  margin: 0;
+}
+#nd-page .prose ol > li::marker {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* ---------- Inline code ---------- */
+/* Running text only, so fumadocs-openapi's own code chips keep their styling. */
+#nd-page .prose :is(p, li, td, dd, figcaption) > code {
+  padding: 0.12em 0.35em;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-fd-muted);
+  color: var(--color-fd-foreground);
+  font-family: var(--doc-mono);
+  font-size: 0.86em;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+}
+#nd-page .prose a > code {
+  color: inherit;
+}
+
+/* ---------- Code blocks ---------- */
+#nd-page figure.shiki {
+  margin-block: 1.25rem 1.5rem;
+  border-color: var(--color-fd-border);
+  border-radius: 10px;
+  background: var(--color-fd-background);
+  font-size: 0.875rem;
+}
+#nd-page figure.shiki :is(pre, code) {
+  font-family: var(--doc-mono);
+  line-height: 1.6;
+}
+
+/* ---------- Callouts ---------- */
+/* Fumadocs sets callouts in 14px muted grey; ours hold rules readers must not miss. */
+#nd-page div[style*='--callout-color'] {
+  max-width: var(--doc-measure);
+  gap: 0.625rem;
+  padding: 0.875rem 1rem 0.875rem 0.375rem;
+  border-color: var(--color-fd-border);
+  background: var(--color-fd-card);
+  color: var(--doc-text);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+#nd-page div[style*='--callout-color'] .text-fd-muted-foreground {
+  color: var(--doc-text);
+}
+#nd-page div[style*='--callout-color'] p {
+  margin-block: 0;
+}
+#nd-page div[style*='--callout-color'] p + p {
+  margin-top: 0.6em;
+}
+
+/* ---------- Tables ---------- */
+#nd-page .prose table {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+#nd-page .prose :is(th, td) {
+  padding: 0.6rem 0.75rem;
+  vertical-align: top;
+}
+#nd-page .prose th {
+  color: var(--color-fd-foreground);
+  font-weight: 600;
+}
+
+/* ---------- Sidebar and "On this page" ---------- */
+#nd-sidebar {
+  background-color: var(--color-fd-card);
+}
+#nd-sidebar :is(a, button) {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+/* Current page: tint and weight, no extra bar. */
+#nd-sidebar a[data-active='true'] {
+  background-color: color-mix(in srgb, var(--color-fd-primary) 8%, transparent);
+  font-weight: 600;
+}
+#nd-sidebar a[data-active='true']::before {
+  display: none;
+}
+/* Search field: the page colour on the grey panel. */
+button[data-search-full] {
+  border-color: color-mix(in srgb, var(--color-fd-foreground) 16%, transparent);
+  background-color: var(--color-fd-background);
+}
+#nd-toc a {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+/* Fumadocs paints every heading in view violet; keep violet for the track marker
+   and show in-view headings as body text. */
+#nd-toc a[data-active='true'] {
+  color: var(--color-fd-foreground);
+}
+#nd-toc a * {
+  border-bottom: 0;
+  background: none;
+  text-decoration: none;
+}
+
+/* ---------- Previous / next ---------- */
+#nd-page > div.grid:last-child {
+  margin-top: 3rem;
+}
+/* A single card takes half the row and keeps its side. */
+@media (min-width: 40.0625rem) {
+  #nd-page > div.grid:last-child {
+    grid-template-columns: 1fr 1fr;
+  }
+  #nd-page > div.grid:last-child > a:only-child {
+    grid-column: 1;
+  }
+  #nd-page > div.grid:last-child > a.text-end:only-child {
+    grid-column: 2;
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 40rem) {
+  :root {
+    --doc-leading: 1.6;
+  }
+  #nd-page > h1 {
+    font-size: 1.875rem;
+  }
+  #nd-page > h1 + p {
+    font-size: var(--doc-body);
+  }
+  #nd-page .prose h2:not(.not-prose *) {
+    margin-top: 2em;
+    font-size: 1.375rem;
+  }
+  #nd-page .prose h3 {
+    font-size: 1.1875rem;
+  }
+}
+
+/* ---------- API reference ---------- */
+/* Sidebar operations: a method badge then the short name, instead of "(GET /v1/me)". */
+.boardsesh-method {
+  display: inline-block;
+  flex-shrink: 0;
+  min-width: 3.25rem;
+  font-family: var(--doc-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.boardsesh-method[data-method='GET'] {
+  color: var(--color-green-600);
+}
+.boardsesh-method[data-method='POST'] {
+  color: var(--color-blue-600);
+}
+.boardsesh-method[data-method='PUT'],
+.boardsesh-method[data-method='PATCH'] {
+  color: var(--color-orange-600);
+}
+.boardsesh-method[data-method='DELETE'] {
+  color: var(--color-red-600);
+}
+/* The selected row's violet wash takes GET green to 4.1:1; one shade darker clears 4.5:1. */
+:root:not(.dark) #nd-sidebar a[data-active='true'] .boardsesh-method[data-method='GET'] {
+  color: #166534;
+}
+.dark .boardsesh-method[data-method='GET'] {
+  color: var(--color-green-400);
+}
+.dark .boardsesh-method[data-method='POST'] {
+  color: var(--color-blue-400);
+}
+.dark .boardsesh-method:is([data-method='PUT'], [data-method='PATCH']) {
+  color: var(--color-orange-400);
+}
+.dark .boardsesh-method[data-method='DELETE'] {
+  color: var(--color-red-400);
+}
+#nd-page > h1 + p code {
+  font-family: var(--doc-mono);
+  font-size: 0.86em;
+}

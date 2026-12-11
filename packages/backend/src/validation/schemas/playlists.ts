@@ -4,6 +4,7 @@ import { isValidPlaylistColor } from '@boardsesh/shared-schema';
 import { PLAYLIST_SORT_OPTIONS } from '@boardsesh/climb-filters';
 import { ExternalUUIDSchema, BoardNameSchema } from './primitives';
 import { ClimbSearchInputSchema } from './climbs';
+import { GENERATED_RECOMMENDATION_KINDS } from '@boardsesh/db/queries';
 
 export const PlaylistNameSchema = z.string().min(1, 'Playlist name cannot be empty').max(100, 'Playlist name too long');
 
@@ -64,7 +65,10 @@ export const GetUserPlaylistsInputSchema = z.object({
   layoutId: z.number().int().positive(),
 });
 
+export const PlaylistLibrarySourceSchema = z.enum(['OWNED', 'SAVED', 'ALL']);
+
 export const GetAllUserPlaylistsInputSchema = z.object({
+  source: PlaylistLibrarySourceSchema.nullable().optional(),
   boardType: BoardNameSchema.optional(),
   layoutId: z.number().int().positive().optional(),
   page: z.number().int().min(0).optional(),
@@ -76,6 +80,17 @@ export const GetAllUserPlaylistsInputSchema = z.object({
 
 export const PinPlaylistInputSchema = z.object({
   playlistUuid: z.string().min(1, 'Playlist UUID cannot be empty'),
+});
+
+/** Save and unsave name a playlist the same way pin and unpin do. */
+export const SavePlaylistInputSchema = PinPlaylistInputSchema;
+
+export const UserPublicPlaylistsInputSchema = z.object({
+  userId: z.string().min(1).max(255),
+  boardType: BoardNameSchema.nullable().optional(),
+  sortBy: z.enum(['recent', 'popular']).nullable().optional(),
+  page: z.number().int().min(0).nullable().optional(),
+  pageSize: z.number().int().min(1).max(100).nullable().optional(),
 });
 
 export const GetMyPinnedPlaylistsInputSchema = z.object({
@@ -210,6 +225,13 @@ export const DiscoverPlaylistsInputSchema = z
     minClimbs: z.number().int().min(1).max(1000).optional(),
     maxClimbs: z.number().int().min(1).max(10000).optional(),
     generatedRecommendation: z.boolean().nullable().optional(),
+    // One kind of Boardsesh mix, by the slug that ends its stored key.
+    generatedKind: z.enum(GENERATED_RECOMMENDATION_KINDS).nullable().optional(),
+    excludeGeneratedKinds: z
+      .array(z.enum(GENERATED_RECOMMENDATION_KINDS))
+      .max(GENERATED_RECOMMENDATION_KINDS.length)
+      .nullable()
+      .optional(),
     // Difficulty ids, the same numbers SearchClimbs' grade band takes.
     minGrade: z.number().int().min(1).max(100).nullable().optional(),
     maxGrade: z.number().int().min(1).max(100).nullable().optional(),
@@ -228,19 +250,48 @@ export const DiscoverPlaylistsInputSchema = z
   .refine((input) => input.minGrade == null || input.maxGrade == null || input.minGrade <= input.maxGrade, {
     message: 'minGrade must be less than or equal to maxGrade',
     path: ['minGrade'],
+  })
+  // Only Boardsesh mixes have a kind: asking for climbers' lists of one kind is a caller bug.
+  .refine((input) => input.generatedKind == null || input.generatedRecommendation !== false, {
+    message: 'generatedKind needs generatedRecommendation to be true or left out',
+    path: ['generatedKind'],
   });
 
-export const GetPlaylistCreatorsInputSchema = z.object({
-  boardType: BoardNameSchema,
-  layoutId: z.number().int().positive(),
-  searchQuery: z.string().max(100).optional(),
-});
+export const GetPlaylistCreatorsInputSchema = z
+  .object({
+    boardType: BoardNameSchema.nullable().optional(),
+    layoutId: z.number().int().positive().nullable().optional(),
+    searchQuery: z.string().max(100).optional(),
+  })
+  // A layout id only means something on its own board.
+  .refine((input) => input.layoutId == null || input.boardType != null, {
+    message: 'layoutId needs boardType',
+    path: ['layoutId'],
+  });
 
-export const SearchPlaylistsInputSchema = z.object({
-  query: z.string().min(1).max(200),
-  boardType: BoardNameSchema.optional(),
-  limit: z.number().int().min(1).max(50).optional().default(20),
-  offset: z.number().int().min(0).optional().default(0),
+export const SearchPlaylistsInputSchema = z
+  .object({
+    query: z.string().min(1).max(200),
+    boardType: BoardNameSchema.optional(),
+    layoutId: z.number().int().positive().nullable().optional(),
+    preferBoardType: BoardNameSchema.nullable().optional(),
+    preferLayoutId: z.number().int().positive().nullable().optional(),
+    generatedRecommendation: z.boolean().nullable().optional(),
+    limit: z.number().int().min(1).max(50).optional().default(20),
+    offset: z.number().int().min(0).optional().default(0),
+  })
+  .refine((input) => input.layoutId == null || input.boardType != null, {
+    message: 'layoutId needs boardType',
+    path: ['layoutId'],
+  })
+  .refine((input) => input.preferLayoutId == null || input.preferBoardType != null, {
+    message: 'preferLayoutId needs preferBoardType',
+    path: ['preferLayoutId'],
+  });
+
+export const PlaylistScopeCountsInputSchema = z.object({
+  boardType: BoardNameSchema,
+  layoutId: z.number().int().positive().nullable().optional(),
 });
 
 export const SmartPlaylistTypeSchema = z.enum([
@@ -248,6 +299,7 @@ export const SmartPlaylistTypeSchema = z.enum([
   'MOST_REPEATED',
   'PROJECTS',
   'LIKED_CLIMBS',
+  'CREATED_CLIMBS',
   'RECOMMENDED_CROWD_FAVORITES',
   'RECOMMENDED_HIDDEN_GEMS',
   'RECOMMENDED_AT_LEVEL',
@@ -312,3 +364,9 @@ export const PlaylistSettersInputSchema = z
       });
     }
   });
+
+/** `newBenchmarksForMe`: one of the caller's boards, and how many climbs each shelf carries. */
+export const NewBenchmarksForMeInputSchema = z.object({
+  boardUuid: z.string().min(1).max(64).nullish(),
+  perBoard: z.number().int().min(1).max(50).nullish(),
+});

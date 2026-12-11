@@ -12,6 +12,12 @@
 //   lit, timed   frost  [💡 You are driving the wall · 0:38 (me)]  the same, from Put on board (2.7):
 //                       [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓.........................]  the frost shrinks to the bulb
 //   crew         tonal  [💡        Put on board        (Sam)]  tap relays to their phone
+//   switch_board tonal  [⇄      Switch to Spray wall         ]  tap switches boards (#8510)
+//
+// Switch to {board} is the one state without the bulb: the climb is drawn on a
+// board the climber isn't at, so there is nothing here to light. After the
+// switch the label cross-fades to what the new board offers and the bulb
+// comes back (`WallSwitchFade`).
 //
 // The label says what a press does (#7113, Marco); the bulb's fill shows the
 // connection and the face whose board it is.
@@ -22,8 +28,9 @@
 // the button opens the board sheet (Re-light, Turn off all lights, Disconnect)
 // while this phone holds the link. Only Disconnect board disconnects on a tap.
 //
-// It draws a `WallControlModel` (`resolveWallControl`) and nothing else: no
-// presence or profile reads of its own, so the face can't outlive the link.
+// It draws a `WallControlModel` (`resolveWallControl`), plus the shared brief
+// confirmed-takeover notice. No presence or profile reads of its own, so the
+// face can't outlive the link.
 // The tap and the hold go to `useWallControl`, which does the haptics and the
 // events. `compact` is the narrower button in a workout's top row, between
 // ⏮ and ⏭ (#7000).
@@ -68,14 +75,20 @@ import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { glassSize } from '../../theme/layout';
 import { WALL_CONTROL_TONAL_ALPHA, type WallControlModel } from './wall-control';
 import { formatWindowClock, useWallControlText, windowTimeValue } from './wall-control-text';
-import { WallGlow } from './WallGlow';
+import { useWallFrostMotionEnabled } from '../../providers/feature-flags-provider';
+import { frostedBokehFollowsSwap, frostedBokehMotionAvailable } from '../FrostedBokeh';
+import { WallGlow, type WallGlowSwap } from './WallGlow';
+import type { SharedValue } from 'react-native-reanimated';
+import type { BoardSwapFrame } from './swap-look';
 import { wallControlUsesFrost } from './wall-control-frost';
 import { WallSwipeWipe } from './WallSwipeWipe';
+import { WallSwitchFade } from './WallSwitchFade';
 import { useWallGlowLayer, type WallGlowInput, type WallGlowLayer } from './use-wall-glow';
 import { useWallSwipe } from './use-wall-swipe';
 import { peekProgress } from './wall-swipe';
 import type { DriveStartOutcome } from './use-wall-control';
 import { useWindowSecondsLeft, WallWindowDigits, WallWindowFrost } from './WallWindowClock';
+import { useBoardTakenButtonNotice } from './board-lets-go-store';
 
 const ICON_SIZE = 20;
 /** The holder's face. 24pt reads as a face inside a 44pt control. */
@@ -98,6 +111,20 @@ const CHEVRON_FACE_GAP = 4;
  * brand violet: the mocks' 25% vanished on the dark tonal pill (Marco).
  */
 const CHEVRON_ALPHAS = [0.7, 0.4] as const;
+
+/**
+ * The player's board swap, for the frost to follow (option I): the board's
+ * frames (null while it draws none), the page this climb is on, and the
+ * neighbours' holds. Built once per pair; the frames never re-render.
+ */
+export type WallControlSwap = {
+  frames: SharedValue<BoardSwapFrame | null>;
+  centerPage: number;
+  previous: WallGlowInput | null;
+  next: WallGlowInput | null;
+  /** The board's encoded swap look, which its six-number frames use. */
+  look?: readonly number[];
+};
 
 /** A frozen frame of the swipe, for the stories: no gesture, no live peek. */
 export type WallSwipePreview = {
@@ -143,6 +170,8 @@ export function wallControlEdgeInset(spansRow: boolean): number {
 
 type WallControlButtonProps = {
   model: WallControlModel;
+  /** The rendered control's physical board; unknown targets never borrow another board's notice. */
+  targetBoardId?: number | null;
   /** The workout's top-row button, between ⏮ and ⏭: tighter padding, a little more shrink. */
   compact?: boolean;
   /**
@@ -170,6 +199,8 @@ type WallControlButtonProps = {
    * Without it, or with no holds, driving uses the flat amber too.
    */
   glow?: WallGlowInput | null;
+  /** The player's board swap: the moving frost follows it where the binary can. */
+  swap?: WallControlSwap;
   /** The stories' frozen swipe frame. */
   swipePreview?: WallSwipePreview;
   /**
@@ -182,6 +213,7 @@ type WallControlButtonProps = {
 
 function WallControlButtonComponent({
   model,
+  targetBoardId = null,
   compact = false,
   spansRow = false,
   onPress,
@@ -190,6 +222,7 @@ function WallControlButtonComponent({
   onSwipe,
   onSwipeCancel,
   glow = null,
+  swap,
   swipePreview,
   sample = false,
 }: WallControlButtonProps) {
@@ -238,13 +271,53 @@ function WallControlButtonComponent({
   const glowShown = frosted ? glow : null;
   // The filled bulb tracks this phone's ownership separately from driving frost.
   const holdsBoard = model.holder === 'self';
-  const fullGlow = useWallGlowLayer(glowShown, size.w, size.h, colorScheme === 'dark' ? 'dark' : 'light');
+  // The moving frost (native GPU): lights breathe while driving and change
+  // climbs with the board's swap. Never on the preview card's picture or under
+  // Reduce Motion, and only on a binary with the native view; otherwise
+  // today's still frost.
+  const frostMovingOffered = useWallFrostMotionEnabled();
+  const frostMoving = frostMovingOffered && frostedBokehMotionAvailable && !sample && !reduceMotion;
+  const glowScheme = colorScheme === 'dark' ? 'dark' : 'light';
+  const fullGlow = useWallGlowLayer(glowShown, size.w, size.h, glowScheme, 'center', frostMoving);
+  // The neighbours, at this pill's size, only where the frost follows the board.
+  const followsSwap = frostMoving && frostedBokehFollowsSwap && swap !== undefined && glowShown !== null;
+  const previousGlow = useWallGlowLayer(
+    followsSwap ? swap.previous : null,
+    size.w,
+    size.h,
+    glowScheme,
+    'center',
+    frostMoving,
+  );
+  const nextGlow = useWallGlowLayer(followsSwap ? swap.next : null, size.w, size.h, glowScheme, 'center', frostMoving);
+  const swapFrames = swap?.frames;
+  const swapCenterPage = swap?.centerPage;
+  const swapLook = swap?.look;
+  const glowSwap = useMemo<WallGlowSwap | undefined>(
+    () =>
+      followsSwap && swapFrames && swapCenterPage !== undefined
+        ? { frames: swapFrames, centerPage: swapCenterPage, previous: previousGlow, next: nextGlow, look: swapLook }
+        : undefined,
+    [followsSwap, swapFrames, swapCenterPage, previousGlow, nextGlow, swapLook],
+  );
   const text = useWallControlText(model);
+  const { t } = useTranslation('session');
+  const boardTakenNotice = useBoardTakenButtonNotice(targetBoardId);
+  const takenLabel =
+    boardTakenNotice &&
+    !sample &&
+    !model.pending &&
+    !model.writing &&
+    !model.driving &&
+    model.holder !== 'self' &&
+    (model.labelKey === 'putOnBoard' || model.labelKey === 'takeWall')
+      ? t('playView.wallControl.someoneElseConnected')
+      : null;
   const hold = model.longPress === 'sheet';
   const busy = model.pending || model.writing;
   // Clear of Android's edge Back, the same on both sides so it stays centred.
   const edgeInset = wallControlEdgeInset(spansRow);
-  const label = swipe.releaseArmed && swipeDrawn ? text.releaseLabel : text.label;
+  const label = swipe.releaseArmed && swipeDrawn ? text.releaseLabel : (takenLabel ?? text.label);
   const showChevrons = swipeOffered && !model.driving;
 
   const { consumePanned, noteLongPress } = swipe;
@@ -285,8 +358,8 @@ function WallControlButtonComponent({
   const lit = model.driving;
   // Put on board's timed drive: its frost shrinks as the time runs out.
   const timed = model.lightWindow;
-  // Amber with white text in light; the dark scheme's amber is pale, so dark text.
-  const litForeground = colorScheme === 'dark' ? brandColors.onAccent : brandColors.onPrimary;
+  // The live fill's own ink: white on the light amber, dark ink on the dark scheme's pale one.
+  const litForeground = brandColors.onLive;
   // On the wall per presence, with no link (QA #147): an amber outline on the
   // sheet. Connecting alone does not claim driving or add a face.
   const onWallUnlinked = model.state === 'on_wall_unlinked';
@@ -317,6 +390,8 @@ function WallControlButtonComponent({
         : withAlpha(brandColors.primaryFill, WALL_CONTROL_TONAL_ALPHA);
   const face = model.holderFace;
 
+  // Switch to {board}: the transfer glyph in the bulb's place (#8510).
+  const glyph = model.state === 'switch_board' ? 'transfer' : holdsBoard ? 'lightbulb.fill' : 'lightbulb';
   /** The bulb, the label, the chevrons and the face slot, in one set of colours. */
   const row = (rowColors: {
     foreground: ColorValue;
@@ -332,14 +407,17 @@ function WallControlButtonComponent({
           <ActivityIndicator size="small" color={rowColors.foreground} />
         ) : (
           // Lit up while this climber has the board: the bulb is the board.
-          <Icon
-            name={holdsBoard ? 'lightbulb.fill' : 'lightbulb'}
-            size={ICON_SIZE}
-            color={rowColors.bulb}
-            maxFontSizeMultiplier={1}
-          />
+          <Icon name={glyph} size={ICON_SIZE} color={rowColors.bulb} maxFontSizeMultiplier={1} />
         )}
       </View>
+      {model.layerColor ? (
+        <View
+          testID="wall-control-layer-color"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.layerColor, { backgroundColor: model.layerColor }]}
+        />
+      ) : null}
       <WallLabelViewer
         testID={
           rowColors.resting && !sample
@@ -353,6 +431,7 @@ function WallControlButtonComponent({
       >
         <View style={styles.labelRow}>
           <Text
+            emphasized
             variant="subheadline"
             color={rowColors.foreground}
             numberOfLines={1}
@@ -409,7 +488,7 @@ function WallControlButtonComponent({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       accessibilityRole="button"
-      accessibilityLabel={text.accessibilityLabel}
+      accessibilityLabel={takenLabel ? `${takenLabel}, ${text.accessibilityLabel}` : text.accessibilityLabel}
       accessibilityHint={text.accessibilityHint}
       accessibilityState={{ selected: model.selected, busy }}
       // The sheet's label colour is a platform colour on iOS, where no ripple draws anyway.
@@ -430,22 +509,52 @@ function WallControlButtonComponent({
           wrapped, so a timed drive turning open-ended never remounts the glow. */}
       {fullGlow ? (
         <WallWindowFrost width={size.w} reduceMotion={reduceMotion} timed={timed}>
-          <WallGlow layer={fullGlow} width={size.w} />
+          <WallGlow layer={fullGlow} width={size.w} moving={frostMoving} swap={glowSwap} />
         </WallWindowFrost>
       ) : lit && timed ? (
         <WallWindowFrost width={size.w} reduceMotion={reduceMotion} timed>
           <View style={[styles.flatFrost, { backgroundColor: brandColors.live }]} />
         </WallWindowFrost>
       ) : null}
-      {row({
-        foreground: restForeground,
-        // Amber, except on the plain amber fill (a lit climb with no holds to
-        // frost), where it would vanish: there it takes the label colour.
-        bulb: (holdsBoard || onWallUnlinked) && !(lit && !fullGlow) ? brandColors.live : restForeground,
-        shadow: fullGlow,
-        chevrons: (alpha) => withAlpha(fullGlow ? fullGlow.surface.label : tonalForeground, alpha),
-        resting: true,
-      })}
+      <WallSwitchFade
+        state={model.state}
+        label={label}
+        reduceMotion={reduceMotion}
+        gap={compact ? spacing[1] : spacing[2]}
+        outgoingRowStyle={[styles.wipeRow, compact && styles.compact]}
+        renderOutgoing={(outgoingLabel) => (
+          <>
+            <View style={[styles.edge, styles.edgeLeading]}>
+              <Icon name="transfer" size={ICON_SIZE} color={tonalForeground} maxFontSizeMultiplier={1} />
+            </View>
+            <View style={styles.labelViewer}>
+              <Text
+                emphasized
+                variant="subheadline"
+                color={tonalForeground}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={compact ? COMPACT_MIN_FONT_SCALE : MIN_FONT_SCALE}
+                maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
+                style={styles.label}
+              >
+                {outgoingLabel}
+              </Text>
+            </View>
+            <View style={[styles.edge, styles.edgeTrailing]} />
+          </>
+        )}
+      >
+        {row({
+          foreground: restForeground,
+          // Amber, except on the plain amber fill (a lit climb with no holds to
+          // frost), where it would vanish: there it takes the label colour.
+          bulb: (holdsBoard || onWallUnlinked) && !(lit && !fullGlow) ? brandColors.live : restForeground,
+          shadow: fullGlow,
+          chevrons: (alpha) => withAlpha(fullGlow ? fullGlow.surface.label : tonalForeground, alpha),
+          resting: true,
+        })}
+      </WallSwitchFade>
       {wiping && size.w > 0 ? (
         <WallSwipeWipe
           progress={swipe.progress}
@@ -516,6 +625,14 @@ function WallControlSurface({ lightWindow, ...pressable }: WallControlSurfacePro
 }
 
 const styles = StyleSheet.create({
+  layerColor: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    marginEnd: spacing[1],
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.3)',
+  },
   // Fills the row, whose own padding matches the Logbook card's edges below it
   // (both sit spacing[4] in from the content's sides), so the two line up.
   button: {
@@ -601,7 +718,6 @@ const styles = StyleSheet.create({
     gap: CHEVRON_GAP,
   },
   label: {
-    fontWeight: '600',
     textAlign: 'center',
     flexShrink: 1,
   },

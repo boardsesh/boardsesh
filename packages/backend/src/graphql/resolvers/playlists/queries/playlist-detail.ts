@@ -6,6 +6,19 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, validateInput } from '../../shared/helpers';
 import { GetPlaylistsForClimbInputSchema, GetPlaylistsForClimbsInputSchema } from '../../../../validation/schemas';
 import { getPlaylistFollowStats } from '../helpers/follow-stats';
+import { loadPlaylistPrimaryLayoutId, playlistLayoutName } from '../helpers/layout-name';
+import {
+  clampCoverClimbLimit,
+  coverClimbsViewerId,
+  loadPlaylistCoverClimbs,
+  type PlaylistCoverClimb,
+} from '../helpers/cover-climbs';
+import {
+  loadCreatorSummary,
+  loadPlaylistOwnerSummary,
+  loadPlaylistSaveCount,
+  type PlaylistCreatorSummary,
+} from '../helpers/saves-and-creators';
 
 /**
  * Get a specific playlist by ID.
@@ -184,6 +197,19 @@ export const playlistsForClimbs = async (
 };
 
 /**
+ * The first climbs in the author's order that the viewer may see, for the
+ * cover art. Same field on both playlist types; one query per page for each
+ * viewer and limit (`loadPlaylistCoverClimbs`).
+ */
+function coverClimbs(
+  parent: { id: string },
+  args: { limit?: number | null },
+  ctx: ConnectionContext,
+): Promise<PlaylistCoverClimb[]> {
+  return loadPlaylistCoverClimbs(parent.id, coverClimbsViewerId(ctx), clampCoverClimbLimit(args.limit));
+}
+
+/**
  * `Playlist.gradeSummary`: a primary-key read of `playlist_grade_summaries`,
  * the same table and shape Discover's band uses. A field resolver rather than
  * a join in `playlist`, so the app's playlist reads keep their query plan and
@@ -206,4 +232,37 @@ export const playlistFieldResolvers = {
       .limit(1);
     return summary ? formatGradeSummary(summary) : null;
   },
+  /** Who made it. Batched across the list; the parent's query already let the viewer read it. */
+  creator: (parent: { id: string }): Promise<PlaylistCreatorSummary | null> => loadPlaylistOwnerSummary(parent.id),
+  /** Climbers other than the owner who saved it (pin or legacy follow). Batched across the list. */
+  saveCount: (parent: { id: string }): Promise<number> => loadPlaylistSaveCount(parent.id),
+  /** Save is a pin; an older app's follow counts as saved too, so Unsave can undo either. */
+  isSavedByMe: (parent: { isPinnedByMe?: boolean | null; isFollowedByMe?: boolean | null }): boolean =>
+    Boolean(parent.isPinnedByMe || parent.isFollowedByMe),
+  primaryLayoutId: (parent: { id: string; layoutId: number | null }): Promise<number | null> =>
+    loadPlaylistPrimaryLayoutId(parent),
+  layoutName: async (parent: { id: string; boardType: string; layoutId: number | null }): Promise<string | null> =>
+    playlistLayoutName(parent.boardType, await loadPlaylistPrimaryLayoutId(parent)),
+  coverClimbs,
+};
+
+/**
+ * `DiscoverablePlaylist` fields that are not on the discover/search row: read
+ * only when a selection names them, one batched query per field for the whole
+ * page. Every producer already filtered to playlists and creators the viewer may
+ * see (`playlistCreatorVisibilityCondition`).
+ */
+export const discoverablePlaylistFieldResolvers = {
+  creator: async (parent: { creatorId: string; creatorName: string }): Promise<PlaylistCreatorSummary> =>
+    (await loadCreatorSummary(parent.creatorId)) ?? {
+      userId: parent.creatorId,
+      displayName: parent.creatorName,
+      avatarUrl: null,
+    },
+  saveCount: (parent: { id: string }): Promise<number> => loadPlaylistSaveCount(parent.id),
+  primaryLayoutId: (parent: { id: string; layoutId: number | null }): Promise<number | null> =>
+    loadPlaylistPrimaryLayoutId(parent),
+  layoutName: async (parent: { id: string; boardType: string; layoutId: number | null }): Promise<string | null> =>
+    playlistLayoutName(parent.boardType, await loadPlaylistPrimaryLayoutId(parent)),
+  coverClimbs,
 };

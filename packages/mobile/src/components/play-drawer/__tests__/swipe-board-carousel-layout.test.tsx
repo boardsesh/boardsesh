@@ -18,9 +18,15 @@ type ViewProps = {
   accessibilityActions?: { name: string; label: string }[];
   accessibilityValue?: { text?: string };
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
+  needsOffscreenAlphaCompositing?: boolean;
 };
 
 const recorded = vi.hoisted(() => ({
+  motionNative: false,
+  gpuEnabled: true,
+  pngWallFade: true,
+  apiVersion: 5,
+  renderSettings: { mode: 'aura', boardsesh: { softDisc: false } },
   onLayout: undefined as ViewProps['onLayout'],
   prefetch: vi.fn(),
   swipeOptions: vi.fn(),
@@ -31,6 +37,33 @@ const recorded = vi.hoisted(() => ({
     | Pick<ViewProps, 'accessibilityRole' | 'accessibilityActions' | 'accessibilityValue' | 'onAccessibilityAction'>
     | undefined,
 }));
+
+vi.mock('../../../lib/board-render/gpu-native-capability', () => ({
+  get climbOverlayGpuApiVersion() {
+    return recorded.apiVersion;
+  },
+  // No swap look: the board runs the shipped wall swap (player-swap-look.test.tsx covers the look).
+  climbOverlaySwapCommandApi: 0,
+  climbOverlaySwapLookVersion: 0,
+}));
+vi.mock('../../../../modules/climb-overlay-gpu/src', () => ({
+  climbOverlayGpuApiVersion: 5,
+  get NativeMotionClimbOverlayGPU() {
+    return recorded.motionNative ? 'NativeMotionClimbOverlayGPU' : null;
+  },
+}));
+vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
+vi.mock('../../../lib/board-render-settings', () => ({
+  useBoardRenderSettings: () => ({ settings: recorded.renderSettings }),
+}));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useGpuClimbOverlayEnabled: () => recorded.gpuEnabled,
+  usePlayerSwapLookEnabled: () => true,
+  usePngWallFadeEnabled: () => recorded.pngWallFade,
+}));
+
+// The platform the board's spoken value is decided for.
+const platform = vi.hoisted(() => ({ OS: 'android' as 'android' | 'ios' }));
 
 const sharedThreads = vi.hoisted(() => ({
   asynchronous: false,
@@ -57,12 +90,14 @@ vi.mock('react-native', () => {
       accessibilityActions,
       accessibilityValue,
       onAccessibilityAction,
+      needsOffscreenAlphaCompositing,
     }: ViewProps) => {
       if (testID === 'play-drawer-board-container') recorded.onLayout = onLayout;
       if (testID === 'play-drawer-board-accessibility') {
         recorded.accessibility = { accessibilityRole, accessibilityActions, accessibilityValue, onAccessibilityAction };
       }
       const dimensions = flattenStyle(style);
+      const transform = dimensions.transform as { translateX?: number }[] | undefined;
       return createElement(
         'div',
         {
@@ -75,6 +110,8 @@ vi.mock('react-native', () => {
           'data-important-for-accessibility': importantForAccessibility,
           'data-pointer-events': pointerEvents,
           'data-zoomed': dimensions.zoomMarker,
+          'data-translate-x': transform?.[0]?.translateX,
+          'data-offscreen-alpha': needsOffscreenAlphaCompositing,
         },
         children,
       );
@@ -82,6 +119,7 @@ vi.mock('react-native', () => {
     StyleSheet: { create: (styles: unknown) => styles },
     useWindowDimensions: () => ({ width: 390, height: 844 }),
     PixelRatio: { get: () => 3 },
+    Platform: platform,
   };
 });
 vi.mock('react-native-reanimated', async () => {
@@ -90,6 +128,13 @@ vi.mock('react-native-reanimated', async () => {
   return {
     default: { View },
     useAnimatedStyle: (factory: () => unknown) => factory(),
+    // The wall swap's UI-thread reaction; its step is covered by wall-swap.test.ts.
+    useAnimatedReaction: () => {},
+    useDerivedValue: (factory: () => unknown) => ({
+      get value() {
+        return factory();
+      },
+    }),
     useSharedValue: (initial: unknown) => {
       const shared = useRef<{ value: unknown } | null>(null);
       if (shared.current === null) {
@@ -162,6 +207,7 @@ vi.mock('../../BoardImageNative', () => ({
   // Paint synchronously, like an image whose photo and overlay are already cached.
   BoardImageNative: (props: {
     frames: string;
+    bareWall?: boolean;
     style: ViewStyle;
     renderWidth: number;
     overlayTestID?: string;
@@ -175,7 +221,7 @@ vi.mock('../../BoardImageNative', () => ({
       }
     }, [frames, props.onArtReadinessChange]);
     return createElement('div', {
-      'data-testid': `board-${frames}`,
+      'data-testid': props.bareWall ? 'bare-wall' : `board-${frames}`,
       'data-width': style?.width,
       'data-height': style?.height,
       'data-render-width': renderWidth,
@@ -206,6 +252,7 @@ function restingPager(): SwipePager {
     uiSteps: { value: 0 },
     jsState: { value: { center: 0, hasPrevious: false, hasNext: true, processedStep: 0 } },
     slideWidth: { value: 0 },
+    stationaryMotion: { value: false },
     resetGeneration: { value: 0 },
     untoldStep: { value: 0 },
     tellUntoldStep: () => {},
@@ -270,6 +317,12 @@ function readinessCallbackFor(frames: string): (readiness: BoardArtReadiness) =>
 }
 
 beforeEach(() => {
+  platform.OS = 'android';
+  recorded.motionNative = false;
+  recorded.gpuEnabled = true;
+  recorded.pngWallFade = true;
+  recorded.apiVersion = 5;
+  recorded.renderSettings = { mode: 'aura', boardsesh: { softDisc: false } };
   recorded.onLayout = undefined;
   _resetPlayBoardPrewarmForTests();
   recorded.prefetch.mockClear();
@@ -284,7 +337,349 @@ beforeEach(() => {
   sharedThreads.synchronizeJsReads.length = 0;
   vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '0');
 });
+
+it.each(['kilter', 'tension', 'decoy', 'touchstone', 'grasshopper', 'soill', 'moonboard', 'woods'] as const)(
+  'releases stationary %s motion when the remote GPU switch turns off',
+  (boardName) => {
+    // The slide: the PNG board's own still wall would hold the flag (tested below).
+    recorded.pngWallFade = false;
+    recorded.motionNative = true;
+    const pager = restingPager();
+    const props = {
+      ...baseProps,
+      boardName,
+      layoutId: 1,
+      pager,
+      prevFrames: 'previous',
+      containerSize: { width: 350, height: 500 },
+    };
+    const { rerender } = render(createElement(SwipeBoardCarousel, props));
+    expect(pager.stationaryMotion.value).toBe(true);
+    recorded.gpuEnabled = false;
+    rerender(createElement(SwipeBoardCarousel, { ...props, containerSize: { ...props.containerSize } }));
+    expect(pager.stationaryMotion.value).toBe(false);
+  },
+);
+
+it.each([0, 2, 3, 4])('keeps catalogue motion on PNG with API %s', (apiVersion) => {
+  recorded.pngWallFade = false;
+  recorded.motionNative = true;
+  recorded.apiVersion = apiVersion;
+  const pager = restingPager();
+  const props = {
+    ...baseProps,
+    boardName: 'tension' as const,
+    layoutId: 1,
+    pager,
+    containerSize: { width: 350, height: 500 },
+  };
+  const { rerender } = render(createElement(SwipeBoardCarousel, props));
+  expect(pager.stationaryMotion.value).toBe(false);
+  rerender(createElement(SwipeBoardCarousel, { ...props, boardName: 'kilter', layoutId: 8 }));
+  expect(pager.stationaryMotion.value).toBe(true);
+});
 afterEach(() => vi.unstubAllEnvs());
+
+type StationaryBoardProps = {
+  frames: string;
+  gpuTransition?: {
+    previousFrames: string | null;
+    nextFrames: string | null;
+    centerPage: number;
+    pagePosition: SharedValue<number>;
+  };
+  onArtReadinessChange: (state: BoardArtReadiness) => void;
+  onGpuTransitionStateChange: (state: 'unavailable' | 'loading' | 'ready') => void;
+};
+
+function latestStationaryBoard(): StationaryBoardProps {
+  const call = recorded.boardProps.mock.calls.findLast(([props]) => props.gpuTransition !== undefined);
+  if (!call) throw new Error('Stationary GPU board was not mounted');
+  return call[0] as StationaryBoardProps;
+}
+
+it.each([
+  { native: false, boardWidth: 1000, boardHeight: 2000, width: 250, height: 500, offsetX: 70, offsetY: 0 },
+  { native: true, boardWidth: 1000, boardHeight: 2000, width: 250, height: 500, offsetX: 70, offsetY: 0 },
+  { native: false, boardWidth: 2000, boardHeight: 1000, width: 358, height: 179, offsetX: 16, offsetY: 160.5 },
+  { native: true, boardWidth: 2000, boardHeight: 1000, width: 358, height: 179, offsetX: 16, offsetY: 160.5 },
+])(
+  'zooms across the full player width without changing rest fit (%j)',
+  ({ native, boardWidth, boardHeight, width, height, offsetX, offsetY }) => {
+    recorded.motionNative = native;
+    const { getByTestId } = render(
+      createElement(SwipeBoardCarousel, {
+        ...baseProps,
+        layoutId: 8,
+        restingHorizontalInset: 16,
+        boardRenderData: { boardWidth, boardHeight },
+        containerSize: { width: 390, height: 500 },
+      }),
+    );
+    expectDimensions(getByTestId('board-current'), width, height);
+    expect(recorded.zoomOptions.mock.lastCall?.[0]).toMatchObject({
+      containerWidth: width,
+      containerHeight: height,
+      viewport: {
+        width: 390,
+        height: 500,
+        offsetX,
+        offsetY,
+        bandStartX: 0,
+        bandEndX: 390,
+        bandStartY: 0,
+        bandEndY: 500,
+      },
+    });
+    expect(recorded.swipeOptions.mock.lastCall?.[0].boardWidth).toBe(width);
+  },
+);
+
+it('keeps one photograph and feeds reversible absolute progress without a JS render', () => {
+  recorded.motionNative = true;
+  const pager = restingPager();
+  const { queryAllByTestId } = render(
+    createElement(SwipeBoardCarousel, {
+      ...baseProps,
+      layoutId: 8,
+      pager,
+      prevFrames: 'previous',
+      containerSize: { width: 350, height: 500 },
+    }),
+  );
+  expect(queryAllByTestId(/^board-/)).toHaveLength(1);
+  expect(pager.stationaryMotion.value).toBe(true);
+  const board = latestStationaryBoard();
+  expect(board.gpuTransition).toMatchObject({ previousFrames: 'previous', nextFrames: 'next', centerPage: 0 });
+  const renderCount = recorded.boardProps.mock.calls.length;
+  pager.slideWidth.value = 250;
+  pager.translateX.value = -125;
+  expect(board.gpuTransition?.pagePosition.value).toBe(0.5);
+  pager.translateX.value = 50;
+  expect(board.gpuTransition?.pagePosition.value).toBe(-0.2);
+  pager.anchorPage.value = 1;
+  pager.translateX.value = 0;
+  expect(board.gpuTransition?.pagePosition.value).toBe(1);
+  expect(recorded.boardProps.mock.calls).toHaveLength(renderCount);
+});
+
+it('hands an API 6 board the wall swap frame alongside the wipe progress', () => {
+  recorded.motionNative = true;
+  recorded.apiVersion = 6;
+  const pager = restingPager();
+  render(
+    createElement(SwipeBoardCarousel, {
+      ...baseProps,
+      layoutId: 8,
+      pager,
+      prevFrames: 'previous',
+      containerSize: { width: 350, height: 500 },
+    }),
+  );
+  const transition = latestStationaryBoard().gpuTransition as unknown as {
+    revealMode: string;
+    pagePosition: { value: number };
+    swapFrame: { value: readonly number[] };
+  };
+  expect(transition.revealMode).toBe('swap');
+  expect(transition.swapFrame.value).toEqual([0, 1, 0, 1]);
+  // The swap's frame moves only on the UI thread, never with the pager's raw offset.
+  pager.slideWidth.value = 250;
+  pager.translateX.value = -125;
+  expect(transition.swapFrame.value).toEqual([0, 1, 0, 1]);
+  expect(transition.pagePosition.value).toBe(0.5);
+});
+
+it.each([1, -1] as const)('keeps the incoming holds during the outgoing animation tail (%s)', (direction) => {
+  recorded.motionNative = true;
+  const pager = restingPager();
+  const props = {
+    ...baseProps,
+    layoutId: 8,
+    pager,
+    currentFrames: 'outgoing',
+    prevFrames: 'previous',
+    nextFrames: 'next',
+    containerSize: { width: 390, height: 500 },
+  };
+  const { rerender } = render(createElement(SwipeBoardCarousel, props));
+  pager.slideWidth.value = 250;
+  pager.isAnimating.value = true;
+  pager.flingDirection.value = direction;
+  // The header keeps travelling past the contained board to clear its margins.
+  pager.translateX.value = -direction * 414;
+  // Navigation publishes the new trio once the incoming board reaches center,
+  // before the UI thread lands the outgoing header and advances its anchor.
+  rerender(
+    createElement(SwipeBoardCarousel, {
+      ...props,
+      centerPage: direction,
+      currentFrames: 'incoming',
+      prevFrames: direction === 1 ? 'outgoing' : 'unrelated-previous',
+      nextFrames: direction === 1 ? 'unrelated-next' : 'outgoing',
+    }),
+  );
+  const transition = latestStationaryBoard().gpuTransition!;
+  expect(transition.centerPage).toBe(direction);
+  expect(transition.pagePosition.value).toBe(direction);
+  expect(transition.pagePosition.value - transition.centerPage).toBe(0);
+  pager.anchorPage.value = direction;
+  pager.translateX.value = 0;
+  pager.flingDirection.value = 0;
+  expect(transition.pagePosition.value).toBe(direction);
+});
+
+it('waits for the photograph and prepared native neighbors before releasing a swipe', () => {
+  recorded.motionNative = true;
+  render(
+    createElement(SwipeBoardCarousel, {
+      ...baseProps,
+      layoutId: 8,
+      prevFrames: 'previous',
+      containerSize: { width: 350, height: 500 },
+    }),
+  );
+  const board = latestStationaryBoard();
+  const pageArt = recorded.swipeOptions.mock.lastCall?.[0].pageArt as SharedValue<Record<number, BoardArtReadiness>>;
+  act(() => board.onGpuTransitionStateChange('ready'));
+  expect(pageArt.value).toEqual({ '-1': 'loading', 0: 'loading', 1: 'loading' });
+  act(() => board.onArtReadinessChange('ready'));
+  expect(pageArt.value).toEqual({ '-1': 'ready', 0: 'ready', 1: 'ready' });
+});
+
+it('ignores a stale three-climb presentation after the pager window advances', () => {
+  recorded.motionNative = true;
+  const props = { ...baseProps, layoutId: 8, prevFrames: 'previous', containerSize: { width: 350, height: 500 } };
+  const { rerender } = render(createElement(SwipeBoardCarousel, props));
+  const stale = latestStationaryBoard();
+  rerender(
+    createElement(SwipeBoardCarousel, {
+      ...props,
+      centerPage: 1,
+      prevFrames: 'current',
+      currentFrames: 'next',
+      nextFrames: 'later',
+    }),
+  );
+  const pageArt = recorded.swipeOptions.mock.lastCall?.[0].pageArt as SharedValue<Record<number, BoardArtReadiness>>;
+  act(() => {
+    stale.onGpuTransitionStateChange('ready');
+    stale.onArtReadinessChange('ready');
+  });
+  expect(pageArt.value).toEqual({ 0: 'loading', 1: 'loading', 2: 'loading' });
+  const current = latestStationaryBoard();
+  act(() => {
+    current.onGpuTransitionStateChange('ready');
+    current.onArtReadinessChange('ready');
+  });
+  expect(pageArt.value).toEqual({ 0: 'ready', 1: 'ready', 2: 'ready' });
+});
+
+it('rejects old readiness and failure callbacks when the same three climbs return', () => {
+  recorded.motionNative = true;
+  const props = { ...baseProps, layoutId: 8, prevFrames: 'previous', containerSize: { width: 350, height: 500 } };
+  const { rerender, queryAllByTestId } = render(createElement(SwipeBoardCarousel, props));
+  const firstVisit = latestStationaryBoard();
+  rerender(
+    createElement(SwipeBoardCarousel, {
+      ...props,
+      centerPage: 1,
+      prevFrames: 'current',
+      currentFrames: 'next',
+      nextFrames: 'later',
+    }),
+  );
+  rerender(createElement(SwipeBoardCarousel, props));
+  const returnVisit = latestStationaryBoard();
+  const pageArt = recorded.swipeOptions.mock.lastCall?.[0].pageArt as SharedValue<Record<number, BoardArtReadiness>>;
+  act(() => {
+    firstVisit.onGpuTransitionStateChange('ready');
+    firstVisit.onArtReadinessChange('ready');
+  });
+  expect(pageArt.value).toEqual({ '-1': 'loading', 0: 'loading', 1: 'loading' });
+  act(() => firstVisit.onGpuTransitionStateChange('unavailable'));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(1);
+  expect(recorded.boardProps.mock.lastCall?.[0].gpuTransition).toBeDefined();
+  act(() => {
+    returnVisit.onGpuTransitionStateChange('ready');
+    returnVisit.onArtReadinessChange('ready');
+  });
+  expect(pageArt.value).toEqual({ '-1': 'ready', 0: 'ready', 1: 'ready' });
+});
+
+it('returns to retained image pages after unsupported or failed native rendering', async () => {
+  recorded.pngWallFade = false;
+  recorded.motionNative = true;
+  const pager = restingPager();
+  const { queryAllByTestId } = render(
+    createElement(SwipeBoardCarousel, {
+      ...baseProps,
+      pager,
+      layoutId: 8,
+      prevFrames: 'previous',
+      containerSize: { width: 350, height: 500 },
+    }),
+  );
+  const board = latestStationaryBoard();
+  act(() => board.onGpuTransitionStateChange('unavailable'));
+  await nextFrame();
+  expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+  expect(recorded.boardProps.mock.lastCall?.[0].gpuTransition).toBeUndefined();
+  expect(pager.stationaryMotion.value).toBe(false);
+});
+
+it('uses the existing carousel for Classic and retries stationary rendering after changing appearance', async () => {
+  recorded.motionNative = true;
+  recorded.renderSettings = { mode: 'classic', boardsesh: { softDisc: false } };
+  const props = { ...baseProps, layoutId: 8, prevFrames: 'previous', containerSize: { width: 350, height: 500 } };
+  const { rerender, queryAllByTestId } = render(createElement(SwipeBoardCarousel, props));
+  await nextFrame();
+  expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+  recorded.renderSettings = { mode: 'aura', boardsesh: { softDisc: false } };
+  rerender(createElement(SwipeBoardCarousel, { ...props, onSwipeNext: vi.fn() }));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(1);
+  const board = latestStationaryBoard();
+  act(() => board.onGpuTransitionStateChange('unavailable'));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+  recorded.renderSettings = { mode: 'aura', boardsesh: { softDisc: true } };
+  rerender(createElement(SwipeBoardCarousel, { ...props, onSwipeNext: vi.fn() }));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+  recorded.renderSettings = { mode: 'default', boardsesh: { softDisc: false } };
+  rerender(createElement(SwipeBoardCarousel, { ...props, onSwipeNext: vi.fn() }));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(1);
+});
+
+it('retries a new climb window after a frame failure without accepting old callbacks', async () => {
+  recorded.motionNative = true;
+  const props = {
+    ...baseProps,
+    pager: restingPager(),
+    layoutId: 8,
+    prevFrames: 'previous',
+    containerSize: { width: 350, height: 500 },
+  };
+  const { rerender, queryAllByTestId } = render(createElement(SwipeBoardCarousel, props));
+  const failedBoard = latestStationaryBoard();
+  act(() => failedBoard.onGpuTransitionStateChange('unavailable'));
+  await nextFrame();
+  expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+  rerender(createElement(SwipeBoardCarousel, { ...props, onSwipeNext: vi.fn() }));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+
+  rerender(
+    createElement(SwipeBoardCarousel, {
+      ...props,
+      centerPage: 1,
+      prevFrames: 'current',
+      currentFrames: 'next',
+      nextFrames: 'later',
+    }),
+  );
+  expect(queryAllByTestId(/^board-/)).toHaveLength(1);
+  expect(latestStationaryBoard().frames).toBe('next');
+  act(() => failedBoard.onGpuTransitionStateChange('unavailable'));
+  expect(queryAllByTestId(/^board-/)).toHaveLength(1);
+});
 
 it('keeps readiness on retained pages and prunes removed slots without accepting their late callbacks', async () => {
   const props = { ...baseProps, containerSize: { width: 350, height: 500 }, prevFrames: 'previous' };
@@ -474,33 +869,22 @@ it('keeps cached artwork ready after StrictMode replays slot layout effects', as
 });
 
 describe.each(['0', '1'])('SwipeBoardCarousel layout (screenshot mode %s)', (screenshotMode) => {
-  it('exposes the painted-overlay descendant only in screenshot mode and preserves the normal board group', () => {
+  it('preserves the normal board group and readiness regardless of capture flags', () => {
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', screenshotMode);
-    const { getByTestId, queryByTestId } = render(createElement(SwipeBoardCarousel, baseProps));
+    const { getByTestId } = render(createElement(SwipeBoardCarousel, baseProps));
     measure(350, 500);
     const board = getByTestId('board-current');
     const { pageArt } = recorded.swipeOptions.mock.calls.at(-1)![0] as {
-      pageArt?: SharedValue<Readonly<Record<number, BoardArtReadiness>>>;
+      pageArt: SharedValue<Readonly<Record<number, BoardArtReadiness>>>;
     };
-    if (screenshotMode === '1') {
-      expect(pageArt).toBeUndefined();
-      expect(board.parentElement?.dataset.accessible).toBe('false');
-      expect(board.parentElement?.dataset.importantForAccessibility).toBe('no');
-      expect(board.dataset.overlayTestid).toBe('play-drawer-board-overlay');
-      expect(queryByTestId('play-drawer-board-accessibility')).toBeNull();
-    } else {
-      expect(pageArt?.value).toEqual({});
-      // One fixed stand-in is the accessibility element, the size of the board.
-      // The boards themselves change places on a swipe and are hidden from it.
-      const standIn = getByTestId('play-drawer-board-accessibility');
-      expect(standIn.dataset.accessible).toBe('true');
-      expect(standIn.dataset.importantForAccessibility).toBeUndefined();
-      // It takes touches, or exploring by touch with a screen reader on cannot find the board.
-      expect(standIn.dataset.pointerEvents).toBeUndefined();
-      expectDimensions(standIn, 250, 500);
-      expect(board.parentElement?.parentElement?.dataset.importantForAccessibility).toBe('no-hide-descendants');
-      expect(board.dataset.overlayTestid).toBeUndefined();
-    }
+    expect(pageArt.value).toEqual({});
+    const standIn = getByTestId('play-drawer-board-accessibility');
+    expect(standIn.dataset.accessible).toBe('true');
+    expect(standIn.dataset.importantForAccessibility).toBeUndefined();
+    expect(standIn.dataset.pointerEvents).toBeUndefined();
+    expectDimensions(standIn, 250, 500);
+    expect(board.parentElement?.parentElement?.dataset.importantForAccessibility).toBe('no-hide-descendants');
+    expect(board.dataset.overlayTestid).toBeUndefined();
   });
 
   it('mounts one current image before geometry, then enables gestures without remounting it', async () => {
@@ -531,15 +915,9 @@ describe.each(['0', '1'])('SwipeBoardCarousel layout (screenshot mode %s)', (scr
     await nextFrame();
     expectDimensions(getByTestId('board-next'), 250, 500);
     expect(getByTestId('board-current').dataset.renderWidth).toBe('750');
-    if (screenshotMode === '0') {
-      expect(recorded.prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ renderWidth: 750 }));
-      // The image and the zoom wrapper both carry explicit dimensions. The slot
-      // around them fills the container and centres them.
-      expectDimensions(getByTestId('board-current').parentElement!, 250, 500);
-      expectDimensions(getByTestId('board-next').parentElement!, 250, 500);
-    } else {
-      expect(recorded.prefetch).not.toHaveBeenCalled();
-    }
+    expect(recorded.prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ renderWidth: 750 }));
+    expectDimensions(getByTestId('board-current').parentElement!, 250, 500);
+    expectDimensions(getByTestId('board-next').parentElement!, 250, 500);
   });
 
   it('uses supplied positive geometry on the first frame and resizes without remounting', () => {
@@ -592,30 +970,6 @@ describe.each(['0', '1'])('SwipeBoardCarousel layout (screenshot mode %s)', (scr
     expectDimensions(getByTestId('board-next'), 200, 400);
     expect(currentImage.dataset.renderWidth).toBe('600');
   });
-});
-
-it("keeps screenshot mode's plain board mounted across a step, so the wall photo never drops", async () => {
-  vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
-  const props = { ...baseProps, prevFrames: null, currentFrames: 'a', nextFrames: 'b' };
-  const { getByTestId, queryAllByTestId, rerender } = render(createElement(SwipeBoardCarousel, props));
-  measure(350, 500);
-  await nextFrame();
-  const plainBoard = getByTestId('board-a');
-  expect(plainBoard.dataset.overlayTestid).toBe('play-drawer-board-overlay');
-
-  // A swipe forward. The plain board changes climb by a prop; it is not one of the pages.
-  rerender(
-    createElement(SwipeBoardCarousel, {
-      ...props,
-      prevFrames: 'a',
-      currentFrames: 'b',
-      nextFrames: 'c',
-      centerPage: 1,
-    }),
-  );
-
-  const current = queryAllByTestId('board-b').filter((board) => board.dataset.overlayTestid);
-  expect(current).toEqual([plainBoard]);
 });
 
 it('contains a wide board and updates climbs without remounting the current image', () => {
@@ -732,6 +1086,28 @@ describe('SwipeBoardCarousel pages', () => {
     ]);
   });
 
+  // VoiceOver reads an adjustable element's value as soon as its increment
+  // returns, before the JS thread has changed the climb, and is not told when
+  // the value changes after: it would say the climb that left, then the
+  // player's announcement of the new one.
+  it('gives VoiceOver no value to read stale, leaving the step to its announcement', () => {
+    platform.OS = 'ios';
+    const onSwipeNext = vi.fn();
+    render(
+      createElement(SwipeBoardCarousel, {
+        ...baseProps,
+        accessibilityValueText: 'Low, V4, 4 of 40',
+        onSwipeNext,
+      }),
+    );
+    measure(350, 500);
+    expect(recorded.accessibility?.accessibilityValue).toBeUndefined();
+    // Still adjustable, and the adjust still steps.
+    expect(recorded.accessibility?.accessibilityRole).toBe('adjustable');
+    act(() => recorded.accessibility?.onAccessibilityAction?.({ nativeEvent: { actionName: 'increment' } }));
+    expect(onSwipeNext).toHaveBeenCalledOnce();
+  });
+
   it('has no value off Up next', () => {
     render(createElement(SwipeBoardCarousel, baseProps));
     measure(350, 500);
@@ -795,4 +1171,196 @@ describe('SwipeBoardCarousel pages', () => {
 
     expect(queryAllByTestId(/^board-/)).toHaveLength(1);
   });
+});
+
+describe('SwipeBoardCarousel still wall (PNG board)', () => {
+  const slotOf = (element: HTMLElement) => element.parentElement!.parentElement!;
+  const props = { ...baseProps, prevFrames: 'a', currentFrames: 'b', nextFrames: 'c' };
+
+  it('keeps every board in the middle mid-drag and lets it fade as one picture', async () => {
+    const pager = restingPager();
+    (pager.translateX as { value: number }).value = -100;
+    const { getByTestId } = render(createElement(SwipeBoardCarousel, { ...props, pager }));
+    measure(350, 500);
+    await nextFrame();
+
+    for (const frames of ['a', 'b', 'c']) {
+      const slot = slotOf(getByTestId(`board-${frames}`));
+      expect(slot.dataset.translateX).toBe('0');
+      expect(slot.dataset.offscreenAlpha).toBe('true');
+    }
+    // Opacity from the swap's layers: the current climb at rest, as no UI frame ran.
+    expect(slotOf(getByTestId('board-b')).dataset.opacity).toBe('1');
+    expect(slotOf(getByTestId('board-a')).dataset.opacity).toBe('0');
+    expect(slotOf(getByTestId('board-c')).dataset.opacity).toBe('0');
+    expect(pager.stationaryMotion.value).toBe(true);
+  });
+
+  it('mounts the bare wall after the neighbours, under every board, out of the way at rest', async () => {
+    const { getByTestId, queryByTestId, queryAllByTestId } = render(createElement(SwipeBoardCarousel, props));
+    measure(350, 500);
+    expect(queryByTestId('bare-wall')).toBeNull();
+    await nextFrame();
+    // The neighbours first, so a first render of the bare wall queues behind theirs.
+    expect(queryAllByTestId(/^board-/)).toHaveLength(3);
+    expect(queryByTestId('bare-wall')).toBeNull();
+    await nextFrame();
+
+    const bareWall = getByTestId('bare-wall');
+    const bareWallSlot = slotOf(bareWall);
+    expect(bareWallSlot.dataset.opacity).toBe('0');
+    expect(bareWallSlot.dataset.pointerEvents).toBe('none');
+    expect(bareWallSlot.dataset.importantForAccessibility).toBe('no-hide-descendants');
+    // Rides the zoom, like the boards.
+    expect(bareWall.parentElement!.dataset.zoomed).toBe('yes');
+    const siblings = Array.from(bareWallSlot.parentElement!.children);
+    for (const frames of ['a', 'b', 'c']) {
+      expect(siblings.indexOf(bareWallSlot)).toBeLessThan(siblings.indexOf(slotOf(getByTestId(`board-${frames}`))));
+    }
+    const bareWallProps = recorded.boardProps.mock.calls.findLast(([board]) => board.bareWall)?.[0];
+    expect(bareWallProps).toMatchObject({ frames: '', bareWall: true, mirrored: false, backgroundVariant: 'full' });
+    // Native onDisplay fires at the start of expo-image's fade. Disabling that
+    // fade makes readiness mean the veil is whole, before drag dimming can start.
+    expect(bareWallProps.suppressOverlayTransition).toBe(true);
+    // Never a page: the swipe does not wait for it, and it is not the play surface.
+    expect(bareWallProps.playSurface).toBeUndefined();
+  });
+
+  it('tracks Quantum page paint through the standard PNG readiness gate', async () => {
+    const pager = restingPager();
+    const quantumProps = {
+      ...props,
+      boardName: 'quantum' as const,
+      layoutId: 9101,
+      sizeId: 9201,
+      setIds: '1',
+      pager,
+      containerSize: { width: 350, height: 500 },
+    };
+    const { getByTestId, rerender } = render(createElement(SwipeBoardCarousel, quantumProps));
+    await nextFrame();
+    await nextFrame();
+    const bareWall = getByTestId('bare-wall');
+    act(() => readinessCallbackFor('')('ready'));
+    const { pageArt } = recorded.swipeOptions.mock.calls.at(-1)![0] as {
+      pageArt: SharedValue<Record<number, BoardArtReadiness>>;
+    };
+    expect(pageArt.value[0]).toBeUndefined();
+    expect(slotOf(bareWall).dataset.opacity).toBe('0');
+
+    act(() => readinessCallbackFor('b')('loading'));
+    // The mock recomputes animated styles on React renders. Refit the same
+    // canvas to sample a new frame without unmounting its artwork.
+    rerender(createElement(SwipeBoardCarousel, { ...quantumProps, containerSize: { width: 350, height: 480 } }));
+    expect(getByTestId('bare-wall')).toBe(bareWall);
+    expect(slotOf(bareWall).dataset.opacity).toBe('0');
+    expect(pageArt.value[0]).toBe('loading');
+
+    act(() => readinessCallbackFor('b')('ready'));
+    rerender(createElement(SwipeBoardCarousel, { ...quantumProps, containerSize: { width: 350, height: 470 } }));
+    expect(getByTestId('bare-wall')).toBe(bareWall);
+    expect(slotOf(bareWall).dataset.opacity).toBe('0');
+    expect(pageArt.value[0]).toBe('ready');
+  });
+
+  it.each([
+    ['the kill switch is on', { pngWallFade: false, transition: undefined }],
+    ['the lab plays the wipe', { pngWallFade: true, transition: { revealMode: 'wipe' as const } }],
+  ])('slides the whole board again when %s', async (_reason, { pngWallFade, transition }) => {
+    recorded.pngWallFade = pngWallFade;
+    const pager = restingPager();
+    (pager.translateX as { value: number }).value = -100;
+    const { getByTestId, queryByTestId } = render(createElement(SwipeBoardCarousel, { ...props, pager, transition }));
+    measure(350, 500);
+    // Two frames: long enough for the bare wall to have mounted, were it wanted.
+    await nextFrame();
+    await nextFrame();
+
+    expect(queryByTestId('bare-wall')).toBeNull();
+    const current = slotOf(getByTestId('board-b'));
+    expect(Number(current.dataset.translateX)).toBeLessThan(0);
+    expect(current.dataset.offscreenAlpha).toBe('false');
+    expect(Number(slotOf(getByTestId('board-c')).dataset.opacity)).toBeGreaterThan(0);
+    expect(pager.stationaryMotion.value).toBe(false);
+  });
+});
+
+it.each([false, true])(
+  'passes the host ground to all displayed boards, and prefetches PNGs only off the GPU, GPU %s',
+  async (native) => {
+    recorded.motionNative = native;
+    render(
+      createElement(SwipeBoardCarousel, {
+        ...baseProps,
+        layoutId: 8,
+        sizeId: 25,
+        fieldColorOverride: '#1C1C1E',
+        prefetchFrames: ['later'],
+      }),
+    );
+    measure(390, 700);
+    await nextFrame();
+    expect(recorded.boardProps).toHaveBeenCalled();
+    for (const [props] of recorded.boardProps.mock.calls) {
+      expect(props.fieldColorOverride).toBe('#1C1C1E');
+    }
+    if (native) {
+      // The stationary GPU board shows no PNG on a swipe; the GPU looks ahead itself.
+      expect(recorded.prefetch).not.toHaveBeenCalled();
+    } else {
+      expect(recorded.prefetch).toHaveBeenLastCalledWith(expect.objectContaining({ fieldColorOverride: '#1C1C1E' }));
+    }
+  },
+);
+
+it('exposes a smoke marker outside hidden artwork only after the current holds paint', () => {
+  const props = { ...baseProps, currentFrames: 'p1145r15', containerSize: { width: 350, height: 500 } };
+  const { queryByTestId, getByTestId, rerender } = render(createElement(SwipeBoardCarousel, props));
+  const latestCurrent = () =>
+    recorded.boardProps.mock.calls.filter(([board]) => board.frames === props.currentFrames).at(-1)![0] as {
+      onArtReadinessChange: (readiness: BoardArtReadiness) => void;
+    };
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  const previousReport = latestCurrent().onArtReadinessChange;
+  act(() => previousReport('ready'));
+  const marker = getByTestId('play-drawer-board-overlay');
+  expect(marker.closest('[data-important-for-accessibility="no-hide-descendants"]')).toBeNull();
+  rerender(createElement(SwipeBoardCarousel, { ...props, mirrored: true }));
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  act(() => previousReport('ready'));
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  act(() => latestCurrent().onArtReadinessChange('failed'));
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  act(() => latestCurrent().onArtReadinessChange('ready'));
+  expect(queryByTestId('play-drawer-board-overlay')).not.toBeNull();
+});
+
+it('waits for both GPU presentation and board art before exposing the marker', () => {
+  recorded.motionNative = true;
+  const props = {
+    ...baseProps,
+    layoutId: 8,
+    currentFrames: 'p4131r42',
+    containerSize: { width: 350, height: 500 },
+  };
+  const { queryByTestId, rerender } = render(createElement(SwipeBoardCarousel, props));
+  const first = latestStationaryBoard();
+  act(() => first.onArtReadinessChange('ready'));
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  act(() => first.onGpuTransitionStateChange('ready'));
+  expect(queryByTestId('play-drawer-board-overlay')).not.toBeNull();
+
+  rerender(createElement(SwipeBoardCarousel, { ...props, mirrored: true }));
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  act(() => {
+    first.onGpuTransitionStateChange('ready');
+    first.onArtReadinessChange('ready');
+  });
+  expect(queryByTestId('play-drawer-board-overlay')).toBeNull();
+  const mirrored = latestStationaryBoard();
+  act(() => {
+    mirrored.onGpuTransitionStateChange('ready');
+    mirrored.onArtReadinessChange('ready');
+  });
+  expect(queryByTestId('play-drawer-board-overlay')).not.toBeNull();
 });

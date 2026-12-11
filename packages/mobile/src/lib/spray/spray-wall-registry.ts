@@ -18,11 +18,11 @@ import type { SprayArtVariant, SprayVersionIdentity } from './spray-photo-keys';
 // Publishing a hold edit writes
 // a new `spray_wall_versions` row and a new generation of `spray_wall_holds`
 // under the SAME layout and size: the wall keeps its `(board_type, layout_id)`
-// partition so every climb set on it stays findable (`docs/spray-walls.md`,
+// partition so every climb set on it stays findable (`docs/product/spray-walls.md`,
 // "What the version is not"), and encoding the version in `sizeId` was rejected
 // because it would leak into `compatible_size_ids`, the offline key,
 // `board_sessions.board_path` and share URLs. (A reset is a different thing: a
-// new wall with its own layout, `docs/spray-walls.md`, "Archive and reset".)
+// new wall with its own layout, `docs/product/spray-walls.md`, "Archive and reset".)
 //
 // So the version has to reach the caches some other way, and `sprayCacheToken`
 // is it. Every cache key on the spray render path — the render-data memo, the
@@ -51,7 +51,7 @@ export const SPRAY_BOARD_NAME = 'spray';
 export type SprayWallRenderSettingsValue = BoardRenderDefault;
 
 /**
- * Where a wall stands in the reset lifecycle (`docs/spray-walls.md`, "Archive
+ * Where a wall stands in the reset lifecycle (`docs/product/spray-walls.md`, "Archive
  * and reset"), as the wall payload said it last.
  *
  * - `archivedAt`: when a reset replaced this wall, or null for a live wall. An
@@ -147,6 +147,18 @@ export type RegisteredSprayWall = {
    * rather than a guessed one.
    */
   share?: { slug: string; isPublic: boolean; isUnlisted: boolean } | null;
+  /**
+   * Where the wall is, from its `user_boards` row as the server showed it to
+   * this account: its gym (`null` is no gym, or a place its owner hid from this
+   * account) and its owner. A tick reads it to tell a wall at the session's gym
+   * from one in another building (#8510, `resolveTickBoardContext`).
+   *
+   * Optional because only the loader knows it. A draft, a stored offline copy or
+   * a payload whose `board` came back empty does not, which reads as "not
+   * known". The answer belongs to the account it was fetched for, so it goes
+   * when the account changes, like `viewerCanEdit`.
+   */
+  whereabouts?: { gymUuid?: string | null; ownerId?: string | null };
   /** `SprayWallVersion.number`: 1-based and dense per wall. */
   version: number;
   /** Immutable database row id; discarded version numbers may be reused. */
@@ -410,6 +422,8 @@ export function registerSprayWall(
   // a revalidation keeps what the same wall already had, and a wall nobody has
   // answered for yet reads as live with free holds.
   // `background` left out keeps the same wall's previous one, like the look.
+  // `whereabouts` left out keeps the same wall's previous one too: a stored
+  // offline copy or a draft does not know it, and the wall has not moved.
   // `art` left out keeps the previous art only while it is for this exact
   // version; anything else starts on the photo.
   wall: Omit<RegisteredSprayWall, 'layoutId' | 'registeredAtMs' | 'renderSettings' | 'viewerCanEdit' | 'archive'> & {
@@ -440,8 +454,11 @@ export function registerSprayWall(
   // registers and draws. But its `viewerCanEdit` is somebody else's answer, so
   // it is dropped, and the registration is stamped stale so the next ask goes
   // back to the server for this account instead of waiting out the window. Its
-  // archive answer is not carried either, for the same reason.
+  // archive answer and whereabouts are not carried either, for the same reason.
   const fetchedForAnotherViewer = viewerAccess !== undefined && viewerAccess.generation !== viewerGeneration;
+  const whereabouts = fetchedForAnotherViewer
+    ? undefined
+    : (wall.whereabouts ?? (sameWall ? previous?.whereabouts : undefined));
   const previousArchive = previous?.wallUuid === wall.wallUuid ? previous.archive : null;
   const nextArchive =
     (fetchedForAnotherViewer ? undefined : incomingArchive) ?? previousArchive ?? LIVE_SPRAY_WALL_ARCHIVE_STATE;
@@ -450,6 +467,7 @@ export function registerSprayWall(
     ...registration,
     renderSettings,
     background,
+    whereabouts,
     art,
     viewerCanEdit: viewerAccess?.canEdit === true && !fetchedForAnotherViewer,
     archive,
@@ -556,6 +574,49 @@ export function sprayBoardRenderDefault(boardName: string, layoutId: number): Sp
 export function sprayWallViewerCanEdit(boardName: string, layoutId: number): boolean {
   if (boardName !== SPRAY_BOARD_NAME) return false;
   return walls.get(layoutId)?.viewerCanEdit === true;
+}
+
+/**
+ * The angle a climb on a wall carries: the wall's own, whenever the wall is
+ * registered, because a wall does not tilt.
+ *
+ * `assertSprayAngleMatchesWall` rejects any other angle on a climb write (rather
+ * than coercing it), so the climb editor sends this and never its route param,
+ * which a stale deep link can carry. The player draws a climb that does not say
+ * its own angle at this one too, and the tick sheet, which hides its angle row on
+ * a wall, logs it. An unregistered wall, a wall whose payload carried no angle and
+ * every catalogue board take the caller's angle.
+ */
+export function authoringAngle(boardName: string, layoutId: number, fallbackAngle: number): number {
+  if (boardName !== SPRAY_BOARD_NAME) return fallbackAngle;
+  return walls.get(layoutId)?.angle ?? fallbackAngle;
+}
+
+/**
+ * The wall uuid to present on every spray write (a climb, a tick), or `undefined`
+ * for a catalogue board and a wall not registered yet.
+ *
+ * It is the capability an UNLISTED wall's share link hands out
+ * (`SaveClimbInput.sprayWallUuid`, `SaveTickInput.boardUuid`): a layout id comes
+ * out of a sequence and authorizes nothing, so without it the crew somebody shared
+ * their wall with cannot set or tick climbs on it. Ignored by the server when the
+ * caller is the owner, a gym member or the wall is public, so it is sent
+ * unconditionally rather than only when it is needed — the client cannot tell
+ * which it is.
+ */
+export function sprayWallUuidFor(boardName: string, layoutId: number): string | undefined {
+  if (boardName !== SPRAY_BOARD_NAME) return undefined;
+  return walls.get(layoutId)?.wallUuid;
+}
+
+/**
+ * Where the wall a board config points at is (`RegisteredSprayWall.whereabouts`),
+ * or `undefined` for a catalogue board, a wall not registered yet and a
+ * registration that did not say.
+ */
+export function sprayWallWhereabouts(boardName: string, layoutId: number): RegisteredSprayWall['whereabouts'] {
+  if (boardName !== SPRAY_BOARD_NAME) return undefined;
+  return walls.get(layoutId)?.whereabouts;
 }
 
 /**
@@ -682,10 +743,12 @@ export function resetSprayWallViewerAccess({ markStale = true }: { markStale?: b
     // that a request sent now would carry a token (`dropSprayWallViewerAccess`).
     // Who replaced an archived wall is only shown to a viewer who may see the
     // replacement: it goes with the account, and the re-read says it again.
-    // When it was archived is a fact about the wall, and stays.
+    // When it was archived is a fact about the wall, and stays. Its whereabouts
+    // are the account's view of its place, so they go too.
     walls.set(layoutId, {
       ...wall,
       viewerCanEdit: false,
+      whereabouts: undefined,
       archive: wall.archive.replacedByWallUuid == null ? wall.archive : { ...wall.archive, replacedByWallUuid: null },
       registeredAtMs: markStale ? 0 : wall.registeredAtMs,
     });
@@ -801,6 +864,11 @@ export function settleSprayWallDiscoveryMiss(layoutId: number): void {
   else markUnavailable(layoutId);
 }
 
+/** The add-a-wall flow may have registered its own editable, unpublished wall. */
+export function isEditableSprayWallDraft(held: RegisteredSprayWall | null | undefined, wallUuid: string) {
+  return held?.draft === true && held.wallUuid === wallUuid && held.viewerCanEdit;
+}
+
 /**
  * The wall resolved by layout, but its PUBLISHED render payload came back null.
  *
@@ -820,7 +888,7 @@ export function settleSprayWallDiscoveryMiss(layoutId: number): void {
  */
 export function settleSprayWallRenderMiss(layoutId: number, wallUuid: string): void {
   const held = walls.get(layoutId);
-  if (held?.draft && held.wallUuid === wallUuid && held.viewerCanEdit) {
+  if (held && isEditableSprayWallDraft(held, wallUuid)) {
     // Revalidated: fresh for another window, so `ensureSprayWallLoaded` stops
     // re-running a load that can only answer null again. No notify, nothing a
     // surface draws has changed.
@@ -1008,10 +1076,9 @@ export function sprayCacheToken(boardName: string, layoutId: number): string {
 
 /**
  * `sprayCacheToken` without the picture: the version and the privacy
- * generation only. For keys that name what a climber is EDITING rather than
- * what is drawn — the create screen's React key, the web draft slot — which
- * must not move when a generated look lands mid-paint (that would remount the
- * editor and lose its undo history). `''` for every catalogue board.
+ * generation only. Render-derived identities exclude generated looks while
+ * continuing to track the published hold set. Authoring uses the stable wall
+ * tokens below instead. `''` for every catalogue board.
  */
 export function sprayIdentityToken(boardName: string, layoutId: number): string {
   if (boardName !== SPRAY_BOARD_NAME) return '';
@@ -1024,6 +1091,22 @@ export function sprayIdentityToken(boardName: string, layoutId: number): string 
  */
 export function sprayVersionToken(boardName: string, layoutId: number): string {
   return boardName === SPRAY_BOARD_NAME ? `-svid${walls.get(layoutId)?.versionId ?? 0}` : '';
+}
+
+/**
+ * A wall's authoring identity survives ordinary hold maintenance. Resets clone
+ * the wall and its layout, so a published version changes the picture cache,
+ * never the climb the setter is working on. No session generation is persisted.
+ */
+export function sprayAuthoringToken(boardName: string, layoutId: number): string {
+  if (boardName !== SPRAY_BOARD_NAME) return '';
+  return `-sw${encodeURIComponent(walls.get(layoutId)?.wallUuid ?? '0')}`;
+}
+
+/** Mounted editors still reset immediately when access to their wall is withdrawn. */
+export function sprayAuthoringIdentityToken(boardName: string, layoutId: number): string {
+  if (boardName !== SPRAY_BOARD_NAME) return '';
+  return `${sprayAuthoringToken(boardName, layoutId)}-pr${sprayMemoryGeneration(layoutId)}`;
 }
 
 /** Sign-out: withdraw every wall, disown loads in flight and erase private caches. */

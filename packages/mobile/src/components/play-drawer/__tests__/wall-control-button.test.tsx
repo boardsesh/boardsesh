@@ -36,6 +36,7 @@ vi.mock('../../PressableSurface', () => ({
     onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
     onPress?: () => void;
     onLongPress?: () => void;
+    targetBoardId?: number | null;
     accessibilityLabel?: string;
     accessibilityHint?: string;
     accessibilityState?: { selected?: boolean; busy?: boolean };
@@ -109,6 +110,8 @@ vi.mock('../../../providers/theme-provider', () => ({
       onPrimary: '#fff',
       onAccent: '#111',
       live: '#B45309',
+      // The live fill's ink resolves per scheme, as the real token does.
+      onLive: themeCtrl.scheme === 'dark' ? '#111' : '#fff',
       warning: '#FBBF24',
     },
   }),
@@ -122,12 +125,43 @@ vi.mock('../../../theme/colors', () => ({
 }));
 // The glow has its own test; here only whether the button draws one, and on what.
 vi.mock('../WallGlow', () => ({
-  WallGlow: ({ layer }: { layer: { blobs: unknown[]; blend: string; fade: number } }) =>
+  WallGlow: ({
+    layer,
+    moving,
+    swap,
+  }: {
+    layer: { blobs: unknown[]; blend: string; fade: number; motion?: boolean };
+    moving?: boolean;
+    swap?: {
+      centerPage: number;
+      previous: { blobs: unknown[]; motion?: boolean } | null;
+      next: { blobs: unknown[]; motion?: boolean } | null;
+      look?: readonly number[];
+    };
+  }) =>
     createElement('div', {
       'data-testid': 'wall-glow',
       'data-blobs': String(layer.blobs.length),
       'data-blend': layer.blend,
+      'data-moving': String(Boolean(moving)),
+      'data-motion-fade': String(Boolean(layer.motion)),
+      'data-swap': swap
+        ? `${swap.centerPage}|${swap.previous ? swap.previous.blobs.length : 'none'}|${swap.next ? swap.next.blobs.length : 'none'}|${swap.next?.motion ? 'motion' : 'still'}|${swap.look?.length ?? 0}`
+        : 'none',
     }),
+}));
+// The moving frost: the flag and whether this binary has the Metal view.
+const frostCtrl = vi.hoisted(() => ({ flag: true, available: true, follows: true }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useWallFrostMotionEnabled: () => frostCtrl.flag,
+}));
+vi.mock('../../FrostedBokeh', () => ({
+  get frostedBokehMotionAvailable() {
+    return frostCtrl.available;
+  },
+  get frostedBokehFollowsSwap() {
+    return frostCtrl.available && frostCtrl.follows;
+  },
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16 }, androidRipple: () => undefined }));
 vi.mock('../../../theme/typography', () => ({ CHROME_LABEL_MAX_FONT_SCALE: 1.4 }));
@@ -224,14 +258,39 @@ function tickWindow(secondsLeft: number) {
   for (const listener of windowClock.listeners) listener();
 }
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
+// The cross-fade after a switch runs on its own (wall-switch-fade test); here
+// only what the button hands it: the state, the label, and the row it wraps.
+const switchFadeCtrl = vi.hoisted(() => ({
+  calls: [] as { state: string | null; label: string; reduceMotion: boolean; outgoing: unknown }[],
+}));
+vi.mock('../WallSwitchFade', () => ({
+  WallSwitchFade: ({
+    state,
+    label,
+    reduceMotion,
+    children,
+    renderOutgoing,
+  }: Children & {
+    state: string | null;
+    label: string;
+    reduceMotion: boolean;
+    renderOutgoing: (label: string) => ReactNode;
+  }) => {
+    switchFadeCtrl.calls.push({ state, label, reduceMotion, outgoing: renderOutgoing('Switch to Spray wall') });
+    return createElement('div', { 'data-testid': 'wall-switch-fade' }, children);
+  },
+}));
 
 import { act } from '@testing-library/react';
-import { WallControlButton } from '../WallControlButton';
+import { WallControlButton, type WallControlSwap } from '../WallControlButton';
 import type { WallGlowInput } from '../use-wall-glow';
 import { resolveWallControl, type WallControlModel, type WallControlState, type WallHolder } from '../wall-control';
+import { clearLetsGo, LETS_GO_BUTTON_MS, showLetsGo } from '../board-lets-go-store';
 
 afterEach(() => {
   cleanup();
+  clearLetsGo();
+  vi.useRealTimers();
   peekCtrl.triggers = [];
   peekCtrl.screenReaderOn = false;
   windowClock.secondsLeft = 38;
@@ -242,6 +301,7 @@ afterEach(() => {
   swipeCtrl.noteLongPress.mockClear();
   swipeCtrl.options = [];
   platformCtrl.os = 'ios';
+  switchFadeCtrl.calls = [];
 });
 
 type ModelOptions = {
@@ -298,11 +358,13 @@ function renderButton(
   model: WallControlModel,
   extra: {
     onLongPress?: () => void;
+    targetBoardId?: number | null;
     onDrive?: () => void;
     onSwipe?: () => 'started' | 'held_by_crew' | 'unavailable';
     compact?: boolean;
     spansRow?: boolean;
     glow?: WallGlowInput | null;
+    swap?: WallControlSwap;
     sample?: boolean;
   } = {},
 ) {
@@ -311,6 +373,7 @@ function renderButton(
   const view = render(
     createElement(WallControlButton, {
       model,
+      targetBoardId: extra.targetBoardId === undefined ? 7 : extra.targetBoardId,
       onPress,
       onLongPress,
       onDrive: extra.onDrive,
@@ -318,6 +381,7 @@ function renderButton(
       compact: extra.compact,
       spansRow: extra.spansRow,
       glow: extra.glow,
+      swap: extra.swap,
       sample: extra.sample,
     }),
   );
@@ -343,9 +407,80 @@ function measure(width = 360, height = 44) {
 const YOU = 'playView.wallControl.youHaveBoard';
 const SAM = 'playView.wallControl.holderHasBoard:{"name":"Sam"}';
 const PUT_ON_BOARD = 'playView.wallControl.putOnBoard';
+const SOMEONE_CONNECTED = 'playView.wallControl.someoneElseConnected';
 const DRIVING = 'playView.wallControl.youAreDriving, playView.wallControl.drivingEveryClimb';
 
 describe('WallControlButton', () => {
+  it('briefly explains a confirmed takeover while keeping the intentional retry and accessible hint', () => {
+    vi.useFakeTimers();
+    const view = renderButton(modelFor('connect'));
+    act(() => showLetsGo({ kind: 'taken_named', name: 'Sam' }, 7));
+    const button = view.getByRole('button');
+    expect(button.textContent).toBe(SOMEONE_CONNECTED);
+    expect(button.getAttribute('aria-label')).toBe(`${SOMEONE_CONNECTED}, ${PUT_ON_BOARD}`);
+    expect(button.getAttribute('data-hint')).toBe('playView.wallControl.connectHint');
+    expect(view.container.querySelector('[data-native-viewer]')?.getAttribute('data-title')).toBe(SOMEONE_CONNECTED);
+    fireEvent.click(button);
+    expect(view.onPress).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(LETS_GO_BUTTON_MS);
+    });
+    expect(button.textContent).toBe(PUT_ON_BOARD);
+    expect(button.getAttribute('aria-label')).toBe(PUT_ON_BOARD);
+    expect(view.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses publication time across button remounts and does not attribute an unknown drop', () => {
+    vi.useFakeTimers();
+    showLetsGo({ kind: 'taken' }, 7);
+    const first = renderButton(modelFor('connect'));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    first.unmount();
+    const second = renderButton(modelFor('connect'), { compact: true });
+    expect(second.getByRole('button').textContent).toBe(SOMEONE_CONNECTED);
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(second.getByRole('button').textContent).toBe(PUT_ON_BOARD);
+    act(() => showLetsGo({ kind: 'dropped' }, 7));
+    expect(second.getByRole('button').textContent).toBe(PUT_ON_BOARD);
+  });
+
+  it('does not override pending or owned connections, and pending presses never reconnect', () => {
+    showLetsGo({ kind: 'taken' }, 7);
+    const pending = renderButton(modelFor('connect', { pending: true }));
+    expect(pending.getByRole('button').textContent).toBe(PUT_ON_BOARD);
+    fireEvent.click(pending.getByRole('button'));
+    expect(pending.onPress).not.toHaveBeenCalled();
+    pending.unmount();
+    const owned = renderButton(modelFor('put_on_wall', { holder: 'self' }));
+    expect(owned.getByRole('button').textContent).toBe(PUT_ON_BOARD);
+    owned.unmount();
+    const sample = renderButton(modelFor('connect'), { sample: true });
+    expect(sample.getByRole('button').textContent).toBe(PUT_ON_BOARD);
+  });
+
+  it('only shows the takeover on the matching physical board, including simultaneous previews', () => {
+    showLetsGo({ kind: 'taken' }, 7);
+    const ownBoard = renderButton(modelFor('connect'), { targetBoardId: 7 });
+    const otherBoard = renderButton(modelFor('connect'), { targetBoardId: 9 });
+    const unknownBoard = renderButton(modelFor('connect'), { targetBoardId: null });
+    expect(ownBoard.container.textContent).toBe(SOMEONE_CONNECTED);
+    expect(otherBoard.container.textContent).toBe(PUT_ON_BOARD);
+    expect(unknownBoard.container.textContent).toBe(PUT_ON_BOARD);
+    ownBoard.rerender(
+      createElement(WallControlButton, {
+        model: modelFor('connect'),
+        targetBoardId: 9,
+        onPress: vi.fn(),
+        onLongPress: vi.fn(),
+      }),
+    );
+    expect(ownBoard.container.textContent).toBe(PUT_ON_BOARD);
+  });
+
   // The label says what a press does (#7113); then who has the board, which the
   // face alone would leave unsaid.
   it.each([
@@ -391,6 +526,61 @@ describe('WallControlButton', () => {
       ]);
       cleanup();
     }
+  });
+
+  // #8510: Switch to {board} is the one state without the bulb. This phone
+  // holds the link, so the model's bulb look is lit; the button stays tonal.
+  it('draws the transfer glyph for Switch to {board}, with no face, no chevrons and no hold', () => {
+    const model = resolveWallControl({
+      commitButton: null,
+      pressAction: 'disconnect',
+      holderIsAuthoritative: false,
+      localConnected: true,
+      pending: false,
+      displayedLit: false,
+      offWall: true,
+      switchBoard: {
+        via: 'owned',
+        name: 'Spray wall',
+        brand: 'Spray wall',
+        activeName: 'Kilter',
+        activeBrand: 'Kilter',
+      },
+      wallHeldLocally: false,
+      holderIsSelfAccount: false,
+      selfFace: { name: 'Me', avatarUrl: 'me.png' },
+      crewFace: null,
+      confirmArmed: false,
+      commitLabel: 'putOnWall',
+      otherClimbLit: false,
+      writing: false,
+      navigationCommits: true,
+      swipeToDriveEnabled: true,
+    });
+    expect(model.look).toBe('lit');
+    const onSwipe = vi.fn(() => 'started' as const);
+    const { container, getByTestId } = renderButton(model, { onSwipe });
+    expect(container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
+    expect(container.querySelector('[data-avatar]')).toBeNull();
+    expect(container.querySelector('[data-testid="play-drawer-wall-control-swipe-hint"]')).toBeNull();
+    expect(getByTestId('play-drawer-wall-control').getAttribute('data-long-press')).toBe('false');
+    // This file's `t` echoes keys (wall-control-model test measures real English).
+    expect(getByTestId('play-drawer-wall-control').getAttribute('aria-label')).toBe(
+      'playView.wallControl.switchToBoard:{"board":"Spray wall"}, playView.wallControl.youAreOn:{"board":"Kilter"}',
+    );
+    // The fade wraps the resting row, and knows the state it leaves from.
+    expect(switchFadeCtrl.calls.at(-1)).toMatchObject({
+      state: 'switch_board',
+      label: 'playView.wallControl.switchToBoard:{"board":"Spray wall"}',
+      reduceMotion: false,
+    });
+  });
+
+  it('draws the transfer glyph on the outgoing copy the fade lays over the new label', () => {
+    renderButton(modelFor('connect'));
+    const outgoing = render(createElement('div', null, switchFadeCtrl.calls.at(-1)?.outgoing as ReactNode));
+    expect(outgoing.container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
+    expect(outgoing.container.textContent).toBe('Switch to Spray wall');
   });
 
   it('shows the model’s holder face at the trailing edge, and no face with no holder', () => {
@@ -618,6 +808,62 @@ describe('WallControlButton', () => {
         expect(view.getAllByText('playView.wallControl.youAreDriving').length).toBeGreaterThan(0);
       },
     );
+
+    it('moves the frost on the GPU when the flag is on and the binary has the Metal view', () => {
+      const view = renderButton(modelFor('lit', { holder: 'self' }), { glow: GLOW });
+      measure();
+      // The fade is computed for the motion's worst frame whenever it moves.
+      expect(view.getByTestId('wall-glow').dataset).toMatchObject({ moving: 'true', motionFade: 'true' });
+    });
+
+    it.each([
+      ['the flag is off', { flag: false, available: true }, {}],
+      ['the binary has no Metal view', { flag: true, available: false }, {}],
+      ["it is the preview card's picture", { flag: true, available: true }, { sample: true }],
+    ] as const)('keeps the still frost when %s', (_case, ctrl, extra) => {
+      Object.assign(frostCtrl, ctrl);
+      const view = renderButton(modelFor('lit', { holder: 'self' }), { glow: GLOW, ...extra });
+      measure();
+      expect(view.getByTestId('wall-glow').dataset).toMatchObject({ moving: 'false', motionFade: 'false' });
+      Object.assign(frostCtrl, { flag: true, available: true });
+    });
+
+    describe('following the board swap (option I)', () => {
+      const NEXT_GLOW: WallGlowInput = {
+        key: 'climb-2|frames',
+        holds: [
+          { x: 20, y: 100, color: '#00DD00', id: 4 },
+          { x: 70, y: 30, color: '#FF0000', id: 5 },
+        ],
+        boardWidth: 100,
+        boardHeight: 120,
+      };
+      const swapFor = (): WallControlSwap => ({
+        frames: { value: null } as unknown as WallControlSwap['frames'],
+        centerPage: 7,
+        previous: null,
+        next: NEXT_GLOW,
+        look: [2, 0.25, 0.25, 0.4, 0.4, 0, 0, 0.4, 0.15, 0.05, 0.25, 0, 2, 0.35, 0],
+      });
+
+      it('hands the frost the pair, the neighbours drawn at the pill size with the same motion fade', () => {
+        const view = renderButton(modelFor('lit', { holder: 'self' }), { glow: GLOW, swap: swapFor() });
+        measure();
+        expect(view.getByTestId('wall-glow').dataset.swap).toBe('7|none|2|motion|15');
+      });
+
+      it.each([
+        ['the binary still glides', { follows: false }, {}],
+        ['the flag is off', { flag: false }, {}],
+        ["it is the preview card's picture", {}, { sample: true }],
+      ] as const)('keeps the swap away from the frost when %s', (_case, ctrl, extra) => {
+        Object.assign(frostCtrl, ctrl);
+        const view = renderButton(modelFor('lit', { holder: 'self' }), { glow: GLOW, swap: swapFor(), ...extra });
+        measure();
+        expect(view.getByTestId('wall-glow').dataset.swap).toBe('none');
+        Object.assign(frostCtrl, { flag: true, available: true, follows: true });
+      });
+    });
 
     // #7017: the coloured look only while this climber drives the board.
     it("stays plain on a crewmate's lit board: tonal, the outline bulb, their face", () => {

@@ -31,6 +31,7 @@ import {
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
   REGISTERED_WALL_REVALIDATE_MS,
   getSprayWall,
+  isEditableSprayWallDraft,
   missingSprayArtVariant,
   type RegisteredSprayArt,
   refreshSprayWall,
@@ -41,7 +42,6 @@ import {
   setSprayWallArchiveState,
   setSprayWallLoader,
   setSprayWallLook,
-  sprayVersionToken,
   sprayWallViewerGeneration,
   unregisterSprayWall,
   sprayWallRemovalGeneration,
@@ -52,7 +52,6 @@ import {
   unsetSprayWallLoader,
   subscribeToSprayWallWithdrawals,
 } from './spray-wall-registry';
-import { clearSupersededSprayDrafts } from '../create-climb-draft-store';
 import { rememberSprayWallArchive } from '../../settings/offline-boards';
 import { sanitizeBoardRenderDefault } from '../board-render-settings';
 import { reportHandledError } from '../error-reporting';
@@ -61,6 +60,7 @@ import { artVariantForBackground, sprayWallBackgroundOf, type SprayWallBackgroun
 import type { SprayArtVariant } from './spray-photo-keys';
 import { ensureSprayPhotoCached } from './spray-photo-cache';
 import { sprayPrivacyGeneration } from './spray-privacy-generation';
+import { persistSprayLedRouteDenial, sprayLedRouteDenialKey } from './spray-led-route-denial';
 
 type SprayWallByLayoutResponse = { sprayWallByLayout: SprayWall | null };
 type SprayWallRenderDataResponse = { sprayWallRenderData: SprayWallRenderData | null };
@@ -85,6 +85,7 @@ const privateWallQueryFamilies = new Set([
   'sprayWallByLayout',
   'sprayWallRenderData',
   'sprayWallWithVersions',
+  'sprayWallThumbnail',
 ]);
 
 function recordFields(payload: unknown): Record<string, unknown> | undefined {
@@ -100,9 +101,15 @@ function eraseWithdrawnWallQueries(queryClient: QueryClient, layoutId?: number, 
       if (!privateWallQueryFamilies.has(String(query.queryKey[0]))) continue;
       const response = recordFields(query.state.data);
       const render = recordFields(response?.sprayWallRenderData);
-      const wall = recordFields(response?.sprayWallByLayout ?? render?.wall ?? response);
-      if (wall?.layoutId !== layoutId && !(query.queryKey[0] === 'sprayWallByLayout' && query.queryKey[1] === layoutId))
+      const wall = recordFields(response?.sprayWallByLayout ?? response?.sprayWall ?? render?.wall ?? response);
+      if (
+        wall?.layoutId !== layoutId &&
+        !(query.queryKey[0] === 'sprayWallByLayout' && query.queryKey[1] === layoutId) &&
+        !(query.queryKey[0] === 'sprayWallThumbnail' && query.queryKey[2] === layoutId)
+      )
         continue;
+      if (query.queryKey[0] === 'sprayWallThumbnail' && typeof query.queryKey[1] === 'string')
+        wallUuids.add(query.queryKey[1]);
       if (typeof wall?.uuid === 'string') wallUuids.add(wall.uuid);
     }
   }
@@ -216,7 +223,7 @@ const DROPPED_HOLD_REPORT_FRACTION = 0.05;
 /**
  * Report a wall that lost a material share of its holds to the mapping.
  *
- * Sentry, not an analytics event: `docs/board-render-analytics.md` keeps the
+ * Sentry, not an analytics event: `docs/analytics/board-render-analytics.md` keeps the
  * board-render event set deliberately small, and this is a defect signal with a
  * stack and a wall to look at rather than a behavioural one worth a per-render
  * PostHog row.
@@ -341,6 +348,11 @@ export function registerRenderData(
             isUnlisted: renderData.wall.board.isUnlisted,
           }
         : null,
+    // Where the wall is, for a tick's session check. Left out with no board row,
+    // which reads as "not known" rather than "at no gym".
+    ...(renderData.wall.board
+      ? { whereabouts: { gymUuid: renderData.wall.board.gymUuid, ownerId: renderData.wall.board.ownerId } }
+      : {}),
     version: renderData.versionNumber,
     versionId,
     photoWidth: dimensions.width,
@@ -372,13 +384,8 @@ export function registerRenderData(
   )
     keepSprayWallArchiveOffline(renderData.wall.uuid, archive);
 
-  // The create-climb draft slot is keyed on the version, so a new version moves
-  // it and leaves the old one holding holds that may be gone. Nothing else
-  // would ever read or remove it. Fire-and-forget: losing this costs a few
-  // kilobytes, and it must not sit in front of the first paint.
-  void clearSupersededSprayDrafts(layoutId, sprayVersionToken('spray', layoutId)).catch(() => {
-    // AsyncStorage unavailable. The orphan survives until the next version.
-  });
+  // Authoring drafts belong to the wall, not its rendered version. Keep legacy
+  // slots available for write-first migration when that editor next opens.
   return true;
 }
 
@@ -666,6 +673,14 @@ export function fetchSprayWallUuid(queryClient: QueryClient, layoutId: number): 
     .then((response) => response.sprayWallByLayout?.uuid ?? null);
 }
 
+/** A fresh authority read without joining or cancelling another surface's cached request. */
+export async function requestSprayWallRenderData(wallUuid: string): Promise<SprayWallRenderData | null> {
+  const response = await getHttpClient().request<SprayWallRenderDataResponse>(GET_SPRAY_WALL_RENDER_DATA, {
+    uuid: wallUuid,
+  });
+  return response.sprayWallRenderData ?? null;
+}
+
 /** The render payload for a wall uuid, through the same shared cache. */
 export function fetchSprayWallRenderData(
   queryClient: QueryClient,
@@ -680,8 +695,7 @@ export function fetchSprayWallRenderData(
   return queryClient
     .fetchQuery({
       queryKey: sprayWallPublishedRenderDataQueryKey(wallUuid, viewerGeneration),
-      queryFn: () =>
-        getHttpClient().request<SprayWallRenderDataResponse>(GET_SPRAY_WALL_RENDER_DATA, { uuid: wallUuid }),
+      queryFn: async () => ({ sprayWallRenderData: await requestSprayWallRenderData(wallUuid) }),
       staleTime: RENDER_DATA_STALE_TIME_MS,
     })
     .then((response) => response.sprayWallRenderData ?? null);
@@ -896,7 +910,23 @@ async function loadSprayWallOnline(
     // exception is the add-a-wall flow's own draft registration, which this
     // read cannot replace and must not erase while its editor may still see it
     // (`settleSprayWallRenderMiss`).
-    settleSprayWallRenderMiss(layoutId, wallUuid);
+    const stillThisViewer = () => isCurrent() && viewerGeneration === sprayWallViewerGeneration();
+    if (!stillThisViewer()) return;
+    if (isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid)) {
+      settleSprayWallRenderMiss(layoutId, wallUuid);
+      return;
+    }
+    try {
+      const { readLocalUserId } = await import('../local-user-id');
+      const userId = await readLocalUserId();
+      if (userId && stillThisViewer() && !isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid))
+        await persistSprayLedRouteDenial(wallUuid, sprayLedRouteDenialKey(userId, wallUuid));
+    } catch (error) {
+      // Storage failure must not turn this authoritative miss into a transport
+      // failure that the caller could satisfy from the offline mirror.
+      reportHandledError(error, { level: 'warning', tags: { boardName: 'spray' } });
+    }
+    if (stillThisViewer()) settleSprayWallRenderMiss(layoutId, wallUuid);
     return;
   }
   const [{ look, background }, archive] = await Promise.all([lookRead, archiveRead]);

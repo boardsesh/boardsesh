@@ -7,14 +7,34 @@ export type NotificationRoute = { path: string; params?: Record<string, string> 
 export type NotificationHandlerOptions = {
   canNavigate?: boolean;
   onSprayCompletion?: () => void;
+  onBugReportReply?: (reportId: string) => void;
+  onRequestNotification?: () => void;
+  /**
+   * The `directory-reports` flag, once the flag bag is final; undefined while
+   * it is not. False sends a report push to the board's plain detail sheet.
+   */
+  directoryReportsEnabled?: boolean;
 };
+export type NotificationRouteOptions = Pick<NotificationHandlerOptions, 'directoryReportsEnabled'>;
 // Keep process-lifetime tap IDs across auth/provider remounts so the OS response cannot navigate twice.
 const consumedResponses = new Set<string>();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function resolveNotificationRoute(notification: Notifications.Notification): NotificationRoute | null {
+export function resolveNotificationRoute(
+  notification: Notifications.Notification,
+  options: NotificationRouteOptions = {},
+): NotificationRoute | null {
   const payload = notification.request.content.data;
   switch (payload?.type) {
+    case 'follow_request':
+    case 'board_access_requested':
+      return typeof payload.notificationUuid === 'string' && UUID_PATTERN.test(payload.notificationUuid)
+        ? { path: '/(tabs)/home/notifications', params: { request: payload.notificationUuid } }
+        : null;
+    case 'app_feedback_reply':
+      return typeof payload.reportId === 'string' && /^\d+$/.test(payload.reportId)
+        ? { path: '/bug-reports/[id]', params: { id: payload.reportId } }
+        : null;
     case 'spray_wall_detection_completed': {
       const resetOfWallUuid: unknown = payload.resetOfWallUuid ?? null;
       if (
@@ -32,6 +52,22 @@ export function resolveNotificationRoute(notification: Notifications.Notificatio
       });
       return { path: route.pathname, params: route.params };
     }
+    // A report on the climber's board (or at their gym) opened: the review
+    // sheet. With the flag known to be off, the board's plain detail sheet. An
+    // unresolved flag leaves it to the picker, which waits for the flag before
+    // it opens either.
+    case 'board_report_opened':
+      if (typeof payload.boardUuid !== 'string' || !UUID_PATTERN.test(payload.boardUuid)) return null;
+      return options.directoryReportsEnabled === false
+        ? { path: '/boards', params: { board: payload.boardUuid, details: '1' } }
+        : { path: '/boards', params: { board: payload.boardUuid, review: '1' } };
+    // A climber's suggested setup changed a board: its detail sheet, as the
+    // inbox row opens it; Undo lives on that row. The push goes to the board's
+    // creator and the gym's owner and admins, carrying { type,
+    // notificationUuid, boardUuid, setupChangeEventId }; only the board is read.
+    case 'board_setup_changed_by_climber':
+      if (typeof payload.boardUuid !== 'string' || !UUID_PATTERN.test(payload.boardUuid)) return null;
+      return { path: '/boards', params: { board: payload.boardUuid, details: '1' } };
     case 'session_invite':
       return typeof payload.sessionId === 'string'
         ? { path: '/(tabs)/queue', params: { sessionId: payload.sessionId } }
@@ -44,6 +80,22 @@ export function resolveNotificationRoute(notification: Notifications.Notificatio
       return typeof payload.userId === 'string'
         ? { path: '/(tabs)/profile', params: { userId: payload.userId } }
         : null;
+    case 'gym_claim_approved': {
+      // The in-app row already opens the gym page; a push carrying the gym's
+      // uuid opens the same page. Accepts `gymUuid` or, matching the feed row,
+      // `entityId`. The backend sends no push for this type yet.
+      const gymUuid: unknown = payload.gymUuid ?? payload.entityId;
+      return typeof gymUuid === 'string' && UUID_PATTERN.test(gymUuid)
+        ? { path: '/gyms/[gym]', params: { gym: gymUuid } }
+        : null;
+    }
+    case 'gym_claim_denied': {
+      // The same page on the claimant's denial card, as the in-app row opens it.
+      const gymUuid: unknown = payload.gymUuid ?? payload.entityId;
+      return typeof gymUuid === 'string' && UUID_PATTERN.test(gymUuid)
+        ? { path: '/gyms/[gym]', params: { gym: gymUuid, claim: 'denied' } }
+        : null;
+    }
     default:
       return null;
   }
@@ -54,11 +106,13 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
     if (options.canNavigate === false) return;
     const identifier = response.notification.request.identifier;
     if (consumedResponses.has(identifier)) return;
-    const route = resolveNotificationRoute(response.notification);
+    const route = resolveNotificationRoute(response.notification, options);
     if (!route) return;
     consumedResponses.add(identifier);
     if (response.notification.request.content.data?.type === 'spray_wall_detection_completed')
       options.onSprayCompletion?.();
+    if (route.path === '/bug-reports/[id]' && route.params?.id) options.onBugReportReply?.(route.params.id);
+    if (route.path === '/(tabs)/home/notifications') options.onRequestNotification?.();
     const href = (route.params ? { pathname: route.path, params: route.params } : route.path) as never;
     // Over the full-screen Wall display, a push to a tab would stack the tabs on
     // top of the kiosk. Close back down to the tabs instead. Root modals (the
@@ -70,6 +124,12 @@ export function setupNotificationHandlers(router: RouterLike, options: Notificat
   const receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
     if (options.canNavigate !== false && notification.request.content.data?.type === 'spray_wall_detection_completed')
       options.onSprayCompletion?.();
+    if (options.canNavigate !== false && notification.request.content.data?.type === 'app_feedback_reply') {
+      const route = resolveNotificationRoute(notification);
+      if (route?.params?.id) options.onBugReportReply?.(route.params.id);
+    }
+    if (options.canNavigate !== false && resolveNotificationRoute(notification)?.path === '/(tabs)/home/notifications')
+      options.onRequestNotification?.();
   });
   // Preserve the OS response for the existing launch gate; consume once after auth resolves.
   const lastResponse = Notifications.getLastNotificationResponse();

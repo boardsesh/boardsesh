@@ -28,6 +28,9 @@ const updateSprayWallMock = vi.hoisted(() => vi.fn());
 const pushMock = vi.hoisted(() => vi.fn());
 const confirmResetMock = vi.hoisted(() => vi.fn());
 const trackSprayMock = vi.hoisted(() => vi.fn());
+const showToastMock = vi.hoisted(() => vi.fn());
+const reportsAfterSave = vi.hoisted(() => ({ list: [] as { status: string }[] }));
+const routeParams = vi.hoisted(() => ({ fromReport: undefined as string | undefined }));
 const picker = vi.hoisted(() => ({ props: null as null | { onRetakePhoto?: () => void } }));
 const background = vi.hoisted(() => ({
   changed: false,
@@ -87,7 +90,7 @@ const strippedDuplicate = duplicateError({ code: 'BOARD_DUPLICATE_CONFIG' });
 
 vi.mock('expo-router', () => ({
   useRouter: () => ({ back: backMock, push: pushMock }),
-  useLocalSearchParams: () => ({ boardUuid: 'board-uuid' }),
+  useLocalSearchParams: () => ({ boardUuid: 'board-uuid', fromReport: routeParams.fromReport }),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -154,18 +157,26 @@ vi.mock('../../../src/components/board-discovery/BoardForm', () => ({
     errorMessage,
     sprayBackgroundSection,
     sprayTrainingSection,
+    sprayLedSection,
   }: {
     onSubmit: () => void;
     errorMessage?: string | null;
     sprayBackgroundSection?: ReactNode;
     sprayTrainingSection?: ReactNode;
+    sprayLedSection?: ReactNode;
   }) =>
     createElement('div', null, [
       createElement('button', { key: 'submit', type: 'button', onClick: onSubmit }, 'submit'),
       errorMessage ? createElement('span', { key: 'error', 'data-testid': 'error' }, errorMessage) : null,
       createElement('div', { key: 'training' }, sprayTrainingSection),
       createElement('div', { key: 'background' }, sprayBackgroundSection),
+      createElement('div', { key: 'led' }, sprayLedSection),
     ]),
+}));
+
+vi.mock('../../../src/components/spray-wall/SprayWallLedSection', () => ({
+  SprayWallLedSection: ({ wallUuid, disabled }: { wallUuid: string; disabled: boolean }) =>
+    createElement('span', { 'data-testid': 'led-settings', 'data-disabled': String(disabled) }, wallUuid),
 }));
 
 vi.mock('../../../src/components/spray-wall/SprayWallTrainingConsentRow', () => ({
@@ -177,6 +188,8 @@ vi.mock('../../../src/components/Text', () => ({
   Text: ({ children }: Children) => createElement('span', null, children),
 }));
 vi.mock('../../../src/components/Icon', () => ({ Icon: () => null }));
+vi.mock('../../../src/components/report-problem/WhoCanEdit', () => ({ WhoCanEditBoard: () => null }));
+vi.mock('../../../src/providers/toast-provider', () => ({ useToast: () => ({ showToast: showToastMock }) }));
 vi.mock('../../../src/components/Button', () => ({ Button: () => null }));
 vi.mock('../../../src/components/ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../../src/providers/theme-provider', () => ({
@@ -232,6 +245,8 @@ function alertButtons(): AlertButton[] {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  routeParams.fromReport = undefined;
+  reportsAfterSave.list = [];
   state.boardGymUuid = null;
   state.selectedGym = null;
   state.activeBoardUuid = null;
@@ -253,6 +268,26 @@ beforeEach(() => {
 });
 
 describe('EditBoard', () => {
+  it('tells the reporters only when the save closed a report', async () => {
+    routeParams.fromReport = '1';
+    reportsAfterSave.list = [{ status: 'open' }];
+    render(createElement(EditBoard));
+    fireEvent.click(screen.getByText('submit'));
+
+    await waitFor(() => expect(backMock).toHaveBeenCalled());
+    expect(showToastMock).toHaveBeenCalledWith('reportReview.fixedToast', 'success');
+  });
+
+  it('falls back to the plain saved toast when no report closed', async () => {
+    routeParams.fromReport = '1';
+    reportsAfterSave.list = [{ status: 'open' }, { status: 'open' }];
+    render(createElement(EditBoard));
+    fireEvent.click(screen.getByText('submit'));
+
+    await waitFor(() => expect(backMock).toHaveBeenCalled());
+    expect(showToastMock).toHaveBeenCalledWith('reportReview.savedToast', 'success');
+  });
+
   it('passes the board on file so an unchanged config is left out of the input', async () => {
     render(createElement(EditBoard));
     fireEvent.click(screen.getByText('submit'));
@@ -708,6 +743,15 @@ describe('EditBoard — reset wall with a new photo', () => {
 });
 
 // This suite exercises the existing flow before the server privacy rollout.
+vi.mock('../../../src/lib/graphql/hooks/use-directory-reports', () => ({
+  useBoardReports: () => ({
+    data: [{ status: 'open' }, { status: 'open' }],
+    refetch: async () => ({ data: reportsAfterSave.list }),
+  }),
+}));
+vi.mock('../../../src/components/report-problem/report-review-model', () => ({
+  waitingReports: (reports: { status: string }[]) => reports.filter((report) => report.status === 'open'),
+}));
 vi.mock('../../../src/lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../../src/components/privacy/PublicationAudiencePicker', () => ({
   PublicationAudiencePicker: () => null,
@@ -762,5 +806,37 @@ describe('EditBoard — Help train hold finding', () => {
     state.boardType = 'moonboard';
     render(createElement(EditBoard));
     expect(screen.queryByTestId('training-consent')).toBeNull();
+  });
+});
+
+describe('EditBoard — spray wall LED settings', () => {
+  it('wires the wall UUID into the LED section for the wall owner', () => {
+    state.boardType = 'spray';
+    state.profileId = 'owner-id';
+    render(createElement(EditBoard));
+    expect(screen.getByTestId('led-settings').textContent).toBe('board-uuid');
+    expect(screen.getByTestId('led-settings').getAttribute('data-disabled')).toBe('false');
+  });
+
+  // Changing the LED setup follows Edit board, so gym staff can set up a gym's wall.
+  it('shows the LED section to an editor who does not own the wall', () => {
+    state.boardType = 'spray';
+    state.profileId = 'gym-admin';
+    render(createElement(EditBoard));
+    expect(screen.getByTestId('led-settings')).not.toBeNull();
+  });
+
+  it('does not add the spray wall LED section to catalogue boards', () => {
+    render(createElement(EditBoard));
+    expect(screen.queryByTestId('led-settings')).toBeNull();
+  });
+
+  it('locks the LED section while the board form is saving', async () => {
+    state.boardType = 'spray';
+    state.profileId = 'owner-id';
+    updateBoardMock.mockReturnValueOnce(new Promise(() => {}));
+    render(createElement(EditBoard));
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+    await waitFor(() => expect(screen.getByTestId('led-settings').getAttribute('data-disabled')).toBe('true'));
   });
 });

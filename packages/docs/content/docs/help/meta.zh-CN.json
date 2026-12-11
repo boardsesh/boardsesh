@@ -1,0 +1,21 @@
+{
+  "title": "帮助",
+  "description": "写给攀岩者、训练板所有者、岩馆和制作者的指南",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---攀岩者---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "workouts",
+    "account",
+    "privacy",
+    "../faq",
+    "---所有者与制作者---",
+    "(your-wall)",
+    "(gyms)"
+  ]
+}

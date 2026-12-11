@@ -4,9 +4,8 @@
 // for the Capacitor retirement screen, which sends someone who already has the
 // app to update it and so has no install to attribute.
 /** The App Store's numeric id for the app. Also what the Smart App Banner meta tag names. */
-export const IOS_APP_STORE_ID = '6761350784';
-export const IOS_APP_STORE_URL = `https://apps.apple.com/app/boardsesh/id${IOS_APP_STORE_ID}`;
-export const ANDROID_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.boardsesh.app';
+import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from '@boardsesh/store-links';
+export { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_ID, IOS_APP_STORE_URL } from '@boardsesh/store-links';
 
 // Native scheme URLs — open the App Store / Play Store app directly and land on
 // the rate section, which https:// URLs cannot reliably do when surfaced via

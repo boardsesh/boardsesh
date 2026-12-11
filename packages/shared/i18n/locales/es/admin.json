@@ -129,6 +129,13 @@
       "disabled": "Aprobación automática desactivada.",
       "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
       "loadFailed": "No se pudieron cargar los ajustes de rocódromos."
+    },
+    "dailyCap": {
+      "label": "Límite diario",
+      "description": "Cuántas reclamaciones pueden aprobarse solas en 24 horas, sumando todas las cuentas. Pasado el límite, esperan revisión. Con 0, todas van a revisión.",
+      "save": "Guardar límite",
+      "invalid": "Escribe un número entero de 0 a 1000.",
+      "saved": "Límite diario guardado."
     }
   },
   "nav": {
@@ -138,7 +145,48 @@
     "gymDuplicates": "Rocódromos duplicados",
     "locationSync": "Bloqueos de sincronización de ubicaciones",
     "sprayWalls": "Datos de entrenamiento de Spraywalls",
-    "boards": "Plafones registrados"
+    "boards": "Plafones registrados",
+    "buildPlans": "Pedidos de packs de construcción",
+    "partnerApps": "Aplicaciones asociadas",
+    "boardReports": "Reportes de plafones"
+  },
+  "buildPlans": {
+    "title": "Pedidos de packs de construcción",
+    "subtitle": "Todos los pedidos, vistas previas gratis incluidas, del más nuevo al más antiguo. Lee el error del generador y vuelve a poner el pack en cola.",
+    "previewsLastHour_one": "{{count}} vista previa dibujada en la última hora, de los pedidos cargados aquí.",
+    "previewsLastHour_other": "{{count}} vistas previas dibujadas en la última hora, de los pedidos cargados aquí.",
+    "backToAdmin": "Volver al panel",
+    "statusFilter": {
+      "all": "Todos"
+    },
+    "table": {
+      "licence": "Licencia",
+      "licensee": "Titular",
+      "tier": "Tarifa",
+      "wall": "Muro",
+      "status": "Estado",
+      "attempts": "Intentos",
+      "created": "Creado",
+      "actions": "Acciones"
+    },
+    "actions": {
+      "regenerate": "Regenerar"
+    },
+    "confirm": {
+      "title": "¿Volver a generar este pack?",
+      "body": "{{licenceId}} se vuelve a generar con el mismo id de licencia y sustituye al archivo que descarga el comprador. Conserva la licencia que pagó.",
+      "cancel": "Dejarlo como está",
+      "confirm": "Volver a generar"
+    },
+    "snackbar": {
+      "regenerated": "De vuelta en la cola",
+      "regenerateFailed": "No se pudo volver a encolar ese pack"
+    },
+    "empty": "Ningún pedido coincide con estos filtros.",
+    "error": "No se pudieron cargar los pedidos.",
+    "retry": "Reintentar",
+    "loadMore": "Cargar más",
+    "unknown": "No indicado"
   },
   "feedback": {
     "title": "Errores y comentarios",
@@ -176,8 +224,9 @@
     "reporter": {
       "anonymous": "Anónimo",
       "copyEmail": "Copiar correo",
-      "consentYes": "Contacto permitido",
-      "consentNo": "Sin consentimiento"
+      "consentYes": "Correo permitido",
+      "consentNo": "Correo rechazado",
+      "showReports": "Ver los errores de esta persona"
     },
     "rating": {
       "value": "{{rating}}/5"
@@ -219,6 +268,26 @@
       "updateFailed": "No se pudo actualizar el estado",
       "emailCopied": "Correo copiado",
       "copyFailed": "No se pudo copiar"
+    },
+    "conversation": {
+      "title": "Conversación",
+      "open": "Leer conversación",
+      "loadError": "No se ha podido cargar esta conversación.",
+      "loadOlder": "Cargar mensajes anteriores",
+      "empty": "Las respuestas a este informe aparecerán aquí.",
+      "staff": "Boardsesh",
+      "reporter": "Persona que informó",
+      "close": "Cerrar",
+      "retry": "Reintentar",
+      "latestReply": "Última respuesta",
+      "publicNotice": "Las respuestas se comparten en la incidencia pública de GitHub enlazada.",
+      "openGithub": "Responder en GitHub",
+      "githubHint": "Para escribir a la persona que informó, escribe /reply en la primera línea de un comentario de GitHub, sin añadir nada más en esa línea. Solo los colaboradores autorizados de Boardsesh pueden enviar estos mensajes."
+    },
+    "filters": {
+      "reporter": "ID de la cuenta que informó",
+      "needsReply": "Pendiente de respuesta",
+      "clearReporter": "Mostrar todas las personas"
     }
   },
   "retention": {
@@ -254,6 +323,7 @@
     "retry": "Reintentar",
     "approve": "Aprobar",
     "deny": "Rechazar",
+    "claimantHistory": "Cuenta: {{days}} días · Registro: {{ticks}} · Rocódromos que gestiona: {{gyms}}",
     "method": {
       "domain": "Dominio",
       "admin": "Revisión"
@@ -272,7 +342,36 @@
       "date": "Fecha",
       "actions": "Acciones"
     },
-    "loadMore": "Cargar más"
+    "loadMore": "Cargar más",
+    "autoApproved": {
+      "heading": "Reclamaciones aprobadas solas",
+      "intro": "Cada una se quedó con un rocódromo sin reclamar sin pasar por revisión. Revertir devuelve el rocódromo a los datos públicos de plafones.",
+      "empty": "Todavía no se ha aprobado sola ninguna reclamación.",
+      "error": "No se pudieron cargar estas reclamaciones. Inténtalo de nuevo.",
+      "approvedOn": "Aprobada el {{date}}",
+      "reverted": "Revertida",
+      "revert": "Revertir",
+      "revertAria": "Revertir la reclamación de {{claimant}} sobre {{gym}}"
+    },
+    "revert": {
+      "title": "¿Revertir la reclamación de {{claimant}} sobre {{gym}}?",
+      "body": "{{gym}} vuelve a estar sin reclamar. {{claimant}} y quien se haya añadido como miembro o editor desde la reclamación pierden el acceso, la sincronización de ubicaciones vuelve a ocuparse de la ficha y avisamos a {{claimant}} por correo.",
+      "notUndone": "Los cambios en los plafones, los kioscos y la descripción, el horario y la foto del rocódromo se quedan como están. Corrígelos a mano.",
+      "reasonLabel": "Motivo (opcional)",
+      "confirm": "Revertir reclamación",
+      "cancel": "Cancelar",
+      "done": "{{gym}} vuelve a estar sin reclamar.",
+      "missing": "La reclamación {{claimId}} no se aprobó sola, o ya no existe. Para devolver un rocódromo, usa Cambiar la propiedad de un rocódromo más abajo.",
+      "alreadyReverted": "La reclamación {{claimId}} ya se revirtió.",
+      "errors": {
+        "notFound": "Esa reclamación o su rocódromo ya no existen.",
+        "notApproved": "Esta reclamación ya no está aprobada, así que no hay nada que revertir.",
+        "notTransferred": "Esta reclamación nunca movió el rocódromo, así que revertir no tiene nada que deshacer. Usa Cambiar la propiedad de un rocódromo más abajo.",
+        "ownerChanged": "El rocódromo cambió de manos después de esta reclamación. Usa Cambiar la propiedad de un rocódromo más abajo.",
+        "priorOwner": "Esta reclamación le quitó el rocódromo a una persona, no a los datos públicos de plafones. Usa Cambiar la propiedad de un rocódromo más abajo para devolverlo.",
+        "failed": "No se pudo revertir la reclamación. Inténtalo de nuevo."
+      }
+    }
   },
   "gymOwnerReassign": {
     "title": "Cambiar la propiedad de un rocódromo",
@@ -540,6 +639,220 @@
       "public": "Público",
       "unlisted": "No listado",
       "private": "Privado"
+    }
+  },
+  "partnerApps": {
+    "title": "Aplicaciones asociadas",
+    "description": "Aplicaciones registradas, escaladores conectados y límites de conexiones.",
+    "limitsHelp": "Los límites se aplican a las conexiones nuevas. Reducir un límite mantiene las conexiones existentes. Cero bloquea las conexiones nuevas. Los cambios se registran con tu cuenta de administrador.",
+    "search": "Buscar aplicación, editor o desarrollador",
+    "searchAction": "Buscar",
+    "app": "Aplicación",
+    "developer": "Desarrollador",
+    "connections": "Conexiones",
+    "limits": "Límites",
+    "actions": "Acciones",
+    "activeLimit": "Máximo de conexiones activas",
+    "dailyLimit": "Máximo de conexiones nuevas por 24 horas",
+    "usage": "{{active}} activas · {{recent}} nuevas en 24 horas",
+    "invalidLimit": "Usa un número entero de 0 a 2147483647.",
+    "save": "Guardar límites",
+    "saved": "Límites guardados",
+    "saveError": "No se han podido guardar los límites. Inténtalo de nuevo.",
+    "loading": "Cargando aplicaciones asociadas",
+    "loadError": "No se han podido cargar las aplicaciones asociadas.",
+    "retry": "Reintentar",
+    "empty": "Ninguna aplicación coincide con esta búsqueda.",
+    "total_one": "{{count}} aplicación registrada",
+    "total_other": "{{count}} aplicaciones registradas",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "active": "Activa",
+    "boardseshApp": "App de Boardsesh",
+    "suspended": "Suspendida",
+    "banned": "Desarrollador vetado",
+    "emailVerified": "Correo verificado",
+    "emailNotVerified": "Correo sin verificar",
+    "reason": "Motivo: {{reason}}",
+    "suspendedBy": "Suspendida por {{name}} el {{date}}",
+    "bannedBy": "Vetado por {{name}} el {{date}}",
+    "bannedByAddress": "Se aplicó a una cuenta anterior con esta dirección. Puedes levantarlo aquí.",
+    "unknownAdmin": "un administrador",
+    "suspendAction": "Suspender app",
+    "unsuspendAction": "Reactivar app",
+    "banAction": "Vetar desarrollador",
+    "unbanAction": "Levantar veto",
+    "verifyEmailAction": "Marcar correo como verificado",
+    "unsuspendNeedsUnban": "Levanta el veto al desarrollador antes de reactivar esta app.",
+    "signInAgainBody": "Para suspender una app, vetar a un desarrollador o verificar el correo de un desarrollador necesitas haber iniciado sesión en los últimos {{minutes}} minutos. Así nadie más con tu sesión puede hacerlo.",
+    "moderation": {
+      "suspend": {
+        "title": "¿Suspender {{name}}?",
+        "body": "La app deja de recibir tokens al instante, la API rechaza los tokens que ya tiene y ningún escalador puede conectarla. Sus conexiones se conservan, así que al reactivarla vuelve a funcionar. El desarrollador recibe un correo si su dirección está verificada.",
+        "reasonHelp": "El desarrollador lo ve en la tarjeta de la app. Se guarda en el registro.",
+        "confirm": "Suspender app",
+        "done": "{{name}} está suspendida."
+      },
+      "unsuspend": {
+        "title": "¿Reactivar {{name}}?",
+        "body": "La app puede volver a recibir tokens, y los escaladores que la habían conectado vuelven a estar conectados. El desarrollador recibe un correo si su dirección está verificada.",
+        "reasonHelp": "Solo se guarda en el registro.",
+        "confirm": "Reactivar app",
+        "done": "{{name}} vuelve a funcionar."
+      },
+      "ban": {
+        "title": "¿Vetar a {{name}}?",
+        "body": "La cuenta ya no puede usar la consola de desarrollador y todas sus apps quedan suspendidas. El resto de su cuenta de Boardsesh sigue funcionando. El desarrollador recibe un correo si su dirección está verificada.",
+        "reasonHelp": "Se guarda con el veto y se muestra como motivo en cada app que suspende.",
+        "confirm": "Vetar desarrollador",
+        "done": "{{name}} está vetado y sus apps están suspendidas."
+      },
+      "unban": {
+        "title": "¿Levantar el veto a {{name}}?",
+        "body": "La cuenta puede volver a usar la consola de desarrollador. Sus apps siguen suspendidas hasta que reactives cada una. No se envía ningún correo.",
+        "reasonHelp": "Solo se guarda con el registro del veto.",
+        "confirm": "Levantar veto",
+        "done": "{{name}} puede volver a usar la consola de desarrollador. Sus apps siguen suspendidas."
+      },
+      "verifyEmail": {
+        "title": "¿Marcar como verificado el correo de {{name}}?",
+        "body": "{{email}} queda verificado para la consola de desarrollador, como si hubiera abierto el enlace de confirmación. Hazlo solo con desarrolladores que conozcas. Si más adelante cambia su correo, tendrá que verificar el nuevo. No se envía ningún correo.",
+        "reasonHelp": "Solo se guarda en el registro. Indica de qué conoces a este desarrollador.",
+        "confirm": "Marcar como verificado",
+        "done": "El correo de {{name}} está verificado. Ya puede usar la consola de desarrollador.",
+        "unchanged": "El correo de {{name}} ya estaba verificado. No ha cambiado nada."
+      },
+      "reason": "Motivo",
+      "confirmName": "Escribe {{name}} para confirmar",
+      "confirmNameHelp": "Es una de las apps propias de Boardsesh. Suspenderla la detiene para todos los escaladores que la usan.",
+      "message": "Mensaje para el desarrollador (opcional)",
+      "messageHelp": "Se añade al correo. El motivo no se envía por correo.",
+      "cancel": "Cancelar",
+      "unchanged": "No ha cambiado nada: ya estaba en ese estado.",
+      "errors": {
+        "notFound": "Esa app o cuenta ya no existe. Recarga la página.",
+        "invalid": "Revisa el motivo: de 1 a 500 caracteres. El mensaje puede tener hasta 1000.",
+        "generic": "No se ha podido guardar. Inténtalo de nuevo.",
+        "developerBanned": "El desarrollador está vetado. Levanta primero el veto y después reactiva la app.",
+        "verifyEmailBanned": "El desarrollador está vetado. Levanta el veto antes de verificar su correo.",
+        "emailUndeliverable": "El correo de esta cuenta no puede recibir mensajes, así que no se puede verificar.",
+        "emailChanged": "El correo de este desarrollador cambió desde que se cargó la página. Recarga la página y revisa la nueva dirección antes de verificarla.",
+        "rateLimited": "Demasiados cambios seguidos. Espera un minuto y vuelve a intentarlo.",
+        "targetIsAdmin": "No se puede vetar a un administrador. Quítale primero el rol de administrador."
+      }
+    },
+    "history": {
+      "title": "Historial de moderación",
+      "titleFor": "Historial de moderación de {{name}}",
+      "loading": "Cargando historial",
+      "loadError": "No se ha podido cargar el historial.",
+      "empty": "Todavía no hay suspensiones, vetos ni cambios de límites.",
+      "suspended": "Suspendida por {{actor}}",
+      "unsuspended": "Reactivada por {{actor}}",
+      "developerBanned": "Desarrollador vetado por {{actor}}",
+      "developerUnbanned": "Veto levantado por {{actor}}",
+      "developerEmailVerified": "Correo de desarrollador verificado por {{actor}}",
+      "limitsChanged": "Límites cambiados por {{actor}}: {{previousActive}} → {{active}} activas, {{previousDaily}} → {{daily}} nuevas cada 24 horas",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
+  },
+  "boardReports": {
+    "title": "Reportes de plafones y rocódromos",
+    "backToAdmin": "Volver al panel",
+    "description": "Reportes que nadie más puede resolver y cualquier reporte abierto desde hace 14 días. Primero los que nos llegan directamente, luego los más antiguos.",
+    "filters": {
+      "status": "Estado",
+      "kind": "Mostrar",
+      "kindAll": "Plafones y rocódromos",
+      "kindBoard": "Plafones",
+      "kindGym": "Rocódromos"
+    },
+    "status": {
+      "escalated": "Con nuestro equipo",
+      "open": "Con quien lo añadió o el equipo del rocódromo",
+      "fixed": "Corregido",
+      "removed": "Quitado",
+      "deleted": "Eliminado",
+      "kept": "Se queda como está",
+      "merged": "Fusionado"
+    },
+    "kind": {
+      "board": "Plafón",
+      "gym": "Rocódromo"
+    },
+    "chips": {
+      "sentToTeam": "Nos llegó directamente",
+      "waited": "Abierto 14 días"
+    },
+    "meta_one": "{{count}} persona · abierto {{age}}",
+    "meta_other": "{{count}} personas · abierto {{age}}",
+    "ageToday": "hoy",
+    "ageDays_one": "hace {{count}} día",
+    "ageDays_other": "hace {{count}} días",
+    "routedToLine": "Enviado a: {{recipients}}",
+    "routedTo": {
+      "creator": "quien lo añadió",
+      "gymStaff": "el equipo del rocódromo",
+      "admin": "nuestro equipo"
+    },
+    "duplicateOf": "Igual que {{name}}",
+    "note": "{{name}}: {{note}}",
+    "reporterUnknown": "Cuenta eliminada",
+    "closedOn": "Cerrado el {{date}}: {{outcome}}",
+    "actions": {
+      "deleteBoard": "Eliminar plafón",
+      "removeFromGym": "Quitar del rocódromo",
+      "hideGym": "Ocultar rocódromo de la búsqueda",
+      "keep": "Dejar como está",
+      "mergeGyms": "Fusionar en Rocódromos duplicados",
+      "openGym": "Abrir Gestionar rocódromo"
+    },
+    "confirm": {
+      "deleteTitle": "¿Eliminar {{board}} para todos?",
+      "deleteBody": "Desaparece para todos los que lo guardaron. Los encadenes registrados se quedan en sus diarios. El reporte se cierra como eliminado.",
+      "removeTitle": "¿Quitar {{board}} de {{gym}}?",
+      "removeBody": "Desaparece de la página, los kioscos y el mapa del rocódromo. Quien lo añadió lo conserva. El reporte se cierra como quitado.",
+      "hideTitle": "¿Ocultar {{gym}} de la búsqueda?",
+      "hideBody": "Deja de aparecer en el directorio de rocódromos y en la búsqueda. Su página sigue disponible para quien tenga el enlace. El reporte se cierra como quitado.",
+      "keepTitle": "¿Dejarlo como está?",
+      "keepBody": "El reporte se cierra y quienes lo enviaron sabrán que se mantuvo.",
+      "keepNoteLabel": "Una nota para ellos (opcional)",
+      "cancel": "Cancelar"
+    },
+    "snackbar": {
+      "deleted": "Plafón eliminado. El reporte está cerrado.",
+      "removed": "Quitado del rocódromo. El reporte está cerrado.",
+      "hidden": "Rocódromo oculto de la búsqueda. El reporte está cerrado.",
+      "hiddenStillOpen": "Rocódromo oculto de la búsqueda, pero el reporte sigue abierto. Inténtalo de nuevo.",
+      "kept": "Reporte cerrado.",
+      "failed": "No se pudo completar. Inténtalo de nuevo."
+    },
+    "empty": "No hay nada aquí.",
+    "error": "No se pudieron cargar los reportes. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "loadMore": "Cargar más",
+    "tabs": {
+      "reports": "Reportes",
+      "setupChanges": "Cambios de configuración de escaladores"
+    },
+    "setupChanges": {
+      "description": "Cada configuración de plafón que cambió la sugerencia de un escalador, las más nuevas primero. Solo pasa en rocódromos que nadie gestiona. Deshacer recupera la configuración anterior mientras el plafón siga con la del escalador.",
+      "before": "Antes",
+      "after": "Después",
+      "byLine": "Cambiado por {{name}} {{when}}",
+      "state": {
+        "live": "Activo",
+        "undone": "Deshecho",
+        "changedSince": "Cambiado después"
+      },
+      "undo": "Deshacer",
+      "confirmTitle": "¿Deshacer el cambio en {{board}}?",
+      "confirmBody": "Vuelve a {{setup}} para todos. Las sugerencias para este plafón se revisan primero durante los próximos {{days}} días.",
+      "undone": "Configuración recuperada.",
+      "changedSinceError": "Cambiado después: el plafón tiene ahora otra configuración, así que esto no se puede deshacer.",
+      "alreadyUndone": "Alguien ya recuperó la configuración anterior.",
+      "empty": "Ningún escalador ha cambiado un plafón todavía.",
+      "error": "No se pudieron cargar los cambios de configuración. Inténtalo de nuevo."
     }
   }
 }

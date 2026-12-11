@@ -13,6 +13,10 @@ import type {
   PopularBoardConfigsInput,
   BoardDiscoveryBoard,
   BoardDiscoveryInput,
+  ExistingWallCandidates,
+  ExistingWallCandidatesInput,
+  FriendBoardConnection,
+  SerialBoardRequestCard,
 } from '@boardsesh/shared-schema';
 
 // ============================================
@@ -41,6 +45,12 @@ export const GET_BOARD_DISCOVERY = gql`
         frames
         angle
       }
+      popularClimb {
+        uuid
+        name
+        frames
+        angle
+      }
     }
   }
 `;
@@ -53,7 +63,7 @@ export type GetBoardDiscoveryQueryVariables = { input?: BoardDiscoveryInput };
  * this, so a board read through any of them carries the same fields.
  *
  * The field ORDER is load-bearing: `GetBoard` is replayed from recorded
- * fixtures keyed on the query text (docs/mobile-screenshot-fixtures.md), and
+ * fixtures keyed on the query text (docs/qa/mobile-screenshot-fixtures.md), and
  * that set cannot be re-recorded. Append a field at the end and the screenshot
  * drift test tells you the recorded `GetBoard` no longer matches.
  */
@@ -107,6 +117,10 @@ export const BOARD_FIELDS = `
   timerName
   canEdit
   isPinnedByMe
+  canDelete
+  canRemoveFromGym
+  openReportCount
+  viewerHasOpenReport
 `;
 
 /**
@@ -159,6 +173,37 @@ export const GET_MY_BOARDS = gql`
   }
 `;
 
+// Home boards owned by people the viewer follows ("A friend's board"). `board`
+// is only set for CAN_CLIMB; the preview is all a request row may show.
+export const GET_FRIENDS_BOARDS = gql`
+  query GetFriendsBoards($input: FriendsBoardsInput) {
+    friendsBoards(input: $input) {
+      items {
+        viewerAccess
+        owner {
+          userId
+          displayName
+          avatarUrl
+        }
+        preview {
+          uuid
+          name
+          boardType
+          layoutId
+          sizeId
+          setIds
+          angle
+        }
+        board {
+          ${BOARD_FIELDS_WITH_BOARD_ID}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
 export const GET_DEFAULT_BOARD = gql`
   query GetDefaultBoard {
     defaultBoard {
@@ -172,6 +217,27 @@ export const SEARCH_BOARDS = gql`
     searchBoards(input: $input) {
       boards {
         ${BOARD_FIELDS_WITH_BOARD_ID}
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/** Public directory projection; the resolver fixes spray and anonymous visibility. */
+export const SEARCH_SPRAY_WALLS_DIRECTORY = gql`
+  query SearchSprayWallsDirectory($input: SearchBoardsInput!) {
+    searchBoards: publicSprayWalls(input: $input) {
+      boards {
+        uuid
+        slug
+        name
+        angle
+        locationName
+        latitude
+        longitude
+        distanceMeters
+        gymName
       }
       totalCount
       hasMore
@@ -197,6 +263,32 @@ export const GET_BOARD_LEADERBOARD = gql`
       totalCount
       hasMore
       periodLabel
+    }
+  }
+`;
+
+/**
+ * The walls a gym already has, of one board type, that a climber may be about
+ * to add again (#8151): the gym, listings merged into it and public listings
+ * within 150 m. Send the draft's layout, size and sets to get a `matchKind` per
+ * wall; without them the list is just the gym's walls. A failed lookup throws,
+ * it never answers with an empty list. See docs/product/existing-wall-check.md.
+ */
+export const EXISTING_WALL_CANDIDATES = gql`
+  query ExistingWallCandidates($input: ExistingWallCandidatesInput!) {
+    existingWallCandidates(input: $input) {
+      candidates {
+        board {
+          ${BOARD_FIELDS}
+        }
+        matchKind
+        missingSetIds
+        extraSetIds
+        source
+        gymName
+        gymDistanceMeters
+      }
+      truncated
     }
   }
 `;
@@ -239,6 +331,38 @@ export const GET_OBSERVED_BOARD_SERIAL_MATCHES = gql`
       observedSerialNumber
       candidates {
         ${BOARD_FIELDS_WITH_BOARD_ID}
+      }
+    }
+  }
+`;
+
+/**
+ * The same lookup for the picker's In range slot, which also asks for the
+ * request cards: whose private home board the climber is standing at, so they
+ * can ask to climb on it. Each card spends a slot of the climber's hourly,
+ * daily and 30-day caps, so only a surface that draws them asks.
+ */
+export const GET_OBSERVED_BOARD_SERIAL_MATCHES_WITH_REQUEST_CARDS = gql`
+  query GetObservedBoardSerialMatchesWithRequestCards($input: [ObservedBoardSerialInput!]!) {
+    observedBoardSerialMatches(input: $input) {
+      boardType
+      observedSerialNumber
+      candidates {
+        ${BOARD_FIELDS_WITH_BOARD_ID}
+      }
+      candidateRequestCards {
+        requested
+        ownerDisplayName
+        ownerAvatarUrl
+        preview {
+          uuid
+          name
+          boardType
+          layoutId
+          sizeId
+          setIds
+          angle
+        }
       }
     }
   }
@@ -360,6 +484,14 @@ export type GetMyBoardsQueryResponse = {
   myBoards: UserBoardConnection;
 };
 
+export type GetFriendsBoardsQueryVariables = {
+  input?: { query?: string | null; limit?: number | null; offset?: number | null };
+};
+
+export type GetFriendsBoardsQueryResponse = {
+  friendsBoards: FriendBoardConnection;
+};
+
 export type GetDefaultBoardQueryResponse = {
   defaultBoard: UserBoard | null;
 };
@@ -370,6 +502,28 @@ export type SearchBoardsQueryVariables = {
 
 export type SearchBoardsQueryResponse = {
   searchBoards: UserBoardConnection;
+};
+
+export type SprayWallDirectoryEntry = {
+  uuid: string;
+  slug: string;
+  name: string;
+  angle: number;
+  locationName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  distanceMeters: number | null;
+  gymName: string | null;
+};
+
+export type SearchSprayWallsDirectoryQueryVariables = { input: SearchBoardsInput };
+
+export type SearchSprayWallsDirectoryQueryResponse = {
+  searchBoards: {
+    boards: SprayWallDirectoryEntry[];
+    totalCount: number;
+    hasMore: boolean;
+  };
 };
 
 export type GetBoardLeaderboardQueryVariables = {
@@ -463,6 +617,14 @@ export type GetPopularBoardConfigsQueryResponse = {
   popularBoardConfigs: PopularBoardConfigConnection;
 };
 
+export type ExistingWallCandidatesQueryVariables = {
+  input: ExistingWallCandidatesInput;
+};
+
+export type ExistingWallCandidatesQueryResponse = {
+  existingWallCandidates: ExistingWallCandidates;
+};
+
 export type GetBoardsBySerialNumbersQueryVariables = {
   serialNumbers: string[];
   // The board type advertised in the BLE device name. Sent only when every
@@ -479,6 +641,11 @@ export type ObservedBoardSerialInput = { boardType: string; observedSerialNumber
 export type ObservedBoardSerialMatch = ObservedBoardSerialInput & { candidates: UserBoard[] };
 export type GetObservedBoardSerialMatchesQueryResponse = {
   observedBoardSerialMatches: ObservedBoardSerialMatch[];
+};
+export type GetObservedBoardSerialMatchesWithRequestCardsQueryResponse = {
+  observedBoardSerialMatches: Array<
+    ObservedBoardSerialMatch & { candidateRequestCards: Array<SerialBoardRequestCard | null> }
+  >;
 };
 
 export type BoardSerialConfig = {

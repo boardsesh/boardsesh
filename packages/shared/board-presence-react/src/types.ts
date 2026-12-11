@@ -10,11 +10,13 @@
 import type {
   BoardClimbRecentSender,
   BoardConnectionHolder,
+  BoardLayersSnapshot,
   BoardPresenceClimb,
   BoardHistoryPage,
   BoardPresenceEvent,
   BoardPresenceStats,
   ClimbQueueItemInput,
+  ReportBoardLayer,
   ResolvedBoard,
 } from '@boardsesh/shared-schema';
 
@@ -71,7 +73,7 @@ export interface BoardPresenceClient {
   /**
    * Durable, keyset-paged history of what was lit on the board, from the
    * `board_climb_events` log — beyond the ~50 / 24h window `fetchRecentClimbs`
-   * covers. Newest-first; pass `before` (the `seq` of the previous page's last
+   * covers, within the last seven days. Newest-first; pass `before` (the `seq` of the previous page's last
    * row) to page back, and `limit` (server-capped 1–100, default 50) for page
    * size. Optional so read-only / web clients that only need the live feed plus
    * recent backfill still satisfy the interface.
@@ -103,12 +105,18 @@ export interface BoardPresenceClient {
    */
   fetchConnection?(boardId: number, boardUuid?: string | null): Promise<BoardConnectionHolder | null>;
 
+  /** Latest confirmed QuantumBoard roster, or null before the first report. */
+  fetchLayers?(boardId: number, boardUuid?: string | null): Promise<BoardLayersSnapshot | null>;
+
   /**
    * Release this client's hold on the board (e.g. on BLE disconnect). Resolves
    * to the server's accepted flag. Optional so a read-only client still
    * satisfies the interface.
    */
   reportDisconnect?(boardId: number): Promise<boolean>;
+
+  /** Report a controller-confirmed roster with all controller IDs removed. */
+  reportLayers?(boardId: number, layers: readonly ReportBoardLayer[]): Promise<BoardLayersSnapshot>;
 
   /**
    * Tell every viewer this client turned off all the wall's lights while keeping

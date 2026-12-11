@@ -27,8 +27,11 @@ jobs:
     timeout-minutes: 2
     outputs:
       anyJs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.anyJs }}
+      docs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.docs }}
       web: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.web }}
+      publicOverflow: ${{ github.event_name == 'pull_request' && steps.filter.outputs.publicOverflow || 'false' }}
       backend: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.backend }}
+      authCompatibility: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.authCompatibility }}
       mobile: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobile }}
       mobileDeps: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobileDeps }}
       ocr: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.ocr }}
@@ -37,6 +40,7 @@ jobs:
       sharedSchema: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.sharedSchema }}
       i18nCatalogs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.i18nCatalogs }}
       rootCi: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.rootCi }}
+      ciReports: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.ciReports }}
       # Files that decide what ships to app.boardsesh.com (Cloudflare Pages
       # config + the export/build/deploy pipeline that produces it). None of
       # these match any other filter above, so without this a PR touching only
@@ -52,6 +56,9 @@ jobs:
       # listing-guards step of the `guards` job (see below).
       storeMetadata: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.storeMetadata }}
       mobileLocales: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobileLocales }}
+      # Caption/font files are read through fs, outside Vitest's --changed
+      # import graph. Select the explicit screenshot-cjk guard for these inputs.
+      screenshotCjk: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.screenshotCjk }}
       auroraCircuitArbitration: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.auroraCircuitArbitration }}
       # The two REST-surface oracles walk packages/web/app/api/** and
       # packages/web/vercel.json with readdirSync/readFileSync at run time, so
@@ -67,7 +74,7 @@ jobs:
       changelogData: ${{ github.event_name == 'pull_request' && steps.filter.outputs.changelogData || 'false' }}
       dbMigrations: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.dbMigrations }}
       staticAssets: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.staticAssets }}
-      # docs/postgres-image-digests.json and docs/*.patch are checked-in PG18
+      # docs/operations/postgres-image-digests.json and docs/*.patch are checked-in PG18
       # rollout artifacts that nothing reads at run time, so nothing notices
       # when the tree drifts under them. Their guard reads every input with
       # readFileSync/readdirSync, which `--changed` can never relate to a diff
@@ -97,10 +104,10 @@ jobs:
       # union of every downstream gate, and scripts/__tests__/
       # ci-location-sync-workflow.test.ts asserts on its terms; keep it in sync
       # with the job `if:`s below so a future job can gate on it again.
-      runAny: ${{ github.event_name != 'pull_request' || steps.filter.outputs.anyJs == 'true' || steps.filter.outputs.web == 'true' || steps.filter.outputs.i18nCatalogs == 'true' || steps.filter.outputs.sharedSchema == 'true' || steps.filter.outputs.sharedDeps == 'true' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.mobile == 'true' || steps.filter.outputs.ocr == 'true' || steps.filter.outputs.locationSync == 'true' || steps.filter.outputs.auroraCircuitArbitration == 'true' || steps.filter.outputs.rootCi == 'true' || steps.filter.outputs.staticAssets == 'true' }}
-      # NOTE: deployConfig, storeMetadata, mobileLocales, restSurface,
+      runAny: ${{ github.event_name != 'pull_request' || steps.filter.outputs.anyJs == 'true' || steps.filter.outputs.web == 'true' || steps.filter.outputs.i18nCatalogs == 'true' || steps.filter.outputs.sharedSchema == 'true' || steps.filter.outputs.sharedDeps == 'true' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.authCompatibility == 'true' || steps.filter.outputs.mobile == 'true' || steps.filter.outputs.ocr == 'true' || steps.filter.outputs.locationSync == 'true' || steps.filter.outputs.auroraCircuitArbitration == 'true' || steps.filter.outputs.rootCi == 'true' || steps.filter.outputs.staticAssets == 'true' }}
+      # NOTE: deployConfig, storeMetadata, mobileLocales, screenshotCjk, restSurface,
       # pg18Artifacts and boardRenderer are deliberately NOT part of runAny —
-      # the deploy-config, listing-guards, rest-surface and pg18-artifacts steps
+      # the deploy-config, listing-guards, screenshot-cjk, rest-surface and pg18-artifacts steps
       # of the `guards` job and the renderer-rust job gate on their own filters,
       # so a PR touching only their files runs nothing else.
     steps:
@@ -131,13 +138,61 @@ jobs:
               - '**/*.cjs'
               - '!packages/board-controller/**'
               - '!embedded/**'
+            docs:
+              - 'packages/shared/web-api-docs/**'
+              - 'packages/shared-schema/**'
+              - 'packages/shared/auth-protocol/**'
+              - 'packages/shared/developer-docs/**'
+              - 'packages/shared/public-api/**'
+              - 'packages/shared/store-links/**'
+              - 'deploy/docs-subdomain/**'
+              - 'packages/docs/**'
+              - 'packages/shared/docs-links/**'
+              - 'packages/shared/i18n/**'
+              - 'packages/shared/velvet-tokens/**'
+              - 'packages/shared/static-assets/**'
+              - 'packages/web/app/favicon.ico'
+              - 'packages/web/app/icon.png'
+              - 'packages/web/public/brand/**'
+              - 'packages/web/public/icons/**'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'vite.config.ts'
+              - '.github/workflows/ci.yml'
             web:
               - 'packages/web/**'
+            publicOverflow:
+              - 'packages/web/**'
+              - 'packages/backend/**'
+              - 'packages/db/**'
+              - 'packages/board-constants/**'
+              - 'packages/shared-schema/**'
+              - 'packages/shared/**'
+              - 'docker-compose.yml'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'vite.config.ts'
+              - 'scripts/ci/public-page-overflow.sh'
+              - 'scripts/__tests__/public-page-overflow-workflow.test.ts'
+              - '.github/workflows/ci.yml'
             backend:
               - 'packages/backend/**'
-              # The HTTPS auth proof runs with the backend's disposable Postgres.
-              - 'packages/web/auth-prototype/**'
-              - 'packages/web/playwright.auth-prototype.config.ts'
+              # The backend/web credential proofs run with the backend's disposable Postgres.
+              - 'packages/web/auth-proofs/**'
+            # Web-only auth changes need the owned auth/browser proofs without
+            # selecting the full baseline backend suite for unrelated pages.
+            authCompatibility:
+              - 'packages/web/auth-proofs/**'
+              - 'packages/web/app/lib/auth/**'
+              - 'packages/web/app/lib/partner-oauth/**'
+              - 'packages/web/app/api/auth/**'
+              - 'packages/web/app/api/internal/ws-auth/**'
+              - 'packages/web/app/lib/seo/base-url.ts'
+              - 'packages/web/vite.config.ts'
+              - 'packages/web/tsconfig.json'
+              - 'packages/web/next.config.ts'
+              - 'packages/web/middleware.ts'
             mobile:
               - 'packages/mobile/**'
               - 'packages/board-renderer/wasm/pkg/**'
@@ -161,6 +216,8 @@ jobs:
               - 'scripts/mobile-patches-check.ts'
               - 'scripts/__tests__/expo-sqlite-native-finalize.test.ts'
               - 'scripts/__tests__/fixtures/expo-sqlite-native-finalize.c'
+              - 'scripts/__tests__/react-native-text-cache-lock.test.ts'
+              - 'scripts/__tests__/fixtures/react-native-text-cache-lock.cpp'
             # Renderer-agnostic packages imported by @boardsesh/mobile. Keep
             # this separate from sharedDeps: that backend-facing filter also
             # contains packages/db and every sync service, which made an
@@ -182,6 +239,16 @@ jobs:
             ocr:
               - 'packages/moonboard-ocr/**'
             locationSync:
+              - 'packages/backend/src/auth/current-store/**'
+              - 'packages/backend/src/auth/authority/**'
+              - 'packages/backend/src/auth/location-sync.integration.proof.ts'
+              - 'packages/backend/src/handlers/current-store-*'
+              - 'packages/backend/src/workers/**'
+              - 'packages/backend/scripts/bootstrap-location-proof-database.sh'
+              - 'packages/backend/vite.location-sync-proof.config.ts'
+              - 'packages/shared/auth-protocol/**'
+              - 'packages/aurora-sync/**'
+              - 'packages/moonboard-sync/**'
               - 'packages/location-sync/**'
               - 'packages/db/**'
               - 'packages/shared/board-config/**'
@@ -217,6 +284,20 @@ jobs:
             # the export/build scripts that produce it, and the workflow that
             # deploys it. See deploy/app-subdomain/README.md.
             deployConfig:
+              # OTA/browser gates read workflows and policy files through fs.
+              - 'scripts/lib/app-build-inputs.*'
+              - 'scripts/lib/expo-web-inputs.*'
+              - 'scripts/mobile-ota-preview-reuse*'
+              - 'scripts/mobile-ota-preview-refresh*'
+              - 'scripts/mobile-ota-preview-base-context.test.ts'
+              - 'scripts/mobile-ota-publish-workflow.test.ts'
+              - 'scripts/production-deploy-changes*'
+              - 'scripts/__tests__/pr-test-plan-workflow.test.ts'
+              - 'scripts/__tests__/untrusted-code-workflow-guard.test.ts'
+              - 'scripts/__tests__/expo-web-preview*.test.ts'
+              - '.github/workflows/mobile-ota-preview*.yml'
+              - '.github/workflows/pr-test-plan.yml'
+              - '.github/workflows/expo-web-preview*.yml'
               - 'deploy/app-subdomain/**'
               - 'scripts/build-expo-web-export.sh'
               - 'scripts/lib/patch-expo-web-pwa-manifest.mjs'
@@ -256,6 +337,12 @@ jobs:
             mobileLocales:
               - 'packages/mobile/locales/**'
               - 'scripts/mobile-locales-parity.test.ts'
+            screenshotCjk:
+              - 'app-stores/presentation/fonts/**'
+              - 'app-stores/presentation/zh-CN.json'
+              - 'scripts/subset-screenshot-cjk-font.py'
+              - 'scripts/__tests__/screenshot-cjk-font.test.ts'
+              - 'scripts/__tests__/ci-screenshot-cjk-workflow.test.ts'
             # The real-database circuit ownership assertions only need the
             # Aurora sync paths and their direct shared database contracts.
             # Root manifests/workflow config are already covered by rootCi.
@@ -324,6 +411,10 @@ jobs:
             # sees. The unconditional main-push build is the backstop.
             dockerWeb:
               - 'packages/web/**'
+              - 'packages/shared/store-links/**'
+              - 'packages/shared/developer-docs/**'
+              - 'packages/shared/web-api-docs/**'
+              - 'packages/shared/docs-links/**'
               - 'packages/aurora-sync/**'
               - 'packages/board-constants/**'
               - 'packages/shared/board-art-geometry/**'
@@ -337,8 +428,15 @@ jobs:
               - 'packages/shared/auth-protocol/**'
               - 'packages/shared/text-redaction/**'
               - 'packages/shared/consent/**'
+              - 'packages/shared/ble-core/**'
               - 'packages/shared/ble-protocol/**'
+              - 'packages/shared/aurora-ble-protocol/**'
+              - 'packages/shared/kilter-ble-protocol/**'
+              - 'packages/shared/moonboard-ble-protocol/**'
+              - 'packages/shared/quantum-ble-protocol/**'
+              - 'packages/shared/woods-ble-protocol/**'
               - 'packages/shared/board-config/**'
+              - 'packages/shared/board-layers/**'
               - 'packages/shared/board-presence/**'
               - 'packages/shared/board-presence-react/**'
               - 'packages/shared/board-react/**'
@@ -348,7 +446,9 @@ jobs:
               - 'packages/shared/climb-actions/**'
               - 'packages/shared/climb-filters/**'
               - 'packages/shared/community-roles/**'
+              - 'packages/shared/connected-apps/**'
               - 'packages/shared/create-climb-react/**'
+              - 'packages/shared/directory-moderation/**'
               - 'packages/shared/email/**'
               - 'packages/shared/graphql/**'
               - 'packages/shared/graphql-client/**'
@@ -363,6 +463,7 @@ jobs:
               - 'packages/shared/playlist-generator/**'
               - 'packages/shared/playlists-react/**'
               - 'packages/shared/profile-stats/**'
+              - 'packages/shared/public-api/**'
               - 'packages/shared/queue/**'
               - 'packages/shared/queue-react/**'
               - 'packages/shared/queue-runtime/**'
@@ -386,6 +487,12 @@ jobs:
               - 'scripts/lib/dev-object-store.ts'
               - '.github/workflows/ci.yml'
               - 'scripts/__tests__/ci-docker-web-workflow.test.ts'
+            # The report contract reads YAML and invokes Python through the
+            # filesystem, outside Vitest's --changed import graph.
+            ciReports:
+              - '.github/workflows/publish-test-reports.yml'
+              - 'scripts/ci-test-artifacts.py'
+              - 'scripts/__tests__/ci-fork-workflow.test.ts'
             rootCi:
               - '.github/workflows/ci.yml'
               - 'package.json'
@@ -406,7 +513,7 @@ jobs:
             # entries (docs, replication scripts, dev-db-docker.yml) were
             # pruned when that patch landed as a real rename.
             pg18Artifacts:
-              - 'docs/postgres-image-digests.json'
+              - 'docs/operations/postgres-image-digests.json'
               - 'docs/*.patch'
               - 'docs/**/*.patch'
               - 'docker-compose.yml'
@@ -482,6 +589,16 @@ jobs:
               # out of a rebuilt image, and only this job runs it.
               - 'packages/db/scripts/load-board-snapshots*'
               - 'packages/db/src/catalog-snapshot.ts'
+              # Once-off MoonBoard imports use node:test, outside Vitest's graph.
+              - 'packages/db/src/moonboard/**'
+              - 'packages/db/scripts/moonboard-logbook-identity.test.ts'
+              - 'packages/shared-schema/src/moonboard-import.ts'
+              - 'packages/db/src/queries/ticks/user-tick-mutation-lock.ts'
+              - 'packages/db/src/queries/climb-stats/**'
+              - 'packages/db/src/queries/util/**'
+              - 'scripts/pack-moonboard-import.mjs'
+              - 'scripts/__tests__/pack-moonboard-import.test.mjs'
+              - 'scripts/__tests__/ci-moonboard-migration-workflow.test.ts'
             staticAssets:
               - 'packages/web/public/images/**/*.webp'
               - 'packages/web/public/videos/**/*.mp4'
@@ -606,6 +723,12 @@ jobs:
           vp test run --project mobile --project scripts
           packages/mobile/src/db/__tests__/expo-sqlite-lifecycle.test.ts
           scripts/__tests__/expo-sqlite-native-finalize.test.ts --reporter=agent
+      # The C++ fixture reads installed React Native headers. Explicitly select
+      # it on patch-only and fixture-only revisions that --changed cannot map.
+      - name: Test installed React Native text cache concurrency
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/react-native-text-cache-lock.test.ts --reporter=agent
       # The resolver can return a valid fingerprint even when a source is silently
       # absent/null. Assert the four autolinking configs, every discovered native
       # module dir, the fingerprint config, and root patch bodies all contribute.
@@ -619,7 +742,7 @@ jobs:
       # @expo/ui swift-ui / jetpack-compose imports must stay in their platform
       # file (*.ios.tsx / *.android.tsx) — a misplaced one crashes the other
       # platform at runtime. The .oxlintrc rule isn't enforced by `vp check`, so
-      # this grep guard is the real backstop. See docs/expo-ui-components.md.
+      # this grep guard is the real backstop. See docs/design/expo-ui-components.md.
       - name: Check mobile @expo/ui platform imports
         run: vp run check:mobile-platform-imports
       # The offline-sync engine's drain/scheduler/pull entry points must be
@@ -705,6 +828,23 @@ jobs:
       - name: Install dependencies
         id: install
         run: vp install --frozen-lockfile
+
+      # These contracts read workflows and the historical ruleset through the
+      # filesystem, so test-default's --changed import graph cannot select them.
+      - name: required-ci-status (required context covers every CI gate)
+        id: required-ci-status
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/ci-status-rollup.test.ts
+          scripts/__tests__/required-checks-payload.test.ts --reporter=agent
+
+      # Run without --changed: YAML/Python-only diffs cannot select this
+      # contract through Vitest's module graph. rootCi covers this gate itself.
+      - name: ci-reports (latest artifact selection and trusted XML downloads)
+        id: ci-reports
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.ciReports == 'true' || needs.changes.outputs.rootCi == 'true') }}
+        run: vp test run --project scripts scripts/__tests__/ci-fork-workflow.test.ts --reporter=agent
 
       # Guards against committed binary churn (screenshots, build outputs,
       # vendored binaries) re-bloating the pack after the 2026 history cleanup.
@@ -800,12 +940,43 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vp run check:board-render-version
 
+      # No path gate: the tables read the velvet-tokens package and three mobile
+      # theme files, and a stale list of those would stop guarding.
+      - name: velvet-tokens (design-doc token tables match the code)
+        id: velvet-tokens
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vp run check:velvet-tokens
+
+      # References can break when either their source or target moves. Check the
+      # complete inventory, including contracts that read docs as executable input.
+      - name: docs-links (maintained local references resolve)
+        id: docs-links
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          vp run check:docs
+          vp test run --project scripts scripts/__tests__/check-docs.test.ts --reporter=agent
+
       # No path gate, for the same reason: the input is the whole
       # @boardsesh/public-api contract, and a stale list would stop guarding.
       - name: public-api-openapi (committed document matches the schemas)
         id: public-api-openapi
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vp run check:public-api-openapi
+
+      # A PR that changes that document needs a changelog entry
+      # (docs/integrations/integration-platform.md, "Versioning"). No path gate either: the
+      # newest entry must name the committed document's hash on every run, and
+      # on a PR the entries already on the base may not change.
+      - name: public-api-changelog (contract changes carry a changelog entry)
+        id: public-api-changelog
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$PR_BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+          fi
+          vp run check:public-api-changelog
 
       # `mobile` is in the gate because check:i18n:orphans scans
       # packages/mobile/{src,app} too. #4416 shipped a raw `playView.resetZoom`
@@ -844,7 +1015,7 @@ jobs:
         id: deploy-config
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.deployConfig == 'true' || needs.changes.outputs.rootCi == 'true') }}
         run: |
-          vp test run --project deploy-app-subdomain
+          vp test run --project deploy-app-subdomain --project deploy-docs-subdomain
           vp test run --project scripts \
             scripts/__tests__/dockerfile-web-no-expo-export.test.ts \
             scripts/__tests__/build-expo-web-export.test.ts \
@@ -855,8 +1026,21 @@ jobs:
             scripts/__tests__/static-asset-deploy-origin.test.ts \
             scripts/cloudflare-apply.test.ts \
             scripts/__tests__/ci-docker-web-workflow.test.ts \
+            scripts/__tests__/public-page-overflow-workflow.test.ts \
             scripts/__tests__/service-image-build-cache.test.ts \
             scripts/__tests__/homelab-dispatch-workflow.test.ts
+          vp test run --project scripts --reporter=agent \
+            scripts/lib/app-build-inputs.test.ts \
+            scripts/lib/expo-web-inputs.test.ts \
+            scripts/mobile-ota-preview-reuse.test.ts \
+            scripts/mobile-ota-preview-refresh.test.ts \
+            scripts/mobile-ota-preview-base-context.test.ts \
+            scripts/mobile-ota-publish-workflow.test.ts \
+            scripts/__tests__/pr-test-plan-workflow.test.ts \
+            scripts/__tests__/untrusted-code-workflow-guard.test.ts \
+            scripts/__tests__/expo-web-preview-controller.test.ts \
+            scripts/__tests__/expo-web-preview-workflows.test.ts
+          vp exec node --test scripts/production-deploy-changes.test.mjs
 
       # Same rationale as deploy-config: these two suites read their inputs
       # (fastlane/metadata/**/*.txt, packages/mobile/locales/*.json) via fs at
@@ -870,8 +1054,19 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.storeMetadata == 'true' || needs.changes.outputs.mobileLocales == 'true' || needs.changes.outputs.rootCi == 'true') }}
         run: vp test run --project scripts scripts/store-metadata-limits.test.ts scripts/mobile-locales-parity.test.ts
 
+      # Binary fonts, caption JSON and the Python generator are filesystem
+      # inputs, so --changed can select zero tests for a broken subset. Run the
+      # existing coverage/compositor suite explicitly, along with this gate's contract.
+      - name: screenshot-cjk (Chinese caption glyph coverage and compositor)
+        id: screenshot-cjk
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.screenshotCjk == 'true' || needs.changes.outputs.rootCi == 'true') }}
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/screenshot-cjk-font.test.ts
+          scripts/__tests__/ci-screenshot-cjk-workflow.test.ts --reporter=agent
+
       # Deliberately not `--changed`-filtered, same rationale as deploy-config
-      # and listing-guards: the spec reads docs/postgres-image-digests.json, any
+      # and listing-guards: the spec reads docs/operations/postgres-image-digests.json, any
       # prepared patch under docs/, and each pinned consumer with
       # readFileSync/readdirSync at run time, so Vitest's module-graph analysis
       # never relates it to a diff that only edits a workflow pin or a file a
@@ -930,7 +1125,7 @@ jobs:
       - name: better-auth-boundary (Better Auth stays out of web, mobile and production backend code)
         id: better-auth-boundary
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: vp test run --project scripts scripts/__tests__/better-auth-boundary.test.ts
+        run: vp test run --project scripts scripts/__tests__/better-auth-boundary.test.ts scripts/__tests__/ci-auth-mirror-workflow.test.ts scripts/__tests__/ci-auth-web-proof-workflow.test.ts scripts/__tests__/ci-auth-compatibility-workflow.test.ts scripts/__tests__/ci-credential-writer-workflow.test.ts scripts/__tests__/ci-auth-fence-workflow.test.ts --maxWorkers=2 --reporter=agent
 
       # Last on purpose: `vp run codegen` rewrites generated files in the
       # working tree, and no earlier guard should see that.
@@ -994,7 +1189,8 @@ jobs:
 
   typecheck:
     needs: [changes]
-    if: needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true'
+    # Catalog-only changes can grow the homepage RSC payload too.
+    if: needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.i18nCatalogs == 'true' || needs.changes.outputs.publicOverflow == 'true'
     # Stays GitHub-hosted: OOM-killed on the fleet, exit 137, on every run.
     # `vp run typecheck` fans out at --concurrency-limit 4, so `next build` and
     # three `tsc --noEmit` share one slot's ~3.4 GB. Same failure family as
@@ -1005,7 +1201,7 @@ jobs:
     # runner -- hosted and self-hosted alike -- to work around a bound that
     # only exists on ours, and it has not been measured.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
       - uses: voidzero-dev/setup-vp@v1
@@ -1019,7 +1215,33 @@ jobs:
       # cache hits, so this is fast on small PRs even though it expresses the
       # full set.
       - name: Typecheck (cache-driven affected)
+        timeout-minutes: 20
         run: vp run typecheck
+      # Reuse the runnable standalone output restored by build:web's task cache.
+      # The checker fails on missing output; it never starts another build.
+      - name: Check rendered homepage gzip budget
+        timeout-minutes: 2
+        run: vp exec tsx scripts/check-homepage-budget.ts
+
+      - name: Install Chromium for public page checks
+        if: needs.changes.outputs.publicOverflow == 'true'
+        working-directory: packages/web
+        run: vp exec playwright install --with-deps chromium
+      - name: Check public pages in Chromium
+        id: public_overflow
+        if: needs.changes.outputs.publicOverflow == 'true'
+        timeout-minutes: 12
+        run: bash scripts/ci/public-page-overflow.sh
+      - name: Upload public page failure evidence
+        if: failure() && steps.public_overflow.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-page-overflow
+          path: |
+            ${{ runner.temp }}/public-page-overflow-*/
+            packages/web/test-results/
+            packages/web/playwright-report/
+          retention-days: 5
 
   db-migrations:
     needs: [changes]
@@ -1123,6 +1345,27 @@ jobs:
           scripts/moonboard-catalog-run-lock.test.ts
           scripts/moonboard-catalog-run-lock.integration.test.ts
           scripts/import-moonboard-catalog-args.test.ts
+      # These native node:test suites must run explicitly: the writer and
+      # admission fixtures use unique schemas in a local, disposable *_test DB.
+      # The URL guard rejects remote hosts, production names and URL overrides.
+      - name: Verify once-off MoonBoard import admission, writer and artifact safety
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: moonboard_user_import_test
+          MOONBOARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/moonboard_user_import_test
+        run: |
+          createdb "$PGDATABASE"
+          vp exec node --import tsx --test \
+            packages/db/src/moonboard/__tests__/logbook.test.ts \
+            packages/db/src/moonboard/__tests__/lists.test.ts \
+            packages/db/src/moonboard/__tests__/migration.test.ts \
+            packages/db/src/moonboard/__tests__/requests.test.ts \
+            packages/db/scripts/moonboard-logbook-identity.test.ts \
+            scripts/__tests__/pack-moonboard-import.test.mjs
+          vp test run --project scripts --reporter=agent scripts/__tests__/ci-moonboard-migration-workflow.test.ts
       # A trigger function with no pinned search_path cannot resolve an
       # unqualified type or table while pg_restore holds search_path at '',
       # which aborts a --data-only restore on the first affected table with zero
@@ -1247,7 +1490,13 @@ jobs:
     # catalog-completeness parity test, which lives in this job.
     if: needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.i18nCatalogs == 'true'
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.CI_RUNNER_LINUX || '"ubuntu-latest"') }}
-    timeout-minutes: 20
+    # A PR that touches a package almost everything imports (shared-schema,
+    # board-config, the i18n catalogs) makes `--changed` select nearly the whole
+    # suite, split over only 2 shards. Measured shard 1/2 times on such PRs:
+    # #8093 14.5 min, #8053 16.5 min, #8101 over 19 min (cancelled twice at 20,
+    # once mid-run, once in the post-step cache save after the tests passed).
+    # 30 leaves room without hiding a real hang for long.
+    timeout-minutes: 30
     strategy:
       # Same idiom as test-backend below. fail-fast stays false so a failure in
       # one shard still reports the other's failures — a cancelled sibling costs
@@ -1336,10 +1585,10 @@ jobs:
     # sharedDeps filter note in the `changes` job before narrowing that gate.
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
     runs-on: ubuntu-latest
-    # A full PR suite plus serial/prototype tests used 18 minutes in run
-    # 41891846044, leaving under 2 minutes for Chromium's cold apt/browser
-    # install and the HTTPS proof. Keep room for that install as well as tests.
-    timeout-minutes: 30
+    # A complete 12,543-case backend run took 25m17s before its 2m12s
+    # serial pass. Keep bounded runner/setup variance here; compatibility
+    # proofs have their own independent job below.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}
@@ -1356,6 +1605,9 @@ jobs:
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: boardsesh_backend_test
+          # Worker schema rebuilds share the cluster's relation-lock budget.
+          # Set this only on the disposable test cluster; keep tests parallel.
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=256'
         ports:
           - 5433:5432
         # Finer probe grid, identical tolerance window (10s x 5 = 50s ->
@@ -1381,6 +1633,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 50
+      - name: Verify PostgreSQL reporting timezone rules
+        env:
+          TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 scripts/audit_reporting_tzdata_test.py
+          python3 scripts/audit_reporting_tzdata.py "$TEST_POSTGRES_CONTAINER" boardsesh_backend_test
       # Warn (don't fail) when shared Drizzle schema changed without a matching
       # edit to the hand-maintained test DDL. Mirrors backend-tests.yml.
       - name: Check for test schema drift
@@ -1456,21 +1714,6 @@ jobs:
           vp test run --project backend-serial \
             --reporter=verbose --reporter=github-actions \
             --reporter=junit --outputFile.junit=./packages/backend/test-results/junit-backend-serial.xml
-      - name: Run Better Auth compatibility prototype
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        env:
-          AUTH_PROTOTYPE_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
-          AUTH_PROTOTYPE_REDIS_URL: redis://localhost:6380
-        run: vp run test:auth-prototype
-      - name: Install Chromium for auth compatibility proof
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        working-directory: packages/web
-        run: vp exec playwright install --with-deps chromium
-      - name: Run HTTPS auth browser proof
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        env:
-          AUTH_PROTOTYPE_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
-        run: vp run test:auth-prototype:browser
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
@@ -1478,6 +1721,310 @@ jobs:
           name: test-results-backend-${{ matrix.shard }}
           # Shard 1 also carries junit-backend-serial.xml.
           path: packages/backend/test-results/junit-backend-*.xml
+          retention-days: 7
+
+  # Compatibility proofs own their database services and time budget.
+  # Run 43428016602 spent 25m17s in the full backend suite and 2m12s
+  # in serial tests, then hit the old 30-minute limit during auth proofs.
+  test-auth-compatibility:
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.authCompatibility == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: ghcr.io/boardsesh/boardsesh-postgres-postgis@sha256:98ed9b18b9ef23d4f0aec136bab51b600b8343a19b5f39c78c2c8deab1e96c91
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: boardsesh_backend_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=256'
+        ports:
+          - 5433:5432
+        # Finer probe grid, identical tolerance window (10s x 5 = 50s ->
+        # 2s x 25 = 50s). Docker's first probe fires only after one interval
+        # elapses, so the coarse grid was ~13s of idle in `Initialize
+        # containers` while the server was already accepting connections.
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        # Same rescale: 10s x 5 = 50s -> 2s x 25 = 50s.
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Run released native and Garmin source contracts
+        if: ${{ !cancelled() }}
+        env:
+          NATIVE_CONTRACT_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+          NATIVE_CONTRACT_REDIS_URL: redis://localhost:6380
+        run: vp run test:native-contract
+      - name: Run unmounted production authority mapping proof
+        if: ${{ !cancelled() }}
+        env:
+          AUTH_PROTOTYPE_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+        run: vp run test:auth-authority
+      - name: Run identity import and read-only reconciliation proof
+        if: ${{ !cancelled() }}
+        env:
+          AUTH_PROTOTYPE_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+        run: vp run test:auth-identities
+      - name: Run backend and web credential proof
+        if: ${{ !cancelled() }}
+        env:
+          AUTH_PROTOTYPE_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/postgres
+        run: vp run test:auth-web-credential-proof
+
+  # Mirror-on qualification repeats the complete current-store suite. It owns
+  # service containers so its budget is independent of baseline tests and HTTPS.
+  test-auth-mirror:
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: ghcr.io/boardsesh/boardsesh-postgres-postgis@sha256:98ed9b18b9ef23d4f0aec136bab51b600b8343a19b5f39c78c2c8deab1e96c91
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: boardsesh_backend_test
+          POSTGRES_INITDB_ARGS: '-c max_locks_per_transaction=256'
+        ports:
+          - 5433:5432
+        # Finer probe grid, identical tolerance window (10s x 5 = 50s ->
+        # 2s x 25 = 50s). Docker's first probe fires only after one interval
+        # elapses, so the coarse grid was ~13s of idle in `Initialize
+        # containers` while the server was already accepting connections.
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        # Same rescale: 10s x 5 = 50s -> 2s x 25 = 50s.
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Run current-store mirror qualification
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/boardsesh_backend_test
+          REDIS_URL: redis://localhost:6380
+        run: vp run test:auth-mirror
+
+  # Dedicated synthetic LOGIN/catalog mutations must never share the baseline
+  # backend role cluster. Apply the real journal to this fresh PG18/PostGIS DB.
+  test-credential-writer:
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.authCompatibility == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: epic6975_credential_ci
+      CREDENTIAL_WRITER_PROOF_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/epic6975_credential_ci
+    services:
+      postgres:
+        image: ghcr.io/boardsesh/boardsesh-postgres-postgis@sha256:98ed9b18b9ef23d4f0aec136bab51b600b8343a19b5f39c78c2c8deab1e96c91
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: epic6975_credential_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Verify pinned historical credential migration provenance
+        run: vp test run --config packages/backend/vite.auth-authority.config.ts credential-writer-historical-fixture.test.ts --reporter=agent
+      - name: Bootstrap the fixed historical0312 credential proof database
+        env:
+          PGDATABASE: epic6975_credential_historical_ci
+          CREDENTIAL_WRITER_PROOF_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/epic6975_credential_historical_ci
+        run: bash packages/backend/scripts/bootstrap-credential-writer-proof-database.sh --historical-private-browser-v1
+      - name: Run complete historical web credential proofs serially
+        env:
+          PGDATABASE: epic6975_credential_historical_ci
+          CREDENTIAL_WRITER_PROOF_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/epic6975_credential_historical_ci
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:credential-writer --reporter=junit --outputFile.junit=./test-results/junit-credential-writer.xml
+          test -s packages/backend/test-results/junit-credential-writer.xml
+      - name: Bootstrap the fresh owned credential proof database
+        run: bash packages/backend/scripts/bootstrap-credential-writer-proof-database.sh
+      # Before any other proof connects: the suite template-copies this database.
+      - name: Run identity mirror boot and import preconditions end to end
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:identity-import-proof --reporter=junit --outputFile.junit=./test-results/junit-identity-import-proof.xml
+          test -s packages/backend/test-results/junit-identity-import-proof.xml
+      - name: Run complete canonical0313 provider catalog and mounted HTTP proofs serially
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:provider-credential-writer --reporter=junit --outputFile.junit=./test-results/junit-provider-credential-writer.xml
+          test -s packages/backend/test-results/junit-provider-credential-writer.xml
+      - name: Run complete canonical0314 first-password and compatible handler proofs serially
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:first-password-credential-writer --reporter=junit --outputFile.junit=./test-results/junit-first-password-credential-writer.xml
+          test -s packages/backend/test-results/junit-first-password-credential-writer.xml
+      - name: Run compatible handler proofs under the native handoff contract serially
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:native-handoff-credential-writer --reporter=junit --outputFile.junit=./test-results/junit-native-handoff-credential-writer.xml
+          test -s packages/backend/test-results/junit-native-handoff-credential-writer.xml
+      - name: Run credential proofs under the private-browser-renewal-v1 contract serially
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:browser-renewal-credential-writer --reporter=junit --outputFile.junit=./test-results/junit-browser-renewal-credential-writer.xml
+          test -s packages/backend/test-results/junit-browser-renewal-credential-writer.xml
+      # Uses a suite-owned copy and leaves the canonical fixture for the fence job.
+      - name: Run pre-enforcement backend registration proofs
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:registration-credential-writer --reporter=junit --outputFile.junit=./test-results/junit-registration-credential-writer.xml
+          test -s packages/backend/test-results/junit-registration-credential-writer.xml
+          vp run test:password-login-backend --reporter=junit --outputFile.junit=./test-results/junit-password-login-backend.xml
+          test -s packages/backend/test-results/junit-password-login-backend.xml
+      - name: Upload credential proof results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-credential-writer
+          path: |
+            packages/backend/test-results/junit-credential-writer.xml
+            packages/backend/test-results/junit-identity-import-proof.xml
+            packages/backend/test-results/junit-provider-credential-writer.xml
+            packages/backend/test-results/junit-first-password-credential-writer.xml
+            packages/backend/test-results/junit-native-handoff-credential-writer.xml
+            packages/backend/test-results/junit-browser-renewal-credential-writer.xml
+            packages/backend/test-results/junit-registration-credential-writer.xml
+            packages/backend/test-results/junit-password-login-backend.xml
+          retention-days: 7
+
+  # BA-04 web writer fence (docs/auth/better-auth-writer-fence-proof.md). Its own PG18
+  # cluster, not a step of test-credential-writer: roles are cluster-wide, the
+  # fence proof refuses to start while boardsesh_web or boardsesh_identity_writer
+  # exists, and the credential proofs leave both behind. It reuses that job's
+  # bootstrap to apply the canonical journal, restores a schema-only dump into a
+  # disposable database, applies the fence through the operator CLI, then proves
+  # the web login gets 42501 on every identity table while its ticks and
+  # playlists still write, and the separate identity writer still writes credentials.
+  test-auth-fence:
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: ghcr.io/boardsesh/boardsesh-postgres-postgis@sha256:98ed9b18b9ef23d4f0aec136bab51b600b8343a19b5f39c78c2c8deab1e96c91
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: epic6975_credential_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Apply the canonical journal to a fresh database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: epic6975_credential_ci
+          CREDENTIAL_WRITER_PROOF_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/epic6975_credential_ci
+        run: bash packages/backend/scripts/bootstrap-credential-writer-proof-database.sh
+      # The runner's pg_dump is older than the PG18 server and refuses to dump it;
+      # the service container's own pg_dump matches.
+      - name: Dump the migrated schema (no rows)
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            pg_dump --username=postgres --schema-only --dbname=epic6975_credential_ci > "$RUNNER_TEMP/auth-fence-schema.sql"
+          test -s "$RUNNER_TEMP/auth-fence-schema.sql"
+      - name: Run the full-schema writer fence proof
+        env:
+          AUTH_FENCE_TEST_SCHEMA_FILE: ${{ runner.temp }}/auth-fence-schema.sql
+          AUTH_FENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          mkdir -p packages/backend/test-results
+          vp run test:auth-fence --reporter=junit --outputFile.junit=./test-results/junit-auth-fence.xml
+          test -s packages/backend/test-results/junit-auth-fence.xml
+          vp exec node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const xml = readFileSync('packages/backend/test-results/junit-auth-fence.xml', 'utf8');
+          const fullSchema = [...xml.matchAll(/<testcase\b[^>]*full-schema[^>]*>/g)].length;
+          if (/<skipped(?:\s|\/|>)/.test(xml)) throw new Error('A writer fence case was skipped');
+          if (fullSchema < 18) throw new Error(`Expected at least 18 full-schema fence cases, ran ${fullSchema}`);
+          NODE
+      - name: Upload writer fence proof results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-auth-fence
+          path: packages/backend/test-results/junit-auth-fence.xml
           retention-days: 7
 
   aurora-circuit-arbitration:
@@ -1636,6 +2183,21 @@ jobs:
           vp test run --project location-sync \
             --reporter=verbose --reporter=github-actions \
             --reporter=junit --outputFile.junit=./packages/location-sync/test-results/junit-location-sync.xml
+      - name: Bootstrap the owned compound location proof database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: password
+          PGDATABASE: epic6975_location_ci
+          LOCATION_SYNC_PROOF_DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/epic6975_location_ci
+        run: |
+          createdb "$PGDATABASE"
+          bash packages/backend/scripts/bootstrap-location-proof-database.sh
+      - name: Run the required selected-authority compound location proof
+        env:
+          LOCATION_SYNC_PROOF_DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/epic6975_location_ci
+        run: vp test run --config packages/backend/vite.location-sync-proof.config.ts --maxWorkers=1 --reporter=agent
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
@@ -1859,6 +2421,30 @@ jobs:
             " "$openapi_path"
           '
 
+  # Verify the static docs export; full history supplies content lastModified dates.
+  docs-build:
+    needs: [changes]
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - run: vp install --frozen-lockfile
+      - run: vp run build:docs
+      - run: vp test run --project docs --project docs-links --project deploy-docs-subdomain --reporter=agent
+
+  # The required context must aggregate every gating job. The guards job includes
+  # the ungated large-files check; do not restore the retired standalone jobs.
+  # scripts/__tests__/ci-status-rollup.test.ts checks the current job graph.
+  # See docs/qa/ci-required-checks.md for absent-check recovery.
   ci-status:
     needs:
       - changes
@@ -1869,11 +2455,16 @@ jobs:
       - board-art-geometry
       - test-default
       - test-backend
+      - test-auth-compatibility
+      - test-auth-mirror
+      - test-credential-writer
+      - test-auth-fence
       - aurora-circuit-arbitration
       - test-ocr
       - test-location-sync-integration
       - mobile-bundle
       - docker-web
+      - docs-build
       - renderer-rust
     if: always()
     runs-on: ubuntu-latest

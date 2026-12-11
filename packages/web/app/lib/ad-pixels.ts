@@ -2,7 +2,7 @@
 //
 // Pure decision logic only. The DOM side (script injection, page views, the
 // Lead conversion, cookie cleanup) lives in `ad-pixels-browser.ts` and asks
-// this module before it does anything. See docs/analytics-consent.md#ad-pixels.
+// this module before it does anything. See docs/analytics/analytics-consent.md#ad-pixels.
 //
 // The rule, on top of the analytics consent the website already enforces:
 //
@@ -36,8 +36,13 @@ import { isProductionHost } from './production-hosts';
 
 const AD_MEASUREMENT_COPY_SINCE_MS = Date.parse(AD_MEASUREMENT_COPY_SINCE);
 
-/** Route trees that never load or fire a pixel, compared locale-stripped and lowercased. */
-const EXCLUDED_PATH_PREFIXES = ['/kiosk', '/embed', '/auth', '/admin'] as const;
+/**
+ * Route trees that never load or fire a pixel, compared locale-stripped and
+ * lowercased. `/oauth` is a partner app's sign-in and consent: its URLs carry
+ * the app's signed authorization request. `/developers/apps` is the developer
+ * console, which puts a new client secret on screen once.
+ */
+const EXCLUDED_PATH_PREFIXES = ['/kiosk', '/embed', '/auth', '/admin', '/oauth', '/developers/apps'] as const;
 
 /** A Meta Pixel id is a plain number. Anything else is a misconfiguration and stays off. */
 export function parseMetaPixelId(raw: string | undefined | null): string | null {
@@ -66,7 +71,7 @@ export function isAdMeasurementPermitted(record: ConsentRecord | null, globalPri
   return Number.isFinite(decidedAtMs) && decidedAtMs >= AD_MEASUREMENT_COPY_SINCE_MS;
 }
 
-/** False for kiosk, embed, auth and admin pages, in every locale and letter case. */
+/** False for kiosk, embed, auth, admin and partner OAuth pages, in every locale and letter case. */
 export function isAdPixelPath(pathnameOrUrl: string): boolean {
   // Lowercase first: the locale strip is case-sensitive, and /DE/auth must not slip through.
   const pathname = stripAnalyticsLocalePrefix(analyticsPathname(pathnameOrUrl).toLowerCase());

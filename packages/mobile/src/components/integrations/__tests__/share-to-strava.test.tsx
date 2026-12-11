@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { fireEvent, render } from '@testing-library/react';
+import type { IntegrationExportResult, IntegrationStatus } from '@boardsesh/shared-schema';
+
+const mocks = vi.hoisted(() => ({
+  enabled: true,
+  status: undefined as IntegrationStatus | undefined,
+  exported: null as IntegrationExportResult | null,
+  ready: true,
+  offline: false,
+  pending: false,
+  failed: false,
+  sync: vi.fn(),
+  refetch: vi.fn(),
+  finalize: vi.fn(),
+  openURL: vi.fn(),
+  showToast: vi.fn(),
+}));
+vi.mock('react-native', () => ({
+  View: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
+  Platform: { OS: 'ios', select: (choices: Record<string, unknown>) => choices.ios ?? choices.default },
+  PlatformColor: (name: string) => name,
+  StyleSheet: { create: (styles: unknown) => styles },
+  Linking: { openURL: mocks.openURL },
+}));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8 } }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../../../providers/theme-provider', () => ({
+  useTheme: () => ({ systemColors: { secondaryLabel: '#666' } }),
+}));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
+vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => mocks.enabled }));
+vi.mock('../../../lib/graphql/hooks/use-integrations', () => ({
+  useIntegrationStatuses: () => ({ data: mocks.status ? [mocks.status] : [] }),
+  useSessionIntegrationExport: () => ({
+    data: mocks.exported,
+    isPending: mocks.pending,
+    isError: mocks.failed,
+    refetch: mocks.refetch,
+  }),
+  useSyncSessionToIntegration: () => ({ mutate: mocks.sync, isPending: false }),
+  useSessionExportReadiness: () => ({ ready: mocks.ready, offline: mocks.offline }),
+  useFinalizeIntegrationSession: mocks.finalize,
+}));
+vi.mock('../../../lib/integrations/session-export-readiness', () => ({
+  SessionExportNotReadyError: class extends Error {},
+}));
+vi.mock('../SessionShareCard', () => ({
+  SessionShareCard: ({ disabled }: { disabled: boolean }) => createElement('button', { disabled }, 'card'),
+}));
+vi.mock('../../Button', () => ({
+  Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) =>
+    createElement('button', { onClick: onPress, disabled }, title),
+}));
+vi.mock('../../Text', () => ({
+  Text: ({ children }: { children?: ReactNode }) => createElement('span', {}, children),
+}));
+
+import { ShareToStravaButton } from '../ShareToStravaButton';
+
+function exportResult(state: IntegrationExportResult['state']): IntegrationExportResult {
+  return { provider: 'STRAVA', sessionId: 'session-1', state, externalActivityId: null };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.enabled = true;
+  mocks.ready = true;
+  mocks.offline = false;
+  mocks.pending = false;
+  mocks.failed = false;
+  mocks.exported = null;
+  mocks.status = { provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: false, status: 'active' };
+  mocks.openURL.mockResolvedValue(undefined);
+});
+
+describe('Strava session actions', () => {
+  it('shows the saved server activity immediately after reopening a recap', () => {
+    mocks.exported = { ...exportResult('SUCCEEDED'), externalActivityId: '12345' };
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    fireEvent.click(screen.getByText('summary.viewOnStrava'));
+    expect(mocks.openURL).toHaveBeenCalledWith('https://www.strava.com/activities/12345');
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('never calls a pending claim successful or allows a duplicate upload', () => {
+    mocks.exported = exportResult('QUEUED');
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.queryByText('summary.viewOnStrava')).toBeNull();
+    fireEvent.click(screen.getByText('summary.sharingToStrava'));
+    expect(mocks.sync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('summary.stravaCheckStatus'));
+    expect(mocks.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a purged success non-actionable and never resends it', () => {
+    mocks.exported = exportResult('SUCCEEDED');
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.queryByText('summary.viewOnStrava')).toBeNull();
+    expect(screen.getByText('summary.stravaAlreadyShared')).toBeTruthy();
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('does not offer a blind retry for an uncertain remote create', () => {
+    mocks.exported = exportResult('UNCERTAIN');
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.getByText('summary.stravaUncertain')).toBeTruthy();
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+  });
+
+  it('keeps the card available before Strava registration or connection', () => {
+    mocks.status = { provider: 'STRAVA', connected: false, available: false, autoSyncEnabled: false };
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.getByText('card').hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+  });
+
+  it('blocks both upload and card capture while the outbox is pending', () => {
+    mocks.ready = false;
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    fireEvent.click(screen.getByText('summary.shareToStrava'));
+    expect(mocks.sync).not.toHaveBeenCalled();
+    expect(screen.getByText('card').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('summary.stravaWaitingForSync')).toBeTruthy();
+  });
+
+  it('requires explicit auto-sync opt-in before finalization', () => {
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(mocks.finalize).toHaveBeenLastCalledWith('session-1', false, false);
+    mocks.status = { ...mocks.status!, autoSyncEnabled: true };
+    screen.rerender(<ShareToStravaButton sessionId="session-1" />);
+    expect(mocks.finalize).toHaveBeenLastCalledWith('session-1', true, false);
+  });
+
+  it('holds uploads while server state is unknown after a failed status query', () => {
+    mocks.failed = true;
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    fireEvent.click(screen.getByText('summary.shareToStrava'));
+    expect(mocks.sync).not.toHaveBeenCalled();
+    expect(screen.getByText('summary.stravaCheckStatus')).toBeTruthy();
+  });
+
+  it('keeps all Strava actions behind the release flag', () => {
+    mocks.enabled = false;
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.container.textContent).toBe('');
+  });
+});

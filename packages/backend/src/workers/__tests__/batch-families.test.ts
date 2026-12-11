@@ -139,14 +139,18 @@ describe('batch family registration', () => {
       'provider-routine-cycle',
       'aurora-shared-sync',
       'kilter-catalog-sync',
+      'quantum-catalog-sync',
       'moonboard-locations-sync',
     ]);
     expect(familiesForRole('maintenance-delivery').map((family) => family.name)).toEqual([
       'worker-probe',
       'climb-stats-self-heal',
       'user-data-export',
+      'integration-export',
+      'strava-revocation',
       'spray-wall-art',
       'reclaim-logbook-snapshots',
+      'prune-logbook-changes',
     ]);
     expect(requireFamily('refresh-climb-grades')).toBe(refreshClimbGradesFamily);
     expect(requireFamily('refresh-climb-neighbors')).toBe(refreshClimbNeighborsFamily);

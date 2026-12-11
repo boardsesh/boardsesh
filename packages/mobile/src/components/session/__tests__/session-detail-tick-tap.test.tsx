@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   cardProps: undefined as undefined | { onEditSession?: unknown; onOpenComments?: unknown },
   editSheetRendered: false,
   voteArgs: undefined as undefined | unknown[],
+  setOptions: vi.fn(),
+  isPending: false,
 }));
 
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({
@@ -26,13 +28,16 @@ vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({
     return mocks.open;
   },
 }));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ sessionId: mocks.routeId }),
-  useNavigation: () => ({ setOptions: vi.fn() }),
+  useNavigation: () => ({ setOptions: mocks.setOptions }),
 }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
@@ -52,6 +57,18 @@ vi.mock('../../Text', () => ({ Text: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../SectionHeader', () => ({ SectionHeader: () => null }));
+vi.mock('../../../lib/env', () => ({
+  WEB_BASE_URL: 'https://staging.boardsesh.com',
+  BACKEND_URL: 'https://backend.staging.boardsesh.com',
+}));
+vi.mock('../../ShareIconButton', () => ({
+  ShareIconButton: (props: { url: string; accessibilityLabel: string; prewarmOgImageUrl?: string }) =>
+    createElement('button', {
+      'aria-label': props.accessibilityLabel,
+      'data-url': props.url,
+      'data-og': props.prewarmOgImageUrl,
+    }),
+}));
 vi.mock('../../you/CommentSheet', () => ({ CommentSheet: () => null }));
 vi.mock('../SessionSummaryCard', () => ({
   SessionSummaryCard: (props: { onEditSession?: unknown; onOpenComments?: unknown }) => {
@@ -84,7 +101,7 @@ vi.mock('../workout/WorkoutClimbsListRows', () => ({
   WorkoutPlannedClimbRow: () => null,
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useSessionDetail: () => ({ data: mocks.session, isPending: false }),
+  useSessionDetail: () => ({ data: mocks.session, isPending: mocks.isPending }),
   useBulkVoteSummaries: (...args: unknown[]) => {
     mocks.voteArgs = args;
     return { data: [] };
@@ -108,6 +125,8 @@ beforeEach(() => {
   mocks.cardProps = undefined;
   mocks.editSheetRendered = false;
   mocks.voteArgs = undefined;
+  mocks.setOptions.mockReset();
+  mocks.isPending = false;
   mocks.session = {
     sessionId: 'session-1',
     sessionType: 'party',
@@ -159,5 +178,34 @@ describe('SessionDetailScreen social and edit actions (#5290)', () => {
     expect(mocks.cardProps?.onOpenComments).toBeUndefined();
     expect(mocks.editSheetRendered).toBe(false);
     expect(mocks.voteArgs).toEqual(['session', [], false]);
+  });
+});
+
+describe('SessionDetailScreen sharing', () => {
+  it.each(['session-1', 'daily:user-1:2026-09-06', 'daily:board:board-1:tick-1'])(
+    'shares the recap route for %s',
+    (sessionId) => {
+      mocks.routeId = sessionId;
+      render(createElement(SessionDetailScreen));
+
+      const options = mocks.setOptions.mock.lastCall?.[0] as { headerRight: () => ReactNode };
+      const { getByRole } = render(options.headerRight());
+      expect(getByRole('button', { name: 'detail.share' }).getAttribute('data-url')).toBe(
+        `https://staging.boardsesh.com/session/${encodeURIComponent(sessionId)}`,
+      );
+      expect(getByRole('button', { name: 'detail.share' }).getAttribute('data-og')).toBe(
+        sessionId.startsWith('daily:')
+          ? null
+          : `https://backend.staging.boardsesh.com/og/session?sessionId=${encodeURIComponent(sessionId)}`,
+      );
+    },
+  );
+
+  it.each([true, false])('clears sharing when the session is unavailable (loading: %s)', (isPending) => {
+    mocks.session = null;
+    mocks.isPending = isPending;
+    render(createElement(SessionDetailScreen));
+
+    expect(mocks.setOptions.mock.lastCall?.[0]).toMatchObject({ headerRight: undefined });
   });
 });

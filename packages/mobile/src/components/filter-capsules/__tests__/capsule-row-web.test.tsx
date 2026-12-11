@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 // Descriptor → Paper chip mapping for the web capsule row. Paper is stood in
 // with DOM nodes that record the props the row hands it.
 import { fireEvent, render } from '@testing-library/react';
@@ -9,7 +10,7 @@ import type { Capsule } from '../CapsuleRow.types';
 type ChildrenProps = { children?: ReactNode };
 type ChipProps = ChildrenProps & {
   selected?: boolean;
-  icon?: string | (() => ReactNode);
+  icon?: string | ((props: { size: number; color: string }) => ReactNode);
   onPress?: () => void;
   accessibilityLabel?: string;
   selectedColor?: string;
@@ -47,7 +48,7 @@ vi.mock('react-native-paper', () => {
         'aria-label': accessibilityLabel,
         onClick: onPress,
       },
-      typeof icon === 'function' ? icon() : null,
+      typeof icon === 'function' ? icon({ size: 18, color: '#111111' }) : null,
       children,
     );
   };

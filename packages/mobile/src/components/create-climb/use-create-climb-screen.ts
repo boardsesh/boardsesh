@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import {
   isNoMatchClimb,
@@ -30,16 +31,20 @@ import { GraphQLOperationError } from '@boardsesh/graphql-client';
 import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
-import { trackBoardConnectTapped } from '../../lib/analytics-board-connect';
 import { useAuth } from '../../providers/auth-provider';
 import { useProfile, useClimb } from '../../lib/graphql/hooks';
 import { resolveProvisionalSetter } from './provisional-setter';
 import { climbEditRefusal, climbEditRefusalMessage } from './climb-edit-refusal';
 import { useQueueActions } from '../../providers/queue-provider';
-import { useOptionalBluetoothContext } from '../../providers/bluetooth-provider';
 import { useToast } from '../../providers/toast-provider';
 import { climbToQueueItem } from '../../lib/climb-to-queue-item';
-import { getSprayWall, refreshSprayWall, SPRAY_BOARD_NAME } from '../../lib/spray/spray-wall-registry';
+import {
+  authoringAngle,
+  getSprayWall,
+  refreshSprayWall,
+  SPRAY_BOARD_NAME,
+  sprayWallUuidFor,
+} from '../../lib/spray/spray-wall-registry';
 import { sprayWallLifecycleRefusal, sprayWallRefusalMeansStaleWall } from '../../lib/graphql/extract-error-message';
 import { sprayWallLifecycleMessage } from '../../lib/spray/spray-lifecycle-copy';
 import {
@@ -53,17 +58,10 @@ import {
   type CreateClimbDraft,
 } from '../../lib/create-climb-draft-store';
 import { computeRoleCapacity, getNextBrushRole, getPaintRoles, type BrushRole } from './brush-roles';
-import {
-  authoringAngle,
-  defaultAnyFeet,
-  defaultIsDraft,
-  hasFootHolds,
-  nextAnyFeetForFeetChange,
-  sprayWallUuidFor,
-} from './spray-climb-rules';
+import { defaultAnyFeet, defaultIsDraft, hasFootHolds, nextAnyFeetForFeetChange } from './spray-climb-rules';
 import { useCreateClimbAutosave } from './use-create-climb-autosave';
 import { deriveDraftStatusView, type DraftStatusView } from './draft-status-view';
-import { useBleFrameWriter } from '../../lib/ble/use-ble-frame-writer';
+import { useAuthoringWallControl } from './use-authoring-wall-control';
 import { useCreateClimbPlayback } from './use-create-climb-playback';
 
 // The save button's visual state, derived from auth + the saved-climb snapshot +
@@ -109,7 +107,6 @@ type UseCreateClimbScreenArgs = {
   sprayWallToken?: string;
 };
 
-const BLE_PREVIEW_DEBOUNCE_MS = 250;
 const JUST_SAVED_MS = 3000;
 
 /** Field separator for the payload signature — cannot occur in JSON or user text. */
@@ -193,6 +190,7 @@ function parseSavedClimbSnapshot(serialized: string | undefined): SavedClimbSnap
     if (typeof parsed?.uuid !== 'string' || typeof parsed?.boardType !== 'string') return null;
     return {
       uuid: parsed.uuid,
+      controllerRouteUuid: typeof parsed.controllerRouteUuid === 'string' ? parsed.controllerRouteUuid : null,
       boardType: parsed.boardType,
       createdAt: parsed.createdAt ?? null,
       publishedAt: parsed.publishedAt ?? null,
@@ -289,9 +287,11 @@ export function useCreateClimbScreen({
   const auth = useAuth();
   const { data: profile } = useProfile();
   const { setCurrentClimb, refreshAuthoredClimb } = useQueueActions();
-  const bluetooth = useOptionalBluetoothContext();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boardVisibilityRef = useRef(isBoardConfigVisible);
+  boardVisibilityRef.current = isBoardConfigVisible;
 
   const isForking = !!forkFrames;
   const isEditing = !!editClimbUuid;
@@ -324,29 +324,13 @@ export function useCreateClimbScreen({
     [],
   );
 
-  /**
-   * The holds that are on the board right now — spray walls only.
-   *
-   * A catalogue board gets `undefined`, which means "every hold in the seed is
-   * real": Kilter's holds are bolted on at the factory. A wall's are not. Holds
-   * come off a live wall, and a remix or a draft of a climb set before that
-   * still names them. Without this the editor
-   * opens with those holds painted: invisible (no placement, so no ring),
-   * untappable (no target), and still counted by `startingCount` /
-   * `finishCount` / `isValid`, so Save would publish a climb born broken.
-   *
-   * Read once, with the frames, from the SW-07 registry: re-reading it later
-   * would silently erase a hold the climber had just painted.
-   *
-   * eslint-disable-next-line react-hooks/exhaustive-deps — deliberately seeded
-   * once, exactly like `initialFrames` above.
-   */
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Maintenance publishes new hold targets without replacing this authoring
+  // session. Missing painted ids are retained until the setter acknowledges them.
   const availableHoldIds = useMemo(() => {
     if (board.boardName !== SPRAY_BOARD_NAME) return undefined;
     const wall = getSprayWall(board.layoutId);
     return wall ? new Set(wall.holds.map((hold) => hold.id)) : undefined;
-  }, []);
+  }, [board.boardName, board.layoutId, sprayWallToken]);
 
   const {
     litUpHoldsMap,
@@ -361,8 +345,12 @@ export function useCreateClimbScreen({
     isValid,
     canSave,
     canPublish,
+    missingHoldIds,
+    missingHoldCount,
+    removeMissingHolds,
     resetHolds,
     loadFrames,
+    restoreWorkingFrames,
     duplicateFrame,
     deleteFrame,
     goToFrame,
@@ -593,9 +581,8 @@ export function useCreateClimbScreen({
     });
   }, [board.boardName]);
 
-  // `sprayWallToken` is in the deps, not just along for the ride: the key folds
-  // the wall version in, and on a cold spray entry the wall lands AFTER the first
-  // render. See `UseCreateClimbScreenArgs.sprayWallToken`.
+  // A cold entry gains its wall UUID after the registry loads. Maintenance
+  // changes the render token but deliberately keeps the same authoring slot.
   const draftKey = useMemo(() => createClimbDraftKey(board), [board, sprayWallToken]);
 
   // ---- One deterministic autosave slot per authoring mode. ----
@@ -704,9 +691,9 @@ export function useCreateClimbScreen({
       let restoredFrameCount = 0;
       try {
         const restoredFrames = draft.framesJson
-          ? (JSON.parse(draft.framesJson) as Parameters<typeof loadFrames>[0])
-          : [JSON.parse(draft.holdsJson) as Parameters<typeof loadFrames>[0][number]];
-        loadFrames(restoredFrames);
+          ? (JSON.parse(draft.framesJson) as Parameters<typeof restoreWorkingFrames>[0])
+          : [JSON.parse(draft.holdsJson) as Parameters<typeof restoreWorkingFrames>[0][number]];
+        restoreWorkingFrames(restoredFrames);
         restoredFrameCount = restoredFrames.length;
       } catch {
         // Corrupt holds payload — keep whatever is already loaded.
@@ -732,7 +719,7 @@ export function useCreateClimbScreen({
       setRouteMode(draft.routeMode ?? restoredFrameCount > 1);
       setFramesPaceMs(resolveStoredPaceMs(draft.framesPaceMs));
     },
-    [loadFrames, usesNoMatchDescription],
+    [restoreWorkingFrames, usesNoMatchDescription],
   );
 
   type EditFailureRestoreState = 'idle' | 'loading' | 'found' | 'empty';
@@ -827,6 +814,7 @@ export function useCreateClimbScreen({
     });
     const serverSnapshot: SavedClimbSnapshot = {
       uuid: editClimb.uuid,
+      controllerRouteUuid: editClimb.controllerRouteUuid ?? null,
       boardType: board.boardName,
       createdAt: editClimb.created_at ?? null,
       publishedAt: editClimb.published_at ?? null,
@@ -1086,46 +1074,6 @@ export function useCreateClimbScreen({
   const [handedOff, setHandedOff] = useState(false);
   const reclaimWall = useCallback(() => setHandedOff(false), []);
 
-  // ---- BLE preview (debounced) while connected. ----
-  const sendFramesRef = useRef(bluetooth?.sendFramesToBoard);
-  sendFramesRef.current = bluetooth?.sendFramesToBoard;
-  const wallMatchesEditor =
-    board.boardName !== 'woods' ||
-    (bluetooth?.boardName === board.boardName &&
-      bluetooth.layoutId === board.layoutId &&
-      bluetooth.sizeId === board.sizeId);
-  const bleConnected = (bluetooth?.isConnected ?? false) && wallMatchesEditor;
-  const invalidateWallState = bluetooth?.invalidateWallState;
-  const invalidateWallStateRef = useRef(invalidateWallState);
-  invalidateWallStateRef.current = invalidateWallState;
-  const isPlaying = playback.isPlaying;
-  useEffect(() => {
-    // While playing, the frame writer below owns the wall — at MIN_PACE_MS this
-    // debounce would swallow every frame and send nothing until playback stops.
-    if (!bleConnected || editSizeMismatch || isPlaying || handedOff) return;
-    const handle = setTimeout(() => {
-      // The active frame only — the wall mirrors whatever you're painting
-      // right now, not multi-frame route syntax the BLE packet builder can't
-      // parse.
-      invalidateWallStateRef.current?.();
-      void sendFramesRef.current?.(currentFrameBleString());
-    }, BLE_PREVIEW_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [holdsJson, bleConnected, editSizeMismatch, isPlaying, handedOff, currentFrameBleString]);
-
-  // Latest-wins writer for playback frames — the same drain the play drawer uses.
-  useBleFrameWriter({
-    frame: isPlaying && bleConnected && !handedOff && !editSizeMismatch ? playback.currentFrameString : null,
-    send: bluetooth?.sendFramesToBoard,
-    mirrored: false,
-    resetKey: draftKey,
-    // The creator writes straight past the auto-sender, so its record of what
-    // the wall physically shows has to be dropped — otherwise re-selecting the
-    // previously-lit queue item hits the dedup skip and confirms a climb over a
-    // wall showing the creator's frame 3.
-    onWrite: invalidateWallState,
-  });
-
   // ---- Painting + role assignment. ----
   // A tap sets the tapped hold straight to the selected brush — cycling only
   // kicks in when the tap can't just do that: re-tapping the same hold with
@@ -1312,7 +1260,7 @@ export function useCreateClimbScreen({
   }, [resetHolds, discardAutosaveSlot, isEditing, isForking, onStartedNewClimb, reclaimWall, board.boardName]);
 
   const confirmNewClimb = useCallback(() => {
-    if (saveInFlightRef.current || startNewInFlightRef.current) return;
+    if (saveInFlightRef.current || startNewInFlightRef.current || !boardVisibilityRef.current(board)) return;
     startNewInFlightRef.current = true;
     void resetToBlankClimb();
   }, [resetToBlankClimb]);
@@ -1359,8 +1307,15 @@ export function useCreateClimbScreen({
   // called, so the state this closure sees is still the row from BEFORE the save
   // (null on a first save) and a first publish would queue as a draft.
   const buildProvisionalClimb = useCallback(
-    (uuid: string, frames: string, saved: SavedClimbSnapshot | null = savedClimb): Climb => ({
+    (uuid: string, frames: string, saved: SavedClimbSnapshot | null = savedClimb, acceptedSave = false): Climb => ({
       uuid,
+      // Quantum controller routes are server-owned and stable. An unsaved WIP
+      // must not substitute its provisional climb UUID: the save mutation would
+      // return a different route and strand the physical layer on the old ID.
+      controllerRouteUuid:
+        acceptedSave || (savedSignature === payloadSignature && !saveInFlightRef.current)
+          ? (saved?.controllerRouteUuid ?? null)
+          : null,
       boardType: board.boardName,
       layoutId: board.layoutId,
       ...(board.boardName === 'woods' ? { compatibleSizeIds: [board.sizeId] } : {}),
@@ -1420,6 +1375,8 @@ export function useCreateClimbScreen({
       isEditing,
       editClimb,
       savedClimb,
+      savedSignature,
+      payloadSignature,
       board.angle,
       board.boardName,
       board.layoutId,
@@ -1444,7 +1401,7 @@ export function useCreateClimbScreen({
       setHandedOff(true);
       // The snapshot is passed in rather than read off state — see
       // `buildProvisionalClimb`.
-      const climb = buildProvisionalClimb(saved.uuid, framesString, saved);
+      const climb = buildProvisionalClimb(saved.uuid, framesString, saved, true);
       // Marked as a save, not a choice: `Set Active Climb` is otherwise the one
       // deliberate "this climb, now" act, and a save must not count as it.
       setCurrentClimb(climbToQueueItem(climb, { uuid: saved.uuid }), { trigger: 'climb_saved' });
@@ -1471,49 +1428,37 @@ export function useCreateClimbScreen({
     [buildProvisionalClimb, setCurrentClimb, refreshAuthoredClimb],
   );
 
-  // ---- Set Active: build a minimal Climb and push to the queue. ----
-  const handleSetActive = useCallback(() => {
-    if (board.boardName === 'spray' && !savedClimb) {
-      showToast(t('mobile.create.save.beforeLogging'), 'info');
-      return;
-    }
+  const prepareControlClimb = useCallback(() => {
     const framesString = generateFramesString();
-    if (!framesString) return;
-    // Stop the transport first: a running clock would race the auto-sender's
-    // write, and the wall is about to show the whole route rather than a frame.
-    playbackPause();
-    setHandedOff(true);
+    if (!framesString) return null;
     const uuid = savedClimb?.uuid ?? previewUuidRef.current ?? randomUUID();
-    setCurrentClimb(climbToQueueItem(buildProvisionalClimb(uuid, framesString), { uuid }));
-  }, [
-    generateFramesString,
+    return buildProvisionalClimb(uuid, framesString);
+  }, [generateFramesString, savedClimb, buildProvisionalClimb]);
+  const commitControlClimb = useCallback(
+    (climb: Climb) => {
+      // The queue owns the complete route after hand-off; authoring previews stop.
+      playbackPause();
+      setHandedOff(true);
+      setCurrentClimb(climbToQueueItem(climb, { uuid: climb.uuid }));
+    },
+    [playbackPause, setCurrentClimb],
+  );
+  const wallControl = useAuthoringWallControl({
+    board,
     savedClimb,
-    buildProvisionalClimb,
-    setCurrentClimb,
-    playbackPause,
-    board.boardName,
-    showToast,
-    t,
-  ]);
-
-  // ---- BLE toggle (drives the header lightbulb): connect lights the wall with
-  // the current holds; tapping again disconnects. ----
-  const handleToggleBle = useCallback(() => {
-    if (!bluetooth) return;
-    if (!wallMatchesEditor || editSizeMismatch) {
-      showToast(t('mobile.create.wallSizeMismatch'), 'info');
-      return;
-    }
-    // Ignore taps while a connect is already running — a second concurrent
-    // connect tears down the first attempt's scan and strands the picker.
-    if (bluetooth.loading) return;
-    if (bluetooth.isConnected) {
-      void bluetooth.disconnect();
-      return;
-    }
-    trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });
-    void bluetooth.connect(currentFrameBleString());
-  }, [bluetooth, currentFrameBleString, wallMatchesEditor, editSizeMismatch, showToast, t]);
+    savedTargetCurrent: savedSignature === payloadSignature,
+    saveInFlightRef,
+    isSaving,
+    isValid,
+    prepareClimb: prepareControlClimb,
+    commitClimb: commitControlClimb,
+    editSizeMismatch,
+    handedOff,
+    holdsJson,
+    currentFrameBleString,
+    playback,
+    draftKey,
+  });
 
   // ---- Save state machine. ----
   const editLocked = computeEditLocked(savedClimb);
@@ -1535,8 +1480,10 @@ export function useCreateClimbScreen({
   // (CreateDrawer's `climbReady`), and the status line under the tools says what
   // is missing, so a disabled Save is never mute: `publishBlocked` names the
   // start and finish, `noHolds` asks for a first hold.
-  const publishBlocked = !isDraft && hasContent && !canPublish;
-  const noHolds = !canSave;
+  // A separate, actionable notice explains removed selections.
+  const hasMissingHolds = missingHoldCount > 0;
+  const publishBlocked = !hasMissingHolds && !isDraft && hasContent && !canPublish;
+  const noHolds = !hasMissingHolds && !canSave;
   const localPersistenceAvailable = isDraftStorageAvailable();
   const saveFailed = failedSignature !== null && failedSignature === payloadSignature;
 
@@ -1639,13 +1586,20 @@ export function useCreateClimbScreen({
     const sprayWallUuid = sprayWallUuidFor(board.boardName, board.layoutId);
     let nextSavedClimb: SavedClimbSnapshot | null = null;
     try {
-      if (pendingClimbUuid && !savedClimb) {
+      if (board.boardName === 'quantum' && !onlineManager.isOnline()) {
+        await persistAutosaveSlot(autosaveDraftRef.current);
+        showToast(t('mobile.create.autosave.keptToast'), 'info');
+        return;
+      }
+      if ((pendingClimbUuid && !savedClimb) || board.boardName === 'quantum') {
         await persistAutosaveSlot({ ...autosaveDraftRef.current, pendingClimbUuid });
       }
+      if (!boardVisibilityRef.current(board)) return;
       if (canUpdate && savedClimb) {
         const result = await updateClimb({
           uuid: savedClimb.uuid,
           boardType: board.boardName,
+          ...(board.boardName === 'quantum' ? { editorBoard: board } : {}),
           name: name.trim(),
           description: fullDescription,
           frames,
@@ -1668,6 +1622,7 @@ export function useCreateClimbScreen({
         });
         nextSavedClimb = {
           uuid: result.uuid,
+          controllerRouteUuid: savedClimb.controllerRouteUuid ?? null,
           boardType: board.boardName,
           createdAt: result.createdAt ?? savedClimb.createdAt,
           publishedAt: result.publishedAt ?? savedClimb.publishedAt,
@@ -1687,8 +1642,9 @@ export function useCreateClimbScreen({
       } else {
         const result = await saveClimb({
           ...(pendingClimbUuid ? { uuid: pendingClimbUuid } : {}),
-          layout_id: board.layoutId,
-          size_id: board.sizeId,
+          ...(board.boardName === 'quantum'
+            ? { editorBoard: board }
+            : { layout_id: board.layoutId, size_id: board.sizeId }),
           name: name.trim(),
           description: fullDescription,
           is_draft: isDraft,
@@ -1703,6 +1659,7 @@ export function useCreateClimbScreen({
         });
         nextSavedClimb = {
           uuid: result.uuid,
+          controllerRouteUuid: result.controllerRouteUuid ?? null,
           boardType: board.boardName,
           createdAt: result.createdAt ?? null,
           publishedAt: result.publishedAt ?? null,
@@ -1751,6 +1708,14 @@ export function useCreateClimbScreen({
       void queryClient.invalidateQueries({ queryKey: ['searchClimbs'] });
       void queryClient.invalidateQueries({ queryKey: ['infiniteSearchClimbs'] });
       void queryClient.invalidateQueries({ queryKey: ['searchClimbsCount'] });
+      // The You tab has its own authored-climbs feed, separate from board
+      // search. Refresh it after creating, editing, or publishing a draft so a
+      // recently viewed empty list cannot hide the climb for five minutes.
+      void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['smartPlaylist', 'CREATED_CLIMBS'] })).catch(
+        () => {},
+      );
+      void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['mySmartPlaylistCounts'] })).catch(() => {});
+      void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['userClimbs'] })).catch(() => {});
       // An admin's live heatmap counts the new climb at once; a downloaded board
       // catches up when the climb syncs down and the index rebuilds.
       void queryClient.invalidateQueries({ queryKey: ['holdHeatmap'] });
@@ -1890,8 +1855,6 @@ export function useCreateClimbScreen({
     setFramesPaceMs(clampAuthoredPaceMs(paceMs));
   }, []);
 
-  const canSetActive = isValid;
-
   // ---- Dismissing the sheet. ----
   // No confirm on any of the four dismiss paths (chevron, pan-down, backdrop,
   // hardware back): pan-down is the most-used gesture on this surface and a modal
@@ -1907,6 +1870,24 @@ export function useCreateClimbScreen({
     showToast(t('mobile.create.autosave.keptToast'), 'info');
   }, [showToast, t]);
 
+  const persistWorkingDraft = useCallback(async () => {
+    if (saveInFlightRef.current || startNewInFlightRef.current) {
+      throw new Error('Climb save or reset is already in progress');
+    }
+    if (!restoredRef.current || !isDraftStorageAvailable()) {
+      throw new Error('Climb draft storage is not ready');
+    }
+    playbackPause();
+    let snapshot: CreateClimbDraft;
+    do {
+      snapshot = autosaveDraftRef.current;
+      await persistAutosaveSlot(snapshot);
+      if (saveInFlightRef.current || startNewInFlightRef.current) {
+        throw new Error('Climb save or reset started while preserving the draft');
+      }
+    } while (snapshot !== autosaveDraftRef.current);
+  }, [persistAutosaveSlot, playbackPause]);
+
   return {
     // editor state
     litUpHoldsMap,
@@ -1921,8 +1902,11 @@ export function useCreateClimbScreen({
     handlePaint,
     handleAssignRole,
     handleClearHolds,
-    /** The wall's live hold ids, read once at mount; undefined off spray. */
+    /** The wall's current hold ids; undefined off spray. */
     availableHoldIds,
+    missingHoldIds,
+    missingHoldCount,
+    removeMissingHolds,
     /**
      * The remixed parent's frames, still naming any hold it lost, for the grey
      * rings (`useLostHoldGhosts`). Null for a new climb and for an edit in place.
@@ -1986,8 +1970,8 @@ export function useCreateClimbScreen({
     saveState,
     handleSave,
     publishBlocked,
-    canSetActive,
-    handleSetActive,
+    canSetActive: wallControl.canSetActive,
+    handleSetActive: wallControl.setActive,
     publishDuplicateError,
     dismissDuplicateError,
     focusNameSignal,
@@ -1997,12 +1981,10 @@ export function useCreateClimbScreen({
     nameMissingTick,
     // persistence
     draftStatus,
+    persistWorkingDraft,
     notifyDraftKeptOnDismiss,
-    // ble
-    bleAvailable: !!bluetooth,
-    bleConnected,
-    bleConnecting: bluetooth?.loading ?? false,
-    handleToggleBle,
+    // wall control
+    wallControl,
     // auth (re-export so the screen can render a login affordance if needed)
     isAuthenticated,
     refreshAuthState: auth.refreshAuthState,

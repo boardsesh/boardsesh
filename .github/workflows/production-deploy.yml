@@ -18,7 +18,7 @@ name: Production Deploy
 # Anything else fails resolve-web-targets, which skips every web deploy. The
 # GHCR image is built and pushed on every run regardless of the setting — the
 # image is the artifact, publishing it is free, and only the redeploy is
-# gated. See docs/production-deploy.md.
+# gated. See docs/operations/production-deploy.md.
 #
 # Both Railway services (backend, web) deploy the same way: this run repoints
 # the moving `:production` GHCR tag at the fresh digest, then
@@ -33,7 +33,7 @@ name: Production Deploy
 # `:production`, which is exactly what this run repoints — so the replacement is
 # manual and ORDERED: set WEB_DEPLOY_TARGETS=none BEFORE rolling back in the
 # Railway dashboard, or the next merge will redeploy over the mitigation.
-# See the rollback runbook in docs/production-deploy.md.
+# See the rollback runbook in docs/operations/production-deploy.md.
 #
 # Migrations must still stay backward-compatible: a rollback reverts the
 # container, never the database.
@@ -74,7 +74,7 @@ env:
   #
   # EXPO_PUBLIC_WEB_URL is the AUTH origin and is deliberately www.boardsesh.com,
   # NOT app.boardsesh.com: the SPA does credentialed cross-origin auth against
-  # www. See docs/expo-web-deployment.md.
+  # www. See docs/operations/expo-web-deployment.md.
   EXPO_PUBLIC_BACKEND_URL: https://ws.boardsesh.com
   EXPO_PUBLIC_WS_URL: wss://ws.boardsesh.com/graphql
   EXPO_PUBLIC_WEB_URL: https://www.boardsesh.com
@@ -108,6 +108,7 @@ jobs:
       critical_ota: ${{ steps.critical-ota.outputs.critical_ota }}
       cloudflare_changed: ${{ steps.changes.outputs.cloudflare }}
       static_assets_changed: ${{ steps.changes.outputs.static_assets }}
+      docs_changed: ${{ steps.changes.outputs.docs }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -270,7 +271,7 @@ jobs:
     # so the CI expression's fork branch would be dead code here.
     #
     # Unset (the default) means ubuntu-latest, so merging this changes nothing.
-    # See docs/production-deploy.md for what flipping it costs and how to revert.
+    # See docs/operations/production-deploy.md for what flipping it costs and how to revert.
     runs-on: ${{ fromJSON(vars.DEPLOY_RUNNER_LINUX || '"ubuntu-latest"') }}
     timeout-minutes: 25
     environment: Production
@@ -338,13 +339,12 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ env.WEB_IMAGE_NAME }}
           # No `:staging` — unlike the backend, nothing in homelab consumes a
-          # staging web image. Railway pulls the moving `:production` tag;
+          # staging web image. The publisher promotes :production/:latest only
+          # after verifying their CDN assets. Railway pulls :production;
           # `:sha-<short>` is the immutable handle for a manual rollback.
           tags: |
             type=ref,event=branch
             type=sha,prefix=sha-
-            type=raw,value=production,enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Generate web Docker context
         # Not `vp run docker-context:web`: that vp task is exactly this command
@@ -390,6 +390,8 @@ jobs:
             BOARDSESH_WEB=1
             NEXT_PUBLIC_POSTHOG_KEY=${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
             NEXT_PUBLIC_STATIC_ASSET_BASE_URL=https://assets.boardsesh.com
+            NEXT_PUBLIC_NEXT_ASSET_BASE_URL=
+            NEXT_PUBLIC_RETAINED_NEXT_ASSETS=1
             NEXT_PUBLIC_APP_STORE_PROVIDER_ID=${{ vars.NEXT_PUBLIC_APP_STORE_PROVIDER_ID }}
             NEXT_PUBLIC_META_PIXEL_ID=${{ vars.NEXT_PUBLIC_META_PIXEL_ID }}
             NEXT_PUBLIC_REDDIT_PIXEL_ID=${{ vars.NEXT_PUBLIC_REDDIT_PIXEL_ID }}
@@ -448,6 +450,92 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
+  # Retain each build's hashed runtime assets before HTML can reference them.
+  # This runs even when web deployment is held: the published image must remain
+  # usable for a later manual redeploy. Older objects are never removed.
+  publish-next-assets:
+    needs: [detect-changes, build-web, deploy-cloudflare]
+    if: >-
+      always()
+      && needs.build-web.result == 'success'
+      && (needs.detect-changes.outputs.cloudflare_changed != 'true' || needs.deploy-cloudflare.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: Production
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      rollback_deployment_id: ${{ steps.retained-compatibility.outputs.verified_previous_deployment_id }}
+      rollback_release: ${{ steps.retained-compatibility.outputs.verified_previous_release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract immutable Next assets from the built image
+        env:
+          WEB_IMAGE: ${{ needs.build-web.outputs.image }}
+          WEB_DIGEST: ${{ needs.build-web.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$WEB_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull "$WEB_IMAGE@$WEB_DIGEST"
+          next_asset_container=$(docker create "$WEB_IMAGE@$WEB_DIGEST")
+          trap 'docker rm "$next_asset_container" >/dev/null' EXIT
+          next_static_dir="$RUNNER_TEMP/boardsesh-next-static"
+          mkdir -p "$next_static_dir"
+          docker cp "$next_asset_container:/app/packages/web/.next/static/." "$next_static_dir"
+
+      - name: Publish and validate immutable Next assets
+        env:
+          STATIC_ASSETS_S3_BUCKET_NAME: ${{ secrets.STATIC_ASSETS_S3_BUCKET_NAME }}
+          STATIC_ASSETS_AWS_ACCESS_KEY_ID: ${{ secrets.STATIC_ASSETS_AWS_ACCESS_KEY_ID }}
+          STATIC_ASSETS_AWS_SECRET_ACCESS_KEY: ${{ secrets.STATIC_ASSETS_AWS_SECRET_ACCESS_KEY }}
+          STATIC_ASSETS_AWS_ENDPOINT_URL: ${{ secrets.STATIC_ASSETS_AWS_ENDPOINT_URL }}
+          STATIC_ASSETS_AWS_REGION: ${{ secrets.STATIC_ASSETS_AWS_REGION }}
+        run: vp run upload:next-static-assets -- --directory "$RUNNER_TEMP/boardsesh-next-static"
+
+      # A held build moves these aliases too. Read the real Production vars:
+      # resolve-web-targets intentionally emits empty IDs/origins during a hold.
+      - name: Verify the live web rollback target supports retained assets
+        id: retained-compatibility
+        env:
+          RAILWAY_WEB_ORIGIN: ${{ vars.RAILWAY_WEB_ORIGIN }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_WEB_SERVICE_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          EXPECTED_IMAGE: ${{ needs.build-web.outputs.image }}:production
+        run: node scripts/web-origin-compatibility.ts --base "$RAILWAY_WEB_ORIGIN"
+
+      - name: Promote the verified web image
+        env:
+          WEB_IMAGE: ${{ needs.build-web.outputs.image }}
+          WEB_DIGEST: ${{ needs.build-web.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$WEB_IMAGE:production" --tag "$WEB_IMAGE:latest" "$WEB_IMAGE@$WEB_DIGEST"
+          for ready_tag in production latest; do
+            ready_digest=$(docker buildx imagetools inspect "$WEB_IMAGE:$ready_tag" --format '{{printf "%s" .Manifest.Digest}}')
+            if [ "$ready_digest" != "$WEB_DIGEST" ]; then
+              echo "::error::Validated web image tag $ready_tag does not resolve to the built digest." >&2
+              exit 1
+            fi
+          done
+
   build-backend:
     needs: [detect-changes]
     if: needs.detect-changes.outputs.backend_changed == 'true'
@@ -459,7 +547,7 @@ jobs:
     # so the CI expression's fork branch would be dead code here.
     #
     # Unset (the default) means ubuntu-latest, so merging this changes nothing.
-    # See docs/production-deploy.md for what flipping it costs and how to revert.
+    # See docs/operations/production-deploy.md for what flipping it costs and how to revert.
     runs-on: ${{ fromJSON(vars.DEPLOY_RUNNER_LINUX || '"ubuntu-latest"') }}
     timeout-minutes: 20
     environment: Production
@@ -604,7 +692,7 @@ jobs:
           # credential, which deliberately cannot run DDL.
           DATABASE_URL: ${{ secrets.MIGRATOR_DATABASE_URL }}
           # The five-variable migration execution contract
-          # (docs/postgres-18-migration.md §"Target roles and secrets") makes
+          # (docs/operations/postgres-18-migration.md §"Target roles and secrets") makes
           # the runner reserve one session, SET ROLE to the NOLOGIN owner for
           # DDL — the migrator itself deliberately cannot CREATE — and
           # reconcile runtime ACLs afterward. All five must be set together;
@@ -618,7 +706,7 @@ jobs:
           MIGRATION_RUNTIME_SCHEMAS: public drizzle
           VERIFY_MIGRATION_JOURNAL: '1'
           # `<worker-role>=<login>` list for the pg-boss worker logins
-          # (docs/background-workers.md). Environment variables are not
+          # (docs/backend/background-workers.md). Environment variables are not
           # exported to steps on their own; unset, the queue step grants none.
           MIGRATION_WORKER_ROLES: ${{ vars.MIGRATION_WORKER_ROLES }}
         run: vp exec pnpm --filter @boardsesh/db run db:migrate
@@ -820,12 +908,12 @@ jobs:
       && (needs.migrate.result == 'success' || (needs.detect-changes.outputs.web_changed != 'true' && needs.detect-changes.outputs.backend_changed != 'true' && needs.migrate.result == 'skipped'))
       && (needs.deploy-production-backend.result == 'success' || (needs.detect-changes.outputs.backend_changed != 'true' && needs.deploy-production-backend.result == 'skipped'))
     runs-on: ubuntu-latest
-    # 45 minutes for the promotion itself, plus up to 85 for the server-rollout wait.
-    timeout-minutes: 130
+    # 45 minutes for the promotion itself, plus up to 110 for the server-rollout wait.
+    timeout-minutes: 155
     environment: ${{ needs.detect-changes.outputs.critical_ota == 'true' && 'ota-stable-release' || 'Production' }}
     permissions:
       contents: read
-      # scripts/mobile-ota-server-ready.mjs lists this commit's Railway Config runs.
+      # scripts/mobile-ota-server-ready.mjs lists this commit's OTA deployment runs.
       actions: read
     concurrency:
       group: mobile-ota-production
@@ -873,7 +961,7 @@ jobs:
           node scripts/mobile-ota-schema-ready.mjs
 
       # Staging already waited, but promotion is a second upload to the server:
-      # re-check so a Railway Config run that failed after staging stops it here.
+      # re-check so an OTA deployment run that failed after staging stops it here.
       - name: Wait for the OTA server rollout on this commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -997,7 +1085,7 @@ jobs:
       && (needs.migrate.result == 'success' || (needs.detect-changes.outputs.web_changed != 'true' && needs.detect-changes.outputs.backend_changed != 'true' && needs.migrate.result == 'skipped'))
       && (needs.deploy-production-backend.result == 'success' || (needs.detect-changes.outputs.backend_changed != 'true' && needs.deploy-production-backend.result == 'skipped'))
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 155
     environment: ota-stable-release
     permissions:
       contents: read
@@ -1150,12 +1238,22 @@ jobs:
   # by WEB_DEPLOY_TARGETS so `none` remains the deploy hold, and so a second
   # target can be added back without reshaping the job.
   deploy-web-railway:
-    needs: [detect-changes, resolve-web-targets, build-web, migrate, deploy-production-backend, deploy-cloudflare]
+    needs:
+      [
+        detect-changes,
+        resolve-web-targets,
+        build-web,
+        publish-next-assets,
+        migrate,
+        deploy-production-backend,
+        deploy-cloudflare,
+      ]
     if: >-
       always()
       && needs.detect-changes.outputs.web_changed == 'true'
       && needs.resolve-web-targets.outputs.web_railway == 'true'
       && needs.build-web.result == 'success'
+      && needs.publish-next-assets.result == 'success'
       && needs.migrate.result == 'success'
       && (needs.detect-changes.outputs.backend_changed != 'true' || needs.deploy-production-backend.result == 'success')
       && (needs.detect-changes.outputs.cloudflare_changed != 'true' || needs.deploy-cloudflare.result == 'success')
@@ -1187,6 +1285,9 @@ jobs:
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
           service-label: web
           expected-image: ${{ needs.build-web.outputs.image }}:production
+          retained-assets-origin: ${{ needs.resolve-web-targets.outputs.web_railway_origin }}
+          expected-previous-deployment-id: ${{ needs.publish-next-assets.outputs.rollback_deployment_id }}
+          expected-previous-release: ${{ needs.publish-next-assets.outputs.rollback_release }}
 
       - name: Post-deploy smoke against the Railway web origin
         id: railway-smoke
@@ -1209,7 +1310,18 @@ jobs:
           SMOKE_EMBED_BOARD_UUID: ${{ vars.SMOKE_EMBED_BOARD_UUID }}
         # Plain `node` executes the TypeScript directly (type stripping). The
         # script imports only node: builtins, so no workspace install is needed.
-        run: node scripts/production-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
+        run: |
+          node scripts/production-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
+          node scripts/retained-next-assets-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
+          node scripts/current-next-assets-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
+
+      - name: Warm anonymous marketing documents at the public edge
+        if: steps.railway-smoke.outcome == 'success'
+        # A cold edge is slower but healthy. Warming must never cause rollback.
+        continue-on-error: true
+        env:
+          SMOKE_EXPECTED_RELEASE: ${{ github.sha }}
+        run: node scripts/warm-marketing-pages.ts
 
       # Unconditional since the Vercel scrub. While Vercel still served www a
       # Railway smoke failure was a shadow signal and rolling back would have
@@ -1227,22 +1339,28 @@ jobs:
           expected-current-deployment-id: ${{ steps.railway-redeploy.outputs.deployment_id }}
 
       - name: Verify Railway web functionality after rollback
+        id: railway-recovery-smoke
         if: >-
           always()
           && steps.railway-smoke.outcome == 'failure'
           && steps.railway-rollback.outcome == 'success'
         env:
           RAILWAY_WEB_ORIGIN: ${{ needs.resolve-web-targets.outputs.web_railway_origin }}
+          SMOKE_EXPECTED_DEPLOYMENT_ID: ${{ steps.railway-rollback.outputs.rollback_deployment_id }}
+          SMOKE_EXPECTED_RELEASE: ${{ needs.publish-next-assets.outputs.rollback_release }}
           SMOKE_KIOSK_GYM_SLUG: ${{ vars.SMOKE_KIOSK_GYM_SLUG }}
           SMOKE_EMBED_BOARD_UUID: ${{ vars.SMOKE_EMBED_BOARD_UUID }}
-        run: node scripts/production-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
+        run: |
+          node scripts/production-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
+          node scripts/retained-next-assets-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
 
       - name: Fail after Railway web smoke recovery
         if: always() && steps.railway-smoke.outcome == 'failure'
         env:
           ROLLBACK_OUTCOME: ${{ steps.railway-rollback.outcome }}
+          RECOVERY_SMOKE_OUTCOME: ${{ steps.railway-recovery-smoke.outcome }}
         run: |
-          if [ "$ROLLBACK_OUTCOME" = "success" ]; then
+          if [ "$ROLLBACK_OUTCOME" = "success" ] && [ "$RECOVERY_SMOKE_OUTCOME" = "success" ]; then
             echo "::error::Web smoke failed; verified automatic rollback restored the captured last-known-good deployment."
           else
             echo "::error::Web smoke failed and automatic recovery was not verified. Follow the reconciliation runbook."
@@ -1253,7 +1371,7 @@ jobs:
   # served at the root of its own subdomain via Cloudflare Pages (project
   # `boardsesh-app`, direct upload). This is the `--subdomain` artifact, distinct
   # from the `/app` export the web Docker image bakes. See
-  # docs/expo-web-deployment.md.
+  # docs/operations/expo-web-deployment.md.
   #
   # Independent of the web/backend build+migrate gate: it's a self-contained
   # static export + upload with no DB or image dependency, so it only needs
@@ -1268,7 +1386,7 @@ jobs:
   # A non-zero exit = unapplied drift (e.g. a blocked zone-SSL change) and should
   # be investigated, not retried blindly.
   # www is a Railway container deployed by `deploy-web-railway`; Cloudflare only
-  # fronts DNS/cache for it (docs/production-deploy.md). This job converges the
+  # fronts DNS/cache for it (docs/operations/production-deploy.md). This job converges the
   # zone and nothing else — it does not build or serve the app.
   deploy-cloudflare:
     needs: [detect-changes]
@@ -1305,6 +1423,99 @@ jobs:
           ALLOW_ZONE_SSL: ${{ inputs.cloudflare_allow_zone_ssl && '--allow-zone-ssl' || '' }}
         run: vp run cf:apply -- --apply $ALLOW_ZONE_SSL
 
+  # Independent docs export. The hold is a repository variable, read before
+  # attaching the Production environment. Set it before a dashboard rollback.
+  deploy-docs:
+    needs: [detect-changes, sync-static-assets]
+    if: always() && needs.detect-changes.outputs.docs_changed == 'true' && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped') && vars.DOCS_DEPLOY_HOLD == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Build and check the docs export
+        env:
+          NEXT_PUBLIC_APP_STORE_PROVIDER_ID: ${{ vars.NEXT_PUBLIC_APP_STORE_PROVIDER_ID }}
+        run: vp run build:docs
+      - name: Add Pages routing and response headers
+        run: |
+          cp deploy/docs-subdomain/_headers packages/docs/out/_headers
+          cp deploy/docs-subdomain/_redirects packages/docs/out/_redirects
+          cp deploy/docs-subdomain/_routes.json packages/docs/out/_routes.json
+      - name: Publish docs to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          vp dlx wrangler@4 pages deploy "$GITHUB_WORKSPACE/packages/docs/out" \
+            --cwd "$GITHUB_WORKSPACE/deploy/docs-subdomain" \
+            --project-name=boardsesh-docs --branch=main
+      - name: Check docs language redirects, static pages and real 404s
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const origin = 'https://docs.boardsesh.com';
+          const root = await fetch(origin, { redirect: 'manual', headers: { 'Accept-Language': 'en' } });
+          assert.equal(root.status, 302);
+          assert.equal(new URL(root.headers.get('location'), origin).pathname, '/en');
+          assert.match(root.headers.get('cache-control') ?? '', /no-store/);
+          const german = await fetch(origin, { redirect: 'manual', headers: { 'Accept-Language': 'de' } });
+          assert.equal(german.status, 302);
+          assert.equal(new URL(german.headers.get('location'), origin).pathname, '/de');
+          assert.equal((await fetch(`${origin}/en`)).status, 200);
+          assert.equal((await fetch(`${origin}/favicon.ico`)).status, 200);
+          assert.equal((await fetch(`${origin}/en/__deploy-smoke-missing`)).status, 404);
+          NODE
+            then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::Docs smoke failed after 60 seconds of edge propagation.'
+          exit 1
+
+  notify-docs-held:
+    needs: [detect-changes, sync-static-assets]
+    if: >-
+      !cancelled()
+      && needs.detect-changes.result == 'success'
+      && needs.detect-changes.outputs.docs_changed == 'true'
+      && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped')
+      && vars.DOCS_DEPLOY_HOLD != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+    steps:
+      - name: Show the docs deployment hold
+        run: echo 'docs.boardsesh.com deploy held by DOCS_DEPLOY_HOLD. Clear it and dispatch Production Deploy on main to resume.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Notify Discord (docs.boardsesh.com deploy held)
+        env:
+          DISCORD_DEPLOY_WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$DISCORD_DEPLOY_WEBHOOK" ]; then
+            echo "DISCORD_DEPLOY_WEBHOOK not set — skipping notification"
+            exit 0
+          fi
+          CONTENT=$(printf '🧊 **docs.boardsesh.com deploy held** on `%s`\nDOCS_DEPLOY_HOLD is set, so this commit did NOT ship to docs. The site stays on its current deployment.\nClear `DOCS_DEPLOY_HOLD` and dispatch Production Deploy on main to resume.\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$RUN_URL")
+          jq -n --arg content "$CONTENT" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
+              echo "::warning::Failed to post Discord notification (see status above)"
+
   # Manual deploy freeze for app.boardsesh.com. Pages exposes no rollback signal
   # this workflow can read, so without the hold a dashboard rollback of the
   # subdomain is silently clobbered by the next merge touching packages/mobile,
@@ -1314,9 +1525,20 @@ jobs:
   #
   # www now works the same way — WEB_DEPLOY_TARGETS=none is its hold — since the
   # Vercel Instant Rollback probe that used to automate it went away with Vercel.
+  # Browser GraphQL documents share the native schema contract. Publish them
+  # after the same backend rollout so new fields validate on the live API.
   deploy-app-web:
-    needs: [detect-changes, sync-static-assets]
-    if: always() && needs.detect-changes.outputs.app_changed == 'true' && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped') && vars.APP_WEB_DEPLOY_HOLD == ''
+    needs: [detect-changes, sync-static-assets, migrate, deploy-production-backend]
+    if: >-
+      !cancelled()
+      && needs.detect-changes.result == 'success'
+      && needs.detect-changes.outputs.app_changed == 'true'
+      && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped')
+      && (needs.migrate.result == 'success'
+      || (needs.detect-changes.outputs.web_changed == 'false' && needs.detect-changes.outputs.backend_changed == 'false' && needs.migrate.result == 'skipped'))
+      && (needs.deploy-production-backend.result == 'success'
+      || (needs.detect-changes.outputs.backend_changed == 'false' && needs.deploy-production-backend.result == 'skipped'))
+      && vars.APP_WEB_DEPLOY_HOLD == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: Production
@@ -1434,7 +1656,7 @@ jobs:
       # token. It is the same secret deploy-cloudflare uses for the zone, so a
       # rotation that grants only the zone scopes lands here as
       # `Authentication error [code: 10000]` while `wrangler whoami` still works.
-      # See the token section of docs/cloudflare.md.
+      # See the token section of docs/operations/cloudflare.md.
       - name: Publish to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1681,8 +1903,17 @@ jobs:
   # summary, so a forgotten APP_WEB_DEPLOY_HOLD would quietly strand the
   # subdomain on an old bundle. No-ops if DISCORD_DEPLOY_WEBHOOK is unset.
   notify-app-web-held:
-    needs: [detect-changes, sync-static-assets]
-    if: always() && needs.detect-changes.outputs.app_changed == 'true' && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped') && vars.APP_WEB_DEPLOY_HOLD != ''
+    needs: [detect-changes, sync-static-assets, migrate, deploy-production-backend]
+    if: >-
+      !cancelled()
+      && needs.detect-changes.result == 'success'
+      && needs.detect-changes.outputs.app_changed == 'true'
+      && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped')
+      && (needs.migrate.result == 'success'
+      || (needs.detect-changes.outputs.web_changed == 'false' && needs.detect-changes.outputs.backend_changed == 'false' && needs.migrate.result == 'skipped'))
+      && (needs.deploy-production-backend.result == 'success'
+      || (needs.detect-changes.outputs.backend_changed == 'false' && needs.deploy-production-backend.result == 'skipped'))
+      && vars.APP_WEB_DEPLOY_HOLD != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: Production
@@ -1710,12 +1941,13 @@ jobs:
   # run summary — so a forgotten hold would silently strand www on an old build
   # while every merge looked fine. No-ops if DISCORD_DEPLOY_WEBHOOK is unset.
   notify-web-held:
-    needs: [detect-changes, resolve-web-targets, build-web]
+    needs: [detect-changes, resolve-web-targets, build-web, publish-next-assets]
     if: >-
       always()
       && needs.detect-changes.outputs.web_changed == 'true'
       && needs.resolve-web-targets.outputs.web_targets == 'none'
       && needs.build-web.result == 'success'
+      && needs.publish-next-assets.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: Production
@@ -1756,6 +1988,7 @@ jobs:
         resolve-web-targets,
         sync-static-assets,
         build-web,
+        publish-next-assets,
         build-backend,
         migrate,
         verify-serial-plan,
@@ -1763,6 +1996,7 @@ jobs:
         deploy-production-backend,
         deploy-cloudflare,
         deploy-app-web,
+        deploy-docs,
       ]
     if: >-
       always()
@@ -1778,6 +2012,7 @@ jobs:
           DETECT_CHANGES: ${{ needs.detect-changes.result }}
           SYNC_STATIC_ASSETS: ${{ needs.sync-static-assets.result }}
           BUILD_WEB: ${{ needs.build-web.result }}
+          PUBLISH_NEXT_ASSETS: ${{ needs.publish-next-assets.result }}
           BUILD_BACKEND: ${{ needs.build-backend.result }}
           MIGRATE: ${{ needs.migrate.result }}
           VERIFY_SERIAL_PLAN: ${{ needs.verify-serial-plan.result }}
@@ -1785,6 +2020,7 @@ jobs:
           DEPLOY_BACKEND: ${{ needs.deploy-production-backend.result }}
           DEPLOY_CLOUDFLARE: ${{ needs.deploy-cloudflare.result }}
           DEPLOY_APP_WEB: ${{ needs.deploy-app-web.result }}
+          DEPLOY_DOCS: ${{ needs.deploy-docs.result }}
           STAGE_MOBILE_OTA: ${{ needs.stage-mobile-ota.result }}
           PROMOTE_MOBILE_OTA: ${{ needs.promote-mobile-ota.result }}
           EARLY_MOBILE_OTA: ${{ needs.promote-early-mobile-ota.result }}
@@ -1797,8 +2033,8 @@ jobs:
             exit 0
           fi
           # URL wrapped in <…> so Discord suppresses the inline preview embed.
-          CONTENT=$(printf '🚨 **Production deploy failed** on \`%s\`\n• detect-changes: %s\n• stage-mobile-ota: %s\n• promote-mobile-ota: %s\n• promote-early-mobile-ota: %s\n• verify-mobile-ota: %s\n• resolve-web-targets: %s\n• sync-static-assets: %s\n• build-web: %s\n• build-backend: %s\n• migrate: %s\n• verify-serial-plan: %s\n• deploy-web-railway: %s\n• deploy-production-backend: %s\n• deploy-cloudflare: %s\n• deploy-app-web: %s\n<%s>' \
-            "${COMMIT_SHA:0:7}" "$DETECT_CHANGES" "$STAGE_MOBILE_OTA" "$PROMOTE_MOBILE_OTA" "$EARLY_MOBILE_OTA" "$VERIFY_MOBILE_OTA" "$RESOLVE_WEB_TARGETS" "$SYNC_STATIC_ASSETS" "$BUILD_WEB" "$BUILD_BACKEND" "$MIGRATE" "$VERIFY_SERIAL_PLAN" "$DEPLOY_WEB_RAILWAY" "$DEPLOY_BACKEND" "$DEPLOY_CLOUDFLARE" "$DEPLOY_APP_WEB" "$RUN_URL")
+          CONTENT=$(printf '🚨 **Production deploy failed** on \`%s\`\n• detect-changes: %s\n• stage-mobile-ota: %s\n• promote-mobile-ota: %s\n• promote-early-mobile-ota: %s\n• verify-mobile-ota: %s\n• resolve-web-targets: %s\n• sync-static-assets: %s\n• build-web: %s\n• publish-next-assets: %s\n• build-backend: %s\n• migrate: %s\n• verify-serial-plan: %s\n• deploy-web-railway: %s\n• deploy-production-backend: %s\n• deploy-cloudflare: %s\n• deploy-app-web: %s\n• deploy-docs: %s\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$DETECT_CHANGES" "$STAGE_MOBILE_OTA" "$PROMOTE_MOBILE_OTA" "$EARLY_MOBILE_OTA" "$VERIFY_MOBILE_OTA" "$RESOLVE_WEB_TARGETS" "$SYNC_STATIC_ASSETS" "$BUILD_WEB" "$PUBLISH_NEXT_ASSETS" "$BUILD_BACKEND" "$MIGRATE" "$VERIFY_SERIAL_PLAN" "$DEPLOY_WEB_RAILWAY" "$DEPLOY_BACKEND" "$DEPLOY_CLOUDFLARE" "$DEPLOY_APP_WEB" "$DEPLOY_DOCS" "$RUN_URL")
           # --fail-with-body surfaces Discord's status + error body (e.g. 429,
           # rotated webhook) in the log instead of failing silently. Don't let a
           # webhook hiccup fail the job — the alert is best-effort.
@@ -1824,6 +2060,7 @@ jobs:
         resolve-web-targets,
         sync-static-assets,
         build-web,
+        publish-next-assets,
         build-backend,
         migrate,
         verify-serial-plan,
@@ -1831,6 +2068,7 @@ jobs:
         deploy-production-backend,
         deploy-cloudflare,
         deploy-app-web,
+        deploy-docs,
       ]
     # deploy-app-web is both a dependency and a success trigger: a mobile-only
     # push deploys app.boardsesh.com while the web/backend deploys skip, and without
@@ -1843,7 +2081,7 @@ jobs:
       && !contains(needs.*.result, 'cancelled')
       && (needs.deploy-web-railway.result == 'success' ||
       needs.deploy-production-backend.result == 'success' || needs.deploy-cloudflare.result == 'success' ||
-      needs.deploy-app-web.result == 'success' || needs.promote-mobile-ota.result == 'success' || needs.promote-early-mobile-ota.result == 'success')
+      needs.deploy-app-web.result == 'success' || needs.deploy-docs.result == 'success' || needs.promote-mobile-ota.result == 'success' || needs.promote-early-mobile-ota.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: Production
@@ -1876,6 +2114,8 @@ jobs:
           BACKEND_RESULT: ${{ needs.deploy-production-backend.result }}
           CLOUDFLARE_RESULT: ${{ needs.deploy-cloudflare.result }}
           APP_WEB_RESULT: ${{ needs.deploy-app-web.result }}
+          DOCS_RESULT: ${{ needs.deploy-docs.result }}
+          DOCS_HELD: ${{ needs.deploy-docs.result == 'skipped' && needs.detect-changes.outputs.docs_changed == 'true' }}
           OTA_RESULT: ${{ needs.promote-mobile-ota.result }}
           EARLY_OTA_RESULT: ${{ needs.promote-early-mobile-ota.result }}
           CRITICAL_OTA: ${{ needs.detect-changes.outputs.critical_ota }}
@@ -1931,6 +2171,12 @@ jobs:
           elif [ "$APP_WEB_HELD" = "true" ]; then
             APP_WEB_LINE="held (APP_WEB_DEPLOY_HOLD set)"
           fi
+          DOCS_LINE="unchanged"
+          if [ "$DOCS_RESULT" = "success" ]; then
+            DOCS_LINE="deployed"
+          elif [ "$DOCS_HELD" = "true" ]; then
+            DOCS_LINE="held (DOCS_DEPLOY_HOLD set)"
+          fi
           OTA_LINE="unchanged"
           if [ "$EARLY_OTA_RESULT" = "success" ]; then OTA_LINE="early updates promoted"; fi
           if [ "$OTA_RESULT" = "success" ]; then
@@ -1971,8 +2217,8 @@ jobs:
           fi
 
           # RUN_URL wrapped in <…> so Discord suppresses the inline preview embed.
-          CONTENT=$(printf '✅ **Production deployed** on `%s`\n• web: %s\n• backend: %s\n• Cloudflare: %s\n• app.boardsesh.com: %s\n• mobile OTA: %s%s\n<%s>' \
-            "${COMMIT_SHA:0:7}" "$WEB_LINE" "$BACKEND_LINE" "$CLOUDFLARE_LINE" "$APP_WEB_LINE" "$OTA_LINE" "$SHIPPED_SECTION" "$RUN_URL")
+          CONTENT=$(printf '✅ **Production deployed** on `%s`\n• web: %s\n• backend: %s\n• Cloudflare: %s\n• app.boardsesh.com: %s\n• docs.boardsesh.com: %s\n• mobile OTA: %s%s\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$WEB_LINE" "$BACKEND_LINE" "$CLOUDFLARE_LINE" "$APP_WEB_LINE" "$DOCS_LINE" "$OTA_LINE" "$SHIPPED_SECTION" "$RUN_URL")
           # allowed_mentions.parse=[] blocks @everyone/@here/role/user pings —
           # critical here because PR titles flow straight into $content.
           jq -n --arg content "$CONTENT" '{content: $content, allowed_mentions: {parse: []}}' \

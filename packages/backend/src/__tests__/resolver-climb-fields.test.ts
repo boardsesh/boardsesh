@@ -9,6 +9,8 @@ import {
   type GraphQLSchema,
 } from 'graphql';
 import { typeDefs, type ConnectionContext } from '@boardsesh/shared-schema';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 
 // Regression guard: every resolver that returns Climb objects must project the
 // same set of board_climbs columns that searchClimbs and getClimb do. The list
@@ -74,6 +76,7 @@ vi.mock('../db/queries/util/table-select', () => ({
       frames: 'frames',
       framesCount: 'framesCount',
       framesPace: 'framesPace',
+      controllerRouteUuid: 'controllerRouteUuid',
       createdAt: 'createdAt',
       isDraft: 'isDraft',
       userId: 'userId',
@@ -136,6 +139,8 @@ function rawClimbRow(overrides: Record<string, unknown> = {}) {
     framesPace: 900,
     frames_count: 3,
     frames_pace: 900,
+    controllerRouteUuid: '11111111-1111-4111-8111-111111111111',
+    controller_route_uuid: '11111111-1111-4111-8111-111111111111',
     compatibleSizeIds: [2],
     compatible_size_ids: [2],
     missingHoldCount: 2,
@@ -181,6 +186,7 @@ vi.mock('../graphql/resolvers/playlists/helpers/enrichment', () => ({
 const REQUIRED_SELECT_KEYS = [
   'frames_count',
   'frames_pace',
+  'controller_route_uuid',
   'compatible_size_ids',
   'characteristics',
   // Spray-wall integrity (SW-12, #5445). Dropping it is the same class of bug as
@@ -215,6 +221,7 @@ const REQUIRED_STATS_SELECT_KEYS = ['statsAngle'] as const;
 const REQUIRED_CLIMB_FIELDS: Record<string, unknown> = {
   framesCount: 3,
   framesPace: 900,
+  controllerRouteUuid: '11111111-1111-4111-8111-111111111111',
   compatibleSizeIds: [2],
   characteristics: ['no_match'],
   // How many of the climb's holds have come off the wall. 2 rather than 0 in the
@@ -232,19 +239,9 @@ const REQUIRED_CLIMB_FIELDS: Record<string, unknown> = {
   statsAngle: 40,
 };
 
-/**
- * Flatten a Drizzle `sql` template back into its literal text so a raw-SQL entry
- * point can be checked for the columns it selects. Only the string chunks matter
- * — the interpolated params are bind values, never column names.
- */
+/** Render nested QueryBuilder projections as well as literal SQL chunks. */
 function sqlText(query: unknown): string {
-  const chunks = (query as { queryChunks?: unknown[] } | undefined)?.queryChunks ?? [];
-  return chunks
-    .map((chunk) => {
-      const value = (chunk as { value?: unknown }).value;
-      return Array.isArray(value) ? value.join('') : '';
-    })
-    .join('');
+  return new PgDialect().sqlToQuery(query as SQL).sql;
 }
 
 type EntryPoint = {
@@ -373,6 +370,7 @@ const ENTRY_POINTS: EntryPoint[] = [
           frames: 'p1r1,p2r1',
           frames_count: 3,
           frames_pace: 900,
+          controller_route_uuid: '11111111-1111-4111-8111-111111111111',
           compatible_size_ids: [2],
           missing_hold_count: 2,
           revision_number: 4,
@@ -423,11 +421,10 @@ for (const entryPoint of ENTRY_POINTS) {
         // so it gets its own spelling rather than the two-halves check below.
         expect(statement).toContain('AS stats_angle');
         for (const column of REQUIRED_SELECT_KEYS) {
-          // Both halves, because dropping either one is the bug: `c.<column>` is
-          // where the owned_climbs CTE reads it off board_climbs, and
-          // `owned_climbs.<column>` is where the outer SELECT carries it out to
-          // the mapper. A bare substring check would pass with one of them gone.
-          expect(statement).toContain(`c.${column}`);
+          // Both halves: the QueryBuilder projection inside owned_climbs and
+          // the raw outer SELECT that carries the field out to the mapper.
+          const ownedProjection = statement.split('best_angle AS')[0];
+          expect(ownedProjection).toContain(`"${column}"`);
           expect(statement).toContain(`owned_climbs.${column}`);
         }
       });
@@ -483,6 +480,7 @@ const CLIMB_ROOT_COVERAGE: Record<string, ClimbRootCoverage> = {
   'Query.userFavoriteClimbs': { entryPoints: ['userFavoriteClimbs'] },
   'Query.playlistClimbs': { entryPoints: ['playlistClimbs (specific board)', 'hydrateClimbsByRefs'] },
   'Query.smartPlaylist': { entryPoints: ['hydrateClimbsByRefs'] },
+  'Query.newBenchmarksForMe': { entryPoints: ['hydrateClimbsByRefs'] },
   'Query.setterClimbsFull': { entryPoints: ['setterClimbsFull (specific board)', 'setterClimbsFull (all boards)'] },
   'Query.userClimbs': { entryPoints: ['userClimbs'] },
 };

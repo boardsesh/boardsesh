@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import postgres from 'postgres';
 import bcrypt from 'bcryptjs';
@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import {
   accounts,
+  authAccount,
   authEmailProjection,
   authEmailReservationMembers,
   authEmailReservations,
@@ -45,9 +46,16 @@ import {
   readPartnerState,
 } from '../../partner/__tests__/revocation-fixtures';
 import { normalizeAccountEmail } from '../../normalize-email';
-import { preflight } from '../command-context';
-import { prepareProjectionUnderUsersTableLock } from '../email-reservations';
-import { CURRENT_EMAIL_NORMALIZER_VERSION, type ExpectedCurrentStoreAuthority } from '../foundation-context';
+import { preflight, transactionSettings } from '../command-context';
+import { prepareProjectionUnderUsersTableLock, reserveEnforcedEmail } from '../email-reservations';
+import { clearExpiredAuthRecords } from '../../../services/background-job-maintenance';
+import {
+  AUTHORITY_GATE_KEY,
+  AUTHORITY_GATE_NAMESPACE,
+  CURRENT_EMAIL_NORMALIZER_VERSION,
+  lockAuthorityGateExclusively,
+  type ExpectedCurrentStoreAuthority,
+} from '../foundation-context';
 import {
   captureAccountDeletionCommand,
   beginReservedAccountDeletion,
@@ -56,6 +64,9 @@ import {
   type ReservedDeletionSubject,
 } from '../account-deletion';
 import { recordSecurityMutation } from '../security-mutations';
+import { syncIdentity } from '../../authority/sync-identity';
+import { switchIdentityAuthority } from '../../authority/router';
+import { insertReservedPasswordIdentity } from '../reserved-password-registration';
 import { consumePasswordRecovery, requestPasswordRecovery } from '../password-recovery';
 import { consumeEmailVerification, issueEmailVerification, resendEmailVerification } from '../email-verification';
 import { resolveReservedCurrentStoreOAuthIdentity } from '../provider-oauth-identity';
@@ -92,6 +103,14 @@ const cascadeGateKey = randomInt(1, 2_147_483_647);
 const commandGateKey = randomInt(1, 2_147_483_647);
 const commandGateName = `${triggerName}_command`;
 const password = 'owned-deletion-current-password';
+/** The digest row a deleted address leaves, computed here from the contract, not the code. */
+function retiredKey(address: string): string {
+  const key = process.env.CURRENT_STORE_DELETED_EMAIL_KEY;
+  if (!key) throw new Error('Owned deletion fixture needs its digest key');
+  return `deleted-v1:${createHmac('sha256', key)
+    .update(`deleted-email-v1\0${normalizeAccountEmail(address)}`)
+    .digest('hex')}`;
+}
 let passwordHash: string;
 let authority: ExpectedCurrentStoreAuthority;
 let observer: ReturnType<typeof postgres>;
@@ -275,7 +294,7 @@ async function clearFault() {
   await db.execute(sql`DROP TRIGGER IF EXISTS ${sql.identifier(commandGateName)} ON ${verificationTokens}`);
   await db.execute(sql`DROP FUNCTION IF EXISTS ${sql.identifier(commandGateName)}()`);
 }
-/** Parks a real command on its first write: manifest held, user row not yet requested. */
+/** Parks a real command on its first write: gate held, user row not yet requested. */
 async function installCommandGate() {
   await db.execute(
     sql.raw(`CREATE FUNCTION ${commandGateName}() RETURNS trigger LANGUAGE plpgsql AS $gate$
@@ -381,7 +400,7 @@ async function issueOwnerRecoveryToken(): Promise<string> {
   if (issued.outcome !== 'accepted' || !issued.mailPlan) throw new Error('Owned fixture expected a recovery token');
   return issued.mailPlan.token;
 }
-/** Every staged command that takes the manifest and then a named user's row. */
+/** Every staged command that takes the gate and then a named user's row. */
 const commandsNamingTheAccount: readonly (readonly [string, () => Promise<() => Promise<unknown>>])[] = [
   [
     'password sign-in',
@@ -438,16 +457,18 @@ const commandsNamingTheAccount: readonly (readonly [string, () => Promise<() => 
       await db
         .insert(accounts)
         .values({ userId: ownerId, provider: 'google', providerAccountId: subject, type: 'oauth' });
+      // With the transaction limits its real callers (native and web OAuth) apply.
       return () =>
-        db.transaction((transaction) =>
-          resolveReservedCurrentStoreOAuthIdentity(
+        db.transaction(async (transaction) => {
+          await transactionSettings(transaction);
+          return resolveReservedCurrentStoreOAuthIdentity(
             transaction,
             authority,
             'google',
             { sub: subject, email: ownerEmail, emailVerified: true, name: null },
-            { emailStorage: 'normalized', emailVerification: 'provider', actorUserId: null },
-          ),
-        );
+            { storeProviderImage: false, emailVerification: 'provider', actorUserId: null },
+          );
+        });
     },
   ],
   [
@@ -471,6 +492,10 @@ const commandsNamingTheAccount: readonly (readonly [string, () => Promise<() => 
   ],
 ];
 /** Staged-failure lines only: the PostHog erasure step logs its own error when no queue runs. */
+const legacyRefusalLine = '[deleteAccount] Legacy account deletion refused';
+function legacyRefusalLogs() {
+  return vi.mocked(logger.error).mock.calls.filter(([line]: unknown[]) => line === legacyRefusalLine);
+}
 function stagedFailureLogs() {
   return vi.mocked(logger.error).mock.calls.filter(([line]: unknown[]) => line === stagedFailureLine);
 }
@@ -590,6 +615,189 @@ describe('mounted account deletion and current-store authority', () => {
       expect(await db.select().from(users).where(eq(users.id, otherId))).toHaveLength(1);
     },
   );
+  it.each(['current-store', 'better-auth'] as const)(
+    'refuses legacy deletion with an enforced %s projection before content changes',
+    async (selection) => {
+      await seedPair();
+      await db
+        .update(users)
+        .set({ email: normalizeAccountEmail(ownerEmail) })
+        .where(eq(users.id, ownerId));
+      await db.transaction(async (transaction) => {
+        await syncIdentity(transaction, ownerId, 'current-store-to-authority');
+        if (selection === 'better-auth')
+          await switchIdentityAuthority(transaction, {
+            projectionId: authority.expectedProjectionId,
+            epoch: 1,
+            from: 'current-store',
+            to: 'better-auth',
+          });
+      });
+      vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', 'legacy');
+      vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+      const canonicalBefore = await db.select().from(authAccount).where(eq(authAccount.userId, ownerId));
+      // Between `activate` and the staged redeploy the climber sees the staged
+      // path's generic reply; only the server log names the cause.
+      await expectUnavailableUnchanged();
+      expect(legacyRefusalLogs()).toEqual([[legacyRefusalLine, { failureCode: 'STALE_AUTHORITY' }]]);
+      expect(await db.select().from(authAccount).where(eq(authAccount.userId, ownerId))).toEqual(canonicalBefore);
+    },
+  );
+  /** `auth-authority prepare` ran and `activate` did not (#7591): the backend still runs legacy deletion. */
+  async function preparedLegacyDeletion() {
+    await db.update(authEmailProjection).set({ phase: 'prepared' });
+    vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', 'legacy');
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    // Legacy deletion never needs the digest key, prepared projection or not.
+    vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', '');
+  }
+  it('keeps legacy deletion working while the projection is only prepared, leaving none of its addresses', async () => {
+    await seedPair();
+    const alias = `Second.${ownerId}@Alias.Example.TEST`;
+    await db.insert(authEmailReservations).values({
+      normalizedEmail: normalizeAccountEmail(alias),
+      basisProjectionId: authority.expectedProjectionId,
+      state: 'owned',
+      ownerUserId: ownerId,
+    });
+    await db
+      .insert(authEmailReservationMembers)
+      .values({ normalizedEmail: normalizeAccountEmail(alias), userId: ownerId });
+    await preparedLegacyDeletion();
+    const before = await snapshot();
+    expect(await remove()).toBe(true);
+    const after = await snapshot();
+    expect(after.users.map((user) => user.id)).toEqual([otherId]);
+    // No address or account ID of the deleted climber stays, and no digest is written.
+    const stored = JSON.stringify({ reservations: after.reservations, members: after.members }).toLowerCase();
+    for (const trace of [ownerId, normalizeAccountEmail(ownerEmail), normalizeAccountEmail(alias)])
+      expect(stored.includes(trace)).toBe(false);
+    expect(after.reservations).toEqual(before.reservations.filter((row) => row.ownerUserId === otherId));
+    expect(after.members).toEqual(before.members.filter((row) => row.userId === otherId));
+    // As before `prepare`: no cutoff or event, and the manifest waits for activation.
+    expect(after.cutoffs).toEqual([]);
+    expect(after.events).toEqual([]);
+    expect(after.projections).toEqual(before.projections);
+  });
+  it('deletes a collision member while prepared without releasing the group or electing the survivor', async () => {
+    await seedPair({ collision: true });
+    await preparedLegacyDeletion();
+    const before = await snapshot();
+    expect(before.reservations).toHaveLength(1);
+    expect(before.members).toHaveLength(2);
+    expect(await remove()).toBe(true);
+    const after = await snapshot();
+    expect(after.reservations).toEqual(before.reservations);
+    expect(after.reservations[0]).toMatchObject({ state: 'blocked_ambiguous', ownerUserId: null });
+    expect(after.members).toEqual(before.members.filter((row) => row.userId !== ownerId));
+    expect(after.users.map((user) => user.id)).toEqual([otherId]);
+  });
+  it('answers a prepared-phase reservation inconsistency with the generic reply and keeps the account', async () => {
+    await seedPair();
+    // The owner's owned key gains a second member. No writer leaves this, so cleanup refuses.
+    await db
+      .insert(authEmailReservationMembers)
+      .values({ normalizedEmail: normalizeAccountEmail(ownerEmail), userId: otherId });
+    await preparedLegacyDeletion();
+    await expectUnavailableUnchanged();
+    expect(legacyRefusalLogs()).toEqual([[legacyRefusalLine, { failureCode: 'RESERVATION_INCONSISTENT' }]]);
+  });
+  it('rolls the whole deletion back when the prepared-phase reservation cleanup fails', async () => {
+    await seedPair({ system: true });
+    await seedBoard();
+    await preparedLegacyDeletion();
+    const fault = `${triggerName}_cleanup`;
+    await db.execute(
+      sql.raw(`CREATE FUNCTION ${fault}() RETURNS trigger LANGUAGE plpgsql AS $fault$
+      BEGIN RAISE EXCEPTION USING ERRCODE='23514', MESSAGE='${privateMarker}'; END; $fault$`),
+    );
+    await db.execute(
+      sql.raw(
+        `CREATE TRIGGER ${fault} BEFORE DELETE ON public.auth_email_reservations FOR EACH ROW EXECUTE FUNCTION ${fault}()`,
+      ),
+    );
+    try {
+      const before = await snapshot();
+      let failure: unknown;
+      try {
+        await remove();
+      } catch (caught) {
+        failure = caught;
+      }
+      // A database failure keeps the legacy contract: the original error, masked later by the GraphQL layer.
+      expect(postgresErrors.getPostgresErrorCode(failure)).toBe('23514');
+      expect(await snapshot()).toEqual(before);
+      expect(await db.select().from(users).where(eq(users.id, ownerId))).toHaveLength(1);
+      expect(effects.publish).not.toHaveBeenCalled();
+    } finally {
+      await db.execute(sql.raw(`DROP TRIGGER IF EXISTS ${fault} ON public.auth_email_reservations`));
+      await db.execute(sql.raw(`DROP FUNCTION IF EXISTS ${fault}()`));
+    }
+  });
+  it('holds the gate through a prepared-phase legacy deletion, so activation gives up rather than land inside it', async () => {
+    await seedPair({ system: true });
+    await seedBoard();
+    await preparedLegacyDeletion();
+    const accountHold = await holdOnBlocker((transaction) => lockSprayWallAccount(transaction, ownerId));
+    let deletion: Promise<boolean> | undefined;
+    try {
+      // Parked in content, past the gate and the manifest read.
+      deletion = remove();
+      await waitForBlocker(accountHold.backendPid, deletion);
+      const activating = await bounded(
+        db
+          .transaction(async (transaction) => {
+            await lockAuthorityGateExclusively(transaction);
+            await transaction.update(authEmailProjection).set({ phase: 'enforced' });
+          })
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          ),
+        5000,
+      );
+      expect(postgresErrors.getPostgresErrorCode(activating)).toBe('55P03');
+      accountHold.release();
+      await accountHold.held;
+      expect(await bounded(deletion)).toBe(true);
+      const [manifest] = await db.select().from(authEmailProjection);
+      expect(manifest.phase).toBe('prepared');
+      expect(
+        await db.select().from(authEmailReservationMembers).where(eq(authEmailReservationMembers.userId, ownerId)),
+      ).toEqual([]);
+    } finally {
+      accountHold.release();
+      await bounded(Promise.allSettled([accountHold.held, ...(deletion ? [deletion] : [])]));
+    }
+  }, 20000);
+  it('deletes through the mounted canonical authority with the current epoch and durable tombstone', async () => {
+    await seedPair();
+    await db
+      .update(users)
+      .set({ email: normalizeAccountEmail(ownerEmail) })
+      .where(eq(users.id, ownerId));
+    await db.transaction(async (transaction) => {
+      await syncIdentity(transaction, ownerId, 'current-store-to-authority');
+      await switchIdentityAuthority(transaction, {
+        projectionId: authority.expectedProjectionId,
+        epoch: 1,
+        from: 'current-store',
+        to: 'better-auth',
+      });
+    });
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    expect(await remove()).toBe(true);
+    expect(await db.select().from(users).where(eq(users.id, ownerId))).toEqual([]);
+    expect(await db.select().from(authAccount).where(eq(authAccount.userId, ownerId))).toEqual([]);
+    const [cutoff] = await db.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, ownerId));
+    expect(cutoff.deletedAt).toBeInstanceOf(Date);
+    const [event] = await db
+      .select()
+      .from(authSecurityMutationEvents)
+      .where(eq(authSecurityMutationEvents.userId, ownerId));
+    expect(event).toMatchObject({ kind: 'account-deletion', writerEpoch: 2, domains: ['first-party', 'partner'] });
+    expect(await db.select().from(users).where(eq(users.id, otherId))).toHaveLength(1);
+  });
   it.each(['backend-staging', 'reserved', ' reserved-staging', 'true'])(
     'rejects unknown selector %j before mutation',
     async (mode) => {
@@ -598,12 +806,32 @@ describe('mounted account deletion and current-store authority', () => {
       await expectUnavailableUnchanged();
     },
   );
-  it.each(['missing projection', 'bad epoch', 'SQL logging'])('fails closed on %s configuration', async (failure) => {
-    await seedPair();
-    if (failure === 'missing projection') vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
-    if (failure === 'bad epoch') vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', '1.1');
-    if (failure === 'SQL logging') vi.stubEnv('DEBUG_SQL', 'true');
-    await expectUnavailableUnchanged();
+  it.each(['missing projection', 'bad epoch', 'SQL logging', 'missing digest key', 'digest key reused'])(
+    'fails closed on %s configuration',
+    async (failure) => {
+      await seedPair();
+      if (failure === 'missing projection') vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
+      if (failure === 'bad epoch') vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', '1.1');
+      if (failure === 'SQL logging') vi.stubEnv('DEBUG_SQL', 'true');
+      if (failure === 'missing digest key') vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', '');
+      if (failure === 'digest key reused') vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', process.env.NEXTAUTH_SECRET);
+      await expectUnavailableUnchanged();
+    },
+  );
+  it('rejects a missing digest key before any deletion transaction or content statement', async () => {
+    await seedPair({ system: true });
+    await seedBoard();
+    vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', '');
+    const before = await snapshot();
+    const enterTransaction = vi.spyOn(db, 'transaction');
+    await expect(remove()).rejects.toMatchObject({
+      extensions: { code: 'SERVICE_UNAVAILABLE', http: { status: 503 } },
+    });
+    expect(enterTransaction).not.toHaveBeenCalled();
+    expect(stagedFailureLogs()).toEqual([[stagedFailureLine, { failureCode: 'configuration' }]]);
+    expect(await snapshot()).toEqual(before);
+    expect(effects.publish).not.toHaveBeenCalled();
+    expect(effects.purge).not.toHaveBeenCalled();
   });
   it('rejects an invalid fixed-owner selector before entering the deletion transaction', async () => {
     await seedPair({ system: true });
@@ -625,6 +853,11 @@ describe('mounted account deletion and current-store authority', () => {
     async (mode) => {
       await seedPair({ system: true });
       await seedBoard();
+      if (mode === 'legacy') {
+        await db.delete(authEmailReservationMembers);
+        await db.delete(authEmailReservations);
+        await db.delete(authEmailProjection);
+      }
       vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', mode);
       // Staged deletion always participates, even with conditional content off.
       vi.stubEnv('CURRENT_STORE_FIXED_SYSTEM_OWNER_ORDER_MODE', mode === 'legacy' ? 'cooperative-staging' : 'legacy');
@@ -669,6 +902,11 @@ describe('mounted account deletion and current-store authority', () => {
     'ends partner connections through the cascade when %s deletion commits, and leaves other climbers',
     async (mode) => {
       await seedPair();
+      if (mode === 'legacy') {
+        await db.delete(authEmailReservationMembers);
+        await db.delete(authEmailReservations);
+        await db.delete(authEmailProjection);
+      }
       vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', mode);
       const clientId = await createApp(otherId);
       const ownerRows = await attachPartnerState(ownerId, clientId);
@@ -707,8 +945,9 @@ describe('mounted account deletion and current-store authority', () => {
     expect(await db.select({ userId: logbookChanges.userId }).from(logbookChanges)).toEqual([{ userId: otherId }]);
     for (const field of ['credentials', 'accounts', 'sessions', 'profiles', 'refresh'] as const)
       expect(after[field]).toEqual(before[field].filter((row) => row.userId === otherId));
-    expect(after.members).toEqual(before.members);
-    expect(after.reservations.find((row) => row.normalizedEmail === normalizeAccountEmail(ownerEmail))).toMatchObject({
+    expect(after.members).toEqual(before.members.filter((row) => row.userId !== ownerId));
+    expect(after.reservations.some((row) => row.normalizedEmail === normalizeAccountEmail(ownerEmail))).toBe(false);
+    expect(after.reservations.find((row) => row.normalizedEmail === retiredKey(ownerEmail))).toMatchObject({
       state: 'blocked_deleted',
       ownerUserId: null,
       basisProjectionId: authority.expectedProjectionId,
@@ -873,12 +1112,13 @@ describe('mounted account deletion and current-store authority', () => {
     }
     await expectUnavailableUnchanged();
   });
-  it.each(['wrong projection', 'wrong epoch', 'not enforced', 'missing manifest'])(
+  it.each(['wrong projection', 'wrong normalizer', 'not enforced', 'missing manifest'])(
     'rejects %s without altering account/content state',
     async (drift) => {
       await seedPair();
       if (drift === 'wrong projection') vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', randomUUID());
-      else if (drift === 'wrong epoch') vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', '2');
+      else if (drift === 'wrong normalizer')
+        await db.update(authEmailProjection).set({ normalizerVersion: 'unsupported-normalizer' });
       else if (drift === 'not enforced') await db.update(authEmailProjection).set({ phase: 'prepared' });
       else {
         await db.delete(authEmailReservationMembers);
@@ -897,9 +1137,23 @@ describe('mounted account deletion and current-store authority', () => {
     const after = await snapshot();
     expect(after.reservations).toEqual(before.reservations);
     expect(after.reservations[0]).toMatchObject({ state: 'blocked_ambiguous', ownerUserId: null });
-    expect(after.members).toEqual(before.members);
+    // The survivor keeps its membership; nothing links the deleted account to the address.
+    expect(after.members).toEqual(before.members.filter((row) => row.userId !== ownerId));
     expect(after.users.map((user) => user.id)).toEqual([otherId]);
     expect(after.cutoffs[0]).toMatchObject({ userId: ownerId, generation: 1 });
+  });
+  it('deletes the last member of a collision and leaves only the digest of its address', async () => {
+    await seedPair({ collision: true });
+    const key = normalizeAccountEmail(ownerEmail);
+    expect(await remove()).toBe(true);
+    expect(await remove(otherId)).toBe(true);
+    const after = await snapshot();
+    expect(after.users).toEqual([]);
+    expect(after.members).toEqual([]);
+    expect(after.reservations.map((row) => [row.normalizedEmail, row.state, row.ownerUserId])).toEqual([
+      [retiredKey(key), 'blocked_deleted', null],
+    ]);
+    expect(after.cutoffs.map((cutoff) => cutoff.userId).sort()).toEqual([ownerId, otherId].sort());
   });
   it('retains the invalid empty-key history for its exact deleted member', async () => {
     await seedPair({ invalid: true });
@@ -946,11 +1200,11 @@ describe('mounted account deletion and current-store authority', () => {
     const before = await snapshot();
     expect(await remove()).toBe(true);
     const after = await snapshot();
-    expect(after.members).toEqual(before.members);
+    expect(after.members).toEqual(before.members.filter((row) => row.userId !== ownerId));
     expect(after.reservations).toEqual(before.reservations);
     expect(after.users.map((user) => user.id)).toEqual([otherId]);
   });
-  it('retains aliases, purpose generations, issued deadlines and OAuth flow evidence after deletion', async () => {
+  it('erases receipts and every held address down to a digest, keeping generations and OAuth evidence', async () => {
     await seedPair();
     const alias = 'historical-owner-alias@example.test';
     await db.insert(authEmailReservations).values({
@@ -999,22 +1253,100 @@ describe('mounted account deletion and current-store authority', () => {
     const before = await snapshot();
     expect(await remove()).toBe(true);
     const after = await snapshot();
+    // Purpose generations stay, so no old receipt snapshot can come back.
     for (const field of [
       'verificationState',
-      'verificationReceipts',
       'recoveryState',
-      'recoveryReceipts',
       'oauthIntents',
       'oauthCommands',
       'legacyReceipts',
-      'members',
     ] as const)
       expect(after[field]).toEqual(before[field]);
-    expect(after.reservations.find((row) => row.normalizedEmail === alias)).toMatchObject({
-      state: 'blocked_deleted',
-      ownerUserId: null,
-    });
+    expect(before.verificationReceipts).toHaveLength(1);
+    expect(before.recoveryReceipts).toHaveLength(1);
+    expect(after.verificationReceipts).toEqual([]);
+    expect(after.recoveryReceipts).toEqual([]);
+    expect(after.members).toEqual(before.members.filter((row) => row.userId !== ownerId));
+    for (const address of [alias, ownerEmail]) {
+      expect(after.reservations.some((row) => row.normalizedEmail === normalizeAccountEmail(address))).toBe(false);
+      expect(after.reservations.find((row) => row.normalizedEmail === retiredKey(address))).toMatchObject({
+        state: 'blocked_deleted',
+        ownerUserId: null,
+      });
+    }
     expect(after.cutoffs[0].deletedAt).toBeInstanceOf(Date);
+  });
+  it('keeps no address or account ID of the deleted climber in the four email tables', async () => {
+    await seedPair();
+    const alias = `Second.${ownerId}@Alias.Example.TEST`;
+    await db.insert(authEmailReservations).values({
+      normalizedEmail: normalizeAccountEmail(alias),
+      basisProjectionId: authority.expectedProjectionId,
+      state: 'owned',
+      ownerUserId: ownerId,
+    });
+    await db
+      .insert(authEmailReservationMembers)
+      .values({ normalizedEmail: normalizeAccountEmail(alias), userId: ownerId });
+    await db.transaction((transaction) => issueEmailVerification(transaction, verificationAuthority(), ownerId));
+    await issueOwnerRecoveryToken();
+    expect(await db.select().from(authPasswordRecoveryTokens)).toHaveLength(1);
+    expect(await db.select().from(authEmailVerificationTokens)).toHaveLength(1);
+    expect(await remove()).toBe(true);
+    const tables = {
+      recoveryReceipts: await db.select().from(authPasswordRecoveryTokens),
+      verificationReceipts: await db.select().from(authEmailVerificationTokens),
+      reservations: await db.select().from(authEmailReservations),
+      members: await db.select().from(authEmailReservationMembers),
+    };
+    // Both addresses embed the account ID, so this also covers their local parts.
+    const stored = JSON.stringify(tables).toLowerCase();
+    for (const trace of [ownerId, normalizeAccountEmail(ownerEmail), normalizeAccountEmail(alias)])
+      expect(stored.includes(trace)).toBe(false);
+    expect(tables.recoveryReceipts).toEqual([]);
+    expect(tables.verificationReceipts).toEqual([]);
+    expect(tables.reservations.map((row) => row.normalizedEmail).sort()).toEqual(
+      [`${otherId}@other.example.test`, retiredKey(ownerEmail), retiredKey(alias)].sort(),
+    );
+    expect(tables.members).toEqual([
+      { normalizedEmail: `${otherId}@other.example.test`, userId: otherId, observedAt: expect.any(Date) },
+    ]);
+  });
+  it('blocks the deleted address from a new account until the maintenance job drops its digest at 90 days', async () => {
+    await seedPair();
+    expect(await remove()).toBe(true);
+    const digest = retiredKey(ownerEmail);
+    const reserve = (requestedUserId: string) =>
+      db.transaction((transaction) =>
+        reserveEnforcedEmail(transaction, { ...authority, rawEmail: ownerEmail.toUpperCase(), requestedUserId }),
+      );
+    const register = () =>
+      db.transaction((transaction) =>
+        insertReservedPasswordIdentity(transaction, authority, {
+          email: ownerEmail,
+          prepared: null,
+          emailVerificationEnabled: false,
+        }),
+      );
+    const ageDigest = (days: number) =>
+      db
+        .update(authEmailReservations)
+        .set({ createdAt: new Date(Date.now() - days * 86_400_000) })
+        .where(eq(authEmailReservations.normalizedEmail, digest));
+    await expect(reserve(randomUUID())).rejects.toMatchObject({ code: 'EMAIL_RETIRED' });
+    expect(await register()).toEqual({ outcome: 'exists' });
+
+    await ageDigest(89);
+    await clearExpiredAuthRecords(db);
+    await expect(reserve(randomUUID())).rejects.toMatchObject({ code: 'EMAIL_RETIRED' });
+
+    await ageDigest(91);
+    await clearExpiredAuthRecords(db);
+    expect(
+      await db.select().from(authEmailReservations).where(eq(authEmailReservations.normalizedEmail, digest)),
+    ).toEqual([]);
+    const newcomer = randomUUID();
+    await expect(reserve(newcomer)).resolves.toMatchObject({ ownerUserId: newcomer });
   });
   it('does not manufacture a tombstone when the authenticated UID is absent', async () => {
     await seedPair();
@@ -1061,7 +1393,7 @@ describe('mounted account deletion and current-store authority', () => {
     const command = captureAccountDeletionCommand(authority, ownerId, operationId);
     await expect(
       db.transaction(async (transaction) => {
-        await beginReservedAccountDeletion(transaction);
+        await beginReservedAccountDeletion(transaction, command);
         const subject = await requireLockedSubject(transaction, command);
         await transaction.update(users).set({ name: 'Must roll back' }).where(eq(users.id, ownerId));
         await recordReservedAccountDeletion(transaction, command, subject);
@@ -1087,7 +1419,7 @@ describe('mounted account deletion and current-store authority', () => {
       }),
     );
     await db.transaction(async (transaction) => {
-      await beginReservedAccountDeletion(transaction);
+      await beginReservedAccountDeletion(transaction, command);
       const subject = await requireLockedSubject(transaction, command);
       await transaction.delete(users).where(eq(users.id, ownerId));
       await recordReservedAccountDeletion(transaction, command, subject);
@@ -1126,7 +1458,7 @@ describe('mounted account deletion and current-store authority', () => {
     // The trigger injects real SQLSTATE40P01 after the tentative event INSERT;
     // this proves rollback/retry identity, not an actual multi-lock deadlock.
   });
-  it('times out on the held manifest before content work and keeps all rows unchanged', async () => {
+  it('times out behind an authority switch before content work and keeps all rows unchanged', async () => {
     await seedPair({ system: true });
     await seedBoard();
     const defaults = await executeFirstRow<{ lockTimeout: string; statementTimeout: string }>(
@@ -1147,13 +1479,10 @@ describe('mounted account deletion and current-store authority', () => {
     const held = track(
       drizzle(blocker).transaction(async (transaction) => {
         const row = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
-        if (!row) throw new Error('Owned manifest blocker PID unavailable');
+        if (!row) throw new Error('Owned gate blocker PID unavailable');
         backendPid = row.pid;
-        await transaction
-          .select()
-          .from(authEmailProjection)
-          .where(eq(authEmailProjection.projectionId, authority.expectedProjectionId))
-          .for('update');
+        // An authority switch: the gate held exclusively.
+        await lockAuthorityGateExclusively(transaction);
         arrived.release();
         await release.promise;
       }),
@@ -1164,7 +1493,7 @@ describe('mounted account deletion and current-store authority', () => {
         Promise.race([
           arrived.promise,
           held.then(() => {
-            throw new Error('Manifest blocker ended early');
+            throw new Error('Gate blocker ended early');
           }),
         ]),
       );
@@ -1190,7 +1519,7 @@ describe('mounted account deletion and current-store authority', () => {
       expect(elapsed).toBeLessThan(8000);
       const [stillHeld] = await observer<
         { held: boolean }[]
-      >`SELECT EXISTS(SELECT 1 FROM pg_locks WHERE pid=${backendPid} AND relation='auth_email_projection'::regclass AND mode='RowShareLock' AND granted) AS held`;
+      >`SELECT EXISTS(SELECT 1 FROM pg_locks WHERE pid=${backendPid} AND locktype='advisory' AND classid=${AUTHORITY_GATE_NAMESPACE}::oid AND objid=${AUTHORITY_GATE_KEY}::oid AND objsubid=2 AND mode='ExclusiveLock' AND granted) AS held`;
       expect(stillHeld.held).toBe(true);
       expect(await snapshot()).toEqual(before);
       expect(effects.publish).not.toHaveBeenCalled();
@@ -1263,7 +1592,7 @@ describe('mounted account deletion and current-store authority', () => {
     // a spray-version publisher; those existing transports remain separate QA.
   }, 15000);
   it.each(['content', 'cascade'] as const)(
-    'leaves the manifest free for other auth commands while parked in its %s',
+    'leaves the gate free for other auth commands while parked in its %s',
     async (phase) => {
       await seedPair();
       if (phase === 'cascade') await installCascadeTrigger(`PERFORM pg_advisory_xact_lock(${cascadeGateKey});`);
@@ -1277,7 +1606,7 @@ describe('mounted account deletion and current-store authority', () => {
         deletion = remove();
         await waitForBlocker(hold.backendPid, deletion);
         expect(await db.select().from(authSubjectCutoffs)).toEqual([]);
-        // Takes the same manifest lock as a password sign-in, with its 4 s limit.
+        // Takes the gate a password sign-in takes, with its 4 s limit.
         await bounded(preflight(drizzle(observer), authority), 1500);
         hold.release();
         await hold.held;
@@ -1321,58 +1650,50 @@ describe('mounted account deletion and current-store authority', () => {
       await bounded(Promise.allSettled([hold.held, ...(deletion ? [deletion] : [])]));
     }
   }, 15000);
-  it('waits out a busy manifest at the final step instead of losing a finished deletion', async () => {
+  it('holds the gate from its first statement, so a switch gives up rather than land between content and bookkeeping', async () => {
     await seedPair({ system: true });
     await seedBoard();
     const accountHold = await holdOnBlocker((transaction) => lockSprayWallAccount(transaction, ownerId));
-    const manifestArrived = barrier(),
-      manifestRelease = barrier();
-    let manifestHolderPid = 0;
-    let manifestHold: Promise<void> | undefined;
     let deletion: Promise<boolean> | undefined;
     try {
-      // Parked past preflight first, so the only manifest wait left is the final one.
+      // Parked in content, past the gate and the manifest check.
       deletion = remove();
       await waitForBlocker(accountHold.backendPid, deletion);
-      manifestHold = track(
-        db.transaction(async (transaction) => {
-          const row = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
-          if (!row) throw new Error('Owned manifest holder PID unavailable');
-          manifestHolderPid = row.pid;
-          await transaction
-            .select()
-            .from(authEmailProjection)
-            .where(eq(authEmailProjection.projectionId, authority.expectedProjectionId))
-            .for('update');
-          manifestArrived.release();
-          await manifestRelease.promise;
-        }),
+      const startedAt = performance.now();
+      const switching = await bounded(
+        db
+          .transaction(async (transaction) => {
+            await lockAuthorityGateExclusively(transaction);
+            await transaction
+              .update(authEmailProjection)
+              .set({ writerEpoch: 2 })
+              .where(eq(authEmailProjection.projectionId, authority.expectedProjectionId));
+          })
+          .then(
+            () => undefined,
+            (error: unknown) => error,
+          ),
+        5000,
       );
-      await bounded(manifestArrived.promise);
+      expect(postgresErrors.getPostgresErrorCode(switching)).toBe('55P03');
+      expect(performance.now() - startedAt).toBeLessThan(4000);
       accountHold.release();
       await accountHold.held;
-      await waitForBlocker(manifestHolderPid, deletion);
-      // Past both the 4 s lock limit and the 5 s statement limit.
-      await new Promise((resolve) => setTimeout(resolve, 5300));
-      manifestRelease.release();
-      await manifestHold;
       expect(await bounded(deletion)).toBe(true);
       expect(stagedFailureLogs()).toEqual([]);
       expect(await db.select().from(users).where(eq(users.id, ownerId))).toEqual([]);
-      const [cutoff] = await db.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, ownerId));
-      expect(cutoff.deletedAt).toBeInstanceOf(Date);
+      const [manifest] = await db.select().from(authEmailProjection);
+      expect(manifest.writerEpoch).toBe(1);
+      const [event] = await db
+        .select()
+        .from(authSecurityMutationEvents)
+        .where(eq(authSecurityMutationEvents.userId, ownerId));
+      expect(event).toMatchObject({ writerEpoch: 1, kind: 'account-deletion' });
     } finally {
       accountHold.release();
-      manifestRelease.release();
-      await bounded(
-        Promise.allSettled([
-          accountHold.held,
-          ...(manifestHold ? [manifestHold] : []),
-          ...(deletion ? [deletion] : []),
-        ]),
-      );
+      await bounded(Promise.allSettled([accountHold.held, ...(deletion ? [deletion] : [])]));
     }
-  }, 25000);
+  }, 20000);
   it('lets the cascade run past the 5 s authority statement limit', async () => {
     await seedPair();
     await installCascadeTrigger('PERFORM pg_sleep(5.2);');
@@ -1475,6 +1796,9 @@ describe('mounted account deletion and current-store authority', () => {
   });
   it('leaves a legacy deletion failure unmasked and unlogged', async () => {
     await seedPair();
+    await db.delete(authEmailReservationMembers);
+    await db.delete(authEmailReservations);
+    await db.delete(authEmailProjection);
     await installFault();
     vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', 'legacy');
     let failure: unknown;
@@ -1487,7 +1811,7 @@ describe('mounted account deletion and current-store authority', () => {
     expect(stagedFailureLogs()).toEqual([]);
   });
   it.each(commandsNamingTheAccount)(
-    '%s gives up on an account being deleted and frees the manifest',
+    '%s waits on the account being deleted, leaves the gate free and gives up on its own limit',
     async (_name, prepare) => {
       await seedPair();
       const run = await prepare();
@@ -1505,7 +1829,7 @@ describe('mounted account deletion and current-store authority', () => {
           () => undefined,
           () => undefined,
         );
-        // Queued on the deletion's user row, so this command holds the manifest now.
+        // Queued on the deletion's user row, holding only the shared gate.
         const sawCommandWaiting = await waitForBlocker(deletionPid, commandSettled).then(
           () => true,
           () => false,
@@ -1529,74 +1853,59 @@ describe('mounted account deletion and current-store authority', () => {
     },
     15000,
   );
-  // 0 ms: the command's 250 ms wait ends long before the deletion's 1 s deadlock timer.
-  // 850 ms: that wait straddles the timer, so PostgreSQL can abort the deletion's lock wait.
-  it.each([
-    ['well before', 0],
-    ['across', 850],
-  ] as const)(
-    'keeps one finished cascade when a real lock cycle lands %s the deadlock timer',
-    async (_timing, delay) => {
-      await seedPair();
-      await installCascadeTrigger(`PERFORM pg_advisory_xact_lock(${cascadeGateKey});`);
-      await installCommandGate();
-      const enqueue = vi.spyOn(posthogPersonDeletion, 'enqueuePosthogPersonDeletion');
-      const cascadeGate = await holdOnBlocker((transaction) =>
-        transaction.execute(sql`SELECT pg_advisory_xact_lock(${cascadeGateKey})`),
+  it('finishes its bookkeeping while a command naming the account is in flight, because that command holds nothing it needs', async () => {
+    await seedPair();
+    await installCascadeTrigger(`PERFORM pg_advisory_xact_lock(${cascadeGateKey});`);
+    await installCommandGate();
+    const enqueue = vi.spyOn(posthogPersonDeletion, 'enqueuePosthogPersonDeletion');
+    const cascadeGate = await holdOnBlocker((transaction) =>
+      transaction.execute(sql`SELECT pg_advisory_xact_lock(${cascadeGateKey})`),
+    );
+    const commandGate = await holdOnBlocker(
+      (transaction) => transaction.execute(sql`SELECT pg_advisory_xact_lock(${commandGateKey})`),
+      db,
+    );
+    let deletion: Promise<boolean> | undefined;
+    let command: Promise<unknown> | undefined;
+    try {
+      // The deletion holds the user row and is parked inside its cascade.
+      deletion = remove();
+      await waitForBlocker(cascadeGate.backendPid, deletion);
+      // The command holds the shared gate and its claim, parked before it reads the owner.
+      command = track(
+        requestPasswordRecovery(db, recoveryAuthority(), webCommand('forgot-password', { email: ownerEmail })),
       );
-      const commandGate = await holdOnBlocker(
-        (transaction) => transaction.execute(sql`SELECT pg_advisory_xact_lock(${commandGateKey})`),
-        db,
+      await sessionWaitingOnGate(commandGateKey);
+      // The old manifest lock made the deletion queue on that command here.
+      cascadeGate.release();
+      await cascadeGate.held;
+      expect(await bounded(deletion)).toBe(true);
+      commandGate.release();
+      await commandGate.held;
+      // It then finds the address retired: nothing to send, and no error.
+      const reply = await bounded(command);
+      expect(reply).toMatchObject({ outcome: 'accepted' });
+      expect(reply).not.toHaveProperty('mailPlan');
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      const events = await db
+        .select()
+        .from(authSecurityMutationEvents)
+        .where(eq(authSecurityMutationEvents.userId, ownerId));
+      expect(events).toHaveLength(1);
+      expect(stagedFailureLogs()).toEqual([]);
+    } finally {
+      cascadeGate.release();
+      commandGate.release();
+      await bounded(
+        Promise.allSettled([
+          cascadeGate.held,
+          commandGate.held,
+          ...(deletion ? [deletion] : []),
+          ...(command ? [command] : []),
+        ]),
       );
-      let deletion: Promise<boolean> | undefined;
-      let command: Promise<unknown> | undefined;
-      try {
-        // The deletion holds the user row and is parked inside its cascade.
-        deletion = remove();
-        await waitForBlocker(cascadeGate.backendPid, deletion);
-        // The command holds the manifest and is parked before its user-row lock.
-        command = track(
-          requestPasswordRecovery(db, recoveryAuthority(), webCommand('forgot-password', { email: ownerEmail })),
-        );
-        const commandPid = await sessionWaitingOnGate(commandGateKey);
-        // The deletion finishes its cascade and queues on the manifest the command holds.
-        cascadeGate.release();
-        await cascadeGate.held;
-        await waitForBlocker(commandPid, deletion);
-        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-        // The command now requests the row the deletion holds: a real two-lock cycle.
-        commandGate.release();
-        await commandGate.held;
-        const failure: unknown = await bounded(
-          command.then(
-            () => undefined,
-            (error: unknown) => error,
-          ),
-        );
-        expect(postgresErrors.getPostgresErrorCode(failure)).toBe('55P03');
-        expect(await bounded(deletion)).toBe(true);
-        expect(enqueue).toHaveBeenCalledTimes(1);
-        const events = await db
-          .select()
-          .from(authSecurityMutationEvents)
-          .where(eq(authSecurityMutationEvents.userId, ownerId));
-        expect(events).toHaveLength(1);
-        expect(stagedFailureLogs()).toEqual([]);
-      } finally {
-        cascadeGate.release();
-        commandGate.release();
-        await bounded(
-          Promise.allSettled([
-            cascadeGate.held,
-            commandGate.held,
-            ...(deletion ? [deletion] : []),
-            ...(command ? [command] : []),
-          ]),
-        );
-      }
-    },
-    15000,
-  );
+    }
+  }, 15000);
   it('records the generation a password change set between preflight and the final step', async () => {
     await seedPair();
     const hold = await holdOnBlocker((transaction) => lockSprayWallAccount(transaction, ownerId));
@@ -1719,7 +2028,8 @@ describe('mounted account deletion and current-store authority', () => {
       expect(result.outcome).toBe('invalid_or_expired');
       expect(await db.select().from(users).where(eq(users.id, ownerId))).toEqual([]);
       expect(await db.select().from(userCredentials).where(eq(userCredentials.userId, ownerId))).toEqual([]);
-      expect(await db.select().from(authPasswordRecoveryTokens)).toEqual(receipts);
+      expect(receipts).toHaveLength(1);
+      expect(await db.select().from(authPasswordRecoveryTokens)).toEqual([]);
       const events = await db
         .select()
         .from(authSecurityMutationEvents)

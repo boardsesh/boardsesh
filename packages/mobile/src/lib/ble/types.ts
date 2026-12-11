@@ -1,4 +1,7 @@
+import type { BleConnectionEvidence, BleEvidenceDevice } from './controller-evidence';
+
 export type BleConnection = {
+  evidence?: BleConnectionEvidence;
   deviceId: string;
   deviceName?: string;
   // True only when the Android ble-plx adapter recovered a transient first
@@ -11,6 +14,7 @@ export type BleConnection = {
 };
 
 export type DiscoveredDevice = {
+  evidence?: BleEvidenceDevice;
   deviceId: string;
   name?: string;
   rssi: number;
@@ -84,6 +88,7 @@ export type DevicePickerTargetListeners = {
 // spinner instead of implying a scan that's no longer running. The target
 // arguments are passed only for a targeted connect, and both are optional so
 // an adapter without one (web) needs no change.
+// Transports can abort a picker whose connection attempt has ended.
 export type DevicePickerFn = (
   subscribe: (
     onUpdate: (devices: DiscoveredDevice[]) => void,
@@ -91,6 +96,7 @@ export type DevicePickerFn = (
     targetListeners?: DevicePickerTargetListeners,
   ) => void,
   targetSearch?: DevicePickerTargetSearch,
+  signal?: AbortSignal,
 ) => Promise<string>;
 
 // Per-write transport diagnostics (#3230), attached to the Climb Sent to Board
@@ -150,7 +156,7 @@ export type BleConnectDiagnostics = {
  *
  * `preferWriteWithResponse` forces acknowledged GATT writes (write request)
  * regardless of what the write characteristic advertises. The Woods board needs
- * it: its protocol spec (§8, `docs/WOODS_BLUETOOTH_PROTOCOL_SPEC.md`) mandates
+ * it: its protocol spec (§8, `packages/shared/woods-ble-protocol/docs/WOODS_BLUETOOTH_PROTOCOL_SPEC.md`) mandates
  * write requests, and the acknowledgement also paces the 20-byte chunks for its
  * Arduino-class firmware. Aurora boards must never set it — write-without-
  * response is their proven path.
@@ -177,6 +183,10 @@ export type BleAdapterOptions = {
 export type BleDisconnectOptions = { keepBoard?: boolean };
 
 export type BluetoothAdapter = {
+  /** Snapshot belonging only to this adapter's latest connection attempt. */
+  getControllerEvidence?(): BleConnectionEvidence | undefined;
+  /** False for a transient transport whose peripheral identity cannot be reconnected after restart. */
+  readonly persistConnection?: boolean;
   isAvailable(): Promise<boolean>;
   // `targetSerial` (Aurora) / `targetDeviceId` (MoonBoard) auto-select the
   // remembered board on the reconnect scan while the picker shows "searching";

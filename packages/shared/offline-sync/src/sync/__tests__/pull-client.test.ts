@@ -27,7 +27,14 @@ vi.mock('../table-config', async () => {
 
 import { pullSync, type SyncProgress, multiRowChunkSize } from '../pull-client';
 import { setSigningOut, setBackgrounded, beginGlobalPurge, beginScopePurge } from '../../mutation-queue/drainer';
-import { getCheckpoint, setCheckpoint, getCheckpointKey, markScopeDownloadComplete } from '../checkpoints';
+import {
+  getCheckpoint,
+  setCheckpoint,
+  getCheckpointKey,
+  markScopeDownloadComplete,
+  isScopeDownloadComplete,
+  isScopeDownloadStarted,
+} from '../checkpoints';
 import { TABLE_CONFIGS, USER_DATA_TABLES, BOARD_DATA_TABLES } from '../table-config';
 import { USER_DATA_COMPLETE_KEY } from '../local-user-owner';
 import { triggerSync, isSyncInFlight, __resetSyncSchedulerStateForTests } from '../sync-scheduler';
@@ -161,6 +168,269 @@ describe('pullSync', () => {
     // await chain so an incorrectly concurrent cycle reaches its network call.
     for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
   }
+
+  it('correlates request and attempt IDs through paged completion', async () => {
+    setupGraphqlFetchForAllTables();
+    const context = { requestId: 'request-original', attemptId: 'attempt-one' };
+    const onScopeDownloadStart = vi.fn();
+    const onScopeDownloadComplete = vi.fn();
+    const onScopeDownloadLifecycle = vi.fn();
+    await pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getScopeDownloadContext: () => context,
+      onScopeDownloadStart,
+      onScopeDownloadComplete,
+      onScopeDownloadLifecycle,
+    });
+    expect(onScopeDownloadStart).toHaveBeenCalledWith(expect.objectContaining({ downloadContext: context }));
+    expect(onScopeDownloadComplete).toHaveBeenCalledWith(expect.objectContaining({ downloadContext: context }));
+    expect(onScopeDownloadLifecycle.mock.calls.map(([event]) => event.state)).toEqual(['started', 'completed']);
+  });
+
+  it('explains an owner-readiness no-start without fabricating work', async () => {
+    const onScopeDownloadLifecycle = vi.fn();
+    await pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      requireOwnedDatabase: true,
+      viewerUserId: 'unclaimed-viewer',
+      getScopeDownloadContext: () => ({ requestId: 'waiting-request', attemptId: 'preparation' }),
+      onScopeDownloadLifecycle,
+    });
+    expect(graphqlFetch).not.toHaveBeenCalled();
+    expect(onScopeDownloadLifecycle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        state: 'deferred',
+        reason: 'owner-unready',
+        stage: 'preparation',
+      }),
+    );
+    expect(onScopeDownloadLifecycle.mock.calls.some(([event]) => event.state === 'started')).toBe(false);
+  });
+
+  it('captures request context before the FIFO wait instead of adopting a re-enable', async () => {
+    setupGraphqlFetchForAllTables();
+    const first = pausedFetch();
+    const initial = pullSync(db, queryClient, first.fetch, { enabledBoards: [] });
+    await first.started;
+    const context = { requestId: 'old-request', attemptId: 'queued-attempt' };
+    const onScopeDownloadComplete = vi.fn();
+    const queued = pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getScopeDownloadContext: () => context,
+      onScopeDownloadComplete,
+    });
+    context.requestId = 'new-request';
+    first.release();
+    await Promise.all([initial, queued]);
+    expect(onScopeDownloadComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        downloadContext: { requestId: 'old-request', attemptId: 'queued-attempt' },
+      }),
+    );
+  });
+
+  it('captures original callback references before a queued caller replaces its options', async () => {
+    setupGraphqlFetchForAllTables();
+    const first = pausedFetch();
+    const initial = pullSync(db, queryClient, first.fetch, { enabledBoards: [] });
+    await first.started;
+    const originalStarted = vi.fn();
+    const originalCompleted = vi.fn();
+    const replacement = vi.fn();
+    const options = {
+      enabledBoards: ['spray:9001:9001'],
+      onScopeDownloadStart: originalStarted,
+      onScopeDownloadComplete: originalCompleted,
+    };
+    const queued = pullSync(db, queryClient, graphqlFetch, options);
+    options.onScopeDownloadStart = replacement;
+    options.onScopeDownloadComplete = replacement;
+    first.release();
+    await Promise.all([initial, queued]);
+    expect(originalStarted).toHaveBeenCalledOnce();
+    expect(originalCompleted).toHaveBeenCalledOnce();
+    expect(replacement).not.toHaveBeenCalled();
+  });
+
+  it('reports cached readiness without fabricating another Started', async () => {
+    setupGraphqlFetchForAllTables();
+    vi.mocked(isScopeDownloadComplete).mockResolvedValueOnce(true);
+    const onScopeDownloadStart = vi.fn();
+    const onScopeDownloadLifecycle = vi.fn();
+    const context = { requestId: 'cached-request', attemptId: 'cached-check' };
+    await pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getScopeDownloadContext: () => context,
+      onScopeDownloadStart,
+      onScopeDownloadLifecycle,
+    });
+    expect(onScopeDownloadLifecycle).toHaveBeenCalledWith({
+      scopeKey: 'spray:9001:9001',
+      context,
+      state: 'completed',
+      completionSource: 'cached',
+    });
+    expect(onScopeDownloadLifecycle.mock.calls.some(([event]) => event.state === 'started')).toBe(false);
+  });
+
+  it('ignores broken lifecycle sinks without withholding committed completion', async () => {
+    setupGraphqlFetchForAllTables();
+    await expect(
+      pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getScopeDownloadContext: () => ({ requestId: 'request', attemptId: 'attempt' }),
+        onScopeDownloadLifecycle: () => {
+          throw new Error('reporter failed');
+        },
+      }),
+    ).resolves.toBeUndefined();
+    expect(markScopeDownloadComplete).toHaveBeenCalled();
+  });
+
+  it('captures and clones download correlation before its FIFO wait', async () => {
+    setupGraphqlFetchForAllTables();
+    const first = pausedFetch();
+    const initial = pullSync(db, queryClient, first.fetch, { enabledBoards: [] });
+    await first.started;
+    const context = { requestId: 'request-at-enqueue', batchId: 'batch-at-enqueue' };
+    const getDownloadRequestContext = vi.fn(() => context);
+    const onScopeDownloadStart = vi.fn();
+    const onScopeDownloadComplete = vi.fn();
+    const onScopeDownloadObserved = vi.fn();
+    const queued = pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getDownloadRequestContext,
+      onScopeDownloadStart,
+      onScopeDownloadComplete,
+      onScopeDownloadObserved,
+    });
+    expect(getDownloadRequestContext).toHaveBeenCalledExactlyOnceWith('spray:9001:9001');
+    context.requestId = 'replacement-request';
+    context.batchId = 'replacement-batch';
+    first.release();
+    await Promise.all([initial, queued]);
+    for (const reporter of [onScopeDownloadStart, onScopeDownloadComplete, onScopeDownloadObserved]) {
+      expect(reporter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scopeKey: 'spray:9001:9001',
+          downloadRequest: { requestId: 'request-at-enqueue', batchId: 'batch-at-enqueue' },
+        }),
+      );
+    }
+    expect(getDownloadRequestContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps operational attempts and bulk validation requests distinct across the same FIFO wait', async () => {
+    setupGraphqlFetchForAllTables();
+    const first = pausedFetch();
+    const initial = pullSync(db, queryClient, first.fetch, { enabledBoards: [] });
+    await first.started;
+    const operational = { requestId: 'operational-request', attemptId: 'attempt-at-enqueue', accountGeneration: 7 };
+    const bulk = { requestId: 'bulk-request', batchId: 'batch-at-enqueue' };
+    const onScopeDownloadStart = vi.fn();
+    const onScopeDownloadComplete = vi.fn();
+    const onScopeDownloadObserved = vi.fn();
+    const onScopeDownloadLifecycle = vi.fn();
+    const queued = pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getScopeDownloadContext: () => operational,
+      getDownloadRequestContext: () => bulk,
+      onScopeDownloadStart,
+      onScopeDownloadComplete,
+      onScopeDownloadObserved,
+      onScopeDownloadLifecycle,
+    });
+    operational.requestId = 'replacement-operational';
+    operational.attemptId = 'replacement-attempt';
+    operational.accountGeneration = 8;
+    bulk.requestId = 'replacement-bulk';
+    bulk.batchId = 'replacement-batch';
+    first.release();
+    await Promise.all([initial, queued]);
+    for (const reporter of [onScopeDownloadStart, onScopeDownloadComplete]) {
+      expect(reporter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          downloadContext: { requestId: 'operational-request', attemptId: 'attempt-at-enqueue', accountGeneration: 7 },
+          downloadRequest: { requestId: 'bulk-request', batchId: 'batch-at-enqueue' },
+        }),
+      );
+    }
+    expect(onScopeDownloadObserved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        downloadRequest: { requestId: 'bulk-request', batchId: 'batch-at-enqueue' },
+      }),
+    );
+    expect(onScopeDownloadLifecycle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: { requestId: 'operational-request', attemptId: 'attempt-at-enqueue', accountGeneration: 7 },
+        state: 'completed',
+      }),
+    );
+  });
+
+  it('observes an already-complete scope without manufacturing another Started', async () => {
+    setupGraphqlFetchForAllTables();
+    vi.mocked(isScopeDownloadComplete).mockResolvedValue(true);
+    const onScopeDownloadObserved = vi.fn();
+    const onScopeDownloadStart = vi.fn();
+    try {
+      await pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getDownloadRequestContext: () => ({ requestId: 'cached-request', batchId: 'batch' }),
+        onScopeDownloadObserved,
+        onScopeDownloadStart,
+      });
+      expect(onScopeDownloadObserved).toHaveBeenCalledExactlyOnceWith({
+        scopeKey: 'spray:9001:9001',
+        complete: true,
+        downloadRequest: { requestId: 'cached-request', batchId: 'batch' },
+      });
+      expect(onScopeDownloadStart).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(isScopeDownloadComplete).mockResolvedValue(false);
+    }
+  });
+
+  it('observes a resumed request even when its legacy Started marker survived cancellation', async () => {
+    setupGraphqlFetchForAllTables();
+    vi.mocked(isScopeDownloadStarted).mockResolvedValue(true);
+    const onScopeDownloadObserved = vi.fn();
+    const onScopeDownloadStart = vi.fn();
+    try {
+      await pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getDownloadRequestContext: () => ({ requestId: 're-enabled-request', batchId: 'new-batch' }),
+        onScopeDownloadObserved,
+        onScopeDownloadStart,
+      });
+      expect(onScopeDownloadObserved).toHaveBeenCalledExactlyOnceWith({
+        scopeKey: 'spray:9001:9001',
+        complete: false,
+        downloadRequest: { requestId: 're-enabled-request', batchId: 'new-batch' },
+      });
+      expect(onScopeDownloadStart).not.toHaveBeenCalled();
+      expect(markScopeDownloadComplete).toHaveBeenCalled();
+    } finally {
+      vi.mocked(isScopeDownloadStarted).mockResolvedValue(false);
+    }
+  });
+
+  it('does not let broken download probes and observations interrupt a pull', async () => {
+    setupGraphqlFetchForAllTables();
+    const failTelemetry = (): never => {
+      throw new Error('telemetry unavailable');
+    };
+    await expect(
+      pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getDownloadRequestContext: failTelemetry,
+        onScopeDownloadStart: failTelemetry,
+        onScopeDownloadComplete: failTelemetry,
+        onScopeDownloadObserved: failTelemetry,
+      }),
+    ).resolves.toBeUndefined();
+    expect(markScopeDownloadComplete).toHaveBeenCalled();
+  });
 
   it('serializes a publication pull behind the actual scheduler cycle', async () => {
     setupGraphqlFetchForAllTables();
@@ -423,6 +693,9 @@ describe('pullSync', () => {
     // page-wide column union every synced column, so 100 rows must split into
     // several statements inside the one transaction.
     const climbsConfig = TABLE_CONFIGS.board_climbs;
+    // Supplying every allowlisted key makes the page-wide column union use the
+    // real table width. Keep this assertion derived from that width so adding a
+    // synced column continues to test batching instead of hard-coding old math.
     const documents = Array.from({ length: 100 }, (_, index) =>
       Object.fromEntries(
         climbsConfig.localColumns.map((column) => [column, column === 'uuid' ? `climb-${index}` : `${column}-value`]),

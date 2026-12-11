@@ -50,7 +50,7 @@ export type BoardLiveSessionsBlockProps = {
   holderUserId: string | null;
   /**
    * Close the sheet and wait for it to settle before routing away: pushing the
-   * native /join modal mid-dismiss is the handoff docs/mobile-sheets-vs-routes.md
+   * native /join modal mid-dismiss is the handoff docs/mobile/mobile-sheets-vs-routes.md
    * warns about. Resolves false when the handoff was aborted.
    */
   onBeforeNavigate?: () => Promise<boolean>;
@@ -114,11 +114,11 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
       />
       <View style={styles.rowText}>
         <View style={styles.namesRow}>
-          <Text variant="subheadline" color={colors.label} numberOfLines={1} style={[styles.bold, styles.shrink]}>
+          <Text emphasized variant="subheadline" color={colors.label} numberOfLines={1} style={[styles.shrink]}>
             {names.names}
           </Text>
           {names.extra ? (
-            <Text variant="subheadline" color={colors.label} style={[styles.bold, styles.noShrink]}>
+            <Text emphasized variant="subheadline" color={colors.label} style={[styles.noShrink]}>
               {` ${names.extra}`}
             </Text>
           ) : null}
@@ -260,7 +260,7 @@ function BoardLiveSessionsBlockComponent({
               </View>
             </View>
             <View style={styles.rowText}>
-              <Text variant="subheadline" color={colors.label} style={styles.bold}>
+              <Text emphasized variant="subheadline" color={colors.label}>
                 {t('mobile.liveSessions.board.emptyTitle')}
               </Text>
               <Text variant="footnote" color={colors.meta}>
@@ -276,8 +276,8 @@ function BoardLiveSessionsBlockComponent({
             accessibilityLabel={t('mobile.liveSessions.board.emptyCta')}
             style={[styles.startButton, { backgroundColor: colors.tintFill, borderColor: colors.tintBorder }]}
           >
-            <Icon name="record" size={18} color={colors.primary} />
-            <Text variant="subheadline" color={colors.primary} style={styles.bold}>
+            <Icon name="record" size={18} color={colors.tintInk} />
+            <Text emphasized variant="subheadline" color={colors.tintInk}>
               {t('mobile.liveSessions.board.emptyCta')}
             </Text>
           </PressableSurface>
@@ -351,7 +351,6 @@ const styles = StyleSheet.create({
   },
   shrink: { flexShrink: 1 },
   noShrink: { flexShrink: 0 },
-  bold: { fontWeight: '600' },
   more: {
     paddingHorizontal: spacing[1],
   },

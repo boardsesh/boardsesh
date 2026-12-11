@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { expandAllLocales } from '../entries';
-import { STATIC_ENTRIES } from '../static-entries';
+import { STATIC_ENTRIES, buildStaticEntries } from '../static-entries';
+
+describe('migrated docs sitemap entries', () => {
+  it('keeps help, API and developer redirects out of the www sitemap', () => {
+    const migrated = buildStaticEntries().filter(
+      ({ path }) => path === '/docs' || path === '/help' || path.startsWith('/help/') || path.startsWith('/developers'),
+    );
+    expect(migrated).toEqual([]);
+  });
+});
 
 // Replaces the deleted app/__tests__/sitemap.test.ts, carrying over its four
 // assertions and adding the "real content timestamps" pin.
@@ -14,16 +23,21 @@ describe('static sitemap entries', () => {
     expect(urls).toContain('https://www.boardsesh.com');
   });
 
-  it('includes about, help, docs and playlists', () => {
+  it('includes about and playlists', () => {
     expect(urls).toContain('https://www.boardsesh.com/about');
-    expect(urls).toContain('https://www.boardsesh.com/help');
-    expect(urls).toContain('https://www.boardsesh.com/docs');
     expect(urls).toContain('https://www.boardsesh.com/playlists');
   });
 
   it('does not include /feed or /auth paths', () => {
     expect(urls.some((url) => url.includes('/feed'))).toBe(false);
     expect(urls.some((url) => url.includes('/auth'))).toBe(false);
+  });
+
+  it('includes the clean spray-wall directory in every supported locale', () => {
+    for (const prefix of ['', '/es', '/fr', '/de', '/it', '/zh-CN']) {
+      expect(urls).toContain(`https://www.boardsesh.com${prefix}/spraywalls/find`);
+    }
+    expect(urls.filter((url) => url.includes('/spraywalls/find'))).toHaveLength(6);
   });
 
   it('sets a real lastModified on every entry', () => {

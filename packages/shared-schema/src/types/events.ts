@@ -165,6 +165,18 @@ export type SubscriptionQueueEvent =
     }
   | PlaybackStateChangedEvent;
 
+/**
+ * When the climber behind a website credential signed in. Read from the
+ * session's `auth_time` and `link_guarded` claims, never from anything a
+ * request can choose.
+ */
+export type WebSignInProof = {
+  /** Epoch milliseconds of the sign-in; null when the credential does not prove one. */
+  readonly authenticatedAtMs: number | null;
+  /** The sign-in was made while the web guarded OAuth account links. */
+  readonly linkGuarded: boolean;
+};
+
 export type ConnectionContext = {
   connectionId: string;
   // Transport that produced this context. Resolvers branch on this for
@@ -172,6 +184,10 @@ export type ConnectionContext = {
   // which is fragile to id-format changes. Optional for test contexts that
   // don't care which transport they emulate; production paths always set it.
   transport?: 'http' | 'ws';
+  /** Optional private per-request identity used only by offline replay evidence. */
+  offlineWriteDeliveryId?: string;
+  /** Running bundle declared on the actual replay request, distinct from later reporting. */
+  offlineWriteRelease?: import('../offline-write-delivery').OfflineWriteRelease;
   sessionId?: string;
   participantId?: string;
   userId?: string;
@@ -180,6 +196,12 @@ export type ConnectionContext = {
   authCredentialProvided?: boolean;
   /** Verified bearer expiry in epoch milliseconds; never supplied by the client. */
   credentialExpiresAt?: number;
+  /**
+   * The sign-in behind a website credential (the www session cookie), as HTTP
+   * authentication verified it; never supplied by the client. Unset for app tokens and on WebSocket, which every
+   * reader treats as a sign-in of unknown age.
+   */
+  webSignIn?: WebSignInProof;
   // Set only by HTTP cron bearer authentication; never grants user access.
   isCronAuthenticated?: boolean;
   // Client IP for rate limiting anonymous callers on both transports: HTTP
@@ -190,6 +212,11 @@ export type ConnectionContext = {
   // separately from clientIp so a direct-origin caller cannot evade the
   // secondary rate-limit bucket by forging cf-connecting-ip (issue #4038).
   socketPeerIp?: string;
+  // A per-address limit key no caller can choose (getTrustedClientIp in
+  // packages/backend/src/utils/client-ip.ts): cf-connecting-ip only from a
+  // verified Cloudflare edge, otherwise the hop our private ingress appended or
+  // the socket peer; an IPv6 client is its /64. Unset on test contexts.
+  trustedClientIp?: string;
   // Cloudflare's country for an HTTP request, accepted only from a trusted
   // edge hop (resolveFlagCountry in packages/backend/src/utils/flag-country.ts);
   // 'XX' when unknown or untrusted, undefined on WebSocket and test contexts.

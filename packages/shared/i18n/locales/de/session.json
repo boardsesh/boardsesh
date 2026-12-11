@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Wechsle zu {{board}}, um das zu klettern",
-    "subtitle": "Das ist ein {{board}}-Boulder. Wechsle das Board, um ihn in die Warteschlange zu legen.",
-    "cta": "Board wechseln"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Session nicht gefunden",
@@ -12,16 +7,41 @@
     "join": {
       "title": "Session beitreten",
       "description": "Tritt einer Kletter-Session auf Boardsesh bei",
-      "headlineWithLeader": "Klettere mit {{name}} an der Wand",
-      "headlineDefault": "Klettere mit der Crew an der Wand",
-      "descriptionDefault": "Spring in diese Kletter-Session auf Boardsesh. Auf an die Wand.",
-      "descriptionLive": "{{sessionName}} läuft live auf Boardsesh. Auf an die Wand.",
-      "descriptionBoardWithSends_one": "{{boardInfo}}. Bisher {{count}} Begehung{{gradeSummary}}. Auf an die Wand.",
-      "descriptionBoardWithSends_other": "{{boardInfo}}. Bisher {{count}} Begehungen{{gradeSummary}}. Auf an die Wand.",
-      "descriptionBoardNoSends": "{{boardInfo}}. Noch keine Begehungen. Auf an die Wand.",
-      "boardAtAngle": "{{boardLabel}} bei {{angle}}°",
-      "gradeOn": " bei {{grade}}",
-      "gradeRange": " von {{first}} bis {{last}}"
+      "ogTitleBoardAngle": "Klettere mit {{name}} am {{board}} bei {{angle}}°",
+      "ogTitleBoard": "Klettere mit {{name}} am {{board}}",
+      "ogTitleWall": "Klettere mit {{name}} an der Wand",
+      "ogTitleCrewBoardAngle": "Klettere mit der Crew am {{board}} bei {{angle}}°",
+      "ogTitleCrewBoard": "Klettere mit der Crew am {{board}}",
+      "ogTitleCrewWall": "Klettere mit der Crew an der Wand",
+      "ogDescriptionSends_one": "Bisher {{count}} Begehung, die schwerste {{grade}}. Tippe, um mitzumachen.",
+      "ogDescriptionSends_other": "Bisher {{count}} Begehungen, die schwerste {{grade}}. Tippe, um mitzumachen.",
+      "ogDescriptionSendsNoGrade_one": "Bisher {{count}} Begehung. Tippe, um mitzumachen.",
+      "ogDescriptionSendsNoGrade_other": "Bisher {{count}} Begehungen. Tippe, um mitzumachen.",
+      "ogDescriptionNoSends": "Noch keine Begehungen, die erste gehört dir."
+    },
+    "recap": {
+      "nameFallback": "Jemand",
+      "nameCrew_one": "{{name}} + {{count}} weitere Person",
+      "nameCrew_other": "{{name}} + {{count}} weitere",
+      "nameCrewUnnamed_one": "{{count}} Kletterer*in",
+      "nameCrewUnnamed_other": "{{count}} Kletterer*innen",
+      "ogTitleSession": "{{name}} auf Boardsesh",
+      "ogTitleProjecting": "{{name}} hat {{grade}} projektiert",
+      "ogTitleProjectingCrew": "{{name}} haben {{grade}} projektiert",
+      "ogTitleOneFlash": "{{name}} hat {{grade}} an {{boards}} geflasht",
+      "ogTitleOneSend": "{{name}} hat {{grade}} an {{boards}} getoppt",
+      "ogTitleAllFlashed_one": "{{name}} hat {{count}} Boulder geflasht, der schwerste {{grade}}",
+      "ogTitleAllFlashed_other": "{{name}} hat {{count}} Boulder geflasht, der schwerste {{grade}}",
+      "ogTitleSends_one": "{{name}}: {{count}} Begehung, die schwerste {{grade}}",
+      "ogTitleSends_other": "{{name}}: {{count}} Begehungen, die schwerste {{grade}}",
+      "ogTitleSendsNoGrade_one": "{{name}}: {{count}} Begehung",
+      "ogTitleSendsNoGrade_other": "{{name}}: {{count}} Begehungen",
+      "ogSendsInDuration_one": "{{count}} Begehung in {{duration}} an {{boards}}.",
+      "ogSendsInDuration_other": "{{count}} Begehungen in {{duration}} an {{boards}}.",
+      "ogSendsOnBoards_one": "{{count}} Begehung an {{boards}}.",
+      "ogSendsOnBoards_other": "{{count}} Begehungen an {{boards}}.",
+      "ogDescriptionProjecting_one": "{{count}} Versuch an {{boards}}, noch keine Begehung.",
+      "ogDescriptionProjecting_other": "{{count}} Versuche an {{boards}}, noch keine Begehung."
     }
   },
   "boardPresence": {
@@ -121,7 +141,6 @@
     "hoursAndMinutes": "{{hours}} Std. {{mins}} Min.",
     "shareToStrava": "Auf Strava teilen",
     "sharingToStrava": "Wird auf Strava geteilt…",
-    "sharedToStrava": "Auf Strava geteilt",
     "shareToStravaFailed": "Teilen auf Strava fehlgeschlagen",
     "flashes": "Flashes",
     "heroNiceSession": "Starke Session.",
@@ -146,7 +165,27 @@
     "recapSaveError": "Dein Rückblick konnte nicht gespeichert werden. Versuch es nochmal.",
     "commentLabel": "Rückblick",
     "commentPlaceholder": "Wie war die Sesh? Schreib ein paar Worte…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "Auf Strava ansehen",
+    "stravaCheckStatus": "Upload-Status prüfen",
+    "stravaUncertain": "Diese Aktivität ist möglicherweise schon auf Strava. Prüfe Strava vor einem erneuten Upload und kontaktiere den Boardsesh-Support, um den Upload zu klären.",
+    "stravaReconnect": "Verbinde Strava erneut unter Einstellungen → Verbundene Apps, um diese Session hochzuladen.",
+    "stravaWaitingForSync": "Schließe die Synchronisierung deiner Session ab, bevor du sie hochlädst oder eine Karte speicherst. Versuche ungespeicherte Änderungen unter Synchronisierungsprobleme erneut.",
+    "stravaOpenFailed": "Strava konnte nicht geöffnet werden. Versuche es erneut.",
+    "stravaCard": {
+      "preview": "Session-Karte ansehen",
+      "title": "Deine Session-Karte",
+      "save": "Speichern oder teilen",
+      "saveFailed": "Deine Karte konnte nicht geteilt werden. Versuche es erneut.",
+      "loadFailed": "Deine Karte konnte nicht erstellt werden. Prüfe, ob deine Session vollständig gespeichert wurde.",
+      "busy": "Gerade werden viele Karten erstellt. Versuch es gleich noch mal.",
+      "imageDescription": "Die Zusammenfassung deiner Klettersession",
+      "format": "Kartenformat",
+      "formatSquare": "Quadrat",
+      "formatStory": "Story",
+      "attachHelp": "Speichere dieses Bild in deinen Fotos. Öffne in Strava deine Aktivität → Aktivität bearbeiten → Fotos/Videos hinzufügen. Die Karte wird nicht automatisch angehängt."
+    },
+    "stravaAlreadyShared": "Bereits auf Strava geteilt"
   },
   "overview": {
     "goal": "Ziel: {{goal}}"
@@ -427,7 +466,8 @@
       "leaveSessionAction": "Verlassen",
       "endForEveryone": "Für alle beenden",
       "leaveInsteadAction": "Nur selbst verlassen",
-      "endSessionFailedLeft": "Die Session konnte nicht beendet werden — du hast sie stattdessen verlassen."
+      "endSessionFailedLeft": "Die Session konnte nicht beendet werden — du hast sie stattdessen verlassen.",
+      "endSessionSavePending": "Deine Session ist beendet, aber ihr Freigabestatus konnte nicht gespeichert werden. Öffne die App erneut, um es noch einmal zu versuchen."
     },
     "restTimer": {
       "armLabel": "Pausen-Timer",
@@ -463,6 +503,10 @@
       "workoutPacingRest": "{{stage}} · {{rest}} Pause nach jedem Boulder",
       "workoutPacingSets": "{{stage}} · {{reps}} Wiederholungen pro Satz, {{setRest}} zwischen den Sätzen",
       "workoutPacingSetsWithRepRest": "{{stage}} · {{reps}} Wiederholungen pro Satz, {{repRest}} zwischen den Wiederholungen, {{setRest}} zwischen den Sätzen",
+      "workoutPacingRounds_one": "{{stage}} · {{count}} Boulder pro Runde, {{climbRest}} zwischen den Bouldern, {{roundRest}} zwischen den Runden",
+      "workoutPacingRounds_other": "{{stage}} · {{count}} Boulder pro Runde, {{climbRest}} zwischen den Bouldern, {{roundRest}} zwischen den Runden",
+      "workoutPacingOneClimbRounds_one": "{{stage}} · {{count}} Runde an einem Boulder, {{roundRest}} zwischen den Runden",
+      "workoutPacingOneClimbRounds_other": "{{stage}} · {{count}} Runden an einem Boulder, {{roundRest}} zwischen den Runden",
       "workoutPacingInterval": "{{stage}} · Alle {{interval}} ein neuer Boulder",
       "workoutPacingAdvanceTick": "Wechselt zum nächsten Boulder, sobald du diesen einträgst.",
       "workoutPacingAdvanceSend": "Wechselt zum nächsten Boulder, sobald du diesen getoppt hast. Trag einen Versuch ein, um zu pausieren und es nochmal zu probieren.",
@@ -546,6 +590,7 @@
       "emptyTitle": "Noch niemand an dieser Wand",
       "emptyBody": "Verbinde dich und beleuchte einen Boulder, um die Historie zu starten.",
       "historyHeader": "An dieser Wand beleuchtet",
+      "historyWindow": "Letzte 7 Tage",
       "statsHeader": "Diese Wand",
       "statSent_one": "Begehung",
       "statSent_other": "Begehungen",
@@ -615,6 +660,7 @@
         "headerSwitcherHintClose": "Blendet die anderen Boards aus"
       },
       "kilterHistorySource": "Über Kilter beleuchtet",
+      "auroraHistorySource": "Über {{board}} beleuchtet",
       "retryHistory": "Verlauf erneut laden",
       "wallDisplay": {
         "open": "Wandanzeige",
@@ -640,6 +686,7 @@
       "currentClimbHint": "Öffnet den Boulder",
       "restLabel": "Pause",
       "setRestLabel": "Satzpause",
+      "roundRestLabel": "Rundenpause",
       "timerPausedLabel": "Pausen-Timer angehalten",
       "nextBeatLabel": "Nächster Boulder in",
       "workoutEndsLabel": "Workout endet in",
@@ -665,6 +712,7 @@
       "tallySkipped_one": "{{count}} übersprungen",
       "tallySkipped_other": "{{count}} übersprungen",
       "restCardSetDone": "Satz {{set}} geschafft",
+      "restCardRoundDone": "Runde {{round}} geschafft",
       "restCardStageDone": "{{stage}} geschafft",
       "restCardStageDoneAccessibilityLabel": "{{stage}} geschafft",
       "restCardThenRep": "Danach Wdh. {{rep}} von {{reps}} · Satz {{set}} von {{sets}}",
@@ -731,6 +779,9 @@
       "preGeneratorHardestFirst": "Schwerste zuerst",
       "preGeneratorHardestFirstDescription": "Starte bei deiner Top-Schwierigkeit und arbeite dich runter.",
       "preGeneratorBlockSummaryHardestFirst": "schwerste zuerst",
+      "preGeneratorSameClimbsDown": "Dieselben Boulder runter",
+      "preGeneratorSameClimbsDownDescription": "Auf dem Weg runter kletterst du dieselben Boulder wie auf dem Weg hoch.",
+      "preGeneratorBlockSummarySameClimbsDown": "dieselben Boulder runter",
       "preGeneratorNumberOfClimbs": "Boulder",
       "preGeneratorSets": "Sätze",
       "preGeneratorRepsPerSet": "Wiederholungen pro Satz",
@@ -846,10 +897,15 @@
       "workoutCardTitle": "Dein Workout",
       "workoutStagePosition": "{{stage}} · {{position}} von {{total}}",
       "workoutStageSetPosition": "{{stage}} · Wdh. {{rep}} von {{reps}} · Satz {{set}} von {{sets}}",
+      "workoutStageRoundOnlyPosition": "{{stage}} · Runde {{round}} von {{rounds}}",
       "workoutStageTopBarAria": "Workout: {{stage}}, Boulder {{position}} von {{total}}",
       "workoutStageTopBarTryAria": "{{position}}, Versuch {{number}}",
       "workoutStageTopBarSetAria": "Workout: {{stage}}, Wiederholung {{rep}} von {{reps}}, Satz {{set}} von {{sets}}",
+      "workoutStageTopBarRoundAria": "Workout: {{stage}}, Boulder {{climb}} von {{climbs}}, Runde {{round}} von {{rounds}}",
+      "workoutStageTopBarRoundOnlyAria": "Workout: {{stage}}, Runde {{round}} von {{rounds}}",
+      "workoutStageTopBarStageAria": "Workout: {{stage}}",
       "workoutStageSetCount": "Wdh. {{rep}} von {{reps}} · Satz {{set}} von {{sets}}",
+      "workoutStageRoundOnlyCount": "Runde {{round}} von {{rounds}}",
       "workoutStageClimbs_one": "{{count}} Boulder",
       "workoutStageClimbs_other": "{{count}} Boulder",
       "workoutStageToGo_one": "Noch {{count}}",
@@ -906,7 +962,9 @@
       "browseClimbs": "Boulder durchsuchen",
       "changeBoard": "Board wechseln",
       "chooseBoard": "Board auswählen",
-      "noBoardSelected": "Kein Board ausgewählt"
+      "noBoardSelected": "Kein Board ausgewählt",
+      "workoutStageRoundCount": "Boulder {{climb}} von {{climbs}} · Runde {{round}} von {{rounds}}",
+      "workoutStageRoundPosition": "{{stage}} · Boulder {{climb}} von {{climbs}} · Runde {{round}} von {{rounds}}"
     }
   },
   "playView": {
@@ -935,7 +993,9 @@
         "previewFirstAnnounce": "Vorschau, nicht am Board beleuchtet. Am Board beleuchten bringt den Boulder zum Leuchten."
       },
       "backToCurrentNamed": "Zurück zu deinem Boulder: {{name}}",
-      "backToWallNamed": "Zurück zum Boulder am Board: {{name}}"
+      "backToWallNamed": "Zurück zum Boulder am Board: {{name}}",
+      "otherBoardClimb": "{{board}}-Boulder",
+      "otherBoardClimbYoureOn": "{{board}}-Boulder · aktiv: {{active}}"
     },
     "wallControl": {
       "connectHint": "Verbindet dein Board und beleuchtet diesen Boulder",
@@ -963,6 +1023,7 @@
       "crewPutUp": "Deine Crew hat {{climb}} beleuchtet",
       "boardTakenBy": "{{name}} hat das Board übernommen",
       "boardTakenOtherPhone": "Ein anderes Handy hat das Board",
+      "someoneElseConnected": "Jemand anderes hat sich verbunden",
       "boardDropped": "Board getrennt · „Am Board beleuchten“ verbindet es neu",
       "holderHasBoard": "{{name}} hat das Board",
       "crewHasBoard": "Deine Crew hat das Board",
@@ -981,7 +1042,12 @@
       "windowStartedMinute": "Du steuerst das Board. Das endet eine Minute nach dem letzten beleuchteten Boulder. Mit „Jeden Boulder beleuchten“ geht es weiter.",
       "windowStartedMinutes_other": "Du steuerst das Board. Das endet {{count}} Minuten nach dem letzten beleuchteten Boulder. Mit „Jeden Boulder beleuchten“ geht es weiter.",
       "sheetStatusPreview": "Vorschau · nicht am Board",
-      "sheetStatusDriving": "Du steuerst das Board. Jeder Boulder, den du wählst, wird beleuchtet."
+      "sheetStatusDriving": "Du steuerst das Board. Jeder Boulder, den du wählst, wird beleuchtet.",
+      "switchToBoard": "Zu {{board}} wechseln",
+      "switchBoard": "Board wechseln",
+      "youAreOn": "Jetzt aktiv: {{board}}",
+      "switchBoardHint": "Wechselt zu {{board}}. Dieser Boulder bleibt offen.",
+      "switchBoardPickerHint": "Öffnet deine Boards"
     },
     "setActive": "Aktiv setzen",
     "paneEmpty": {
@@ -1044,6 +1110,8 @@
       "previousInQueue": "Vorheriger in deiner Warteschlange",
       "nowIn": "Jetzt in der Liste {{name}}",
       "nowInPosition": "Jetzt in der Liste {{name}}, {{position}} von {{total}}",
+      "climbAria": "{{name}}, {{grade}}",
+      "climbPositionAria": "{{name}}, {{grade}}, {{position}} von {{total}}",
       "searchResults": "Suchergebnisse",
       "setterClimbs": "Boulder von {{name}}",
       "logbook": "Routenbuch",
@@ -1137,5 +1205,64 @@
     "repFlash": "Geflasht",
     "repSend": "Getoppt",
     "repAttempt": "Versuch"
+  },
+  "partnerWorkouts": {
+    "openWebsite": "Auf der Website öffnen",
+    "newSessionRequired": "Beende deine aktuelle Session und starte dieses Rundentraining in einer neuen Session.",
+    "personalSessionRequired": "Starte eine eigene Session, um dieses Training zu nutzen.",
+    "routeTitle": "Training aus einer App",
+    "from": "Von {{app}}",
+    "unavailable": "App-Trainings sind noch nicht verfügbar.",
+    "wrongAccount": "Dieses Training ist für ein anderes Boardsesh-Konto bestimmt.",
+    "switchAccount": "Konto wechseln",
+    "loadError": "Dieses Training konnte nicht geöffnet werden.",
+    "retry": "Erneut versuchen",
+    "finished": "Dieses Training ist beendet oder nicht mehr verfügbar.",
+    "startError": "Das Training konnte nicht starten. Versuch es erneut.",
+    "freeform": "Folge diesen Anweisungen in deinem Tempo.",
+    "clamped": "Die Grade wurden an die nächsten Grade auf diesem Board angepasst.",
+    "chooseBoard": "Wähle unten dein Board, um zu starten.",
+    "noClimbs": "Auf deinem Board passen keine Boulder zu diesem Plan.",
+    "shortfall": "{{found}} von {{planned}} geplanten Bouldern sind verfügbar.",
+    "start": "Dieses Training starten",
+    "add": "Zu dieser Session hinzufügen",
+    "endCurrent": "Aktuelle Session beenden",
+    "dismiss": "Training schließen",
+    "startTimer": "Timer starten",
+    "countdown": "Noch {{seconds}} Sekunden",
+    "webTitle": "Öffne deine geplante Session",
+    "webDescription": "Öffne Boardsesh für das Training aus deiner verbundenen App.",
+    "openApp": "In Boardsesh öffnen",
+    "downloadIos": "Boardsesh für iPhone laden",
+    "downloadAndroid": "Boardsesh für Android laden",
+    "blocks": {
+      "warmUp": "Aufwärmen",
+      "volume": "Volumen",
+      "pyramid": "Pyramide",
+      "ladder": "Leiter",
+      "gradeFocus": "Zielgrad",
+      "onTheMinute": "Jede Minute",
+      "fourByFour": "4×4",
+      "limitBouldering": "Bouldern am Limit",
+      "freeClimbing": "Freies Klettern"
+    },
+    "climbCount": "Geplante Boulder: {{count}}",
+    "rounds": "Runden: {{count}} · Pause zwischen Bouldern: {{climbRest}}s · Zwischen Runden: {{roundRest}}s",
+    "rest": "Pause nach jedem Boulder: {{seconds}}s",
+    "advanceAfterFalls": "Nach einem Sturz zum nächsten Boulder",
+    "advanceAfterFallsHint": "An: nach jedem geloggten Versuch zum nächsten Boulder. Aus: erst weiter, wenn du getoppt hast.",
+    "queueFull": "Deine Warteschlange ist voll. Schaffe Platz für dieses Training.",
+    "syncError": "Dein Training läuft, aber der Plan konnte nicht gespeichert werden. Lass Boardsesh geöffnet und versuche erneut zu synchronisieren.",
+    "targetGrade": "Zielgrad: {{grade}}",
+    "resume": "Dieses Training fortsetzen",
+    "privacyLoading": "Privatsphäre der Session wird geprüft…",
+    "budgetShortfall": "{{found}} von {{planned}} geplanten Bouldern passen in die Warteschlange und das Training."
+  },
+  "partnerHistory": {
+    "title": "Öffne deine Session",
+    "description": "Öffne eine abgeschlossene Session, die du in Boardsesh aufgezeichnet oder der du beigetreten bist.",
+    "unavailable": "Diese Session ist für dieses Konto nicht verfügbar. Melde dich mit dem Konto an, das sie aufgezeichnet hat oder ihr beigetreten ist.",
+    "loadError": "Die Session konnte nicht geöffnet werden. Versuch es erneut.",
+    "retry": "Erneut versuchen"
   }
 }

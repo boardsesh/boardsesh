@@ -72,12 +72,29 @@ export const UNPIN_PLAYLIST = gql`
   }
 `;
 
-// Get playlist by ID
+// Get playlist by ID. Also reads who made it, how many climbers saved it and its
+// grade band (for the share message), which only the detail page shows (kept out
+// of PlaylistFields so the library lists, whose responses are recorded for
+// screenshots, keep their documents).
 export const GET_PLAYLIST = gql`
   ${PLAYLIST_FIELDS}
   query GetPlaylist($playlistId: ID!) {
     playlist(playlistId: $playlistId) {
       ...PlaylistFields
+      creator {
+        userId
+        displayName
+        avatarUrl
+      }
+      saveCount
+      isSavedByMe
+      primaryLayoutId
+      layoutName
+      gradeSummary {
+        gradedClimbCount
+        p10Difficulty
+        p90Difficulty
+      }
     }
   }
 `;
@@ -169,6 +186,7 @@ export const GET_PLAYLIST_CLIMBS = gql`
         frames
         framesCount
         framesPace
+        controllerRouteUuid
         angle
         ascensionist_count
         difficulty
@@ -209,9 +227,55 @@ export type Playlist = {
   followerCount: number;
   isFollowedByMe: boolean;
   isPinnedByMe: boolean;
+  /** Who made it. Only GET_PLAYLIST and GET_LIBRARY_PLAYLISTS select it. */
+  creator?: PlaylistCreatorSummary | null;
+  /** "Saved by N": climbers other than the owner. Only GET_PLAYLIST selects it. */
+  saveCount?: number;
+  /** Saved (pinned, or followed from an older app). Only GET_PLAYLIST selects it. */
+  isSavedByMe?: boolean;
+  /** layoutId, else the layout most of its climbs are on. */
+  primaryLayoutId?: number | null;
+  /** Catalogue name of primaryLayoutId ("Kilter Board Original"). */
+  layoutName?: string | null;
+  /**
+   * The playlist's grade band, for the share message. Only GET_PLAYLIST selects
+   * it; null means no climb on it has a grade yet.
+   */
+  gradeSummary?: PlaylistGradeSummary | null;
+  /**
+   * Its first climbs by position, for the cover art. Only the mobile app's
+   * Discover operations select it; every other document leaves it undefined.
+   */
+  coverClimbs?: PlaylistCoverClimb[];
 };
 
+/**
+ * One climb a playlist's cover draws: enough to render it, nothing more. The
+ * client builds the size and sets from `layoutId` (and `compatibleSizeIds` on Woods).
+ */
+export type PlaylistCoverClimb = {
+  uuid: string;
+  frames: string;
+  layoutId: number;
+  /** Null when the server has no size data for it. */
+  compatibleSizeIds?: number[] | null;
+  /** The angle it was added at, else the setter's. Null when neither is known. */
+  angle?: number | null;
+};
+
+/** A playlist creator's public name and picture; open their profile with userId. */
+export type PlaylistCreatorSummary = {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string | null;
+};
+
+/** Which playlists a library list holds: made by you, saved, or both. */
+export type PlaylistLibrarySource = 'OWNED' | 'SAVED' | 'ALL';
+
 export type GetAllUserPlaylistsInput = {
+  /** Omitted means OWNED (what older apps get). */
+  source?: PlaylistLibrarySource;
   boardType?: string;
   layoutId?: number;
   page?: number;
@@ -226,6 +290,11 @@ export type AllUserPlaylistsResult = {
   playlists: Playlist[];
   totalCount: number;
   hasMore: boolean;
+  /**
+   * Same-source playlists the board filter left out. Only GET_LIBRARY_PLAYLISTS
+   * selects it; null without a board filter.
+   */
+  otherBoardsCount?: number | null;
 };
 
 export type GetAllUserPlaylistsQueryResponse = {
@@ -454,6 +523,7 @@ export type PlaylistClimbsResult = {
     frames: string;
     framesCount?: number | null;
     framesPace?: number | null;
+    controllerRouteUuid?: string | null;
     angle: number;
     ascensionist_count: number;
     difficulty: string;
@@ -518,6 +588,8 @@ export type GetPlaylistSettersQueryResponse = {
 export type PlaylistCreator = {
   userId: string;
   displayName: string;
+  /** Only search's Climbers section selects it. */
+  avatarUrl?: string | null;
   playlistCount: number;
 };
 
@@ -536,12 +608,41 @@ export type DiscoverablePlaylist = {
   climbCount: number;
   creatorId: string;
   creatorName: string;
+  /** Who made it, with their picture. Only GET_USER_PUBLIC_PLAYLISTS selects it here. */
+  creator?: PlaylistCreatorSummary;
+  /** "Saved by N". Only GET_USER_PUBLIC_PLAYLISTS selects it here. */
+  saveCount?: number;
+  /**
+   * The layout it is for: its own layoutId, else the layout most of its climbs
+   * are on. DISCOVER_PLAYLISTS and GET_USER_PUBLIC_PLAYLISTS select it; null when neither names one.
+   */
+  primaryLayoutId?: number | null;
+  /**
+   * Catalogue name of `primaryLayoutId` ("Kilter Board Original"). `SEARCH_PLAYLISTS`
+   * and GET_USER_PUBLIC_PLAYLISTS select it; null when unknown and always for spray walls.
+   */
+  layoutName?: string | null;
   isGeneratedRecommendation: boolean;
   /**
-   * The playlist's grade band. Only `DISCOVER_PLAYLISTS` selects it, so a row
-   * from another query leaves it undefined; null means no climb has a grade.
+   * The playlist's grade band. `DISCOVER_PLAYLISTS`, `SEARCH_PLAYLISTS` and
+   * GET_USER_PUBLIC_PLAYLISTS select it, so a row from another query leaves it
+   * undefined; null means no climb has a grade (or a server that does not band
+   * search results yet).
    */
   gradeSummary?: PlaylistGradeSummary | null;
+  /**
+   * A Boardsesh-made list's kind: 'crowd-favorites', 'hidden-gems', 'fresh' or 'new-benchmarks';
+   * null for a climber's playlist. Only `SEARCH_PLAYLISTS` selects it; clients
+   * fall back to reading the kind off the stored name.
+   */
+  generatedKind?: string | null;
+  /** A Boardsesh-made list's board angle; null for a climber's playlist. */
+  generatedAngle?: number | null;
+  /**
+   * Its first climbs by position, for the cover art. Only the mobile app's
+   * Discover operations select it; every other document leaves it undefined.
+   */
+  coverClimbs?: PlaylistCoverClimb[];
 };
 
 /** Difficulty ids on the playlist board's grade scale (10th..90th percentile band). */
@@ -550,6 +651,9 @@ export type PlaylistGradeSummary = {
   p10Difficulty: number;
   p90Difficulty: number;
 };
+
+/** The kinds of list Boardsesh makes, by the slug that ends their stored key. */
+export type GeneratedPlaylistKind = 'crowd-favorites' | 'hidden-gems' | 'fresh' | 'new-benchmarks';
 
 export type DiscoverPlaylistsInput = {
   boardType?: string;
@@ -565,6 +669,10 @@ export type DiscoverPlaylistsInput = {
   /** Inclusive climb-count ceiling. */
   maxClimbs?: number;
   generatedRecommendation?: boolean | null;
+  /** One kind of Boardsesh mix. Read from the stored key. */
+  generatedKind?: GeneratedPlaylistKind | null;
+  /** Leave these kinds of Boardsesh mix out; climbers' playlists stay. */
+  excludeGeneratedKinds?: GeneratedPlaylistKind[] | null;
   /** Lowest difficulty id the band may start at (the playlist's 10th-percentile grade). */
   minGrade?: number | null;
   /** Highest difficulty id the band may end at (the playlist's 90th-percentile grade). */
@@ -622,6 +730,7 @@ export const DISCOVER_PLAYLISTS = gql`
         climbCount
         creatorId
         creatorName
+        primaryLayoutId
         isGeneratedRecommendation
         gradeSummary {
           gradedClimbCount
@@ -634,6 +743,54 @@ export const DISCOVER_PLAYLISTS = gql`
     }
   }
 `;
+
+// How many community playlists Discover has at each width, for its empty-state
+// ladder ("Other MoonBoard sets · 3", "All boards · 2,140").
+export const GET_PLAYLIST_SCOPE_COUNTS = gql`
+  query GetPlaylistScopeCounts($input: PlaylistScopeCountsInput!) {
+    playlistScopeCounts(input: $input) {
+      boardType
+      layoutId
+      layoutCount
+      boardTypeCount
+      allBoardsCount
+      otherLayouts {
+        layoutId
+        layoutName
+        count
+      }
+    }
+  }
+`;
+
+export type PlaylistScopeCountsInput = {
+  boardType: string;
+  layoutId?: number;
+};
+
+export type PlaylistLayoutCount = {
+  layoutId: number;
+  layoutName?: string | null;
+  count: number;
+};
+
+/** Community playlists (public, not generated, not the viewer's own) at each width. */
+export type PlaylistScopeCounts = {
+  boardType: string;
+  layoutId?: number | null;
+  layoutCount: number;
+  boardTypeCount: number;
+  allBoardsCount: number;
+  otherLayouts: PlaylistLayoutCount[];
+};
+
+export type GetPlaylistScopeCountsQueryVariables = {
+  input: PlaylistScopeCountsInput;
+};
+
+export type GetPlaylistScopeCountsQueryResponse = {
+  playlistScopeCounts: PlaylistScopeCounts;
+};
 
 // Get playlist creators for autocomplete
 export const GET_PLAYLIST_CREATORS = gql`
@@ -665,6 +822,9 @@ export type UpdatePlaylistLastAccessedMutationResponse = {
 // Search Playlists (Global) Types and Operations
 // ============================================
 
+// Search for playlists on every board (Discover's search, #8387). Rows carry
+// their board, so a result from another wall names it. `creators` is the
+// Climbers section: first page only, the server sends none on later pages.
 export const SEARCH_PLAYLISTS = gql`
   query SearchPlaylists($input: SearchPlaylistsInput!) {
     searchPlaylists(input: $input) {
@@ -673,6 +833,8 @@ export const SEARCH_PLAYLISTS = gql`
         uuid
         boardType
         layoutId
+        primaryLayoutId
+        layoutName
         name
         description
         color
@@ -680,30 +842,59 @@ export const SEARCH_PLAYLISTS = gql`
         climbCount
         creatorId
         creatorName
+        isGeneratedRecommendation
         createdAt
         updatedAt
+        generatedKind
+        generatedAngle
+        gradeSummary {
+          gradedClimbCount
+          p10Difficulty
+          p90Difficulty
+        }
       }
       totalCount
       hasMore
+      creators {
+        userId
+        displayName
+        avatarUrl
+        playlistCount
+      }
     }
   }
 `;
 
+export type SearchPlaylistsInput = {
+  query: string;
+  /** Filter to one board type. */
+  boardType?: string;
+  /** Filter to one layout, with `boardType`. */
+  layoutId?: number;
+  /** Rank this board type first without filtering the others out. */
+  preferBoardType?: string;
+  /** With `preferBoardType`: rank this layout above the rest of the board type. */
+  preferLayoutId?: number;
+  /** true: Boardsesh-made lists only; false: climber-made only; omitted: both. */
+  generatedRecommendation?: boolean;
+  limit?: number;
+  offset?: number;
+};
+
 export type SearchPlaylistsQueryVariables = {
-  input: {
-    query: string;
-    boardType?: string;
-    limit?: number;
-    offset?: number;
-  };
+  input: SearchPlaylistsInput;
+};
+
+export type SearchPlaylistsResult = {
+  playlists: DiscoverablePlaylist[];
+  totalCount: number;
+  hasMore: boolean;
+  /** Climbers whose name matches, most playlists first. Empty after the first page. */
+  creators: PlaylistCreator[];
 };
 
 export type SearchPlaylistsQueryResponse = {
-  searchPlaylists: {
-    playlists: DiscoverablePlaylist[];
-    totalCount: number;
-    hasMore: boolean;
-  };
+  searchPlaylists: SearchPlaylistsResult;
 };
 
 // ============================================
@@ -751,6 +942,7 @@ export type SmartPlaylistType =
   | 'MOST_REPEATED'
   | 'PROJECTS'
   | 'LIKED_CLIMBS'
+  | 'CREATED_CLIMBS'
   | 'RECOMMENDED_CROWD_FAVORITES'
   | 'RECOMMENDED_HIDDEN_GEMS'
   | 'RECOMMENDED_AT_LEVEL'
@@ -838,6 +1030,7 @@ export const GET_SMART_PLAYLIST = gql`
         frames
         framesCount
         framesPace
+        controllerRouteUuid
         angle
         ascensionist_count
         difficulty
@@ -863,6 +1056,122 @@ export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
     mySmartPlaylistCounts {
       type
       count
+    }
+  }
+`;
+
+// ============================================
+// Save + credit (#8387): save a playlist, list a library by source, and list
+// a climber's public playlists from every board.
+// ============================================
+
+export const SAVE_PLAYLIST = gql`
+  mutation SavePlaylist($input: SavePlaylistInput!) {
+    savePlaylist(input: $input)
+  }
+`;
+
+export const UNSAVE_PLAYLIST = gql`
+  mutation UnsavePlaylist($input: SavePlaylistInput!) {
+    unsavePlaylist(input: $input)
+  }
+`;
+
+export type SavePlaylistInput = {
+  playlistUuid: string;
+};
+
+export type SavePlaylistMutationVariables = {
+  input: SavePlaylistInput;
+};
+
+export type SavePlaylistMutationResponse = {
+  savePlaylist: boolean;
+};
+
+export type UnsavePlaylistMutationResponse = {
+  unsavePlaylist: boolean;
+};
+
+/**
+ * The library list with its source (made by you / saved / both). A separate
+ * operation from GET_ALL_USER_PLAYLISTS so that document, which older screens
+ * and the recorded screenshot fixtures use, stays as it is. Saved rows carry
+ * their creator and board name.
+ */
+export const GET_LIBRARY_PLAYLISTS = gql`
+  ${PLAYLIST_FIELDS}
+  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+        creator {
+          userId
+          displayName
+          avatarUrl
+        }
+        primaryLayoutId
+        layoutName
+      }
+      totalCount
+      hasMore
+      otherBoardsCount
+    }
+  }
+`;
+
+export type UserPublicPlaylistsInput = {
+  userId: string;
+  /** Omit for every board. */
+  boardType?: string;
+  sortBy?: 'recent' | 'popular';
+  page?: number;
+  pageSize?: number;
+};
+
+export type GetUserPublicPlaylistsQueryVariables = {
+  input: UserPublicPlaylistsInput;
+};
+
+export type GetUserPublicPlaylistsQueryResponse = {
+  userPublicPlaylists: DiscoverPlaylistsResult;
+};
+
+/** A climber's public playlists from every board: their profile shelf and "More by". */
+export const GET_USER_PUBLIC_PLAYLISTS = gql`
+  query GetUserPublicPlaylists($input: UserPublicPlaylistsInput!) {
+    userPublicPlaylists(input: $input) {
+      playlists {
+        id
+        uuid
+        boardType
+        layoutId
+        name
+        description
+        color
+        icon
+        createdAt
+        updatedAt
+        climbCount
+        creatorId
+        creatorName
+        creator {
+          userId
+          displayName
+          avatarUrl
+        }
+        saveCount
+        primaryLayoutId
+        layoutName
+        isGeneratedRecommendation
+        gradeSummary {
+          gradedClimbCount
+          p10Difficulty
+          p90Difficulty
+        }
+      }
+      totalCount
+      hasMore
     }
   }
 `;

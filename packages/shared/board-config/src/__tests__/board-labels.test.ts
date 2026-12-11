@@ -4,6 +4,8 @@ import {
   boardConfigLabel,
   boardRowSubtitle,
   disambiguateBoardSubtitles,
+  formatSizeDimensions,
+  playlistBoardLabel,
   stripGymNamePrefix,
   type BoardLabelSource,
 } from '../board-labels';
@@ -51,6 +53,21 @@ describe('boardPlaceLabel', () => {
     const board = { ...kilter, gymName: 'Bergen Klatresenter', locationName: 'Bergen, Norway' };
     expect(boardPlaceLabel(board)).toBe('Bergen Klatresenter');
     expect(boardPlaceLabel({ ...kilter, locationName: 'Bergen, Norway' })).toBe('Bergen, Norway');
+  });
+});
+
+describe('formatSizeDimensions', () => {
+  it.each(['XL', 'Max', 'Extra Wide'])('preserves the named size %s', (name) => {
+    expect(formatSizeDimensions({ name })).toBe(name);
+  });
+
+  it.each([
+    ['12 x 14', '12×14'],
+    ['10X12', '10×12'],
+    ['12 high x 16 wide', '12×16'],
+    ['12 x 12 with kickboard', '12×12 with kickboard'],
+  ])('formats %s as %s', (name, expected) => {
+    expect(formatSizeDimensions({ name })).toBe(expected);
   });
 });
 
@@ -343,5 +360,22 @@ describe('boardRowSubtitle on a spray wall', () => {
       { ...wall, layoutId: 942, sizeId: 942, angle: 25 },
     ]);
     expect(subtitles).toEqual(['Spray wall · 40°', 'Spray wall · 25°']);
+  });
+});
+
+describe('playlistBoardLabel (#8387)', () => {
+  it('names brand and cleaned layout from the server name', () => {
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: 1, layoutName: 'Kilter Board Original' })).toBe(
+      'Kilter Original',
+    );
+  });
+
+  it('falls back to the bundled catalogue name for the layout id', () => {
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: 1 })).toBe('Kilter Original');
+  });
+
+  it('is the brand alone when no layout is known', () => {
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: null, layoutName: null })).toBe('Kilter');
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: 999_999 })).toBe('Kilter');
   });
 });

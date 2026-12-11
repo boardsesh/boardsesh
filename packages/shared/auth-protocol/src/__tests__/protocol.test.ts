@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { webCredentialProofSchema } from '../web-credential-proof';
 import {
   authCommandReplyStatus,
   authCommandSchema,
@@ -15,6 +16,27 @@ import {
 
 const requestId = 'e363934b-b7ba-41ba-a279-52185daa100e';
 const user = { id: 'selected-user', email: 'legacy stored address', name: null, image: null };
+
+describe('web credential ancestry proof', () => {
+  const proof = {
+    version: 1,
+    userId: 'owner',
+    authSessionId: 'historical-child',
+    generation: 0,
+    authenticatedAt: null,
+    linkGuarded: false,
+  };
+  it('keeps old proof shapes unchanged and retains explicit unknown ancestry', () => {
+    expect(webCredentialProofSchema.parse(proof)).toEqual(proof);
+    expect(webCredentialProofSchema.parse({ ...proof, requiresAccountCutoff: true })).toEqual({
+      ...proof,
+      requiresAccountCutoff: true,
+    });
+  });
+  it.each([false, null, 1, 'true'])('refuses malformed ancestry %s', (requiresAccountCutoff) => {
+    expect(webCredentialProofSchema.safeParse({ ...proof, requiresAccountCutoff }).success).toBe(false);
+  });
+});
 
 describe('versioned four-command private contract', () => {
   it('keeps disabled mode configuration-free and rejects unknown activation modes', () => {
@@ -59,6 +81,20 @@ describe('versioned four-command private contract', () => {
         operation: 'password',
         payload: { email: 'x', password: 'x', verified: true },
       }).success,
+    ).toBe(false);
+  });
+  it('carries an optional client address only as a bare IPv4 or IPv6 address', () => {
+    const command = { requestId, issuedAt: 0, protocolVersion: 2, operation: 'password' as const };
+    const payload = { email: 'x', password: 'x' };
+    for (const clientAddress of ['203.0.113.7', '2001:db8::1', '::ffff:203.0.113.7']) {
+      expect(authCommandSchema.parse({ ...command, clientAddress, payload })).toMatchObject({ clientAddress });
+    }
+    for (const clientAddress of ['unknown', '2001:db8::/64', ' 203.0.113.7', 'fe80::1%en0', 7]) {
+      expect(authCommandSchema.safeParse({ ...command, clientAddress, payload }).success).toBe(false);
+    }
+    // Only sign-in carries it.
+    expect(
+      authCommandSchema.safeParse({ ...command, operation: 'register', clientAddress: '203.0.113.7', payload }).success,
     ).toBe(false);
   });
   it('binds verification to the selected user ID and rejects extra token metadata', () => {
@@ -120,6 +156,20 @@ describe('versioned four-command private contract', () => {
       ...(code === 'rate_limited' ? { retryAfterSeconds: 1 } : {}),
     });
     expect(authCommandReplyStatus(reply)).toBe(status);
+  });
+  it('preserves a daily password refusal without widening unrelated command replies', () => {
+    const limited = {
+      protocolVersion: 2,
+      operation: 'password',
+      requestId,
+      outcome: 'error',
+      code: 'rate_limited',
+      retryAfterSeconds: 86_400,
+    };
+    expect(passwordReplySchema.parse(limited)).toMatchObject({ retryAfterSeconds: 86_400 });
+    expect(authCommandReplyStatus(passwordReplySchema.parse(limited))).toBe(429);
+    expect(passwordReplySchema.safeParse({ ...limited, retryAfterSeconds: 86_401 }).success).toBe(false);
+    expect(registerReplySchema.safeParse({ ...limited, operation: 'register' }).success).toBe(false);
   });
   it('rejects reflected free-form validation errors', () => {
     expect(

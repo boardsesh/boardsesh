@@ -133,6 +133,15 @@ export function normalizeDocument(query: string): string {
 const DISCOVER_PLAYLISTS_GRADE_SELECTION = 'gradeSummary { gradedClimbCount p10Difficulty p90Difficulty }';
 
 /**
+ * The selection a pinned DiscoverPlaylists recording also predates: the
+ * nullable layout each playlist is for (#8387). Discover only reads it to name
+ * another board under a card's title on a widened scope, which no capture
+ * opens, so it replays as null. Selected straight before
+ * `isGeneratedRecommendation`.
+ */
+const DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION = 'primaryLayoutId isGeneratedRecommendation';
+
+/**
  * The selection a pinned GetSmartPlaylist recording predates: a view's count
  * before its filters (#6651). Null on every request without a filtering view,
  * which is every request a capture makes, so it replays as null.
@@ -154,12 +163,21 @@ export const SESSION_REST_CADENCE_SELECTION =
   'revision serverNow isSnapshot action }';
 
 /**
+ * The selection a pinned GetSessionWorkoutHeadlines recording predates: the
+ * board a headline's target grade is on (#7027), selected straight after
+ * `mainTargetGrade`. Nullable, so it replays as null: the card then reads the
+ * grade on the shared scale, exactly as it rendered when recorded.
+ */
+const WORKOUT_HEADLINE_BOARD_SELECTION = 'mainTargetGrade mainTargetBoardType';
+
+/**
  * The selection a pinned GetSession recording predates: whether the session is
  * a gym's always-on one (#6591), which decides whether the join screen says
  * everyone in it sees your name. Non-null, so it is never invented: see
  * `replayGetSessionWithPermanence`.
  */
 const GET_SESSION_PERMANENCE_SELECTION = 'isPermanent';
+const SESSION_RESTORE_BOARD_SELECTION = 'sessionRestoreBoardPath(sessionId: $sessionId)';
 
 /** Recordings from the same fixture set that a compatibility adapter may cite. */
 export type ReplayCompatibilityEvidence = {
@@ -168,6 +186,7 @@ export type ReplayCompatibilityEvidence = {
    * recording predates `isPermanent`, so callers can load it lazily.
    */
   joinSessionFixtures?: () => readonly GraphqlFixtureFile[];
+  getSessionFixtures?: () => readonly GraphqlFixtureFile[];
 };
 
 /**
@@ -176,8 +195,7 @@ export type ReplayCompatibilityEvidence = {
  * after `isNoMatch`, sometimes twice in one document (a session's highlights
  * and its grouped items), so the single-copy `matchesWithoutSelection` rule does
  * not fit. Replayed as null on every tick, which is what the drawer showed for
- * these climbs when the set was recorded. GetCrewFeed shares the session feed
- * fragment but has no pinned recording, so it needs no entry here.
+ * these climbs when the set was recorded. GetCrewFeed was recorded with the current fragment in the additive overlay.
  */
 const TICK_CHARACTERISTICS_OPERATIONS = new Set([
   'GetSessionDetail',
@@ -197,6 +215,30 @@ const TICK_CHARACTERISTICS_SELECTION = 'isNoMatch characteristics';
 const BOARD_WALL_DEVICE_OPERATIONS = new Set(['GetBoard', 'GetMyBoards', 'GetGymBoardsForSwitcher']);
 const BOARD_WALL_DEVICE_SELECTION = 'hasLeds litByWallDevice';
 
+/**
+ * The same three operations predate each board's `canDelete` and
+ * `canRemoveFromGym` (#8043), which every board object now selects as a pair
+ * (after `isPinnedByMe` in BOARD_FIELDS, after `canEdit` in GYM_BOARD_FIELDS).
+ * Both are non-null and say what the viewer may do, which the recording cannot
+ * tell us, so they replay as `false`: the conservative answer, under which a
+ * screen offers no staff action the recording never showed. No capture opens a
+ * board card's menu, so no shot changes. A recording that already holds either
+ * field is not this case.
+ */
+const BOARD_STAFF_ACTION_SELECTION = ' canDelete canRemoveFromGym';
+
+/**
+ * The same three operations also predate each board's `openReportCount` and
+ * `viewerHasOpenReport` (#8043, report a problem), selected as a pair straight
+ * after `canRemoveFromGym` (in BOARD_FIELDS, and after GYM_BOARD_FIELDS in
+ * GetGymBoardsForSwitcher). Both are nullable and the server
+ * answers null for a viewer they don't concern, which is what the recording's
+ * viewer would have read for boards nobody had reported (reports did not exist
+ * when the sets were recorded). So they replay as null: no "Reported" pill, no
+ * review row. A recording that already holds either field is not this case.
+ */
+const BOARD_REPORT_FLAG_SELECTION = ' openReportCount viewerHasOpenReport';
+
 /** Exact optional capability-argument change; selections and fixture variable keys stay unchanged. */
 const PRESENCE_CAPABILITY_OPERATIONS = new Set([
   'BoardNowPlaying',
@@ -212,6 +254,24 @@ const PRESENCE_CAPABILITY_OPERATIONS = new Set([
   'BoardLiveSessions',
 ]);
 
+export const AURORA_HISTORY_CAPABILITY_OPERATIONS = new Set([
+  'BoardNowPlaying',
+  'BoardRecentHistory',
+  'BoardHistoryPage',
+]);
+
+/** The pinned wall must be the same one whose join the screenshot recorded. */
+export function legacyScreenshotJoinVariables(variables: unknown): Record<string, unknown> | null {
+  if (!isRecord(variables)) return null;
+  const { expectedBoardPath, ...recordedVariables } = variables;
+  const { boardPath } = recordedVariables;
+  if (typeof expectedBoardPath !== 'string' || typeof boardPath !== 'string') return null;
+  const positionalPath = /^\/?[a-z-]+\/\d+\/\d+\/[\d,]+\/-?\d+$/;
+  if (!positionalPath.test(expectedBoardPath) || boardPath.replace(/^\//, '') !== expectedBoardPath.replace(/^\//, ''))
+    return null;
+  return recordedVariables;
+}
+
 /**
  * Pinned recordings that predate a field the current document now selects.
  * Adapt those responses in memory; never rewrite their bytes or hashes. A
@@ -221,17 +281,29 @@ const PRESENCE_CAPABILITY_OPERATIONS = new Set([
  *
  * - GetBoard / GetMyBoards: the spray-only `sprayImport`, null on every
  *   manufacturer board.
- * - DiscoverPlaylists: each playlist's `gradeSummary`.
+ * - DiscoverPlaylists: each playlist's `gradeSummary`, and its
+ *   `primaryLayoutId` (`replayDiscoverPlaylistsWithoutPrimaryLayout`), which
+ *   composes with the grade adapter.
  * - GetSmartPlaylist: the list's `unfilteredCount`.
  * - SessionUpdates: the crew rest clock's union member, which the recorded
  *   roster frame never is.
  * - GetSession: the non-null `isPermanent`, taken from what the set recorded
  *   (`replayGetSessionWithPermanence`), never defaulted.
+ * - SessionStatus: the active board geometry, from a same-session GetSession
+ *   recording with a positional board path.
  * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
  *   tick's `characteristics`.
  * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
  *   `litByWallDevice`, as `false` (`replayBoardsWithoutWallDevice`). It
  *   composes with the `sprayImport` adapter above.
+ * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
+ *   `canDelete` and `canRemoveFromGym`, as `false`
+ *   (`replayBoardsWithoutStaffActions`). It composes with both adapters above.
+ * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's nullable
+ *   `openReportCount` and `viewerHasOpenReport`, as null
+ *   (`replayBoardsWithoutReportFlags`). It composes with every board adapter
+ *   above.
+ * - GetSessionWorkoutHeadlines: each headline's `mainTargetBoardType`.
  */
 export function replayCompatibleFixtureResponse(
   requestQuery: string,
@@ -240,25 +312,60 @@ export function replayCompatibleFixtureResponse(
 ): { response: unknown } | null {
   const operationName = resolveOperationName({ query: requestQuery });
   if (operationName !== fixture.operationName) return null;
+  const controllerRouteAdaptation = replayWithoutControllerRoute(requestQuery, fixture, evidence);
+  if (controllerRouteAdaptation) return controllerRouteAdaptation;
+  if (operationName === 'GetIntegrations') return replayUnreleasedStravaAvailability(requestQuery, fixture);
   if (operationName === 'GetSession') return replayGetSessionWithPermanence(requestQuery, fixture, evidence);
+  if (operationName === 'SessionStatus') return replaySessionStatusWithBoard(requestQuery, fixture, evidence);
+  if (operationName === 'JoinSession') {
+    const guarded = normalizeDocument(requestQuery);
+    const declaration = ', $expectedBoardPath: String';
+    const argument = ', expectedBoardPath: $expectedBoardPath';
+    if (guarded.split(declaration).length === 2 && guarded.split(argument).length === 2) {
+      const legacy = guarded.replace(declaration, '').replace(argument, '');
+      if (legacy === normalizeDocument(fixture.query)) return { response: fixture.response };
+      return replayCompatibleFixtureResponse(legacy, fixture, evidence);
+    }
+  }
   if (BOARD_WALL_DEVICE_OPERATIONS.has(operationName ?? '')) {
+    // The newest board fields first: each adapter strips its own selection and
+    // hands the rest back here, so a recording that predates both still lands.
+    const withoutReportFlags = replayBoardsWithoutReportFlags(requestQuery, fixture, evidence);
+    if (withoutReportFlags) return withoutReportFlags;
+    const withoutStaffActions = replayBoardsWithoutStaffActions(requestQuery, fixture, evidence);
+    if (withoutStaffActions) return withoutStaffActions;
     const adapted = replayBoardsWithoutWallDevice(requestQuery, fixture, evidence);
     if (adapted) return adapted;
   }
   if (PRESENCE_CAPABILITY_OPERATIONS.has(operationName ?? '')) {
-    const normalized = normalizeDocument(requestQuery);
-    const declaration = ', $boardUuid: ID';
-    const argument = ', boardUuid: $boardUuid';
-    if (normalized.split(declaration).length !== 2 || normalized.split(argument).length !== 2) return null;
-    const withoutCapability = normalized.replace(declaration, '').replace(argument, '');
-    if (withoutCapability !== normalizeDocument(fixture.query)) return null;
+    let normalized = normalizeDocument(requestQuery);
+    const recorded = normalizeDocument(fixture.query);
+    const capabilities = [{ declaration: ', $boardUuid: ID', argument: ', boardUuid: $boardUuid' }];
+    if (AURORA_HISTORY_CAPABILITY_OPERATIONS.has(operationName ?? '')) {
+      capabilities.push({ declaration: ', $includeAurora: Boolean', argument: ', includeAurora: $includeAurora' });
+    }
+    for (const { declaration, argument } of capabilities) {
+      if (!recorded.includes(declaration) && normalized.includes(declaration)) {
+        if (normalized.split(declaration).length !== 2 || normalized.split(argument).length !== 2) return null;
+        normalized = normalized.replace(declaration, '').replace(argument, '');
+      }
+    }
+    if (normalized !== recorded) return null;
     // The replay backend selects an entry by the unchanged variables hash first.
     // Supplying a UUID therefore needs its own recording, never this old no-link response.
     return { response: fixture.response };
   }
-  if (operationName === 'DiscoverPlaylists') return replayDiscoverPlaylistsWithoutGrades(requestQuery, fixture);
+  if (operationName === 'DiscoverPlaylists') {
+    return (
+      replayDiscoverPlaylistsWithoutPrimaryLayout(requestQuery, fixture) ??
+      replayDiscoverPlaylistsWithoutGrades(requestQuery, fixture)
+    );
+  }
   if (operationName === 'GetSmartPlaylist') return replaySmartPlaylistWithoutUnfilteredCount(requestQuery, fixture);
   if (operationName === 'SessionUpdates') return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
+  if (operationName === 'GetSessionWorkoutHeadlines') {
+    return replayWorkoutHeadlinesWithoutBoard(requestQuery, fixture);
+  }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
     return replayTicksWithoutCharacteristics(requestQuery, fixture);
   }
@@ -290,6 +397,48 @@ export function replayCompatibleFixtureResponse(
       },
     },
   };
+}
+
+/** Historical non-Quantum climbs have no controller route identity. Keep recordings immutable. */
+function replayWithoutControllerRoute(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  const compatibleOperations = new Set([
+    'GetClimb',
+    'SearchClimbs',
+    'GetSmartPlaylist',
+    'GetSessionQueueState',
+    'JoinSession',
+    'QueueUpdates',
+  ]);
+  if (!compatibleOperations.has(fixture.operationName ?? '')) return null;
+  const normalized = normalizeDocument(requestQuery);
+  const withoutControllerRoute = normalizeDocument(normalized.replace(/\bcontrollerRouteUuid\b/g, ''));
+  if (normalized === withoutControllerRoute) return null;
+  const adapted =
+    withoutControllerRoute === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayCompatibleFixtureResponse(withoutControllerRoute, fixture, evidence);
+  if (!adapted) return null;
+
+  let unsupported = false;
+  const addControllerIdentity = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(addControllerIdentity);
+    if (!isRecord(node)) return node;
+    // A Quantum recording needs genuine controller identities; never invent one.
+    if (node.boardType === 'quantum' || node.boardName === 'quantum') unsupported = true;
+    const result = Object.fromEntries(Object.entries(node).map(([key, entry]) => [key, addControllerIdentity(entry)]));
+    if (typeof node.uuid === 'string' && Object.hasOwn(node, 'frames')) {
+      if (node.controllerRouteUuid !== undefined) unsupported = true;
+      result.controllerRouteUuid = null;
+    }
+    return result;
+  };
+  addControllerIdentity(fixture.variables);
+  const response = addControllerIdentity(adapted.response);
+  return unsupported ? null : { response };
 }
 
 /** The request is the recorded document plus exactly one copy of `selection`, and nothing else. */
@@ -360,6 +509,72 @@ export function recordedJoinSessionPermanence(
   return recorded.size === 1 ? [...recorded][0] : null;
 }
 
+/** Use only the durable board path witnessed by GetSession in this replay set. */
+function replaySessionStatusWithBoard(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  if (!matchesWithoutSelection(requestQuery, SESSION_RESTORE_BOARD_SELECTION, fixture)) return null;
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data) || !isRecord(fixture.variables)) return null;
+  const { sessionStatus } = fixture.response.data;
+  if (sessionStatus === null || sessionStatus === 'ended') {
+    return { response: { ...fixture.response, data: { ...fixture.response.data, sessionRestoreBoardPath: null } } };
+  }
+  const { sessionId } = fixture.variables;
+  if (sessionStatus !== 'active' || typeof sessionId !== 'string') return null;
+
+  const paths = new Set<string>();
+  for (const preview of evidence.getSessionFixtures?.() ?? []) {
+    if (
+      preview.operationName !== 'GetSession' ||
+      !isRecord(preview.variables) ||
+      preview.variables.sessionId !== sessionId
+    )
+      continue;
+    if (!isRecord(preview.response) || !isRecord(preview.response.data)) continue;
+    const session = preview.response.data.session;
+    if (!isRecord(session) || session.id !== sessionId || typeof session.boardPath !== 'string') continue;
+    paths.add(session.boardPath);
+  }
+  const [boardPath] = paths;
+  if (paths.size !== 1 || !/^\/?[a-z]+\/\d+\/\d+\//.test(boardPath)) return null;
+  return { response: { ...fixture.response, data: { ...fixture.response.data, sessionRestoreBoardPath: boardPath } } };
+}
+
+/**
+ * Test-only rollout default for the pinned, disconnected Strava capture. That
+ * unreleased integration was unavailable to the screenshot athlete. Keep the
+ * immutable recording bytes/hash untouched; never adapt an enrolled account,
+ * another provider, or any document change beyond these two new selections.
+ */
+function replayUnreleasedStravaAvailability(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  if (!matchesWithoutSelection(requestQuery, 'available unavailableReason', fixture)) return null;
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  const response = fixture.response;
+  const data = fixture.response.data;
+  if (!Array.isArray(data.integrations) || data.integrations.length !== 1) return null;
+  const strava = data.integrations[0];
+  if (
+    !isRecord(strava) ||
+    strava.provider !== 'STRAVA' ||
+    strava.connected !== false ||
+    strava.status !== null ||
+    strava.externalAccountName !== null ||
+    strava.available !== undefined
+  )
+    return null;
+  return {
+    response: {
+      ...response,
+      data: { ...data, integrations: [{ ...strava, available: false, unavailableReason: 'not_enabled' }] },
+    },
+  };
+}
+
 function replaySessionUpdatesWithoutRestCadence(
   requestQuery: string,
   fixture: GraphqlFixtureFile,
@@ -399,6 +614,48 @@ function replayDiscoverPlaylistsWithoutGrades(
   };
 }
 
+/**
+ * A recording from before `primaryLayoutId` (#8387), with or without its grade
+ * band: strip the field, replay what is left (through the grade adapter when
+ * the recording predates that too), then answer null on every playlist.
+ */
+function replayDiscoverPlaylistsWithoutPrimaryLayout(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  if (normalized.split(DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION).length !== 2) return null;
+  const legacy = normalizeDocument(
+    normalized.replace(DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION, 'isGeneratedRecommendation'),
+  );
+  const adapted =
+    legacy === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayDiscoverPlaylistsWithoutGrades(legacy, fixture);
+  if (!adapted || !isRecord(adapted.response) || !isRecord(adapted.response.data)) return null;
+  const response = adapted.response;
+  const data = adapted.response.data;
+  const result = data.discoverPlaylists;
+  if (!isRecord(result) || !Array.isArray(result.playlists)) return null;
+  // A recording that already carries the layout is not one this shim was written for.
+  if (!result.playlists.every((playlist) => isRecord(playlist) && playlist.primaryLayoutId === undefined)) return null;
+  return {
+    response: {
+      ...response,
+      data: {
+        ...data,
+        discoverPlaylists: {
+          ...result,
+          playlists: result.playlists.map((playlist: Record<string, unknown>) => ({
+            ...playlist,
+            primaryLayoutId: null,
+          })),
+        },
+      },
+    },
+  };
+}
+
 function replaySmartPlaylistWithoutUnfilteredCount(
   requestQuery: string,
   fixture: GraphqlFixtureFile,
@@ -412,6 +669,36 @@ function replaySmartPlaylistWithoutUnfilteredCount(
   if (!isRecord(result) || result.unfilteredCount !== undefined) return null;
   return {
     response: { ...response, data: { ...data, smartPlaylist: { ...result, unfilteredCount: null } } },
+  };
+}
+
+function replayWorkoutHeadlinesWithoutBoard(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  const pieces = normalized.split(WORKOUT_HEADLINE_BOARD_SELECTION);
+  // Exactly one copy, straight after `mainTargetGrade`, and no other change.
+  if (pieces.length !== 2 || normalized.split('mainTargetBoardType').length !== 2) return null;
+  if (pieces.join('mainTargetGrade') !== normalizeDocument(fixture.query)) return null;
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  const response = fixture.response;
+  const data = fixture.response.data;
+  const headlines = data.sessionWorkoutHeadlines;
+  if (!Array.isArray(headlines)) return null;
+  // A recording that already carries the board was made with it, so it is not this case.
+  if (!headlines.every((headline) => isRecord(headline) && headline.mainTargetBoardType === undefined)) return null;
+  return {
+    response: {
+      ...response,
+      data: {
+        ...data,
+        sessionWorkoutHeadlines: headlines.map((headline: Record<string, unknown>) => ({
+          ...headline,
+          mainTargetBoardType: null,
+        })),
+      },
+    },
   };
 }
 
@@ -458,6 +745,98 @@ function replayBoardsWithoutWallDevice(
       : replayCompatibleFixtureResponse(withoutWallDevice, fixture, evidence);
   if (!base || !isRecord(base.response)) return null;
   return { response: { ...base.response, data: withWallDeviceOff(base.response.data) } };
+}
+
+/**
+ * A board document recorded before `canDelete` and `canRemoveFromGym`: the
+ * request is the recorded one with the pair added to every board object, plus
+ * any change another adapter accepts. Every board in the response (each object
+ * that answers `canEdit`, which every board selection carries) gets both as
+ * `false`.
+ */
+function replayBoardsWithoutStaffActions(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  const pieces = normalized.split(BOARD_STAFF_ACTION_SELECTION);
+  // Always the pair, in that order: a lone copy of either means some other change.
+  if (pieces.length < 2) return null;
+  if (normalized.split('canDelete').length !== pieces.length) return null;
+  if (normalized.split('canRemoveFromGym').length !== pieces.length) return null;
+  if (!isRecord(fixture.response) || fixture.response.data === undefined) return null;
+  if (containsKey(fixture.response.data, 'canDelete') || containsKey(fixture.response.data, 'canRemoveFromGym')) {
+    return null;
+  }
+  const withoutStaffActions = pieces.join('');
+  // The request minus the pair has neither field left, so this cannot come back
+  // here: it is the recorded document, or another adapter's change.
+  const base =
+    withoutStaffActions === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayCompatibleFixtureResponse(withoutStaffActions, fixture, evidence);
+  if (!base || !isRecord(base.response)) return null;
+  return { response: { ...base.response, data: withStaffActionsOff(base.response.data) } };
+}
+
+/**
+ * A board document recorded before `openReportCount` and `viewerHasOpenReport`:
+ * the request is the recorded one with the pair added to every board object,
+ * plus any change another adapter accepts. Every board in the response (each
+ * object that answers `canEdit`) gets both as null.
+ */
+function replayBoardsWithoutReportFlags(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  const pieces = normalized.split(BOARD_REPORT_FLAG_SELECTION);
+  // Always the pair, in that order: a lone copy of either means some other change.
+  if (pieces.length < 2) return null;
+  if (normalized.split('openReportCount').length !== pieces.length) return null;
+  if (normalized.split('viewerHasOpenReport').length !== pieces.length) return null;
+  if (!isRecord(fixture.response) || fixture.response.data === undefined) return null;
+  if (
+    containsKey(fixture.response.data, 'openReportCount') ||
+    containsKey(fixture.response.data, 'viewerHasOpenReport')
+  ) {
+    return null;
+  }
+  const withoutReportFlags = pieces.join('');
+  // The request minus the pair has neither field left, so this cannot come back
+  // here: it is the recorded document, or another adapter's change.
+  const base =
+    withoutReportFlags === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayCompatibleFixtureResponse(withoutReportFlags, fixture, evidence);
+  if (!base || !isRecord(base.response)) return null;
+  return { response: { ...base.response, data: withReportFlagsUnknown(base.response.data) } };
+}
+
+function withReportFlagsUnknown(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withReportFlagsUnknown);
+  if (!isRecord(value)) return value;
+  const adapted: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) adapted[key] = withReportFlagsUnknown(child);
+  if ('canEdit' in value) {
+    adapted.openReportCount = null;
+    adapted.viewerHasOpenReport = null;
+  }
+  return adapted;
+}
+
+function withStaffActionsOff(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withStaffActionsOff);
+  if (!isRecord(value)) return value;
+  const adapted: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) adapted[key] = withStaffActionsOff(child);
+  if ('canEdit' in value) {
+    adapted.canDelete = false;
+    adapted.canRemoveFromGym = false;
+  }
+  return adapted;
 }
 
 function withWallDeviceOff(value: unknown): unknown {
@@ -1420,7 +1799,7 @@ export type ReplayDefaultResponse = {
  *
  * A new query on a screen the capture visits is a replay miss on every run
  * until the set is re-recorded, and a re-record is an operational task against
- * PROD (see docs/mobile-screenshot-fixtures.md). For a query whose honest
+ * PROD (see docs/qa/mobile-screenshot-fixtures.md). For a query whose honest
  * answer for the screenshots account never depends on what was recorded, that
  * cost buys nothing, so its answer is declared here instead.
  *
@@ -1466,22 +1845,36 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { profile: null } },
     reason: 'the screenshots account is not an admin',
   },
-  // query GetSessionWorkouts / GetSessionWorkoutHeadlines —
-  // packages/shared/graphql/src/operations/session-workouts.ts (#6903). Session
-  // detail and every feed card ask them. The pinned set's sessions were
-  // recorded before workouts were stored on the server, so none of them has
-  // one: an empty list is the server's own answer for each, and every screen
-  // then draws the session as before. A recording made after a workout session
-  // records them, and the keyed lookup takes over; GetSessionWorkoutHeadlines
-  // then wants a BATCHED_OPERATIONS row (`sessionIds` → `sessionId`), since a
-  // feed page's id list changes with timing.
+  // Historical sessions predate server workouts. Crew headline batches now
+  // have genuine recordings in the pinned overlay and require exact coverage.
   GetSessionWorkouts: {
     response: { data: { sessionWorkouts: [] } },
     reason: 'no recorded session followed a workout stored on the server',
   },
-  GetSessionWorkoutHeadlines: {
-    response: { data: { sessionWorkoutHeadlines: [] } },
-    reason: 'no recorded session followed a workout stored on the server',
+  // query GetPartnerAppsEnabled — packages/shared/graphql/src/operations/connected-apps.ts
+  // (#6981 F16). The create-climb editor and the Spraywall visibility controls
+  // ask it whether to mention connected apps. Partner apps are off in production,
+  // where the set is recorded, and both screens draw exactly as before on false.
+  GetPartnerAppsEnabled: {
+    response: { data: { partnerAppsEnabled: false } },
+    reason: 'partner apps are off in production, where the set is recorded',
+  },
+  // query GetUserPublicPlaylists — packages/shared/graphql/src/operations/playlists.ts
+  // (#8387). The captured profile Progress tab mounts the Playlists shelf, which
+  // renders nothing for an empty answer, so the profile shots draw exactly as
+  // they were recorded. The pinned set predates the query; record it in the next
+  // re-record once the backend that answers it is in production.
+  GetUserPublicPlaylists: {
+    response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
+    reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
+  },
+  // query GetNewBenchmarksForMe — packages/shared/graphql/src/operations/new-benchmarks.ts.
+  // Home's New benchmarks shelf asks it on every captured Home. Its answer moves
+  // every night with the benchmark ledger, so a recorded copy would date the
+  // store shots; with no shelf the shelf draws nothing and Home looks as it did.
+  GetNewBenchmarksForMe: {
+    response: { data: { newBenchmarksForMe: [] } },
+    reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
   },
 };
 

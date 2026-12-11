@@ -1,3 +1,7 @@
+import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
+import { isClimbBoardAvailable } from '../../lib/boards/climb-render-board';
+import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
+import { isClimbWithdrawn } from '../../db/queries/withdrawn-climb';
 import {
   createContext,
   useCallback,
@@ -12,7 +16,7 @@ import {
 } from 'react';
 import type { AccessibilityActionEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { buildPlayDrawerMenuRows, type ClimbMenuGroups } from '../play-drawer/play-drawer-menu-rows';
+import { buildPlayDrawerMenuRows } from '../play-drawer/play-drawer-menu-rows';
 import {
   boardConfigsMatch,
   useDrawerHost,
@@ -30,22 +34,9 @@ import { usePrivacyScopedState } from '../../hooks/use-privacy-scoped-state';
 import { getClimbActionPresenters, openPresentedClimbAction } from './climb-action-presenters';
 import { buildClimbMenuItems } from './climb-menu-items';
 import { useClimbActions, type ClimbActionId } from './use-climb-actions';
+import { useDeleteClimbAction, type RequestDeleteClimb } from './use-delete-climb-action';
 
-const LIST_GROUPS: ClimbMenuGroups = [
-  ['playNext', 'queue', 'replayFromHere'],
-  ['playlist', 'favorite', 'tick', 'editEntry', 'share'],
-  ['betaVideo', 'edit', 'fork', 'openInApp'],
-  ['report', 'delete'],
-];
-const ALL_BUTTONS_HIDDEN = {
-  playNext: true,
-  tick: true,
-  favorite: true,
-  share: true,
-  queue: true,
-  mirror: true,
-  angle: true,
-};
+import { LIST_GROUPS, ALL_BUTTONS_HIDDEN } from './climb-list-menu-options';
 
 type Selection = { target: ClimbActionsTarget; id: ClimbActionId; nonce: number; credentialGeneration: number };
 
@@ -120,6 +111,9 @@ export function ClimbMenusProvider({
 }) {
   const [selection, setSelection] = usePrivacyScopedState<Selection>(null);
   const nonce = useRef(0);
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boardVisibilityRef = useRef(isBoardConfigVisible);
+  boardVisibilityRef.current = isBoardConfigVisible;
   const activeClimbUuid = useActiveClimbUuid();
   // The rows `findReplayFromHereItem` replays from: History, in now-slot mode
   // only. Subscribed to the mode itself, so turning it off or on redraws the
@@ -140,12 +134,36 @@ export function ClimbMenusProvider({
   useLayoutEffect(() => queueStore.setState(queueState), [queueStore, queueState]);
   const execute = useCallback(
     (target: ClimbActionsTarget, id: ClimbActionId) => {
-      nonce.current += 1;
-      setSelection({ target, id, nonce: nonce.current, credentialGeneration: getCredentialGeneration() });
+      const attempt = ++nonce.current;
+      const credentialGeneration = getCredentialGeneration();
+      const canExecute = () =>
+        attempt === nonce.current &&
+        credentialGeneration === getCredentialGeneration() &&
+        isClimbBoardAvailable(target.climb, target.boardConfig, boardVisibilityRef.current);
+      if (!canExecute()) return;
+      const select = () => setSelection({ target, id, nonce: attempt, credentialGeneration });
+      if (
+        !boardHidesWithdrawnClimbs(target.climb.boardType) &&
+        !boardHidesWithdrawnClimbs(target.boardConfig.boardName)
+      ) {
+        select();
+        return;
+      }
+      void isClimbWithdrawn(target.climb.uuid)
+        .then((withdrawn) => {
+          if (!withdrawn && canExecute()) select();
+        })
+        .catch(() => {
+          // Keep a potentially withdrawn cached route out of the action host.
+        });
     },
     [setSelection],
   );
   const complete = useCallback(() => setSelection(null), [setSelection]);
+  // Delete closes the menu (`complete`, which unmounts the executor) before it
+  // asks and sends. A browser view's flow stops with its owner, so the
+  // executor cannot own it; owned here, every row shares one per-climb guard.
+  const requestDeleteClimb = useDeleteClimbAction();
   const runtime = useMemo(
     () => ({ currentUserId, isAuthenticated, execute, queueStore }),
     [currentUserId, isAuthenticated, execute, queueStore],
@@ -153,30 +171,36 @@ export function ClimbMenusProvider({
   return (
     <MenuRuntimeContext.Provider value={runtime}>
       {children}
-      {selection ? (
+      {selection &&
+      isClimbBoardAvailable(selection.target.climb, selection.target.boardConfig, isBoardConfigVisible) ? (
         <ClimbActionExecutor
           key={selection.nonce}
           selection={selection}
           currentUserId={currentUserId}
           isAuthenticated={isAuthenticated}
           onComplete={complete}
+          requestDeleteClimb={requestDeleteClimb}
         />
       ) : null}
     </MenuRuntimeContext.Provider>
   );
 }
 
+type CommandHostProps = {
+  selection: Selection;
+  currentUserId: string | null;
+  isAuthenticated: boolean;
+  onComplete: () => void;
+  requestDeleteClimb: RequestDeleteClimb;
+};
+
 function ClimbActionExecutor({
   selection,
   currentUserId,
   isAuthenticated,
   onComplete,
-}: {
-  selection: Selection;
-  currentUserId: string | null;
-  isAuthenticated: boolean;
-  onComplete: () => void;
-}) {
+  requestDeleteClimb,
+}: CommandHostProps) {
   const [target, setTarget] = useState<ClimbActionsTarget | null>(
     selection.target.resolveClimb ? null : selection.target,
   );
@@ -205,6 +229,7 @@ function ClimbActionExecutor({
       currentUserId={currentUserId}
       isAuthenticated={isAuthenticated}
       onComplete={onComplete}
+      requestDeleteClimb={requestDeleteClimb}
     />
   ) : null;
 }
@@ -215,13 +240,8 @@ function ClimbActionRunner({
   currentUserId,
   isAuthenticated,
   onComplete,
-}: {
-  selection: Selection;
-  target: ClimbActionsTarget;
-  currentUserId: string | null;
-  isAuthenticated: boolean;
-  onComplete: () => void;
-}) {
+  requestDeleteClimb,
+}: CommandHostProps & { target: ClimbActionsTarget }) {
   const { openAddToPlaylist } = useDrawerHost();
   // Only a menu opened inside `/play` (it carries the route's dismiss waiter)
   // hands its sheets to the player. A modal route that hosts its own playlist
@@ -241,6 +261,7 @@ function ClimbActionRunner({
     onSelectPlaylist: selectPlaylist,
     onAfterAction: onComplete,
     resolveFavoriteOnAction: true,
+    requestDeleteClimb,
     onTick: presenters ? () => openPresentedClimbAction(presenters, 'tick', target) : undefined,
     onAddBetaVideo: presenters ? () => openPresentedClimbAction(presenters, 'beta', target) : undefined,
     onReportClimb: presenters ? () => openPresentedClimbAction(presenters, 'report', target) : undefined,
@@ -297,7 +318,6 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
     );
     return buildPlayDrawerMenuRows(items, {
       hidden: ALL_BUTTONS_HIDDEN,
-      boardMismatch: false,
       isActiveClimb,
       groups: LIST_GROUPS,
     });

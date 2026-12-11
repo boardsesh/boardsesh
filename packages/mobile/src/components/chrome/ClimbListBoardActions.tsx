@@ -5,8 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useDirectoryReportsEnabled } from '../../providers/feature-flags-provider';
+import { aboutBoardHref } from '../../lib/boards/about-board-href';
 import { useDeviceLayout } from '../../hooks/use-device-layout';
 import { useTabChrome } from '../../hooks/use-bottom-accessory';
+import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
 import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
 import { canAdjustBoardAngle, type BoardAngleFields } from '../../lib/boards/can-adjust-board-angle';
@@ -31,7 +34,9 @@ type ClimbListBoardActionsProps = {
   createRow?: { label: string; onPress: () => void };
 };
 
-type ListMenuRow = AppMenuAction & { id: 'create' | 'viewOptions' | 'wallDisplay' | 'switchBoard' };
+type ListMenuRow = AppMenuAction & {
+  id: 'create' | 'myClimbs' | 'viewOptions' | 'wallDisplay' | 'aboutBoard' | 'switchBoard';
+};
 
 type CountedBoard = NonNullable<Parameters<typeof formatActiveBoardLabel>[0]> & BoardAngleFields;
 
@@ -54,8 +59,8 @@ export function climbListBoardActionCount(
  * The Climbs list's trailing board actions. Liquid Glass: the one-tap angle,
  * history, then the ⋯ menu (View options, Switch board, and the full-screen
  * Wall display on a tablet with no native MiniPlayer; one with it opens Wall
- * display from the bar's ⛶). Material leaves the angle to the filter row's
- * Angle chip, so it keeps history and the menu. The iOS 26 iPhone bar draws the
+ * display from the bar's ⛶). Material draws angle beside the avatar,
+ * so this group keeps history and the menu. The iOS 26 iPhone bar draws the
  * angle in its leading island (`showAngle` off) and puts + in this menu; so does
  * a compact Material bar.
  */
@@ -69,8 +74,12 @@ export function ClimbListBoardActions({
 }: ClimbListBoardActionsProps) {
   const { t } = useTranslation('climbs');
   const { t: tSession } = useTranslation('session');
+  const { t: tBoards } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
   const { data: activeBoard } = useActiveBoard();
+  // About this board: the active board's detail sheet, where Report a problem
+  // lives (never on the climb or the board art).
+  const aboutBoardUuid = useDirectoryReportsEnabled() ? (activeBoard?.uuid ?? null) : null;
   const router = useRouter();
   const actionSize = useToolbarActionSize();
   // Wall display is for a tablet mounted at the board. A tablet with the native
@@ -83,6 +92,7 @@ export function ClimbListBoardActions({
   const rows = useMemo<ListMenuRow[]>(
     () => [
       ...(createRow ? [{ id: 'create' as const, label: createRow.label, systemIcon: iconMap.plus.ios }] : []),
+      { id: 'myClimbs', label: t('mobile.listOptions.myClimbs'), systemIcon: 'person.crop.rectangle' },
       { id: 'viewOptions', label: t('mobile.listOptions.viewOptions'), systemIcon: iconMap['view.options'].ios },
       ...(wallDisplayInMenu
         ? [
@@ -93,14 +103,24 @@ export function ClimbListBoardActions({
             },
           ]
         : []),
+      ...(aboutBoardUuid
+        ? [
+            {
+              id: 'aboutBoard' as const,
+              label: tBoards('mobile.boardDetail.about'),
+              systemIcon: 'info.circle',
+              dividerBefore: true,
+            },
+          ]
+        : []),
       {
         id: 'switchBoard',
         label: tSession('mobile.boardPresence.switchBoard'),
         systemIcon: 'arrow.left.arrow.right',
-        dividerBefore: true,
+        dividerBefore: !aboutBoardUuid,
       },
     ],
-    [createRow, t, tSession, wallDisplayInMenu],
+    [createRow, t, tSession, tBoards, wallDisplayInMenu, aboutBoardUuid],
   );
   const rowSignature = rows.map((row) => `${row.id}:${row.label}`).join('|');
   const handleOpenHistory = useCallback(() => {
@@ -160,11 +180,17 @@ export function ClimbListBoardActions({
               case 'create':
                 createRow?.onPress();
                 break;
+              case 'myClimbs':
+                router.push(smartPlaylistHref('CREATED_CLIMBS', 'other'), { withAnchor: true });
+                break;
               case 'viewOptions':
                 router.push('/(tabs)/climbs/settings/climb-list');
                 break;
               case 'wallDisplay':
                 router.push(WALL_DISPLAY_HREF);
+                break;
+              case 'aboutBoard':
+                if (aboutBoardUuid) router.push(aboutBoardHref(aboutBoardUuid));
                 break;
               case 'switchBoard':
                 router.push('/boards');

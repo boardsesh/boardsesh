@@ -1,7 +1,7 @@
 /**
  * Workout-aware sessions (#6903): the workout a climber followed in a session,
  * stored per climber per session and summarised from their ticks on read. See
- * docs/workout-stages.md, "Workouts on the server".
+ * docs/product/workout-stages.md, "Workouts on the server".
  *
  * The read queries are separate from sessionSummary / sessionDetail /
  * sessionGroupedFeed on purpose: new selections on those documents would trip
@@ -10,6 +10,7 @@
 export const sessionWorkoutsTypeDefs = /* GraphQL */ `
   "One queued climb of a workout block, captured when the run is written."
   input SessionWorkoutItemInput {
+    position: Int
     queueItemUuid: ID!
     climbUuid: String!
     angle: Int!
@@ -24,6 +25,9 @@ export const sessionWorkoutsTypeDefs = /* GraphQL */ `
     advanceOn: String
     repsPerSet: Int
     restBetweenSetsSeconds: Int
+    roundCount: Int
+    climbsPerRound: Int
+    restBetweenRoundsSeconds: Int
   }
 
   input SessionWorkoutStageInput {
@@ -128,6 +132,8 @@ export const sessionWorkoutsTypeDefs = /* GraphQL */ `
     mainKind: String
     "Display grade name of the main block's target grade."
     mainTargetGrade: String
+    "Board whose grade scale mainTargetGrade is on. Null exactly when mainTargetGrade is."
+    mainTargetBoardType: String
     secondMainKind: String
     "Every block, warm-ups and cool-downs included."
     blockCount: Int!
@@ -158,8 +164,10 @@ export const sessionWorkoutsTypeDefs = /* GraphQL */ `
     Store the caller's workout for a session. Written only when revision is
     higher than the stored one; an equal or lower revision is a no-op that still
     returns true, so outbox replays are idempotent. The caller must have created
-    or joined the session. Tick-map entries that are not the caller's own ticks
-    in the session are dropped.
+    or joined the session. Tick-map entries naming another climber's tick, the
+    caller's tick in another session, or a queue item the plan doesn't hold are
+    dropped; an entry naming a tick the server doesn't have yet is kept (up to
+    500, the newest), so a tick that arrives later lands on its block.
     """
     recordSessionWorkout(input: RecordSessionWorkoutInput!): Boolean!
   }

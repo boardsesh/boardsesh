@@ -11,11 +11,13 @@ import {
   GET_PLAYLISTS_FOR_CLIMBS,
   GET_PLAYLIST_SETTERS,
 } from '@boardsesh/graphql/operations/playlists';
+import { GET_LIBRARY_PLAYLISTS_WITH_COVER, GET_OWN_PLAYLISTS_WITH_COVER } from '../operations';
 
 const readers = vi.hoisted(() => ({
   ticks: vi.fn(),
   favorites: vi.fn(),
   allPlaylists: vi.fn(),
+  allPlaylistsWithCovers: vi.fn(),
   userPlaylists: vi.fn(),
   playlist: vi.fn(),
   playlistClimbs: vi.fn(),
@@ -58,6 +60,7 @@ vi.mock('../../../db/queries/get-ticks-local', () => ({ getTicksLocal: readers.t
 vi.mock('../../../db/queries/get-favorite-status-local', () => ({ getFavoriteStatusLocal: readers.favorites }));
 vi.mock('../../../db/queries/get-playlists-local', () => ({
   getAllUserPlaylistsLocal: readers.allPlaylists,
+  getAllUserPlaylistsWithCoversLocal: readers.allPlaylistsWithCovers,
   getUserPlaylistsLocal: readers.userPlaylists,
   getPlaylistLocal: readers.playlist,
   getPlaylistClimbsLocal: readers.playlistClimbs,
@@ -102,6 +105,15 @@ const favoriteVariables = { boardName: 'kilter', climbUuids: ['climb-1'], angle:
 const localTickResponse = { ticks: [{ uuid: 'tick-1', upvotes: 0, downvotes: 0, commentCount: 0 }] };
 const serverTickResponse = { ticks: [{ uuid: 'tick-1', upvotes: 7, downvotes: 2, commentCount: 4 }] };
 
+// One reader serves both cover documents, so both entries carry the same answer object.
+const playlistsWithCovers = {
+  allUserPlaylists: {
+    playlists: [{ uuid: 'playlist-1', coverClimbs: [{ uuid: 'climb-1', frames: 'p1r12', layoutId: 8 }] }],
+    totalCount: 1,
+    hasMore: false,
+  },
+};
+
 const registeredReads = [
   {
     name: 'ticks',
@@ -129,6 +141,24 @@ const registeredReads = [
     response: { allUserPlaylists: { playlists: [{ uuid: 'playlist-1' }], totalCount: 1, hasMore: false } },
     family: 'playlists',
     boardName: 'all',
+  },
+  {
+    name: 'quick-grid own playlists with covers',
+    document: GET_OWN_PLAYLISTS_WITH_COVER,
+    variables: { input: { boardType: 'kilter', layoutId: 8, page: 0, pageSize: 6 } },
+    reader: readers.allPlaylistsWithCovers,
+    response: playlistsWithCovers,
+    family: 'playlists',
+    boardName: 'kilter',
+  },
+  {
+    name: 'quick-grid library playlists with covers',
+    document: GET_LIBRARY_PLAYLISTS_WITH_COVER,
+    variables: { input: { source: 'OWNED', boardType: 'kilter', layoutId: 8, page: 0, pageSize: 6 } },
+    reader: readers.allPlaylistsWithCovers,
+    response: playlistsWithCovers,
+    family: 'playlists',
+    boardName: 'kilter',
   },
   {
     name: 'board owned playlists',
@@ -255,6 +285,13 @@ describe('actual user-data registrations', () => {
     setOnline(false);
     expect(await offlineAwareRequest(GET_TICKS, tickVariables)).toBe(localTickResponse);
     expect(transport.request).not.toHaveBeenCalled();
+  });
+
+  it('asks the cover reader for one climb per quick-grid list', async () => {
+    setOnline(false);
+    const input = { boardType: 'kilter', layoutId: 8, page: 0, pageSize: 6 };
+    await offlineAwareRequest(GET_OWN_PLAYLISTS_WITH_COVER, { input });
+    expect(readers.allPlaylistsWithCovers).toHaveBeenCalledWith(fakeDb, input, 'user-a', 1);
   });
 
   it('passes the requested UUIDs to the global-identity favorite reader', async () => {

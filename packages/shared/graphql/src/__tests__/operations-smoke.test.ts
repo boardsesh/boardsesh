@@ -20,6 +20,7 @@ const operationModules: Array<{ name: string; load: () => Promise<Record<string,
   { name: 'climb-stats-for-angles', load: () => import('../operations/climb-stats-for-angles') },
   { name: 'comments-votes', load: () => import('../operations/comments-votes') },
   { name: 'create-session', load: () => import('../operations/create-session') },
+  { name: 'directory-reports', load: () => import('../operations/directory-reports') },
   { name: 'favorites', load: () => import('../operations/favorites') },
   { name: 'feedback', load: () => import('../operations/feedback') },
   { name: 'gyms', load: () => import('../operations/gyms') },
@@ -77,5 +78,26 @@ describe('live-sessions operations export the expected names', () => {
     const mod = await import('../operations/live-sessions');
     expect(mod).toHaveProperty('FOLLOWED_LIVE_SESSIONS');
     expect(mod).toHaveProperty('BOARD_LIVE_SESSIONS');
+  });
+});
+
+describe('queueable climb operations retain Quantum controller identity', () => {
+  it('selects controllerRouteUuid on every full-Climb queue source', async () => {
+    const [{ GET_USER_FAVORITE_CLIMBS }, { GET_PLAYLIST_CLIMBS, GET_SMART_PLAYLIST }, social] = await Promise.all([
+      import('../operations/favorites'),
+      import('../operations/playlists'),
+      import('../operations/social'),
+    ]);
+
+    const operations = [
+      GET_USER_FAVORITE_CLIMBS,
+      GET_PLAYLIST_CLIMBS,
+      GET_SMART_PLAYLIST,
+      social.GET_SETTER_CLIMBS_FULL,
+      social.GET_USER_CLIMBS,
+    ];
+    for (const operation of operations) {
+      expect(operation).toMatch(/\bcontrollerRouteUuid\b/);
+    }
   });
 });

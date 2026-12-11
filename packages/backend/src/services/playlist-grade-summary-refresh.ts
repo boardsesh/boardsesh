@@ -1,7 +1,9 @@
 /**
  * Keeps `playlist_grade_summaries` (the grade band on playlist cards and
- * Discover's grade filter) in step with grades that drift under it
- * (docs/playlist-grade-summaries.md).
+ * Discover's grade filter) in step with grades that drift under it, and
+ * `playlist_layout_summaries` (which layout a circuit with no layout is shown
+ * on in Discover) with circuit syncs that write climbs without the mutations
+ * (docs/data/playlist-grade-summaries.md).
  *
  * - **Daily, on the job queue.** `PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE` is
  *   created by the migrator with the `exclusive` policy, so one run is queued
@@ -9,9 +11,9 @@
  * - **Every playlist, every run.** A run walks every playlist in id order and
  *   writes only the summaries whose values moved, so an unchanged night costs
  *   reads and no writes.
- * - **The first backfill.** While the table is empty, registering the job also
- *   queues one run now instead of waiting for the next 07:41 UTC. Once any
- *   summary exists nothing more runs on boot. The `exclusive` queue collapses
+ * - **The first backfill.** While either table is empty, registering the job also
+ *   queues one run now instead of waiting for the next 07:41 UTC. Once both
+ *   tables hold a row nothing more runs on boot. The `exclusive` queue collapses
  *   every replica's request into one run.
  */
 import type { PgBoss } from 'pg-boss';
@@ -51,12 +53,23 @@ export async function runPlaylistGradeSummaryRefresh(): Promise<void> {
   logger.info('[PlaylistGradeSummaries] Refreshed', result);
 }
 
+/**
+ * Either table empty: the first deploy of the table, or the runbook's
+ * recompute-everything. `playlist_layout_summaries` shipped after the grade
+ * band, so a database with bands but no layout rows still gets its backfill.
+ */
 async function summariesAreEmpty(): Promise<boolean> {
-  const rows = await db
-    .select({ playlistId: dbSchema.playlistGradeSummaries.playlistId })
-    .from(dbSchema.playlistGradeSummaries)
-    .limit(1);
-  return rows.length === 0;
+  const [gradeRows, layoutRows] = await Promise.all([
+    db
+      .select({ playlistId: dbSchema.playlistGradeSummaries.playlistId })
+      .from(dbSchema.playlistGradeSummaries)
+      .limit(1),
+    db
+      .select({ playlistId: dbSchema.playlistLayoutSummaries.playlistId })
+      .from(dbSchema.playlistLayoutSummaries)
+      .limit(1),
+  ]);
+  return gradeRows.length === 0 || layoutRows.length === 0;
 }
 
 export async function startPlaylistGradeSummaryRefresh(boss: PgBoss): Promise<void> {

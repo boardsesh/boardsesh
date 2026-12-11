@@ -1,0 +1,44 @@
+---
+title: "处理 API 故障与限制"
+description: "了解何时刷新、重建日志、等待或请攀岩者重新连接。"
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, IMAGE_FETCHES_PER_IP, IMAGE_RENDERS_PER_APP, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
+import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](/developers/errors.md)
+
+## 先按 HTTP 状态处理 [#status]
+
+400 invalid_request 或 invalid_cursor 表示请求格式错误：正文不是 JSON、内容类型错误、缺少或格式错误的 Idempotency-Key、查询值不合法，或游标并非 Boardsesh 签发。401 invalid_token 表示刷新一次后重试；刷新时的 invalid_grant 表示需要重新连接。若刷新因网络故障而中断且结果未知，请不要重发，应重新连接。403 insufficient_scope 表示需取得对应权限的授权；403 terms_required 表示你的应用尚未接受涵盖线路图片的开发者条款。404 会隐藏属于其他应用或攀岩者的资源。409 表示冲突：复用 externalRef（conflict，正文中附带已有训练）、同一攀岩者已有 {WORKOUTS_UNFINISHED_PER_CLIMBER} 个未完成训练（workout_limit），或取消已开始的训练。410 cursor_expired 表示需完整替换同步；410 url_expired 表示图片 URL 已超过 expiresAt，或由已停用的密钥签名，请重新请求。413 表示正文超过 64 KB；422 invalid_block 表示训练正文可解析但违反规则，field 指出第一个问题，其中包括保存后超过 {WORKOUT_SPEC_MAX_BYTES / 1024} KB 的训练。422 idempotency_mismatch 表示同一个 Idempotency-Key 被用于不同的正文。
+
+429 和 5xx 可重试。遵守 Retry-After，并使用有上限的指数退避。网络故障不能证明授权被撤销。v1 可能增加错误码和字段，请兼容未知项。错误包含 error、message 和 requestId；验证错误可能增加 field。OAuth 使用 error 和 error_description。
+
+## 读取响应头 [#limits]
+
+API 每个应用与攀岩者组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(API_PER_CLIMBER)} 次请求，每个应用允许 {new Intl.NumberFormat('zh-CN').format(API_PER_APP)} 次。每个连接每分钟允许 {new Intl.NumberFormat('zh-CN').format(REFRESH_PER_CLIMBER)} 次刷新。每个应用与客户端 IP 组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} 次授权码交换和撤销。新应用默认允许 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_LIVE_CLIMBERS)} 位活跃攀岩者，每滚动 24 小时新增 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_NEW_PER_DAY)} 个连接。管理员可调整应用连接上限。训练：每个应用在任意 24 小时内可为每位攀岩者创建 {WORKOUTS_PER_CLIMBER_PER_DAY} 个训练，总计至少 {new Intl.NumberFormat('zh-CN').format(WORKOUTS_PER_APP_PER_DAY)} 个。超出每位攀岩者的上限时，API 现已返回 429 workout_daily_limit。应用总上限目前只计数，Boardsesh 会先在更新日志中预告，之后才对超出部分返回同样的响应。保存的训练最大 {WORKOUT_SPEC_MAX_BYTES / 1024} KB，其结果最多包含 {new Intl.NumberFormat('zh-CN').format(WORKOUT_RESULT_MAX_TICKS)} 个 tick 条目；超出时，已完成的训练返回 resultsOmitted 而不是 results。图片 URL 每个客户端 IP 每分钟允许 {new Intl.NumberFormat('zh-CN').format(IMAGE_FETCHES_PER_IP)} 次获取，Boardsesh 每分钟为每个应用生成 {IMAGE_RENDERS_PER_APP} 张新图片；已生成过的图片不计入，由缓存提供的副本也不计数。
+
+RateLimit-Limit、RateLimit-Remaining 和 RateLimit-Reset 描述最严格的请求限制（图片本身不带这些响应头，因为任何缓存都可能保存它）；Retry-After 给出需等待的秒数。Boardsesh-Request-Id 用于在支持日志中定位请求。绝不要向支持人员发送访问令牌、刷新令牌、授权码或客户端密钥。
+
+## 兼容新增变化 [#versions]
+
+v1 可以增加字段、路由、权限、事件类型和枚举值。请忽略不理解的内容。删除或重命名字段需要 v2；v1 会继续运行至少六个月，并附带 Sunset 请求头。每次契约变化都会记入开发者更新日志。
+
+可使用 OpenAPI 3.1 文档生成客户端或离线模拟 API。模拟仅演示响应格式，不证明 OAuth 安全性或真实游标语义。发布前，请使用自己的账号测试授权和同步。
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [同步完整攀爬日志](/zh-CN/developers/sync)
+- [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
+- [Boardsesh API 更新日志](/zh-CN/developers/changelog)
+- [开发者概览](/zh-CN/developers)

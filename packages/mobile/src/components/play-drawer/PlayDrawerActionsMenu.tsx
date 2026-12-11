@@ -40,8 +40,6 @@ export type PlayDrawerActionsMenuProps = {
   isAuthenticated: boolean;
   /** Bar buttons ⋯ stands in for right now (`resolveActionBarLayout`). */
   hidden: PlayDrawerHiddenButtons;
-  /** The switch-board scrim is up: every row that writes is disabled. */
-  boardMismatch: boolean;
   /** The bar heart's state, optimistic override included. */
   isFavorited: boolean;
   /** The displayed climb is mirrored, for the Mirror row's label. */
@@ -84,7 +82,7 @@ export type PlayDrawerActionsMenuProps = {
  * dropdown on Android, a Paper menu on web) over the shared climb actions.
  *
  * A menu row reports a position, so a row set that changes while the menu is
- * open (a crew member moves the wall, commit mode flips, the scrim comes up)
+ * open (a crew member moves the wall, commit mode flips)
  * would land a tap on whatever row has moved into that slot. The menu is keyed
  * on the climb, its board and its row set instead: any such change remounts it,
  * which closes it, and a tap always resolves against the rows it was drawn from.
@@ -99,7 +97,6 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
   queueItemUuid,
   isAuthenticated,
   hidden,
-  boardMismatch,
   isFavorited,
   isMirrored,
   onToggleFavorite,
@@ -169,10 +166,10 @@ export const PlayDrawerActionsMenu = memo(function PlayDrawerActionsMenu({
 
   const isActiveClimb = climb.uuid === activeClimbUuid;
   const rows = useMemo(
-    () => buildPlayDrawerMenuRows(menuItems, { hidden, boardMismatch, isActiveClimb }),
-    [menuItems, hidden, boardMismatch, isActiveClimb],
+    () => buildPlayDrawerMenuRows(menuItems, { hidden, isActiveClimb }),
+    [menuItems, hidden, isActiveClimb],
   );
-  const rowSignature = rows.map((row) => (row.disabled ? `${row.id}:off` : row.id)).join(',');
+  const rowSignature = rows.map((row) => row.id).join(',');
 
   return (
     <ClimbMenu

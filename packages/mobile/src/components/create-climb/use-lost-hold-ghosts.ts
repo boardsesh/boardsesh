@@ -20,6 +20,8 @@ export type LostHoldGhostsState = {
   ghostTargets: readonly BoardHoldTarget[];
   /** The climber tapped a ring: it leaves the board. */
   dismissGhost: (lostHoldId: number) => void;
+  /** Acknowledge missing IDs even before their geometry has loaded. */
+  dismissMissingGhosts: (missingSelectionIds: readonly number[]) => void;
 };
 
 type UseLostHoldGhostsArgs = {
@@ -57,7 +59,7 @@ export function findLostHoldIds(sourceFrames: readonly LitUpHoldsMap[], liveHold
 
 /**
  * The remix editor's grey rings: where each hold the parent climb lost used to
- * be (`docs/spray-walls.md`, "Remixing a climb that lost a hold").
+ * be (`docs/product/spray-walls.md`, "Remixing a climb that lost a hold").
  *
  * Only in a remix of a climb that lost a hold, never when a climb is edited in
  * place. The editor already opened without those holds; each ring says one was
@@ -144,5 +146,19 @@ export function useLostHoldGhosts({
     setDismissedIds((previous) => (previous.has(lostHoldId) ? previous : new Set(previous).add(lostHoldId)));
   }, []);
 
-  return useMemo(() => ({ ghosts, ghostTargets, dismissGhost }), [ghosts, ghostTargets, dismissGhost]);
+  const dismissMissingGhosts = useCallback(
+    (missingSelectionIds: readonly number[]) => {
+      const selected = new Set(missingSelectionIds);
+      const acknowledged = lostHoldIds.filter((holdId) => selected.has(holdId));
+      setDismissedIds((previous) =>
+        acknowledged.every((holdId) => previous.has(holdId)) ? previous : new Set([...previous, ...acknowledged]),
+      );
+    },
+    [lostHoldIds],
+  );
+
+  return useMemo(
+    () => ({ ghosts, ghostTargets, dismissGhost, dismissMissingGhosts }),
+    [ghosts, ghostTargets, dismissGhost, dismissMissingGhosts],
+  );
 }

@@ -7,7 +7,13 @@ vi.mock('react-native', () => ({ View: 'div', StyleSheet: { create: (styles: unk
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => confirm }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ spacing: [], radii: {}, systemColors: {}, brandColors: {} }),
+  useTheme: () => ({
+    selection: { text: '#111111', checkmark: '#00AA55', fill: 'rgba(0, 170, 85, 0.18)' },
+    spacing: [],
+    radii: {},
+    systemColors: {},
+    brandColors: {},
+  }),
 }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span> }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
@@ -35,7 +41,7 @@ vi.mock('../../PressableSurface', () => ({
     </button>
   ),
 }));
-import { AudiencePicker, BOARD_AUDIENCES } from '../AudiencePicker';
+import { AudiencePicker, BOARD_AUDIENCES, SOCIAL_AUDIENCES } from '../AudiencePicker';
 beforeEach(() => confirm.mockReset());
 describe('selected audience', () => {
   it('marks the chosen option with a checkmark, not colour alone', () => {
@@ -82,5 +88,24 @@ describe('private audience publication consent', () => {
           audience === 'public' ? 'settings:privacy.publishResourceMessage' : 'settings:privacy.publishLinkMessage',
       }),
     );
+  });
+});
+describe('opened on demand', () => {
+  it('can open with its options showing and says when a choice folds it back', async () => {
+    const onChange = vi.fn();
+    const onExpandedChange = vi.fn();
+    const view = render(
+      <AudiencePicker
+        audience="public"
+        options={SOCIAL_AUDIENCES}
+        onChange={onChange}
+        defaultExpanded
+        onExpandedChange={onExpandedChange}
+      />,
+    );
+    fireEvent.click(view.getByRole('radio', { name: 'privacy.audiences.onlyMe' }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('only_me'));
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+    expect(view.queryByRole('radio', { name: 'privacy.audiences.onlyMe' })).toBeNull();
   });
 });

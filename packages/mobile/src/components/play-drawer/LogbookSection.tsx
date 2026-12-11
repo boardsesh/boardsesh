@@ -34,7 +34,7 @@ type LogbookSectionProps = {
 
 // HARD inline caps. This card renders inside the play drawer's plain
 // ScrollView, where a `.map()` over a growable array mounts every row up front
-// (docs/react-native-performance.md section 2). A long-running project can hold
+// (docs/mobile/react-native-performance.md section 2). A long-running project can hold
 // hundreds of logs, so the card shows a fixed amount and hands the rest to the
 // virtualised full-logbook sheet. Do not raise these or add an inline expand:
 // worst case here is 6 days x 4 rows plus one heading per angle, and angles are
@@ -149,7 +149,7 @@ export const LogbookSection = memo(function LogbookSection({
 
   if (hasEntries) {
     // Read on every render rather than memoised, so the labels cannot go stale
-    // across midnight. `nowMs()` keeps screenshot captures on the frozen clock.
+    // across midnight.
     const dayKeys = ledgerDayKeys(nowMs());
     const dayLabelOptions = {
       ...dayKeys,
@@ -210,7 +210,7 @@ export const LogbookSection = memo(function LogbookSection({
             accessibilityLabel={seeFullLabel}
             style={[styles.seeAll, { borderTopColor: systemColors.separator }]}
           >
-            <Text variant="subheadline" color={systemColors.accent} style={styles.seeAllLabel}>
+            <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.seeAllLabel}>
               {seeFullLabel}
             </Text>
             <Icon name="chevron.right" size={STATE_GLYPH_SIZE} color={systemColors.accent} />
@@ -318,6 +318,5 @@ const styles = StyleSheet.create({
   },
   seeAllLabel: {
     flex: 1,
-    fontWeight: '600',
   },
 });

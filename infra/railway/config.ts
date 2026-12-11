@@ -1,5 +1,8 @@
 /// <reference types="node" />
 
+import { OTA_SERVER_VERSION, OTA_IMAGE_REPOSITORY, OTA_HOSTING_PROVIDER } from '../ota/server';
+import type { OtaHostingProvider } from '../ota/server';
+
 // Declarative desired-state for the Railway project that runs the self-hosted xprem
 // OTA server. This is plain typed data — no side effects, no API calls.
 // scripts/railway-apply.ts reads it, diffs it against the live project, and (only
@@ -8,7 +11,7 @@
 // Why this exists:
 //
 // 1. `boardsesh-ota-v3` is the Railway service every production and TestFlight
-//    binary talks to for OTA manifests (docs/mobile-ota-updates.md). Its
+//    binary talks to for OTA manifests (docs/operations/mobile-ota-updates.md). Its
 //    configuration was set by hand in the Railway dashboard, so nothing in the repo
 //    records what it is supposed to look like and nothing notices when it drifts.
 //
@@ -37,7 +40,7 @@
  */
 export const RAILWAY_ENVIRONMENT_NAME = 'production';
 
-/** The xprem OTA server. Named in docs/mobile-ota-updates.md; matched by name, not id. */
+/** The xprem OTA server. Named in docs/operations/mobile-ota-updates.md; matched by name, not id. */
 export const OTA_SERVICE_NAME = 'boardsesh-ota-v3';
 
 /** The ClickHouse service backing xprem's Observe feature. */
@@ -49,7 +52,7 @@ export const WEB_SERVICE_NAME = 'boardsesh-web';
 /**
  * The production PostgreSQL 18 primary. Declared assert-only and for its TLS
  * variables alone: its image digest, volume and networking are managed by the
- * reviewed publish flow in docs/postgres-image-publishing.md, not from here.
+ * reviewed publish flow in docs/operations/postgres-image-publishing.md, not from here.
  */
 export const POSTGRES_PRIMARY_SERVICE_NAME = 'PostGIS - PG18';
 
@@ -59,33 +62,10 @@ export const CANONICAL_WEB_ORIGIN = 'https://www.boardsesh.com';
 /** The dedicated Postgres holding xprem's control plane — and the app's signing key. */
 export const OTA_POSTGRES_SERVICE_NAME = 'Postgres';
 
-/**
- * The xprem release declared for deployment.
- *
- * This is the one place the desired server version is written down. Before it
- * lived here it was prose in four files, kept honest by a self-expiring marker in
- * scripts/__tests__/eoas-version-parity.test.ts — a convention that existed only
- * because nothing in the repo could perform the dashboard action. Now the apply
- * script can, so the constant is the source of truth and the test compares against
- * it. The declaration alone does not prove that a deployment has succeeded;
- * railway-apply reads the configured and running images before reporting sync.
- *
- * Bumping this is an upgrade. scripts/ota-image-bump.ts opens that PR, and moves
- * EOAS_PACKAGE_SPEC (scripts/lib/eoas.ts) in the same commit.
- */
-export const OTA_SERVER_VERSION = '3.2.6';
-
-/**
- * The repository path Railway pulls from.
- *
- * Deliberately the PRE-RENAME name. Upstream renamed expo-open-ota → xprem at
- * v3.1.0 and still publishes both names for the same release, and the Railway
- * service was created against the old path. So a service that does not say
- * `xprem` is not a sign the server is behind — see docs/mobile-ota-updates.md.
- */
-export const OTA_IMAGE_REPOSITORY = 'ghcr.io/mercuretechnologies/expo-open-ota';
-
-/** The exact image the OTA service must run. */
+// The portable release is the source of version/CLI parity. Railway retains its
+// existing tag reference until the hosting switch, avoiding an incidental rollout
+// while the homelab copy is rehearsed. The homelab deploys the immutable digest.
+export { OTA_SERVER_VERSION, OTA_IMAGE_REPOSITORY } from '../ota/server';
 export const OTA_IMAGE = `${OTA_IMAGE_REPOSITORY}:v${OTA_SERVER_VERSION}`;
 
 /** Public origin of the OTA server. Also the value of its own BASE_URL. */
@@ -127,7 +107,7 @@ export const OTA_READINESS_PATH = '/ready';
  * (built from `docker/clickhouse/Dockerfile`), which layers lean `config.d`/`users.d`
  * overrides on top to cap memory and turn off the system logs. It is published by
  * `.github/workflows/clickhouse-image.yml` on dispatch. Changing this digest is how a new
- * image is rolled out (docs/railway.md, "Rolling out a new ClickHouse image"):
+ * image is rolled out (docs/operations/railway.md, "Rolling out a new ClickHouse image"):
  * railway-apply compares it against both the configured and the serving image, deploys
  * a change only with --allow-image-change, and then probes the OTA server's readiness,
  * because xprem is the thing that has to reach ClickHouse.
@@ -243,6 +223,17 @@ export interface ForbiddenEnvVar {
   reason: string;
 }
 
+/**
+ * A secret variable which may be absent: an owner sets it when a rollout step
+ * calls for it. Declared by name only, like a presence-only RequiredEnvVar, so
+ * its value is never printed and never written. When present it must not be an
+ * unfilled placeholder. Absence is not drift.
+ */
+export interface OptionalEnvVar {
+  name: string;
+  reason: string;
+}
+
 /** A variable which may be absent, but must use one of these safe values when present. */
 export interface OptionalConstrainedEnvVar {
   name: string;
@@ -288,7 +279,7 @@ export interface DeploySettings {
    * Railway defaults to 0s, so both signals arrive together and an in-flight
    * manifest or asset fetch is severed mid-response on every redeploy — the same
    * root cause railway.toml's `drainingSeconds` fixes for web and backend
-   * (docs/production-deploy.md). This service has no railway.toml to carry it:
+   * (docs/operations/production-deploy.md). This service has no railway.toml to carry it:
    * Config-as-Code is read from the service's *source repository* at deploy time,
    * and this service's source is a third-party image with no repo attached.
    *
@@ -322,6 +313,7 @@ export interface ServiceDesired {
   name: string;
   management: ServiceManagement;
   requiredVars: RequiredEnvVar[];
+  optionalVars?: OptionalEnvVar[];
   optionalConstrainedVars?: OptionalConstrainedEnvVar[];
   requiredConstrainedVars?: RequiredConstrainedEnvVar[];
   requiredOneOfVars?: RequiredOneOfEnvVars[];
@@ -613,7 +605,7 @@ export const OTA_REQUIRED_VARS: RequiredEnvVar[] = [
   // The three Redis connection variables below, plus CACHE_MODE and
   // CACHE_KEY_PREFIX in the OTA service's requiredConstrainedVars, move xprem's manifest/asset
   // cache out of the Go heap and into the project's shared Railway Redis.
-  // Rollback lives in docs/railway-cost-reduction.md ("OTA server Redis
+  // Rollback lives in docs/operations/railway-cost-reduction.md ("OTA server Redis
   // cache, September 26").
   {
     name: 'REDIS_HOST',
@@ -654,7 +646,7 @@ export const INVENTORY_SERVICES: ServiceDesired[] = [
     name: 'boardsesh-scheduler',
     management: 'inventory',
     requiredVars: [],
-    managedBy: 'the Railway dashboard; see docs/scheduler.md',
+    managedBy: 'the Railway dashboard; see docs/backend/scheduler.md',
   },
   {
     name: 'Redis',
@@ -664,7 +656,7 @@ export const INVENTORY_SERVICES: ServiceDesired[] = [
   },
 ];
 
-export const desiredRailwayState: RailwayDesiredState = {
+const railwayHostedState: RailwayDesiredState = {
   environmentName: RAILWAY_ENVIRONMENT_NAME,
   services: [
     {
@@ -692,7 +684,7 @@ export const desiredRailwayState: RailwayDesiredState = {
       // disagree on manifests, but it doubles cost and nothing needs the capacity.
       // Reported, never applied: replica count is a cost decision.
       expectedScale: { numReplicas: 1, region: 'us-west2' },
-      // The checklist docs/mobile-ota-updates.md already prescribes after any bump.
+      // The checklist docs/operations/mobile-ota-updates.md already prescribes after any bump.
       verify: { baseUrl: OTA_BASE_URL, paths: [OTA_HEALTHCHECK_PATH, OTA_READINESS_PATH] },
       requiredVars: OTA_REQUIRED_VARS,
       forbiddenVars: OTA_FORBIDDEN_VARS,
@@ -787,12 +779,51 @@ export const desiredRailwayState: RailwayDesiredState = {
           name: 'SMTP_PASSWORD',
           reason: 'Required to authenticate the SMTP transport for credential-account emails.',
         },
+        {
+          name: 'EMAIL_FROM',
+          reason:
+            'Required so password-reset and verification emails use the configured Boardsesh sender ' +
+            'instead of falling back to the SMTP login address.',
+        },
+      ],
+      optionalVars: [
+        {
+          name: 'WEB_DATABASE_URL',
+          reason:
+            "The web's own connection string for the restricted boardsesh_web login (BA-04 writer fence). " +
+            'Unset, the web keeps DATABASE_URL. Setting it before the web identity writes move to the backend ' +
+            'breaks sign-up, password reset and email verification, so the web refuses to boot with it until then ' +
+            '(WEB_DATABASE_LOGIN_BLOCKED). Runbook #7430 owns the switch, then removing DATABASE_URL here.',
+        },
+        {
+          name: 'CLOUDFLARE_ORIGIN_PROOF_SECRET',
+          reason:
+            'The value our Cloudflare zone sets as X-Boardsesh-Origin-Proof on www /api/auth/ requests (#7766). ' +
+            'Set, the web believes CF-Connecting-IP only on requests carrying it. Unset or under 32 bytes, the ' +
+            'auth limiters behave as before and staged sign-in sends no client address. Add the Cloudflare rule ' +
+            'first, then this: docs/auth/better-auth-web-password-delegation.md, "Turning on the origin proof".',
+        },
+        {
+          name: 'CLOUDFLARE_ORIGIN_PROOF_SECRET_NEXT',
+          reason:
+            'A second accepted origin proof value, set only during a rotation so www visitors are never ' +
+            'unproven: set this to the new value, change the Cloudflare rule, then move it to ' +
+            'CLOUDFLARE_ORIGIN_PROOF_SECRET and unset this. Same 32-byte rule.',
+        },
       ],
       optionalConstrainedVars: [
         {
           name: 'BOARDSESH_WEB',
           allowedValues: ['1'],
           reason: 'The Docker image enables the www-to-app auth bridge; any other dashboard override disables it.',
+        },
+        {
+          name: 'PARTNER_OAUTH_MODE',
+          allowedValues: ['off', 'hold', 'allowlist', 'open'],
+          reason:
+            'The web reads any other value as off: it stops guarding OAuth account links and stops marking ' +
+            'sign-ins link_guarded, so partner consent on the backend asks every climber to sign in again, ' +
+            'forever. Set it to the same value as boardsesh-backend at every change, web first when turning on.',
         },
       ],
       requiredOneOfVars: [
@@ -809,3 +840,17 @@ export const desiredRailwayState: RailwayDesiredState = {
   clickhouseRetention: CLICKHOUSE_RETENTION,
   clickhouseVolumeUsageLimitPercent: CLICKHOUSE_VOLUME_USAGE_LIMIT_PERCENT,
 };
+
+/** Hosting ownership is explicit. Retained rollback resources are never reconciled. */
+export function railwayStateForHosting(provider: OtaHostingProvider): RailwayDesiredState {
+  if (provider === 'railway') return railwayHostedState;
+  if (provider !== 'homelab') throw new Error('Unknown OTA hosting provider');
+  const retired = new Set([OTA_SERVICE_NAME, CLICKHOUSE_SERVICE_NAME, OTA_POSTGRES_SERVICE_NAME]);
+  return {
+    ...railwayHostedState,
+    services: railwayHostedState.services.filter((service) => !retired.has(service.name)),
+    clickhouseRetention: [],
+  };
+}
+
+export const desiredRailwayState = railwayStateForHosting(OTA_HOSTING_PROVIDER);

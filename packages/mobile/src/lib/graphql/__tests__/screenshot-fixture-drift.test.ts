@@ -27,13 +27,14 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 import { Kind, buildSchema, parse, validate, type DocumentNode, type GraphQLSchema } from 'graphql';
 import { typeDefs } from '@boardsesh/shared-schema';
 import { listSyncPullDocuments } from '@boardsesh/offline-sync';
+import { BOARD_TYPES } from '@boardsesh/profile-stats';
 
 import * as mobileOperations from '../operations';
 import * as sharedOperations from '@boardsesh/graphql/operations';
@@ -50,6 +51,7 @@ import * as sharedBoards from '@boardsesh/graphql/operations/boards';
 import * as sharedFavorites from '@boardsesh/graphql/operations/favorites';
 import * as sharedGyms from '@boardsesh/graphql/operations/gyms';
 import * as sharedIntegrations from '@boardsesh/graphql/operations/integrations';
+import * as sharedConnectedApps from '@boardsesh/graphql/operations/connected-apps';
 import * as sharedLiveSessions from '@boardsesh/graphql/operations/live-sessions';
 import * as sharedNewClimbFeed from '@boardsesh/graphql/operations/new-climb-feed';
 import * as sharedPlaylists from '@boardsesh/graphql/operations/playlists';
@@ -57,11 +59,15 @@ import * as sharedProposals from '@boardsesh/graphql/operations/proposals';
 import * as sharedQa from '@boardsesh/graphql/operations/qa';
 import * as sharedQueueSession from '@boardsesh/graphql/operations/queue-session';
 import * as sharedSessionWorkouts from '@boardsesh/graphql/operations/session-workouts';
+import * as sharedAppWorkouts from '@boardsesh/graphql/operations/app-workouts';
+import * as sharedPartnerSessionHistory from '@boardsesh/graphql/operations/partner-session-history';
 import * as sharedPrivacy from '@boardsesh/graphql/operations/privacy';
 import * as sharedNotifications from '@boardsesh/graphql/operations/notifications';
 import * as sharedAnalyticsConsent from '@boardsesh/graphql/operations/analytics-consent';
 import * as sharedProjectNewsEmail from '@boardsesh/graphql/operations/project-news-email';
 import * as sharedAppleAdsAttribution from '@boardsesh/graphql/operations/apple-ads-attribution';
+import * as sharedOfflineWriteDelivery from '@boardsesh/graphql/operations/offline-write-delivery';
+import * as sharedDirectoryReports from '@boardsesh/graphql/operations/directory-reports';
 
 import {
   BATCHED_OPERATIONS,
@@ -161,6 +167,8 @@ const REQUIRED_STORE_FLOW_OPERATIONS = [
 const MINIMUM_REGISTRY_DOCUMENTS = 55;
 
 const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
+  '@boardsesh/graphql/operations/offline-write-delivery': sharedOfflineWriteDelivery,
+  '@boardsesh/graphql/operations/directory-reports': sharedDirectoryReports,
   '@boardsesh/graphql/operations/apple-ads-attribution': sharedAppleAdsAttribution,
   '@boardsesh/graphql/operations/privacy': sharedPrivacy,
   '@boardsesh/graphql/operations/analytics-consent': sharedAnalyticsConsent,
@@ -180,6 +188,7 @@ const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
   '@boardsesh/graphql/operations/favorites': sharedFavorites,
   '@boardsesh/graphql/operations/gyms': sharedGyms,
   '@boardsesh/graphql/operations/integrations': sharedIntegrations,
+  '@boardsesh/graphql/operations/connected-apps': sharedConnectedApps,
   '@boardsesh/graphql/operations/live-sessions': sharedLiveSessions,
   '@boardsesh/graphql/operations/new-climb-feed': sharedNewClimbFeed,
   '@boardsesh/graphql/operations/playlists': sharedPlaylists,
@@ -187,6 +196,8 @@ const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
   '@boardsesh/graphql/operations/qa': sharedQa,
   '@boardsesh/graphql/operations/queue-session': sharedQueueSession,
   '@boardsesh/graphql/operations/session-workouts': sharedSessionWorkouts,
+  '@boardsesh/graphql/operations/app-workouts': sharedAppWorkouts,
+  '@boardsesh/graphql/operations/partner-session-history': sharedPartnerSessionHistory,
 };
 
 // Build the schema inside this test's own `graphql` instance. Importing a
@@ -396,10 +407,12 @@ function readFixture(file: string): GraphqlFixtureFile {
   return JSON.parse(readFileSync(join(FIXTURES_DIR, file), 'utf8')) as GraphqlFixtureFile;
 }
 
-/** The same evidence the replay server hands the compatibility adapters: this set's JoinSession recordings. */
+/** Same-set evidence as supplied by the replay server. */
 const compatibilityEvidence: ReplayCompatibilityEvidence = {
   joinSessionFixtures: () =>
     manifest.graphql.filter((entry) => entry.operationName === 'JoinSession').map((entry) => readFixture(entry.file)),
+  getSessionFixtures: () =>
+    manifest.graphql.filter((entry) => entry.operationName === 'GetSession').map((entry) => readFixture(entry.file)),
 };
 
 // ---------------------------------------------------------------------------
@@ -669,6 +682,63 @@ describe('the recorded screenshot fixtures', () => {
   });
 });
 
+describe('native smoke request coverage', () => {
+  it('bundles every recorded smoke spray photo without expiring credentials', () => {
+    const operations = new Set(['GetSprayWallByLayout', 'GetSprayWallRenderData', 'GetSprayWallArt']);
+    const assetOrigin = 'https://screenshot-fixtures.boardsesh.invalid';
+    const references: string[] = [];
+    function inspect(node: unknown): void {
+      if (typeof node === 'string') {
+        expect(node).not.toMatch(/X-Amz-(?:Signature|Credential)|X-Goog-(?:Signature|Credential)/i);
+        if (node.startsWith(assetOrigin)) references.push(new URL(node).pathname);
+      } else if (Array.isArray(node)) node.forEach(inspect);
+      else if (node && typeof node === 'object') Object.values(node).forEach(inspect);
+    }
+    for (const entry of manifest.graphql.filter((entry) => operations.has(entry.operationName))) {
+      inspect(readFixture(entry.file).response);
+    }
+    expect(references.length).toBeGreaterThan(0);
+    for (const path of references) {
+      const asset = manifest.static.find((entry) => entry.path === path && entry.query === '');
+      expect(asset, `Missing bundled spray image ${path}`).toBeDefined();
+      expect(readFileSync(join(FIXTURES_DIR, asset!.file)).byteLength).toBe(asset!.bytes);
+    }
+  });
+
+  const requests: Array<[string, Record<string, unknown>]> = [
+    ...BOARD_TYPES.map((boardType): [string, Record<string, unknown>] => [
+      'GetUserTicks',
+      { userId: manifest.accountUserId, boardType },
+    ]),
+    ['GetUserAscentsFeed', { userId: manifest.accountUserId, input: { statusMode: 'attempt', limit: 50, offset: 0 } }],
+    ['ResolveBoardForUuid', { boardUuid: 'dcb443be-aaea-4637-8bf8-b20cbe031192' }],
+    ['RecordBoardOpened', { input: { boardUuid: 'dcb443be-aaea-4637-8bf8-b20cbe031192' } }],
+    ['GetSprayWallByLayout', { layoutId: 62 }],
+    ...['BoardConnection', 'BoardRecentClimbs', 'BoardPresenceStats', 'BoardRecentHistory', 'BoardLayers'].map(
+      (operationName): [string, Record<string, unknown>] => [
+        operationName,
+        { boardId: 4, boardUuid: 'dcb443be-aaea-4637-8bf8-b20cbe031192' },
+      ],
+    ),
+    ...['GetSprayWallArchive', 'GetSprayWallLook', 'GetSprayWallRenderData'].map(
+      (operationName): [string, Record<string, unknown>] => [
+        operationName,
+        { uuid: 'edce28e6-9f7b-4af0-8f62-6dbd78cdd1de' },
+      ],
+    ),
+    ['GetSprayWallArt', { uuid: 'edce28e6-9f7b-4af0-8f62-6dbd78cdd1de', version: 3 }],
+    ['GetFollowingClimbAscents', { input: { boardType: 'kilter', climbUuid: 'A6E04278AE294E03AD9DD2A8E0CDE31F' } }],
+  ];
+  it.each(requests)('records the exact %s request made by the default navigation flow', (operationName, variables) => {
+    expect(
+      manifest.graphql.some((entry) => {
+        if (entry.operationName !== operationName) return false;
+        return canonicalJson(readFixture(entry.file).variables) === canonicalJson(variables);
+      }),
+    ).toBe(true);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // (d) The batched-replay table still describes the committed fixtures
 // ---------------------------------------------------------------------------
@@ -841,6 +911,25 @@ describe('queries the capture flows can reach', () => {
   const defaulted = new Set(Object.keys(REPLAY_DEFAULT_RESPONSES));
   const declaredUnsent = new Set<string>(QUERIES_NO_CAPTURE_SENDS);
 
+  it('keeps Aurora grade reads unsent only while recorded wall feeds contain no Aurora displays', () => {
+    const wallFeeds = new Set([
+      'BoardRecentHistory',
+      'BoardRecentClimbs',
+      'BoardNowPlaying',
+      'BoardHistory',
+      'BoardHistoryPage',
+    ]);
+    const recordedWallFeeds = manifest.graphql.filter((entry) => wallFeeds.has(entry.operationName));
+    expect(recordedWallFeeds.length).toBeGreaterThan(0);
+    const containsAuroraDisplay = (input: unknown): boolean => {
+      if (Array.isArray(input)) return input.some(containsAuroraDisplay);
+      if (!input || typeof input !== 'object') return false;
+      const record = input as Record<string, unknown>;
+      return record.source === 'aurora' || Object.values(record).some(containsAuroraDisplay);
+    };
+    expect(recordedWallFeeds.filter((entry) => containsAuroraDisplay(readFixture(entry.file).response))).toEqual([]);
+  });
+
   it('places every query the app can send', () => {
     const unplaced = registeredQueryNames
       .filter((name) => !recorded.has(name) && !defaulted.has(name) && !declaredUnsent.has(name))
@@ -851,7 +940,7 @@ describe('queries the capture flows can reach', () => {
         '(packages/mobile/.maestro) send it? If NOT, add it to QUERIES_NO_CAPTURE_SENDS in ' +
         'screenshot-unsent-queries.ts. If it DOES and its answer for the screenshots account never depends on ' +
         'recorded data, add it to REPLAY_DEFAULT_RESPONSES in scripts/lib/screenshot-fixtures.ts. Otherwise the set ' +
-        'needs it recorded — see "When to re-record" in docs/mobile-screenshot-fixtures.md.',
+        'needs it recorded — see "When to re-record" in docs/qa/mobile-screenshot-fixtures.md.',
     ).toEqual([]);
   });
 
@@ -882,47 +971,6 @@ describe('queries the capture flows can reach', () => {
       }
     },
   );
-});
-
-// ---------------------------------------------------------------------------
-// (e) Every infinite list is capped to one page in screenshot mode
-// ---------------------------------------------------------------------------
-
-/**
- * Hooks whose `useInfiniteQuery` is deliberately NOT wrapped, because their
- * pager is capped at the consumer instead.
- *
- * Both live in `@boardsesh/playlists-react`, which web also consumes and which
- * must not read a mobile build flag; `PlaylistDetailView` wraps its own
- * `onEndReached` in `screenshotModeLoadMore` for both.
- */
-const UNCAPPED_INFINITE_QUERY_ALLOWLIST = ['use-playlist-climbs.ts', 'use-smart-playlist.ts'];
-
-describe('infinite lists in screenshot mode', () => {
-  it('caps every useInfiniteQuery with screenshotModeNextPageParam', () => {
-    const offenders: string[] = [];
-    let scanned = 0;
-    for (const root of SCAN_ROOTS) {
-      for (const file of listSourceFiles(root)) {
-        // A test's own mock of the hook is not a list that pages.
-        if (file.includes(`${sep}__tests__${sep}`)) continue;
-        const source = readFileSync(file, 'utf8');
-        if (!source.includes('useInfiniteQuery(')) continue;
-        scanned += 1;
-        if (source.includes('screenshotModeNextPageParam')) continue;
-        if (UNCAPPED_INFINITE_QUERY_ALLOWLIST.some((allowed) => file.endsWith(allowed))) continue;
-        offenders.push(file);
-      }
-    }
-    // A resolution change that emptied SCAN_ROOTS would turn this into a no-op.
-    expect(scanned).toBeGreaterThan(0);
-    expect(
-      offenders,
-      `these call useInfiniteQuery( without screenshotModeNextPageParam, so a replay capture pages further than ` +
-        `the recording did: ${offenders.join(', ')}. Wrap getNextPageParam, or cap the pager at the consumer and ` +
-        `add the file to UNCAPPED_INFINITE_QUERY_ALLOWLIST.`,
-    ).toEqual([]);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1057,5 +1105,41 @@ describe('findUnscannableSharedOperationImports', () => {
 
   it('ignores imports from modules outside the shared operations package', () => {
     expect(findUnscannableSharedOperationImports(`import * as React from 'react';`, 'some-file.ts')).toEqual([]);
+  });
+});
+
+describe('unreleased Strava screenshot rollout adapter', () => {
+  const oldQuery =
+    'query GetIntegrations { integrations { provider connected externalAccountName autoSyncEnabled status lastSyncAt lastError } }';
+  const request = oldQuery.replace('connected', 'connected available unavailableReason');
+  const disconnected = {
+    provider: 'STRAVA',
+    connected: false,
+    externalAccountName: null,
+    autoSyncEnabled: true,
+    status: null,
+    lastSyncAt: null,
+    lastError: null,
+  };
+  function fixture(account: Record<string, unknown>): GraphqlFixtureFile {
+    return {
+      operationName: 'GetIntegrations',
+      query: oldQuery,
+      response: { data: { integrations: [account] } },
+    } as GraphqlFixtureFile;
+  }
+  it('adds only a test rollout default and leaves recorded bytes untouched', () => {
+    const recorded = fixture(disconnected);
+    const before = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(request, recorded)).toMatchObject({
+      response: { data: { integrations: [{ available: false, unavailableReason: 'not_enabled' }] } },
+    });
+    expect(JSON.stringify(recorded)).toBe(before);
+  });
+  it('does not manufacture availability for connected or changed recordings', () => {
+    expect(replayCompatibleFixtureResponse(request, fixture({ ...disconnected, connected: true }))).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(request.replace('status', 'status mystery'), fixture(disconnected)),
+    ).toBeNull();
   });
 });

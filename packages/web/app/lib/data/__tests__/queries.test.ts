@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES } from '@boardsesh/board-config';
+import type { BoardName } from '@boardsesh/shared-schema';
 import { getClimb, getClimbStatsForAllAngles } from '../queries';
 import type { Climb } from '@/app/lib/types';
 
@@ -9,22 +11,29 @@ function assertClimb(climb: Climb | null): Climb {
   return climb;
 }
 
-const { mockSqlTag, rowsFromResultMock } = vi.hoisted(() => {
+const { mockSqlTag, rowsFromResultMock, contentCache } = vi.hoisted(() => {
   const mockSqlTag = Object.assign(vi.fn(), { unsafe: vi.fn() });
   const rowsFromResultMock = <T>(result: unknown): T[] => {
     if (Array.isArray(result)) return result as T[];
     throw new TypeError('Expected postgres-js query result to be a row array');
   };
-  return { mockSqlTag, rowsFromResultMock };
+  const contentCache = { enabled: false, entries: new Map<string, unknown>() };
+  return { mockSqlTag, rowsFromResultMock, contentCache };
 });
 
 vi.mock('server-only', () => ({}));
 
 vi.mock('next/cache', () => ({
   unstable_cache:
-    <T extends (...args: unknown[]) => unknown>(fn: T) =>
-    (...args: Parameters<T>) =>
-      fn(...args),
+    <T extends (...args: unknown[]) => unknown>(fn: T, keyParts: string[]) =>
+    (...args: Parameters<T>) => {
+      if (!contentCache.enabled) return fn(...args);
+      const cacheKey = JSON.stringify([keyParts, args]);
+      if (contentCache.entries.has(cacheKey)) return contentCache.entries.get(cacheKey);
+      const response = fn(...args);
+      contentCache.entries.set(cacheKey, response);
+      return response;
+    },
 }));
 
 vi.mock('@/app/lib/db/db', () => ({
@@ -56,9 +65,22 @@ const canonicalRow9 = {
   characteristics: null,
 };
 
+// Both the SQL predicate and the live guard read this capability-derived list.
+// Extend it in a test to exercise a future board without copying either rule.
+const hiddenWithdrawnBoardNames = HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES as BoardName[];
+const originalHiddenWithdrawnBoardNames = [...hiddenWithdrawnBoardNames];
+
 describe('getClimb', () => {
   beforeEach(() => {
     mockSqlTag.mockReset();
+    mockSqlTag.unsafe.mockReset();
+    mockSqlTag.unsafe.mockImplementation((queryText: string, params: unknown[]) => mockSqlTag(queryText, ...params));
+    contentCache.enabled = false;
+    contentCache.entries.clear();
+  });
+
+  afterEach(() => {
+    hiddenWithdrawnBoardNames.splice(0, hiddenWithdrawnBoardNames.length, ...originalHiddenWithdrawnBoardNames);
   });
 
   it('maps layoutId, boardType, and derives difficulty/is_no_match from characteristics', async () => {
@@ -212,7 +234,7 @@ describe('getClimb', () => {
     // board_climbs. The canonical UUID is returned by Postgres rather than
     // interpolated from JavaScript.
     const [queryStrings, ...climbQueryValues] = mockSqlTag.mock.calls[0];
-    const climbQueryText = Array.from(queryStrings as TemplateStringsArray).join(' ');
+    const climbQueryText = String(queryStrings);
     expect(climbQueryText).toContain('resolved_climb AS NOT MATERIALIZED');
     expect(climbQueryText).toContain('board_climb_aliases');
     expect(climbQueryValues).toContain('old-alias-uuid-9');
@@ -241,7 +263,7 @@ describe('getClimb', () => {
     // One statement: the requested uuid matched, so there is no second hop.
     expect(mockSqlTag).toHaveBeenCalledTimes(1);
     const [queryStrings] = mockSqlTag.mock.calls[0];
-    const climbQueryText = Array.from(queryStrings as TemplateStringsArray).join(' ');
+    const climbQueryText = String(queryStrings);
     // The alias probe is the ELSE branch of a CASE whose WHEN is the listed-row
     // check, so Postgres never runs it for a listed climb. Reordering these
     // would put the alias read back on every crawl hit.
@@ -283,11 +305,119 @@ describe('getClimb', () => {
     });
 
     const [queryStrings] = mockSqlTag.mock.calls[0];
-    const climbQueryText = Array.from(queryStrings as TemplateStringsArray).join(' ');
+    const climbQueryText = String(queryStrings);
     // On the selected row, after the alias hop, so an alias cannot lead to a
     // draft either. NULL-safe: a NULL flag is not a draft and still resolves.
     const selectedRowScope = climbQueryText.slice(climbQueryText.indexOf('INNER JOIN board_climbs climbs'));
     expect(selectedRowScope).toContain('AND climbs.is_draft IS NOT TRUE');
+  });
+
+  it('excludes withdrawn supplier climbs and unreleased Quantum layouts before caching', async () => {
+    mockSqlTag.mockResolvedValueOnce([]);
+    expect(
+      await getClimb({
+        board_name: 'quantum',
+        layout_id: 9101,
+        size_id: 9201,
+        set_ids: [1],
+        angle: 40,
+        climb_uuid: 'withdrawn-route',
+      }),
+    ).toBeNull();
+    const [queryText, ...params] = mockSqlTag.mock.calls[0];
+    const normalized = String(queryText).replace(/\s+/g, ' ');
+    expect(normalized).toContain("climbs.board_type IS NOT DISTINCT FROM 'quantum' AND climbs.layout_id NOT IN");
+    expect(normalized).toContain("climbs.board_type IN ('quantum')");
+    expect(normalized).toContain('climbs.is_listed IS NOT TRUE');
+    expect(normalized).toContain('climbs.is_boardsesh_authored IS FALSE');
+    expect(normalized).toContain('climbs.controller_route_uuid IS NOT NULL');
+    expect(normalized).toContain('AND climbs.is_draft IS NOT TRUE');
+    expect(params).toContain(9101);
+    expect(params).toContain(9104);
+    expect(params).not.toContain(9105);
+  });
+
+  it.each([
+    ['quantum', 'canonical'],
+    ['quantum', 'alias'],
+    ['tension', 'canonical'],
+    ['tension', 'alias'],
+  ] as const)('rechecks %s %s visibility after a cached public read', async (boardName, urlKind) => {
+    if (boardName === 'tension') hiddenWithdrawnBoardNames.push(boardName);
+    contentCache.enabled = true;
+    const climbUuid = `${boardName}-canonical`;
+    const aliasUuid = `${boardName}-alias`;
+    const layoutId = boardName === 'quantum' ? 9101 : 1;
+    const publishedClimb = { ...canonicalRow9, uuid: climbUuid, boardType: boardName, layoutId };
+    const params = {
+      board_name: boardName,
+      layout_id: layoutId,
+      size_id: boardName === 'quantum' ? 9201 : 1,
+      set_ids: [1],
+      angle: 40,
+      climb_uuid: urlKind === 'alias' ? aliasUuid : climbUuid,
+    };
+    mockSqlTag.mockResolvedValueOnce([publishedClimb]);
+    if (urlKind === 'alias') mockSqlTag.mockResolvedValueOnce([publishedClimb]);
+    mockSqlTag.mockResolvedValueOnce([{ uuid: climbUuid }]);
+    expect((await getClimb(params))?.name).toBe('Merged Climb');
+    const readsBeforeWithdrawal = mockSqlTag.mock.calls.length;
+
+    // The supplier withdraws the route. Its cached title/frames still exist,
+    // but only the live eligibility read executes and the page gets no content.
+    mockSqlTag.mockResolvedValueOnce([]);
+    expect(await getClimb(params)).toBeNull();
+    expect(mockSqlTag).toHaveBeenCalledTimes(readsBeforeWithdrawal + 1);
+    const [visibilitySql, ...visibilityParams] = mockSqlTag.mock.calls.at(-1)!;
+    expect(visibilitySql).toContain('is_listed IS NOT TRUE');
+    expect(visibilitySql).toContain(boardName === 'tension' ? "IN ('quantum', 'tension')" : "IN ('quantum')");
+    expect(visibilityParams).toContain(boardName);
+    expect(visibilityParams).toContain(climbUuid);
+    expect(visibilityParams).not.toContain(aliasUuid);
+
+    mockSqlTag.mockRejectedValueOnce(new Error('Current eligibility unavailable'));
+    await expect(getClimb(params)).rejects.toThrow('Current eligibility unavailable');
+  });
+
+  it('keeps checking Quantum model release when its withdrawal capability is readable', async () => {
+    hiddenWithdrawnBoardNames.splice(hiddenWithdrawnBoardNames.indexOf('quantum'), 1);
+    const climbUuid = 'quantum-model-gate';
+    mockSqlTag
+      .mockResolvedValueOnce([{ ...canonicalRow9, uuid: climbUuid, boardType: 'quantum', layoutId: 9101 }])
+      .mockResolvedValueOnce([]);
+
+    expect(
+      await getClimb({
+        board_name: 'quantum',
+        layout_id: 9101,
+        size_id: 9201,
+        set_ids: [1],
+        angle: 40,
+        climb_uuid: climbUuid,
+      }),
+    ).toBeNull();
+    expect(mockSqlTag).toHaveBeenCalledTimes(2);
+    const [visibilitySql] = mockSqlTag.mock.calls[1];
+    expect(visibilitySql).toContain("board_type IS NOT DISTINCT FROM 'quantum'");
+    expect(visibilitySql).not.toContain("IN ('quantum')");
+  });
+
+  it.each(['kilter', 'moonboard'] as const)('keeps withdrawn %s climbs readable by cached link', async (boardName) => {
+    contentCache.enabled = true;
+    const climbUuid = `${boardName}-withdrawn-readable`;
+    mockSqlTag.mockResolvedValueOnce([{ ...canonicalRow9, uuid: climbUuid, boardType: boardName }]);
+    const params = {
+      board_name: boardName,
+      layout_id: 3,
+      size_id: 1,
+      set_ids: [1],
+      angle: 40,
+      climb_uuid: climbUuid,
+    };
+
+    expect((await getClimb(params))?.uuid).toBe(climbUuid);
+    expect((await getClimb(params))?.uuid).toBe(climbUuid);
+    expect(mockSqlTag).toHaveBeenCalledTimes(1);
   });
 
   it('never sends the author account id: the page has no viewer and a shared cache', async () => {
@@ -303,9 +433,11 @@ describe('getClimb', () => {
     });
 
     const [queryStrings] = mockSqlTag.mock.calls[0];
-    const climbQueryText = Array.from(queryStrings as TemplateStringsArray).join(' ');
+    const climbQueryText = String(queryStrings);
     expect(climbQueryText).toContain('NULL::text as "userId"');
-    expect(climbQueryText).not.toContain('climbs.user_id');
+    expect(climbQueryText.split('SELECT climbs.uuid')[1].split('FROM resolved_climb')[0]).not.toContain(
+      'climbs.user_id',
+    );
   });
 
   it('returns no benchmark grade for a NaN benchmark_difficulty, which passes "> 0" in Postgres', async () => {
@@ -321,9 +453,7 @@ describe('getClimb', () => {
     });
 
     const [queryStrings] = mockSqlTag.mock.calls[0];
-    const climbQueryText = Array.from(queryStrings as TemplateStringsArray)
-      .join(' ')
-      .replace(/\s+/g, ' ');
+    const climbQueryText = String(queryStrings).replace(/\s+/g, ' ');
     expect(climbQueryText).toContain(
       "CASE WHEN climb_stats.benchmark_difficulty > 0 AND climb_stats.benchmark_difficulty <> 'NaN'::double precision THEN",
     );

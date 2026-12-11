@@ -8,8 +8,11 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { useUnreadNotificationCount } from '../../lib/graphql/hooks/use-notifications';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useDirectoryReportsEnabled } from '../../providers/feature-flags-provider';
+import { aboutBoardHref } from '../../lib/boards/about-board-href';
 import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
 import { canAdjustBoardAngle } from '../../lib/boards/can-adjust-board-angle';
+import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
 import { hapticLight } from '../../lib/haptics';
 import { useDeviceLayout } from '../../hooks/use-device-layout';
@@ -218,9 +221,21 @@ export function useClimbListBarItems({
     hapticLight();
     onOpenHistory();
   }, [onOpenHistory]);
+  const openMyClimbs = useCallback(
+    () => router.push(smartPlaylistHref('CREATED_CLIMBS', 'other'), { withAnchor: true }),
+    [router],
+  );
   const openViewOptions = useCallback(() => router.push('/(tabs)/climbs/settings/climb-list'), [router]);
   const openWallDisplay = useCallback(() => router.push(WALL_DISPLAY_HREF), [router]);
   const openBoards = useCallback(() => router.push('/boards'), [router]);
+  // About this board: the active board's detail sheet, where Report a problem
+  // lives (never on the climb or the board art).
+  const { t: tBoards } = useTranslation('boards');
+  const aboutBoardUuid = useDirectoryReportsEnabled() ? (activeBoard?.uuid ?? null) : null;
+  const openAboutBoard = useCallback(() => {
+    if (aboutBoardUuid) router.push(aboutBoardHref(aboutBoardUuid));
+  }, [router, aboutBoardUuid]);
+  const aboutBoardLabel = tBoards('mobile.boardDetail.about');
   const badgeColor = brandColors.primary;
   return useMemo(() => {
     const items: RootBarItem[] = [];
@@ -246,6 +261,7 @@ export function useClimbListBarItems({
         identifier: 'root.climbListMenu',
         rows: [
           ...(createRow ? [{ label: createRow.label, symbol: iconMap.plus.ios, onPress: createRow.onPress }] : []),
+          { label: t('mobile.listOptions.myClimbs'), symbol: 'person.crop.rectangle', onPress: openMyClimbs },
           { label: t('mobile.listOptions.viewOptions'), symbol: iconMap['view.options'].ios, onPress: openViewOptions },
           ...(wallDisplayInMenu
             ? [
@@ -255,6 +271,9 @@ export function useClimbListBarItems({
                   onPress: openWallDisplay,
                 },
               ]
+            : []),
+          ...(aboutBoardUuid
+            ? [{ label: aboutBoardLabel, symbol: 'info.circle' as const, onPress: openAboutBoard }]
             : []),
           {
             label: tSession('mobile.boardPresence.switchBoard'),
@@ -266,12 +285,16 @@ export function useClimbListBarItems({
     );
     return items;
   }, [
+    aboutBoardUuid,
+    aboutBoardLabel,
+    openAboutBoard,
     boardLabel,
     t,
     tSession,
     handleOpenHistory,
     badge,
     badgeColor,
+    openMyClimbs,
     openViewOptions,
     openWallDisplay,
     openBoards,

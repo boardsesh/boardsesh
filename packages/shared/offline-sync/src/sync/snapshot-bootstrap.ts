@@ -50,6 +50,8 @@ import {
 } from './bootstrap-retry';
 import type { SchemaDriftReporter } from './pull-client';
 import type { SnapshotBootstrapFailureReason } from './bootstrap-failure-reason';
+import { boardHidesWithdrawnClimbs, withdrawnClimbTombstoneSql } from './withdrawn-climb';
+import { syncTimestampKey } from './pull-write';
 
 /**
  * The two reference tables a WHOLE-LAYOUT snapshot carries; import order is
@@ -169,8 +171,13 @@ export type SnapshotDownloadProgress = {
   totalBytes: number | null;
 };
 
+/** Random request identity captured before a sync cycle joins its FIFO queue. */
+export type DownloadRequestCorrelation = { requestId: string; batchId: string };
+
 /** Per-download seams the engine may pass; every one is optional for a source. */
 export type SnapshotDownloadOptions = {
+  /** First requesting scope owns a physical transfer shared by several sizes. */
+  downloadRequest?: DownloadRequestCorrelation;
   onProgress?: (progress: SnapshotDownloadProgress) => void;
   /**
    * Aborted when the cycle is torn down mid-transfer (sign-out, local purge, or
@@ -269,7 +276,9 @@ export interface SnapshotSource {
 
 /** Where a bootstrap failed, for telemetry. */
 export type SnapshotBootstrapErrorReport = {
+  downloadContext?: import('./download-lifecycle').ScopeDownloadContext;
   scopeKey: string;
+  downloadRequest?: DownloadRequestCorrelation;
   /** Artifact bytes arrived before this failure; absent for non-transfer failures. */
   transferCompleted?: boolean;
   /**
@@ -450,8 +459,8 @@ export class SnapshotArtifactTruncatedError extends Error {
 
 /**
  * The iOS background URLSession was interrupted while decoding a response body.
- * Expo surfaces NSURLErrorCannotDecodeRawData as English prose without a stable
- * code, so the mobile adapter converts that one platform-shaped error into this
+ * Expo surfaces NSURLErrorCannotDecodeRawData as localized prose without a stable
+ * code, so the mobile adapter converts the known platform signatures into this
  * renderer-independent signal. It belongs on the bounded transport retry
  * ladder, not the structural artifact/device budget.
  */
@@ -1029,6 +1038,16 @@ async function importScopeBatched(
 
   const climbTargetList = climbColumns.join(', ');
   const climbSelectList = climbColumns.map((column) => `c.${column}`).join(', ');
+  // A cached artifact can predate a withdrawal the device already applied
+  // through another compatible size. Only a newer public row can restore it.
+  const withdrawnClimbGuard = boardHidesWithdrawnClimbs(scope.boardType)
+    ? `AND NOT EXISTS (
+    SELECT 1 FROM main.board_climbs withdrawn
+    WHERE withdrawn.uuid = c.uuid AND ${withdrawnClimbTombstoneSql('withdrawn.')}
+      AND (${syncTimestampKey('withdrawn.updated_at')}, withdrawn.sync_seq)
+          >= (${syncTimestampKey('c.updated_at')}, c.sync_seq)
+  )`
+    : '';
   for (let cursor = 0; cursor < maxStagedRowid; cursor += options.batchRows) {
     const upperRowid = Math.min(cursor + options.batchRows, maxStagedRowid);
     const lowerRowid = cursor;
@@ -1037,7 +1056,7 @@ async function importScopeBatched(
         `INSERT OR REPLACE INTO main.board_climbs (${climbTargetList})
          SELECT ${climbSelectList} FROM ${SNAPSHOT_ALIAS}.board_climbs c
          JOIN temp.${IMPORT_STAGING_TABLE} t ON t.uuid = c.uuid
-         WHERE t.rowid > ? AND t.rowid <= ?`,
+         WHERE t.rowid > ? AND t.rowid <= ? ${withdrawnClimbGuard}`,
         [lowerRowid, upperRowid],
       );
       climbsImported += result.changes;
@@ -1073,7 +1092,8 @@ async function importScopeBatched(
       const result = await txn.runAsync(
         `INSERT OR REPLACE INTO main.board_climb_stats (${statsTargetList})
          SELECT ${statsSelectList} FROM ${SNAPSHOT_ALIAS}.board_climb_stats s
-         WHERE ${statsKeysetSql(boundary !== null)}`,
+         WHERE ${statsKeysetSql(boundary !== null)}
+           ${boardHidesWithdrawnClimbs(scope.boardType) ? withdrawnSnapshotReferenceGuard('s') : ''}`,
         statsKeysetParams(scope.boardType, batchFrom, boundary ?? undefined),
       );
       statsImported += result.changes;
@@ -1088,6 +1108,11 @@ async function importScopeBatched(
   await txn.execAsync(`DROP TABLE IF EXISTS temp.${IMPORT_STAGING_TABLE}`);
 
   return { climbsImported, statsImported, batches };
+}
+
+function withdrawnSnapshotReferenceGuard(alias: 's' | 'g'): string {
+  return `AND NOT EXISTS (SELECT 1 FROM main.board_climbs withdrawn
+    WHERE withdrawn.uuid = ${alias}.climb_uuid AND ${withdrawnClimbTombstoneSql('withdrawn.')})`;
 }
 
 // --- Verification -------------------------------------------------------------
@@ -1809,7 +1834,8 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
               `INSERT OR REPLACE INTO main.${GRADES_TABLE} (${columnList})
                SELECT ${gradeColumns.map((column) => `g.${column}`).join(', ')}
                FROM ${GRADES_ALIAS}.${GRADES_TABLE} g
-               WHERE ${keyset}${boundary ? ' AND (g.climb_uuid, g.angle) <= (?, ?)' : ''}`,
+               WHERE ${keyset}${boundary ? ' AND (g.climb_uuid, g.angle) <= (?, ?)' : ''}
+                 ${boardHidesWithdrawnClimbs(scope.boardType) ? withdrawnSnapshotReferenceGuard('g') : ''}`,
               [...keysetParams, ...(boundary ? [boundary.climb_uuid, boundary.angle] : [])],
             );
             rowsImported += inserted.changes;

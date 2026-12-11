@@ -10,6 +10,8 @@ import {
 
 // ── Mock native modules that use-board-bluetooth.ts imports transitively ──
 
+const mockBluetoothAlert = vi.hoisted(() => ({ alert: vi.fn() }));
+
 const mockBleManager = vi.hoisted(() => ({
   state: vi.fn().mockResolvedValue('PoweredOn'),
   onStateChange: vi.fn(),
@@ -32,7 +34,7 @@ const mockAppState = vi.hoisted(() => ({
 vi.mock('react-native', async () => {
   const { reactNativePermissionHarness: harness } = await import('./react-native-permissions-test-harness');
   return {
-    Alert: { alert: vi.fn() },
+    Alert: mockBluetoothAlert,
     AppState: mockAppState,
     Platform: harness.platform,
     PermissionsAndroid: harness.permissionsAndroid,
@@ -78,6 +80,7 @@ vi.mock('@boardsesh/ble-protocol/aurora', async (importOriginal) => ({
 const mockTrack = vi.hoisted(() => vi.fn());
 vi.mock('../../analytics', () => ({
   track: mockTrack,
+  capture: mockTrack,
 }));
 
 const mockGetLedPlacements = vi.hoisted(() => vi.fn());
@@ -116,7 +119,11 @@ vi.mock('../adapter', () => ({
 
 // Lets a test stand in the web fork's answer (use-ble-permissions.web.ts), which
 // the native module this file resolves to never gives. Null = the real module.
-const permissionStatusOverride = vi.hoisted(() => ({ status: null as 'unsupported' | null }));
+const permissionStatusOverride = vi.hoisted(() => ({ status: null as 'unsupported' | 'granted' | null }));
+const browserGuidance = vi.hoisted(() => ({ show: null as BrowserBluetoothGuidance | null }));
+vi.mock('../use-browser-bluetooth-guidance', () => ({
+  useBrowserBluetoothGuidance: () => browserGuidance.show,
+}));
 vi.mock('../use-ble-permissions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../use-ble-permissions')>();
   return {
@@ -149,6 +156,16 @@ const mockKnownBoardDevicesStore = vi.hoisted(() => ({
 vi.mock('../known-board-devices-store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../known-board-devices-store')>()),
   ...mockKnownBoardDevicesStore,
+}));
+// Which board a serial-less box is, for the board picker's in-range rows.
+const mockRecognizedBoardDevicesStore = vi.hoisted(() => ({
+  rememberRecognizedBoardDevice: vi.fn(async () => {}),
+  forgetRecognizedBoardDevice: vi.fn(async () => {}),
+  clearRecognizedBoardDevices: vi.fn(async () => {}),
+}));
+vi.mock('../recognized-board-devices-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../recognized-board-devices-store')>()),
+  ...mockRecognizedBoardDevicesStore,
 }));
 
 // Spy on reportHandledError (keep the real noise-policy/other exports) so a
@@ -217,8 +234,11 @@ import { forgetRememberedBoardsOnSignOut } from '../remembered-boards-sign-out';
 import { groupPickerDevices } from '../picker-device-target';
 import { SCAN_TIMEOUT_MS, SERIAL_RECONNECT_GRACE_MS } from '@boardsesh/ble-protocol/scan-constants';
 import { AURORA_ADVERTISED_SERVICE_UUID } from '@boardsesh/ble-protocol';
+import { BleWriteDisconnectedError } from '@boardsesh/ble-protocol/connection-error';
+import type { BleDisconnectInfo } from '../types';
 import { RECORD_BOARD_SERIAL } from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../../graphql/client';
+import type { BrowserBluetoothGuidance } from '../use-browser-bluetooth-guidance';
 
 // The #3314 binary-capability probe defaults to "new binary" (drives every
 // board) for the whole file; old-binary tests flip it per test and this
@@ -226,6 +246,8 @@ import { getHttpClient } from '../../graphql/client';
 beforeEach(() => {
   vi.mocked(nativeBleSupportsBoard).mockReturnValue(true);
   vi.mocked(nativeBleSupportsPreparedConnections).mockReturnValue(false);
+  browserGuidance.show = null;
+  permissionStatusOverride.status = null;
 });
 
 // ── Factory helpers ────────────────────────────────────────────────────────
@@ -268,6 +290,220 @@ describe('useBoardBluetooth', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('binds live picker evidence capability and explicit selection to its own adapter', async () => {
+    let capability: 'supported' | 'unsupported' = 'unsupported';
+    vi.mocked(createBluetoothAdapter).mockImplementation(
+      (devicePicker) =>
+        ({
+          ...makeFakeAdapter(),
+          getControllerEvidence: () => ({
+            scan: {
+              version: 1,
+              scanId: 'picker-scan',
+              source: 'native_ios_picker',
+              devices: [],
+              complete: false,
+              droppedCount: 0,
+              capability,
+            },
+          }),
+          requestAndConnect: async () => ({ deviceId: await devicePicker(() => {}), deviceName: 'MoonBoard' }),
+        }) as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1 }));
+    let connecting!: Promise<boolean>;
+    await act(async () => {
+      connecting = result.current.connect();
+    });
+    const picker = result.current.pickerState;
+    expect(picker?.getEvidenceContext?.()).toEqual({ capability: 'unsupported' });
+    capability = 'supported';
+    await act(async () => {
+      picker?.handleSelect('selected-uart');
+      await connecting;
+    });
+    expect(picker?.getEvidenceContext?.()).toEqual({ capability: 'supported', selectedDeviceId: 'selected-uart' });
+  });
+
+  it('attaches the selected failed attempt evidence without adding events', async () => {
+    const evidence = {
+      scan: {
+        version: 1 as const,
+        scanId: 'failed-scan',
+        source: 'test',
+        devices: [],
+        complete: true,
+        droppedCount: 0,
+        capability: 'supported' as const,
+      },
+      selectedDeviceId: 'failed-controller',
+      discoveredServices: ['unhandled-controller-service'],
+      discoveryMode: 'full' as const,
+      discoveryOutcome: 'failed' as const,
+    };
+    const fakeAdapter = {
+      ...makeFakeAdapter({
+        requestAndConnect: vi.fn().mockRejectedValue(new Error('UART write characteristic not found')),
+      }),
+      getControllerEvidence: () => evidence,
+    };
+    vi.mocked(createBluetoothAdapter).mockReturnValue(
+      fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1 }));
+    await act(async () => {
+      await result.current.connect();
+    });
+    const failures = mockTrack.mock.calls.filter(([event]) => event === 'Bluetooth Connection Failed');
+    expect(failures).toHaveLength(1);
+    expect(JSON.parse(failures[0][1].bleEvidence)).toMatchObject(evidence);
+    const started = mockTrack.mock.calls.find(([event]) => event === 'Bluetooth Scan Started');
+    expect(failures[0][1].bleConnectionAttemptId).toBe(started?.[1].bleConnectionAttemptId);
+    expect(mockTrack.mock.calls.filter(([event]) => event === 'Bluetooth Connection Success')).toHaveLength(0);
+  });
+
+  it('retains connection evidence for its disconnect after adapter diagnostics clear', async () => {
+    const evidence = {
+      scan: {
+        version: 1 as const,
+        scanId: 'own-scan',
+        source: 'test',
+        devices: [],
+        complete: true,
+        droppedCount: 0,
+        capability: 'supported' as const,
+      },
+      selectedDeviceId: 'own-controller',
+    };
+    const fakeAdapter = {
+      ...makeFakeAdapter(),
+      getControllerEvidence: vi.fn(() => evidence),
+    };
+    const onConnectionEnded = vi.fn();
+    vi.mocked(createBluetoothAdapter).mockReturnValue(
+      fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() =>
+      useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1, onConnectionEnded }),
+    );
+    await act(async () => {
+      await result.current.connect();
+    });
+    fakeAdapter.getControllerEvidence.mockReturnValue(undefined as unknown as typeof evidence);
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    expect(onConnectionEnded).toHaveBeenCalledWith(expect.objectContaining({ controllerEvidence: evidence }));
+    const success = mockTrack.mock.calls.find(([event]) => event === 'Bluetooth Connection Success');
+    expect(JSON.parse(success?.[1].bleEvidence)).toMatchObject(evidence);
+  });
+
+  it.each(['device-1', 'another-controller'])(
+    'merges native GATT diagnostics only for the selected controller: %s',
+    async (diagnosticDeviceId) => {
+      const scanEvidence = {
+        scan: {
+          version: 1 as const,
+          scanId: 'original-native-scan',
+          source: 'native_ios_picker',
+          devices: [],
+          complete: true,
+          droppedCount: 0,
+          capability: 'supported' as const,
+        },
+        selectedDeviceId: 'device-1',
+      };
+      const fakeAdapter = { ...makeFakeAdapter(), getControllerEvidence: () => scanEvidence };
+      vi.mocked(createBluetoothAdapter).mockReturnValue(
+        fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+      );
+      vi.mocked(getNativeBleConnectedDevice).mockResolvedValueOnce({
+        deviceId: diagnosticDeviceId,
+        controllerEvidence: {
+          deviceId: diagnosticDeviceId,
+          advertisementStatus: 'not_observed',
+          discoveredServices: ['native-write-service'],
+          discoveryMode: 'targeted',
+          discoveryOutcome: 'complete',
+          writeServiceUuid: 'native-write-service',
+          writeCharacteristicUuid: 'native-write-characteristic',
+        },
+      });
+      const onConnectionEnded = vi.fn();
+      const { result } = renderHook(() =>
+        useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1, onConnectionEnded }),
+      );
+      await act(async () => {
+        await result.current.connect();
+      });
+      const success = mockTrack.mock.calls.find(([event]) => event === 'Bluetooth Connection Success');
+      const reported = JSON.parse(success?.[1].bleEvidence);
+      expect(reported.scan.scanId).toBe('original-native-scan');
+      expect(reported.selectedDeviceId).toBe('device-1');
+      if (diagnosticDeviceId === 'device-1') {
+        expect(reported).toMatchObject({
+          discoveredServices: ['native-write-service'],
+          discoveryMode: 'targeted',
+          discoveryOutcome: 'complete',
+          writeServiceUuid: 'native-write-service',
+          writeCharacteristicUuid: 'native-write-characteristic',
+        });
+      } else {
+        expect(reported).not.toHaveProperty('discoveredServices');
+      }
+      expect(scanEvidence).not.toHaveProperty('discoveredServices');
+      await act(async () => {
+        await result.current.disconnect();
+      });
+      expect(onConnectionEnded).toHaveBeenCalledWith(expect.objectContaining({ controllerEvidence: reported }));
+    },
+  );
+
+  it('does not reuse a previous selected controller after an unselected failure', async () => {
+    const previousEvidence = {
+      scan: {
+        version: 1 as const,
+        scanId: 'previous-scan',
+        source: 'test',
+        devices: [],
+        complete: true,
+        droppedCount: 0,
+        capability: 'supported' as const,
+      },
+      selectedDeviceId: 'previous-controller',
+    };
+    let currentEvidence: typeof previousEvidence | undefined = previousEvidence;
+    let requests = 0;
+    const fakeAdapter = {
+      ...makeFakeAdapter(),
+      requestAndConnect: vi.fn(async () => {
+        requests += 1;
+        if (requests > 1) {
+          currentEvidence = undefined;
+          throw new Error('Target board not found during scan');
+        }
+        return { deviceId: 'previous-controller', deviceName: 'MoonBoard' };
+      }),
+      getControllerEvidence: () => currentEvidence,
+    };
+    vi.mocked(createBluetoothAdapter).mockReturnValue(
+      fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'moonboard', layoutId: 1, sizeId: 1 }));
+    await act(async () => {
+      await result.current.connect();
+    });
+    await act(async () => {
+      await result.current.disconnect();
+    });
+    await act(async () => {
+      await result.current.connect();
+    });
+    const failure = mockTrack.mock.calls.find(([event]) => event === 'Bluetooth Connection Failed');
+    expect(failure?.[1]).toMatchObject({ bleEvidenceStatus: 'not_observed' });
+    expect(failure?.[1]).not.toHaveProperty('bleEvidence');
   });
 
   it('shows permission copy and stops before adapter availability when Android BLE permission is denied', async () => {
@@ -2904,6 +3140,31 @@ describe('useBoardBluetooth native connection adoption', () => {
     );
   });
 
+  it('keeps an adopted adapter picker abort signal separate from controller evidence', async () => {
+    const adapter = makeAdoptableAdapter();
+    vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    await act(async () => {});
+    await act(async () => {
+      connectedListener?.({ deviceId: 'native-dev', deviceName: 'Kilter Board#9@3' });
+    });
+
+    const adoptedPicker = vi.mocked(createBluetoothAdapter).mock.calls.at(-1)?.[0];
+    expect(adoptedPicker).toBeDefined();
+    let selection!: Promise<string>;
+    await act(async () => {
+      selection = adoptedPicker!(() => {}, undefined, new AbortController().signal);
+    });
+
+    const picker = result.current.pickerState;
+    expect(picker?.getEvidenceContext?.()).toEqual({ capability: 'unsupported' });
+    await act(async () => {
+      picker?.handleSelect('native-dev');
+      await expect(selection).resolves.toBe('native-dev');
+    });
+  });
+
   it('remembers an adopted MoonBoard by its device id (no serial)', async () => {
     const adapter = makeAdoptableAdapter();
     vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
@@ -3061,6 +3322,10 @@ describe('useBoardBluetooth native connection adoption', () => {
     });
     expect(result.current.isConnected).toBe(false);
     expect(onConnectionEnded).toHaveBeenCalledWith({
+      controllerEvidence: expect.objectContaining({
+        selectedDeviceId: 'native-dev-1',
+        scan: expect.objectContaining({ capability: 'unsupported' }),
+      }),
       reason: 'unexpected',
       disconnectTrigger: 'link_drop',
       connectionDurationSec: 10,
@@ -3799,37 +4064,34 @@ describe('useBoardBluetooth remembered-board persistence (#3609)', () => {
   });
 
   it.each([
-    ['a MoonBoard', 'moonboard', { deviceId: 'screenshot-fake-board', deviceName: 'MoonBoard' }],
-    [
-      'an Aurora board with a serial',
-      'kilter',
-      { deviceId: 'screenshot-fake-board', deviceName: 'Kilter Board#123@3' },
-    ],
-  ] as const)(
-    'never remembers %s connected in a fake-Bluetooth screenshot build',
-    async (_label, boardName, connection) => {
-      vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
-      vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_FAKE_BLE', '1');
-      try {
-        const fakeAdapter = makeFakeAdapter({ requestAndConnect: vi.fn().mockResolvedValue(connection) });
-        vi.mocked(createBluetoothAdapter).mockReturnValue(
-          fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
-        );
+    ['a MoonBoard', 'moonboard', { deviceId: 'real-board', deviceName: 'MoonBoard' }],
+    ['an Aurora board with a serial', 'kilter', { deviceId: 'real-board', deviceName: 'Kilter Board#123@3' }],
+  ] as const)('remembers %s when both retired screenshot flags are set', async (_label, boardName, connection) => {
+    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
+    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_FAKE_BLE', '1');
+    try {
+      const fakeAdapter = makeFakeAdapter({ requestAndConnect: vi.fn().mockResolvedValue(connection) });
+      vi.mocked(createBluetoothAdapter).mockReturnValue(
+        fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
+      );
 
-        const { result } = renderHook(() => useBoardBluetooth({ boardName, layoutId: 1, sizeId: 1 }));
-        await act(async () => {
-          await result.current.connect();
-        });
+      const { result } = renderHook(() => useBoardBluetooth({ boardName, layoutId: 1, sizeId: 1 }));
+      await act(async () => {
+        await result.current.connect();
+      });
 
-        expect(result.current.isConnected).toBe(true);
-        expect(mockLastConnectedBoardStore.setStoredLastConnectedBoard).not.toHaveBeenCalled();
-        expect(result.current.reconnectSerialForCurrentBoard).toBeNull();
-        expect(result.current.reconnectDeviceIdForCurrentBoard).toBeNull();
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    },
-  );
+      expect(result.current.isConnected).toBe(true);
+      expect(mockLastConnectedBoardStore.setStoredLastConnectedBoard).toHaveBeenCalledWith(
+        boardName === 'moonboard'
+          ? { configKey: 'moonboard::1::1::', deviceId: 'real-board' }
+          : { configKey: 'kilter::1::1::', serial: '123' },
+      );
+      expect(result.current.reconnectSerialForCurrentBoard).toBe(boardName === 'kilter' ? '123' : null);
+      expect(result.current.reconnectDeviceIdForCurrentBoard).toBe(boardName === 'moonboard' ? 'real-board' : null);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('persists the board on a successful connect', async () => {
     const fakeAdapter = makeFakeAdapter();
@@ -4243,15 +4505,37 @@ describe('useBoardBluetooth connect() initial frame write (#3875)', () => {
     });
   }
 
-  it('fails the connect when the initial write kills the link (#3875)', async () => {
+  it.each([false, true])('fails the connect when the initial write kills the link (browser: %s)', async (browser) => {
+    const showGuidance = vi.fn().mockResolvedValue(undefined);
+    if (browser) {
+      browserGuidance.show = showGuidance;
+      permissionStatusOverride.status = 'granted';
+    }
     // The write rejects with a disconnection signature, so sendFramesToBoard tears
     // the connection down. connect() used to sail past that and light the
     // lightbulb over a null adapter: every later send then early-returned with
     // skipReason 'no_adapter' and the wall stayed dark until the climber toggled
     // the connection off and back on.
-    const fakeAdapter = makeFakeAdapter({
-      write: vi.fn().mockRejectedValue(new Error('Not connected')),
-    });
+    const attemptEvidence = {
+      scan: {
+        version: 1 as const,
+        scanId: 'initial-write-scan',
+        source: 'test',
+        devices: [],
+        complete: true,
+        droppedCount: 0,
+        capability: 'supported' as const,
+      },
+      selectedDeviceId: 'controller-before-drop',
+    };
+    let evidenceAvailable = true;
+    const fakeAdapter = {
+      ...makeFakeAdapter({ write: vi.fn().mockRejectedValue(new Error('Not connected')) }),
+      getControllerEvidence: () => (evidenceAvailable ? attemptEvidence : undefined),
+      disconnect: vi.fn(async () => {
+        evidenceAvailable = false;
+      }),
+    };
     vi.mocked(createBluetoothAdapter).mockReturnValue(
       fakeAdapter as unknown as ReturnType<typeof createBluetoothAdapter>,
     );
@@ -4273,7 +4557,17 @@ describe('useBoardBluetooth connect() initial frame write (#3875)', () => {
     expect(mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Success')).toBeUndefined();
     const failure = mockTrack.mock.calls.find(([name]) => name === 'Bluetooth Connection Failed');
     expect(failure?.[1]).toMatchObject({ boardName: 'kilter', failureReason: 'dropped_after_connect' });
-    expect(Alert.alert).toHaveBeenCalledWith('ble.connectionFailedTitle', 'bluetooth.connectFailed');
+    expect(JSON.parse(failure?.[1].bleEvidence)).toMatchObject(attemptEvidence);
+    expect(mockTrack.mock.calls.filter(([event]) => event === 'Bluetooth Connection Failed')).toHaveLength(1);
+    if (browser) {
+      expect(showGuidance).toHaveBeenCalledExactlyOnceWith('kilter', {
+        category: 'connect_failed',
+        afterBoardSwitch: false,
+      });
+      expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+    } else {
+      expect(Alert.alert).toHaveBeenCalledWith('ble.connectionFailedTitle', 'bluetooth.connectFailed');
+    }
     expect(fakeAdapter.disconnect).toHaveBeenCalled();
   });
 
@@ -4619,6 +4913,361 @@ describe('useBoardBluetooth connect() initial frame write (#3875)', () => {
     // The switched-away connection must not leave a seed behind for the new
     // board's AutoSender to inherit.
     expect(result.current.connectInitialSendRef.current).toBeNull();
+  });
+});
+
+describe('useBoardBluetooth Android failed connections', () => {
+  const authenticationDisconnect: BleDisconnectInfo = {
+    source: 'ble-plx',
+    bleErrorCode: 201,
+    androidErrorCode: 5,
+  };
+  const genericGattDisconnect: BleDisconnectInfo = {
+    source: 'ble-plx',
+    bleErrorCode: 201,
+    androidErrorCode: 257,
+  };
+  const failureCases = [
+    {
+      label: 'authentication',
+      disconnectInfo: authenticationDisconnect,
+      notice: { title: 'ble.authenticationFailedTitle', body: 'ble.authenticationFailedBody' },
+    },
+    {
+      label: 'ambiguous GATT status257',
+      disconnectInfo: genericGattDisconnect,
+      notice: null,
+    },
+  ];
+
+  function expectFailureNotice(notice: { title: string; body: string } | null) {
+    if (notice) {
+      expect(mockBluetoothAlert.alert).toHaveBeenCalledExactlyOnceWith(notice.title, notice.body);
+    } else {
+      expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetReactNativePermissionHarness();
+    mockBleManager.state.mockResolvedValue('PoweredOn');
+    mockParseSerialNumber.mockReturnValue(null);
+    vi.mocked(getNativeBleConnectedDevice).mockResolvedValue(null);
+    mockGetMoonboardBluetoothPacket.mockReturnValue({
+      packet: new Uint8Array([0x01]),
+      skippedRoleCount: 0,
+      skippedPositionCount: 0,
+      totalPlacements: 1,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.mocked(getNativeBleConnectedDevice).mockResolvedValue(null);
+  });
+
+  function installMoonboardAdapter() {
+    const disconnectCallbacks: Array<(info?: BleDisconnectInfo) => void> = [];
+    const adapter = {
+      ...makeFakeAdapter({
+        requestAndConnect: vi.fn().mockResolvedValue({ deviceId: 'moon-device', deviceName: 'MoonBoard' }),
+      }),
+      onDisconnect: vi.fn((callback: (info?: BleDisconnectInfo) => void) => {
+        disconnectCallbacks.push(callback);
+        return () => {};
+      }),
+      getLastWriteDiagnostics: vi.fn<() => Promise<BleWriteDiagnostics | null>>().mockResolvedValue(null),
+    };
+    vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
+    return { adapter, disconnectCallbacks };
+  }
+
+  it.each(failureCases)(
+    'keeps $label feedback bounded after a quick drop and preserves reconnect memory',
+    async (failureNotice) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-20T07:51:00.000Z'));
+      const { adapter, disconnectCallbacks } = installMoonboardAdapter();
+      const onConnectionEnded = vi.fn();
+      const { result } = renderHook(() =>
+        useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+      );
+      await act(async () => {
+        expect(await result.current.connect()).toBe(true);
+      });
+      expect(result.current.isConnected).toBe(true);
+
+      act(() => {
+        vi.advanceTimersByTime(60);
+        disconnectCallbacks[0](failureNotice.disconnectInfo);
+        disconnectCallbacks[0](failureNotice.disconnectInfo);
+      });
+      expect(result.current.isConnected).toBe(false);
+      expectFailureNotice(failureNotice.notice);
+      expect(onConnectionEnded).toHaveBeenCalledOnce();
+      expect(onConnectionEnded).toHaveBeenCalledWith(
+        expect.objectContaining({ disconnectInfo: failureNotice.disconnectInfo }),
+      );
+      expect(result.current.reconnectDeviceIdForCurrentBoard).toBe('moon-device');
+
+      await act(async () => {
+        expect(
+          await result.current.connect(
+            undefined,
+            undefined,
+            undefined,
+            result.current.reconnectDeviceIdForCurrentBoard ?? undefined,
+          ),
+        ).toBe(true);
+      });
+      expect(adapter.requestAndConnect).toHaveBeenLastCalledWith(undefined, 'moon-device');
+      act(() => disconnectCallbacks[0](failureNotice.disconnectInfo));
+      expect(result.current.isConnected).toBe(true);
+      expectFailureNotice(failureNotice.notice);
+      expect(onConnectionEnded).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(failureCases)(
+    'keeps the single connect-failure notice when $label happens during the initial write',
+    async (failureNotice) => {
+      const { adapter, disconnectCallbacks } = installMoonboardAdapter();
+      adapter.write = vi.fn(async () => disconnectCallbacks[0](failureNotice.disconnectInfo));
+      const onConnectionEnded = vi.fn();
+      const { result } = renderHook(() =>
+        useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+      );
+      await act(async () => {
+        expect(await result.current.connect('p100r12')).toBe(false);
+      });
+      expect(result.current.isConnected).toBe(false);
+      expect(mockBluetoothAlert.alert).toHaveBeenCalledExactlyOnceWith(
+        'ble.connectionFailedTitle',
+        'bluetooth.connectFailed',
+      );
+      expect(onConnectionEnded).toHaveBeenCalledOnce();
+      expect(mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Success')).toHaveLength(0);
+    },
+  );
+
+  it.each(failureCases)(
+    'does not report success when $label happens while diagnostics are pending',
+    async (failureNotice) => {
+      const { disconnectCallbacks } = installMoonboardAdapter();
+      const onConnectSuccess = vi.fn();
+      const { result } = renderHook(() =>
+        useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectSuccess }),
+      );
+      let resolveDiagnostics!: (snapshot: null) => void;
+      const diagnostics = new Promise<null>((resolve) => {
+        resolveDiagnostics = resolve;
+      });
+      vi.mocked(getNativeBleConnectedDevice).mockReturnValueOnce(diagnostics);
+      let connectResult!: Promise<boolean>;
+      act(() => {
+        connectResult = result.current.connect();
+      });
+      await waitFor(() => expect(onConnectSuccess).toHaveBeenCalledOnce());
+      act(() => disconnectCallbacks[0](failureNotice.disconnectInfo));
+      await act(async () => {
+        resolveDiagnostics(null);
+        expect(await connectResult).toBe(false);
+      });
+      expect(result.current.isConnected).toBe(false);
+      expectFailureNotice(failureNotice.notice);
+      expect(mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Success')).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    { errorCode: 201, androidErrorCode: 5, attErrorCode: undefined, notice: failureCases[0].notice },
+    { errorCode: 201, androidErrorCode: 257, attErrorCode: undefined, notice: failureCases[1].notice },
+    { errorCode: 401, androidErrorCode: undefined, attErrorCode: 5, notice: null },
+  ])('retains separate native error domains when write failure wins: $errorCode', async (nativeCodes) => {
+    const { adapter, disconnectCallbacks } = installMoonboardAdapter();
+    const nativeError = Object.assign(new Error('Native device address must not enter analytics'), {
+      name: 'BleError',
+      errorCode: nativeCodes.errorCode,
+      androidErrorCode: nativeCodes.androidErrorCode,
+      attErrorCode: nativeCodes.attErrorCode,
+    });
+    adapter.write = vi.fn().mockRejectedValue(new BleWriteDisconnectedError(nativeError));
+    const onConnectionEnded = vi.fn();
+    const { result } = renderHook(() =>
+      useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+    );
+    await act(async () => {
+      await result.current.connect();
+      expect(await result.current.sendFramesToBoard('p100r12')).toBe(false);
+    });
+    expect(result.current.isConnected).toBe(false);
+    const failure = mockTrack.mock.calls.find(([name]) => name === 'Climb Sent to Board Failure')?.[1];
+    expect(failure).toMatchObject({ bleErrorCode: nativeCodes.errorCode });
+    if (nativeCodes.androidErrorCode !== undefined) {
+      expect(failure).toMatchObject({ androidErrorCode: nativeCodes.androidErrorCode });
+      expect(failure).not.toHaveProperty('attErrorCode');
+      expect(mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Stolen')).toHaveLength(0);
+    } else {
+      expect(failure).toMatchObject({ attErrorCode: 5 });
+      expect(failure).not.toHaveProperty('androidErrorCode');
+    }
+    expectFailureNotice(nativeCodes.notice);
+    expect(JSON.stringify(failure)).not.toContain('Native device address');
+    expect(onConnectionEnded).toHaveBeenCalledOnce();
+    expect(onConnectionEnded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disconnectInfo: expect.objectContaining({ source: 'write-failure', bleErrorCode: nativeCodes.errorCode }),
+      }),
+    );
+    act(() => disconnectCallbacks[0](authenticationDisconnect));
+    expect(onConnectionEnded).toHaveBeenCalledOnce();
+    expect(mockBluetoothAlert.alert).toHaveBeenCalledTimes(nativeCodes.notice ? 1 : 0);
+  });
+
+  it.each(failureCases)(
+    'keeps the native $label verdict when an older write awaits diagnostics',
+    async (failureNotice) => {
+      const { adapter, disconnectCallbacks } = installMoonboardAdapter();
+      const nativeWriteError = Object.assign(new Error('Write failed'), {
+        name: 'BleError',
+        errorCode: 401,
+        attErrorCode: 5,
+      });
+      adapter.write = vi.fn().mockRejectedValue(new BleWriteDisconnectedError(nativeWriteError));
+      let resolveDiagnostics!: (snapshot: null) => void;
+      adapter.getLastWriteDiagnostics.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveDiagnostics = resolve;
+        }),
+      );
+      const onConnectionEnded = vi.fn();
+      const { result } = renderHook(() =>
+        useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+      );
+      await act(async () => {
+        await result.current.connect();
+      });
+      let sendResult!: ReturnType<typeof result.current.sendFramesToBoard>;
+      act(() => {
+        sendResult = result.current.sendFramesToBoard('p100r12');
+      });
+      await waitFor(() => expect(adapter.getLastWriteDiagnostics).toHaveBeenCalledOnce());
+      act(() => disconnectCallbacks[0](failureNotice.disconnectInfo));
+      await act(async () => {
+        resolveDiagnostics(null);
+        expect(await sendResult).toBeUndefined();
+      });
+
+      expect(result.current.isConnected).toBe(false);
+      expect(onConnectionEnded).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ disconnectInfo: failureNotice.disconnectInfo }),
+      );
+      expectFailureNotice(failureNotice.notice);
+      expect(mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Stolen')).toHaveLength(0);
+      expect(mockTrack.mock.calls.filter(([name]) => name === 'Climb Sent to Board Failure')).toHaveLength(0);
+      expect(reportHandledError).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not show a connection-failure notice after a deliberate disconnect', async () => {
+    const { disconnectCallbacks } = installMoonboardAdapter();
+    const onConnectionEnded = vi.fn();
+    const { result } = renderHook(() =>
+      useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+    );
+    await act(async () => {
+      await result.current.connect();
+      await result.current.disconnect();
+    });
+    act(() => disconnectCallbacks[0](genericGattDisconnect));
+    expect(result.current.isConnected).toBe(false);
+    expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+    expect(onConnectionEnded).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reason: 'user', disconnectTrigger: 'explicit_user' }),
+    );
+  });
+
+  it.each(['callback', 'write'] as const)(
+    'keeps known peer status19 handling unchanged when %s arrives first',
+    async (firstFailure) => {
+      const { adapter, disconnectCallbacks } = installMoonboardAdapter();
+      const peerDisconnect: BleDisconnectInfo = { source: 'ble-plx', bleErrorCode: 201, androidErrorCode: 19 };
+      adapter.write = vi.fn().mockRejectedValue(
+        new BleWriteDisconnectedError(
+          Object.assign(new Error('Peer disconnected'), {
+            name: 'BleError',
+            errorCode: 201,
+            androidErrorCode: 19,
+          }),
+        ),
+      );
+      const onConnectionEnded = vi.fn();
+      const { result } = renderHook(() =>
+        useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+      );
+      await act(async () => {
+        await result.current.connect();
+      });
+      if (firstFailure === 'callback') {
+        act(() => disconnectCallbacks[0](peerDisconnect));
+      } else {
+        await act(async () => {
+          expect(await result.current.sendFramesToBoard('p100r12')).toBe(false);
+        });
+      }
+      expect(result.current.isConnected).toBe(false);
+      expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+      expect(onConnectionEnded).toHaveBeenCalledOnce();
+      expect(mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Stolen')).toHaveLength(
+        firstFailure === 'write' ? 1 : 0,
+      );
+    },
+  );
+
+  it('does not add an old write failure to a replacement connection while diagnostics are pending', async () => {
+    const { adapter } = installMoonboardAdapter();
+    adapter.write = vi.fn().mockRejectedValue(new Error('Write failed'));
+    let resolveDiagnostics!: (snapshot: null) => void;
+    adapter.getLastWriteDiagnostics.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDiagnostics = resolve;
+      }),
+    );
+    const onConnectionEnded = vi.fn();
+    const { result } = renderHook(() =>
+      useBoardBluetooth({ boardName: 'moonboard', layoutId: 3, sizeId: 1, onConnectionEnded }),
+    );
+    await act(async () => {
+      await result.current.connect();
+    });
+    let oldSendResult!: ReturnType<typeof result.current.sendFramesToBoard>;
+    act(() => {
+      oldSendResult = result.current.sendFramesToBoard('p100r12');
+    });
+    await waitFor(() => expect(adapter.getLastWriteDiagnostics).toHaveBeenCalledOnce());
+    // Reuse the adapter object so the generation check must distinguish links.
+    await act(async () => {
+      expect(await result.current.connect()).toBe(true);
+    });
+    await act(async () => {
+      resolveDiagnostics(null);
+      expect(await oldSendResult).toBeUndefined();
+    });
+    expect(mockTrack.mock.calls.filter(([name]) => name === 'Climb Sent to Board Failure')).toHaveLength(0);
+    expect(reportHandledError).not.toHaveBeenCalled();
+
+    await act(async () => {
+      expect(await result.current.sendFramesToBoard('p100r12')).toBe(false);
+    });
+    // A live MoonBoard survives its first ambiguous write failure. A stale
+    // increment would count this as its second failure and drop the new link.
+    expect(result.current.isConnected).toBe(true);
+    expect(onConnectionEnded).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reason: 'user', disconnectTrigger: 'connection_replacement' }),
+    );
+    expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+    expect(mockTrack.mock.calls.filter(([name]) => name === 'Bluetooth Connection Stolen')).toHaveLength(0);
   });
 });
 
@@ -5003,6 +5652,7 @@ describe('bleConnectReportLevel', () => {
   it('downgrades environmental failures to warning', () => {
     expect(bleConnectReportLevel('board_not_found')).toBe('warning');
     expect(bleConnectReportLevel('connect_failed')).toBe('warning');
+    expect(bleConnectReportLevel('permission_denied')).toBe('warning');
   });
 
   it('keeps genuine faults at error level', () => {
@@ -5364,6 +6014,7 @@ describe('useBoardBluetooth multi-frame route collapse (#4634)', () => {
 describe('useBoardBluetooth when Bluetooth is unavailable (#5654)', () => {
   beforeEach(() => {
     permissionStatusOverride.status = null;
+    browserGuidance.show = null;
     vi.clearAllMocks();
     resetReactNativePermissionHarness();
     mockBleManager.state.mockResolvedValue('PoweredOn');
@@ -5732,6 +6383,142 @@ describe('useBoardBluetooth when Bluetooth is unavailable (#5654)', () => {
     );
     // Nothing was refused, so it isn't counted as a denial.
     expect(mockTrack.mock.calls.map(([eventName]) => eventName)).not.toContain('Bluetooth Permission Denied');
+  });
+
+  it('shows browser setup guidance without opening a board picker when Web Bluetooth is absent', async () => {
+    permissionStatusOverride.status = 'unsupported';
+    const showGuidance = vi.fn().mockResolvedValue(undefined);
+    browserGuidance.show = showGuidance;
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    let connected = true;
+    await act(async () => {
+      connected = await result.current.connect();
+    });
+
+    expect(connected).toBe(false);
+    expect(showGuidance).toHaveBeenCalledWith('kilter');
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(createBluetoothAdapter).not.toHaveBeenCalled();
+  });
+
+  it('connects normally when Web Bluetooth is available instead of showing setup guidance', async () => {
+    permissionStatusOverride.status = 'granted';
+    const showGuidance = vi.fn().mockResolvedValue(undefined);
+    browserGuidance.show = showGuidance;
+    const adapter = makeFakeAdapter();
+    vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    let connected = false;
+    await act(async () => {
+      connected = await result.current.connect();
+    });
+
+    expect(connected).toBe(true);
+    expect(adapter.requestAndConnect).toHaveBeenCalledOnce();
+    expect(showGuidance).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new DOMException('Web Bluetooth API globally disabled.', 'NotFoundError'), 'permission_denied'],
+    [new DOMException('Permission denied.', 'NotAllowedError'), 'permission_denied'],
+    [new DOMException('Bluetooth adapter not available.', 'NotFoundError'), 'unavailable'],
+    [new DOMException('UART service was not found.', 'NotFoundError'), 'service_missing'],
+    [new Error('Failed to connect to device'), 'connect_failed'],
+    [new DOMException('Unexpected lookup failure', 'NotFoundError'), 'unknown'],
+  ] as const)('shows rendered browser guidance for %s', async (connectionError, category) => {
+    permissionStatusOverride.status = 'granted';
+    const showGuidance = vi.fn().mockResolvedValue(undefined);
+    browserGuidance.show = showGuidance;
+    const adapter = makeFakeAdapter({ requestAndConnect: vi.fn().mockRejectedValue(connectionError) });
+    vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    await act(async () => {
+      expect(await result.current.connect()).toBe(false);
+    });
+
+    expect(showGuidance).toHaveBeenCalledExactlyOnceWith('kilter', { category, afterBoardSwitch: false });
+    expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+    expect(result.current.isConnected).toBe(false);
+    expect(result.current.loading).toBe(false);
+    expect(mockTrack).toHaveBeenCalledWith(
+      'Bluetooth Connection Failed',
+      expect.objectContaining({ failureReason: category === 'unknown' ? 'dom_NotFoundError' : category }),
+    );
+    expect(mockTrack.mock.calls.map(([eventName]) => eventName)).not.toContain('Bluetooth Connection Cancelled');
+    if (category === 'permission_denied') {
+      expect(reportHandledError).toHaveBeenCalledWith(
+        connectionError,
+        expect.objectContaining({ level: 'warning', tags: expect.objectContaining({ failure_category: category }) }),
+      );
+    }
+  });
+
+  it('lets the climber retry after closing blocked browser guidance', async () => {
+    permissionStatusOverride.status = 'granted';
+    let closeGuidance!: () => void;
+    const showGuidance = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          closeGuidance = resolve;
+        }),
+    );
+    browserGuidance.show = showGuidance;
+    const requestAndConnect = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Web Bluetooth API globally disabled.', 'NotFoundError'))
+      .mockResolvedValue({ deviceId: 'device-1', deviceName: 'Kilter Board#123@3' });
+    vi.mocked(createBluetoothAdapter).mockImplementation(
+      () => makeFakeAdapter({ requestAndConnect }) as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    let failedConnect!: Promise<boolean>;
+    act(() => {
+      failedConnect = result.current.connect();
+    });
+    await waitFor(() => expect(showGuidance).toHaveBeenCalledOnce());
+    expect(mockTrack).toHaveBeenCalledWith(
+      'Bluetooth Connection Failed',
+      expect.objectContaining({ failureReason: 'permission_denied' }),
+    );
+    expect(requestAndConnect).toHaveBeenCalledOnce();
+    await act(async () => {
+      closeGuidance();
+      expect(await failedConnect).toBe(false);
+    });
+    expect(result.current.loading).toBe(false);
+    await act(async () => {
+      expect(await result.current.connect()).toBe(true);
+    });
+    expect(requestAndConnect).toHaveBeenCalledTimes(2);
+    expect(result.current.isConnected).toBe(true);
+    expect(showGuidance).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an explicitly cancelled browser chooser silent', async () => {
+    permissionStatusOverride.status = 'granted';
+    const showGuidance = vi.fn();
+    browserGuidance.show = showGuidance;
+    const adapter = makeFakeAdapter({
+      requestAndConnect: vi
+        .fn()
+        .mockRejectedValue(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError')),
+    });
+    vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    await act(async () => {
+      expect(await result.current.connect()).toBe(false);
+    });
+
+    expect(showGuidance).not.toHaveBeenCalled();
+    expect(mockBluetoothAlert.alert).not.toHaveBeenCalled();
+    expect(reportHandledError).not.toHaveBeenCalled();
+    expect(mockTrack).toHaveBeenCalledWith('Bluetooth Connection Cancelled', expect.any(Object));
+    expect(result.current.loading).toBe(false);
   });
 
   it('asks for Android 13 notifications after the board connects, not in front of the scan', async () => {
@@ -7662,5 +8449,106 @@ describe('useBoardBluetooth remembers a serial-less Kilter-built box', () => {
       expect(result.current.pickerState).toMatchObject({ mode: 'list' });
       expect(result.current.pickerState?.targetBoard).toEqual({ boardUuid: 'wall-a', boardName: 'kilter' });
     });
+  });
+});
+
+// A MoonBoard or bare `Kilter Board` advertises no serial. A connect to one
+// from a board teaches this phone which board that box is, so the board
+// picker's in-range rows can name it (recognized-board-devices-store.ts).
+describe('useBoardBluetooth recognises serial-less boxes by Bluetooth id', () => {
+  type BluetoothProps = Parameters<typeof useBoardBluetooth>[0];
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    resetReactNativePermissionHarness();
+    mockBleManager.state.mockResolvedValue('PoweredOn');
+    mockParseSerialNumber.mockImplementation((name?: string) => name?.match(/#([^@]+)/)?.[1]);
+    const actualAurora = await vi.importActual<typeof import('@boardsesh/ble-protocol/aurora')>(
+      '@boardsesh/ble-protocol/aurora',
+    );
+    vi.mocked(parseBoardTypeFromDeviceName).mockImplementation(actualAurora.parseBoardTypeFromDeviceName);
+    mockLastConnectedBoardStore.getStoredLastConnectedBoard.mockReset();
+    mockLastConnectedBoardStore.getStoredLastConnectedBoard.mockResolvedValue(null);
+    mockKnownBoardDevicesStore.getStoredKnownBoardDevices.mockReset();
+    mockKnownBoardDevicesStore.getStoredKnownBoardDevices.mockResolvedValue([]);
+    mockAppState.currentState = 'active';
+  });
+
+  afterEach(() => {
+    mockParseSerialNumber.mockReset();
+    vi.mocked(parseBoardTypeFromDeviceName).mockReset();
+  });
+
+  async function connectTo(props: BluetoothProps, connection: { deviceId: string; deviceName: string }) {
+    const requestAndConnect = vi.fn().mockResolvedValue(connection);
+    vi.mocked(createBluetoothAdapter).mockReturnValue(
+      makeFakeAdapter({ requestAndConnect }) as unknown as ReturnType<typeof createBluetoothAdapter>,
+    );
+    const { result } = renderHook(() => useBoardBluetooth(props));
+    await act(async () => {
+      await result.current.connect();
+    });
+    expect(result.current.isConnected).toBe(true);
+  }
+
+  it('remembers a MoonBoard as the board it was connected from', async () => {
+    await connectTo(
+      { boardName: 'moonboard', layoutId: 1, sizeId: 1, boardUuid: 'home-moon' },
+      { deviceId: 'moon-b', deviceName: 'MoonBoard A' },
+    );
+    expect(mockRecognizedBoardDevicesStore.rememberRecognizedBoardDevice).toHaveBeenCalledExactlyOnceWith('moon-b', {
+      uuid: 'home-moon',
+      boardType: 'moonboard',
+    });
+    expect(mockRecognizedBoardDevicesStore.forgetRecognizedBoardDevice).not.toHaveBeenCalled();
+  });
+
+  it('remembers a bare Kilter box as its board', async () => {
+    await connectTo(
+      { boardName: 'kilter', layoutId: 1, sizeId: 1, boardUuid: 'gym-kilter' },
+      { deviceId: 'bare-kilter', deviceName: 'Kilter Board' },
+    );
+    expect(mockRecognizedBoardDevicesStore.rememberRecognizedBoardDevice).toHaveBeenCalledExactlyOnceWith(
+      'bare-kilter',
+      { uuid: 'gym-kilter', boardType: 'kilter' },
+    );
+  });
+
+  it('leaves a box with a serial to the serial lookup', async () => {
+    await connectTo(
+      { boardName: 'kilter', layoutId: 1, sizeId: 1, boardUuid: 'gym-kilter' },
+      { deviceId: 'kilter-1', deviceName: 'Kilter Board#751737@3' },
+    );
+    expect(mockRecognizedBoardDevicesStore.rememberRecognizedBoardDevice).not.toHaveBeenCalled();
+  });
+
+  it('forgets, never remembers, a box the connect proved to be the wrong one ("Connect anyway")', async () => {
+    await connectTo(
+      {
+        boardName: 'moonboard',
+        layoutId: 1,
+        sizeId: 1,
+        boardUuid: 'home-moon',
+        getConnectedViaMismatchOverride: () => true,
+      },
+      { deviceId: 'moon-b', deviceName: 'MoonBoard A' },
+    );
+    expect(mockRecognizedBoardDevicesStore.forgetRecognizedBoardDevice).toHaveBeenCalledExactlyOnceWith(
+      'moon-b',
+      'home-moon',
+    );
+    expect(mockRecognizedBoardDevicesStore.rememberRecognizedBoardDevice).not.toHaveBeenCalled();
+  });
+
+  it('forgets a box advertising another board type', async () => {
+    await connectTo(
+      { boardName: 'kilter', layoutId: 1, sizeId: 1, boardUuid: 'gym-kilter' },
+      { deviceId: 'bare-tension', deviceName: 'Tension Board' },
+    );
+    expect(mockRecognizedBoardDevicesStore.forgetRecognizedBoardDevice).toHaveBeenCalledExactlyOnceWith(
+      'bare-tension',
+      'gym-kilter',
+    );
+    expect(mockRecognizedBoardDevicesStore.rememberRecognizedBoardDevice).not.toHaveBeenCalled();
   });
 });

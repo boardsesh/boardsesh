@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { getWallLightness, loadBoardArtGeometry } from '@boardsesh/board-art-geometry';
 import { BOARD_FIELD_COLORS } from '@boardsesh/board-look';
-import { renderOgCardLayers, type OgCardContent } from '@boardsesh/board-render/og-card';
+import { renderOgCardText, type OgCardContent } from '@boardsesh/board-render/og-card';
 import {
   composeOgFamilyCard,
   ogFamilyBoardBox,
@@ -233,7 +233,7 @@ export type BoardImageRenderParams = {
   isOgVariant: boolean;
   /** OG-only: fit the board into this box instead of the climb card's. */
   ogBox?: { width: number; height: number };
-  /** Climb identity drawn in an OG card's right-hand column; OG renders only. */
+  /** Climb identity drawn in an OG card's text column; OG renders only. */
   card?: OgCardContent;
 };
 
@@ -243,6 +243,12 @@ export type BoardImageRenderResult = {
   cache: 'hit' | 'base-hit' | 'miss' | 'none';
   timings: RenderTimings & { wasmMs: number; baseMs: number };
   queueMs: number;
+  /**
+   * The card was drawn without its app icon because the icon could not be read.
+   * Not the final drawing: it is not in the byte cache, and the response must not
+   * be cacheable either.
+   */
+  iconMissing: boolean;
 };
 
 export type OgClimbRenderParams = Pick<
@@ -258,7 +264,7 @@ export type OgClimbRenderParams = Pick<
   | 'glyphs'
   | 'fieldColor'
 > & {
-  /** Climb identity drawn in the card's right-hand column. */
+  /** Climb identity drawn in the card's text column. */
   card?: OgCardContent;
 };
 
@@ -267,6 +273,8 @@ export type OgClimbRenderResult = {
   contentType: string;
   cache: 'hit' | 'base-hit' | 'miss';
   timings: { wasmMs: number; baseMs: number; encodeMs: number; composeMs?: number };
+  /** See `BoardImageRenderResult.iconMissing`. */
+  iconMissing: boolean;
 };
 
 function isOgClimbRenderResult(
@@ -353,7 +361,16 @@ export function buildBoardRenderByteCacheKey(params: BoardImageRenderParams): st
  * Pure — no I/O beyond the memoised shard read, and no renderer. Exported for
  * the tests that pin what an Aura request actually sends.
  */
-export function prepareRender(params: BoardImageRenderParams): {
+export function prepareRender(
+  params: BoardImageRenderParams,
+  /**
+   * `mirrored` draws the climb mirrored. It is an option rather than a param
+   * because `buildBoardRenderByteCacheKey` does not key on it: the public routes
+   * never mirror (the web app flips a render with CSS), and only partner renders,
+   * which keep their own cache, ask for it.
+   */
+  { mirrored = false }: { mirrored?: boolean } = {},
+): {
   boardDetails: RenderableBoardDetails;
   config: WasmRenderConfig;
 } {
@@ -396,6 +413,7 @@ export function prepareRender(params: BoardImageRenderParams): {
     isOgVariant: params.isOgVariant,
     ...(params.ogBox ? { ogBox: params.ogBox } : {}),
     boardStates,
+    mirrored,
     renderMode: params.renderMode,
     glowFalloff: params.glowFalloff,
     glyphs: params.glyphs,
@@ -439,6 +457,7 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
       cache: 'hit',
       timings: { wasmMs: 0, baseMs: 0, sharpMs: 0, composeMs: 0, encodeMs: 0, bgMs: 0 },
       queueMs: 0,
+      iconMissing: false,
     };
   }
 
@@ -448,7 +467,7 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
   // Reject before parsing board geometry or allocating a WASM config. This
   // check and the semaphore enqueue below are synchronous, so no other request
   // can interleave between them on the JS thread.
-  if (renderSemaphore.pending >= MAX_QUEUED_RENDERS) {
+  if (publicRenderQueueIsFull()) {
     throw new RenderQueueSaturatedError();
   }
   const prepared = prepareRender(params);
@@ -468,10 +487,10 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
       // identity column existed this endpoint had no text path at all, so a
       // Pango failure — a font missing on a non-Alpine host, a pathological
       // string — must cost the words, not the card.
-      const cardLayers = params.isOgVariant && params.card ? await renderOgCardLayersOrNone(params.card) : undefined;
+      const cardText = params.isOgVariant && params.card ? await renderOgCardLayersOrNone(params.card) : undefined;
       const rendered = await renderBoardImageBuffer({
         overlayBuffer,
-        cardLayers,
+        cardLayers: cardText?.layers,
         ogBokeh: params.isOgVariant ? getOgBokehInput(prepared.config) : undefined,
         width: overlay.width,
         height: overlay.height,
@@ -492,8 +511,11 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
         cache,
         timings: { ...rendered.timings, wasmMs, baseMs: rendered.timings.bgMs },
         queueMs,
+        iconMissing: cardText?.iconMissing ?? false,
       };
-      byteCache.set(cacheKey, { buffer: result.buffer, contentType: result.contentType });
+      // A card drawn without its icon answers this request only; the next one
+      // retries the read and caches the real drawing.
+      if (!result.iconMissing) byteCache.set(cacheKey, { buffer: result.buffer, contentType: result.contentType });
       return result;
     })
     .finally(() => {
@@ -507,7 +529,7 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
  * Run CPU-heavy render work under the SHARED render cap.
  *
  * `BOARD_RENDER_CONCURRENCY` is documented as the cap for "OG and board-image
- * misses" (`docs/og-climb.md`), and a spray-wall card is another miss competing
+ * misses" (`docs/web/og-climb.md`), and a spray-wall card is another miss competing
  * for the same cores — sharp decoding and compositing a phone photograph is the
  * same kind of work as the WASM overlay, so it belongs in the same queue rather
  * than in a second one that could double the real concurrency.
@@ -520,10 +542,76 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
  * @throws RenderQueueSaturatedError when the queue is already at its ceiling.
  */
 export function runOnRenderSemaphore<T>(fn: () => Promise<T>): Promise<T> {
-  if (renderSemaphore.pending >= MAX_QUEUED_RENDERS) {
+  if (publicRenderQueueIsFull()) {
     throw new RenderQueueSaturatedError();
   }
   return renderSemaphore.run(fn);
+}
+
+/**
+ * Whether the shared queue has no room for another public render.
+ *
+ * `pending` counts every waiter, the low-priority ones included. The one partner
+ * job that may wait in the shared queue is taken off, so partner load never
+ * moves the point where a public request gets its 503. The boot warm-up still
+ * counts, as it always has.
+ */
+function publicRenderQueueIsFull(): boolean {
+  return renderSemaphore.pending - (partnerJobWaitingForSharedSlot ? 1 : 0) >= MAX_QUEUED_RENDERS;
+}
+
+// --- the partner lane --------------------------------------------------------
+
+/**
+ * Partner image misses (`services/partner-render.ts`) run one at a time through
+ * their own queue, and only the job at its head enters the shared semaphore, on
+ * its low-priority side. So public renders always take a free slot first, at
+ * most one partner job ever holds a shared slot or waits for one, and the public
+ * 503 threshold is unchanged (`publicRenderQueueIsFull`).
+ */
+const partnerLane = createSemaphore(1);
+/** Partner jobs that may wait behind the one running. Past this the lane answers 503. */
+const MAX_QUEUED_PARTNER_RENDERS = positiveIntegerFromEnv('BOARD_RENDER_PARTNER_MAX_QUEUE', 8);
+/** What a partner gets told to wait after a 503 from its lane. */
+export const PARTNER_RENDER_RETRY_AFTER_SECONDS = 5;
+/** True while the partner job at the head of its lane is queued for a shared slot. */
+let partnerJobWaitingForSharedSlot = false;
+
+export class PartnerRenderQueueSaturatedError extends Error {
+  readonly retryAfterSeconds = PARTNER_RENDER_RETRY_AFTER_SECONDS;
+
+  constructor() {
+    super('Partner render queue is saturated');
+    this.name = 'PartnerRenderQueueSaturatedError';
+  }
+}
+
+/**
+ * Run one partner render under the partner lane and a low-priority shared slot.
+ *
+ * Not `async`, for the reason `runOnRenderSemaphore` gives: the saturation check
+ * and the enqueue happen in one synchronous step.
+ *
+ * @throws PartnerRenderQueueSaturatedError when the lane already has its queue full.
+ */
+export function runOnPartnerRenderLane<T>(fn: () => Promise<T>): Promise<T> {
+  if (partnerLane.pending >= MAX_QUEUED_PARTNER_RENDERS) {
+    throw new PartnerRenderQueueSaturatedError();
+  }
+  return partnerLane.run(() => {
+    // Set before the enqueue; the semaphore clears it in the same synchronous
+    // step that grants the slot (at once when one is free, otherwise inside the
+    // `release` that hands it over), so the flag is true exactly while the job
+    // sits in the shared queue.
+    partnerJobWaitingForSharedSlot = true;
+    return renderSemaphore
+      .runLowPriority(fn, () => {
+        partnerJobWaitingForSharedSlot = false;
+      })
+      .finally(() => {
+        partnerJobWaitingForSharedSlot = false;
+      });
+  });
 }
 
 /** What the family renderer needs to light a board on a card. */
@@ -535,12 +623,17 @@ export type OgFamilyArtSpec = {
   setIds: string;
   /** Lit holds; `''` is the unlit board. */
   frames: string;
+  /**
+   * Draw the climb mirrored. Only partner cards set it, already resolved through
+   * `resolveRenderMirrored`; left out, a spec digests exactly as it always has.
+   */
+  mirrored?: boolean;
 };
 
 /**
  * A real photograph in the art slot instead of a rendered board: a gym's public
  * photo, or a spray wall's with its climb already drawn on it. The loader has
- * gated it, decoded it and sized it to fit `ogFamilyBoardBox('full')`.
+ * gated it, decoded it and sized it to fit `ogFamilyBoardBox()`.
  */
 export type OgFamilyPhotoArt = {
   /** JPEG of exactly `width` x `height`. */
@@ -567,6 +660,8 @@ export type OgFamilyRenderResult = {
   contentType: string;
   cache: 'hit' | 'plane-hit' | 'miss' | 'none';
   timings: { wasmMs: number; planeMs: number; composeMs: number };
+  /** The card was drawn without its app icon, and so was not cached. */
+  iconMissing: boolean;
 };
 
 /**
@@ -603,10 +698,11 @@ async function loadOgFamilyPlane(
   return { plane: composed, hit: false };
 }
 
-async function renderOgFamilyArtLayers(
-  art: OgFamilyArtSpec,
-  slot: 'full' | 'narrow',
-): Promise<{
+/**
+ * Draw one board for the share-card family's art slot: the WASM overlay, and the
+ * board-sized plane from `ogFamilyPlaneCache`. The caller holds a render slot.
+ */
+export async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
   layers: OgFamilyArtLayers;
   bokeh: ReturnType<typeof getOgBokehInput>;
   wasmMs: number;
@@ -615,21 +711,24 @@ async function renderOgFamilyArtLayers(
 }> {
   const renderer = overlayRenderer;
   if (!renderer) throw new Error('Board renderer is not initialised');
-  const prepared = prepareRender({
-    boardName: art.boardName,
-    layoutId: art.layoutId,
-    sizeId: art.sizeId,
-    setIds: art.setIds,
-    frames: art.frames,
-    format: 'jpeg',
-    renderMode: 'aura',
-    fieldColor: BOARD_FIELD_COLORS.dark,
-    thumbnail: false,
-    includeBackground: true,
-    dimBackground: 0,
-    isOgVariant: true,
-    ogBox: ogFamilyBoardBox(slot),
-  });
+  const prepared = prepareRender(
+    {
+      boardName: art.boardName,
+      layoutId: art.layoutId,
+      sizeId: art.sizeId,
+      setIds: art.setIds,
+      frames: art.frames,
+      format: 'jpeg',
+      renderMode: 'aura',
+      fieldColor: BOARD_FIELD_COLORS.dark,
+      thumbnail: false,
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: true,
+      ogBox: ogFamilyBoardBox(),
+    },
+    { mirrored: art.mirrored },
+  );
   const wasmT0 = performance.now();
   const overlay = await renderer.render(JSON.stringify(prepared.config));
   const wasmMs = performance.now() - wasmT0;
@@ -638,29 +737,124 @@ async function renderOgFamilyArtLayers(
   const { plane, hit } = await loadOgFamilyPlane(prepared.boardDetails, overlay.width, overlay.height);
   const planeMs = performance.now() - planeT0;
 
-  const bokeh = getOgBokehInput(prepared.config);
-  // Centroid of the lit holds in the rendered board's pixels, so the narrow slot
-  // can centre its crop on what is actually lit.
-  const pixelsPerSourceUnit = overlay.width / prepared.config.board_width;
-  const litCentroidX =
-    bokeh.points.length > 0
-      ? (bokeh.points.reduce((sum, point) => sum + point.x, 0) / bokeh.points.length) * pixelsPerSourceUnit
-      : undefined;
-
   return {
     layers: {
       plane,
       overlay: Buffer.from(overlay.rgba.buffer, overlay.rgba.byteOffset, overlay.rgba.byteLength),
       width: overlay.width,
       height: overlay.height,
-      placement: placeOgFamilyBoard(slot, overlay.width, overlay.height, litCentroidX),
-      frame: slot === 'full',
+      placement: placeOgFamilyBoard(overlay.width, overlay.height),
+      frame: true,
     },
-    bokeh,
+    bokeh: getOgBokehInput(prepared.config),
     wasmMs,
     planeMs,
     planeHit: hit,
   };
+}
+
+/** What `renderBoardPlane` draws: an Aura render with its board photos, before any encode. */
+export type BoardPlaneParams = {
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  /** Comma-separated set ids. */
+  setIds: string;
+  /** Flat frames. */
+  frames: string;
+  /** The 200 px thumbnail treatment, or the board's native width. */
+  thumbnail: boolean;
+  /** The play field the veil washes toward. */
+  fieldColor: string;
+  colorScheme: BoardArtColorScheme;
+  mirrored: boolean;
+};
+
+/**
+ * Key for a folded board base in `boardBaseCache`. The same string
+ * `renderBoardImageBuffer` (pipeline.ts) builds, so a partner render and a
+ * `/render/board` render of the same board share one entry. Written out here
+ * rather than shared because pipeline.ts is hashed into `BOARD_RENDER_VERSION`;
+ * board-render-service.test.ts fails if the two keys ever drift apart.
+ */
+function boardBaseCacheKey(backgroundPaths: readonly string[], width: number, height: number): string {
+  return `${backgroundPaths.join('|')}:${width}x${height}:d0`;
+}
+
+async function loadBoardBase(
+  boardDetails: RenderableBoardDetails,
+  width: number,
+  height: number,
+  thumbnail: boolean,
+  colorScheme: BoardArtColorScheme,
+): Promise<Buffer | null> {
+  const key = boardBaseCacheKey(getBackgroundRelPaths(boardDetails, thumbnail, colorScheme), width, height);
+  const cached = boardBaseCache.get(key);
+  if (cached) return cached;
+  const alreadyComposing = boardBaseInFlight.get(key);
+  const composePromise =
+    alreadyComposing ??
+    composeBoardBaseBuffer({
+      boardDetails,
+      width,
+      height,
+      thumbnail,
+      dimBackground: 0,
+      resolveImagePath,
+      colorScheme,
+    }).finally(() => {
+      boardBaseInFlight.delete(key);
+    });
+  if (!alreadyComposing) boardBaseInFlight.set(key, composePromise);
+  const composed = await composePromise;
+  if (composed) boardBaseCache.set(key, composed);
+  return composed;
+}
+
+/**
+ * The climb as `/render/board` draws an Aura render with its board photos, as
+ * raw RGBA at the render's own size, stopped before the encode so the caller
+ * can add to it and encode once. The caller holds a render slot.
+ *
+ * Without a single board photo on disk this is the overlay alone, the same
+ * fallback the public render takes.
+ */
+export async function renderBoardPlane(params: BoardPlaneParams): Promise<{
+  rgba: Buffer;
+  width: number;
+  height: number;
+}> {
+  const renderer = overlayRenderer;
+  if (!renderer) throw new Error('Board renderer is not initialised');
+  const prepared = prepareRender(
+    {
+      boardName: params.boardName,
+      layoutId: params.layoutId,
+      sizeId: params.sizeId,
+      setIds: params.setIds,
+      frames: params.frames,
+      format: 'png',
+      renderMode: 'aura',
+      fieldColor: params.fieldColor,
+      colorScheme: params.colorScheme,
+      thumbnail: params.thumbnail,
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: false,
+    },
+    { mirrored: params.mirrored },
+  );
+  const overlay = await renderer.render(JSON.stringify(prepared.config));
+  const { width, height } = overlay;
+  const overlayBuffer = Buffer.from(overlay.rgba.buffer, overlay.rgba.byteOffset, overlay.rgba.byteLength);
+  const base = await loadBoardBase(prepared.boardDetails, width, height, params.thumbnail, params.colorScheme);
+  if (!base) return { rgba: overlayBuffer, width, height };
+  const rawPlane = { width, height, channels: 4 as const };
+  const rgba = await sharp(base, { raw: rawPlane })
+    .composite([{ input: overlayBuffer, raw: rawPlane, blend: 'over' }])
+    .raw()
+    .toBuffer();
+  return { rgba, width, height };
 }
 
 /**
@@ -676,7 +870,7 @@ async function renderOgFamilyArtLayers(
 export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<OgFamilyRenderResult> {
   const cached = byteCache.get(params.cacheKey);
   if (cached) {
-    return { ...cached, cache: 'hit', timings: { wasmMs: 0, planeMs: 0, composeMs: 0 } };
+    return { ...cached, cache: 'hit', timings: { wasmMs: 0, planeMs: 0, composeMs: 0 }, iconMissing: false };
   }
   const alreadyRendering = ogFamilyInFlight.get(params.cacheKey);
   if (alreadyRendering) return alreadyRendering;
@@ -690,7 +884,7 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     let bokeh: ReturnType<typeof getOgBokehInput> = content.fieldGlow ?? { points: [], source: { w: 1200, h: 630 } };
 
     if (art && content.slot !== 'none') {
-      const rendered = await renderOgFamilyArtLayers(art, content.slot);
+      const rendered = await renderOgFamilyArtLayers(art);
       artLayers = rendered.layers;
       bokeh = rendered.bokeh;
       wasmMs = rendered.wasmMs;
@@ -704,13 +898,16 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     const composeT0 = performance.now();
     // A family card is mostly its words, so a Pango failure rejects here rather
     // than serving and caching a wordless card under this card's real key.
-    const { layers: textLayers } = await renderOgFamilyTextLayers(content);
-    const background = await renderFrostedBokehBuffer({ ...bokeh, protectDetails: false });
+    const { layers: textLayers, iconError } = await renderOgFamilyTextLayers(content);
+    noteOgIconState(iconError, 'family');
+    const background = await renderFrostedBokehBuffer(bokeh);
     const encoded = await composeOgFamilyCard({ background, slot: content.slot, art: artLayers, textLayers });
     const composeMs = performance.now() - composeT0;
 
-    byteCache.set(params.cacheKey, encoded);
-    return { ...encoded, cache, timings: { wasmMs, planeMs, composeMs } };
+    // Without its icon the card answers this request only and is never cached.
+    const iconMissing = iconError !== null;
+    if (!iconMissing) byteCache.set(params.cacheKey, encoded);
+    return { ...encoded, cache, timings: { wasmMs, planeMs, composeMs }, iconMissing };
   }).finally(() => {
     ogFamilyInFlight.delete(params.cacheKey);
   });
@@ -718,9 +915,109 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
   return renderPromise;
 }
 
-async function renderOgCardLayersOrNone(card: OgCardContent): Promise<sharp.OverlayOptions[] | undefined> {
+/** A board for the Strava session card: one climb lit, fitted to a box the caller chooses. */
+export type SessionCardArtSpec = OgFamilyArtSpec & {
+  /** Light the mirror image of the climb (each hold swapped for its `mirroredHoldId`). */
+  mirrored: boolean;
+};
+
+/** The board as a PNG with rounded corners, `width` x `height`, fitted inside the box. */
+export type SessionCardArtTile = { png: Buffer; width: number; height: number };
+
+/** `p12r5p40r6` with every hold id swapped for its mirror partner; a hold with none keeps its id. */
+function mirrorFrames(frames: string, holds: readonly { id: number; mirroredHoldId: number | null }[]): string {
+  const partnerById = new Map(holds.map((hold) => [hold.id, hold.mirroredHoldId]));
+  return frames.replace(/p(\d+)r(\d+)/g, (_match, holdId: string, role: string) => {
+    const partner = partnerById.get(Number(holdId));
+    return `p${partner ?? holdId}r${role}`;
+  });
+}
+
+/**
+ * Render one lit board for the private Strava session card, fitted inside
+ * `box`. Runs under the shared render cap like every other board miss, and
+ * folds the board photo through the family plane cache. Nothing is cached by
+ * climb: the card is the caller's own and is never served to anyone else.
+ *
+ * `signal` cancels a job still waiting for its slot (the card's deadline
+ * passed), so it never takes the slot; a render already running finishes.
+ *
+ * @throws RenderQueueSaturatedError when the render queue is already full.
+ */
+export function renderSessionCardArt(
+  art: SessionCardArtSpec,
+  box: { width: number; height: number },
+  cornerRadius: number,
+  signal?: AbortSignal,
+): Promise<SessionCardArtTile> {
+  return runOnRenderSemaphore(async () => {
+    signal?.throwIfAborted();
+    const renderer = overlayRenderer;
+    if (!renderer) throw new Error('Board renderer is not initialised');
+    const renderParams: BoardImageRenderParams = {
+      boardName: art.boardName,
+      layoutId: art.layoutId,
+      sizeId: art.sizeId,
+      setIds: art.setIds,
+      frames: art.frames,
+      format: 'png',
+      renderMode: 'aura',
+      fieldColor: BOARD_FIELD_COLORS.dark,
+      thumbnail: false,
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: true,
+      ogBox: box,
+    };
+    let prepared = prepareRender(renderParams);
+    if (art.mirrored) {
+      prepared = prepareRender({ ...renderParams, frames: mirrorFrames(art.frames, prepared.boardDetails.holdsData) });
+    }
+    const overlay = await renderer.render(JSON.stringify(prepared.config));
+    const { plane } = await loadOgFamilyPlane(prepared.boardDetails, overlay.width, overlay.height);
+    const raw = { width: overlay.width, height: overlay.height, channels: 4 as const };
+    const overlayBuffer = Buffer.from(overlay.rgba.buffer, overlay.rgba.byteOffset, overlay.rgba.byteLength);
+    const base = plane
+      ? sharp(plane, { raw }).composite([{ input: overlayBuffer, raw, blend: 'over' }])
+      : sharp(overlayBuffer, { raw });
+    const flattened = await base.png().toBuffer();
+    const mask = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${raw.width}" height="${raw.height}"><rect width="${raw.width}" height="${raw.height}" rx="${cornerRadius}" fill="#fff"/></svg>`,
+    );
+    const png = await sharp(flattened)
+      .composite([{ input: mask, blend: 'dest-in' }])
+      .png()
+      .toBuffer();
+    return { png, width: raw.width, height: raw.height };
+  });
+}
+
+let iconWarningLogged = false;
+
+/**
+ * Warn the first time a card goes out without its app icon, then stay quiet
+ * until one is drawn with it again. Every card retries the read meanwhile.
+ */
+export function noteOgIconState(iconError: string | null, surface: string): void {
+  if (iconError === null) {
+    iconWarningLogged = false;
+    return;
+  }
+  if (iconWarningLogged) return;
+  iconWarningLogged = true;
+  logger.warn('[BoardRender] App icon unreadable; drawing cards without it and caching none of them', {
+    surface,
+    error: iconError,
+  });
+}
+
+async function renderOgCardLayersOrNone(
+  card: OgCardContent,
+): Promise<{ layers: sharp.OverlayOptions[] | undefined; iconMissing: boolean }> {
   try {
-    return await renderOgCardLayers(card);
+    const { layers, iconError } = await renderOgCardText(card);
+    noteOgIconState(iconError, 'climb');
+    return { layers, iconMissing: iconError !== null };
   } catch (error) {
     logger.warn('[BoardRender] Card text failed to render; serving the board alone', {
       error: error instanceof Error ? error.message : String(error),
@@ -732,7 +1029,7 @@ async function renderOgCardLayersOrNone(card: OgCardContent): Promise<sharp.Over
       angle: card.angle,
       fontFamily: card.fontFamily,
     });
-    return undefined;
+    return { layers: undefined, iconMissing: false };
   }
 }
 
@@ -814,16 +1111,13 @@ async function warmOgFamilyPlane(
   fallback: { layout_id: number; size_id: number; set_ids: number[] },
 ): Promise<void> {
   if (!overlayRenderer) return;
-  await renderOgFamilyArtLayers(
-    {
-      boardName,
-      layoutId: fallback.layout_id,
-      sizeId: fallback.size_id,
-      setIds: fallback.set_ids.join(','),
-      frames: '',
-    },
-    'full',
-  );
+  await renderOgFamilyArtLayers({
+    boardName,
+    layoutId: fallback.layout_id,
+    sizeId: fallback.size_id,
+    setIds: fallback.set_ids.join(','),
+    frames: '',
+  });
 }
 
 /** Test-only reset for process-lifetime render state. */
@@ -836,6 +1130,7 @@ export function resetBoardRenderCaches(): void {
   ogBaseInFlight.clear();
   ogFamilyInFlight.clear();
   inFlightRenders.clear();
+  iconWarningLogged = false;
 }
 
 /** Resolve after the current boot warm-up, if one exists. */
@@ -856,6 +1151,10 @@ export function getBoardRenderRuntimeStats(): {
   inFlightRenders: number;
   concurrency: number;
   queueLimit: number;
+  partnerActive: number;
+  partnerPending: number;
+  partnerQueueLimit: number;
+  partnerWaitingForSharedSlot: boolean;
   initializing: boolean;
   initializationAttempts: number;
   warmupRuns: number;
@@ -873,6 +1172,10 @@ export function getBoardRenderRuntimeStats(): {
     inFlightRenders: inFlightRenders.size,
     concurrency: RENDER_CONCURRENCY,
     queueLimit: MAX_QUEUED_RENDERS,
+    partnerActive: partnerLane.active,
+    partnerPending: partnerLane.pending,
+    partnerQueueLimit: MAX_QUEUED_PARTNER_RENDERS,
+    partnerWaitingForSharedSlot: partnerJobWaitingForSharedSlot,
     initializing: initPromise !== null,
     initializationAttempts,
     warmupRuns,

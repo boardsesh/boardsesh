@@ -65,7 +65,7 @@ export const CAPTION_IDS = [
   'cppWorkout',
 ] as const;
 export type CaptionId = (typeof CAPTION_IDS)[number];
-export const CAPTION_LOCALES = ['en-US', 'es', 'fr', 'de', 'it'] as const;
+export const CAPTION_LOCALES = ['en-US', 'es', 'fr', 'de', 'it', 'zh-CN'] as const;
 export type CaptionLocale = (typeof CAPTION_LOCALES)[number];
 export interface ScreenshotCaption {
   headline: string;
@@ -82,6 +82,7 @@ export const STORE_CAPTION_LOCALES: Readonly<Record<string, CaptionLocale>> = {
   'fr-FR': 'fr',
   'de-DE': 'de',
   it: 'it',
+  'zh-Hans': 'zh-CN',
 };
 
 export function captionLocaleForStore(platform: 'ios' | 'android', storeLocale: string): CaptionLocale {
@@ -256,9 +257,9 @@ export function resolveScreenshotRecipes(
     device.startsWith('iphone-') &&
     matches(IOS_CAMPAIGN_CAPTURE_NAMES)
   ) {
-    // Italian has no reviewed physical Live Activity capture yet. Show the
+    // These locales have no reviewed physical Live Activity capture yet. Show the
     // genuine localized session screen in that slot, keeping nine phone images.
-    return locale === 'it'
+    return locale === 'it' || locale === 'zh-CN'
       ? IOS_CAMPAIGN_RECIPES.map((recipe) =>
           recipe.liveActivity
             ? {
@@ -277,11 +278,8 @@ export function resolveScreenshotRecipes(
   // It runs on the same six captures the sidebar flow already takes, so it needs
   // no board switching and no extra fixtures.
   //
-  // There is deliberately no board-family frame yet. Switching boards mid-flow
-  // works, but the screenshot wall seed's now-playing event does not follow the
-  // new board, so the second board renders with the previous board's climb and
-  // no holds lit. That is harness plumbing in `screenshot-wall-seed.ts`, and the
-  // frame is not worth shipping until it is fixed.
+  // Preserve the six-image iPad campaign. Board-family scenes are separate
+  // isolated stories; adding a campaign frame requires an explicit recipe.
   if (platform === 'ios' && device.startsWith('ipad-') && matches(legacyNames)) {
     return [
       { output: '00-wall-kiosk.png', caption: 'storeBoards', layout: 'screen', sources: ['00-wall.png'] },
@@ -415,7 +413,12 @@ export interface PresentationManifest {
   version: typeof PRESENTATION_VERSION;
   locale: CaptionLocale;
   files: Record<string, PresentedScreenshot>;
-  cpp?: { target: string; manifestSha256: string; fixtureSha256?: string };
+  cpp?: {
+    target: string;
+    manifestSha256: string;
+    fixtureSha256?: string;
+    storyCapture?: import('./cpp-story-provenance').CppStoryCapture;
+  };
 }
 
 export function sha256Screenshot(bytes: Buffer): string {

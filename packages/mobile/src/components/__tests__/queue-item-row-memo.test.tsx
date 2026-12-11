@@ -46,6 +46,9 @@ vi.mock('../climb-actions/ClimbActionsMenu', () => ({
       onAccessibilityAction: menuState.onAction,
     };
   },
+}));
+
+vi.mock('../climb-actions/ClimbMenu', () => ({
   ClimbMenu: ({ children, rows }: { children?: ReactNode; rows: unknown[] }) =>
     rows.length > 0 ? createElement('div', { 'data-native-menu': true }, children) : children,
 }));
@@ -239,6 +242,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({
+    selection: { text: '#111111', checkmark: '#00AA55', fill: 'rgba(0, 170, 85, 0.18)' },
     variant: themeState.variant,
     systemColors: {
       secondaryBackground: '#fff',

@@ -1,4 +1,5 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { users } from './users';
 
 /**
@@ -9,7 +10,7 @@ import { users } from './users';
  *    so they must not change. Better Auth's `user` model maps onto `users`, and
  *    its `session` and `verification` models get partner-only tables here so
  *    this flow never mixes with first-party sign-in state.
- * 2. Boardsesh's own records that sit beside them (docs/integration-platform.md).
+ * 2. Boardsesh's own records that sit beside them (docs/integrations/integration-platform.md).
  *
  * Every user column cascades from `users`, and every foreign key column leads an
  * index: account deletion runs one cascade query per reference.
@@ -253,6 +254,13 @@ export const oauthAppPolicy = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     termsVersion: text('terms_version'),
     termsAcceptedAt: timestamptz('terms_accepted_at'),
+    /**
+     * Who makes the app, as the developer typed it at registration: the consent
+     * screen's "Made by". Public, so it follows the app-name rules. Null only for
+     * an app registered before the column existed; the screen then shows no
+     * "Made by" and never falls back to the developer's own account name.
+     */
+    publisherName: text('publisher_name'),
     rateTier: text('rate_tier').default('default').notNull(),
     /** Launch caps. Raising an app's limit is an update to its own row. */
     maxActiveConnections: integer('max_active_connections').default(25).notNull(),
@@ -263,6 +271,57 @@ export const oauthAppPolicy = pgTable(
     updatedAt: timestamptz('updated_at').defaultNow().notNull(),
   },
   (table) => [index('oauth_app_policy_owner_user_id_idx').on(table.ownerUserId)],
+);
+
+/** Public MCP client identities belong to their metadata origin, never to a gym owner's account. */
+export const oauthMcpClientPolicy = pgTable('oauth_mcp_client_policy', {
+  clientId: text('client_id')
+    .primaryKey()
+    .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+  maxActiveConnections: integer('max_active_connections').default(10000).notNull(),
+  maxNewConnectionsPerDay: integer('max_new_connections_per_day').default(1000).notNull(),
+  suspendedAt: timestamptz('suspended_at'),
+  createdAt: timestamptz('created_at').defaultNow().notNull(),
+  /**
+   * When a freshly fetched metadata document last passed every check. While its
+   * document cannot be fetched, a stored client may refresh and revoke tokens
+   * from its record for 24 hours after this; null means never. Only that path
+   * reads it, so admin writes to `oauth_client` cannot restart the window.
+   */
+  metadataVerifiedAt: timestamptz('metadata_verified_at'),
+  /**
+   * When a fetched document last failed a check (a 404 after deletion, a
+   * removed redirect URI, a refused name). Ends the stored-record window until
+   * the next document that passes clears it.
+   */
+  metadataInvalidAt: timestamptz('metadata_invalid_at'),
+});
+
+/** Retries share a result only within the exact account, OAuth client and connection generation. */
+export const gymMcpWriteReceipts = pgTable(
+  'gym_mcp_write_receipts',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+    connectionGeneration: integer('connection_generation').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    operationName: text('operation_name').notNull(),
+    inputHash: text('input_hash').notNull(),
+    result: jsonb('result').$type<unknown>(),
+    createdAt: timestamptz('created_at').defaultNow().notNull(),
+    expiresAt: timestamptz('expires_at')
+      .default(sql`now() + interval '7 days'`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.clientId, table.connectionGeneration, table.idempotencyKey] }),
+    index('gym_mcp_write_receipts_client_id_idx').on(table.clientId),
+    index('gym_mcp_write_receipts_expires_at_idx').on(table.expiresAt),
+  ],
 );
 
 /**
@@ -282,7 +341,7 @@ export const oauthConnections = pgTable(
       .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
     generation: integer('generation').default(0).notNull(),
     scopes: text('scopes').array().default([]).notNull(),
-    /** Set when the climber approves; the daily new-connection cap counts on it. */
+    /** Set when the app first redeems a code; cleared by an approved reconnect until it redeems again. The caps count on it. */
     connectedAt: timestamptz('connected_at'),
     lastUsedAt: timestamptz('last_used_at'),
     revokedAt: timestamptz('revoked_at'),

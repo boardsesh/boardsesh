@@ -61,7 +61,9 @@
  * in `expo.autolinking.buildFromSource`, or depending (through its installed
  * spm.config.json `externalDependencies`) on one that is, which is the cascade
  * precompiled_modules.rb applies as `dependency_unavailable`. See
- * {@link checkIosPatchesBuildFromSource}.
+ * {@link checkIosPatchesBuildFromSource}. SDK 58 also ships prebuilt Android AARs;
+ * {@link checkExpoUiAndroidPatchesBuildFromSource} checks their Gradle project names
+ * for the Filters Expo UI patch separately, because `@expo/ui` does not match `expo-ui`.
  *
  * Usage: vp run check:mobile-patches
  */
@@ -132,8 +134,48 @@ export const RULES: readonly PatchRule[] = [
       'hasPostedAppContextDestroys = true',
       'moduleRegistry.post(event: .appContextDestroys)',
     ],
-    patchedKey: 'expo-modules-core@58.0.26',
+    patchedKey: 'expo-modules-core@58.2.1',
   },
+  {
+    package: 'expo-modules-core',
+    file: 'ios/Core/Functions/AsyncFunctionDefinition.swift',
+    // The existential pattern cast crashes Swift 6.4.2 SILGen when consuming
+    // FunctionCallResult. Match upstream's inferred Exception binding while
+    // preserving ownership and rejecting the same error through the promise.
+    sentinels: [
+      'switch consume result {',
+      'case .success(let value):\n          promise.resolve(value)',
+      'case .failure(let error):\n          promise.reject(error)',
+    ],
+    forbiddenSubstrings: ['case .failure(let error as any Error):'],
+    patchedKey: 'expo-modules-core@58.2.1',
+  },
+  // #7737: Expo's Android view managers drop Fabric view commands. The Aura
+  // overlay receives each wall-swap frame as a command from a UI-thread worklet.
+  {
+    package: 'expo-modules-core',
+    file: 'android/src/main/java/expo/modules/kotlin/views/ExpoViewCommandReceiver.kt',
+    sentinels: [
+      'interface ExpoViewCommandReceiver {',
+      'fun receiveViewCommand(commandId: String, args: List<Any?>): Boolean',
+    ],
+    patchedKey: 'expo-modules-core@58.2.1',
+  },
+  ...(
+    [
+      ['SimpleViewManagerWrapper.kt', 'View'],
+      ['GroupViewManagerWrapper.kt', 'ViewGroup'],
+    ] as const
+  ).map(([wrapperFile, viewType]) => ({
+    package: 'expo-modules-core',
+    file: `android/src/main/java/expo/modules/kotlin/views/${wrapperFile}`,
+    sentinels: [
+      `override fun receiveCommand(view: ${viewType}, commandId: String, args: ReadableArray?) {`,
+      'receiver.receiveViewCommand(commandId, args?.toArrayList() ?: emptyList())',
+      'super.receiveCommand(view, commandId, args)',
+    ],
+    patchedKey: 'expo-modules-core@58.2.1',
+  })),
   // Pin the callable source and both distributed JS entrypoints: exporting a
   // type alone cannot stop recording in a compiled native replay SDK.
   ...(['src/index.tsx', 'lib/module/index.js', 'lib/commonjs/index.js'] as const).map((file) => ({
@@ -249,7 +291,7 @@ export const RULES: readonly PatchRule[] = [
       'closePromise',
       'finalizeStatementWithErrorPreservation',
     ],
-    patchedKey: 'expo-sqlite@58.0.14',
+    patchedKey: 'expo-sqlite@58.0.18',
   })),
   // SDK 58 moved statements into their own native classes and fixes finalization
   // upstream. Keep asserting finalized-before-throw so an upgrade cannot lose it.
@@ -273,7 +315,7 @@ export const RULES: readonly PatchRule[] = [
         if (error != null) {
           throw SQLiteErrorException(error)`,
     ],
-    patchedKey: 'expo-sqlite@58.0.14',
+    patchedKey: 'expo-sqlite@58.0.18',
   },
   {
     package: 'expo-sqlite',
@@ -288,7 +330,7 @@ export const RULES: readonly PatchRule[] = [
       if let message = result.message {
         throw SQLiteErrorException(message)`,
     ],
-    patchedKey: 'expo-sqlite@58.0.14',
+    patchedKey: 'expo-sqlite@58.0.18',
   },
   {
     package: 'expo-sqlite',
@@ -303,7 +345,7 @@ export const RULES: readonly PatchRule[] = [
       'UInt(bitPattern: ObjectIdentifier($0)) < UInt(bitPattern: ObjectIdentifier($1))',
       'databases.reversed().forEach { $0.statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.14',
+    patchedKey: 'expo-sqlite@58.0.18',
   },
   {
     package: 'expo-sqlite',
@@ -313,7 +355,7 @@ export const RULES: readonly PatchRule[] = [
       'statementLifecycleLock.lock()',
       'defer { statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.14',
+    patchedKey: 'expo-sqlite@58.0.18',
   },
   {
     package: 'expo-sqlite',
@@ -323,13 +365,13 @@ export const RULES: readonly PatchRule[] = [
       'private func close(database: NativeDatabase) throws {\n    database.statementLifecycleLock.lock()',
       'defer { database.statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.14',
+    patchedKey: 'expo-sqlite@58.0.18',
   },
   {
     package: 'react-native',
     file: 'ReactCommon/react/renderer/scheduler/Scheduler.h',
     sentinels: ['std::shared_ptr<std::atomic<bool>> delegateInvalidated_;'],
-    patchedKey: 'react-native@0.88.0',
+    patchedKey: 'react-native@0.88.1',
   },
   {
     package: 'react-native',
@@ -342,7 +384,19 @@ export const RULES: readonly PatchRule[] = [
       'if (*invalidated) {\n              return;',
       'if (*invalidated) {\n            return;',
     ],
-    patchedKey: 'react-native@0.88.0',
+    patchedKey: 'react-native@0.88.1',
+  },
+  {
+    package: 'react-native',
+    file: 'ReactCommon/react/utils/SimpleThreadSafeCache.h',
+    sentinels: [
+      '// Boardsesh #8426:',
+      '// mutex. Concurrent misses may generate twice; the first insertion wins.',
+      '// Copy while locked so a concurrent eviction cannot invalidate an iterator.',
+      'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);\n    if (auto it = map_.find(key); it != map_.end())',
+      'list_.emplace_front(key, std::move(generatedValue));',
+    ],
+    patchedKey: 'react-native@0.88.1',
   },
   {
     package: 'react-native-ble-plx',
@@ -371,13 +425,13 @@ export const RULES: readonly PatchRule[] = [
     package: '@expo/fingerprint',
     file: 'build/utils/Path.js',
     sentinels: ['normalizeIsolatedStoreModulePath', 'ISOLATED_STORE_MODULE_ROOT_REGEX'],
-    patchedKey: '@expo/fingerprint@0.21.6',
+    patchedKey: '@expo/fingerprint@0.22.0',
   },
   {
     package: '@expo/fingerprint',
     file: 'build/hash/Hash.js',
     sentinels: ['normalizeIsolatedStoreModulePath'],
-    patchedKey: '@expo/fingerprint@0.21.6',
+    patchedKey: '@expo/fingerprint@0.22.0',
   },
   {
     package: 'react-native-screens',
@@ -388,7 +442,7 @@ export const RULES: readonly PatchRule[] = [
       'findContentScrollViewInManagedSubtreeFrom',
       'RNSManagedContentScrollViewSearchMaxDepth',
     ],
-    patchedKey: 'react-native-screens@4.30.0',
+    patchedKey: 'react-native-screens@4.30.1',
   },
   // `scrollEdgeEffects` on a native-stack screen reaches a FlashList only through
   // this fallback: upstream walks first children, which stops at any leading
@@ -402,7 +456,7 @@ export const RULES: readonly PatchRule[] = [
       'scrollView = rnscreens_findOwnEdgeEffectScrollView(self, self, RNSEdgeEffectScrollViewSearchMaxDepth);',
       'if (view != screen && [view isKindOfClass:RNSScreenView.class]) {',
     ],
-    patchedKey: 'react-native-screens@4.30.0',
+    patchedKey: 'react-native-screens@4.30.1',
   },
   // The bottom-accessory relayout nudge. No single sentinel is enough, because
   // this hunk has TWO regressions to guard, in opposite directions.
@@ -441,7 +495,7 @@ export const RULES: readonly PatchRule[] = [
       '[_controller setBottomAccessory:nil animated:YES];',
       '[self rnscreens_scheduleBottomAccessoryRelayoutAfterVisibilityChange];',
     ],
-    patchedKey: 'react-native-screens@4.30.0',
+    patchedKey: 'react-native-screens@4.30.1',
     forbiddenInMethod: [
       {
         method: 'applyBottomAccessoryVisibility',
@@ -484,7 +538,7 @@ export const RULES: readonly PatchRule[] = [
       'static const CGFloat RNSTabsBottomAccessoryMaxWidth = 689.0;',
       'return CGSizeMake(MIN(size.width, RNSTabsBottomAccessoryMaxWidth), size.height);',
     ],
-    patchedKey: 'react-native-screens@4.30.0',
+    patchedKey: 'react-native-screens@4.30.1',
     forbiddenInMethod: [
       {
         method: 'sizeThatFits',
@@ -528,8 +582,191 @@ export const RULES: readonly PatchRule[] = [
       'hideSwallowingMissingNativeHandler();',
       'const close = hideSwallowingMissingNativeHandler;',
     ],
-    patchedKey: '@expo/ui@58.0.23',
+    patchedKey: '@expo/ui@58.1.0',
   },
+  // Native Android filters keep the sheet and both scroll axes in one Compose
+  // tree. Without these hooks an upgrade silently loses picker restoration,
+  // rail centering or cancellation underneath a user's finger (#7312).
+  {
+    package: '@expo/ui',
+    file: 'android/src/main/java/expo/modules/ui/LazyListScrollController.kt',
+    sentinels: [
+      'private const val LAZY_LIST_LAYOUT_TIMEOUT_MS = 2000L',
+      'request.requestId <= latestRequestId',
+      'touchGeneration != desired.touchGeneration',
+      'desiredRequest = desired',
+      'desired != null && pendingScroll == null && !touching',
+      'if (completed && desiredRequest === desired) desiredRequest = null',
+      'request.index.coerceIn(0, measured.totalItemsCount - 1)',
+      'current.scope.launch(start = CoroutineStart.LAZY)',
+      'target.offset + target.size / 2f - viewportCenter',
+      'awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)',
+      'pendingScroll?.cancel()',
+      'current?.firstVisibleItemScrollOffset?.toDouble()?.div(densityScale) ?: initialPosition?.offsetDp',
+      'request.alignment == "center" && userInteracted && !request.allowAfterInteraction',
+      'userInteracted = true',
+      'initialOffsetDp * densityScale',
+      'retainedState?.let { return it }',
+      'controller.obtainState(initialPosition, density)',
+    ],
+    patchedKey: '@expo/ui@58.1.0',
+  },
+  ...['LazyColumn', 'LazyRow'].map((kind): PatchRule => ({
+    package: '@expo/ui',
+    file: `android/src/main/java/expo/modules/ui/${kind}View.kt`,
+    sentinels: [
+      'rememberControlledLazyListState(scrollController, props.initialScrollPosition.value)',
+      'state = listState',
+      '.then(scrollController.cancelScrollOnTouch())',
+    ],
+    patchedKey: '@expo/ui@58.1.0',
+  })),
+  {
+    package: '@expo/ui',
+    file: 'android/src/main/java/expo/modules/ui/ExpoUIModule.kt',
+    sentinels: [
+      'AsyncFunction("getScrollPosition") Coroutine { view: LazyColumnView ->',
+      'AsyncFunction("getScrollPosition") Coroutine { view: LazyRowView ->',
+      'AsyncFunction("scrollToItem") Coroutine { view: LazyColumnView, request: LazyListScrollRequest ->',
+      'AsyncFunction("scrollToItem") Coroutine { view: LazyRowView, request: LazyListScrollRequest ->',
+      'OnViewDestroys { view: LazyRowView ->',
+      'OnViewDestroys { view: LazyColumnView ->',
+    ],
+    patchedKey: '@expo/ui@58.1.0',
+  },
+  {
+    package: '@expo/ui',
+    file: 'android/src/main/java/expo/modules/ui/ModifierRegistry.kt',
+    sentinels: ['val isSelected = params.selected', 'isSelected?.let { selected = it }'],
+    patchedKey: '@expo/ui@58.1.0',
+  },
+  {
+    package: '@expo/ui',
+    file: 'android/src/main/java/expo/modules/ui/SemanticsModifier.kt',
+    sentinels: ['@Field val selected: Boolean? = null'],
+    patchedKey: '@expo/ui@58.1.0',
+  },
+  // Opt in only the Filters sheet: Foundation 1.12.1 can retain its animation
+  // flag after a settled drag, which makes the parent consume every touch down.
+  // Recover changed visible settlements, or roll back a genuinely canceled
+  // active gesture. Normal UP/fling and newer interactions keep control.
+  {
+    package: '@expo/ui',
+    file: 'android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt',
+    sentinels: [
+      'val recoverSettledTouches: Boolean = false',
+      'props.recoverSettledTouches && props.sheetGesturesEnabled',
+      'LaunchedEffect(sheetState, enabled)',
+      'if (!enabled) return@LaunchedEffect',
+      'RecoverSettledSheetTouches(sheetState, touchRecovery, recoverSettledTouches)',
+      'RecoverCancelledSheetGesture(sheetState, touchRecovery, recoverSettledTouches)',
+      'val touchRecovery = remember(sheetState) { SheetTouchRecoveryState() }',
+      ') : Modifier.Node(), PointerInputModifierNode',
+      `override fun onAttach() {
+    recovery.attach(this)`,
+      'attachedObserver = observer',
+      `override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+    if (pass == PointerEventPass.Initial) {
+      recovery.pointersChanged(this, sheetState, pointerEvent.changes.any { it.pressed })`,
+      `override fun onCancelPointerInput() {
+    recovery.cancelGesture(this)`,
+      `override fun onReset() {
+    recovery.reset(this)`,
+      `override fun onDetach() {
+    recovery.reset(this, detached = true)`,
+      `private fun invalidateGesture() {
+    generation += 1
+    gesture = null
+    cancelledGesture = null`,
+      `if (pressed && !touching) {
+      invalidateGesture()`,
+      'touching = pressed',
+      `val wasTouching = touching
+    touching = false
+    gesture = null`,
+      `if (attachedObserver !== observer) return
+    invalidateGesture()
+    touching = false
+    if (detached) attachedObserver = null`,
+      'gesture = SheetGestureCapture(observer, sheetState, generation, startDetent)',
+      'if (startDetent != SheetValue.Hidden)',
+      'if (!pressed) gesture = null',
+      'if (!wasTouching || captured == null || captured.generation != generation || activeCommands != 0) return',
+      'cancelledGesture = CancelledSheetGesture(cancellationEpoch, captured)',
+      'cancelledGesture === request && request.gesture.generation == generation',
+      'request.gesture.sheetState === sheetState && attachedObserver === request.gesture.observer',
+      'request.gesture.observer.isAttached && !touching && activeCommands == 0',
+      `suspend fun runCommand(command: suspend () -> Unit) {
+    invalidateGesture()`,
+      `activeCommands += 1
+    try {
+      command()
+    } finally {
+      activeCommands -= 1`,
+      `recovering = true
+    try {
+      command()
+    } finally {
+      recovering = false`,
+      `withContext(scope.coroutineContext) {
+        touchRecovery.runCommand { sheetState.hide() }`,
+      `withContext(scope.coroutineContext) {
+        touchRecovery.runCommand { sheetState.expand() }`,
+      `withContext(scope.coroutineContext) {
+        touchRecovery.runCommand { sheetState.partialExpand() }`,
+      `if (props.initialFullyExpanded && !props.skipPartiallyExpanded) {
+      try {
+        touchRecovery.runCommand { sheetState.expand() }`,
+      'Modifier.trackSheetRecoveryPointers(touchRecovery, sheetState) else Modifier',
+      'SheetValue.Expanded -> sheetState.hasExpandedState',
+      'SheetValue.PartiallyExpanded -> sheetState.hasPartiallyExpandedState',
+      'SheetValue.Hidden -> false',
+      `when (startDetent) {
+          SheetValue.Expanded -> sheetState.expand()
+          SheetValue.PartiallyExpanded -> sheetState.partialExpand()
+          SheetValue.Hidden -> Unit`,
+      `when (settled) {
+          SheetValue.Expanded -> sheetState.expand()
+          SheetValue.PartiallyExpanded -> sheetState.partialExpand()
+          SheetValue.Hidden -> Unit`,
+    ],
+    orderedSentinels: [
+      'snapshotFlow { recovery.cancelledGesture }.collectLatest { request ->',
+      'if (request == null || request.epoch <= consumedEpoch) return@collectLatest',
+      'snapshotFlow { !recovery.touching && !recovery.recovering }.first { it }',
+      'if (!recovery.owns(request, sheetState)) return@collectLatest',
+      'if (!anchorAvailable) return@collectLatest',
+      'consumedEpoch = request.epoch',
+      'if (!sheetState.isVisible || sheetState.targetValue == SheetValue.Hidden) return@collectLatest',
+      `recovery.runRecovery {
+        when (startDetent) {`,
+      'snapshotFlow { sheetState.currentValue }.collectLatest { settled ->',
+      'previousSettled = settled',
+      'if (previous == settled || previous == SheetValue.Hidden || settled == SheetValue.Hidden)',
+      'snapshotFlow { recovery.touching }.first { touching -> !touching }',
+      'if (sheetState.currentValue != settled || sheetState.targetValue != settled ||',
+      '!sheetState.isAnimationRunning || recovery.activeCommands != 0 || recovery.recovering',
+      `recovery.runRecovery {
+        when (settled) {`,
+    ],
+    forbiddenSubstrings: [
+      'Filters7312',
+      '.consume(',
+      'delay(',
+      'Thread.sleep(',
+      'getDeclaredField(',
+      'sheetGesturesEnabled = false',
+    ],
+    patchedKey: '@expo/ui@58.1.0',
+  },
+  ...(
+    ['src/jetpack-compose/ModalBottomSheet/index.tsx', 'build/jetpack-compose/ModalBottomSheet/index.js'] as const
+  ).map((file): PatchRule => ({
+    package: '@expo/ui',
+    file,
+    sentinels: ['recoverSettledTouches: props.recoverSettledTouches ?? false'],
+    patchedKey: '@expo/ui@58.1.0',
+  })),
   // The iOS half wires the native post-animation dismiss signal through to the
   // `onFullyDismissed` prop. Drop it and the prop still TYPE-checks (the types
   // hunk lives in the same patch) but silently never fires — LogAscentSheet,
@@ -539,7 +776,7 @@ export const RULES: readonly PatchRule[] = [
     file: 'src/community/bottom-sheet/BottomSheet.ios.tsx',
     sentinels: ['onFullyDismissedRef', 'onDismiss={fireCloseCallbacks}', 'coordinator must observe index -1'],
     orderedSentinels: ['onChangeRef.current?.(-1);', 'onFullyDismissedRef.current?.();'],
-    patchedKey: '@expo/ui@58.0.23',
+    patchedKey: '@expo/ui@58.1.0',
   },
   // SwiftUI RNHostView owners can overlap for the same hosted React view.
   // The shared native handler must survive until every owner releases its lease;
@@ -563,7 +800,7 @@ export const RULES: readonly PatchRule[] = [
       'if (leaseCount.unsignedIntegerValue > 1)',
       '[(RCTSurfaceTouchHandler *)touchHandler detachFromView:view];',
     ],
-    patchedKey: '@expo/ui@58.0.23',
+    patchedKey: '@expo/ui@58.1.0',
   },
   // ExpoModulesCore uses relative file URLs for xcasset names, so
   // `localAssetName` must keep those while rejecting absolute/hosted file URLs
@@ -581,7 +818,7 @@ export const RULES: readonly PatchRule[] = [
       'if hasFileHost || hasAbsoluteFilePath',
       'Images/MyIcon',
     ],
-    patchedKey: 'expo-image@58.0.17',
+    patchedKey: 'expo-image@58.0.19',
   },
   // The embedded bundle's commitTime. `expo-updates` launches whichever update
   // has the newest one, and upstream stamps BUILD time — so a long native build
@@ -604,7 +841,7 @@ export const RULES: readonly PatchRule[] = [
       'Math.min(committerTime, now)',
       'commitTime: resolveEmbeddedCommitTime(projectRoot),',
     ],
-    patchedKey: 'expo-updates@58.0.18',
+    patchedKey: 'expo-updates@58.0.23',
   },
 ];
 
@@ -615,7 +852,7 @@ export const RULES: readonly PatchRule[] = [
  * of quietly landing unguarded.
  */
 export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
-  'expo-dev-launcher@58.0.15':
+  'expo-dev-launcher@58.1.0':
     'raises the iOS dev-launcher request timeout from 10s to 120s. Under an isolated linker the package is ' +
     'only reachable through expo-dev-client, so createNodeEnv cannot resolve it from packages/mobile — pnpm does ' +
     "put it in node_modules/.pnpm/node_modules, but that directory is not on packages/mobile's resolution path. " +
@@ -626,11 +863,13 @@ export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
  * Server and web patches stay outside patches/, which is a native fingerprint input.
  * Postgres is guarded by the backend's ESM/CJS disconnect regression tests;
  * MUI is checked below and by the mixed-React compiler regression fixture.
+ * Next is guarded by the installed response and proxy close-lifecycle tests.
  * Only these exact keys and paths may bypass the native patch directory.
  */
 export const NON_NATIVE_PATCHES: Readonly<Record<string, string>> = {
   'postgres@3.4.9': 'packages/db/patches/postgres@3.4.9.patch',
   '@mui/material@7.3.11': 'packages/web/patches/@mui__material@7.3.11.patch',
+  'next@16.4.6': 'packages/web/patches/next@16.4.6.patch',
 };
 
 /** Resolve these files from web, whose React declarations the patch must use. */
@@ -860,6 +1099,74 @@ export function checkIosPatchesBuildFromSource(input: BuildFromSourceInput): str
   return errors;
 }
 
+/** Android project metadata consumed by Expo's Gradle publication resolver. */
+export interface AndroidModuleConfig {
+  android?: {
+    name?: string;
+    path?: string;
+    publication?: { repository?: string } | null;
+    projects?: readonly {
+      name: string;
+      path: string;
+      publication?: { repository?: string } | null;
+    }[];
+  };
+}
+
+/**
+ * SDK 58 Android matches source patterns against Gradle project names, whereas
+ * iOS matches npm package names. A scoped package can need both entries:
+ * `@expo/ui` for iOS and `expo-ui` for Android. SettingsManager.kt uses a full
+ * Regex.matches(project.name); ExpoAutolinkingPlugin.kt prints the package icon
+ * only for prebuilt AAR dependencies, which never compile a Kotlin patch.
+ * This guard is scoped to the Filters Expo UI patch (#7312); it does not audit
+ * other Android libraries or change their source selection.
+ */
+export function checkExpoUiAndroidPatchesBuildFromSource(input: {
+  rules: readonly PatchRule[];
+  buildFromSource: readonly string[];
+  readAndroidModuleConfig(pkg: string): AndroidModuleConfig | null;
+}): string[] {
+  const errors: string[] = [];
+  const checkedProjects = new Set<string>();
+  for (const rule of input.rules) {
+    if (rule.package !== '@expo/ui' || !rule.file.startsWith('android/')) continue;
+    const androidConfig = input.readAndroidModuleConfig(rule.package)?.android;
+    // Ordinary native libraries and Expo projects without publications already
+    // compile from source; no additional source-list entry is needed.
+    if (!androidConfig) continue;
+    const defaultProjectName = rule.package.replace(/^@/g, '').replace(/\W+/g, '-');
+    const projects = [
+      {
+        name: androidConfig.name ?? defaultProjectName,
+        path: androidConfig.path ?? 'android',
+        publication: androidConfig.publication,
+      },
+      ...(androidConfig.projects ?? []),
+    ];
+    for (const project of projects) {
+      if (!project.publication || !rule.file.startsWith(`${project.path}/`)) continue;
+      const projectKey = `${rule.package}:${project.name}`;
+      if (checkedProjects.has(projectKey)) continue;
+      checkedProjects.add(projectKey);
+      const buildsFromSource = input.buildFromSource.some((pattern) => {
+        try {
+          return new RegExp(`^(?:${pattern})$`).test(project.name);
+        } catch {
+          return false;
+        }
+      });
+      if (buildsFromSource) continue;
+      errors.push(
+        `${rule.package}: patch edits ${rule.file}, but Android project "${project.name}" can link a prebuilt AAR. ` +
+          `Add "${project.name}" to expo.autolinking.buildFromSource in packages/mobile/package.json; ` +
+          `Android matches Gradle project names, not npm package names.`,
+      );
+    }
+  }
+  return errors;
+}
+
 /**
  * I/O abstracted so {@link checkPatchesApplied} can be unit-tested without a
  * real node_modules tree. The real implementation is {@link createNodeEnv}.
@@ -1066,6 +1373,20 @@ export function readSpmConfigFrom(env: Pick<PatchCheckEnv, 'readInstalledFile'>,
   return JSON.parse(raw) as SpmConfig;
 }
 
+/** Read only Expo module metadata; non-Expo packages need no publication check. */
+export function readAndroidModuleConfigFrom(
+  env: Pick<PatchCheckEnv, 'readInstalledFile'>,
+  pkg: string,
+): AndroidModuleConfig | null {
+  let raw: string;
+  try {
+    raw = env.readInstalledFile(pkg, 'expo-module.config.json');
+  } catch {
+    return null;
+  }
+  return JSON.parse(raw) as AndroidModuleConfig;
+}
+
 /** Wire the real filesystem and run the check. Returns the process exit code. */
 export function main(): number {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1104,11 +1425,13 @@ export function main(): number {
     allowUnguarded: UNGUARDED_PATCHES,
   });
   let buildFromSource: string[];
+  let androidBuildFromSource: string[];
   try {
     const mobileManifest = JSON.parse(readFileSync(mobilePackageJson, 'utf8')) as {
-      expo?: { autolinking?: { buildFromSource?: string[] } };
+      expo?: { autolinking?: { buildFromSource?: string[]; android?: { buildFromSource?: string[] } } };
     };
     buildFromSource = mobileManifest.expo?.autolinking?.buildFromSource ?? [];
+    androidBuildFromSource = mobileManifest.expo?.autolinking?.android?.buildFromSource ?? buildFromSource;
   } catch (error) {
     console.error(`[mobile-patches] FAILED — cannot read packages/mobile/package.json: ${(error as Error).message}`);
     return 1;
@@ -1119,7 +1442,19 @@ export function main(): number {
     readSpmConfig: (pkg) => readSpmConfigFrom(env, pkg),
   });
 
-  const allErrors = [...errors, ...webResult.errors, ...inventoryErrors, ...buildFromSourceErrors];
+  const expoUiAndroidBuildFromSourceErrors = checkExpoUiAndroidPatchesBuildFromSource({
+    rules: RULES,
+    buildFromSource: androidBuildFromSource,
+    readAndroidModuleConfig: (pkg) => readAndroidModuleConfigFrom(env, pkg),
+  });
+
+  const allErrors = [
+    ...errors,
+    ...webResult.errors,
+    ...inventoryErrors,
+    ...buildFromSourceErrors,
+    ...expoUiAndroidBuildFromSourceErrors,
+  ];
 
   if (allErrors.length > 0) {
     console.error('[mobile-patches] FAILED — patch(es) not applied:');

@@ -2,13 +2,18 @@ import { AppState } from 'react-native';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getBoardCapabilities, toBoardName, boardSupportsMirroring } from '@boardsesh/board-config';
+import { bluetoothTransport } from '../ble/transport-runtime';
 import { nativeBleSupportsBoard } from '../ble/adapter-factory';
 import { trackBoardConnectTapped } from '../analytics-board-connect';
+import { captureToSentry } from '../sentry';
 import { requestedBoardRenderMode, useBoardRenderSettings } from '../board-render-settings';
 import { resolveClimbRenderBoard } from '../boards/climb-render-board';
 import { useQueue } from '../../providers/queue-provider';
+import { useAndroidNotificationCardEnabled } from '../../providers/feature-flags-provider';
 import { useBoardConnectionState } from '../../components/ble/use-board-connection-state';
+import { useClimbWallGlow } from '../../components/queue-control/use-climb-wall-glow';
 import { useNativeClimbRender } from '../../hooks/use-native-climb-render';
+import { buildAndroidCardPayload } from './android-card-payload';
 import { useLiveActivity } from './use-live-activity';
 import { LiveActivityRestTimerSync } from './live-activity-rest-timer';
 import { LiveActivityLightingSync } from './live-activity-lighting';
@@ -21,6 +26,7 @@ import {
   type WidgetMirrorEvent,
   addWidgetQueueNavigateListener,
   addBoardControlListener,
+  addNotificationPostFailedListener,
   isAndroidSessionPresence,
 } from './live-activity-plugin';
 
@@ -125,6 +131,23 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
     verifyOverlayFile: isAndroidSessionPresence,
   });
 
+  // The Android lock screen card's bokeh and grade (#7327). A string, so the
+  // update effects fire only when the card's look changes. Undefined keeps the
+  // classic card, which is what the kill switch asks for.
+  const androidCardEnabled = useAndroidNotificationCardEnabled() && isAndroidSessionPresence;
+  const notificationGlow = useClimbWallGlow(displayClimb, selectedBoardConfig, androidCardEnabled);
+  const androidBokehJson = useMemo(() => {
+    if (!androidCardEnabled || !displayClimb) return undefined;
+    return JSON.stringify(
+      buildAndroidCardPayload({
+        glow: notificationGlow,
+        difficulty: displayClimb.difficulty,
+        boardName: notificationBoard?.boardName ?? boardName,
+        angle: displayClimb.angle,
+      }),
+    );
+  }, [androidCardEnabled, displayClimb, notificationGlow, notificationBoard?.boardName, boardName]);
+
   // Localized strings for the Android foreground-service notification (channel +
   // Previous/Next + lightbulb actions, and the "on the wall" line). Built here
   // because hooks need a component context; ignored on iOS, where ActivityKit
@@ -168,15 +191,7 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
       boardConnection === 'connectedByMe' &&
       getBoardCapabilities(boardName).nativeBoardControl &&
       nativeBleSupportsBoard(boardName),
-    // Screenshot builds only: drive widget Next/Prev through the local path.
-    // A party session makes the App Intent authorise each tap with the Live
-    // Activity's APNs push token, and a simulator's token is a sandbox one that
-    // prod's production APNs rejects as BadDeviceToken, after which the backend
-    // deletes it and every tap is a 401. The local path still updates the
-    // activity and hands the move to JS, which sends the same queue mutation
-    // over the session socket. Inlined comparison so it dead-strips (see
-    // screenshot-mode.ts).
-    isPartySession: process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' ? false : sessionId !== null,
+    isPartySession: bluetoothTransport()?.widgetCommandDelivery !== 'javascript' && sessionId !== null,
     boardConnection,
     holderDisplayName,
     bulbOpensApp,
@@ -188,6 +203,7 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
     androidThumbnailOverlayLoadKey: overlayLoadKey,
     validateAndroidThumbnailOverlay: verifyOverlayForNativeUse,
     androidThumbnailBackgroundPaths: backgroundPaths,
+    androidBokehJson,
   });
 
   // Subscribe to widget/notification Next/Previous taps. iOS publishes natively;
@@ -271,6 +287,19 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
     });
     return unsubscribe;
   }, []);
+
+  // The card could not be posted as drawn. Native only logs otherwise, and this
+  // service is what keeps the Bluetooth link alive, so a failure must be visible.
+  useEffect(
+    () =>
+      addNotificationPostFailedListener(({ stage, errorName }) => {
+        captureToSentry(new Error('Android session notification post failed'), {
+          tags: { source: 'session-presence-post', stage },
+          extra: { errorName },
+        });
+      }),
+    [],
+  );
 
   const handleMirrorRef = useRef<(event: WidgetMirrorEvent) => Promise<void>>(async () => {});
   handleMirrorRef.current = async (event) => {

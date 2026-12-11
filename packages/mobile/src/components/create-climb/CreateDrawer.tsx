@@ -14,6 +14,7 @@ import { GestureHandlerRootView, ScrollView } from 'react-native-gesture-handler
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { useKeyboardHeight } from '../../hooks/use-keyboard-height';
+import { useSprayWallIsPublic } from '../../lib/spray/use-spray-wall-is-public';
 // The scroll container is RNGH's own `ScrollView`, not React Native's plain one.
 // A plain ScrollView can't be declared a relation with an RNGH gesture, and on
 // Android its classic `onInterceptTouchEvent` can win the touch stream on the
@@ -27,6 +28,9 @@ import { spacing } from '../../theme/tokens';
 import type { BoardHoldTarget } from '../../lib/create-board-holds';
 import { AccessibleHoldList } from './AccessibleHoldList';
 import { InteractiveCreateBoard, type CreateBoardControls } from './InteractiveCreateBoard';
+import { centeredZoomViewport } from '../play-drawer/zoom-viewport-clamp';
+import { draftStatusWithHoldEditorFailure } from './draft-status-view';
+import { CreateAddHoldsRow } from './CreateAddHoldsRow';
 import { CreateDrawerHeader } from './CreateDrawerHeader';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
 import { CreateDrawerForm } from './CreateDrawerForm';
@@ -45,8 +49,10 @@ import { HeatmapOverlay, useHeatLayer } from '../board/HeatmapOverlay';
 import { formatHeatmapClimbCount, HeatmapLegend } from '../board/HeatmapLegend';
 import { HeatmapDownloadLine } from '../board/HeatmapDownloadLine';
 import { Text } from '../Text';
+import { PressableSurface } from '../PressableSurface';
 import type { CreateHeatmap } from './create-heatmap';
-import { offersBoardLightbulb } from './spray-climb-rules';
+import { BleControlSheetHost } from '../ble/BleControlSheetHost';
+import { useAuthoringWallLightbulb } from './use-authoring-wall-lightbulb';
 
 type Controller = ReturnType<typeof useCreateClimbScreen>;
 
@@ -70,6 +76,10 @@ type CreateDrawerProps = {
   heatmap?: CreateHeatmap;
   /** Grey rings where a remixed climb's lost holds were. Save waits until they are gone. */
   lostHolds?: LostHoldGhostsState;
+  onAddHolds?: () => Promise<void>;
+  openingHoldEditor?: boolean;
+  holdEditorOpenFailed?: boolean;
+  onRemoveMissingHolds?: () => void;
 };
 
 const NO_STATS: ReadonlyMap<number, HoldStat> = new Map<number, HoldStat>();
@@ -91,9 +101,26 @@ export function CreateDrawer({
   onViewDuplicate,
   heatmap,
   lostHolds,
+  onAddHolds,
+  openingHoldEditor = false,
+  holdEditorOpenFailed = false,
+  onRemoveMissingHolds,
 }: CreateDrawerProps) {
   const { systemColors } = useTheme();
   const [holdListVisible, setHoldListVisible] = useState(false);
+  const [missingHoldsHeight, setMissingHoldsHeight] = useState(0);
+  const [actionBarHeight, setActionBarHeight] = useState<number | undefined>(undefined);
+  const measureActionBar = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent.layout.height;
+    if (height > 0) setActionBarHeight((previous) => (previous === height ? previous : height));
+  }, []);
+  const handleAddHolds = useCallback(() => {
+    void onAddHolds?.();
+  }, [onAddHolds]);
+  const measureMissingHolds = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent.layout.height;
+    setMissingHoldsHeight((previous) => (previous === height ? previous : height));
+  }, []);
   const { t, i18n } = useTranslation('climbs');
   // A SEPARATE hook, not `useTranslation(['climbs', 'session'])`: with an array,
   // `t('a.b.c')` resolves against the FIRST namespace only, so the wall-state
@@ -102,6 +129,9 @@ export function CreateDrawer({
   // identity, so nothing caught it until the emulator did. Matches
   // CreateDrawerHeader, which already aliases its second and third namespaces.
   const { t: tSession } = useTranslation('session');
+  // A draft's line about connected apps is true only on a public Spraywall: on a
+  // Private or Link only one, apps get its climbs without their names (#7387).
+  const sprayWallPublic = useSprayWallIsPublic(board.boardName === 'spray' ? board.layoutId : null);
   const insets = useSafeAreaInsets();
   // Bottom terms use the WINDOW inset: this route sits inside the climbs tab,
   // whose per-tab provider folds iOS 26 tab chrome the modal covers into
@@ -215,6 +245,8 @@ export function CreateDrawer({
     insetTop: insets.top,
     insetBottom: windowInsetBottom,
     showRouteTransport: controller.showRouteTransport,
+    actionBarHeight,
+    missingHoldsHeight: controller.missingHoldCount > 0 ? missingHoldsHeight : 0,
   });
 
   // Fit the board to the measured editing card. Window dimensions seed the
@@ -228,6 +260,10 @@ export function CreateDrawer({
     }
     return { width: availWidth, height: availWidth / boardAspect };
   }, [boardHolds.boardWidth, boardHolds.boardHeight, editorWidth, boardMaxHeight]);
+  const boardViewport = useMemo(
+    () => centeredZoomViewport(editorWidth, boardRender.height, boardRender.width, boardRender.height),
+    [editorWidth, boardRender],
+  );
 
   // Heat covers every hold, painted ones included: the painted hold's own mark
   // is drawn in the holds layer on top and covers it. Skipping painted holds in
@@ -284,14 +320,12 @@ export function CreateDrawer({
   // Save in the header is live only once the holds can be stored: any hold for
   // a draft, a start and a finish for a publish, and no lost-hold rings up.
   // handleSave refuses the same cases, so this only makes the refusal visible.
-  const climbReady = (controller.isDraft ? controller.canSave : controller.canPublish) && !ghostsPending;
-  const { handleSave, bleConnected, bleConnecting, handleToggleBle } = controller;
-  const showLightbulb = offersBoardLightbulb(board.boardName);
-  const lightbulb = useMemo(
-    () =>
-      showLightbulb ? { connected: bleConnected, connecting: bleConnecting, onToggle: handleToggleBle } : undefined,
-    [showLightbulb, bleConnected, bleConnecting, handleToggleBle],
-  );
+  const climbReady =
+    (controller.isDraft ? controller.canSave : controller.canPublish) &&
+    !ghostsPending &&
+    !(controller.missingHoldCount > 0);
+  const { handleSave } = controller;
+  const lightbulb = useAuthoringWallLightbulb(board, controller.wallControl);
   const handleSavePress = useCallback(() => {
     void handleSave();
   }, [handleSave]);
@@ -425,12 +459,32 @@ export function CreateDrawer({
                   onLongPressHold={onLongPressHold}
                   renderWidth={boardRender.width}
                   renderHeight={boardRender.height}
+                  viewport={boardViewport}
                   controlRef={boardControlsRef}
                   scrollRef={scrollGestureRef}
                   overlay={boardOverlay}
                   ghostTargets={lostHolds?.ghostTargets}
                   onGhostPress={lostHolds?.dismissGhost}
                 />
+              </View>
+
+              <View onLayout={measureMissingHolds}>
+                {controller.missingHoldCount > 0 ? (
+                  <View style={styles.holdEntry}>
+                    <Text variant="subheadline" color={systemColors.error} accessibilityLiveRegion="polite">
+                      {t('mobile.create.holds.missing', { count: controller.missingHoldCount })}
+                    </Text>
+                    <PressableSurface
+                      onPress={onRemoveMissingHolds ?? controller.removeMissingHolds}
+                      accessibilityRole="button"
+                      style={styles.holdEntryButton}
+                    >
+                      <Text variant="headline" color={systemColors.accent}>
+                        {t('mobile.create.holds.removeMissing')}
+                      </Text>
+                    </PressableSurface>
+                  </View>
+                ) : null}
               </View>
 
               <CreateRoutePlaybackSlot
@@ -444,33 +498,49 @@ export function CreateDrawer({
                 onPaceChange={controller.setFramesPace}
               />
 
-              <CreateDrawerActionBar
-                boardName={board.boardName}
-                selectedBrush={controller.selectedBrush}
-                onSelectBrush={controller.setSelectedBrush}
-                canUndo={controller.canUndo}
-                canRedo={controller.canRedo}
-                onUndo={controller.undo}
-                onRedo={controller.redo}
-                onClearHolds={controller.handleClearHolds}
-                frameCount={controller.frameCount}
-                frameDeletions={controller.frameDeletions}
-                currentFrameIndex={controller.currentFrameIndex}
-                canSetActive={controller.canSetActive}
-                onSetActive={controller.handleSetActive}
-                lightbulb={lightbulb}
-                draftStatus={controller.draftStatus}
-                onToggleHeatmap={heatmap?.toggle}
-                heatmapActive={heatmapActive}
-                heatmapBusy={heatmap?.busy ?? false}
-                heatmapLine={heatmapLine}
-                saveBlockedLine={saveBlockedLine}
-              />
+              <View onLayout={measureActionBar}>
+                <CreateDrawerActionBar
+                  boardName={board.boardName}
+                  selectedBrush={controller.selectedBrush}
+                  onSelectBrush={controller.setSelectedBrush}
+                  canUndo={controller.canUndo}
+                  canRedo={controller.canRedo}
+                  onUndo={controller.undo}
+                  onRedo={controller.redo}
+                  onClearHolds={controller.handleClearHolds}
+                  frameCount={controller.frameCount}
+                  frameDeletions={controller.frameDeletions}
+                  currentFrameIndex={controller.currentFrameIndex}
+                  canSetActive={controller.canSetActive}
+                  onSetActive={controller.handleSetActive}
+                  lightbulb={lightbulb}
+                  draftStatus={draftStatusWithHoldEditorFailure(
+                    controller.draftStatus,
+                    Boolean(onAddHolds && holdEditorOpenFailed),
+                  )}
+                  onToggleHeatmap={heatmap?.toggle}
+                  heatmapActive={heatmapActive}
+                  heatmapBusy={heatmap?.busy ?? false}
+                  heatmapLine={heatmapLine}
+                  saveBlockedLine={saveBlockedLine}
+                />
+              </View>
             </View>
+
+            {/* Secondary wall maintenance stays below painting and never sizes the wall. */}
+            {onAddHolds ? (
+              <CreateAddHoldsRow
+                onPress={handleAddHolds}
+                disabled={controller.saveState === 'saving' || controller.pendingNewClimb}
+                opening={openingHoldEditor}
+                failed={holdEditorOpenFailed}
+              />
+            ) : null}
 
             <View style={styles.belowFold}>
               <CreateDrawerForm
                 boardName={board.boardName}
+                sprayWallPublic={sprayWallPublic}
                 description={controller.description}
                 onChangeDescription={controller.setDescription}
                 noMatch={controller.noMatch}
@@ -489,6 +559,11 @@ export function CreateDrawer({
             </View>
           </ScrollView>
         )}
+        <BleControlSheetHost
+          visible={controller.wallControl.controlsVisible}
+          onClose={controller.wallControl.closeControls}
+          controlClimbTarget={controller.wallControl.controlClimbTarget}
+        />
       </GestureHandlerRootView>
     </View>
   );
@@ -502,8 +577,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   boardSection: {
-    marginHorizontal: spacing[4],
     marginTop: spacing[2],
+  },
+  holdEntry: {
+    paddingHorizontal: spacing[4],
+    gap: spacing[1],
+  },
+  holdEntryButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingEnd: spacing[3],
   },
   belowFold: {
     paddingHorizontal: spacing[4],

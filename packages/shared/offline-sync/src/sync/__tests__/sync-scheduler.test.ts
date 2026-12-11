@@ -78,6 +78,22 @@ describe('sync-scheduler', () => {
     mockPullSync.mockResolvedValue(undefined);
   });
 
+  it('forwards request correlation and durable-marker observations into each pull', async () => {
+    const getDownloadRequestContext = vi.fn(() => ({ requestId: 'request', batchId: 'batch' }));
+    const onScopeDownloadObserved = vi.fn();
+    triggerSync(mockDb, createMockQueryClient(), mockGraphqlFetch, getEnabledBoards, async () => {}, {
+      getDownloadRequestContext,
+      onScopeDownloadObserved,
+    });
+    await flush();
+    expect(mockPullSync).toHaveBeenCalledWith(
+      mockDb,
+      expect.anything(),
+      mockGraphqlFetch,
+      expect.objectContaining({ getDownloadRequestContext, onScopeDownloadObserved }),
+    );
+  });
+
   it('drains (push) before pulling (fetch) on a trigger', async () => {
     const order: string[] = [];
     const drainQueue: DrainQueue = vi.fn(async () => {
@@ -180,6 +196,30 @@ describe('sync-scheduler', () => {
       mockGraphqlFetch,
       expect.objectContaining({ viewerUserId: 'resolved-viewer' }),
     );
+  });
+
+  it('bounds a hung request-ledger preparation so telemetry cannot strand the pull', async () => {
+    vi.useFakeTimers();
+    try {
+      triggerSync(mockDb, createMockQueryClient(), mockGraphqlFetch, getEnabledBoards, async () => {}, {
+        prepareScopeDownloadContexts: () => new Promise<void>(() => {}),
+      });
+      await flush();
+      expect(mockPullSync).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mockPullSync).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('continues a pull after request-ledger preparation rejects', async () => {
+    triggerSync(mockDb, createMockQueryClient(), mockGraphqlFetch, getEnabledBoards, async () => {}, {
+      prepareScopeDownloadContexts: async () => {
+        throw new Error('ledger unavailable');
+      },
+    });
+    await vi.waitFor(() => expect(mockPullSync).toHaveBeenCalledOnce());
   });
 
   it('reports a failed viewer resolution without falling back to an older viewer or pulling', async () => {

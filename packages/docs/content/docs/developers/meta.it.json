@@ -1,0 +1,17 @@
+{
+  "title": "Sviluppatori",
+  "description": "Collega un’app al diario di un climber, con il riferimento API",
+  "root": true,
+  "pages": [
+    "index",
+    "auth",
+    "sync",
+    "webhooks",
+    "workouts",
+    "errors",
+    "reference",
+    "changelog",
+    "---Riferimento API---",
+    "...../api"
+  ]
+}

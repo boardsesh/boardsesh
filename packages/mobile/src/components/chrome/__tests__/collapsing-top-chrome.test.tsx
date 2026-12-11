@@ -20,7 +20,7 @@ vi.mock('../use-root-bar-items', () => {
       };
     },
     useBoardSwitcherBarItem: () => (ctrl.board ? stub('board') : null),
-    useClimbListBarItems: ({ createRow }: { createRow?: { label: string } | null }) => {
+    useClimbListBarItems: ({ createRow }: { createRow?: { label: string; onPress: () => void } | null }) => {
       ctrl.climbListCreateRow = createRow ?? null;
       return [stub('history', 'root.boardHistory'), stub('list-menu')];
     },
@@ -152,7 +152,7 @@ const ctrl = vi.hoisted(() => ({
   nativeLeftItems: null as BarItemStandIn[] | null,
   nativeRightItems: null as BarItemStandIn[] | null,
   nativeRightActions: undefined as ReactNode,
-  climbListCreateRow: null as { label: string } | null,
+  climbListCreateRow: null as { label: string; onPress: () => void } | null,
   // The scroll-edge store the native header was handed.
   nativeScrollEdge: undefined as unknown,
   nativeCenterActionWidths: undefined as { leading: number; trailing: number } | undefined,
@@ -237,6 +237,11 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
   useSetActiveBoard: () => ctrl.setActiveBoard,
 }));
 vi.mock('../../../providers/bluetooth-provider', () => ({ useOptionalBluetoothContext: () => ctrl.bluetooth }));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () => null,
+  useOptionalQuantumBluetoothActions: () => null,
+}));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../providers/ble-control-sheet-provider', () => ({
   useBleControlSheet: () => ({ open: ctrl.openBoardControls, close: vi.fn() }),
 }));
@@ -806,8 +811,11 @@ describe('CollapsingTopChrome', () => {
         render(<CollapsingTopChrome {...makeProps({ canCreate: true })} />);
         expect(labels(ctrl.nativeLeftItems)).toEqual(['account', 'create.label']);
         expect(labels(ctrl.nativeRightItems)).toEqual(['40°', 'board', 'lightbulb']);
-        // Every item has left the bar, so the capsule has the whole bar.
-        expect(ctrl.nativeCenterItemSides).toEqual({ leading: {}, trailing: {} });
+        // The symbol items move to the rail; the title-only angle stays beside the capsule.
+        expect(ctrl.nativeCenterItemSides).toEqual({
+          leading: {},
+          trailing: { nativeItems: 1, titleItems: 1 },
+        });
       });
 
       it('gives + an SF Symbol, its label and the highest visibility priority, and fires onCreate', () => {
@@ -845,11 +853,26 @@ describe('CollapsingTopChrome', () => {
         expect(angleButton(leadingIsland())).not.toBeNull();
         // The sheet closes; only then does the rail take over, with the native title item.
         act(() => ctrl.anglePickerOpenChange?.(false));
-        expect(labels(ctrl.nativeLeftItems)).toEqual(['account', 'create.label']);
+        expect(labels(ctrl.nativeLeftItems)).toEqual(['account']);
         expect(labels(ctrl.nativeRightItems)).toEqual(['40°', 'history', 'list-menu']);
       });
 
-      it('keeps the angle on the rail beside the capsule, and logs no history anchor', () => {
+      it('moves + into ⋯ on Climbs, so the rail items stay clear of the tab bar', () => {
+        ctrl.board = board;
+        const onCreate = vi.fn();
+        render(
+          <CollapsingTopChrome
+            {...makeProps({ canCreate: true, onCreate, hideLight: true, climbListBarActions: climbList })}
+          />,
+        );
+        expect(labels(ctrl.nativeLeftItems)).toEqual(['account']);
+        expect(labels(ctrl.nativeRightItems)).toEqual(['40°', 'history', 'list-menu']);
+        expect(ctrl.climbListCreateRow).toMatchObject({ label: 'create.label' });
+        ctrl.climbListCreateRow?.onPress();
+        expect(onCreate).toHaveBeenCalledTimes(1);
+      });
+
+      it('reserves the angle beside the capsule, and logs no rail history anchor', () => {
         ctrl.frameWidth = 375;
         ctrl.board = board;
         const { container } = render(
@@ -859,7 +882,24 @@ describe('CollapsingTopChrome', () => {
           />,
         );
         expect(labels(ctrl.nativeRightItems)).toEqual(['40°', 'history', 'list-menu']);
+        expect(ctrl.nativeCenterItemSides).toEqual({
+          leading: {},
+          trailing: { nativeItems: 1, titleItems: 1 },
+        });
         expect(container.querySelector('[data-native-anchor]')).toBeNull();
+      });
+
+      it('gives a fixed-angle board the full bar width beside the rail', () => {
+        ctrl.board = { ...board, isAngleAdjustable: false };
+        render(
+          <CollapsingTopChrome
+            {...makeProps({ hideLight: true, climbListBarActions: climbList })}
+            centerContent={<button>On the wall</button>}
+          />,
+        );
+
+        expect(labels(ctrl.nativeRightItems)).toEqual(['history', 'list-menu']);
+        expect(ctrl.nativeCenterItemSides).toEqual({ leading: {}, trailing: {} });
       });
     });
 

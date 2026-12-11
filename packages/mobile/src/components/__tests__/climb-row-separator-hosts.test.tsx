@@ -1,3 +1,4 @@
+vi.mock('../climb-actions/ClimbMenu', () => import('../../../test/climb-menu-stub'));
 // @vitest-environment jsdom
 vi.mock('../climb-actions/ClimbActionsMenu', () => import('../../../test/climb-menu-stub'));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -104,7 +105,8 @@ vi.mock('../../providers/theme-provider', () => ({
       tertiaryLabel: '#aaa',
       error: '#f00',
     },
-    brandColors: { primary: '#6D28D9', success: '#0a0', error: '#a00' },
+    colorScheme: 'light',
+    brandColors: { primary: '#5B22F2', primaryFill: '#5B22F2', success: '#0a0', error: '#a00' },
     opacity: { disabled: 0.5 },
     // The queue sheet's section headers (History, Up next, Suggestions).
     variant: 'liquidGlass',

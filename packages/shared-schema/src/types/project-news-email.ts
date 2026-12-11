@@ -1,4 +1,4 @@
-/** The signed-in climber's "Email me project news" answer. See docs/project-news-email.md. */
+/** The signed-in climber's "Email me project news" answer. See docs/product/project-news-email.md. */
 export type ProjectNewsEmailConsent = {
   subscribed: boolean;
   /** ISO 8601, stamped by the server; null when the climber never answered. */

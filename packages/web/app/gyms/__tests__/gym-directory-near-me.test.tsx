@@ -4,6 +4,9 @@ import React from 'react';
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import { parseDirectoryQuery } from '../directory-facets';
+import GymDirectoryClaimLink from '../gym-directory-claim-link';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock('@/app/components/i18n/locale-link', () => ({
   default: React.forwardRef<HTMLAnchorElement, React.ComponentProps<'a'>>(function Link(props, ref) {
@@ -60,6 +63,7 @@ type QueryResult = {
 
 let queryResult: QueryResult;
 let lastQueryOptions: QueryOptions | null = null;
+const scrollIntoView = vi.fn();
 
 function gym(overrides: Partial<GymDirectoryCard> = {}): GymDirectoryCard {
   return {
@@ -70,6 +74,7 @@ function gym(overrides: Partial<GymDirectoryCard> = {}): GymDirectoryCard {
     latitude: 51.4,
     longitude: -2.5,
     isClaimed: true,
+    listingState: 'RUN_BY_GYM',
     boardSummaries: [],
     ...overrides,
   };
@@ -122,6 +127,9 @@ function defineGeolocationSupport(supported: boolean) {
 }
 
 beforeEach(() => {
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  scrollIntoView.mockReset();
+  window.history.replaceState({}, '', '/gyms');
   defineGeolocationSupport(true);
   analytics.trackGymFunnelEvent.mockReset();
   geolocation.requestPermission.mockReset();
@@ -137,6 +145,31 @@ beforeEach(() => {
 });
 
 describe('browse mode', () => {
+  it('points the closing claim link at the single rendered search anchor', () => {
+    render(
+      <>
+        <GymDirectoryNearMe
+          searchForm={{ facet: 'all', query: parseDirectoryQuery('all', {}) }}
+          boardFilter={{ boardTypes: [] }}
+          searchQuery=""
+          locale="en-US"
+          browsePins={[]}
+          browsePinnedCount={0}
+          browseShownCount={0}
+        >
+          <div>Gym results</div>
+        </GymDirectoryNearMe>
+        <GymDirectoryClaimLink viewerState="signed-out" href="/gyms?claim=1#gym-directory-search" />
+      </>,
+    );
+    const href = screen.getByRole('link', { name: tFromCatalog('gyms', 'claim.action') }).getAttribute('href');
+    const fragment = href?.slice(href.indexOf('#'));
+    if (!fragment?.startsWith('#')) throw new Error('Missing in-page claim destination');
+    const anchors = document.querySelectorAll(fragment);
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]?.contains(screen.getByRole('combobox'))).toBe(true);
+  });
+
   it('uses server-rendered place results and radius links without requesting device location', () => {
     render(
       <GymDirectoryNearMe
@@ -160,10 +193,31 @@ describe('browse mode', () => {
     expect(screen.getByRole('link', { name: '100 km' }).getAttribute('href')).toBe(
       '/gyms/kilter?place=Sydney&lat=-33.86&lng=151.2&radius=100',
     );
+    // These are links, so the selected radius is aria-current (never aria-pressed,
+    // a button-only state) and shows the check, the non-colour cue for its tonal
+    // ground; the others show neither.
+    const selectedRadius = screen.getByRole('link', { name: '50 km' });
+    expect(selectedRadius.getAttribute('aria-current')).toBe('true');
+    expect(selectedRadius.hasAttribute('aria-pressed')).toBe(false);
+    expect(selectedRadius.querySelector('[data-selected-check]')?.getAttribute('aria-hidden')).toBe('true');
+    const otherRadius = screen.getByRole('link', { name: '100 km' });
+    expect(otherRadius.hasAttribute('aria-current')).toBe(false);
+    expect(otherRadius.hasAttribute('aria-pressed')).toBe(false);
+    expect(otherRadius.querySelector('[data-selected-check]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Use my location' })).toBeNull();
     expect(lastQueryOptions?.enabled).toBe(false);
     expect(geolocation.requestPermission).not.toHaveBeenCalled();
   });
+  it('keeps the radius as pressed toggle buttons, with the check on the default, before a place is picked', () => {
+    renderNearMe();
+    const selectedRadius = screen.getByRole('button', { name: '25 km' });
+    expect(selectedRadius.getAttribute('aria-pressed')).toBe('true');
+    expect(selectedRadius.querySelector('[data-selected-check]')).not.toBeNull();
+    const otherRadius = screen.getByRole('button', { name: '50 km' });
+    expect(otherRadius.getAttribute('aria-pressed')).toBe('false');
+    expect(otherRadius.querySelector('[data-selected-check]')).toBeNull();
+  });
+
   it('renders the server list untouched and no near-me notice', () => {
     renderNearMe();
 
@@ -182,6 +236,26 @@ describe('browse mode', () => {
     const map = screen.getByTestId('map-stub');
     expect(map.getAttribute('data-pinned')).toBe('15');
     expect(map.getAttribute('data-shown')).toBe('24');
+  });
+
+  it('reveals the map only after an explicit open, preserving history scroll positions', async () => {
+    window.history.replaceState({}, '', '/gyms?view=map');
+    renderNearMe();
+    await screen.findByRole('button', { name: 'Hide map' });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    window.history.replaceState({}, '', '/gyms');
+    fireEvent(window, new PopStateEvent('popstate'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show map' }));
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start', inline: 'nearest', behavior: 'auto' });
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByTestId('map-stub').parentElement);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide map' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    window.history.replaceState({}, '', '/gyms?view=map');
+    fireEvent(window, new PopStateEvent('popstate'));
+    await screen.findByRole('button', { name: 'Hide map' });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it('offers a map toggle for the narrow layout, with no matchMedia read', () => {
@@ -237,6 +311,43 @@ describe('no geolocation API at all', () => {
 });
 
 describe('near-me results', () => {
+  it('keeps Quantum out of fresh location results until the rollout is enabled', () => {
+    queryResult = {
+      data: {
+        gyms: [
+          gym({
+            boardSummaries: [
+              { boardType: 'quantum', angle: 40 },
+              { boardType: 'kilter', angle: 40 },
+            ],
+          }),
+        ],
+        totalCount: 1,
+      },
+      isPending: false,
+      isError: false,
+    };
+    const { rerender } = renderNearMe();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(screen.queryByText(/Quantum Board/)).toBeNull();
+    expect(screen.getByText(/Kilter/)).toBeTruthy();
+    rerender(
+      <GymDirectoryNearMe
+        boardFilter={{}}
+        searchQuery=""
+        locale="en-US"
+        browsePins={[]}
+        browsePinnedCount={0}
+        browseShownCount={0}
+        visibilityFlags={{ 'quantum-board': true }}
+      >
+        <div />
+      </GymDirectoryNearMe>,
+    );
+    expect(screen.getByText(/Quantum Board/)).toBeTruthy();
+    expect(queryResult.data?.gyms[0].boardSummaries).toHaveLength(2);
+  });
+
   beforeEach(() => {
     setGeolocation({ coordinates: { latitude: 51.4545092, longitude: -2.5879431, accuracy: 10 } });
     queryResult = {

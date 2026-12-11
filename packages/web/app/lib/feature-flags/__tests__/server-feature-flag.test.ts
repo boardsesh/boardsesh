@@ -55,33 +55,7 @@ afterEach(() => {
   process.env = { ...ORIGINAL_ENV };
 });
 
-describe('parseFeatureFlagOverrides', () => {
-  it('reads the bare-key form as ON', async () => {
-    const { parseFeatureFlagOverrides } = await loadModule();
-    expect(parseFeatureFlagOverrides('some-server-flag')).toEqual({ 'some-server-flag': true });
-  });
-
-  it('reads the key=value form in both directions', async () => {
-    const { parseFeatureFlagOverrides } = await loadModule();
-    expect(parseFeatureFlagOverrides('some-server-flag=true,gym-kiosk=false')).toEqual({
-      'some-server-flag': true,
-      'gym-kiosk': false,
-    });
-  });
-
-  it('ignores blank entries and unparseable values instead of throwing', async () => {
-    const { parseFeatureFlagOverrides } = await loadModule();
-    expect(parseFeatureFlagOverrides(' , some-server-flag = ON ,broken=maybe,=true')).toEqual({
-      'some-server-flag': true,
-    });
-  });
-
-  it('returns nothing for an unset variable', async () => {
-    const { parseFeatureFlagOverrides } = await loadModule();
-    expect(parseFeatureFlagOverrides(undefined)).toEqual({});
-  });
-});
-
+// The override syntax itself is tested where it lives, in @boardsesh/analytics.
 describe('getServerFeatureFlag — overrides', () => {
   it('honours the bare-key override without calling PostHog', async () => {
     process.env.FEATURE_FLAG_OVERRIDES = FLAG;
@@ -591,5 +565,20 @@ describe('cache key', () => {
     // One entry for the whole signed-out population, by design — see the
     // constant's note on why an indexable surface wants all-or-nothing.
     expect(cacheKeyParts[0]).toContain(ANONYMOUS_DISTINCT_ID);
+  });
+});
+
+describe('strict board launch flags', () => {
+  it.each([true, false, 'true', 'false', 'control'])('accepts only an actual legacy boolean (%s)', async (rawFlag) => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test';
+    mockFetchOnce({ ok: true, body: { featureFlags: { 'quantum-board': rawFlag } } });
+    const { getServerFeatureFlag } = await loadModule();
+    expect(await getServerFeatureFlag('quantum-board', { distinctId: 'viewer' })).toBe(rawFlag === true);
+  });
+  it('refuses a multivariate v2 payload even when its enrollment is enabled', async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test';
+    mockFetchOnce({ ok: true, body: { flags: { 'quantum-board': { enabled: true, variant: 'control' } } } });
+    const { getServerFeatureFlag } = await loadModule();
+    expect(await getServerFeatureFlag('quantum-board', { distinctId: 'viewer' })).toBe(false);
   });
 });

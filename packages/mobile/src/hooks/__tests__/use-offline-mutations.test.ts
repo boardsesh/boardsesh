@@ -38,6 +38,7 @@ vi.mock('@tanstack/react-query', () => ({
 // The drain now routes through the mobile adapter, which binds AppState/NetInfo
 // at module load — stub both so this suite keeps running in the node env.
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   AppState: { addEventListener: () => ({ remove: () => {} }) },
 }));
 vi.mock('@react-native-community/netinfo', () => ({
@@ -80,9 +81,17 @@ import {
   useOfflineFollowUser,
   useOfflineUnfollowUser,
   writeAuthorFollowLocal,
+  writePlaylistSaveLocal,
   type SaveTickInput,
 } from '../use-offline-mutations';
-import { getDeadLetterCount, runMigrations, stampLocalUserId, type GraphQLFetch } from '@boardsesh/offline-sync';
+import {
+  getDeadLetterCount,
+  processMutation,
+  runMigrations,
+  stampLocalUserId,
+  type GraphQLFetch,
+  type PendingMutation,
+} from '@boardsesh/offline-sync';
 import { readAuthorSnapshot, saveAuthorSnapshot } from '../../db/queries/followed-authors-local';
 import { searchClimbsLocal } from '../../db/queries/search-climbs-local';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
@@ -203,6 +212,50 @@ describe('writeAuthorFollowLocal', () => {
     await stampLocalUserId(db, 'someone-else');
     await expect(writeAuthorFollowLocal(db, 'viewer', 'setter', 'target', true)).rejects.toThrow('another account');
     expect(await db.getAllAsync<Row>('SELECT * FROM setter_follows')).toEqual([]);
+    expect(await db.getAllAsync<Row>('SELECT * FROM pending_mutations')).toEqual([]);
+  });
+});
+
+describe('writePlaylistSaveLocal (#8387)', () => {
+  it('queues a Save, and an unsave replaces it with one that runs unsavePlaylist', async () => {
+    await stampLocalUserId(db, 'viewer');
+    await writePlaylistSaveLocal(db, 'viewer', 'playlist-1', true);
+    expect(
+      await db.getAllAsync<Row>('SELECT table_name, operation, payload, idempotency_key FROM pending_mutations'),
+    ).toEqual([
+      {
+        table_name: 'user_playlist_pins',
+        operation: 'create',
+        payload: JSON.stringify({ playlistUuid: 'playlist-1', via: 'save' }),
+        idempotency_key: 'add:user_playlist_pins:playlist-1',
+      },
+    ]);
+    expect(notifyOutboxChangedMock).toHaveBeenCalled();
+
+    await writePlaylistSaveLocal(db, 'viewer', 'playlist-1', false);
+    const pending = await db.getAllAsync<PendingMutation>('SELECT * FROM pending_mutations');
+    expect(pending.map((row) => [row.operation, row.idempotency_key])).toEqual([
+      ['delete', 'del:user_playlist_pins:playlist-1'],
+    ]);
+
+    // The drainer sends unsavePlaylist for it: pin and an older app's follow both go.
+    const graphqlFetch = vi.fn().mockResolvedValue({});
+    await processMutation(pending[0], graphqlFetch as unknown as GraphQLFetch);
+    expect(graphqlFetch.mock.calls[0][0]).toContain('mutation UnsavePlaylist');
+    expect(graphqlFetch.mock.calls[0][1]).toEqual({ input: { playlistUuid: 'playlist-1' } });
+  });
+
+  it('keeps the last of save → unsave → save as the one queued write', async () => {
+    await stampLocalUserId(db, 'viewer');
+    await writePlaylistSaveLocal(db, 'viewer', 'playlist-1', true);
+    await writePlaylistSaveLocal(db, 'viewer', 'playlist-1', false);
+    await writePlaylistSaveLocal(db, 'viewer', 'playlist-1', true);
+    expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'create' }]);
+  });
+
+  it('queues nothing under another account', async () => {
+    await stampLocalUserId(db, 'someone-else');
+    await expect(writePlaylistSaveLocal(db, 'viewer', 'playlist-1', true)).rejects.toThrow('another account');
     expect(await db.getAllAsync<Row>('SELECT * FROM pending_mutations')).toEqual([]);
   });
 });

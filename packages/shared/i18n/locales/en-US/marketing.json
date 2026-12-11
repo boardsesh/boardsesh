@@ -1,9 +1,10 @@
 {
   "metadata": {
     "home": {
-      "title": "Climbing app compatible with Kilter, Tension & MoonBoard",
-      "description": "Share a live queue with your crew and track your sends across boards. Works with Kilter, Tension, MoonBoard and more.",
-      "ogDescription": "Share a live queue with your crew and track your sends across boards. Works with Kilter, Tension, MoonBoard and more."
+      "title": "Climbing App That Works with Kilter, Tension & MoonBoard",
+      "description": "Pick a climb, light it on the wall and share one queue with your crew. Free to use. Works with boards including Kilter, Tension and MoonBoard.",
+      "ogDescription": "Pick a climb, light it on the wall and share one queue with your crew.",
+      "ogTitle": "Switch boards, not apps"
     },
     "about": {
       "title": "Built by climbers, open to everyone",
@@ -13,14 +14,6 @@
       "title": "Donate to keep the servers running",
       "description": "Boardsesh is free and open source. Chip in for the hosting, database, and infrastructure bills that keep it running."
     },
-    "help": {
-      "title": "Boardsesh help",
-      "description": "Short guides for the Boardsesh app, how to bring your Kilter or Tension logbook across, and where to ask a question."
-    },
-    "docs": {
-      "title": "API Documentation",
-      "description": "REST and WebSocket API documentation for Boardsesh - interactive climbing training board integration"
-    },
     "legal": {
       "title": "Legal & Intellectual Property Policy",
       "description": "Legal and intellectual property policy for Boardsesh, including our position on climb data, interoperability, and trademark usage."
@@ -28,80 +21,31 @@
     "privacy": {
       "title": "Privacy Policy",
       "description": "Boardsesh privacy policy - how we handle your data."
-    },
-    "helpPlaylists": {
-      "title": "Make a board playlist and climb it in order",
-      "description": "Create a playlist for your Kilter, Tension or MoonBoard, add and remove climbs, load it into your queue, and use the eight lists Boardsesh builds."
-    },
-    "helpSessions": {
-      "title": "Start or join a live session and share one queue",
-      "description": "Start a session on the Session tab, invite your crew by QR code or link, and share one queue and one board without lighting each other's climbs."
-    },
-    "helpFindingClimbs": {
-      "title": "Filter climbs by hold, wall region and setter",
-      "description": "Grade range, hold types, board region, setters you follow, swipe actions on a climb row and pinned filters in the Boardsesh app."
-    },
-    "helpLogbook": {
-      "title": "Log, edit and delete sends in your logbook",
-      "description": "Log a tick from the board in the Boardsesh app, change the grade, stars, tries or status later, delete an entry, and find an old send."
-    },
-    "helpBoardAndBluetooth": {
-      "title": "Connect to your board over Bluetooth",
-      "description": "Connect Boardsesh to a Kilter, Tension or MoonBoard controller, choose how long Put on board drives the wall, fix a failed connection, and control it from the lock screen with Live Activity."
-    },
-    "helpClimbActions": {
-      "title": "Tap to preview, hold to log a tick or add to a playlist",
-      "description": "How a tap on a climb row in the Boardsesh app opens a preview without lighting the board, and what the press-and-hold menu does: log a tick or add to a playlist."
-    },
-    "helpBetaVideos": {
-      "title": "Share a reel from Instagram or TikTok as beta",
-      "description": "Share an Instagram reel or TikTok into Boardsesh from its share sheet, attach it to a climb, film new beta, and find the beta others posted."
-    },
-    "helpSprayWalls": {
-      "title": "How to photograph and set up your Spraywall",
-      "description": "Shoot your Spraywall square on, in portrait and tilted with the Spraywall, then add it to Boardsesh, fix the holds it finds, and edit them after a reset."
     }
   },
   "home": {
     "hero": {
-      "title": "Your boards. One app.",
-      "eyebrow": "Works with Kilter, Tension, MoonBoard & More",
-      "playShotAlt": "A climb open in Boardsesh with its holds lit on the board",
-      "subtitle": "Switch boards without switching apps.",
-      "startClimbingAria": "Start climbing in the app",
-      "startClimbingWeb": "Start climbing on the web →",
-      "ctaInstallIos": "Install from App Store",
+      "title": "Switch boards, not apps",
+      "eyebrow": "Free to use. Works with boards including Kilter, Tension and MoonBoard.",
+      "subtitle": "Pick a climb, light it on the wall and share one queue with your crew.",
+      "compareApps": "Compare Boardsesh with your board's app",
+      "ctaInstallIos": "Download on the App Store",
       "ctaInstallAndroid": "Get it on Google Play",
       "ctaUpdate": "Update the app",
+      "qrTitle": "Scan to get the app on your phone",
+      "qrBody": "Free on iPhone and Android.",
+      "qrImageLabel": "QR code that opens Boardsesh on your phone",
+      "proof": "In the last 30 days, about {{formattedClimbers}} climbers used Boardsesh to light a climb on their board {{formattedClimbs}} times.",
       "tensionShotAlt": "A climb on a Tension board in Boardsesh",
       "moonboardShotAlt": "A climb on a MoonBoard in Boardsesh",
-      "proof": "{{formattedClimbers}} climbers lit {{formattedClimbs}} climbs on real boards in the last 30 days.",
-      "proofNoCount": "Free, open source, and paid for by the climbers who use it."
+      "playShotAlt": "A climb open in Boardsesh with its holds lit on the board"
     },
-    "onboardingHeader": "Make it yours",
-    "cards": {
-      "auroraTitle": "Coming from Kilter?",
-      "auroraDescription": "Bring your logbook and history over in one step",
-      "playlistTitle": "Build a playlist",
-      "playlistDescription": "Line up your climbs before you get to the gym",
-      "bluetoothTitle": "Connect your board",
-      "bluetoothDescription": "Pair via Bluetooth and light up your next climb",
-      "gymTitle": "Find a gym near you",
-      "gymDescription": "See which walls run a Kilter, Tension or MoonBoard"
-    },
-    "gymCard": {
-      "ownerSubtitle": "Your crew's gym, one tap away",
-      "manage": "Manage",
-      "viewPage": "View page"
-    },
+    "cards": {},
     "gymSearch": {
-      "eyebrow": "Gym directory",
       "title": "Find a board near you",
-      "lead_one": "{{formattedCount}} gym, club wall or garage already has a board listed. Search by name or town, or let your browser find you.",
-      "lead_other": "{{formattedCount}} gyms, club walls and garages already have a board listed. Search by name or town, or let your browser find you.",
-      "leadNoCount": "Gyms, club walls and garages with a board on the wall are already listed. Search by name or town, or let your browser find you.",
-      "geoHint": "Location off? Type a town instead — same results, no permission prompt.",
-      "browseAll": "Browse the full gym directory"
+      "lead_one": "{{formattedCount}} gyms, club walls and home walls are listed in the board directory.",
+      "lead_other": "{{formattedCount}} gyms, club walls and home walls are listed in the board directory.",
+      "leadNoCount": "Gyms, club walls and garages with a board on the wall are already listed. Search by name or town, or let your browser find you."
     },
     "boards": {
       "title": "Popular boards",
@@ -112,20 +56,21 @@
       "preview": "Board preview: {{board}}",
       "typeAngle": "{{board}} · {{angle}}°",
       "selectedClimb": "Selected climb: {{climb}}",
-      "open": "Open this board"
+      "open": "Climb on this board"
     },
     "recentBeta": {
-      "title": "Fresh beta"
+      "title": "Fresh beta",
+      "lead": "See the climb and its beta: videos climbers have just linked."
     },
     "showcase": {
-      "videoLabel": "Demo: every board in one app, including a Spraywall, then a crew queue, a workout plan and a logged send.",
+      "videoLabel": "Demo: every board in one app, including a spray wall, then a crew queue, a workout plan and a logged send.",
       "scenes": {
         "boards": "Every board. One app.",
-        "spray": "Your Spraywall, too.",
+        "spray": "Your spray wall, too.",
         "wall": "See what's on the wall.",
         "crew": "Your crew. One queue.",
-        "workouts": "Give your session a plan.",
-        "island": "Control the wall from the island.",
+        "workouts": "Plan a workout, then climb it.",
+        "island": "Next climb, straight from your lock screen.",
         "log": "Remember every send.",
         "outro": "Less phone. More wall."
       },
@@ -134,7 +79,7 @@
       "play": "Play demo"
     },
     "features": {
-      "title": "Board night, sorted",
+      "title": "What a session looks like",
       "lead": "From the first climb to the last send, keep the whole session together.",
       "queue": {
         "title": "Your crew. One live queue.",
@@ -151,17 +96,11 @@
         "body": "See your sends and progress across every board.",
         "shotAlt": "Your sends and progress across boards in the Boardsesh profile"
       },
-      "spray": {
-        "title": "Your Spraywall, too.",
-        "body": "Photograph any Spraywall. Set and log climbs on it.",
-        "shotAlt": "A climb highlighted on a Spraywall photo in Boardsesh"
-      }
+      "spray": {}
     },
     "support": {
       "eyebrow": "Free, and staying that way",
       "title": "Boardsesh runs on climbers chipping in",
-      "p1": "No ads, no locked screens, no second tier. Every part of Boardsesh stays open to everyone, sponsor or not — self-hosting included.",
-      "p2": "The time it takes to build it is paid for by the people who use it.",
       "chipIn": "Chip in",
       "source": "Read the source",
       "otherWays": "Not got money spare?"
@@ -179,57 +118,58 @@
     },
     "openSource": {
       "title": "Open Source",
-      "body": "Boardsesh is open source under the Apache license. Browse the code, send a PR, file a bug, or fork the whole project.",
+      "body": "The code is public under the Apache 2.0 licence, so you can run your own copy. CONTRIBUTING.md is the starting point today; a maintained self-hosting guide is still to come.",
       "cta": "View on GitHub →"
     },
     "api": {
       "title": "API Documentation",
-      "body": "Want to build on climbing data? The API is public. Have at it.",
-      "cta": "Explore the API Documentation →"
+      "body": "The climb and grade read API is public. An app can read a climber’s logbook with their permission through the separate OAuth API; its current access rules are in the developer guide.",
+      "cta": "Explore the API Documentation →",
+      "status": {
+        "open": "App registration is open.",
+        "invitation": "App registration is invite only while we test it.",
+        "unavailable": "App connections are not available right now."
+      }
     },
     "community": {
       "title": "Join the Community",
       "body": "Whether you write code, set problems, or just want to tell us what's broken, we'd like to hear from you.",
       "discord": "Join the crew on Discord",
-      "support": "Support Boardsesh"
+      "support": "Chip in"
     },
     "legalLink": "Legal & Intellectual Property Policy",
     "footer": "Made by climbers. Open to everyone.",
-    "profile": {
-      "title": "All your boards. One profile.",
-      "shotAlt": "Your sends and progress across boards in the Boardsesh profile"
-    },
     "story": {
       "title": "Why this exists",
       "p1": "Every board comes with its own app, its own login and its own logbook. Climb a Kilter at your gym and a MoonBoard on holiday and you have two histories that never meet.",
-      "p2": "Then one of those apps vanished overnight and climbers lost their logbooks with it. That is what happens when one company owns the only way into hardware you already paid for.",
+      "p2": "When the old Kilter app stopped working in March 2026, some climbers lost access to their history. Boardsesh makes your logbook downloadable today: open Settings → Account → Export climbing data and choose a board. The code is public under Apache 2.0.",
       "link": "What happened, and how to get your data out"
     },
     "who": {
       "title": "Who builds it",
-      "body": "It started in 2024 with one climber and a repo, and it is still the kind of project people work on in the evenings. Bugs get found by someone standing at the wall, not by a QA team.",
+      "body": "Boardsesh is run by Marco de Jongh, a board climber based in Sydney, Australia, with code, translations and bug reports from other climbers. Reach him at support@boardsesh.com.",
       "cta": "See who has committed"
     },
     "next": {
       "title": "What's next",
-      "body": "More boards, better offline, and getting your data out as easily as it went in. The roadmap is public and the arguments about it happen on Discord.",
+      "body": "More boards, better offline climbing and history import from more apps. Follow the roadmap and join the discussion on Discord.",
       "cta": "Read the roadmap"
+    },
+    "profile": {
+      "title": "All your boards. One profile.",
+      "shotAlt": "Your sends and progress across boards in the Boardsesh profile"
     }
   },
   "support": {
     "hero": {
       "title": "Keep Boardsesh running",
-      "subtitle": "Free, open source, and paid for by climbers",
       "ctaMonthly": "Support us"
     },
-    "promise": "No locked screens, no second tier, no ads. Chipping in pays the bill, nothing else.",
-    "promiseMonthly": "No locked screens, no second tier, no ads. Chipping in pays for the hours spent building Boardsesh, nothing else.",
+    "promise": "Every climber gets the same app, whether they chip in or not. No ads in the app.",
     "why": {
       "title": "Why this page exists",
-      "p1": "Boardsesh is free and open source, and it always will be. Running it costs real money: hosting, the database, and infrastructure bills add up as more climbers join.",
-      "p2": "We promise not to enshittify Boardsesh, and self-hosting will always be an option. If you get something out of it and can spare it, chipping in keeps the lights on.",
-      "p1Monthly": "Boardsesh is free and open source, and it always will be. Building it takes hours every week, and monthly support pays for that time.",
-      "p2Monthly": "We promise not to enshittify Boardsesh, and self-hosting will always be an option. If you get something out of it and can spare it, chipping in keeps the work going."
+      "p1": "Keeping Boardsesh running means paying for hosting, the database and the time spent building it.",
+      "p2": "The code is public under the Apache 2.0 licence, so you can run your own copy. If you can spare it, chipping in helps keep the work going."
     },
     "rails": {
       "title": "Ways to chip in"
@@ -266,11 +206,11 @@
       },
       "translate": {
         "title": "Translate a screen",
-        "body": "The Spanish, French and German catalogs live in the repo. Fix a phrase or add a language.",
+        "body": "The Spanish, French, German and Italian catalogs live in the repo. Fix a phrase or add a language.",
         "cta": "Browse the locale catalogs →"
       },
       "patch": {
-        "title": "Send a patch",
+        "title": "Fix something in the code",
         "body": "The whole app is public: web, mobile, backend, and the board data behind them.",
         "cta": "See how it is built →"
       },
@@ -282,10 +222,8 @@
     },
     "honesty": {
       "title": "The small print",
-      "p1": "Donations are not tax-deductible. Boardsesh is not a charity, just climbers paying the server bill.",
-      "p1Monthly": "Donations are not tax-deductible. Boardsesh is not a charity, just climbers paying for the time it takes to build it.",
-      "p2": "Your money goes to hosting, the database, and infrastructure. It buys nothing extra in the app: every part of Boardsesh stays open to everyone, sponsor or not.",
-      "p2Monthly": "Your money pays for the time it takes to build Boardsesh. It buys nothing extra in the app: every part of Boardsesh stays open to everyone, supporter or not."
+      "p1": "Donations are not tax-deductible. Boardsesh is not a charity.",
+      "p2": "Support pays for servers and development time. It buys nothing extra in the app."
     },
     "thanks": {
       "title": "Thanks",
@@ -296,13 +234,15 @@
       "body": "Your support went through. It goes straight into building Boardsesh."
     },
     "aboutLink": "Read more about the project →",
-    "docsLink": "See how it is built in the developer docs →",
-    "footer": "Free for everyone, funded by whoever can chip in."
+    "docsLink": "Read the source on GitHub",
+    "footer": "Free for everyone, funded by whoever can chip in.",
+    "legalLink": "Read the legal policy",
+    "privacyLink": "Read the privacy policy"
   },
   "legal": {
     "intro": {
       "title": "Legal & Intellectual Property Policy",
-      "p1": "Boardsesh is a free, open-source, community-built alternative for browsing and interacting with standardised LED climbing training boards (Kilter Board, Tension Board, MoonBoard, and others). It is non-commercial and maintained entirely by volunteers.",
+      "p1": "Boardsesh is a free, open-source, community-built app for browsing climbs and using compatible climbing boards, including Kilter, Tension and MoonBoard.",
       "p2": "We believe climbers should have the freedom to choose how they interact with hardware they've purchased, and that community-created data should remain accessible to the community."
     },
     "climbData": {
@@ -353,7 +293,8 @@
       "p2Start": "The public API documented on the",
       "p2Link": "API docs page",
       "p2End": "is for integrations: tools that read climb data, or act on behalf of a signed-in climber from their own account, within the rate limits the service applies.",
-      "p3": "The hosted service is not a backend for other apps. A publicly distributed app or fork that uses Boardsesh accounts, data or servers as its service needs our written permission, and we do not currently grant it. If you fork Boardsesh, run your own backend too. The code is there for exactly that. The development setup in CONTRIBUTING.md is the starting point today; official self-hosting docs are still to come.",
+      "p3": "The hosted service is not a backend for other apps. A publicly distributed app or fork whose accounts, climbing, board control or sessions run on Boardsesh's servers needs our written permission, and we do not currently grant it. Connecting a climber's Boardsesh account to your app with their permission is different: done through the OAuth API, within the scopes in the developer docs and under the developer terms you accept when you register the app, it is an integration and needs no further permission from us. If you fork Boardsesh, run your own backend too. The code is there for exactly that. The development setup in CONTRIBUTING.md is the starting point today; official self-hosting docs are still to come.",
+      "partnerImages": "Images Boardsesh renders for partner apps carry the Boardsesh mark. The mark says which software drew the image. It is not a claim to the board's design, its holds or any manufacturer's artwork.",
       "p4Start": "You do not have to start from an empty database either. The",
       "p4Link": "nightly board snapshots",
       "p4End": "are public SQLite files of the climb catalogs, cheap for us to serve, and you are welcome to use them. We are also happy to talk about syncing non-user data such as climbs and grades to an alternative service.",
@@ -392,689 +333,21 @@
     },
     "footer": "This document is provided for informational purposes and does not constitute legal advice. Last updated: 10-08-2026"
   },
-  "help": {
-    "clip": {
-      "unsupported": "Your browser can't play this clip.",
-      "playHint": "Press play to watch the gesture."
-    },
-    "hero": {
-      "title": "Help",
-      "subtitle": "Guides for the app, bringing your Kilter or Tension logbook across, and where to ask."
-    },
-    "web": {
-      "title": "On this site",
-      "intro": "Everything on boardsesh.com works in a browser, signed out.",
-      "item1": "Look up a climb's grade, setter, ascents and beta videos.",
-      "item2": "Browse a board's catalog by layout, size and angle.",
-      "item3": "Share a climb, playlist or profile as a link.",
-      "item4": "Find gyms with boards near you.",
-      "playlistsLink": "Browse playlists",
-      "aboutLink": "About Boardsesh"
-    },
-    "app": {
-      "title": "In the app",
-      "intro": "Anything that touches the wall or your logbook happens in the app.",
-      "item1": "Build a queue and work through it with your crew.",
-      "item2": "Run a live session so every phone works one queue.",
-      "item3": "Light holds over Bluetooth on Kilter, Tension and MoonBoard walls.",
-      "item4": "Log sends and attempts, and attach beta videos."
-    },
-    "aurora": {
-      "title": "Bring your Kilter or Tension logbook",
-      "intro": "Link your board account once and your sends come across.",
-      "item1": "Tap your avatar, then Settings, then Connected apps. Under Board accounts, tap Link on the Tension card or Sign in to Kilter on the Kilter card, and enter that board's username and password.",
-      "item2": "Used the old Kilter app? The Kilter (Aurora) card takes a JSON export instead.",
-      "link": "Read the migration guide",
-      "item3": "Sync runs one way, from their apps into Boardsesh, about every 12 hours. Nothing goes back."
-    },
-    "climbCounts": {
-      "title": "Why does Kilter's app show more climbs?",
-      "intro": "Both apps have the same climbs and count them differently.",
-      "item1": "Boardsesh counts each climb once.",
-      "item2": "Kilter's app appears to count a climb once per angle it has been climbed at.",
-      "item3": "On an 8x12 Kilter home wall that is about 18,000 climbs in Boardsesh and about 36,000 in Kilter's app."
-    },
-    "ask": {
-      "title": "Ask a question",
-      "intro": "Discord is the fastest place to get an answer.",
-      "discord": "Ask on Discord",
-      "github": "Open an issue on GitHub",
-      "docs": "Read the developer docs",
-      "bugLead": "Found a bug?",
-      "devLead": "Building on the API?"
-    },
-    "nav": {
-      "label": "Breadcrumb",
-      "home": "Home",
-      "help": "Help"
-    },
-    "guides": {
-      "title": "Guides",
-      "intro": "Eight short pages with app screenshots.",
-      "playlists": {
-        "title": "Playlists",
-        "body": "Make a playlist, take a climb back out, queue the whole list, and use the eight built-in lists."
-      },
-      "climbActions": {
-        "title": "Climb actions",
-        "body": "Tap a climb to preview it without lighting the wall. Hold it to log a tick or add to a playlist."
-      },
-      "sessions": {
-        "title": "Live sessions",
-        "body": "Start a session, invite your crew by QR code or link, and browse without moving the wall."
-      },
-      "findingClimbs": {
-        "title": "Finding climbs",
-        "body": "Filter climbs by grade, hold, part of the wall or setter, and pin the filters you use."
-      },
-      "logbook": {
-        "title": "Your logbook",
-        "body": "Log a send at the board, then change its grade, stars, tries or status later."
-      },
-      "bluetooth": {
-        "title": "Board and Bluetooth",
-        "body": "Connect to the board, choose how long Put on board keeps lighting, fix a failed connection, and use the lock screen."
-      },
-      "betaVideos": {
-        "title": "Beta videos",
-        "body": "Share a reel from Instagram or TikTok into Boardsesh, attach it to a climb, and find others' beta."
-      },
-      "sprayWalls": {
-        "title": "Spraywalls",
-        "body": "Photograph your Spraywall so the holds come out right, add it, and fix its holds any time."
-      }
-    },
-    "playlists": {
-      "breadcrumb": "Playlists",
-      "hero": {
-        "title": "Make a playlist and climb it in order",
-        "subtitle": "Save climbs for later and climb the list in order."
-      },
-      "build": {
-        "title": "Make a playlist",
-        "intro": "Each playlist belongs to one board.",
-        "step1": "Open Discover. Check the board pill at the top.",
-        "step2": "Tap the plus. Name it, pick a color, tap Create.",
-        "step3": "It appears under My Playlists.",
-        "p1": "To add a climb, swipe its row left, or press and hold it and tap Add to Playlist.",
-        "p2": "The picker only shows playlists for the climb's board and layout.",
-        "clipAlt": "Swiping a climb row left to add it to a playlist",
-        "clipCaption": "Swipe left to file it in a playlist. Swipe right to play it next.",
-        "shotAlt": "The Discover tab",
-        "shotCaption": "Pinned, then My Playlists, then For You.",
-        "playlistShotAlt": "Your own playlist",
-        "playlistShotCaption": "Pin, edit, reorder or remove."
-      },
-      "remove": {
-        "title": "Take a climb back out",
-        "p1": "From the climb, open Add to Playlist and tap the ticked playlist.",
-        "p2": "From the playlist, tap the pencil, or choose Reorder & remove climbs from the ⋯ menu. Tap the red minus and confirm. Drag the handle to reorder.",
-        "p3": "For You lists have no edit mode. Un-heart a climb or log the send instead.",
-        "clipAlt": "Unticking a playlist",
-        "clipCaption": "Tap a ticked playlist and the climb comes back out."
-      },
-      "queue": {
-        "title": "Climb the whole list",
-        "intro": "Tap a climb in a playlist and you preview it, playing from that playlist. Your queue stays as it is.",
-        "p1": "Swipe to walk the list in order from the climb you tapped. The header’s play button does the same from the first climb. Play next puts the whole list at the top of Up next, Play last at the bottom. To have a tap or the play button load the playlist into Up next, turn on Tapping a playlist loads it into my queue under Settings, then Board. The wall keeps its climb, and you preview the one you tapped. While you drive the wall, the tap replaces your whole queue with the playlist and lights the climb instead.",
-        "p2": "In a session, tapping only opens the climb for you and the shared queue stays put, unless you drive the wall: then the climb you tapped lights and goes up for everyone.",
-        "sessionsLink": "How a session shares one queue",
-        "clipAlt": "The Start playlist? sheet",
-        "clipCaption": "With that switch on and climbs already queued, Start playlist? asks first."
-      },
-      "smart": {
-        "title": "The eight lists Boardsesh builds for you",
-        "crowdFavorites": "Crowd Favorites. Well-rated, well-sent climbs you haven't done.",
-        "hiddenGems": "Hidden Gems. Rated 4.5 stars or better, sent by few.",
-        "atYourLevel": "At Your Level. Popular climbs around your sending grade.",
-        "fresh": "Fresh. New on your board, followed setters first.",
-        "fiveStars": "Five Stars. Climbs you rated five stars.",
-        "mostRepeated": "Most Repeated. Climbs with more than one logged attempt.",
-        "projects": "Projects. Climbs you've logged but never sent.",
-        "likedClimbs": "Liked Climbs. Every climb you've hearted.",
-        "p1": "They sit under For You on Discover. The first four read your board at your angle and skip your sends. The last four come from your ticks and hearts.",
-        "p2": "Tap a card's pin to move it into Pinned. Pinned For You lists stay on this phone."
-      },
-      "tags": {
-        "title": "See which playlists a climb is in",
-        "p1": "Under Settings, then Climbs & grades, then Climb list, turn on Show playlist tags. Rows in a playlist grow chips. Tapping a chip doesn't open the playlist."
-      },
-      "next": {
-        "title": "Keep going",
-        "climbActions": "What a long press can do",
-        "browse": "Browse public playlists on the web",
-        "hub": "All help topics"
-      }
-    },
-    "sessions": {
-      "breadcrumb": "Live sessions",
-      "hero": {
-        "title": "Live sessions with your crew",
-        "subtitle": "Start a session, share the link, and every phone works one queue."
-      },
-      "start": {
-        "title": "Start a session",
-        "intro": "Every session starts from the Session tab.",
-        "step1": "Open the Session tab. Check the board at the top.",
-        "step2": "Show this session live lets your crew see and join it. Off, only your invite link works.",
-        "step3": "Tap Start, then Invite climbers for a QR code, Copy link and Share.",
-        "shotAlt": "A live session",
-        "shotCaption": "Who has joined, what's queued and what's lit.",
-        "liveShotAlt": "The Climbing now rail",
-        "liveShotCaption": "Climbing now on the Home tab lists sessions you can join."
-      },
-      "join": {
-        "title": "Join a session",
-        "way1": "Scan the host's QR code or open their link.",
-        "way2": "On the Home tab, look under Climbing now.",
-        "way3": "Tap the board at the top of the Climbs tab, then Climbing here now.",
-        "p1": "Each opens a Join Sam's session? card. Tap Join session."
-      },
-      "queue": {
-        "title": "One queue, every phone",
-        "p1": "Anyone in the session can add, reorder or remove climbs. Your avatar marks your rows. Tap a climb in the queue to preview it; only you see it until you tap Put on board.",
-        "p2": "Only the climber who started the session can end it. Everyone else taps Leave session."
-      },
-      "wall": {
-        "title": "Who lights the wall",
-        "p1": "A board takes one Bluetooth connection at a time. On every other phone, preview a climb and tap Put on board: the connected phone lights it for you.",
-        "p2": "On a wall with no lights the button under the board says Take the wall.",
-        "bluetoothLink": "Connecting to a board"
-      },
-      "crowd": {
-        "title": "Browsing without moving the wall",
-        "p1": "With someone else in your session, swipes browse without changing the wall unless your phone holds the board and you are driving. Tap Put on board to put up a climb, or tap the back arrow at the top left, with the face of whoever lit the wall, to return to the climb on the wall.",
-        "p2": "If your phone holds the board and In a session too is on, Put on board lights the climb and you drive the wall: the climbs you pick light too until the time you chose under Stop driving after has passed since the last one (45 seconds to start with; Right away lights only that one). The button reads You are driving the wall with a clock, and the frost shrinks as the time runs out. Tap it to stop early; your phone stays connected unless Disconnect Bluetooth when driving ends is on. A crewmate putting a climb up ends a drive with a clock; if you swiped to drive, you keep driving and their climb lights.",
-        "p3": "On the other phones, Put on board lights that one climb. When you aren’t driving, taps and swipes open previews. Always drive the wall applies only on the phone that holds the board, and in a session only while In a session too is on.",
-        "previewLink": "Tap a climb to preview it",
-        "drivingLink": "How to start and stop driving the wall"
-      },
-      "history": {
-        "title": "Sessions on your profile",
-        "p1": "Your profile's Sessions tab lists every session with its climbs and sends.",
-        "p2": "The end-of-session summary has Save to Apple Health and Share to Strava. Connected apps in Settings automates it."
-      },
-      "next": {
-        "title": "Keep going",
-        "playlists": "Load a playlist into the queue",
-        "hub": "All help topics"
-      }
-    },
-    "findingClimbs": {
-      "breadcrumb": "Finding climbs",
-      "hero": {
-        "title": "Find climbs by hold, region or setter",
-        "subtitle": "Where each filter on the Climbs tab lives."
-      },
-      "start": {
-        "title": "Grade and angle first",
-        "p1": "Tap Grade to open the grade row. Tap a grade to show only that grade, a second grade within three seconds for a range, and the selected grade again to clear. You can also touch and hold a second grade to make a range.",
-        "p2": "Every grade and send count is read at the board's angle. Tap the degrees chip to change it.",
-        "p3": "Signed in, the Progress chips filter by your history. Unsent hides your sends, Projects keeps climbs tried but not sent, Not tried keeps climbs never logged.",
-        "clipAlt": "Building a grade range",
-        "clipCaption": "Two quick taps build a range. Tap the same grade again to clear it."
-      },
-      "holds": {
-        "title": "Filter by hold",
-        "intro": "Open Filters, scroll to The climb and tap Hold types.",
-        "step1": "Pick Include or Exclude.",
-        "step2": "Pick a hold type.",
-        "step3": "Pinch to zoom, then tap holds. Tap again with the same brush to clear a mark.",
-        "p2": "A hold can carry more than one mark. Clear all wipes the board.",
-        "p3": "MoonBoard has no Foot brush.",
-        "clipAlt": "Marking holds",
-        "clipCaption": "Pick a brush first, then tap holds."
-      },
-      "zone": {
-        "title": "Box off part of the wall",
-        "intro": "Open Filters, scroll to The climb and tap Board region.",
-        "p1": "Tap Add a region. Drag the middle to move the box, a corner to resize it. All holds keeps climbs entirely inside it, Any hold keeps climbs that reach in.",
-        "p2": "Clear region removes the box. Hold and region filters need a connection.",
-        "clipAlt": "Moving and resizing the region",
-        "clipCaption": "Drag the middle to move the box, a corner to resize it."
-      },
-      "setters": {
-        "title": "Follow setters, then search only them",
-        "p1": "Follow sits on a setter's page and on the Setters screen, under Filters. Then turn on Climbs by people I follow, just below Setters.",
-        "p2": "The Setters screen is also a picker. Check a box to filter, or tap a name to browse their climbs.",
-        "shotAlt": "The Setters screen",
-        "shotCaption": "Check a box to filter. Tap a name to browse."
-      },
-      "rows": {
-        "title": "What a climb row can do",
-        "p1": "Swipe right to play the climb next, at the top of Up next. Swipe left for the playlist picker. Neither lights the board.",
-        "p2": "The small glyph is your history. A bolt means flashed, a circled tick sent, a circled cross tried, a circled C benchmark.",
-        "actionsLink": "Everything in the long-press menu",
-        "p3": "Press and hold a row for the full action menu.",
-        "clipAlt": "Swiping a row both ways",
-        "clipCaption": "Right plays it next, left opens the playlist picker."
-      },
-      "keep": {
-        "title": "Keep the filters you use",
-        "p1": "Most filters have a pin next to their name. Tap it and the filter becomes a chip above the list.",
-        "p2": "The button at the bottom shows how many climbs match. Reset clears everything."
-      },
-      "next": {
-        "title": "Keep going",
-        "climbActions": "What a long press gets you",
-        "playlists": "Save finds into a playlist",
-        "hub": "All help topics"
-      }
-    },
-    "logbook": {
-      "breadcrumb": "Your logbook",
-      "hero": {
-        "title": "Log a send, then change it later",
-        "subtitle": "Tick a climb from the board in two taps, and change it any time."
-      },
-      "log": {
-        "title": "Log it at the wall",
-        "p1": "Tap the big tick in the play drawer, or ✓ on the bar at the bottom, which shows the last climb you opened. Date and Time are filled in as now, the rest is optional.",
-        "p2": "Attempt logs a go that didn't stick. The other button reads Flash on your first logged go at this angle, otherwise Send.",
-        "shotAlt": "The tick button",
-        "shotCaption": "The tick opens the log sheet.",
-        "logbookShotAlt": "The logbook",
-        "logbookShotCaption": "Swipe right to edit, left to delete."
-      },
-      "edit": {
-        "title": "Change an entry you already logged",
-        "p1": "Open the Profile tab, then Logbook. Swipe a row right, or press and hold it and pick Edit logbook entry.",
-        "field1": "Status. Flash, Send or Attempt.",
-        "field2": "Angle and Tries. Date and time stay as logged.",
-        "field3": "Grade, Stars and Note.",
-        "p2": "If one row bundles several goes from one day, the app asks Which entry to edit?",
-        "p3": "Edits need a connection. A new tick saves offline and syncs later.",
-        "clipAlt": "Swiping a logbook row",
-        "clipCaption": "A short swipe shows the pencil or the bin. A full swipe left asks before deleting."
-      },
-      "delete": {
-        "title": "Delete an entry",
-        "p1": "Swipe the row left, or tap Delete this ascent at the bottom of the edit sheet. Both ask to confirm. There is no undo.",
-        "p2": "Deleting removes the ascent's comments and votes and recounts your stats."
-      },
-      "repeats": {
-        "title": "Attempts, sends and repeats",
-        "p1": "One row per climb, per day, per angle. Four goes tonight are one row with tries added up and the best result showing. Mirrored goes get their own row.",
-        "p2": "Next week's goes are a new row."
-      },
-      "find": {
-        "title": "Find an old entry",
-        "p1": "Search matches climb names. Filter sorts by Latest or Hardest and narrows by status, Flash only, grade, angle, date and Benchmarks only. There is no board filter.",
-        "p2": "Sends from a linked Kilter or Tension account come across too. Tap your avatar, then Settings, then Connected apps.",
-        "auroraLink": "Read the migration guide"
-      },
-      "next": {
-        "title": "Keep going",
-        "climbActions": "Log a tick from any list",
-        "findingClimbs": "Find the climb again",
-        "hub": "All help topics",
-        "betaVideos": "Attach a beta video"
-      }
-    },
-    "bluetooth": {
-      "breadcrumb": "Board and Bluetooth",
-      "hero": {
-        "title": "Connect your phone to the board",
-        "subtitle": "A tap opens a preview. Put on board lights it, and you drive the wall: the button reads You are driving the wall with a clock, and every climb you pick lights until the time runs out (45 seconds by default). No clock means it lasts until you tap it."
-      },
-      "connect": {
-        "title": "Connect",
-        "p1": "In a climb, tap the large Put on board button. It connects if needed and lights the climb on screen, and then you drive the wall: the next climbs you pick light too (see Know when you’re driving the wall). If Select Board opens, your board is listed first, then boards the app can’t identify, such as MoonBoards and boxes that show no serial. Don’t see yours? Tap Search for any board. The top bar’s lightbulb can connect too.",
-        "p2": "The first time, iOS asks for Bluetooth. Android asks for nearby devices, or Location on Android 11 and older.",
-        "litShotAlt": "The Play drawer with its large wall button",
-        "litShotCaption": "Read the wall button: You are driving the wall means the climbs you pick light up too. With a clock it stops on its own; without one it runs until you tap it.",
-        "timedClipAlt": "Tapping Put on board starts a timed drive, shown by a clock and shrinking frost",
-        "timedClipCaption": "Tap Put on board to start driving. The clock and frost shrink; changing climbs refills them. Tap the button again to stop.",
-        "p3": "At a different wall? Change board is the first row behind your avatar.",
-        "p4": "Prefer the lightbulb? In a climb, tap ⋯, then View options, Buttons, and set Board control to Lightbulb. It takes the top row’s right end. Both controls connect and light climbs; holding either opens board options while connected. The wall button also offers swipe-to-drive and tap-to-stop. The lightbulb has no frost: when a drive has a time limit, an amber ring around it empties as the time runs out. Tapping the lightbulb while you drive stops driving, as the wall button does."
-      },
-      "hidden": {
-        "title": "Board controls",
-        "p1": "While connected, hold the wall button for Board controls. In a climb, ⋯, then Board controls opens them too, as does holding the top bar’s lightbulb. In a climb the sheet starts with a line that says where you stand: a preview, lit on the wall, driving, or how long until the drive stops. A short tap on the wall button follows its label: You are driving the wall stops driving and keeps the connection, unless Disconnect Bluetooth when driving ends is on; then your phone lets go of the board and the button reads Put on board again. Disconnect board disconnects.",
-        "rowStopDriving": "Stop driving after. Change how long Put on board drives, or pick Right away, without leaving the wall.",
-        "row1": "Re-light board. Sends the climb to the LEDs again.",
-        "row2": "Turn off all lights. This also stops driving. Your phone stays connected unless Disconnect Bluetooth when driving ends is on.",
-        "row3": "Disconnect board. Use it when you connected to the wrong wall.",
-        "row4": "Light the hold above. MoonBoard only.",
-        "p2": "Settings, then Board holds the rest. Stop driving after sets how long your picks keep lighting after the last lit climb: Right away (Put on board lights only that climb), 30 seconds to 5 minutes (45 seconds by default), or Until I stop. In a session too (on by default) lets Put on board drive in a crew. Disconnect Bluetooth when driving ends (off by default) frees the board for the next climber when a drive ends. It replaced Auto-disconnect: if you had that on, it is on, and your old timer, rounded up to the next choice (5 minutes at most), became your Stop driving after time.",
-        "autoLight": "Always drive the wall (off by default) keeps you driving whenever your phone holds the board: every climb you pick lights, with no clock, so Stop driving after doesn’t apply. In a session it needs In a session too. Tap You are driving the wall to stop; your picks open as previews until you disconnect or tap Put on board. The sheet the top bar’s lightbulb opens has most of these too.",
-        "p3": "With no board connected, Put on board connects, lights the climb on screen and starts your drive; in a crew, only on the phone that holds the board, while In a session too is on. After Disconnect Bluetooth when driving ends, Put on board reconnects to the same board. After Disconnect board, the app forgets that board and the next connect searches again.",
-        "shotAlt": "Board controls for a connected board",
-        "shotCaption": "Re-light, turn off all lights or disconnect, and change Stop driving after without leaving the wall. Light every climb starts driving when offered.",
-        "lightingShotAlt": "Board lighting settings with drive duration and automatic lighting controls",
-        "lightingShotCaption": "Choose when driving stops, whether it also applies in a session, and whether stopping disconnects Bluetooth."
-      },
-      "failed": {
-        "title": "When it won't connect",
-        "intro": "The Couldn't connect alert names the problem.",
-        "fix1": "Couldn't find your board. Check it's on and you're near it. If another phone is connected, disconnect there first.",
-        "fix2": "Couldn't connect. Move closer and try again.",
-        "fix3": "Connected, but the board didn't respond. Turn the board off and on.",
-        "fix4": "Bluetooth is off. Turn it on.",
-        "fix5": "Couldn't connect to your board. Try again. If it keeps happening, turn Bluetooth off and on.",
-        "p1": "On Android, if nothing is found, tap Allow Location or Turn on Location at the bottom of the sheet."
-      },
-      "twoBoards": {
-        "title": "Two boards in range",
-        "p1": "When you connect to a board you’ve used or a gym’s board, it is listed first, then boards the app can’t identify. Boards known to be another board stay hidden until you tap Search for any board. Read the serial before you tap. The signal bars don’t update while you stand there.",
-        "p2": "A Board configuration doesn't match alert means the controller belongs to a different board setup. Pick Cancel, Connect anyway or Switch board setup."
-      },
-      "duplicate": {
-        "title": "The same board listed twice",
-        "p1": "Two rows with different serials are two controllers. A row that reads only Kilter Board, with no serial, is a newer manufacturer-built LED box. Two of those in one gym show as two rows, listed after your own board. The one with more signal bars is usually the wall you're standing at. If the wrong wall lights, open Board controls, tap Disconnect board and try again.",
-        "p2": "There is no forget-this-device list. The app only remembers your last board.",
-        "p3": "A board showing twice under Your boards is different. Tap Edit next to Your boards, then Delete or Unfollow."
-      },
-      "control": {
-        "title": "When someone else has the board",
-        "p1": "In a session, one phone holds the board. On the others, preview a climb and tap Put on board: the holder’s phone lights it. Their face shows who holds the connection. This relay button offers no swipe-to-drive.",
-        "p2": "On walls with no lights the button reads Take the wall.",
-        "sessionsLink": "More on sharing a wall"
-      },
-      "liveActivity": {
-        "title": "Control the board from the lock screen (Live Activity)",
-        "intro": "Start or join a session first. A solo queue doesn't get one.",
-        "p1": "On iPhone, a session puts a Live Activity on the lock screen and in the Dynamic Island with the climb on the wall, its grade and your place in the queue. Previews you open in the app don’t change it. While your phone holds the board it also has Previous, Next, a lightbulb that re-lights the wall, and Mirror climb where supported. Next and Previous move the queue, light the climb, and start or renew a drive the way Put on board does. While you drive, an amber ring around the lightbulb empties as the time runs out, with the time left beside it; with no time limit, the bulb sits on a full amber disc.",
-        "p2": "Android shows the same controls in an ongoing notification called Active climbing session. While you drive, it says Driving the wall, with a countdown when the drive has a time limit.",
-        "p3": "Locking the screen doesn't disconnect the board."
-      },
-      "next": {
-        "title": "Keep going",
-        "findingClimbs": "Find something to put on the wall",
-        "hub": "All help topics"
-      },
-      "driving": {
-        "title": "Know when you’re driving the wall",
-        "p1": "A tap on a climb opens a preview, and the wall keeps its climb. Put on board lights it and you drive the wall: the button turns frosted and reads You are driving the wall, and every climb you pick lights too. If the drive has a time limit, a clock shows beside the label; each lit climb restarts it, and the frost shrinks toward the bulb as the time runs out. After that, your next pick opens as a preview again. Pick the time under Stop driving after in Settings, then Board: 45 seconds by default, Until I stop (no clock), or Right away to light only that climb. Swipe the button left, or once connected hold it and pick Light every climb, to drive with no clock until you tap it. Frost always means you are driving.",
-        "p2": "To start driving when the button shows ‹‹, swipe the wall button left. Let go when it says Let go to light every climb. This connects if needed, lights the climb on screen and lights the climbs you choose after it. During a drive with a clock, the same swipe keeps it going until you stop. Swiping across the board itself moves between climbs.",
-        "p3": "Tap You are driving the wall to stop driving and browse. Your phone stays connected and the label changes to Disconnect board; tapping that disconnects. With Disconnect Bluetooth when driving ends on, the stop lets go of the board instead, and the button reads Put on board again. A drive from Put on board also ends by itself when its clock runs out; your next pick opens as a preview. You can also start driving with Light every climb in ⋯, then Board controls, or the button’s screen-reader actions.",
-        "p4": "The first time you open a preview on a board with lights, a card under the wall button explains previews and the frost. Its Lighting settings button opens Settings, then Board.",
-        "clipAlt": "Swiping the wall button left to start driving, then tapping it to stop",
-        "clipCaption": "Swipe the button left and release to light every climb. Tap You are driving the wall to stop; your phone stays connected unless Disconnect Bluetooth when driving ends is on."
-      }
-    },
-    "climbActions": {
-      "breadcrumb": "Climb actions",
-      "hero": {
-        "title": "Press and hold a climb",
-        "subtitle": "Tap a climb to preview it. Press and hold its row for everything else."
-      },
-      "open": {
-        "title": "Open the menu",
-        "p1": "Press and hold a climb row and its actions open in a menu. On iPhone the row lifts above the dimmed list with the menu underneath. Tap an action, or tap outside to close.",
-        "p2": "Prefer a tap? Under Settings, then Climbs & grades, then Climb list, turn on Show quick-actions button for a ⋮ on every Climbs row. It opens the same menu.",
-        "shotAlt": "A climb row lifted above the list, with its actions underneath",
-        "shotCaption": "The row on top, its actions in groups below.",
-        "clipAlt": "Holding a climb row",
-        "clipCaption": "Hold the row and the menu opens on its own."
-      },
-      "preview": {
-        "title": "Tap a climb to preview it",
-        "intro": "A tap on a climb in any list or in your queue opens it as a preview, and so does a playlist’s play button. The wall keeps its climb.",
-        "p1": "A preview opens the climb in the play drawer without touching your queue or the wall. Swipes walk the list named at the top. Up next plays from your own climb, then its list carries on. A standalone preview may have no next climb to swipe to. While you drive the wall, a tap lights the climb instead. To drive whenever your phone holds the board, turn on Always drive the wall under Settings, then Board.",
-        "p2": "While you preview, the back arrow at the top left ends the preview and takes you back: to your own climb, or, when it shows a face, to the climb on the wall. The line under the name says Only you see this in a session, or Preview · not on the wall when your phone holds a board or a climb was lit in the last hour. Tap Put on board when you want the climb. It lights, and you drive the wall: by default the next climbs you pick light until 45 seconds after the last one. Set active picks it without lighting. If the player button says You are driving the wall, further climb changes light the wall; tap it to stop driving first.",
-        "p3": "The bar at the bottom keeps the last climb you opened, preview included, until your queue moves on. Tap it to jump back in with its list. Its lightbulb puts that climb on the board, and ✓ logs it. While you drive the wall, tap the lightbulb to stop driving. Opening a preview never changes your queue or the wall. The top of Climbs, and the lock screen in a session, keep showing the climb on the wall.",
-        "sessionsLink": "How a session keeps browsing off the wall",
-        "clipAlt": "Browsing a list in the Play drawer without lighting its climbs",
-        "clipCaption": "Browse the list while the wall keeps its climb. Put on board lights it, and the climbs you pick next light too until your time runs out.",
-        "shotAlt": "A climb preview with the back chip, Preview · not on the wall, and a plain Put on board button",
-        "shotCaption": "The preview stays on your phone. The back chip returns to the wall’s climb; Put on board lights this one.",
-        "drivingLink": "How to start and stop driving the wall"
-      },
-      "quick": {
-        "title": "The actions you'll use most",
-        "tick": "Log a tick opens the ascent sheet.",
-        "playlist": "Add to Playlist opens a checklist of your playlists. Tick to add, untick to remove.",
-        "share": "Share hands a link to your phone's share sheet.",
-        "p1": "The menu closes as soon as you pick an action."
-      },
-      "rest": {
-        "title": "The rest of the list",
-        "queue": "Play next puts the climb at the top of Up next. Play last puts it at the bottom.",
-        "replay": "Replay from here, when it shows on a climb under History in your queue: opens that climb the way a tap on it does, as a preview by default. Put on board puts it back up, with the climbs after it next in line again.",
-        "favorite": "Toggle favorite is the heart. Hearted climbs fill Liked Climbs.",
-        "editEntry": "Edit logbook entry, when you came from your logbook.",
-        "betaVideo": "Add beta video, when signed in.",
-        "edit": "Edit climb, for your own climbs as a draft or within 24 hours of publishing.",
-        "remix": "Remix this climb starts a new climb from these holds.",
-        "openInAurora": "Open in Aurora app, for Tension and other Aurora boards. Kilter has none.",
-        "report": "Report climb, when signed in and moderation is on."
-      },
-      "next": {
-        "title": "Keep going",
-        "logbook": "Edit what you logged",
-        "playlists": "Playlists",
-        "hub": "All help topics",
-        "betaVideos": "Beta videos"
-      }
-    },
-    "betaVideos": {
-      "breadcrumb": "Beta videos",
-      "hero": {
-        "title": "Attach a beta video to a climb",
-        "subtitle": "Boardsesh links Instagram reels and TikToks to climbs."
-      },
-      "share": {
-        "title": "Share a reel from Instagram or TikTok",
-        "step1": "On your reel or TikTok, tap Share. Pick Boardsesh. In Instagram it can hide under More.",
-        "step2": "Boardsesh opens Attach your beta, with the post on top and your logged climbs below.",
-        "step3": "Tap the climb the video shows. A Beta video attached message confirms it.",
-        "p1": "There is no confirm step and no way to remove a video once attached, so check the climb name first.",
-        "p2": "You need an account, and the climb must be in your logbook as a send or an attempt. Signed out? Sign in and the link is waiting. Only public Instagram and TikTok links work."
-      },
-      "find": {
-        "title": "Find the beta on a climb",
-        "p1": "Open a climb and scroll down to Beta Videos. Tap a card and it opens in Instagram or TikTok.",
-        "p2": "Signed in, the plus in the section header opens Share your beta, described below.",
-        "p3": "To list only climbs with beta, open Filters and turn on Beta videos only.",
-        "filtersLink": "More about filters"
-      },
-      "add": {
-        "title": "Film new beta from a climb",
-        "step1": "Press and hold a climb and choose Add beta video, or tap the plus in its Beta Videos section.",
-        "step2": "Tap Copy caption. It carries the climb name, angle and board.",
-        "step3": "Tap Open Instagram and post your video with that caption.",
-        "step4": "Share the posted reel to Boardsesh as above, or paste its link under Already have a link? and tap Attach.",
-        "p1": "Keep the quoted climb name in the caption. It's how Boardsesh matches the reel. MoonBoard captions have no quotes, so pick the climb yourself."
-      },
-      "shelf": {
-        "title": "Your beta on your profile",
-        "p1": "Open the Profile tab and scroll to the bottom of Progress. The Beta videos shelf shows your latest, and See all opens the full set.",
-        "p2": "Anyone can watch. A climb link shows its beta on boardsesh.com without signing in."
-      },
-      "next": {
-        "title": "Keep going",
-        "climbActions": "Everything else behind press and hold",
-        "logbook": "Log the climb first",
-        "hub": "All help topics"
-      }
-    },
-    "topics": {
-      "label": "Help topics",
-      "guides": "Guides",
-      "using": "Using Boardsesh",
-      "logbook": "Bring your logbook",
-      "counts": "Climb counts",
-      "ask": "Get help"
-    },
-    "install": {
-      "title": "Get the app",
-      "intro": "Everything on this page happens in the app."
-    },
-    "sprayWalls": {
-      "breadcrumb": "Spraywalls",
-      "hero": {
-        "title": "Spraywall setup",
-        "subtitle": "One photo of your Spraywall is what every hold and climb is set on, so the shot matters."
-      },
-      "watch": {
-        "title": "Watch the walkthrough",
-        "videoAlt": "Walkthrough of adding a Spraywall and editing its holds in the Boardsesh app",
-        "p1": "Boardsesh finds the holds in your photo, and every climb on the Spraywall is set on that same photo. A good shot means fewer holds to fix by hand."
-      },
-      "photo": {
-        "title": "Taking the photo",
-        "p1": "Before you choose or take your Spraywall photo, keep these tips in mind:",
-        "square": "Stand square on to the Spraywall, in line with its middle. From off to one side, the far holds shrink and bunch up.",
-        "portrait": "Hold the phone in portrait. You climb with the phone upright, and a landscape photo shrinks to a strip where the holds get too small to tap.",
-        "tilt": "Tilt the phone to match the Spraywall's angle, so it sits parallel to the Spraywall face. On an overhang, a phone held straight up makes the top of the Spraywall loom and the bottom shrink away.",
-        "frame": "Get the whole Spraywall in frame, top to bottom and side to side.",
-        "zoom": "Shoot at 1x. If the Spraywall doesn't fit, step back rather than switching to the wide lens.",
-        "lighting": "Use bright, even lighting so the holds stand out from the Spraywall. Clear contrast helps Boardsesh find them.",
-        "why": "Why it matters: the hold finder reads your photo as it is. Holds shot at a skew come out small and stretched, so more of them get missed and you end up adding them yourself.",
-        "exampleAlt": "A densely set indoor Spraywall photographed from the front, with the whole climbing surface visible",
-        "exampleCaption": "Keep the whole Spraywall in frame so its holds are easy to find and mark."
-      },
-      "add": {
-        "title": "Adding the Spraywall",
-        "step1": "Open Boards and tap Spraywall.",
-        "step2": "Name the Spraywall and set its angle. The angle is fixed once you publish.",
-        "step3": "Choose or take a photo. Use Crop or rotate if its edges need tidying.",
-        "step4": "Pin the four Spraywall corners to unlock other backgrounds if the photo allows; skip to keep the photo.",
-        "step5": "Let Boardsesh scan the photo, then review the hold rings."
-      },
-      "fix": {
-        "title": "Fixing holds before you publish",
-        "p1": "The holds Boardsesh found show as rings on your photo. Check them before anyone climbs on them.",
-        "maybe": "Dashed rings are uncertain finds. Tap one, then tap Keep.",
-        "toggle": "Tap a ring to select it. Tap it again to switch it off; the ghost can be switched back on or deleted.",
-        "longPress": "Press and hold a ring to move it. Press and hold bare Spraywall to place a new hold.",
-        "p2": "Tap Pick a look. Choose an available background, then how your holds light up. Without corner pins, Photo is the only background. Publish the Spraywall.",
-        "select": "Select: tap a hold to pick it, move it, resize it, or switch it on or off.",
-        "add": "Add: mark a missed hold with Draw or Corners.",
-        "trace": "Trace: redraw the selected hold’s outline in one loop.",
-        "refine": "Refine: brush along the outline to make it bigger or smaller.",
-        "join": "Join: select one hold, then tap another to turn both outlines into one hold.",
-        "imageAlt": "Spraywall editor with a selected hold and the Select, Add, Trace, Refine and Join tools",
-        "imageCaption": "Select a ring to see its controls. Use the five tools to correct the holds on your photo.",
-        "gestures": "Use two fingers to pan or pinch to zoom. Undo and Redo let you step back and forward through your edits."
-      },
-      "later": {
-        "title": "Editing holds later",
-        "p1": "On Boards, tap your Spraywall to make it active. Tap the magnifying-glass Climbs tab, then the Spraywall name at the top. Tap Edit holds; finish with Publish holds.",
-        "p2": "If the holds have changed across the Spraywall, tap Reset this Spraywall in the same sheet. Add a new photo and mark holds from scratch. Publishing the replacement archives the old Spraywall and keeps its climbs with it.",
-        "missed": "Missed a few holds on your first pass? Come back here and add them at any time. Adding new holds leaves existing climbs unchanged; publish when you are ready for everyone to use them."
-      },
-      "next": {
-        "title": "Keep going",
-        "logbook": "Log your sends",
-        "sessions": "Climb it with your crew",
-        "hub": "All help topics"
-      },
-      "editor": {
-        "title": "Marking holds the scan missed",
-        "p1": "The scan is a starting point. Use the editor to mark any real holds that have no ring, before publishing or whenever you notice them later.",
-        "videoAlt": "Guide to adding missed holds, correcting outlines, returning to the editor and publishing hold changes",
-        "step1": "Pinch to zoom in until the missed hold is easy to see.",
-        "step2": "Choose Add, then Draw.",
-        "step3": "Draw a closed outline around the hold. For a small round hold, tap to place a circle.",
-        "step4": "Repeat for other missed holds. Pan with two fingers and use Undo if you make a mistake.",
-        "step5": "Finish with Pick a look during setup, or Publish holds when editing an existing Spraywall.",
-        "corners": "Prefer straight edges? Choose Add → Corners. Tap at least three points around a hold, then tap Finish to close its outline. Repeat for the next hold.",
-        "drawAlt": "Add tool in Draw mode with a manually outlined hold on the Spraywall photo",
-        "drawCaption": "Add → Draw: outline one missed hold at a time, or tap for a circle.",
-        "cornersAlt": "Add tool in Corners mode with points around a hold and the Finish control",
-        "cornersCaption": "Add → Corners: place at least three points, then tap Finish."
-      },
-      "used": {
-        "title": "What happens to climbs when you change holds?",
-        "removal": "If you remove or switch off a hold used by a published climb, the climb stays available with a missing-hold warning after you publish. Its logged ascents stay too.",
-        "confirm": "When you tap Publish holds, Boardsesh asks you to confirm if your edits remove holds used by published climbs. Keep holds cancels publishing so you can review the edits. Remove anyway publishes them.",
-        "changes": "Moving, resizing, reshaping or joining a published hold also marks climbs using its old mark as missing a hold after you publish. Their logged ascents remain.",
-        "remix": "Use Remix on an affected climb to set an updated version with the available holds. This creates a new climb; it does not repair the original automatically."
-      },
-      "pencil": {
-        "title": "Using Apple Pencil on iPad",
-        "layout": "These Pencil gestures are available in the full-width iPad editor. A compact window uses the phone layout.",
-        "draw": "With Apple Pencil, draw around an unmarked hold to add its outline, or tap an unmarked spot to add a circle. Tap a marked hold with Pencil to switch it on or off.",
-        "setting": "Pencil only turns on when Apple Pencil first touches or hovers over the editor, unless you have already chosen a setting. Your choice is remembered. With Pencil only on, fingers can still select holds, move a picked hold, and pan or zoom the Spraywall; Pencil handles drawing and hold toggles."
-      }
-    }
-  },
-  "docs": {
-    "loading": "Loading documentation...",
-    "headerTitle": "API Documentation",
-    "headerSubtitle": "Complete reference for the Boardsesh REST and WebSocket APIs",
-    "tabs": {
-      "overview": "Overview",
-      "rest": "REST API",
-      "graphql": "GraphQL Schema",
-      "websocket": "WebSocket Guide"
-    },
-    "overview": {
-      "title": "Boardsesh API Overview",
-      "intro": "Boardsesh provides two complementary APIs for interacting with interactive climbing training boards (Kilter, Tension):",
-      "usagePolicy": "This API is for integrations. Publishing an app that uses the Boardsesh backend as its service needs written permission, which we do not currently grant. See our",
-      "usagePolicyLink": "legal page",
-      "rest": {
-        "title": "REST API",
-        "intro": "Use the REST API for stateless operations like searching climbs, fetching board configuration, and user authentication. The REST API is ideal for:",
-        "feature1": "Fetching climb data and statistics",
-        "feature2": "User registration and authentication",
-        "feature3": "Profile management",
-        "feature4": "Resolving URL slugs to numeric IDs",
-        "baseUrlLabel": "Base URL:"
-      },
-      "ws": {
-        "title": "WebSocket GraphQL API",
-        "intro": "Use the WebSocket API for real-time features like party sessions and queue synchronization. The GraphQL API provides:",
-        "feature1": "Real-time queue updates via subscriptions",
-        "feature2": "Session management (create, join, leave)",
-        "feature3": "Multi-user collaboration",
-        "feature4": "All REST API functionality via queries/mutations",
-        "endpointLabel": "Endpoint:",
-        "endpointSuffix": "(via graphql-ws protocol)"
-      },
-      "auth": {
-        "title": "Authentication",
-        "restLabel": "REST API:",
-        "restBody": "Uses NextAuth session cookies. Authenticate via",
-        "restBodyEnd": "endpoints.",
-        "wsLabel": "WebSocket API:",
-        "wsBody": "Obtain a JWT token from",
-        "wsBodyEnd": "and include it in the connection parameters:"
-      },
-      "rateLimit": {
-        "title": "Rate Limiting",
-        "body": "Authentication endpoints are rate-limited to prevent abuse. Rate limit headers are included in responses. Public read endpoints have generous limits."
-      }
-    },
-    "ws": {
-      "title": "WebSocket Connection Guide",
-      "introStart": "The Boardsesh WebSocket API uses the",
-      "introEnd": "protocol for real-time GraphQL subscriptions.",
-      "connection": {
-        "title": "Connection Setup"
-      },
-      "session": {
-        "title": "Session Management",
-        "body": "Sessions are the core collaboration unit. Users join sessions to share a climb queue."
-      },
-      "delta": {
-        "title": "Delta Synchronization",
-        "body": "When reconnecting, use delta sync to catch up without full state transfer:"
-      },
-      "connectionHandling": {
-        "title": "Connection Handling",
-        "body": "The WebSocket connection may be interrupted by network changes. Implement reconnection logic with the graphql-ws retry options and use delta sync to maintain state consistency."
-      }
-    }
-  },
   "privacy": {
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: November 3, 2026",
+    "lastUpdated": "Last updated: November 18, 2026",
     "intro1": "Boardsesh is an open-source app for controlling climbing training boards (Kilter, Tension, MoonBoard) over Bluetooth. This policy explains what data we collect, why, and what we do with it.",
     "intro2ProductAnalytics": "The short version: we collect only what we need to make the app work. We do not sell your data, there are no ads in Boardsesh, and we do not share data with data brokers. We do advertise Boardsesh on Reddit and Instagram, and on our website analytics includes measuring those ads with Meta and Reddit, as described below.",
     "collect": {
       "title": "What we collect",
       "accountLabel": "Account information.",
-      "accountBody": "When you create an account, we store your email address and username. Your email is used for authentication, and for project news email only if you opt in. Your username is displayed on your profile and visible to other users in Party Mode sessions and social features.",
+      "accountBody": "When you create an account, we store your email address and username. Your email is used for authentication, and for project news email only if you opt in. Your username is displayed on your profile and visible to other users in sessions and social features.",
       "projectNewsLabel": "Project news email.",
       "projectNewsBody": "Only if you switch on “Email me project news” (in the app under Settings → Account, or on the website’s Settings page), we use your email address to send you a few emails a year about what’s new in Boardsesh and how you can support it. It is off unless you turn it on, wherever you live. Our legal basis is your consent. We keep a record of when and where you opted in and out, as evidence of consent, until you delete your account. Every email says who it is from and has an unsubscribe link that works without signing in, and you can switch it off in Settings at any time. Switching it off stops future emails. We never send these emails to anyone who has not opted in.",
       "activityLabel": "Climb activity.",
       "activityBody": "When you log a send or attempt, we store the climb details, grade, date, and any notes you add. This powers your logbook and progression tracking.",
       "locationLabel": "Location.",
-      "locationBody": "If you grant location permission, we use your approximate location to help you discover nearby Party Mode sessions. We do not track your location in the background or store location history.",
+      "locationBody": "If you grant location permission, we use your approximate location to help you discover nearby sessions. We do not track your location in the background or store location history.",
       "productAnalyticsLabel": "Product analytics.",
       "productAnalyticsBody": "We use PostHog for feature usage, page views, performance and optional session replay in the app. In the EU, the EEA, the UK, Switzerland, Gibraltar, Jersey, Guernsey, the Isle of Man, China, South Korea, Andorra, Monaco, San Marino, Vatican City, the Faroe Islands and Quebec, and whenever we cannot tell where you are, we ask first and PostHog runs only after you allow analytics. Elsewhere analytics is on by default, under our legitimate interest in improving Boardsesh, and you can turn it off anytime in Settings or Privacy choices; if your browser sends a Global Privacy Control signal, we treat it as a no. We decide this from the country and, in Canada, province Cloudflare reports for your connection, which we do not store. Signed-in analytics can be linked to your Boardsesh account. Install attribution needs your own Allow everywhere; the default does not turn it on. With your Allow, Android install attribution may include the Play Store install referrer and campaign information, and on iOS we use Apple AdServices through our own backend to measure which Apple Ads campaigns lead to signups and climbing activity. We share validated campaign identifiers and download status with PostHog, never the attribution token. We do not use these data to show you ads.",
       "adMeasurementLabel": "Ad measurement on our website.",
@@ -1088,16 +361,23 @@
     },
     "location": {
       "title": "Location data",
-      "body1": "Location access is optional. When granted, it is used for one purpose: making your Party Mode session discoverable to nearby climbers. Your location is shared with the server only while a Party Mode session is active. We do not store your location history, build a location profile, or share location data with anyone outside of the party session discovery feature.",
+      "body1": "Location access is optional. When granted, it is used for one purpose: making your session discoverable to nearby climbers. Your location is shared with the server only while a session is active. We do not store your location history, build a location profile, or share location data with anyone outside of the session discovery feature.",
       "body2": "You can revoke location permission at any time in your device settings. The app works fully without it."
     },
     "sprayPhotos": {
-      "title": "Spraywall photos",
-      "body1": "When you add a Spraywall, we keep its photo and the holds you mark. Who can see the photo follows the Spraywall's visibility setting: private, link-only or public. Members of a gym can also see the Spraywalls attached to that gym.",
-      "body2": "Each Spraywall has a “Help train hold finding” switch. While it is on, we use the Spraywall's photo and the holds you mark to train the hold finder, the part of the app that spots holds in a new Spraywall photo. A Boardsesh admin checks them first to make sure they are good to learn from. That applies at every visibility, private Spraywalls included. The copy we use for training is kept in private storage and is never shared or published outside Boardsesh.",
-      "body3": "The switch is on when you add a Spraywall, and you can change it then or any time later under Edit board. Spraywalls added before the switch existed, or with a version of the app that does not show it, start with it off. We train on a Spraywall whose switch is on under legitimate interest to improve hold finding; switching it off is how you object, and it takes effect as described below.",
-      "body4": "Switching it off, deleting the Spraywall, or deleting your account takes the Spraywall out of our stored training set within 24 hours. A copy already downloaded for a training run can be used for up to 7 more days, and is deleted the next time we fetch the set. Models we already trained keep what they learned, but they hold no copy of your photo.",
-      "body5": "If a Spraywall is reported, a Boardsesh admin can see its photo to review the report, whatever the switch says. When you delete a Spraywall, we delete its photo after 30 days. When you delete your account, your Spraywall photos are deleted with it; a training copy leaves on the timing above. Resetting a Spraywall keeps the old one, photo included, as an archived Spraywall until you delete it too. Turning the switch off on either Spraywall covers both."
+      "title": "Spray wall photos",
+      "body1": "When you add a spray wall, we keep its photo and the holds you mark. Who can see the photo follows the spray wall's visibility setting: private, link-only or public. Members of a gym can also see the spray walls attached to that gym.",
+      "body2": "Each spray wall has a “Help train hold finding” switch. While it is on, we use the spray wall's photo and the holds you mark to train the hold finder, the part of the app that spots holds in a new spray wall photo. A Boardsesh admin checks them first to make sure they are good to learn from. That applies at every visibility, private spray walls included. The copy we use for training is kept in private storage and is never shared or published outside Boardsesh.",
+      "body3": "The switch is on when you add a spray wall, and you can change it then or any time later under Edit board. spray walls added before the switch existed, or with a version of the app that does not show it, start with it off. We train on a spray wall whose switch is on under legitimate interest to improve hold finding; switching it off is how you object, and it takes effect as described below.",
+      "body4": "Switching it off, deleting the spray wall, or deleting your account takes the spray wall out of our stored training set within 24 hours. A copy already downloaded for a training run can be used for up to 7 more days, and is deleted the next time we fetch the set. Models we already trained keep what they learned, but they hold no copy of your photo.",
+      "body5": "If a spray wall is reported, a Boardsesh admin can see its photo to review the report, whatever the switch says. When you delete a spray wall, we delete its photo after 30 days. When you delete your account, your spray wall photos are deleted with it; a training copy leaves on the timing above. Resetting a spray wall keeps the old one, photo included, as an archived spray wall until you delete it too. Turning the switch off on either spray wall covers both."
+    },
+    "connectedApps": {
+      "title": "Apps you connect",
+      "intro": "You can connect another app to your Boardsesh account, such as a training planner. Before anything is shared, Boardsesh shows you the app, who makes it, a link to its privacy policy and what it asks to see. Nothing is shared until you choose Allow.",
+      "whatItGets": "Depending on what you allow, the app can see your display name and profile photo, and every tick in your logbook, including ticks you keep to “Only me”. Each tick comes with the climb it is on: its name, grade, board and layout. That includes a climb someone else set that is still a draft or unlisted, because the tick is part of your logbook. On someone else’s spray wall that isn’t public, the app gets your tick but not the climb’s name or the spray wall’s name.",
+      "afterSharing": "Once the app has your data, the app’s own privacy policy covers what it does with it.",
+      "disconnect": "You can disconnect an app at any time in your Boardsesh settings. Any change to your password, including resetting it or setting one for the first time, disconnects every app. After that the app can’t read anything new. Disconnecting, or deleting your Boardsesh account, does not delete what the app already copied: ask the app to delete it."
     },
     "thirdParty": {
       "title": "Third-party services",
@@ -1110,10 +390,6 @@
       "adPixelsJoin": " and ",
       "redditLink": "Reddit's privacy policy",
       "adPixelsBodyEnd": ".",
-      "auroraLabel": "Aurora Climbing API.",
-      "auroraBody": "If you link your Aurora Climbing account (used by Kilter and Tension boards), we sync your climb data with Aurora's servers so your logbook stays consistent across apps. This sync only happens when you initiate it. See ",
-      "auroraLink": "Aurora Climbing",
-      "auroraBodyEnd": " for their data practices.",
       "hostingLabel": "Railway and Cloudflare.",
       "hostingLink": "Railway’s privacy policy",
       "cloudflareLink": "Cloudflare’s privacy policy",
@@ -1131,13 +407,13 @@
     "sharing": {
       "title": "Data sharing",
       "body1ProductAnalytics": "We do not sell your data, show ads in Boardsesh or share information with data brokers. The providers described above process data for hosting, storage, payments, service reliability and optional analytics, which on our website includes ad measurement with Meta and Reddit. Aurora Climbing synchronization runs when you enable it.",
-      "body2": "Other Boardsesh users can see your username, profile, and logged climbs if you participate in social features like Party Mode. This is visible in the app and is part of how the product works.",
-      "body3SprayPhotos": "We do not give Spraywall photos or the holds you mark to anyone else to train on. The only model trained on them is our own hold finder. Other people see a Spraywall's photo as its visibility setting allows, and members of a gym see the Spraywalls attached to that gym, private ones included. A public Spraywall's photo is on the open web."
+      "body2": "Other Boardsesh users can see your username, profile, and logged climbs if you participate in social features like sessions. This is visible in the app and is part of how the product works.",
+      "body3SprayPhotos": "We do not give spray wall photos or the holds you mark to anyone else to train on. The only model trained on them is our own hold finder. Other people see a spray wall's photo as its visibility setting allows, and members of a gym see the spray walls attached to that gym, private ones included. A public spray wall's photo is on the open web."
     },
     "retention": {
       "title": "Data retention",
       "body": "We keep your account data and climb history for as long as your account is active. If you stop using Boardsesh, your data stays until you delete your account.",
-      "donations": "Donation records stay in Stripe and in our accounts for as long as tax law requires. They are not tied to your Boardsesh account, so deleting your account does not remove them. Questions about a donation record? Email us."
+      "donations": "If you have donated, payment records remain with the payment provider and in our accounts for as long as tax law requires. They are separate from your Boardsesh account. Questions about a donation record? Email us."
     },
     "deletion": {
       "title": "Account deletion",
@@ -1148,7 +424,7 @@
       "onWebBody": " Log in at ",
       "onWebLink": "app.boardsesh.com",
       "onWebBodyEnd": " and open Settings, then Account, from your avatar menu to find the same Delete account button.",
-      "permanent": "Deletion is immediate and permanent. Once confirmed, we remove your email address, username, logbook entries, queue data, and party session history from our servers. This cannot be undone."
+      "permanent": "Deletion is immediate and permanent. Once confirmed, we remove your email address, username, logbook entries, queue data, and session history from our servers. This cannot be undone."
     },
     "children": {
       "title": "Children",
@@ -1172,11 +448,61 @@
       "storageBody": "Required storage includes NextAuth login and sign-in-flow cookies, your language preference (boardsesh-locale), device preferences and the boardsesh-consent cookie. The consent cookie lasts one year and is shared between boardsesh.com and app.boardsesh.com. Outside the regions where we ask, the website sets it to the analytics default on your first visit. When analytics is on (your Allow, or the default outside the regions where we ask), PostHog stores identifiers and events (ph_* on the website and SDK storage in the app). Declining or withdrawing clears analytics identifiers and stops optional analytics, replay and install-attribution events. Basic crash and first-party performance diagnostics remain on. Feature flags still use an in-memory client; signed-in flags can use your account ID.",
       "adCookiesBody": "While ad measurement is on, the Meta Pixel sets _fbp (and _fbc after you arrive from a Meta ad) and the Reddit Pixel sets _rdt_uuid (and _rdt_cid after you arrive from a Reddit ad), each for up to 90 days. Saying no in Privacy choices stops both pixels straight away and deletes these cookies.",
       "changeBody": "Use Privacy choices in the website footer or Analytics in Settings → Privacy to change your answer. We save your decision on the device and, when signed in, on your account. Where analytics is on by default, that default stays on the device and is never saved to your account as consent. An account denial overrides device grants; an account grant fills devices that have not answered. We retain decision history as evidence of consent until account deletion. Anonymous, short-lived update-health and kiosk events remain enabled for service reliability."
+    },
+    "operator": "Boardsesh is run by Marco de Jongh, who is responsible for the data described in this policy. Contact support@boardsesh.com about your data.",
+    "boardAccounts": {
+      "title": "Linked board accounts",
+      "sync": "After you link your account, Boardsesh checks for new sends in the background. Timing varies. Imports run one way into Boardsesh; nothing you log here goes back to their apps. Unlink the account in Settings → Connected apps to stop future imports.",
+      "credentials": "For Kilter, Boardsesh saves an encrypted sign-in token, not your Kilter password. For Tension and other Aurora board accounts (Decoy, Touchstone, Grasshopper and So iLL), we save your username and password encrypted so we can fetch new sends. We use these credentials only for the account connection you request. Unlink removes the saved credential; it does not remove climbs already imported.",
+      "legalBasis": "We process these credentials to provide the account connection you ask for. The legal basis is performing that service. Kilter token revocation may also be requested after unlinking; local removal does not depend on Kilter replying."
     }
   },
   "preview": {
     "label": "App preview",
     "ios": "iOS",
     "android": "Android"
+  },
+  "funding": {
+    "title": "Who pays for it",
+    "body": "Boardsesh is free. Every feature, for everyone. Climbers who can spare it chip in, and that pays for the servers and the hours it takes to build. Giving buys nothing extra in the app."
+  },
+  "trust": {
+    "title": "Questions climbers ask first",
+    "legal": "Read the compatibility and legal policy",
+    "import": "Bring your logbook",
+    "privacy": "Read the privacy policy",
+    "questions": {
+      "operator": {
+        "question": "Who runs Boardsesh?",
+        "answer": "Marco de Jongh, a board climber based in Sydney, Australia, runs Boardsesh with contributions from other climbers. Contact support@boardsesh.com."
+      },
+      "funding": {
+        "question": "How is it free?"
+      },
+      "compatibility": {
+        "question": "Can I use it with my Kilter, Tension or MoonBoard?",
+        "answer": "Boardsesh is independent software for compatible boards. It is not made or endorsed by Aurora Climbing, Kilter or Moon Climbing. Our legal policy explains the compatibility and hosted-service rules."
+      },
+      "import": {
+        "question": "Can I bring my Kilter or Tension history?",
+        "answer": "Yes. Link your account in Settings → Connected apps. Imports run one way into Boardsesh; nothing you log here goes back. The logbook guide also covers old Aurora exports."
+      },
+      "password": {
+        "question": "What happens to my board password?",
+        "answer": "For Kilter, enter your login in Connected apps. Boardsesh exchanges it for an encrypted token and does not save your Kilter password. For Tension and other Aurora board accounts, your username and password are saved encrypted to fetch your history. Unlink removes the saved credential and stops future imports."
+      },
+      "shutdown": {
+        "question": "What if Boardsesh shuts down?",
+        "answer": "You can download your logbook now, one board at a time, from Settings → Account → Export climbing data. The code and nightly climb-catalog downloads are public, so you can keep a copy outside Boardsesh."
+      },
+      "tracking": {
+        "question": "Does Boardsesh track me?",
+        "answer": "Privacy choices on the website and Analytics in Settings → Privacy control optional product analytics. Basic crash and performance diagnostics keep the service working. The privacy policy explains what each provider receives."
+      },
+      "sprayPrivacy": {
+        "question": "Can my spray wall photo stay private?",
+        "answer": "Choose a private spray wall rather than a public one. Members of a gym can see private spray walls attached to that gym. Public spray wall photos are on the open web."
+      }
+    }
   }
 }

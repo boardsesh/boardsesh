@@ -29,6 +29,7 @@ import {
   graphqlFixtureKey,
   findUnpseudonymisedPersonFields,
   isPseudonymDisplayName,
+  legacyScreenshotJoinVariables,
   normalizeDocument,
   replayCompatibleFixtureResponse,
   SESSION_REST_CADENCE_SELECTION,
@@ -52,6 +53,35 @@ import {
   type ScreenshotBackendLogLine,
   type ScreenshotFixtureManifest,
 } from '../lib/screenshot-fixtures';
+
+it('replays a guarded join only against the same positional board and unchanged selection', () => {
+  const boardPath = 'kilter/8/25/26,27,28,29/35';
+  const variables = { sessionId: 'crew', boardPath };
+  const query =
+    'mutation JoinSession($sessionId: ID!, $boardPath: String!) { joinSession(sessionId: $sessionId, boardPath: $boardPath) { id } }';
+  const guarded = query
+    .replace('String!)', 'String!, $expectedBoardPath: String)')
+    .replace('boardPath: $boardPath)', 'boardPath: $boardPath, expectedBoardPath: $expectedBoardPath)');
+  const response = { data: { joinSession: { id: 'crew' } } };
+  const fixture: GraphqlFixtureFile = {
+    formatVersion: 1,
+    ...graphqlFixtureKey({ operationName: 'JoinSession', query, variables }, sha256Hex),
+    query,
+    variables,
+    response,
+    recordedAt: '2026-09-08T09:00:00Z',
+    status: 200,
+    upstream: 'https://ws.boardsesh.com',
+  };
+
+  expect(legacyScreenshotJoinVariables({ ...variables, expectedBoardPath: `/${boardPath}` })).toEqual(variables);
+  expect(legacyScreenshotJoinVariables({ ...variables, expectedBoardPath: `${boardPath}/30` })).toBeNull();
+  expect(
+    legacyScreenshotJoinVariables({ ...variables, boardPath: '/b/wall/35', expectedBoardPath: '/b/wall/35' }),
+  ).toBeNull();
+  expect(replayCompatibleFixtureResponse(guarded, fixture)).toEqual({ response });
+  expect(replayCompatibleFixtureResponse(guarded.replace('{ id }', '{ id name }'), fixture)).toBeNull();
+});
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -200,6 +230,230 @@ describe('board wall-device replay compatibility', () => {
     expect(
       replayCompatibleFixtureResponse('query GetClimb { climb { hasLeds litByWallDevice } }', otherOperation),
     ).toBeNull();
+  });
+});
+
+describe('board staff-action replay compatibility', () => {
+  const sprayImport = 'sprayImport { wallUuid versionId detectionId stage queuePosition retryAt resetOfWallUuid }';
+  const fixture = (operationName: string, query: string, data: unknown): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName,
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query,
+    variables: {},
+    response: { data },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+
+  it('answers false for both beside every recorded board, without mutating the recording', () => {
+    const legacy = 'query GetGymBoardsForSwitcher { gymBoards { uuid hasLeds litByWallDevice canEdit hideLocation } }';
+    const current =
+      'query GetGymBoardsForSwitcher { gymBoards { uuid hasLeds litByWallDevice canEdit canDelete canRemoveFromGym hideLocation } }';
+    const recorded = fixture('GetGymBoardsForSwitcher', legacy, {
+      gymBoards: [
+        { uuid: 'one', hasLeds: true, litByWallDevice: false, canEdit: true, hideLocation: false },
+        { uuid: 'two', hasLeds: false, litByWallDevice: false, canEdit: false, hideLocation: false },
+      ],
+    });
+    const bytes = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          gymBoards: [
+            {
+              uuid: 'one',
+              hasLeds: true,
+              litByWallDevice: false,
+              canEdit: true,
+              hideLocation: false,
+              canDelete: false,
+              canRemoveFromGym: false,
+            },
+            {
+              uuid: 'two',
+              hasLeds: false,
+              litByWallDevice: false,
+              canEdit: false,
+              hideLocation: false,
+              canDelete: false,
+              canRemoveFromGym: false,
+            },
+          ],
+        },
+      },
+    });
+    expect(JSON.stringify(recorded)).toBe(bytes);
+  });
+
+  it('composes with the wall-device and sprayImport adapters', () => {
+    const legacy = 'query GetMyBoards { myBoards { boards { uuid boardType hasLeds canEdit isPinnedByMe boardId } } }';
+    const current = `query GetMyBoards { myBoards { boards { ${sprayImport} uuid boardType hasLeds litByWallDevice canEdit isPinnedByMe canDelete canRemoveFromGym boardId } } }`;
+    const recorded = fixture('GetMyBoards', legacy, {
+      myBoards: {
+        boards: [{ uuid: 'one', boardType: 'kilter', hasLeds: true, canEdit: true, isPinnedByMe: false, boardId: 7 }],
+      },
+    });
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          myBoards: {
+            boards: [
+              {
+                uuid: 'one',
+                boardType: 'kilter',
+                hasLeds: true,
+                litByWallDevice: false,
+                canEdit: true,
+                isPinnedByMe: false,
+                boardId: 7,
+                sprayImport: null,
+                canDelete: false,
+                canRemoveFromGym: false,
+              },
+            ],
+          },
+        },
+      },
+    });
+  });
+
+  it('refuses a recording that already holds either field, a lone or stray copy, or any other change', () => {
+    const legacy = 'query GetBoard { board { uuid canEdit isPinnedByMe } }';
+    const current = 'query GetBoard { board { uuid canEdit isPinnedByMe canDelete canRemoveFromGym } }';
+    const recordedWithField = fixture('GetBoard', legacy, {
+      board: { uuid: 'one', canEdit: true, isPinnedByMe: false, canDelete: true },
+    });
+    expect(replayCompatibleFixtureResponse(current, recordedWithField)).toBeNull();
+    const recorded = fixture('GetBoard', legacy, { board: { uuid: 'one', canEdit: true, isPinnedByMe: false } });
+    expect(replayCompatibleFixtureResponse(current, recorded)).not.toBeNull();
+    expect(replayCompatibleFixtureResponse(current.replace('uuid', 'uuid canDelete'), recorded)).toBeNull();
+    expect(replayCompatibleFixtureResponse(current.replace(' canRemoveFromGym', ''), recorded)).toBeNull();
+    expect(replayCompatibleFixtureResponse(current.replace('uuid', 'uuid name'), recorded)).toBeNull();
+    const otherOperation = fixture('GetClimb', 'query GetClimb { climb { canEdit } }', { climb: { canEdit: true } });
+    expect(
+      replayCompatibleFixtureResponse(
+        'query GetClimb { climb { canEdit canDelete canRemoveFromGym } }',
+        otherOperation,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('board report-flag replay compatibility', () => {
+  const fixture = (operationName: string, query: string, data: unknown): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName,
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query,
+    variables: {},
+    response: { data },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+
+  it('answers null for both beside every recorded board, composed with the staff-action pair', () => {
+    const legacy = 'query GetMyBoards { myBoards { boards { uuid hasLeds litByWallDevice canEdit isPinnedByMe } } }';
+    const current =
+      'query GetMyBoards { myBoards { boards { uuid hasLeds litByWallDevice canEdit isPinnedByMe canDelete canRemoveFromGym openReportCount viewerHasOpenReport } } }';
+    const recorded = fixture('GetMyBoards', legacy, {
+      myBoards: {
+        boards: [{ uuid: 'one', hasLeds: true, litByWallDevice: false, canEdit: true, isPinnedByMe: false }],
+      },
+    });
+    const bytes = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          myBoards: {
+            boards: [
+              {
+                uuid: 'one',
+                hasLeds: true,
+                litByWallDevice: false,
+                canEdit: true,
+                isPinnedByMe: false,
+                canDelete: false,
+                canRemoveFromGym: false,
+                openReportCount: null,
+                viewerHasOpenReport: null,
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(recorded)).toBe(bytes);
+  });
+
+  it("answers null for both on the gym page's switcher roster, after the staff-action pair", () => {
+    const legacy = 'query GetGymBoardsForSwitcher { gymBoards { uuid hasLeds litByWallDevice canEdit hideLocation } }';
+    const current =
+      'query GetGymBoardsForSwitcher { gymBoards { uuid hasLeds litByWallDevice canEdit canDelete canRemoveFromGym openReportCount viewerHasOpenReport hideLocation } }';
+    const recorded = fixture('GetGymBoardsForSwitcher', legacy, {
+      gymBoards: [{ uuid: 'one', hasLeds: true, litByWallDevice: false, canEdit: false, hideLocation: false }],
+    });
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          gymBoards: [
+            {
+              uuid: 'one',
+              hasLeds: true,
+              litByWallDevice: false,
+              canEdit: false,
+              hideLocation: false,
+              canDelete: false,
+              canRemoveFromGym: false,
+              openReportCount: null,
+              viewerHasOpenReport: null,
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it('refuses a recording that already holds either field, a lone copy, or any other change', () => {
+    const legacy = 'query GetBoard { board { uuid canEdit isPinnedByMe canDelete canRemoveFromGym } }';
+    const current =
+      'query GetBoard { board { uuid canEdit isPinnedByMe canDelete canRemoveFromGym openReportCount viewerHasOpenReport } }';
+    const recorded = fixture('GetBoard', legacy, {
+      board: { uuid: 'one', canEdit: true, isPinnedByMe: false, canDelete: true, canRemoveFromGym: false },
+    });
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          board: {
+            uuid: 'one',
+            canEdit: true,
+            isPinnedByMe: false,
+            canDelete: true,
+            canRemoveFromGym: false,
+            openReportCount: null,
+            viewerHasOpenReport: null,
+          },
+        },
+      },
+    });
+    const recordedWithField = fixture('GetBoard', legacy, {
+      board: {
+        uuid: 'one',
+        canEdit: true,
+        isPinnedByMe: false,
+        canDelete: true,
+        canRemoveFromGym: false,
+        openReportCount: 2,
+      },
+    });
+    expect(replayCompatibleFixtureResponse(current, recordedWithField)).toBeNull();
+    expect(replayCompatibleFixtureResponse(current.replace(' viewerHasOpenReport', ''), recorded)).toBeNull();
+    expect(replayCompatibleFixtureResponse(current.replace('uuid', 'uuid openReportCount'), recorded)).toBeNull();
+    expect(replayCompatibleFixtureResponse(current.replace('uuid', 'uuid name'), recorded)).toBeNull();
   });
 });
 
@@ -444,6 +698,80 @@ describe('legacy DiscoverPlaylists replay compatibility', () => {
   });
 });
 
+describe('DiscoverPlaylists recorded before primaryLayoutId', () => {
+  const grades = 'gradeSummary { gradedClimbCount p10Difficulty p90Difficulty }';
+  const oldest =
+    'query DiscoverPlaylists { discoverPlaylists { playlists { uuid name isGeneratedRecommendation } hasMore } }';
+  const withGrades = oldest.replace('isGeneratedRecommendation', `isGeneratedRecommendation ${grades}`);
+  const current = withGrades.replace('isGeneratedRecommendation', 'primaryLayoutId isGeneratedRecommendation');
+  const fixture = (query: string, playlists: unknown[]): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName: 'DiscoverPlaylists',
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query,
+    variables: {},
+    response: { data: { discoverPlaylists: { playlists, hasMore: false } } },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+
+  it('replays a recording that holds the grade band with no layout, without mutating it', () => {
+    const recorded = fixture(withGrades, [
+      { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null },
+    ]);
+    const bytes = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          discoverPlaylists: {
+            playlists: [
+              { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null, primaryLayoutId: null },
+            ],
+            hasMore: false,
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(recorded)).toBe(bytes);
+  });
+
+  it('composes with the grade adapter for a recording older than both', () => {
+    const recorded = fixture(oldest, [{ uuid: 'a', name: 'A', isGeneratedRecommendation: false }]);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          discoverPlaylists: {
+            playlists: [
+              { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null, primaryLayoutId: null },
+            ],
+            hasMore: false,
+          },
+        },
+      },
+    });
+  });
+
+  it('keeps every other document change subject to drift checks', () => {
+    const recorded = fixture(withGrades, [{ uuid: 'a', name: 'A', isGeneratedRecommendation: false }]);
+    expect(replayCompatibleFixtureResponse(current.replace('uuid name', 'uuid name color'), recorded)).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(
+        current.replace('primaryLayoutId isGeneratedRecommendation', 'primaryLayoutId'),
+        recorded,
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses a recording that already carries the layout', () => {
+    const recorded = fixture(withGrades, [
+      { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null, primaryLayoutId: 1 },
+    ]);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toBeNull();
+  });
+});
+
 describe('legacy GetSmartPlaylist replay compatibility', () => {
   const legacy =
     'query GetSmartPlaylist($input: GetSmartPlaylistInput!) { smartPlaylist(input: $input) { meta { type } climbs { uuid } totalCount hasMore } }';
@@ -499,6 +827,118 @@ describe('legacy GetSmartPlaylist replay compatibility', () => {
         current,
         fixture({ climbs: [], totalCount: 0, unfilteredCount: 4, hasMore: false }),
       ),
+    ).toBeNull();
+    expect(replayCompatibleFixtureResponse(current, fixture(null))).toBeNull();
+  });
+});
+
+describe('historical climb controller identity replay', () => {
+  const legacy = 'query GetClimb { climb { uuid frames boardType } }';
+  const current = legacy.replace('uuid', 'uuid controllerRouteUuid');
+  const recording = (boardType = 'kilter'): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName: 'GetClimb',
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query: legacy,
+    variables: { boardName: boardType },
+    response: { data: { climb: { uuid: 'c-1', frames: 'p1r12', boardType } } },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+
+  it('adds nullable controller identity without modifying recorded bytes', () => {
+    const recorded = recording();
+    const original = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: { climb: { uuid: 'c-1', frames: 'p1r12', boardType: 'kilter', controllerRouteUuid: null } },
+      },
+    });
+    expect(JSON.stringify(recorded)).toBe(original);
+  });
+
+  it('requires a genuine recording for Quantum identities', () => {
+    expect(replayCompatibleFixtureResponse(current, recording('quantum'))).toBeNull();
+  });
+
+  it('keeps unrelated document changes detectable', () => {
+    expect(replayCompatibleFixtureResponse(current.replace('frames', 'frames name'), recording())).toBeNull();
+  });
+
+  it('composes with the historical smart-playlist count adapter', () => {
+    const recorded: GraphqlFixtureFile = {
+      ...recording(),
+      operationName: 'GetSmartPlaylist',
+      query: 'query GetSmartPlaylist { smartPlaylist { climbs { uuid frames } totalCount hasMore } }',
+      response: { data: { smartPlaylist: { climbs: [], totalCount: 0, hasMore: false } } },
+    };
+    const request = recorded.query
+      .replace('uuid', 'uuid controllerRouteUuid')
+      .replace('hasMore', 'unfilteredCount hasMore');
+    expect(replayCompatibleFixtureResponse(request, recorded)).toEqual({
+      response: { data: { smartPlaylist: { climbs: [], totalCount: 0, unfilteredCount: null, hasMore: false } } },
+    });
+  });
+});
+
+describe('legacy GetSessionWorkoutHeadlines replay compatibility (#7027)', () => {
+  const legacy =
+    'query GetSessionWorkoutHeadlines($sessionIds: [ID!]!) { sessionWorkoutHeadlines(sessionIds: $sessionIds) { sessionId userId mainKind mainTargetGrade secondMainKind blockCount extraMainBlocks } }';
+  const current = legacy.replace('mainTargetGrade', 'mainTargetGrade mainTargetBoardType');
+  const fixture = (sessionWorkoutHeadlines: unknown): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName: 'GetSessionWorkoutHeadlines',
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query: legacy,
+    variables: { sessionIds: ['s-1'] },
+    response: { data: { sessionWorkoutHeadlines } },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+  const headline = {
+    sessionId: 's-1',
+    userId: 'u-1',
+    mainKind: 'fourByFour',
+    mainTargetGrade: '6b/V4',
+    secondMainKind: null,
+    blockCount: 3,
+    extraMainBlocks: 0,
+  };
+
+  it('replays the recorded headlines with no board, without mutating the recording', () => {
+    const recorded = fixture([headline]);
+    const bytes = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: { data: { sessionWorkoutHeadlines: [{ ...headline, mainTargetBoardType: null }] } },
+    });
+    expect(replayCompatibleFixtureResponse(current, fixture([]))).toEqual({
+      response: { data: { sessionWorkoutHeadlines: [] } },
+    });
+    expect(JSON.stringify(recorded)).toBe(bytes);
+  });
+
+  it('keeps every other document change subject to drift checks', () => {
+    const recorded = fixture([headline]);
+    // The field anywhere but straight after mainTargetGrade.
+    expect(
+      replayCompatibleFixtureResponse(legacy.replace('blockCount', 'blockCount mainTargetBoardType'), recorded),
+    ).toBeNull();
+    // Selected twice.
+    expect(
+      replayCompatibleFixtureResponse(current.replace('blockCount', 'blockCount mainTargetBoardType'), recorded),
+    ).toBeNull();
+    // The addition plus another change.
+    expect(replayCompatibleFixtureResponse(current.replace(' extraMainBlocks', ''), recorded)).toBeNull();
+    expect(replayCompatibleFixtureResponse(legacy, recorded)).toBeNull();
+  });
+
+  it('refuses a recording that already carries the board, or holds no list', () => {
+    expect(
+      replayCompatibleFixtureResponse(current, fixture([{ ...headline, mainTargetBoardType: 'kilter' }])),
     ).toBeNull();
     expect(replayCompatibleFixtureResponse(current, fixture(null))).toBeNull();
   });
@@ -1670,6 +2110,35 @@ describe('pseudonymiseResponse', () => {
     expect(playlist.name).toBe('Warm up');
   });
 
+  it('nulls a setter photo and keeps the setter name the Discover row joins it on', () => {
+    // `setterAvatars` entries carry `userId`, so the photo is that person's and
+    // goes; `setterUsername` is the public name on the climbs (see the note on
+    // `PSEUDONYMISED_PERSON_FIELDS`) and must still match `setterStats`.
+    const options = { ownUserId: OWN_USER_ID };
+    const { response, persons, fields } = pseudonymiseResponse(
+      {
+        data: {
+          setterAvatars: [
+            { setterUsername: 'kilterjackie', userId: OTHER_USER_ID, avatarUrl: 'https://cdn/jackie.jpg' },
+            { setterUsername: 'Test User', userId: OWN_USER_ID, avatarUrl: 'https://cdn/own.jpg' },
+          ],
+        },
+      },
+      options,
+    );
+    expect(response).toEqual({
+      data: {
+        setterAvatars: [
+          { setterUsername: 'kilterjackie', userId: OTHER_USER_ID, avatarUrl: null },
+          { setterUsername: 'Test User', userId: OWN_USER_ID, avatarUrl: 'https://cdn/own.jpg' },
+        ],
+      },
+    });
+    expect(persons).toBe(1);
+    expect(fields).toBe(1);
+    expect(findUnpseudonymisedPersonFields(response, options)).toEqual([]);
+  });
+
   it('never touches a climb, playlist, board or grade name', () => {
     const catalogue = {
       data: {
@@ -1879,5 +2348,86 @@ describe('legacy numeric-only presence recording compatibility', () => {
       sha256Hex,
     );
     expect(numeric.variablesHash).not.toBe(linked.variablesHash);
+  });
+});
+
+describe('Aurora history opt-in recording compatibility', () => {
+  const legacy =
+    'query BoardRecentHistory($boardId: Int!) { boardRecentHistory(boardId: $boardId) { climbUuid source } }';
+  const current =
+    'query BoardRecentHistory($boardId: Int!, $boardUuid: ID, $includeAurora: Boolean) { boardRecentHistory(boardId: $boardId, boardUuid: $boardUuid, includeAurora: $includeAurora) { climbUuid source } }';
+  const fixture: GraphqlFixtureFile = {
+    formatVersion: 1,
+    operationName: 'BoardRecentHistory',
+    documentHash: 'old-document',
+    variablesHash: 'old-vars',
+    query: legacy,
+    variables: { boardId: 42 },
+    response: { data: { boardRecentHistory: [] } },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  };
+  it('adapts only the two optional declarations and arguments, preserving recording bytes', () => {
+    const bytes = JSON.stringify(fixture);
+    expect(replayCompatibleFixtureResponse(current, fixture)).toEqual({ response: fixture.response });
+    expect(JSON.stringify(fixture)).toBe(bytes);
+    expect(
+      replayCompatibleFixtureResponse(current.replace('climbUuid source', 'climbUuid source angle'), fixture),
+    ).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(
+        current.replace('$includeAurora: Boolean)', '$includeAurora: Boolean!)'),
+        fixture,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('SessionStatus replay geometry', () => {
+  const legacy = 'query SessionStatus($sessionId: ID!) { sessionStatus(sessionId: $sessionId) }';
+  const current = legacy.replace(') }', ') sessionRestoreBoardPath(sessionId: $sessionId) }');
+  const fixture = (operationName: string, query: string, sessionId: string, data: unknown): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName,
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query,
+    variables: { sessionId },
+    response: { data },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+  const status = fixture('SessionStatus', legacy, 'crew-1', { sessionStatus: 'active' });
+  const preview = (boardPath: string, sessionId = 'crew-1') =>
+    fixture('GetSession', 'query GetSession { session { id boardPath } }', sessionId, {
+      session: { id: sessionId, boardPath },
+    });
+
+  it('recovers the current board from a matching GetSession recording', () => {
+    const boardPath = 'kilter/8/25/26/40';
+    expect(
+      replayCompatibleFixtureResponse(current, status, { getSessionFixtures: () => [preview(boardPath)] }),
+    ).toEqual({
+      response: { data: { sessionStatus: 'active', sessionRestoreBoardPath: boardPath } },
+    });
+  });
+
+  it('requires authoritative geometry from an unambiguous same-session recording', () => {
+    expect(replayCompatibleFixtureResponse(current, status)).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(current, status, {
+        getSessionFixtures: () => [preview('kilter/8/25/26/40', 'other')],
+      }),
+    ).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(current, status, {
+        getSessionFixtures: () => [preview('kilter/8/25/26/40'), preview('quantum/9104/9204/1/35')],
+      }),
+    ).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(current, status, { getSessionFixtures: () => [preview('/b/warehouse')] }),
+    ).toBeNull();
   });
 });

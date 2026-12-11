@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, useState } from 'react';
 import {
   AccessibilityInfo,
   StyleSheet,
@@ -19,12 +19,16 @@ import Animated, {
   useSharedValue,
   withDelay,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from 'expo-router';
 import { MAX_HOLDS_PER_WALL } from '@boardsesh/board-config';
 import { Text } from '../Text';
+import { Button } from '../Button';
+import { SprayHoldEditorLeaseBoundary } from './SprayHoldEditorLeaseBoundary';
+import { sprayHoldDraftKey } from '../../lib/spray/spray-hold-draft-store';
+import { SprayHoldEditorSessionBoundary } from './SprayHoldEditorSessionBoundary';
+import { useSprayHoldAutosave, type SprayHoldPersistence } from './use-spray-hold-autosave';
 import {
   InteractiveFilterBoard,
   type FilterBoardControls,
@@ -51,6 +55,15 @@ import { useSprayWallDraft } from '../../lib/spray/use-spray-wall-draft';
 import { useSaveSprayHolds } from '../../lib/spray/use-spray-hold-writes';
 import { SegmentedControl } from '../SegmentedControl';
 import { DrawStrokeOverlay } from './DrawStrokeOverlay';
+import { createSprayEditorStore } from './spray-editor-store';
+import { waitForDrawCallbacks } from './draw-input-admission';
+import {
+  clearOwnedStroke,
+  strokeSessionIsCurrent,
+  type DrawStrokeBinding,
+  type DrawStrokeContext,
+  type DrawStrokeSession,
+} from './draw-stroke-session';
 import { PolygonTapOverlay } from './PolygonTapOverlay';
 import { SprayHoldSvgLayer } from './SprayHoldSvgLayer';
 import { SprayHoldsOnlyPreview } from './SprayHoldsOnlyPreview';
@@ -80,7 +93,7 @@ import { SprayHoverPreview } from './SprayHoverPreview';
 import { SprayPencilSurface } from './SprayPencilSurface';
 import { SprayTabletChrome } from './SprayTabletChrome';
 import { SprayToolRail } from './SprayToolRail';
-import { SprayEditorKeyScope } from './SprayEditorKeyScope';
+import { SprayEditorView, SprayEditorPhoneChromeView } from './SprayEditorView';
 import { SprayPencilPalette } from './SprayPencilPalette';
 import { pencilPaletteCentre } from './pencil-palette-layout';
 import {
@@ -104,17 +117,12 @@ import type { ZoomViewport } from '../play-drawer/zoom-viewport-clamp';
 import { SprayUndoToast, type SprayUndoToastContent } from './SprayUndoToast';
 import { resolveEditTap, type SprayEditorTool } from './spray-edit-tap';
 import { SprayEditorBanner } from './SprayEditorBanner';
+import { confirmDiscardSprayEdits } from './spray-discard-guard';
 import { SprayEditorLoading, type SprayEditorLoadingPhoto } from './SprayEditorLoading';
 import { SprayScanBand, SCAN_BAND_HEIGHT } from './SprayScanBand';
 import { SprayHoldSpotlight } from './SprayHoldSpotlight';
 import { SprayPublishSweep, PUBLISH_SWEEP_MS } from './SprayPublishSweep';
-import {
-  fitSprayPhoto,
-  SPRAY_BAR_GUTTER,
-  SPRAY_BAR_HEIGHT,
-  SPRAY_BAR_TOTAL_HEIGHT,
-  SPRAY_EDITOR_MAX_SCALE,
-} from './spray-photo-frame';
+import { fitSprayPhoto, SPRAY_BAR_GUTTER, SPRAY_BAR_HEIGHT, SPRAY_EDITOR_MAX_SCALE } from './spray-photo-frame';
 import { photoSignatureLapsed, sprayFullResolutionPhoto } from './spray-full-photo';
 import { discardSprayFullPhoto, ensureSprayFullPhotoCached } from '../../lib/spray/spray-photo-cache';
 import { useSprayAddShape, type SprayAddShape } from './use-spray-add-shape';
@@ -141,7 +149,6 @@ import {
   editorIsDirty,
   holdRole,
   holdsInIdOrder,
-  initialSprayEditorState,
   sprayEditorReducer,
   type SprayEditorAction,
   type SprayEditorHold,
@@ -180,32 +187,15 @@ const CELEBRATION_MS = PUBLISH_SWEEP_MS + 250;
 /** The same, with Reduce Motion: long enough to read the checkmark. */
 const CELEBRATION_REDUCED_MS = 450;
 
-/** Screenshot captures never show a hint over the wall. */
-const SCREENSHOT_MODE = process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1';
-
 const NO_POINTS: number[] = [];
 const NO_HOLD_TARGETS: BoardHoldTarget[] = [];
 const NO_SELECTION: number[] = [];
-const NO_EDITOR_HOLDS: SprayEditorHold[] = [];
 const NO_READING_ORDER: number[] = [];
 /** A read-only viewer: the scope is still the root, with nothing to answer. */
 const NO_SHORTCUT_COMMANDS: NativeShortcutCommand[] = [];
 
 /** A cancelled Refine stroke needs nothing: the overlay clears its own points. */
 const IGNORE_STROKE_CANCEL = () => {};
-
-/**
- * Clear Refine's stroke preview, but only if it is still the stroke JS just
- * handled. Run on the UI thread, where the draw overlay writes the same value,
- * so the check and the clear cannot be split by the next stroke's touch-down:
- * a quick second dab that has already started keeps its points (a different
- * first sample), and its own end reads them intact.
- */
-function clearStrokeIfStill(pointsSV: SharedValue<number[]>, firstX: number, firstY: number) {
-  'worklet';
-  const points = pointsSV.value;
-  if (points.length >= 2 && points[0] === firstX && points[1] === firstY) pointsSV.value = [];
-}
 
 /** The screen-reader actions the wall always has. See `SprayWallAccessibility`. */
 const WALL_A11Y_ACTIONS: readonly AccessibilityActionInfo[] = [
@@ -298,6 +288,12 @@ export type SprayHoldEditorScreenProps = {
    * stays in the cluster at the bottom.
    */
   primaryLabel: string;
+  initialMode?: 'add';
+  /** The host is publishing or showing a publication failure over this editor. */
+  hostPaused?: boolean;
+  showAddLaterHint?: boolean;
+  /** Lets the host await durable local recovery before removing this editor. */
+  onPersistenceReady?: (persistence: SprayHoldPersistence | null) => void;
   /**
    * The wall's photo as this phone still holds it, when it does. Shown dimmed
    * while the draft loads, so the wait keeps the wall on screen. Without it the
@@ -374,7 +370,28 @@ export type SprayHoldEditorScreenProps = {
  * Coordinates are the photograph's own pixels everywhere on screen. The single
  * hop into canonical wall coordinates happens in `prepareCommit`, once.
  */
-export function SprayHoldEditorScreen({
+export function SprayHoldEditorScreen(props: SprayHoldEditorScreenProps) {
+  return (
+    <SprayHoldEditorSessionBoundary wallUuid={props.wallUuid} versionId={props.versionId}>
+      {(storageUserId) => (
+        <SprayHoldEditorLeaseBoundary
+          storageKey={
+            storageUserId && props.viewerCanEdit
+              ? sprayHoldDraftKey({ userId: storageUserId, wallUuid: props.wallUuid, versionId: props.versionId })
+              : null
+          }
+          onPersistenceReady={props.onPersistenceReady}
+        >
+          {(onReady) => (
+            <SprayHoldEditorSession {...props} storageUserId={storageUserId} onPersistenceReady={onReady} />
+          )}
+        </SprayHoldEditorLeaseBoundary>
+      )}
+    </SprayHoldEditorSessionBoundary>
+  );
+}
+
+function SprayHoldEditorSession({
   wallUuid,
   layoutId,
   versionId,
@@ -383,13 +400,18 @@ export function SprayHoldEditorScreen({
   candidates,
   revealOnMount = false,
   primaryLabel,
+  initialMode,
+  hostPaused = false,
+  showAddLaterHint = false,
+  onPersistenceReady,
   loadingPhoto,
   notice,
   onCommitted,
   onDirtyChange,
   onHandoverChange,
   confirmHoldRemoval,
-}: SprayHoldEditorScreenProps) {
+  storageUserId,
+}: SprayHoldEditorScreenProps & { storageUserId: string | null }) {
   const { systemColors, motion } = useTheme();
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation('boards');
@@ -422,7 +444,7 @@ export function SprayHoldEditorScreen({
   const [pencilPalette, setPencilPalette] = useState<{ x: number | null; y: number | null } | null>(null);
 
   const { isLoading, isUnavailable, isStalled, retry, homography, wall, photoFullUrl, refreshPhotoUrls } =
-    useSprayWallDraft(layoutId, wallUuid, versionNumber, versionId);
+    useSprayWallDraft(layoutId, wallUuid, versionNumber, versionId, { requireFreshEntry: true });
   // The sharper photo for deep zoom (#5911). Null on walls that have none, which
   // keep the base photo alone.
   const fullResolutionPhoto = useMemo(
@@ -450,7 +472,9 @@ export function SprayHoldEditorScreen({
     return editorTargetCapabilities(target);
   }, [wallUuid, layoutId, versionId, viewerCanEdit]);
 
-  const [tool, setTool] = useState<SprayEditorTool>('edit');
+  const [tool, setToolState] = useState<SprayEditorTool>(initialMode === 'add' ? 'add' : 'edit');
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
   /** "Joined 2 holds · Undo" after a heavy action, until it times out or the next edit. */
   const [undoToast, setUndoToast] = useState<SprayUndoToastContent | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -463,7 +487,9 @@ export function SprayHoldEditorScreen({
    * there the selection has to stay put.
    */
   const [joinCursorId, setJoinCursorId] = useState<number | null>(null);
-  const [state, dispatch] = useReducer(sprayEditorReducer, undefined, () => initialSprayEditorState());
+  const [editorStore] = useState(createSprayEditorStore);
+  const state = useSyncExternalStore(editorStore.subscribe, editorStore.getSnapshot, editorStore.getSnapshot);
+  const dispatch = editorStore.dispatch;
   /** The first seed has run, so "no holds" now means no holds rather than not loaded yet. */
   const [seeded, setSeeded] = useState(false);
   const [revealDone, setRevealDone] = useState(!revealOnMount);
@@ -479,7 +505,8 @@ export function SprayHoldEditorScreen({
    * until the next add or the next touch on the wall, so a hold that went in
    * the wrong size is fixed without leaving add mode.
    */
-  const [lastAddedId, setLastAddedId] = useState<number | null>(null);
+  const lastAddedId = state.lastAddedId ?? null;
+  const clearAddFocus = useCallback(() => dispatch({ type: 'CLEAR_ADD_FOCUS' }), [dispatch]);
 
   /**
    * Refine's brush: Add or Erase for the visit, and its size in screen points,
@@ -529,6 +556,56 @@ export function SprayHoldEditorScreen({
   }, [refineBrushPt, refineBrushPtSV]);
 
   const draftPointsSV = useSharedValue<number[]>(NO_POINTS);
+  const strokeSequenceSV = useSharedValue(0);
+  const draftStrokeIdSV = useSharedValue(0);
+  const refineStrokeIdSV = useSharedValue(0);
+  const drawingIdSV = useSharedValue(0);
+  const strokeEpochRef = useRef(0);
+  const primaryAdmissionRef = useRef(false);
+  const [inputGateRevision, setInputGateRevision] = useState(0);
+  const strokeEpochKeyRef = useRef('');
+  const strokeContextSV = useSharedValue<DrawStrokeContext>({
+    epoch: 0,
+    generation: 0,
+    enabled: false,
+    tool: 'edit',
+    targetId: null,
+    brushPt: 2,
+    brushMode: 'add',
+  });
+  const draftStrokeBinding = useMemo<DrawStrokeBinding>(
+    () => ({
+      contextSV: strokeContextSV,
+      sequenceSV: strokeSequenceSV,
+      previewIdSV: draftStrokeIdSV,
+      activeIdSV: drawingIdSV,
+    }),
+    [strokeContextSV, strokeSequenceSV, draftStrokeIdSV, drawingIdSV],
+  );
+  const refineStrokeBinding = useMemo<DrawStrokeBinding>(
+    () => ({
+      contextSV: strokeContextSV,
+      sequenceSV: strokeSequenceSV,
+      previewIdSV: refineStrokeIdSV,
+      activeIdSV: drawingIdSV,
+    }),
+    [strokeContextSV, strokeSequenceSV, refineStrokeIdSV, drawingIdSV],
+  );
+  const invalidateStrokeEpoch = useCallback(() => {
+    strokeEpochRef.current += 1;
+    strokeContextSV.value = { ...strokeContextSV.get(), epoch: strokeEpochRef.current, enabled: false };
+  }, [strokeContextSV]);
+  const setTool = useCallback(
+    (nextTool: SprayEditorTool) => {
+      if (toolRef.current !== nextTool) {
+        invalidateStrokeEpoch();
+        toolRef.current = nextTool;
+      }
+      setToolState(nextTool);
+    },
+    [invalidateStrokeEpoch],
+  );
+
   /** Refine's live brush stroke, in board px. Its own value, so it is drawn as a brush and not as Trace's line. */
   const refinePointsSV = useSharedValue<number[]>(NO_POINTS);
   const cornersSV = useSharedValue<number[]>(NO_POINTS);
@@ -589,11 +666,21 @@ export function SprayHoldEditorScreen({
   reduceMotionRef.current = reduceMotion;
 
   /** Sets `committingRef` and tells the host, once per change. */
-  const setHandingOver = useCallback((handingOver: boolean) => {
-    if (committingRef.current === handingOver) return;
-    committingRef.current = handingOver;
-    onHandoverChangeRef.current?.(handingOver);
-  }, []);
+  const setHandingOver = useCallback(
+    (handingOver: boolean) => {
+      if (committingRef.current === handingOver) return;
+      committingRef.current = handingOver;
+      if (handingOver) {
+        canEditRef.current = false;
+        invalidateStrokeEpoch();
+      } else {
+        // An immediate failure may batch busy=true/false back to the same UI state.
+        setInputGateRevision((revision) => revision + 1);
+      }
+      onHandoverChangeRef.current?.(handingOver);
+    },
+    [invalidateStrokeEpoch],
+  );
 
   useEffect(
     () => () => {
@@ -632,11 +719,12 @@ export function SprayHoldEditorScreen({
   const seededCandidatesRef = useRef<readonly SprayHoldCandidate[] | null>(null);
   /** What the last seed loaded — where "Start over" goes back to. */
   const seedHoldsRef = useRef<readonly SprayEditorHold[]>([]);
+  const localRestoredRef = useRef(false);
+  const [seedBaseline, setSeedBaseline] = useState<string | null>(null);
 
   // Read by callbacks without being their dependencies, so the gesture handlers
   // and the board's render props keep one identity across edits.
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const stateRef = editorStore;
 
   useEffect(() => {
     if (!wall) return;
@@ -650,6 +738,9 @@ export function SprayHoldEditorScreen({
       saveStartedAtMs: saveStartedAtMsRef.current,
     });
     if (!reason) return;
+    // A refetched detector list must not reset recovered removals or decisions.
+    if (reason === 'new-candidates' && localRestoredRef.current) return;
+    if (reason === 'new-version') localRestoredRef.current = false;
 
     seededKeyRef.current = seedKey;
     seededWallRef.current = wall;
@@ -661,9 +752,19 @@ export function SprayHoldEditorScreen({
     const carryOver = holdsToCarryOver(Object.values(stateRef.current.holds));
     const seed = buildEditorSeed(wall, candidates ?? [], seedIncludesCandidates(reason), carryOver);
     seedHoldsRef.current = seed;
+    setSeedBaseline(
+      JSON.stringify({
+        width: wall.photoWidth,
+        height: wall.photoHeight,
+        homography,
+        holds: [...wall.holds]
+          .sort((first, second) => first.id - second.id)
+          .map(({ id, cx, cy, r, outline }) => ({ id, cx, cy, r, outline })),
+      }),
+    );
     dispatch({ type: 'LOAD', holds: seed });
     setSeeded(true);
-  }, [wall, seedKey, candidates]);
+  }, [wall, seedKey, candidates, homography]);
 
   const handleAreaLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -791,23 +892,94 @@ export function SprayHoldEditorScreen({
     () => (showMaybes ? allEditorHolds : allEditorHolds.filter((hold) => holdRole(hold) !== 'maybe')),
     [allEditorHolds, showMaybes],
   );
-  const visibleHoldsRef = useRef(visibleHolds);
-  visibleHoldsRef.current = visibleHolds;
-  /** The maybes a tap cannot see while they are hidden — see `handleTap`. */
-  const hiddenMaybes = useMemo(
-    () => (showMaybes ? NO_EDITOR_HOLDS : allEditorHolds.filter((hold) => holdRole(hold) === 'maybe')),
-    [allEditorHolds, showMaybes],
-  );
-  const hiddenMaybesRef = useRef(hiddenMaybes);
-  hiddenMaybesRef.current = hiddenMaybes;
 
   const counts = useMemo(() => countEditorHolds(state.holds, state.removedIds.length), [state.holds, state.removedIds]);
-  const countsRef = useRef(counts);
-  countsRef.current = counts;
+  const countsRef = useMemo(
+    () => ({
+      get current() {
+        return editorStore.counts;
+      },
+    }),
+    [editorStore],
+  );
 
   // An open Refine with strokes in it is unsaved work too: they reach the
   // reducer only on Done.
   const dirty = editorIsDirty(state, counts) || (refineView?.changed ?? false);
+  const draftIdentity = useMemo(
+    () => (storageUserId && viewerCanEdit ? { userId: storageUserId, wallUuid, versionId } : null),
+    [storageUserId, viewerCanEdit, wallUuid, versionId],
+  );
+  const recoverySnapshotRef = useRef<{
+    state: typeof state;
+    view: typeof refineView;
+    present: SprayEditorPresent;
+    dirty: boolean;
+  } | null>(null);
+  const readRecoverySnapshot = useCallback(() => {
+    const current = editorStore.current;
+    const view = refineRef.current.getSnapshot();
+    const cached = recoverySnapshotRef.current;
+    if (cached?.state === current && cached.view === view) return cached;
+    let present: SprayEditorPresent = {
+      holds: current.holds,
+      removedIds: current.removedIds,
+      selectedId: current.selectedId,
+      nextLocalId: current.nextLocalId,
+    };
+    if (view?.changed) {
+      const refined = refineRef.current.result();
+      if (refined?.ok) {
+        const refinedState = sprayEditorReducer(
+          { ...present, past: [], future: [] },
+          { type: 'SET_OUTLINE', id: view.holdId, geometry: refined.hold },
+        );
+        present = {
+          holds: refinedState.holds,
+          removedIds: refinedState.removedIds,
+          selectedId: refinedState.selectedId,
+          nextLocalId: refinedState.nextLocalId,
+        };
+      }
+    }
+    const snapshot = {
+      state: current,
+      view,
+      present,
+      dirty: editorIsDirty(current, editorStore.counts) || (view?.changed ?? false),
+    };
+    recoverySnapshotRef.current = snapshot;
+    return snapshot;
+  }, [editorStore]);
+  const recoverySnapshot = useMemo(readRecoverySnapshot, [state, refineView, readRecoverySnapshot]);
+  const restoreLocalDraft = useCallback((present: SprayEditorPresent) => {
+    localRestoredRef.current = true;
+    dispatch({ type: 'RESTORE', present });
+  }, []);
+  const holdAutosave = useSprayHoldAutosave({
+    identity: draftIdentity,
+    baseline: seeded ? seedBaseline : null,
+    present: recoverySnapshot.present,
+    readLatestPresent: readRecoverySnapshot,
+    dirty,
+    paused: saveHolds.isPending || celebrating,
+    onRestore: restoreLocalDraft,
+  });
+  const persistence = useMemo(
+    () => ({
+      flush: holdAutosave.flush,
+      retire: holdAutosave.retire,
+      runCommit: holdAutosave.runCommit,
+      recoveryPending: draftIdentity === null || !holdAutosave.ready,
+    }),
+    [draftIdentity, holdAutosave.flush, holdAutosave.retire, holdAutosave.runCommit, holdAutosave.ready],
+  );
+  const persistenceReadyRef = useRef(onPersistenceReady);
+  persistenceReadyRef.current = onPersistenceReady;
+  useEffect(() => {
+    persistenceReadyRef.current?.(persistence);
+    return () => persistenceReadyRef.current?.(null);
+  }, [persistence]);
   const wallLabel = t('sprayEditor.a11y.wall', { summary: sprayCountSummary(t, counts, showMaybes) });
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
@@ -877,14 +1049,28 @@ export function SprayHoldEditorScreen({
   // and while its confirm is up: the press owns the screen, so Save shows its
   // spinner and editing waits, rather than refusing touches with no sign why.
   const [askingRemoval, setAskingRemoval] = useState(false);
-  const committing = saveHolds.isPending || askingRemoval;
+  const committing = saveHolds.isPending || askingRemoval || holdAutosave.committing;
   // Nothing takes a touch until the rings have finished arriving: a tap during
   // the sweep would land on a ring that is not drawn yet.
-  const canEdit = viewerCanEdit && !committing && !celebrating && revealDone && !holdsOnlyPreview;
+  const canEdit =
+    !hostPaused &&
+    viewerCanEdit &&
+    draftIdentity !== null &&
+    holdAutosave.ready &&
+    !committing &&
+    !celebrating &&
+    revealDone &&
+    !holdsOnlyPreview;
   const canEditRef = useRef(canEdit);
   canEditRef.current = canEdit;
-  const toolRef = useRef(tool);
-  toolRef.current = tool;
+  useEffect(
+    () => () => {
+      canEditRef.current = false;
+      invalidateStrokeEpoch();
+    },
+    [invalidateStrokeEpoch],
+  );
+
   /** A Refine session is open on a hold: Undo and Redo are about its strokes, and Publish waits. */
   const refineOpen = refineView != null;
   /**
@@ -895,6 +1081,41 @@ export function SprayHoldEditorScreen({
   const modePicking = tool === 'refine' ? !refineOpen : (tool === 'trace' || tool === 'join') && selectedHold == null;
   const modePickingRef = useRef(modePicking);
   modePickingRef.current = modePicking;
+  useLayoutEffect(() => {
+    const key = `${tool}:${addShape}:${modePicking}:${tool === 'edit' || tool === 'add' ? null : state.selectedId}:${refineHoldId}:${gestureEpoch}:${layout}:${canEdit}:${storageUserId}:${wallUuid}:${versionId}:${editorStore.generation}`;
+    if (strokeEpochKeyRef.current !== key) {
+      strokeEpochKeyRef.current = key;
+      strokeEpochRef.current += 1;
+    }
+    strokeContextSV.value = {
+      epoch: strokeEpochRef.current,
+      generation: editorStore.generation,
+      enabled: canEdit && !modePicking && !primaryAdmissionRef.current,
+      tool,
+      targetId: tool === 'refine' ? (refineHoldId ?? null) : state.selectedId,
+      brushPt: refineBrushPt,
+      brushMode: refineMode,
+    };
+  }, [
+    inputGateRevision,
+    tool,
+    addShape,
+    modePicking,
+    state.selectedId,
+    refineHoldId,
+    refineView,
+    gestureEpoch,
+    layout,
+    canEdit,
+    refineBrushPt,
+    refineMode,
+    storageUserId,
+    wallUuid,
+    versionId,
+    editorStore,
+    editorStore.generation,
+    strokeContextSV,
+  ]);
 
   // A hover left over from before a tool change must not flash up on the way back.
   useEffect(() => {
@@ -910,7 +1131,7 @@ export function SprayHoldEditorScreen({
   };
 
   const hints = useSprayEditorHints({
-    enabled: viewerCanEdit && !SCREENSHOT_MODE,
+    enabled: viewerCanEdit,
     hasMaybes: showMaybes && counts.maybes > 0,
   });
   const recordHint = hints.record;
@@ -1107,14 +1328,13 @@ export function SprayHoldEditorScreen({
   /** One hand-added hold, with the cap check every add shares. False when the cap refused it. */
   const addHold = useCallback(
     (geometry: HoldGeometry) => {
-      if (countsRef.current.on >= MAX_HOLDS_PER_WALL) {
+      const before = stateRef.current;
+      const committed = dispatch({ type: 'ADD_HOLD', geometry });
+      if (committed === before) {
         refuseOverCap();
         return false;
       }
       hapticMedium();
-      // The id ADD_HOLD is about to take: add mode keeps a resize handle on it.
-      setLastAddedId(stateRef.current.nextLocalId);
-      dispatch({ type: 'ADD_HOLD', geometry });
       pulseSpotlight('add', geometry);
       recordHint('add');
       return true;
@@ -1129,6 +1349,7 @@ export function SprayHoldEditorScreen({
    */
   const openRefineSession = useCallback(
     (hold: SprayEditorHold) => {
+      invalidateStrokeEpoch();
       setErrorText(null);
       setRefineNotice(null);
       setUndoToast(null);
@@ -1160,11 +1381,14 @@ export function SprayHoldEditorScreen({
     setErrorText(t('sprayEditor.errors.needsOnHold'));
   }, [t]);
 
+  const showMaybesRef = useRef(showMaybes);
+  showMaybesRef.current = showMaybes;
   const handleTap = useCallback(
     (boardX: number, boardY: number, zoom: number, isStylus = false) => {
       if (!canEditRef.current) return;
       setErrorText(null);
       const current = stateRef.current;
+      const hitHolds = stateRef.getHitHolds(showMaybesRef.current);
       const fallbackRadius = fallbackRadiusAt(boardScale, zoom);
       // Past the photo's edge (the dark band round a zoomed wall) nothing is
       // picked, switched or added: the tap only puts the picked hold down.
@@ -1173,12 +1397,10 @@ export function SprayHoldEditorScreen({
       // the maybe rather than finding nothing. Not in a mode's pick step,
       // which only takes ON holds: there a ring the climber can't see is bare
       // wall, not a "switch it on first" warning.
-      const visibleHit = onPhoto ? holdAtPoint(visibleHoldsRef.current, boardX, boardY, fallbackRadius) : null;
+      const visibleHit = onPhoto ? holdAtPoint(hitHolds.visible, boardX, boardY, fallbackRadius) : null;
       const hit =
         visibleHit ??
-        (onPhoto && !modePickingRef.current
-          ? holdAtPoint(hiddenMaybesRef.current, boardX, boardY, fallbackRadius)
-          : null);
+        (onPhoto && !modePickingRef.current ? holdAtPoint(hitHolds.hidden, boardX, boardY, fallbackRadius) : null);
 
       // The Pencil's own rule applies on the iPad layout only.
       const input = tabletRef.current && isStylus ? 'pencil' : 'finger';
@@ -1348,13 +1570,11 @@ export function SprayHoldEditorScreen({
         refuseOverCap();
         return;
       }
-      const newId = stateRef.current.nextLocalId;
       // The finger can slide past the board's edge before it lifts.
       const centre = clampPointToPhoto(boardX, boardY, photoWidth, photoHeight);
       const geometry = holdFromTap(centre.x, centre.y, medianRadiusRef.current);
       clearPlacementOnRenderRef.current = true;
-      dispatch({ type: 'ADD_HOLD', geometry });
-      dispatch({ type: 'SELECT', id: newId });
+      dispatch({ type: 'ADD_HOLD', geometry, select: true });
       pulseSpotlight('add', geometry);
       recordHint('add');
     },
@@ -1435,19 +1655,24 @@ export function SprayHoldEditorScreen({
     fadeRefineSizeRing();
   }, [refineBrushPt, refineBrushPtSV, fadeRefineSizeRing]);
 
-  const handleRefineStrokeStart = useCallback(() => {
-    setErrorText(null);
-    setRefineNotice(null);
-  }, []);
+  const handleRefineStrokeStart = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'refine', stateRef.generation) || !canEditRef.current)
+        return;
+      setErrorText(null);
+      setRefineNotice(null);
+    },
+    [stateRef],
+  );
 
-  /** A kept stroke's first sample; the layout effect below clears its preview in the commit that draws the new area. */
-  const pendingRefineClearRef = useRef<readonly [number, number] | null>(null);
+  /** The kept stroke's id; the commit clears only its own preview. */
+  const pendingRefineClearRef = useRef<number | null>(null);
   useLayoutEffect(() => {
     const pending = pendingRefineClearRef.current;
-    if (!pending) return;
+    if (pending === null) return;
     pendingRefineClearRef.current = null;
-    runOnUI(clearStrokeIfStill)(refinePointsSV, pending[0], pending[1]);
-  }, [refineView, refinePointsSV]);
+    runOnUI(clearOwnedStroke)(refinePointsSV, refineStrokeIdSV, pending);
+  }, [refineView, refinePointsSV, refineStrokeIdSV]);
 
   /**
    * One Refine stroke lifted: paint it into the area with the brush size in
@@ -1457,26 +1682,23 @@ export function SprayHoldEditorScreen({
    * the area is untouched.
    */
   const handleRefineStrokeEnd = useCallback(
-    (strokeBoardPoints: number[]) => {
-      if (strokeBoardPoints.length < 2) return;
-      const firstX = strokeBoardPoints[0];
-      const firstY = strokeBoardPoints[1];
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke || strokeBoardPoints.length < 2) return;
+      const clearPreview = () => runOnUI(clearOwnedStroke)(refinePointsSV, refineStrokeIdSV, stroke.id);
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'refine', stateRef.generation)) {
+        clearPreview();
+        return;
+      }
       const session = refineRef.current;
       const view = session.view;
-      if (!canEditRef.current || !view) {
-        runOnUI(clearStrokeIfStill)(refinePointsSV, firstX, firstY);
+      if (!canEditRef.current || !view || view.holdId !== stroke.targetId) {
+        clearPreview();
         return;
       }
       const { floorBoardPx, capBoardPx } = refineBrushLimits(view.holdRadiusBoardPx, view.frame);
-      const radius = refineBrushRadiusAtZoom(
-        refineBrushPtSV.get(),
-        boardScale,
-        refineStrokeZoomSV.get(),
-        floorBoardPx,
-        capBoardPx,
-      );
+      const radius = refineBrushRadiusAtZoom(stroke.brushPt, boardScale, stroke.zoom, floorBoardPx, capBoardPx);
       const liftStartedAt = __DEV__ ? performance.now() : 0;
-      const outcome = session.applyStroke(strokeBoardPoints, radius, refineModeRef.current);
+      const outcome = session.applyStroke(strokeBoardPoints, radius, stroke.brushMode);
       // Device QA reads the real per-lift cost here; Node's numbers are in spray-refine.ts.
       if (__DEV__) {
         console.info(
@@ -1490,7 +1712,7 @@ export function SprayHoldEditorScreen({
         // The preview stays until the commit that draws the new area, so the
         // stroke does not blink out while JS works (at most a frame between the
         // clear and the new path mounting on Fabric).
-        pendingRefineClearRef.current = [firstX, firstY];
+        pendingRefineClearRef.current = stroke.id;
         if (limitLine) {
           hapticWarning();
           setRefineNotice(limitLine);
@@ -1502,7 +1724,7 @@ export function SprayHoldEditorScreen({
         }
         return;
       }
-      runOnUI(clearStrokeIfStill)(refinePointsSV, firstX, firstY);
+      clearPreview();
       // A stroke that painted nothing (erasing bare wall, adding inside) is not
       // an error — unless it painted nothing because it was all past the limit.
       if (outcome.reason === 'no-change') {
@@ -1515,7 +1737,7 @@ export function SprayHoldEditorScreen({
       hapticWarning();
       setErrorText(refineRejectionMessage(outcome.reason, t));
     },
-    [refinePointsSV, refineBrushPtSV, refineStrokeZoomSV, boardScale, t],
+    [refinePointsSV, refineStrokeIdSV, boardScale, t],
   );
 
   const handleCancelTool = useCallback(() => {
@@ -1573,7 +1795,7 @@ export function SprayHoldEditorScreen({
 
   const handleCornerAdded = useCallback(() => {
     setErrorText(null);
-    setLastAddedId(null);
+    clearAddFocus();
     hapticSelection();
   }, []);
 
@@ -1589,7 +1811,7 @@ export function SprayHoldEditorScreen({
     if (cornersSV.value.length / 2 >= MIN_CORNERS && !takeAndCloseCorners()) return false;
     clearCorners();
     draftPointsSV.value = NO_POINTS;
-    setLastAddedId(null);
+    clearAddFocus();
     setTool('edit');
     return true;
   }, [takeAndCloseCorners, clearCorners, cornersSV, draftPointsSV]);
@@ -1600,7 +1822,7 @@ export function SprayHoldEditorScreen({
     clearCorners();
     // Nothing is picked up while adding, so nothing stays picked up either.
     dispatch({ type: 'SELECT', id: null });
-    setLastAddedId(null);
+    clearAddFocus();
     setTool('add');
   }, [clearCorners, draftPointsSV]);
 
@@ -1681,19 +1903,28 @@ export function SprayHoldEditorScreen({
 
   const handleAddShapeChange = useCallback(
     (shape: SprayAddShape) => {
+      if (shape === addShape) return;
+      invalidateStrokeEpoch();
       setErrorText(null);
       clearCorners();
       draftPointsSV.value = NO_POINTS;
       pickAddShape(shape);
     },
-    [clearCorners, draftPointsSV, pickAddShape],
+    [addShape, clearCorners, draftPointsSV, pickAddShape, invalidateStrokeEpoch],
   );
 
   /** A Draw stroke in add mode: a new hold round it, or a circle when it was really a tap. */
   const handleAddStrokeEnd = useCallback(
-    (strokeBoardPoints: number[], zoom: number) => {
-      draftPointsSV.value = NO_POINTS;
-      if (!canEditRef.current || strokeBoardPoints.length < 2) return;
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke) return;
+      runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'add', stateRef.generation) ||
+        !canEditRef.current ||
+        strokeBoardPoints.length < 2
+      )
+        return;
+      const zoom = stroke.zoom;
       const tapSlop = (ADD_TAP_SLOP_PT * boardScale) / Math.max(1, zoom);
       if (strokeExtent(strokeBoardPoints) <= tapSlop) {
         setErrorText(null);
@@ -1709,7 +1940,7 @@ export function SprayHoldEditorScreen({
       setErrorText(null);
       addHold(drawn.hold);
     },
-    [draftPointsSV, boardScale, addHold, t],
+    [draftPointsSV, draftStrokeIdSV, boardScale, addHold, t],
   );
 
   /** Delete the picked hold — only ever a ghost, so a removal is always two deliberate steps. */
@@ -1732,20 +1963,40 @@ export function SprayHoldEditorScreen({
     switchHold(selectedHold, true);
   }, [canEdit, selectedHold, switchHold]);
 
-  const handleStrokeStart = useCallback(() => setErrorText(null), []);
+  const handleStrokeStart = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, toolRef.current, stateRef.generation) ||
+        !canEditRef.current
+      )
+        return;
+      setErrorText(null);
+    },
+    [stateRef],
+  );
   /** A touch on the wall in add mode: the last hold added is done with, so its handle goes. */
-  const handleAddStrokeStart = useCallback(() => {
-    setErrorText(null);
-    setLastAddedId(null);
-  }, []);
-  const handleStrokeCancel = useCallback(() => {
-    draftPointsSV.value = NO_POINTS;
-  }, [draftPointsSV]);
+  const handleAddStrokeStart = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'add', stateRef.generation) || !canEditRef.current)
+        return;
+      setErrorText(null);
+      clearAddFocus();
+    },
+    [stateRef, clearAddFocus],
+  );
+  const handleStrokeCancel = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (stroke) runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+    },
+    [draftPointsSV, draftStrokeIdSV],
+  );
 
   const handleStrokeEnd = useCallback(
-    (strokeBoardPoints: number[]) => {
-      draftPointsSV.value = NO_POINTS;
-      const targetId = stateRef.current.selectedId;
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke) return;
+      runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'trace', stateRef.generation)) return;
+      const targetId = stroke.targetId;
       if (!canEditRef.current || targetId == null) return;
       const target = stateRef.current.holds[targetId];
       if (!target) return;
@@ -1766,7 +2017,7 @@ export function SprayHoldEditorScreen({
       recordHint('edit');
       setTool('edit');
     },
-    [draftPointsSV, editWouldPassCap, t, recordHint],
+    [draftPointsSV, draftStrokeIdSV, editWouldPassCap, t, recordHint],
   );
 
   /**
@@ -1876,9 +2127,17 @@ export function SprayHoldEditorScreen({
    * the loop is centred inside it.
    */
   const handlePencilStroke = useCallback(
-    (strokeBoardPoints: number[], zoom: number) => {
-      draftPointsSV.value = NO_POINTS;
-      if (!canEditRef.current || toolRef.current !== 'edit' || strokeBoardPoints.length < 2) return;
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke) return;
+      runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'edit', stateRef.generation) ||
+        !canEditRef.current ||
+        toolRef.current !== 'edit' ||
+        strokeBoardPoints.length < 2
+      )
+        return;
+      const zoom = stroke.zoom;
       const tapSlop = (ADD_TAP_SLOP_PT * boardScale) / Math.max(1, zoom);
       if (strokeExtent(strokeBoardPoints) <= tapSlop) {
         handleTap(strokeBoardPoints[0], strokeBoardPoints[1], zoom, true);
@@ -1892,7 +2151,7 @@ export function SprayHoldEditorScreen({
       }
       setErrorText(null);
       const current = stateRef.current;
-      const selected = current.selectedId != null ? (current.holds[current.selectedId] ?? null) : null;
+      const selected = stroke.targetId != null ? (current.holds[stroke.targetId] ?? null) : null;
       const target = pencilStrokeTarget(drawn.hold, selected);
       if (target.kind === 'add' || !selected) {
         addHold(drawn.hold);
@@ -1903,7 +2162,7 @@ export function SprayHoldEditorScreen({
       dispatch({ type: 'SET_OUTLINE', id: target.id, geometry: drawn.hold });
       recordHint('edit');
     },
-    [draftPointsSV, boardScale, handleTap, addHold, editWouldPassCap, recordHint, t],
+    [draftPointsSV, draftStrokeIdSV, boardScale, handleTap, addHold, editWouldPassCap, recordHint, t],
   );
 
   /** iPad: a quick two-finger tap takes back the last wall edit. */
@@ -2004,12 +2263,12 @@ export function SprayHoldEditorScreen({
   const confirmHoldRemovalRef = useRef(confirmHoldRemoval);
   confirmHoldRemovalRef.current = confirmHoldRemoval;
   const unmountedRef = useRef(false);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
       unmountedRef.current = true;
-    },
-    [],
-  );
+    };
+  }, []);
 
   /**
    * The plan for this press, or null after saying why there is none. Re-run
@@ -2038,12 +2297,37 @@ export function SprayHoldEditorScreen({
   const handlePrimary = useCallback(async () => {
     if (
       !viewerCanEdit ||
+      hostPaused ||
+      !holdAutosave.ready ||
+      draftIdentity === null ||
       holdsOnlyPreviewRef.current ||
       homography == null ||
       committingRef.current ||
-      refineRef.current.view
+      primaryAdmissionRef.current ||
+      refineRef.current.getSnapshot()
     )
       return;
+    primaryAdmissionRef.current = true;
+    strokeContextSV.value = { ...strokeContextSV.get(), enabled: false };
+    try {
+      await waitForDrawCallbacks();
+    } finally {
+      primaryAdmissionRef.current = false;
+    }
+    // Anything still being drawn at the barrier belongs to a retired input epoch.
+    invalidateStrokeEpoch();
+    if (
+      unmountedRef.current ||
+      !viewerCanEdit ||
+      hostPaused ||
+      !canEditRef.current ||
+      committingRef.current ||
+      refineRef.current.getSnapshot()
+    ) {
+      if (!unmountedRef.current)
+        strokeContextSV.value = { ...strokeContextSV.get(), enabled: canEditRef.current && !modePickingRef.current };
+      return;
+    }
     // Ask before taking stored holds off a live wall that climbs may use. The
     // press owns the screen while the host asks (`committingRef`), so a second
     // press waits, and a declined check leaves every edit where it was.
@@ -2057,8 +2341,23 @@ export function SprayHoldEditorScreen({
           stillHere: () => !unmountedRef.current,
         })
       : planPrimary();
-    if (!planned) return;
+    if (!planned) {
+      strokeContextSV.value = { ...strokeContextSV.get(), enabled: canEditRef.current && !modePickingRef.current };
+      return;
+    }
     const { plan, holdCount } = planned;
+    // Keep the last on-screen edit before a network save can be interrupted.
+    setHandingOver(true);
+    setAskingRemoval(true);
+    try {
+      await holdAutosave.flush();
+    } catch {
+      setHandingOver(false);
+      setAskingRemoval(false);
+      return;
+    }
+    if (unmountedRef.current) return;
+    setAskingRemoval(false);
 
     setErrorText(null);
     clearCorners();
@@ -2068,6 +2367,7 @@ export function SprayHoldEditorScreen({
     dispatch({ type: 'ACCEPT_DEFAULTS' });
     if (!planHasWork(plan)) {
       // A resumed draft with nothing changed: every hold is already on it.
+      void holdAutosave.acknowledge();
       celebrateThenHandOver({ written: 0, removed: 0, holdCount });
       return;
     }
@@ -2076,49 +2376,56 @@ export function SprayHoldEditorScreen({
     // Stamped BEFORE the request so a payload registered while it was in flight —
     // a presigned-photo refresh, say — cannot be mistaken for its answer.
     saveStartedAtMsRef.current = Date.now();
-    saveHolds.mutate(
-      {
-        wallUuid,
-        versionNumber,
-        versionId,
-        plan,
-        // Fired between the two calls. If the upsert then fails, the removals
-        // have still landed, and re-sending them on a retry would be refused.
-        onRemoved: () => {
-          // Gone from the server, so gone from "Start over" too: bringing one
-          // back ON would name a removed id and the next upsert would refuse the
-          // whole batch.
-          const removed = new Set(plan.removeIds);
-          seedHoldsRef.current = seedHoldsRef.current.filter((hold) => !removed.has(hold.id));
-          dispatch({ type: 'MARK_REMOVED' });
-        },
-      },
-      {
-        onSuccess: (result) => {
-          // Clear the dirty flags NOW rather than waiting for the refetch, so a
-          // retry can never re-send holds the server already has.
-          dispatch({ type: 'MARK_SAVED', writtenIds: plan.writtenIds });
-          awaitingSavedPayloadRef.current = true;
-          celebrateThenHandOver({ ...result, holdCount });
-        },
-        onError: (error: unknown) => {
-          setHandingOver(false);
-          hapticWarning();
-          // Archived since the editor opened: say so in the climber's words and
-          // re-read the wall for every other surface that still offers an edit.
-          const refusal = sprayWallLifecycleRefusal(error);
-          if (sprayWallRefusalMeansStaleWall(refusal)) refreshSprayWall(layoutId);
-          setErrorText(
-            refusal
-              ? sprayWallLifecycleMessage(refusal, t)
-              : (extractGraphqlMessage(error) ?? t('sprayEditor.errors.saveFailed')),
-          );
-        },
-      },
-    );
+    try {
+      await holdAutosave.runCommit(async () => {
+        if (unmountedRef.current) throw new Error('Hold editing session ended');
+        const result = await saveHolds.mutateAsync({
+          wallUuid,
+          versionNumber,
+          versionId,
+          plan,
+          // Fired between the two calls. If the upsert then fails, the removals
+          // have still landed, and re-sending them on a retry would be refused.
+          onRemoved: async () => {
+            // Gone from the server, so gone from "Start over" too: bringing one
+            // back ON would name a removed id and the next upsert would refuse the
+            // whole batch.
+            const removed = new Set(plan.removeIds);
+            seedHoldsRef.current = seedHoldsRef.current.filter((hold) => !removed.has(hold.id));
+            dispatch({ type: 'MARK_REMOVED' });
+            await holdAutosave.checkpointRemoved(plan.removeIds);
+            if (unmountedRef.current) throw new Error('Hold editing session ended');
+          },
+        });
+        // mutateAsync still settles after unmount; per-observer callbacks do not.
+        await holdAutosave.acknowledge();
+        if (unmountedRef.current) return;
+        dispatch({ type: 'MARK_SAVED', writtenIds: plan.writtenIds });
+        awaitingSavedPayloadRef.current = true;
+        celebrateThenHandOver({ ...result, holdCount });
+      });
+    } catch (error: unknown) {
+      if (unmountedRef.current) return;
+      setHandingOver(false);
+      hapticWarning();
+      const refusal = sprayWallLifecycleRefusal(error);
+      if (sprayWallRefusalMeansStaleWall(refusal)) refreshSprayWall(layoutId);
+      setErrorText(
+        refusal
+          ? sprayWallLifecycleMessage(refusal, t)
+          : (extractGraphqlMessage(error) ?? t('sprayEditor.errors.saveFailed')),
+      );
+    }
   }, [
     viewerCanEdit,
+    hostPaused,
     homography,
+    holdAutosave.runCommit,
+    holdAutosave.acknowledge,
+    holdAutosave.checkpointRemoved,
+    draftIdentity,
+    holdAutosave.ready,
+    holdAutosave.flush,
     planPrimary,
     saveHolds,
     wallUuid,
@@ -2370,8 +2677,9 @@ export function SprayHoldEditorScreen({
       // the nearest point of the wall, never in the dark band beside it.
       const { x: boardX, y: boardY } = clampPointToPhoto(viewCentreX, viewCentreY, photoWidth, photoHeight);
       announceNextRef.current = true;
-      const visibleHit = holdAtPoint(visibleHoldsRef.current, boardX, boardY);
-      const hiddenHit = visibleHit ? null : holdAtPoint(hiddenMaybesRef.current, boardX, boardY);
+      const hitHolds = stateRef.getHitHolds(showMaybesRef.current);
+      const visibleHit = holdAtPoint(hitHolds.visible, boardX, boardY);
+      const hiddenHit = visibleHit ? null : holdAtPoint(hitHolds.hidden, boardX, boardY);
       if (hiddenHit && !toggleHold(hiddenHit)) return;
       const hit = visibleHit ?? hiddenHit;
       if (hit) {
@@ -2384,12 +2692,9 @@ export function SprayHoldEditorScreen({
         return;
       }
       hapticMedium();
-      // ADD_HOLD takes the next local id; selecting it straight after puts the
-      // new ring under the chip bar and the cursor.
-      const newId = stateRef.current.nextLocalId;
+      // Placement and selection share one reducer transaction.
       const geometry = holdFromTap(boardX, boardY, medianRadiusRef.current);
-      dispatch({ type: 'ADD_HOLD', geometry });
-      dispatch({ type: 'SELECT', id: newId });
+      dispatch({ type: 'ADD_HOLD', geometry, select: true });
       pulseSpotlight('add', geometry);
       recordHint('add');
     },
@@ -2869,6 +3174,7 @@ export function SprayHoldEditorScreen({
             <DrawStrokeOverlay
               key={gestureEpoch}
               pointsSV={draftPointsSV}
+              strokeBinding={draftStrokeBinding}
               acceptStationaryTaps
               fingerDrawSV={addDrawSV}
               scaleSV={scaleSV}
@@ -2880,7 +3186,7 @@ export function SprayHoldEditorScreen({
               pinchRef={context.pinchRef}
               startsOnPhotoOnly
               onStrokeStart={handleAddStrokeStart}
-              onStrokeEnd={(strokeBoardPoints) => handleAddStrokeEnd(strokeBoardPoints, scaleSV.value)}
+              onStrokeEnd={handleAddStrokeEnd}
               onStrokeCancel={handleStrokeCancel}
               loupe={loupeFeed}
               onStylusSeen={tablet ? handlePencilSeen : undefined}
@@ -2899,6 +3205,7 @@ export function SprayHoldEditorScreen({
           <DrawStrokeOverlay
             key={gestureEpoch}
             pointsSV={refinePointsSV}
+            strokeBinding={refineStrokeBinding}
             acceptStationaryTaps
             closeOnReturn={false}
             fingerDrawSV={fingerDrawSV}
@@ -2924,6 +3231,8 @@ export function SprayHoldEditorScreen({
           <DrawStrokeOverlay
             key={gestureEpoch}
             pointsSV={draftPointsSV}
+            strokeBinding={draftStrokeBinding}
+            ownedPointerInput
             fingerDrawSV={fingerDrawSV}
             scaleSV={context.scaleSV}
             translateXSV={context.translateXSV}
@@ -2978,12 +3287,15 @@ export function SprayHoldEditorScreen({
             hoverRadiusSV={tablet ? medianRadiusSV : undefined}
             onStylusSeen={tablet ? handlePencilSeen : undefined}
             onTwoFingerTap={tablet ? handleTwoFingerUndo : undefined}
+            drawingIdSV={drawingIdSV}
+            strokeSequenceSV={strokeSequenceSV}
             stylusAddsElsewhere={pencilSurfaceShown}
             viewCentre={viewCentre}
           >
             {pencilSurfaceShown ? (
               <SprayPencilSurface
                 pointsSV={draftPointsSV}
+                strokeBinding={draftStrokeBinding}
                 selectedHoldSV={selectedHoldSV}
                 hitHoldsSV={hitHoldsSV}
                 scaleSV={context.scaleSV}
@@ -2994,7 +3306,7 @@ export function SprayHoldEditorScreen({
                 boardScale={boardScale}
                 pinchRef={context.pinchRef}
                 onStrokeStart={handleStrokeStart}
-                onStrokeEnd={(strokeBoardPoints) => handlePencilStroke(strokeBoardPoints, context.scaleSV.value)}
+                onStrokeEnd={handlePencilStroke}
                 onStrokeCancel={handleStrokeCancel}
                 onStylusSeen={handlePencilSeen}
               />
@@ -3135,7 +3447,7 @@ export function SprayHoldEditorScreen({
   const navigation = useNavigation();
   const headerActionsShown = !tablet && boardShowing && viewerCanEdit;
   const headerPrimaryDisabled = !canEdit || primaryBlocked || counts.on === 0;
-  const headerHelp = SCREENSHOT_MODE ? undefined : hints.replay;
+  const headerHelp = hints.replay;
   // `pressPrimary` follows the save mutation's result, a new object every
   // render, so the header gets a forwarder with one identity instead.
   const pressPrimaryRef = useRef(pressPrimary);
@@ -3187,6 +3499,50 @@ export function SprayHoldEditorScreen({
         onBrushPtCancel={handleRefineBrushCancel}
         onDone={handleRefineDone}
       />
+    ) : null;
+  const discardRecovery = useCallback(() => {
+    confirmDiscardSprayEdits(
+      true,
+      () => {
+        void holdAutosave.discardRecovery().catch(() => undefined);
+      },
+      {
+        title: t('sprayMaintenance.leave.title'),
+        message: t('sprayEditor.draft.discardBody'),
+        keep: t('sprayMaintenance.leave.stay'),
+        discard: t('sprayMaintenance.leave.discard'),
+      },
+    );
+  }, [holdAutosave.discardRecovery, t]);
+  const draftStatusMessage =
+    draftIdentity === null
+      ? t('sprayEditor.draft.loading')
+      : holdAutosave.status === 'changed'
+        ? t('sprayEditor.draft.changed')
+        : holdAutosave.status === 'failed'
+          ? t('sprayEditor.draft.failed')
+          : holdAutosave.status === 'loading'
+            ? t('sprayEditor.draft.loading')
+            : holdAutosave.status === 'saving'
+              ? t('sprayEditor.draft.saving')
+              : holdAutosave.status === 'saved'
+                ? t('sprayEditor.draft.saved')
+                : null;
+  const draftStatusNode =
+    viewerCanEdit && (draftStatusMessage || showAddLaterHint) ? (
+      <View style={styles.draftStatus}>
+        {showAddLaterHint ? <Text variant="caption1">{t('sprayEditor.draft.addLater')}</Text> : null}
+        {draftStatusMessage ? (
+          <Text variant="caption1" accessibilityLiveRegion="polite">
+            {draftStatusMessage}
+          </Text>
+        ) : null}
+        {holdAutosave.status === 'failed' ? (
+          <Button title={t('sprayEditor.draft.retry')} variant="text" size="small" onPress={holdAutosave.retry} />
+        ) : holdAutosave.status === 'changed' ? (
+          <Button title={t('sprayEditor.draft.useSaved')} variant="text" size="small" onPress={discardRecovery} />
+        ) : null}
+      </View>
     ) : null;
   const undoToastNode =
     undoToast && canEdit ? (
@@ -3240,253 +3596,254 @@ export function SprayHoldEditorScreen({
   // has to be an ancestor of every view a touch lands on (see
   // `SprayEditorKeyScope`). Read-only, it registers no shortcut.
   return (
-    <SprayEditorKeyScope
-      style={[styles.container, { backgroundColor: systemColors.background, marginTop: headerInset }]}
-      contentStyle={styles.content}
+    <SprayEditorView
+      headerInset={headerInset}
       onLayout={handleAreaLayout}
       commands={viewerCanEdit ? shortcutCommands : NO_SHORTCUT_COMMANDS}
       onShortcut={handleShortcut}
       onPencilGesture={handlePencilGesture}
-    >
-      {boardRender.width > 0 ? (
-        <View testID="spray-hold-editor-board" style={[styles.boardSlot, { height: boardViewport.height }]}>
-          <InteractiveFilterBoard
-            backgroundPhotoUrl={wall.photoUrl}
-            fullResolutionPhoto={fullResolutionPhoto}
-            onFullResolutionPhotoError={handleFullPhotoError}
-            boardName={SPRAY_BOARD_NAME}
-            layoutId={layoutId}
-            sizeId={layoutId}
-            setIds=""
-            boardWidth={wall.photoWidth}
-            boardHeight={wall.photoHeight}
-            holdTargets={NO_HOLD_TARGETS}
-            renderWidth={boardRender.width}
-            renderHeight={boardRender.height}
-            renderInTransform={renderInTransform}
-            renderAboveBoard={renderAboveBoard}
-            resetZoomStyle={resetZoomStyle}
-            controlRef={boardControlRef}
-            maxScale={SPRAY_EDITOR_MAX_SCALE}
-            pinchPans
-            viewport={boardViewport}
-          />
-        </View>
-      ) : null}
-
-      {banner ? (
-        <View pointerEvents="box-none" style={[styles.bannerSlot, bannerInsets]}>
-          <SprayEditorBanner {...banner} accessory={bannerAccessory} />
-        </View>
-      ) : null}
-
-      {hint && hintLine ? (
-        <View pointerEvents="box-none" style={[styles.bannerSlot, bannerInsets]}>
-          <OnboardingTipBanner
-            solid
-            text={hintLine}
-            dismissLabel={t('sprayEditor.hints.dismiss')}
-            onDismiss={() => hints.dismiss(hint)}
-          />
-        </View>
-      ) : null}
-
-      {tablet ? (
-        <SprayTabletChrome
-          railSide={railSide}
-          landscape={landscape}
-          insets={insets}
-          rail={
-            <SprayToolRail
-              side={railSide}
-              onSideChange={setRailSide}
-              windowWidth={area.width}
-              leftInset={insets.left}
-              rightInset={insets.right}
-              locked={!canEdit}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              mode={modeForTool(tool)}
-              onModeChange={handleModeChange}
-              maybeControls={capabilities.canReviewCandidates && counts.maybes > 0}
-              showMaybes={showMaybes}
-              onToggleMaybes={handleToggleMaybes}
-              onKeepMaybes={handleKeepMaybes}
-              pencilToggleAvailable={pencil.toggleAvailable}
-              pencilOnly={pencil.pencilOnly}
-              onTogglePencilOnly={pencil.togglePencilOnly}
-              onFit={handleFitWall}
-              onMore={toggleMenu}
-              moreExpanded={menuOpen && canEdit}
-              onHelp={viewerCanEdit && !SCREENSHOT_MODE ? hints.replay : undefined}
+      board={
+        boardRender.width > 0 ? (
+          <View testID="spray-hold-editor-board" style={[styles.boardSlot, { height: boardViewport.height }]}>
+            <InteractiveFilterBoard
+              backgroundPhotoUrl={wall.photoUrl}
+              fullResolutionPhoto={fullResolutionPhoto}
+              onFullResolutionPhotoError={handleFullPhotoError}
+              boardName={SPRAY_BOARD_NAME}
+              layoutId={layoutId}
+              sizeId={layoutId}
+              setIds=""
+              boardWidth={wall.photoWidth}
+              boardHeight={wall.photoHeight}
+              holdTargets={NO_HOLD_TARGETS}
+              renderWidth={boardRender.width}
+              renderHeight={boardRender.height}
+              renderInTransform={renderInTransform}
+              renderAboveBoard={renderAboveBoard}
+              resetZoomStyle={resetZoomStyle}
+              controlRef={boardControlRef}
+              maxScale={SPRAY_EDITOR_MAX_SCALE}
+              pinchPans
+              viewport={boardViewport}
             />
-          }
-          menu={
-            menuOpen && canEdit ? (
-              <SprayEditorMenu
+          </View>
+        ) : null
+      }
+      banner={
+        banner ? (
+          <View pointerEvents="box-none" style={[styles.bannerSlot, bannerInsets]}>
+            <SprayEditorBanner {...banner} accessory={bannerAccessory} />
+          </View>
+        ) : null
+      }
+      hint={
+        hint && hintLine ? (
+          <View pointerEvents="box-none" style={[styles.bannerSlot, bannerInsets]}>
+            <OnboardingTipBanner
+              solid
+              text={hintLine}
+              dismissLabel={t('sprayEditor.hints.dismiss')}
+              onDismiss={() => hints.dismiss(hint)}
+            />
+          </View>
+        ) : null
+      }
+      chrome={
+        tablet ? (
+          <SprayTabletChrome
+            railSide={railSide}
+            landscape={landscape}
+            insets={insets}
+            rail={
+              <SprayToolRail
+                side={railSide}
+                onSideChange={setRailSide}
+                windowWidth={area.width}
+                leftInset={insets.left}
+                rightInset={insets.right}
+                locked={!canEdit}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                mode={modeForTool(tool)}
+                onModeChange={handleModeChange}
+                maybeControls={capabilities.canReviewCandidates && counts.maybes > 0}
+                showMaybes={showMaybes}
+                onToggleMaybes={handleToggleMaybes}
+                onKeepMaybes={handleKeepMaybes}
+                pencilToggleAvailable={pencil.toggleAvailable}
+                pencilOnly={pencil.pencilOnly}
+                onTogglePencilOnly={pencil.togglePencilOnly}
+                onFit={handleFitWall}
+                onMore={toggleMenu}
+                moreExpanded={menuOpen && canEdit}
+                onHelp={viewerCanEdit ? hints.replay : undefined}
+              />
+            }
+            menu={
+              menuOpen && canEdit ? (
+                <SprayEditorMenu
+                  counts={counts}
+                  showMaybes={showMaybes}
+                  canReviewMaybes={capabilities.canReviewCandidates}
+                  includeMaybeRows={false}
+                  onKeepMaybes={handleKeepMaybes}
+                  onToggleMaybes={handleToggleMaybes}
+                  onStartOver={handleStartOver}
+                  onPreviewHoldsOnly={openHoldsOnlyPreview}
+                  onClose={closeMenu}
+                />
+              ) : null
+            }
+            inspector={
+              selectedHold && selectedRole && tool === 'edit' && canEdit ? (
+                <SprayHoldInspector
+                  role={selectedRole}
+                  source={selectedHold.source}
+                  confidence={selectedHold.confidence}
+                  canShrink={shrinkTo != null}
+                  canGrow={growTo != null}
+                  onShrink={handleShrink}
+                  onGrow={handleGrow}
+                  onTrace={handleStartTrace}
+                  onRefine={handleStartRefine}
+                  onJoin={handleStartJoin}
+                  onSwitchOff={handleSwitchSelectedOff}
+                  onSwitchOn={handleSwitchSelectedOn}
+                  onDelete={handleDelete}
+                  canStep={readingOrder.length > 1}
+                  onPrevious={handleSelectPrevious}
+                  onNext={handleSelectNext}
+                  onClose={handlePutDown}
+                />
+              ) : null
+            }
+            dock={
+              <>
+                {draftStatusNode}
+                {undoToastNode}
+                {cornersFinishNode}
+                {refineBarNode}
+              </>
+            }
+            counts={counts}
+            showMaybes={showMaybes}
+            celebrating={celebrating}
+            locked={!canEdit}
+            primaryLabel={primaryLabel}
+            primaryLoading={committing}
+            primaryDisabled={headerPrimaryDisabled}
+            onPrimary={pressPrimary}
+          />
+        ) : (
+          <SprayEditorPhoneChromeView
+            bottomInset={insets.bottom}
+            onDockLayout={handleDockLayout}
+            dock={
+              <>
+                {draftStatusNode}
+                {undoToastNode}
+
+                {selectedHold && selectedRole && tool === 'edit' && canEdit ? (
+                  <SprayHoldChipBar
+                    role={selectedRole}
+                    canShrink={shrinkTo != null}
+                    canGrow={growTo != null}
+                    onShrink={handleShrink}
+                    onGrow={handleGrow}
+                    onSwitchOff={handleSwitchSelectedOff}
+                    onSwitchOn={handleSwitchSelectedOn}
+                    onDelete={handleDelete}
+                  />
+                ) : null}
+
+                {cornersFinishNode}
+                {refineBarNode}
+              </>
+            }
+            bottomBar={
+              <SprayEditorBottomBar
+                canUndo={canUndo}
+                canRedo={canRedo}
+                mode={modeForTool(tool)}
+                onModeChange={handleModeChange}
+                locked={!canEdit}
+                bottomInset={insets.bottom}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+              />
+            }
+            counts={
+              <SprayCountCapsule
                 counts={counts}
                 showMaybes={showMaybes}
-                canReviewMaybes={capabilities.canReviewCandidates}
-                includeMaybeRows={false}
-                onKeepMaybes={handleKeepMaybes}
-                onToggleMaybes={handleToggleMaybes}
-                onStartOver={handleStartOver}
-                onPreviewHoldsOnly={openHoldsOnlyPreview}
-                onClose={closeMenu}
+                celebrating={celebrating}
+                locked={!canEdit}
+                onPress={toggleMenu}
+                expanded={menuOpen && canEdit}
               />
-            ) : null
-          }
-          inspector={
-            selectedHold && selectedRole && tool === 'edit' && canEdit ? (
-              <SprayHoldInspector
-                role={selectedRole}
-                source={selectedHold.source}
-                confidence={selectedHold.confidence}
-                canShrink={shrinkTo != null}
-                canGrow={growTo != null}
-                onShrink={handleShrink}
-                onGrow={handleGrow}
-                onTrace={handleStartTrace}
-                onRefine={handleStartRefine}
-                onJoin={handleStartJoin}
-                onSwitchOff={handleSwitchSelectedOff}
-                onSwitchOn={handleSwitchSelectedOn}
-                onDelete={handleDelete}
-                canStep={readingOrder.length > 1}
-                onPrevious={handleSelectPrevious}
-                onNext={handleSelectNext}
-                onClose={handlePutDown}
-              />
-            ) : null
-          }
-          dock={
-            <>
-              {undoToastNode}
-              {cornersFinishNode}
-              {refineBarNode}
-            </>
-          }
-          counts={counts}
-          showMaybes={showMaybes}
-          celebrating={celebrating}
-          locked={!canEdit}
-          primaryLabel={primaryLabel}
-          primaryLoading={committing}
-          primaryDisabled={headerPrimaryDisabled}
-          onPrimary={pressPrimary}
-        />
-      ) : (
-        <>
-          {/* One column docked just above the bottom bar: the undo toast on top,
-              the chip bar for the picked hold (or Corners' Finish) under it, so the
-              two stack instead of overlapping however many rows the chips wrap to. */}
-          <View
-            pointerEvents="box-none"
-            onLayout={handleDockLayout}
-            style={[styles.dock, { bottom: insets.bottom + SPRAY_BAR_GUTTER * 2 + SPRAY_BAR_TOTAL_HEIGHT }]}
-          >
-            {undoToastNode}
-
-            {selectedHold && selectedRole && tool === 'edit' && canEdit ? (
-              <SprayHoldChipBar
-                role={selectedRole}
-                canShrink={shrinkTo != null}
-                canGrow={growTo != null}
-                onShrink={handleShrink}
-                onGrow={handleGrow}
-                onSwitchOff={handleSwitchSelectedOff}
-                onSwitchOn={handleSwitchSelectedOn}
-                onDelete={handleDelete}
-              />
-            ) : null}
-
-            {cornersFinishNode}
-            {refineBarNode}
-          </View>
-
-          <SprayEditorBottomBar
+            }
+            menu={
+              menuOpen && canEdit ? (
+                <SprayEditorMenu
+                  counts={counts}
+                  showMaybes={showMaybes}
+                  canReviewMaybes={capabilities.canReviewCandidates}
+                  onKeepMaybes={handleKeepMaybes}
+                  onToggleMaybes={handleToggleMaybes}
+                  onStartOver={handleStartOver}
+                  onPreviewHoldsOnly={openHoldsOnlyPreview}
+                  onClose={closeMenu}
+                  style={styles.menuDown}
+                />
+              ) : null
+            }
+          />
+        )
+      }
+      palette={
+        pencilPalette && tablet && canEdit ? (
+          <SprayPencilPalette
+            centre={pencilPaletteCentre({
+              x: pencilPalette.x,
+              y: pencilPalette.y,
+              areaWidth: area.width,
+              areaHeight: area.height,
+            })}
+            tool={tool}
+            addShape={addShape}
             canUndo={canUndo}
             canRedo={canRedo}
-            mode={modeForTool(tool)}
-            onModeChange={handleModeChange}
-            locked={!canEdit}
-            bottomInset={insets.bottom}
+            onMark={handleMarkTool}
+            onDraw={handlePaletteDraw}
+            onCorners={handlePaletteCorners}
             onUndo={handleUndo}
             onRedo={handleRedo}
+            onClose={closePencilPalette}
           />
-
-          {/* Last of the phone chrome, so the wall-wide menu it opens draws over
-              the banner: the counts at top-left, the menu dropping down from
-              them. The reset-zoom control has the top-right corner. */}
-          <View pointerEvents="box-none" style={styles.topStrip}>
-            <SprayCountCapsule
-              counts={counts}
-              showMaybes={showMaybes}
-              celebrating={celebrating}
-              locked={!canEdit}
-              onPress={toggleMenu}
-              expanded={menuOpen && canEdit}
-            />
-            {menuOpen && canEdit ? (
-              <SprayEditorMenu
-                counts={counts}
-                showMaybes={showMaybes}
-                canReviewMaybes={capabilities.canReviewCandidates}
-                onKeepMaybes={handleKeepMaybes}
-                onToggleMaybes={handleToggleMaybes}
-                onStartOver={handleStartOver}
-                onPreviewHoldsOnly={openHoldsOnlyPreview}
-                onClose={closeMenu}
-                style={styles.menuDown}
-              />
-            ) : null}
-          </View>
-        </>
-      )}
-
-      {pencilPalette && tablet && canEdit ? (
-        <SprayPencilPalette
-          centre={pencilPaletteCentre({
-            x: pencilPalette.x,
-            y: pencilPalette.y,
-            areaWidth: area.width,
-            areaHeight: area.height,
-          })}
-          tool={tool}
-          addShape={addShape}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onMark={handleMarkTool}
-          onDraw={handlePaletteDraw}
-          onCorners={handlePaletteCorners}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onClose={closePencilPalette}
-        />
-      ) : null}
-
-      {/* Last, so it draws over the chrome as well as the board: it is only up
-          while a finger is on the wall, and it takes no touches. */}
-      {loupeContent && boardRender.width > 0 ? (
-        <SprayLoupe
-          feed={loupeFeed}
-          magnificationSV={loupeMagnificationSV}
-          // The board's clip is its viewport, which fills the editor from its
-          // top-left: the overlays' points are the editor's own.
-          clipOffsetX={0}
-          clipOffsetY={0}
-          hostWidth={area.width}
-          hostHeight={area.height}
-          topSafe={LOUPE_TOP_SAFE}
-          renderWidth={boardRender.width}
-          renderHeight={boardRender.height}
-        >
-          {loupeContent}
-        </SprayLoupe>
-      ) : null}
-    </SprayEditorKeyScope>
+        ) : null
+      }
+      loupe={
+        loupeContent && boardRender.width > 0 ? (
+          <SprayLoupe
+            feed={loupeFeed}
+            magnificationSV={loupeMagnificationSV}
+            // The board's clip is its viewport, which fills the editor from its
+            // top-left: the overlays' points are the editor's own.
+            clipOffsetX={0}
+            clipOffsetY={0}
+            hostWidth={area.width}
+            hostHeight={area.height}
+            topSafe={LOUPE_TOP_SAFE}
+            renderWidth={boardRender.width}
+            renderHeight={boardRender.height}
+          >
+            {loupeContent}
+          </SprayLoupe>
+        ) : null
+      }
+    />
   );
 }
 
@@ -3622,12 +3979,7 @@ function rejectionMessage(reason: StrokeRejection, t: Translate): string {
 export { confirmDiscardSprayEdits, type SprayDiscardStrings } from './spray-discard-guard';
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    alignItems: 'center',
-  },
+  draftStatus: { paddingHorizontal: spacing[3], paddingVertical: spacing[1], gap: spacing[1], maxWidth: 360 },
   boardSlot: {
     alignSelf: 'stretch',
     alignItems: 'center',
@@ -3650,23 +4002,8 @@ const styles = StyleSheet.create({
   },
   // The phone's top row: the count capsule at the left, stopping short of the
   // reset-zoom control's corner at the right.
-  topStrip: {
-    position: 'absolute',
-    top: spacing[2],
-    left: spacing[2],
-    right: spacing[2] * 2 + glassSize.capsule,
-    alignItems: 'flex-start',
-    gap: spacing[2],
-  },
   menuDown: {
     alignSelf: 'flex-start',
-  },
-  dock: {
-    position: 'absolute',
-    left: spacing[4],
-    right: spacing[4],
-    alignItems: 'center',
-    gap: spacing[2],
   },
   // The ring layer while a hold is refined: still there for context, but behind the area.
   refineDimmed: {

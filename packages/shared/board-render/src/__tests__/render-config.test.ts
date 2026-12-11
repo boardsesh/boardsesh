@@ -6,7 +6,7 @@ import {
   DEFAULT_BOARDSESH_RENDER_SETTINGS,
   VEIL_SETTING_OPACITY,
 } from '@boardsesh/board-look';
-import { getBoardDetailsForBoard } from '../board-details';
+import { getBoardDetailsForBoard, resolveRenderMirrored } from '../board-details';
 import { buildRenderConfig, THUMBNAIL_WIDTH } from '../render-config';
 import type { RenderableBoardDetails } from '../types';
 
@@ -28,12 +28,11 @@ describe('buildRenderConfig', () => {
   it('renders the OG variant with the thumbnail stroke treatment at OG scale', () => {
     const { config, ogScale } = buildRenderConfig({ ...baseParams, thumbnail: false, isOgVariant: true });
     expect(config.thumbnail).toBe(true);
-    // Kilter 12x12 (1080x1170 board units) fitted into the card's board box —
-    // 1200 minus the side padding, the 392px identity column and its gap, by
-    // 630 minus the vertical padding. Height-limited: 602/1170 = 0.5145…, so
-    // 1080 * 0.5145… = 556.
-    expect(ogScale).toBeCloseTo(602 / 1170, 4);
-    expect(config.output_width).toBe(556);
+    // Kilter 12x12 (1080x1170 board units) fitted into the share-card family's
+    // `full` art slot, 544x602. Width-limited: 544/1080 = 0.5037…, so the board
+    // is drawn 544 wide.
+    expect(ogScale).toBeCloseTo(544 / 1080, 4);
+    expect(config.output_width).toBe(544);
   });
 
   it('renders plain thumbnails at THUMBNAIL_WIDTH', () => {
@@ -540,5 +539,65 @@ describe('OG hold emphasis', () => {
     const { config: reachy } = buildRenderConfig({ ...aura, auraSettings: { glowReach: 1.5 } });
 
     expect(reachy.glow?.reach_scale ?? 0).toBeGreaterThan(standard.glow?.reach_scale ?? 0);
+  });
+});
+
+describe('mirrored renders', () => {
+  // Tension holds 1 and 2 are each other's mirror partners.
+  const tensionDetails = getBoardDetailsForBoard({
+    board_name: 'tension',
+    layout_id: 9,
+    size_id: 1,
+    set_ids: [8, 9, 10, 11],
+  });
+  const tensionParams = {
+    boardName: 'tension',
+    boardDetails: tensionDetails,
+    frames: 'p1r42',
+    boardStates: HOLD_STATE_MAP.tension,
+    thumbnail: false,
+    isOgVariant: false,
+  };
+
+  it('draws as set unless asked, exactly as before the param existed', () => {
+    // The version projection probes without `mirrored`. If the default config
+    // changed in any field, BOARD_RENDER_VERSION would move with it.
+    for (const renderMode of [undefined, 'aura' as const]) {
+      const omitted = buildRenderConfig({ ...tensionParams, renderMode });
+      const explicit = buildRenderConfig({ ...tensionParams, renderMode, mirrored: false });
+      expect(omitted.config.mirrored).toBe(false);
+      expect(omitted).toEqual(explicit);
+    }
+  });
+
+  it('passes mirrored through to the renderer and changes nothing else', () => {
+    for (const renderMode of [undefined, 'aura' as const]) {
+      const asSet = buildRenderConfig({ ...tensionParams, renderMode });
+      const mirrored = buildRenderConfig({ ...tensionParams, renderMode, mirrored: true });
+      expect(mirrored.config.mirrored).toBe(true);
+      expect({ ...mirrored, config: { ...mirrored.config, mirrored: false } }).toEqual(asSet);
+    }
+  });
+
+  it.each([
+    { boardName: 'tension', layoutId: 9, expected: true },
+    { boardName: 'tension', layoutId: 10, expected: true },
+    // Tension layout 11 has no mirror partners.
+    { boardName: 'tension', layoutId: 11, expected: false },
+    { boardName: 'decoy', layoutId: 2, expected: true },
+    { boardName: 'woods', layoutId: 1, expected: true },
+    { boardName: 'kilter', layoutId: 1, expected: false },
+    { boardName: 'kilter', layoutId: 8, expected: false },
+    { boardName: 'moonboard', layoutId: 2, expected: false },
+    { boardName: 'spray', layoutId: 1, expected: false },
+  ])(
+    "applies a tick's mirrored flag on $boardName layout $layoutId: $expected",
+    ({ boardName, layoutId, expected }) => {
+      expect(resolveRenderMirrored({ boardName, layoutId, mirrored: true })).toBe(expected);
+    },
+  );
+
+  it.each([false, null, undefined])('never mirrors a tick whose flag is %s', (mirrored) => {
+    expect(resolveRenderMirrored({ boardName: 'tension', layoutId: 9, mirrored })).toBe(false);
   });
 });

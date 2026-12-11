@@ -1,0 +1,33 @@
+---
+title: "Référence de l’API publique de blocs"
+description: "Lis les données des blocs sans compte Boardsesh. Les applications connectées au carnet d’un grimpeur utilisent une API développeur distincte."
+---
+
+
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
+
+## API publique de lecture · Disponible [#public]
+
+Utilise /api/v1/ pour consulter les blocs, cotations, configurations de boards et slugs publics. Ces routes de lecture n’utilisent pas les cookies de connexion, n’inscrivent personne et ne modifient pas les profils.
+
+[Référence REST publique](/fr/api/rest)
+
+## Applications connectées [#partners]
+
+Utilise OAuth, l’accord du grimpeur et les permissions accordées pour son carnet personnel. Le carnet, les séances, le profil, les webhooks et les entraînements sont disponibles.
+
+<DeveloperAccess invitation={"L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."} open={"Tout compte Boardsesh connecté peut enregistrer une app après avoir confirmé son e-mail dans la console développeur et accepté les conditions développeur."} />
+
+<PublishedDeveloperLink href="/fr/developers">Lis le guide développeur</PublishedDeveloperLink>
+
+<PublishedDeveloperLink href="/fr/api/partner">Référence de l’API pour applications</PublishedDeveloperLink>
+
+## Protocole interne · Référence contributeur [#graphql]
+
+GraphQL et les protocoles de session servent aux applications Boardsesh. Ce sont des interfaces internes, pas une API prise en charge pour le serveur d’une autre application. Les forks exécutent leur propre service. Consulte la référence et les règles du service hébergé.
+
+[Schéma GraphQL interne](/fr/api/graphql)
+
+[Lis la référence du protocole interne](https://github.com/boardsesh/boardsesh/blob/main/docs/backend/websocket-implementation.md)
+
+[Lis les règles du service hébergé](https://www.boardsesh.com/fr/legal)

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sprayWallRemovalGeneration, unregisterSprayWall } from '../../../lib/spray/spray-wall-registry';
-import type { PreparedSprayHoldDraft } from '../../../lib/spray/spray-hold-maintenance';
+import type { PreparedSprayHoldDraft, SprayHoldMaintenanceTransport } from '../../../lib/spray/spray-hold-maintenance';
 
 const requests = vi.hoisted(() => ({
   prepare: vi.fn(),
@@ -15,6 +15,7 @@ const requests = vi.hoisted(() => ({
   fetchWall: vi.fn(),
   fetchArchive: vi.fn(),
   askUsage: vi.fn(),
+  graphql: vi.fn(),
 }));
 const refreshClimbs = vi.hoisted(() => vi.fn(async (_queryClient: unknown, _layoutId: number) => undefined));
 vi.mock('../../../lib/spray/refresh-published-spray-climbs', () => ({ refreshPublishedSprayClimbs: refreshClimbs }));
@@ -36,6 +37,16 @@ type EditorProps = {
   onDirtyChange: (dirty: boolean) => void;
   onHandoverChange: (handingOver: boolean) => void;
   confirmHoldRemoval?: (holdIds: readonly number[]) => Promise<boolean>;
+  onPersistenceReady: (
+    persistence: {
+      flush: () => Promise<void>;
+      recoveryPending?: boolean;
+      runCommit?: <Result>(operation: () => Promise<Result>) => Promise<Result>;
+    } | null,
+  ) => void;
+  initialMode?: 'add';
+  hostPaused?: boolean;
+  primaryLabel: string;
 };
 const editor = vi.hoisted(() => ({ current: null as EditorProps | null }));
 
@@ -58,7 +69,7 @@ vi.mock('@boardsesh/graphql/operations/spray-walls', () => ({
   CREATE_SPRAY_WALL_VERSION: 'createVersion',
   PUBLISH_SPRAY_WALL_VERSION: 'publishVersion',
 }));
-vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: vi.fn() }) }));
+vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: requests.graphql }) }));
 vi.mock('../../../lib/spray/use-create-spray-wall', () => ({
   fetchSprayWallVersions: requests.fetchWall,
   mySprayWallsQueryKey: ['mySprayWalls'],
@@ -129,6 +140,7 @@ function tryRemove() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  requests.graphql.mockReset().mockResolvedValue({ publishSprayWallVersion: { id: 'draft-2', status: 'PUBLISHED' } });
   requests.prepare.mockReset().mockResolvedValue(draft);
   requests.publish.mockReset().mockResolvedValue(undefined);
   requests.invalidate.mockReset().mockResolvedValue(undefined);
@@ -145,6 +157,104 @@ beforeEach(() => {
 });
 
 describe('SprayWallHoldsScreen', () => {
+  it('forwards the maintenance marker in the actual publish request', async () => {
+    render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
+    await screen.findByTestId('editor');
+    // The resumed editor can publish without changing any more holds.
+    fireEvent.click(screen.getByTestId('editor'));
+    await waitFor(() => expect(requests.publish).toHaveBeenCalledTimes(1));
+    const transport = requests.publish.mock.calls[0][1] as SprayHoldMaintenanceTransport;
+    await transport.publishDraft({ versionId: 'draft-2', preserveClimbLinks: true });
+    expect(requests.graphql).toHaveBeenCalledExactlyOnceWith('publishVersion', {
+      input: { versionId: 'draft-2', preserveClimbLinks: true },
+    });
+  });
+
+  it('opens Add mode from the climb editor and labels the return action', async () => {
+    render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1', entry: 'climb-editor' }));
+    await screen.findByTestId('editor');
+    expect(editorProps().initialMode).toBe('add');
+    expect(editorProps().primaryLabel).toBe('sprayMaintenance.publishAndReturn');
+  });
+
+  it('waits for the local checkpoint before leaving, without a discard prompt', async () => {
+    let finishWrite: (() => void) | undefined;
+    const flush = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        }),
+    );
+    render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
+    await screen.findByTestId('editor');
+    act(() => {
+      editorProps().onPersistenceReady({ flush });
+      editorProps().onDirtyChange(true);
+    });
+    act(() => tryRemove());
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+    expect(guard.ask).not.toHaveBeenCalled();
+    await act(async () => finishWrite?.());
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows leaving a blocked recovery while keeping its original record untouched', async () => {
+    const flush = vi.fn().mockRejectedValue(new Error('recovery not loaded'));
+    render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
+    await screen.findByTestId('editor');
+    act(() => {
+      editorProps().onPersistenceReady({ flush, recoveryPending: true });
+      editorProps().onDirtyChange(true);
+    });
+    await act(async () => tryRemove());
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+    expect(flush).not.toHaveBeenCalled();
+    expect(guard.ask).not.toHaveBeenCalled();
+  });
+
+  it('offers confirmed leaving if the local checkpoint fails', async () => {
+    const flush = vi.fn().mockRejectedValue(new Error('storage full'));
+    render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
+    await screen.findByTestId('editor');
+    act(() => {
+      editorProps().onPersistenceReady({ flush });
+      editorProps().onDirtyChange(true);
+    });
+    await act(async () => tryRemove());
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+    expect(guard.ask).toHaveBeenCalledTimes(1);
+    act(() => editorProps().onHandoverChange(true));
+    act(() => guard.confirm?.());
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+    act(() => editorProps().onHandoverChange(false));
+    act(() => guard.confirm?.());
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('awaits the durable clear when Undo has made the editor clean', async () => {
+    let finishClear: (() => void) | undefined;
+    const flush = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishClear = resolve;
+        }),
+    );
+    render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
+    await screen.findByTestId('editor');
+    act(() => {
+      editorProps().onPersistenceReady({ flush });
+      editorProps().onDirtyChange(true);
+    });
+    act(() => editorProps().onDirtyChange(false));
+    expect(guard.enabled).toBe(true);
+    act(tryRemove);
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+    await act(async () => finishClear?.());
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+  });
+
   it('preserves coded backend guidance for a wall version limit', async () => {
     const guidance = 'This wall has reached its version limit.';
     requests.prepare.mockRejectedValueOnce({
@@ -191,6 +301,36 @@ describe('SprayWallHoldsScreen', () => {
     await screen.findByTestId('editor');
     await expect(editorProps().confirmHoldRemoval?.([4, 7])).resolves.toBe(false);
     expect(requests.askUsage).toHaveBeenCalledExactlyOnceWith('wall-1', [4, 7], expect.any(Function));
+  });
+
+  it('tracks host publication and its retry while keeping the same paused editor mounted', async () => {
+    let finishPublish: (() => void) | undefined;
+    requests.publish.mockRejectedValueOnce(new Error('offline')).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPublish = resolve;
+        }),
+    );
+    const commits = vi.fn();
+    const runCommit = async <Result,>(operation: () => Promise<Result>) => {
+      commits();
+      return operation();
+    };
+    const rendered = render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
+    await screen.findByTestId('editor');
+    const original = screen.getByTestId('editor');
+    act(() => editorProps().onPersistenceReady({ flush: async () => undefined, runCommit }));
+    fireEvent.click(original);
+    await screen.findByText('sprayMaintenance.publishFailed');
+    expect(screen.getByTestId('editor')).toBe(original);
+    expect(editorProps().hostPaused).toBe(true);
+    fireEvent.click(screen.getByText('sprayMaintenance.retry'));
+    await waitFor(() => expect(requests.publish).toHaveBeenCalledTimes(2));
+    expect(commits).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('editor')).toBe(original);
+    rendered.unmount();
+    await act(async () => finishPublish?.());
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it('publishes after save, awaits a renderable published wall, then returns', async () => {
@@ -246,7 +386,7 @@ describe('SprayWallHoldsScreen', () => {
     render(createElement(SprayWallHoldsScreen, { wallUuid: 'wall-1' }));
     fireEvent.click(await screen.findByTestId('editor'));
     await screen.findByText('sprayMaintenance.publishFailed');
-    expect(screen.queryByTestId('editor')).toBeNull();
+    expect(editorProps().hostPaused).toBe(true);
     fireEvent.click(screen.getByText('sprayMaintenance.retry'));
     await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
     expect(requests.publish).toHaveBeenCalledTimes(2);

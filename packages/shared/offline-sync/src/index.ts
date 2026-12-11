@@ -9,7 +9,7 @@
 // onCycleError). Apps bind these once in an adapter — mobile's lives at
 // packages/mobile/src/offline/offline-sync-adapter.ts.
 //
-// The client half of docs/sync-table-manifest.md lives here: the SQLite DDL
+// The client half of docs/data/sync-table-manifest.md lives here: the SQLite DDL
 // (db/schema.ts), the per-table sync config (sync/table-config.ts), and the
 // pull client that enforces them must agree with the backend resolvers to the
 // character.
@@ -21,6 +21,17 @@
 // requests.
 
 // --- Seams -------------------------------------------------------------------
+export type {
+  ScopeDownloadContext,
+  ScopeDownloadLifecycleEvent,
+  ScopeDownloadLifecycleReporter,
+} from './sync/download-lifecycle';
+export {
+  SnapshotTransferError,
+  classifySnapshotTransferFailure,
+  isSnapshotBackgroundDecodeError,
+} from './sync/snapshot-transfer-failure';
+export type { SnapshotTransferFailure, SnapshotTransferFailureReason } from './sync/snapshot-transfer-failure';
 export type { SqlValue, SqlRunResult, SqlExecutor, OfflineDatabase, QueryInvalidator } from './database';
 export type { SyncCursorInput, SyncCursor, SyncResult, SyncDeletionRecord, SyncDeletionsResult } from './types';
 
@@ -128,6 +139,8 @@ export type {
   ScopeDownloadCompleteReporter,
   ScopeDownloadStartInfo,
   ScopeDownloadStartReporter,
+  ScopeDownloadObservedInfo,
+  ScopeDownloadObservedReporter,
   ScopeDownloadPhaseBreakdown,
   CoverageResetInfo,
   CoverageResetReporter,
@@ -207,6 +220,7 @@ export type {
   SnapshotSource,
   SnapshotArtifactHandle,
   SnapshotDownloadOptions,
+  DownloadRequestCorrelation,
   SnapshotDownloadProgress,
   SnapshotBootstrapResult,
   SnapshotImportBatchProgress,
@@ -395,6 +409,16 @@ export type { SqliteHandleFailure } from './db/handle-errors';
 // runtime deps and never imports an analytics client — mobile binds it in
 // packages/mobile/src/offline/offline-usage-signal.ts.
 export { createOfflineUsageSignal } from './telemetry/offline-usage-signal';
+export { createDownloadRequestTracker } from './telemetry/download-request-tracker';
+export type {
+  DownloadRequestContext,
+  DownloadRequestEvent,
+  DownloadRequestLedger,
+  DownloadRequestOutcome,
+  DownloadRequestState,
+  DownloadRequestTracker,
+  DownloadRequestTrackerOptions,
+} from './telemetry/download-request-tracker';
 export type {
   OfflineConnectivityReason,
   OfflineReadLane,
@@ -418,3 +442,19 @@ export type { OfflineBoardScope, OfflineBoardLike } from './offline-board-key';
 
 export { mirrorSavedClimb } from './sync/saved-climb-mirror';
 export { removeDeletedClimbLocally } from './sync/deleted-climb-local';
+
+// --- Durable write-delivery evidence (private first-party receipts) ------------
+export {
+  ensureOfflineWriteDeliveryJournal,
+  readOfflineWriteObservations,
+  acknowledgeOfflineWriteObservations,
+  touchOfflineWriteObservations,
+  readOfflineWriteReconciliationCandidates,
+  reconcileOfflineWrite,
+  observeOfflineWriteServerResponse,
+  markOfflineWritesSuperseded,
+} from './mutation-queue/delivery-journal';
+export type {
+  OfflineWriteEnqueueContext,
+  OfflineWriteReconciliationCandidate,
+} from './mutation-queue/delivery-journal';

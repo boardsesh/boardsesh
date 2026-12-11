@@ -7,13 +7,15 @@ import { DEEP_LINK_SEGMENTS } from '../deep-link-segments';
  * `send-recovery`: that gate runs beside this one on a launch and reads SQLite
  * while this one waits on the network, so its notice is usually up first.
  * Stacking a second modal on it would bury the one the climber is reading, and
- * the brief offers itself again on the next launch.
+ * the brief offers itself again on the next launch. `moonboard-import` for the
+ * same reason: the MoonBoard logbook invite may already be up.
  */
 export const QA_BLOCKED_TOP_SEGMENTS: ReadonlySet<string> = new Set([
   ...DEEP_LINK_SEGMENTS,
   'onboarding',
   'qa',
   'send-recovery',
+  'moonboard-import',
 ]);
 
 export type QaGateInput = {
@@ -36,7 +38,6 @@ export type QaGateInput = {
    * for the launch that cleared a live override. `wait` covers each.
    */
   surfingReady: boolean;
-  screenshotMode: boolean;
   /** The cold start came in through a deep link, so the user has intent elsewhere. */
   launchedByDeepLink: boolean;
   topSegment: string | undefined;
@@ -104,7 +105,6 @@ export function decideQaGate(input: QaGateInput): QaGateDecision {
   // and all three are `wait`.
   if (!input.surfingReady) return 'wait';
 
-  if (input.screenshotMode) return 'none';
   if (!input.isTester) return 'none';
   // Not a build that can load a branch: the prompt would offer something the
   // binary cannot act on.

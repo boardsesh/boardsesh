@@ -5,7 +5,8 @@ import { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { compare, hash } from 'bcryptjs';
+import { compare, getRounds, hash } from 'bcryptjs';
+import { PASSWORD_HASH_COST } from '@boardsesh/auth-protocol/password-hash';
 
 vi.mock('bcryptjs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('bcryptjs')>();
@@ -25,17 +26,43 @@ process.env.NEXTAUTH_SECRET = TEST_SECRET;
 
 // db.select() returns rows queued via mockDbSelectQueue. Every chained call is
 // a no-op that returns the same chain object; .limit() resolves the queued row.
+// The issuer's post-lock re-read of the password (BA-04 PR 3) answers from
+// mockProofQueue, or else with the hash of the one candidate the lookup returned.
 const mockDbSelectQueue: unknown[][] = [];
+const mockProofQueue: { passwordHash: string }[] = [];
+const mockLastCandidates: { passwordHash?: unknown }[] = [];
 const mockDbInsertValues = vi.fn(async () => []);
 
-vi.mock('../db/client', () => {
+vi.mock('../db/client', async () => {
+  const { authEmailProjection } = await import('@boardsesh/db/schema/auth');
   function makeSelectChain(projection?: Record<string, unknown>): unknown {
+    const proofProjection = Boolean(projection && 'deletedAt' in projection && 'passwordHash' in projection);
     const admissionProjection = Boolean(projection && 'deletedAt' in projection);
+    let selectedTable: unknown;
+    function proofRows() {
+      const proof = mockProofQueue.shift() ?? (mockLastCandidates.length === 1 ? mockLastCandidates[0] : undefined);
+      return [{ passwordHash: proof?.passwordHash ?? null, generation: null, nativeGeneration: null, deletedAt: null }];
+    }
+    function selectedRows(): unknown[] {
+      // This unit fixture models the pre-activation legacy deployment. Actual
+      // current-store/BA manifest selection is covered by owned-PG HTTP tests.
+      if (selectedTable === authEmailProjection) return [];
+      if (proofProjection) return proofRows();
+      if (admissionProjection) return [{ id: 'unit-subject', deletedAt: null }];
+      const rows = mockDbSelectQueue.shift() ?? [];
+      mockLastCandidates.splice(0, mockLastCandidates.length, ...(rows as { passwordHash?: unknown }[]));
+      return rows;
+    }
     const chain = {
+      // oxlint-disable-next-line unicorn/no-thenable -- A Drizzle query builder is intentionally awaitable before limit().
+      then(resolve: (rows: unknown[]) => unknown, reject?: (reason: unknown) => unknown) {
+        return Promise.resolve(selectedRows()).then(resolve, reject);
+      },
       leftJoin() {
         return chain;
       },
-      from() {
+      from(table: unknown) {
+        selectedTable = table;
         return chain;
       },
       innerJoin() {
@@ -45,9 +72,7 @@ vi.mock('../db/client', () => {
         return chain;
       },
       limit() {
-        const rows = admissionProjection
-          ? [{ id: 'unit-subject', deletedAt: null }]
-          : (mockDbSelectQueue.shift() ?? []);
+        const rows = selectedRows();
         return Object.assign(Promise.resolve(rows), { for: () => Promise.resolve(rows) });
       },
     };
@@ -162,6 +187,11 @@ function queueSelect(rows: unknown[]): void {
   mockDbSelectQueue.push(rows);
 }
 
+/** What the issuer re-reads under its user lock when more than one candidate came back. */
+function queueProof(passwordHash: string): void {
+  mockProofQueue.push({ passwordHash });
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -171,6 +201,8 @@ describe('handleNativeAuthCredentials', () => {
     vi.clearAllMocks();
     __resetNativeAuthStateForTests();
     mockDbSelectQueue.length = 0;
+    mockProofQueue.length = 0;
+    mockLastCandidates.length = 0;
     mockDbInsertValues.mockResolvedValue([]);
   });
 
@@ -241,6 +273,7 @@ describe('handleNativeAuthCredentials', () => {
       { userId: 'first-user', passwordHash: firstPasswordHash },
       { userId: 'second-user', passwordHash: secondPasswordHash },
     ]);
+    queueProof(secondPasswordHash);
 
     const req = makeRequest({
       method: 'POST',
@@ -253,6 +286,24 @@ describe('handleNativeAuthCredentials', () => {
     expect(res.statusCode).toBe(200);
     expect(mockDbInsertValues).toHaveBeenCalledWith(expect.objectContaining({ userId: 'second-user' }));
     expect(parseJwtSubject(res)).toBe('second-user');
+  });
+
+  it('issues nothing when the hash bcrypt checked is no longer the account hash under the user lock', async () => {
+    const passwordHash = await hash('correct-horse', 10);
+    queueSelect([{ userId: 'user-1', passwordHash }]);
+    queueProof(await hash('reset-meanwhile', 4));
+
+    const req = makeRequest({
+      method: 'POST',
+      body: { email: 'test@example.com', password: 'correct-horse' },
+    });
+    const res = makeResponse();
+
+    await handleNativeAuthCredentials(req as unknown as IncomingMessage, res as unknown as ServerResponse);
+
+    expect(res.statusCode).toBe(401);
+    expect(parseBody(res)).toEqual({ error: 'Invalid email or password' });
+    expect(mockDbInsertValues).not.toHaveBeenCalled();
   });
 
   it('returns 401 for an unknown email', async () => {
@@ -363,6 +414,40 @@ describe('handleNativeAuthCredentials', () => {
 
     expect(res.statusCode).toBe(401);
     expect(parseBody(res).error).toBe('Invalid email or password');
+  });
+
+  // An unknown address must cost the same bcrypt work as a wrong password. A
+  // cost-10 stand-in answered in 50 ms against 198 ms for a stored cost-12 hash,
+  // which told a caller which addresses have accounts.
+  describe('bcrypt cost does not reveal whether an account exists', () => {
+    async function signIn(email: string, password: string): Promise<MockRes> {
+      const req = makeRequest({ method: 'POST', body: { email, password } });
+      const res = makeResponse();
+      await handleNativeAuthCredentials(req as unknown as IncomingMessage, res as unknown as ServerResponse);
+      return res;
+    }
+
+    it('runs bcrypt at the stored cost when no account matches the address', async () => {
+      queueSelect([]);
+
+      const res = await signIn('nobody@example.com', 'whatever');
+
+      expect(res.statusCode).toBe(401);
+      expect(vi.mocked(compare)).toHaveBeenCalledTimes(1);
+      const [, comparedHash] = vi.mocked(compare).mock.calls[0];
+      expect(getRounds(comparedHash)).toBe(PASSWORD_HASH_COST);
+    });
+
+    it('runs bcrypt at the stored cost for a wrong password', async () => {
+      const storedHash = await hash('correct-horse', PASSWORD_HASH_COST);
+      queueSelect([{ userId: 'user-1', passwordHash: storedHash }]);
+
+      const res = await signIn('test@example.com', 'wrong-password');
+
+      expect(res.statusCode).toBe(401);
+      expect(vi.mocked(compare)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(compare)).toHaveBeenCalledWith('wrong-password', storedHash);
+    });
   });
 
   it('returns 400 when email is missing', async () => {

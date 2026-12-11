@@ -123,6 +123,7 @@ export type ResourcePrivacySettings = {
   audience: PrivacyResourceAudience;
   locationAudience: PrivacyLocationAudience;
   inheritFollowers: boolean;
+  listedToFollowers: boolean;
   revision: number;
 };
 export type PrivacyPublicationInput = { audience: PrivacyAudience; privacyRevision: number };
@@ -144,6 +145,7 @@ export const GET_RESOURCE_PRIVACY = gql`
       audience
       locationAudience
       inheritFollowers
+      listedToFollowers
       revision
     }
   }
@@ -157,6 +159,7 @@ export const UPDATE_RESOURCE_PRIVACY = gql`
       audience
       locationAudience
       inheritFollowers
+      listedToFollowers
       revision
     }
   }
@@ -185,6 +188,16 @@ export const REVOKE_RESOURCE_ACCESS = gql`
 export const REQUEST_RESOURCE_ACCESS = gql`
   mutation RequestResourceAccess($kind: PrivacyResourceKind!, $resourceId: ID!) {
     requestResourceAccess(kind: $kind, resourceId: $resourceId)
+  }
+`;
+export const DECLINE_RESOURCE_ACCESS = gql`
+  mutation DeclineResourceAccess($kind: PrivacyResourceKind!, $resourceId: ID!, $userId: ID!) {
+    declineResourceAccess(kind: $kind, resourceId: $resourceId, userId: $userId)
+  }
+`;
+export const CANCEL_RESOURCE_ACCESS_REQUEST = gql`
+  mutation CancelResourceAccessRequest($kind: PrivacyResourceKind!, $resourceId: ID!) {
+    cancelResourceAccessRequest(kind: $kind, resourceId: $resourceId)
   }
 `;
 export const INVITE_RESOURCE_MEMBER = gql`
@@ -240,6 +253,17 @@ export const GET_BOARD_SHARE_LINK_PREVIEW = gql`
   query BoardShareLinkPreview($token: String!) {
     boardShareLinkPreview(token: $token) {
       name
+    }
+  }
+`;
+export const GET_BOARD_SHARE_LINK_ELIGIBILITY = gql`
+  query BoardShareLinkEligibility($token: String!) {
+    boardShareLinkPreview(token: $token) {
+      name
+      boardType
+      layoutId
+      sizeId
+      setIds
     }
   }
 `;

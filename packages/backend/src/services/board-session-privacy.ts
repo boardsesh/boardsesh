@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { filterRecentBoardHistory } from '@boardsesh/board-presence';
 import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { parseNamedBoardPath } from '@boardsesh/board-config';
@@ -418,7 +419,12 @@ export function redactBoardIdentity<T extends Partial<Record<BoardIdentityField,
 export async function projectSessionBoardPath(
   boardPath: string,
   viewerId: string | null | undefined,
-  linkHolders: { presentedByViewer?: boolean; discovery?: boolean } = {},
+  linkHolders: {
+    presentedByViewer?: boolean;
+    discovery?: boolean;
+    geometryOnly?: boolean;
+    lockGeometry?: boolean;
+  } = {},
 ): Promise<string> {
   const named = parseNamedBoardPath(boardPath);
   if (!named) return boardPath;
@@ -432,23 +438,27 @@ export async function projectSessionBoardPath(
     setIds: userBoards.setIds,
     angle: userBoards.angle,
   };
-  const [live] = await db
+  const liveQuery = db
     .select(columns)
     .from(userBoards)
     .where(and(eq(userBoards.slug, named.slug), isNull(userBoards.deletedAt)))
     .limit(1);
+  const [live] = await (linkHolders.lockGeometry ? liveQuery.for('share', { noWait: true }) : liveQuery);
   // Slugs are unique among live boards only: the latest deletion is the board
   // this path last named.
-  const [deleted] = live
-    ? []
-    : await db
-        .select(columns)
-        .from(userBoards)
-        .where(and(eq(userBoards.slug, named.slug), isNotNull(userBoards.deletedAt)))
-        .orderBy(desc(userBoards.deletedAt))
-        .limit(1);
-  const board = live ?? deleted;
+  let board = live;
+  if (!board) {
+    const deletedQuery = db
+      .select(columns)
+      .from(userBoards)
+      .where(and(eq(userBoards.slug, named.slug), isNotNull(userBoards.deletedAt)))
+      .orderBy(desc(userBoards.deletedAt))
+      .limit(1);
+    [board] = await (linkHolders.lockGeometry ? deletedQuery.for('share', { noWait: true }) : deletedQuery);
+  }
   if (!board) return '';
+  const geometry = `/${board.boardType}/${board.layoutId}/${board.sizeId}/${board.setIds}/${named.angle ?? board.angle}`;
+  if (linkHolders.geometryOnly) return geometry;
   const mayName = live
     ? (await sessionMayNameLiveBoard(live.id, viewerId, linkHolders.discovery === true)) ||
       (await holdsLiveBoardLink(live, viewerId, linkHolders)) ||
@@ -456,8 +466,7 @@ export async function projectSessionBoardPath(
       // Discovery holds no session.
       (linkHolders.discovery !== true && (await isLiveSessionMemberOnHomeWall(live.uuid, viewerId)))
     : await holdsDeletedBoard(board, viewerId);
-  if (mayName) return boardPath;
-  return `/${board.boardType}/${board.layoutId}/${board.sizeId}/${board.setIds}/${named.angle ?? board.angle}`;
+  return mayName ? boardPath : geometry;
 }
 
 /**
@@ -810,7 +819,16 @@ export async function redactBoardEvent(
         climb: (await redactBoardClimbs([event.climb], viewerId, boardId, wallUuid, contentViewerId))[0],
       };
     case 'BoardHistoryUpdated':
-      return { ...event, climbs: await redactBoardClimbs(event.climbs, viewerId, boardId, wallUuid, contentViewerId) };
+      return {
+        ...event,
+        climbs: await redactBoardClimbs(
+          filterRecentBoardHistory(event.climbs, Date.now()),
+          viewerId,
+          boardId,
+          wallUuid,
+          contentViewerId,
+        ),
+      };
     case 'BoardStatsUpdated':
       return { ...event, stats: await redactBoardStats(event.stats, viewerId, boardId, wallUuid, contentViewerId) };
     case 'BoardConnectionChanged': {

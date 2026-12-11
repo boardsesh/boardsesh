@@ -1,3 +1,4 @@
+import { useIsBoardConfigVisible } from '../../src/hooks/use-board-visibility';
 import { usePrivacySettings } from '../../src/lib/graphql/hooks/use-privacy';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, View, StyleSheet } from 'react-native';
@@ -17,6 +18,7 @@ import { useActiveBoard, useSetActiveBoard } from '../../src/lib/graphql/use-act
 import {
   extractGraphqlMessage,
   isBoardLimitError,
+  isBoardRemovedByGymError,
   isDuplicateBoardError,
   isSprayWallVisibilityOwnerOnlyError,
   readDuplicateBoardError,
@@ -42,10 +44,16 @@ import { useViewerUserId } from '../../src/hooks/use-viewer-user-id';
 import { viewerOwnsSprayWall } from '../../src/components/board-discovery/spray-detail-rows';
 import { SprayWallBackgroundPicker } from '../../src/components/spray-wall/SprayWallBackgroundPicker';
 import { SprayWallTrainingConsentRow } from '../../src/components/spray-wall/SprayWallTrainingConsentRow';
+import { SprayWallLedSection } from '../../src/components/spray-wall/SprayWallLedSection';
 import { useSprayWallBackgroundEditor } from '../../src/components/spray-wall/use-spray-wall-background-editor';
 import { sprayArtRefusalMessageKey } from '../../src/components/spray-wall/spray-background-gate';
+import { WhoCanEditBoard } from '../../src/components/report-problem/WhoCanEdit';
+import { waitingReports } from '../../src/components/report-problem/report-review-model';
+import { useBoardReports } from '../../src/lib/graphql/hooks/use-directory-reports';
+import { useToast } from '../../src/providers/toast-provider';
 
 export default function EditBoard() {
+  const isBoardConfigVisible = useIsBoardConfigVisible();
   const router = useRouter();
   const { boardUuid } = useLocalSearchParams<{ boardUuid?: string }>();
   const { t } = useTranslation('boards');
@@ -64,7 +72,7 @@ export default function EditBoard() {
 
   // Missing (deleted elsewhere / stale link) or an unrenderable board type:
   // there's nothing to edit, so offer a way back rather than a broken form.
-  if (!board || !boardName) {
+  if (!board || !boardName || !isBoardConfigVisible(board)) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         <Icon name="error" size={40} color={systemColors.secondaryLabel} />
@@ -83,20 +91,12 @@ export default function EditBoard() {
 
   // The edit affordance is only shown when the viewer can edit, but a direct
   // deep-link can still land here. The server rejects the save regardless, so
-  // show a clear "no access" state instead of a form that can only fail.
+  // say who can change this board and what the climber can do instead: report
+  // a problem, claim the gym, or go back.
   if (!board.canEdit) {
     return (
-      <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
-        <Icon name="lock" size={40} color={systemColors.secondaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
-          {t('mobile.edit.noAccess')}
-        </Text>
-        <Button
-          title={t('mobile.edit.back')}
-          variant="outlined"
-          onPress={() => router.back()}
-          style={styles.stateButton}
-        />
+      <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+        <WhoCanEditBoard board={board} onBack={() => router.back()} />
       </View>
     );
   }
@@ -109,6 +109,14 @@ export default function EditBoard() {
 function EditBoardForm({ board }: { board: UserBoard }) {
   const { data: privacySettings } = usePrivacySettings();
   const router = useRouter();
+  // Opened from a report's "Fix the setup": a save that changes the setup
+  // closes the report server-side, so the toast says the reporters hear.
+  const { fromReport } = useLocalSearchParams<{ fromReport?: string }>();
+  const { showToast } = useToast();
+  // The reports waiting before the save, to tell afterwards whether the save
+  // closed any: the server only closes `wrong_setup` reports, and only when a
+  // setup field changed.
+  const { data: reportsBeforeSave, refetch: refetchReports } = useBoardReports(board.uuid, fromReport === '1');
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation('boards');
 
@@ -320,7 +328,11 @@ function EditBoardForm({ board }: { board: UserBoard }) {
             await linkBoardToGym.mutateAsync({ boardUuid: board.uuid, gymUuid: nextGymUuid });
             gymLinked = true;
           } catch (error) {
-            gymLinkError = extractGraphqlMessage(error) ?? t('mobile.gymPicker.linkError');
+            // The gym's staff took this board off their listing, and only they
+            // can put it back: say so in the climber's language.
+            gymLinkError = isBoardRemovedByGymError(error)
+              ? t('gymBoards.removedByGymError')
+              : (extractGraphqlMessage(error) ?? t('mobile.gymPicker.linkError'));
           }
         }
 
@@ -351,6 +363,15 @@ function EditBoardForm({ board }: { board: UserBoard }) {
           setUpdateError(visibilityError ?? gymLinkError);
           setSubmitting(false);
           return;
+        }
+        if (fromReport === '1') {
+          const waitingBefore = reportsBeforeSave ? waitingReports(reportsBeforeSave).length : null;
+          let reportsClosed = false;
+          if (waitingBefore !== null) {
+            const { data: reportsAfterSave } = await refetchReports();
+            reportsClosed = !!reportsAfterSave && waitingReports(reportsAfterSave).length < waitingBefore;
+          }
+          showToast(t(reportsClosed ? 'reportReview.fixedToast' : 'reportReview.savedToast'), 'success');
         }
         router.back();
         // Navigated away on success — leave `submitting` set (unmounting).
@@ -432,6 +453,10 @@ function EditBoardForm({ board }: { board: UserBoard }) {
       t,
       backgroundChanged,
       saveBackground,
+      fromReport,
+      reportsBeforeSave,
+      refetchReports,
+      showToast,
     ],
   );
   handleUpdateRef.current = handleUpdate;
@@ -447,6 +472,16 @@ function EditBoardForm({ board }: { board: UserBoard }) {
       lockedConfig={lockedConfig}
       lockedConfigReason={configLock ?? undefined}
       currentBoardUuid={board.uuid}
+      sprayLedSection={
+        isSprayWall && !wallArchived ? (
+          <SprayWallLedSection
+            wallUuid={board.uuid}
+            disabled={submitting}
+            canInstall={viewerOwnsWall}
+            wallName={board.name}
+          />
+        ) : undefined
+      }
       sprayTrainingSection={viewerOwnsWall ? <SprayWallTrainingConsentRow wallUuid={board.uuid} isOwner /> : undefined}
       sprayBackgroundSection={
         isSprayWall ? (
@@ -466,6 +501,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',

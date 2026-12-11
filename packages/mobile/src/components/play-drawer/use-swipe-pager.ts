@@ -83,7 +83,7 @@ export type SwipePagerJsState = {
 export type SwipePager = {
   /** Horizontal offset of the page in the middle, in points. 0 at rest. */
   translateX: SharedValue<number>;
-  /** True from a committing release until the outgoing board is off screen. */
+  /** True from a committing release until the incoming board has landed. */
   isAnimating: SharedValue<boolean>;
   /** The page in the middle, as the UI thread has it. */
   anchorPage: SharedValue<number>;
@@ -98,6 +98,8 @@ export type SwipePager = {
    * header scales its own travel by it so the two arrive together.
    */
   slideWidth: SharedValue<number>;
+  /** The current board uses an anchored GPU reveal; Reduce Motion keeps its title fixed. */
+  stationaryMotion: SharedValue<boolean>;
   /** Bumped each time the UI thread abandons what it was doing to follow the JS thread. A drag in progress starts over. */
   resetGeneration: SharedValue<number>;
   /** The step a fling is carrying that the JS thread has not been told about yet; 0 when there is none. */
@@ -166,6 +168,12 @@ export function nextCenterPage(
 export type SwipeStepSignal = { direction: -1 | 0 | 1; step: number };
 
 /**
+ * How far from the middle, as a share of the board's width, the incoming board
+ * is when the JS thread is told about the step: 10%, about 34 pt on a phone.
+ */
+export const TELL_JS_REMAINING = 0.1;
+
+/**
  * The pager's shared values, and the last swipe step the JS thread was told
  * about. Split from `useSwipePages` only so a component can create the values
  * before it knows the climbs: the drawer's dismiss gesture reads the offset, and
@@ -184,6 +192,7 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
     processedStep: 0,
   });
   const slideWidth = useSharedValue(0);
+  const stationaryMotion = useSharedValue(false);
   const resetGeneration = useSharedValue(0);
   const untoldStep = useSharedValue(0);
   const trackEndAvailable = useSharedValue(false);
@@ -251,19 +260,23 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
     untoldStep.value = 0;
     runOnJS(requestStep)(flingDirection.value > 0 ? 1 : -1, step);
   }, [untoldStep, flingDirection, requestStep]);
-  // The JS thread is told once the incoming board has stopped in the middle,
-  // which is when the outgoing one has travelled its own width: about two thirds
-  // of the way through the fling. From there on the fling is only the outgoing
-  // board's tail leaving a picture that is otherwise still.
+  // The JS thread is told once the incoming board is within `TELL_JS_REMAINING`
+  // of a board width of the middle (34 pt on a 335 pt board): 8–42 ms after the
+  // finger lifts from a flick, 58–83 ms after a slow release, never later than
+  // when the old spring reached its clamp. Its render then lands while the settle
+  // is easing out, and a second swipe that way finds its page mounted sooner.
   //
   // Changing the climb costs the UI thread a frame now and then (the new
   // neighbour's board is mounted, the rest of the drawer updates), and it
-  // should not be a frame in which a board is moving. Told at finger-up it
+  // should not be a frame in which a board is moving fast. Told at finger-up it
   // was: 5 to 7 frames in 2,500 on an iPhone 13 Pro, all of them mid-fling.
-  // Told only when the fling has landed, the next swipe has to wait 50 ms
-  // longer for its page.
+  //
+  // The anchored GPU board is unaffected by when the trio changes: the native
+  // scene picks the same two pages and progress for (anchor, +0.9) as for
+  // (anchor + 1, −0.1), so long as the new trio's previous climb is the one the
+  // step left, as it is for every step forward and back.
   useAnimatedReaction(
-    () => flingDirection.value !== 0 && Math.abs(translateX.value) >= slideWidth.value,
+    () => flingDirection.value !== 0 && Math.abs(translateX.value) >= slideWidth.value * (1 - TELL_JS_REMAINING),
     (incomingBoardHasStopped, before) => {
       if (incomingBoardHasStopped && !before) tellUntoldStep();
     },
@@ -293,6 +306,7 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
       uiSteps,
       jsState,
       slideWidth,
+      stationaryMotion,
       resetGeneration,
       untoldStep,
       tellUntoldStep,
@@ -312,6 +326,7 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
       uiSteps,
       jsState,
       slideWidth,
+      stationaryMotion,
       resetGeneration,
       untoldStep,
       tellUntoldStep,
@@ -413,23 +428,67 @@ export function useTrackEndSwipe(pager: SwipePager, onTrackEnd: (() => void) | n
 }
 
 /**
- * Where a page's content sits, for a board or header `slideWidth` wide.
+ * The most a board's path is stretched beyond its own width, in points: a phone's
+ * letterbox margin (33.5 pt for a 335 pt board on a 402 pt screen) and more.
+ * A wider margin (an iPad, or a phone on its side) is not crossed by stretching,
+ * which left up to 125 pt of empty frame between the boards and the incoming
+ * one moving at 1.8 times the finger; see `pageOffset`.
+ */
+export const PAGE_MAX_STRETCH = 48;
+
+/**
+ * The share of the swipe, at either end, over which a board fades when its
+ * margin is wider than {@link PAGE_MAX_STRETCH}.
+ */
+export const PAGE_EDGE_FADE = 0.3;
+
+/**
+ * Where a board sits, for a board `slideWidth` wide in a frame that clips it
+ * `exitWidth` from the middle (half the frame plus half the board).
  *
- * The page in the middle follows the finger. Its neighbour on the side being
- * swiped towards enters edge to edge with it and stops in the middle while the
- * outgoing page carries on off screen. Every other page is parked out of sight,
- * so at rest only the middle page is drawn.
+ * The swipe moves the offset between 0 and one board width, and settles there.
+ * A page's distance from the middle, in board widths, is where it is drawn:
+ * the middle page at the finger's offset, its neighbour one board width
+ * further along. Far from the middle each page moves a little faster than the
+ * finger, so the outgoing board has left the frame, letterbox margins and all,
+ * at the moment the incoming one lands, and the incoming one enters from the
+ * frame's edge rather than appearing inside the margin. In the middle a page
+ * moves exactly with the finger. The gap between the two boards is the margin
+ * at either end and half of it halfway.
+ *
+ * The stretch stops at {@link PAGE_MAX_STRETCH}. Past that the board would sit
+ * in the margin when the swipe lands, so it fades out over the swipe's last
+ * {@link PAGE_EDGE_FADE} instead, and the incoming one fades in over its first.
+ *
+ * Only the page in the middle and its neighbour on the side being swiped
+ * towards are drawn, never more than one board width from the middle; at rest
+ * only the middle page is.
  */
 export function pageOffset(
   page: number,
   anchorPage: number,
   translateX: number,
   slideWidth: number,
-): { visible: boolean; offset: number } {
+  exitWidth: number = slideWidth,
+): { visible: boolean; offset: number; opacity: number } {
   'worklet';
-  const relative = page - anchorPage;
-  if (relative === 0) return { visible: true, offset: translateX };
-  if (relative === 1 && translateX < 0) return { visible: true, offset: Math.max(0, slideWidth + translateX) };
-  if (relative === -1 && translateX > 0) return { visible: true, offset: Math.min(0, -slideWidth + translateX) };
-  return { visible: false, offset: slideWidth };
+  if (!(slideWidth > 0)) {
+    return page === anchorPage
+      ? { visible: true, offset: translateX, opacity: 1 }
+      : { visible: false, offset: 0, opacity: 0 };
+  }
+  // Clamped to one page: a drag past the board's width does not carry the
+  // incoming board on past the middle, or bring a third.
+  const progress = Math.max(-1, Math.min(1, translateX / slideWidth));
+  const distance = page - anchorPage + progress;
+  // Parked a board width along, out of sight, like every page at rest.
+  if (Math.abs(distance) >= 1) return { visible: false, offset: slideWidth, opacity: 0 };
+  const margin = Math.max(0, exitWidth - slideWidth);
+  const stretch = Math.min(margin, PAGE_MAX_STRETCH);
+  const opacity = margin > stretch ? Math.min(1, (1 - Math.abs(distance)) / PAGE_EDGE_FADE) : 1;
+  return {
+    visible: true,
+    offset: distance * slideWidth + Math.sign(distance) * stretch * distance * distance,
+    opacity,
+  };
 }

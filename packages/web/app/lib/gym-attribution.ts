@@ -21,6 +21,8 @@ import {
   type GymQrSearchParams,
 } from '@boardsesh/analytics';
 import { INBOUND_CAMPAIGN_PARAMS, parseInboundCampaign } from '@/app/lib/inbound-campaign';
+import { localeHref } from '@/app/lib/i18n/locale-href';
+import type { Locale } from '@/app/lib/i18n/config';
 import { absoluteUrl } from '@/app/lib/seo/base-url';
 import { WALL_CAPABILITY_PARAM } from '@/app/lib/spray/spray-visibility';
 
@@ -43,9 +45,9 @@ export function gymQrUrl(gymSlug: string, medium: GymQrMedium = 'poster'): strin
  *
  * `/b/{slug}` is not a gym page, so these scans never fire `Gym QR Scanned`.
  * `app/b/[board_slug]/page.tsx`'s redirect carries the params onto
- * `/b/{slug}/{angle}/list`, where `BoardQrLandingTracker` counts them as
+ * `/b/{slug}/{angle}/list`, where `QrLandingTracker` counts them as
  * `Board QR Scanned`. See "Which code fires which event" in
- * `docs/gym-funnel-analytics.md`.
+ * `docs/analytics/gym-funnel-analytics.md`.
  *
  * `wallUuid` is an UNLISTED spray wall's share-link capability. It goes first,
  * `?wall=<uuid>&src=qr&medium=board`, the same param `buildSprayWallShareUrl`
@@ -61,6 +63,72 @@ export function boardQrUrl(boardSlug: string, medium: GymQrMedium, options: { wa
     ? `${boardPath}?${WALL_CAPABILITY_PARAM}=${encodeURIComponent(options.wallUuid)}`
     : boardPath;
   return absoluteUrl(buildGymQrHref(path, medium));
+}
+
+/**
+ * The absolute URL a climb page's code encodes: the climb page itself, in the
+ * reader's language, with `?src=qr&medium=desktop`.
+ *
+ * The code sits beside "Open in your browser" on a laptop, so a climber can
+ * carry the climb to their phone. A phone with the app opens the climb in it
+ * (the app claims climb links); one without lands on this page, where
+ * `QrLandingTracker` counts `Climb QR Scanned` and the store button is the
+ * first thing on screen.
+ *
+ * `handoffPath` is the pathname the reader is on, without a locale prefix and
+ * without a query string: on `/b/{slug}` it keeps the board the reader arrived
+ * with, like the hand-off. The page never reads the two params on the server,
+ * so the scanned URL renders the same HTML as the plain one.
+ */
+export function climbQrUrl(handoffPath: string, locale: Locale): string {
+  return desktopQrUrl(handoffPath, locale);
+}
+
+/**
+ * The absolute URL a board list's code encodes: the list itself, in the
+ * reader's language, with `?src=qr&medium=desktop`. The climb page's code
+ * pointed at the list, beside the same "Open in your browser" button.
+ *
+ * `listPath` is the list's clean pathname, the one its pagination hangs off:
+ * page 1, no locale prefix, no query string. On `/b/{slug}` it keeps the board
+ * the reader arrived with. `QrLandingTracker` with `kind="list"` counts the scan
+ * as `List QR Scanned`.
+ */
+export function listQrUrl(listPath: string, locale: Locale): string {
+  return desktopQrUrl(listPath, locale);
+}
+
+/**
+ * The absolute URL a setter page's code encodes: page 1 of the setter's page,
+ * in the reader's language, with `?src=qr&medium=desktop`. `setterPath` is
+ * `/setter/{encoded name}`, no locale prefix, no query string.
+ * `QrLandingTracker` with `kind="setter"` counts the scan as `Setter QR Scanned`.
+ */
+export function setterQrUrl(setterPath: string, locale: Locale): string {
+  return desktopQrUrl(setterPath, locale);
+}
+
+/**
+ * The absolute URL a public playlist's code encodes: `/playlists/{uuid}` in
+ * the reader's language, with `?src=qr&medium=desktop`. `QrLandingTracker`
+ * with `kind="playlist"` counts the scan as `Playlist QR Scanned`.
+ */
+export function playlistQrUrl(playlistUuid: string, locale: Locale): string {
+  return desktopQrUrl(`/playlists/${encodeURIComponent(playlistUuid)}`, locale);
+}
+
+/**
+ * The absolute URL the home page's code encodes: `/` in the reader's language,
+ * with `?src=qr&medium=desktop`. A phone lands on the home page, whose first
+ * action there is its own store badge. `QrLandingTracker` with `kind="home"`
+ * counts the scan as `Home QR Scanned`.
+ */
+export function homeQrUrl(locale: Locale): string {
+  return desktopQrUrl('/', locale);
+}
+
+function desktopQrUrl(pagePath: string, locale: Locale): string {
+  return absoluteUrl(buildGymQrHref(localeHref(pagePath, locale), 'desktop'));
 }
 
 /**

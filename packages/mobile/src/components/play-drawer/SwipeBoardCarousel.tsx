@@ -4,6 +4,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   PixelRatio,
+  Platform,
   type LayoutChangeEvent,
   type ViewProps,
   type ViewStyle,
@@ -20,15 +21,23 @@ import type { BoardName } from '@boardsesh/shared-schema';
 import { useBoardAccessibilitySummary } from '../../hooks/use-board-accessibility-summary';
 import { useTranslation } from 'react-i18next';
 import { BoardImageNative } from '../BoardImageNative';
-import { useCarouselGesture } from './use-carousel-gesture';
+import { StationaryBoardCarousel } from './StationaryBoardCarousel';
+import { useBoardRenderSettings } from '../../lib/board-render-settings';
+import { usePlayerGpuBoard } from './use-player-gpu-board';
+import { useCarouselGesture, type CarouselVirtualFinger } from './use-carousel-gesture';
+import type { BoardRenderDiagnostics, BoardTransition } from './board-transition';
+import type { BoardSwapFrame } from './swap-look';
 import { pageOffset, type SwipePager } from './use-swipe-pager';
+import { usePngWallSwap } from './use-png-wall-swap';
+import { pngSwapPageOpacity, type PngSwapLayers } from './png-swap-layers';
+import { usePngWallFadeEnabled } from '../../providers/feature-flags-provider';
 import { useZoomPanGesture } from './use-zoom-pan-gesture';
+import { centeredZoomViewport } from './zoom-viewport-clamp';
 import { computeContainedBoardSize, CAROUSEL_LAYER_Z } from './play-drawer-layout';
 import { ResetZoomButton } from '../board-controls/ResetZoomButton';
 import { UpcomingBoardPrefetch } from './UpcomingBoardPrefetch';
-import { useShowcaseAnchor } from '../../lib/showcase-anchor';
-import { ScreenshotSmokeMarker } from '../ScreenshotSmokeMarker';
-import { countLitHolds } from '../../lib/screenshot-smoke';
+import { ContentRenderMarker } from '../ContentRenderObserver';
+import { countLitHolds } from '../../lib/lit-hold-count';
 import {
   clearPlayBoardPrewarm,
   getPlayOverlayWidth,
@@ -51,6 +60,9 @@ type SwipeBoardCarouselProps = {
   captureLocalMirrorTestID?: string;
   /** Positive geometry from the player's shared layout owner or validated cache. */
   containerSize?: { width: number; height: number };
+  /** Fit-to-screen gutter only; the zoom clip spans the entire container. */
+  restingHorizontalInset?: number;
+  fieldColorOverride?: string;
   readyBoardArt?: ReadyBoardArtSnapshot;
   onReadyArtDisplayed?: (art: ReadyBoardArtIdentity & { overlayUri: string; overlayLoadKey: string | null }) => void;
   boardName: BoardName;
@@ -88,8 +100,9 @@ type SwipeBoardCarouselProps = {
   onSwipeNext: () => void;
   onSwipePrevious: () => void;
   /**
-   * The board's spoken value, as the then-signposts word it on a climb that
-   * plays Up next: "Up next, 4 of 4, then Projects". Absent everywhere else.
+   * The board's spoken value: the climb on screen and where it sits, "Yoshi's
+   * Island, V5, 5 of 40", then Up next's stretch or the preview note. Used on
+   * Android only; see `boardAccessibility`.
    */
   accessibilityValueText?: string;
   /** The adjust actions' names when a step crosses into the list ("Next in Projects"); the plain ones otherwise. */
@@ -105,6 +118,23 @@ type SwipeBoardCarouselProps = {
   scrollRef?: React.RefObject<React.ComponentType | undefined | null>;
   /** RNGH ref to the drawer-dismiss Pan blocked by the zoomed-only board pan. */
   dismissRef?: React.MutableRefObject<GestureType | undefined>;
+  /**
+   * How the stationary GPU board changes climbs; absent, the shipped wall swap.
+   * The board motion lab passes its own, and remounts the carousel to change it.
+   */
+  transition?: BoardTransition;
+  /**
+   * The board motion lab's scripted finger: handed UI-thread worklets that drive
+   * this swipe through the same handlers as a touch, and null when they go.
+   */
+  onVirtualFinger?: (finger: CarouselVirtualFinger | null) => void;
+  /** The board motion lab's status line; nothing in production passes one. */
+  diagnostics?: BoardRenderDiagnostics;
+  /**
+   * Where the stationary board copies each wall-swap frame for the wall
+   * button's frost to follow; null while it draws no swap (`StationaryBoardCarousel`).
+   */
+  swapFrameMirror?: SharedValue<BoardSwapFrame | null>;
 };
 
 /** Hoisted so an omitted `prefetchFrames` doesn't remount the prefetch every render. */
@@ -137,6 +167,8 @@ type CarouselBoardSlotProps = {
   pageArt: SharedValue<Readonly<Record<number, BoardArtReadiness>>>;
   /** How far the incoming board travels to reach the middle: the contained board width. */
   slideWidth: number;
+  /** How far a board travels to leave the carousel's frame, letterbox margins included. */
+  exitWidth: number;
   boardBox: ViewStyle;
   readyBoardArt?: ReadyBoardArtSnapshot;
   onReadyArtDisplayed?: SwipeBoardCarouselProps['onReadyArtDisplayed'];
@@ -148,7 +180,14 @@ type CarouselBoardSlotProps = {
   boardHeight: number;
   mirrored: boolean;
   overlayRenderWidth: number;
+  fieldColorOverride?: string;
   zoomStyle: AnimatedStyle<ViewStyle>;
+  onCurrentArtReadinessChange?: (readiness: BoardArtReadiness) => void;
+  /**
+   * The still-wall swap's layers (`png-swap-layers.ts`): the board stays where it
+   * is and only fades. Null on the slide.
+   */
+  fadeLayers: SharedValue<PngSwapLayers> | null;
 };
 
 /**
@@ -169,6 +208,7 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
   translateX,
   pageArt,
   slideWidth,
+  exitWidth,
   boardBox,
   readyBoardArt,
   onReadyArtDisplayed,
@@ -180,10 +220,27 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
   boardHeight,
   mirrored,
   overlayRenderWidth,
+  fieldColorOverride,
   zoomStyle,
+  onCurrentArtReadinessChange,
+  fadeLayers,
 }: CarouselBoardSlotProps) {
   const mountedRef = useRef(true);
+  const artIdentity = JSON.stringify([
+    frames,
+    frameOverride,
+    boardName,
+    layoutId,
+    sizeId,
+    setIds,
+    boardWidth,
+    boardHeight,
+    mirrored,
+    overlayRenderWidth,
+    fieldColorOverride,
+  ]);
   const lastArtReadinessRef = useRef<BoardArtReadiness | undefined>(undefined);
+  const reportedArtRef = useRef<{ identity: string; readiness: BoardArtReadiness } | undefined>(undefined);
   const handleArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
       lastArtReadinessRef.current = readiness;
@@ -220,20 +277,48 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
     // report before this slot's setup when a retained page changes frames.
     if (!frames) handleArtReadinessChange('ready');
   }, [frames, handleArtReadinessChange]);
+  const reportArtReadiness = useCallback(
+    (readiness: BoardArtReadiness) => {
+      handleArtReadinessChange(readiness);
+      if (!mountedRef.current) return;
+      reportedArtRef.current = { identity: artIdentity, readiness };
+      onCurrentArtReadinessChange?.(readiness);
+    },
+    [handleArtReadinessChange, artIdentity, onCurrentArtReadinessChange],
+  );
+  useLayoutEffect(() => {
+    // A retained neighbour can become current without repainting its image.
+    if (reportedArtRef.current?.identity === artIdentity) {
+      onCurrentArtReadinessChange?.(reportedArtRef.current.readiness);
+    }
+  }, [artIdentity, onCurrentArtReadinessChange]);
   const slotStyle = useAnimatedStyle(() => {
-    const { visible, offset } = pageOffset(page, anchorPage.value, translateX.value, slideWidth);
-    // Opacity and transform only, and never zIndex. Two pages that are both
-    // drawn never overlap (the incoming one stops in the middle as the outgoing
-    // one's trailing edge leaves it), so there is no order to keep. And a
-    // zIndex that changes is not a paint-order tweak in Fabric: it re-inserts
-    // the native view among its siblings, which cancels a touch that began on
-    // it. A swipe that took over a fling was cut off that way, 3 ms after it
-    // started, until this stopped animating zIndex.
-    return { opacity: visible ? 1 : 0, transform: [{ translateX: offset }] };
-  }, [page, slideWidth]);
+    // The still wall: every board stays in the middle and only its opacity
+    // changes, so the photo never moves. The offset is pinned to 0 rather than
+    // left out, so a board that was sliding when the kill switch changed does
+    // not keep its last offset.
+    if (fadeLayers) return { opacity: pngSwapPageOpacity(fadeLayers.value, page), transform: [{ translateX: 0 }] };
+    const { visible, offset, opacity } = pageOffset(page, anchorPage.value, translateX.value, slideWidth, exitWidth);
+    // Opacity and transform only, and never zIndex. On the slide, two pages
+    // that are both drawn never overlap (the incoming one lands in the middle as
+    // the outgoing one leaves the frame), so there is no order to keep; the
+    // still wall's fade works out its opacities from the fixed page order
+    // instead. And a zIndex that changes is not a paint-order tweak in Fabric:
+    // it re-inserts the native view among its siblings, which cancels a touch
+    // that began on it. A swipe that took over a fling was cut off that way, 3
+    // ms after it started, until this stopped animating zIndex.
+    return { opacity: visible ? opacity : 0, transform: [{ translateX: offset }] };
+  }, [page, slideWidth, exitWidth, fadeLayers]);
 
   return (
-    <Animated.View style={[styles.slot, slotStyle]} {...NOT_AN_ELEMENT}>
+    <Animated.View
+      style={[styles.slot, slotStyle]}
+      // Android: a fading board fades as one picture. Without its own layer the
+      // photo and the holds would each go see-through, and the photo would
+      // show through the veil.
+      needsOffscreenAlphaCompositing={fadeLayers !== null}
+      {...NOT_AN_ELEMENT}
+    >
       {/* The zoom rides every board, not just the current one. Only the board
           in the middle is drawn while zoomed (the swipe is off), and a style
           taken away from a board that is zoomed leaves its last transform
@@ -244,7 +329,7 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
             accessible={false}
             readyBoardArt={readyBoardArt}
             onReadyArtDisplayed={onReadyArtDisplayed}
-            onArtReadinessChange={handleArtReadinessChange}
+            onArtReadinessChange={reportArtReadiness}
             frames={frameOverride ?? frames}
             boardName={boardName}
             layoutId={layoutId}
@@ -255,6 +340,7 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
             mirrored={mirrored}
             renderWidth={overlayRenderWidth}
             backgroundVariant="full"
+            fieldColorOverride={fieldColorOverride}
             // Climb identity (not the per-frame override) so the overlay
             // recycles on a change of climb, not on every playback frame.
             recyclingKey={frames}
@@ -284,10 +370,91 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
   );
 });
 
+type BareWallLayerProps = {
+  layers: SharedValue<PngSwapLayers>;
+  /** Written true while the bare wall has painted its veil, false otherwise. */
+  ready: SharedValue<boolean>;
+  boardBox: ViewStyle;
+  zoomStyle: AnimatedStyle<ViewStyle>;
+  boardName: BoardName;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
+  boardWidth: number;
+  boardHeight: number;
+  mirrored: boolean;
+  overlayRenderWidth: number;
+  fieldColorOverride?: string;
+};
+
+/**
+ * The bare wall under the boards on the still wall: the same photo, veil, LED
+ * covers and grid labels with no climb lit. Wherever a fading board is
+ * see-through it shows the unlit wall the board itself draws, so the wall never
+ * brightens. This layer never reports page readiness.
+ */
+const BareWallLayer = React.memo(function BareWallLayer({
+  layers,
+  ready,
+  boardBox,
+  zoomStyle,
+  boardName,
+  layoutId,
+  sizeId,
+  setIds,
+  boardWidth,
+  boardHeight,
+  mirrored,
+  overlayRenderWidth,
+  fieldColorOverride,
+}: BareWallLayerProps) {
+  const layerStyle = useAnimatedStyle(() => ({ opacity: layers.value.bareWallOpacity }), [layers]);
+  const handleArtReadinessChange = useCallback(
+    (readiness: BoardArtReadiness) => {
+      ready.value = readiness === 'ready';
+    },
+    [ready],
+  );
+  useLayoutEffect(
+    () => () => {
+      ready.value = false;
+    },
+    [ready],
+  );
+  return (
+    <Animated.View style={[styles.slot, layerStyle]} {...NOT_AN_ELEMENT}>
+      {/* Rides the zoom like the boards, so it never comes back zoomed. */}
+      <Animated.View style={[boardBox, zoomStyle]}>
+        <BoardImageNative
+          accessible={false}
+          bareWall
+          frames=""
+          // onDisplay reports readiness when an image's transition starts.
+          // The veil must already be whole before the climbs dim over it.
+          suppressOverlayTransition
+          onArtReadinessChange={handleArtReadinessChange}
+          boardName={boardName}
+          layoutId={layoutId}
+          sizeId={sizeId}
+          setIds={setIds}
+          boardWidth={boardWidth}
+          boardHeight={boardHeight}
+          mirrored={mirrored}
+          renderWidth={overlayRenderWidth}
+          backgroundVariant="full"
+          fieldColorOverride={fieldColorOverride}
+          style={boardBox}
+          showGridLabels
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+});
+
 export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
-  capturePaintedTestID,
-  captureLocalMirrorTestID,
   containerSize: suppliedContainerSize,
+  restingHorizontalInset = 0,
+  fieldColorOverride,
   readyBoardArt,
   onReadyArtDisplayed,
   boardName,
@@ -314,9 +481,53 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   enabled = true,
   scrollRef,
   dismissRef,
+  transition,
+  onVirtualFinger,
+  diagnostics,
+  swapFrameMirror,
 }: SwipeBoardCarouselProps) {
   const { width: screenWidth } = useWindowDimensions();
-  const isScreenshotMode = process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1';
+  const { settings: renderSettings } = useBoardRenderSettings();
+  // Frame/context failures affect this window; another climb can use the atlas.
+  // Static failures are independently latched by binary and configuration.
+  const stationaryIdentity = JSON.stringify([
+    boardName,
+    layoutId,
+    sizeId,
+    setIds,
+    renderSettings,
+    currentFrames,
+    prevFrames,
+    nextFrames,
+    mirrored,
+  ]);
+  const [failedStationaryIdentity, setFailedStationaryIdentity] = useState<string | null>(null);
+  const handleStationaryUnavailable = useCallback(() => {
+    setFailedStationaryIdentity(stationaryIdentity);
+  }, [stationaryIdentity]);
+  const playerGpuBoard = usePlayerGpuBoard(boardName, layoutId);
+  const gpuLookahead = useMemo(() => {
+    const knownFrames = new Set([currentFrames, prevFrames, nextFrames]);
+    const lookahead: string[] = [];
+    for (const frame of prefetchFrames.slice(0, 8)) {
+      if (!frame || frame.length > 16_384 || knownFrames.has(frame)) continue;
+      knownFrames.add(frame);
+      lookahead.push(frame);
+      if (lookahead.length === 2) break;
+    }
+    return lookahead.length > 0 ? lookahead : NO_PREFETCH_FRAMES;
+  }, [prefetchFrames, currentFrames, prevFrames, nextFrames]);
+  const stationary = playerGpuBoard && !currentFrameOverride && failedStationaryIdentity !== stationaryIdentity;
+  // The PNG board keeps its wall still too, unless the kill switch is on or the
+  // board motion lab asks for the wipe, which slides.
+  const pngWallFadeEnabled = usePngWallFadeEnabled();
+  const pngFade = !stationary && pngWallFadeEnabled && (transition?.revealMode ?? 'swap') === 'swap';
+  const bareWallReady = useSharedValue(false);
+  const pngLayers = usePngWallSwap(pager, centerPage, pngFade, transition, bareWallReady);
+  const onRenderPath = diagnostics?.onRenderPath;
+  useEffect(() => {
+    onRenderPath?.(stationary ? 'gpu' : 'png');
+  }, [onRenderPath, stationary]);
   const pageArt = useSharedValue<Readonly<Record<number, BoardArtReadiness>>>({});
   const { t } = useTranslation('climbs');
   const accessibilitySummary = useBoardAccessibilitySummary(boardName, currentFrameOverride ?? currentFrames);
@@ -335,7 +546,14 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
       accessibilityLabel: accessibilitySummary,
       accessibilityHint: t('mobile.boardAccessibility.adjustHint'),
       accessibilityState: { disabled: !enabled },
-      ...(accessibilityValueText ? { accessibilityValue: { text: accessibilityValueText } } : null),
+      // Not on iOS. VoiceOver reads an adjustable element's value the moment its
+      // increment returns, before the JS thread has changed the climb, and
+      // Fabric tells it nothing when the value changes after: it would say the
+      // climb that left, then the player's announcement of the new one. There
+      // the announcement alone says where a step went.
+      ...(accessibilityValueText && Platform.OS !== 'ios'
+        ? { accessibilityValue: { text: accessibilityValueText } }
+        : null),
       accessibilityActions: [
         ...(enabled && canSwipeNext
           ? [{ name: 'increment', label: nextActionLabel ?? t('mobile.boardAccessibility.next') }]
@@ -383,25 +601,35 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   const boardBox = useMemo(
     () =>
       Number.isFinite(containerSize.width) && Number.isFinite(containerSize.height) && Number.isFinite(aspectRatio)
-        ? computeContainedBoardSize(containerSize.width, containerSize.height, aspectRatio)
+        ? computeContainedBoardSize(containerSize.width - restingHorizontalInset * 2, containerSize.height, aspectRatio)
         : null,
-    [containerSize, aspectRatio],
+    [containerSize, aspectRatio, restingHorizontalInset],
   );
   const imageBox = useMemo<ViewStyle>(
     () => ({ ...(boardBox ?? { width: '100%', height: '100%' }), aspectRatio: undefined }),
     [boardBox],
   );
   const gesturesEnabled = enabled && boardBox !== null;
-  // The carousel works in board-width units: a letterboxed (narrower) board
-  // must slide off by its own width and the incoming board must enter
-  // edge-adjacent. Using screenWidth instead leaves a gap equal to the letterbox
-  // margins.
+  // The carousel works in board-width units: the swipe settles when the
+  // incoming board has travelled its own width to the middle, and the header's
+  // fade is measured against the same width. The outgoing board has further to
+  // go: half the frame plus half the board, past its letterbox margins, so
+  // `pageOffset` stretches its path to leave the frame in the same swipe.
   const boardWidthForSwipe = boardBox?.width ?? screenWidth;
+  const exitWidthForSwipe = boardBox ? (containerSize.width + boardBox.width) / 2 : boardWidthForSwipe;
+  const zoomViewport = useMemo(
+    () =>
+      boardBox
+        ? centeredZoomViewport(containerSize.width, containerSize.height, boardBox.width, boardBox.height)
+        : undefined,
+    [containerSize, boardBox],
+  );
 
   const { pinchGesture, zoomPanGesture, isZoomed, isZoomedSV, resetZoom, animatedZoomStyle } = useZoomPanGesture({
     enabled: gesturesEnabled,
     containerWidth: boardBox?.width ?? screenWidth,
     containerHeight: boardBox?.height ?? containerSize.height,
+    viewport: zoomViewport,
     scrollRef,
     dismissRef,
   });
@@ -423,17 +651,21 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
     }
   }, [currentFrames, isZoomed, resetZoom]);
 
-  const { gesture: swipeGesture } = useCarouselGesture({
+  const { gesture: swipeGesture, virtualFinger } = useCarouselGesture({
     pager,
     boardWidth: boardWidthForSwipe,
-    screenWidth,
     enabled: gesturesEnabled,
     isZoomedSV,
     // The static capture board cannot share readiness owned by retained slots.
     // Its capture markers still wait for actual image display.
-    pageArt: isScreenshotMode ? undefined : pageArt,
+    pageArt,
     scrollRef,
   });
+  useEffect(() => {
+    if (!onVirtualFinger) return;
+    onVirtualFinger(virtualFinger);
+    return () => onVirtualFinger(null);
+  }, [onVirtualFinger, virtualFinger]);
 
   // Outer composition: pinch + swipe always. zoomPan is rendered separately
   // as a conditional overlay when zoomed (see below) so it doesn't claim
@@ -464,11 +696,17 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
     const handle = requestAnimationFrame(() => setNeighboursMounted(true));
     return () => cancelAnimationFrame(handle);
   }, [boardMeasured]);
+  // The still wall's bare wall a frame after that: a first render of it (once
+  // per board look; it is cached after) queues behind the neighbours', which a
+  // swipe waits for, rather than ahead of them.
+  const [bareWallMounted, setBareWallMounted] = useState(false);
+  useEffect(() => {
+    if (!neighboursMounted) return;
+    const handle = requestAnimationFrame(() => setBareWallMounted(true));
+    return () => cancelAnimationFrame(handle);
+  }, [neighboursMounted]);
 
-  const smokeLitHoldCount = useMemo(
-    () => (process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' ? countLitHolds(currentFrames) : 0),
-    [currentFrames],
-  );
+  const litHoldCount = useMemo(() => countLitHolds(currentFrames), [currentFrames]);
   // Remembered so the climbs list can start the next climb's play-size render at
   // the tap, before this carousel has mounted and measured again.
   const measuredOverlayWidth = boardBox ? Math.round(boardBox.width * PixelRatio.get()) : null;
@@ -478,8 +716,7 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
     // The board below now holds the render the tap started.
     clearPlayBoardPrewarm();
   }, [measuredOverlayWidth, boardName, layoutId, sizeId, setIds]);
-  // The lit climb, for the showcase video's callouts (screenshot mode only, like the plain board below).
-  const boardSurfaceAnchor = useShowcaseAnchor('board-surface');
+  // The lit climb anchors layout observation for the visible board.
 
   // Native contain-fit draws cached artwork before JS geometry is available.
   // Match the prewarmed overlay key where possible; only gesture readiness waits
@@ -488,6 +725,33 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
     measuredOverlayWidth ??
     getPlayOverlayWidth({ boardName, layoutId, sizeId, setIds }) ??
     (Number.isFinite(boardWidth) && boardWidth > 0 ? Math.max(1, Math.round(boardWidth)) : 1);
+
+  const currentArtIdentity = JSON.stringify([
+    centerPage,
+    currentFrames,
+    currentFrameOverride,
+    boardName,
+    layoutId,
+    sizeId,
+    setIds,
+    boardWidth,
+    boardHeight,
+    mirrored,
+    overlayRenderWidth,
+    fieldColorOverride,
+  ]);
+  const [displayedArt, setDisplayedArt] = useState<{ identity: string; readiness: BoardArtReadiness } | null>(null);
+  const onCurrentArtReadinessChange = useCallback(
+    (readiness: BoardArtReadiness) => {
+      setDisplayedArt((previous) =>
+        previous?.identity === currentArtIdentity && previous.readiness === readiness
+          ? previous
+          : { identity: currentArtIdentity, readiness },
+      );
+    },
+    [currentArtIdentity],
+  );
+  const currentArtDisplayed = displayedArt?.identity === currentArtIdentity && displayedArt.readiness === 'ready';
 
   const renderSlot = (page: number, frames: string | null, isCurrent: boolean) => (
     <CarouselBoardSlot
@@ -502,6 +766,7 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
       translateX={pager.translateX}
       pageArt={pageArt}
       slideWidth={boardWidthForSwipe}
+      exitWidth={exitWidthForSwipe}
       boardBox={imageBox}
       readyBoardArt={isCurrent ? readyBoardArt : undefined}
       onReadyArtDisplayed={isCurrent ? onReadyArtDisplayed : undefined}
@@ -513,105 +778,112 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
       boardHeight={boardHeight}
       mirrored={mirrored}
       overlayRenderWidth={overlayRenderWidth}
+      fieldColorOverride={fieldColorOverride}
       zoomStyle={animatedZoomStyle}
+      onCurrentArtReadinessChange={isCurrent ? onCurrentArtReadinessChange : undefined}
+      fadeLayers={pngFade ? pngLayers : null}
     />
   );
 
-  // Screenshot mode renders the current board in PLAIN (non-reanimated) Views.
-  // The swipe/zoom `Animated.View` wrappers promote the board to a render layer
-  // that Android's `adb screencap` (Maestro's capture) intermittently misses
-  // inside the play-drawer modal — the board-view shot came out blank ~half the
-  // time even with a redraw swipe. The transforms are identity at rest, so the
-  // static board is pixel-identical without them; the simpler board-presence
-  // sheet (no carousel) already captures reliably, confirming the carousel layer
-  // is the culprit. overlayTestID anchors on the painted holds overlay.
-  const currentBoard = isScreenshotMode ? (
-    <View
-      // One key for every climb, unlike the pages: this board changes climb by
-      // a prop, so the wall photo stays mounted across a swipe and only the
-      // holds are loaded again.
-      key="plain-current"
-      style={[styles.boardWrapper, imageBox]}
-      {...boardSurfaceAnchor}
-      {...boardAccessibility}
-      // Android groups an accessible board and hides its nested test IDs.
-      // In captures, expose the actual onLoad-gated overlay anchor instead.
-      accessible={false}
-      importantForAccessibility="no"
-    >
-      {/* Inlined, not `isScreenshotMode`: the strip must not lean on constant propagation. */}
-      {process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' ? (
-        <ScreenshotSmokeMarker route="play-drawer" count={smokeLitHoldCount} />
-      ) : null}
-      <BoardImageNative
-        accessible={false}
-        readyBoardArt={readyBoardArt}
-        onReadyArtDisplayed={onReadyArtDisplayed}
-        frames={currentFrameOverride ?? currentFrames}
-        boardName={boardName}
-        layoutId={layoutId}
-        sizeId={sizeId}
-        setIds={setIds}
-        boardWidth={boardWidth}
-        boardHeight={boardHeight}
-        mirrored={mirrored}
-        renderWidth={overlayRenderWidth}
-        backgroundVariant="full"
-        recyclingKey={currentFrames}
-        style={imageBox}
-        showGridLabels
-        overlayTestID="play-drawer-board-overlay"
-        paintedTestID={capturePaintedTestID}
-        paintedExtraTestID={captureLocalMirrorTestID}
-        // The one board a climber is actually looking at: `surface: 'play'`
-        // on render-failure telemetry, and the only surface that watches
-        // for an overlay that never paints. Never a neighbour.
-        playSurface
-      />
-    </View>
-  ) : (
-    renderSlot(centerPage, currentFrames, true)
-  );
+  const currentBoard = renderSlot(centerPage, currentFrames, true);
 
   return (
     <GestureDetector gesture={composedGesture}>
       <View style={styles.container} onLayout={handleLayout} testID="play-drawer-board-container">
+        {currentArtDisplayed && litHoldCount > 0 && (
+          <View testID="play-drawer-board-overlay" pointerEvents="none" style={styles.paintMarker} collapsable={false}>
+            <ContentRenderMarker route="play-drawer" count={litHoldCount} />
+          </View>
+        )}
         {/* What a screen reader lands on: one view the size of the board that
             never moves, is never remounted, and describes the current climb.
             It takes touches, so exploring by touch finds it. That is also why
             it is the first child: the boards come and go after it, and the
             view a touch began on must never be one that is put back into its
-            parent, which cancels the touch. Screenshot mode has its own, on
-            the plain board. */}
-        {isScreenshotMode ? null : (
+            parent, which cancels the touch. */}
+        {
           <View
             style={[styles.boardStandIn, imageBox]}
             testID="play-drawer-board-accessibility"
             {...boardAccessibility}
           />
-        )}
+        }
         {/* One keyed list, so the board that was a neighbour stays mounted when it
             becomes the current one. In page order, which lets a step add a board
             at one end and drop one at the other without moving the two that
-            stay. Screenshot mode's plain board is not on a layer the neighbours
-            can slide under, so there it goes first and they draw over it. */}
-        {isScreenshotMode
-          ? [
-              currentBoard,
-              neighboursMounted ? renderSlot(centerPage - 1, prevFrames, false) : null,
-              neighboursMounted ? renderSlot(centerPage + 1, nextFrames, false) : null,
-            ]
-          : [
-              neighboursMounted ? renderSlot(centerPage - 1, prevFrames, false) : null,
-              currentBoard,
-              neighboursMounted ? renderSlot(centerPage + 1, nextFrames, false) : null,
-            ]}
+            stay. */}
+        {stationary ? (
+          <StationaryBoardCarousel
+            boardProps={{
+              accessible: false,
+              readyBoardArt,
+              onReadyArtDisplayed,
+              frames: currentFrames,
+              boardName,
+              layoutId,
+              sizeId,
+              setIds,
+              boardWidth,
+              boardHeight,
+              mirrored,
+              renderWidth: overlayRenderWidth,
+              backgroundVariant: 'full',
+              fieldColorOverride,
+              recyclingKey: currentFrames,
+              style: imageBox,
+              showGridLabels: true,
+              revealWithOverlay: 'first-paint',
+              retainDisplayedOverlay: true,
+              suppressOverlayTransition: true,
+              playSurface: true,
+            }}
+            previousFrames={prevFrames}
+            nextFrames={nextFrames}
+            prefetchFrames={gpuLookahead}
+            centerPage={centerPage}
+            pager={pager}
+            pageArt={pageArt}
+            boardBox={imageBox}
+            zoomStyle={animatedZoomStyle}
+            onUnavailable={handleStationaryUnavailable}
+            onCurrentArtReadinessChange={onCurrentArtReadinessChange}
+            transition={transition}
+            diagnostics={diagnostics}
+            swapFrameMirror={swapFrameMirror}
+          />
+        ) : (
+          [
+            // Under every board, so first in the list; mounted after the
+            // neighbours, so the first paint does no more work than one board.
+            bareWallMounted && pngFade ? (
+              <BareWallLayer
+                key="bare-wall"
+                layers={pngLayers}
+                ready={bareWallReady}
+                boardBox={imageBox}
+                zoomStyle={animatedZoomStyle}
+                boardName={boardName}
+                layoutId={layoutId}
+                sizeId={sizeId}
+                setIds={setIds}
+                boardWidth={boardWidth}
+                boardHeight={boardHeight}
+                mirrored={mirrored}
+                overlayRenderWidth={overlayRenderWidth}
+                fieldColorOverride={fieldColorOverride}
+              />
+            ) : null,
+            neighboursMounted ? renderSlot(centerPage - 1, prevFrames, false) : null,
+            currentBoard,
+            neighboursMounted ? renderSlot(centerPage + 1, nextFrames, false) : null,
+          ]
+        )}
 
         {/* Draws nothing: warms the renders for the climbs a few swipes ahead
-            while the renderer is idle, so those swipes are cache hits. Skipped
-            in screenshot mode, where the only render that matters is the one
-            board the capture is waiting on. */}
-        {isScreenshotMode || !boardMeasured ? null : (
+            while the renderer is idle, so those swipes are cache hits. Not on
+            the stationary GPU board: its swipes never show a PNG, and the GPU
+            prepares its own two climbs ahead (`gpuLookahead`). */}
+        {!boardMeasured || stationary ? null : (
           <UpcomingBoardPrefetch
             frames={prefetchFrames}
             boardName={boardName}
@@ -619,6 +891,7 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
             sizeId={sizeId}
             setIds={setIds}
             renderWidth={overlayRenderWidth}
+            fieldColorOverride={fieldColorOverride}
           />
         )}
 
@@ -643,6 +916,7 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
 });
 
 const styles = StyleSheet.create({
+  paintMarker: { position: 'absolute', width: 1, height: 1 },
   container: {
     flex: 1,
     width: '100%',
@@ -657,8 +931,10 @@ const styles = StyleSheet.create({
     zIndex: CAROUSEL_LAYER_Z.board,
   },
   // Every board fills the container and centres itself in it, so all three sit
-  // on the same spot and only their transform tells them apart. One zIndex for
-  // all of them, fixed: see CarouselBoardSlot for why it must never change.
+  // on the same spot: their transform tells them apart on the slide, their
+  // opacity on the still wall, where the bare wall shares the spot too. One
+  // zIndex for all of them, fixed: see CarouselBoardSlot for why it must never
+  // change.
   slot: {
     position: 'absolute',
     top: 0,

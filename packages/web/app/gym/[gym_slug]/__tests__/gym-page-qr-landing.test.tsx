@@ -9,6 +9,8 @@ import type { Gym } from '@boardsesh/shared-schema';
 // whole "counts" half rests on one unasserted line of JSX.
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({ getAdmittedServerSession: vi.fn(async () => null) }));
+vi.mock('@/app/lib/server-board-discovery', () => ({ getBoardDiscovery: vi.fn(async () => []) }));
 
 class NotFoundSignal extends Error {}
 class RedirectSignal extends Error {}
@@ -31,7 +33,7 @@ vi.mock('@/app/lib/analytics', () => ({ track: vi.fn() }));
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
 
-const GymPage = (await import('../page')).default;
+const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 // Imported, not mocked: `page.tsx` resolves the same module instance, so element
 // type identity is enough to find them in the returned tree.
 const GymQrLandingTracker = (await import('../gym-qr-landing-tracker')).default;

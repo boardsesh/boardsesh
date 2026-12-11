@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -298,9 +298,8 @@ describe('native release workflow contracts', () => {
 
     // The baseline is the PR's base branch, resolved from the PR lookup.
     expect(otaCheck).toContain("core.setOutput('ref', pr?.base?.ref ?? 'main');");
-    expect(otaCheck).toContain('git worktree add "$RUNNER_TEMP/base-baseline" "origin/$BASE_REF"');
     expect(otaCheck).toContain('--base-branch "$BASE_REF"');
-    expect(otaCheck).toContain('--allow-native-on-main');
+    expect(otaCheck).not.toContain('--allow-native-on-main');
 
     // The workflow publishes the script's informational verdict.
     expect(otaCheck).toContain('conclusion: process.env.CHECK_CONCLUSION,');
@@ -313,11 +312,8 @@ describe('native release workflow contracts', () => {
     };
     expect(triggers.push?.['branches-ignore']).toEqual(['main']);
 
-    // The verdict depends on the base branch and the labels, and neither
-    // remediation the failure prints (retarget, or add the waiver label) produces
-    // a push — so without these event types the red check-run would be stuck.
-    // `edited` is what a base change raises.
-    expect(triggers.pull_request?.types).toEqual(['opened', 'reopened', 'edited', 'labeled', 'unlabeled']);
+    // Retargeting a PR needs a new verdict, while labels cannot change it.
+    expect(triggers.pull_request?.types).toEqual(['opened', 'reopened', 'edited']);
     // A fork PR's token is read-only, so the comment/label/check-run writes would
     // 403; the push path never covered forks either.
     expect(otaCheck).toContain('github.event.pull_request.head.repo.fork != true');
@@ -329,11 +325,22 @@ describe('native release workflow contracts', () => {
     // two-install resolve. Only a base change can move the verdict, and that is
     // what `changes.base` reports.
     expect(otaCheck).toContain("github.event.action != 'edited' || github.event.changes.base != null");
-    // The PR's head commit, not the synthetic merge ref: a check-run posted on
-    // the merge sha is invisible on the PR, and the merge tree is not what the
-    // author pushed.
+    // Start at the author's head to create the merge against the pinned base.
+    // Publishing the check on the resulting merge would hide it from the PR.
     expect(otaCheck).toContain('ref: ${{ github.event.pull_request.head.sha || github.sha }}');
     expect(otaCheck).toContain('head_sha: process.env.HEAD_SHA,');
+    expect(otaCheck).toContain('OTA_COMPAT_HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}');
+    expect(otaCheck).toContain('OTA_COMPAT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}');
+    expect(otaCheck).toContain('pr.head.sha === process.env.HEAD_SHA && pr.base.ref === process.env.BASE_REF');
+    for (const step of [
+      'Comment OTA compatibility on the PR',
+      'Label native fingerprint changes',
+      'Publish the check-run',
+    ]) {
+      expect(stepsOfJob(otaCheck, 'ota-check').find((entry) => entry.name === step)?.if).toContain(
+        "steps.current.outputs.matches == 'true'",
+      );
+    }
     // Both event paths must serialize in ONE lane, or a retarget can race the
     // push whose stale verdict it is trying to replace.
     const parsedCheck = parse(otaCheck) as {
@@ -348,6 +355,64 @@ describe('native release workflow contracts', () => {
       'cancel-in-progress': true,
     });
   });
+
+  it.each(['js-only', 'native', 'conflict'] as const)(
+    'isolates the PR fingerprint from base-branch drift (%s)',
+    (change) => {
+      const sandbox = mkdtempSync(join(tmpdir(), 'ota-check-'));
+      try {
+        const git = (...args: string[]) =>
+          execFileSync(
+            'git',
+            ['-c', 'user.name=OTA test', '-c', 'user.email=ota@example.com', '-c', 'commit.gpgsign=false', ...args],
+            { cwd: sandbox, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+          ).trim();
+        const baseNativeFile = 'native-base.txt';
+        const prNativeFile = 'native-feature.txt';
+        git('init', '-b', 'main');
+        writeFileSync(join(sandbox, baseNativeFile), 'original\n');
+        git('add', '.');
+        git('commit', '-m', 'Branch point');
+        git('branch', 'feature');
+        writeFileSync(join(sandbox, baseNativeFile), 'upstream native change\n');
+        git('commit', '-am', 'Advance main');
+        const baseSha = git('rev-parse', 'HEAD');
+        git('remote', 'add', 'origin', '.');
+        git('switch', 'feature');
+        const featureFile = change === 'conflict' ? baseNativeFile : change === 'native' ? prNativeFile : 'app.js';
+        writeFileSync(join(sandbox, featureFile), 'feature change\n');
+        git('add', featureFile);
+        git('commit', '-m', 'Add feature');
+        const featureSha = git('rev-parse', 'HEAD');
+        const headNativeDelta = git('diff', '--name-only', baseSha, featureSha, '--', 'native-*.txt');
+        expect(headNativeDelta).toContain(baseNativeFile);
+
+        const outputPath = join(sandbox, 'github-output');
+        const script = workflowStep(otaCheck, 'ota-check', (step) => step.id === 'trees').run!;
+        const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+          cwd: sandbox,
+          encoding: 'utf8',
+          env: { ...process.env, BASE_REF: 'main', RUNNER_TEMP: sandbox, GITHUB_OUTPUT: outputPath },
+        });
+        expect(result.status, result.stderr).toBe(0);
+        if (change === 'conflict') {
+          expect(readFileSync(outputPath, 'utf8')).toBe('conflict=true\n');
+          expect(git('rev-parse', 'HEAD')).toBe(featureSha);
+          return;
+        }
+        expect(readFileSync(outputPath, 'utf8')).toBe('ready=true\n');
+        const baseline = join(sandbox, 'base-baseline');
+        expect(git('-C', baseline, 'rev-parse', 'HEAD')).toBe(baseSha);
+        expect(git('rev-parse', 'HEAD^1', 'HEAD^2')).toBe(`${baseSha}\n${featureSha}`);
+        expect(readFileSync(join(sandbox, featureFile), 'utf8')).toBe('feature change\n');
+        expect(git('diff', '--name-only', baseSha, 'HEAD', '--', 'native-*.txt')).toBe(
+          change === 'native' ? prNativeFile : '',
+        );
+      } finally {
+        rmSync(sandbox, { recursive: true, force: true });
+      }
+    },
+  );
 
   // The PR CI gate diffs head against the branch it will merge into. Diffing a
   // train PR against main would report the train's existing native change as if
@@ -679,7 +744,15 @@ describe('native release workflow contracts', () => {
 // Execute the shared gate CLI with store evidence stubbed at the process boundary.
 // Exact tag/version checks and approval refusal must survive workflow rewiring.
 
-type ExecutedStep = { id?: string; name?: string; run?: string; env?: Record<string, unknown> };
+type ExecutedStep = {
+  id?: string;
+  name?: string;
+  run?: string;
+  env?: Record<string, unknown>;
+  uses?: string;
+  with?: Record<string, unknown>;
+  if?: string;
+};
 
 function workflowStep(source: string, jobName: string, predicate: (step: ExecutedStep) => boolean): ExecutedStep {
   const job = (parse(source) as { jobs: Record<string, { steps?: ExecutedStep[] }> }).jobs[jobName];
@@ -850,7 +923,7 @@ describe('Play review pre-check before the Android build', () => {
         needs?: string | string[];
         if?: string;
         environment?: string;
-        'continue-on-error'?: boolean;
+        'continue-on-error'?: boolean | string;
         outputs?: Record<string, string>;
         steps?: ExecutedStep[];
       }
@@ -866,7 +939,10 @@ describe('Play review pre-check before the Android build', () => {
     expect(job?.outputs?.['pending']).toBe('${{ steps.review.outputs.pending }}');
     const check = job?.steps?.find((step) => step.id === 'review');
     expect(check?.run).toBe('vp exec node --import tsx scripts/mobile-store-android-review-pending.ts');
-    expect(check?.env).toEqual({ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}' });
+    expect(check?.env).toEqual({
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}',
+      REPLACE_BETA_REVIEW_VERSION_CODE: '${{ inputs.replace_beta_review_version_code }}',
+    });
     // The deferral says who picks the build up again.
     const notice = job?.steps?.find((step) => String(step.run).includes('Play review deferred this native stamp'));
     expect(notice?.run).toContain('coordinator retries it without another version bump');
@@ -879,8 +955,10 @@ describe('Play review pre-check before the Android build', () => {
   // only a green run, nor strand an upload that went through: every job after
   // the build decides on the build's own result, never on the implicit
   // success() that also covers play-review.
-  it('never lets a failed pre-check red the run or strand an uploaded build', () => {
-    expect(android.jobs['play-review']?.['continue-on-error']).toBe(true);
+  it('fails manual replacement closed while automatic pre-check failures cannot strand uploads', () => {
+    expect(android.jobs['play-review']?.['continue-on-error']).toBe(
+      "${{ inputs.replace_beta_review_version_code == '' }}",
+    );
     const downstream = Object.entries(android.jobs).filter(([, job]) =>
       [job.needs ?? []].flat().includes('build-and-release'),
     );
@@ -905,7 +983,26 @@ describe('Play review pre-check before the Android build', () => {
     expect(build?.needs).toEqual(['gate', 'play-review']);
     const condition = String(build?.if).replace(/\s+/g, ' ').trim();
     expect(condition).toBe(
-      "!cancelled() && needs.gate.result == 'success' && needs.gate.outputs.should_build == 'true' && needs.play-review.outputs.pending != 'true'",
+      "!cancelled() && needs.gate.result == 'success' && needs.gate.outputs.should_build == 'true' && needs.play-review.outputs.pending != 'true' && (inputs.replace_beta_review_version_code == '' || needs.play-review.outputs.replacement_authorized == 'true')",
     );
+  });
+
+  it('uses trusted tooling and a successful exact-review authorization for manual replacement', () => {
+    const review = android.jobs['play-review'];
+    expect(review?.outputs?.replacement_authorized).toBe(
+      "${{ steps.review.outputs.replacement_authorized || 'false' }}",
+    );
+    const checkout = review?.steps?.find((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with?.ref).toBe('${{ github.workflow_sha }}');
+    const upload = android.jobs['build-and-release']?.steps?.find((step) => step.id === 'play_upload');
+    expect(upload?.env?.REPLACE_BETA_REVIEW_VERSION_CODE).toBe('${{ inputs.replace_beta_review_version_code }}');
+    const restore = android.jobs['build-and-release']?.steps?.find(
+      (step) => step.name === 'Restore trusted tooling for manual beta review replacement',
+    );
+    expect(restore?.if).toBe("inputs.replace_beta_review_version_code != ''");
+    expect(restore?.env?.TRUSTED_WORKFLOW_SHA).toBe('${{ github.workflow_sha }}');
+    expect(restore?.run).toContain('git show "$TRUSTED_WORKFLOW_SHA:$tooling_path"');
+    expect(restore?.run).toContain('fastlane/lib/android_release.rb');
+    expect(restore?.run).toContain('scripts/mobile-store-android-review-pending.ts');
   });
 });

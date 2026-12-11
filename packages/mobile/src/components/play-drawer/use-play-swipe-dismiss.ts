@@ -306,7 +306,14 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
 
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
   const swipeDismiss = useMemo<SwipeDismissAnimation>(
-    () => ({ translateY, height, isOpening, isDismissing, revision: dismissRevision, onComplete }),
+    () => ({
+      translateY,
+      height,
+      isOpening,
+      isDismissing,
+      revision: dismissRevision,
+      onComplete,
+    }),
     [translateY, height, isOpening, isDismissing, dismissRevision, onComplete],
   );
 

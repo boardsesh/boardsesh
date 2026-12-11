@@ -12,7 +12,7 @@ import type { ExpoConfig, ConfigContext } from 'expo/config';
  * scripts/mobile-locales-parity.test.ts enforces that, and that each code has a
  * matching locales/<code>.json translating the same keys.
  */
-export const APP_LOCALIZATIONS = ['en', 'de', 'es', 'fr', 'it'] as const;
+export const APP_LOCALIZATIONS = ['en', 'de', 'es', 'fr', 'it', 'zh-Hans'] as const;
 
 /** Where the InfoPlist strings for a declared localization live, relative to this config. */
 export function localeStringsPath(language: string): string {
@@ -50,11 +50,23 @@ export const ANDROID_BOARD_LINK_PREFIXES = [
 // the retry drops the query string, and an unlisted wall's /b/ link needs its
 // ?wall= to open. Hardcoded for the same reason as the board list above, and
 // held to SUPPORTED_LOCALES minus the default by the same parity test.
-export const ANDROID_LINK_LOCALE_SEGMENTS = ['es', 'fr', 'de', 'it'] as const;
+export const ANDROID_LINK_LOCALE_SEGMENTS = ['es', 'fr', 'de', 'it', 'zh-CN'] as const;
 
 export const ANDROID_LOCALISED_BOARD_LINK_PREFIXES: readonly string[] = ANDROID_LINK_LOCALE_SEGMENTS.flatMap((locale) =>
   ANDROID_BOARD_LINK_PREFIXES.map((boardPrefix) => `/${locale}${boardPrefix}`),
 );
+
+// Shared playlist links, https://www.boardsesh.com/playlists/{uuid}, and the same
+// under each locale. Detail pages only: the app has no screen for the bare
+// /playlists directory, so the trailing slash keeps it in the browser. The
+// locale forms reach app/playlists/[playlist_uuid].tsx through the same
+// +not-found locale strip as board links. That retry drops the query string, so
+// the laptop QR's ?src=qr&medium=desktop is lost; the app never reads it, and
+// the playlist still opens (iOS already behaves this way).
+export const ANDROID_PLAYLIST_LINK_PREFIXES: readonly string[] = [
+  '/playlists/',
+  ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}/playlists/`),
+];
 
 type WebPlatformResolution = {
   platforms: NonNullable<ExpoConfig['platforms']>;
@@ -321,7 +333,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
   // Deliberately scoped to Android identity + icons: `scheme`, ios.bundleIdentifier,
   // and the iOS entitlement/App-Group block stay on the production values (changing
   // the scheme breaks OAuth deep-link redirects; the iOS entitlements are irrelevant
-  // to an Android-only build). See docs/android-sideload-build.md.
+  // to an Android-only build). See docs/operations/android-sideload-build.md.
   const isDevVariant = process.env.BOARDSESH_APP_VARIANT === 'dev';
   const appName = isDevVariant ? 'Boardsesh Dev' : 'Boardsesh';
   const androidPackage = isDevVariant ? 'com.boardsesh.app.dev' : 'com.boardsesh.app';
@@ -347,7 +359,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     name: appName,
     slug: 'boardsesh',
     owner: 'boardsesh',
-    version: '2.7.0',
+    version: '2.8.3',
     scheme: 'com.boardsesh.app',
     orientation: 'portrait',
     icon: iconPath,
@@ -355,7 +367,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     // Android `colorPrimary` (Expo's default is #023c69). The brand tint,
     // brandColors.tint in @boardsesh/velvet-tokens; ./plugins/with-brand-accent-color
     // sets the matching accent on both platforms.
-    primaryColor: '#6D28D9',
+    primaryColor: '#5B22F2',
     newArchEnabled: true,
     // PILOT (draft — measure before merge): React Compiler auto-memoization.
     // SDK 57's babel-preset-expo enables babel-plugin-react-compiler when Expo
@@ -423,7 +435,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           // Linux), which matches the binary's embedded Linux value for a JS-only
           // commit, and on a native change resolves the NEW fingerprint so old
           // binaries are correctly excluded. Override unset => identical to before, so
-          // the gate's canonical fingerprint is unchanged. See docs/mobile-ota-updates.md.
+          // the gate's canonical fingerprint is unchanged. See docs/operations/mobile-ota-updates.md.
           runtimeVersion: process.env.EXPO_UPDATES_FINGERPRINT_OVERRIDE?.trim()
             ? process.env.EXPO_UPDATES_FINGERPRINT_OVERRIDE.trim()
             : { policy: 'fingerprint' as const },
@@ -461,14 +473,22 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         'com.apple.security.application-groups': ['group.com.boardsesh.app'],
         'keychain-access-groups': ['$(AppIdentifierPrefix)group.com.boardsesh.app'],
         'aps-environment': 'production',
+        // Joining a WLED controller's own hotspot to install Bluetooth support
+        // (modules/wifi-join, #7553). The Hotspot Configuration capability must
+        // also be enabled on the com.boardsesh.app App ID in the Apple Developer
+        // portal (manual, one-time), or signing fails.
+        'com.apple.developer.networking.HotspotConfiguration': true,
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleLocalizations: [...APP_LOCALIZATIONS],
-        // iPad rotates freely — landscape is the primary canvas for the sidebar +
-        // panes — while iPhone stays portrait-locked via the top-level
-        // `orientation: 'portrait'`. This `~ipad` key overrides the base
-        // UISupportedInterfaceOrientations for iPad only.
+        // Ordinary iPhone screens stay portrait through the navigation stack;
+        // fullscreen T-nut calibration can rotate. iPad remains freely rotatable.
+        UISupportedInterfaceOrientations: [
+          'UIInterfaceOrientationPortrait',
+          'UIInterfaceOrientationLandscapeLeft',
+          'UIInterfaceOrientationLandscapeRight',
+        ],
         'UISupportedInterfaceOrientations~ipad': [
           'UIInterfaceOrientationPortrait',
           'UIInterfaceOrientationPortraitUpsideDown',
@@ -481,9 +501,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           'Boardsesh uses Bluetooth to connect to your Kilter Board, Tension Board, or MoonBoard and light up climbing holds. No personal data is sent over Bluetooth.',
         NSBluetoothPeripheralUsageDescription:
           'Boardsesh uses Bluetooth to connect to your climbing board and control the LED holds.',
+        NSLocalNetworkUsageDescription:
+          'Boardsesh connects to the LED controller on your network to light up the holds on your Spraywall.',
         NSLocationWhenInUseUsageDescription:
-          'Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.',
-        NSLocationAlwaysAndWhenInUseUsageDescription:
           'Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.',
         NSSupportsLiveActivities: true,
         // bluetooth-central: continuous BLE reconnect + write-during-background.
@@ -527,8 +547,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           autoVerify: true,
           data: [
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/join' },
+            { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/w/' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/preview' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/b/' },
+            ...ANDROID_PLAYLIST_LINK_PREFIXES.map((pathPrefix) => ({
+              scheme: 'https',
+              host: 'www.boardsesh.com',
+              pathPrefix,
+            })),
             ...[...ANDROID_BOARD_LINK_PREFIXES, ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES].map((pathPrefix) => ({
               scheme: 'https',
               host: 'www.boardsesh.com',
@@ -564,6 +590,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       permissions: [
         'BLUETOOTH_SCAN',
         'BLUETOOTH_CONNECT',
+        'ACCESS_COARSE_LOCATION',
         'ACCESS_FINE_LOCATION',
         // Background BLE session: a connectedDevice foreground service keeps the
         // board connection alive while backgrounded; POST_NOTIFICATIONS (Android
@@ -578,6 +605,16 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         // is listed here too: the two knobs are independent and a future edit to
         // one should not silently drop the other.
         'CAMERA',
+        // Installing WLED Bluetooth over the controller's own hotspot (#7553):
+        // modules/wifi-join asks for WLED-AP with a WifiNetworkSpecifier, which
+        // needs this normal (install-time, no prompt) permission. Android 10+
+        // only. ACCESS_NETWORK_STATE and ACCESS_WIFI_STATE already merge in from
+        // @react-native-community/netinfo's manifest.
+        'CHANGE_NETWORK_STATE',
+        // The same join needs a runtime permission: precise location on Android
+        // 10–12, Nearby Wi-Fi devices on 13+. The installer asks for it right
+        // before joining (src/lib/wled-installer/hotspot-permission.ts).
+        'NEARBY_WIFI_DEVICES',
       ],
       // BLUETOOTH_SCAN needs `android:usesPermissionFlags="neverForLocation"` on
       // Android 12+ or the OS silently drops every scan result for a caller
@@ -596,7 +633,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       //   <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
       //       android:usesPermissionFlags="neverForLocation" tools:targetApi="31"/>
       // Keep fine location uncapped on purpose.
-      blockedPermissions: ['android.permission.BLUETOOTH_ADVERTISE'],
+      blockedPermissions: [
+        'android.permission.BLUETOOTH_ADVERTISE',
+        'android.permission.ACCESS_BACKGROUND_LOCATION',
+        'android.permission.FOREGROUND_SERVICE_LOCATION',
+      ],
       // expo-maps on Android renders Google Maps, which needs an API key. iOS
       // uses Apple Maps and needs none. Supplied via env so iOS works out of the
       // box; the Android map stays blank until GOOGLE_MAPS_API_KEY is set + a
@@ -619,6 +660,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
       'expo-secure-store',
+      // Register core glyphs in the binary so they are ready on offline cold
+      // starts. Expo fingerprints this font's bytes as a native config input.
+      // Keep the icon pack excluded from autolinking: expo-font owns the copy.
+      [
+        'expo-font',
+        {
+          fonts: ['./node_modules/@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf'],
+        },
+      ],
       // Native Sign in with Apple (adds the entitlement alongside usesAppleSignIn).
       'expo-apple-authentication',
       // Native Google Sign-In — only when an iosUrlScheme is resolvable (see above).
@@ -629,6 +679,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         {
           locationWhenInUsePermission:
             'Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.',
+          // Nearby discovery accepts approximate locations and only takes a
+          // one-shot fix while the app is open. Do not add Always or precise
+          // location prompts through the plugin's defaults.
+          locationAlwaysPermission: false,
+          locationAlwaysAndWhenInUsePermission: false,
+          locationFullAccuracyPermission: false,
+          isIosBackgroundLocationEnabled: false,
+          isAndroidBackgroundLocationEnabled: false,
+          isAndroidForegroundServiceEnabled: false,
         },
       ],
       // Board search map. Location permissions are already handled by
@@ -775,6 +834,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // service instead of always resolving FEATURE_NOT_SUPPORTED. EAS-safe pure
       // manifest addition.
       './plugins/with-android-install-referrer-queries',
+      // Lets release builds reach a WLED controller, which serves plain HTTP on
+      // the climber's own network. Boardsesh's own hosts stay HTTPS-only.
+      './plugins/with-android-lan-http',
       // Adds the <service android:foregroundServiceType="connectedDevice"> + the
       // notification-action <receiver> for the background BLE session (the
       // Android counterpart to the iOS Live Activity). EAS-safe manifest-only mod.

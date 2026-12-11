@@ -172,6 +172,14 @@ void describe('normalizeSearchSortBy', () => {
     assert.equal(mapSearchInputToParams({ sortBy: 'random', sortSeed: '' }).sortSeed, undefined);
     assert.equal(mapSearchInputToParams({ sortBy: 'random' }).sortSeed, undefined);
   });
+
+  void it('deduplicates and threads sanitized occupied placement ids', () => {
+    assert.deepEqual(mapSearchInputToParams({ occupiedPlacementIds: [0, 7, 7], maxOccupiedOverlap: 0 }), {
+      ...mapSearchInputToParams({}),
+      occupiedPlacementIds: [0, 7],
+      maxOccupiedOverlap: 0,
+    });
+  });
 });
 
 const dialect = new PgDialect();
@@ -917,7 +925,7 @@ void describe('stats-driven path: Boardsesh grades joined after the page is cut'
 /**
  * C9: once a board's `board_climb_popularity` build has finished, the popular
  * sort walks that table in index order instead of aggregating every stats row
- * of the board (docs/climb-popularity.md).
+ * of the board (docs/data/climb-popularity.md).
  */
 void describe('popular sort: board_climb_popularity walk', () => {
   // The readiness answer is cached per process for 60 s; every case resets it

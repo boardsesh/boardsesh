@@ -11,6 +11,7 @@ export const notificationsTypeDefs = /* GraphQL */ `
   # ============================================
 
   enum NotificationType {
+    app_feedback_reply
     new_follower
     comment_reply
     comment_on_tick
@@ -32,6 +33,18 @@ export const notificationsTypeDefs = /* GraphQL */ `
     comment_on_playlist
     comment_on_board
     comment_on_gym
+    board_report_opened
+    board_report_resolved
+    board_removed_from_gym
+    board_deleted_by_staff
+    board_edited_by_staff
+    gym_report_opened
+    gym_report_resolved
+    gym_claimed_with_your_board
+    gym_claim_denied
+    board_setup_changed_by_climber
+    board_access_requested
+    board_access_approved
   }
 
   """

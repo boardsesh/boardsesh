@@ -69,10 +69,23 @@ describe('comparison for an address with no password', () => {
     expect(getRounds(comparedHashes[0])).toBe(getRounds(prepared.passwordHash));
   });
 
-  it('leaves released native login on its existing comparison', async () => {
+  // Native sign-in answered in 50 ms for an unknown address and 198 ms for a
+  // wrong password while its stand-in hash was cost 10, which named the
+  // addresses that have accounts. Both paths must run bcrypt at the stored cost.
+  it('native login runs bcrypt at the stored cost whether or not the address has an account', async () => {
+    const prepared = await preparedRegistration(`${randomUUID()}@example.test`, 'native-owned-password');
+    await db.transaction((transaction) => insertCurrentStorePasswordIdentity(transaction, prepared, false));
+    const storedCost = getRounds(prepared.passwordHash);
+    comparedHashes.length = 0;
+
     expect(await authenticateCurrentStorePassword(db, `${randomUUID()}@example.test`, 'submitted')).toBeNull();
     expect(comparedHashes).toHaveLength(1);
-    expect(getRounds(comparedHashes[0])).toBe(10);
+    expect(getRounds(comparedHashes[0])).toBe(storedCost);
+
+    comparedHashes.length = 0;
+    expect(await authenticateCurrentStorePassword(db, prepared.email, 'wrong-password')).toBeNull();
+    expect(comparedHashes).toEqual([prepared.passwordHash]);
+    expect(getRounds(comparedHashes[0])).toBe(storedCost);
   });
 });
 
@@ -96,7 +109,12 @@ describe('native password service over the current authoritative Postgres store'
     expect(stored.emailVerified).toBeInstanceOf(Date);
     expect(stored.createdAt).toEqual(identity.createdAt);
     expect(profile.isPrivate).toBe(false);
-    expect(await authenticateCurrentStorePassword(db, ` ${email.toUpperCase()} `, password)).toEqual(identity);
+    // Also what bcrypt checked, for the issuer to compare again under its user lock.
+    expect(await authenticateCurrentStorePassword(db, ` ${email.toUpperCase()} `, password)).toEqual({
+      ...identity,
+      passwordHash: prepared.passwordHash,
+      generation: 0,
+    });
     expect((await identityRows(identity.userId)).refresh).toEqual([]);
   });
 
@@ -107,7 +125,11 @@ describe('native password service over the current authoritative Postgres store'
     );
     const [stored] = await db.select().from(users).where(eq(users.id, identity.userId));
     expect(stored.emailVerified).toBeNull();
-    expect(await authenticateCurrentStorePassword(db, prepared.email, 'unverified-native-password')).toEqual(identity);
+    expect(await authenticateCurrentStorePassword(db, prepared.email, 'unverified-native-password')).toEqual({
+      ...identity,
+      passwordHash: prepared.passwordHash,
+      generation: 0,
+    });
   });
 
   it('authenticates an existing short password and treats SQL pattern characters literally', async () => {
@@ -154,15 +176,16 @@ describe('native password service over the current authoritative Postgres store'
     expect(await authenticateCurrentStorePassword(db, email, 'first-owner-password')).toBeNull();
   });
 
-  it('preserves exact registration prechecks and does not silently trim existing stored addresses', async () => {
+  it('treats an address held in any capitalisation as taken and does not silently trim existing stored addresses', async () => {
     const localPart = randomUUID();
     const existingEmail = `Existing.${localPart}@Example.test`;
     await db.insert(users).values({ id: randomUUID(), email: existingEmail });
-    // Characterize the current gap honestly: reservation/final uniqueness is
-    // later BA-03 work, not an incidental semantic change in this extraction.
-    expect(
-      await prepareCurrentStorePasswordRegistration(db, registration(existingEmail, 'registration-password')),
-    ).not.toBeNull();
+    // BA-02: the parser lowercases the submitted address; a mixed-case stored
+    // row must still count as taken, or registration adds a second account.
+    for (const typed of [existingEmail, existingEmail.toLowerCase(), existingEmail.toUpperCase()])
+      expect(
+        await prepareCurrentStorePasswordRegistration(db, registration(typed, 'registration-password')),
+      ).toBeNull();
     const exactEmail = `${randomUUID()}@example.test`;
     await db.insert(users).values({ id: randomUUID(), email: exactEmail });
     expect(
@@ -202,7 +225,7 @@ describe('native password service over the current authoritative Postgres store'
     expect(await identityRows(userId)).toEqual({ users: [], credentials: [], profiles: [], refresh: [] });
   });
 
-  it('the real native registration adapter rolls back identity writes when token signing cannot proceed', async () => {
+  it('the real native registration adapter writes no identity when signing or writer configuration is unavailable', async () => {
     const email = `${randomUUID()}@example.test`;
     const previousSecret = process.env.NEXTAUTH_SECRET;
     const request = new IncomingMessage(new Socket());
@@ -228,7 +251,13 @@ describe('native password service over the current authoritative Postgres store'
       request.emit('end');
       await registering;
       expect(captured.statusCode).toBe(503);
-      expect(JSON.parse(captured.body)).toEqual({ error: 'Authentication is temporarily unavailable' });
+      // Mirror-on rejects this legacy writer before signing; off retains the signing-key failure.
+      expect(JSON.parse(captured.body)).toEqual({
+        error:
+          process.env.AUTH_IDENTITY_MIRROR === 'on'
+            ? 'Service temporarily unavailable'
+            : 'Authentication is temporarily unavailable',
+      });
       expect(await db.select({ id: users.id }).from(users).where(eq(users.email, email))).toEqual([]);
     } finally {
       if (previousSecret === undefined) delete process.env.NEXTAUTH_SECRET;

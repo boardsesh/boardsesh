@@ -34,15 +34,15 @@ vi.mock('@/app/components/i18n/locale-link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
-/** Every static entry in `app/sitemap.ts`. */
+/** Static marketing destinations linked from the footer. */
 const SITEMAP_PATHS = [
   '/',
   '/about',
   '/support',
-  '/help',
-  '/docs',
+  '/boards',
+  '/for-gyms#partners',
   '/playlists',
-  '/aurora-migration',
+  '/bring-your-logbook',
   '/legal',
   '/privacy',
 ];
@@ -55,8 +55,14 @@ const SITEMAP_PATHS = [
  * them, but only if the anchors are in the first HTML — which is exactly what
  * this file exists to prove, so they belong here and not in `SITEMAP_PATHS`.
  */
-const GYM_DIRECTORY_PATHS = ['/gyms', '/gyms/kilter', '/gyms/tension', '/gyms/moonboard'];
-const FOOTER_PATHS = [...SITEMAP_PATHS, ...GYM_DIRECTORY_PATHS];
+const GYM_DIRECTORY_PATHS = ['/gyms', '/gyms?claim=1'];
+const DOCS_PATHS = [
+  'https://docs.boardsesh.com/en/help',
+  'https://docs.boardsesh.com/en/help/board-and-bluetooth',
+  'https://docs.boardsesh.com/en/help/spray-walls',
+  'https://docs.boardsesh.com/en/developers',
+];
+const FOOTER_PATHS = [...SITEMAP_PATHS, ...GYM_DIRECTORY_PATHS, ...DOCS_PATHS];
 
 describe('SiteFooter server-rendered HTML', () => {
   it('ships every footer link as a real anchor in the first render', () => {
@@ -74,19 +80,15 @@ describe('SiteFooter server-rendered HTML', () => {
     // which is exactly what proves the label came from the catalog rather than
     // being an empty or icon-only anchor.
     for (const key of [
-      'footer.links.home',
       'footer.links.about',
       'footer.links.support',
       'footer.links.help',
-      'footer.links.docs',
+      'footer.journeys.developers',
       'footer.links.playlists',
       'footer.links.auroraMigration',
       'footer.links.legal',
       'footer.links.privacy',
       'footer.links.gyms',
-      'footer.links.gymsKilter',
-      'footer.links.gymsTension',
-      'footer.links.gymsMoonboard',
     ]) {
       expect(html).toContain(key);
     }
@@ -97,6 +99,6 @@ describe('SiteFooter server-rendered HTML', () => {
   });
 });
 
-vi.mock('@/app/components/consent/consent-provider', () => ({
+vi.mock('@/app/components/consent/consent-state-provider', () => ({
   useConsent: () => ({ granted: true, openChoices: vi.fn() }),
 }));

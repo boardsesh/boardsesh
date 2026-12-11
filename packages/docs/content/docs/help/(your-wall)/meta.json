@@ -1,0 +1,5 @@
+{
+  "title": "Your own wall",
+  "defaultOpen": false,
+  "pages": ["../add-a-board", "../spray-walls", "../build-plans", "../wall-devices", "../wall-device-holds"]
+}

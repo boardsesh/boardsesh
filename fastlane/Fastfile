@@ -72,6 +72,15 @@ def asc_api_key
   )
 end
 
+# Long App Store readbacks can outlive Apple's acceptance of a locally valid JWT.
+def store_readback_client(client_class)
+  token = Spaceship::ConnectAPI.token
+  client_class.new(
+    token: -> { token.refresh! if token.expired?; token.text },
+    refresh_token: -> { token.refresh! }
+  )
+end
+
 # The App Store version deliver would edit (Prepare for Submission / a rejected
 # state), nil when there is none, or :unknown when App Store Connect could not be
 # asked. Mirrors deliver's own lookup (App#get_edit_app_store_version), with one
@@ -117,18 +126,18 @@ end
 # holds (#7225). Each entry: the deliver option, the Spaceship read, what it is
 # called in the run summary, and what it is called in an error.
 #
-# deliver's phased_release and reset_ratings options both default to false, not
+# deliver's phased_release option defaults to false, not
 # nil (fastlane 2.241.2, deliver/lib/deliver/options.rb). Its metadata step
 # leaves each setting alone only when the option is nil: false deletes the
-# version's phased release or rating reset request, and true creates one
-# (UploadMetadata#upload, "Update phased release" and "Update rating reset", in
+# version's phased release, and true creates one
+# (UploadMetadata#upload, "Update phased release", in
 # deliver/lib/deliver/upload_metadata.rb). An explicit nil falls back to that
 # false default (FastlaneCore::Configuration#fetch), so passing what is already
-# there is the only way to keep it. Calls with skip_metadata: true return before
-# that step and need nothing.
+# there keeps it. Rating reset requests have no public API relationship; the
+# Deliverfile supplies a genuine nil so deliver never reads or changes them.
+# Calls with skip_metadata: true return before that step and need nothing.
 DELIVER_VERSION_SETTINGS = [
-  { option: :phased_release, fetch: :fetch_app_store_version_phased_release, label: "Phased release", noun: "a phased release" },
-  { option: :reset_ratings, fetch: :fetch_reset_ratings_request, label: "Rating reset", noun: "a rating reset request" }
+  { option: :phased_release, fetch: :fetch_app_store_version_phased_release, label: "Phased release", noun: "a phased release" }
 ].freeze
 
 # Whether the App Store version has the given DELIVER_VERSION_SETTINGS entry.
@@ -155,6 +164,7 @@ end
 # lib/app_store_version_states.rb, shared with the merge-back submission's
 # status check so both agree on what holds the next version.
 require File.join(REPO_ROOT, "fastlane", "lib", "app_store_version_states")
+require File.join(REPO_ROOT, "fastlane", "lib", "screenshot_upload")
 OPEN_APP_STORE_VERSION_STATES = BoardseshAppStoreVersionStates::OPEN
 
 # The open iOS versions (raw appStoreVersions resources) carrying a version
@@ -244,6 +254,18 @@ def staged_filename(device_slug, png_path)
   basename = File.basename(png_path)
   staged = basename.sub(/\A(\d+)-/, "\\1-#{device_slug}-")
   staged == basename ? "#{device_slug}-#{basename}" : staged
+end
+
+def screenshot_upload_manifest
+  locales = BoardseshScreenshotUpload.parse_locales(ENV["ASC_SCREENSHOT_LOCALES"])
+  if locales
+    BoardseshScreenshotUpload.manifest(root: ENV["ASC_SCREENSHOT_PATH"], locales: locales)
+  else
+    UI.user_error!("ASC_SCREENSHOT_PATH requires an explicit ASC_SCREENSHOT_LOCALES scope.") unless ENV["ASC_SCREENSHOT_PATH"].to_s.empty?
+    screenshot_manifest
+  end
+rescue BoardseshScreenshotUpload::Error => error
+  UI.user_error!(error.message)
 end
 
 # A precautionary retry for the App Store screenshot upload. App Store Connect
@@ -350,7 +372,7 @@ platform :ios do
     asc_api_key
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App not found for review submission") unless app
-    client = BoardseshStoreReview::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
+    client = store_readback_client(BoardseshStoreReview::Client)
     audit = -> do
       BoardseshStoreAudit::Apple.new(
         client: client, app_id: app.id, version: ENV.fetch("RELEASE_VERSION"),
@@ -358,8 +380,8 @@ platform :ios do
         locales: EXPECTED_DELIVER_LOCALES, cpp_locales: manifest.fetch("locales").values.flatten, display_types: manifest.fetch("devices").values.uniq
       ).run
     end
-    # MANUAL unless asked: only the automatic merge-back submission
-    # (mobile-store-submit.yml) passes release_type:AFTER_APPROVAL.
+    # MANUAL unless explicitly selected. Review checks the existing policy;
+    # only the combined submission workflow changes release timing separately.
     result = BoardseshStoreReview::Runner.new(
       client: client, audit: audit, manifest: manifest, metadata_root: APPLE_METADATA_DIR, selected: selected,
       cpp_review_context_version_id: ENV["CPP_REVIEW_CONTEXT_VERSION_ID"], release_type: (options[:release_type] || "MANUAL").to_s
@@ -383,7 +405,7 @@ platform :ios do
     require "spaceship"
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App not found for store audit") unless app
-    client = BoardseshASC::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
+    client = store_readback_client(BoardseshASC::Client)
     report = BoardseshStoreAudit::Apple.new(
       client: client, app_id: app.id, version: ENV.fetch("RELEASE_VERSION"),
       build_number: ENV.fetch("IOS_BUILD_NUMBER"), cpp_targets: cpp_targets,
@@ -486,7 +508,7 @@ platform :ios do
 
   desc "Upload App Store screenshots to App Store Connect (no binary, no metadata, no review)"
   lane :screenshots do
-    manifest = screenshot_manifest
+    manifest = screenshot_upload_manifest
 
     staging_dir = Dir.mktmpdir("asc-screenshots-")
     begin
@@ -503,7 +525,7 @@ platform :ios do
         UI.message("Staged #{staged_count} screenshot(s) into #{locale_dir}")
       end
 
-      api_key = app_store_connect_api_key(
+      app_store_connect_api_key(
         key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
         issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
         key_filepath: ENV.fetch("ASC_KEY_PATH"),
@@ -518,31 +540,31 @@ platform :ios do
       # Without this guard the upload grinds through deliver's ~20-minute "Cannot find edit
       # app store version" backoff ladder AFTER the ~30-minute capture matrix has already run
       # — wasted either way, but at least this saves the finalize step itself.
-      unless editable_app_store_version_present?
+      edit_version = editable_app_store_version
+      if edit_version.nil? || edit_version == :unknown
+        unless ENV["ASC_SCREENSHOT_LOCALES"].to_s.empty?
+          UI.user_error!("No verified editable iOS App Store version; selected-language screenshots were not uploaded. Prepare the release version in App Store Connect, then rerun.")
+        end
         UI.important("No editable App Store version in 'Prepare for Submission' — nothing for deliver to attach screenshots to. Skipping the upload; re-run once a version is editable.")
         emit_step_summary("**Skipped:** no editable App Store version — no iOS screenshots uploaded.")
         next
       end
+      unless ENV["ASC_SCREENSHOT_LOCALES"].to_s.empty?
+        expected_version = mobile_app_version
+        if edit_version.version_string != expected_version
+          UI.user_error!("Editable iOS App Store version is #{edit_version.version_string}, expected #{expected_version}; selected-language screenshots were not uploaded.")
+        end
+      end
 
+      require "deliver/sync_screenshots"
+      require "deliver/loader"
+      screenshots = Deliver::Loader.load_app_screenshots(staging_dir, false)
       with_upload_retries do
-        upload_to_app_store(
-          api_key: api_key,
-          app_identifier: "com.boardsesh.app",
-          screenshots_path: staging_dir,
-          skip_binary_upload: true,
-          # skip_metadata: true also skips deliver's phased-release and
-          # rating-reset step, so this call cannot remove either. Turning
-          # metadata on here needs the DELIVER_VERSION_SETTINGS pass-through the
-          # `metadata` lane has (#7225).
-          skip_metadata: true,
-          skip_app_version_update: true,
-          overwrite_screenshots: true,
-          sync_screenshots: true,
-          submit_for_review: false,
-          run_precheck_before_submit: false,
-          # force: true is mandatory in CI — without it deliver opens an HTML
-          # preview in a browser and blocks until timeout.
-          force: true
+        BoardseshScreenshotUpload.sync(
+          version: edit_version,
+          locales: manifest.keys,
+          screenshots: screenshots,
+          sync_class: Deliver::SyncScreenshots
         )
       end
     ensure
@@ -552,6 +574,15 @@ platform :ios do
 
   desc "Upload App Store listing text + What's New to the editable version (no binary, no screenshots, no review)"
   lane :metadata do |options|
+    if ENV.key?("DELIVER_RESET_RATINGS")
+      UI.user_error!("Remove DELIVER_RESET_RATINGS before pushing listing text; this lane must leave the owner's rating reset request unchanged.")
+    end
+    preservation_config = File.join(REPO_ROOT, "fastlane", "Deliverfile")
+    # The official action runs from the repository root and loads this first.
+    # A Fastfile-only execution must not restore deliver's false default.
+    unless File.file?(preservation_config)
+      UI.user_error!("The checked-in fastlane/Deliverfile must be loaded before pushing listing text; refusing to change the owner's rating reset request.")
+    end
     expected_version = options[:expected_version].to_s
     unless expected_version.empty? || expected_version.match?(/\A\d+\.\d+\.\d+\z/)
       UI.user_error!("expected_version must be x.y.z")
@@ -592,10 +623,9 @@ platform :ios do
       next
     end
 
-    # Keep the version's phased release and rating reset request as App Store
-    # Connect has them. Left out, each option defaults to false and deliver
-    # deletes what the owner turned on (see DELIVER_VERSION_SETTINGS). Do not
-    # drop this. Both are read before the upload, so one turned on in App Store
+    # Keep the version's phased release as App Store Connect has it. Left out,
+    # the option defaults to false and deliver deletes what the owner turned on.
+    # It is read before the upload, so one turned on in App Store
     # Connect while the push runs is still deleted; the release docs say so.
     keep_settings = DELIVER_VERSION_SETTINGS.to_h do |setting|
       on = app_store_version_setting_on?(edit_version, setting)
@@ -609,6 +639,9 @@ platform :ios do
       emit_step_summary(note)
       [setting.fetch(:option), on]
     end
+    rating_reset_note = "Rating reset: unchanged; listing text does not read or update reset requests."
+    UI.message(rating_reset_note)
+    emit_step_summary(rating_reset_note)
 
     upload_to_app_store(
       api_key: api_key,
@@ -618,7 +651,6 @@ platform :ios do
       skip_screenshots: true,
       skip_metadata: false,
       phased_release: keep_settings.fetch(:phased_release),
-      reset_ratings: keep_settings.fetch(:reset_ratings),
       # Only edit the current editable version's text; never create or retitle a version.
       skip_app_version_update: true,
       submit_for_review: false,
@@ -780,8 +812,25 @@ platform :android do
     metadata_path = File.expand_path(options[:metadata_path] || ANDROID_METADATA_DIR, REPO_ROOT)
     credential = ENV["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"] || ENV["GOOGLE_PLAY_JSON_KEY"]
     service = -> { BoardseshAndroidRelease.service(json_key_data: credential) }
+    replace_review_code = options[:replace_beta_review_version_code] || ENV["REPLACE_BETA_REVIEW_VERSION_CODE"]
+    review_preflight = unless replace_review_code.to_s.empty?
+      -> do
+        require "open3"
+        stdout, _stderr, status = Open3.capture3(
+          { "REPLACE_BETA_REVIEW_VERSION_CODE" => replace_review_code.to_s,
+            "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" => credential },
+          "vp", "exec", "node", "--import", "tsx",
+          File.join(REPO_ROOT, "scripts", "mobile-store-android-review-pending.ts"), "--commit-behavior",
+          chdir: REPO_ROOT)
+        unless status.success?
+          raise BoardseshAndroidRelease::Error, "Replacement beta review preflight failed; check the exact beta review and production review state"
+        end
+        stdout.strip
+      end
+    end
     report = BoardseshAndroidRelease::Runner.new(service: service, aab: aabs.first,
-      version_code: version_code, version: version, metadata_path: metadata_path).run
+      version_code: version_code, version: version, metadata_path: metadata_path,
+      replace_beta_review_version_code: replace_review_code, review_preflight: review_preflight).run
     UI.message(JSON.pretty_generate(report))
     File.write(options[:output], JSON.pretty_generate(report) + "\n") if options[:output]
   rescue BoardseshAndroidRelease::Error => error
@@ -898,7 +947,7 @@ platform :android do
     # 190, and Android then rejects every sideload upgrade with
     # INSTALL_FAILED_VERSION_DOWNGRADE (190 < 2_000_285). The Play query may only
     # RAISE the number above this floor, never lower it. See
-    # docs/android-sideload-build.md.
+    # docs/operations/android-sideload-build.md.
     fallback = ENV["VERSION_CODE_FALLBACK"].to_s
     floor = fallback.empty? ? nil : fallback.to_i
 

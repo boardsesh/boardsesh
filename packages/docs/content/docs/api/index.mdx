@@ -1,0 +1,33 @@
+---
+title: "Public climb API reference"
+description: "Read climb data without a Boardsesh account. Apps connecting to a climber’s logbook use the separate developer API."
+---
+
+
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
+
+## Public read API · Live [#public]
+
+Use /api/v1/ for public climb, grade, board configuration and slug lookups. These read endpoints do not use sign-in cookies and do not register users or change profiles.
+
+[Public REST reference](/en/api/rest)
+
+## Connected apps [#partners]
+
+Use OAuth, a climber’s approval and the scopes they grant for their personal logbook. Logbook, sessions, profile, webhooks and workouts are all available.
+
+<DeveloperAccess invitation={"Registration is by invitation. Contact support@boardsesh.com for access."} open={"Any signed-in Boardsesh account can register an app after confirming its email in the developer console and accepting the developer terms."} />
+
+<PublishedDeveloperLink href="/en/developers">Read the developer guide</PublishedDeveloperLink>
+
+<PublishedDeveloperLink href="/en/api/partner">Boardsesh partner API reference</PublishedDeveloperLink>
+
+## Internal protocol · Contributor reference [#graphql]
+
+GraphQL and session protocols power the Boardsesh apps. They are internal interfaces, not a supported API for another app’s backend. Forks run their own service. See the contributor reference and hosted-service policy.
+
+[Internal GraphQL schema](/en/api/graphql)
+
+[Read the internal protocol reference](https://github.com/boardsesh/boardsesh/blob/main/docs/backend/websocket-implementation.md)
+
+[Read the hosted-service policy](https://www.boardsesh.com/legal)

@@ -31,7 +31,7 @@ import {
   PLACEHOLDER_PATTERN,
   POSTGRES_PRIMARY_SERVICE_NAME,
   WEB_SERVICE_NAME,
-  desiredRailwayState,
+  railwayStateForHosting,
 } from '../infra/railway/config';
 import type { ServiceDesired } from '../infra/railway/config';
 import {
@@ -82,6 +82,8 @@ import {
   ttlFromEngineFull,
   waitForDeployment,
 } from './railway-apply';
+
+const desiredRailwayState = railwayStateForHosting('railway');
 
 /**
  * A value that is unmistakable in any output. Every secret-safety assertion looks
@@ -923,6 +925,50 @@ describe('diffServiceVars', () => {
       ]),
     );
   });
+
+  it('treats an absent or set WEB_DATABASE_URL as converged and never prints it', () => {
+    const webDatabaseUrl = 'postgresql://boardsesh_web:not-printed@db.example:5432/main';
+    const variables = convergedVariables();
+    expect(diffServiceVars(WEB, liveState({ variables }), PLAN_OPTIONS)).toEqual([]);
+    variables[WEB_SERVICE_NAME] = { ...variables[WEB_SERVICE_NAME], WEB_DATABASE_URL: webDatabaseUrl };
+    expect(diffServiceVars(WEB, liveState({ variables }), PLAN_OPTIONS)).toEqual([]);
+  });
+
+  it('reports a placeholder WEB_DATABASE_URL as blocked, never as something to write', () => {
+    const variables = convergedVariables();
+    variables[WEB_SERVICE_NAME] = { ...variables[WEB_SERVICE_NAME], WEB_DATABASE_URL: '<web-database-url>' };
+    const changes = diffServiceVars(WEB, liveState({ variables }), PLAN_OPTIONS);
+    expect(changes).toEqual([
+      expect.objectContaining({
+        summary: `${WEB_SERVICE_NAME}: WEB_DATABASE_URL is placeholder`,
+        target: { serviceName: WEB_SERVICE_NAME, varName: 'WEB_DATABASE_URL' },
+        blocked: true,
+      }),
+    ]);
+    expect(JSON.stringify(changes)).not.toContain('<web-database-url>');
+  });
+
+  it.each(['off', 'hold', 'allowlist', 'open'])('accepts PARTNER_OAUTH_MODE=%s on the web', (mode) => {
+    const variables = convergedVariables();
+    variables[WEB_SERVICE_NAME] = { ...variables[WEB_SERVICE_NAME], PARTNER_OAUTH_MODE: mode };
+    expect(diffServiceVars(WEB, liveState({ variables }), PLAN_OPTIONS)).toEqual([]);
+  });
+
+  it.each(['allowlst', 'enabled', 'Allowlist'])(
+    'reports a PARTNER_OAUTH_MODE other than the four exact values (%s), without printing it',
+    (mode) => {
+      const variables = convergedVariables();
+      variables[WEB_SERVICE_NAME] = { ...variables[WEB_SERVICE_NAME], PARTNER_OAUTH_MODE: mode };
+      const changes = diffServiceVars(WEB, liveState({ variables }), PLAN_OPTIONS);
+      expect(JSON.stringify(changes)).not.toContain(mode);
+      expect(changes).toEqual([
+        expect.objectContaining({
+          summary: expect.stringContaining('PARTNER_OAUTH_MODE must be absent or "off" or "hold"'),
+          blocked: true,
+        }),
+      ]);
+    },
+  );
 
   it('requires a canonical NEXTAUTH_URL or BASE_URL without printing the live URL', () => {
     const wrongOrigin = 'https://attacker.example';
@@ -2289,7 +2335,7 @@ async function runCli(
   for (const [key, value] of Object.entries(env)) process.env[key] = value;
 
   try {
-    const code = await main(argv, dependencies);
+    const code = await main(argv, { desired: desiredRailwayState, ...dependencies });
     return { code, error: null, output: captured.lines.join('\n'), calls: stub.calls };
   } catch (error) {
     return { code: null, error: error as Error, output: captured.lines.join('\n'), calls: stub.calls };
@@ -2399,6 +2445,24 @@ describe('serving deployment identity', () => {
     } else {
       expect(output).toContain('No rollback target');
     }
+  });
+});
+
+describe('homelab ownership fence', () => {
+  it('does not repair or query retained OTA services after ownership transfers', async () => {
+    const stub = railwayStub({
+      missingInstances: [OTA_SERVICE_NAME, CLICKHOUSE_SERVICE_NAME, OTA_POSTGRES_SERVICE_NAME],
+    });
+    const { code, error, output, calls } = await runCli(
+      ['--apply'],
+      stub,
+      { CLICKHOUSE_URL: 'not-a-valid-url' },
+      { desired: railwayStateForHosting('homelab') },
+    );
+    expect(error).toBeNull();
+    expect(code).toBe(0);
+    expect(output).not.toContain('ClickHouse volume');
+    expect(calls.filter((call) => /\bmutation\b/.test(call.query))).toEqual([]);
   });
 });
 

@@ -1,19 +1,35 @@
 import { isSameSectionLayout, type SectionLayout, type SectionLayoutSpec } from './section-layout';
-import {
-  createSectionLayoutStore,
-  settingsLayoutStorage,
-  useSectionLayout,
-  type SectionLayoutStorage,
-} from './section-layout-store';
+import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } from './section-layout-store';
 
-// The sections Home shows, and in what order (#6289). The default is today's
-// Home: Climbing now, then the feed. The three Boardz-style cards and Fresh beta
-// (the beta shelf Home had until #5518) start hidden, so nobody's Home changes
-// on an update, and "Focused" is one tap away.
+// The sections Home shows, and in what order (#6289). The default is the Home
+// redesign's (#7688): This week (#7690), Session, Climbing now, Back to your
+// projects (#7691, which draws nothing for a climber with no project), New
+// benchmarks (which draws nothing until a board gets one), At your level, then
+// the feed. Your board and Fresh beta (the beta shelf Home had until #5518)
+// start hidden, and "Focused" is one tap away.
+//
+// Climbing now stays its own rail until the Session card can lead with a live
+// session and Join (#7689, waiting on the button pair in #7695).
+//
+// A climber who customised Home keeps their layout: a stored record holds every
+// section's switch and place, so a new default order or switch reaches only
+// climbers on the defaults (stored as `null`). A section added in a later release takes its default place and switch, also
+// for a climber who customised Home: their own order and switches stay as they
+// were around it.
 //
 // The feed stays last: it scrolls forever, so nothing could sit under it.
 
-export const HOME_SECTION_IDS = ['board', 'session', 'playlists', 'climbingNow', 'beta', 'feed'] as const;
+export const HOME_SECTION_IDS = [
+  'week',
+  'session',
+  'climbingNow',
+  'projects',
+  'newBenchmarks',
+  'playlists',
+  'board',
+  'beta',
+  'feed',
+] as const;
 export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
 /** The sections drawn above the feed; the feed is the list itself. */
 export type HomeTopSectionId = Exclude<HomeSectionId, 'feed'>;
@@ -26,13 +42,26 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
   ids: HOME_SECTION_IDS,
   defaults: {
     order: HOME_SECTION_IDS,
-    visible: { board: false, session: false, playlists: false, climbingNow: true, beta: false, feed: true },
+    visible: {
+      week: true,
+      session: true,
+      climbingNow: true,
+      projects: true,
+      newBenchmarks: true,
+      playlists: true,
+      board: false,
+      beta: false,
+      feed: true,
+    },
   },
   lockedLast: 'feed',
 };
 
-/** What "Focused" shows: the three cards, without the feed and Climbing now. */
+/** What "Focused" shows: your week, your projects, new benchmarks and the three cards, without the feed and Climbing now. */
 const FOCUSED_VISIBILITY: Readonly<Record<HomeSectionId, boolean>> = {
+  week: true,
+  projects: true,
+  newBenchmarks: true,
   board: true,
   session: true,
   playlists: true,
@@ -67,15 +96,9 @@ export function visibleTopHomeSections(layout: SectionLayout<HomeSectionId>): Ho
   return layout.order.filter(isTopSection).filter((sectionId) => layout.visible[sectionId]);
 }
 
-// Screenshot builds start every launch on the default Home and never save an
-// edit, so a capture never inherits a layout from an earlier run on the same
-// simulator. An edit still applies for the rest of that launch, so a capture
-// can show it. The gate is inlined so it folds away in normal builds.
-const SCREENSHOT_STORAGE: SectionLayoutStorage = { read: () => null, write: () => {} };
-
 export const homeSectionsStore = createSectionLayoutStore({
   spec: HOME_SECTIONS,
-  ...(process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' ? SCREENSHOT_STORAGE : settingsLayoutStorage('homeSectionsV1')),
+  ...settingsLayoutStorage('homeSectionsV1'),
 });
 
 export function useHomeSectionLayout(): SectionLayout<HomeSectionId> {

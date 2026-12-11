@@ -1,6 +1,7 @@
 import type { ReactElement, RefObject } from 'react';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 import type { IconName } from './icon-map';
+import type { WindowAnchorPoint } from './navigation/AnchoredPopover.types';
 
 /** A single menu row, neutral across the native iOS `Menu` / Android `DropdownMenu` impls. */
 export type AppMenuAction = {
@@ -40,6 +41,8 @@ export type AppMenuAction = {
 
 type AppMenuSharedProps = {
   actions: AppMenuAction[];
+  /** Native popup content has been positioned on screen. */
+  onPresented?: () => void;
   /** Called with the index of the tapped action, matching `actions` order. Never fires for a disabled row. */
   onSelectIndex: (index: number) => void;
   /** Caps the anchor's width (iOS: SwiftUI `frame`; Android: best-effort RN clip). */
@@ -92,9 +95,9 @@ type AppMenuIconAnchorProps = AppMenuSharedProps & {
 
 /** Opens a long-press menu from a separate control, such as a row's ⋮ button. */
 export type AppMenuHandle = {
-  /** Android and web open the menu under the row. A SwiftUI context menu only
-   *  opens from its hold, so on iOS this does nothing. */
-  open: () => void;
+  /** Web can anchor to a measured trigger in window coordinates. Android
+   * opens under the row; iOS context menus open from their native hold. */
+  open: (anchor?: WindowAnchorPoint) => void;
 };
 
 /** A row body keeps its own tap/accessibility behavior while a hold opens its menu. */

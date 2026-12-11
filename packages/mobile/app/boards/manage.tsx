@@ -6,10 +6,10 @@ import {
 import { useSprayImportProgress } from '../../src/lib/spray/use-spray-import-progress';
 import { unfinishedSprayWallRoute } from '../../src/lib/spray/spray-import-progress';
 import { MY_BOARDS_WITH_IMPORTS_INPUT } from '../../src/lib/graphql/query-keys';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import type { UserBoard } from '@boardsesh/shared-schema';
@@ -19,9 +19,11 @@ import { useAuth } from '../../src/providers/auth-provider';
 import { useConfirm } from '../../src/providers/dialog-provider';
 import { useTheme } from '../../src/providers/theme-provider';
 import {
+  useAddBoardWizardEnabled,
   useOfflineDownloadProgressEnabled,
   useOfflineDownloadsEnabled,
 } from '../../src/providers/feature-flags-provider';
+import { useIsBoardConfigVisible } from '../../src/hooks/use-board-visibility';
 import { useBottomChromeMetrics } from '../../src/hooks/use-bottom-chrome-metrics';
 import { getSyncStatusSnapshot, useSyncStatusMetadata } from '../../src/sync/sync-status';
 import { useDownloadActivity } from '../../src/sync/download-activity-store';
@@ -86,11 +88,16 @@ import type { ArchivedSprayWallSummary } from '../../src/components/board-discov
 import { useOpenSprayWall } from '../../src/lib/spray/use-open-spray-wall';
 import { useActivateBoard } from '../../src/lib/boards/use-activate-board';
 import { resolveBoardReturnTo } from '../../src/lib/boards/board-return-to';
+import { trackBoardPickerAddSelected, type BoardPickerAddKind } from '../../src/lib/boards/board-picker-add-analytics';
+import { addBoardRoute } from '../../src/components/board-discovery/add-board-route';
+import { AddBoardMenu } from '../../src/components/board-discovery/AddBoardMenu';
+import { AddBoardButton } from '../../src/components/board-discovery/AddBoardButton';
 import { offlineBoardRows } from '../../src/components/board-discovery/offline-board-items';
 import { useConnectivity } from '../../src/lib/connectivity/use-connectivity';
 import { pickerNoticeKey } from '../../src/lib/boards/local-only';
 import { useStoredUserId } from '../../src/hooks/use-current-user-id';
 import { spacing } from '../../src/theme/tokens';
+import { openSignIn } from '../../src/lib/routing/open-sign-in';
 
 const EMPTY_BOARDS: UserBoard[] = [];
 const EMPTY_ITEMS: ManageItem[] = [];
@@ -140,6 +147,7 @@ export default function ManageBoards() {
   // cold start with no signal (and an online profile fetch that simply fails).
   const { userId: storedUserId, isLoading: isStoredUserIdLoading } = useStoredUserId(isAuthenticated && !profile?.id);
   const currentUserId = profile?.id ?? storedUserId;
+  const isBoardConfigVisible = useIsBoardConfigVisible();
   const { data: activeBoard } = useActiveBoard();
   const activeUuid = activeBoard?.uuid;
 
@@ -149,14 +157,19 @@ export default function ManageBoards() {
     data: boardConnection,
     isLoading,
     isError,
+    isFetchedAfterMount: isMyBoardsFetchedAfterMount,
     refetch,
     isRefetching,
   } = useMyBoards(MY_BOARDS_WITH_IMPORTS_INPUT, { enabled: isAuthenticated });
   const {
-    boards: myBoards,
+    boards: allMyBoards,
     stale: importStatusStale,
     unfinishedWallUuids,
   } = useSprayImportProgress(boardConnection?.boards ?? EMPTY_BOARDS);
+  const myBoards = useMemo(
+    () => allMyBoards.filter((board) => isBoardConfigVisible(board)),
+    [allMyBoards, isBoardConfigVisible],
+  );
 
   const openImport = useCallback(
     (board: UserBoard) => {
@@ -435,7 +448,14 @@ export default function ManageBoards() {
   const archivedWalls = useMemo(() => archivedSprayWallSummaries(sprayWallLifecycle), [sprayWallLifecycle]);
   // `rethrow`: a failed write is said by `useOpenSprayWall`'s alert, not a toast
   // the modal route would draw over.
-  const activateBoard = useActivateBoard({ returnTo: MANAGE_RETURN_TO, isLocalOnly: true, writeFailure: 'rethrow' });
+  // A switch here, even with the picker open underneath, says nothing about a
+  // box the picker's In range slot is holding (pending-board-recognition.ts).
+  const activateBoard = useActivateBoard({
+    returnTo: MANAGE_RETURN_TO,
+    isLocalOnly: true,
+    writeFailure: 'rethrow',
+    recognizesHeldBox: false,
+  });
   const openSprayWall = useOpenSprayWall(activateBoard);
   const openArchivedWall = useCallback(
     (wallUuid: string) => {
@@ -555,7 +575,7 @@ export default function ManageBoards() {
       cachedMyBoards: myBoards,
       activeBoard: activeBoard ?? null,
       downloadedScopeKeys: downloadedScopeKeys ?? [],
-    });
+    }).filter((board) => isBoardConfigVisible(board));
     if (currentUserId !== undefined) {
       return buildManageItems(rows, currentUserId, activeUuid, {
         ownedHeader: t('mobile.manage.ownedHeader'),
@@ -571,7 +591,17 @@ export default function ManageBoards() {
       isOwned: board.isOwned === true,
       isActive: board.uuid === activeUuid,
     }));
-  }, [shouldUseOfflineList, offlineCards, myBoards, activeBoard, downloadedScopeKeys, activeUuid, currentUserId, t]);
+  }, [
+    shouldUseOfflineList,
+    offlineCards,
+    myBoards,
+    activeBoard,
+    downloadedScopeKeys,
+    activeUuid,
+    currentUserId,
+    t,
+    isBoardConfigVisible,
+  ]);
   // Only take over the screen when there is actually something to show; otherwise the
   // existing loading/error states still tell the more honest story.
   const showOfflineList = shouldUseOfflineList && offlineItems.length > 0;
@@ -583,11 +613,38 @@ export default function ManageBoards() {
     () => (sprayWallLifecycle ? archivedWalls.map((wall) => wall.uuid) : undefined),
     [sprayWallLifecycle, archivedWalls],
   );
-  useRememberDownloadedBoards(boardConnection, archivedWallUuids);
+  useRememberDownloadedBoards(boardConnection, archivedWallUuids, {
+    fetchFailed: isError,
+    fetchedAfterMount: isMyBoardsFetchedAfterMount,
+  });
 
-  const onCreate = useCallback(() => {
-    router.push('/boards/create');
-  }, [router]);
+  // With the add-a-board wizard on, Create board and the + open its step 1,
+  // "Where's the board?". Off, the builder and the + menu as before.
+  const wizardEnabled = useAddBoardWizardEnabled();
+  const openAddRoute = useCallback(
+    (kind: BoardPickerAddKind) => {
+      trackBoardPickerAddSelected({ kind, surface: 'manage' });
+      const wizardEntry = kind === 'board' && wizardEnabled ? 'manage' : undefined;
+      router.push(addBoardRoute(kind, { wizardEntry }));
+    },
+    [router, wizardEnabled],
+  );
+  const onCreate = useCallback(() => openAddRoute('board'), [openAddRoute]);
+
+  // The same + as the picker's top bar, in place of the outlined Create board
+  // button that sat over the list. Online and signed in only: every way behind
+  // it needs a connection and an account.
+  const navigation = useNavigation();
+  const canAddBoards = isAuthenticated && !shouldUseOfflineList;
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: canAddBoards
+        ? wizardEnabled
+          ? () => <AddBoardButton onPress={onCreate} />
+          : () => <AddBoardMenu onSelect={openAddRoute} />
+        : undefined,
+    });
+  }, [navigation, canAddBoards, openAddRoute, onCreate, wizardEnabled]);
 
   const renderItem = useCallback(
     ({ item }: { item: ManageItem }) => {
@@ -726,10 +783,10 @@ export default function ManageBoards() {
         <Text variant="headline" style={styles.stateTitle}>
           {t('mobile.signInTitle')}
         </Text>
-        <Text variant="subheadline" style={styles.stateSubtitle}>
+        <Text tone="secondary" variant="subheadline" style={styles.stateSubtitle}>
           {t('mobile.signInSubtitle')}
         </Text>
-        <Button title={t('mobile.signInCta')} onPress={() => router.push('/auth/login')} style={styles.stateButton} />
+        <Button title={t('mobile.signInCta')} onPress={() => openSignIn(router, 'boards')} style={styles.stateButton} />
       </View>
     );
   }
@@ -788,7 +845,7 @@ export default function ManageBoards() {
                   mode, a Boardsesh outage, the profile failure and the lying
                   connection each read differently. Literal `t()` keys: the i18n
                   linter rejects a computed one. */}
-              <Text variant="subheadline" style={styles.offlineNotice}>
+              <Text tone="secondary" variant="subheadline">
                 {noticeKey === 'pickerNoticeOfflineMode'
                   ? t('mobile.offline.pickerNoticeOfflineMode')
                   : noticeKey === 'pickerNoticeUnreachable'
@@ -796,27 +853,24 @@ export default function ManageBoards() {
                     : t('mobile.offline.pickerNotice')}
               </Text>
             </View>
-          ) : items.length > 0 ? (
+          ) : items.length > 0 && offlineStoragePaused && offlineDownloadsEnabled ? (
             <View style={styles.listHeader}>
-              {offlineStoragePaused && offlineDownloadsEnabled ? (
-                <View style={styles.pausedNotice}>
-                  <Text variant="headline">{tCommon('mobile.settings.storage.downgradeTitle')}</Text>
-                  <Text variant="subheadline" style={styles.offlineNotice}>
-                    {tCommon('mobile.settings.storage.downgradeSubtitle')}
-                  </Text>
-                </View>
-              ) : null}
-              <Button title={t('mobile.discovery.create')} variant="outlined" onPress={onCreate} />
+              <View style={styles.pausedNotice}>
+                <Text variant="headline">{tCommon('mobile.settings.storage.downgradeTitle')}</Text>
+                <Text tone="secondary" variant="subheadline">
+                  {tCommon('mobile.settings.storage.downgradeSubtitle')}
+                </Text>
+              </View>
             </View>
           ) : null
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Icon name="boards" size={48} color={systemColors.tertiaryLabel} />
-            <Text variant="headline" style={styles.emptyTitle}>
+            <Text tone="secondary" variant="headline" style={styles.emptyTitle}>
               {t('mobile.emptyTitle')}
             </Text>
-            <Text variant="subheadline" style={styles.emptySubtitle}>
+            <Text tone="tertiary" variant="subheadline" style={styles.emptySubtitle}>
               {t('mobile.emptySubtitle')}
             </Text>
             <Button title={t('mobile.discovery.create')} onPress={onCreate} style={styles.emptyCta} />
@@ -847,9 +901,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
     paddingBottom: spacing[2],
   },
-  offlineNotice: {
-    opacity: 0.7,
-  },
   pausedNotice: {
     gap: spacing[1],
     paddingBottom: spacing[3],
@@ -872,7 +923,6 @@ const styles = StyleSheet.create({
   stateSubtitle: {
     marginTop: spacing[1],
     textAlign: 'center',
-    opacity: 0.6,
   },
   stateButton: {
     marginTop: spacing[4],
@@ -885,10 +935,8 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     marginTop: spacing[3],
-    opacity: 0.6,
   },
   emptySubtitle: {
-    opacity: 0.4,
     textAlign: 'center',
   },
   emptyCta: {

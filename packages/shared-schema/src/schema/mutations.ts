@@ -3,6 +3,9 @@ export const mutationsTypeDefs = /* GraphQL */ `
   Root mutation type for all write operations.
   """
   type Mutation {
+    requestCncLayout(config: CncBoardConfigInput!, includeHoles: Boolean): CncComputation!
+    requestCncArtworkValidation(config: CncBoardConfigInput!): CncComputation!
+
     """
     Join an existing session or create it if it doesn't exist.
     Returns the session with current state.
@@ -18,6 +21,8 @@ export const mutationsTypeDefs = /* GraphQL */ `
       sessionName: String
       "Entries of initialQueue before Up next when no seed climb is current in it (F3). Ignored when initialCurrentClimb is in initialQueue."
       initialHistoryCount: Int
+      "Require the current saved board and angle to match this positional path before switching rooms."
+      expectedBoardPath: String
     ): Session!
 
     """
@@ -288,6 +293,13 @@ export const mutationsTypeDefs = /* GraphQL */ `
     """
     reportBoardClear(boardId: Int!): Boolean!
 
+    """
+    Publish a confirmed QuantumBoard controller roster after BLE readback.
+    The caller must have live proof-of-presence for this board. Controller
+    user and route UUIDs are deliberately absent from the input.
+    """
+    reportBoardLayers(boardId: Int!, layers: [ReportBoardLayerInput!]!): BoardLayersSnapshot!
+
     # ============================================
     # User Management Mutations (require auth)
     # ============================================
@@ -497,6 +509,20 @@ export const mutationsTypeDefs = /* GraphQL */ `
     unfollowPlaylist(input: FollowPlaylistInput!): Boolean!
 
     """
+    Save a playlist to your library. Idempotent. Saving writes a pin, so it
+    shows wherever pinned playlists do; you can save your own playlists and any
+    you can read. The owner sees it as one more in saveCount.
+    """
+    savePlaylist(input: SavePlaylistInput!): Boolean!
+
+    """
+    Unsave a playlist. Idempotent. Removes the pin and any follow an older app
+    left, so the playlist leaves every saved list at once. Works on a playlist
+    you can no longer read.
+    """
+    unsavePlaylist(input: SavePlaylistInput!): Boolean!
+
+    """
     Pin a playlist to the authenticated user's library. Idempotent.
     Pinning is per-user; the same playlist can be pinned by many users.
     Only playlists the user can access (own or public) may be pinned.
@@ -536,7 +562,10 @@ export const mutationsTypeDefs = /* GraphQL */ `
     adminUpdateBoard(input: UpdateBoardInput!): AdminBoard!
 
     """
-    Soft-delete a board.
+    Soft-delete a board. Allowed for its owner; for the owner or an admin of its
+    linked gym on a synced (system-owned) board only; and for a global admin. A
+    non-owner must also be able to read the board. Gym staff take a climber's
+    board off their listing with detachBoardFromGym instead. See UserBoard.canDelete.
     """
     deleteBoard(boardUuid: ID!): Boolean!
 
@@ -589,6 +618,9 @@ export const mutationsTypeDefs = /* GraphQL */ `
     Update a gym's metadata.
     """
     updateGym(input: UpdateGymInput!): Gym!
+    setGymReportingTimeZone(input: SetGymReportingTimeZoneInput!): Boolean!
+    setGymReportingBoardAlias(input: SetGymReportingBoardAliasInput!): Boolean!
+    setGymGradeCollection(input: SetGymGradeCollectionInput!): Boolean!
 
     """
     Soft-delete a gym.
@@ -619,7 +651,9 @@ export const mutationsTypeDefs = /* GraphQL */ `
     Link or unlink a board you own to/from a gym. Unlinking is always yours to
     do. Linking needs either owner/admin rights on the gym, or — so a climber can
     list their board at the gym they actually climb at — a public gym within
-    150 m of the board's coordinates, subject to a per-caller cap.
+    150 m of the board's coordinates, subject to a per-caller cap. A board the
+    gym's staff took off their listing can't be self-linked back to that gym
+    (error code BOARD_REMOVED_BY_GYM) until the gym's staff put it back.
     """
     linkBoardToGym(input: LinkBoardToGymInput!): Boolean!
 
@@ -627,14 +661,19 @@ export const mutationsTypeDefs = /* GraphQL */ `
     Attach a stray board (surfaced by strayBoardsForGym) to a gym in one tap.
     Re-points the board's gym_id to this gym. The caller need not own the board;
     the gate is edit access to the target gym, and the board must be a genuine
-    stray candidate for it (a merged-twin board or a nearby unlinked/SYSTEM one).
+    stray candidate for it (a merged-twin board or a nearby unlinked/SYSTEM one),
+    or a still-unlinked board this gym's staff removed, which this puts back.
     """
     attachBoardToGym(input: AttachBoardToGymInput!): Boolean!
 
     """
     Remove a board from this gym's listing. Gated on edit access to the gym, and
-    the board must currently be listed at it. Lets gym staff undo an unwanted
-    self-link; clears gym_id only, leaving the board with its owner.
+    the board must currently be listed at it. Gym staff's tool for a climber's
+    board: clears gym_id and freezes the board against the location sync,
+    leaving the board with its owner. A removal by staff stops the owner
+    self-linking it back to this gym. A synced (system-owned) board is refused
+    with SYSTEM_BOARD_DELETE_INSTEAD unless the caller is a global admin: the
+    gym's owner or admin deletes it instead. See UserBoard.canRemoveFromGym.
     """
     detachBoardFromGym(input: DetachBoardFromGymInput!): Boolean!
 
@@ -664,6 +703,17 @@ export const mutationsTypeDefs = /* GraphQL */ `
     ownership to the claimant.
     """
     reviewGymClaim(input: ReviewGymClaimInput!): Boolean!
+
+    """
+    Take back an approved gym claim (global admin only): the gym goes back to
+    the SYSTEM account, every approved claim on it becomes \`revoked\`, the sync
+    freeze set at approval is cleared so the location sync curates the listing
+    again, and the claimant plus every gym member or editor added since the
+    claim lose their membership. Only for a claim that took the gym from the
+    SYSTEM account when nobody has moved it since; anything else is refused, and
+    reassignGymOwner is the tool for it.
+    """
+    revertGymClaim(input: RevertGymClaimInput!): RevertGymClaimResult!
 
     """
     Fold one or more duplicate gyms into a canonical survivor (admin only). Every
@@ -758,6 +808,13 @@ export const mutationsTypeDefs = /* GraphQL */ `
     setSprayWallRenderSettings(input: SetSprayWallRenderSettingsInput!): SprayWall!
 
     """
+    Save part of a spray wall's LED setup. Owner only: this value reaches every
+    climber's phone at the wall. Refuses an address that is not on a local network
+    and a layout outside the shared caps.
+    """
+    saveSprayWallLedSetup(input: SaveSprayWallLedSetupInput!): SprayWallLedSetup!
+
+    """
     Attach a photo to the wall as a new DRAFT version, and compute its
     photo→canonical homography from the anchors by 4-point DLT.
 
@@ -820,7 +877,8 @@ export const mutationsTypeDefs = /* GraphQL */ `
     """
     Soft-delete a wall. The catalogue rows and every climb ever set on it stay
     behind — a deleted wall stops being reachable, it does not un-set the climbs.
-    Owner only.
+    The same gate as deleteBoard: the wall's owner, the owner or an admin of its
+    gym on a system-owned wall, or a global admin, who must be able to read it.
     """
     deleteSprayWall(uuid: ID!): Boolean!
 
@@ -1062,6 +1120,8 @@ export const mutationsTypeDefs = /* GraphQL */ `
     only. Moving to \`resolved\`/\`wont_fix\` stamps the resolver + timestamp;
     moving back to \`new\`/\`in_progress\` clears them. Returns the updated row.
     """
+    retryAppBugReportMessage(id: ID!): AppBugReportMessage!
+    sendAppBugReportMessage(input: SendAppBugReportMessageInput!): AppBugReportMessage!
     updateAppFeedbackStatus(input: UpdateAppFeedbackStatusInput!): AppFeedbackReport!
 
     """
@@ -1104,5 +1164,67 @@ export const mutationsTypeDefs = /* GraphQL */ `
     Caller must be a participant of the session. Requires authentication.
     """
     syncSessionToIntegration(provider: IntegrationProvider!, sessionId: ID!): IntegrationExportResult!
+
+    """
+    Ask the pack generator whether a configuration's artwork actually fits:
+    inside its panel, clear of every hole keep-out, not crossing a seam.
+
+    A mutation rather than a query because it is the authoritative verdict the
+    placement editor debounces against while the buyer drags — it is a call
+    out to the generator, not a cacheable read. Requires authentication.
+    """
+    validateCncArtwork(config: CncBoardConfigInput!): CncArtworkValidation!
+
+    """
+    Generate a free, watermarked preview of a configuration.
+
+    Nothing is charged and nothing is licensed: the order comes back in
+    \`preview_queued\`, and its \`previewImages\` fill in once the generator is
+    done. Asking again for a configuration this buyer has already previewed
+    returns THAT order rather than queueing a second job — the configuration's
+    \`configHash\` is the identity. Change anything and this writes a new order;
+    a preview is an immutable snapshot of one configuration.
+
+    Four previews per hour per buyer. Throws \`RATE_LIMITED\` past that, and
+    \`CNC_INVALID_CONFIG\` for a wall that is not on sale, an option out of
+    range or artwork that will not fit.
+
+    Requires authentication.
+    """
+    createCncPreview(config: CncBoardConfigInput!): CncOrder!
+
+    """
+    Finalise an approved preview and queue a free non-commercial pack.
+
+    Requires authentication, ownership, a \`preview_ready\` order and acceptance
+    of the personal manufacturing licence. Commercial use is not available
+    through this mutation; contact partnerships@boardsesh.com. The returned
+    historical checkout URL field points to the queued order page.
+    """
+    finaliseCncOrder(input: FinaliseCncOrderInput!): CncCheckoutSession!
+
+    """
+    Mint a five-minute link to your own build pack, or to its free preview.
+
+    Throws \`NOT_FOUND\` for a licence that does not exist and for one belonging
+    to someone else, identically — a licence id identifies an order, it never
+    grants access to one. Throws \`CNC_PACK_NOT_DOWNLOADABLE\` when that
+    deliverable is not available yet or the order was refunded: \`FULL\` needs
+    \`ready\`, \`PREVIEW\` needs \`preview_ready\` or anything after it.
+
+    Requires authentication.
+    """
+    createCncDownloadGrant(licenceId: String!, kind: CncDownloadKind = FULL): CncDownloadGrant!
+
+    """
+    Rebuild a pack from scratch: back to \`queued\` with the generation counter
+    bumped, the same licence id and the same output key, so the new zip replaces
+    the old one instead of issuing a second licensed copy.
+
+    Allowed from \`ready\` and \`failed\` only. Requires an admin.
+    """
+    regenerateCncPack(licenceId: String!): CncOrder!
+    "Queue the caller's opted-in exports after their device has saved the session's pending records."
+    finalizeIntegrationSession(sessionId: ID!): Boolean!
   }
 `;

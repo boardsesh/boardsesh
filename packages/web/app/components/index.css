@@ -1,7 +1,9 @@
 /* Boardsesh Global Styles */
 
-/* Design tokens as CSS custom properties — Velvet Send. Mirror of theme-config.ts;
-   the parity test in app/theme/__tests__ asserts these stay in sync.
+/* Design tokens as CSS custom properties — Velvet Send on the app's Graphite ladder.
+   Mirror of theme-config.ts, which imports these values from @boardsesh/velvet-tokens;
+   the parity test in app/theme/__tests__ asserts these stay in sync. Violet is for
+   action and state only: links, the filled CTA, focus, and the selected container.
    ONE scheme: there is no `html[data-theme='dark']` block any more, and the parity
    test fences one from coming back. */
 :root {
@@ -12,16 +14,16 @@
 
   /* Primary colors — Velvet Send violet. `--color-primary` is the FOREGROUND (links,
      indicators, borders, focus); `--color-primary-fill` is the FILLED button
-     background (white text). The two are NOT interchangeable: white on #a78bfa is
-     2.5:1, so a filled button must use the darker fill. */
-  --color-primary: #a78bfa;
-  --color-primary-hover: #c4b5fd;
-  --color-primary-fill: #7c3aed;
-  --color-primary-fill-hover: #6d28d9;
+     background (white text). The two are NOT interchangeable: white on #9784ff is
+     2.97:1, so a filled button must use the darker fill. */
+  --color-primary: #9784ff;
+  --color-primary-hover: #b6afff;
+  --color-primary-fill: #7855ff;
+  --color-primary-fill-hover: #5b22f2;
   --color-on-primary: #ffffff;
 
-  /* Amber accent — FILL-ONLY, always pair with --color-on-accent for text. */
-  --color-accent: #ff8a3d;
+  /* Mint spark — FILL-ONLY, always pair with --color-on-accent for text. */
+  --color-accent: #3ee6c1;
   --color-on-accent: #16111f;
 
   /* Flash/benchmark data yellow (badges, star ratings) — scheme-invariant by design,
@@ -32,51 +34,91 @@
      future warning retune can't silently shift the board-presence affordance. */
   --color-live: #fbbf24;
 
-  /* Help/guide accent — violet-slate */
-  --color-info: #a5abd6;
+  /* Help/guide accent — the Graphite secondary label */
+  --color-info: #b0b0b0;
 
-  /* Neutral palette — violet-tinted greys (decoupled from the surface ladder) */
-  --neutral-50: #1e1434;
-  --neutral-100: #291c43;
-  --neutral-200: #37294b;
-  --neutral-300: #483b5c;
-  --neutral-400: #6f6882;
-  --neutral-500: #aca5bd;
-  --neutral-600: #c3bcd3;
-  --neutral-700: #d7d1e3;
-  --neutral-800: #e7e2f0;
-  --neutral-900: #f3effa;
+  /* Lit holds: the marketing pages' only extra colours, the four LED hold roles as
+     Boardsesh draws them (start green, hand cyan, finish magenta, foot amber). Mirror of
+     `themeTokens.marketing.lit`, which reads them from @boardsesh/board-constants; the
+     parity test pins both. Decorative glyphs only (rings, step markers, legend dots):
+     never a text colour, never a fill behind text, never the edge of a control, and
+     always next to a word that says the same thing. The parity test fails any
+     `.module.css` that sets `color:` from one of these. Worst non-text contrast is
+     finish on #262626, 4.83:1. */
+  --lit-start: #00ff00;
+  --lit-hand: #4df5fd;
+  --lit-finish: #ff00ff;
+  --lit-foot: #ffaa00;
 
-  /* Semantic colors */
-  --semantic-background: #110a20;
-  --semantic-surface: #251b3a;
-  /* One step brighter than the card — depth on near-black is a lighter violet, not a
+  /* Neutral palette — Graphite greys, darkest-first. 50-300 are surfaces; the text
+     steps collapse onto the app's three label tiers: 400 tertiary, 500-600 secondary,
+     700-900 label. */
+  --neutral-50: #1a1a1a;
+  --neutral-100: #262626;
+  --neutral-200: #2e2e2e;
+  --neutral-300: #3e3e3e;
+  --neutral-400: #8f8f8f;
+  --neutral-500: #b0b0b0;
+  --neutral-600: #b0b0b0;
+  --neutral-700: #ededed;
+  --neutral-800: #ededed;
+  --neutral-900: #ededed;
+
+  /* Semantic colors — the app's Graphite ladder: page, card, elevated */
+  --semantic-background: #0e0e0e;
+  --semantic-surface: #1e1e1e;
+  /* One step brighter than the card — depth on near-black is a lighter grey, not a
      shadow. Mirrors `themeTokens.semantic.surfaceElevated`. */
-  --semantic-surface-elevated: #2f234a;
-  --semantic-surface-overlay: rgba(37, 27, 58, 0.95);
-  --semantic-selected: rgba(199, 184, 232, 0.16);
-  --semantic-selected-hover: rgba(199, 184, 232, 0.24);
-  --semantic-selected-light: rgba(199, 184, 232, 0.1);
-  --semantic-selected-border: #a78bfa;
+  --semantic-surface-elevated: #262626;
+  --semantic-surface-overlay: rgba(30, 30, 30, 0.95);
+  /* The selected family is for a GENUINELY selected or current item only: the opaque
+     M3 tonal container with --semantic-on-selected ink on it (9.89:1). Never put
+     --color-primary on it (4.28:1). Hover washes, badge grounds and decorative fills
+     have their own roles below. */
+  --semantic-selected: #34276b;
+  --semantic-selected-hover: #423677;
+  --semantic-selected-light: #34276b;
+  --semantic-selected-border: #9784ff;
+  /* Ink on a selected or current item: the tonal container's ink. */
+  --semantic-on-selected: #e1e0ff;
+  /* MUI `action.selected`. Not a selection colour on www: MUI paints it under every
+     default filled <Chip>, a selected PaginationItem and the highlighted Autocomplete
+     option, so it stays the neutral fill, never violet. */
+  --semantic-selected-row: rgba(255, 255, 255, 0.1);
+  /* Hover wash on rows, chips and list links (MUI `action.hover`): the label at 8%.
+     Not a selected state. */
+  --semantic-hover: rgba(237, 237, 237, 0.08);
+  /* Hover wash on MUI text and outlined buttons: the same state layer, its own name
+     so a button retune cannot move every row hover. */
+  --semantic-button-hover: rgba(237, 237, 237, 0.08);
+  /* Decorative low-alpha grounds: badge and status-pill grounds, dot grids, diagram
+     cells. Never a selected state. --semantic-fill is the app's neutral fill. */
+  --semantic-fill-subtle: rgba(255, 255, 255, 0.06);
+  --semantic-fill: rgba(255, 255, 255, 0.1);
+  --semantic-fill-strong: rgba(255, 255, 255, 0.14);
+  /* The 1px edge of an app capture or the hero video: a shade brighter than the
+     separator so an iOS capture's black screen never reads as a hole in its card.
+     Decorative, like --separator. */
+  --capture-frame: rgba(255, 255, 255, 0.14);
   /* THE SPLIT, and it is load-bearing — pick by ROLE, not by looks:
      `--separator` is DECORATIVE: dividers, hairlines, rules, image frames, the edge of a
      non-interactive card or badge. It is translucent and low-contrast on purpose.
      `--control-border` is the visual boundary of an INTERACTIVE thing: outlined buttons,
      chips, toggles, pagination pills, floating surfaces. WCAG 1.4.11 wants >= 3:1 for those
-     and `--separator` composites to 1.43-1.50:1 on our surfaces, so it cannot serve here.
-     `--control-border` is OPAQUE on purpose: a translucent hairline's contrast depends on
-     whatever it sits on, so it can be right on the page and wrong on a card, and no single
-     test can assert it. Opaque makes 1.4.11 one arithmetic fact — 3.58:1 on the elevated
-     surface (worst case), 4.03:1 on the card, 4.81:1 on the page. Fenced in
-     velvet-tokens-parity.test.ts. */
-  --separator: rgba(185, 170, 215, 0.2);
-  --control-border: #837a9c;
+     and `--separator` composites to 1.36-1.46:1 on our surfaces, so it cannot serve here.
+     `--control-border` is the M3 outline and OPAQUE on purpose: a translucent hairline's
+     contrast depends on whatever it sits on, so it can be right on the page and wrong on a
+     card, and no single test can assert it. Opaque makes 1.4.11 one arithmetic fact —
+     5.59:1 on the page, 4.83:1 on the card, 4.38:1 on the elevated surface and 3.93:1 on
+     --neutral-200 (the worst case). Fenced in velvet-tokens-parity.test.ts. */
+  --separator: rgba(255, 255, 255, 0.12);
+  --control-border: #8a8a8a;
 
   /* Status colors */
   --color-success: #34d399;
   --color-success-hover: #036b4d;
   --color-success-bg: rgba(52, 211, 153, 0.14);
-  /* Darkened from Velvet #c81e1e so error TEXT clears AA (4.96:1) on the #E8DDF6 page. */
+  /* Lifted for dark grounds: error TEXT clears AA on the field (5.47:1) and the page (6.98:1). */
   --color-error: #f87171;
   --color-error-bg: rgba(248, 113, 113, 0.14);
   --color-error-muted: rgba(248, 113, 113, 0.2);
@@ -89,22 +131,17 @@
   --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
 
-  /* Amber glow under the one hero CTA per page. Amber is fill-only in Velvet
-     Send, and this is the only place it appears as light rather than a fill —
-     it is the spark, so exactly one surface should carry it. */
-  --shadow-accent-glow: 0 6px 18px rgba(255, 138, 61, 0.35);
-  --shadow-accent-glow-hover: 0 8px 22px rgba(255, 138, 61, 0.45);
-
   /* Icon-chip tints for the homepage onboarding cards. THREE roles, by what the
-     card does — this site (brand), the app (amber spark), community/help (info)
+     card does — this site (brand), the app (mint spark), community/help (info)
      — replacing six tints keyed to V-grade purples that had nothing to do with
-     what the card was for. ~10-12% alpha over the card surface. */
-  --home-accent-brand-surface: rgba(167, 139, 250, 0.12);
-  --home-accent-spark-surface: rgba(255, 138, 61, 0.12);
-  --home-accent-info-surface: rgba(165, 171, 214, 0.12);
+     what the card was for. Brand and info sit on the neutral fill (violet is for
+     action and state, not a decorative chip); the spark keeps its 12% mint. */
+  --home-accent-brand-surface: rgba(255, 255, 255, 0.1);
+  --home-accent-spark-surface: rgba(62, 230, 193, 0.12);
+  --home-accent-info-surface: rgba(255, 255, 255, 0.1);
 
   /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-subtle: rgba(255, 255, 255, 0.12);
 
   /* Overlays */
   --overlay-light: rgba(0, 0, 0, 0.4);
@@ -148,19 +185,24 @@
   --border-radius-lg: 12px;
   --border-radius-xl: 16px;
   --border-radius-full: 9999px;
+  /* Marketing trays (feature and CTA bands on www comparison pages): one step above the
+     16px card. Buttons stay 10px, cards 12/16px. */
+  --radius-tray: 24px;
 
-  /* Input field tokens — the source of truth for input surface/text/border in BOTH
-     schemes. The MUI theme (mui-theme.ts) and ~150 module.css files read these. */
-  --input-bg: #2f234a;
-  --input-bg-hover: #2f234a;
-  --input-bg-focused: #2f234a;
-  /* Dark-on-white body text inside the field. */
-  --input-text: #e7e2f0;
-  /* Placeholder — fixed dark grey ≥4.5:1 on the white field. */
-  --input-placeholder: #a9a2b6;
-  /* Resting outline (≥3:1 on white and on the #E8DDF6 page); one neutral step darker on hover. */
-  --input-border: rgba(195, 188, 211, 0.5);
-  --input-border-hover: rgba(195, 188, 211, 0.7);
+  /* Input field tokens — the source of truth for input surface/text/border. The MUI
+     theme (mui-theme.ts) and ~150 module.css files read these. The field is the
+     raised Graphite surface, one step above the card it sits on. */
+  --input-bg: #262626;
+  --input-bg-hover: #262626;
+  --input-bg-focused: #262626;
+  /* The label ink: 12.93:1 on the field. */
+  --input-text: #ededed;
+  /* Placeholder — the secondary label, 6.98:1 on the field. */
+  --input-placeholder: #b0b0b0;
+  /* Resting outline: the opaque M3 outline, 4.38:1 on the field and 5.59:1 on the page.
+     Hover lifts it to the label ink; the 2px #9784ff ring carries focus. */
+  --input-border: #8a8a8a;
+  --input-border-hover: #ededed;
 
   /* Safe-area insets, exposed as CSS vars so consumers resolve through
      a single indirection (and so future per-platform or per-view overrides
@@ -208,11 +250,9 @@
      `text.brandPrimary` / `text.brandMuted` — keep in sync; the parity test
      asserts it. The `*Light` counterparts went with the light scheme, as did
      the second block that used to swap these. */
-  --bs-text-brand-primary: #f5f2fb;
-  --bs-text-brand-muted: #a9a2b6;
+  --bs-text-brand-primary: #ededed;
+  --bs-text-brand-muted: #b0b0b0;
 }
-
-/* Dark mode overrides */
 
 /* Base styles */
 html {
@@ -255,12 +295,6 @@ button,
     transform var(--motion-normal) var(--ease-standard);
 }
 
-/* Selected state styling utility class - use higher specificity instead of !important */
-.selected-item.selected-item {
-  background-color: var(--semantic-selected);
-  border-color: var(--color-primary);
-}
-
 /* Custom scrollbar for webkit browsers */
 ::-webkit-scrollbar {
   width: 8px;
@@ -284,9 +318,9 @@ button,
 /* Firefox scrollbar properties are set in the html rule above */
 
 /* Focus styles for accessibility. The foreground violet (`--color-primary`) clears the
-   3:1 UI floor on the page in both schemes — and now on the elevated dark input surface
-   (#2F234A) too — so a single rule covers both. Outline is not transitioned (stays
-   instant). MUI ButtonBase re-emits the same outline at the component layer. */
+   3:1 UI floor on the page (6.49:1), the card (5.60:1) and the raised input surface
+   (#262626, 5.09:1), so a single rule covers all three. Outline is not transitioned
+   (stays instant). MUI ButtonBase re-emits the same outline at the component layer. */
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
@@ -316,24 +350,6 @@ button,
   }
 }
 
-/* Header shadow utility */
-.header-shadow {
-  border-bottom: 1px solid var(--neutral-200);
-  position: relative;
-  z-index: 10;
-}
-
-.header-shadow::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -4px;
-  height: 4px;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.06), transparent);
-  pointer-events: none;
-}
-
 /* Autofill + caret. Browsers repaint autofilled fields with their own yellow/blue
    background and text colour; force the field's own surface + text back so an
    autofilled input matches an empty one in both schemes. --input-bg / --input-text
@@ -355,21 +371,45 @@ input:autofill {
   caret-color: var(--input-text);
 }
 
-/* Override Atlaskit drag-and-drop indicator color to match theme
-   Note: !important is required here as third-party library sets inline styles */
-[data-drop-indicator-edge] {
-  --indicator-color: var(--color-primary) !important;
-  background-color: var(--color-primary) !important;
-}
-
-/* Alternative selector for drop indicator line */
-.pragmatic-drop-indicator,
-[class*='drop-indicator'] {
-  background-color: var(--color-primary) !important;
-}
-
 /* Cached HTML contains the same banner for every browser; the pre-paint cookie mirror hides answered choices. */
 html[data-consent='granted'] .analytics-consent-banner,
 html[data-consent='denied'] .analytics-consent-banner {
   display: none;
+}
+
+/* Public website grid and display type. Body copy retains the system stack. */
+:root {
+  --page-wide: 1200px;
+  --page-read: 784px;
+  --page-gutter: 32px;
+}
+h1,
+h2 {
+  font-family: var(--font-display), sans-serif;
+}
+.website-wall-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--border-radius-lg);
+}
+@media (max-width: 760px) {
+  :root {
+    --page-gutter: 24px;
+  }
+}
+@media (max-width: 359px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}
+
+main h1.MuiTypography-root {
+  font-size: 44px;
+  line-height: 1.1;
+}
+@media (max-width: 760px) {
+  main h1.MuiTypography-root {
+    font-size: 32px;
+  }
 }

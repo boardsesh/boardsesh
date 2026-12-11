@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
+import * as appBuildInputs from '../lib/app-build-inputs.mjs';
 
 type Step = { name?: string; id?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Job = { if?: string; steps?: Step[]; uses?: string };
@@ -52,10 +53,12 @@ const TRUSTED_REF_TERMS = new Set([
  * checkout; stale ones fail.
  */
 const ALLOWED: Record<string, string> = {
+  'expo-web-preview.yml ${{ needs.inspect.outputs.head_repository }} ${{ needs.inspect.outputs.head_sha }}':
+    'The inspect job runs only on ci-sandbox/web-preview refs and validates an exact trusted deployment request against the live PR head. Only its approved repository and SHA reach this secret-free, read-only build job; the trusted publisher independently revalidates the request.',
   'mobile-ota-preview.yml ${{ needs.gate.outputs.head_sha }}':
     'The gate emits action=publish only on a pull_request run (PR-scoped) or on its own ci-sandbox/ota-preview branch; a default-branch dispatch becomes action=handoff. The gate tests below execute it.',
-  "mobile-ota-preview.yml ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.event.repository.default_branch }}":
-    "Resolves to the PR head only on a same-repo pull_request run (the PR's own scope); every other event checks out the default branch.",
+  "mobile-ota-preview.yml ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.workflow_sha }}":
+    'Same-repo pull_request runs use their pinned PR head. A manual dispatch requires repository write access and pins its selected workflow commit; default-branch dispatches hand off before this publish job, and sandbox runs retain that trusted workflow SHA.',
   'db-migration-renumber.yml ${{ needs.gate.outputs.branch }}':
     'The gate sets run=true only on its own ci-sandbox/db-renumber branch, and the job holds no secret; a default-branch dispatch sets handoff=true instead. The gate tests below execute it.',
   'mobile-e2e-gate.yml ${{ needs.resolve.outputs.sha }}':
@@ -70,6 +73,10 @@ const ALLOWED: Record<string, string> = {
     'An exact immutable uploaded-build receipt binds the source to a trusted main native workflow and main ancestry; a dispatch uses its own run commit.',
   'mobile-screenshots-android.yml ${{ needs.gate.outputs.source_sha }}':
     'An exact immutable uploaded-build receipt binds the source to a trusted main native workflow and main ancestry; a dispatch uses its own run commit.',
+  'duo-startup-diagnostics.yml ${{ needs.validate-source.outputs.source-sha }}':
+    'Runs only on a dispatch from main; validate-source refuses anything but a full 40-character commit that is an ancestor of origin/main.',
+  'mobile-screenshot-cache-recovery.yml ${{ needs.validate-source.outputs.source-sha }}':
+    'Runs only on a dispatch from main; validate-source refuses anything but a full 40-character commit that is an ancestor of origin/main.',
   'mobile-store-videos-pipeline.yml ${{ inputs.source_sha }}':
     'Its one caller, mobile-store-videos.yml, passes the source_sha that scripts/store-videos-gate.ts (checked out at github.sha) prints: the main head, or a pinned main ancestor on the same marketing version (sourceStillOnMain).',
   'mobile-store-draft.yml ${{ steps.ref.outputs.sha }}':
@@ -90,13 +97,17 @@ const ALLOWED: Record<string, string> = {
     'Copies only fastlane/metadata text from the exact uploaded source already verified in main history; trusted current workflow tooling remains in place.',
   'mobile-store-draft.yml::android::Take listing text from the selected binary source':
     'Copies only fastlane/metadata text from the exact uploaded source already verified in main history; trusted current workflow tooling remains in place.',
+  'public-page-startup.yml ${{ env.CANDIDATE_SHA }}':
+    "A dispatch on the default branch fails its first step unless GitHub's compare API shows the SHA is in the run commit's history. A pull_request run is PR-scoped, a dispatch from another branch writes only to that branch's cache scope, and the job holds no secret (contents: read).",
+  'public-page-startup.yml ${{ env.BASELINE_SHA }}':
+    "A dispatch on the default branch fails its first step unless GitHub's compare API shows the SHA is in the run commit's history. A pull_request run is PR-scoped, a dispatch from another branch writes only to that branch's cache scope, and the job holds no secret (contents: read).",
   'postgres-image-publisher.yml ${{ inputs.expected_main_sha }}':
     'validate-main fails unless expected_main_sha equals github.sha and the live main head.',
   // Run steps whose git checkout arguments come from a variable (`file::job::step`).
   'mobile-ota-backport.yml::backport::Locate the release anchor and prepare the hotfix tree':
-    'Checks out a release/* anchor tag (only the release App may create one), then cherry-picks fix_commits only after each resolves to a single commit that is an ancestor of origin/main (mobile-ota-backport-fix-commits.test.ts).',
-  'mobile-ota-check.yml::ota-check::Materialize the base-branch baseline':
-    "BASE_REF is the PR's base branch on a pull_request run (PR scope) and main on a push run; the variable path is RUNNER_TEMP.",
+    'Checks out the approved release anchor or an exact source_sha already on main and descended from that anchor. The baseline and patched tree must match the approved full native runtime; only fix_commits already on main can be applied (mobile-ota-backport-fix-commits.test.ts).',
+  'mobile-ota-check.yml::ota-check::Prepare the baseline and merge trees':
+    'Runs on branch pushes and same-repository PRs. Compares the selected base commit with its merge of the already-checked-out head.',
   'mobile-store-submit.yml::submit-ios::Take the listing text from the selected release commit':
     'Copies only fastlane/metadata text from the release merge commit on main; nothing from it is executed.',
   'ota-image-bump.yml::bump::Open or update the bump PRs':
@@ -361,13 +372,20 @@ async function runGateStep(
     notice: vi.fn(),
     warning: vi.fn(),
   };
+  // Inject the imported module: Vitest's VM cannot dynamically import inside new Function.
+  const executable = script.replace(
+    /await import\(`\$\{process.env.GITHUB_WORKSPACE\}\/scripts\/lib\/app-build-inputs.mjs`\)/g,
+    'appBuildInputs',
+  );
   // oxlint-disable-next-line no-implied-eval
-  const run = new Function('github', 'context', 'core', `return (async () => {\n${script}\n})();`) as (
-    github: unknown,
-    context: unknown,
-    core: unknown,
-  ) => Promise<void>;
-  await run(github, context, core);
+  const run = new Function(
+    'github',
+    'context',
+    'core',
+    'appBuildInputs',
+    `return (async () => {\n${executable}\n})();`,
+  ) as (github: unknown, context: unknown, core: unknown, appBuildInputs: unknown) => Promise<void>;
+  await run(github, context, core, appBuildInputs);
   return outputs;
 }
 
@@ -413,6 +431,56 @@ describe('mobile-ota-preview gate', () => {
     );
     expect(outputs.get('action')).toBe('publish');
     expect(outputs.get('head_sha')).toBe(headSha);
+  });
+
+  it.each([
+    'packages/backend/src/server.ts',
+    'packages/db/src/schema/app/users.ts',
+    'packages/mobile/src/__tests__/queue.test.ts',
+    'packages/mobile/.maestro/login.yaml',
+    'packages/mobile/screenshot-fixtures/operations.json',
+    'packages/mobile/src/lib/auth.web.ts',
+  ])('does not build for an unrelated revision: %s', async (filename) => {
+    const client = { ...github, paginate: vi.fn(async () => [{ filename }]) };
+    const outputs = await runGateStep(
+      'mobile-ota-preview.yml',
+      'gate',
+      'decide',
+      client,
+      dispatchOn('refs/heads/main'),
+    );
+    expect(outputs.get('action')).toBe('cleanup');
+    expect(outputs.get('cleanup_reason')).toBe('no-mobile');
+  });
+
+  it('does not miss native inputs renamed into an unrelated directory', async () => {
+    const client = {
+      ...github,
+      paginate: vi.fn(async () => [
+        {
+          filename: 'docs/retired.ts',
+          previous_filename: 'packages/mobile/src/app.tsx',
+        },
+      ]),
+    };
+    const outputs = await runGateStep(
+      'mobile-ota-preview.yml',
+      'gate',
+      'decide',
+      client,
+      dispatchOn('refs/heads/main'),
+    );
+    expect(outputs.get('action')).toBe('handoff');
+  });
+
+  it('rejects the API file limit rather than skipping a possibly truncated app diff', async () => {
+    const client = {
+      ...github,
+      paginate: vi.fn(async () => Array.from({ length: 3000 }, () => ({ filename: 'docs/readme.md' }))),
+    };
+    await expect(
+      runGateStep('mobile-ota-preview.yml', 'gate', 'decide', client, dispatchOn('refs/heads/main')),
+    ).rejects.toThrow('complete changed-file listing limit');
   });
 
   it('only lets publish and announce run on action=publish', () => {

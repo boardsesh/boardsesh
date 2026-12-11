@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { IntegrationStatus } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
@@ -11,7 +11,11 @@ import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { connectStrava } from '../../lib/integrations';
-import { useDisconnectIntegration, useIntegrationStatuses, useSetIntegrationAutoSync } from '../../lib/graphql/hooks';
+import {
+  useDisconnectIntegration,
+  useIntegrationStatuses,
+  useSetIntegrationAutoSync,
+} from '../../lib/graphql/hooks/use-integrations';
 import { STRAVA_ORANGE } from './strava-brand';
 
 function findStravaStatus(statuses: IntegrationStatus[] | undefined): IntegrationStatus | undefined {
@@ -21,20 +25,22 @@ function findStravaStatus(statuses: IntegrationStatus[] | undefined): Integratio
 export function StravaCard() {
   const { t } = useTranslation('settings');
   const { t: tCommon } = useTranslation('common');
-  const { systemColors, brandColors } = useTheme();
+  const { systemColors } = useTheme();
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const { data: statuses, isLoading, refetch } = useIntegrationStatuses();
+  const { data: statuses, isLoading, isError, refetch } = useIntegrationStatuses();
   // Destructure .mutate (stable across renders per React Query) — the
   // mutation object itself is a fresh reference every render and would churn
   // the useCallback identities below.
-  const { mutate: setAutoSyncMutate } = useSetIntegrationAutoSync();
-  const { mutate: disconnectIntegrationMutate } = useDisconnectIntegration();
+  const { mutate: setAutoSyncMutate, isPending: changingAutoSync } = useSetIntegrationAutoSync();
+  const { mutate: disconnectIntegrationMutate, isPending: disconnecting } = useDisconnectIntegration();
   const [connecting, setConnecting] = useState(false);
 
   const strava = findStravaStatus(statuses);
+  const canConnect = Platform.OS !== 'web' && strava?.available === true;
 
   const handleConnect = useCallback(() => {
+    if (!canConnect || connecting) return;
     setConnecting(true);
     void (async () => {
       try {
@@ -52,14 +58,20 @@ export function StravaCard() {
         setConnecting(false);
       }
     })();
-  }, [refetch, showToast, t]);
+  }, [canConnect, connecting, refetch, showToast, t]);
 
   const handleAutoSyncChange = useCallback(
     (enabled: boolean) => {
       // The mutation hook owns the optimistic cache update.
-      setAutoSyncMutate({ provider: 'STRAVA', enabled });
+      if (changingAutoSync) return;
+      setAutoSyncMutate(
+        { provider: 'STRAVA', enabled },
+        {
+          onError: () => showToast(t('integrations.toast.autoSyncFailed'), 'error'),
+        },
+      );
     },
-    [setAutoSyncMutate],
+    [changingAutoSync, setAutoSyncMutate, showToast, t],
   );
 
   const handleDisconnect = useCallback(async () => {
@@ -91,7 +103,7 @@ export function StravaCard() {
   if (isLoading && !strava) {
     return (
       <View style={[styles.card, styles.loadingCard, cardBackground]}>
-        <ActivityIndicator color={brandColors.primary} />
+        <ActivityIndicator color={systemColors.accent} />
       </View>
     );
   }
@@ -100,18 +112,33 @@ export function StravaCard() {
     return (
       <>
         <View style={[styles.card, styles.paddedCard, cardBackground]}>
-          {/* TODO: replace with official "Connect with Strava" brand asset (Strava brand guidelines) */}
-          <Button
-            title={t('integrations.strava.connect')}
-            variant="filled"
-            tintColor={STRAVA_ORANGE}
-            onPress={handleConnect}
-            disabled={connecting}
-            loading={connecting}
-          />
+          {canConnect ? (
+            <View style={styles.connectRow}>
+              {/* Preserve Strava artwork without ripple, scaling or disabled opacity. */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('integrations.strava.connect')}
+                accessibilityState={{ busy: connecting }}
+                onPress={handleConnect}
+                disabled={connecting}
+              >
+                <Image
+                  source={require('../../../assets/strava/connect-with-strava.png')}
+                  style={styles.connectArtwork}
+                  accessible={false}
+                />
+              </Pressable>
+              {connecting ? <ActivityIndicator color={STRAVA_ORANGE} /> : null}
+            </View>
+          ) : (
+            <Text variant="body">
+              {isError ? t('integrations.strava.loadFailed') : t('integrations.strava.unavailable')}
+            </Text>
+          )}
+          {isError ? <Button title={tCommon('actions.retry')} variant="text" onPress={() => void refetch()} /> : null}
         </View>
         <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footer}>
-          {t('integrations.strava.autoSyncDescription')}
+          {t('integrations.strava.connectDescription')}
         </Text>
       </>
     );
@@ -130,6 +157,11 @@ export function StravaCard() {
           label={t('integrations.strava.autoSync')}
           value={strava.autoSyncEnabled}
           onValueChange={handleAutoSyncChange}
+          disabled={
+            changingAutoSync ||
+            disconnecting ||
+            ((!canConnect || strava.status !== 'active') && !strava.autoSyncEnabled)
+          }
         />
         {needsReconnect ? (
           <View style={styles.reconnectBlock}>
@@ -138,7 +170,7 @@ export function StravaCard() {
               variant="filled"
               tintColor={STRAVA_ORANGE}
               onPress={handleConnect}
-              disabled={connecting}
+              disabled={connecting || !canConnect}
               loading={connecting}
             />
           </View>
@@ -158,6 +190,8 @@ export function StravaCard() {
           variant="text"
           role="destructive"
           onPress={handleDisconnect}
+          disabled={disconnecting}
+          loading={disconnecting}
         />
       </View>
     </>
@@ -177,6 +211,15 @@ const styles = StyleSheet.create({
   },
   paddedCard: {
     padding: spacing[4],
+  },
+  connectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+  },
+  connectArtwork: {
+    width: 237,
+    height: 48,
   },
   reconnectBlock: {
     paddingHorizontal: spacing[4],

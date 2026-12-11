@@ -1,9 +1,12 @@
 import { getGradeColor } from '@boardsesh/board-constants';
+import { isAuroraBoardName } from '@boardsesh/aurora-sync/api';
+import { BOARD_HISTORY_WINDOW_MS, filterRecentBoardHistory, isNativeBoardClimb } from '@boardsesh/board-presence';
+import { supportsLayerOverlapFiltering } from '@boardsesh/board-config';
 import { withRecentSenderBoardContext } from '../shared/board-session-privacy';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { redactBoardClimbs, redactBoardStats, redactBoardHolder } from '../../../services/board-session-privacy';
 import { visibleActivityUserIds } from '../../../services/privacy';
-import { and, asc, desc, eq, inArray, lt, max, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, max, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type {
   BoardClimbRecentSender,
@@ -11,6 +14,7 @@ import type {
   BoardPresenceClimb,
   BoardPresenceStats,
   BoardConnectionHolder,
+  BoardLayersSnapshot,
 } from '@boardsesh/shared-schema';
 import { resolveCanonicalClimbUuid } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
@@ -18,7 +22,8 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { pubsub } from '../../../pubsub/index';
 import { readBoardHistoryPage, readMergedRecentHistory } from '../../../services/board-history';
 import { applyRateLimit, validateInput } from '../shared/helpers';
-import { BoardClimbRecentSendersArgsSchema } from '../../../validation/schemas';
+import { BoardClimbRecentSendersArgsSchema, BoardPresenceClimbGradesArgsSchema } from '../../../validation/schemas';
+import { readBoardPresenceClimbGrades } from '../../../services/board-presence-climb-grades';
 import { RECENT_CLIMB_SENDERS_FETCH_LIMIT, toRecentSenders } from './recent-senders';
 import {
   assertAnonReadableBoard,
@@ -30,9 +35,35 @@ import { assertSprayBoardIsReadable, readViewerIdForBoard } from '../climbs/spra
 import { computeBoardPresenceStats, getCachedBoardPresenceStats, setCachedBoardPresenceStats } from './stats';
 
 export const boardPresenceQueries = {
+  boardPresenceClimbGrades: async (
+    _: unknown,
+    {
+      boardId,
+      boardUuid,
+      angle,
+      climbUuids,
+    }: { boardId: number; boardUuid?: string | null; angle: number; climbUuids: string[] },
+    ctx: ConnectionContext,
+  ) => {
+    await applyRateLimit(ctx, 60, 'boardPresenceClimbGrades');
+    const board = await requireActiveBoardWithVisibilityById(boardId);
+    const readerId = await readViewerIdForBoard(ctx, board);
+    await assertAnonReadableBoard(board, readerId, boardUuid);
+    await assertSprayBoardIsReadable(board, readerId, boardUuid, db);
+    const validated = validateInput(
+      BoardPresenceClimbGradesArgsSchema,
+      { boardType: board.boardType, angle, climbUuids },
+      'boardPresenceClimbGrades',
+    );
+    return readBoardPresenceClimbGrades(board, validated.angle, validated.climbUuids);
+  },
   boardRecentHistory: async (
     _: unknown,
-    { boardId, boardUuid }: { boardId: number; boardUuid?: string | null },
+    {
+      boardId,
+      boardUuid,
+      includeAurora,
+    }: { boardId: number; boardUuid?: string | null; includeAurora?: boolean | null },
     ctx: ConnectionContext,
   ) => {
     await applyRateLimit(ctx, 60, 'boardRecentHistory');
@@ -43,7 +74,16 @@ export const boardPresenceQueries = {
     const readerId = await readViewerIdForBoard(ctx, board);
     await assertAnonReadableBoard(board, readerId, boardUuid);
     await assertSprayBoardIsReadable(board, readerId, boardUuid, db);
-    return redactBoardClimbs(await readMergedRecentHistory(boardId), ctx.userId, boardId, boardUuid, readerId);
+    return redactBoardClimbs(
+      await readMergedRecentHistory(
+        boardId,
+        includeAurora === true && board.boardType !== 'kilter' && isAuroraBoardName(board.boardType),
+      ),
+      ctx.userId,
+      boardId,
+      boardUuid,
+      readerId,
+    );
   },
   boardHistoryPage: async (
     _: unknown,
@@ -52,14 +92,21 @@ export const boardPresenceQueries = {
       boardUuid,
       limit,
       before,
-    }: { boardId: number; boardUuid?: string | null; limit?: number | null; before?: string | null },
+      includeAurora,
+    }: {
+      boardId: number;
+      boardUuid?: string | null;
+      limit?: number | null;
+      before?: string | null;
+      includeAurora?: boolean | null;
+    },
     ctx: ConnectionContext,
   ) => {
     await applyRateLimit(ctx, 60, 'boardHistoryPage');
     const board = await requireActiveBoardWithVisibilityById(boardId);
     await assertAnonReadableBoard(board, ctx.userId, boardUuid);
     await assertSprayBoardIsReadable(board, ctx.userId, boardUuid, db);
-    const page = await readBoardHistoryPage(boardId, limit ?? 50, before);
+    const page = await readBoardHistoryPage(boardId, limit ?? 50, before, includeAurora === true);
     return { ...page, entries: await redactBoardClimbs(page.entries, ctx.userId, boardId, boardUuid) };
   },
   /**
@@ -91,7 +138,10 @@ export const boardPresenceQueries = {
     // somebody's home and needs the wall's own rule. See assertSprayBoardIsReadable.
     await assertSprayBoardIsReadable(visibilityBoard, readerId, boardUuid, db);
     return redactBoardClimbs(
-      await pubsub.getRecentBoardClimbs(String(boardId)),
+      filterRecentBoardHistory(
+        (await pubsub.getRecentBoardClimbs(String(boardId))).filter(isNativeBoardClimb),
+        Date.now(),
+      ),
       ctx.userId,
       boardId,
       boardUuid,
@@ -100,8 +150,8 @@ export const boardPresenceQueries = {
   },
 
   /**
-   * Durable history of what was pushed to a board, from `board_climb_events`
-   * (survives past the 1-week Redis window). Newest-first, keyset-paged via
+   * Last seven days of what was pushed to a board, from `board_climb_events`.
+   * Newest sequence first, keyset-paged via
    * `before`: an opaque cursor that is the `seq` of the last row of the
    * previous page.
    *
@@ -159,6 +209,7 @@ export const boardPresenceQueries = {
     const boardMatch = and(
       eq(dbSchema.boardClimbEvents.boardId, boardId),
       eq(dbSchema.boardClimbEvents.source, 'boardsesh'),
+      gte(dbSchema.boardClimbEvents.confirmedAt, new Date(Date.now() - BOARD_HISTORY_WINDOW_MS).toISOString()),
     );
     // Join the sender (nullable — a user can be deleted, leaving userId null) so
     // history rows carry the same display identity + profile link as the live
@@ -379,5 +430,17 @@ export const boardPresenceQueries = {
     // wall's own rule, like every other presence read here (hidden = owner only).
     await requireReadablePresenceBoard(boardId, ctx.userId, boardUuid);
     return redactBoardHolder(await resolveBoardHolder(boardId), ctx.userId, boardId);
+  },
+
+  /** Latest sanitized simultaneous-climb roster for late joiners. */
+  boardLayers: async (
+    _: unknown,
+    { boardId, boardUuid }: { boardId: number; boardUuid?: string | null },
+    ctx: ConnectionContext,
+  ): Promise<BoardLayersSnapshot | null> => {
+    await applyRateLimit(ctx, 60, 'boardLayers');
+    const { board } = await requireReadablePresenceBoard(boardId, ctx.userId, boardUuid);
+    if (!supportsLayerOverlapFiltering(board?.boardType)) return null;
+    return pubsub.getBoardLayers(String(boardId));
   },
 };

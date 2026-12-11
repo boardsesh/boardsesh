@@ -24,13 +24,63 @@
         "hint": "Scegli di chi vedere i blocchi"
       },
       "sections": {
+        "week": {
+          "title": "Questa settimana",
+          "sessions_one": "{{count}} session",
+          "sessions_other": "{{count}} session",
+          "sends_one": "{{count}} ripetizione",
+          "sends_other": "{{count}} ripetizioni",
+          "hardest": "Il più duro della settimana: {{grade}}",
+          "weeksRunning_one": "{{count}} settimana di fila",
+          "weeksRunning_other": "{{count}} settimane di fila",
+          "recordFirstGrade": "Novità: il tuo primo {{grade}}",
+          "recordHardestFlash": "Novità: il tuo flash più duro, {{grade}}",
+          "recordClimb": "{{record}} · {{climb}}",
+          "empty": "Registra una ripetizione per iniziare la settimana",
+          "dayClimbed": "{{day}}, hai scalato",
+          "openRecord": "Apri {{climb}}"
+        },
         "session": {
           "startTitle": "Inizia una session",
           "startBody": "Scegli un allenamento o scala e basta",
           "running": "Session in corso",
-          "open": "Apri session"
+          "open": "Apri session",
+          "lastWorkoutToday": "Ultimo allenamento · Oggi",
+          "lastWorkoutYesterday": "Ultimo allenamento · Ieri",
+          "lastWorkoutOn": "Ultimo allenamento · {{day}}",
+          "lastWorkoutSends_one": "{{count}} ripetizione",
+          "lastWorkoutSends_other": "{{count}} ripetizioni"
+        },
+        "projects": {
+          "title": "Torna ai tuoi progetti",
+          "tries_one": "{{count}} tentativo",
+          "tries_other": "{{count}} tentativi",
+          "seeAll": "Vedi tutti",
+          "unknownClimb": "Blocco sconosciuto"
+        },
+        "newBenchmarks": {
+          "titleVerified": "Nuovi blocchi verificati",
+          "titleBenchmarks": "Nuovi blocchi benchmark",
+          "titleMixed": "Novità sui tuoi pannelli",
+          "caption_one": "{{count}} nuovo sul tuo pannello {{size}}",
+          "caption_other": "{{count}} nuovi sul tuo pannello {{size}}",
+          "captionBoards_one": "{{count}} nuovo sui tuoi pannelli",
+          "captionBoards_other": "{{count}} nuovi sui tuoi pannelli",
+          "eyebrowVerified": "Verificato {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "Vedi {{count}} blocco",
+          "seeAll_other": "Vedi tutti e {{count}}",
+          "markSeen": "Segna come visto",
+          "markSeenA11y": "Segna questi nuovi blocchi benchmark come visti",
+          "listCaptionVerified_one": "{{count}} nuovo blocco verificato",
+          "listCaptionVerified_other": "{{count}} nuovi blocchi verificati",
+          "listCaptionBenchmark_one": "{{count}} nuovo blocco benchmark",
+          "listCaptionBenchmark_other": "{{count}} nuovi blocchi benchmark",
+          "listEmpty": "Per ora niente di nuovo sui tuoi pannelli",
+          "listError": "Impossibile caricare i nuovi blocchi benchmark"
         },
         "playlists": {
+          "title": "Al tuo livello, non ancora chiusi",
           "all": "Tutte le playlist"
         },
         "empty": {

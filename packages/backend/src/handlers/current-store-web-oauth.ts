@@ -6,8 +6,9 @@ import {
   webOAuthCommandSchema,
   webOAuthReplySchema,
   webOAuthReplyStatus,
+  webSessionMode,
 } from '@boardsesh/auth-protocol';
-import { db } from '../db/client';
+import { getCredentialDatabase } from '../auth/credential-database';
 import {
   currentStoreAuthorityConfiguration,
   currentStoreRpcSecret,
@@ -34,7 +35,7 @@ export function currentStoreWebOAuthConfiguration(environment: Environment = pro
 export async function handleCurrentStoreWebOAuth(
   request: IncomingMessage,
   response: ServerResponse,
-  database: DbInstance = db,
+  database?: DbInstance,
 ) {
   let configuration: ReturnType<typeof currentStoreWebOAuthConfiguration>;
   try {
@@ -84,12 +85,31 @@ export async function handleCurrentStoreWebOAuth(
     sendJson(response, 400, { error: 'expired_request' });
     return;
   }
+  // A sign-in that asks for a web session needs its own mode (#7596 B5a),
+  // checked before any limiter key or database work.
+  if (command.operation === 'resolve' && command.webSession !== undefined) {
+    try {
+      if (webSessionMode(process.env) !== 'backend-staging') {
+        sendJson(response, 404, { error: 'disabled' });
+        return;
+      }
+    } catch {
+      sendJson(response, 503, { error: 'unavailable' });
+      return;
+    }
+  }
   try {
     checkRateLimit(`current-store-web-oauth:${operation}`, 180, 60_000);
+    const commandDatabase = database ?? (await getCredentialDatabase());
     const result =
       command.operation === 'intent'
-        ? await recordWebOAuthIntent(database, configuration.authority, configuration.nextAuthSecret, command)
-        : await resolveWebOAuthIdentity(database, configuration.authority, configuration.nextAuthSecret, command);
+        ? await recordWebOAuthIntent(commandDatabase, configuration.authority, configuration.nextAuthSecret, command)
+        : await resolveWebOAuthIdentity(
+            commandDatabase,
+            configuration.authority,
+            configuration.nextAuthSecret,
+            command,
+          );
     if (result.outcome === 'unavailable') {
       sendJson(response, 503, { error: 'unavailable' });
       return;

@@ -1,4 +1,4 @@
-// One-click unsubscribe for project news email (docs/project-news-email.md).
+// One-click unsubscribe for project news email (docs/product/project-news-email.md).
 //
 //   GET  /api/project-news/unsubscribe?token=<token>  → a page with one button
 //   POST /api/project-news/unsubscribe?token=<token>  → switches it off

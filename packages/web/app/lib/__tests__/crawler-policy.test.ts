@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
-import { isBlockedCrawler, LOCALE_PATH_SEGMENTS } from '../crawler-policy';
+import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { CLAUDE_SEARCH_BOARD_ROOTS, isBlockedCrawler, LOCALE_PATH_SEGMENTS } from '../crawler-policy';
 
 const HEADLESS_CHROME_USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36';
@@ -55,8 +56,8 @@ describe('automation default-deny exemptions for partner OAuth', () => {
     );
   });
 
-  describe.each(['es', 'fr', 'de', 'it'])('under the /%s locale prefix', (locale) => {
-    it.each(['/oauth/consent', '/oauth/sign-in', '/developers', '/developers/apps', '/auth/login'])(
+  describe.each(['es', 'fr', 'de', 'it', 'zh-CN'])('under the /%s locale prefix', (locale) => {
+    it.each(['/oauth/consent', '/oauth/sign-in', '/developers', '/developers/apps', '/llms.txt', '/auth/login'])(
       'lets automation reach %s',
       (path) => {
         for (const userAgent of AUTOMATED_USER_AGENTS) {
@@ -79,5 +80,69 @@ describe('automation default-deny exemptions for partner OAuth', () => {
     const chromeUserAgent =
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
     expect(isBlockedCrawler(chromeUserAgent, { method: 'GET', pathname: '/setter/jimmy' })).toBe(false);
+  });
+});
+
+describe('Claude search crawl cost scope (#8122)', () => {
+  const claude = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+  const restrictedPaths = [
+    '/b/gym-board/40/view/climb',
+    '/b/gym-board/40/list',
+    '/b/gym-board/40/list/',
+    '/kilter/original/12x12/screw/40/view/climb',
+    '/tension/two/12x12/wood/40/list',
+    '/spray/layout/size/sets/25/view/climb',
+    '/setter',
+    '/setter/jimmy',
+  ];
+  it('covers supported boards without importing the catalogue at runtime', () => {
+    expect([...CLAUDE_SEARCH_BOARD_ROOTS].sort()).toEqual(['b', ...SUPPORTED_BOARDS].sort());
+  });
+  it.each(['', ...LOCALE_PATH_SEGMENTS.map((locale) => `/${locale}`)])('blocks entity GETs under %s', (locale) => {
+    for (const path of restrictedPaths) {
+      expect(isBlockedCrawler(claude, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+      expect(
+        isBlockedCrawler(claude, { method: 'GET', pathname: `${locale}${path}` }, { automationDefaultDeny: false }),
+      ).toBe(true);
+    }
+  });
+  it.each([
+    '/',
+    '/apps',
+    '/apps/kilter',
+    '/apps/aurora',
+    '/apps/moonboard',
+    '/apps/woods',
+    '/compare/spray-wall-apps',
+    '/boards',
+    '/sitemap.xml',
+    '/sitemaps/app-guides.xml',
+    '/robots.txt',
+    '/api/v1/b/board/view/climb',
+    '/api/og/setter/jimmy',
+    '/developers/kilter/list',
+    '/gyms/kilter/list',
+    '/playlists/abc/list',
+    '/setterish/jimmy',
+    '/boulder/40/view/climb',
+    '/b/board/40/listing',
+    '/es/api/v1/kilter/list',
+  ])('keeps %s accessible', (pathname) => {
+    expect(isBlockedCrawler(claude, { method: 'GET', pathname })).toBe(false);
+  });
+  it.each(['HEAD', 'POST', 'PUT', 'OPTIONS'])('does not broaden restrictions to %s', (method) => {
+    expect(isBlockedCrawler(claude, { method, pathname: '/b/board/40/view/climb' })).toBe(false);
+  });
+  it('keeps other crawlers and human-triggered fetchers allowed on restricted paths', () => {
+    for (const agent of [
+      'OAI-SearchBot',
+      'Claude-User',
+      'Googlebot',
+      'PerplexityBot',
+      'Amzn-SearchBot',
+      'Mozilla/5.0',
+    ]) {
+      expect(isBlockedCrawler(agent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(false);
+    }
   });
 });

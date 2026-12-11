@@ -1,3 +1,5 @@
+import { captureMetroRuntimeEnv } from './lib/capture-metro-runtime';
+import { createCppStoryCapture, cppStorySourceSha256 } from './lib/cpp-story-provenance';
 import { guardSimulatorCommand } from './lib/ios-simulator-lease';
 import { CPP_MAESTRO_TIMEOUT_MS, IOS_MAESTRO_TIMEOUT_MS } from './mobile-screenshot-maestro';
 /// <reference types="node" />
@@ -36,7 +38,7 @@ import { CPP_MAESTRO_TIMEOUT_MS, IOS_MAESTRO_TIMEOUT_MS } from './mobile-screens
  * (scripts/screenshot-backend.ts) instead of a live one, so the screenshots stop
  * moving whenever PROD's data does. `record` proxies `--backend` and writes down
  * every answer; `replay` serves those bytes and never leaves the machine. See
- * docs/mobile-screenshot-fixtures.md.
+ * docs/qa/mobile-screenshot-fixtures.md.
  *
  * --dev-client makes the Android capture work the way iOS always has: install the
  * dev-client APK (com.boardsesh.app.dev) and load its JS from a Metro this script
@@ -77,6 +79,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import {
+  IOS_CAPTURE_LOG_PREDICATE,
+  recordIosProcessCommand,
   iosDiagnosticReportDirectories,
   preserveIosCaptureDiagnostics,
   snapshotIosDiagnosticReports,
@@ -129,12 +133,14 @@ import {
   stopReadinessServer,
   waitForHomeReady,
   waitForMetro,
+  metroLogOffset,
   waitForPortToClose,
 } from './lib/metro-dev-server';
 import {
   connectDevClient,
   installDevClient,
   launchDevClientToHome,
+  launchDevClient,
   startMetroForDevClient,
   stopDevClientSession,
   type DevClientSession,
@@ -185,11 +191,36 @@ import { readIosCampaignPrimaryCapture, type IosCampaignPrimaryCapture } from '.
 import { iosCampaignPhoneScene, iosCampaignDuoScene } from './lib/ios-campaign-phone-scenes';
 import { SEARCH_CLIMBS } from '../packages/mobile/src/lib/graphql/operations';
 import { DEFAULT_CLIMB_FILTER_STATE, toClimbSearchInput } from '../packages/shared/climb-filters/src/filter-state';
-import { buildDuoHingeLibrary, captureDuoDisplay, installDuoHinge, pngIsLit, setDuoPose } from './lib/ios-duo-hinge';
+import {
+  buildDuoHingeLibrary,
+  captureDuoDisplay,
+  duoHingeLogPath,
+  installDuoHinge,
+  pngIsLit,
+  setDuoPose,
+} from './lib/ios-duo-hinge';
+import { launchIosCaptureReady, waitForIosCaptureReady } from './lib/ios-capture-ready';
+import { bootIosCaptureDevice } from './lib/ios-capture-boot';
+import { snapshotCaptureLogs, waitForCaptureLogLine, type CaptureLogBoundary } from './lib/capture-readiness-logs';
+import { iosStoryNavigationFlow } from './lib/ios-story-navigation';
 import {
   matchScreenshotBoardCandidates,
   parseScreenshotBoardSelectors,
-} from '../packages/mobile/src/lib/screenshot-board-matching';
+} from '../packages/mobile/src/dev/integration/screenshot-board-matching';
+
+import {
+  buildStoryEnv,
+  isStoryRootReadyLine,
+  settleAfterStory,
+  storyRoute,
+  type StoryVariant,
+} from './lib/mobile-stories';
+import {
+  readVisualStoryCaptures,
+  cppStoryCaptures,
+  storyForCaptureName,
+  type VisualStoryCapture,
+} from './lib/mobile-visual-stories';
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MOBILE_DIR = resolve(ROOT_DIR, 'packages', 'mobile');
@@ -286,7 +317,7 @@ export type ScreenshotPlatform = 'ios' | 'android' | 'all';
  * uncaptioned PNGs straight to the shard directory.
  *
  * `smoke` is not a capture at all: it is the mobile E2E gate's navigation smoke
- * (docs/mobile-e2e-gate.md). It walks a few screens, takes no screenshots and
+ * (docs/qa/mobile-e2e-gate.md). It walks a few screens, takes no screenshots and
  * writes nothing under `app-stores/`; the run is judged on the app's own pings,
  * the device log and the replay backend's log, and the answer lands in the
  * result file `smokeResultPath()` names.
@@ -383,6 +414,7 @@ const APP_STORE_LOCALES_BY_APP_LOCALE: Record<Locale, readonly string[]> = {
   fr: ['fr-FR'],
   de: ['de-DE'],
   it: ['it'],
+  'zh-CN': ['zh-Hans'],
 };
 
 /** Default / `--locales all` set. Excludes app locales without store screenshot folders yet. */
@@ -407,7 +439,7 @@ export interface ScreenshotOptions {
   /**
    * `|`-separated board selectors, in slot order — slot 0 is the board every
    * board-backed shot sits on, slot 1 the second board-view's wall. `null` leaves
-   * the app's defaults (see `screenshot-mode.ts`) in place.
+   * the integration defaults (see `src/dev/integration/config.ts`) in place.
    */
   boards: string | null;
   /** Prebuilt/cached app artifact to install; iOS can build one when null. */
@@ -446,7 +478,7 @@ export interface ScreenshotOptions {
    * mints one (now, to the second). This is the START instant the app runs on
    * during the recording, not the value the finished set ships with: the
    * backend bumps the PERSISTED manifest's `frozenNow` past the newest
-   * response actually recorded (see docs/mobile-screenshot-fixtures.md, "The
+   * response actually recorded (see docs/qa/mobile-screenshot-fixtures.md, "The
    * frozen clock"), so a run that takes 20 minutes never ships a fixture that
    * would replay as being in the future. Optional even for a multi-shard
    * recording — `mergeFixtureSets` takes the MAXIMUM finalized `frozenNow`
@@ -812,9 +844,9 @@ export function buildScreenshotEnv(
   const env: NodeJS.ProcessEnv = {
     ...baseEnv,
     EXPO_PUBLIC_SCREENSHOT_MODE: '1',
-    // Baked at JS-bundle time; theme-provider locks to it in screenshot mode.
+    // Passed to the dev integration root as presentation props.
     EXPO_PUBLIC_SCREENSHOT_THEME: options.theme,
-    // The app auto-signs-in with these on boot (see screenshot-mode.ts), so the
+    // The dev integration bootstrap signs in with these on boot, so the
     // Maestro flow never types into the login form — which pops iOS's
     // "Save Password?" dialog over every shot and blocks the board picker.
     // `||`, not `??`: CI passes these through as EMPTY on a replay run (the
@@ -832,7 +864,7 @@ export function buildScreenshotEnv(
   if (options.flow === 'smoke') {
     // Only the smoke gets this, so a store capture makes exactly the requests it
     // always has. With it set, each smoke-visited screen reports its content
-    // count and the crash screen reports itself (src/lib/screenshot-smoke.ts).
+    // count and the crash screen reports itself (src/dev/integration/screenshot-smoke.ts).
     env.EXPO_PUBLIC_SCREENSHOT_SMOKE_URL = `http://localhost:${SCREENSHOT_READY_PORT}/smoke`;
   }
   const wallControlCapture =
@@ -980,7 +1012,7 @@ export function runIosScreenshotMaestro(
   );
 }
 
-function runCapture(
+export function runCapture(
   command: string,
   args: string[],
   env?: NodeJS.ProcessEnv,
@@ -998,7 +1030,7 @@ function runCapture(
   return {
     status: result.status ?? 1,
     stdout: result.stdout ?? '',
-    stderr: result.stderr ?? result.error?.message ?? '',
+    stderr: [result.stderr, result.error?.message].filter(Boolean).join('\n'),
   };
 }
 
@@ -1015,6 +1047,11 @@ function runCapture(
  */
 function simulatorLaunchEnv(): NodeJS.ProcessEnv {
   return { ...process.env, SIMCTL_CHILD_TZ: 'UTC' };
+}
+
+/** Expo's explicit process URL avoids its default-launcher fallback resetting the React host. */
+export function iosSimulatorLaunchArgs(udid: string, metroPort = METRO_PORT): string[] {
+  return ['simctl', 'launch', udid, APP_ID, '--initialUrl', `http://localhost:${metroPort}`];
 }
 
 function readPlistString(plistPath: string, key: string): string | null {
@@ -1209,10 +1246,12 @@ export function resolveBootedIosDevice(name?: string): DeviceInfo | null {
 export function bootDevice(device: DeviceInfo): void {
   if (device.state !== 'Booted') {
     console.log(`${LOG} Booting ${device.name} (${device.udid})...`);
-    // `boot` errors if already booted; ignore that specific case.
-    runCapture('xcrun', ['simctl', 'boot', device.udid]);
   }
-  runCapture('xcrun', ['simctl', 'bootstatus', device.udid, '-b']);
+  bootIosCaptureDevice({
+    device,
+    debugDir: process.env.SCREENSHOT_DEBUG_DIR ?? join(tmpdir(), 'boardsesh-ios-boot'),
+    run: (args, timeoutMs) => runCapture('xcrun', args, undefined, timeoutMs),
+  });
   // Bring up the Simulator window so Maestro's iOS driver has a foreground app.
   spawnSync('open', ['-a', 'Simulator'], { stdio: 'ignore' });
 }
@@ -1273,7 +1312,7 @@ export function findDuplicateScreenshotGroups(captureDir: string): string[][] {
 
 /**
  * The app's screenshot default when `--render-mode` is not passed. Kept in step
- * with `SCREENSHOT_RENDER_MODE` in `packages/mobile/src/lib/screenshot-mode.ts`;
+ * with the renderer fallback in `packages/mobile/src/dev/stories/StoryRoot.tsx`;
  * asserting against it is what catches a bundle that never picked the env up.
  */
 export const DEFAULT_SCREENSHOT_RENDER_MODE = 'aura';
@@ -1337,7 +1376,7 @@ export function findScreenshotRenderProblems(
   }
   // The roster the app logged alongside a miss, so the failing run says what to
   // use instead. Carried separately because the app logs it on its own line —
-  // see the truncation note in screenshot-board-selection.ts.
+  // see the truncation note in dev/integration/screenshot-board-matching.ts.
   if (boardProblems.length > 0) {
     for (const line of lines) {
       const roster = line.match(BOARD_ROSTER_LINE);
@@ -1387,11 +1426,7 @@ function reportScreenshotRenderProblems(logText: string, options: ScreenshotOpti
   return false;
 }
 
-/**
- * The frozen-clock line the app logs once at boot
- * (`screenshot-board-auto-activator.tsx`), as it reaches the capture log —
- * Metro's tee on iOS, logcat on Android.
- */
+/** Legacy frozen-clock evidence retained for historical capture-log validation. */
 const FROZEN_CLOCK_LINE = /\[screenshot\] clock: frozen at (\S+)/;
 const LIVE_CLOCK_LINE = /\[screenshot\] clock: live/;
 
@@ -1849,7 +1884,7 @@ export function collectScreenshots(
 ): string[] {
   const storeRoot = join(outputRoot, STORE_BY_PLATFORM[platform], ...(cpp ? ['cpp', cpp] : []));
   const saved: string[] = [];
-  for (const storeLocale of appStoreLocales ?? ['']) {
+  for (const storeLocale of appStoreLocales?.length ? appStoreLocales : ['']) {
     const shard = join(storeLocale, deviceSlug(deviceName));
     const output = join(storeRoot, 'screenshots', shard);
     if (!framed) {
@@ -1928,10 +1963,10 @@ function readTextIfPresent(path: string): string {
 }
 
 /** The pings so far, waiting until every route has reported or the bound passes. */
-function waitForSmokePings(): SmokePing[] {
+function waitForSmokePings(baseline = 0): SmokePing[] {
   const deadline = Date.now() + SMOKE_PING_WAIT_SECONDS * 1000;
   for (;;) {
-    const pings = parseSmokePingLog(readTextIfPresent(SMOKE_PING_LOG_PATH));
+    const pings = parseSmokePingLog(readTextIfPresent(SMOKE_PING_LOG_PATH).slice(baseline));
     if (smokePingsSettled(pings, SMOKE_ROUTES) || Date.now() >= deadline) return pings;
     runCapture('sleep', ['1']);
   }
@@ -1972,6 +2007,8 @@ interface SmokeAttemptInput {
   readCaptureLog: () => string;
   backendSession: ScreenshotBackendSession | null;
   backendLogBaseline: number;
+  /** Ignore content emitted by a terminated app process, while retaining raw evidence. */
+  smokePingBaseline?: number;
 }
 
 /**
@@ -1979,12 +2016,11 @@ interface SmokeAttemptInput {
  * code the platform runner hands back.
  */
 function judgeSmokeAttempt(input: SmokeAttemptInput): number {
-  const { nativeCrashes, captureLog, pings, logStreamAlive } = collectSmokeObservations({
+  const { nativeCrashes, pings, logStreamAlive } = collectSmokeObservations({
     ...input,
-    readPings: () => parseSmokePingLog(readTextIfPresent(SMOKE_PING_LOG_PATH)),
-    waitForPings: waitForSmokePings,
+    readPings: () => parseSmokePingLog(readTextIfPresent(SMOKE_PING_LOG_PATH).slice(input.smokePingBaseline ?? 0)),
+    waitForPings: () => waitForSmokePings(input.smokePingBaseline),
   });
-  const flowRan = input.maestroStatus === 0;
   const pingProblems = findSmokePingProblems(pings, SMOKE_ROUTES);
 
   let backendProblems: string[] = [];
@@ -1999,19 +2035,12 @@ function judgeSmokeAttempt(input: SmokeAttemptInput): number {
     );
   }
 
-  // Only worth reading once the flow got to the end: a run that died earlier
-  // never opened the board, and "no render line" would bury the real reason.
-  const captureLogProblems = !logStreamAlive
-    ? ['the device log stream died: native crashes and render errors cannot be ruled out.']
-    : flowRan
-      ? [
-          ...findScreenshotRenderProblems(captureLog, {
-            renderMode: input.options.renderMode,
-            requireRenderLine: true,
-          }),
-          ...(input.backendSession ? findFrozenClockProblems(captureLog, input.backendSession.frozenNow) : []),
-        ]
-      : [];
+  // Rendered content and errors are observed inside the real view tree through
+  // smoke pings. The removed screenshot renderer diagnostics are not evidence
+  // for this integration flow; native crash detection still requires its log.
+  const captureLogProblems = logStreamAlive
+    ? []
+    : ['the device log stream died: native crashes and render errors cannot be ruled out.'];
 
   const failureClass = classifySmokeFailure({
     nativeCrashes,
@@ -2049,12 +2078,12 @@ function judgeSmokeAttempt(input: SmokeAttemptInput): number {
 }
 
 /** Stream the simulator's crash-relevant log lines to IOS_DEVICE_LOG_PATH until killed. */
-function startIosDeviceLogStream(udid: string): ChildProcess {
+function startIosDeviceLogStream(udid: string, predicate = IOS_CRASH_LOG_PREDICATE): ChildProcess {
   writeFileSync(IOS_DEVICE_LOG_PATH, '');
   const logFile = openSync(IOS_DEVICE_LOG_PATH, 'a');
   const stream = spawn(
     'xcrun',
-    ['simctl', 'spawn', udid, 'log', 'stream', '--style', 'compact', '--predicate', IOS_CRASH_LOG_PREDICATE],
+    ['simctl', 'spawn', udid, 'log', 'stream', '--style', 'compact', '--level', 'info', '--predicate', predicate],
     { stdio: ['ignore', logFile, 'ignore'] },
   );
   closeSync(logFile);
@@ -2914,7 +2943,7 @@ function normalizeCapturedIosScreenshots(captureDir: string, screenshotDevice: I
 
 /** Load the hinge library into the Duo's SpringBoard and start closed. Returns its log path. */
 function prepareDuoHinge(udid: string): string {
-  const logPath = join(tmpdir(), `boardsesh-duo-hinge-${udid}.log`);
+  const logPath = duoHingeLogPath(udid);
   console.log(`${LOG} Loading the Duo hinge helper into SpringBoard...`);
   installDuoHinge(udid, buildDuoHingeLibrary(join(tmpdir(), 'boardsesh-duo-hinge')), logPath);
   setDuoPose(udid, 'closed', logPath);
@@ -2947,7 +2976,13 @@ function captureIosDevice(
   // cannot see a return value — so the last statement of the try flips this.
   let captureSucceeded = false;
   // CPP failures also need live process evidence; post-job collection runs after shutdown.
-  const deviceLogStream = options.flow === 'smoke' || options.cpp ? startIosDeviceLogStream(device.udid) : null;
+  const deviceLogStream =
+    options.flow === 'smoke' || options.cpp
+      ? startIosDeviceLogStream(
+          device.udid,
+          options.flow === 'smoke' ? `(${IOS_CRASH_LOG_PREDICATE}) OR (${IOS_CAPTURE_LOG_PREDICATE})` : undefined,
+        )
+      : null;
   const diagnosticReportDirectories = options.cpp ? iosDiagnosticReportDirectories(device.udid) : [];
   const diagnosticReportBaseline = snapshotIosDiagnosticReports(diagnosticReportDirectories);
   const smokeCrashes = (): NativeCrash[] => findIosNativeCrashes(readTextIfPresent(IOS_DEVICE_LOG_PATH));
@@ -2965,54 +3000,53 @@ function captureIosDevice(
     // still in the log. Snapshot the current marker count and wait for it to
     // INCREASE (not merely be present), or device 2+ would skip the readiness wait
     // on a stale marker and capture a blank/loading frame.
-    const homeReadyBaseline = homeReadyMarkerCount();
+    let homeReadyBaseline = homeReadyMarkerCount();
     if (options.cpp || options.flow === 'app-store-campaign')
       runCapture('curl', ['--fail', '--silent', `http://localhost:${SCREENSHOT_READY_PORT}/cpp/set?scene=reset`]);
-    const readinessBaseline = screenshotReadinessCount();
+    let readinessBaseline = screenshotReadinessCount();
+    let smokePingBaseline = 0;
     // Snapshot before the app can talk to the backend, so the gate below judges
     // only this device's traffic (one backend serves the whole run).
     const backendLogBaseline = screenshotBackendLogLineCount();
 
-    // First try a plain launch — no `simctl openurl`. The screenshots build bakes
-    // DEV_CLIENT_DEFAULT_LAUNCHER_URL=http://localhost:${METRO_PORT} into
-    // Info.plist (see ./plugins/with-screenshot-dev-menu), so the dev-client
-    // auto-connects to Metro on a plain launch and — auto-signed-in (see auth-provider's
-    // SCREENSHOT_MODE branch) — lands straight on home, without ever opening the
-    // custom-scheme URL or showing a login screen. That matters because a fresh CI
-    // sim raises an "Open in Boardsesh?" confirmation for ANY openurl of the
-    // scheme, and Maestro can't dismiss it reliably. Dev-menu chrome is suppressed
-    // via the same plugin.
-    console.log(`${LOG} Launching the app (auto-loads Metro via DEV_CLIENT_DEFAULT_LAUNCHER_URL)...`);
-    runCapture('xcrun', ['simctl', 'launch', device.udid, APP_ID], simulatorLaunchEnv());
-
-    // The app auto-signs-in and boots straight to home, so wait for it to get
-    // there before Maestro runs — this is what login.yaml's readiness wait used to
-    // do (now deleted; there's no login screen to gate on).
-    console.log(`${LOG} Waiting for the app to auto-sign-in and reach home...`);
-    // The dev-client's auto-connect to Metro is intermittently flaky in CI — the app
-    // lands on the "Searching for development servers" launcher (or the "Failed to
-    // load app" error) instead of loading the JS. When that happens, re-launch and try
-    // again; each fresh launch re-attempts the connect, and a shard that never recovers
-    // fails hard (rather than capturing the launcher) so it can be re-run.
-    //
-    // Re-launch PLAINLY on BOTH devices — never `openurl`. A plain `simctl launch`
-    // re-triggers the dev-client's DEV_CLIENT_DEFAULT_LAUNCHER_URL auto-connect with no
-    // dialog. An openurl raises the "Open in 'Boardsesh'?" confirm which, undismissed
-    // here (this is BEFORE the flow's prime block), blocks the app from ever loading —
-    // that's exactly why the iPhone shards hung through every retry in CI while the iPad
-    // (already plain-relaunch) passed. The readiness ping + `$screen /home` marker then
-    // both register once the app actually reaches home.
-    //
-    // Generous per-wait budget: a CI cold bundle build alone is ~35-60s, on top of a
-    // slow simulator boot + auto-sign-in, so 45s (the old iPhone value) timed out before
-    // the app could ever get home.
-    let reachedHome = waitForHomeReady(homeReadyBaseline, readinessBaseline, 120, giveUpOnCrash);
-    for (let attempt = 1; attempt <= 3 && !reachedHome && !giveUpOnCrash?.(); attempt += 1) {
-      console.log(`${LOG} Not home yet; terminating and re-launching (attempt ${attempt}/3)...`);
-      runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]);
-      runCapture('xcrun', ['simctl', 'launch', device.udid, APP_ID], simulatorLaunchEnv());
-      reachedHome = waitForHomeReady(homeReadyBaseline, readinessBaseline, 120, giveUpOnCrash);
-    }
+    // Pass Expo's native process argument, rather than a custom-scheme openurl:
+    // no OS confirmation dialog. SDK 58's default-launcher fallback starts loading
+    // then navigates back to its launcher, resetting the React host. Its explicit
+    // initial URL branch returns after loading and preserves the app host.
+    const checkedProcessCommand = (args: string[]): boolean => {
+      const result = recordIosProcessCommand(
+        process.env.SCREENSHOT_DEBUG_DIR ?? join(tmpdir(), 'boardsesh-ios-process'),
+        args,
+        () => runCapture('xcrun', args, simulatorLaunchEnv()),
+      );
+      if (result.status !== 0) {
+        console.error(`${LOG} FAILED: ${args.join(' ')} exited ${result.status}: ${result.stderr || result.stdout}`);
+      }
+      return result.status === 0;
+    };
+    const reachedHome = launchIosCaptureReady({
+      snapshot: () => {
+        // Termination may take long enough for the old process to emit readiness.
+        // Snapshot after it exits, before launching; retain full logs as evidence.
+        homeReadyBaseline = homeReadyMarkerCount();
+        readinessBaseline = screenshotReadinessCount();
+        smokePingBaseline = readTextIfPresent(SMOKE_PING_LOG_PATH).length;
+        return { homeReadyBaseline, readinessBaseline };
+      },
+      launch: () => {
+        console.log(`${LOG} Launching the app with Metro as its explicit initial URL...`);
+        return checkedProcessCommand(iosSimulatorLaunchArgs(device.udid));
+      },
+      terminate: () => checkedProcessCommand(['simctl', 'terminate', device.udid, APP_ID]),
+      waitReady: (baseline) => {
+        console.log(`${LOG} Waiting for the app to auto-sign-in and reach home...`);
+        return waitForHomeReady(baseline.homeReadyBaseline, baseline.readinessBaseline, 120, giveUpOnCrash);
+      },
+      beforeRetry: (attempt) => {
+        console.log(`${LOG} Not home yet; terminating and re-launching (attempt ${attempt}/3)...`);
+      },
+      giveUp: giveUpOnCrash,
+    });
     if (!reachedHome && options.flow === 'smoke') {
       dumpMetroLogTail();
       return judgeSmokeAttempt({
@@ -3024,6 +3058,7 @@ function captureIosDevice(
         logStreamAlive: () => deviceLogStreamAlive(deviceLogStream?.pid),
         backendSession,
         backendLogBaseline,
+        smokePingBaseline,
       });
     }
     if (!reachedHome) {
@@ -3115,6 +3150,7 @@ function captureIosDevice(
         logStreamAlive: () => deviceLogStreamAlive(deviceLogStream?.pid),
         backendSession,
         backendLogBaseline,
+        smokePingBaseline,
       });
       captureSucceeded = smokeStatus === 0;
       return smokeStatus;
@@ -3143,7 +3179,7 @@ function captureIosDevice(
           const markerBaseline = homeReadyMarkerCount();
           const readyBaseline = screenshotReadinessCount();
           runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]);
-          runCapture('xcrun', ['simctl', 'launch', device.udid, APP_ID], simulatorLaunchEnv());
+          runCapture('xcrun', iosSimulatorLaunchArgs(device.udid), simulatorLaunchEnv());
           if (!waitForHomeReady(markerBaseline, readyBaseline, 120)) {
             console.error(`${LOG} FAILED: the app did not return home before Duo shot ${shot.name}.`);
             dumpMetroLogTail();
@@ -3829,7 +3865,7 @@ export function buildAndroidMaestroArgs(
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
   const boards = context.boards ?? context.capture?.boards.join('|') ?? env.EXPO_PUBLIC_SCREENSHOT_BOARDS;
-  // Match screenshot-mode.ts: missing or blank selectors use its two default boards.
+  // Match dev/integration/config.ts: blank selectors use the two default boards.
   const boardCount = boards?.split('|').filter((selector) => selector.trim().length > 0).length || 2;
   return [
     '--device',
@@ -4398,7 +4434,10 @@ function runIosLocales(
       return 1;
     }
     const localeTarget = localeTargets[localeIndex];
-    const metroEnv = buildScreenshotSessionEnv(options, process.env, localeTarget.appLocale, backendSession);
+    const metroEnv = captureMetroRuntimeEnv(
+      buildScreenshotSessionEnv(options, process.env, localeTarget.appLocale, backendSession),
+      MOBILE_DIR,
+    );
     console.log(
       `${LOG} Starting Metro on ${METRO_PORT} (backend=${options.backend}, theme=${options.theme}, flow=${options.flow}, locale=${localeTarget.appLocale}${options.variant ? `, variant=${options.variant}` : ''}${options.fixtures !== 'off' ? `, fixtures=${options.fixtures}` : ''})...`,
     );
@@ -4519,6 +4558,378 @@ export function screenshotFixtureReference(options: ScreenshotOptions): string {
     : FIXTURE_SNAPSHOT_REFERENCE;
 }
 
+/** Only derived thumbnail pixels in this simulator's app group are disposable. */
+export function clearNativeCaptureThumbnails(container: string): void {
+  const directory = join(container, 'thumbnails');
+  if (!existsSync(directory)) return;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.webp')) rmSync(join(directory, entry.name));
+  }
+}
+
+function endNativeActivityCapture(deviceId: string, captureDir: string): void {
+  const flow = join(captureDir, 'end-native-activity.yaml');
+  writeFileSync(
+    flow,
+    `appId: ${APP_ID}\n---\n- openLink: com.boardsesh.app://dev/stories/native-live-activity?end=1&shot=${Date.now()}\n- tapOn:\n    text: Open\n    optional: true\n`,
+  );
+  const boundary = snapshotCaptureLogs([METRO_LOG_PATH, IOS_DEVICE_LOG_PATH], IOS_DEVICE_LOG_PATH);
+  const status = runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: false, captureDir });
+  if (status !== 0 || !waitForCaptureLogLine((line) => line.includes('[stories] native ended'), boundary, 15))
+    throw new Error('Native activity cleanup was not confirmed');
+}
+
+/** Wait for the real native thumbnail cache, then expand ActivityKit before capturing pixels. */
+function prepareNativeActivityCapture(
+  deviceId: string,
+  board: string,
+  offset: number,
+  captureDir: string,
+  nativeBoundary: readonly CaptureLogBoundary[],
+): void {
+  const line = waitForCaptureLogLine(
+    (candidate) =>
+      candidate.includes(`[stories] native started ${board} `) ||
+      candidate.includes('[stories] error native-live-activity'),
+    [{ path: METRO_LOG_PATH, offset }, ...nativeBoundary],
+    30,
+  );
+  const filename = line?.match(/\[stories\] native started [a-z0-9-]+ ([A-Za-z0-9-]+-classic\.webp)/)?.[1];
+  if (!filename) throw new Error(line ?? 'Native activity did not initialize');
+  const container = runCapture('xcrun', ['simctl', 'get_app_container', deviceId, APP_ID, 'group.com.boardsesh.app']);
+  if (container.status !== 0 || !container.stdout.trim())
+    throw new Error('Native activity app-group container unavailable');
+  const thumbnail = join(container.stdout.trim(), 'thumbnails', filename);
+  const deadline = Date.now() + 30000;
+  while ((!existsSync(thumbnail) || statSync(thumbnail).size === 0) && Date.now() < deadline)
+    runCapture('sleep', ['0.25']);
+  if (!existsSync(thumbnail) || statSync(thumbnail).size === 0)
+    throw new Error(`Native activity thumbnail did not load: ${filename}`);
+  const flow = join(captureDir, 'expand-native-activity.yaml');
+  writeFileSync(
+    flow,
+    [
+      `appId: ${APP_ID}`,
+      '---',
+      '- pressKey: home',
+      '- longPressOn:',
+      '    point: "50%,3%"',
+      '- waitForAnimationToEnd:',
+      '    timeout: 5000',
+    ].join('\n') + '\n',
+  );
+  if (runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: true, captureDir }) !== 0)
+    throw new Error('Could not expand the native Live Activity');
+}
+
+/** Visual captures load only injected view props; the smoke runner retains real application providers. */
+function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android'): number {
+  if (!commandExists(platform === 'ios' ? 'xcrun' : 'adb')) {
+    if (platform === 'ios') {
+      console.log(`${LOG} Skipped: iOS simulator tooling is unavailable.`);
+      return 0;
+    }
+    throw new Error('Android platform tooling (adb) is unavailable');
+  }
+  if (!commandExists('maestro')) throw new Error(`Maestro not found. ${MAESTRO_INSTALL_HINT}`);
+  if (portInUse(METRO_PORT)) throw new Error(`Metro port ${METRO_PORT} is already occupied`);
+  const iosDevices =
+    platform === 'ios'
+      ? resolveIosScreenshotDevices(options.devices, options.orientation).filter(
+          (device) => !options.cpp || !isDuoScreenshotDevice(device),
+        )
+      : [];
+  const androidId = platform === 'android' ? resolveAndroidDeviceId() : null;
+  if (platform === 'android' && !androidId) throw new Error('No ready Android emulator');
+  const appPath =
+    platform === 'ios' ? resolveAppPath(options) : ensureAndroidApk({ appPath: options.appPath ?? undefined });
+  const localeTargets =
+    platform === 'ios'
+      ? resolveAppStoreLocaleTargets(options.appLocales)
+      : [{ appLocale: 'en-US' as const, appStoreLocales: [] }];
+  const variant = (options.variant ?? (platform === 'ios' ? 'liquidGlass' : 'material')) as StoryVariant;
+  const storySourceSha256 = options.cpp ? cppStorySourceSha256() : undefined;
+  const storyEnv = buildStoryEnv(process.env);
+  const metroEnv = platform === 'ios' ? captureMetroRuntimeEnv(storyEnv, MOBILE_DIR) : storyEnv;
+  const metro = startMetro(metroEnv);
+  let nativeBackend: ScreenshotBackendSession | null = null;
+  try {
+    if (!waitForMetro()) throw new Error('Story Metro did not become ready');
+    prewarmMetroBundle(platform);
+    const devices =
+      platform === 'ios'
+        ? iosDevices.map((descriptor) => ({ descriptor, device: findOrCreateIosDevice(descriptor) }))
+        : [{ descriptor: null, device: { udid: androidId!, name: androidDeviceName(options), state: 'Booted' } }];
+    for (const { descriptor, device } of devices) {
+      const captureDir = mkdtempSync(join(tmpdir(), 'boardsesh-view-stories-'));
+      let succeeded = false;
+      let hingeLog: string | null = null;
+      let nativeActivityStarted = false;
+      let deviceLogStream: ChildProcess | null = null;
+      const reportDirectories = descriptor ? iosDiagnosticReportDirectories(device.udid) : [];
+      const reportBaseline = snapshotIosDiagnosticReports(reportDirectories);
+      const preserveNativeFailure = () => {
+        // Collect while this simulator and app are still alive. Post-job log
+        // collection runs after shutdown and otherwise loses launch failures.
+        if (descriptor && process.env.SCREENSHOT_DEBUG_DIR) {
+          try {
+            const diagnosticDir = preserveIosCaptureDiagnostics({
+              udid: device.udid,
+              debugDir: process.env.SCREENSHOT_DEBUG_DIR,
+              nativeLogPath: IOS_DEVICE_LOG_PATH,
+              reportDirectories,
+              baseline: reportBaseline,
+              runCommand: (args) => runCapture('xcrun', args, undefined, 15000),
+            });
+            const launchLog = join(captureDir, 'ios-launch.json');
+            if (existsSync(launchLog)) copyFileSync(launchLog, join(diagnosticDir, 'ios-launch.json'));
+            runCapture(
+              'xcrun',
+              ['simctl', 'io', device.udid, 'screenshot', join(diagnosticDir, 'failure-screen.png')],
+              undefined,
+              15000,
+            );
+          } catch (error) {
+            console.error(
+              `${LOG} Story native diagnostic collection failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+      };
+      try {
+        if (descriptor) {
+          bootDevice(device);
+          deviceLogStream = startIosDeviceLogStream(device.udid, IOS_CAPTURE_LOG_PREDICATE);
+          if (usesDuoStoreFlow(options, descriptor)) hingeLog = prepareDuoHinge(device.udid);
+          applyCleanStatusBar(device.udid);
+          if (runCapture('xcrun', ['simctl', 'install', device.udid, appPath]).status !== 0)
+            throw new Error('Story app install failed');
+          runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]);
+        } else {
+          installDevClient('adb', device.udid, appPath);
+          connectDevClient('adb', device.udid, []);
+          applyCleanAndroidStatusBar(device.udid);
+        }
+        const readinessPaths = descriptor ? [METRO_LOG_PATH, IOS_DEVICE_LOG_PATH] : [METRO_LOG_PATH];
+        let rootBoundary = snapshotCaptureLogs(readinessPaths, descriptor ? IOS_DEVICE_LOG_PATH : undefined);
+        const launchStoryApp = () => {
+          const launchArgs = iosSimulatorLaunchArgs(device.udid);
+          const launchResult = runCapture('xcrun', launchArgs, simulatorLaunchEnv());
+          writeFileSync(
+            join(captureDir, 'ios-launch.json'),
+            JSON.stringify({ args: launchArgs, ...launchResult }, null, 2),
+          );
+          if (launchResult.status !== 0) throw new Error(`Story app launch failed: ${launchResult.stderr}`);
+        };
+        if (descriptor) launchStoryApp();
+        else launchDevClient('adb', device.udid);
+        const waitForRoot = () => waitForCaptureLogLine(isStoryRootReadyLine, rootBoundary, 120) !== null;
+        const rootReady = descriptor
+          ? waitForIosCaptureReady({
+              waitReady: waitForRoot,
+              beforeRetry: (attempt) => {
+                preserveNativeFailure();
+                console.log(`${LOG} Story root not ready; terminating and re-launching (attempt ${attempt}/3)...`);
+              },
+              relaunch: () => {
+                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0)
+                  throw new Error('Could not stop the previous story process');
+                rootBoundary = snapshotCaptureLogs(readinessPaths, descriptor ? IOS_DEVICE_LOG_PATH : undefined);
+                launchStoryApp();
+              },
+            })
+          : waitForRoot();
+        if (!rootReady) throw new Error('Isolated story root did not become ready after bounded launch attempts');
+        for (const localeTarget of localeTargets) {
+          const passes: Array<{ captures: VisualStoryCapture[]; inner: boolean }> = [];
+          if (options.cpp && options.cpp !== 'all') {
+            passes.push({
+              captures: cppStoryCaptures(
+                readCppPage(options.cpp),
+                descriptor && isIpadScreenshotDevice(descriptor) ? 'ipad' : 'phone',
+              ),
+              inner: false,
+            });
+          } else if (descriptor && usesDuoStoreFlow(options, descriptor)) {
+            passes.push({ captures: readVisualStoryCaptures(join(MAESTRO_DIR, 'app-store-duo.yaml')), inner: false });
+            passes.push({ captures: readVisualStoryCaptures(join(MAESTRO_DIR, DUO_INNER_FLOW_FILE)), inner: true });
+          } else if (descriptor && options.flow === 'app-store-campaign' && !isIpadScreenshotDevice(descriptor)) {
+            passes.push({
+              captures: IOS_CAMPAIGN_CAPTURE_NAMES.map((filename) => ({
+                name: filename.replace(/\.png$/, ''),
+                storyId: storyForCaptureName(filename),
+              })),
+              inner: false,
+            });
+          } else {
+            const flow = descriptor ? iosSourceFlowFile(options, descriptor) : flowFileForPlatform(options, 'android');
+            passes.push({ captures: readVisualStoryCaptures(flow), inner: false });
+          }
+          for (const pass of passes) {
+            if (hingeLog) setDuoPose(device.udid, pass.inner ? 'open' : 'closed', hingeLog);
+            for (const capture of pass.captures) {
+              if (capture.nativeActivityBoard && !descriptor)
+                throw new Error('Native Live Activity captures require iOS');
+              if (capture.nativeActivityBoard && !nativeBackend)
+                nativeBackend = startScreenshotBackend({ ...options, fixtures: 'replay' });
+              if (capture.nativeActivityBoard) {
+                // End the activity and stop its process before evicting pixels:
+                // endSession alone does not cancel native thumbnail tasks.
+                endNativeActivityCapture(device.udid, captureDir);
+                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0)
+                  throw new Error('Could not stop the previous native thumbnail producer');
+                const container = runCapture('xcrun', [
+                  'simctl',
+                  'get_app_container',
+                  device.udid,
+                  APP_ID,
+                  'group.com.boardsesh.app',
+                ]);
+                if (container.status !== 0 || !container.stdout.trim())
+                  throw new Error('Native activity app-group container unavailable');
+                clearNativeCaptureThumbnails(container.stdout.trim());
+                const restartBoundary = snapshotCaptureLogs(
+                  readinessPaths,
+                  descriptor ? IOS_DEVICE_LOG_PATH : undefined,
+                );
+                if (
+                  runCapture('xcrun', iosSimulatorLaunchArgs(device.udid), simulatorLaunchEnv()).status !== 0 ||
+                  !waitForCaptureLogLine(isStoryRootReadyLine, restartBoundary, 120)
+                )
+                  throw new Error('Story root did not restart for a fresh native capture');
+              }
+              const route = capture.nativeActivityBoard
+                ? `dev/stories/native-live-activity?board=${capture.nativeActivityBoard}&server=${encodeURIComponent(`http://localhost:${nativeBackend!.port}`)}&shot=${Date.now()}`
+                : `${storyRoute({ id: capture.storyId, theme: options.theme, variant, renderMode: options.renderMode ?? 'aura' })}&locale=${localeTarget.appLocale}`;
+              const flowFile = join(captureDir, 'navigate-story.yaml');
+              writeFileSync(
+                flowFile,
+                descriptor
+                  ? iosStoryNavigationFlow(
+                      APP_ID,
+                      `com.boardsesh.app://${route}`,
+                      pass.inner ? 'LANDSCAPE_LEFT' : descriptor.orientation,
+                    )
+                  : [
+                      `appId: ${ANDROID_DEV_PACKAGE}`,
+                      '---',
+                      `- openLink: com.boardsesh.app://${route}`,
+                      '- tapOn:',
+                      '    text: Open',
+                      '    optional: true',
+                    ].join('\n') + '\n',
+              );
+              const offset = metroLogOffset(METRO_LOG_PATH);
+              const nativeBoundary = descriptor ? snapshotCaptureLogs([IOS_DEVICE_LOG_PATH], IOS_DEVICE_LOG_PATH) : [];
+              const args = ['--device', device.udid, 'test', flowFile];
+              const status = descriptor
+                ? runIosScreenshotMaestro(args, { deviceId: device.udid, cpp: false, captureDir })
+                : runInherit('maestro', args, process.env, captureDir);
+              if (status !== 0) throw new Error(`Story navigation failed for ${capture.storyId}`);
+              if (capture.nativeActivityBoard) {
+                nativeActivityStarted = true;
+                prepareNativeActivityCapture(
+                  device.udid,
+                  capture.nativeActivityBoard,
+                  offset,
+                  captureDir,
+                  nativeBoundary,
+                );
+              } else settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary);
+              const path = join(captureDir, `${capture.name}.png`);
+              if (descriptor) {
+                const captureStatus = hingeLog
+                  ? captureDuoDisplay(device.udid, pass.inner ? 'open' : 'closed', path)
+                  : runCapture('xcrun', ['simctl', 'io', device.udid, 'screenshot', path]).status;
+                if (captureStatus !== 0) throw new Error(`Native screenshot failed for ${capture.name}`);
+                if (hingeLog && !pngIsLit(path)) throw new Error(`Duo display is dark for ${capture.name}`);
+              } else {
+                const descriptor = openSync(path, 'w');
+                try {
+                  const result = spawnSync('adb', ['-s', device.udid, 'exec-out', 'screencap', '-p'], {
+                    stdio: ['ignore', descriptor, 'inherit'],
+                  });
+                  if (result.status !== 0) throw new Error(`Android screenshot failed for ${capture.name}`);
+                } finally {
+                  closeSync(descriptor);
+                }
+              }
+              if (
+                capture.nativeActivityBoard &&
+                runCapture('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]).status !== 0
+              )
+                throw new Error('The native screenshot does not contain the expanded Dynamic Island');
+              if (!existsSync(path) || statSync(path).size < 1000) throw new Error(`Empty screenshot: ${capture.name}`);
+            }
+          }
+          if (descriptor && !hingeLog && normalizeCapturedIosScreenshots(captureDir, descriptor) !== 0)
+            throw new Error('Screenshot orientation normalization failed');
+          const duplicates = findDuplicateScreenshotGroups(captureDir);
+          if (duplicates.length)
+            throw new Error(`Duplicate screenshots: ${duplicates.map((group) => group.join(' = ')).join('; ')}`);
+          if (options.cpp && options.cpp !== 'all') {
+            writeFileSync(
+              join(captureDir, 'cpp-capture.json'),
+              JSON.stringify(
+                createCppStoryCapture(
+                  {
+                    target: options.cpp,
+                    sourceSha256: storySourceSha256!,
+                    locale: localeTarget.appLocale,
+                    device: deviceSlug(device.name),
+                    theme: options.theme,
+                    variant,
+                    renderMode: options.renderMode ?? 'aura',
+                  },
+                  captureDir,
+                ),
+              ),
+            );
+          }
+          const saved = collectScreenshots(
+            captureDir,
+            platform,
+            device.name,
+            localeTarget.appStoreLocales,
+            options.flow === 'app-store' || options.flow === 'app-store-campaign' || !!options.cpp,
+            options.cpp ? OUTPUT_ROOT : outputRootForFlow(options.flow),
+            options.cpp && options.cpp !== 'all' ? options.cpp : undefined,
+          );
+          if (!saved.length) throw new Error('No story captures were saved');
+          console.log(`${LOG} Saved ${saved.length} view screenshots for ${device.name} / ${localeTarget.appLocale}`);
+        }
+        succeeded = true;
+      } finally {
+        if (descriptor && nativeActivityStarted) {
+          try {
+            endNativeActivityCapture(device.udid, captureDir);
+          } catch (error) {
+            console.error(`${LOG} ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+        try {
+          if (!succeeded) {
+            preserveNativeFailure();
+            preserveFailedRunArtifacts(captureDir);
+          }
+        } finally {
+          deviceLogStream?.kill('SIGTERM');
+        }
+        rmSync(captureDir, { recursive: true, force: true });
+        if (descriptor) {
+          if (hingeLog) setDuoPose(device.udid, 'closed', hingeLog);
+          clearStatusBar(device.udid);
+          if (options.shutdown) runCapture('xcrun', ['simctl', 'shutdown', device.udid]);
+        } else clearAndroidStatusBar(device.udid);
+      }
+    }
+    return 0;
+  } finally {
+    stopMetro(metro);
+    stopScreenshotBackend(nativeBackend);
+  }
+}
+
 function runPlatform(
   originalOptions: ScreenshotOptions,
   platform: 'ios' | 'android',
@@ -4537,6 +4948,7 @@ function runPlatform(
       .map((board) => board.selector)
       .join('|');
   try {
+    if (options.flow !== 'smoke') return runVisualStories(options, platform);
     return platform === 'ios' ? runIos(options) : runAndroid(options);
   } catch (error) {
     console.error(`${LOG} FAILED: ${error instanceof Error ? error.message : String(error)}`);

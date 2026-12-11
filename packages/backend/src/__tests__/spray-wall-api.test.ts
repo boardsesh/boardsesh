@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { v4 as uuidv4 } from 'uuid';
 import { and, eq, sql } from 'drizzle-orm';
 import {
+  boardModerationEvents,
+  boardClimbs,
+  boardClimbHolds,
   esp32Controllers,
   feedItems,
   communityRoles,
@@ -16,6 +19,7 @@ import {
 } from '@boardsesh/db/schema';
 import type { ClimbSearchInput, ConnectionContext } from '@boardsesh/shared-schema';
 import { SPRAY_WALL_WRITE_LOCK_NAMESPACE } from '@boardsesh/shared-schema';
+import { createBarrier, handleLater } from './helpers/concurrency';
 
 /**
  * The spray wall API end to end, against the real database.
@@ -141,6 +145,8 @@ const { betaLinkQueries } = await import('../graphql/resolvers/beta-videos/queri
 const { resetControllerOwnerChecksForTests } = await import('../graphql/resolvers/climbs/spray-read-access');
 const { tickQueries } = await import('../graphql/resolvers/ticks/queries');
 
+/** The synced-catalogue owner; a wall it owns is one gym authority may delete. */
+const SYSTEM_BOARD_OWNER_ID = '00000000-0000-0000-0000-000000000000';
 const OWNER = 'sw-owner';
 const STRANGER = 'sw-stranger';
 const GYM_EDITOR = 'sw-gym-editor';
@@ -4200,17 +4206,197 @@ describe('sharing a wall: public promotion, demotion and gym listing', () => {
     expect(await sprayWallQueries.sprayWall({}, { uuid: wall.uuid }, ctxFor(OWNER))).toBeNull();
   });
 
-  it('generic picker deletion keeps the owner authorization guard', async () => {
-    const { wall } = await createPublishedWall(OWNER);
+  it("refuses a linked gym admin deleting a climber's public spray wall", async () => {
+    // A climber's wall at the gym is theirs: staff take it off the listing
+    // (detachBoardFromGym) instead of deleting it.
+    const { wall } = await createPublishedWall(OWNER, { isPublic: true });
     const gym = await gymWith(STRANGER, 'admin');
     await db.update(userBoards).set({ gymId: gym.id }).where(eq(userBoards.uuid, wall.uuid));
 
     await expect(socialBoardMutations.deleteBoard({}, { boardUuid: wall.uuid }, ctxFor(STRANGER))).rejects.toThrow(
       'Not authorized to delete this board',
     );
+    await expect(sprayWallMutations.deleteSprayWall({}, { uuid: wall.uuid }, ctxFor(STRANGER))).rejects.toThrow(
+      'Not authorized to delete this board',
+    );
+    const [stillLive] = await db.select().from(sprayWalls).where(eq(sprayWalls.layoutId, wall.layoutId));
+    expect(stillLive.deletedAt).toBeNull();
+    expect(deletedPublicKeys).toHaveLength(0);
+  });
+
+  it.each(['deleteBoard', 'deleteSprayWall'] as const)(
+    'lets a global admin %s a public spray wall, with the cleanup and a moderation record',
+    async (mutation) => {
+      const { wall } = await createPublishedWall(OWNER, { isPublic: true });
+      await db.insert(communityRoles).values({ userId: OUTSIDER, role: 'admin', boardType: null });
+      const publicKey = await publicPhotoKeyOf(wall.layoutId);
+      expect(publicKey).not.toBeNull();
+
+      const deleted =
+        mutation === 'deleteBoard'
+          ? await socialBoardMutations.deleteBoard({}, { boardUuid: wall.uuid }, ctxFor(OUTSIDER))
+          : await sprayWallMutations.deleteSprayWall({}, { uuid: wall.uuid }, ctxFor(OUTSIDER));
+      expect(deleted).toBe(true);
+      const [deletedWall] = await db.select().from(sprayWalls).where(eq(sprayWalls.layoutId, wall.layoutId));
+      const [deletedBoard] = await db.select().from(userBoards).where(eq(userBoards.uuid, wall.uuid));
+      expect(deletedWall.deletedAt).toBeInstanceOf(Date);
+      expect(deletedBoard.deletedAt).toEqual(deletedWall.deletedAt);
+      expect(deletedBoard.syncFrozenAt).toEqual(deletedWall.deletedAt);
+      expect(deletedWall.publicPhotoKey).toBeNull();
+      expect(deletedPublicKeys).toContain(publicKey);
+      const events = await db
+        .select()
+        .from(boardModerationEvents)
+        .where(eq(boardModerationEvents.boardId, deletedBoard.id));
+      expect(events).toEqual([
+        expect.objectContaining({
+          actorUserId: OUTSIDER,
+          actorRole: 'global_admin',
+          action: 'deleted',
+          details: { mutation: 'deleteSprayWall' },
+        }),
+      ]);
+    },
+  );
+
+  it("does not let a global admin delete a private wall they can't read through deleteSprayWall", async () => {
+    // The read check deleteBoard always had: admin status never reveals a
+    // private wall by uuid. Before this, the direct mutation skipped it.
+    const { wall } = await createPublishedWall(OWNER);
+    await db.insert(communityRoles).values({ userId: OUTSIDER, role: 'admin', boardType: null });
+    await expect(sprayWallMutations.deleteSprayWall({}, { uuid: wall.uuid }, ctxFor(OUTSIDER))).rejects.toThrow(
+      'Board not found',
+    );
     const [stillLive] = await db.select().from(sprayWalls).where(eq(sprayWalls.layoutId, wall.layoutId));
     expect(stillLive.deletedAt).toBeNull();
   });
+
+  it('records a gym admin renaming a climber wall as a staff edit, naming the field', async () => {
+    const { wall } = await createPublishedWall(OWNER, { isPublic: true });
+    const gym = await gymWith(STRANGER, 'admin');
+    await db.update(userBoards).set({ gymId: gym.id }).where(eq(userBoards.uuid, wall.uuid));
+    await sprayWallMutations.updateSprayWall({}, { input: { uuid: wall.uuid, name: 'Staff name' } }, ctxFor(STRANGER));
+    // The owner's own edit is not a staff action.
+    await sprayWallMutations.updateSprayWall({}, { input: { uuid: wall.uuid, name: 'Owner name' } }, ctxFor(OWNER));
+    const [board] = await db.select().from(userBoards).where(eq(userBoards.uuid, wall.uuid));
+    const events = await db.select().from(boardModerationEvents).where(eq(boardModerationEvents.boardId, board.id));
+    expect(events).toEqual([
+      expect.objectContaining({
+        gymId: gym.id,
+        actorUserId: STRANGER,
+        actorRole: 'gym_admin',
+        action: 'edited_by_staff',
+        details: { mutation: 'updateSprayWall', fields: ['name'] },
+      }),
+    ]);
+  });
+
+  it('records a gym admin taking a climber wall off the gym as a removal that holds the creator off', async () => {
+    const { wall } = await createPublishedWall(OWNER, { isPublic: true });
+    // Somebody else's gym: the wall's creator is not staff there.
+    const gymUuid = uuidv4();
+    const [gym] = await db
+      .insert(gyms)
+      .values({ uuid: gymUuid, slug: gymUuid, name: 'Their Gym', ownerId: OUTSIDER, isPublic: true })
+      .returning({ id: gyms.id, uuid: gyms.uuid });
+    await db.insert(gymMembers).values({ gymId: gym.id, userId: STRANGER, role: 'admin' });
+    await db.update(userBoards).set({ gymId: gym.id }).where(eq(userBoards.uuid, wall.uuid));
+    await sprayWallMutations.updateSprayWall({}, { input: { uuid: wall.uuid, gymUuid: null } }, ctxFor(STRANGER));
+    const [board] = await db.select().from(userBoards).where(eq(userBoards.uuid, wall.uuid));
+    expect(board.gymId).toBeNull();
+    const events = await db.select().from(boardModerationEvents).where(eq(boardModerationEvents.boardId, board.id));
+    expect(events).toEqual([
+      expect.objectContaining({ gymId: gym.id, actorRole: 'gym_admin', action: 'removed_from_gym' }),
+    ]);
+    await expect(
+      sprayWallMutations.updateSprayWall({}, { input: { uuid: wall.uuid, gymUuid: gym.uuid } }, ctxFor(OWNER)),
+    ).rejects.toThrow("This gym's staff took this board off their listing");
+  });
+
+  it.each(['editor', 'member'] as const)('denies a linked gym %s generic spray deletion', async (role) => {
+    const { wall } = await createPublishedWall(OWNER, { isPublic: true });
+    const gym = await gymWith(STRANGER, role);
+    await db.update(userBoards).set({ gymId: gym.id }).where(eq(userBoards.uuid, wall.uuid));
+    await expect(socialBoardMutations.deleteBoard({}, { boardUuid: wall.uuid }, ctxFor(STRANGER))).rejects.toThrow(
+      'Not authorized to delete this board',
+    );
+    const [stillLive] = await db.select().from(sprayWalls).where(eq(sprayWalls.layoutId, wall.layoutId));
+    expect(stillLive.deletedAt).toBeNull();
+    expect(deletedPublicKeys).toHaveLength(0);
+  });
+
+  it('does not let a linked gym admin delete an inaccessible private spray board', async () => {
+    const { wall } = await createPublishedWall(OWNER);
+    const gym = await gymWith(STRANGER, 'admin');
+    await db.update(userBoards).set({ gymId: gym.id }).where(eq(userBoards.uuid, wall.uuid));
+    // Refused on authority before the read check: a climber's wall is never
+    // the gym's to delete, private or not.
+    await expect(socialBoardMutations.deleteBoard({}, { boardUuid: wall.uuid }, ctxFor(STRANGER))).rejects.toThrow(
+      'Not authorized to delete this board',
+    );
+    const [stillLive] = await db.select().from(sprayWalls).where(eq(sprayWalls.layoutId, wall.layoutId));
+    expect(stillLive.deletedAt).toBeNull();
+  });
+
+  it.each(['unlink', 'demote'] as const)(
+    'rechecks generic spray deletion authority after a concurrent %s',
+    async (change) => {
+      const { wall } = await createPublishedWall(OWNER, { isPublic: true });
+      const gym = await gymWith(STRANGER, 'admin');
+      // A system-owned wall: the only kind gym authority may delete.
+      await insertUser(SYSTEM_BOARD_OWNER_ID);
+      await db
+        .update(userBoards)
+        .set({ gymId: gym.id, ownerId: SYSTEM_BOARD_OWNER_ID })
+        .where(eq(userBoards.uuid, wall.uuid));
+      const [wallRow] = await db.select().from(sprayWalls).where(eq(sprayWalls.boardUuid, wall.uuid));
+      const wallLocked = createBarrier();
+      const releaseWrite = createBarrier();
+      const writer = db.transaction(async (tx) => {
+        await lockWallForWrite(tx, wallRow.id);
+        wallLocked.release();
+        await releaseWrite.promise;
+        if (change === 'unlink') {
+          await tx.update(userBoards).set({ gymId: null }).where(eq(userBoards.uuid, wall.uuid));
+        } else {
+          await tx
+            .update(gymMembers)
+            .set({ role: 'editor' })
+            .where(and(eq(gymMembers.gymId, gym.id), eq(gymMembers.userId, STRANGER)));
+        }
+      });
+      handleLater(writer);
+      await wallLocked.promise;
+      const deletion = socialBoardMutations.deleteBoard({}, { boardUuid: wall.uuid }, ctxFor(STRANGER));
+      handleLater(deletion);
+      try {
+        await vi.waitFor(
+          async () => {
+            const [lock] = (await db.execute(sql`
+              SELECT EXISTS (
+                SELECT 1 FROM pg_locks
+                WHERE locktype = 'advisory'
+                  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                  AND classid = ${SPRAY_WALL_WRITE_LOCK_NAMESPACE}
+                  AND objid = ${wallRow.id}
+                  AND objsubid = 2
+                  AND NOT granted
+              ) AS waiting
+            `)) as unknown as Array<{ waiting: boolean }>;
+            expect(lock.waiting).toBe(true);
+          },
+          { timeout: 5000 },
+        );
+      } finally {
+        releaseWrite.release();
+        await writer;
+      }
+      await expect(deletion).rejects.toThrow('Not authorized');
+      const [stillLive] = await db.select().from(sprayWalls).where(eq(sprayWalls.id, wallRow.id));
+      expect(stillLive.deletedAt).toBeNull();
+      expect(deletedPublicKeys).toHaveLength(0);
+    },
+  );
 
   it('refuses a visibility change from anyone but the wall owner', async () => {
     // A gym ADMIN passes `requireBoardEditAccess` and may edit the gym's wall.
@@ -6898,5 +7084,357 @@ describe('generated wall looks (sprayWallArt and the background setting)', () =>
   it('refuses a background name it does not know', async () => {
     const { wall } = await straightWall();
     await expect(setLook(wall.uuid, { ...AURA, background: 'blurred' })).rejects.toThrow(/background/);
+  });
+});
+
+describe('distinct spray hold usage summary (#8108)', () => {
+  async function insertUsageClimb(
+    layoutId: number,
+    holdIds: number[],
+    overrides: Partial<typeof boardClimbs.$inferInsert> = {},
+  ): Promise<string> {
+    const climbUuid = uuidv4();
+    await db.insert(boardClimbs).values({
+      uuid: climbUuid,
+      boardType: 'spray',
+      layoutId,
+      name: 'Hold usage fixture',
+      isDraft: false,
+      isListed: true,
+      ...overrides,
+    });
+    await db.insert(boardClimbHolds).values(
+      holdIds.map((holdId) => ({
+        boardType: 'spray',
+        climbUuid,
+        holdId,
+        frameNumber: 0,
+        holdState: 'HAND',
+      })),
+    );
+    return climbUuid;
+  }
+
+  it('counts the original three affected holds and remix four as two climbs', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const draft = await openHoldEditDraft(wall.uuid, versionId);
+    const [fourth] = (await sprayWallMutations.upsertSprayWallHolds(
+      {},
+      { input: { wallUuid: wall.uuid, versionId: draft.id, holds: [{ cx: 620, cy: 460, r: 18 }] } },
+      ctxFor(OWNER),
+    )) as Array<{ id: number }>;
+    await sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: draft.id } }, ctxFor(OWNER));
+
+    const affectedIds = [...holdIds, fourth.id];
+    await insertUsageClimb(wall.layoutId, holdIds, { name: 'Original' });
+    await insertUsageClimb(wall.layoutId, affectedIds, { name: 'Remix' });
+    await insertUsageClimb(wall.layoutId, affectedIds, { isDraft: true, isListed: false });
+    await insertUsageClimb(wall.layoutId, affectedIds, { isHidden: true });
+    await insertUsageClimb(wall.layoutId, affectedIds, { isListed: false });
+    await insertUsageClimb(wall.layoutId, affectedIds, { retiredByReset: true });
+
+    const { wall: anotherWall, holdIds: anotherHoldIds } = await createPublishedWall(OWNER);
+    await insertUsageClimb(anotherWall.layoutId, anotherHoldIds);
+
+    const summary = await sprayWallQueries.sprayWallHoldUsageSummary(
+      {},
+      { wallUuid: wall.uuid, holdIds: [...affectedIds, ...anotherHoldIds, ...affectedIds] },
+      ctxFor(OWNER),
+    );
+    expect(summary).toEqual({ publishedClimbCount: 2, draftClimbCount: 1 });
+
+    const perHold = await sprayWallQueries.sprayWallHoldUsage(
+      {},
+      { wallUuid: wall.uuid, holdIds: affectedIds },
+      ctxFor(OWNER),
+    );
+    expect(perHold.reduce((total, hold) => total + hold.publishedClimbCount, 0)).toBe(7);
+  });
+
+  it('counts one climb once when its holds span the former 500-hold boundary', async () => {
+    const { wall, holdIds } = await createPublishedWall(OWNER);
+    await insertUsageClimb(wall.layoutId, holdIds);
+    const unusedIds = Array.from({ length: 1497 }, (_, index) => 100_000 + index);
+    const requestedIds = [holdIds[0], ...unusedIds.slice(0, 499), holdIds[1], ...unusedIds.slice(499), holdIds[2]];
+    expect(
+      await sprayWallQueries.sprayWallHoldUsageSummary(
+        {},
+        { wallUuid: wall.uuid, holdIds: requestedIds },
+        ctxFor(OWNER),
+      ),
+    ).toEqual({ publishedClimbCount: 1, draftClimbCount: 0 });
+    await expect(
+      sprayWallQueries.sprayWallHoldUsageSummary(
+        {},
+        { wallUuid: wall.uuid, holdIds: [...requestedIds, 200_000] },
+        ctxFor(OWNER),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('returns zero for no requested holds, after checking edit access', async () => {
+    const { wall } = await createPublishedWall(OWNER);
+    expect(
+      await sprayWallQueries.sprayWallHoldUsageSummary({}, { wallUuid: wall.uuid, holdIds: [] }, ctxFor(OWNER)),
+    ).toEqual({ publishedClimbCount: 0, draftClimbCount: 0 });
+    for (const viewer of [null, STRANGER]) {
+      await expect(
+        sprayWallQueries.sprayWallHoldUsageSummary({}, { wallUuid: wall.uuid, holdIds: [] }, ctxFor(viewer)),
+      ).rejects.toThrow();
+    }
+    await db.update(sprayWalls).set({ archivedAt: new Date() }).where(eq(sprayWalls.layoutId, wall.layoutId));
+    await expect(
+      sprayWallQueries.sprayWallHoldUsageSummary({}, { wallUuid: wall.uuid, holdIds: [] }, ctxFor(OWNER)),
+    ).rejects.toMatchObject({ extensions: { code: 'SPRAY_WALL_ARCHIVED' } });
+  });
+});
+
+describe('published climbs follow hold refinements (#8108)', () => {
+  const save = async (layoutId: number, name: string, frames: string, isDraft = false) =>
+    (await climbMutations.saveClimb(
+      {},
+      {
+        input: { boardType: 'spray', layoutId, name, frames, isDraft, angle: 40 },
+      },
+      ctxFor(OWNER),
+    )) as { uuid: string };
+
+  const readClimb = async (uuid: string) => {
+    const [climb] = await db.select().from(boardClimbs).where(eq(boardClimbs.uuid, uuid));
+    return climb;
+  };
+
+  const refine = async (wallUuid: string, versionId: string, holdId: number, cx = 125) => {
+    const [successor] = (await sprayWallMutations.upsertSprayWallHolds(
+      {},
+      {
+        input: { wallUuid, versionId, holds: [{ id: holdId, cx, cy: 130, r: 22 }] },
+      },
+      ctxFor(OWNER),
+    )) as Array<{ id: number }>;
+    return successor.id;
+  };
+
+  it('keeps draft changes isolated, then updates both climbs without losing ticks or grades', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const original = await save(wall.layoutId, 'Original', framesFor(holdIds));
+    const remixFrames = `p${holdIds[0]}r1p${holdIds[1]}r4p${holdIds[2]}r3`;
+    const remix = await save(wall.layoutId, 'Remix', remixFrames);
+    const draftClimb = await save(wall.layoutId, 'Unpublished draft', framesFor(holdIds.slice(0, 2)), true);
+    await tickMutations.saveTick(
+      {},
+      {
+        input: {
+          climbUuid: original.uuid,
+          boardType: 'spray',
+          angle: 40,
+          status: 'send',
+          attemptCount: 2,
+          isMirror: false,
+          isBenchmark: false,
+          comment: 'Still the same climb',
+          climbedAt: new Date().toISOString(),
+          userGrade: '6b/V4',
+        },
+      },
+      ctxFor(OWNER),
+    );
+    await resetClimbStatsPublisherForTests();
+    const ticksBefore = await db.execute(sql`SELECT * FROM boardsesh_ticks WHERE climb_uuid = ${original.uuid}`);
+    const statsBefore = await db.execute(sql`SELECT * FROM board_climb_stats WHERE climb_uuid = ${original.uuid}`);
+    const originalBefore = await readClimb(original.uuid);
+    const edit = await openHoldEditDraft(wall.uuid, versionId);
+    const successor = await refine(wall.uuid, edit.id, holdIds[0]);
+    const [storedSuccessor] = await db.select().from(sprayWallHolds).where(eq(sprayWallHolds.holdId, successor));
+    expect(storedSuccessor.isRefinement).toBe(true);
+    expect((await readClimb(original.uuid)).frames).toBe(originalBefore.frames);
+    const published = (await sprayWallQueries.sprayWallRenderData({}, { uuid: wall.uuid }, ctxFor(OWNER))) as {
+      holds: Array<{ id: number; cx: number }>;
+    };
+    expect(published.holds.find(({ id }) => id === holdIds[0])?.cx).toBe(100);
+    expect(published.holds.some(({ id }) => id === successor)).toBe(false);
+
+    // A repeated save of this draft's successor keeps its refinement lineage.
+    expect(await refine(wall.uuid, edit.id, successor, 135)).toBe(successor);
+    await sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: edit.id } }, ctxFor(OWNER));
+    const { fingerprintFromHolds } = await import('@boardsesh/kilter-sync/sync');
+    const { parseFramesToHoldEntries } = await import('@boardsesh/db/queries');
+    for (const climb of [original, remix, draftClimb]) {
+      const after = await readClimb(climb.uuid);
+      const previous =
+        climb.uuid === remix.uuid
+          ? remixFrames
+          : climb.uuid === draftClimb.uuid
+            ? framesFor(holdIds.slice(0, 2))
+            : framesFor(holdIds);
+      expect(after.frames).toBe(previous.replace(`p${holdIds[0]}r`, `p${successor}r`));
+      expect(after.missingHoldCount).toBe(0);
+      expect(after.holdFingerprint).toBe(fingerprintFromHolds(parseFramesToHoldEntries('spray', after.frames)));
+      expect(after.compatibleSizeIds).toEqual([wall.layoutId]);
+      expect(after.requiredSetIds).toEqual([1]);
+      expect(after.edgeLeft).toBe(135);
+      const membership = await db.select().from(boardClimbHolds).where(eq(boardClimbHolds.climbUuid, climb.uuid));
+      expect(membership.map(({ holdId }) => holdId)).toContain(successor);
+      expect(membership.map(({ holdId }) => holdId)).not.toContain(holdIds[0]);
+      expect(membership.find(({ holdId }) => holdId === successor)?.holdState).toBe('STARTING');
+    }
+    expect((await readClimb(original.uuid)).syncSeq).toBeGreaterThan(originalBefore.syncSeq);
+    expect(await db.execute(sql`SELECT * FROM boardsesh_ticks WHERE climb_uuid = ${original.uuid}`)).toEqual(
+      ticksBefore,
+    );
+    expect(await db.execute(sql`SELECT * FROM board_climb_stats WHERE climb_uuid = ${original.uuid}`)).toEqual(
+      statsBefore,
+    );
+    const historical = (await sprayWallQueries.sprayWallRenderData(
+      {},
+      { uuid: wall.uuid, version: 1 },
+      ctxFor(OWNER),
+    )) as {
+      holds: Array<{ id: number; cx: number }>;
+    };
+    expect(historical.holds.find(({ id }) => id === holdIds[0])?.cx).toBe(100);
+  });
+
+  it('does not change a climb when its refinement draft is discarded', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const climb = await save(wall.layoutId, 'Keep the original', framesFor(holdIds));
+    const before = await readClimb(climb.uuid);
+    const edit = await openHoldEditDraft(wall.uuid, versionId);
+    await refine(wall.uuid, edit.id, holdIds[0]);
+    await sprayWallMutations.discardSprayWallVersion({}, { input: { versionId: edit.id } }, ctxFor(OWNER));
+    expect(await readClimb(climb.uuid)).toEqual(before);
+  });
+
+  it('warns about deleting a saved refinement and leaves its climb missing after publish', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const climb = await save(wall.layoutId, 'Actually removed', framesFor(holdIds));
+    const edit = await openHoldEditDraft(wall.uuid, versionId);
+    const successor = await refine(wall.uuid, edit.id, holdIds[0]);
+    expect(
+      await sprayWallQueries.sprayWallHoldUsage({}, { wallUuid: wall.uuid, holdIds: [successor] }, ctxFor(OWNER)),
+    ).toEqual([{ holdId: successor, publishedClimbCount: 1, draftClimbCount: 0 }]);
+    expect(
+      await sprayWallQueries.sprayWallHoldUsageSummary(
+        {},
+        { wallUuid: wall.uuid, holdIds: [successor] },
+        ctxFor(OWNER),
+      ),
+    ).toEqual({ publishedClimbCount: 1, draftClimbCount: 0 });
+    await sprayWallMutations.removeSprayWallHolds(
+      {},
+      {
+        input: { wallUuid: wall.uuid, versionId: edit.id, holdIds: [successor] },
+      },
+      ctxFor(OWNER),
+    );
+    await sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: edit.id } }, ctxFor(OWNER));
+    expect((await readClimb(climb.uuid)).frames).toBe(framesFor(holdIds));
+    expect((await readClimb(climb.uuid)).missingHoldCount).toBe(1);
+  });
+
+  it('keeps explicit physical remove/add moves distinct from a drawing refinement', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const climb = await save(wall.layoutId, 'Physical move', framesFor(holdIds));
+    const edit = await openHoldEditDraft(wall.uuid, versionId);
+    await sprayWallMutations.removeSprayWallHolds(
+      {},
+      {
+        input: { wallUuid: wall.uuid, versionId: edit.id, holdIds: [holdIds[0]] },
+      },
+      ctxFor(OWNER),
+    );
+    const [moved] = (await sprayWallMutations.upsertSprayWallHolds(
+      {},
+      {
+        input: {
+          wallUuid: wall.uuid,
+          versionId: edit.id,
+          holds: [{ cx: 170, cy: 200, r: 22, movedFromHoldId: holdIds[0] }],
+        },
+      },
+      ctxFor(OWNER),
+    )) as Array<{ id: number }>;
+    const [stored] = await db.select().from(sprayWallHolds).where(eq(sprayWallHolds.holdId, moved.id));
+    expect(stored.isRefinement).toBe(false);
+    await sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: edit.id } }, ctxFor(OWNER));
+    expect((await readClimb(climb.uuid)).frames).toBe(framesFor(holdIds));
+    expect((await readClimb(climb.uuid)).missingHoldCount).toBe(1);
+  });
+
+  it('follows refinements across publications and refuses stale offline frames without changing climbs', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const climb = await save(wall.layoutId, 'Repeated refinement', framesFor(holdIds));
+    const firstDraft = await openHoldEditDraft(wall.uuid, versionId);
+    const firstSuccessor = await refine(wall.uuid, firstDraft.id, holdIds[0]);
+    await sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: firstDraft.id } }, ctxFor(OWNER));
+    const secondDraft = await openHoldEditDraft(wall.uuid, firstDraft.id);
+    const secondSuccessor = await refine(wall.uuid, secondDraft.id, firstSuccessor, 145);
+    expect(
+      await sprayWallQueries.sprayWallHoldUsageSummary(
+        {},
+        {
+          wallUuid: wall.uuid,
+          holdIds: [secondSuccessor],
+        },
+        ctxFor(OWNER),
+      ),
+    ).toEqual({ publishedClimbCount: 1, draftClimbCount: 0 });
+    await sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: secondDraft.id } }, ctxFor(OWNER));
+    const current = await readClimb(climb.uuid);
+    expect(current.frames).toBe(framesFor([secondSuccessor, ...holdIds.slice(1)]));
+    expect(current.missingHoldCount).toBe(0);
+    await expect(
+      climbMutations.updateClimb(
+        {},
+        {
+          input: {
+            uuid: climb.uuid,
+            boardType: 'spray',
+            frames: framesFor(holdIds),
+          },
+        },
+        ctxFor(OWNER),
+      ),
+    ).rejects.toThrow(/not on this wall/i);
+    expect(await readClimb(climb.uuid)).toEqual(current);
+    await expect(save(wall.layoutId, 'Stale offline create', framesFor(holdIds))).rejects.toThrow(/not on this wall/i);
+    expect(await readClimb(climb.uuid)).toEqual(current);
+  });
+
+  it('publishes safely when a draft climb is deleted after the affected-climb read', async () => {
+    const { wall, versionId, holdIds } = await createPublishedWall(OWNER);
+    const doomed = await save(wall.layoutId, 'Delete this draft', framesFor(holdIds), true);
+    const edit = await openHoldEditDraft(wall.uuid, versionId);
+    await refine(wall.uuid, edit.id, holdIds[0]);
+    const locked = createBarrier();
+    const deleteNow = createBarrier();
+    const deletion = db.transaction(async (tx) => {
+      await tx.select().from(boardClimbs).where(eq(boardClimbs.uuid, doomed.uuid)).for('update');
+      locked.release();
+      await deleteNow.promise;
+      await tx.delete(boardClimbs).where(eq(boardClimbs.uuid, doomed.uuid));
+    });
+    handleLater(deletion);
+    await locked.promise;
+    const publish = sprayWallMutations.publishSprayWallVersion({}, { input: { versionId: edit.id } }, ctxFor(OWNER));
+    handleLater(publish);
+    try {
+      // The publish read the draft, then waits to UPDATE its locked row. Deleting
+      // it now makes UPDATE return no row; no orphan membership may be inserted.
+      await vi.waitFor(
+        async () => {
+          const waiting = await db.execute(sql`SELECT pid FROM pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock' AND query LIKE 'update "board_climbs"%'`);
+          expect(waiting.length).toBeGreaterThan(0);
+        },
+        { timeout: 3000, interval: 20 },
+      );
+    } finally {
+      deleteNow.release();
+    }
+    await deletion;
+    await expect(publish).resolves.toMatchObject({ status: 'PUBLISHED' });
+    expect(await readClimb(doomed.uuid)).toBeUndefined();
   });
 });

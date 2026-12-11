@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import sharp from 'sharp';
-import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { STATIC_BOARD_RENDER_NAMES } from '@boardsesh/board-config';
 import type { BoardConfig } from '../services/og-family/card-model';
 import { isRenderableConfig } from '../services/og-family/card-model';
 import {
@@ -26,15 +26,14 @@ import { BOARD_TYPE_LABELS } from '@boardsesh/board-constants';
 import { listCatalogueEntries } from '@boardsesh/board-render/render-version-projection';
 import type { SprayOgCardDeps, SprayOgWallRow } from '../services/spray-og-card';
 
-vi.mock('node:dns/promises', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:dns/promises')>()),
-  lookup: vi.fn(async () => [{ address: '104.18.0.1', family: 4 }]),
+vi.mock('../lib/resolve-addresses', () => ({
+  resolveAddresses: vi.fn(async () => [{ address: '104.18.0.1', family: 4 }]),
 }));
 
 const kilter: BoardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
 
 describe('every board type has a card', () => {
-  const catalogueBoards = SUPPORTED_BOARDS.filter((boardName) => boardName !== 'spray');
+  const catalogueBoards = STATIC_BOARD_RENDER_NAMES;
 
   it.each(catalogueBoards)('%s resolves a renderable default config', (boardName) => {
     const choice = pickGymBoardConfig([boardName], [{ boardType: boardName, angle: 25 }]);
@@ -47,6 +46,17 @@ describe('every board type has a card', () => {
 
   it('draws no catalogue art for a gym with only a spray wall', () => {
     expect(pickGymBoardConfig(['spray'], [{ boardType: 'spray', angle: 40 }])).toBeNull();
+  });
+
+  it('draws released Quantum art and refuses the unreleased Belay configuration', () => {
+    expect(pickGymBoardConfig(['quantum'], [{ boardType: 'quantum', angle: 40 }])?.config).toEqual({
+      boardName: 'quantum',
+      layoutId: 9101,
+      sizeId: 9201,
+      setIds: '1',
+    });
+    expect(isRenderableConfig({ boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' })).toBe(true);
+    expect(isRenderableConfig({ boardName: 'quantum', layoutId: 9105, sizeId: 9205, setIds: '1' })).toBe(false);
   });
 
   it('prefers Kilter over an alphabetically earlier type', () => {

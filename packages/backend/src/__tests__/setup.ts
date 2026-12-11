@@ -8,6 +8,8 @@ import { getWorkerDatabaseUrl, setupWorkerDatabase } from './worker-db';
 process.env.SYNC_STABILITY_WINDOW_SECONDS = '0';
 // Stable test-only key for opaque authenticated session participant IDs.
 process.env.NEXTAUTH_SECRET ??= 'boardsesh-test-session-identity-secret';
+// Stable test-only HMAC key for a staged deleted account's address digest.
+process.env.CURRENT_STORE_DELETED_EMAIL_KEY ??= 'boardsesh-test-deleted-email-digest-key';
 import { beforeAll, beforeEach, afterAll } from 'vite-plus/test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -34,9 +36,18 @@ const TABLES_TO_RESET = [
   'board_climb_holds',
   'board_climb_stats',
   'board_climb_stats_history',
+  'board_benchmark_marks',
   'board_shared_syncs',
   'board_climbs',
+  'board_leds',
   'board_placements',
+  'board_holes',
+  'board_product_sizes_layouts_sets',
+  'board_product_sizes',
+  'board_layouts',
+  'board_placement_roles',
+  'board_sets',
+  'board_products',
   'board_difficulty_grades',
   'esp32_controllers',
   'user_climb_percentiles',
@@ -47,12 +58,17 @@ const TABLES_TO_RESET = [
   'integration_exports',
   'sync_deletions',
   'logbook_changes',
+  'logbook_session_changes',
+  'logbook_snapshot_session_chunks',
   'logbook_snapshot_chunks',
   'logbook_snapshots',
   'climb_classic_status',
   'climb_community_status',
   'proposal_votes',
   'climb_proposals',
+  'cnc_art_assets',
+  'cnc_stripe_events',
+  'cnc_orders',
   'users',
 ];
 

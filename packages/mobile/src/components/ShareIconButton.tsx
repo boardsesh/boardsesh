@@ -1,10 +1,8 @@
-import { useCallback } from 'react';
-import { Platform, Share, type ColorValue } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import type { ColorValue } from 'react-native';
 import { GlassIconButton } from './GlassIconButton';
+import { ChromeIconButton } from './ChromeIconButton';
 import { useTheme } from '../providers/theme-provider';
-import { useToast } from '../providers/toast-provider';
-import { hapticSelection } from '../lib/haptics';
+import { useShareLinkAction } from '../hooks/use-share-link-action';
 
 type ShareIconButtonProps = {
   url: string;
@@ -14,11 +12,23 @@ type ShareIconButtonProps = {
   copiedMessage: string;
   errorMessage: string;
   /** Runs on the tap: the share is tracked as an intent, like `ClimbShared`. */
-  onShare: () => void;
+  onShare?: () => void;
+  /** Native headers already supply the button's background. */
+  appearance?: 'floating' | 'nativeHeader';
+  /**
+   * The backend share card behind `url`, warmed before the sheet opens so a chat
+   * app's unfurler finds it rendered. Omit for a link with no card.
+   */
+  prewarmOgImageUrl?: string;
   iconColor?: ColorValue;
+  /** Runs before the sheet opens; the sheet opens only if it resolves true. */
+  prepare?: () => Promise<boolean>;
 };
 
-/** Header icon that opens the system share sheet for a public link. */
+/**
+ * Header icon that opens the system share sheet for a public link, or for one
+ * `prepare` makes public first.
+ */
 export function ShareIconButton({
   url,
   message,
@@ -26,43 +36,34 @@ export function ShareIconButton({
   copiedMessage,
   errorMessage,
   onShare,
+  appearance = 'floating',
+  prewarmOgImageUrl,
   iconColor,
+  prepare,
 }: ShareIconButtonProps) {
   const { systemColors } = useTheme();
-  const { showToast } = useToast();
+  const handlePress = useShareLinkAction({
+    url,
+    message,
+    copiedMessage,
+    errorMessage,
+    onShare,
+    prewarmOgImageUrl,
+    prepare,
+  });
 
-  const handlePress = useCallback(() => {
-    hapticSelection();
-    onShare();
-
-    // On web expo-clipboard resolves `false` rather than rejecting when the copy is blocked.
-    const copyLink = () =>
-      Clipboard.setStringAsync(url).then(
-        (copied) => (copied ? showToast(copiedMessage, 'success') : showToast(errorMessage, 'error')),
-        () => showToast(errorMessage, 'error'),
-      );
-
-    // A desktop browser has no share menu: copy straight away, while the tap
-    // still allows a clipboard write.
-    if (Platform.OS === 'web' && (typeof navigator === 'undefined' || typeof navigator.share !== 'function')) {
-      void copyLink();
-      return;
-    }
-
-    // Android's share sheet has no url field, so the link rides in the message.
-    Share.share(Platform.OS === 'android' ? { message: `${message}\n${url}` } : { message, url }).catch(
-      (error: unknown) => {
-        // Backing out of the browser's share menu rejects with AbortError: not a failure.
-        if (error instanceof Error && error.name === 'AbortError') return;
-        if (Platform.OS === 'web') {
-          void copyLink();
-          return;
-        }
-        console.warn('[ShareIconButton] share failed:', error);
-        showToast(errorMessage, 'error');
-      },
+  if (appearance === 'nativeHeader') {
+    return (
+      <ChromeIconButton
+        icon="share"
+        role="action"
+        appearance="bare"
+        color={iconColor}
+        onPress={handlePress}
+        accessibilityLabel={accessibilityLabel}
+      />
     );
-  }, [copiedMessage, errorMessage, message, onShare, showToast, url]);
+  }
 
   return (
     <GlassIconButton

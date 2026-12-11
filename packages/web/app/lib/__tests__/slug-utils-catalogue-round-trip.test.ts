@@ -30,7 +30,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 import type { BoardName } from '@/app/lib/types';
-import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { AURORA_BOARDS, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { QUANTUM_MODELS, QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
 import { getAllLayouts, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
 import {
   PERMANENT_SIZE_SLUG_ALIASES,
@@ -81,7 +82,8 @@ import { WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES } from '@/app/lib/woods-config';
  * `MOONBOARD_SETS` objects — so `getAllLayouts('moonboard')` is empty and this
  * loop would walk zero tuples for it while still reporting green. The split is
  * which TABLE each arm reads, not which board is covered; the coverage assertion
- * below pins that the two arms together cover `SUPPORTED_BOARDS`.
+ * below pins the static arms plus the separately server-driven Quantum catalog
+ * together cover `SUPPORTED_BOARDS`.
  */
 /**
  * Woods is split out for the same reason as MoonBoard: it carries no rows in
@@ -95,9 +97,7 @@ import { WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES } from '@/app/lib/woods-config';
  * `board-route-paths.test.ts` and by the `the spray board` cases in
  * `@boardsesh/play-view`'s `readable-url-utils.test.ts`.
  */
-const auroraBoards = SUPPORTED_BOARDS.filter(
-  (boardName) => boardName !== 'moonboard' && boardName !== 'woods' && boardName !== 'spray',
-);
+const auroraBoards = AURORA_BOARDS;
 
 /**
  * Tuples each board carries today. Asserted per board inside the round-trip
@@ -366,13 +366,13 @@ describe('MoonBoard catalogue round-trip (the static tables, through the same ww
     },
   );
 
-  it('walks all 291 subsets, and the two arms together cover every supported board', () => {
+  it('walks all 291 subsets, and the catalog arms classify every supported board', () => {
     const walked = moonBoardLayoutKeys.reduce(
       (total, layoutKey) => total + 2 ** MOONBOARD_SETS[layoutKey].length - 1,
       0,
     );
     expect(walked).toBe(291);
-    expect([...auroraBoards, 'moonboard', 'woods', 'spray'].sort()).toEqual([...SUPPORTED_BOARDS].sort());
+    expect([...auroraBoards, 'moonboard', 'woods', 'spray', 'quantum'].sort()).toEqual([...SUPPORTED_BOARDS].sort());
   });
 });
 
@@ -550,5 +550,36 @@ describe('Woods board URL segments', () => {
       angle: ROUND_TRIP_ANGLE,
       climb_uuid: WOODS_CLIMB_UUID,
     });
+  });
+});
+
+describe('Quantum public route boundary', () => {
+  it.each(QUANTUM_RELEASED_MODELS)('resolves released %s geometry without database fallback', async (modelName) => {
+    const model = QUANTUM_MODELS[modelName];
+    await expect(
+      parseBoardRouteParamsWithSlugs({
+        board_name: 'quantum',
+        layout_id: String(model.layoutId),
+        size_id: String(model.sizeId),
+        set_ids: '1',
+        angle: '40',
+      }),
+    ).resolves.toMatchObject({
+      board_name: 'quantum',
+      layout_id: model.layoutId,
+      size_id: model.sizeId,
+      set_ids: [1],
+      angle: 40,
+    });
+  });
+
+  it.each([
+    { layout_id: '9105', size_id: '9205', set_ids: '1' },
+    { layout_id: '9101', size_id: '9204', set_ids: '1' },
+    { layout_id: '9101', size_id: '9201', set_ids: '2' },
+  ])('refuses unreleased or mismatched Quantum configuration %j', async (config) => {
+    await expect(parseBoardRouteParamsWithSlugs({ board_name: 'quantum', angle: '40', ...config })).rejects.toThrow(
+      /notFound\(\)/,
+    );
   });
 });

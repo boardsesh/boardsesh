@@ -1,0 +1,35 @@
+---
+title: "Boardsesh partner API reference"
+description: "Explore the scoped REST API and download its OpenAPI 3.1 contract."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Registration is by invitation. Contact support@boardsesh.com for access."} />
+
+[Read as Markdown](/developers/reference.md)
+
+## Use the published contract [#contract]
+
+The API host is https://api.boardsesh.com. Calls under /v1 use an opaque Bearer token for the resource https://api.boardsesh.com/v1. OAuth endpoints and their metadata are separate from this REST contract. Use the link below to open the full partner API reference.
+
+Generate a client from the document or run the Prism mock below. Every response example is illustrative. The mock cannot authorize an app, refresh a token, maintain a snapshot or enforce ownership. Use your own account for those flows.
+
+<CodeSample id="mock" title={"Use the published contract"} />
+
+[Boardsesh partner API reference](/en/api/partner)
+
+## Keep reading [#related]
+
+<a href={OPENAPI_URL}>Download OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Download the logbook-sync example</a>
+
+- [Connect a climber with OAuth](/en/developers/auth)
+- [Keep a complete logbook in sync](/en/developers/sync)
+- [Handle API failures and limits](/en/developers/errors)
+- [Boardsesh API changelog](/en/developers/changelog)
+- [Developer overview](/en/developers)

@@ -24,13 +24,63 @@
         "hint": "Switches whose climbs you see"
       },
       "sections": {
+        "week": {
+          "title": "This week",
+          "sessions_one": "{{count}} session",
+          "sessions_other": "{{count}} sessions",
+          "sends_one": "{{count}} send",
+          "sends_other": "{{count}} sends",
+          "hardest": "Hardest this week {{grade}}",
+          "weeksRunning_one": "{{count}} week running",
+          "weeksRunning_other": "{{count}} weeks running",
+          "recordFirstGrade": "New: your first {{grade}}",
+          "recordHardestFlash": "New: your hardest flash, {{grade}}",
+          "recordClimb": "{{record}} · {{climb}}",
+          "empty": "Log a send to start your week",
+          "dayClimbed": "{{day}}, climbed",
+          "openRecord": "Open {{climb}}"
+        },
         "session": {
           "startTitle": "Start a session",
           "startBody": "Pick a workout or just climb",
           "running": "Session running",
-          "open": "Open session"
+          "open": "Open session",
+          "lastWorkoutToday": "Last workout · Today",
+          "lastWorkoutYesterday": "Last workout · Yesterday",
+          "lastWorkoutOn": "Last workout · {{day}}",
+          "lastWorkoutSends_one": "{{count}} send",
+          "lastWorkoutSends_other": "{{count}} sends"
+        },
+        "projects": {
+          "title": "Back to your projects",
+          "tries_one": "{{count}} try",
+          "tries_other": "{{count}} tries",
+          "seeAll": "See all",
+          "unknownClimb": "Unknown climb"
+        },
+        "newBenchmarks": {
+          "titleVerified": "New Verified climbs",
+          "titleBenchmarks": "New benchmarks",
+          "titleMixed": "New on your boards",
+          "caption_one": "{{count}} new on your {{size}}",
+          "caption_other": "{{count}} new on your {{size}}",
+          "captionBoards_one": "{{count}} new on your boards",
+          "captionBoards_other": "{{count}} new on your boards",
+          "eyebrowVerified": "Verified {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "See all {{count}}",
+          "seeAll_other": "See all {{count}}",
+          "markSeen": "Mark as seen",
+          "markSeenA11y": "Mark these new benchmarks as seen",
+          "listCaptionVerified_one": "{{count}} new Verified climb",
+          "listCaptionVerified_other": "{{count}} new Verified climbs",
+          "listCaptionBenchmark_one": "{{count}} new benchmark",
+          "listCaptionBenchmark_other": "{{count}} new benchmarks",
+          "listEmpty": "Nothing new on your boards right now",
+          "listError": "Couldn't load new benchmarks"
         },
         "playlists": {
+          "title": "At your level, unsent",
           "all": "All playlists"
         },
         "empty": {

@@ -5,6 +5,7 @@ import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { PgBoss } from 'pg-boss';
 import { eq, inArray, sql } from 'drizzle-orm';
+import { getQuantumSourceDiodeBindings } from '@boardsesh/board-constants/quantum';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encrypt } from '@boardsesh/crypto';
 import { BACKGROUND_JOB_QUEUES, type BackgroundWorkerRole } from '@boardsesh/db/background-jobs';
@@ -18,6 +19,7 @@ import {
   type BackgroundJobPayload,
 } from '../../workers/jobs';
 import { logger } from '../../utils/logger';
+import { quantumCanonicalClimbUuid } from '../ewalls-catalog-mapping';
 import type { BackgroundJobContext } from '../../workers/families';
 import type { ProviderSyncAdapter } from '../../workers/families/provider-sync-batch';
 import {
@@ -39,7 +41,7 @@ import {
  * Two schemas:
  *
  * - the backend test schema (every CI run): the routine cycle for both
- *   providers, the Aurora shared catalog, the history snapshot, setter
+ *   providers, the Aurora and Quantum shared catalogs, the history snapshot, setter
  *   notifications and the stats self-heal. It has no PostGIS and no Kilter
  *   catalog tables, so gyms and the Kilter catalog cannot run there;
  * - a fully migrated database (the dev DB image), when
@@ -51,7 +53,7 @@ import {
  *       vp test run --project backend-serial job-queue-roles-routine
  *
  * The full recipe (a private dev DB container, migrated) is step 0 of the
- * routine cutover in docs/background-workers.md.
+ * routine cutover in docs/backend/background-workers.md.
  */
 
 // Keycloak is the one Kilter call no fixture can stand in for: the refresh
@@ -84,6 +86,8 @@ vi.mock('../../workers/families/provider-sync-batch', async (importOriginal) => 
 });
 
 const AURORA_USER = 'psync-rgrant-aurora';
+/** The app the logbook snapshot's connection belongs to. */
+const GRANT_TEST_APP = 'psync-rgrant-app';
 const AURORA_CLIMB = 'psync-climb-rgrant';
 const KILTER_USER = 'psync-rgrant-kilter';
 const KILTER_CLIMB = 'psync-kclimb-rgrant';
@@ -109,6 +113,9 @@ const KILTER_CATALOG_CLIMB = 'PSYNCKCATALOG0000000000000000001';
 const KILTER_HOLES = [990_101, 990_102, 990_103];
 const KILTER_PLACEMENTS = [990_201, 990_202, 990_203];
 const MOONBOARD_GYM = 'Psync MoonBoard Gym';
+const QUANTUM_ACCOUNT = 'rgrant-catalogue-only';
+const QUANTUM_ROUTE = 'a702d376-a856-4bd8-a6cc-1603b4291b95';
+const QUANTUM_CLIMB = quantumCanonicalClimbUuid(9101, QUANTUM_ROUTE);
 const AURORA_GYM_PIN = 990_301;
 
 function json(body: unknown, init: ResponseInit = {}): Response {
@@ -353,7 +360,37 @@ function stubProviders(options: { gyms: boolean }) {
   </form>`;
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    const { pathname } = new URL(url);
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/api/v1/users/current-user') return json({ id: QUANTUM_ACCOUNT });
+    if (pathname === '/api/v1/board/routes-delta') {
+      const timestamp = `catalogue checkpoint ${searchParams.get('forcedType')}`;
+      if (searchParams.has('lastFetch')) return json({ timestamp, routes: { changed: [], deleted: [] } });
+
+      const diodes = getQuantumSourceDiodeBindings(9101, 9201)!.slice(0, 2);
+      const routes =
+        searchParams.get('forcedType') === 'big'
+          ? [
+              {
+                id: QUANTUM_ROUTE,
+                name: 'Psync Quantum route',
+                type: 'big',
+                minVariant: 'big',
+                angle: 35,
+                grade: '[19]',
+                disabled: false,
+                lights: diodes.map(({ diodeUuid }, index) => ({ diodeId: diodeUuid, step: index === 0 ? 1 : 3 })),
+              },
+            ]
+          : [];
+      return json({
+        initialSync: true,
+        timestamp,
+        totalCount: routes.length,
+        hasMore: false,
+        routes,
+        diodes: routes.length ? diodes.map(({ diodeUuid, autocadId }) => ({ id: diodeUuid, autocadId })) : [],
+      });
+    }
     const body =
       typeof init?.body === 'string' ? init.body : init?.body instanceof URLSearchParams ? init.body.toString() : '';
     // Aurora
@@ -463,6 +500,8 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
   }
 
   const cleanup = async () => {
+    // Deleting the app cascades into its connection.
+    await database.execute(sql`DELETE FROM oauth_client WHERE client_id = ${GRANT_TEST_APP}`);
     await removeFixtures(
       database,
       [AURORA_USER, KILTER_USER, DONOR_USER, FOLLOWER_USER, HEAL_USER, FIRST_SYNC_USER],
@@ -504,6 +543,19 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
       sql`DELETE FROM board_kits WHERE board_type = ${SHARED_BOARD} AND serial_number = 'psync-kit'`,
     );
     await database.execute(sql`DELETE FROM board_shared_syncs WHERE board_type = ${SHARED_BOARD}`);
+    await database.execute(sql`
+      DELETE FROM board_shared_syncs WHERE board_type = 'quantum' AND metadata->>'upstreamAccountId' = ${QUANTUM_ACCOUNT}
+    `);
+    await database.execute(
+      sql`DELETE FROM board_climb_aliases WHERE board_type = 'quantum' AND canonical_uuid = ${QUANTUM_CLIMB}`,
+    );
+    await database.execute(
+      sql`DELETE FROM board_climb_holds WHERE board_type = 'quantum' AND climb_uuid = ${QUANTUM_CLIMB}`,
+    );
+    await database.execute(
+      sql`DELETE FROM board_climb_stats WHERE board_type = 'quantum' AND climb_uuid = ${QUANTUM_CLIMB}`,
+    );
+    await database.execute(sql`DELETE FROM board_climbs WHERE board_type = 'quantum' AND uuid = ${QUANTUM_CLIMB}`);
     if (full) {
       await database.execute(
         sql`DELETE FROM board_climb_aliases WHERE upper(canonical_uuid) = ${KILTER_CATALOG_CLIMB}`,
@@ -697,6 +749,41 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     }>;
     expect(cooldown.cursor).toContain('#finished:');
 
+    // Bootstrap through the real queued family and the production role's grants.
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'quantum-catalog-sync');
+    vi.stubEnv('QUANTUM_API_TOKEN', 'test-catalogue-bearer');
+    vi.stubEnv('QUANTUM_API_ACCOUNT_ID', QUANTUM_ACCOUNT);
+    vi.stubEnv('QUANTUM_API_CATALOG_VISIBILITY', 'public');
+    vi.stubEnv('QUANTUM_API_BOARD_NAME', '');
+    await runAs('routine-provider', routine, 'quantum-catalog-sync', {});
+    const checkpoints = await database.execute(sql`
+      SELECT metadata->'scope'->>'forcedType' AS model, metadata->>'checkpoint' AS checkpoint
+      FROM board_shared_syncs WHERE board_type = 'quantum' AND metadata->>'upstreamAccountId' = ${QUANTUM_ACCOUNT}
+      ORDER BY model
+    `);
+    expect(checkpoints).toEqual(
+      ['big', 'medium', 'small', 'xsmall'].map((model) => ({ model, checkpoint: `catalogue checkpoint ${model}` })),
+    );
+    expect(
+      await count(sql`
+      SELECT count(*)::int AS count FROM board_climbs
+      WHERE board_type = 'quantum' AND uuid = ${QUANTUM_CLIMB} AND controller_route_uuid = ${QUANTUM_ROUTE} AND is_listed
+    `),
+    ).toBe(1);
+    expect(
+      await count(sql`
+      SELECT count(*)::int AS count FROM board_climb_holds WHERE board_type = 'quantum' AND climb_uuid = ${QUANTUM_CLIMB}
+    `),
+    ).toBe(2);
+    expect(
+      await count(sql`
+      SELECT count(*)::int AS count FROM board_climb_stats stats
+      JOIN board_difficulty_grades grades ON grades.board_type = stats.board_type AND grades.difficulty = stats.display_difficulty
+      WHERE stats.board_type = 'quantum' AND stats.climb_uuid = ${QUANTUM_CLIMB} AND stats.angle = 35
+        AND grades.boulder_name = '6c+/V5'
+    `),
+    ).toBe(1);
+
     if (full) {
       expect(
         await count(
@@ -760,7 +847,16 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     ).toBe(SPRAY_PINNED_DIFFICULTY);
 
     // 6. The logbook snapshot reclaim, as the maintenance login: a row past its
-    //    hour goes, with its chunk. The job never reads the chunk's ticks.
+    //    hour goes, with both chunk kinds. The job never reads their payloads.
+    // A snapshot's connection_id references oauth_connections (migration 0301).
+    await database.execute(sql`
+      INSERT INTO oauth_client (id, client_id, redirect_uris)
+      VALUES (${GRANT_TEST_APP}, ${GRANT_TEST_APP}, ARRAY['https://app.example.test/callback'])
+      ON CONFLICT DO NOTHING`);
+    await database.execute(sql`
+      INSERT INTO oauth_connections (id, user_id, client_id, connected_at)
+      VALUES ('grant-test-connection', ${AURORA_USER}, ${GRANT_TEST_APP}, now())
+      ON CONFLICT DO NOTHING`);
     const [expiredSnapshot] = (await database.execute(sql`
       INSERT INTO logbook_snapshots
         (user_id, connection_id, connection_generation, feed_generation, horizon_txid, status, expires_at)
@@ -769,6 +865,9 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     await database.execute(sql`
       INSERT INTO logbook_snapshot_chunks (snapshot_id, chunk_index, ticks)
       VALUES (${expiredSnapshot.id}::uuid, 0, '[]'::jsonb)`);
+    await database.execute(sql`
+      INSERT INTO logbook_snapshot_session_chunks (snapshot_id, chunk_index, session_export_ids)
+      VALUES (${expiredSnapshot.id}::uuid, 0, jsonb_build_array(gen_random_uuid()))`);
     await runAs('maintenance-delivery', maintenance, 'reclaim-logbook-snapshots', {});
     expect(
       await count(sql`SELECT count(*)::int AS count FROM logbook_snapshots WHERE id = ${expiredSnapshot.id}::uuid`),
@@ -778,6 +877,54 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
         sql`SELECT count(*)::int AS count FROM logbook_snapshot_chunks WHERE snapshot_id = ${expiredSnapshot.id}::uuid`,
       ),
     ).toBe(0);
+    expect(
+      await count(
+        sql`SELECT count(*)::int AS count FROM logbook_snapshot_session_chunks WHERE snapshot_id = ${expiredSnapshot.id}::uuid`,
+      ),
+    ).toBe(0);
+
+    // 7. The logbook change prune, as the maintenance login: every change row
+    //    written so far ages out and goes, and the watermark moves over it. The
+    //    job never reads whose row it is or which tick it names.
+    await database.execute(sql`INSERT INTO logbook_session_changes (user_id, session_export_id)
+      VALUES (${AURORA_USER}, gen_random_uuid())`);
+    await database.execute(sql`UPDATE logbook_changes SET created_at = localtimestamp - interval '91 days'`);
+    await database.execute(sql`UPDATE logbook_session_changes SET created_at = localtimestamp - interval '91 days'`);
+    const [lastChange] = (await database.execute(sql`
+      SELECT changes.txid::text AS txid, changes.seq::text AS seq FROM (
+        SELECT txid,seq FROM logbook_changes UNION ALL SELECT txid,seq FROM logbook_session_changes
+      ) changes ORDER BY changes.txid DESC, changes.seq DESC LIMIT 1`)) as unknown as Array<{
+      txid: string;
+      seq: string;
+    }>;
+    expect(lastChange).toBeDefined();
+    // Every write so far below the cluster-wide horizon, so none is skipped as unsettled.
+    const [fence] = (await database.execute(sql`SELECT pg_current_xact_id()::text AS txid`)) as unknown as Array<{
+      txid: string;
+    }>;
+    for (const deadline = Date.now() + 60_000; ;) {
+      const [snapshot] = (await database.execute(
+        sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
+      )) as unknown as Array<{ horizon: string }>;
+      if (BigInt(snapshot.horizon) > BigInt(fence.txid)) break;
+      if (Date.now() > deadline) throw new Error('the transaction horizon never passed the fence');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    try {
+      await runAs('maintenance-delivery', maintenance, 'prune-logbook-changes', {});
+      expect(await count(sql`SELECT count(*)::int AS count FROM logbook_changes`)).toBe(0);
+      expect(await count(sql`SELECT count(*)::int AS count FROM logbook_session_changes`)).toBe(0);
+      const [prunedThrough] = (await database.execute(sql`
+        SELECT pruned_through_txid::text AS txid, pruned_through_seq::text AS seq FROM logbook_change_watermark`)) as unknown as Array<{
+        txid: string;
+        seq: string;
+      }>;
+      expect(prunedThrough).toEqual(lastChange);
+    } finally {
+      await database.execute(
+        sql`UPDATE logbook_change_watermark SET pruned_through_txid = '0', pruned_through_seq = 0`,
+      );
+    }
 
     // Nothing was refused and swallowed on the way.
     expect(logged.filter((line) => /permission denied|"sqlState":"42501"/i.test(line))).toEqual([]);
@@ -786,6 +933,15 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     const routineDb = routine.boss.getDb();
     await expect(routineDb.executeSql('SELECT email FROM public.users LIMIT 1')).rejects.toThrow('permission denied');
     await expect(routineDb.executeSql('DELETE FROM public.gyms WHERE false')).rejects.toThrow('permission denied');
+    await expect(routineDb.executeSql('DELETE FROM public.board_climb_holds WHERE false')).rejects.toThrow(
+      'permission denied',
+    );
+    await expect(routineDb.executeSql('DELETE FROM public.board_difficulty_grades WHERE false')).rejects.toThrow(
+      'permission denied',
+    );
+    await expect(
+      routineDb.executeSql('UPDATE public.board_difficulty_grades SET difficulty = 1 WHERE false'),
+    ).rejects.toThrow('permission denied');
     await expect(routineDb.executeSql('SELECT body FROM public.comments LIMIT 1')).rejects.toThrow('permission denied');
     const maintenanceDb = maintenance.boss.getDb();
     await expect(maintenanceDb.executeSql('SELECT id FROM public.aurora_credentials LIMIT 1')).rejects.toThrow(
@@ -803,6 +959,34 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     await expect(maintenanceDb.executeSql('SELECT user_id FROM public.logbook_snapshots LIMIT 1')).rejects.toThrow(
       'permission denied',
     );
+    await expect(
+      maintenanceDb.executeSql('SELECT session_export_ids FROM public.logbook_snapshot_session_chunks LIMIT 1'),
+    ).rejects.toThrow('permission denied');
+    for (const column of ['user_id', 'session_export_id', 'remove_if_missing']) {
+      await expect(
+        maintenanceDb.executeSql(`SELECT ${column} FROM public.logbook_session_changes LIMIT 1`),
+      ).rejects.toThrow('permission denied');
+    }
+    await expect(
+      maintenanceDb.executeSql(
+        "INSERT INTO public.logbook_session_changes (user_id, session_export_id) VALUES ('a', gen_random_uuid())",
+      ),
+    ).rejects.toThrow('permission denied');
+    await expect(
+      maintenanceDb.executeSql('UPDATE public.logbook_session_changes SET remove_if_missing = false WHERE false'),
+    ).rejects.toThrow('permission denied');
+    await expect(maintenanceDb.executeSql('SELECT user_id FROM public.logbook_changes LIMIT 1')).rejects.toThrow(
+      'permission denied',
+    );
+    await expect(maintenanceDb.executeSql('SELECT tick_uuid FROM public.logbook_changes LIMIT 1')).rejects.toThrow(
+      'permission denied',
+    );
+    await expect(
+      maintenanceDb.executeSql('SELECT feed_generation FROM public.logbook_change_watermark LIMIT 1'),
+    ).rejects.toThrow('permission denied');
+    await expect(
+      maintenanceDb.executeSql("INSERT INTO public.logbook_changes (user_id, tick_uuid) VALUES ('a', 'b')"),
+    ).rejects.toThrow('permission denied');
   } finally {
     await routine.boss.stop({ graceful: true, close: true });
     await maintenance.boss.stop({ graceful: true, close: true });
@@ -832,7 +1016,7 @@ const MIGRATED_OWNER_URL = process.env.ROUTINE_GRANTS_DATABASE_URL ?? '';
 
 describe('routine-provider and maintenance-delivery worker grants', () => {
   it.skipIf(TEST_OWNER_URL === '')(
-    'run the routine cycle, the Aurora shared catalog and the self-heal as the restricted roles (test schema)',
+    'run the routine cycle, the Aurora and Quantum catalogs and the self-heal as the restricted roles (test schema)',
     async () => {
       await proveRoutineGrants({ full: false, ownerUrl: TEST_OWNER_URL });
     },

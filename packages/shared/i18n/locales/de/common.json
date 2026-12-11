@@ -29,6 +29,9 @@
         "home": {
           "title": "Start"
         },
+        "discover": {
+          "title": "Entdecken"
+        },
         "earlyAccess": {
           "title": "Früher Zugang"
         },
@@ -224,6 +227,10 @@
           "title": "MoonBoard",
           "gridLabels": "Rasterbuchstaben und -zahlen",
           "footer": "Zeigt A bis K und die Reihennummern rund ums Board, damit du Griffe wie F5 ansagen kannst."
+        },
+        "gpuAcceleration": {
+          "title": "GPU-Beschleunigung",
+          "description": "Zeichnet beleuchtete Griffe mit dem Grafikchip deines Handys. Schalte sie aus, wenn das Board flackert oder ruckelt."
         }
       },
       "accessibility": {
@@ -376,6 +383,15 @@
         "personalGrades": "Meine Grade verwenden",
         "personalGradesDescription": "Zeigt den Grad, den du einem Boulder gegeben hast, statt den der Community, und sortiert und filtert danach."
       },
+      "tabBarSearch": {
+        "sectionTitle": "Tab-Leiste",
+        "title": "Suche in der Tab-Leiste",
+        "footer": "Boulder bekommt rechts in der Tab-Leiste einen eigenen Button mit einem Feld für Boulder-Namen. Aus ist es ein normaler Tab, und du suchst Namen unter Filter. Gilt, nachdem du Boardsesh neu gestartet hast.",
+        "restartTitle": "Boardsesh neu starten?",
+        "restartMessage": "Die neue Tab-Leiste erscheint nach dem Neustart.",
+        "restartNow": "Jetzt neu starten",
+        "restartLater": "Später"
+      },
       "offline": {
         "title": "Offline",
         "offlineMode": "Offline-Modus",
@@ -488,17 +504,23 @@
         "focused": "Fokus",
         "restoreDefaults": "Standard wiederherstellen",
         "sections": {
+          "week": "Diese Woche",
           "board": "Dein Board",
           "session": "Session",
-          "playlists": "Playlists",
+          "projects": "Deine Projekte",
+          "newBenchmarks": "Neue Benchmark-Boulder",
+          "playlists": "Auf deinem Level",
           "climbingNow": "Gerade am Klettern",
           "beta": "Frische Beta",
           "feed": "Feed"
         },
         "descriptions": {
+          "week": "Sessions, Begehungen und Wochen am Stück",
           "board": "Boulder durchsuchen oder Board wechseln",
-          "session": "Session starten oder ihre Zeit sehen",
-          "playlists": "Gelikte Boulder und Projekte",
+          "session": "Dein letztes Workout, oder starte eine Session",
+          "projects": "Boulder, die du probiert, aber noch nicht getoppt hast",
+          "newBenchmarks": "Erscheint, wenn deine Boards neue Benchmark-Boulder bekommen.",
+          "playlists": "Auf deinem Level, Geheimtipps und Frisch",
           "climbingNow": "Live-Sessions zum Mitmachen",
           "beta": "Neue Beta-Videos für dein Board",
           "feed": "Sessions und neue Boulder deiner Crew. Immer ganz unten."
@@ -506,6 +528,31 @@
         "presets": {
           "default": "Standard",
           "custom": "Eigene"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "Auf Entdecken",
+        "footer": "Ausgeblendete Bereiche laden gar nicht. Änderungen gelten sofort und nur auf diesem Handy.",
+        "restoreDefaults": "Standard wiederherstellen",
+        "sections": {
+          "yourPlaylists": "Deine Playlists",
+          "pick": "Boardsesh-Tipp",
+          "moreFromBoardsesh": "Mehr von Boardsesh",
+          "newBenchmarks": "Neue Benchmark-Boulder",
+          "popular": "Beliebt",
+          "setters": "Routenbauer*innen",
+          "new": "Neu",
+          "following": "Von Leuten, denen du folgst"
+        },
+        "descriptions": {
+          "yourPlaylists": "Gespeicherte, eigene und deine smarten Listen als Kacheln",
+          "pick": "Eine Boardsesh-Liste für dein Board, bereit zum Klettern",
+          "moreFromBoardsesh": "Listen, die Boardsesh jede Nacht neu baut, und welche für dich",
+          "newBenchmarks": "Boardsesh-Listen mit den neuesten Benchmark-Bouldern auf deinem Board",
+          "popular": "Die am häufigsten gespeicherten öffentlichen Playlists",
+          "setters": "Wer auf deinem Board schraubt",
+          "new": "Die neuesten öffentlichen Playlists",
+          "following": "Neue öffentliche Playlists deiner Crew"
         }
       },
       "climbList": {
@@ -623,6 +670,8 @@
         "countdownCuesHint": "Eine Vibration bei jeder der letzten Sekunden, damit du an den Griffen bist, wenn der nächste Boulder leuchtet.",
         "sound": "Ton",
         "soundHint": "Spielt einen Ton zu den Signalen. Er läuft auch im Stumm-Modus und lässt deine Musik weiterlaufen.",
+        "lockScreen": "Auf dem Sperrbildschirm zeigen",
+        "lockScreenHint": "Sieh deine Pause runterzählen, ohne die App zu öffnen.",
         "rogueTitle": "Hallentimer",
         "rogueFooter": "Koppel einen Rogue-Timer mit einem Board, dann startet seine Stoppuhr mit deiner Pause neu: wenn du einen Boulder einträgst, wenn die Warteschlange weiterschaltet und bei jedem festen Takt. Nur das Handy, das mit dem Board verbunden ist, steuert ihn.",
         "rogueNotPaired": "Nicht gekoppelt",
@@ -703,6 +752,8 @@
     "acknowledgements": {
       "title": "Danksagungen",
       "intro": "Boardsesh gibt es dank der Menschen, die es bauen, unterstützen und endloses Board-Gerede aushalten. Danke.",
+      "openSourceRootsTitle": "Open-Source-Wurzeln",
+      "openSourceRootsBody": "Ich habe mit einem Fork von Climbdex angefangen. Als die Idee größer wurde, habe ich für Boardsesh ein eigenes Repository angelegt. Climbdex und BoardLib haben den Grundstein dafür gelegt, wie wir Boulder importieren. Danke an Luke Emery-Fertitta für diese beiden Projekte.",
       "contributorsTitle": "Mitwirkende",
       "contributorsBody": "Alle, die auf GitHub Code, Fixes und Ideen beigesteuert haben.",
       "sponsorsTitle": "Sponsoren",
@@ -735,36 +786,35 @@
       "replayError": "Der Rundgang ließ sich nicht öffnen. Versuch es nochmal.",
       "prompt": {
         "title": "Sieh live, was auf deiner Wand leuchtet",
-        "body": "Folge dem Board in deiner Halle und Boardsesh zeigt, was gerade leuchtet: wer ihn beleuchtet hat, den Grad, wer ihn gebaut hat, die letzten Begehungen. Du startest nichts, es ist einfach da.",
-        "footnote": "Dazu Crew-Sessions, der Workout-Builder und deine Begehungen, sobald du an einer Wand stehst.",
+        "body": "Folge dem Board deiner Halle und sieh, was gerade leuchtet, wer es gebaut hat und die letzten Begehungen.",
+        "footnote": "Crew-Sessions, Workouts und das Eintragen von Begehungen kommen, sobald du an einer Wand stehst.",
         "continue": "Mein Board auswählen"
       },
       "board": {
         "title": "Auf welchem Board kletterst du?",
-        "body": "Jedes Board hat seinen eigenen Verlauf. Wähl das, auf dem du kletterst, und du siehst die Begehungen von allen anderen darauf.",
-        "offlineHint": "Tipp auf den Pfeil, um ein Board auf diesem Handy zu behalten. Es öffnet sofort und läuft auch, wenn das Hallen-WLAN streikt.",
+        "body": "Jedes Board hat seinen eigenen Verlauf. Wähl deins und sieh, was alle darauf toppen.",
+        "offlineHint": "Wähl ein Board, dann bieten wir an, es auf diesem Handy zu speichern. Es läuft auch ohne Hallen-WLAN.",
         "findAnother": "Anderes Board finden",
         "findFirst": "Mein Board finden",
-        "offlineSkip": "Jetzt nicht",
-        "downloadAria": "{{name}} auf diesem Handy behalten"
+        "offlineSkip": "Jetzt nicht"
       },
-      "boardRevealTip": "Tippe auf die Uhr, um die zuletzt an diesem Board beleuchteten Boulder zu sehen.",
-      "quickActionsTip": "Drück lange auf einen Boulder für Schnellaktionen wie Warteschlange, Eintrag und Playlists.",
+      "boardRevealTip": "Tippe auf die Uhr, um zu sehen, was hier beleuchtet wurde.",
+      "quickActionsTip": "Drück lange auf einen Boulder, um ihn einzureihen, einzutragen oder zu einer Playlist hinzuzufügen.",
       "tips": {
-        "workout": "Bau ein Workout: Volumen, Pyramide, Leiter oder Grad-Fokus. Grad setzen, Runs vorab ansehen, einen nach dem anderen toppen.",
-        "crew": "Kletterst du mit anderen? Startet eine Session und teilt euch eine Warteschlange. Jede*r legt den nächsten Run auf, ohne das Handy weiterzureichen.",
-        "record": "Deine Begehungen landen unter Fortschritt im Diagramm: Gradverteilung und schwerste Begehung. Importier dein Kilter- und Tension-Routenbuch aus Aurora und starte mit deiner Historie.",
-        "accessory": "Die Leiste unten behält den letzten Boulder, den du geöffnet hast, bis deine Warteschlange weitergeht. Tipp darauf, um ihn wieder zu öffnen; ihre Glühbirne beleuchtet ihn am Board, und ✓ trägt ihn ein. Der Boulder am Board steht weiter oben im Tab Boulder.",
+        "workout": "Bau ein Workout: Wähl Stil und Grad, dann klettere.",
+        "crew": "Kletterst du mit Freunden? Starte eine Session mit gemeinsamer Warteschlange.",
+        "record": "Fortschritt zeigt deine Begehungen im Diagramm. Importier dein Kilter- oder Tension-Routenbuch, um ihn zu füllen.",
+        "accessory": "Die Leiste unten merkt sich den zuletzt geöffneten Boulder. Tipp darauf, um ihn wieder zu öffnen.",
         "previewFirst": {
           "title": "Antippen öffnet eine Vorschau. Am Board beleuchten bringt den Boulder zum Leuchten.",
-          "windowSeconds": "Dann steuerst du das Board: {{seconds}} Sekunden lang nach jedem beleuchteten Boulder wird jeder Boulder, den du wählst, auch beleuchtet.",
-          "windowMinute": "Dann steuerst du das Board: 1 Minute lang nach jedem beleuchteten Boulder wird jeder Boulder, den du wählst, auch beleuchtet.",
-          "windowMinutes": "Dann steuerst du das Board: {{minutes}} Minuten lang nach jedem beleuchteten Boulder wird jeder Boulder, den du wählst, auch beleuchtet.",
-          "untilStop": "Dann steuerst du das Board: Jeder Boulder, den du wählst, wird beleuchtet, bis du aufhörst.",
-          "frost": "Der mattierte Button heißt: Du steuerst das Board, und jeder Boulder, den du wählst, wird beleuchtet. Mit „Am Board beleuchten“ endet das nach der Zeit unter Steuern beenden nach (Einstellungen › Board): Neben der Beschriftung läuft eine Uhr rückwärts, und die Mattierung schrumpft, während sie abläuft. Wische den Button nach links, um ohne Ende zu steuern (mit verbundenem Board kannst du ihn auch gedrückt halten und Jeden Boulder beleuchten wählen). Tippe ihn an, um aufzuhören.",
-          "frostScreenReader": "Steht auf dem Button Du steuerst das Board, wird jeder Boulder beleuchtet, den du wählst. Mit „Am Board beleuchten“ endet das nach der Zeit unter Steuern beenden nach, in Einstellungen › Board. Nutze die Aktion Jeden Boulder beleuchten, um ohne Ende zu steuern. Tippe den Button an, um aufzuhören.",
-          "frostOpenEnded": "Der mattierte Button heißt: Du steuerst das Board, und jeder Boulder, den du wählst, wird beleuchtet, bis du ihn antippst, um aufzuhören. Wische den Button nach links, um das Board zu steuern (mit verbundenem Board kannst du ihn auch gedrückt halten und Jeden Boulder beleuchten wählen).",
-          "frostOpenEndedScreenReader": "Steht auf dem Button Du steuerst das Board, wird jeder Boulder beleuchtet, den du wählst, bis du den Button antippst, um aufzuhören. Nutze die Aktion Jeden Boulder beleuchten, um das Board zu steuern.",
+          "windowSeconds": "{{seconds}} Sekunden lang nach jedem beleuchteten Boulder wird auch jeder Boulder beleuchtet, den du wählst.",
+          "windowMinute": "1 Minute lang nach jedem beleuchteten Boulder wird auch jeder Boulder beleuchtet, den du wählst.",
+          "windowMinutes": "{{minutes}} Minuten lang nach jedem beleuchteten Boulder wird auch jeder Boulder beleuchtet, den du wählst.",
+          "untilStop": "Danach wird jeder Boulder beleuchtet, den du wählst, bis du aufhörst.",
+          "frost": "Der mattierte Button heißt: Jeder Boulder, den du wählst, wird beleuchtet. Wische ihn nach links, um weiter zu beleuchten, bis du aufhörst. Tippe ihn an, um aufzuhören.",
+          "frostScreenReader": "Steht auf dem Button Du steuerst das Board, wird jeder Boulder beleuchtet, den du wählst. Nutze die Aktion Jeden Boulder beleuchten, um weiter zu beleuchten, bis du aufhörst. Tippe den Button an, um aufzuhören.",
+          "frostOpenEnded": "Der mattierte Button heißt: Jeder Boulder, den du wählst, wird beleuchtet. Wische ihn nach links, um zu starten. Tippe ihn an, um aufzuhören.",
+          "frostOpenEndedScreenReader": "Steht auf dem Button Du steuerst das Board, wird jeder Boulder beleuchtet, den du wählst. Nutze die Aktion Jeden Boulder beleuchten, um zu starten. Tippe den Button an, um aufzuhören.",
           "settings": "Beleuchtung einstellen",
           "done": "Alles klar",
           "close": "Tipp schließen"
@@ -772,11 +822,11 @@
       },
       "link": {
         "title": "Nimm deine {{boardName}}-Begehungen mit",
-        "body": "Dein {{boardName}}-Konto und Boardsesh sind getrennt, auch mit derselben E-Mail-Adresse. Verknüpfe dein Konto, um verfügbare Begehungen mit deinem Routenbuch zu synchronisieren. Dauer und verfügbarer Verlauf variieren.",
+        "body": "Dein {{boardName}}-Konto ist getrennt von Boardsesh. Verknüpfe es, um deine Begehungen in dein Routenbuch zu holen.",
         "footnote": "Zum Verknüpfen brauchst du deinen {{boardName}}-Benutzernamen, nicht deine E-Mail.",
         "continue": "Mein {{boardName}}-Konto verknüpfen",
         "skip": "Jetzt nicht",
-        "skipHint": "Du kannst das jederzeit unter Einstellungen › Verbundene Apps machen."
+        "skipHint": "Mach das jederzeit unter Einstellungen › Verbundene Apps."
       }
     },
     "nav": {
@@ -840,9 +890,9 @@
       },
       "previewFirstSpotlight": {
         "title": "Boulder durchsehen, ohne das Board zu beleuchten",
-        "tap": "Antippen öffnet eine Vorschau. Am Board beleuchten bringt den Boulder zum Leuchten, und dann steuerst du das Board: Die Boulder, die du wählst, werden auch beleuchtet, bis die gewählte Zeit um ist (standardmäßig 45 Sekunden). Die Zeit änderst du unter Steuern beenden nach in Einstellungen › Board.",
-        "swipe": "Wische den Wand-Button nach links, dann steuerst du das Board, bis du aufhörst. Solange er in den Farben des Boulders leuchtet, wird jeder Boulder beleuchtet, den du wählst. Tippe ihn an, um aufzuhören. Hat das Steuern ein Zeitlimit, steht eine Uhr neben der Beschriftung, und die Mattierung schrumpft, während die Zeit abläuft.",
-        "back": "Der Pfeil oben links beendet die Vorschau und bringt dich zurück zu deinem Boulder oder zum Boulder am Board. Die Leiste unten behält den letzten Boulder, den du geöffnet hast.",
+        "tap": "Antippen öffnet eine Vorschau. Am Board beleuchten bringt den Boulder zum Leuchten, deine nächsten Boulder auch. Die Dauer stellst du unter Einstellungen › Board ein.",
+        "swipe": "Wische den Wand-Button nach links, um jeden Boulder zu beleuchten, den du wählst. Tippe ihn an, um aufzuhören.",
+        "back": "Tippe auf den Pfeil oben links, um eine Vorschau zu beenden.",
         "cta": "So funktioniert's",
         "dismiss": "Alles klar"
       }
@@ -927,13 +977,63 @@
       "hideCard": "Diese Karte ausblenden",
       "settingTitle": "Aufrufe zur Unterstützung zeigen",
       "settingFooter": "Eine Zeile „Boardsesh unterstützen“ unter Konto und in der ersten Woche jedes Monats eine Karte auf Start."
-    }
+    },
+    "more": {
+      "accessibility": {
+        "mode": {},
+        "sliders": {},
+        "shapes": {},
+        "preview": {},
+        "cvd": {},
+        "compare": {},
+        "brush": {},
+        "size": {},
+        "roles": {}
+      },
+      "storage": {},
+      "appearance": {},
+      "gradeFormat": {},
+      "displayOptions": {},
+      "offline": {},
+      "language": {},
+      "diagnostics": {},
+      "integrations": {},
+      "syncIssues": {},
+      "signOut": {}
+    },
+    "previewChannels": {}
   },
   "lightControl": {
     "turnOffAll": "Alle Lichter ausschalten",
     "lightAdjacentHolds": "Griff darüber beleuchten",
     "lightAdjacentHoldsHelp": "Lässt eine zweite, gedimmte LED über jedem beleuchteten Start- oder Handgriff leuchten. Erfordert einen MoonBoard-Controller mit der Zusatz-LED-Funktion.",
-    "disconnect": "Board trennen"
+    "spraywallLightAdjacentHoldsHelp": "Beleuchtet die zugeordneten LEDs über jedem beleuchteten Griff weiß mit 25 % Helligkeit.",
+    "disconnect": "Board trennen",
+    "quantum": {
+      "open": "Quantum-Ebenen öffnen",
+      "layerTitle": "{{color}} Ebene",
+      "layerAction": "{{color}} Ebene: {{action}}",
+      "colors": {
+        "green": "Grüne",
+        "cyan": "Türkise",
+        "magenta": "Magenta",
+        "yellow": "Gelbe"
+      },
+      "foreign": "Von einer anderen Person belegt",
+      "boardFull": "Alle vier Plätze am Board sind belegt",
+      "noClimb": "Wähle einen Boulder zum Beleuchten",
+      "routeMissing": "Dieser Boulder hat keine Controller-Route",
+      "saveFirst": "Speichere diesen Boulder, bevor du ihn am Board beleuchtest",
+      "geometryMissing": "Die LED-Positionen für diesen Boulder sind noch nicht bereit",
+      "multiFrameUnsupported": "Boulder mit mehreren Frames können auf Quantum noch nicht beleuchtet werden",
+      "tooManyHolds": "Dieser Boulder überschreitet das Limit von 92 Lichtern in Boardsesh",
+      "actionFailed": "Das Board konnte nicht aktualisiert werden. Aktualisiere und versuche es erneut.",
+      "active": "Am Board beleuchtet",
+      "remove": "Meine Lichter ausschalten",
+      "removeColor": "Meine Lichter ausschalten ({{color}})",
+      "invalidFrames": "Die Griffe dieses Boulders konnten nicht gelesen werden",
+      "sessionDriver": "Das Handy, das die Session gestartet hat, steuert die Lichter"
+    }
   },
   "bluetooth": {
     "boardNotFound": "Dein Board wurde nicht gefunden. Prüf, ob es an und in Reichweite ist — und wenn ein anderes Handy verbunden ist, trenn dort zuerst.",
@@ -949,7 +1049,6 @@
     "cancel": "Abbrechen",
     "clear": "Zurücksetzen",
     "delete": "Löschen",
-    "edit": "Bearbeiten",
     "close": "Schließen",
     "back": "Zurück",
     "done": "Fertig",
@@ -975,16 +1074,17 @@
     "statistics": "Statistiken",
     "sessions": "Sessions",
     "createdClimbs": "Gebaute Boulder",
-    "auroraMigration": "Routenbuch mitnehmen",
     "startClimbing": "Loslegen",
     "signIn": "Anmelden",
     "nav": {
       "gyms": "Hallen",
       "playlists": "Playlists",
-      "about": "Über uns",
-      "help": "Hilfe"
+      "help": "Hilfe",
+      "boards": "Boards",
+      "spray": "Spraywalls"
     },
-    "navLabel": "Hauptnavigation"
+    "navLabel": "Hauptnavigation",
+    "getApp": "App holen"
   },
   "share": {
     "profileTitle": "Kletterprofil von {{name}}",
@@ -994,7 +1094,7 @@
     "shareFailed": "Teilen fehlgeschlagen"
   },
   "myBoards": {
-    "title": "Boards verwalten"
+    "title": "Deine Boards"
   },
   "myGyms": {
     "roleOwner": "Inhaber*in",
@@ -1019,7 +1119,8 @@
       "testPlan": "Testplan #{{prNumber}}",
       "badge": "QA"
     },
-    "accountTitle": "Konto"
+    "accountTitle": "Konto",
+    "myBugReports": "Deine Fehlermeldungen"
   },
   "qa": {
     "shared": {
@@ -1207,10 +1308,12 @@
     "unfollow": "Nicht mehr folgen"
   },
   "betaVideos": {
-    "empty": "Noch keine Beta-Videos"
-  },
-  "moonboardImport": {
-    "removeConfirmTitle": "Diesen Boulder entfernen?"
+    "empty": "Noch keine Beta-Videos",
+    "openClimb": "{{climb}} und seine Beta ansehen",
+    "openVideo": "Beta von {{creator}} auf {{platform}} ansehen",
+    "watchOn": "Beta auf {{platform}} ansehen",
+    "watch": "Beta ansehen",
+    "showAll": "Alle {{total}} Videos zeigen"
   },
   "ascents": {
     "deleteTitle": "Begehung löschen",
@@ -1235,29 +1338,39 @@
     "fallbackCta": "Stattdessen die Store-Seite öffnen"
   },
   "footer": {
-    "tagline": "Deine Boards. Eine App. Wechsle das Board, ohne die App zu wechseln.",
+    "tagline": "Deine Boards. Eine App. Kostenlos für deine nächste Session.",
     "navLabel": "Fußzeile",
-    "trademarkNote": "Kompatibel mit Kilter, Tension und MoonBoard. Nicht mit Aurora Climbing oder Moon Climbing verbunden.",
+    "trademarkNote": "Kompatibel mit Boards von {{boards}}. Boardsesh ist unabhängig und wird von keinem Boardhersteller einschließlich Aurora Climbing hergestellt oder unterstützt. Marken gehören ihren Inhabern.",
+    "storeTrademarks": "Apple und das Apple Logo sind Marken der Apple Inc., die in den USA und weiteren Ländern eingetragen sind. App Store ist eine Dienstleistungsmarke der Apple Inc. Google Play und das Google Play-Logo sind Marken von Google LLC.",
     "links": {
-      "home": "Startseite",
       "about": "Über uns",
       "support": "Boardsesh unterstützen",
       "help": "Hilfe",
-      "docs": "Doku",
       "playlists": "Playlists",
       "auroraMigration": "Routenbuch mitnehmen",
       "legal": "Impressum",
       "privacy": "Datenschutz",
-      "gymsKilter": "Hallen mit einem Kilter Board",
-      "gymsTension": "Hallen mit einem Tension Board",
-      "gymsMoonboard": "Hallen mit einem MoonBoard",
-      "gyms": "Alle Hallen und Wände"
+      "gyms": "Alle Hallen"
     },
-    "groups": {
-      "findAGym": "Halle finden",
-      "explore": "Entdecken",
-      "smallPrint": "Kleingedrucktes"
-    }
+    "groups": {},
+    "journeys": {
+      "climb": "Klettern",
+      "walls": "Für Wände",
+      "project": "Projekt",
+      "help": "Hilfe",
+      "supportedBoards": "Unterstützte Boards",
+      "setupSpray": "Deine Spraywall einrichten",
+      "claimGym": "Deine Halle beanspruchen",
+      "partners": "Partner und Griffhersteller",
+      "source": "Quellcode",
+      "roadmap": "Roadmap",
+      "discord": "Discord",
+      "developers": "Entwickler*innen",
+      "bluetooth": "Board verbindet sich nicht?",
+      "reportBug": "Fehler melden",
+      "appGuides": "Board-App-Ratgeber (Englisch)"
+    },
+    "openBrowser": "Im Browser öffnen"
   },
   "unsavedChanges": {
     "title": "Änderungen verwerfen?",
@@ -1270,5 +1383,19 @@
     "removedMany": "{{count}} Einträge gelöscht",
     "undo": "Rückgängig",
     "cancelled": "Löschen abgebrochen. Dein Eintrag bleibt erhalten."
+  },
+  "chineseTranslation": {
+    "title": "Hilf uns mit chinesischen Kletterbegriffen",
+    "body": "Willkommen bei Boardsesh auf vereinfachtem Chinesisch. Wir haben die App mit KI übersetzt. Manche Kletterbegriffe klingen vielleicht noch ungewohnt.",
+    "terms": "Wie sagst du zu einer Begehung, einem Flash, einer Beta oder einer Spraywall? Hilf uns, die Wörter zu finden, die Kletternde wirklich benutzen.",
+    "invitation": "Teile deine Vorschläge in unserem Google-Formular. Das ist freiwillig. Du findest es auch unter Einstellungen → Allgemein → Beim Übersetzen helfen.",
+    "openForm": "Bei Kletterbegriffen helfen",
+    "continue": "Weiter zu Boardsesh",
+    "formPending": "Unser Formular für Kletterbegriffe ist noch nicht fertig. Du kannst über Beim Übersetzen helfen unter Einstellungen → Allgemein mitmachen.",
+    "formDescription": "Hilf uns im Google-Formular, natürliche chinesische Kletterbegriffe zu finden."
+  },
+  "moonboardImport": {},
+  "otaPreview": {
+    "metadata": {}
   }
 }

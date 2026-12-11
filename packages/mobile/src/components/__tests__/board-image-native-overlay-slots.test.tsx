@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
+
 import { describe, expect, it, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
+vi.mock('../../providers/feature-flags-provider', () => ({ useGpuClimbOverlayEnabled: () => false }));
+vi.mock('../../../modules/climb-overlay-gpu/src', () => ({
+  NativeFrameClimbOverlayGPU: null,
+  NativeMotionClimbOverlayGPU: null,
+}));
 
 type ViewMockProps = { children?: ReactNode; testID?: string; style?: unknown };
 const imageEvents = vi.hoisted(() => ({
@@ -41,6 +47,8 @@ const renderResult = vi.hoisted(() => ({
     overlayUri: string | null;
     rendererUnavailable: boolean;
     overlayFailed?: boolean;
+    missingBackgroundCount?: number;
+    backgroundsLoading?: boolean;
   },
 }));
 vi.mock('../../hooks/use-native-climb-render', () => ({
@@ -51,7 +59,8 @@ vi.mock('../../hooks/use-native-climb-render', () => ({
     onOverlayError: () => {},
     onOverlayMounted: () => {},
     backgroundPaths: ['/bundled/kilter.webp'],
-    missingBackgroundCount: 0,
+    missingBackgroundCount: renderResult.current.missingBackgroundCount ?? 0,
+    backgroundsLoading: renderResult.current.backgroundsLoading ?? false,
     rendererUnavailable: renderResult.current.rendererUnavailable,
     overlayFailed: renderResult.current.overlayFailed,
     artworkIdentity: {
@@ -86,6 +95,50 @@ function overlaySources(container: HTMLElement): string[] {
 }
 
 describe('BoardImageNative overlay layers', () => {
+  it.each([0, 1])('waits for background downloads before reporting %s missing layers', (missingCount) => {
+    imageEvents.displays.length = 0;
+    renderResult.current = {
+      overlayUri: 'file:///overlay-ready.png',
+      rendererUnavailable: false,
+      missingBackgroundCount: 1,
+      backgroundsLoading: true,
+    };
+    const readiness = vi.fn();
+    const props = { ...BOARD, frames: 'p1r12', onArtReadinessChange: readiness };
+    const { rerender } = render(createElement(BoardImageNative, props));
+    act(() => {
+      for (const event of imageEvents.displays) event.display?.();
+    });
+    expect(readiness).toHaveBeenLastCalledWith('loading');
+    expect(readiness).not.toHaveBeenCalledWith('failed');
+    renderResult.current = { ...renderResult.current, missingBackgroundCount: missingCount, backgroundsLoading: false };
+    rerender(createElement(BoardImageNative, { ...props, renderWidth: 601 }));
+    expect(readiness).toHaveBeenLastCalledWith(missingCount ? 'failed' : 'ready');
+  });
+
+  // The PNG player board's bare wall (png-swap-layers.ts) is the photo with its
+  // veil. The photo alone is a brighter wall than the climbs sit on, so it is
+  // only ready once the veil has displayed; an empty climb anywhere else is
+  // ready on its photo.
+  it.each([false, true])('waits for the veil before a bare wall is ready, bare wall %s', (bareWall) => {
+    imageEvents.displays.length = 0;
+    renderResult.current = { overlayUri: null, rendererUnavailable: false };
+    const readiness = vi.fn();
+    const props = { ...BOARD, frames: '', bareWall, onArtReadinessChange: readiness };
+    const { rerender } = render(createElement(BoardImageNative, props));
+    act(() => {
+      for (const event of imageEvents.displays) event.display?.();
+    });
+    expect(readiness).toHaveBeenLastCalledWith(bareWall ? 'loading' : 'ready');
+    renderResult.current = { overlayUri: 'file:///overlay-bare-wall.png', rendererUnavailable: false };
+    // A new width re-renders the memoised board, which reads the render anew.
+    rerender(createElement(BoardImageNative, { ...props, renderWidth: 601 }));
+    act(() => {
+      for (const event of imageEvents.displays) event.display?.();
+    });
+    expect(readiness).toHaveBeenLastCalledWith('ready');
+  });
+
   it('publishes a terminal failure without declaring missing holds ready', () => {
     imageEvents.displays.length = 0;
     renderResult.current = { overlayUri: 'file:///overlay-ready.png', rendererUnavailable: false };
@@ -255,3 +308,5 @@ describe('BoardImageNative overlay layers', () => {
     expect(overlayIndex).toBeGreaterThan(underOverlayIndex);
   });
 });
+
+vi.mock('../GpuClimbOverlay', () => ({ GpuClimbOverlay: () => null }));

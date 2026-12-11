@@ -1,4 +1,48 @@
-import { drivingAtPick, getDriveMode, useDriveModePhase } from './drive-mode-store';
+import { useSyncExternalStore } from 'react';
+import { drivingAtPick, getDriveMode, subscribeDriveMode } from './drive-mode-store';
+import {
+  getBoardDrivingIntent,
+  subscribeBoardDrivingIntent,
+  type BoardDrivingPickWindow,
+} from '../../lib/ble/board-driving-intent-store';
+
+function subscribeDrivingWall(listener: () => void): () => void {
+  const unsubscribeLegacy = subscribeDriveMode(listener);
+  const unsubscribeBoard = subscribeBoardDrivingIntent(listener);
+  return () => {
+    unsubscribeLegacy();
+    unsubscribeBoard();
+  };
+}
+
+function readDrivingWall(): boolean {
+  const window = getBoardDrivingIntent();
+  if (window !== null) {
+    return window !== false && window.phase === 'live';
+  }
+  return getDriveMode()?.phase === 'live';
+}
+
+export function useDrivingWallPickWindow(): BoardDrivingPickWindow | false | null {
+  return useSyncExternalStore(subscribeBoardDrivingIntent, getBoardDrivingIntent, getBoardDrivingIntent);
+}
+
+/** Capture once at the pick, before asynchronous availability work can outlive this manual drive. */
+export const captureDrivingWallPickWindow = getBoardDrivingIntent;
+
+export function drivingWallAtPick(rendered: boolean, window: BoardDrivingPickWindow | false | null): boolean {
+  const current = getBoardDrivingIntent();
+  if (window === null) {
+    return current === null && drivingAtPick(rendered);
+  }
+  if (!rendered || window === false || window.phase !== 'live') {
+    return false;
+  }
+  if (current === null || current === false || current.phase !== 'live') {
+    return false;
+  }
+  return current.lease === window.lease;
+}
 
 /**
  * Whether a change of climb lights the wall right now: only while this phone
@@ -9,7 +53,7 @@ import { drivingAtPick, getDriveMode, useDriveModePhase } from './drive-mode-sto
  * read it.
  */
 export function useDrivingWall(): boolean {
-  return useDriveModePhase() === 'live';
+  return useSyncExternalStore(subscribeDrivingWall, readDrivingWall, readDrivingWall);
 }
 
 /**
@@ -20,5 +64,9 @@ export function useDrivingWall(): boolean {
  * before the watcher has ended it (#7038).
  */
 export function isDrivingWall(): boolean {
-  return drivingAtPick(getDriveMode()?.phase === 'live');
+  const window = captureDrivingWallPickWindow();
+  if (window === null) {
+    return drivingAtPick(getDriveMode()?.phase === 'live');
+  }
+  return drivingWallAtPick(true, window);
 }

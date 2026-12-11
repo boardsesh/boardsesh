@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-// Render the stage and three current-app takes; recording steps are in docs/help-clips.md.
+// Render the stage and three current-app takes; recording steps are in docs/marketing/help-clips.md.
 import { chromium, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { brandColors, brandColorsDark, marketingSurfaces } from '@boardsesh/velvet-tokens';
+import { brandColorsDark, marketingSurfaces } from '@boardsesh/velvet-tokens';
 import { themeTokens } from '../app/theme/theme-config';
+import { SHOWCASE_STAGE_DARK } from './showcase-stage';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const STAGE_DIR = resolve(REPO_ROOT, 'marketing/spray-walkthrough');
 const RAW_DIR = resolve(REPO_ROOT, '.boardsesh/help-clips/raw');
 const WORK_DIR = resolve(REPO_ROOT, '.boardsesh/spray-walkthrough');
-const VIDEO_DIR = resolve(REPO_ROOT, 'packages/web/public/videos/help');
-const POSTER_DIR = resolve(REPO_ROOT, 'packages/web/public/images/help/clips');
+const VIDEO_DIR = resolve(REPO_ROOT, 'packages/docs/media/videos/help');
+const POSTER_DIR = resolve(REPO_ROOT, 'packages/docs/media/images/help/clips');
 const NAME = 'spray-walls-walkthrough';
 
 const FPS = 30;
@@ -57,7 +58,8 @@ function run(command: string, commandArgs: string[]): void {
 /** Cuts one take into numbered JPEGs at the video's frame rate, once. */
 function extractTake(take: EditTake, reExtract: boolean): { dir: string; count: number } {
   const source = resolve(RAW_DIR, take.file);
-  if (!existsSync(source)) throw new Error(`Missing take ${relative(REPO_ROOT, source)} (see docs/help-clips.md)`);
+  if (!existsSync(source))
+    throw new Error(`Missing take ${relative(REPO_ROOT, source)} (see docs/marketing/help-clips.md)`);
   const dir = resolve(WORK_DIR, 'footage', take.id);
   const stamp = resolve(dir, '.source-mtime');
   const mtime = String(statSync(source).mtimeMs);
@@ -87,12 +89,12 @@ function extractTake(take: EditTake, reExtract: boolean): { dir: string; count: 
 
 function writeTokens(): void {
   const tokens: Record<string, string> = {
-    'stage-dark': themeTokens.semantic.background,
+    'stage-dark': SHOWCASE_STAGE_DARK,
     'ink-dark': marketingSurfaces.dark.label,
     'sub-dark': marketingSurfaces.dark.secondaryLabel,
     'accent-dark': marketingSurfaces.dark.accent,
     'glow-dark': brandColorsDark.primaryFill,
-    amber: brandColors.accent,
+    amber: brandColorsDark.accent,
     good: themeTokens.colors.success,
     bad: themeTokens.colors.error,
   };

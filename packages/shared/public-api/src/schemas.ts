@@ -1,6 +1,6 @@
 /**
  * The public /v1 contract as zod schemas: what a request may send and what a
- * response may contain. docs/partner-api.md is the prose version of this file.
+ * response may contain. docs/integrations/partner-api.md is the prose version of this file.
  *
  * Response objects are strict on purpose. Validating a response (contract tests,
  * the handlers) then fails when a field outside the contract appears, such as
@@ -10,8 +10,12 @@
  */
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { WorkoutBlockSchema } from './workout-blocks';
 
 extendZodWithOpenApi(z);
+
+/** The host every /v1 route and image URL is served from. */
+export const API_ORIGIN = 'https://api.boardsesh.com';
 
 /**
  * A string whose set of values can grow on v1. A response is validated against
@@ -19,7 +23,7 @@ extendZodWithOpenApi(z);
  * document lists the values without closing the set, because a generated client
  * reading a closed enum breaks on the first new value and the docs promise it won't.
  */
-function extensibleEnum<const Values extends readonly [string, ...string[]]>(
+export function extensibleEnum<const Values extends readonly [string, ...string[]]>(
   values: Values,
   metadata: { description: string; example: Values[number] },
 ) {
@@ -58,7 +62,7 @@ export const TickStatusSchema = extensibleEnum(TICK_STATUSES, {
 }).openapi('TickStatus');
 export type TickStatus = z.infer<typeof TickStatusSchema>;
 
-const GRADE_EXAMPLE = { v: 4, font: '6B+', label: '6B+/V4' };
+const GRADE_EXAMPLE = { v: 4, font: '6B+', label: '6b+/V4' };
 
 export const GradeSchema = z
   .strictObject({
@@ -67,7 +71,10 @@ export const GradeSchema = z
       example: 4,
     }),
     font: z.string().min(1).openapi({ description: 'Fontainebleau grade.', example: '6B+' }),
-    label: z.string().min(1).openapi({ description: "The board's own label for this grade.", example: '6B+/V4' }),
+    label: z.string().min(1).openapi({
+      description: "The board's own label for this grade, as its grade table spells it.",
+      example: '6b+/V4',
+    }),
   })
   .openapi('Grade', { additionalProperties: true, example: GRADE_EXAMPLE });
 export type Grade = z.infer<typeof GradeSchema>;
@@ -77,7 +84,7 @@ const TICK_CLIMB_EXAMPLE = {
   name: 'Slopey Business',
   board: { type: 'kilter', layout: 'Kilter Board Original' },
   grade: GRADE_EXAMPLE,
-  boardseshGrade: 4.2,
+  boardseshGrade: null,
 };
 
 export const TickClimbSchema = z
@@ -107,8 +114,8 @@ export const TickClimbSchema = z
     }),
     boardseshGrade: z.number().nullable().openapi({
       description:
-        'The Boardsesh universal grade, a decimal on the V scale, or `null`. Optional reading; the model may change.',
-      example: 4.2,
+        'The Boardsesh universal grade, a decimal on the V scale, or `null`. Always `null` for now: its V-scale form is not published yet. Optional reading; the model may change.',
+      example: null,
     }),
   })
   .openapi('TickClimb', { additionalProperties: true, example: TICK_CLIMB_EXAMPLE });
@@ -160,6 +167,10 @@ export const TickSchema = z
       example: 'Finally stuck the cross-through',
     }),
     climb: TickClimbSchema,
+    sessionId: z.uuid().nullable().optional().openapi({
+      description:
+        'Opaque completed session export id. Null without sessions:read, or when the session is ineligible. Never an invite id.',
+    }),
     createdAt: utcTimestamp('When Boardsesh first stored this tick, UTC.', TICK_EXAMPLE.createdAt),
     updatedAt: utcTimestamp('When Boardsesh last changed this tick, UTC.', TICK_EXAMPLE.updatedAt),
   })
@@ -169,6 +180,180 @@ export const TickSchema = z
     example: TICK_EXAMPLE,
   });
 export type Tick = z.infer<typeof TickSchema>;
+
+/** Completed sessions are separate entities; only the connected climber's workout is included. */
+const SESSION_PACING_EXAMPLE = { mode: 'afterTick', restSeconds: 45 };
+const SESSION_CLIMB_EXAMPLE = {
+  index: 0,
+  climbId: '3f9c2a1e5b7d4c8e9a0b1c2d3e4f5a6b',
+  name: 'Slopey Business',
+  boardType: 'kilter',
+  grade: GRADE_EXAMPLE,
+  angle: 40,
+  mirrored: false,
+  reps: ['send'],
+  tickIds: [TICK_EXAMPLE.id],
+  skipped: false,
+};
+const SESSION_STAGE_EXAMPLE = {
+  index: 0,
+  kind: 'volume',
+  isCoolDown: false,
+  targetGrade: GRADE_EXAMPLE,
+  pacing: SESSION_PACING_EXAMPLE,
+  climbs: [SESSION_CLIMB_EXAMPLE],
+  tally: { sent: 1, attempts: 0, skipped: 0, climbs: 1 },
+};
+const SESSION_WORKOUT_EXAMPLE = {
+  source: 'boardsesh',
+  title: null,
+  notes: null,
+  plannedBlocks: [],
+  stages: [SESSION_STAGE_EXAMPLE],
+  offPlanTickIds: [],
+};
+const SESSION_EXAMPLE = {
+  id: '44a9e71a-2575-4cbb-8d1b-31b078242bcb',
+  title: 'Evening volume',
+  notes: 'Kept my feet quiet',
+  goal: null,
+  origin: 'explicit',
+  startedAt: '2025-04-03T18:00:00Z',
+  endedAt: '2025-04-03T19:00:00Z',
+  durationSeconds: 3600,
+  timezone: 'Europe/Amsterdam',
+  board: { type: 'kilter', name: null, layout: 'Kilter Board Original', size: null, angle: 40 },
+  url: 'https://www.boardsesh.com/history/session/44a9e71a-2575-4cbb-8d1b-31b078242bcb',
+  appUrl: 'com.boardsesh.app://history/session/44a9e71a-2575-4cbb-8d1b-31b078242bcb',
+  workout: SESSION_WORKOUT_EXAMPLE,
+};
+export const SessionWorkoutPacingSchema = z
+  .strictObject({
+    mode: extensibleEnum(['onTheMinute', 'afterTick'] as const, {
+      description: 'Pacing mode; new modes may be added.',
+      example: 'afterTick',
+    }),
+    restSeconds: z.number().int().nonnegative(),
+    advanceOn: z.string().optional(),
+    repsPerSet: z.number().int().positive().optional(),
+    restBetweenSetsSeconds: z.number().int().nonnegative().optional(),
+    roundCount: z.number().int().positive().optional(),
+    climbsPerRound: z.number().int().positive().optional(),
+    restBetweenRoundsSeconds: z.number().int().nonnegative().optional(),
+  })
+  .openapi('SessionWorkoutPacing', { additionalProperties: true, example: SESSION_PACING_EXAMPLE });
+
+export const SessionWorkoutClimbSchema = z
+  .strictObject({
+    index: z.number().int().nonnegative(),
+    position: z.number().int().nonnegative().optional().openapi({
+      description:
+        'Original zero-based visit ordinal in a round-based block, preserved through queue edits. Omitted when not recorded.',
+    }),
+    climbId: z.string().min(1),
+    name: z.string().nullable(),
+    boardType: BoardTypeSchema.nullable(),
+    grade: GradeSchema.nullable(),
+    angle: z.number().int(),
+    mirrored: z.boolean(),
+    reps: z.array(TickStatusSchema),
+    tickIds: z.array(z.string().min(1)),
+    skipped: z.boolean(),
+  })
+  .openapi('SessionWorkoutClimb', { additionalProperties: true, example: SESSION_CLIMB_EXAMPLE });
+
+export const SessionWorkoutStageSchema = z
+  .strictObject({
+    index: z.number().int().nonnegative(),
+    kind: z.string().min(1),
+    isCoolDown: z.boolean(),
+    targetGrade: GradeSchema.nullable(),
+    pacing: SessionWorkoutPacingSchema.nullable(),
+    climbs: z.array(SessionWorkoutClimbSchema),
+    tally: z
+      .strictObject({
+        sent: z.number().int().nonnegative(),
+        attempts: z.number().int().nonnegative(),
+        skipped: z.number().int().nonnegative(),
+        climbs: z.number().int().nonnegative(),
+      })
+      .openapi({ additionalProperties: true }),
+  })
+  .openapi('SessionWorkoutStage', { additionalProperties: true, example: SESSION_STAGE_EXAMPLE });
+
+export const SessionWorkoutSchema = z
+  .strictObject({
+    source: extensibleEnum(['boardsesh', 'partner'] as const, {
+      description: 'Where this workout came from; new sources may be added.',
+      example: 'boardsesh',
+    }),
+    title: z.string().nullable(),
+    notes: z.string().nullable(),
+    plannedBlocks: z.array(WorkoutBlockSchema),
+    stages: z.array(SessionWorkoutStageSchema),
+    offPlanTickIds: z.array(z.string().min(1)),
+  })
+  .openapi('SessionWorkout', {
+    additionalProperties: true,
+    description:
+      'The connected climber’s full stored workout and own results, including plans supplied by other apps. Internal plan, queue and integration identifiers are not exported.',
+    example: SESSION_WORKOUT_EXAMPLE,
+  });
+export type SessionWorkout = z.infer<typeof SessionWorkoutSchema>;
+
+export const PartnerSessionSchema = z
+  .strictObject({
+    id: z.uuid().openapi({ description: 'Stable opaque export id. This cannot join a live session.' }),
+    title: z.string().nullable(),
+    notes: z.string().nullable(),
+    goal: z.string().nullable(),
+    origin: extensibleEnum(['explicit', 'inferred'] as const, {
+      description: 'Whether the session was started or reconstructed from ticks. New origins may be added.',
+      example: 'explicit',
+    }),
+    startedAt: z.iso.datetime().nullable(),
+    endedAt: z.iso.datetime().nullable(),
+    durationSeconds: z.number().int().nonnegative().nullable().openapi({
+      description:
+        'Seconds between valid stored start and end bounds; null when either is missing or reversed. Never estimated from ticks.',
+    }),
+    timezone: z.string().nullable(),
+    board: z
+      .strictObject({
+        type: BoardTypeSchema.nullable(),
+        name: z.string().nullable(),
+        layout: z.string().nullable(),
+        size: z.string().nullable(),
+        angle: z.number().nullable(),
+      })
+      .openapi({ additionalProperties: true }),
+    url: z.url(),
+    appUrl: z.string(),
+    workout: SessionWorkoutSchema.nullable(),
+  })
+  .openapi('PartnerSession', {
+    additionalProperties: true,
+    description:
+      'A completed non-permanent session the climber created or durably joined. Another creator’s title, recap, goal, timezone and private board label are null. Only the connected climber’s workout is included.',
+    example: SESSION_EXAMPLE,
+  });
+export type PartnerSession = z.infer<typeof PartnerSessionSchema>;
+
+export const SessionChangeSchema = z
+  .strictObject({ type: z.literal('session'), session: PartnerSessionSchema })
+  .openapi('SessionChange', {
+    additionalProperties: true,
+    description: 'Upsert this session by id.',
+    example: { type: 'session', session: SESSION_EXAMPLE },
+  });
+export const SessionDeletedChangeSchema = z
+  .strictObject({ type: z.literal('session.deleted'), id: z.uuid() })
+  .openapi('SessionDeletedChange', {
+    additionalProperties: true,
+    description: 'Remove this session. It is deleted or no longer eligible for this climber.',
+    example: { type: 'session.deleted', id: SESSION_EXAMPLE.id },
+  });
+export const SessionParamsSchema = z.object({ id: z.string().min(1) });
 
 export const TickChangeSchema = z
   .strictObject({
@@ -201,19 +386,26 @@ export const TickDeletedChangeSchema = z
  * One feed entry, as a response validator. Rejects a `type` outside today's set,
  * like {@link extensibleEnum}. The published document adds an open branch.
  */
-export const LogbookChangeSchema = z.discriminatedUnion('type', [TickChangeSchema, TickDeletedChangeSchema]);
+export const LogbookChangeSchema = z.discriminatedUnion('type', [
+  TickChangeSchema,
+  TickDeletedChangeSchema,
+  SessionChangeSchema,
+  SessionDeletedChangeSchema,
+]);
 export type LogbookChange = z.infer<typeof LogbookChangeSchema>;
 
 /** Stops z.discriminatedUnion emitting a closed `oneOf` with a discriminator into the published document. */
 const PublishedLogbookChangeSchema = z
   .custom<LogbookChange>((candidate) => LogbookChangeSchema.safeParse(candidate).success, {
-    error: 'Expected a tick or tick.deleted change',
+    error: 'Expected a tick, tick.deleted, session or session.deleted change',
   })
   .openapi({
     type: 'object',
     anyOf: [
       { $ref: '#/components/schemas/TickChange' },
       { $ref: '#/components/schemas/TickDeletedChange' },
+      { $ref: '#/components/schemas/SessionChange' },
+      { $ref: '#/components/schemas/SessionDeletedChange' },
       { $ref: '#/components/schemas/UnknownLogbookChange' },
     ],
     description: 'One feed entry. Apply entries in order and ignore types you do not know.',
@@ -274,6 +466,136 @@ export const TickParamsSchema = z.object({
 });
 export type TickParams = z.infer<typeof TickParamsSchema>;
 
+/** Ticks one `GET /v1/logbook/images` may name, after repeats are collapsed. */
+export const CLIMB_IMAGE_MAX_TICKS = 50;
+/** Longest tick id the image route reads. Ids are uuids; anything longer names no tick. */
+export const CLIMB_IMAGE_TICK_ID_MAX_LENGTH = 64;
+/** Room for the most ticks at the longest id, with their commas. */
+export const CLIMB_IMAGE_TICK_IDS_MAX_LENGTH = CLIMB_IMAGE_MAX_TICKS * (CLIMB_IMAGE_TICK_ID_MAX_LENGTH + 1) - 1;
+
+export const CLIMB_IMAGE_PRESETS = ['thumbnail', 'board', 'card'] as const;
+export type ClimbImagePreset = (typeof CLIMB_IMAGE_PRESETS)[number];
+export const CLIMB_IMAGE_FORMATS = ['webp', 'png', 'jpeg'] as const;
+export type ClimbImageFormat = (typeof CLIMB_IMAGE_FORMATS)[number];
+export const CLIMB_IMAGE_THEMES = ['light', 'dark'] as const;
+export type ClimbImageTheme = (typeof CLIMB_IMAGE_THEMES)[number];
+export const CLIMB_IMAGE_CONTENT_TYPES = ['image/webp', 'image/png', 'image/jpeg'] as const;
+export const CLIMB_IMAGE_UNAVAILABLE_REASONS = ['not_found', 'not_renderable'] as const;
+
+const CLIMB_IMAGE_TOKEN_EXAMPLE = 'i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ';
+const CLIMB_IMAGE_EXAMPLE = {
+  tickId: TICK_EXAMPLE.id,
+  url: `${API_ORIGIN}/v1/images/${CLIMB_IMAGE_TOKEN_EXAMPLE}.webp`,
+  width: 200,
+  height: 243,
+  contentType: 'image/webp',
+  theme: 'light',
+  expiresAt: '2026-12-09T00:00:00Z',
+};
+const UNAVAILABLE_CLIMB_IMAGE_EXAMPLE = {
+  tickId: TICK_DELETED_EXAMPLE.id,
+  url: null,
+  unavailable: 'not_renderable',
+};
+
+export const ClimbImagesQuerySchema = z.object({
+  tickIds: z
+    .string()
+    .min(1)
+    .max(CLIMB_IMAGE_TICK_IDS_MAX_LENGTH)
+    .openapi({
+      description: `Comma-separated tick ids, 1 to ${CLIMB_IMAGE_MAX_TICKS} different ones. A repeated id is answered once.`,
+      example: `${TICK_EXAMPLE.id},${TICK_DELETED_EXAMPLE.id}`,
+    }),
+  preset: z.enum(CLIMB_IMAGE_PRESETS).default('thumbnail').openapi({
+    description:
+      '`thumbnail`: the board, 200 px wide. `board`: the board at full size. `card`: a 1200x630 share card with the climb name, grade and angle.',
+    example: 'thumbnail',
+  }),
+  format: z.enum(CLIMB_IMAGE_FORMATS).default('webp').openapi({ description: 'Image format.', example: 'webp' }),
+  theme: z.enum(CLIMB_IMAGE_THEMES).default('light').openapi({
+    description: 'The background behind the board. The `card` preset is always dark.',
+    example: 'light',
+  }),
+});
+export type ClimbImagesQuery = z.infer<typeof ClimbImagesQuerySchema>;
+
+export const ClimbImageSchema = z
+  .strictObject({
+    tickId: z
+      .string()
+      .min(1)
+      .openapi({ description: 'The tick this image is for.', example: CLIMB_IMAGE_EXAMPLE.tickId }),
+    url: z.httpUrl().openapi({
+      description:
+        'Where to fetch the image, with no token. Put it in an `<img>` or fetch it from your server. Opaque: do not parse or build it.',
+      example: CLIMB_IMAGE_EXAMPLE.url,
+    }),
+    width: z.number().int().positive().openapi({ description: 'Image width in pixels.', example: 200 }),
+    height: z.number().int().positive().openapi({
+      description: 'Image height in pixels, the Boardsesh credit included.',
+      example: 243,
+    }),
+    contentType: extensibleEnum(CLIMB_IMAGE_CONTENT_TYPES, {
+      description: 'The `Content-Type` the URL answers with. New values may be added.',
+      example: 'image/webp',
+    }),
+    theme: extensibleEnum(CLIMB_IMAGE_THEMES, {
+      description: 'The theme the image is drawn in: `dark` for every `card`, whatever was asked.',
+      example: 'light',
+    }),
+    expiresAt: utcTimestamp(
+      'After this, or once the key that signed it is retired, the URL answers `410 url_expired`: mint a new one. Between 24 and 48 hours after you asked.',
+      CLIMB_IMAGE_EXAMPLE.expiresAt,
+    ),
+  })
+  .openapi('ClimbImage', {
+    additionalProperties: true,
+    description: 'An image of the climb a tick is on, as Boardsesh draws it, with the Boardsesh credit.',
+    example: CLIMB_IMAGE_EXAMPLE,
+  });
+export type ClimbImage = z.infer<typeof ClimbImageSchema>;
+
+export const UnavailableClimbImageSchema = z
+  .strictObject({
+    tickId: z
+      .string()
+      .min(1)
+      .openapi({ description: 'The tick asked for.', example: UNAVAILABLE_CLIMB_IMAGE_EXAMPLE.tickId }),
+    url: z.null().openapi({ description: 'No image for this tick.' }),
+    unavailable: extensibleEnum(CLIMB_IMAGE_UNAVAILABLE_REASONS, {
+      description:
+        '`not_found`: no such tick for this climber. `not_renderable`: the climb is a draft, on a spray wall, no longer in the catalogue, or on a board Boardsesh cannot draw. New values may be added; treat an unknown one as `not_renderable`.',
+      example: 'not_renderable',
+    }),
+  })
+  .openapi('UnavailableClimbImage', {
+    additionalProperties: true,
+    description: 'A tick with no image.',
+    example: UNAVAILABLE_CLIMB_IMAGE_EXAMPLE,
+  });
+export type UnavailableClimbImage = z.infer<typeof UnavailableClimbImageSchema>;
+
+export const ClimbImagesResponseSchema = z
+  .strictObject({
+    images: z.array(z.union([ClimbImageSchema, UnavailableClimbImageSchema])).openapi({
+      description: 'One entry per different tick id, in the order asked.',
+    }),
+  })
+  .openapi('ClimbImagesResponse', {
+    additionalProperties: true,
+    example: { images: [CLIMB_IMAGE_EXAMPLE, UNAVAILABLE_CLIMB_IMAGE_EXAMPLE] },
+  });
+export type ClimbImagesResponse = z.infer<typeof ClimbImagesResponseSchema>;
+
+export const ClimbImageParamsSchema = z.object({
+  token: z
+    .string()
+    .regex(/^i1\.\d{1,9}\.[A-Za-z0-9_-]+$/)
+    .openapi({ description: 'Opaque, from `url`.', example: CLIMB_IMAGE_TOKEN_EXAMPLE }),
+  ext: z.enum(CLIMB_IMAGE_FORMATS).openapi({ description: 'The format asked for.', example: 'webp' }),
+});
+
 export const MeResponseSchema = z
   .strictObject({
     // No hyphen in the pattern: internal user ids are UUIDs, so `usr_<users.id>`
@@ -317,6 +639,14 @@ export const API_ERROR_CODES = [
   'cursor_expired',
   'rate_limited',
   'server_error',
+  'invalid_block',
+  'idempotency_mismatch',
+  'workout_limit',
+  'conflict',
+  'payload_too_large',
+  'workout_daily_limit',
+  'terms_required',
+  'url_expired',
 ] as const;
 
 export const ApiErrorResponseSchema = z

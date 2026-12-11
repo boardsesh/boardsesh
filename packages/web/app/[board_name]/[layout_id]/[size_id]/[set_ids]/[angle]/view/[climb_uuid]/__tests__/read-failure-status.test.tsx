@@ -32,8 +32,10 @@ vi.mock('@/app/lib/data/queries', () => ({
 }));
 
 vi.mock('@/app/lib/data/front-door-data.server', () => ({
-  getFrontDoorSimilarClimbs: vi.fn(async () => ({ status: 'loaded', items: [] })),
-  getFrontDoorBetaLinks: vi.fn(async () => ({ status: 'loaded', items: [] })),
+  getFrontDoorRelatedContent: vi.fn(async () => ({
+    similarClimbs: { status: 'loaded', items: [] },
+    betaLinks: { status: 'loaded', items: [] },
+  })),
 }));
 
 vi.mock('@/app/lib/url-utils.server', () => ({
@@ -50,8 +52,9 @@ vi.mock('@/app/lib/url-utils.server', () => ({
   })),
 }));
 
-vi.mock('@/app/lib/board-utils', () => ({
-  getBoardDetailsForBoard: vi.fn(() => ({ board_name: 'kilter' })),
+vi.mock('@/app/lib/board-image-details', async () => ({
+  ...(await vi.importActual<typeof import('@/app/lib/board-image-details')>('@/app/lib/board-image-details')),
+  getBoardImageDetailsForBoard: vi.fn(() => ({ board_name: 'kilter' })),
 }));
 
 vi.mock('@/app/lib/url-utils', () => ({
@@ -69,10 +72,6 @@ vi.mock('@/app/components/board-renderer/util', () => ({
   buildOverlayUrl: vi.fn(() => '/api/internal/board-render'),
 }));
 
-vi.mock('@/app/lib/warm-overlay-cache', () => ({
-  scheduleOgImageWarming: vi.fn(),
-}));
-
 vi.mock('@/app/components/climb-front-door/climb-front-door', () => ({
   default: () => null,
 }));
@@ -87,7 +86,7 @@ vi.mock('@/app/lib/seo/metadata', () => ({
 
 import { notFound } from 'next/navigation';
 import { getClimb } from '@/app/lib/data/queries';
-import ClimbViewPage from '../page';
+import ClimbViewPage from '@/app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page';
 import { DbReadTimeoutError } from '@/app/lib/db/read-deadline';
 
 const props = {

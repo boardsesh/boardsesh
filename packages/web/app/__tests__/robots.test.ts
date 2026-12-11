@@ -17,14 +17,21 @@ function toList(value: string | string[] | undefined): string[] {
  * Per the Robots Exclusion Protocol (RFC 9309 §2.2.2) the most specific —
  * longest — matching rule wins regardless of the order rules appear in the
  * file, and Allow wins a tie against Disallow. Path matching is a prefix
- * match against the path, ignoring the query string.
+ * match against the path, ignoring the query string. '*' matches any sequence
+ * and a final '$' anchors the match to the end of the path.
  */
 function isPathCrawlable(rules: ReturnType<typeof getRules>, url: string): boolean {
   const path = url.split('?')[0];
   const longestMatch = (patterns: string[]) =>
     patterns
-      .filter((pattern) => path.startsWith(pattern))
-      .reduce((longest, pattern) => Math.max(longest, pattern.length), -1);
+      .filter((pattern) => {
+        const expression = pattern
+          .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+          .replaceAll('*', '.*')
+          .replace(/\\\$$/, '$');
+        return new RegExp(`^${expression}`).test(path);
+      })
+      .reduce((longest, pattern) => Math.max(longest, pattern.replaceAll('*', '').replace(/\$$/, '').length), -1);
 
   const allowLength = longestMatch(toList(rules.allow));
   const disallowLength = longestMatch(toList(rules.disallow));
@@ -33,6 +40,48 @@ function isPathCrawlable(rules: ReturnType<typeof getRules>, url: string): boole
 }
 
 describe('robots', () => {
+  it('restricts Claude search content crawling while preserving its public and image access', () => {
+    const rules = robots().rules;
+    const allRules = Array.isArray(rules) ? rules : [rules];
+    const claudeRules = allRules.find((rule) => toList(rule.userAgent).includes('claude-searchbot'));
+    expect(claudeRules).toBeDefined();
+    if (!claudeRules) throw new Error('Missing Claude search robots group');
+
+    for (const path of [
+      '/b/my-board/40/view/a-climb',
+      '/fr/b/my-board/40/view/a-climb',
+      '/kilter/1/7/1,20/40/list',
+      '/es/kilter/1/7/1,20/40/list/',
+      '/de/setter/marco',
+      '/setter/marco',
+      '/api/internal/dev-metadata',
+      '/auth/login',
+      '/settings',
+    ]) {
+      expect(isPathCrawlable(claudeRules, path), path).toBe(false);
+    }
+    for (const path of [
+      '/',
+      '/boards',
+      '/apps',
+      '/apps/kilter',
+      '/apps/moonboard',
+      '/apps/aurora',
+      '/apps/woods',
+      '/compare/spray-wall-apps',
+      '/robots.txt',
+      '/sitemap.xml',
+      '/sitemaps/app-guides.xml',
+      '/api/og/setter',
+      '/api/internal/board-render?frames=p1',
+      '/developers/view/example',
+      '/gyms/list',
+    ]) {
+      expect(isPathCrawlable(claudeRules, path), path).toBe(true);
+    }
+    expect(toList(claudeRules.userAgent)).not.toContain('claude-user');
+    expect(toList(claudeRules.userAgent)).not.toContain('oai-searchbot');
+  });
   it('opts blocked crawlers out without closing traditional search or share previews', () => {
     const rules = robots().rules;
     expect(Array.isArray(rules)).toBe(true);
@@ -40,7 +89,14 @@ describe('robots', () => {
     const blockedRule = allRules.find((rule) => toList(rule.userAgent).includes('gptbot'));
     expect(blockedRule?.disallow).toBe('/');
     expect(blockedRule?.allow).toBeUndefined();
-    expect(toList(blockedRule?.userAgent)).toEqual(expect.arrayContaining(['claude-searchbot', 'Google-Extended']));
+    expect(toList(blockedRule?.userAgent)).toEqual(
+      expect.arrayContaining(['gptbot', 'claudebot', 'amazonbot', 'ccbot', 'Google-Extended']),
+    );
+    // AI search crawlers cite pages with a link back, so they crawl like any
+    // search engine (owner decision, 2026-11-24).
+    for (const searchBot of ['oai-searchbot', 'claude-searchbot', 'perplexitybot', 'amzn-searchbot']) {
+      expect(toList(blockedRule?.userAgent)).not.toContain(searchBot);
+    }
     expect(toList(blockedRule?.userAgent)).not.toContain('googlebot');
     expect(toList(blockedRule?.userAgent)).not.toContain('facebookexternalhit');
   });

@@ -14,6 +14,10 @@
 // did, when Woods learned to answer a hold/zone search off its own geometry
 // (boardsesh/boardsesh#4748). A future board that can't reintroduces the row.
 //
+// Whether a board is released at all is a row too: `launchFlag` and
+// `isConfigReleased`, read through `board-visibility.ts`. A board behind a
+// rollout flag is those two fields, not an edit at every call site.
+//
 // Deliberately NOT in here:
 //  - `isSizeScopedBoard` — mirrored into offline-sync by design, so it stays
 //    where the sync engine can duplicate it without importing this package.
@@ -21,9 +25,46 @@
 //    the firmware accepts), not a product capability. It lives with the adapter
 //    factory.
 
-import type { BoardName } from '@boardsesh/shared-schema';
+import { isReleasedQuantumConfig, QUANTUM_SET_ID } from '@boardsesh/board-constants/quantum';
+// The `types` entry, not the package root: `@boardsesh/board-config/visibility`
+// reads this table, web's analytics module (on every page) imports that entry,
+// and the root also carries the whole GraphQL schema. Tests that mock the root
+// with a partial factory stay out of this module the same way.
+import { SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema/types';
+
+export type BoardCatalogSource = 'bundled' | 'personal';
+
+/** The setup a release predicate is asked about. `setIds` absent means the caller names no sets. */
+export type BoardReleaseConfig = {
+  layoutId: number;
+  sizeId: number;
+  setIds?: readonly number[];
+};
 
 export type BoardCapabilities = {
+  /**
+   * The feature-flag key that gates this board's rollout. Absent: everyone sees
+   * the board. Present: only an explicit boolean `true` for this key shows it
+   * (`isBoardTypeVisible`), and the flag catalogues read every such key through
+   * `getBoardLaunchFlags()`, so web and mobile subscribe to it without an edit.
+   * A variant string never opens it (`isBoardLaunchFlag`).
+   */
+  launchFlag?: string;
+  /**
+   * Which layout / size / set combinations have shipped. Absent: every setup
+   * the catalogue holds is released. Unlike `launchFlag` this is not a rollout
+   * switch: an unreleased setup stays hidden with the flag on, and the backend
+   * refuses it (`isBoardConfigReleased`).
+   */
+  isConfigReleased?: (config: BoardReleaseConfig) => boolean;
+  /** Where setup options and geometry come from. Personal walls use their own
+   * creation flow; every catalogue board ships a fixed physical map. */
+  catalogSource: BoardCatalogSource;
+  /** A shipped angle ladder, or angles observed in catalogue climb data. The
+   * latter is not a claim about a board's mechanical adjustment range. */
+  angleOptionsSource: 'bundled' | 'catalog';
+  /** A public climb can be opened using Boardsesh's shared climb URL contract. */
+  publicClimbLinks: boolean;
   /**
    * The board has a crowd/consensus grade behind it, so the nightly Boardsesh
    * grade job has ascent data to compute from.
@@ -157,6 +198,48 @@ export type BoardCapabilities = {
    * "benchmark" on every board.
    */;
   benchmarkTerm: 'benchmark' | 'verified';
+  /** Maximum independent climbs the physical controller retains. Above 1, each
+   * climb is a coloured layer: the board reports presence as layers and gets
+   * the lit-hold overlap filter (`supportsLayerOverlapFiltering`). */
+  maxActiveWallClimbs: number;
+  /** Most distinct lights Boardsesh sends for one of those climbs, or null where
+   * the app sets no cap. Required on a board with `maxActiveWallClimbs > 1`:
+   * `@boardsesh/board-layers` bounds layer presence and occupancy with it. */
+  maxLightsPerWallClimb: number | null;
+  /** Whether bundled geometry can drive the synchronous WASM renderer. */
+  staticBoardRender: boolean;
+  /**
+   * What a catalogue climb becomes once the board's supplier withdraws it. The
+   * importer marks the supplier's row `is_listed = false` either way.
+   *
+   * `'readable'`: it leaves browse and search but still opens by uuid, so a
+   * logbook entry, a playlist or a shared link keeps resolving. MoonBoard
+   * withdrawn problems and Kilter deletions work this way.
+   *
+   * `'hidden'`: it leaves every read. The server stops returning it from the
+   * climb detail, favourites, playlists, logbooks and public exports; the offline
+   * sync replaces a downloaded copy with a redacted row (no name, no holds, no
+   * supplier id) that keeps the uuid so ticks still point at it; and the app
+   * refuses to open, act on or light it. Quantum only: eWalls withdraws a route
+   * when it may no longer be shown.
+   *
+   * A supplier row is one with no Boardsesh owner, not authored in the app, that
+   * carries the supplier's id in `controller_route_uuid`. The predicates are
+   * `withdrawnCatalogClimbCondition` (packages/db) on the server and
+   * `withdrawnClimbTombstoneSql` (packages/shared/offline-sync, which mirrors
+   * {@link HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES}) on the device.
+   *
+   * The flag drives the server's climb reads (detail, favourites, playlists,
+   * logbooks, beta links), the public snapshots (eligibility and the
+   * rebuild a withdrawal forces), the sync redaction, the device's pull and
+   * snapshot import, and the app's local reads and tap checks. Three things stay
+   * with each board: its importer, which unlists the row and keeps the supplier
+   * id; its controller's lighting preflight (`quantum-bluetooth-provider.tsx`
+   * calls `isClimbWithdrawn`); and, when one climb belongs to several size
+   * scopes, the pull's newer-row guard (`preserveNewerRows` in offline-sync
+   * `pull-client.ts`), which only Quantum sets today.
+   */
+  withdrawnCatalogClimbs: 'readable' | 'hidden';
 };
 
 /**
@@ -168,6 +251,9 @@ export type BoardCapabilities = {
  * it separately.
  */
 const AURORA_CAPABILITIES: BoardCapabilities = {
+  catalogSource: 'bundled',
+  angleOptionsSource: 'bundled',
+  publicClimbLinks: true,
   crowdGrade: true,
   angleBoundClimbs: false,
   climbCreation: true,
@@ -176,6 +262,10 @@ const AURORA_CAPABILITIES: BoardCapabilities = {
   nativeBoardControl: true,
   auroraAppLink: true,
   benchmarkTerm: 'benchmark',
+  maxActiveWallClimbs: 1,
+  maxLightsPerWallClimb: null,
+  staticBoardRender: true,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /**
@@ -185,6 +275,9 @@ const AURORA_CAPABILITIES: BoardCapabilities = {
  * grade and a `moonboardapp.com` climb page.
  */
 const MOONBOARD_CAPABILITIES: BoardCapabilities = {
+  catalogSource: 'bundled',
+  angleOptionsSource: 'bundled',
+  publicClimbLinks: true,
   crowdGrade: false,
   // Same angle-bound shape as Woods, still off — see the field's doc for why.
   angleBoundClimbs: false,
@@ -194,6 +287,10 @@ const MOONBOARD_CAPABILITIES: BoardCapabilities = {
   nativeBoardControl: true,
   auroraAppLink: false,
   benchmarkTerm: 'benchmark',
+  maxActiveWallClimbs: 1,
+  maxLightsPerWallClimb: null,
+  staticBoardRender: true,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /**
@@ -204,6 +301,9 @@ const MOONBOARD_CAPABILITIES: BoardCapabilities = {
  * grade data behind it.
  */
 const WOODS_CAPABILITIES: BoardCapabilities = {
+  catalogSource: 'bundled',
+  angleOptionsSource: 'bundled',
+  publicClimbLinks: true,
   crowdGrade: false,
   angleBoundClimbs: true,
   climbCreation: true,
@@ -212,6 +312,10 @@ const WOODS_CAPABILITIES: BoardCapabilities = {
   nativeBoardControl: true,
   auroraAppLink: false,
   benchmarkTerm: 'benchmark',
+  maxActiveWallClimbs: 1,
+  maxLightsPerWallClimb: null,
+  staticBoardRender: true,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /**
@@ -232,6 +336,9 @@ const WOODS_CAPABILITIES: BoardCapabilities = {
  * geometry to reflect holds through.
  */
 const SPRAY_CAPABILITIES: BoardCapabilities = {
+  catalogSource: 'personal',
+  angleOptionsSource: 'bundled',
+  publicClimbLinks: true,
   crowdGrade: false,
   // A wall's angle is fixed at creation, so every climb on it is set — and
   // browsed — at that one angle. There is no other angle for a stats row to be
@@ -244,6 +351,45 @@ const SPRAY_CAPABILITIES: BoardCapabilities = {
   nativeBoardControl: false,
   auroraAppLink: false,
   benchmarkTerm: 'benchmark',
+  maxActiveWallClimbs: 1,
+  maxLightsPerWallClimb: null,
+  staticBoardRender: false,
+  withdrawnCatalogClimbs: 'readable',
+};
+
+/** Quantum's rollout flag. The one place the key is spelled. */
+export const QUANTUM_BOARD_FLAG = 'quantum-board';
+
+/**
+ * Four of the five Quantum models have shipped (`isReleasedQuantumConfig`; the
+ * Belay Board has not), all on the one Quantum hold set. A setup that names its
+ * sets must name exactly that set.
+ */
+function isReleasedQuantumBoardConfig({ layoutId, sizeId, setIds }: BoardReleaseConfig): boolean {
+  if (!isReleasedQuantumConfig(layoutId, sizeId)) return false;
+  return setIds === undefined || (setIds.length === 1 && setIds[0] === QUANTUM_SET_ID);
+}
+
+const QUANTUM_CAPABILITIES: BoardCapabilities = {
+  launchFlag: QUANTUM_BOARD_FLAG,
+  isConfigReleased: isReleasedQuantumBoardConfig,
+  catalogSource: 'bundled',
+  angleOptionsSource: 'catalog',
+  publicClimbLinks: true,
+  crowdGrade: true,
+  angleBoundClimbs: false,
+  climbCreation: true,
+  explicitClimbRules: false,
+  multiFrameClimbs: false,
+  nativeBoardControl: false,
+  auroraAppLink: false,
+  benchmarkTerm: 'benchmark',
+  // Application limits, not verified firmware capacity; the board-layers parity
+  // test pins both to QUANTUM_MAX_PLAYERS / QUANTUM_MAX_DIODE_IDS in ble-protocol.
+  maxActiveWallClimbs: 4,
+  maxLightsPerWallClimb: 92,
+  staticBoardRender: true,
+  withdrawnCatalogClimbs: 'hidden',
 };
 
 // Typed as a total Record over BoardName, so adding a board to SUPPORTED_BOARDS
@@ -259,6 +405,7 @@ const CAPABILITIES_BY_BOARD: Record<BoardName, BoardCapabilities> = {
   moonboard: MOONBOARD_CAPABILITIES,
   woods: WOODS_CAPABILITIES,
   spray: SPRAY_CAPABILITIES,
+  quantum: QUANTUM_CAPABILITIES,
 };
 
 /**
@@ -270,3 +417,53 @@ export function getBoardCapabilities(boardName: string | undefined): BoardCapabi
   const capabilities: BoardCapabilities | undefined = CAPABILITIES_BY_BOARD[boardName.toLowerCase() as BoardName];
   return capabilities ?? AURORA_CAPABILITIES;
 }
+
+/** True only when a known board can use the synchronous photo/WASM renderer. */
+export function supportsStaticBoardRender(boardName: string | undefined): boolean {
+  if (!boardName) return false;
+  return CAPABILITIES_BY_BOARD[boardName.toLowerCase() as BoardName]?.staticBoardRender ?? false;
+}
+
+/** Exact input tuple for renderer validation and render-version projection. */
+export const STATIC_BOARD_RENDER_NAMES = SUPPORTED_BOARDS.filter(supportsStaticBoardRender) as [
+  BoardName,
+  ...BoardName[],
+];
+
+/** Public link support follows the same unknown-board fallback as capabilities. */
+export function supportsPublicClimbLinks(boardName: string | undefined): boolean {
+  return getBoardCapabilities(boardName).publicClimbLinks;
+}
+
+/** Known boards accepted by public climb links, including specialised renderers. */
+export const PUBLIC_CLIMB_LINK_BOARD_NAMES = SUPPORTED_BOARDS.filter(supportsPublicClimbLinks) as [
+  BoardName,
+  ...BoardName[],
+];
+
+/**
+ * Boards whose withdrawn catalogue climbs leave every read
+ * (`withdrawnCatalogClimbs: 'hidden'`). The server predicates are built from
+ * this list and the device predicates from offline-sync's mirror of it, which a
+ * parity test keeps equal. What else a new board needs: the field's doc above.
+ */
+export const HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES: readonly BoardName[] = SUPPORTED_BOARDS.filter(
+  (boardName) => CAPABILITIES_BY_BOARD[boardName].withdrawnCatalogClimbs === 'hidden',
+);
+
+/**
+ * Whether this board hides its withdrawn catalogue climbs. Exact-case on purpose,
+ * unlike {@link getBoardCapabilities}: the SQL predicates compare `board_type`
+ * exactly, and every caller this replaced compared with `=== 'quantum'`.
+ */
+export function hidesWithdrawnCatalogClimbs(boardName: string | null | undefined): boolean {
+  return boardName != null && (HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES as readonly string[]).includes(boardName);
+}
+
+/** Layer-overlap search only applies to controllers retaining independent climbs. */
+export function supportsLayerOverlapFiltering(boardName: string | undefined): boolean {
+  return getBoardCapabilities(boardName).maxActiveWallClimbs > 1;
+}
+
+/** Known boards whose controller keeps several climbs lit, one per layer. */
+export const LAYERED_WALL_BOARD_NAMES: readonly BoardName[] = SUPPORTED_BOARDS.filter(supportsLayerOverlapFiltering);

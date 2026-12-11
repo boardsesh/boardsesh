@@ -43,6 +43,7 @@ type DevicePickerSheetProps = {
   devices: DiscoveredDevice[];
   onSelect: (deviceId: string) => void;
   onDismiss: () => void;
+  onPresented?: () => void;
   /**
    * Take the wall with no Bluetooth, for the "this wall has no lights" offer
    * after a scan that finds nothing. Omitted where no such action exists; the
@@ -100,6 +101,7 @@ export function DevicePickerSheet({
   devices,
   onSelect,
   onDismiss,
+  onPresented,
   isScanning,
   resolvedBoards,
   currentBoardConfig,
@@ -309,7 +311,7 @@ export function DevicePickerSheet({
       <View style={targetNotListed ? styles.scanningContainer : styles.searchAnyBoardRow}>
         {targetNotListed && (
           <>
-            {isScanning && <ActivityIndicator size="small" color={theme.brandColors.primary} />}
+            {isScanning && <ActivityIndicator size="small" color={theme.systemColors.accent} />}
             <Text variant="subheadline" color={systemColors.secondaryLabel}>
               {isScanning ? t('ble.searchingForSavedBoard') : t('ble.selectedBoardNotFound')}
             </Text>
@@ -411,6 +413,7 @@ export function DevicePickerSheet({
   // and the hints scroll together.
   return (
     <ModalSheet
+      onPresented={onPresented}
       ref={sheetRef}
       visible={visible}
       snapPoints={SNAP_POINTS}
@@ -454,7 +457,7 @@ export function DevicePickerSheet({
         >
           {searching && (
             <View style={styles.scanningContainer}>
-              <ActivityIndicator size="small" color={theme.brandColors.primary} />
+              <ActivityIndicator size="small" color={theme.systemColors.accent} />
               <Text variant="subheadline" color={systemColors.secondaryLabel}>
                 {currentBoardConfig
                   ? t('ble.searchingForBoard', {
@@ -470,7 +473,7 @@ export function DevicePickerSheet({
 
           {showScanningState && (
             <View style={styles.scanningContainer}>
-              <ActivityIndicator size="small" color={theme.brandColors.primary} />
+              <ActivityIndicator size="small" color={theme.systemColors.accent} />
               <Text variant="subheadline" color={systemColors.secondaryLabel}>
                 {t('ble.scanning')}
               </Text>

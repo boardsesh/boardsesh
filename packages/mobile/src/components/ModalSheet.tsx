@@ -1,3 +1,5 @@
+import type { SheetPresentationOptions } from '../lib/sheet-presentation-policy';
+import { useSheetPresented } from './use-sheet-presented';
 // Modal bottom sheet, presented imperatively via ref (`present()` / `dismiss()`)
 // OR declaratively via the `visible` prop.
 //
@@ -34,13 +36,15 @@ import {
   BottomSheetScrollView,
   BottomSheetView,
   type BottomSheetMethods,
-} from '@expo/ui/community/bottom-sheet';
+} from './sheet-presentation';
 import { spacing } from '../theme/tokens';
 import { useTheme } from '../providers/theme-provider';
+import { selectByVariant } from '../theme/variants/select-by-variant';
 import { androidSafeSnapPoints } from './sheet-snap-points';
 import { useSheetBodyContentStyle } from './sheet-content-inset';
 import { useSheetKeyboardInset } from './sheet-keyboard-inset';
 import { useSheetColumnStyle } from './use-sheet-column-style';
+import { LIST_BODY_SHEET_MODIFIERS } from './sheet-bottom-edge-modifiers';
 import { useSheetDetentProbe } from './sheet-detent-probe';
 import {
   SheetScrollIntoViewProvider,
@@ -58,7 +62,7 @@ import {
   type PresenterGroup,
 } from '../providers/sheet-presentation-provider';
 
-type ModalSheetProps = {
+type ModalSheetProps = SheetPresentationOptions & {
   /** A child mounted inside a native sheet keeps its parent open on web too. */
   stacked?: boolean;
   /** Actual native parent; valid only with an in-content child Host. */
@@ -70,6 +74,8 @@ type ModalSheetProps = {
   snapPoints?: (string | number)[];
   enableDynamicSizing?: boolean;
   onChange?: (index: number) => void;
+  /** Fired after the coordinated presentation settles and the sheet content has laid out. */
+  onPresented?: () => void;
   /** Fired when the user closes the sheet themselves (pan-down / backdrop), so a
    * controlled parent can clear the state driving `visible`. */
   onClose?: () => void;
@@ -84,13 +90,18 @@ type ModalSheetProps = {
   presenterGroup?: PresenterGroup;
   enablePanDownToClose?: boolean;
   scrollable?: boolean;
+  /** The body is its own scroll list (`scrollable={false}` with a
+   * `BottomSheetFlatList` child) that pads its content for the bottom safe
+   * area. The sheet then leaves the body unpadded, so rows scroll under the
+   * sheet's bottom edge instead of being cut off above it (#8382). */
+  bodyClearsBottomInset?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** Composers and LogAscentSheet only: form actions go in a SheetTopBar through
    * `header` (no-bottom-footers.test.ts holds the list of files allowed a footer). */
   footer?: ReactNode;
   /** Pinned-footer ground. `plate` (default) keeps the raised
-   * `secondaryBackground` plate. `flush` makes it transparent; the hairline top
-   * border stays either way. */
+   * `secondaryBackground` plate. `flush` makes it transparent. The hairline top
+   * border stays on Liquid Glass either way; Material drops it on `flush`. */
   footerSurface?: 'plate' | 'flush';
   /** Optional fixed header, rendered above the body and outside its scroll — so a
    * title and close affordance stay put while the body scrolls. */
@@ -117,18 +128,23 @@ type ModalSheetProps = {
 export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(function ModalSheet(
   {
     children,
+    surfaceSize,
+    accessibilityLabel,
+    onRequestClose,
     stacked = false,
     parentSheetId,
     visible,
     snapPoints: customSnapPoints,
     enableDynamicSizing = false,
     onChange,
+    onPresented,
     onClose,
     onFullyDismissed,
     onDisplaced,
     presenterGroup,
     enablePanDownToClose = true,
     scrollable = false,
+    bodyClearsBottomInset = false,
     contentContainerStyle,
     footer,
     footerSurface = 'plate',
@@ -139,7 +155,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   },
   ref,
 ) {
-  const { systemColors, sheet } = useTheme();
+  const { systemColors, sheet, variant } = useTheme();
   const backgroundStyle = useSheetBackgroundStyle();
   const snapPoints = useMemo(() => customSnapPoints ?? ['50%', '90%'], [customSnapPoints]);
 
@@ -172,7 +188,16 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   // Whether the native sheet is open, so a closed sheet never listens for the
   // keyboard (see the keyboard block below).
   const [isOpen, setIsOpen] = useState(false);
-  const columnStyle = useSheetColumnStyle(snapPoints, { enableDynamicSizing, activeIndex, contentSizedOnAndroid });
+  const observeContentLayout = useSheetPresented(isOpen, managed.waitForPresentation, onPresented);
+  // A header-only sheet has no footer to keep on screen, so its column fills
+  // the sheet and follows a drag (#8382).
+  const fillsDetent = Boolean(header) && !footer;
+  const columnStyle = useSheetColumnStyle(snapPoints, {
+    enableDynamicSizing,
+    activeIndex,
+    contentSizedOnAndroid,
+    fillsDetent,
+  });
   // Dev-only observers for #3922 — they feed a log line, never layout.
   const { probeProps, sentinelProps, onColumnLayout } = useSheetDetentProbe(columnStyle, 'ModalSheet');
   // QA-only keyboard calibration readout (#5964), off unless its flag is on.
@@ -239,9 +264,10 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   const handleColumnLayout = useCallback(
     (event: LayoutChangeEvent) => {
       onColumnLayout?.(event);
+      observeContentLayout(event);
       measureColumnForKeyboard();
     },
-    [onColumnLayout, measureColumnForKeyboard],
+    [onColumnLayout, observeContentLayout, measureColumnForKeyboard],
   );
   // The sheet's single child must carry the iOS detent bound (see
   // useSheetColumnStyle): with a header or footer the chrome column below
@@ -264,10 +290,21 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   // Keyed on the FOOTER alone, not `hasChrome`: a header sits above the body and
   // leaves it against the bottom edge, so a header-only sheet still owes the
   // window inset.
-  const bodyContentContainerStyle = useSheetBodyContentStyle(Boolean(footer), contentContainerStyle, bottomInset);
+  const bodyContentContainerStyle = useSheetBodyContentStyle(
+    Boolean(footer) || bodyClearsBottomInset,
+    contentContainerStyle,
+    bottomInset,
+  );
   // #3922: measure whichever view actually carries columnStyle — the body when
   // there is no header or footer, the chrome column below when there is.
-  const bodyLayout = hasChrome ? undefined : onColumnLayout;
+  const handleBodyLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      observeContentLayout(event);
+      if (!hasChrome) onColumnLayout?.(event);
+    },
+    [observeContentLayout, hasChrome, onColumnLayout],
+  );
+  const bodyLayout = handleBodyLayout;
   // A focused field that opts in (the tick note) is scrolled clear of the pinned
   // footer once the keyboard shrinks the body (#5665). See sheet-scroll-into-view.
   const { scrollIntoView, scrollProps } = useSheetScrollIntoViewHost({
@@ -290,7 +327,9 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   ) : useContentFitting && !hasChrome && Platform.OS === 'web' ? (
     // Web + dynamic sizing only, where the column is never bounded and the
     // #3922 probe stays idle — so there is nothing to measure here.
-    <BottomSheetView style={[bodyStyle, bodyContentContainerStyle]}>{children}</BottomSheetView>
+    <BottomSheetView style={[bodyStyle, bodyContentContainerStyle]}>
+      {onPresented ? <View onLayout={handleBodyLayout}>{children}</View> : children}
+    </BottomSheetView>
   ) : (
     <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
       {children}
@@ -325,6 +364,10 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
         {
           backgroundColor: footerSurface === 'flush' ? 'transparent' : systemColors.secondaryBackground,
           borderTopColor: systemColors.separator,
+          borderTopWidth: selectByVariant(variant, {
+            material: footerSurface === 'flush' ? 0 : StyleSheet.hairlineWidth,
+            liquidGlass: StyleSheet.hairlineWidth,
+          }),
           // Window inset + gap at rest; just the gap while the keyboard is up,
           // so the bar rests spacing[3] above the keyboard (the column below is
           // padded by the overlap).
@@ -338,6 +381,9 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
 
   return (
     <BottomSheetModal
+      surfaceSize={surfaceSize}
+      accessibilityLabel={accessibilityLabel}
+      onRequestClose={onRequestClose}
       ref={sheetRef}
       {...(Platform.OS === 'web' && stacked ? { stackBehavior: 'push' as const } : {})}
       // Native `@expo/ui` ignores this prop entirely (its `BottomSheetModal`
@@ -353,6 +399,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
       snapPoints={useContentFitting ? undefined : effectiveSnapPoints}
       enableDynamicSizing={useContentFitting}
       enablePanDownToClose={enablePanDownToClose}
+      modifiers={bodyClearsBottomInset ? LIST_BODY_SHEET_MODIFIERS : undefined}
       handleIndicatorStyle={sheet.handleStyle}
       backgroundStyle={backgroundStyle}
       onChange={handleChange}
@@ -439,6 +486,5 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

@@ -1,18 +1,26 @@
+import { webCredentialProofMode, webCredentialProofSchema } from '@boardsesh/auth-protocol';
+import { BROWSER_SESSION_MODE_ENV, parseBrowserSessionMode } from '@boardsesh/auth-protocol/browser-session-mode';
 import type { NextAuthOptions } from 'next-auth';
 import { randomUUID } from 'node:crypto';
+import * as Sentry from '@sentry/nextjs';
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
 import GoogleProvider from 'next-auth/providers/google';
+import { oidcStandInWellKnown } from './oidc-stand-in.server';
 import AppleProvider from 'next-auth/providers/apple';
-import FacebookProvider from 'next-auth/providers/facebook';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import { compare } from 'bcryptjs';
-import { verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
+import { ABSENT_PASSWORD_HASH } from '@boardsesh/auth-protocol/password-hash';
+import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
+import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import { nativeOAuthTransferSpentMarker, verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
 import { isSecureCookieContext, sessionCookieDomain } from '@/app/lib/auth/secure-cookies';
 import { isAllowedAppOrigin } from '@/app/lib/auth/app-origin-allowlist';
 import { applyCanonicalAuthUrl } from '@/app/lib/auth/canonical-auth-url';
+import { partnerLinkGuardActive } from '@/app/lib/auth/partner-link-guard-mode';
+import { admitLegacyWebPasswordGuess } from './guess-limit-client.server';
 import { parseAccountCreationReceipt } from '@boardsesh/analytics';
 
 // Must run before anything below reads NEXTAUTH_URL (the cookie block does, via
@@ -30,9 +38,47 @@ applyCanonicalAuthUrl();
 // enough that out-of-band edits still surface within a few minutes.
 const PROFILE_CLAIMS_TTL_MS = 5 * 60 * 1000;
 
+/**
+ * The cutoff generation a new login is stamped with: 0 when the climber has no
+ * cutoff row. Rotations never call this; they keep the login's stamp. A failed
+ * read also stamps 0 and lets the sign-in through: generations only rise, so a
+ * low stamp can end the cookie sooner but never let it outlive a reset. For a
+ * climber whose generation has moved, the backend refuses that cookie, so the
+ * emission check answers 401 before any cookie is sent and the sign-in fails.
+ * Each failure is reported to Sentry so a run of them (or a web role that
+ * lost SELECT on the table) raises an issue instead of quietly failing sign-ins.
+ */
+async function signInGeneration(userId: string): Promise<number> {
+  try {
+    const [cutoff] = await getDb()
+      .select({ generation: schema.authSubjectCutoffs.generation })
+      .from(schema.authSubjectCutoffs)
+      .where(eq(schema.authSubjectCutoffs.userId, userId))
+      .limit(1);
+    return cutoff?.generation ?? 0;
+  } catch {
+    console.warn(JSON.stringify({ event: 'auth_generation_read_unavailable', phase: 'jwt' }));
+    Sentry.captureMessage('auth_generation_read_unavailable', {
+      level: 'warning',
+      tags: { area: 'auth', phase: 'jwt' },
+      fingerprint: ['auth_generation_read_unavailable'],
+    });
+    return 0;
+  }
+}
+
+/** Any mode but `legacy` (an unknown value too) takes the generation from a backend proof only. */
+function browserSessionModeRequiresProof(): boolean {
+  try {
+    return parseBrowserSessionMode(process.env[BROWSER_SESSION_MODE_ENV]) !== 'legacy';
+  } catch {
+    return true;
+  }
+}
+
 const OAUTH_EMAIL_REQUIRED_ERROR = 'OAuthEmailRequired';
 const OAUTH_EMAIL_REQUIRED_REDIRECT = `/auth/error?error=${OAUTH_EMAIL_REQUIRED_ERROR}`;
-const OAUTH_TELEMETRY_PROVIDERS = new Set(['google', 'apple', 'facebook']);
+const OAUTH_TELEMETRY_PROVIDERS = new Set(['google', 'apple']);
 
 function hasUsableEmail(email: string | null | undefined): email is string {
   return typeof email === 'string' && email.trim().length > 0;
@@ -54,6 +100,21 @@ function reportMissingOAuthEmail(provider: string): void {
 // Build providers array conditionally based on available env vars
 const providers: NextAuthOptions['providers'] = [];
 
+/**
+ * The browser-session e2e run's stand-in discovery document for a provider
+ * (`oidc-stand-in.server.ts`): only on `.boardsesh.test` origins, never on a
+ * hosted deployment. Refused anywhere else, where instrumentation.ts stops
+ * the boot; here a refused value simply points nowhere.
+ */
+function providerStandIn(provider: 'google' | 'apple'): { wellKnown: string } | Record<string, never> {
+  try {
+    const wellKnown = oidcStandInWellKnown(provider);
+    return wellKnown ? { wellKnown } : {};
+  } catch {
+    return {};
+  }
+}
+
 // Only add Google provider if credentials are configured
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   providers.push(
@@ -61,6 +122,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
       allowDangerousEmailAccountLinking: true,
+      ...providerStandIn('google'),
     }),
   );
 }
@@ -73,17 +135,7 @@ if (process.env.APPLE_ID && process.env.APPLE_SECRET) {
       clientSecret: process.env.APPLE_SECRET,
       checks: ['pkce', 'state'],
       allowDangerousEmailAccountLinking: true,
-    }),
-  );
-}
-
-// Only add Facebook provider if credentials are configured
-if (process.env.FACEBOOK_CLIENT_ID && process.env.FACEBOOK_CLIENT_SECRET) {
-  providers.push(
-    FacebookProvider({
-      clientId: process.env.FACEBOOK_CLIENT_ID,
-      clientSecret: process.env.FACEBOOK_CLIENT_SECRET,
-      allowDangerousEmailAccountLinking: true,
+      ...providerStandIn('apple'),
     }),
   );
 }
@@ -97,6 +149,10 @@ providers.push(
       transferToken: { label: 'Transfer Token', type: 'text' },
     },
     async authorize(credentials) {
+      // Under AUTH_BROWSER_SESSION_MODE=better-auth (or any value but legacy) www
+      // refuses this provider (#7596 B4c-web): nothing has called it since
+      // 2026-08-15, and a transfer token would otherwise mint a second session.
+      if (browserSessionModeRequiresProof()) return null;
       if (!credentials?.transferToken) {
         return null;
       }
@@ -113,12 +169,29 @@ providers.push(
         return null;
       }
 
+      // A transfer token signs in once. The insert is the claim: a second use
+      // meets the row the first one wrote and is refused.
+      const spentMarker = nativeOAuthTransferSpentMarker(credentials.transferToken);
+      if (!spentMarker) {
+        return null;
+      }
+      const claimed = await db
+        .insert(schema.verificationTokens)
+        .values(spentMarker)
+        .onConflictDoNothing()
+        .returning({ token: schema.verificationTokens.token });
+      if (claimed.length !== 1) {
+        return null;
+      }
+
       const user = users[0];
       return {
         id: user.id,
         email: user.email,
         name: user.name,
         image: user.image,
+        nativeOAuthSourceGeneration: decoded.generation ?? 0,
+        ...(decoded.credentialProof ? { webCredentialProof: decoded.credentialProof } : {}),
       };
     },
   }),
@@ -132,47 +205,53 @@ providers.push(
       email: { label: 'Email', type: 'email', placeholder: 'your@email.com' },
       password: { label: 'Password', type: 'password' },
     },
-    async authorize(credentials) {
+    async authorize(credentials, request) {
       if (!credentials?.email || !credentials?.password) {
         return null;
       }
 
-      const db = getDb();
+      // An unknown address, an account with no password (OAuth only), an
+      // address several accounts share in different capitals and a wrong
+      // password must take the same time to reject, or the answer tells a
+      // caller which addresses have accounts. So every path makes this one
+      // query and then one bcrypt comparison at the stored cost.
+      const found = await findAccountsByEmail(getDb(), credentials.email);
+      const admission = await admitLegacyWebPasswordGuess({
+        email: credentials.email,
+        accounts: found.rows,
+        cookieHeader: request?.headers?.cookie,
+      });
+      try {
+        const candidates = found.rows.flatMap((account) =>
+          account.passwordHash === null ? [] : [{ ...account, passwordHash: account.passwordHash }],
+        );
+        if (candidates.length === 0) {
+          await compare(credentials.password, ABSENT_PASSWORD_HASH);
+          await admission.settle('rejected');
+          return null;
+        }
+        // Several rows can store the very same text. The password decides, as
+        // native sign-in's bounded match does: exactly one of them must accept it.
+        const accepted = await Promise.all(
+          candidates.map((candidate) => compare(credentials.password, candidate.passwordHash)),
+        );
+        const matched = candidates.filter((_candidate, index) => accepted[index]);
+        if (matched.length !== 1) {
+          await admission.settle('rejected');
+          return null;
+        }
+        await admission.settle('accepted');
+        const [account] = matched;
 
-      // Look up user by email
-      const users = await db.select().from(schema.users).where(eq(schema.users.email, credentials.email)).limit(1);
-
-      if (users.length === 0) {
-        return null;
+        return {
+          id: account.id,
+          email: account.email,
+          name: account.name,
+          image: account.image,
+        };
+      } finally {
+        await admission.settle('no_verdict');
       }
-
-      const user = users[0];
-
-      // Get user credentials (password hash)
-      const userCredentials = await db
-        .select()
-        .from(schema.userCredentials)
-        .where(eq(schema.userCredentials.userId, user.id))
-        .limit(1);
-
-      if (userCredentials.length === 0) {
-        // User exists but has no password (e.g., OAuth only)
-        return null;
-      }
-
-      // Verify password
-      const isValidPassword = await compare(credentials.password, userCredentials[0].passwordHash);
-
-      if (!isValidPassword) {
-        return null;
-      }
-
-      return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        image: user.image,
-      };
     },
   }),
 );
@@ -205,13 +284,43 @@ const useSecureCookies = isSecureCookieContext();
 // *.boardsesh.com hosts.
 const cookieDomain = sessionCookieDomain();
 
+type AccountAdapter = ReturnType<typeof DrizzleAdapter>;
+
+/**
+ * NextAuth links a Google or Apple sign-in to the account its email names, and
+ * creates an account when none does. Both follow the BA-02 address rule: the
+ * account storing the address exactly, else the one storing it in other
+ * capitals. An address several accounts share names nobody, and creating
+ * another account for it is refused, so a provider sign-in never adds to a
+ * shared address. New accounts store the normalized form.
+ */
+function withAccountEmailRule(adapter: AccountAdapter): AccountAdapter {
+  return {
+    ...adapter,
+    async getUserByEmail(email) {
+      const account = soleAccount(await findAccountsByEmail(getDb(), email));
+      if (!account) return null;
+      if (!adapter.getUser) throw new Error('The account adapter cannot read users');
+      return adapter.getUser(account.id);
+    },
+    async createUser(user) {
+      if ((await findAccountsByEmail(getDb(), user.email)).kind !== 'none')
+        throw new Error('An account already holds this email address');
+      if (!adapter.createUser) throw new Error('The account adapter cannot create users');
+      return adapter.createUser({ ...user, email: normalizeAccountEmail(user.email) });
+    },
+  };
+}
+
 export const authOptions: NextAuthOptions = {
-  adapter: DrizzleAdapter(getDb(), {
-    usersTable: schema.users,
-    accountsTable: schema.accounts,
-    sessionsTable: schema.sessions,
-    verificationTokensTable: schema.verificationTokens,
-  }),
+  adapter: withAccountEmailRule(
+    DrizzleAdapter(getDb(), {
+      usersTable: schema.users,
+      accountsTable: schema.accounts,
+      sessionsTable: schema.sessions,
+      verificationTokensTable: schema.verificationTokens,
+    }),
+  ),
   providers,
   cookies: {
     // The session token is the login itself. SameSite=Lax (NOT None) is correct
@@ -310,7 +419,9 @@ export const authOptions: NextAuthOptions = {
       }
       return baseUrl;
     },
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
+      // Retain stored identities and sessions, but accept no new Facebook login or link.
+      if (account?.provider === 'facebook') return false;
       // OAuth providers - allow sign in (emails are pre-verified by provider)
       // Skip native-oauth (transfer token flow) — email is already verified
       if (account?.provider !== 'credentials' && account?.provider !== 'native-oauth') {
@@ -323,6 +434,32 @@ export const authOptions: NextAuthOptions = {
         if (!hasUsableEmail(user.email)) {
           reportMissingOAuthEmail(account?.provider ?? 'unknown');
           return OAUTH_EMAIL_REQUIRED_REDIRECT;
+        }
+
+        // Native rejects an unverified email claim for an existing account.
+        // Older iOS clients then try this browser flow, so it must require the
+        // same ownership proof before NextAuth's automatic email linking.
+        // A persisted provider subject remains authoritative even when its
+        // current profile omits or changes its verified-email assertion.
+        const emailVerifiedAssertion = profile && 'email_verified' in profile ? profile.email_verified : undefined;
+        const verifiedEmailClaim =
+          (account?.provider === 'google' || account?.provider === 'apple') &&
+          (emailVerifiedAssertion === true || emailVerifiedAssertion === 'true');
+        // Require stable proof even if the address is currently free: a
+        // registration can commit before NextAuth's later adapter lookup.
+        if (!verifiedEmailClaim) {
+          if (!account?.providerAccountId) return false;
+          const [linkedAccount] = await getDb()
+            .select({ userId: schema.accounts.userId })
+            .from(schema.accounts)
+            .where(
+              and(
+                eq(schema.accounts.provider, account.provider),
+                eq(schema.accounts.providerAccountId, account.providerAccountId),
+              ),
+            )
+            .limit(1);
+          if (!linkedAccount || linkedAccount.userId !== user.id) return false;
         }
 
         // Mark email as verified if not already (provider already verified it)
@@ -351,8 +488,10 @@ export const authOptions: NextAuthOptions = {
         return false;
       }
 
+      // By the ID authorize proved, never by address: another account can
+      // share this address in different capitals or even as the same text.
       const db = getDb();
-      const existingUser = await db.select().from(schema.users).where(eq(schema.users.email, user.email)).limit(1);
+      const existingUser = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
 
       // Check if email verification is enabled (disabled by default until Fastmail auth is set up)
       const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'true';
@@ -364,6 +503,7 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async session({ session, token }) {
+      session.authGeneration = token.gen ?? 0;
       if (typeof token.authSessionId === 'string' && token.authSessionId) {
         session.authSessionId = token.authSessionId;
       }
@@ -390,25 +530,64 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
     async jwt({ token, user, trigger, account, isNewUser }) {
+      if (user && account?.provider === 'facebook') throw new Error('Unsupported OAuth provider');
       // Stable for one NextAuth login across cookie rotations and tabs, but new
-      // for a later login even when it belongs to the same user. Existing JWTs
-      // can reuse their standard jti so rollout does not force a sign-out.
+      // for a later login even when it belongs to the same user. A historical
+      // jti identifies this rolling copy only, so retain that unknown ancestry
+      // when assigning its public SID. Renewal cannot prove a stable login.
       if (!token.authSessionId) {
         token.authSessionId = typeof token.jti === 'string' && token.jti ? token.jti : randomUUID();
+        token.legacy_no_sid = true;
       }
       // Persist the OAuth access_token and user id to the token right after signin
       if (user) {
         token.id = user.id;
-        token.authSessionId = randomUUID();
+        if (webCredentialProofMode(process.env) === 'compatible')
+          throw new Error('Web proof compatibility mode is backend-only');
+        const proved = user.webCredentialProof ? webCredentialProofSchema.parse(user.webCredentialProof) : undefined;
+        if (proved && proved.userId !== user.id) throw new Error('Web proof identity mismatch');
+        if (
+          !proved &&
+          webCredentialProofMode(process.env) === 'required' &&
+          ['credentials', 'google', 'apple', 'native-oauth'].includes(account?.provider ?? '')
+        )
+          throw new Error('Backend web credential proof required');
+        // Under AUTH_BROWSER_SESSION_MODE=better-auth only a backend proof names the
+        // generation; www never stamps a sign-in from its own read (#7596 B2c,
+        // STAGED_WEB_PROOF_GENERATION_STAMP). Legacy reads nothing more.
+        if (!proved && browserSessionModeRequiresProof()) throw new Error('Backend web credential proof required');
+        token.authSessionId = proved?.authSessionId ?? randomUUID();
+        if (proved?.requiresAccountCutoff) token.legacy_no_sid = true;
+        else delete token.legacy_no_sid;
         delete token.nativeOAuthCreationProof;
+        const nativeSourceGeneration =
+          account?.provider === 'native-oauth' ? (user.nativeOAuthSourceGeneration ?? 0) : undefined;
+        if (
+          nativeSourceGeneration !== undefined &&
+          (!Number.isSafeInteger(nativeSourceGeneration) || nativeSourceGeneration < 0)
+        )
+          throw new Error('Invalid native OAuth source generation');
+        token.gen = proved ? proved.generation : (nativeSourceGeneration ?? (await signInGeneration(user.id)));
         // Epoch seconds of the sign-in. Only this branch sees a completed sign-in, so
         // a cookie rotation neither sets nor moves it and a cookie from before this
         // claim stays without one, which readers must treat as "age unknown". A native
         // transfer hands over a login made elsewhere, so it never claims a fresh one.
-        if (account && account.provider !== 'native-oauth') {
+        if (proved) {
+          if (proved.authenticatedAt !== null) token.auth_time = Math.floor(Date.parse(proved.authenticatedAt) / 1000);
+          else delete token.auth_time;
+        } else if (account && account.provider !== 'native-oauth') {
           token.auth_time = Math.floor(Date.now() / 1000);
         } else {
           delete token.auth_time;
+        }
+        // Marks a sign-in made while OAuth account links are guarded, so this
+        // auth_time cannot have been bought by linking a provider into an old
+        // session. Partner consent accepts no sign-in without it. Like auth_time,
+        // only a completed sign-in writes or clears it; a rotation keeps it.
+        if (proved ? proved.linkGuarded : token.auth_time !== undefined && partnerLinkGuardActive()) {
+          token.link_guarded = true;
+        } else {
+          delete token.link_guarded;
         }
         // Only this completed provider sign-in knows whether its adapter created a user.
         if ((account?.provider === 'apple' || account?.provider === 'google') && typeof isNewUser === 'boolean') {
@@ -438,6 +617,9 @@ export const authOptions: NextAuthOptions = {
           }
         }
       }
+      // A cookie from before the claim was signed in while generation 0 was the
+      // only one, so stamping 0 at its next rotation keeps it valid exactly as long.
+      token.gen ??= 0;
 
       // Cache the userProfiles avatar/display name ON the token so the `session`
       // callback (which runs on every /api/auth/session read — each page load,

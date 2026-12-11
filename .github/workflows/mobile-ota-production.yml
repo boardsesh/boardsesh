@@ -12,7 +12,7 @@ name: Mobile OTA Production (Self-Hosted)
 # and that OTA's JS never reaches it. So the native workflows dispatch this
 # workflow again once their store upload lands, passing `expect_fingerprint`: a
 # publish that happens strictly after the build necessarily outranks it. See
-# docs/mobile-ota-updates.md.
+# docs/operations/mobile-ota-updates.md.
 
 # Name the run after what it is doing — `gh workflow run` returns no run id, so
 # this is the only handle for spotting a dispatched republish in the Actions list.
@@ -49,7 +49,7 @@ permissions:
   # bypass main's "require a pull request" rule — the default GITHUB_TOKEN can't),
   # so the workflow token just needs read for checkout/fetch.
   contents: read
-  # scripts/mobile-ota-server-ready.mjs lists this commit's Railway Config runs.
+  # scripts/mobile-ota-server-ready.mjs lists this commit's OTA deployment runs.
   actions: read
 
 # No workflow-level concurrency: the publish lane is taken by the `publish` job
@@ -85,7 +85,7 @@ env:
   # Manifest base for the offline snapshot bootstrap (bundle-only, no fingerprint
   # effect). Public R2 host; keep in sync with SNAPSHOT_PUBLIC_BASE_URL in
   # blackheathdc-ansible/inventories/boardsesh_workers.yml (batch defaults).
-  # Cutover: docs/board-snapshots.md#batch-worker-owner-export-board-snapshots-family.
+  # Cutover: docs/data/board-snapshots.md#batch-worker-owner-export-board-snapshots-family.
   EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.boardsesh.com/board-snapshots/v1-gzip
   EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
   # Pin React Native's fetch as the global `fetch` instead of expo/fetch. Expo 57's
@@ -93,7 +93,7 @@ env:
   # NativeResponse tears down JSI promise objects on a background queue, crashing Hermes
   # (EXC_BAD_ACCESS, Sentry 7595562195). Bundle-only flag — it never enters the resolved
   # Expo config, so it doesn't move the fingerprint (verified) and rides OTA to shipped
-  # binaries. See docs/mobile-ota-updates.md.
+  # binaries. See docs/operations/mobile-ota-updates.md.
   EXPO_PUBLIC_USE_RN_FETCH: '1'
 
 jobs:
@@ -262,11 +262,11 @@ jobs:
     # enforced in mobile-ota-publish-workflow.test.ts from the ladder in
     # scripts/lib/mobile-publish-retry.ts — raise both together or not at all.
     # Costs nothing on a healthy publish, which finishes in well under 10 minutes.
-    # On top of that budget: up to 85 minutes waiting for a Railway Config run on the
+    # On top of that budget: up to 110 minutes waiting for an OTA deployment run on the
     # same commit (scripts/mobile-ota-server-ready.mjs), which only happens on the
     # rare push that also rolls the OTA server. Direct publishes also reserve
     # 25 minutes for the trusted main-only unlock; staging has no such wait.
-    timeout-minutes: 280
+    timeout-minutes: 305
     # Gates EOO_TOKEN + GOOGLE_MAPS_API_KEY + the EXPO_UPDATES_URL variable.
     environment: Production
 
@@ -323,9 +323,9 @@ jobs:
         run: vp install --frozen-lockfile
 
       # eoas and the xprem server must speak the same upload protocol (3.2.0 broke
-      # it both ways). When this commit also rolls the server image, Railway Config
+      # it both ways). When this commit also rolls the server image, the selected deployment workflow
       # runs alongside this job; wait for it rather than publish against the old
-      # server. Returns at once for the ordinary push with no Railway change.
+      # server. Ordinary pushes verify the successful deployment they inherited.
       - name: Wait for the OTA server rollout on this commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -348,7 +348,7 @@ jobs:
               echo '::error::Main OTA cannot stage without EXPO_UPDATES_URL and the signing certificate.'
               exit 1
             fi
-            echo "::notice::Self-hosted OTA not wired yet (EXPO_UPDATES_URL unset or certs/certificate.pem missing) — skipping production OTA publish. See docs/mobile-ota-updates.md."
+            echo "::notice::Self-hosted OTA not wired yet (EXPO_UPDATES_URL unset or certs/certificate.pem missing) — skipping production OTA publish. See docs/operations/mobile-ota-updates.md."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -532,9 +532,9 @@ jobs:
         if: steps.gate.outputs.configured == 'true' && steps.generate.outcome == 'success'
         run: |
           set -euo pipefail
-          changed="$(git status --porcelain --untracked-files=all | awk '{print $NF}' | sort | paste -sd' ' -)"
+          changed="$(git status --porcelain --untracked-files=all | cut -c4- | sort)"
           case "$changed" in
-            '' | 'CHANGELOG.md packages/mobile/src/data/changelog.generated.json') ;;
+            '' | 'CHANGELOG.md' | 'packages/mobile/src/data/changelog.generated.json' | $'CHANGELOG.md\npackages/mobile/src/data/changelog.generated.json') ;;
             *)
               echo "::error::Unexpected working-tree changes before the OTA publish: $changed"
               exit 1
@@ -573,7 +573,7 @@ jobs:
         run: |
           vp exec node --import tsx --input-type=module --eval 'import * as sourceMapTools from "./scripts/mobile-upload-sourcemaps.ts"; console.log((sourceMapTools.default ?? sourceMapTools).resolveInstalledSentryUploader("packages/mobile"));'
 
-      # Metro's transform cache for the two exports below (docs/mobile-ota-updates.md,
+      # Metro's transform cache for the two exports below (docs/operations/mobile-ota-updates.md,
       # "Metro transform cache"). Without it every publish transforms all ~6,500
       # modules from scratch: 142 s of a ~3 min 15 s publish step, per platform.
       # eoas 3.2.6 runs `expo export` without --clear, so a restored store is
@@ -1127,7 +1127,7 @@ jobs:
       # (exit 0) without it, since secrets can't be referenced in a step `if:`.
       # POSTHOG_PROJECT_ID / POSTHOG_HOST are left to the script defaults
       # (project 412845, us.posthog.com), matching scripts/refresh-recommendations.ts.
-      # See docs/mobile-ota-updates.md ("Health monitoring & rollback").
+      # See docs/operations/mobile-ota-updates.md ("Health monitoring & rollback").
       - name: OTA health check (non-blocking)
         id: health
         if: always() && github.ref == 'refs/heads/main' && !inputs.stage_for_production_deploy && steps.gate.outputs.configured == 'true' && (steps.publish_ios.outcome == 'success' || steps.publish_android.outcome == 'success')

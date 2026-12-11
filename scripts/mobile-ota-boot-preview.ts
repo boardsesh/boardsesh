@@ -89,7 +89,26 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
     throw new Error('Preview receipt does not attest the pinned PR head/run.');
   positiveId(receipt.deploymentId);
   const platforms = object(receipt.platforms, 'Preview platforms');
-  for (const platform of ['ios', 'android']) {
+  const hasReleaseAnchor = ['releaseTag', 'releaseSha', 'releaseRuntime'].some((key) => Object.hasOwn(receipt, key));
+  const releaseMatch =
+    typeof receipt.releaseTag === 'string'
+      ? /^release\/ios-v\d+\.\d+\.\d+-([0-9a-f]{12})$/.exec(receipt.releaseTag)
+      : null;
+  if (
+    hasReleaseAnchor &&
+    (receipt.version !== 2 ||
+      !releaseMatch ||
+      typeof receipt.releaseSha !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(receipt.releaseSha) ||
+      typeof receipt.releaseRuntime !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(receipt.releaseRuntime) ||
+      !receipt.releaseRuntime.startsWith(releaseMatch[1]!) ||
+      Object.keys(platforms).length !== 1 ||
+      !Object.hasOwn(platforms, 'ios'))
+  )
+    throw new Error('Invalid pinned iOS release preview provenance.');
+  const selectedPlatforms = hasReleaseAnchor ? ['ios'] : ['ios', 'android'];
+  for (const platform of selectedPlatforms) {
     const fields = object(platforms[platform], `${platform} preview`);
     if (
       typeof fields.runtimeVersion !== 'string' ||
@@ -110,14 +129,32 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
       !Array.isArray(receipt.candidates)
     )
       throw new Error('Invalid generated preview provenance.');
-    for (const platform of ['ios', 'android']) {
+    if (hasReleaseAnchor) {
+      if (receipt.candidates.length !== 1) throw new Error('Release preview must contain only its pinned candidate.');
+      const candidate = object(receipt.candidates[0], 'Release candidate');
+      const candidatePlatforms = object(candidate.platforms, 'Release candidate platforms');
+      if (
+        candidate.targetRef !== receipt.releaseTag ||
+        candidate.targetSha !== receipt.releaseSha ||
+        candidate.status !== 'ready' ||
+        Object.keys(candidatePlatforms).length !== 1 ||
+        !Object.hasOwn(candidatePlatforms, 'ios')
+      )
+        throw new Error('Release preview contains an unpinned or mixed candidate.');
+    }
+    for (const platform of selectedPlatforms) {
       const fields = object(platforms[platform], 'Generated platform');
       for (const key of ['candidateCommit', 'candidateTree', 'targetSha'])
         if (typeof fields[key] !== 'string' || !/^[0-9a-f]{40}$/.test(fields[key]))
           throw new Error('Invalid generated source SHA.');
       if (
-        !['main', 'release/next'].includes(String(fields.targetRef)) ||
-        fields.sourceBundle !== (fields.targetRef === 'main' ? 'main.bundle' : 'train.bundle') ||
+        (hasReleaseAnchor
+          ? fields.targetRef !== receipt.releaseTag ||
+            fields.targetSha !== receipt.releaseSha ||
+            fields.runtimeVersion !== receipt.releaseRuntime ||
+            fields.sourceBundle !== 'main.bundle'
+          : !['main', 'release/next'].includes(String(fields.targetRef)) ||
+            fields.sourceBundle !== (fields.targetRef === 'main' ? 'main.bundle' : 'train.bundle')) ||
         typeof fields.sourceBundleSha256 !== 'string' ||
         !/^[0-9a-f]{64}$/.test(fields.sourceBundleSha256)
       )
@@ -288,7 +325,13 @@ export async function resolvePreviewReceipt(
       .filter((entry, index, runs) => runs.findIndex((other) => other.id === entry.id) === index)
       .sort((left, right) => Number(right.id) - Number(left.id));
     for (const run of matchingRuns) {
-      if (run.status !== 'completed') continue;
+      if (run.status !== 'completed') {
+        // A newer pinned PR attempt must finish before older evidence can fail or prove this boot.
+        if (run.event === 'pull_request') {
+          break;
+        }
+        continue;
+      }
       if (run.event === 'pull_request' && run.conclusion !== 'success')
         throw new Error(
           `Pinned preview run ${String(run.id)} completed with ${String(run.conclusion)}; no boot proof can be made.`,

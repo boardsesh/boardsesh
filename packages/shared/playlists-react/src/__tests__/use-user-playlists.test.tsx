@@ -4,7 +4,12 @@ import type { ReactNode } from 'react';
 import { PlaylistsAdapterProvider, type ExecutePlaylistsGraphQL, type PlaylistsAdapter } from '../adapter';
 import { noopRecentsAdapter } from '../recents-adapter';
 import { useUserPlaylists } from '../use-user-playlists';
-import type { Playlist } from '@boardsesh/graphql/operations/playlists';
+import {
+  GET_ALL_USER_PLAYLISTS,
+  GET_LIBRARY_PLAYLISTS,
+  type Playlist,
+  type PlaylistLibrarySource,
+} from '@boardsesh/graphql/operations/playlists';
 
 function makePlaylist(uuid: string): Playlist {
   return {
@@ -172,4 +177,109 @@ describe('useUserPlaylists (shared) — refresh during pagination', () => {
       expect(result.current.hasLoadMoreError).toBe(false);
     },
   );
+});
+
+describe('useUserPlaylists (shared) — library source (#8387)', () => {
+  it('sends the owned list exactly as before when no source is given', async () => {
+    const executeGraphQL = vi.fn(async (): Promise<AllUserPlaylistsResponse> => ({
+      allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 1, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const { result } = renderHook(() => useUserPlaylists({ token: 'tok', boardType: 'kilter', layoutId: 1 }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenCalledWith(GET_ALL_USER_PLAYLISTS, {
+      input: { boardType: 'kilter', layoutId: 1, page: 0, pageSize: 20 },
+    });
+  });
+
+  it('asks for the chosen source with the library document, and refetches page 0 when it changes', async () => {
+    const executeGraphQL = vi.fn(async (): Promise<AllUserPlaylistsResponse> => ({
+      allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 1, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const { result, rerender } = renderHook(
+      ({ source }: { source: PlaylistLibrarySource }) => useUserPlaylists({ token: 'tok', source }),
+      { wrapper, initialProps: { source: 'SAVED' as PlaylistLibrarySource } },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenLastCalledWith(GET_LIBRARY_PLAYLISTS, {
+      input: { source: 'SAVED', boardType: undefined, layoutId: undefined, page: 0, pageSize: 20 },
+    });
+
+    rerender({ source: 'OWNED' });
+    await waitFor(() =>
+      expect(executeGraphQL).toHaveBeenLastCalledWith(GET_LIBRARY_PLAYLISTS, {
+        input: { source: 'OWNED', boardType: undefined, layoutId: undefined, page: 0, pageSize: 20 },
+      }),
+    );
+  });
+});
+
+describe('useUserPlaylists (shared) — saved playlists', () => {
+  it('asks for the saved source with the other-boards count, and owned lists stay as they were', async () => {
+    const executeGraphQL = vi.fn(async (_document: string, _variables: unknown) => ({
+      allUserPlaylists: { playlists: [makePlaylist('s1')], totalCount: 1, hasMore: false, otherBoardsCount: 4 },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const { result } = renderHook(
+      () => useUserPlaylists({ token: 't', source: 'SAVED', countOtherBoards: true, boardType: 'kilter', layoutId: 1 }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.otherBoardsCount).toBe(4));
+    const [document, variables] = vi.mocked(executeGraphQL).mock.calls[0];
+    expect(String(document)).toContain('otherBoardsCount');
+    expect(variables).toEqual({ input: { source: 'SAVED', boardType: 'kilter', layoutId: 1, page: 0, pageSize: 20 } });
+
+    const owned = vi.fn(async () => ({
+      allUserPlaylists: { playlists: [], totalCount: 0, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper: ownedWrapper } = buildWrapper(owned);
+    const { result: ownedResult } = renderHook(() => useUserPlaylists({ token: 't', boardType: 'kilter' }), {
+      wrapper: ownedWrapper,
+    });
+    await waitFor(() => expect(ownedResult.current.isLoading).toBe(false));
+    const [ownedDocument, ownedVariables] = vi.mocked(owned).mock.calls[0];
+    expect(String(ownedDocument)).not.toContain('otherBoardsCount');
+    expect(ownedVariables).toEqual({ input: { boardType: 'kilter', layoutId: undefined, page: 0, pageSize: 20 } });
+    expect(ownedResult.current.otherBoardsCount).toBeNull();
+  });
+});
+
+describe('useUserPlaylists (shared) — caller-supplied document', () => {
+  it('sends the given document with the variables the hook would have sent, for owned and saved lists', async () => {
+    const executeGraphQL = vi.fn(async (_document: string, _variables: unknown) => ({
+      allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 1, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const ownDocument = 'query OwnWithCovers { allUserPlaylists { totalCount } }';
+    const savedDocument = 'query SavedWithCovers { allUserPlaylists { totalCount } }';
+    const { result } = renderHook(
+      () => useUserPlaylists({ token: 't', boardType: 'kilter', layoutId: 1, pageSize: 6, document: ownDocument }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenLastCalledWith(ownDocument, {
+      input: { boardType: 'kilter', layoutId: 1, page: 0, pageSize: 6 },
+    });
+
+    const { result: savedResult } = renderHook(
+      () =>
+        useUserPlaylists({
+          token: 't',
+          source: 'SAVED',
+          countOtherBoards: true,
+          boardType: 'kilter',
+          layoutId: 1,
+          pageSize: 6,
+          document: savedDocument,
+        }),
+      { wrapper },
+    );
+    await waitFor(() => expect(savedResult.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenLastCalledWith(savedDocument, {
+      input: { source: 'SAVED', boardType: 'kilter', layoutId: 1, page: 0, pageSize: 6 },
+    });
+  });
 });

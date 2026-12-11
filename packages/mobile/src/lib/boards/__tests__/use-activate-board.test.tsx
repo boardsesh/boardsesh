@@ -55,6 +55,8 @@ vi.mock('../../integrations/use-board-account-credentials', () => ({
   useBoardAccountCredentials: () => ({ data: linkState.credentials }),
 }));
 vi.mock('../../onboarding/link-step-answered', () => ({ hasAnsweredLinkStep: readAnswered }));
+const consumePendingRecognitionMock = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../pending-board-recognition', () => ({ consumePendingBoardRecognition: consumePendingRecognitionMock }));
 
 import { useActivateBoard, type ActivateBoardOptions } from '../use-activate-board';
 
@@ -89,6 +91,24 @@ describe('useActivateBoard', () => {
     expect(adoptFoundBoardMock).toHaveBeenCalledWith(BOARD);
   });
 
+  // A friend's board: the caller follows it itself (adoption never follows a
+  // private board), so the bind neither adopts it nor says it was followed.
+  it('skips adoption for a caller that follows the board itself', async () => {
+    const onBound = vi.fn(async () => {});
+    const result = activate({ adopt: false, onBound });
+    await result.current(BOARD, { pickSource: 'friends', section: 'friends_boards', position: 2 });
+
+    expect(setActiveBoardMock).toHaveBeenCalledWith(BOARD);
+    expect(dismissToMock).toHaveBeenCalledWith('/(tabs)/climbs');
+    expect(adoptFoundBoardMock).not.toHaveBeenCalled();
+    expect(onBound).toHaveBeenCalledWith(BOARD, {
+      pickSource: 'friends',
+      section: 'friends_boards',
+      position: 2,
+      followed: false,
+    });
+  });
+
   // A board that won't survive the next cold start is worse than no board, so a
   // failed write must not be followed by a navigation that implies success.
   it('does not navigate when the write fails', async () => {
@@ -99,6 +119,26 @@ describe('useActivateBoard', () => {
     expect(dismissToMock).not.toHaveBeenCalled();
     expect(adoptFoundBoardMock).not.toHaveBeenCalled();
     expect(showToastMock).toHaveBeenCalledWith('mobile.boardSwitchError', 'error');
+    // Nothing bound, so nothing to name the waiting box after.
+    expect(consumePendingRecognitionMock).not.toHaveBeenCalled();
+  });
+
+  // The picker's In range slot may be holding a box the climber set off to
+  // find; every bind on every route is a chance to name it.
+  it('hands every bound board to the pending box recognition', async () => {
+    const result = activate();
+    await result.current(BOARD);
+
+    expect(consumePendingRecognitionMock).toHaveBeenCalledExactlyOnceWith(BOARD);
+  });
+
+  // Manage boards: a switch there says nothing about the box the climber stood at.
+  it('leaves the held box alone for a caller that opts out', async () => {
+    const result = activate({ recognizesHeldBox: false });
+    await result.current(BOARD);
+
+    expect(setActiveBoardMock).toHaveBeenCalledWith(BOARD);
+    expect(consumePendingRecognitionMock).not.toHaveBeenCalled();
   });
 
   // The builder renders its failure inline and has submit state to unwind — a
@@ -353,5 +393,23 @@ describe('useActivateBoard', () => {
 
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(dismissToMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('refused board activation', () => {
+  it('does not follow, download, track or navigate when the board write is refused', async () => {
+    vi.clearAllMocks();
+    setActiveBoardMock.mockResolvedValueOnce(false);
+    const onBound = vi.fn();
+    const { result } = renderHook(() =>
+      useActivateBoard({ source: 'onboarding', returnTo: '/(tabs)/climbs', onBound }),
+    );
+    await act(async () => result.current(BOARD));
+    expect(adoptFoundBoardMock).not.toHaveBeenCalled();
+    expect(markOnboardingSeenMock).not.toHaveBeenCalled();
+    expect(trackMock).not.toHaveBeenCalled();
+    expect(dismissToMock).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(onBound).not.toHaveBeenCalled();
   });
 });

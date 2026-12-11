@@ -21,9 +21,10 @@ type BleControlSheetProps = {
   /** Disconnect Bluetooth when driving ends (2.7): let go of the board when a drive ends. */
   disconnectWhenDrivingEnds: boolean;
   onToggleDisconnectWhenDrivingEnds: (enabled: boolean) => void;
-  /** Show the MoonBoard "light hold above" row — only when the connected
-   * board is a MoonBoard. */
+  /** Show the "light hold above" row for a board that supports it. */
   showLightAdjacentHolds: boolean;
+  /** Spraywall helper copy replaces the MoonBoard controller explanation. */
+  spraywallAdjacentLighting?: boolean;
   lightAdjacentHoldsEnabled: boolean;
   onToggleLightAdjacentHolds: (enabled: boolean) => void;
   /** Always drive the wall: this phone drives the wall while it holds the board. */
@@ -35,6 +36,8 @@ type BleControlSheetProps = {
    * also live, so the sheet is just the board's actions. Today's bar keeps them.
    */
   showLightingSwitches?: boolean;
+  /** Disconnecting when the drive ends applies to a Bluetooth connection. */
+  showDisconnectWhenDrivingEnds?: boolean;
   /**
    * This phone's link is up. Without it the board's own actions (Re-light,
    * Turn off all lights, Disconnect) would no-op, so only Light every climb
@@ -71,11 +74,13 @@ function BleControlSheet({
   disconnectWhenDrivingEnds,
   onToggleDisconnectWhenDrivingEnds,
   showLightAdjacentHolds,
+  spraywallAdjacentLighting = false,
   lightAdjacentHoldsEnabled,
   onToggleLightAdjacentHolds,
   alwaysDrive,
   onToggleAlwaysDrive,
   showLightingSwitches = true,
+  showDisconnectWhenDrivingEnds = true,
   linked = true,
   onDrive,
   status,
@@ -118,7 +123,7 @@ function BleControlSheet({
             raw RN Switches, which render system green on iOS: HIG Color asks for
             one tint across every control. */}
         {/* Under Stop driving after, as on Settings › Board: what happens when the drive ends. */}
-        {showLightingSwitches && (
+        {showLightingSwitches && showDisconnectWhenDrivingEnds && (
           <SwitchRow
             label={tSettings('ble.lighting.drivingEnds.label')}
             description={tSettings('ble.lighting.drivingEnds.description')}
@@ -130,7 +135,11 @@ function BleControlSheet({
         {showLightAdjacentHolds && (
           <SwitchRow
             label={tCommon('lightControl.lightAdjacentHolds')}
-            description={tCommon('lightControl.lightAdjacentHoldsHelp')}
+            description={
+              spraywallAdjacentLighting
+                ? tCommon('lightControl.spraywallLightAdjacentHoldsHelp')
+                : tCommon('lightControl.lightAdjacentHoldsHelp')
+            }
             wrapDescription
             value={lightAdjacentHoldsEnabled}
             onValueChange={onToggleLightAdjacentHolds}
@@ -151,7 +160,7 @@ function BleControlSheet({
           <ListRow
             testID="ble-control-drive"
             title={tSession('playView.wallControl.lightEveryClimb')}
-            leading={<Icon name="chevron.left.2" size={22} color={brandColors.primary} />}
+            leading={<Icon name="chevron.left.2" size={22} color={systemColors.accent} />}
             onPress={handleDrive}
             showSeparator={linked}
           />

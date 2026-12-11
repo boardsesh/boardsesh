@@ -2,12 +2,624 @@
 
 User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
-manual changes). See docs/mobile-ota-updates.md.
+manual changes). See docs/operations/mobile-ota-updates.md.
+
+## 2026-12-11
+
+### Fixed
+
+- Your MoonBoard copy keeps updating after a connection drop. ([#8524](https://github.com/boardsesh/boardsesh/pull/8524))
+  Favourites and playlists arrive after a slow copy.
+
+## 2026-12-10
+
+### New
+
+- Choose your Quantum color, then keep lighting each climb you pick. ([#8517](https://github.com/boardsesh/boardsesh/pull/8517))
+  Tap to stop driving; hold for your color and layer controls.
+- Share Quantum climbs with your crew and see the holds before opening Boardsesh. ([#8516](https://github.com/boardsesh/boardsesh/pull/8516))
+
+### Fixed
+
+- Sends logged on another board save at that board's angle and stay out of today's session ([#8529](https://github.com/boardsesh/boardsesh/pull/8529))
+- Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友. ([#8538](https://github.com/boardsesh/boardsesh/pull/8538))
+
+## 2026-12-09
+
+### New
+
+- Discover covers show a climb from each playlist, beside its colour ([#8476](https://github.com/boardsesh/boardsesh/pull/8476))
+  Boardsesh mixes show three of their climbs side by side
+  Your playlists keep their covers when you're offline
+- Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline. ([#8219](https://github.com/boardsesh/boardsesh/pull/8219))
+
+### Improved
+
+- The spray-wall guide now covers desktop setup with a mouse. ([#8523](https://github.com/boardsesh/boardsesh/pull/8523))
+
+### Fixed
+
+- Your saved playlist covers load again. ([#8526](https://github.com/boardsesh/boardsesh/pull/8526))
+- More reliable Boardsesh grades across Kilter and Tension angles, with better uncertainty ranges for unclimbed angles. ([#8511](https://github.com/boardsesh/boardsesh/pull/8511))
+
+## 2026-12-08
+
+### Improved
+
+- Section titles on Home and the board picker are bigger and bolder, so pages are quicker to scan ([#8471](https://github.com/boardsesh/boardsesh/pull/8471))
+  Climbers without a profile photo get a quiet grey circle instead of a purple one in dark mode
+- The spray wall page now lives in Docs, in your language, next to the full photo and hold guide. ([#8356](https://github.com/boardsesh/boardsesh/pull/8356))
+
+### Fixed
+
+- Playlist covers in Discover show their board instead of a plain colour block ([#8467](https://github.com/boardsesh/boardsesh/pull/8467))
+
+## 2026-12-07
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### Improved
+
+- Strava pilot: share your sends and save a session card that shows your board, its name and gym, and your top send of the day. Pick square or Story size. ([#8386](https://github.com/boardsesh/boardsesh/pull/8386))
+- Manage your gym from its page and finish the missing setup. ([#8271](https://github.com/boardsesh/boardsesh/pull/8271))
+
+### Fixed
+
+- Keep switching climbs and tabs without the app freezing. ([#8433](https://github.com/boardsesh/boardsesh/pull/8433))
+- Drag Android Filters smoothly without the sheet jumping around. ([#8464](https://github.com/boardsesh/boardsesh/pull/8464))
+- Build plans: the logo upload now tells you the real limit, an SVG up to 2 MB. ([#8459](https://github.com/boardsesh/boardsesh/pull/8459))
+- An app workout link that has finished or been removed now says so instead of asking you to retry. ([#8363](https://github.com/boardsesh/boardsesh/pull/8363))
+
+## 2026-12-06
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Search starts with tiles for your boards, grades and Boardsesh mixes, and puts the best match first. ([#8402](https://github.com/boardsesh/boardsesh/pull/8402))
+- Search playlists and climbers across every board, with yours first. ([#8398](https://github.com/boardsesh/boardsesh/pull/8398))
+- Share any of your playlists with one tap. The message says what's in it. ([#8397](https://github.com/boardsesh/boardsesh/pull/8397))
+- See who made a playlist, save it with one tap, and find every playlist a climber has shared on their profile. ([#8394](https://github.com/boardsesh/boardsesh/pull/8394))
+- Discover is easier to scan: your playlists up top, one Boardsesh pick, bigger cards for popular playlists and faces for setters. ([#8403](https://github.com/boardsesh/boardsesh/pull/8403))
+- Discover now tells you which board you're browsing, lets you widen to all boards, and lets you hide shelves you don't use. ([#8395](https://github.com/boardsesh/boardsesh/pull/8395))
+  A new "Made by Boardsesh" shelf on Discover shows the playlists we rebuild every night for your board.
+- MoonBoard, Grasshopper, Decoy, Touchstone and So iLL now get Boardsesh-made playlists: crowd favourites and hidden gems, plus fresh sets where there are enough new climbs. ([#8396](https://github.com/boardsesh/boardsesh/pull/8396))
+- Use horizontal or vertical LED strips on your Spraywall. ([#7780](https://github.com/boardsesh/boardsesh/pull/7780))
+  Light large holds from their mounting holes, with optional dim white upper indicators.
+  Keep pairs and strips together while cutting, reconnecting and undoing cable.
+  Keep your zoomed wall view when rotating your phone.
+  Keep saved setups and lighting settings reliable across app updates and offline use.
+
+### Fixed
+
+- Developer webhooks: new and changed endpoints start receiving events after they answer a signed verification, and each app gets a fair share of delivery time. ([#8360](https://github.com/boardsesh/boardsesh/pull/8360))
+- Playlist links your friends send now open straight in the app on Android. ([#8389](https://github.com/boardsesh/boardsesh/pull/8389))
+- New playlists start public so climbers on your board can find them (followers only if your account is private). Change it right under the name before you create it. ([#8390](https://github.com/boardsesh/boardsesh/pull/8390))
+- Signing in now shows your playlists on Discover and Home straight away. ([#8404](https://github.com/boardsesh/boardsesh/pull/8404))
+- Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data. ([#8329](https://github.com/boardsesh/boardsesh/pull/8329))
+
+## 2026-12-05
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Building a home wall? Get free CNC files for Kilter and Tension Board 2 layouts from the homepage. ([#8269](https://github.com/boardsesh/boardsesh/pull/8269))
+
+### Improved
+
+- Browse public pages with fewer background page downloads. ([#8336](https://github.com/boardsesh/boardsesh/pull/8336))
+
+### Fixed
+
+- Your own queue stays saved when a session you were in can no longer be rejoined. ([#8280](https://github.com/boardsesh/boardsesh/pull/8280))
+- Discover only shows playlists that fit your board's layout ([#8392](https://github.com/boardsesh/boardsesh/pull/8392))
+- Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway ([#8384](https://github.com/boardsesh/boardsesh/pull/8384))
+
+## 2026-12-04
+
+### New
+
+- Boardsesh forgets your MoonBoard password as soon as your climbs are in ([#8375](https://github.com/boardsesh/boardsesh/pull/8375))
+
+### Fixed
+
+- Climbs you bring over from MoonBoard now reach every phone you use, including one that synced while the import was still running. ([#8378](https://github.com/boardsesh/boardsesh/pull/8378))
+- Your MoonBoard climbs and playlists show up as soon as the copy finishes, even if you closed the screen ([#8377](https://github.com/boardsesh/boardsesh/pull/8377))
+
+## 2026-12-03
+
+### New
+
+- Bring your MoonBoard logbook, favorites and lists over: sign in with your MoonBoard login and we copy them into Boardsesh once. Your lists arrive as playlists. You'll be asked once if a MoonBoard is your active board; you can also start any time from Settings › Connected apps. ([#8370](https://github.com/boardsesh/boardsesh/pull/8370))
+  The MoonBoard card in Connected apps no longer asks you to email Moon Climbing for your data. Connect your MoonBoard account there instead.
+- Your MoonBoard favourites and lists come over with your logbook: favourites stay favourites, lists become private playlists. ([#8371](https://github.com/boardsesh/boardsesh/pull/8371))
+
+### Fixed
+
+- Quantum Board shows up once in your profile board filter ([#8361](https://github.com/boardsesh/boardsesh/pull/8361))
+
+## 2026-12-02
+
+### App update
+
+A new version shipped to the App Store.
+
+### New
+
+- Help pages are easier to read: light by default, with a dark switch that remembers your pick ([#8337](https://github.com/boardsesh/boardsesh/pull/8337))
+
+### Improved
+
+- Gym and climb pages get you to the details sooner on your phone. ([#8343](https://github.com/boardsesh/boardsesh/pull/8343))
+
+### Fixed
+
+- Open Boardsesh while your iPhone Duo is folded. ([#8332](https://github.com/boardsesh/boardsesh/pull/8332))
+  Keep the board angle clear of the current climb in the header.
+
+## 2026-12-01
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Add boards to your gym and update their setup through your connected assistant. ([#8314](https://github.com/boardsesh/boardsesh/pull/8314))
+- Installing Bluetooth on a Gledopto controller can now set it to your Spraywall's LED count, so every hold lights. ([#8288](https://github.com/boardsesh/boardsesh/pull/8288))
+
+### Fixed
+
+- Light every LED on your single-strip Spraywall, including strips with 31–60 LEDs. ([#8315](https://github.com/boardsesh/boardsesh/pull/8315))
+- Connect a gym assistant with five minutes to finish sign-in. ([#8324](https://github.com/boardsesh/boardsesh/pull/8324))
+- Find nearby boards and gyms with approximate location, allowed only while using Boardsesh. ([#8205](https://github.com/boardsesh/boardsesh/pull/8205))
+- Tab and climb-action icons appear immediately, even when you start offline. ([#8298](https://github.com/boardsesh/boardsesh/pull/8298))
+
+## 2026-11-30
+
+### Fixed
+
+- Android tab and climb-action icons recover after a temporary loading failure. ([#8291](https://github.com/boardsesh/boardsesh/pull/8291))
+
+## 2026-11-28
+
+### New
+
+- Quantum Board climbs now glow around each hold's real shape. ([#8272](https://github.com/boardsesh/boardsesh/pull/8272))
+
+## 2026-11-27
+
+### New
+
+- With Quantum Board enabled, browse, save and light climbs on XL, L, M and S Fitness. ([#4878](https://github.com/boardsesh/boardsesh/pull/4878))
+  Your session's starting phone controls its color while everyone queues and logs.
+- Prefer the old tab bar? Turn off Search from the tab bar in the Climbs list's View options. ([#8268](https://github.com/boardsesh/boardsesh/pull/8268))
+
+## 2026-11-26
+
+### New
+
+- Search climbs by name right from the tab bar on iOS 26. You can turn it off in Settings › Climbs & grades. ([#8266](https://github.com/boardsesh/boardsesh/pull/8266))
+- Search climbs by name right from the tab bar on iOS 26. You can turn it off in Settings › Climbs & grades. ([#8261](https://github.com/boardsesh/boardsesh/pull/8261))
+- Your climb filters now stay put when you change the angle or switch boards ([#8260](https://github.com/boardsesh/boardsesh/pull/8260))
+  Changing the angle keeps your climb name search too; switching boards clears just the name
+  Recent searches work on every board and angle
+- Standing at a friend's home board? Boardsesh spots it over Bluetooth and lets you ask to climb. ([#8210](https://github.com/boardsesh/boardsesh/pull/8210))
+- Climb on a friend's home board. When you follow each other, their boards show up under Friends' boards; invite-only ones get an Ask to climb button. ([#8207](https://github.com/boardsesh/boardsesh/pull/8207))
+  Owners can say yes right from their notifications.
+- Show your home board's QR code so a friend can scan it with their camera, and choose whether your friends can find it. ([#8203](https://github.com/boardsesh/boardsesh/pull/8203))
+- Global admins can place unlinked spray walls on the right gym listing, with an explicit check when gym members would gain access. ([#8204](https://github.com/boardsesh/boardsesh/pull/8204))
+
+### Improved
+
+- Generate CNC build packs free for your own non-commercial wall. ([#8263](https://github.com/boardsesh/boardsesh/pull/8263))
+  Support Boardsesh with an optional donation; commercial builders can contact partnerships.
+
+### Fixed
+
+- Find beta and nearby climbs on lighter public climb pages. Comments and grade proposals stay in the app. ([#8186](https://github.com/boardsesh/boardsesh/pull/8186))
+
+## 2026-11-25
+
+### New
+
+- Adding a board is now one short flow: say where it is, find your gym on a map or pick your board, then set it up. ([#8182](https://github.com/boardsesh/boardsesh/pull/8182))
+  The board setup screen is cleaner: fewer chips, clear rows for layout and size.
+- Bluetooth off? The board picker now has a Turn on button, and starts looking for your board as soon as it's on. ([#8175](https://github.com/boardsesh/boardsesh/pull/8175))
+  Setting up a board you're standing in front of fills in its serial for you.
+- Adding a board at your gym? Find the gym on a map, or search a town, even with location off. ([#8176](https://github.com/boardsesh/boardsesh/pull/8176))
+- Boardsesh no longer asks for your location just because you opened a screen. Say "Not now" once and it stays quiet for two weeks, and you can still turn it on any time. ([#8173](https://github.com/boardsesh/boardsesh/pull/8173))
+- Adding a board at your gym? Find the one your crew already climbs on, so your sends land in the same place. ([#8157](https://github.com/boardsesh/boardsesh/pull/8157))
+
+### Improved
+
+- Get to your next session faster from the website. ([#8198](https://github.com/boardsesh/boardsesh/pull/8198))
+  Your language and privacy choices stay usable while menus load.
+- Open the homepage and board guides with less to download. ([#8193](https://github.com/boardsesh/boardsesh/pull/8193))
+
+### Fixed
+
+- Settings arrows now follow your reading direction on iOS. ([#8200](https://github.com/boardsesh/boardsesh/pull/8200))
+- Light your spray wall on the first tap after confirming its controller. ([#8168](https://github.com/boardsesh/boardsesh/pull/8168))
+- Adding your gym: save with the tick up top, and the map stays put while you type. ([#8195](https://github.com/boardsesh/boardsesh/pull/8195))
+- Gym assistants can save gym names and profile changes again. ([#8199](https://github.com/boardsesh/boardsesh/pull/8199))
+- See each beta video once, with its climb and filmer intact. ([#8196](https://github.com/boardsesh/boardsesh/pull/8196))
+- Sign out from website Settings before the next climber uses your computer. ([#8177](https://github.com/boardsesh/boardsesh/pull/8177))
+- Spray wall imports no longer get stuck waiting in the queue ([#8178](https://github.com/boardsesh/boardsesh/pull/8178))
+- Shared session and join links show the whole climb in chat previews. ([#8156](https://github.com/boardsesh/boardsesh/pull/8156))
+
+## 2026-11-24
+
+### New
+
+- Follow climbs lit through your board's official app in wall history. ([#7752](https://github.com/boardsesh/boardsesh/pull/7752))
+  Browse imported climbs with grades and actions at your selected angle.
+- Admins can combine duplicate gym and board listings while keeping your sends. ([#8120](https://github.com/boardsesh/boardsesh/pull/8120))
+- Pilot support for managing your gym, boards and TVs from ChatGPT or Claude. ([#8112](https://github.com/boardsesh/boardsesh/pull/8112))
+- Your gym’s local time is picked from its map location or public address. Staff can still choose a different time zone. ([#8124](https://github.com/boardsesh/boardsesh/pull/8124))
+- See how Boardsesh compares with the Kilter, Aurora, MoonBoard, Woods and spray wall apps, row by row with sources, before your first session. ([#8098](https://github.com/boardsesh/boardsesh/pull/8098))
+- Compare your gym’s recorded climbers and sends, then inspect twelve weeks of board activity. See where history is still too short to compare. ([#8087](https://github.com/boardsesh/boardsesh/pull/8087))
+- See recorded board activity at your gym, with local dates and verified wall groups. ([#8084](https://github.com/boardsesh/boardsesh/pull/8084))
+
+### Improved
+
+- Get to your next session faster from the website, and zoom in when you need to. ([#8147](https://github.com/boardsesh/boardsesh/pull/8147))
+- Gym search previews include saved locations and publicly listed boards. ([#8145](https://github.com/boardsesh/boardsesh/pull/8145))
+- See a preview and clear progress when bringing your old Aurora logbook across. File errors stay visible so you can choose another export and try again. ([#8123](https://github.com/boardsesh/boardsesh/pull/8123))
+- Refine Spraywall holds without breaking your climbs. ([#8111](https://github.com/boardsesh/boardsesh/pull/8111))
+  Removal warnings count each climb once.
+  Choose Keep editing to return to your edits before saving.
+- See the board clearly on light gym screens, including when the lit climb changes. ([#8115](https://github.com/boardsesh/boardsesh/pull/8115))
+- Choose light or dark for each gym screen, with readable logos, climb details and leaderboards. ([#8110](https://github.com/boardsesh/boardsesh/pull/8110))
+
+### Fixed
+
+- See the last seven days of climbs lit on your wall. ([#8142](https://github.com/boardsesh/boardsesh/pull/8142))
+- Repair merged gym links and keep your gym profile and photos current through your assistant. ([#8152](https://github.com/boardsesh/boardsesh/pull/8152))
+  Choose MoonBoard setups, including Masters 2019 and screw-on feet.
+- MoonBoard black holds and grid letters are now easy to see on boardsesh.com ([#8153](https://github.com/boardsesh/boardsesh/pull/8153))
+- Ungraded climbs show clean page titles and share previews. ([#8143](https://github.com/boardsesh/boardsesh/pull/8143))
+- Open Gym analytics from your gym page without leaving the app. Find reporting time-zone setup above the charts when it is still needed. ([#8119](https://github.com/boardsesh/boardsesh/pull/8119))
+- Tapping the climb in the bar above your tabs now slides the player up like any other climb, and fast open-and-close no longer freezes the app ([#8127](https://github.com/boardsesh/boardsesh/pull/8127))
+- On iPhone Duo, the Climbs buttons on the side no longer overlap the tab bar. Create a climb lives in the ⋯ menu there. ([#8125](https://github.com/boardsesh/boardsesh/pull/8125))
+- Climb actions open beside the three-dot button or your pointer in the browser. ([#8117](https://github.com/boardsesh/boardsesh/pull/8117))
+- Climb grades line up at the right edge in your browser. ([#8114](https://github.com/boardsesh/boardsesh/pull/8114))
+- Get an email link to your bug report when using Hide My Email. ([#8113](https://github.com/boardsesh/boardsesh/pull/8113))
+
+## 2026-11-23
+
+### New
+
+- Every gym now has its own page in the app: its boards, who runs it, and how to claim it. ([#8053](https://github.com/boardsesh/boardsesh/pull/8053))
+  Gym staff can take a climber's board off their gym without deleting it, and see who added each board.
+  Every gym shows who runs it, and gym staff can claim their listing from the gym page.
+  Removing a board you follow no longer looks like deleting it. Delete now says it's for everyone, and your logged sends stay.
+  Can't edit a board or gym? The screen now says who can.
+- Gym staff now take a climber's board off their gym's listing instead of deleting it. The climber keeps their board. ([#8051](https://github.com/boardsesh/boardsesh/pull/8051))
+  A board a gym took off its listing stays off, even after the next board sync.
+- Climbing in German or Italian? Grades now show in Font by default. You can switch back to V-grades in settings. ([#8093](https://github.com/boardsesh/boardsesh/pull/8093))
+- Climb, board and playlist pages show the official App Store or Google Play badge on your phone ([#8096](https://github.com/boardsesh/boardsesh/pull/8096))
+- On your phone the header no longer repeats the app link while the page's own store badge is showing. ([#8097](https://github.com/boardsesh/boardsesh/pull/8097))
+- Get the app straight from the App Store and Google Play badges on boardsesh.com, and scan the QR code on the home page to get it on your phone. ([#8049](https://github.com/boardsesh/boardsesh/pull/8049))
+- Buttons on boardsesh.com have cleaner rounded corners. ([#8041](https://github.com/boardsesh/boardsesh/pull/8041))
+- Climb pages on the website are easier to read: a darker background, bolder titles and one clear button. ([#8026](https://github.com/boardsesh/boardsesh/pull/8026))
+
+### Improved
+
+- Gym kiosk screens match the new near-black look ([#8068](https://github.com/boardsesh/boardsesh/pull/8068))
+- Climbing in Spanish or French? Grades now show in Font by default. You can switch back to V-grades in settings. ([#8088](https://github.com/boardsesh/boardsesh/pull/8088))
+- Find public spray walls by name, town or nearby location on the website. ([#8050](https://github.com/boardsesh/boardsesh/pull/8050))
+
+### Fixed
+
+- Browse climbs straight from each board layout. ([#8057](https://github.com/boardsesh/boardsesh/pull/8057))
+  Find more climbs around your grade when shared-hold matches run out.
+- Open spray-wall climbs from beta links without hitting a missing page. ([#8076](https://github.com/boardsesh/boardsesh/pull/8076))
+- Training-app 4x4 workouts show clearer round numbers and name your rest between rounds. ([#7839](https://github.com/boardsesh/boardsesh/pull/7839))
+- The climb on the wall now matches the other cards in Board options. ([#7935](https://github.com/boardsesh/boardsesh/pull/7935))
+- Browse climbs and log sends with your mouse and keyboard. ([#8018](https://github.com/boardsesh/boardsesh/pull/8018))
+  Browser forms open within reach, without dragging to expand them.
+- Find climbing venues in the gym directory without personal home walls in the results. ([#8017](https://github.com/boardsesh/boardsesh/pull/8017))
+- Find your board by its real layout, then find a wall. ([#7906](https://github.com/boardsesh/boardsesh/pull/7906))
+- Choose whether each partner workout block moves on after a fall or waits until you send. ([#7831](https://github.com/boardsesh/boardsesh/pull/7831))
+- Climb lists and climb pages on boardsesh.com no longer get stuck on "page not found" after a hiccup ([#8027](https://github.com/boardsesh/boardsesh/pull/8027))
+
+## 2026-11-22
+
+### New
+
+- Clean up your gym's board list with Delete in Manage gym on the website. ([#8007](https://github.com/boardsesh/boardsesh/pull/8007))
+
+### Improved
+
+- See your Spraywall photos in the board picker on web and mobile, including walls ready for review. ([#8014](https://github.com/boardsesh/boardsesh/pull/8014))
+- Draw holds back to back and keep progress during longer editing sessions. ([#8009](https://github.com/boardsesh/boardsesh/pull/8009))
+- Keep Add holds below your painting tools without shrinking the wall. ([#8006](https://github.com/boardsesh/boardsesh/pull/8006))
+- Keep your climb and hold edits safe through restarts, account changes and interrupted saves. ([#8005](https://github.com/boardsesh/boardsesh/pull/8005))
+- Add missing Spraywall holds while setting without losing your climb. ([#8002](https://github.com/boardsesh/boardsesh/pull/8002))
+  Pick up unfinished hold edits after locking or restarting your device.
+
+### Fixed
+
+- Large Tension logbook imports can finish without restarting from scratch. If a board import stops, Connected apps shows an error so you can retry. ([#8016](https://github.com/boardsesh/boardsesh/pull/8016))
+- Reply to your bug reports without reloading your whole report history. ([#8004](https://github.com/boardsesh/boardsesh/pull/8004))
+
+## 2026-11-21
+
+### New
+
+- Keep track of your bug reports and reply to the Boardsesh crew without leaving the app. ([#7991](https://github.com/boardsesh/boardsesh/pull/7991))
+
+### Fixed
+
+- Board downloads recover more reliably after interrupted connections. ([#7992](https://github.com/boardsesh/boardsesh/pull/7992))
+- Bug reports from Sign in with Apple accounts no longer trigger undeliverable acknowledgement emails. ([#7990](https://github.com/boardsesh/boardsesh/pull/7990))
+- Keep your queue within reach from the desktop mini-player while browsing any tab. ([#7978](https://github.com/boardsesh/boardsesh/pull/7978))
+- Follow a climb to its setter with links you can tap. Buttons stay readable when hovered. ([#7939](https://github.com/boardsesh/boardsesh/pull/7939))
+- See your climb's colours in the frosted driving button in your browser. ([#7974](https://github.com/boardsesh/boardsesh/pull/7974))
+- Browse climbs with Previous and Next beside Tick when using a mouse. ([#7963](https://github.com/boardsesh/boardsesh/pull/7963))
+
+## 2026-11-20
+
+### App update
+
+A new version shipped to the Play Store.
+
+### Improved
+
+- Share your profile or a gym with your crew. Shared profile and session links open the right screen. ([#7953](https://github.com/boardsesh/boardsesh/pull/7953))
+- Open a planned 4×4 with rounds and rests ready to climb. ([#7933](https://github.com/boardsesh/boardsesh/pull/7933))
+  Send your round progress back to your training planner.
+  Climb without a forced ten-second changeover when rest is off.
+  Keep round progress when you resume on another phone.
+
+### Fixed
+
+- Get clear Bluetooth permission help when your browser blocks board connections. ([#7964](https://github.com/boardsesh/boardsesh/pull/7964))
+- See when someone else takes the board, with a brief message in the light button. Bluetooth error messages now explain the disconnect and how to try again. ([#7952](https://github.com/boardsesh/boardsesh/pull/7952))
+- Find your gym without sharing your location in the browser. ([#7956](https://github.com/boardsesh/boardsesh/pull/7956))
+  Sign out directly from your account menu.
+  See setup steps when your browser cannot connect to your board.
+- Get a clear message when Bluetooth authentication drops your board connection, with your board remembered for another try. ([#7941](https://github.com/boardsesh/boardsesh/pull/7941))
+- Find the gym map beside Search and tap filters reliably. ([#7944](https://github.com/boardsesh/boardsesh/pull/7944))
+- Read the Chinese spray-wall tool guide without sideways scrolling. ([#7940](https://github.com/boardsesh/boardsesh/pull/7940))
+- Install Boardsesh on more Android devices. ([#7931](https://github.com/boardsesh/boardsesh/pull/7931))
+- Tap the player's Logbook above your phone's home gesture area. ([#7895](https://github.com/boardsesh/boardsesh/pull/7895))
+- See how many climbers logged a send on a spray-wall climb, in your language. ([#7904](https://github.com/boardsesh/boardsesh/pull/7904))
+- Choose your privacy settings in a smaller notice that leaves the homepage visible. ([#7881](https://github.com/boardsesh/boardsesh/pull/7881))
+
+## 2026-11-19
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Help improve Chinese climbing terms from the welcome, Account, or General settings. ([#7927](https://github.com/boardsesh/boardsesh/pull/7927))
+- Swiping between climbs keeps your wall still and fades the holds, even without the GPU board. ([#7835](https://github.com/boardsesh/boardsesh/pull/7835))
+- Use Boardsesh in Simplified Chinese. ([#7898](https://github.com/boardsesh/boardsesh/pull/7898))
+  A Chinese welcome shows how to help improve climbing terms.
+- See Boardsesh in action from the homepage. Check your board and bring your logbook before installing. ([#7883](https://github.com/boardsesh/boardsesh/pull/7883))
+- Swiping between climbs now fades the wall button's lights in place, following your finger like the board does. ([#7884](https://github.com/boardsesh/boardsesh/pull/7884))
+- Plan a board workout with your AI assistant using your climbing history or a training screenshot. Download the local connector from GitHub Releases after it ships. ([#7840](https://github.com/boardsesh/boardsesh/pull/7840))
+
+### Improved
+
+- Bring your session recaps, recorded time and workouts into connected apps. ([#7910](https://github.com/boardsesh/boardsesh/pull/7910))
+
+### Fixed
+
+- Keep your app connection link intact while sign-in finishes loading. ([#7911](https://github.com/boardsesh/boardsesh/pull/7911))
+- Share a session recap with your crew straight from its header. ([#7908](https://github.com/boardsesh/boardsesh/pull/7908))
+- Use Boardsesh in Simplified Chinese, with Chinese App Store and Google Play listings. ([#7902](https://github.com/boardsesh/boardsesh/pull/7902))
+- Connect to your crew's board when a crewmate cancels or loses their connection. ([#7897](https://github.com/boardsesh/boardsesh/pull/7897))
+  Keep virtual-wall control while session history catches up.
+- Climbs stay visible when your phone takes longer to prepare effects. ([#7893](https://github.com/boardsesh/boardsesh/pull/7893))
+- GPU drawing starts only when needed, and the wall button recovers if its glow cannot render. ([#7889](https://github.com/boardsesh/boardsesh/pull/7889))
+- Open a shared climb or playlist and get straight to the app. Browse clearer gym listings and find board troubleshooting faster. ([#7882](https://github.com/boardsesh/boardsesh/pull/7882))
+- See who runs Boardsesh, how it stays free, and what happens when you link a board account. ([#7879](https://github.com/boardsesh/boardsesh/pull/7879))
+
+## 2026-11-18
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Turn the last-seconds countdown buzz off, and choose whether your rest shows on the Lock Screen, right from Settings › Timers. ([#7812](https://github.com/boardsesh/boardsesh/pull/7812))
+- Your workout builder always offers 4x4, Limit Bouldering and On the Minute, even right after opening the app. ([#7818](https://github.com/boardsesh/boardsesh/pull/7818))
+- Pyramids can come back down on the same climbs. Turn on Same climbs down to retrace your way up. ([#7822](https://github.com/boardsesh/boardsesh/pull/7822))
+- Secondary buttons read as buttons now, with plain text beside the main violet one ([#7801](https://github.com/boardsesh/boardsesh/pull/7801))
+- Back to your projects: climbs you tried and haven't sent yet sit on Home, one tap from the wall ([#7759](https://github.com/boardsesh/boardsesh/pull/7759))
+
+### Improved
+
+- Bring your Kilter or Tension sends to Boardsesh with a guide to linking your account or importing an old Kilter export. ([#7874](https://github.com/boardsesh/boardsesh/pull/7874))
+- See how Climbdex and BoardLib helped get Boardsesh off the ground in Acknowledgements. ([#7836](https://github.com/boardsesh/boardsesh/pull/7836))
+- Swipe between climbs on Android with fewer accidental scrolls. ([#7813](https://github.com/boardsesh/boardsesh/pull/7813))
+- Open a workout from your connected training app and climb it in Boardsesh. ([#7776](https://github.com/boardsesh/boardsesh/pull/7776))
+  Keep your connected training app up to date with your logbook.
+
+### Fixed
+
+- Keep browsing when a climb menu's closing animation is interrupted. ([#7843](https://github.com/boardsesh/boardsesh/pull/7843))
+- Apps you connect see only the climbs from the workout they sent you, counted on the blocks you climbed them in. ([#7832](https://github.com/boardsesh/boardsesh/pull/7832))
+- Workout cards in the feed and on your Sessions list now show the target grade on your board's scale, so a MoonBoard 6A+ workout reads V3, same as the session itself. ([#7821](https://github.com/boardsesh/boardsesh/pull/7821))
+- Workouts from your training apps fill up more often: when a grade is thin, Boardsesh picks from the grade next to it, and a V4 block uses both of the board's V4 grades. ([#7824](https://github.com/boardsesh/boardsesh/pull/7824))
+  Adding a training app's workout to a session you're already climbing skips climbs already in your queue. If your own workout is waiting for Start, the rest timer waits too.
+- With Reduce Motion on, holds fade together when you swipe between climbs. ([#7833](https://github.com/boardsesh/boardsesh/pull/7833))
+- A climb you logged during a workout now lands on the right block, even when it saves after the session ends. ([#7819](https://github.com/boardsesh/boardsesh/pull/7819))
+- Resume a partner workout after restarting Boardsesh, with your progress and timer intact. ([#7823](https://github.com/boardsesh/boardsesh/pull/7823))
+  Crew workouts keep your private notes and board name to you.
+
+## 2026-11-17
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Home now opens with your session and climbs at your level, unsent ([#7754](https://github.com/boardsesh/boardsesh/pull/7754))
+  The Session card shows your last workout, one tap from starting again
+- See your week on Home: the days you climbed, your sends, and how many weeks you've kept it going ([#7714](https://github.com/boardsesh/boardsesh/pull/7714))
+  New personal bests show up on Home, one tap from the climb
+- Swiping between climbs, holds both climbs share now dim and return with the rest ([#7740](https://github.com/boardsesh/boardsesh/pull/7740))
+- New GPU acceleration switch in Settings > Board. Turn it off if the board flickers or stutters on your phone. ([#7744](https://github.com/boardsesh/boardsesh/pull/7744))
+- Swiping to the next climb now swaps only the holds that change, just like your wall. ([#7725](https://github.com/boardsesh/boardsesh/pull/7725))
+- Spraywall "maybe" holds stand out in mint, clear of every grade colour ([#7721](https://github.com/boardsesh/boardsesh/pull/7721))
+- A brighter, richer violet across the app, with selected items easier to spot ([#7711](https://github.com/boardsesh/boardsesh/pull/7711))
+- Set your Spraywall's LED brightness once for everyone at the wall. ([#7454](https://github.com/boardsesh/boardsesh/pull/7454))
+  Your Spraywall's LEDs can switch off by themselves after 15 minutes to 2 hours.
+  Find your Spraywall's WLED controller on your Wi-Fi in one tap.
+  Until every phone at a Spraywall has this update, a phone without it resets the brightness and cancels auto-off whenever it lights a climb.
+
+### Improved
+
+- Lit holds draw straight from the GPU, without a slower image first ([#7746](https://github.com/boardsesh/boardsesh/pull/7746))
+
+### Fixed
+
+- Shorter, clearer tips when you start out: each one says what to tap and what you get. ([#7757](https://github.com/boardsesh/boardsesh/pull/7757))
+- Closing the player with a swipe no longer makes your climb list jump in size ([#7755](https://github.com/boardsesh/boardsesh/pull/7755))
+- Lit holds show again on the Aura board look on some Android phones, including the Galaxy S26 Ultra. ([#7753](https://github.com/boardsesh/boardsesh/pull/7753))
+- Swiping to the next climb fades its holds in smoothly, without the mid-fade stutter ([#7742](https://github.com/boardsesh/boardsesh/pull/7742))
+- Flicking back and forth through climbs no longer flashes the wall at full brightness ([#7750](https://github.com/boardsesh/boardsesh/pull/7750))
+  Flick back mid-swipe and the wall fades straight back to your climb
+  Flick past a climb and it stays dim on the wall as you go by
+- Swiping between climbs on Android no longer stutters mid-fade while the next climb loads ([#7739](https://github.com/boardsesh/boardsesh/pull/7739))
+- Swiping between climbs lands smoothly, and the name and grade stay in step. ([#7720](https://github.com/boardsesh/boardsesh/pull/7720))
+  VoiceOver reads each climb's name and grade as you swipe.
+- The board no longer flickers smaller after you swipe to a climb with a long name. ([#7716](https://github.com/boardsesh/boardsesh/pull/7716))
+- The board holds its size when you swipe between climbs. ([#7708](https://github.com/boardsesh/boardsesh/pull/7708))
+- Signing out no longer fails now and then while another phone opens the app. ([#7703](https://github.com/boardsesh/boardsesh/pull/7703))
+- Your board keeps the right holds lit through fast swipes. ([#7644](https://github.com/boardsesh/boardsesh/pull/7644))
+
+## 2026-11-16
+
+### New
+
+- Selected options across the app share one look: a soft purple wash, the same as the climb you're on ([#7677](https://github.com/boardsesh/boardsesh/pull/7677))
+- The Boards sheet lists your gym's walls together, with the one you're on marked ([#7643](https://github.com/boardsesh/boardsesh/pull/7643))
+  Your boards is a quick list, so every board you own is one tap away
+  Walking into another gym? The board in front of you is offered first
+- Text follows your iPhone's Larger Text setting the way Apple's own apps do ([#7635](https://github.com/boardsesh/boardsesh/pull/7635))
+- The browser app now reloads when your account changes in another tab, so you never see someone else's logbook. ([#7632](https://github.com/boardsesh/boardsesh/pull/7632))
+- On boardsesh.com, switching accounts in one tab now refreshes your other tabs, so they never show the last account's data. ([#7634](https://github.com/boardsesh/boardsesh/pull/7634))
+- Cleaner screens on iOS 26: the grey band behind the top bar is gone ([#7603](https://github.com/boardsesh/boardsesh/pull/7603))
+- The Boards list finds the board in front of you on its own ([#7580](https://github.com/boardsesh/boardsesh/pull/7580))
+  Add a board or a Spraywall from the + at the top of Boards
+  Walls at your gym sit right under the one you're on
+
+### Improved
+
+- A new profile photo now saves even if you leave Edit profile before it finishes. ([#7672](https://github.com/boardsesh/boardsesh/pull/7672))
+- A half-written comment is still there when you reopen the comments sheet. ([#7671](https://github.com/boardsesh/boardsesh/pull/7671))
+
+### Fixed
+
+- Session recaps keep grades and climb names clear of navigation controls. ([#7628](https://github.com/boardsesh/boardsesh/pull/7628))
+- Deleting your own climb from a list works again. ([#7599](https://github.com/boardsesh/boardsesh/pull/7599))
+  A name change, vote or report now finishes even if you leave the screen straight away.
+  A profile save with a new photo is still cancelled if you leave before it finishes.
+- Your set climbs get their own My climbs playlist in Discover. Pin it, play it, and find new saves straight away. ([#7602](https://github.com/boardsesh/boardsesh/pull/7602))
+- Dismiss the bottom-bar hint by tapping its text or the larger ×. ([#7601](https://github.com/boardsesh/boardsesh/pull/7601))
+- The Climbs list no longer goes blank after you pick a grade ([#7570](https://github.com/boardsesh/boardsesh/pull/7570))
+- Your wall's hold photos appear when Android opens the bundled app offline. ([#7573](https://github.com/boardsesh/boardsesh/pull/7573))
+- Board previews load more reliably, and browser climb lists support vertical touch scrolling. ([#7571](https://github.com/boardsesh/boardsesh/pull/7571))
+
+## 2026-11-15
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Android climbers get a steady wall with softer climb transitions and an expanding glow when setting holds. ([#7556](https://github.com/boardsesh/boardsesh/pull/7556))
+- Browse climbs on a steady wall with softer swipe transitions. ([#7542](https://github.com/boardsesh/boardsesh/pull/7542))
+  Set holds with brief lighting feedback, and zoom across the full board area.
+- Your wall’s lights now breathe and glide between climbs on Android 13+. ([#7541](https://github.com/boardsesh/boardsesh/pull/7541))
+
+### Fixed
+
+- Comment drafts stay with the thread where you typed them. ([#7554](https://github.com/boardsesh/boardsesh/pull/7554))
+- See the highlighted climb's name, grade and send status on Home session cards again. ([#7538](https://github.com/boardsesh/boardsesh/pull/7538))
+- Your selected board stays selected when an earlier angle save finishes. ([#7539](https://github.com/boardsesh/boardsesh/pull/7539))
+
+## 2026-11-13
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Your Android lock screen card now glows with your climb's colours. ([#7352](https://github.com/boardsesh/boardsesh/pull/7352))
+- Preview a home-wall panel layout before buying its CNC build pack. ([#5236](https://github.com/boardsesh/boardsesh/pull/5236))
+- Try Bluetooth setup with clearly labeled beta firmware on a compatible WLED controller. ([#7472](https://github.com/boardsesh/boardsesh/pull/7472))
+- Choose Bluetooth for a Spraywall with a compatible WLED controller. ([#7468](https://github.com/boardsesh/boardsesh/pull/7468))
+
+### Improved
+
+- Old web import links now open your board accounts in the app. ([#7491](https://github.com/boardsesh/boardsesh/pull/7491))
+- Climb pages use less data when you open a shared link. ([#7479](https://github.com/boardsesh/boardsesh/pull/7479))
+- The help pages are easier to read, with big app screenshots beside each step ([#7269](https://github.com/boardsesh/boardsesh/pull/7269))
+
+### Fixed
+
+- Change your board angle from a larger, easier-to-read button in the Climbs toolbar on Android and browser. ([#7353](https://github.com/boardsesh/boardsesh/pull/7353))
+- A calmer tick sheet on Android: angle and date tuck away until you need them ([#7347](https://github.com/boardsesh/boardsesh/pull/7347))
+
+## 2026-11-12
+
+### Improved
+
+- The help guides are shorter and explain what driving the wall means and where a swipe takes you ([#7264](https://github.com/boardsesh/boardsesh/pull/7264))
+
+## 2026-11-11
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Holes and LEDs follow your finger while you set up your Spraywall's lights. ([#7377](https://github.com/boardsesh/boardsesh/pull/7377))
+  Fix which LEDs light a hold when the photo gets it wrong.
+  Map the cable by lighting each LED and tapping it on the photo.
+  See your Spraywall light up while you create a route.
+- Sign in on the website with your email in any capitals. ([#7426](https://github.com/boardsesh/boardsesh/pull/7426))
+- Share previews now carry the Boardsesh icon, and links to the site show the logo again ([#7417](https://github.com/boardsesh/boardsesh/pull/7417))
+
+### Improved
+
+- Connect your Spraywall to WLED and mark holes on a zoomable wall photo. ([#7341](https://github.com/boardsesh/boardsesh/pull/7341))
+  Lay out LEDs and cable, including skipped lights.
+  Test holes or holds, then illuminate routes with their hold colors.
+  Set it up once and every climber at the wall can light it.
+
+### Fixed
+
+- Android Filters opens halfway, uses native controls, and keeps your grade rail. ([#7318](https://github.com/boardsesh/boardsesh/pull/7318))
+- Deleted or reset accounts now sign out cleanly on your other devices instead of looking signed in. ([#7422](https://github.com/boardsesh/boardsesh/pull/7422))
 
 ## 2026-11-10
 
 ### New
 
+- Shared climbs now show the full grade in search results and small previews ([#7410](https://github.com/boardsesh/boardsesh/pull/7410))
+- Shared playlists, profiles, setters, sessions, gyms and boards now show a real lit climb in chat previews ([#7389](https://github.com/boardsesh/boardsesh/pull/7389))
+  Invite links show who you'd be climbing with and on which board
 - Verified climbs get their own quick filter, right after Grade ([#7388](https://github.com/boardsesh/boardsesh/pull/7388))
   Combine Verified with Liked or My drafts; other boards call it Benchmarks
 - Links to Boardsesh pages now show a lit board in chat and social previews ([#7383](https://github.com/boardsesh/boardsesh/pull/7383))
@@ -16,6 +628,7 @@ manual changes). See docs/mobile-ota-updates.md.
 
 ### Fixed
 
+- Error, warning and success messages on boardsesh.com are readable again. A failed sign-in now tells you what went wrong. ([#7391](https://github.com/boardsesh/boardsesh/pull/7391))
 - Fewer failed loads in the app when Boardsesh is busy. ([#7381](https://github.com/boardsesh/boardsesh/pull/7381))
 
 ## 2026-11-09

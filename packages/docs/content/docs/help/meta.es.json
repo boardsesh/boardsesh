@@ -1,0 +1,21 @@
+{
+  "title": "Ayuda",
+  "description": "Guías para escaladores, dueños de plafones, rocódromos y constructores",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Escaladores---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "workouts",
+    "account",
+    "privacy",
+    "../faq",
+    "---Para dueños y constructores---",
+    "(your-wall)",
+    "(gyms)"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "entries": [
+    {
+      "date": "2026-12-07",
+      "documentSha256": "1d05b3108d8b7b54bad5ce9f98fe47b2a69dcf97b985ba9c99088d2b92f702c4",
+      "changes": [
+        "Add GET /v1/logbook/images (logbook:read): one image URL per tick for up to 50 ticks, with exact width, height and contentType, or an unavailable entry with reason not_found or not_renderable. Choose preset thumbnail, board or card; format webp, png or jpeg; theme light or dark (a card is always dark). It counts as one request and takes a heavy-read turn.",
+        "Add GET /v1/images/{token}.{ext}: the image bytes, with no token needed, CORS open to any site and a public Cache-Control that ends when the URL does. A URL works until expiresAt, between 24 and 48 hours after it was issued; past that, or once the key that signed it is retired, it answers 410 url_expired and you mint a new one; a URL for a withdrawn climb or an app that can no longer show it answers 404. Image URLs take 600 fetches per minute per client IP, and Boardsesh draws 60 new images per minute per app; an image already drawn is free. Image responses carry no RateLimit headers.",
+        "Add the error codes terms_required (403, the app has not accepted the developer terms that cover climb images) and url_expired (410). Every image carries the Boardsesh credit and must be shown without cropping or covering it. Climb images are not switched on yet; until they are, both routes answer 404."
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "documentSha256": "fe9a66788d8601188d9b6f889b4c8f55eb27d7f2ca62eb78ae6ed91db8fc1d87",
+      "changes": [
+        "The per-climber workout limit takes effect with this entry, without advance notice: POST /v1/workouts answers 429 workout_daily_limit past 50 new workouts for one climber in any 24 hours, with Retry-After and RateLimit-Limit 50. Every workout your app created for that climber in the last 24 hours counts, cancelled and expired ones too. A replayed Idempotency-Key still returns the original workout at the limit, and a refused request stores nothing, so its key works once the window frees. The app-wide workout limit, the heavy-read turns and the workout body slots are still only counted; this page will say before they refuse."
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "documentSha256": "4b9b257a231e4b6818e5e1e32b0f6d5971f75315693d3bbf168675dd3e55c8f1",
+      "changes": [
+        "Add the error code workout_daily_limit (429 with Retry-After and RateLimit headers naming the limit) for POST /v1/workouts past 50 new workouts per climber in any 24 hours, or past the app-wide limit: 2,000, or 8 per climber the app may have connected at once, whichever is more. Replaying an Idempotency-Key does not count. These limits, the per-app and per-connection turns for heavy reads and the workout body slots below are announced now; Boardsesh will say on this page before it starts refusing with them.",
+        "A workout spec may be at most 48 KB as stored (UTF-8 JSON after unknown fields are dropped); a larger one answers 422 invalid_block with field body. A plan with every text field at its maximum fits, in English, Chinese or Hindi, with ASCII references.",
+        "Titles, notes, block labels and instructions are stored without control characters or the bidi embedding, override and isolate controls (U+202A to U+202E, U+2066 to U+2069), and in Unicode NFC when the normalized text still fits its field. Direction marks, joiners, variation selectors, emoji sequences and visible Arabic signs are kept; notes and instructions keep line breaks and tabs. A title or label made only of removed characters answers 422 invalid_block for that field. References are never changed.",
+        "Add the optional workout field resultsOmitted (too_large): a finished workout whose session holds more than 2,000 of the climber's ticks is served without results and says so, and list pages continue past it. A session's workout holds at most 2,000 ticks and a logbook page at most 20,000 (was 100,000); past that, the existing 503 asking for a smaller limit. A workout list page can end before limit while hasMore is true: keep paging until hasMore is false.",
+        "Describe workout retention: a workout that stopped without running (cancelled, expired, or revoked before it started) may lose its notes and each block's label, instructions and externalRef 7 days after it stopped. Its id, status, title, externalRef and blocks stay, and its externalRef stays taken."
+      ]
+    },
+    {
+      "date": "2026-11-21",
+      "documentSha256": "71065fefa441de8fdd45ed4ab1833ca8ce014d8682ca3c9a209562d9a02a893a",
+      "changes": [
+        "Volume, pyramid, ladder and gradeFocus blocks accept optional advanceOn: tick advances after any logged climb, including a fall; send advances only after a flash or send. Omission keeps tick behavior. The climber can change the choice before starting or adding the workout.",
+        "The advance rule applies when restSeconds is supplied, including zero for immediate advancement. Omitted restSeconds keeps the climber's own timer settings. Started runs retain their saved rule; older apps ignore advanceOn and keep advancing after any logged climb."
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "documentSha256": "538a37128528dd26aa003cdce37482fff395de54fc0b38caa7268d601cda0255",
+      "changes": [
+        "Add optional block externalRef values, unique within a workout, echoed in create/read block lists and results so apps can update the correct planned exercise.",
+        "Partner fourByFour blocks run natively as repeated rounds. Workout results add exact tick positions and per-block round progress, sends and falls; unknown historical attribution remains unknown. Session-ended status does not imply a completed exercise.",
+        "Session workout exports retain round pacing metadata and original visit ordinals. Workout rests honor requested zero and short durations without a mandatory ten-second changeover."
+      ]
+    },
+    {
+      "date": "2026-11-19",
+      "documentSha256": "1757eeb405d49cf2409bbf082dcd44182c5c1bb5c05db3950f9d846eb90512bd",
+      "changes": [
+        "Add sessions:read for completed session entities, including private recaps, recorded duration and the connected climber's full workouts from Boardsesh or other apps. Existing logbook-only tokens keep tick-only access.",
+        "Add session and session.deleted changes, opaque tick.sessionId references, GET /v1/logbook/sessions/{id}, and authenticated read-only history links. Adding session access requires a complete replacement sync, including sessions predating the integration."
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "documentSha256": "84b5c6f92fb2cf6c3060a97326fc9329b7b83fe58f89742430dc934307351c13",
+      "changes": [
+        "Workout results hold only that workout's ticks: ticks logged after it started, or that the climber's session recorded against one of its blocks. When a climber adds a workout to a session already running, the climbs from before it are left out, even on a climb a block queued later, and session.startedAt and durationSeconds start at the workout.",
+        "blockIndex now follows the block the climber's session recorded each tick on, so a climb queued in two blocks, or also in the climber's own block, lands on the right one instead of null or a guess. The results shape is unchanged."
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "documentSha256": "483a46cc328c7bfd68dac6d1ab14e4cd18aabe34bb8d374d4b12726553506de5",
+      "changes": [
+        "Add scoped workout creation, listing, retrieval and cancellation with idempotency, lifecycle states and climber-owned results.",
+        "Publish workouts:read and workouts:write; existing tokens keep their original scopes."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "documentSha256": "af95ddef79eac4f661e9c4c425d430bd4a6b272b24ef2041ff09ba0aaf806895",
+      "changes": [
+        "Grade examples show the board's own label as its grade table spells it (6b+/V4).",
+        "climb.boardseshGrade is documented as always null for now: its V-scale form is not published yet."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "documentSha256": "3b0d4a2552d2ff760d610512861aee365a9f07b5f576fc88b3eb8b34d9dc641e",
+      "changes": [
+        "First draft of v1: GET /v1/me, DELETE /v1/connection, GET /v1/logbook/changes and GET /v1/logbook/ticks/{id}, with the logbook:read, profile:read and offline_access scopes."
+      ]
+    }
+  ]
+}

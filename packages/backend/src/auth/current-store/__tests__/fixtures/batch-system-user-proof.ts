@@ -1,3 +1,4 @@
+import { grantIdentityMirrorBackendTables } from './mirror-grants';
 // Establish the owned worker URL before imports can construct backend DB singletons.
 import { getWorkerDatabaseName, getWorkerDatabaseUrl } from '../../../../__tests__/worker-db';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -66,6 +67,7 @@ export class BatchSystemUserProof {
     CURRENT_STORE_AUTH_RPC_SECRET: randomBytes(32).toString('hex'),
     NEXTAUTH_SECRET: randomBytes(32).toString('hex'),
     CRON_SECRET: randomBytes(32).toString('hex'),
+    CURRENT_STORE_DELETED_EMAIL_KEY: randomBytes(32).toString('hex'),
     CURRENT_STORE_AUTH_WRITER_EPOCH: '1',
     CURRENT_STORE_SYSTEM_BOARD_OWNER_MODE: 'legacy',
     CURRENT_STORE_WEB_AUTH_MODE: 'legacy',
@@ -151,8 +153,8 @@ export class BatchSystemUserProof {
         readFileSync(new URL('../../../../../../db/drizzle/0241_background_job_runs.sql', import.meta.url), 'utf8'),
       );
     }
-    const [family] = await this
-      .ownerPool`SELECT 1 AS present FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'background_job_runs' AND column_name = 'family'`;
+    const [family] =
+      await this.ownerPool`SELECT 1 AS present FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'background_job_runs' AND column_name = 'family'`;
     if (!family) {
       await this.ownerPool.unsafe(
         readFileSync(new URL('../../../../../../db/drizzle/0243_background_job_families.sql', import.meta.url), 'utf8'),
@@ -163,6 +165,7 @@ export class BatchSystemUserProof {
       sql`REVOKE INSERT (id, name, email) ON TABLE ${users} FROM ${sql.identifier(this.workerRole)}`,
     );
     await this.db.execute(sql`GRANT USAGE ON SCHEMA public, pgboss TO ${sql.identifier(this.backendRole)}`);
+    await this.db.transaction((transaction) => grantIdentityMirrorBackendTables(transaction, this.backendRole));
     await this.db.execute(
       sql`GRANT SELECT, INSERT, UPDATE ON TABLE ${users}, ${authEmailReservations} TO ${sql.identifier(this.backendRole)}`,
     );
@@ -355,8 +358,7 @@ export class BatchSystemUserProof {
     const deadline = performance.now() + 3_000;
     while (performance.now() < deadline) {
       const [waiting] = await bounded(
-        this
-          .ownerPool`SELECT count(*)::integer AS count FROM pg_stat_activity WHERE usename = ${this.backendRole} AND wait_event_type = 'Lock'`,
+        this.ownerPool`SELECT count(*)::integer AS count FROM pg_stat_activity WHERE usename = ${this.backendRole} AND wait_event_type = 'Lock'`,
         Math.max(1, deadline - performance.now()),
       );
       if (waiting.count > 0) return;
@@ -403,8 +405,8 @@ export class BatchSystemUserProof {
             throw new Error('Unsafe owned batch cleanup role');
           const [existing] = await this.ownerPool`SELECT oid FROM pg_roles WHERE rolname = ${role}`;
           if (!existing) return;
-          const [owned] = await this
-            .ownerPool`SELECT count(*)::integer AS count FROM pg_shdepend WHERE refclassid = 'pg_authid'::regclass AND refobjid = ${existing.oid} AND deptype = 'o'`;
+          const [owned] =
+            await this.ownerPool`SELECT count(*)::integer AS count FROM pg_shdepend WHERE refclassid = 'pg_authid'::regclass AND refobjid = ${existing.oid} AND deptype = 'o'`;
           if (owned.count !== 0) throw new Error('Owned fixture role unexpectedly owns objects');
           await this.ownerPool.unsafe(`DROP OWNED BY "${role}"`);
           await this.ownerPool.unsafe(`DROP ROLE "${role}"`);

@@ -54,8 +54,8 @@ import {
   readableTextColor,
   type HoldStateInfo,
 } from '@boardsesh/board-constants';
-import { brandColors, brandColorsDark, marketingSurfaces } from '@boardsesh/velvet-tokens';
-import { themeTokens } from '../app/theme/theme-config';
+import { brandColorsDark, marketingSurfaces } from '@boardsesh/velvet-tokens';
+import { SHOWCASE_STAGE_DARK } from './showcase-stage';
 import {
   showcaseVariantWorkDirs,
   SHOWCASE_FPS,
@@ -194,7 +194,7 @@ Renders the showcase video's targets from marketing/showcase-video/ and the reco
                                     (default homepage + social, what vp run video ships)
                            android: ${SHOWCASE_ANDROID_TARGET_NAMES.join(', ')}
                                     (default homepage-android + social-android)
-                         Outputs: docs/showcase-video.md, "Targets" and "Android cuts (renderer)"
+                         Outputs: docs/marketing/showcase-video.md, "Targets" and "Android cuts (renderer)"
   --variant <name>       Search creative: default|kilter|tension|moonboard|spray
   --locale <locale|all>  Native recordings and captions for en-US|es|fr|de
   --stills               Contact sheets only (settled + mid-transition frames per scene)
@@ -484,7 +484,7 @@ function roleColor(name: HoldStateInfo['name'], fallback: string): string {
 
 function writeTokens(): void {
   const tokens: Record<string, string> = {
-    'stage-dark': themeTokens.semantic.background,
+    'stage-dark': SHOWCASE_STAGE_DARK,
     'stage-light': '#F4F1FB',
     'ink-dark': marketingSurfaces.dark.label,
     'ink-light': marketingSurfaces.light.label,
@@ -492,7 +492,7 @@ function writeTokens(): void {
     'sub-light': marketingSurfaces.light.secondaryLabel,
     'accent-dark': marketingSurfaces.dark.accent,
     'accent-light': marketingSurfaces.light.accent,
-    amber: brandColors.accent,
+    amber: brandColorsDark.accent,
     'glow-dark': brandColorsDark.primaryFill,
     'role-start': roleColor('STARTING', '#00FF00'),
     'role-hand': roleColor('HAND', '#4DF5FD'),
@@ -853,7 +853,7 @@ function stageData(prepared: Prepared, rendition: ShowcaseRendition, measure: bo
     lightRoles: SHOWCASE_LIGHT_ROLE_COLORS,
     copy: prepared.copy,
     grades: gradeColors(),
-    palette: { stageDark: themeTokens.semantic.background, stageLight: '#F4F1FB' },
+    palette: { stageDark: SHOWCASE_STAGE_DARK, stageLight: '#F4F1FB' },
     markUrl: pathToFileURL(MARK_PATH).href,
   };
 }

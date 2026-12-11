@@ -1,0 +1,2 @@
+ALTER TABLE "oauth_mcp_client_policy" ADD COLUMN "metadata_verified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "oauth_mcp_client_policy" ADD COLUMN "metadata_invalid_at" timestamp with time zone;

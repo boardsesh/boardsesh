@@ -4,7 +4,9 @@ require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
 require "json"
+require "open3"
 require_relative "../lib/app_store_version_states"
+require_relative "../lib/screenshot_upload"
 
 # Execute the actual lane blocks without loading Fastlane or contacting stores.
 module UI
@@ -21,6 +23,10 @@ end
 # below are all the lane sees of App Store Connect.
 SPACESHIP_STUB_DIRECTORY = Dir.mktmpdir("spaceship-stub-")
 File.write(File.join(SPACESHIP_STUB_DIRECTORY, "spaceship.rb"), "# Stand-ins live in native_upload_lanes_test.rb\n")
+FileUtils.mkdir_p(File.join(SPACESHIP_STUB_DIRECTORY, "deliver"))
+%w[loader sync_screenshots].each do |filename|
+  File.write(File.join(SPACESHIP_STUB_DIRECTORY, "deliver", "#{filename}.rb"), "# Stand-ins live in native_upload_lanes_test.rb\n")
+end
 $LOAD_PATH.unshift(SPACESHIP_STUB_DIRECTORY)
 Minitest.after_run { FileUtils.remove_entry(SPACESHIP_STUB_DIRECTORY) }
 
@@ -85,6 +91,65 @@ FakeApp = Struct.new(:id, :edit_version) do
 end
 
 FakeBuild = Struct.new(:id, :app_version, :version)
+FakeScreenshot = Struct.new(:language, :path)
+FakeScreenshotLocalization = Struct.new(:locale, :paths)
+
+module Deliver
+  module Loader
+    class << self
+      attr_accessor :staged_paths
+    end
+
+    def self.load_app_screenshots(root, _ignore_validation)
+      files = Dir.glob(File.join(root, "*", "*.png")).sort
+      self.staged_paths = files.map { |path| path.delete_prefix("#{root}/") }
+      files.map { |path| FakeScreenshot.new(File.basename(File.dirname(path)), path) }
+    end
+  end
+
+  class SyncScreenshots
+    class << self
+      attr_accessor :visited_locales, :version_string
+    end
+
+    def initialize(app:, platform:)
+      @app, @platform = app, platform
+    end
+
+    def sync(screenshots)
+      version = @app.get_edit_app_store_version(platform: @platform)
+      self.class.version_string = version.version_string
+      existing = version.get_app_store_version_localizations
+      (screenshots.map(&:language).uniq - existing.map(&:locale)).each do |locale|
+        version.create_app_store_version_localization(attributes: { locale: locale })
+      end
+      self.class.visited_locales = []
+      version.get_app_store_version_localizations.each do |localization|
+        self.class.visited_locales << localization.locale
+        localization.paths.replace(screenshots.select { |screenshot| screenshot.language == localization.locale }.map(&:path))
+      end
+    end
+  end
+end
+
+class FakeScreenshotVersion
+  attr_accessor :version_string, :app_version_state, :app_store_state
+  attr_reader :localizations, :created
+
+  def initialize(localizations, version_string: "2.8.0")
+    @localizations, @created = localizations, []
+    @version_string, @app_version_state = version_string, "PREPARE_FOR_SUBMISSION"
+  end
+
+  def get_app_store_version_localizations
+    localizations
+  end
+
+  def create_app_store_version_localization(attributes:)
+    @created << attributes
+    localizations << FakeScreenshotLocalization.new(attributes.fetch(:locale), [])
+  end
+end
 
 # What the metadata lane's editable-version check reads from Spaceship.
 # phased_release and reset_ratings_request are what App Store Connect holds: nil
@@ -185,10 +250,12 @@ class NativeUploadLanesTest < Minitest::Test
     @root = Dir.mktmpdir("native-upload-lanes-")
     @fastlane_directory = File.join(@root, "fastlane")
     FileUtils.mkdir_p(File.join(@fastlane_directory, "lib"))
+    FileUtils.cp(File.expand_path("../Deliverfile", __dir__), File.join(@fastlane_directory, "Deliverfile"))
     File.write(File.join(@fastlane_directory, "lib", "android_release.rb"), "# Stubbed runner above\n")
     File.write(File.join(@fastlane_directory, "lib", "play_listing.rb"), "# Stubbed runner above\n")
     # Pure constants, required for real at the top of this file.
     File.write(File.join(@fastlane_directory, "lib", "app_store_version_states.rb"), "# Real constants loaded above\n")
+    File.write(File.join(@fastlane_directory, "lib", "screenshot_upload.rb"), "# Real helper loaded above\n")
     @dsl = Module.new
     @dsl.extend(LaneDsl)
     @dsl.module_eval(File.read(File.expand_path("../Fastfile", __dir__)), File.join(@fastlane_directory, "Fastfile"))
@@ -197,6 +264,12 @@ class NativeUploadLanesTest < Minitest::Test
     BoardseshPlayListing::Runner.staged_files = nil
     # Lanes append to the run summary when one exists; keep test runs out of it.
     ENV.delete("GITHUB_STEP_SUMMARY")
+    ENV.delete("REPLACE_BETA_REVIEW_VERSION_CODE")
+    ENV.delete("ASC_SCREENSHOT_LOCALES")
+    ENV.delete("ASC_SCREENSHOT_PATH")
+    ENV.delete("DELIVER_RESET_RATINGS")
+    Deliver::Loader.staged_paths = nil
+    Deliver::SyncScreenshots.visited_locales = nil
   end
 
   def teardown
@@ -317,7 +390,57 @@ class NativeUploadLanesTest < Minitest::Test
     assert_equal "2.6.0", received.fetch(:version)
     assert_equal File.join(@root, "fastlane/metadata/android"), received.fetch(:metadata_path)
     assert_respond_to received.fetch(:service), :call
+    assert_nil received.fetch(:review_preflight)
     assert_nil @dsl.commands
+  end
+
+  def test_android_review_replacement_uses_exact_code_and_fresh_helper_from_repo_root
+    prepare_android_upload
+    ENV["REPLACE_BETA_REVIEW_VERSION_CODE"] = "2001310"
+    Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:android, :upload_beta]).call({}) }
+    received = BoardseshAndroidRelease::Runner.received
+    assert_equal "2001310", received.fetch(:replace_beta_review_version_code)
+    calls = []
+    capture = ->(*arguments, **options) do
+      calls << [arguments, options]
+      ["CANCEL_IN_REVIEW_AND_SUBMIT\n", "private diagnostic", Struct.new(:success?).new(true)]
+    end
+    Open3.stub(:capture3, capture) do
+      assert_equal "CANCEL_IN_REVIEW_AND_SUBMIT", received.fetch(:review_preflight).call
+      assert_equal "CANCEL_IN_REVIEW_AND_SUBMIT", received.fetch(:review_preflight).call
+    end
+    assert_equal 2, calls.length
+    arguments, options = calls.first
+    assert_equal({ "REPLACE_BETA_REVIEW_VERSION_CODE" => "2001310",
+      "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" => "unused fake credential" }, arguments.first)
+    assert_equal ["vp", "exec", "node", "--import", "tsx",
+      File.join(@root, "scripts/mobile-store-android-review-pending.ts"), "--commit-behavior"], arguments.drop(1)
+    assert_equal({ chdir: @root }, options)
+  end
+
+  def test_android_review_preflight_failure_hides_child_stdout_and_stderr
+    prepare_android_upload
+    Dir.chdir(@fastlane_directory) do
+      @dsl.lanes.fetch([:android, :upload_beta]).call({ replace_beta_review_version_code: "2001310" })
+    end
+    capture = ->(*_arguments, **_options) { ["private stdout", "private stderr", Struct.new(:success?).new(false)] }
+    error = Open3.stub(:capture3, capture) do
+      assert_raises(BoardseshAndroidRelease::Error) do
+        BoardseshAndroidRelease::Runner.received.fetch(:review_preflight).call
+      end
+    end
+    refute_includes error.message, "private"
+    assert_includes error.message, "preflight failed"
+  end
+
+  def prepare_android_upload
+    aab = File.join(@root, "packages/mobile/android/app/build/outputs/bundle/release/app-release.aab")
+    FileUtils.mkdir_p(File.dirname(aab))
+    File.write(aab, "fake AAB")
+    ENV["ANDROID_AAB_PATH"] = aab
+    ENV["ANDROID_VERSION_CODE"] = "2001311"
+    ENV["BOARDSESH_MOBILE_VERSION"] = "2.6.0"
+    ENV["GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"] = "unused fake credential"
   end
 
   def run_ios_metadata(edit_version, options = {})
@@ -345,7 +468,7 @@ class NativeUploadLanesTest < Minitest::Test
     assert_equal 1, @dsl.app_store_uploads.length
     assert_equal false, @dsl.app_store_uploads.first.fetch(:skip_metadata)
     assert_equal true, @dsl.app_store_uploads.first.fetch(:phased_release)
-    assert_equal false, @dsl.app_store_uploads.first.fetch(:reset_ratings)
+    refute @dsl.app_store_uploads.first.key?(:reset_ratings)
     assert_includes File.read(summary_path), "Phased release: on for 2.7.0; the listing push keeps it on."
   end
 
@@ -362,34 +485,46 @@ class NativeUploadLanesTest < Minitest::Test
   def test_ios_metadata_reads_an_empty_answer_as_none
     run_ios_metadata(FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, :empty_answer, :empty_answer))
     assert_equal false, @dsl.app_store_uploads.first.fetch(:phased_release)
-    assert_equal false, @dsl.app_store_uploads.first.fetch(:reset_ratings)
+    refute @dsl.app_store_uploads.first.key?(:reset_ratings)
   end
 
-  # reset_ratings has the same false default, and false deletes a rating reset
-  # request the owner made for the version.
-  def test_ios_metadata_keeps_an_existing_rating_reset_request
+  # Rating reset requests are not exposed by the public API-key client.
+  # The Deliverfile makes this a do-not-touch operation; never read their state.
+  def test_ios_metadata_never_reads_or_passes_rating_reset_requests
     summary_path = File.join(@root, "step-summary.md")
     ENV["GITHUB_STEP_SUMMARY"] = summary_path
-    run_ios_metadata(FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, nil, :reset_ratings_request))
-    assert_equal true, @dsl.app_store_uploads.first.fetch(:reset_ratings)
-    assert_equal false, @dsl.app_store_uploads.first.fetch(:phased_release)
-    summary = File.read(summary_path)
-    assert_includes summary, "Rating reset: on for 2.7.0; the listing push keeps it on."
-    assert_includes summary, "Phased release: none on 2.7.0; the listing push leaves it off."
+    [nil, :reset_ratings_request, RuntimeError.new("The relationship 'resetRatingsRequest' does not exist")].each do |request|
+      version = FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, nil, request)
+      version.define_singleton_method(:fetch_reset_ratings_request) { raise "Rating reset lookup must not run" }
+      run_ios_metadata(version)
+      refute @dsl.app_store_uploads.last.key?(:reset_ratings)
+      assert_equal false, @dsl.app_store_uploads.last.fetch(:phased_release)
+    end
+    assert_includes File.read(summary_path), "Rating reset: unchanged; listing text does not read or update reset requests."
+  end
 
-    ENV["GITHUB_STEP_SUMMARY"] = File.join(@root, "step-summary-none.md")
-    @dsl.app_store_uploads.clear
-    run_ios_metadata(FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, nil, nil))
-    assert_equal false, @dsl.app_store_uploads.first.fetch(:reset_ratings)
-    assert_includes File.read(ENV.fetch("GITHUB_STEP_SUMMARY")), "Rating reset: none on 2.7.0; the listing push leaves it off."
+  def test_ios_metadata_blocks_every_rating_reset_environment_override
+    ["true", "false", "1", "0", ""].each do |override|
+      ENV["DELIVER_RESET_RATINGS"] = override
+      error = assert_raises(RuntimeError) { run_ios_metadata(FakeEditableVersion.new("2.8.0", "PREPARE_FOR_SUBMISSION", nil)) }
+      assert_includes error.message, "Remove DELIVER_RESET_RATINGS"
+      assert_nil @dsl.app_store_uploads
+    end
+  end
+
+  def test_ios_metadata_requires_the_preservation_config_before_authentication
+    File.delete(File.join(@fastlane_directory, "Deliverfile"))
+    @dsl.define_singleton_method(:asc_api_key) { raise "Authentication must not run" }
+    error = assert_raises(RuntimeError) { run_ios_metadata(FakeEditableVersion.new("2.8.0", "PREPARE_FOR_SUBMISSION", nil)) }
+    assert_includes error.message, "checked-in fastlane/Deliverfile must be loaded"
+    assert_nil @dsl.app_store_uploads
   end
 
   # Reading a failed lookup as "none" would let deliver delete the setting.
   def test_ios_metadata_stops_when_a_version_setting_cannot_be_read
     down = RuntimeError.new("App Store Connect is down")
     {
-      "a phased release" => FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, down, nil),
-      "a rating reset request" => FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, nil, down)
+      "a phased release" => FakeEditableVersion.new("2.7.0", "PREPARE_FOR_SUBMISSION", nil, down, nil)
     }.each do |noun, edit_version|
       [{}, { expected_version: "2.7.0" }].each do |options|
         error = assert_raises(RuntimeError, "#{noun} #{options.inspect}") { run_ios_metadata(edit_version, options) }
@@ -401,20 +536,25 @@ class NativeUploadLanesTest < Minitest::Test
 
   # deliver only reaches its phased-release and rating-reset step when
   # skip_metadata is false (UploadMetadata#upload returns first thing
-  # otherwise). Every App Store upload either skips metadata or passes both.
+  # otherwise). Metadata uploads preserve the phased-release boolean and leave
+  # rating reset requests to the genuine nil configured in Deliverfile.
   def test_every_app_store_upload_leaves_version_settings_alone
     run_ios_draft([app_store_version("2.6.0", "READY_FOR_DISTRIBUTION")])
     write_default_screenshot_campaign
-    Spaceship::ConnectAPI::App.current = FakeApp.new("app-1", FakeEditableVersion.new("2.7.1", "PREPARE_FOR_SUBMISSION", nil))
+    chinese = FakeScreenshotLocalization.new("zh-Hans", ["chinese-z", "chinese-a"])
+    Spaceship::ConnectAPI::App.current = FakeApp.new("app-1", FakeScreenshotVersion.new([chinese], version_string: "2.7.1"))
     Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :screenshots]).call }
+    assert_equal @dsl.const_get(:EXPECTED_DELIVER_LOCALES).sort, Deliver::SyncScreenshots.visited_locales.sort
+    assert_equal ["chinese-z", "chinese-a"], chinese.paths
     run_ios_metadata(FakeEditableVersion.new("2.7.1", "PREPARE_FOR_SUBMISSION", nil, :inactive_phased_release))
-    assert_equal 3, @dsl.app_store_uploads.length
+    assert_equal 2, @dsl.app_store_uploads.length, "screenshots use only the scoped sync, not the metadata runner"
     @dsl.app_store_uploads.each do |upload|
       next if upload.fetch(:skip_metadata) == true
-      [:phased_release, :reset_ratings].each do |option|
+      [:phased_release].each do |option|
         assert_includes [true, false], upload[option],
           "upload_to_app_store with skip_metadata: false must pass #{option} explicitly: #{upload.keys.inspect}"
       end
+      refute upload.key?(:reset_ratings), "rating reset must be left to the genuine nil in Deliverfile"
     end
   end
 
@@ -437,11 +577,11 @@ class NativeUploadLanesTest < Minitest::Test
       end
       calls << source[start...(index - 1)]
     end
-    assert_operator calls.length, :>=, 3, "expected the screenshots, metadata and draft deliver calls"
+    assert_operator calls.length, :>=, 2, "expected the metadata and draft deliver calls"
     calls.each do |arguments|
       next if arguments.match?(/^\s*skip_metadata:\s*true\s*,?\s*$/)
       assert_match(/^\s*phased_release:/, arguments, "deliver call with metadata on must pass phased_release:\n#{arguments}")
-      assert_match(/^\s*reset_ratings:/, arguments, "deliver call with metadata on must pass reset_ratings:\n#{arguments}")
+      refute_match(/^\s*reset_ratings:/, arguments, "deliver call must not override Deliverfile's rating-reset preservation:\n#{arguments}")
     end
   end
 
@@ -583,6 +723,81 @@ class NativeUploadLanesTest < Minitest::Test
 
   def campaign_screenshot(locale, device, name)
     File.join(@dsl.const_get(:APPLE_SCREENSHOTS_ROOT), locale, device, name)
+  end
+
+  def write_selected_chinese_campaign
+    ENV["ASC_SCREENSHOT_LOCALES"] = "zh-Hans"
+    ENV["ASC_SCREENSHOT_PATH"] = File.join(@root, "selected-ios-upload")
+    ENV["APP_STORE_CONNECT_API_KEY_ID"] = "FAKEKEY123"
+    ENV["APP_STORE_CONNECT_ISSUER_ID"] = "fake-issuer"
+    ENV["ASC_KEY_PATH"] = "fake-key.p8"
+    config = File.join(@root, "packages", "mobile", "app.config.ts")
+    FileUtils.mkdir_p(File.dirname(config))
+    File.write(config, "version: '2.8.0',\n")
+    BoardseshScreenshotUpload::DEVICES.each do |device|
+      directory = File.join(ENV.fetch("ASC_SCREENSHOT_PATH"), "zh-Hans", device)
+      FileUtils.mkdir_p(directory)
+      BoardseshScreenshotUpload.expected_names("zh-Hans", device).each do |name|
+        size = device == "iphone-duo" ? (name.to_i < 5 ? [2853, 2007] : [1398, 2034]) : BoardseshScreenshotUpload::SIZES.fetch(device).first
+        File.binwrite(File.join(directory, name), "\x89PNG\r\n\x1a\n".b + [13].pack("N") + "IHDR" + size.pack("NN"))
+      end
+    end
+    @dsl.extend(@dsl)
+  end
+
+  def test_selected_screenshots_lane_stages_and_changes_only_chinese
+    write_selected_chinese_campaign
+    english = FakeScreenshotLocalization.new("en-US", ["english-z", "english-a"])
+    version = FakeScreenshotVersion.new([english])
+    Spaceship::ConnectAPI::App.current = FakeApp.new("app", version)
+    Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :screenshots]).call }
+    assert_equal 38, Deliver::Loader.staged_paths.length
+    assert Deliver::Loader.staged_paths.all? { |path| path.start_with?("zh-Hans/") }
+    assert_equal ["zh-Hans"], Deliver::SyncScreenshots.visited_locales
+    assert_equal "2.8.0", Deliver::SyncScreenshots.version_string
+    assert_equal ["english-z", "english-a"], english.paths
+    assert_equal [{ locale: "zh-Hans" }], version.created
+    assert_nil @dsl.app_store_uploads, "screenshots never invoke metadata/binary/review uploads"
+  end
+
+  def test_selected_screenshots_lane_fails_when_no_editable_version_exists
+    write_selected_chinese_campaign
+    Spaceship::ConnectAPI::App.current = FakeApp.new("app", nil)
+    error = assert_raises(RuntimeError) { Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :screenshots]).call } }
+    assert_includes error.message, "selected-language screenshots were not uploaded"
+    assert_nil Deliver::SyncScreenshots.visited_locales
+  end
+
+  def test_selected_screenshots_lane_fails_if_editable_version_cannot_be_verified
+    write_selected_chinese_campaign
+    Spaceship::ConnectAPI::App.current = nil
+    assert_raises(RuntimeError) { Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :screenshots]).call } }
+    assert_nil Deliver::SyncScreenshots.visited_locales
+  end
+
+  def test_selected_screenshots_lane_fails_for_a_different_release_version
+    write_selected_chinese_campaign
+    Spaceship::ConnectAPI::App.current = FakeApp.new("app", FakeScreenshotVersion.new([], version_string: "2.9.0"))
+    error = assert_raises(RuntimeError) { Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :screenshots]).call } }
+    assert_includes error.message, "expected 2.8.0"
+    assert_nil Deliver::SyncScreenshots.visited_locales
+  end
+
+  def test_screenshot_upload_path_without_locale_scope_is_refused
+    @dsl.extend(@dsl)
+    ENV["ASC_SCREENSHOT_PATH"] = File.join(@root, "unscoped")
+    assert_raises(RuntimeError) { @dsl.screenshot_upload_manifest }
+  end
+
+  def test_default_screenshot_upload_still_skips_when_no_editable_version_exists
+    write_default_screenshot_campaign
+    ENV["APP_STORE_CONNECT_API_KEY_ID"] = "FAKEKEY123"
+    ENV["APP_STORE_CONNECT_ISSUER_ID"] = "fake-issuer"
+    ENV["ASC_KEY_PATH"] = "fake-key.p8"
+    Spaceship::ConnectAPI::App.current = FakeApp.new("app", nil)
+    Dir.chdir(@fastlane_directory) { @dsl.lanes.fetch([:ios, :screenshots]).call }
+    assert_nil Deliver::SyncScreenshots.visited_locales
+    assert_nil @dsl.app_store_uploads
   end
 
   def test_screenshot_manifest_accepts_the_exact_six_locale_campaign_with_italian_session_slots

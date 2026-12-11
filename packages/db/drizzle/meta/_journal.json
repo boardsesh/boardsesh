@@ -2112,8 +2112,477 @@
     {
       "idx": 301,
       "version": "7",
-      "when": 1794327514980,
-      "tag": "0301_project_news_email_consent",
+      "when": 1794301080382,
+      "tag": "0301_logbook_snapshots_connection_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1794307774903,
+      "tag": "0302_oauth_app_publisher_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1794352988594,
+      "tag": "0303_stamp_new_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1794392099632,
+      "tag": "0304_spray_wall_led_setups",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1794394633644,
+      "tag": "0305_auth_email_resolution_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1794395533905,
+      "tag": "0306_yielding_scrambler",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1794403570492,
+      "tag": "0307_legacy_web_signout",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1794407405045,
+      "tag": "0308_native_revocation_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1794407446865,
+      "tag": "0309_native_denial_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1794409701387,
+      "tag": "0310_identity_writer_authority",
+      "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1794572096228,
+      "tag": "0311_cnc_packs",
+      "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1794588584225,
+      "tag": "0312_browser_binding_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 313,
+      "version": "7",
+      "when": 1794589219363,
+      "tag": "0313_provider_security_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1794590446204,
+      "tag": "0314_first_password_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1794661067525,
+      "tag": "0315_browser-renewals",
+      "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1794759818452,
+      "tag": "0316_cnc_pgboss",
+      "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1794769787734,
+      "tag": "0317_spray_wall_led_brightness",
+      "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1794956550170,
+      "tag": "0318_partner_self_service_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1794957338406,
+      "tag": "0319_partner_workouts_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1794957369866,
+      "tag": "0320_partner_lifecycle_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1794958290643,
+      "tag": "0321_partner_webhook_delivery_fences",
+      "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1794958323725,
+      "tag": "0322_partner_webhook_event_generations",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1794958662391,
+      "tag": "0323_partner_webhook_reconcile_fairness",
+      "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1794960085736,
+      "tag": "0324_partner_workout_initial_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1794998979555,
+      "tag": "0325_partner_review_7811",
+      "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1794999983475,
+      "tag": "0326_partner_notice_retention_7811",
+      "breakpoints": true
+    },
+    {
+      "idx": 327,
+      "version": "7",
+      "when": 1795012121306,
+      "tag": "0327_password_guess_windows",
+      "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1795087223659,
+      "tag": "0328_partner_session_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1795087260059,
+      "tag": "0329_partner_session_change_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1795089038022,
+      "tag": "0330_session_hint_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1795262380274,
+      "tag": "0331_feedback_github_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1795372348876,
+      "tag": "0332_offline_write_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1795428172077,
+      "tag": "0333_board_moderation_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1795432928470,
+      "tag": "0334_directory_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1795439791727,
+      "tag": "0335_gym_claim_revoked",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1795443893672,
+      "tag": "0336_gym_claim_decision_previous_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1795474912694,
+      "tag": "0337_climb_play_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1795478508503,
+      "tag": "0338_gym_reporting_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1795478508504,
+      "tag": "0339_gym_reporting_tick_time_binding",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1795478508505,
+      "tag": "0340_gym_reporting_alias_venue_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1795506037104,
+      "tag": "0341_board_setup_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1795510081319,
+      "tag": "0342_gym_reach_observations",
+      "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1795512012581,
+      "tag": "0343_gym_grade_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1795512012582,
+      "tag": "0344_observe_spray_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1795519774541,
+      "tag": "0345_spray_hold_refinements",
+      "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1795529110953,
+      "tag": "0346_hosted_gym_mcp",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1795529110954,
+      "tag": "0347_gym_mcp_receipt_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1795548792025,
+      "tag": "0348_aurora_live_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1795553779208,
+      "tag": "0349_gym_directory_repair_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1795556070734,
+      "tag": "0350_gym_repair_actor_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1795642962189,
+      "tag": "0351_resource_privacy_listed_to_followers",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1795644950513,
+      "tag": "0352_board_access_notification_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1795709980133,
+      "tag": "0353_quantum_board_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796241397007,
+      "tag": "0354_partner_developer_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1796241403159,
+      "tag": "0355_backfill_partner_app_registrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1796251031135,
+      "tag": "0356_moonboard_oneoff_user_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1796283375519,
+      "tag": "0357_moonboard_list_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1796340710441,
+      "tag": "0358_moonboard_forget_login_after_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1796348401682,
+      "tag": "0359_partner_developer_email_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1796348409054,
+      "tag": "0360_partner_redirect_origin_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1796371601247,
+      "tag": "0361_gym_mcp_metadata_freshness",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1796449559318,
+      "tag": "0362_playlist_layout_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1796510634391,
+      "tag": "0363_partner_webhook_delivery_fairness",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1796601566834,
+      "tag": "0364_partner_workout_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1796607438970,
+      "tag": "0365_strava_release_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1796615459029,
+      "tag": "0366_partner_developer_email_vouches",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796618351685,
+      "tag": "0367_new_benchmark_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796767242181,
+      "tag": "0368_request_notification_push_budget",
       "breakpoints": true
     }
   ]

@@ -10,7 +10,7 @@ import type {
 } from '@/app/lib/types';
 import { getLayoutBySlug, getSizeBySlug, getSetsBySlug } from './slug-utils';
 import { boardHasDeepConfigRoute } from './board-route-paths';
-import { getBoardDetailsForBoard } from './board-utils';
+import { getBoardImageDetailsForBoard } from './board-image-details';
 import {
   isNumericId,
   extractUuidFromSlug,
@@ -26,7 +26,8 @@ import {
 } from '@boardsesh/play-view/readable-url-utils';
 import { type MoonBoardLayoutKey, MOONBOARD_LAYOUTS, MOONBOARD_SETS, MOONBOARD_SIZE } from './moonboard-config';
 import { WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES } from './woods-config';
-import { parseBoardAngleSegment, toBoardName } from '@boardsesh/board-config';
+import { parseBoardAngleSegment, supportsStaticBoardRender, toBoardName } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 
 // Helper to parse MoonBoard size slug (always returns the single size)
 function getMoonBoardSizeBySlug(): { id: number; name: string } {
@@ -78,7 +79,7 @@ export async function parseBoardRouteParamsWithSlugs<T extends BoardRouteParamet
     return notFound();
   }
   // Spray walls have no deep catalogue route — see `boardHasDeepConfigRoute`.
-  if (!boardHasDeepConfigRoute(parsedBoardName)) {
+  if (!boardHasDeepConfigRoute(parsedBoardName) || !supportsStaticBoardRender(parsedBoardName)) {
     return notFound();
   }
   const isFullyNumericFormat = hasOnlyNumericBoardRouteSegments(params);
@@ -261,6 +262,10 @@ export async function parseBoardRouteParamsWithSlugs<T extends BoardRouteParamet
     }
   }
 
+  if (!isBoardConfigReleased(board_name, { layoutId: parsedLayoutId, sizeId: parsedSizeId, setIds: parsedSetIds })) {
+    return notFound();
+  }
+
   const parsedParams = {
     board_name,
     layout_id: parsedLayoutId,
@@ -301,7 +306,7 @@ async function parseRouteParamsImpl<T extends BoardRouteParameters>(
   // Repeated here rather than left to `parseBoardRouteParamsWithSlugs`: an
   // all-numeric path (`/spray/900/900/1/40/list`) never reaches that function,
   // and a spray URL is numeric by construction — it has no slugs.
-  if (!boardHasDeepConfigRoute(boardName)) {
+  if (!boardHasDeepConfigRoute(boardName) || !supportsStaticBoardRender(boardName)) {
     return notFound();
   }
   const isNumericFormat = hasOnlyNumericBoardRouteSegments(params);
@@ -332,7 +337,7 @@ async function parseRouteParamsImpl<T extends BoardRouteParameters>(
     // Numeric ids are not trusted: the slug branch 404s an id outside the static
     // catalogue (see the Woods comment in `parseBoardRouteParamsWithSlugs`), and
     // this one must too. Otherwise `/woods/1/99/1/40/list` reaches
-    // `getBoardDetailsForBoard` in a layout, throws, and returns a 500.
+    // `getBoardImageDetailsForBoard` in a layout, throws, and returns a 500.
     if (boardName === 'woods') {
       // Its Woods block accepts the numeric ids and 404s anything else.
       return {
@@ -359,7 +364,7 @@ async function parseRouteParamsImpl<T extends BoardRouteParameters>(
 /** True when the static catalogue can build board details for these ids. */
 function boardConfigResolves(parsedParams: ParsedBoardRouteParameters): boolean {
   try {
-    getBoardDetailsForBoard(parsedParams);
+    getBoardImageDetailsForBoard(parsedParams);
     return true;
   } catch {
     return false;

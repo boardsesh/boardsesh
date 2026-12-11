@@ -10,6 +10,8 @@ import { createConsentSyncCoordinator } from '@boardsesh/consent';
 import { cancelAuthAnalyticsHandoffs, createAuthAnalyticsHandoff } from '../../lib/auth-analytics-handoff';
 
 const redirectMock = vi.hoisted(() => vi.fn());
+const setPartnerWorkoutOwnerMock = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/pending-workout-store', () => ({ setPartnerWorkoutOwner: setPartnerWorkoutOwnerMock }));
 const platformState = vi.hoisted(() => ({ OS: 'ios' }));
 const routerState = vi.hoisted(() => ({ segments: [] as string[] }));
 const appStateState = vi.hoisted(() => ({
@@ -80,11 +82,6 @@ vi.mock('../../components/AppLoadingSplash', () => ({
   AppLoadingSplash: () => 'app-loading-splash',
 }));
 
-vi.mock('../../lib/screenshot-mode', () => ({
-  SCREENSHOT_USER_EMAIL: 'screenshots@example.com',
-  SCREENSHOT_USER_PASSWORD: 'screenshot-password',
-}));
-
 vi.mock('../../lib/onboarding/onboarding-storage', () => ({
   clearLinkEmptyPromptDismissal: linkEmptyDismissalMocks.clear,
   resumeLinkEmptyDismissalWrites: linkEmptyDismissalMocks.resume,
@@ -132,6 +129,10 @@ vi.mock('../../lib/auth-session', async (importOriginal) => {
 
 beforeEach(() => {
   platformState.OS = 'ios';
+  pageRetirementState.retired = false;
+  pageRetirementState.isRetired.mockReset();
+  pageRetirementState.isRetired.mockImplementation(() => pageRetirementState.retired);
+  pageRetirementState.reload.mockReset();
   routerState.segments = [];
   appStateState.listener = null;
   redirectMock.mockReset();
@@ -191,6 +192,10 @@ vi.mock('../../lib/auth-store', () => ({
   getAuthToken: () => getAuthTokenMock(),
   isAuthCredentialGenerationCurrent: (...args: unknown[]) => isAuthCredentialGenerationCurrentMock(...args),
   isTokenExpiringSoon: () => isTokenExpiringSoonMock(),
+  // A rejected refresh retires its credential before sign-out cleans up. The
+  // generation itself is this file's mock, so the retired one stays current.
+  retireRejectedCredential: (generation: number) =>
+    isAuthCredentialGenerationCurrentMock(generation) ? generation : null,
 }));
 
 // checkAuth reports keychain read failures; record the calls so the
@@ -296,6 +301,19 @@ vi.mock('../../lib/user-storage-owner', () => ({
   setCurrentUserStorageOwner: (owner: { userId: string; authSessionId: string } | null) => {
     userStorageOwnerState.set(owner);
   },
+}));
+
+// The browser page latch (#7596). The real web store retires a page when its
+// confirmed login changes or signs out; tests that model that set `retired`.
+// Native never consults it, which the parity block below asserts.
+const pageRetirementState = vi.hoisted(() => ({
+  retired: false,
+  isRetired: vi.fn(),
+  reload: vi.fn(),
+}));
+vi.mock('../../lib/browser-page-retirement', () => ({
+  isBrowserPageRetired: () => pageRetirementState.isRetired(),
+  reloadRetiredBrowserPage: () => pageRetirementState.reload(),
 }));
 
 vi.mock('../../lib/auth-transport-revision', () => ({
@@ -444,6 +462,7 @@ vi.mock('../../lib/auth-interceptor', () => ({
 
 import { AuthProvider, useAuth } from '../auth-provider';
 import { STORED_USER_ID_QUERY_KEY, useStoredUserId } from '../../hooks/use-current-user-id';
+import { AUTH_TOKEN_QUERY_KEY, useAuthToken } from '../../lib/graphql/use-auth-token';
 import { commitVerifiedAuthResult, getVerifiedAuthResult } from '../../lib/verified-auth-result';
 import {
   clearSprayWallRegistry,
@@ -472,6 +491,19 @@ describe('AuthProvider loading state', () => {
     // letting the tree swap from the splash to the app children.
     getAuthTokenMock.mockResolvedValue('jwt-token');
     isTokenExpiringSoonMock.mockResolvedValue(false);
+  });
+
+  it('binds durable partner workouts to the native token account before mounting children', async () => {
+    getAuthTokenMock.mockResolvedValue(`header.${btoa(JSON.stringify({ sub: 'workout-owner' }))}.signature`);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(setPartnerWorkoutOwnerMock).toHaveBeenCalledWith('workout-owner');
   });
 
   it('renders the splash placeholder (not a blank tree) while auth resolves, then swaps to children', async () => {
@@ -828,7 +860,7 @@ describe('AuthProvider.signOut', () => {
     expect(queryClient.getQueryData(['userPlaylists'])).toEqual([{ id: 'new-owner-playlist' }]);
   });
 
-  it('keeps a newer cross-tab login after the old owner sign-out is superseded in flight', async () => {
+  it('reloads instead of adopting a cross-tab login that lands while the old sign-out is in flight', async () => {
     platformState.OS = 'web';
     let currentGeneration = 1;
     captureAuthCredentialGenerationMock.mockImplementation(() => currentGeneration);
@@ -854,16 +886,18 @@ describe('AuthProvider.signOut', () => {
     currentGeneration = 2;
     webSessionIdentityState.userId = 'user-2';
     webSessionIdentityState.authSessionId = 'login-2';
+    pageRetirementState.retired = true;
     getAuthTokenMock.mockResolvedValue('new-owner-jwt');
     act(() => authTokenEventsState.listener?.(null, 'remote'));
-    await waitFor(() => expect(userStorageOwnerState.current).toEqual({ userId: 'user-2', authSessionId: 'login-2' }));
-    queryClient.setQueryData(['userPlaylists'], [{ id: 'new-owner-playlist' }]);
+    await waitFor(() => expect(pageRetirementState.reload).toHaveBeenCalledOnce());
 
     finishOldSignOut(false);
     await act(async () => pendingSignOut);
 
-    expect(queryClient.getQueryData(['userPlaylists'])).toEqual([{ id: 'new-owner-playlist' }]);
-    expect(userStorageOwnerState.current).toEqual({ userId: 'user-2', authSessionId: 'login-2' });
+    // A's cleanup ran, then the page reloads; B is never published in it.
+    expect(clearStoredSessionIdMock).toHaveBeenCalledWith({ userId: 'user-1', authSessionId: 'login-1' });
+    expect(userStorageOwnerState.set).not.toHaveBeenCalledWith({ userId: 'user-2', authSessionId: 'login-2' });
+    expect(pageRetirementState.reload).toHaveBeenCalledOnce();
   });
 
   it('keeps a newer native login when the old owner credential clear finishes successfully', async () => {
@@ -1314,6 +1348,36 @@ describe('AuthProvider sign-in and the cached signed-out profile', () => {
 
     // The cached "nobody" is gone, and the reader that was mounted read the new token.
     await waitFor(() => expect(queryClient.getQueryData(STORED_USER_ID_QUERY_KEY)).toBe('user-b'));
+  });
+
+  // NativeTabs mounts Discover signed out, so its token reader caches "no token"
+  // for five minutes and nothing on mobile refetches it. A sign-in has to drop
+  // it, or every token-gated read stays empty until the cache goes stale.
+  it('re-reads the token the signed-out tabs cached once the climber signs in', async () => {
+    routerState.segments = ['auth', 'login'];
+    let storedJwt: string | null = null;
+    getAuthTokenMock.mockImplementation(async () => storedJwt);
+    authSignInWithCredentialsMock.mockImplementation(async () => {
+      storedJwt = 'jwt-after-sign-in';
+      return { success: true };
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => ({ auth: useAuth(), token: useAuthToken() }), { wrapper });
+    await waitFor(() => expect(result.current.auth.isLoading).toBe(false));
+    await waitFor(() => expect(queryClient.getQueryState(AUTH_TOKEN_QUERY_KEY)?.status).toBe('success'));
+    expect(result.current.token.data).toBeNull();
+
+    await act(async () => {
+      await result.current.auth.signInWithCredentials('climber@example.com', 'password');
+    });
+
+    // The cached "no token" is gone, and the reader that was mounted read the new one.
+    await waitFor(() => expect(queryClient.getQueryData(AUTH_TOKEN_QUERY_KEY)).toBe('jwt-after-sign-in'));
   });
 
   it('leaves a signed-in profile alone when the session is only re-checked', async () => {
@@ -2435,9 +2499,9 @@ describe('AuthProvider forced sign-out registration', () => {
     expect(setOnForcedSignOutMock).toHaveBeenLastCalledWith(null);
   });
 
-  it('sets the screenshot login scope before authenticated children mount', async () => {
+  it('sets a bootstrapped login scope before authenticated children mount', async () => {
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
-    getAuthTokenMock.mockResolvedValueOnce(null).mockResolvedValue('screenshot-jwt');
+    getAuthTokenMock.mockResolvedValue('bootstrapped-jwt');
     authSignInWithCredentialsMock.mockResolvedValue({ success: true });
     const observedOwners: Array<{ userId: string; authSessionId: string } | null> = [];
     const OwnerProbe = () => {
@@ -2455,7 +2519,7 @@ describe('AuthProvider forced sign-out registration', () => {
     );
 
     await waitFor(() => expect(observedOwners).not.toHaveLength(0));
-    expect(authSignInWithCredentialsMock).toHaveBeenCalledWith('screenshots@example.com', 'screenshot-password');
+    expect(authSignInWithCredentialsMock).not.toHaveBeenCalled();
     expect(observedOwners[0]).toEqual({ userId: 'user-1', authSessionId: 'login-1' });
   });
 
@@ -2504,7 +2568,7 @@ describe('AuthProvider forced sign-out registration', () => {
     expect(userStorageOwnerState.current).toEqual({ userId: 'user-1', authSessionId: 'login-1' });
   });
 
-  it('restarts session subscriptions after a same-user credential login rotates the login scope', async () => {
+  it('cleans the old login and reloads after a same-user credential login rotates the login scope', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>
@@ -2518,6 +2582,8 @@ describe('AuthProvider forced sign-out registration', () => {
 
     authSignInWithCredentialsMock.mockImplementation(async () => {
       webSessionIdentityState.authSessionId = 'login-2';
+      // The page's login changed: the real store retires it.
+      pageRetirementState.retired = true;
       authTokenEventsState.listener?.(null, 'local');
       return { success: true };
     });
@@ -2529,11 +2595,12 @@ describe('AuthProvider forced sign-out registration', () => {
     expect(clearStoredSessionIdMock).toHaveBeenCalledWith(previousOwner);
     expect(clearStoredActiveBoardMock).toHaveBeenCalledWith(previousOwner);
     expect(clearStoredQueueSnapshotMock).toHaveBeenCalledWith(previousOwner);
-    expect(userStorageOwnerState.current).toEqual({ userId: 'user-1', authSessionId: 'login-2' });
-    expect(bumpAuthTransportRevisionMock).toHaveBeenCalledOnce();
+    expect(pageRetirementState.reload).toHaveBeenCalledOnce();
+    expect(userStorageOwnerState.set).not.toHaveBeenCalledWith({ userId: 'user-1', authSessionId: 'login-2' });
+    expect(bumpAuthTransportRevisionMock).not.toHaveBeenCalled();
   });
 
-  it('clears old-user state before adopting a different authenticated identity', async () => {
+  it('clears old-user state, then reloads instead of adopting a different authenticated identity', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(['userPlaylists'], [{ id: 'user-1-playlist' }]);
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -2553,12 +2620,14 @@ describe('AuthProvider forced sign-out registration', () => {
     );
     webSessionIdentityState.userId = 'user-2';
     webSessionIdentityState.authSessionId = 'login-2';
+    pageRetirementState.retired = true;
     act(() => authTokenEventsState.listener?.(null, 'remote'));
 
     await waitFor(() => expect(clearStoredSessionIdMock).toHaveBeenCalledOnce());
     // B must remain unpublished while A's shared dismissal clear is pending.
     expect(userStorageOwnerState.current).toBeNull();
     expect(linkEmptyDismissalMocks.resume).toHaveBeenCalledTimes(1);
+    expect(pageRetirementState.reload).not.toHaveBeenCalled();
     await act(async () => {
       finishDismissalClear();
     });
@@ -2567,9 +2636,11 @@ describe('AuthProvider forced sign-out registration', () => {
     expect(clearStoredActiveBoardMock).toHaveBeenCalledWith(previousOwner);
     expect(clearStoredQueueSnapshotMock).toHaveBeenCalledWith(previousOwner);
     expect(resetActiveBoardSelfHealValidationCacheMock).toHaveBeenCalledOnce();
-    await waitFor(() => expect(userStorageOwnerState.current).toEqual({ userId: 'user-2', authSessionId: 'login-2' }));
+    // Only after A's cleanup: the page reloads from the root and B never mounts here.
+    await waitFor(() => expect(pageRetirementState.reload).toHaveBeenCalledOnce());
     expect(queryClient.getQueryData(['userPlaylists'])).toBeUndefined();
-    expect(linkEmptyDismissalMocks.resume).toHaveBeenCalledTimes(2);
+    expect(userStorageOwnerState.current).toBeNull();
+    expect(linkEmptyDismissalMocks.resume).toHaveBeenCalledTimes(1);
   });
 
   it('hides and cleans A when B is confirmed but the backend token bridge is unavailable', async () => {
@@ -2584,6 +2655,7 @@ describe('AuthProvider forced sign-out registration', () => {
     await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
 
     webSessionIdentityState.unavailableIdentity = { userId: 'user-2', authSessionId: 'login-2' };
+    pageRetirementState.retired = true;
     act(() => authTokenEventsState.listener?.(null, 'session'));
 
     await waitFor(() => expect(clearStoredSessionIdMock).toHaveBeenCalledOnce());
@@ -2591,6 +2663,7 @@ describe('AuthProvider forced sign-out registration', () => {
     expect(clearStoredQueueSnapshotMock).toHaveBeenCalledOnce();
     expect(queryClient.getQueryData(['userPlaylists'])).toBeUndefined();
     expect(userStorageOwnerState.current).toBeNull();
+    await waitFor(() => expect(pageRetirementState.reload).toHaveBeenCalledOnce());
   });
 
   it('cleans user state only after remote revalidation confirms logout', async () => {
@@ -2627,6 +2700,8 @@ describe('AuthProvider forced sign-out registration', () => {
     await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
     const authReadsBeforeSignal = getAuthTokenMock.mock.calls.length;
 
+    // Another tab confirmed this login's sign-out: the real store retires the page.
+    pageRetirementState.retired = true;
     act(() => authTokenEventsState.listener?.(null, 'remote-signout'));
 
     expect(resetHttpClientMock).toHaveBeenCalled();
@@ -2635,6 +2710,7 @@ describe('AuthProvider forced sign-out registration', () => {
     await waitFor(() => expect(clearStoredSessionIdMock).toHaveBeenCalledOnce());
     expect(getAuthTokenMock).toHaveBeenCalledTimes(authReadsBeforeSignal);
     await waitFor(() => expect(queryClient.getQueryData(['userPlaylists'])).toBeUndefined());
+    await waitFor(() => expect(pageRetirementState.reload).toHaveBeenCalledOnce());
     expect(authSignOutMock).not.toHaveBeenCalled();
   });
 
@@ -3031,10 +3107,10 @@ describe('AuthProvider native degraded sessions', () => {
     expect(reportHandledErrorMock).not.toHaveBeenCalled();
   });
 
-  it('keeps screenshot-mode follow-up token-read failures on the native login path', async () => {
+  it('keeps startup token-read failures on the native login path', async () => {
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
-    const keychainError = new Error('screenshot keychain relocked');
-    getAuthTokenMock.mockResolvedValueOnce(null).mockRejectedValueOnce(keychainError);
+    const keychainError = new Error('startup keychain relocked');
+    getAuthTokenMock.mockRejectedValue(keychainError);
     authSignInWithCredentialsMock.mockResolvedValue({ success: true });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -3425,6 +3501,14 @@ describe('native auth gate parity (this PR auto-OTAs to the store fleet)', () =>
     );
   }
 
+  it('lets a signed-out workout link reach its public fallback and route-owned sign-in', async () => {
+    getAuthTokenMock.mockResolvedValue(null);
+    routerState.segments = ['w', '[workoutId]'];
+    const { queryByTestId } = renderGate();
+    await waitFor(() => expect(queryByTestId('child')).not.toBeNull());
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
   it.each([...READ_ONLY_PATHS, ...GATED_PATHS])(
     'redirects a signed-out visitor at %s to the bare login route',
     async (path) => {
@@ -3473,4 +3557,121 @@ describe('native auth gate parity (this PR auto-OTAs to the store fleet)', () =>
       setSetting('startupScreen', 'climbs');
     }
   });
+});
+
+describe('AuthProvider browser page retirement (#7596)', () => {
+  beforeEach(() => {
+    getAuthTokenMock.mockReset();
+    isTokenExpiringSoonMock.mockReset();
+    authSignOutMock.mockReset();
+    clearStoredSessionIdMock.mockReset();
+    clearStoredSessionIdMock.mockResolvedValue(undefined);
+    authSignInWithCredentialsMock.mockReset();
+    getAuthTokenMock.mockResolvedValue('jwt-token');
+    isTokenExpiringSoonMock.mockResolvedValue(false);
+  });
+
+  function renderProvider() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['userPlaylists'], [{ id: 'old-owner-playlist' }]);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    return { queryClient, ...renderHook(() => useAuth(), { wrapper }) };
+  }
+
+  it('reloads a web page after its own confirmed sign-out has cleaned up', async () => {
+    platformState.OS = 'web';
+    const { result, queryClient } = renderProvider();
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+    authSignOutMock.mockImplementation(async () => {
+      // auth.web retires the page once www confirms the cookie is gone.
+      pageRetirementState.retired = true;
+      return true;
+    });
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(clearStoredSessionIdMock).toHaveBeenCalledWith({ userId: 'user-1', authSessionId: 'login-1' });
+    expect(queryClient.getQueryData(['userPlaylists'])).toBeUndefined();
+    expect(pageRetirementState.reload).toHaveBeenCalledOnce();
+  });
+
+  async function signInOnLoginScreen(retiredBeforeSignIn: boolean) {
+    platformState.OS = 'web';
+    // On the login route the signed-out provider still renders its children.
+    routerState.segments = ['auth', 'login'];
+    getAuthTokenMock.mockResolvedValue(null);
+    const { result } = renderProvider();
+    await waitFor(() => expect(result.current).not.toBeNull());
+    const signIn = result.current.signInWithCredentials;
+    pageRetirementState.retired = retiredBeforeSignIn;
+    getAuthTokenMock.mockResolvedValue('login-jwt');
+    authSignInWithCredentialsMock.mockResolvedValue({ success: true });
+    await act(async () => {
+      await signIn('climber@example.com', 'password');
+    });
+  }
+
+  it('never mounts a second login in a web page that went signed out without reloading', async () => {
+    await signInOnLoginScreen(true);
+
+    expect(pageRetirementState.reload).toHaveBeenCalledOnce();
+    expect(userStorageOwnerState.set).not.toHaveBeenCalledWith({ userId: 'user-1', authSessionId: 'login-1' });
+  });
+
+  it('signs in on a web page that never had an account without reloading', async () => {
+    await signInOnLoginScreen(false);
+
+    await waitFor(() => expect(userStorageOwnerState.current).toEqual({ userId: 'user-1', authSessionId: 'login-1' }));
+    expect(pageRetirementState.reload).not.toHaveBeenCalled();
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'leaves an %s sign-out exactly as before: no latch read, no reload',
+    async (os) => {
+      platformState.OS = os;
+      // Even a latch that says "retired" cannot reach the native path.
+      pageRetirementState.retired = true;
+      const { result, queryClient } = renderProvider();
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+      authSignOutMock.mockResolvedValue(true);
+
+      await act(async () => {
+        await result.current.signOut();
+      });
+
+      expect(authSignOutMock).toHaveBeenCalledOnce();
+      expect(clearStoredSessionIdMock).toHaveBeenCalledOnce();
+      expect(queryClient.getQueryData(['userPlaylists'])).toBeUndefined();
+      expect(pageRetirementState.isRetired).not.toHaveBeenCalled();
+      expect(pageRetirementState.reload).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'leaves an %s forced sign-out exactly as before: no latch read, no reload',
+    async (os) => {
+      platformState.OS = os;
+      pageRetirementState.retired = true;
+      const { result, queryClient } = renderProvider();
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+      const forceSignOut = setOnForcedSignOutMock.mock.calls.at(-1)?.[0] as (() => void) | undefined;
+      getAuthTokenMock.mockResolvedValue(null);
+
+      await act(async () => {
+        forceSignOut?.();
+        await Promise.resolve();
+      });
+
+      await waitFor(() => expect(clearStoredSessionIdMock).toHaveBeenCalledOnce());
+      await waitFor(() => expect(queryClient.getQueryData(['userPlaylists'])).toBeUndefined());
+      expect(pageRetirementState.isRetired).not.toHaveBeenCalled();
+      expect(pageRetirementState.reload).not.toHaveBeenCalled();
+    },
+  );
 });

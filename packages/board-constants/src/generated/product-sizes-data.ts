@@ -14,13 +14,6 @@
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { LayoutData, ProductSizeData, SetData } from '../types';
 
-// Hole placements are sharded per board and loaded lazily so Hermes only ever
-// evaluates the active board's holds. The all-boards `HOLE_PLACEMENTS` record is
-// re-exported here for backwards compatibility (Node-side consumers that iterate
-// every board), but it is a lazy proxy — touching a board key requires only that
-// board's shard.
-export { HOLE_PLACEMENTS } from '../hole-placements';
-
 export const AURORA_PRODUCT_SIZES: Record<BoardName, Record<number, ProductSizeData>> = {
   kilter: {
     7: {
@@ -477,6 +470,7 @@ export const AURORA_PRODUCT_SIZES: Record<BoardName, Record<number, ProductSizeD
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 
 export const LAYOUTS: Record<BoardName, Record<number, LayoutData>> = {
@@ -504,6 +498,7 @@ export const LAYOUTS: Record<BoardName, Record<number, LayoutData>> = {
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 
 export const SETS: Record<BoardName, Record<string, SetData[]>> = {
@@ -751,6 +746,7 @@ export const SETS: Record<BoardName, Record<string, SetData[]>> = {
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };
 
 export const IMAGE_FILENAMES: Record<BoardName, Record<string, string>> = {
@@ -926,4 +922,5 @@ export const IMAGE_FILENAMES: Record<BoardName, Record<string, string>> = {
   moonboard: {},
   woods: {},
   spray: {},
+  quantum: {},
 };

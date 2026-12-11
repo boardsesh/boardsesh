@@ -2,18 +2,14 @@
 
 import { useCallback, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useTranslation } from 'react-i18next';
 import { applyLocale, stripLocalePrefix } from './locale-href';
-import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from './config';
-
-function useActiveLocale(): Locale {
-  const { i18n } = useTranslation();
-  return isSupportedLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE;
-}
+import { useDocumentLocale } from './document-locale-context';
+import { runIfSessionGenerationCurrent, useSessionGeneration } from '@/app/hooks/use-session-generation';
+import { navigateAcrossMarketingDocument, needsMarketingDocumentNavigation } from './marketing-document-navigation';
 
 export function usePathnameWithoutLocale(): string {
   const pathname = usePathname() ?? '/';
-  const activeLocale = useActiveLocale();
+  const activeLocale = useDocumentLocale();
   return stripLocalePrefix(pathname, activeLocale);
 }
 
@@ -23,30 +19,44 @@ type RouterPrefetchOptions = Parameters<ReturnType<typeof useRouter>['prefetch']
 
 export function useLocaleRouter() {
   const router = useRouter();
-  const activeLocale = useActiveLocale();
+  const activeLocale = useDocumentLocale();
+  const sourcePath = usePathname() ?? '/';
+  // Navigation asked for by a render from before an account change is dropped.
+  const generation = useSessionGeneration();
 
   const push = useCallback(
     (href: string, options?: RouterPushOptions) => {
-      const target = applyLocale(href, activeLocale);
-      return options === undefined ? router.push(target) : router.push(target, options);
+      // At once, or after a running viewer check confirms this login; never for another account.
+      runIfSessionGenerationCurrent(generation, () => {
+        const target = applyLocale(href, activeLocale);
+        if (navigateAcrossMarketingDocument(target, false, sourcePath)) return;
+        if (options === undefined) router.push(target);
+        else router.push(target, options);
+      });
     },
-    [router, activeLocale],
+    [router, activeLocale, generation, sourcePath],
   );
 
   const replace = useCallback(
     (href: string, options?: RouterReplaceOptions) => {
-      const target = applyLocale(href, activeLocale);
-      return options === undefined ? router.replace(target) : router.replace(target, options);
+      // At once, or after a running viewer check confirms this login; never for another account.
+      runIfSessionGenerationCurrent(generation, () => {
+        const target = applyLocale(href, activeLocale);
+        if (navigateAcrossMarketingDocument(target, true, sourcePath)) return;
+        if (options === undefined) router.replace(target);
+        else router.replace(target, options);
+      });
     },
-    [router, activeLocale],
+    [router, activeLocale, generation, sourcePath],
   );
 
   const prefetch = useCallback(
     (href: string, options?: RouterPrefetchOptions) => {
       const target = applyLocale(href, activeLocale);
+      if (needsMarketingDocumentNavigation(sourcePath, target)) return;
       return options === undefined ? router.prefetch(target) : router.prefetch(target, options);
     },
-    [router, activeLocale],
+    [router, activeLocale, sourcePath],
   );
 
   return useMemo(

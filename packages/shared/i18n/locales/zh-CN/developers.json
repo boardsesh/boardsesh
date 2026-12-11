@@ -1,0 +1,356 @@
+{
+  "metadata": {
+    "title": "你的应用 | Boardsesh 开发者",
+    "description": "注册应用，在攀岩者授权后读取其 Boardsesh 攀爬日志。"
+  },
+  "page": {
+    "eyebrow": "Boardsesh 开发者",
+    "title": "你的应用",
+    "lead": "注册应用，让攀岩者将它连接到 Boardsesh 攀爬日志。只有攀岩者在授权页面批准后，才会分享内容。",
+    "register": "注册应用",
+    "limits": "每个账号最多 {{apps}} 个应用。每个新应用可连接 {{connections}} 位攀岩者，每天最多新增 {{perDay}} 位。"
+  },
+  "states": {
+    "loading": "正在加载你的应用…",
+    "empty": {
+      "title": "还没有应用",
+      "body": "注册应用即可获得客户端 ID。由服务器交换授权码的应用还会获得客户端密钥。",
+      "action": "注册第一个应用"
+    },
+    "notAvailable": {
+      "title": "应用注册尚未开放",
+      "body": "Boardsesh 尚未启用合作应用，请稍后再来。"
+    },
+    "notAllowlisted": {
+      "title": "应用注册暂仅限受邀用户",
+      "body": "你的账号不在邀请名单中。请联系 Boardsesh 团队申请访问。"
+    },
+    "inviteCheckFailed": {
+      "title": "无法核实你的邀请",
+      "body": "Boardsesh 暂时无法访问邀请名单，请一分钟后重试。"
+    },
+    "paused": {
+      "title": "应用注册已暂停",
+      "body": "Boardsesh 暂停了合作应用，请一分钟后重试。"
+    },
+    "banned": {
+      "title": "此账号无法使用开发者管理台",
+      "body": "Boardsesh 已禁止此账号使用开发者管理台，并停用了它的应用。如果你认为这是误判，请发邮件至 {{email}}。"
+    },
+    "failed": {
+      "title": "你的应用未能加载",
+      "body": "请检查网络连接后重试。",
+      "retry": "重试"
+    }
+  },
+  "app": {
+    "publisher": "由 {{publisher}} 开发",
+    "noPublisher": "尚未设置发布者。编辑应用即可添加；在此之前，授权页面不会显示“开发者”一行。",
+    "clientId": "客户端 ID",
+    "kind": {
+      "WEB": "网页应用",
+      "NATIVE": "原生应用"
+    },
+    "clientTypeTerm": "客户端类型",
+    "auth": {
+      "NONE": "公开客户端：无密钥，仅用 PKCE",
+      "CLIENT_SECRET_BASIC": "机密客户端：通过 HTTP Basic 请求头发送密钥",
+      "CLIENT_SECRET_POST": "机密客户端：通过表单正文发送密钥"
+    },
+    "redirectUris": "重定向 URI",
+    "homepage": "主页",
+    "privacyPolicy": "隐私政策",
+    "linksTerm": "链接",
+    "linksLabel": "{{app}} 的链接",
+    "connectionsTerm": "攀岩者",
+    "connections_one": "已连接 {{count}} 位攀岩者，上限 {{max}} 位",
+    "connections_other": "已连接 {{count}} 位攀岩者，上限 {{max}} 位",
+    "newPerDay": "每天最多新增 {{count}} 位攀岩者",
+    "registeredTerm": "注册时间",
+    "terms": {
+      "term": "开发者条款",
+      "accepted": "版本 {{version}}",
+      "none": "尚未接受",
+      "outdated": {
+        "title": "开发者条款已更新",
+        "body": "此应用尚未接受当前版本的开发者条款。部分 API 功能需要接受当前版本。"
+      },
+      "read": "阅读条款（在新标签页打开）",
+      "accept": "接受当前条款",
+      "accepting": "正在接受…"
+    },
+    "suspended": {
+      "title": "已被 Boardsesh 停用",
+      "body": "此应用无法获取令牌，也不能修改或删除。原因：{{reason}}",
+      "noReason": "此应用无法获取令牌，也不能修改或删除。"
+    },
+    "actions": {
+      "label": "{{app}} 的操作",
+      "edit": "编辑",
+      "rotate": "新建密钥",
+      "delete": "删除"
+    }
+  },
+  "form": {
+    "createTitle": "注册应用",
+    "editTitle": "编辑 {{app}}",
+    "name": "应用名称",
+    "nameHelp": "攀岩者将在授权页面看到此名称。3 至 50 个字符。",
+    "publisher": "发布者",
+    "publisherHelp": "开发应用的个人或公司。授权页面会显示此开发者名称。",
+    "homepage": "主页 URL（可选）",
+    "privacyPolicy": "隐私政策 URL",
+    "urlHelp": "以 https:// 开头，链接会显示在授权页面。",
+    "applicationType": "登录后返回哪里",
+    "applicationTypeWeb": "网站",
+    "applicationTypeWebHelp": "只允许 https:// 重定向 URI。",
+    "applicationTypeNative": "手机、桌面或命令行应用",
+    "applicationTypeNativeHelp": "也允许使用任意端口的 http://127.0.0.1 或 http://[::1]，以及 com.example.app:/oauth/boardsesh 这类自定义协议。",
+    "clientType": "在哪里将授权码交换为令牌",
+    "clientTypeConfidential": "我的服务器上",
+    "clientTypeConfidentialHelp": "你会获得客户端密钥，仅应保存在服务器上。",
+    "clientTypePublic": "设备或浏览器中",
+    "clientTypePublicHelp": "没有密钥，由 PKCE 保护授权码。分发给用户的应用应使用此类型。",
+    "secretMethod": "服务器如何发送密钥",
+    "secretMethodBasic": "HTTP Basic 请求头（推荐）",
+    "secretMethodPost": "表单正文",
+    "redirectUris": "重定向 URI",
+    "redirectUrisHelp": "每行一个，最多 10 个。除回环地址端口外，必须精确匹配。",
+    "fixed": "注册时已固定：{{kind}}、{{auth}}。",
+    "required": "请填写此项。",
+    "cancel": "取消",
+    "create": "注册应用",
+    "creating": "正在注册…",
+    "save": "保存修改",
+    "saving": "正在保存…",
+    "refused": "Boardsesh 未保存此应用",
+    "readTerms": "阅读开发者条款（在新标签页打开）",
+    "acceptTerms": "我为此应用接受 Boardsesh 开发者条款",
+    "acceptTermsRequired": "请接受开发者条款以注册应用。"
+  },
+  "secret": {
+    "createdTitle": "{{app}} 已注册",
+    "rotatedTitle": "{{app}} 的新密钥",
+    "createdWarning": "请立即复制客户端密钥，Boardsesh 不会再次显示。",
+    "rotatedWarning": "旧密钥已失效。请立即复制新密钥，Boardsesh 不会再次显示。",
+    "lostHelp": "以后丢失了？可在应用卡片中新建密钥，旧密钥会立即失效。",
+    "publicNote": "这是公开客户端应用，没有密钥。每次授权都需发送 PKCE code challenge。",
+    "clientSecret": "客户端密钥",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "无法复制，请选中文本后手动复制。",
+    "confirmSaved": "我已保存密钥",
+    "done": "完成"
+  },
+  "rotate": {
+    "title": "为 {{app}} 创建新密钥？",
+    "body": "确认后，当前密钥立即失效。在部署新密钥前，你服务器上的令牌请求将会失败。",
+    "confirm": "创建新密钥",
+    "working": "正在创建新密钥…"
+  },
+  "delete": {
+    "title": "删除 {{app}}？",
+    "connected_one": "已连接 {{count}} 位攀岩者。删除应用会立即断开连接，其令牌随之失效。",
+    "connected_other": "已连接 {{count}} 位攀岩者。删除应用会立即断开所有连接，其令牌随之失效。",
+    "noneConnected": "没有已连接的攀岩者。此应用正在进行的登录将失效。",
+    "permanent": "此操作无法撤销。",
+    "confirm": "删除应用",
+    "working": "正在删除…"
+  },
+  "toasts": {
+    "saved": "修改已保存",
+    "deleted": "{{app}} 已删除",
+    "termsAccepted": "已为 {{app}} 接受当前条款"
+  },
+  "errors": {
+    "busy": "Boardsesh 正忙，请几秒后重试。",
+    "rateLimited": "一分钟内修改过多，请稍后重试。",
+    "gone": "此应用已不存在，列表已刷新。",
+    "suspended": "Boardsesh 已停用此应用，无法修改。",
+    "emailNotVerified": "注册应用前请先验证邮箱。",
+    "registrationPaused": "新应用注册暂时暂停。你的现有应用照常运行，也仍可编辑。请稍后再试。",
+    "registrationLimitReached": "此账号在过去 {{days}} 天内已注册 {{apps}} 个应用，已达上限。已删除的应用也计入，请稍后再试。",
+    "appNameReserved": "此应用名称与 Boardsesh 保护的名称过于相似。如果你有权使用它，请发邮件至 {{email}}。",
+    "publisherNameReserved": "此发布者名称与 Boardsesh 保护的名称过于相似。如果你有权使用它，请发邮件至 {{email}}。",
+    "appNotManaged": "此应用的设置由 Boardsesh 管理，无法在这里修改。请发邮件至 {{email}}。",
+    "generic": "出了点问题，请重试。"
+  },
+  "signInAgain": {
+    "title": "请重新登录以进行此修改",
+    "body": "更改重定向 URI、创建新密钥或删除应用，需要最近 {{minutes}} 分钟内的登录验证，以防持有你会话的其他人接管应用。",
+    "next": "你将退出并重新登录，然后直接返回这里。之后请再次进行修改。",
+    "formKept": "编辑内容仍保留在此提示后方的表单中。重新登录会离开页面并清空这些内容，请先复制输入的重定向 URI。",
+    "button": "重新登录"
+  },
+  "terms": {
+    "metadata": {
+      "title": "开发者条款 | Boardsesh 开发者",
+      "description": "应用注册以连接 Boardsesh 账号时需要接受的条款。"
+    },
+    "title": "Boardsesh 开发者条款",
+    "version": "版本 {{version}}",
+    "intro": "本条款适用于注册通过 Boardsesh API 连接 Boardsesh 账号的任何应用的人。注册应用时，你代表自己及与你共同开发该应用的所有人接受本条款。",
+    "data": {
+      "title": "攀岩者的数据",
+      "items": {
+        "purpose": "仅将攀岩者分享的内容用于其连接应用时所需的功能。",
+        "noSale": "不得出售、出租，或为广告、用户画像或数据交易而与任何人分享。",
+        "setterClimbs": "攀爬记录包含对应线路，包括他人设置的草稿或不公开线路。这些详情仅供攀岩者查看自己的日志。不得发布、向他人展示，或据此建立线路列表。唯一的例外是攀岩者所分享攀爬记录的线路图片。何为分享，见“线路图片”。",
+        "delete": "攀岩者断开应用或提出要求时，应删除其 Boardsesh 数据，除非其要求保留。",
+        "privacyPolicy": "提供说明如何使用 Boardsesh 数据的隐私政策，并在应用注册中填写链接。攀岩者授权前可查看。",
+        "security": "将令牌和客户端密钥保存在服务器或设备的安全存储中，绝不放入 URL 或日志。若发现泄露或有人未经授权访问攀岩者数据，请在 72 小时内通过 legal@boardsesh.com 通知我们。"
+      }
+    },
+    "api": {
+      "title": "使用 API",
+      "items": {
+        "limits": "遵守速率限制，并按 Retry-After 指示的时长等待。",
+        "scopes": "只申请实际使用的权限范围。不得绕过权限、限制、停用措施或攀岩者的选择。",
+        "catalog": "不得通过 API 复制 Boardsesh 线路目录。如有此需求，请使用公开的每夜快照。",
+        "service": "训练板控制、攀爬活动和线路目录不属于此 API。若应用的账号、攀爬、训练板控制或活动依赖 Boardsesh 服务器运行，需取得我们书面许可；我们目前不提供此许可。"
+      }
+    },
+    "images": {
+      "title": "线路图片",
+      "items": {
+        "mark": "通过 Boardsesh 图片 API 获取的线路图片带有 Boardsesh 标识。请完整展示每张图片，不得裁剪、遮挡、模糊或移除标识。如果你根据从 Boardsesh 获取的数据（通过 API 或每晚快照）自行绘制线路图片，请随每张图片展示 Boardsesh 标识或“Climb data from Boardsesh”字样。",
+        "source": "只能通过图片 API 获取线路图片。不得在你的应用或服务中使用 Boardsesh 的其他图片地址。",
+        "sharing": "只有在攀岩者分享某条攀爬记录时，你才可以向他人展示该线路图片。分享是指攀岩者通过你应用中的操作（例如分享按钮）主动选择分享每一条记录。默认公开的动态不算分享。不得将你向他人展示的线路图片汇集成线路列表、图库或目录。你可以在应用中向攀岩者展示其本人的线路图片，例如在其日志中显示缩略图。",
+        "expiry": "图片过期后请重新获取。API 不再返回某张图片时，请停止展示由你的应用或服务托管或提供的副本。攀岩者已在你的应用之外分享的副本不在此列。"
+      }
+    },
+    "names": {
+      "title": "名称与商标",
+      "items": {
+        "worksWith": "请描述应用与 Boardsesh 兼容，例如“兼容 Boardsesh”或“导入你的 Boardsesh 攀爬日志”。不得暗示应用由 Boardsesh 开发、审核或认可。",
+        "ownName": "不得在应用名称、发布者名称或图标中使用 Boardsesh 或相似内容。",
+        "boardBrands": "Kilter、Tension、MoonBoard 及其他训练板名称归其各自所有者所有。仅可用于说明线路所在训练板，不得暗示制造商认可你的应用或 Boardsesh。"
+      }
+    },
+    "ours": {
+      "title": "Boardsesh 可以采取的措施",
+      "items": {
+        "suspend": "停用或删除违反条款、危及攀岩者或使服务过载的应用。停用时，管理台会显示原因。",
+        "changes": "按开发者文档中的版本规则修改 API，并修改本条款。部分 API 功能需要接受本条款的当前版本，管理台会请你接受。",
+        "asIs": "API 按现状提供，不保证始终可用或没有错误。"
+      }
+    },
+    "ending": {
+      "title": "终止使用",
+      "body": "你可随时在管理台删除应用，所有攀岩者的连接会立即终止。随后请删除持有的 Boardsesh 数据，除非攀岩者要求保留其数据。"
+    },
+    "contact": "条款相关问题：legal@boardsesh.com"
+  },
+  "emailVerification": {
+    "title": "验证开发者邮箱",
+    "lead": "注册应用前请确认邮箱。",
+    "description": "向 {{email}} 发送确认链接。每封新邮件会替换之前的链接。",
+    "send": "发送确认邮件",
+    "sending": "正在发送…",
+    "sent": "请查看邮箱。链接将在 30 分钟后过期。",
+    "sentHelp": "几分钟后仍未收到邮件？请检查垃圾邮件文件夹，然后发邮件至 {{email}}。",
+    "paused": "确认邮件暂时暂停发送。请一小时后再试。",
+    "inboxLimit": "该收件箱今天的确认邮件已达上限。请写信至 {{email}}，我们会为你确认地址。",
+    "unavailable": "确认邮件暂时无法发送。请稍后再试，或写信至 {{email}}。",
+    "alreadyVerified": "你的开发者邮箱已确认。正在加载你的应用…",
+    "failed": "邮件未能发送，请等一分钟后重试。",
+    "registrationPaused": "新开发者注册暂时暂停，因此无法发送确认邮件。请稍后再试。",
+    "confirmDescription": "仅当你为当前登录账号申请过开发者邮件时，才确认。",
+    "signInHelp": "在新标签页登录后返回这里，请使用申请该邮件的同一账号。",
+    "signIn": "登录",
+    "confirm": "确认开发者邮箱",
+    "confirming": "正在确认…",
+    "verified": "开发者邮箱已验证，你可以注册应用了。",
+    "invalid": "链接已过期、被替换或属于其他账号。请从开发者管理台申请新邮件。",
+    "back": "打开开发者应用"
+  },
+  "webhooks": {
+    "open": "Webhook",
+    "title": "{{app}} 的 Webhook",
+    "description": "日志变化、训练结束或连接终止时接收通知。通知不包含攀爬数据。",
+    "loading": "正在加载 Webhook 设置…",
+    "failed": "无法保存或加载 Webhook 设置，请重试。",
+    "retry": "重试",
+    "url": "HTTPS 端点 URL",
+    "urlHelp": "公开 HTTPS，端口 443。拒绝私有地址和重定向。",
+    "events": "通知事件",
+    "enabled": "启用投递",
+    "save": "保存 Webhook",
+    "saving": "正在保存…",
+    "saved": "Webhook 已保存。",
+    "testQueued": "测试投递已排队，刷新投递列表可查看结果。",
+    "verificationQueued": "验证投递已排队，刷新投递列表可查看结果。收到 2xx 后开始投递。",
+    "secretOnce": "请立即复制密钥，此后不会再次显示。",
+    "secret": "Webhook 签名密钥",
+    "rotationHelp": "轮换后的 24 小时内，请求会携带两个密钥的签名。请在旧密钥过期前更新接收端。",
+    "rotate": "轮换签名密钥",
+    "test": "发送测试投递",
+    "verify": "发送验证投递",
+    "disable": "停用投递",
+    "enable": "重新启用投递",
+    "deliveries": "最近投递",
+    "refresh": "刷新投递",
+    "noDeliveries": "暂无投递。",
+    "delivery": "{{event}} · {{status}} · {{attempts}} 次尝试 · HTTP {{code}}",
+    "noResponse": "无响应",
+    "close": "关闭",
+    "endpointGone": "此端点返回了 HTTP 410。请修复端点，再重新启用投递。",
+    "failuresDisabled": "连续失败后投递已停用。请修复端点后重新启用。",
+    "verificationPending": "此端点通过验证后才会开始投递。请先将签名密钥配置到接收端，再发送验证投递。端点须在 5 秒内返回任意 2xx。",
+    "reauthBody": "更改 Webhook 设置或轮换密钥，需要最近 {{minutes}} 分钟内的登录验证。请重新登录，以保护通知投递地址。",
+    "reauthForm": "重新登录会离开此页面并清除未保存的 Webhook 修改。继续前请复制端点 URL。",
+    "deliveryStatus": {
+      "delivered": "已投递",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "retrying": "重试中",
+      "pending": "等待中"
+    },
+    "rotationAvailableAfter": "你可在 {{time}} 后再次轮换。"
+  },
+  "gymMcp": {
+    "title": "用 AI 助手管理岩馆",
+    "lead": "将 ChatGPT 或 Claude 连接到 Boardsesh，在对话中查看活动并管理岩馆。",
+    "availability": "访问权限正在分阶段开放。如果你的账号暂时无法连接，请继续使用“管理岩馆”，获得权限后再试。",
+    "links": {
+      "gyms": "找到你的岩馆",
+      "connections": "管理已连接应用",
+      "support": "获取连接帮助"
+    },
+    "setup": {
+      "title": "连接助手",
+      "endpoint": "托管 MCP 服务器网址",
+      "copy": "复制服务器网址",
+      "copied": "服务器网址已复制",
+      "copyFailed": "无法复制。请选中上方网址并手动复制。",
+      "steps": {
+        "add": "在 ChatGPT 插件或 Claude 连接器中添加自定义远程 MCP 服务器。",
+        "paste": "粘贴服务器网址，选择 OAuth 和客户端公开身份选项。",
+        "signIn": "登录 Boardsesh，查看岩馆权限后再允许访问。",
+        "try": "使用连接器开启对话，询问你能管理哪些岩馆。"
+      },
+      "requirements": "无需安装软件或注册开发者应用。你的助手账号和工作区必须允许自定义 MCP 连接。可用设置和套餐因服务商而异。",
+      "chatgptGuide": "ChatGPT 连接指南",
+      "claudeGuide": "Claude 连接指南"
+    },
+    "access": {
+      "title": "助手能做什么",
+      "gyms": "一次连接涵盖 Boardsesh 账号能管理的所有岩馆，包括以后获得管理权限的岩馆。每项操作仍受当前角色限制。",
+      "actions": "读取活动报告、修改岩馆资料和品牌样式、管理训练板和屏幕、回复评论，以及在权限允许时管理工作人员访问权限。",
+      "approvals": "在助手中批准修改请求前，请先查看内容。助手决定何时要求批准；Boardsesh 会为每项操作检查你当前的权限。",
+      "privacy": "工具结果会分享给你选择的助手。Boardsesh 密码只在 Boardsesh 登录页面输入。"
+    },
+    "examples": {
+      "title": "试着提出请求",
+      "activity": "“显示我岩馆过去 30 天的活动，并说明数据覆盖范围的限制。”",
+      "tv": "“用我们的 Kilter 和 Tension 训练板创建一个电视展示画面。”",
+      "profile": "“更新岩馆简介，说明我们周六早上 8 点开门。”",
+      "photos": "更换照片或标志时，请提供公开的 HTTPS 图片网址。你也可以在岩馆的资料或品牌样式标签页上传文件。"
+    },
+    "disconnect": {
+      "title": "停止助手访问",
+      "body": "打开设置，在“已连接应用”中找到助手并选择“断开连接”。后续请求将停止工作。已分享的信息仍会保留在助手处。"
+    },
+    "pilotAvailability": "此连接器目前处于邀请制试用阶段。只有受邀的 Boardsesh 账号可以连接。请收到邀请后，再按下方步骤登录。"
+  }
+}

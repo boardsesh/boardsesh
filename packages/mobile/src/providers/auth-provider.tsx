@@ -1,3 +1,5 @@
+import { offlineWriteFetch } from '../offline/offline-write-transport';
+import { setPartnerWorkoutOwner } from '../lib/pending-workout-store';
 import { deactivateNotificationDevice } from '../notifications/device-registration';
 import { markStartup } from '../lib/profiling/startup-profile';
 import { invalidateConsentAccount } from '../lib/consent-state';
@@ -22,6 +24,7 @@ import { isAccountDeletionIntentCurrent, type SignOutRequest } from '../lib/acco
 import { userIdFromJwt } from '../lib/jwt-user-id';
 import { subscribeAuthTokenChanges } from '../lib/auth-token-events';
 import { bumpAuthTransportRevision } from '../lib/auth-transport-revision';
+import { isBrowserPageRetired, reloadRetiredBrowserPage } from '../lib/browser-page-retirement';
 import {
   signInWithApple as authSignInWithApple,
   signInWithGoogle as authSignInWithGoogle,
@@ -34,14 +37,14 @@ import {
   type OAuthSignInResult,
   type RegistrationResult,
 } from '../lib/auth';
-import { SCREENSHOT_USER_EMAIL, SCREENSHOT_USER_PASSWORD } from '../lib/screenshot-mode';
 import { getAnalyticsIdentity, isAnalyticsPinnedToAPerson, reset as resetAnalytics, track } from '../lib/analytics';
 import { resetOfflineUsageSignal } from '../offline/offline-usage-signal';
+import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearRelayReceipt } from '../lib/relay-receipt';
 import { forgetRememberedBoardsOnSignOut } from '../lib/ble/remembered-boards-sign-out';
 import { reportError, reportHandledError } from '../lib/error-reporting';
 import { setOnForcedSignOut } from '../lib/auth-interceptor';
-import { getHttpClient, resetHttpClient } from '../lib/graphql/client';
+import { resetHttpClient } from '../lib/graphql/client';
 import { disposeWsClient } from '../lib/graphql/ws-client';
 import { setOfflineMode } from '../lib/connectivity/connectivity-store';
 import { clearStoredSessionId } from '../lib/session-store';
@@ -52,6 +55,7 @@ import { clearAllCreateClimbDrafts } from '../lib/create-climb-draft-store';
 import { clearSessionCommentDraft } from '../lib/session-comment-draft-store';
 import { clearWorkoutRun } from '../lib/workout-run-store';
 import { clearEndedWorkouts } from '../lib/ended-workout-store';
+import { eraseAllSprayWallLedCaches } from '../lib/spray/spray-wall-led-cache';
 import { setCurrentUserStorageOwner, type UserStorageOwner } from '../lib/user-storage-owner';
 import { ACTIVE_BOARD_QUERY_KEY, clearStoredActiveBoardCoordinated } from '../lib/graphql/use-active-board';
 import { getAppEntryHref } from '../lib/app-entry-route';
@@ -63,11 +67,14 @@ import {
 } from '../lib/onboarding/onboarding-storage';
 import { clearUserData, purgeLocalDataForSignOut, getDatabaseHandle } from '../db';
 import { STORED_USER_ID_QUERY_KEY } from '../hooks/use-current-user-id';
+import { AUTH_TOKEN_QUERY_KEY } from '../lib/graphql/use-auth-token';
 import { clearStoredSprayPhotos } from '../lib/spray/spray-photo-store';
 import { clearSprayWallPrivateCaches } from '../lib/spray/spray-privacy-cleanup';
 import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/spray/spray-wall-loader';
 import { resetOfflineAccountSettings } from '../offline/account-boundary';
+import { getDownloadRequests, transitionDownload, setDownloadLifecycleOwner } from '../offline/download-lifecycle';
 import { clearSprayWallArchives, clearOwnedSprayWallPins } from '../settings';
+import { clearRecentPlaylistSearches } from '../lib/discover/playlist-search';
 import { getOutboxSummary, setSigningOut } from '@boardsesh/offline-sync';
 import { drainMutationQueue, reportScopeDownloadAbandonedOnSignOut } from '../offline/offline-sync-adapter';
 import { reportAbandonedDownloadsOnSignOut } from '../offline/abandoned-download-terminals';
@@ -281,6 +288,10 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // loader's copy). Some of it is per account: who replaced a wall is only
       // shown to a viewer who may see the replacement.
       clearSprayWallArchives();
+      clearDownloadRequestAttribution();
+      // Discover's recent playlist searches (#8387) can be climbers' names; a
+      // shared phone never shows the next climber what the last one looked up.
+      clearRecentPlaylistSearches();
       return Promise.allSettled([
         clearUserDataExportDownloads(exportCredentialGeneration),
         clearStoredSessionId(owner),
@@ -301,6 +312,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         clearWorkoutRun(),
         // The recaps of ended workouts (#6903), kept for their session summaries.
         clearEndedWorkouts(),
+        // Every Spraywall's LED copy. Kept per wall and account-blind on disk; the
+        // next climber on this phone reads what the server says they may see.
+        eraseAllSprayWallLedCaches(),
       ]);
     },
     [],
@@ -328,8 +342,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       const { pendingCount, deadLetterCount } = await getOutboxSummary(localDb);
       if (pendingCount + deadLetterCount === 0) return;
 
-      const graphqlFetch = (query: string, variables?: Record<string, unknown>) =>
-        getHttpClient().request(query, variables);
+      const graphqlFetch = offlineWriteFetch;
       await Promise.race([
         drainMutationQueue(localDb, queryClient, graphqlFetch),
         new Promise<void>((resolve) => setTimeout(resolve, SIGN_OUT_DRAIN_TIMEOUT_MS)),
@@ -452,6 +465,11 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // `syncEnabledBoards` on all three sign-out paths and pullSync only ever
       // visits enabled scopes.
       if (localDb && !purgeOfflineBoards) await reportAbandonedDownloadsOnSignOut(localDb);
+      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      // Includes requests that never reached SQLite and therefore have no Started marker.
+      for (const request of getDownloadRequests()) {
+        transitionDownload(request, 'abandoned', { reason: 'signed-out' });
+      }
       // Only NOW. Every sign-out event above — the discarded outbox, the wipe's
       // own `Offline Data Wiped On Sign Out`, and the abandonment terminals —
       // has to land on the account that is leaving; after the reset they arrive
@@ -506,6 +524,13 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // earlier would be rewritten by the next settings write, re-pinning into
       // the wipe and leaving nothing to pin on the next sign-in.
       clearOwnedSprayWallPins();
+      // A browser page holds one account (#7596). Once it has seen its account
+      // replaced or signed out, the old owner's cleanup above is its last act:
+      // reload from the root instead of publishing anyone else in this page.
+      if (Platform.OS === 'web' && isBrowserPageRetired()) {
+        reloadRetiredBrowserPage();
+        return false;
+      }
       // The spray registry is module state, so `clear()` does not reach it, and
       // it holds one per-account answer: whether the viewer can edit each wall.
       // After the client reset above, so the re-read is the next viewer's.
@@ -540,6 +565,11 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       if (Platform.OS === 'web' && !forceFullCleanup && anonymousSessionIsolatedRef.current) {
         authStateRef.current = { ...authStateRef.current, isAuthenticated: false };
         setIsAuthenticated(false);
+        // The old owner was already cleaned up when this page went signed out.
+        if (isBrowserPageRetired()) {
+          reloadRetiredBrowserPage();
+          return false;
+        }
         return true;
       }
 
@@ -618,6 +648,12 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           });
           if (!cleanedPreviousUser || !isAuthTransitionCurrent(transitionEpoch)) return false;
         }
+        // Never mount a second account in a page that already had one; its
+        // cleanup ran when it went signed out, so only the reload is left.
+        if (isBrowserPageRetired()) {
+          reloadRetiredBrowserPage();
+          return false;
+        }
         setCurrentUserStorageOwner(nextStorageOwner);
         authenticatedStorageOwnerRef.current = nextStorageOwner;
       }
@@ -642,6 +678,14 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // the active ones read the new token.
       if (!wasAuthenticated || authenticatedIdentityChanged) {
         void queryClient.resetQueries({ queryKey: STORED_USER_ID_QUERY_KEY, exact: true });
+        // The same for the token itself. NativeTabs mounts Discover at launch,
+        // signed out, so its reader caches "no token" for the query's 5 min
+        // staleTime, and nothing refetches it on mobile: after a sign-in every
+        // token-gated read (Discover's own playlists and smart lists, Home's
+        // playlists, notifications, roles) stayed empty until it went stale.
+        // Native only: web keys the token by its browser session, which already
+        // changes on sign-in.
+        if (Platform.OS !== 'web') void queryClient.resetQueries({ queryKey: AUTH_TOKEN_QUERY_KEY, exact: true });
       }
       authStateRef.current = { ...authStateRef.current, isAuthenticated: true };
       setIsSessionUnavailable(false);
@@ -704,6 +748,8 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         updateNativeSessionDegraded(degradation !== undefined);
       }
 
+      setPartnerWorkoutOwner(authSession.userId ?? userIdFromJwt(authSession.token) ?? null);
+      setDownloadLifecycleOwner(authSession.userId ?? userIdFromJwt(authSession.token) ?? null);
       return handleAuthenticatedTransition(transitionEpoch, authSession);
     },
     [handleAuthenticatedTransition, updateNativeSessionDegraded],
@@ -770,72 +816,6 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           updateNativeSessionDegraded(false);
           pendingAuthTransportRestartRef.current = false;
           setIsSessionUnavailable(false);
-          // Screenshot build: sign in programmatically here, before the loading gate
-          // clears, so the app renders straight into /home — the login screen never
-          // mounts. No form is shown, so there's no Maestro timing race and no iOS
-          // "Save Password?" dialog. Inert in normal builds (dead-strips when
-          // EXPO_PUBLIC_SCREENSHOT_MODE is unset — the comparison stays inlined here so the
-          // release minifier folds it in place rather than across a module boundary).
-          if (process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1') {
-            // Diagnostics land in Metro's stdout (which the capture orchestrator tees to
-            // a log it polls), so a silent sign-in failure is no longer invisible in CI.
-            if (SCREENSHOT_USER_EMAIL && SCREENSHOT_USER_PASSWORD) {
-              // Retried in-app because a transient network failure here (seen in CI as
-              // `status=null error=network`) otherwise burns one of the orchestrator's
-              // full 120-second relaunch cycles just to attempt the same call again.
-              for (let attempt = 1; attempt <= 3; attempt += 1) {
-                const screenshotSignIn = await authSignInWithCredentials(
-                  SCREENSHOT_USER_EMAIL,
-                  SCREENSHOT_USER_PASSWORD,
-                );
-                if (!isAuthTransitionCurrent(transitionEpoch)) return;
-                if (screenshotSignIn.success) {
-                  const screenshotSession = await resolveAuthSession();
-                  if (!isAuthTransitionCurrent(transitionEpoch)) return;
-                  if (screenshotSession.status === 'authenticated') {
-                    if (Platform.OS !== 'web' && !isAuthCredentialGenerationCurrent(screenshotSession.generation)) {
-                      return;
-                    }
-                    console.info('[screenshot] auto sign-in succeeded; rendering straight into home');
-                    await handleResolvedAuthenticatedTransition(transitionEpoch, screenshotSession);
-                  } else if (screenshotSession.status === 'unavailable') {
-                    if (Platform.OS === 'web') {
-                      reportError(screenshotSession.error);
-                      setIsSessionUnavailable(true);
-                    } else if (isAuthCredentialGenerationCurrent(screenshotSession.generation)) {
-                      // Match the ordinary native token-read policy even in the
-                      // screenshot harness: a keychain failure is not a confirmed
-                      // logout and must not run cleanup or use the web-only retry
-                      // route.
-                      reportHandledError(screenshotSession.error, {
-                        tags: { source: 'auth-session', auth_stage: screenshotSession.stage },
-                      });
-                      updateNativeSessionDegraded(false);
-                      setIsAuthenticated(false);
-                      setIsSessionUnavailable(false);
-                    }
-                  }
-                  return;
-                }
-                console.warn(
-                  `[screenshot] auto sign-in FAILED (attempt ${attempt}/3) — ` +
-                    `status=${screenshotSignIn.status ?? 'null'} error=${screenshotSignIn.error}` +
-                    ` (emailLen=${SCREENSHOT_USER_EMAIL.length} passwordLen=${SCREENSHOT_USER_PASSWORD.length})`,
-                );
-                // Bad credentials (4xx) will not get better; only retry what can
-                // heal — network failures (status null) and transient 5xx.
-                if (screenshotSignIn.status !== null && screenshotSignIn.status < 500) break;
-                if (attempt < 3) {
-                  await new Promise((resolveDelay) => setTimeout(resolveDelay, attempt * 2000));
-                }
-              }
-            } else {
-              console.warn(
-                `[screenshot] auto sign-in SKIPPED — credentials not inlined into the bundle` +
-                  ` (emailSet=${Boolean(SCREENSHOT_USER_EMAIL)} passwordSet=${Boolean(SCREENSHOT_USER_PASSWORD)})`,
-              );
-            }
-          }
           await handleSignedOutTransition(transitionEpoch);
           return;
         }
@@ -1414,7 +1394,15 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   // `readPostLoginReturnHref()` a constant `null` — so both branches below are
   // exactly what ships today on the store fleet. Asserted by test, because this
   // change auto-OTAs to every installed binary.
-  if (!isAuthenticated && !inAuthGroup && segments[0] !== 'privacy-consent' && !isAnonymousReadOnlyLocation()) {
+  // The workout route owns its public flag-off fallback and timestamped login
+  // handoff. Its private query remains disabled until authentication and consent.
+  if (
+    !isAuthenticated &&
+    !inAuthGroup &&
+    segments[0] !== 'privacy-consent' &&
+    segments[0] !== 'w' &&
+    !isAnonymousReadOnlyLocation()
+  ) {
     return <Redirect href="/auth/login" />;
   }
   if (isAuthenticated && inAuthGroup) {

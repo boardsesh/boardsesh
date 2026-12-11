@@ -5,8 +5,31 @@
 import { OpenAPIRegistry, type ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  CreateWorkoutSchema,
+  WorkoutCreatedSchema,
+  WorkoutResponseSchema,
+  WorkoutListQuerySchema,
+  WorkoutListSchema,
+  WorkoutConflictSchema,
+} from './workouts';
+import {
+  FINISHED_WORKOUT_RETENTION_DAYS,
+  WORKOUT_RESULT_MAX_TICKS,
+  WORKOUT_SPEC_MAX_BYTES,
+  WORKOUTS_PER_APP_PER_DAY,
+  WORKOUTS_PER_CLIMBER_PER_DAY,
+  WORKOUTS_PER_CONNECTION_SLOT_PER_DAY,
+} from './workout-limits';
+import {
+  API_ORIGIN,
   ApiErrorResponseSchema,
   BoardTypeSchema,
+  CLIMB_IMAGE_MAX_TICKS,
+  ClimbImageParamsSchema,
+  ClimbImageSchema,
+  ClimbImagesQuerySchema,
+  ClimbImagesResponseSchema,
+  UnavailableClimbImageSchema,
   LogbookChangesQuerySchema,
   LogbookChangesResponseSchema,
   MeResponseSchema,
@@ -16,9 +39,13 @@ import {
   TickSchema,
   TickStatusSchema,
   UnknownLogbookChangeSchema,
+  PartnerSessionSchema,
+  SessionChangeSchema,
+  SessionDeletedChangeSchema,
+  SessionParamsSchema,
 } from './schemas';
 
-export const API_ORIGIN = 'https://api.boardsesh.com';
+export { API_ORIGIN };
 const OAUTH_BASE_URL = `${API_ORIGIN}/api/auth/oauth2`;
 
 /** The name of the OAuth security scheme, as the routes refer to it. */
@@ -27,7 +54,11 @@ const OAUTH_SCHEME = 'boardseshOAuth';
 /** Scopes the routes in this document use. Workout scopes join in milestone 3. */
 export const PUBLIC_API_SCOPES = {
   'logbook:read': 'Every tick the climber has logged, on every board, including ones they keep private on Boardsesh.',
+  'sessions:read':
+    'Completed sessions, including private recaps and the climber’s full workouts supplied by Boardsesh or other apps. Used with logbook:read.',
   'profile:read': "The climber's display name and avatar.",
+  'workouts:read': 'Read workouts your app created, including results.',
+  'workouts:write': 'Create and cancel workouts for the climber.',
   offline_access: 'Receive a refresh token to keep accessing the other granted scopes while the climber is away.',
 } as const;
 
@@ -77,6 +108,28 @@ const SERVER_ERROR: ResponseConfig = {
   content: jsonContent(ApiErrorResponseSchema),
 };
 
+/** The image URL answers anyone, so it names no limit on success: its cached copies are shared. */
+const ImageHeadersSchema = z.object({
+  'Boardsesh-Request-Id': z.string().openapi({ description: 'Quote this when something looks wrong.' }),
+  'Cache-Control': z.string().openapi({
+    description: '`public, max-age=N, s-maxage=N`: at most a day, never past `expiresAt`.',
+  }),
+  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may show the image.' }),
+});
+const ImageErrorHeadersSchema = z.object({
+  'Boardsesh-Request-Id': z.string().openapi({ description: 'Quote this when something looks wrong.' }),
+  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may read the error.' }),
+});
+const ImageRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend(RetryAfterHeadersSchema.shape);
+const ImageMaybeRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend({
+  'Retry-After': z.number().int().optional().openapi({ description: 'Seconds to wait before retrying, when known.' }),
+});
+const BINARY_SCHEMA = z.string().openapi({ type: 'string', format: 'binary' });
+
+function imageErrorResponse(description: string): ResponseConfig {
+  return { description, headers: ImageErrorHeadersSchema, content: jsonContent(ApiErrorResponseSchema) };
+}
+
 export function createPublicApiRegistry(): OpenAPIRegistry {
   const registry = new OpenAPIRegistry();
 
@@ -99,7 +152,12 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
   registry.register('Tick', TickSchema);
   registry.register('TickChange', TickChangeSchema);
   registry.register('TickDeletedChange', TickDeletedChangeSchema);
+  registry.register('PartnerSession', PartnerSessionSchema);
+  registry.register('SessionChange', SessionChangeSchema);
+  registry.register('SessionDeletedChange', SessionDeletedChangeSchema);
   registry.register('UnknownLogbookChange', UnknownLogbookChangeSchema);
+  registry.register('ClimbImage', ClimbImageSchema);
+  registry.register('UnavailableClimbImage', UnavailableClimbImageSchema);
 
   registry.registerPath({
     method: 'get',
@@ -170,5 +228,149 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     },
   });
 
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/logbook/sessions/{id}',
+    operationId: 'getLogbookSession',
+    summary: 'Read a completed session and the climber’s workout',
+    description: `Uses the opaque session export id. Requires both logbook:read and sessions:read. Active sessions, permanent gym sessions and sessions the climber neither created nor durably joined are not available. A session whose workout holds more than ${WORKOUT_RESULT_MAX_TICKS.toLocaleString('en-US')} ticks answers 503 with a message naming the limit; contact Boardsesh support.`,
+    security: [{ [OAUTH_SCHEME]: ['logbook:read', 'sessions:read'] }],
+    request: { params: SessionParamsSchema },
+    responses: {
+      200: successResponse('The completed session and connected climber’s own workout.', PartnerSessionSchema),
+      401: UNAUTHORIZED,
+      403: errorResponse('Missing logbook:read or sessions:read.'),
+      404: errorResponse('Session not found or not eligible for this climber.'),
+      429: RATE_LIMITED,
+      '5XX': SERVER_ERROR,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/logbook/images',
+    operationId: 'getClimbImages',
+    summary: "Get image URLs for the climbs of a climber's ticks",
+    description: `One image URL per tick, for up to ${CLIMB_IMAGE_MAX_TICKS} ticks. Each image is the climb as Boardsesh draws it, with the Boardsesh credit, and its URL works without a token until \`expiresAt\`. Counts as one request against your limits. Your app must have accepted the developer terms that cover climb images; until it has, every call answers \`403 terms_required\`.`,
+    security: requireScope('logbook:read'),
+    request: { query: ClimbImagesQuerySchema },
+    responses: {
+      200: successResponse('One entry per tick: an image, or why there is none.', ClimbImagesResponseSchema),
+      400: errorResponse('`invalid_request`: a bad parameter, named in `field`.'),
+      401: UNAUTHORIZED,
+      403: errorResponse(
+        '`insufficient_scope`: the token lacks `logbook:read`. `terms_required`: your app has not accepted the developer terms that cover climb images; accept them in the developer console.',
+      ),
+      404: errorResponse('`not_found`: climb images are not available yet.'),
+      429: RATE_LIMITED,
+      '5XX': SERVER_ERROR,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/images/{token}.{ext}',
+    operationId: 'getClimbImage',
+    summary: 'Fetch a climb image',
+    description:
+      'The URL from `GET /v1/logbook/images`. Needs no token, so it works in an `<img>` on any site. `HEAD` answers the same headers without the body. A cached copy may be served for up to a day, never past `expiresAt`.',
+    security: [],
+    request: { params: ClimbImageParamsSchema },
+    responses: {
+      200: {
+        description: 'The image.',
+        headers: ImageHeadersSchema,
+        content: {
+          'image/webp': { schema: BINARY_SCHEMA },
+          'image/png': { schema: BINARY_SCHEMA },
+          'image/jpeg': { schema: BINARY_SCHEMA },
+        },
+      },
+      404: imageErrorResponse(
+        '`not_found`: no such image, or it can no longer be shown (the climb was removed or became a draft, or your app was suspended). Stop showing it.',
+      ),
+      410: imageErrorResponse(
+        '`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.',
+      ),
+      429: {
+        description: '`rate_limited`: too many image requests. Wait for `Retry-After`.',
+        headers: ImageRetryAfterHeadersSchema,
+        content: jsonContent(ApiErrorResponseSchema),
+      },
+      '5XX': {
+        description: '`server_error`: our fault, or images are busy (`503` with `Retry-After`). Retry with backoff.',
+        headers: ImageMaybeRetryAfterHeadersSchema,
+        content: jsonContent(ApiErrorResponseSchema),
+      },
+    },
+  });
+
+  const WORKOUT_RESULTS_LIMIT_NOTE = `Results hold at most ${WORKOUT_RESULT_MAX_TICKS.toLocaleString('en-US')} ticks; a finished workout with more is served without results and with resultsOmitted: too_large.`;
+  const workoutErrors = {
+    400: errorResponse('Invalid request.'),
+    401: UNAUTHORIZED,
+    403: errorResponse('Missing workout scope.'),
+    404: errorResponse('Workout not found for this app and climber.'),
+    409: successResponse(
+      'Duplicate reference, workout cap or lifecycle conflict. A duplicate includes the existing workout.',
+      WorkoutConflictSchema,
+    ),
+    413: errorResponse('Body over 64 KB.'),
+    422: errorResponse(
+      `Invalid block or idempotency mismatch. A spec over ${WORKOUT_SPEC_MAX_BYTES / 1024} KB as stored names field "body".`,
+    ),
+    429: RATE_LIMITED,
+    '5XX': SERVER_ERROR,
+  };
+  registry.registerPath({
+    method: 'post',
+    path: '/v1/workouts',
+    operationId: 'createWorkout',
+    summary: 'Plan a workout',
+    description: `Your app may create ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in any 24 hours, and across all its climbers ${WORKOUTS_PER_APP_PER_DAY.toLocaleString('en-US')} or ${WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} per climber its connection cap allows, whichever is more. Past the per-climber limit, Boardsesh answers 429 workout_daily_limit; past the app-wide limit it may, once the changelog says so. A replayed Idempotency-Key returns the original workout, even at a limit, and does not count.`,
+    security: requireScope('workouts:write'),
+    request: {
+      headers: z.object({ 'Idempotency-Key': z.uuid() }),
+      body: { required: true, content: jsonContent(CreateWorkoutSchema) },
+    },
+    responses: {
+      201: successResponse('Created workout. Replayed keys return the original response.', WorkoutCreatedSchema),
+      ...workoutErrors,
+      429: {
+        ...RATE_LIMITED,
+        description:
+          '`rate_limited`: over a request limit. `workout_daily_limit`: over a 24-hour workout limit. Wait for `Retry-After`.',
+      },
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/workouts',
+    operationId: 'listWorkouts',
+    summary: 'Read your workouts',
+    description: `${WORKOUT_RESULTS_LIMIT_NOTE} A page that includes many results can end before limit with hasMore true.`,
+    security: requireScope('workouts:read'),
+    request: { query: WorkoutListQuerySchema },
+    responses: { 200: successResponse('Workouts for this app and climber.', WorkoutListSchema), ...workoutErrors },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/workouts/{id}',
+    operationId: 'getWorkout',
+    summary: 'Read a workout and its results',
+    description: `${WORKOUT_RESULTS_LIMIT_NOTE} A workout that stopped without running (cancelled, expired, or revoked before it started) keeps its id, status, externalRef and blocks, but Boardsesh may remove its notes and each block's label, instructions and externalRef ${FINISHED_WORKOUT_RETENTION_DAYS} days after it stopped.`,
+    security: requireScope('workouts:read'),
+    request: { params: z.object({ id: z.string().min(1) }) },
+    responses: { 200: successResponse('Workout and current results.', WorkoutResponseSchema), ...workoutErrors },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/v1/workouts/{id}',
+    operationId: 'cancelWorkout',
+    summary: 'Cancel an unstarted workout',
+    security: requireScope('workouts:write'),
+    request: { params: z.object({ id: z.string().min(1) }) },
+    responses: { 204: { description: 'Cancelled.', headers: RateLimitHeadersSchema }, ...workoutErrors },
+  });
   return registry;
 }

@@ -72,6 +72,9 @@ class SessionUpdateOptions : Record {
     @Field var boardConnecting: Boolean = false
     @Field var androidThumbnailOverlayPath: String? = null
     @Field var androidThumbnailBackgroundPaths: List<String> = emptyList()
+    // The lock screen card's bokeh and grade as JSON. Null (older JS, or the kill
+    // switch) keeps the classic card.
+    @Field var androidBokehJson: String? = null
 }
 
 // Mirrors LiveActivityRestTimerOptions (modules/live-activity/src/index.ts). JS
@@ -134,8 +137,13 @@ class SessionPresenceModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("SessionPresence")
 
-        Events("queueNavigate", "boardControl", "queueMirror")
-        Constants("supportsMirrorControl" to true, "supportsRestTimer" to true, "supportsLightingWindow" to true)
+        Events("queueNavigate", "boardControl", "queueMirror", "notificationPostFailed")
+        Constants(
+            "supportsMirrorControl" to true,
+            "supportsRestTimer" to true,
+            "supportsLightingWindow" to true,
+            "supportsNotificationPostFailed" to true,
+        )
 
         OnCreate { instance = WeakReference(this@SessionPresenceModule) }
         OnDestroy {
@@ -251,6 +259,11 @@ class SessionPresenceModule : Module() {
             } else {
                 buffer(eventName, event)
             }
+        }
+
+        /** The service could not post its card as drawn, for JS to report to Sentry. */
+        fun dispatchNotificationPostFailed(stage: String, errorName: String?) {
+            dispatch("notificationPostFailed", mapOf("stage" to stage, "errorName" to errorName))
         }
 
         /**

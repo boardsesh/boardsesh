@@ -32,6 +32,19 @@ function includesAddress(peers: BlockList, address: string | undefined): boolean
   return !!address && peers.check(address, isIP(address) === 4 ? 'ipv4' : 'ipv6');
 }
 
+/** True for the private ranges a reverse-proxy socket peer uses here (RFC 1918, loopback, ULA). */
+export function isPrivatePeerAddress(address: string): boolean {
+  return includesAddress(privatePeers, address);
+}
+
+/**
+ * True for an address a visitor on the internet can have: not private, loopback,
+ * link-local, carrier-grade NAT or unspecified. Expects a normalized address.
+ */
+export function isPublicAddress(address: string): boolean {
+  return !includesAddress(privatePeers, address) && !includesAddress(nonPublicPeers, address);
+}
+
 /**
  * True when this request reached us from a Cloudflare edge: the socket peer is
  * Cloudflare itself, or it is our private ingress and the last XFF hop (the
@@ -61,8 +74,7 @@ export function resolveEdgeVisitorIp(req: IncomingMessage): string | null {
   if (!isTrustedCloudflareEdge(req)) return null;
   const connecting = req.headers['cf-connecting-ip'];
   const address = normalizeAddress(typeof connecting === 'string' ? connecting : undefined);
-  if (!address || includesAddress(privatePeers, address) || includesAddress(nonPublicPeers, address)) return null;
-  return address;
+  return address && isPublicAddress(address) ? address : null;
 }
 
 /**

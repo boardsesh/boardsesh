@@ -14,6 +14,8 @@ describe('family registry', () => {
     }
     expect(allFamilies().map((family) => family.name)).toEqual([
       'worker-probe',
+      'cnc-computation',
+      'cnc-generation',
       'refresh-recommendations',
       'refresh-hold-features',
       'refresh-climb-grades',
@@ -26,13 +28,17 @@ describe('family registry', () => {
       'provider-routine-cycle',
       'aurora-shared-sync',
       'kilter-catalog-sync',
+      'quantum-catalog-sync',
       'moonboard-locations-sync',
       'climb-stats-self-heal',
       'user-data-export',
+      'integration-export',
+      'strava-revocation',
       'spray-wall-art',
       'spray-wall-health',
       'community-monthly-stats',
       'reclaim-logbook-snapshots',
+      'prune-logbook-changes',
     ]);
     expect(() => requireFamily('no-such-family')).toThrow('UNKNOWN_FAMILY');
   });

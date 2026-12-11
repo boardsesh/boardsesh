@@ -7,6 +7,7 @@
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 
 export type SmartPlaylistSlug =
+  | 'created-climbs'
   | 'five-stars'
   | 'most-repeated'
   | 'projects'
@@ -30,6 +31,14 @@ export type SmartPlaylistPresentation = {
 };
 
 export const SMART_PLAYLISTS: SmartPlaylistPresentation[] = [
+  {
+    type: 'CREATED_CLIMBS',
+    slug: 'created-climbs',
+    icon: '🛠️',
+    color: '#9C27B0',
+    titleI18nKey: 'library.smart.createdClimbs.title',
+    descriptionI18nKey: 'library.smart.createdClimbs.description',
+  },
   {
     type: 'RECOMMENDED_CROWD_FAVORITES',
     slug: 'crowd-favorites',
@@ -119,6 +128,15 @@ export function parseSmartPlaylistOpenSource(raw: unknown): SmartPlaylistOpenSou
 /** The smart-playlist detail route, tagged with the surface that opened it. */
 export function smartPlaylistHref(type: SmartPlaylistType, source: SmartPlaylistOpenSource) {
   return { pathname: '/(tabs)/discover/smart/[type]', params: { type, source } } as const;
+}
+
+/**
+ * A smart list's cover key (`@boardsesh/playlist-covers` picks a grey list's
+ * colour by it): one per type, so Liked Climbs looks the same on every card and
+ * on its own page.
+ */
+export function smartPlaylistCoverId(type: SmartPlaylistType): string {
+  return `smart:${type}`;
 }
 
 /** Resolve a smart-playlist type to its presentation, or null when unknown. */

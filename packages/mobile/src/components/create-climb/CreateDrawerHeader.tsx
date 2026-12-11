@@ -50,7 +50,7 @@ type CreateDrawerHeaderProps = {
  *
  * Uses SheetTopBar's measured chassis with an editable title. The trailing
  * actions share one glass toolbar, and its measured width balances the leading
- * side so the name stays centered (see docs/mobile-sheets-vs-routes.md).
+ * side so the name stays centered (see docs/mobile/mobile-sheets-vs-routes.md).
  */
 export const CreateDrawerHeader = memo(function CreateDrawerHeader({
   name,
@@ -139,7 +139,8 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
             value={name}
             onChangeText={onChangeName}
             placeholder={t('mobile.create.header.newClimb')}
-            placeholderTextColor={systemColors.tertiaryLabel}
+            placeholderTextColor={systemColors.label}
+            accessibilityLabel={t('mobile.filter.section.name')}
             maxLength={NAME_MAX}
             returnKeyType="done"
             style={[styles.nameInput, { color: systemColors.label }]}
@@ -178,8 +179,7 @@ const createStyles = (textStyles: TypographyScale) =>
       justifyContent: 'center',
     },
     nameInput: {
-      fontWeight: '700',
-      fontSize: textStyles.body.fontSize,
+      ...textStyles.headline,
       textAlign: 'center',
       paddingVertical: 0,
       alignSelf: 'stretch',

@@ -8,6 +8,7 @@ import {
   isReservedAuthRecordIdentifier,
   isVersionedEmailVerificationToken,
 } from '@boardsesh/auth-protocol';
+import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
 import { webPasswordMode } from '@/app/lib/auth/password-command-client.server';
 import {
   emailVerificationRedirect,
@@ -15,6 +16,7 @@ import {
 } from '@/app/lib/auth/email-verification-response.server';
 import { verifyEmailWithCommand } from '@/app/lib/auth/email-verification-command.server';
 import { stagedPasswordClientKey } from '@/app/lib/auth/trusted-client-ip.server';
+import { LEGACY_EMAIL_VERIFICATION_LIFETIME_MS, legacyLinkAccount } from '@/app/lib/auth/legacy-link-account';
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get('token');
@@ -87,21 +89,32 @@ export async function GET(request: NextRequest) {
     return emailVerificationRedirect(request, '/auth/verify-request?error=TokenExpired');
   }
 
-  // Verify user exists before updating
-  const user = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
+  // The token row only carries the address, not the user id. Bind it to the one
+  // account it was issued for: the only row storing this exact address, created
+  // before the link. Never another capitalisation, so a link for an account since
+  // deleted cannot verify its case sibling.
+  const found = await findAccountsByEmail(db, email);
+  const account = legacyLinkAccount(found, {
+    expires: tokenData.expires,
+    lifetimeMs: LEGACY_EMAIL_VERIFICATION_LIFETIME_MS,
+  });
 
-  if (user.length === 0) {
-    // Token exists but user doesn't - cleanup the orphan token
-    await db
-      .delete(schema.verificationTokens)
-      .where(and(eq(schema.verificationTokens.identifier, email), eq(schema.verificationTokens.token, token)));
+  if (!account) {
+    // Token exists but user doesn't - cleanup the orphan token. An address
+    // several accounts share is not an orphan: refuse and let the link expire.
+    if (found.kind === 'none') {
+      await db
+        .delete(schema.verificationTokens)
+        .where(and(eq(schema.verificationTokens.identifier, email), eq(schema.verificationTokens.token, token)));
+    }
 
     return emailVerificationRedirect(request, '/auth/verify-request?error=InvalidToken');
   }
 
-  // Update user and delete token atomically
+  // Update user and delete token atomically. Only the one account this link
+  // names, never every row that stores the same text.
   await db.transaction(async (tx) => {
-    await tx.update(schema.users).set({ emailVerified: new Date() }).where(eq(schema.users.email, email));
+    await tx.update(schema.users).set({ emailVerified: new Date() }).where(eq(schema.users.id, account.id));
 
     await tx
       .delete(schema.verificationTokens)

@@ -29,14 +29,20 @@ export function useHomeSectionControls() {
   const showAllLabel = t('mobile.settings.homeSections.showAll');
   const focusedLabel = t('mobile.settings.homeSections.focused');
   const restoreDefaultsLabel = t('mobile.settings.homeSections.restoreDefaults');
+  const weekLabel = t('mobile.settings.homeSections.sections.week');
   const boardLabel = t('mobile.settings.homeSections.sections.board');
   const sessionLabel = t('mobile.settings.homeSections.sections.session');
+  const projectsLabel = t('mobile.settings.homeSections.sections.projects');
+  const newBenchmarksLabel = t('mobile.settings.homeSections.sections.newBenchmarks');
   const playlistsLabel = t('mobile.settings.homeSections.sections.playlists');
   const climbingNowLabel = t('mobile.settings.homeSections.sections.climbingNow');
   const betaLabel = t('mobile.settings.homeSections.sections.beta');
   const feedLabel = t('mobile.settings.homeSections.sections.feed');
+  const weekDescription = t('mobile.settings.homeSections.descriptions.week');
   const boardDescription = t('mobile.settings.homeSections.descriptions.board');
   const sessionDescription = t('mobile.settings.homeSections.descriptions.session');
+  const projectsDescription = t('mobile.settings.homeSections.descriptions.projects');
+  const newBenchmarksDescription = t('mobile.settings.homeSections.descriptions.newBenchmarks');
   const playlistsDescription = t('mobile.settings.homeSections.descriptions.playlists');
   const climbingNowDescription = t('mobile.settings.homeSections.descriptions.climbingNow');
   const betaDescription = t('mobile.settings.homeSections.descriptions.beta');
@@ -44,16 +50,22 @@ export function useHomeSectionControls() {
 
   const rows = useMemo<SectionLayoutRowModel<HomeSectionId>[]>(() => {
     const labels: Record<HomeSectionId, string> = {
+      week: weekLabel,
       board: boardLabel,
       session: sessionLabel,
+      projects: projectsLabel,
+      newBenchmarks: newBenchmarksLabel,
       playlists: playlistsLabel,
       climbingNow: climbingNowLabel,
       beta: betaLabel,
       feed: feedLabel,
     };
     const descriptions: Record<HomeSectionId, string> = {
+      week: weekDescription,
       board: boardDescription,
       session: sessionDescription,
+      projects: projectsDescription,
+      newBenchmarks: newBenchmarksDescription,
       playlists: playlistsDescription,
       climbingNow: climbingNowDescription,
       beta: betaDescription,
@@ -69,14 +81,20 @@ export function useHomeSectionControls() {
     }));
   }, [
     layout,
+    weekLabel,
     boardLabel,
     sessionLabel,
+    projectsLabel,
+    newBenchmarksLabel,
     playlistsLabel,
     climbingNowLabel,
     betaLabel,
     feedLabel,
+    weekDescription,
     boardDescription,
     sessionDescription,
+    projectsDescription,
+    newBenchmarksDescription,
     playlistsDescription,
     climbingNowDescription,
     betaDescription,

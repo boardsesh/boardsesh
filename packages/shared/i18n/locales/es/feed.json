@@ -24,13 +24,63 @@
         "hint": "Cambia de quién ves las vías"
       },
       "sections": {
+        "week": {
+          "title": "Esta semana",
+          "sessions_one": "{{count}} sesión",
+          "sessions_other": "{{count}} sesiones",
+          "sends_one": "{{count}} encadene",
+          "sends_other": "{{count}} encadenes",
+          "hardest": "Lo más duro esta semana: {{grade}}",
+          "weeksRunning_one": "{{count}} semana seguida",
+          "weeksRunning_other": "{{count}} semanas seguidas",
+          "recordFirstGrade": "Nuevo: tu primer {{grade}}",
+          "recordHardestFlash": "Nuevo: tu flash más duro, {{grade}}",
+          "recordClimb": "{{record}} · {{climb}}",
+          "empty": "Registra un encadene para empezar tu semana",
+          "dayClimbed": "{{day}}, escalaste",
+          "openRecord": "Abrir {{climb}}"
+        },
         "session": {
           "startTitle": "Empieza una sesión",
           "startBody": "Elige un entrenamiento o simplemente escala",
           "running": "Sesión en marcha",
-          "open": "Abrir sesión"
+          "open": "Abrir sesión",
+          "lastWorkoutToday": "Último entrenamiento · Hoy",
+          "lastWorkoutYesterday": "Último entrenamiento · Ayer",
+          "lastWorkoutOn": "Último entrenamiento · {{day}}",
+          "lastWorkoutSends_one": "{{count}} encadene",
+          "lastWorkoutSends_other": "{{count}} encadenes"
+        },
+        "projects": {
+          "title": "Vuelve a tus proyectos",
+          "tries_one": "{{count}} intento",
+          "tries_other": "{{count}} intentos",
+          "seeAll": "Ver todos",
+          "unknownClimb": "Bloque desconocido"
+        },
+        "newBenchmarks": {
+          "titleVerified": "Nuevos bloques verificados",
+          "titleBenchmarks": "Nuevos bloques benchmark",
+          "titleMixed": "Novedades en tus plafones",
+          "caption_one": "{{count}} nuevo en tu plafón {{size}}",
+          "caption_other": "{{count}} nuevos en tu plafón {{size}}",
+          "captionBoards_one": "{{count}} nuevo en tus plafones",
+          "captionBoards_other": "{{count}} nuevos en tus plafones",
+          "eyebrowVerified": "Verificado {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "Ver {{count}}",
+          "seeAll_other": "Ver los {{count}}",
+          "markSeen": "Marcar como visto",
+          "markSeenA11y": "Marcar estos nuevos bloques benchmark como vistos",
+          "listCaptionVerified_one": "{{count}} nuevo bloque verificado",
+          "listCaptionVerified_other": "{{count}} nuevos bloques verificados",
+          "listCaptionBenchmark_one": "{{count}} nuevo bloque benchmark",
+          "listCaptionBenchmark_other": "{{count}} nuevos bloques benchmark",
+          "listEmpty": "Nada nuevo en tus plafones por ahora",
+          "listError": "No se pudieron cargar los nuevos bloques benchmark"
         },
         "playlists": {
+          "title": "A tu nivel, sin encadenar",
           "all": "Todas las listas"
         },
         "empty": {

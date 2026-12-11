@@ -2,6 +2,8 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isAppAffecting } from './lib/expo-web-inputs.mjs';
+import { isNativeAppAffecting } from './lib/app-build-inputs.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const ZERO_SHA = '0000000000000000000000000000000000000000';
@@ -12,6 +14,7 @@ const ALL_TARGETS = Object.freeze({
   ota: true,
   cloudflare: true,
   staticAssets: true,
+  docs: true,
 });
 const FULL_COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
 
@@ -101,6 +104,8 @@ function isProductionDeployTestFile(filePath) {
 function isCloudflareAffecting(filePath) {
   return (
     filePath.startsWith('infra/cloudflare/') ||
+    filePath === 'infra/ota/hosting.json' ||
+    filePath === 'infra/ota/server.ts' ||
     filePath === 'packages/web/app/lib/crawler-policy.ts' ||
     filePath === 'scripts/cloudflare-apply.ts' ||
     filePath === 'scripts/cloudflare-apply.test.ts'
@@ -109,6 +114,7 @@ function isCloudflareAffecting(filePath) {
 
 function isStaticAssetsAffecting(filePath) {
   return (
+    (filePath.startsWith('packages/docs/media/') && /\.(?:webp|mp4|webm)$/.test(filePath)) ||
     (filePath.startsWith('packages/web/public/images/') && filePath.endsWith('.webp')) ||
     (filePath.startsWith('packages/web/public/videos/') && (filePath.endsWith('.mp4') || filePath.endsWith('.webm'))) ||
     filePath === 'packages/web/public/brand/boardsesh-mark.webp' ||
@@ -123,11 +129,43 @@ function isStaticAssetsAffecting(filePath) {
   );
 }
 
+function isDocsAffecting(filePath) {
+  return (
+    filePath.startsWith('packages/docs/') ||
+    filePath.startsWith('packages/shared/docs-links/') ||
+    filePath.startsWith('packages/shared/developer-docs/') ||
+    filePath.startsWith('packages/shared/auth-protocol/') ||
+    filePath.startsWith('packages/shared/graphql/') ||
+    filePath.startsWith('packages/shared/i18n/') ||
+    filePath.startsWith('packages/shared/velvet-tokens/') ||
+    filePath.startsWith('packages/shared/static-assets/') ||
+    filePath.startsWith('packages/shared/store-links/') ||
+    filePath.startsWith('packages/shared/web-api-docs/') ||
+    filePath.startsWith('packages/shared/public-api/') ||
+    filePath.startsWith('packages/shared-schema/') ||
+    filePath === 'packages/web/app/favicon.ico' ||
+    filePath === 'packages/web/app/icon.png' ||
+    filePath === 'packages/web/public/brand/boardsesh-mark.webp' ||
+    filePath.startsWith('packages/web/public/icons/') ||
+    filePath === 'deploy/docs-subdomain/_headers' ||
+    filePath === 'deploy/docs-subdomain/_redirects' ||
+    filePath === 'deploy/docs-subdomain/_routes.json' ||
+    filePath.startsWith('deploy/docs-subdomain/functions/') ||
+    filePath === 'pnpm-lock.yaml' ||
+    filePath === 'pnpm-workspace.yaml' ||
+    filePath === 'package.json' ||
+    filePath === 'vite.config.ts' ||
+    filePath.startsWith('patches/')
+  );
+}
+
 function isBackendAffecting(filePath) {
   return (
     // The [skip ci] changelog push lands in the next run's range after every OTA;
     // only the app reads the file, so it must not rebuild and redeploy the backend.
-    (filePath.startsWith('packages/') && filePath !== 'packages/mobile/src/data/changelog.generated.json') ||
+    (filePath.startsWith('packages/') &&
+      !filePath.startsWith('packages/docs/') &&
+      filePath !== 'packages/mobile/src/data/changelog.generated.json') ||
     filePath === 'Dockerfile.backend' ||
     filePath === 'scripts/create-service-docker-context.mjs' ||
     filePath === 'scripts/production-backend-smoke.mjs' ||
@@ -150,6 +188,8 @@ function isWebAffecting(filePath) {
   return !(
     filePath.startsWith('mobile/') ||
     filePath.startsWith('packages/mobile/') ||
+    filePath.startsWith('packages/docs/') ||
+    filePath.startsWith('deploy/docs-subdomain/') ||
     filePath.startsWith('docs/') ||
     filePath.endsWith('.md') ||
     filePath === 'scripts/production-backend-smoke.mjs' ||
@@ -159,65 +199,24 @@ function isWebAffecting(filePath) {
   );
 }
 
-function isAppAffecting(filePath) {
-  return (
-    filePath.startsWith('packages/mobile/') ||
-    filePath.startsWith('packages/shared/') ||
-    filePath.startsWith('packages/shared-schema/') ||
-    // deploy-app-web installs the root graph before exporting Expo web. The
-    // workspace manifest owns linker policy, overrides and patch mappings, so
-    // these root inputs can change the shipped browser bundle even when no
-    // packages/mobile source file changed.
-    filePath === 'pnpm-lock.yaml' ||
-    filePath === 'pnpm-workspace.yaml' ||
-    filePath === 'package.json' ||
-    filePath.startsWith('patches/') ||
-    filePath === 'scripts/build-expo-web-export.sh' ||
-    // The export recipe shells out to this: it rewrites the shipped shell's
-    // manifest href and the manifest's start_url/scope from the export's
-    // baseUrl (W-24, #4438). A patcher-only change alters the artifact
-    // app.boardsesh.com serves, so it has to redeploy the subdomain — and run
-    // the post-deploy manifest smoke that would catch a bad patch.
-    filePath === 'scripts/lib/patch-expo-web-pwa-manifest.mjs' ||
-    // Everything deploy-app-web ships to the Pages project. Listed file by file
-    // rather than as a `deploy/app-subdomain/` prefix because the rest of that
-    // directory — README, tsconfig, vite config, __tests__ — is not deployed,
-    // and a README edit should not redeploy the subdomain.
-    filePath === 'deploy/app-subdomain/_headers' ||
-    filePath === 'deploy/app-subdomain/_redirects' ||
-    filePath === 'deploy/app-subdomain/_routes.json' ||
-    filePath.startsWith('deploy/app-subdomain/functions/')
-  );
-}
-
-// Keep this in step with the main-push paths formerly owned by
-// mobile-ota-production.yml. Cumulative detection also recovers an OTA push
-// whose earlier production-deploy run was superseded while pending.
+// OTA and browser builds use the same app-input policy. The generated changelog
+// is written by promotion itself, so it must not queue another OTA.
 function isOtaAffecting(filePath) {
   return (
-    (filePath.startsWith('packages/mobile/') && filePath !== 'packages/mobile/src/data/changelog.generated.json') ||
-    filePath.startsWith('packages/shared/') ||
-    filePath.startsWith('packages/board-constants/') ||
-    filePath.startsWith('packages/shared-schema/') ||
-    filePath === 'package.json' ||
-    filePath === 'pnpm-lock.yaml' ||
-    filePath === 'pnpm-workspace.yaml' ||
-    filePath.startsWith('patches/') ||
-    filePath === 'scripts/mobile-publish.ts' ||
-    filePath === 'scripts/lib/mobile-publish-retry.ts' ||
-    filePath === 'scripts/lib/ota-branch-probe.ts' ||
-    filePath === 'scripts/lib/eoas.ts' ||
-    filePath === 'scripts/mobile-ota-promote.ts' ||
-    filePath === 'scripts/mobile-ota-unreleased-native.ts' ||
-    filePath === 'scripts/mobile-ota-schema-ready.mjs' ||
-    filePath === 'scripts/mobile-ota-server-ready.mjs' ||
-    filePath === 'scripts/mobile-ota-stage-verify.ts' ||
-    filePath === '.github/workflows/mobile-ota-production.yml'
+    filePath !== 'packages/mobile/src/data/changelog.generated.json' && isNativeAppAffecting(filePath, 'production')
   );
 }
 
 function classifyChangedFiles(changedFiles) {
-  const targets = { web: false, backend: false, app: false, ota: false, cloudflare: false, staticAssets: false };
+  const targets = {
+    web: false,
+    backend: false,
+    app: false,
+    ota: false,
+    cloudflare: false,
+    staticAssets: false,
+    docs: false,
+  };
 
   for (const filePath of changedFiles) {
     if (isProductionDeployTestFile(filePath) || isProductionDeployWatchdogFile(filePath)) continue;
@@ -228,6 +227,7 @@ function classifyChangedFiles(changedFiles) {
     if (isOtaAffecting(filePath)) targets.ota = true;
     if (isCloudflareAffecting(filePath)) targets.cloudflare = true;
     if (isStaticAssetsAffecting(filePath)) targets.staticAssets = true;
+    if (isDocsAffecting(filePath)) targets.docs = true;
   }
 
   return targets;
@@ -259,7 +259,9 @@ function createCliGit({ cwd = process.cwd() } = {}) {
       }
     },
     changedFiles(baseSha, headSha) {
-      const output = runGit(['diff', '--name-only', baseSha, headSha]);
+      // Treat a move as deletion + addition so moving app code outside its
+      // roots still rebuilds the app that lost that code.
+      const output = runGit(['diff', '--no-renames', '--name-only', baseSha, headSha]);
       return output === '' ? [] : output.split('\n').filter(Boolean);
     },
   };
@@ -360,6 +362,7 @@ function formatGitHubOutputs(result) {
     `ota=${result.ota}`,
     `cloudflare=${result.cloudflare}`,
     `static_assets=${result.staticAssets}`,
+    `docs=${result.docs}`,
     `deployment_base_sha=${result.deploymentBaseSha}`,
   ].join('\n');
 }
@@ -398,6 +401,12 @@ function runCli(argv) {
   if (result.changedFiles.length > 0) {
     console.error(`Changed files since deployment baseline:\n${result.changedFiles.join('\n')}`);
   }
+  console.error(
+    `Native OTA: ${result.ota ? 'build' : 'skip'}; qualifying paths: ${result.changedFiles.filter(isOtaAffecting).join(', ') || '(none)'}`,
+  );
+  console.error(
+    `Browser app: ${result.app ? 'build' : 'skip'}; qualifying paths: ${result.changedFiles.filter(isAppAffecting).join(', ') || '(none)'}`,
+  );
   return result;
 }
 
@@ -418,6 +427,7 @@ export {
   formatGitHubOutputs,
   isAppAffecting,
   isBackendAffecting,
+  isDocsAffecting,
   isProductionDeployControlFile,
   isProductionDeployTestFile,
   isProductionDeployWatchdogFile,

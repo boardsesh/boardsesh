@@ -1,4 +1,5 @@
 import { DEFAULT_KEEP_LIGHTING } from '../lib/keep-lighting';
+import { DEFAULT_PLAYER_PREVIOUS_NEXT } from '../lib/player-navigation-default';
 import type { AppSettings } from './types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -6,6 +7,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   syncEnabledBoards: [],
   offlineBoardsV1: [],
   offlineDownloadTriggers: {},
+  offlineDownloadRequestsV1: {},
   offlineDownloadAllTapPending: false,
   offlineUserStartedDownloads: [],
   offlineDownloadIndicatorHidden: false,
@@ -16,7 +18,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   offlineMode: false,
   autoConnectBle: true,
   moonboardLightAdjacentHolds: false,
+  spraywallLightAdjacentHolds: false,
   moonboardGridLabels: true,
+  gpuAcceleration: true,
   alwaysDrive: false,
   putOnBoardKeepsLighting: DEFAULT_KEEP_LIGHTING,
   putOnBoardDrivesInSession: true,
@@ -24,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoDisconnectMigrated: false,
   playlistTapLoadsQueue: false,
   gradeRowShown: false,
+  climbsTabBarSearch: true,
   restTimerTargetSeconds: null,
   restTimerAutoAdvance: false,
   restTimerMode: 'afterTick',
@@ -37,6 +42,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notifyClimbComments: true,
   kioskHintSeen: false,
   browseNoticeSeen: false,
+  pickerBluetoothNotNow: false,
   bottomChromeDiagnostics: false,
   qaPromptOnLaunch: false,
   qaBriefSeenKey: null,
@@ -52,10 +58,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerButtonsV3: null,
   playerButtonsV4: null,
   miniPlayerButtonsV1: null,
-  playerPreviousNext: false,
+  playerPreviousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
+  discoverSectionsV1: null,
+  discoverScopesV1: null,
+  playlistSearchRecentsV1: null,
   playlistSortsV1: null,
   supportAsksShown: true,
   supportCardV1: null,
+  locationAskSnoozedUntil: null,
+  moonboardImportInviteSeenBy: [],
+  moonboardImportRefreshedRequestIds: [],
+  moonboardImportUnderWayFor: [],
+  playlistPublishNudgeV1: null,
 };

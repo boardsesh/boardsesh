@@ -1,5 +1,11 @@
 import { GraphQLError } from 'graphql';
-import { resolveSessionBoardId } from '../session-board-binding';
+import {
+  resolveLockedSessionBoardId,
+  resolveSessionBoardId,
+  SESSION_BOARD_LOCK_TIMEOUT_MS,
+} from '../session-board-binding';
+import { lockActiveBoardForWrite } from '../board-reference-lock';
+import type { DbTransaction } from '../../db/after-commit';
 import { publishSessionBoardPathChanged } from '../session-wall-refresh';
 import {
   notifyResourcePrivacyChanged,
@@ -7,13 +13,21 @@ import {
   sessionsVisibleUserIds,
 } from '../board-session-privacy';
 import { requireResourceAccess, resourceAccessCondition, sessionBoardLocationCondition } from '../privacy';
-import { db } from '../../db/client';
+import { db, runWithDatabaseTransaction } from '../../db/client';
 import { sessions, type Session } from '../../db/schema';
 import { sessionBoards } from '@boardsesh/db/schema/app';
-import { eq, and, gt, gte, lt, lte, ne, sql, getTableColumns } from 'drizzle-orm';
+import { eq, and, asc, gt, gte, lt, lte, ne, sql, getTableColumns } from 'drizzle-orm';
 import { haversineDistance, getBoundingBox, DEFAULT_SEARCH_RADIUS_METERS } from '../../utils/geo';
 import type { DiscoverableSession, LiveSession, RoomManagerDeps } from './types';
 import { logger } from '../../utils/logger';
+import type { PartnerDatabase } from '../../auth/partner/tables';
+import {
+  lockSessionAppWorkouts,
+  lockSessionAppWorkoutUsers,
+  completeSessionAppWorkouts,
+} from '../public-api/workout-lifecycle';
+import { lockAppWorkoutSession, type AppWorkoutRow } from '../public-api/workouts';
+import { reportCompletedAppWorkouts } from '../public-api/workout-telemetry';
 import { hasLiveConnectionsOrSessionKey, readSessionLiveness } from './session-liveness';
 
 /**
@@ -22,7 +36,7 @@ import { hasLiveConnectionsOrSessionKey, readSessionLiveness } from './session-l
  * `board_sessions` also holds inferred sessions (`origin = 'inferred'`), which are
  * reconstructed from tick timing and are over before they exist. They have no board
  * path and nothing to join, so every live-session loader scopes them out here rather
- * than leaving each caller to remember. See `docs/inferred-sessions.md`.
+ * than leaving each caller to remember. See `docs/data/inferred-sessions.md`.
  */
 const isLiveSessionRow = eq(sessions.origin, 'explicit');
 
@@ -58,25 +72,38 @@ export async function updateSessionBoardPathIfChanged(
   viewerId?: string | null,
   changedByParticipantId: string | null = null,
 ): Promise<string | null> {
-  const transition = await db.transaction(async (tx) => {
+  const transition = await runWithDatabaseTransaction(async (executor) => {
+    const tx = executor as unknown as DbTransaction;
+    const [snapshot] = await tx
+      .select({ boardPath: sessions.boardPath, boardId: sessions.boardId })
+      .from(sessions)
+      .where(eq(sessions.id, sessionId));
+    if (!snapshot) throw new Error(`updateSessionBoardPathIfChanged: session ${sessionId} not found`);
+    const boardId = await resolveSessionBoardId(boardPath, viewerId, sessionId);
+    const previousPathBoardId =
+      snapshot.boardId ?? (await resolveSessionBoardId(snapshot.boardPath ?? '', viewerId, sessionId));
+    // A session is readable only through every wall it references. Prior wall
+    // activity stays capped when the party moves to another wall.
+    const parents = [
+      ...new Set([snapshot.boardId, previousPathBoardId, boardId].filter((id): id is number => id !== null)),
+    ];
+    for (const parentId of [...parents].sort((first, second) => first - second)) {
+      if (!(await lockActiveBoardForWrite(tx, { id: parentId }, { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS })))
+        throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+    }
+    // Board-before-session matches tick writers. Recheck the snapshot after
+    // taking the session lock so a concurrent wall move cannot supply access.
     const [existing] = await tx
       .select({ boardPath: sessions.boardPath, boardId: sessions.boardId })
       .from(sessions)
       .where(eq(sessions.id, sessionId))
       .for('update');
-    if (!existing) throw new Error(`updateSessionBoardPathIfChanged: session ${sessionId} not found`);
-    // Resolved under the row lock: a crew member's access to a home wall comes
-    // from this session being on it (#7013), so it must be judged against the
-    // session as it is now, not before a racing move off the wall committed.
-    const boardId = await resolveSessionBoardId(boardPath, viewerId, sessionId);
+    if (!existing || existing.boardPath !== snapshot.boardPath || existing.boardId !== snapshot.boardId)
+      throw new GraphQLError('This session changed. Retry the session action.', { extensions: { code: 'CONFLICT' } });
+    if ((await resolveSessionBoardId(boardPath, viewerId, sessionId)) !== boardId)
+      throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
     await requireResourceAccess('session', sessionId, viewerId);
-    const previousPathBoardId = await resolveSessionBoardId(existing.boardPath ?? '', viewerId, sessionId);
     if (existing.boardPath === boardPath && existing.boardId === boardId) return null;
-    // A session is readable only through every wall it references. Prior wall
-    // activity stays capped when the party moves to another wall.
-    const parents = [
-      ...new Set([existing.boardId, previousPathBoardId, boardId].filter((id): id is number => id !== null)),
-    ];
     if (parents.length)
       await tx
         .insert(sessionBoards)
@@ -128,29 +155,14 @@ export async function createDiscoverableSession(
 ): Promise<Session> {
   const now = new Date();
 
-  const boardId = await resolveSessionBoardId(boardPath, userId);
+  return runWithDatabaseTransaction(async (executor) => {
+    const tx = executor as unknown as DbTransaction;
+    const boardId = await resolveLockedSessionBoardId(tx, boardPath, userId);
 
-  const result = await db
-    .insert(sessions)
-    .values({
-      id: sessionId,
-      boardPath,
-      latitude,
-      longitude,
-      discoverable: true,
-      createdByUserId: userId,
-      name: name || null,
-      lastActivity: now,
-      goal: goal || null,
-      isPermanent: isPermanent || false,
-      color: color || null,
-      startedAt: now,
-      boardId,
-      isPublic,
-    })
-    .onConflictDoUpdate({
-      target: sessions.id,
-      set: {
+    const result = await tx
+      .insert(sessions)
+      .values({
+        id: sessionId,
         boardPath,
         latitude,
         longitude,
@@ -164,17 +176,35 @@ export async function createDiscoverableSession(
         startedAt: now,
         boardId,
         isPublic,
-      },
-      setWhere: and(
-        eq(sessions.createdByUserId, userId),
-        eq(sessions.boardPath, boardPath),
-        sql`${sessions.boardId} IS NOT DISTINCT FROM ${boardId}`,
-      ),
-    })
-    .returning();
+      })
+      .onConflictDoUpdate({
+        target: sessions.id,
+        set: {
+          boardPath,
+          latitude,
+          longitude,
+          discoverable: true,
+          createdByUserId: userId,
+          name: name || null,
+          lastActivity: now,
+          goal: goal || null,
+          isPermanent: isPermanent || false,
+          color: color || null,
+          startedAt: now,
+          boardId,
+          isPublic,
+        },
+        setWhere: and(
+          eq(sessions.createdByUserId, userId),
+          eq(sessions.boardPath, boardPath),
+          sql`${sessions.boardId} IS NOT DISTINCT FROM ${boardId}`,
+        ),
+      })
+      .returning();
 
-  if (!result[0]) throw new GraphQLError('Session not found', { extensions: { code: 'NOT_FOUND' } });
-  return result[0];
+    if (!result[0]) throw new GraphQLError('Session not found', { extensions: { code: 'NOT_FOUND' } });
+    return result[0];
+  });
 }
 
 /**
@@ -315,7 +345,21 @@ export async function endSession(deps: RoomManagerDeps, sessionId: string): Prom
 
   // Mark as ended in Postgres
   const now = new Date();
-  await db.update(sessions).set({ status: 'ended', lastActivity: now, endedAt: now }).where(eq(sessions.id, sessionId));
+  const completedWorkouts = await db.transaction(async (tx) => {
+    const transaction = tx as unknown as PartnerDatabase;
+    const workouts = await lockSessionAppWorkouts(transaction, sessionId);
+    const ended = await tx
+      .update(sessions)
+      .set({ status: 'ended', lastActivity: now, endedAt: now })
+      .where(and(eq(sessions.id, sessionId), ne(sessions.status, 'ended')))
+      .returning({ id: sessions.id });
+    if (ended.length) {
+      await completeSessionAppWorkouts(transaction, workouts, 'completed', now);
+      return workouts;
+    }
+    return [];
+  });
+  await reportCompletedAppWorkouts(completedWorkouts, 'completed');
 
   // Remove from memory
   sessionsMap.delete(sessionId);
@@ -350,7 +394,8 @@ const INACTIVITY_SWEEP_LOCK_KEY = 19551850;
  * lock for this tick.
  */
 export async function endStaleInactiveSessions(thresholdMs: number): Promise<string[]> {
-  return db.transaction(async (tx) => {
+  const completedWorkouts: AppWorkoutRow[] = [];
+  const endedSessionIds = await db.transaction(async (tx) => {
     const lockResult = await tx.execute<{ locked: boolean }>(
       sql`SELECT pg_try_advisory_xact_lock(${INACTIVITY_SWEEP_LOCK_KEY}) AS locked`,
     );
@@ -362,9 +407,9 @@ export async function endStaleInactiveSessions(thresholdMs: number): Promise<str
     // endedAt mirrors the existing lastActivity so session duration reflects
     // when the user actually stopped, not when the sweep ran. lastActivity is
     // left untouched so the column keeps recording last-evidence going forward.
-    const result = await tx
-      .update(sessions)
-      .set({ status: 'ended', endedAt: sql`${sessions.lastActivity}` })
+    const candidates = await tx
+      .select({ id: sessions.id })
+      .from(sessions)
       .where(
         and(
           eq(sessions.status, 'active'),
@@ -377,10 +422,36 @@ export async function endStaleInactiveSessions(thresholdMs: number): Promise<str
           isLiveSessionRow,
         ),
       )
-      .returning({ id: sessions.id });
+      .orderBy(asc(sessions.id))
+      .limit(100);
+    const result: Array<{ id: string }> = [];
+    // Take every session fence before any user/connection lock. Otherwise a
+    // later session could wait for an End holding its fence and awaiting a
+    // connection that an earlier session in this batch already holds.
+    for (const candidate of candidates) await lockAppWorkoutSession(tx as unknown as PartnerDatabase, candidate.id);
+    await lockSessionAppWorkoutUsers(
+      tx as unknown as PartnerDatabase,
+      candidates.map((candidate) => candidate.id),
+    );
+    for (const candidate of candidates) {
+      const transaction = tx as unknown as PartnerDatabase;
+      const workouts = await lockSessionAppWorkouts(transaction, candidate.id);
+      const [ended] = await tx
+        .update(sessions)
+        .set({ status: 'ended', endedAt: sql`${sessions.lastActivity}` })
+        .where(and(eq(sessions.id, candidate.id), eq(sessions.status, 'active'), lt(sessions.lastActivity, cutoff)))
+        .returning({ id: sessions.id, endedAt: sessions.endedAt });
+      if (ended) {
+        await completeSessionAppWorkouts(transaction, workouts, 'auto_closed', ended.endedAt ?? new Date());
+        completedWorkouts.push(...workouts);
+        result.push({ id: ended.id });
+      }
+    }
     if (result.length > 0) {
       logger.info(`[RoomManager] Auto-ended ${result.length} inactive session(s)`);
     }
     return result.map((row) => row.id);
   });
+  await reportCompletedAppWorkouts(completedWorkouts, 'auto_closed');
+  return endedSessionIds;
 }

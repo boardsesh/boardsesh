@@ -1,17 +1,40 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { View, StyleSheet, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import {
+  Platform,
+  View,
+  StyleSheet,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { SectionHeader } from '../SectionHeader';
+import { ShelfSection } from '../ShelfHeader';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { textStyles as fallbackTextStyles } from '../../theme/typography';
+import type { TextVariant } from '../../theme/typography';
+import {
+  PLAYLIST_CARD_ART,
+  playlistCardMetrics,
+  playlistShelfHeight,
+  playlistShelfLines,
+  type PlaylistCardSize,
+  type PlaylistCardTextSource,
+} from './playlist-card-layout';
+import { PlaylistShelfTextContext, type PlaylistShelfText } from './playlist-card-text-context';
 
 export type PlaylistShelfProps<PlaylistItem> = {
   title: string;
   items: readonly PlaylistItem[];
   renderItem: ListRenderItem<PlaylistItem>;
   keyExtractor: (item: PlaylistItem, index: number) => string;
+  /**
+   * What each item's card prints under its art, the same words `renderItem`
+   * hands the card. The shelf's height is fixed before the cards draw, so it
+   * reads them to know how many lines to make room for. Keep it stable.
+   */
+  cardText: (item: PlaylistItem) => PlaylistCardTextSource;
   extraData?: unknown;
   loading?: boolean;
   isLoadingMore?: boolean;
@@ -19,24 +42,17 @@ export type PlaylistShelfProps<PlaylistItem> = {
   onEndReached: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
+  /**
+   * The `PlaylistCard` size the shelf draws (#8387). The shelf's height is fixed,
+   * so it has to know before the cards draw.
+   */
+  cardSize: PlaylistCardSize;
 };
-
-export function playlistShelfHeight(fontScale: number, nameLineHeight: number, metaLineHeight: number): number {
-  // Match PlaylistCard's fixed preview, two gaps and Text's 1.5 scaling cap.
-  return 120 + 2 * spacing[2] + Math.ceil((nameLineHeight + metaLineHeight) * Math.min(fontScale, 1.5));
-}
 
 const KEEP_SCROLL_OFFSET = { disabled: true };
 
 function CardSeparator() {
   return <View style={styles.separator} />;
-}
-function LoadingFooter() {
-  return (
-    <View style={styles.footer}>
-      <ActivityIndicator size="small" />
-    </View>
-  );
 }
 
 /** A bounded horizontal viewport. Data remains paginated in the shared hooks. */
@@ -45,6 +61,7 @@ export function PlaylistShelf<PlaylistItem>({
   items,
   renderItem,
   keyExtractor,
+  cardText,
   extraData,
   loading,
   isLoadingMore,
@@ -52,13 +69,42 @@ export function PlaylistShelf<PlaylistItem>({
   onEndReached,
   actionLabel,
   onActionPress,
+  cardSize,
 }: PlaylistShelfProps<PlaylistItem>) {
   const { fontScale } = useWindowDimensions();
   const { textStyles } = useTheme();
-  const height = playlistShelfHeight(
-    fontScale,
-    textStyles.subheadline.lineHeight ?? fallbackTextStyles.subheadline.lineHeight,
-    textStyles.caption1.lineHeight ?? fallbackTextStyles.caption1.lineHeight,
+  const metrics = useMemo(
+    () =>
+      playlistCardMetrics(cardSize, fontScale, Platform.OS, (variant: TextVariant) => ({
+        fontSize: textStyles[variant].fontSize ?? fallbackTextStyles[variant].fontSize,
+        lineHeight: textStyles[variant].lineHeight ?? fallbackTextStyles[variant].lineHeight,
+      })),
+    [cardSize, fontScale, textStyles],
+  );
+  // Room for the longest title and the widest grade on the shelf: a second
+  // title line only when a title needs it, a second muted line only when a
+  // grade has to wrap (#8406).
+  const lines = useMemo(
+    () => playlistShelfLines(cardSize, items.map(cardText), metrics),
+    [cardSize, items, cardText, metrics],
+  );
+  const height = playlistShelfHeight(cardSize, lines, metrics);
+  const shelfText = useMemo<PlaylistShelfText>(
+    () => ({ titleLines: lines.titleLines, metrics }),
+    [lines.titleLines, metrics],
+  );
+  const action = useMemo(
+    () => (actionLabel && onActionPress ? { label: actionLabel, onPress: onActionPress } : undefined),
+    [actionLabel, onActionPress],
+  );
+  const footerStyle = useMemo(() => [styles.footer, { height: PLAYLIST_CARD_ART[cardSize] }], [cardSize]);
+  const renderFooter = useCallback(
+    () => (
+      <View style={footerStyle}>
+        <ActivityIndicator size="small" />
+      </View>
+    ),
+    [footerStyle],
   );
   const listStyle = useMemo(() => ({ height }), [height]);
   const interaction = useRef({ armed: false, dragging: false, momentum: false });
@@ -97,52 +143,52 @@ export function PlaylistShelf<PlaylistItem>({
     [requestPage],
   );
   return (
-    <View style={styles.section}>
-      <SectionHeader title={title} actionLabel={actionLabel} onActionPress={onActionPress} />
+    <ShelfSection title={title} action={action}>
       {loading ? (
         <View style={[styles.loading, listStyle]}>
           <ActivityIndicator size="small" />
         </View>
       ) : (
-        <View style={listStyle}>
-          <FlashList
-            // FlashList needs the bounded height on its native viewport as well as the wrapper.
-            style={listStyle}
-            horizontal
-            data={items}
-            renderItem={renderItem}
-            keyExtractor={keyExtractor}
-            extraData={extraData}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.content}
-            ItemSeparatorComponent={CardSeparator}
-            ListFooterComponent={isLoadingMore ? LoadingFooter : null}
-            drawDistance={240}
-            maintainVisibleContentPosition={KEEP_SCROLL_OFFSET}
-            onEndReached={requestPage}
-            onEndReachedThreshold={0.5}
-            onScroll={handleScroll}
-            onScrollBeginDrag={handleBeginDrag}
-            onScrollEndDrag={handleEndDrag}
-            onMomentumScrollBegin={handleMomentumBegin}
-            onMomentumScrollEnd={handleMomentumEnd}
-            scrollEventThrottle={16}
-          />
-        </View>
+        <PlaylistShelfTextContext.Provider value={shelfText}>
+          <View style={listStyle}>
+            <FlashList
+              // FlashList needs the bounded height on its native viewport as well as the wrapper.
+              style={listStyle}
+              horizontal
+              data={items}
+              renderItem={renderItem}
+              keyExtractor={keyExtractor}
+              extraData={extraData}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.content}
+              ItemSeparatorComponent={CardSeparator}
+              ListFooterComponent={isLoadingMore ? renderFooter : null}
+              drawDistance={240}
+              maintainVisibleContentPosition={KEEP_SCROLL_OFFSET}
+              onEndReached={requestPage}
+              onEndReachedThreshold={0.5}
+              onScroll={handleScroll}
+              onScrollBeginDrag={handleBeginDrag}
+              onScrollEndDrag={handleEndDrag}
+              onMomentumScrollBegin={handleMomentumBegin}
+              onMomentumScrollEnd={handleMomentumEnd}
+              scrollEventThrottle={16}
+            />
+          </View>
+        </PlaylistShelfTextContext.Provider>
       )}
-    </View>
+    </ShelfSection>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: spacing[2] },
   content: { paddingHorizontal: spacing[4] },
-  separator: { width: spacing[4] },
+  // 12pt between cards (#8387's size ladder: 16 gutter, 12 gaps).
+  separator: { width: spacing[3] },
   loading: { alignItems: 'center', justifyContent: 'center' },
   footer: {
     width: 48,
-    height: 120,
-    marginStart: spacing[4],
+    marginStart: spacing[3],
     alignItems: 'center',
     justifyContent: 'center',
   },

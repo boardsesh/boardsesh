@@ -44,6 +44,7 @@ const createClimb = vi.hoisted(() => ({
   resetHolds: vi.fn(),
   loadHolds: vi.fn(),
   loadFrames: vi.fn(),
+  restoreWorkingFrames: vi.fn(),
   duplicateFrame: vi.fn(),
   deleteFrame: vi.fn(),
   goToFrame: vi.fn(),
@@ -166,6 +167,51 @@ beforeEach(() => {
 
 afterEach(() => {
   clearSprayWallRegistry();
+});
+
+describe('spray wall LAN preview', () => {
+  it('takes the virtual wall and previews through LAN without opening Bluetooth', async () => {
+    const connect = vi.fn();
+    const takeVirtualWall = vi.fn();
+    const releaseVirtualWall = vi.fn();
+    const sendFramesToBoard = vi.fn().mockResolvedValue(true);
+    ble.context = {
+      boardName: 'spray',
+      layoutId: SPRAY_BOARD.layoutId,
+      sizeId: SPRAY_BOARD.sizeId,
+      isConnected: false,
+      canDriveWall: false,
+      virtualWallHeld: false,
+      loading: false,
+      connect,
+      takeVirtualWall,
+      releaseVirtualWall,
+      sendFramesToBoard,
+    };
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: SPRAY_BOARD }));
+    act(() => result.current.wallControl.onPress());
+    expect(takeVirtualWall).toHaveBeenCalledOnce();
+    expect(connect).not.toHaveBeenCalled();
+    ble.context = { ...ble.context, virtualWallHeld: true, canDriveWall: true };
+    rerender();
+    expect(result.current.wallControl.connected).toBe(true);
+    await waitFor(() => expect(sendFramesToBoard).toHaveBeenCalledWith('p1r1p2r3'));
+    act(() => result.current.wallControl.onPress());
+    expect(releaseVirtualWall).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a different spray wall out of the creator preview', () => {
+    ble.context = {
+      boardName: 'spray',
+      layoutId: SPRAY_BOARD.layoutId + 1,
+      sizeId: SPRAY_BOARD.sizeId,
+      isConnected: false,
+      canDriveWall: true,
+      virtualWallHeld: true,
+    };
+    const { result } = renderHook(() => useCreateClimbScreen({ board: SPRAY_BOARD }));
+    expect(result.current.wallControl.connected).toBe(false);
+  });
 });
 
 describe('publishing a wall climb, with no grade (#5971)', () => {
@@ -448,6 +494,7 @@ describe('the wall owns the angle and the identity', () => {
     expect(draftStore.saveDraft).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ pendingClimbUuid }),
+      null,
     );
     expect(draftStore.saveDraft.mock.invocationCallOrder[0]).toBeLessThan(
       boardActions.saveClimb.mock.invocationCallOrder[0],

@@ -1,0 +1,33 @@
+---
+title: "Referenz der öffentlichen Boulder-API"
+description: "Lies Boulderdaten ohne Boardsesh-Konto. Apps, die sich mit einem persönlichen Logbuch verbinden, verwenden die separate Entwickler-API."
+---
+
+
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
+
+## Öffentliche Lese-API · Verfügbar [#public]
+
+Nutze /api/v1/ für öffentliche Boulder, Grade, Board-Konfigurationen und Slugs. Diese Leserouten verwenden keine Anmelde-Cookies, registrieren niemanden und ändern keine Profile.
+
+[Öffentliche REST-Referenz](/de/api/rest)
+
+## Verbundene Apps [#partners]
+
+Nutze OAuth, die Zustimmung der kletternden Person und deren freigegebene Berechtigungen für das persönliche Logbuch. Logbuch, Sessions, Profil, Webhooks und Workouts sind verfügbar.
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} open={"Jedes angemeldete Boardsesh-Konto kann eine App registrieren, sobald die E-Mail-Adresse in der Entwickler-Konsole bestätigt und die Entwicklerbedingungen akzeptiert sind."} />
+
+<PublishedDeveloperLink href="/de/developers">Lies den Entwicklerleitfaden</PublishedDeveloperLink>
+
+<PublishedDeveloperLink href="/de/api/partner">Boardsesh-API-Referenz für Apps</PublishedDeveloperLink>
+
+## Internes Protokoll · Referenz für Beiträge [#graphql]
+
+GraphQL und Sitzungsprotokolle betreiben die Boardsesh-Apps. Das sind interne Schnittstellen, keine unterstützte API für das Backend einer anderen App. Forks betreiben ihren eigenen Dienst. Siehe die Referenz und die Regeln zum gehosteten Dienst.
+
+[Internes GraphQL-Schema](/de/api/graphql)
+
+[Lies die interne Protokollreferenz](https://github.com/boardsesh/boardsesh/blob/main/docs/backend/websocket-implementation.md)
+
+[Lies die Regeln zum gehosteten Dienst](https://www.boardsesh.com/de/legal)

@@ -1,30 +1,111 @@
 import 'server-only';
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { AUTH_BACKEND_UNAVAILABLE, type PasswordReply } from '@boardsesh/auth-protocol';
+import {
+  AUTH_BACKEND_UNAVAILABLE,
+  type IssuedWebSessionReply,
+  type PasswordReply,
+  type WebSessionRequest,
+} from '@boardsesh/auth-protocol';
 import {
   AuthBackendUnavailableError,
   createPasswordCommandClient,
   webPasswordMode,
   type PasswordCommandClient,
 } from './password-command-client.server';
-import { checkRateLimit } from './rate-limiter';
-import { stagedPasswordClientKey } from './trusted-client-ip.server';
+import { PasswordGuessRefusedError, readRequestDeviceToken } from './guess-limit-client.server';
+import { resolvePublicAuthOrigin } from './canonical-auth-url';
+import { checkRateLimit, releaseRateLimitAttempt } from './rate-limiter';
+import { cloudflareVisitorRateLimitKey, trustedClientRateLimitKey } from './trusted-client-ip.server';
 
 type AuthenticatedReply = Extract<PasswordReply, { outcome: 'authenticated' }>;
+type Provider = NextAuthOptions['providers'][number];
+type CredentialsConfig = Parameters<typeof CredentialsProvider>[0];
 
 /** Same per-minute number as native login and web registration. */
 const LOGIN_ATTEMPTS_PER_CLIENT = 10;
+const LOGIN_WINDOW_MS = 60_000;
+/** How often the log may say the limit was skipped for want of a trusted client address. */
+const UNKEYED_WARNING_INTERVAL_MS = 60_000;
 
-/** A new closure per HTTP request; no verdict or private reply lives in options shared by requests. */
+function isCredentialsProvider(provider: Provider): boolean {
+  return ((provider.options as { id?: string } | undefined)?.id ?? provider.id) === 'credentials';
+}
+
+/**
+ * The legacy credentials provider, calling `onPasswordAccepted` whenever its own
+ * authorize accepts a password. NextAuth reads a provider's settings from its
+ * `options`, so that is where the original authorize lives.
+ */
+function reportAcceptedPassword(
+  existing: Provider,
+  onPasswordAccepted: () => void,
+  onRefused: (retryAfterSeconds: number) => void,
+): Provider {
+  const configured = { ...existing, ...(existing.options as Partial<CredentialsConfig> | undefined) };
+  const { authorize } = configured as Pick<CredentialsConfig, 'authorize'>;
+  return CredentialsProvider({
+    id: configured.id,
+    name: configured.name,
+    credentials: (configured as Pick<CredentialsConfig, 'credentials'>).credentials,
+    async authorize(credentials, request) {
+      try {
+        const user = await authorize(credentials, request);
+        if (user) onPasswordAccepted();
+        return user;
+      } catch (error) {
+        if (!(error instanceof PasswordGuessRefusedError)) throw error;
+        onRefused(error.retryAfterSeconds);
+        return null;
+      }
+    },
+  });
+}
+
+/**
+ * A new closure per HTTP request; no verdict or private reply lives in options shared by requests.
+ * `onPasswordAccepted` runs when the submitted password is right, so the
+ * per-client limit can give that attempt back. `clientAddress` is the visitor a
+ * trusted edge vouched for (`cloudflareVouchedVisitorAddress`), or null to let
+ * the backend use its per-process budget.
+ *
+ * `webSession` (only under `AUTH_BROWSER_SESSION_MODE=better-auth`) asks the
+ * backend to issue a first-party session too. A verified login must then come
+ * back with that session and with a credential proof naming the same session
+ * id and generation, so the legacy cookie NextAuth writes from the proof names
+ * the same session; anything else is unavailable. An account that still needs
+ * email verification gets no session, as today it gets no cookie.
+ */
 export function createPasswordCommandAuthRequest(
   base: NextAuthOptions,
   clientFactory: () => PasswordCommandClient = createPasswordCommandClient,
+  onPasswordAccepted: () => void = () => {},
+  clientAddress: string | null = null,
+  requestOptions?: { webSession?: WebSessionRequest; cookieHeader?: string | null },
 ) {
+  const webSession = requestOptions?.webSession;
   let unavailable = false;
+  let retryAfterSeconds: number | undefined;
   let verdict: AuthenticatedReply | undefined;
   try {
-    if (webPasswordMode() === 'legacy') return { options: base, unavailable: () => false };
+    if (webPasswordMode() === 'legacy') {
+      const options: NextAuthOptions = {
+        ...base,
+        providers: base.providers.map((existing) =>
+          isCredentialsProvider(existing)
+            ? reportAcceptedPassword(existing, onPasswordAccepted, (seconds) => {
+                retryAfterSeconds = seconds;
+              })
+            : existing,
+        ),
+      };
+      return {
+        options,
+        unavailable: () => false,
+        limited: () => retryAfterSeconds,
+        issuedWebSession: (): IssuedWebSessionReply | undefined => undefined,
+      };
+    }
   } catch {
     unavailable = true;
   }
@@ -43,11 +124,24 @@ export function createPasswordCommandAuthRequest(
       if (unavailable) return rejectUnavailable();
       if (!credentials?.email || !credentials.password) return null;
       try {
-        const reply = await clientFactory().password(credentials.email, credentials.password);
+        const deviceToken = readRequestDeviceToken(requestOptions?.cookieHeader);
+        const commandOptions = { ...(webSession ? { webSession } : {}), ...(deviceToken ? { deviceToken } : {}) };
+        const reply = await clientFactory().password(
+          credentials.email,
+          credentials.password,
+          clientAddress ?? undefined,
+          ...(Object.keys(commandOptions).length ? [commandOptions] : []),
+        );
         if (reply.outcome === 'invalid_credentials') return null;
+        if (reply.outcome === 'error' && reply.code === 'rate_limited') {
+          retryAfterSeconds = reply.retryAfterSeconds;
+          return null;
+        }
         if (reply.outcome !== 'authenticated') return rejectUnavailable();
+        if (webSession && !issuedAsAsked(reply)) return rejectUnavailable();
         verdict = reply;
-        return { ...reply.user };
+        onPasswordAccepted();
+        return { ...reply.user, ...(reply.credentialProof ? { webCredentialProof: reply.credentialProof } : {}) };
       } catch {
         return rejectUnavailable();
       }
@@ -55,9 +149,7 @@ export function createPasswordCommandAuthRequest(
   });
   const options: NextAuthOptions = {
     ...base,
-    providers: base.providers.map((existing) =>
-      (existing.options?.id ?? existing.id) === 'credentials' ? provider : existing,
-    ),
+    providers: base.providers.map((existing) => (isCredentialsProvider(existing) ? provider : existing)),
     callbacks: {
       ...base.callbacks,
       async signIn(parameters) {
@@ -76,12 +168,33 @@ export function createPasswordCommandAuthRequest(
       },
     },
   };
-  return { options, unavailable: () => unavailable };
+  return {
+    options,
+    unavailable: () => unavailable,
+    limited: () => retryAfterSeconds,
+    /** The session the backend issued for this login, once NextAuth has run; undefined when none was asked for or issued. */
+    issuedWebSession: (): IssuedWebSessionReply | undefined => (unavailable ? undefined : verdict?.webSession),
+  };
+}
+
+/** A verified login carries the asked-for session, and its proof names that session; an unverified one carries none. */
+function issuedAsAsked(reply: AuthenticatedReply): boolean {
+  const awaitingVerification = reply.verification.required && !reply.verification.verified;
+  if (awaitingVerification) return reply.webSession === undefined;
+  const { webSession, credentialProof } = reply;
+  return (
+    webSession !== undefined &&
+    credentialProof !== undefined &&
+    credentialProof.authSessionId === webSession.sessionId &&
+    credentialProof.generation === webSession.generation
+  );
 }
 
 /** NextAuth converts authorize exceptions into redirects/401; preserve a retryable public result. */
 export function unavailablePasswordAuthResponse(requestUrl: string, retryAfterSeconds?: number): Response {
-  const errorUrl = new URL('/auth/error', requestUrl);
+  // The configured site, never the request's own URL: the standalone server
+  // builds that from its bind address. The fallback is local development only.
+  const errorUrl = new URL('/auth/error', resolvePublicAuthOrigin() ?? requestUrl);
   errorUrl.searchParams.set('error', AUTH_BACKEND_UNAVAILABLE);
   // No Set-Cookie: an existing login must survive a failed attempt on this form.
   return Response.json(
@@ -97,19 +210,68 @@ export function unavailablePasswordAuthResponse(requestUrl: string, retryAfterSe
   );
 }
 
+let lastUnkeyedWarningAt = Number.NEGATIVE_INFINITY;
+
+/** Staged keeps its existing key. Legacy keys only on a visitor Cloudflare vouches for. */
+function passwordLoginClientKey(request: Request): string | null {
+  try {
+    if (webPasswordMode() === 'backend-staging') return trustedClientRateLimitKey(request);
+  } catch {
+    // An invalid mode answers 503 before any password is checked; key it like legacy.
+  }
+  return cloudflareVisitorRateLimitKey(request);
+}
+
+export interface PasswordLoginAdmission {
+  /** The 429 to send instead of signing in, or null to go ahead. */
+  readonly limitedResponse: Response | null;
+  /** Gives this attempt back. Call it when the password was right. */
+  readonly passwordAccepted: () => void;
+}
+
 /**
- * Keeps one client from spending the backend's process-wide login budget, which
- * would lock out everyone else. Staged mode only: legacy sign-in has no such
- * budget and keeps its existing route. Counts before NextAuth, so a rejected
- * attempt costs neither an RPC nor a bcrypt comparison.
+ * Keeps one client from spending a shared login budget and locking out everyone
+ * else. In staged mode that is the backend's process-wide budget. In legacy mode
+ * it is this web process's event loop: every attempt, unknown address included,
+ * costs about 200 ms of bcrypt here, so 5 a second from one client would fill it.
+ *
+ * Only rejected passwords use up the 10 a minute. The attempt is counted here,
+ * before NextAuth reads the body, and given back when the password is right, so
+ * parallel requests cannot all pass before any is counted. A limited attempt
+ * costs neither an RPC nor a bcrypt comparison, and its answer is the same for
+ * every address.
+ *
+ * Legacy mode skips the limit when no trusted client address is on the request,
+ * rather than put every visitor in one bucket and cap the whole site at 10 a
+ * minute. It says so in the log at most once a minute.
  */
-export function limitPasswordLoginPerClient(request: Request): Response | null {
-  const clientKey = stagedPasswordClientKey(request);
-  if (clientKey === null) return null;
-  const { limited, retryAfterSeconds } = checkRateLimit(
-    `password-login:${clientKey}`,
-    LOGIN_ATTEMPTS_PER_CLIENT,
-    60_000,
-  );
-  return limited ? unavailablePasswordAuthResponse(request.url, retryAfterSeconds) : null;
+export function admitPasswordLogin(request: Request): PasswordLoginAdmission {
+  const clientKey = passwordLoginClientKey(request);
+  if (clientKey === null) {
+    const now = Date.now();
+    if (now - lastUnkeyedWarningAt >= UNKEYED_WARNING_INTERVAL_MS) {
+      lastUnkeyedWarningAt = now;
+      console.warn(
+        '[auth] Password sign-in ran without its per-client limit: no Cloudflare-vouched client address on the request',
+      );
+    }
+    return { limitedResponse: null, passwordAccepted: () => {} };
+  }
+  const bucket = `password-login:${clientKey}`;
+  const { limited, retryAfterSeconds } = checkRateLimit(bucket, LOGIN_ATTEMPTS_PER_CLIENT, LOGIN_WINDOW_MS);
+  if (limited) {
+    return {
+      limitedResponse: unavailablePasswordAuthResponse(request.url, retryAfterSeconds),
+      passwordAccepted: () => {},
+    };
+  }
+  let givenBack = false;
+  return {
+    limitedResponse: null,
+    passwordAccepted: () => {
+      if (givenBack) return;
+      givenBack = true;
+      releaseRateLimitAttempt(bucket);
+    },
+  };
 }

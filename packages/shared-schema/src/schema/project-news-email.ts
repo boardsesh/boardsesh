@@ -1,7 +1,7 @@
 export const projectNewsEmailTypeDefs = /* GraphQL */ `
   """
   Whether the signed-in climber gets project news by email. Off until they turn
-  it on. See docs/project-news-email.md.
+  it on. See docs/product/project-news-email.md.
   """
   type ProjectNewsEmailConsent {
     "True only after the climber switched it on, and until they switch it off or unsubscribe."

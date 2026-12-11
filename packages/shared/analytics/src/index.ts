@@ -5,6 +5,11 @@
 // cross-platform event names — lives here.
 export type { AnalyticsCaptureOptions, AnalyticsProperties, AnalyticsPropertyValue, PostHogClient } from './client';
 export { sanitizeForPosthog } from './sanitize';
+export {
+  createFeatureFlagRequestDeduplicator,
+  type FeatureFlagResponse,
+  type FeatureFlagRequestDeduplicatorOptions,
+} from './feature-flag-request-deduplicator';
 export { sanitizeErrorForAnalytics } from './sanitize-error';
 export {
   createAnalytics,
@@ -12,6 +17,11 @@ export {
   type AnalyticsEventProperties,
   type CreateAnalyticsOptions,
 } from './create-analytics';
+export {
+  createSessionEventSampler,
+  type AnalyticsEventSampler,
+  type AnalyticsEventSamplingResult,
+} from './event-sampling';
 export {
   reconcileAnalyticsIdentity,
   type AnalyticsIdentityAction,
@@ -99,6 +109,24 @@ export {
   type SprayRemixSurface,
   type ClimbRemixedFromBrokenProps,
 } from './spray-wall-events';
+// The gym finders (the wizard's "Which gym?" and the gym map). Mobile only,
+// and like the spray events they name no gym, place or climber.
+export {
+  gymFinderGymPicked,
+  gymFinderAddMyGymTapped,
+  gymFinderSearchUsed,
+  gymFinderLocateTapped,
+  gymCreated,
+  type GymCreatedSurface,
+  type GymCreatedProps,
+  type GymLocationSource,
+  type GymFinderSurface,
+  type GymFinderPickSection,
+  type GymFinderSearchKind,
+  type GymFinderGymPickedProps,
+  type GymFinderSurfaceProps,
+  type GymFinderSearchUsedProps,
+} from './gym-finder-events';
 // Board QR scans (#4415). A cross-platform name, www-only call site today; the
 // `app` surface is for the app's own landing. Names no board, like the spray
 // events above.
@@ -113,6 +141,23 @@ export {
   type BoardQrScannedProps,
   type BoardQrPayload,
 } from './board-qr-events';
+// Climb, board-list, setter and playlist QR scans: the code a public page shows
+// on a laptop. Same contract as the board scans above; names no climb, board,
+// setter or playlist.
+export {
+  climbQrScanned,
+  listQrScanned,
+  setterQrScanned,
+  playlistQrScanned,
+  homeQrScanned,
+  parseClimbQrLanding,
+  CLIMB_QR_MEDIUMS,
+  type ClimbQrMedium,
+  type ClimbQrLanding,
+  type ClimbQrSurface,
+  type ClimbQrScannedInput,
+  type ClimbQrScannedProps,
+} from './climb-qr-events';
 // Queue navigation (#6940): Next / Previous and queue-sheet opens. Mobile-only
 // call sites today; `Queue Navigation` is the name www fired before W-16.
 export {
@@ -173,6 +218,8 @@ export {
   gymManageTabViewed,
   gymDirectorySearched,
   parseGymQrLanding,
+  parseQrLanding,
+  GYM_PAGE_QR_MEDIUMS,
   buildGymQrHref,
   stripGymQrParams,
   type GymFunnelEventKey,
@@ -183,6 +230,8 @@ export {
   type GymClaimSubmitMethod,
   type GymClaimResultStatus,
   type GymQrMedium,
+  type GymPageQrMedium,
+  type GymPageQrLanding,
   type GymPageCta,
   type GymManageTabName,
   type GymClaimCtaClickedInput,
@@ -207,3 +256,47 @@ export {
   type SupportEventName,
   type SupportEventPayload,
 } from './support-events';
+// www-only CNC build-pack funnel (plan section B6). Out of SHARED_EVENTS for the
+// same reason as the gym funnel above: /build-plans has no mobile counterpart.
+export {
+  CNC_FUNNEL_EVENTS,
+  cncBuildPlansPageViewed,
+  cncConfiguratorChanged,
+  cncArtworkPlaced,
+  cncPreviewRequested,
+  cncCheckoutStarted,
+  type CncFunnelEventKey,
+  type CncFunnelEventName,
+  type CncFunnelPayload,
+  type CncTier,
+  type CncConfiguratorStep,
+  type CncConfigProps,
+  type CncPageViewedInput,
+  type CncConfiguratorChangedInput,
+  type CncArtworkPlacedInput,
+  type CncPreviewRequestedInput,
+  type CncCheckoutStartedInput,
+} from './cnc-funnel';
+// The `FEATURE_FLAG_OVERRIDES` syntax, read by www's server flags and by the
+// backend's developer-console check, so one env line means the same to both.
+export { FEATURE_FLAG_OVERRIDES_ENV, parseFeatureFlagOverrides } from './feature-flag-overrides';
+
+// Website journey clicks, with the same vocabulary for all public pages.
+export {
+  WEBSITE_JOURNEY_EVENTS,
+  WEBSITE_JOURNEY_PLACEMENTS,
+  webAppOpened,
+  compatibilityBoardSelected,
+  importPathChosen,
+  spraywallPathClicked,
+  navLinkClicked,
+  gymClaimPathClicked,
+  partnerContactClicked,
+  buildPlansPathClicked,
+  type WebsiteJourneyPlacement,
+  type WebsiteCompatibilityBoard,
+  type WebsiteImportPath,
+  type WebsiteNavArea,
+  type WebsiteNavTarget,
+  type WebsiteJourneyEvent,
+} from './website-journey-events';

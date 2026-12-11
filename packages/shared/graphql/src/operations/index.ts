@@ -39,3 +39,10 @@ export * from './apple-ads-attribution';
 export * from './release-context';
 
 export * from './admin-boards';
+export * from './oauth-clients';
+export * from './admin-partner-apps';
+export * from './partner-webhooks';
+export * from './cnc-packs';
+export * from './offline-write-delivery';
+export * from './directory-reports';
+export * from './new-benchmarks';

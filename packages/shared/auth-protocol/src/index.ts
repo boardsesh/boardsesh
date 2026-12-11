@@ -1,10 +1,19 @@
 import { z } from 'zod';
+import { webCredentialProofSchema, WEB_CREDENTIAL_PROOF_VERSION } from './web-credential-proof';
+import { issuedWebSessionSchema, presentedWebSessionSchema, webSessionRequestSchema } from './web-session';
+export * from './web-credential-proof';
+export * from './legacy-email-link';
 
 export { AUTH_BACKEND_UNAVAILABLE, isAuthBackendUnavailable } from './client-errors';
 export * from './web-oauth-v1';
+export * from './provider-security-v1';
+export * from './first-password-v1';
 export * from './batch-system-user-v1';
+export * from './web-session';
 
 export const AUTH_PROTOCOL_VERSION = 2;
+/** Old private callers get the original strict reset reply; new callers opt in through this header. */
+export const PASSWORD_RESET_DEVICE_TOKEN_CAPABILITY_HEADER = 'x-boardsesh-reset-device-token';
 export const AUTH_COMMAND_PATHS = {
   register: '/api/internal/auth/current-store/register',
   password: '/api/internal/auth/current-store/password',
@@ -12,6 +21,14 @@ export const AUTH_COMMAND_PATHS = {
   'resend-verification': '/api/internal/auth/current-store/resend-verification',
   'forgot-password': '/api/internal/auth/current-store/forgot-password',
   'reset-password': '/api/internal/auth/current-store/reset-password',
+  'set-password': '/api/internal/auth/current-store/set-password',
+  signout: '/api/internal/auth/current-store/signout',
+} as const;
+/** Default registration-family commands work before projection enforcement. */
+export const REGISTRATION_COMMAND_PATHS = {
+  register: '/api/internal/auth/current-store/registration/v1/register',
+  'verify-email': '/api/internal/auth/current-store/registration/v1/verify-email',
+  'resend-verification': '/api/internal/auth/current-store/registration/v1/resend-verification',
 } as const;
 export const AUTH_COMMAND_ENV = {
   mode: 'CURRENT_STORE_WEB_AUTH_MODE',
@@ -20,6 +37,8 @@ export const AUTH_COMMAND_ENV = {
 } as const;
 export const AUTH_COMMAND_REQUEST_BYTES = 16_384;
 export const AUTH_COMMAND_RESPONSE_BYTES = 65_536;
+/** Existing location-sync ceiling; each private facade selects a smaller explicit budget. */
+export const AUTH_COMMAND_MAX_BODY_BYTES = 1_048_576;
 export const AUTH_COMMAND_TIMEOUT_MS = 8_000;
 export const AUTH_COMMAND_MAX_AGE_MS = 120_000;
 export const AUTH_COMMAND_FUTURE_SKEW_MS = 5_000;
@@ -69,13 +88,77 @@ export const registerCommandSchema = z
   })
   .strict()
   .refine((command) => Object.hasOwn(command, 'payload'), { message: 'Missing command payload' });
+/** Separate default-family envelopes; historical staged DTOs remain strict and unchanged. */
+export const registrationClientAddressSchema = z.union([z.ipv4(), z.ipv6()]).optional();
+export const registrationFamilyRegisterCommandSchema = z
+  .object({
+    ...commandMetadata,
+    operation: z.literal('register'),
+    clientAddress: registrationClientAddressSchema,
+    payload: z.unknown(),
+  })
+  .strict()
+  .refine((command) => Object.hasOwn(command, 'payload'), { message: 'Missing command payload' });
+export const registrationFamilyResendCommandSchema = z
+  .object({
+    ...commandMetadata,
+    operation: z.literal('resend-verification'),
+    clientAddress: registrationClientAddressSchema,
+    payload: z.unknown(),
+  })
+  .strict()
+  .refine((command) => Object.hasOwn(command, 'payload'), { message: 'Missing command payload' });
+export const registrationFamilyVerifyCommandSchema = z
+  .object({
+    ...commandMetadata,
+    operation: z.literal('verify-email'),
+    clientAddress: registrationClientAddressSchema,
+    payload: z.object({ token: z.string().min(1).max(256), email: z.string().min(1).optional() }).strict(),
+  })
+  .strict();
+export type RegistrationFamilyCommand =
+  | z.infer<typeof registrationFamilyRegisterCommandSchema>
+  | z.infer<typeof registrationFamilyResendCommandSchema>
+  | z.infer<typeof registrationFamilyVerifyCommandSchema>;
+
+export const PRE_ENFORCEMENT_PASSWORD_PATH = '/api/internal/auth/current-store/password/v1/authenticate';
+
 export const passwordCommandSchema = z
   .object({
     ...commandMetadata,
     operation: z.literal('password'),
+    credentialProofVersion: z.literal(WEB_CREDENTIAL_PROOF_VERSION).optional(),
+    /**
+     * The visitor address the web server trusts, ungrouped (IPv6 is grouped by
+     * `/64` on the backend). The backend keys its per-client sign-in limit on it
+     * and believes it only because the command carries the RPC secret. Absent,
+     * or not a public address, the sign-in takes the backend's per-process budget.
+     */
+    clientAddress: z.union([z.ipv4(), z.ipv6()]).optional(),
+    /**
+     * Issue a first-party web session for the account this command verifies,
+     * revoking `presented` in the same transaction. Needs
+     * `CURRENT_STORE_WEB_SESSION_MODE=backend-staging`; the command answers 404
+     * without it.
+     */
+    webSession: webSessionRequestSchema.optional(),
+    /**
+     * The browser's device token (#7656), from its HttpOnly cookie, as the web
+     * received it. The backend verifies it for the accounts the email names; a
+     * valid one charges the account's device bucket instead of the email's.
+     */
+    deviceToken: z.string().min(1).max(256).optional(),
+
     payload: z.object({ email: z.string().min(1), password: z.string().min(1) }).strict(),
   })
   .strict();
+/** Default web login always asks for a proof; canonical session issuance stays separate. */
+export const preEnforcementPasswordCommandSchema = passwordCommandSchema
+  .omit({ webSession: true })
+  .extend({ credentialProofVersion: z.literal(WEB_CREDENTIAL_PROOF_VERSION) })
+  .strict();
+export type PreEnforcementPasswordCommand = z.infer<typeof preEnforcementPasswordCommandSchema>;
+
 export const verifyEmailCommandSchema = z
   .object({
     ...commandMetadata,
@@ -99,6 +182,49 @@ export const resetPasswordCommandSchema = z
   .object({ ...commandMetadata, operation: z.literal('reset-password'), payload: z.unknown() })
   .strict()
   .refine((command) => Object.hasOwn(command, 'payload'), { message: 'Missing command payload' });
+/** The password rule a chosen password must meet, in either set-password form. */
+export const setPasswordPasswordSchema = z.string().min(8).max(128);
+export const setPasswordCommandSchema = z
+  .object({
+    ...commandMetadata,
+    operation: z.literal('set-password'),
+    /**
+     * The first form names the legacy NextAuth cookie (`credential`). The
+     * second (#7596, B4b) presents the session the way the web-session
+     * commands do; a canonical token keeps its session and token through the
+     * password write, and a legacy cookie behaves exactly as the first form.
+     */
+    payload: z.union([
+      z
+        .object({
+          expectedUserId: identityId,
+          expectedAuthSessionId: z.string().min(1).max(1024),
+          credential: z.string().min(1).max(65_536),
+          password: setPasswordPasswordSchema,
+          confirmPassword: z.string(),
+        })
+        .strict()
+        .refine((payload) => payload.password === payload.confirmPassword),
+      z
+        .object({
+          expectedUserId: identityId,
+          expectedAuthSessionId: z.string().min(1).max(1024),
+          presented: presentedWebSessionSchema,
+          password: setPasswordPasswordSchema,
+          confirmPassword: z.string(),
+        })
+        .strict()
+        .refine((payload) => payload.password === payload.confirmPassword),
+    ]),
+  })
+  .strict();
+export const webSignOutCommandSchema = z
+  .object({
+    ...commandMetadata,
+    operation: z.literal('signout'),
+    payload: z.object({ credential: z.string().min(1).max(65_536) }).strict(),
+  })
+  .strict();
 export const authCommandSchema = z.union([
   registerCommandSchema,
   passwordCommandSchema,
@@ -106,6 +232,8 @@ export const authCommandSchema = z.union([
   resendVerificationCommandSchema,
   forgotPasswordCommandSchema,
   resetPasswordCommandSchema,
+  setPasswordCommandSchema,
+  webSignOutCommandSchema,
 ]);
 
 /** Private RPC data. Public HTTP adapters must project a separate response. */
@@ -157,7 +285,15 @@ function transportErrorReplySchema<const Operation extends keyof typeof AUTH_COM
   return z.discriminatedUnion('code', [
     z.object({ ...base, code: z.literal('replayed') }).strict(),
     z
-      .object({ ...base, code: z.literal('rate_limited'), retryAfterSeconds: z.number().int().min(1).max(3600) })
+      .object({
+        ...base,
+        code: z.literal('rate_limited'),
+        retryAfterSeconds: z
+          .number()
+          .int()
+          .min(1)
+          .max(operation === 'password' ? 86_400 : 3_600),
+      })
       .strict(),
     z.object({ ...base, code: z.literal('unavailable') }).strict(),
   ]);
@@ -208,15 +344,34 @@ export const passwordReplySchema = z.union([
       operation: z.literal('password'),
       requestId,
       outcome: z.literal('authenticated'),
+      credentialProof: webCredentialProofSchema.optional(),
+      /** Only when the command asked for one. */
+      webSession: issuedWebSessionSchema.optional(),
       user: z
         .object({ id: identityId, email: z.string().min(1), name: z.string().nullable(), image: z.string().nullable() })
         .strict(),
       verification: z.object({ userId: identityId, required: z.boolean(), verified: z.boolean() }).strict(),
     })
     .strict()
-    .refine((reply) => reply.user.id === reply.verification.userId, { message: 'Verification identity mismatch' }),
+    .refine(
+      (reply) =>
+        reply.user.id === reply.verification.userId &&
+        (!reply.credentialProof || reply.credentialProof.userId === reply.user.id),
+      { message: 'Verification identity mismatch' },
+    ),
   transportErrorReplySchema('password'),
 ]);
+
+export const preEnforcementPasswordReplySchema = passwordReplySchema.refine(
+  (reply) =>
+    reply.outcome !== 'authenticated' ||
+    (reply.credentialProof !== undefined &&
+      reply.credentialProof.authenticatedAt !== null &&
+      reply.credentialProof.linkGuarded &&
+      reply.credentialProof.requiresAccountCutoff === undefined &&
+      reply.webSession === undefined),
+  { message: 'Password credential proof required' },
+);
 
 export const verifyEmailReplySchema = z.union([
   z
@@ -283,10 +438,36 @@ export const resetPasswordReplySchema = z.union([
       operation: z.literal('reset-password'),
       requestId,
       outcome: z.enum(['reset', 'invalid_or_expired', 'legacy_unbound']),
+      /** Private-only recognition proof for the account whose reset committed. Never a login. */
+      deviceToken: z.string().min(1).max(128).optional(),
     })
     .strict(),
   recoveryValidationReply('reset-password'),
   transportErrorReplySchema('reset-password'),
+]);
+export const setPasswordReplySchema = z.union([
+  z
+    .object({
+      protocolVersion,
+      operation: z.literal('set-password'),
+      requestId,
+      outcome: z.literal('set'),
+      credentialProof: webCredentialProofSchema,
+    })
+    .strict(),
+  z
+    .object({
+      protocolVersion,
+      operation: z.literal('set-password'),
+      requestId,
+      outcome: z.enum(['already_set', 'reauthentication_required', 'unauthenticated', 'identity_changed']),
+    })
+    .strict(),
+  transportErrorReplySchema('set-password'),
+]);
+export const webSignOutReplySchema = z.union([
+  z.object({ protocolVersion, operation: z.literal('signout'), requestId, outcome: z.literal('signed_out') }).strict(),
+  transportErrorReplySchema('signout'),
 ]);
 export const authCommandReplySchema = z.union([
   registerReplySchema,
@@ -295,6 +476,8 @@ export const authCommandReplySchema = z.union([
   resendVerificationReplySchema,
   forgotPasswordReplySchema,
   resetPasswordReplySchema,
+  setPasswordReplySchema,
+  webSignOutReplySchema,
 ]);
 
 export type RegisterCommand = z.infer<typeof registerCommandSchema>;
@@ -303,6 +486,10 @@ export type VerifyEmailCommand = z.infer<typeof verifyEmailCommandSchema>;
 export type ResendVerificationCommand = z.infer<typeof resendVerificationCommandSchema>;
 export type ForgotPasswordCommand = z.infer<typeof forgotPasswordCommandSchema>;
 export type ResetPasswordCommand = z.infer<typeof resetPasswordCommandSchema>;
+export type WebSignOutCommand = z.infer<typeof webSignOutCommandSchema>;
+export type WebSignOutReply = z.infer<typeof webSignOutReplySchema>;
+export type SetPasswordCommand = z.infer<typeof setPasswordCommandSchema>;
+export type SetPasswordReply = z.infer<typeof setPasswordReplySchema>;
 export type AuthCommand = z.infer<typeof authCommandSchema>;
 export type RegistrationMailPlan = z.infer<typeof registrationMailPlanSchema>;
 export type RegisterReply = z.infer<typeof registerReplySchema>;
@@ -315,6 +502,10 @@ export type PasswordRecoveryMailPlan = z.infer<typeof passwordRecoveryMailPlanSc
 export type AuthCommandReply = z.infer<typeof authCommandReplySchema>;
 
 export function authCommandReplyStatus(reply: AuthCommandReply): number {
+  if (reply.outcome === 'unauthenticated') return 401;
+  if (reply.outcome === 'reauthentication_required') return 403;
+  if (reply.outcome === 'identity_changed') return 409;
+  if (reply.outcome === 'already_set') return 409;
   if (reply.outcome === 'legacy_unbound') return 503;
   if (reply.outcome === 'created') return 201;
   if (reply.outcome !== 'error') return 200;
@@ -323,3 +514,6 @@ export function authCommandReplyStatus(reply: AuthCommandReply): number {
   if (reply.code === 'rate_limited') return 429;
   return 503;
 }
+
+export * from './location-sync-v1';
+export * from './guess-limit-v1';

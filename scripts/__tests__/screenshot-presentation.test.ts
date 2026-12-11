@@ -1,3 +1,5 @@
+import { cppStorySourceSha256, createCppStoryCapture } from '../lib/cpp-story-provenance';
+import { cppStoryCaptures } from '../lib/mobile-visual-stories';
 /// <reference types="node" />
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,6 +45,44 @@ function directory(): string {
 }
 afterEach(() => {
   for (const path of directories.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
+describe('wall showcase detail', () => {
+  it('magnifies the current-climb card rather than the empty presenting header', async () => {
+    const width = 400;
+    const height = 870;
+    const card = { left: 24, top: 245, width: 352, height: 84 };
+    const source = await sharp({ create: { width, height, channels: 3, background: '#000000' } })
+      .composite([
+        {
+          input: Buffer.from(
+            `<svg width="${card.width}" height="${card.height}"><rect width="100%" height="100%" fill="#00ff00"/></svg>`,
+          ),
+          left: card.left,
+          top: card.top,
+        },
+      ])
+      .png()
+      .toBuffer();
+    const framed = await frameComposition(
+      [source],
+      { headline: 'On the wall', description: 'Climb together' },
+      'store-wall',
+    );
+    const { data: pixels, info } = await sharp(framed).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    // The full phone is necessarily scaled down. A separate band at least 75%
+    // of the canvas width proves the actual card was also lifted into the detail.
+    let widestCardRow = 0;
+    for (let row = 0; row < info.height; row++) {
+      let greenPixels = 0;
+      for (let column = 0; column < info.width; column++) {
+        const offset = (row * info.width + column) * info.channels;
+        if (pixels[offset] < 10 && pixels[offset + 1] > 245 && pixels[offset + 2] < 10) greenPixels++;
+      }
+      widestCardRow = Math.max(widestCardRow, greenPixels);
+    }
+    expect(widestCardRow).toBeGreaterThan(width * 0.75);
+  });
 });
 
 describe('board-specific CPP openings', () => {
@@ -243,9 +283,10 @@ describe('CPP trio board labels', () => {
     ).rejects.toThrow('labels overflow');
   });
 
-  it('keeps the bottom of each complete native capture above the label footer', async () => {
-    const markerColors = ['#b03040', '#20a0d0', '#e0a030'];
-    for (const device of Object.keys(ACCEPTED_SIZES)) {
+  it.each(Object.keys(ACCEPTED_SIZES))(
+    'keeps the bottom of each complete native capture above the label footer on %s',
+    async (device) => {
+      const markerColors = ['#b03040', '#20a0d0', '#e0a030'];
       const { width, height } = ACCEPTED_SIZES[device][0];
       const captures = await Promise.all(
         markerColors.map((color) =>
@@ -279,8 +320,8 @@ describe('CPP trio board labels', () => {
         }
         expect(hits, `${device} must retain the ${color} native footer`).toBeGreaterThan(3);
       }
-    }
-  });
+    },
+  );
 
   it.each(Object.keys(ACCEPTED_SIZES))(
     'fits complete panels and ordered labels on %s in every locale',
@@ -357,6 +398,47 @@ describe('CPP trio board labels', () => {
 });
 
 describe('store screenshot presentation', () => {
+  it('frames CPP view stories with explicit source and pixel provenance', async () => {
+    const input = directory();
+    const output = directory();
+    const device = 'iphone-16-pro';
+    const size = ACCEPTED_SIZES[device][0];
+    const pixels = Buffer.alloc(size.width * size.height * 3, 57);
+    randomBytes(size.width * 64 * 3).copy(pixels);
+    const raw = await sharp(pixels, { raw: { ...size, channels: 3 } })
+      .png()
+      .toBuffer();
+    for (const capture of cppStoryCaptures(readCppPage('spray'), 'phone'))
+      writeFileSync(join(input, capture.name + '.png'), raw);
+    const storyCapture = createCppStoryCapture(
+      {
+        target: 'spray',
+        sourceSha256: cppStorySourceSha256(),
+        locale: 'en-US',
+        device,
+        theme: 'dark',
+        variant: 'liquidGlass',
+        renderMode: 'classic',
+      },
+      input,
+    );
+    writeFileSync(join(input, 'cpp-capture.json'), JSON.stringify(storyCapture));
+    const saved = await frameDirectory({ platform: 'ios', cpp: 'spray', device, locale: 'en-US', input, output });
+    expect(saved).toHaveLength(9);
+    // The general presentation reader intentionally returns only image metadata;
+    // the CPP publication gate reads and validates its own provenance envelope.
+    const manifest = JSON.parse(
+      readFileSync(join(output, PRESENTATION_MANIFEST), 'utf8'),
+    ) as import('../lib/screenshot-presentation').PresentationManifest;
+    expect(manifest.cpp?.storyCapture).toEqual(storyCapture);
+    expect(manifest.cpp).not.toHaveProperty('fixtureSha256');
+    storyCapture.captures[0].storyId = 'player--kilter';
+    writeFileSync(join(input, 'cpp-capture.json'), JSON.stringify(storyCapture));
+    await expect(
+      frameDirectory({ platform: 'ios', cpp: 'spray', device, locale: 'en-US', input, output }),
+    ).rejects.toThrow('provenance changed');
+  }, 30_000);
+
   it('maps every device in the actual store capture matrix', () => {
     for (const device of IOS_STORE_SCREENSHOT_DEVICES) {
       expect(Object.keys(screenshotCaptions('ios', deviceSlug(device.name))).length).toBeGreaterThan(0);
@@ -369,21 +451,28 @@ describe('store screenshot presentation', () => {
     expect(() => captionLocaleForStore('ios', 'it-IT')).toThrow('No screenshot captions');
   });
 
-  it('maps Italian to Apple it and keeps its default campaign independent of physical fixtures', () => {
-    expect(captionLocaleForStore('ios', 'it')).toBe('it');
-    const recipes = resolveScreenshotRecipes('ios', 'iphone-16-pro-max', IOS_CAMPAIGN_CAPTURE_NAMES, 'it');
-    expect(recipes).toHaveLength(9);
-    expect(recipes.every((recipe) => !recipe.liveActivity && recipe.sources.length > 0)).toBe(true);
-    expect(recipes[7]).toEqual({
-      output: '07-session-detail.png',
-      caption: 'session',
-      layout: 'screen',
-      sources: ['04-session-detail.png'],
-    });
-    expect(resolveScreenshotRecipes('ios', 'iphone-16-pro-max', IOS_CAMPAIGN_CAPTURE_NAMES)[7].liveActivity).toEqual({
-      boardFamily: 'kilter',
-    });
-  });
+  it.each([
+    { appLocale: 'it', storeLocale: 'it' },
+    { appLocale: 'zh-CN', storeLocale: 'zh-Hans' },
+  ] as const)(
+    'maps $appLocale to Apple $storeLocale without borrowing physical fixtures',
+    ({ appLocale, storeLocale }) => {
+      expect(captionLocaleForStore('ios', storeLocale)).toBe(appLocale);
+      expect(Object.keys(readCaptionCatalog(appLocale))).toEqual(CAPTION_IDS);
+      const recipes = resolveScreenshotRecipes('ios', 'iphone-16-pro-max', IOS_CAMPAIGN_CAPTURE_NAMES, appLocale);
+      expect(recipes).toHaveLength(9);
+      expect(recipes.every((recipe) => !recipe.liveActivity && recipe.sources.length > 0)).toBe(true);
+      expect(recipes[7]).toEqual({
+        output: '07-session-detail.png',
+        caption: 'session',
+        layout: 'screen',
+        sources: ['04-session-detail.png'],
+      });
+      expect(resolveScreenshotRecipes('ios', 'iphone-16-pro-max', IOS_CAMPAIGN_CAPTURE_NAMES)[7].liveActivity).toEqual({
+        boardFamily: 'kilter',
+      });
+    },
+  );
 
   it('frames the Italian phone campaign with localized session pixels and provenance', async () => {
     const input = directory();
@@ -537,10 +626,11 @@ describe('store screenshot presentation', () => {
   );
 
   it('enlarges only the captured wall rail and preserves the complete local selection screen', async () => {
+    // Match the current-climb content below the header in the 1080×1920 story capture.
     const raw = await sharp(
       Buffer.from(`<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
       <rect width="1080" height="1920" fill="#164c39"/>
-      <rect y="270" width="1080" height="148" fill="#e69a32"/>
+      <rect y="420" width="1080" height="170" fill="#e69a32"/>
       <rect y="1525" width="1080" height="125" fill="#ac3478"/>
       <rect y="1856" width="1080" height="64" fill="#3269e6"/>
     </svg>`),

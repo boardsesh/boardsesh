@@ -1,20 +1,80 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { FONT_GRADE_COLORS } from '@boardsesh/board-constants/grade-colors';
 import { createOgFrameBuffer } from './background';
-import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './headers';
-import { OG_JPEG_OPTIONS } from './pipeline';
+import {
+  OG_CARD_ART_LEFT,
+  OG_CARD_ART_RIGHT,
+  OG_CARD_BOARD_BOX,
+  OG_CARD_COLUMN_LEFT,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+  placeOgBoard,
+} from './headers';
+import type { OutputFormat } from './types';
+import {
+  AVATAR_GAP,
+  AVATAR_SIZE,
+  BARS_CLEARANCE,
+  BARS_MIN_COUNT,
+  BARS_TOP,
+  DOT_LABEL_GAP,
+  DOT_LABEL_PT,
+  DOT_LARGE_GAP,
+  DOT_LARGE_SIZE,
+  DOT_SMALL_GAP,
+  DOT_SMALL_SIZE,
+  DOTS_LARGE_UP_TO,
+  PILL_DOT_SIZE,
+  PILL_GAP,
+  PILL_HEIGHT,
+  PILL_PADDING_X,
+  renderAvatarImage,
+  renderBarsSvg,
+  renderDotsSvg,
+  renderMonogramDisc,
+  renderPillBackground,
+} from './og-family-blocks';
 import { escapePangoMarkup } from './validation';
 
 /**
  * The share-card family: one layout contract the playlist, join and later card
  * surfaces render through, so every link pasted into a chat reads like the climb
- * card and survives a square crop at 110px. See docs/og-climb.md.
+ * card and survives a square crop at 110px. See docs/web/og-climb.md.
  *
  * The surface supplies an art slot and a stack of text; the ground, the scrim,
- * the column and the wordmark are fixed here. Deliberately NOT in
- * `OPAQUE_RENDER_INPUTS`: climb card URLs are `immutable` for a year and must not
- * move until the climb card itself joins this grid.
+ * the column and the wordmark are fixed here. The climb card draws through it
+ * too (`og-card.ts`), so this file is in `OPAQUE_RENDER_INPUTS`: an edit here
+ * moves `BOARD_RENDER_VERSION` and with it every climb card and `/render/board`
+ * URL. The blocks only other cards draw (avatar, pill, dots, bars) are drawn in
+ * `og-family-blocks.ts`, which is not hashed.
  */
+
+/**
+ * Share-card JPEG encode: mozjpeg at quality 85 with full chroma so hold rings
+ * stay crisp (~50–90KB at 1200×630).
+ */
+export const OG_JPEG_OPTIONS: sharp.JpegOptions = {
+  quality: 85,
+  chromaSubsampling: '4:4:4',
+  mozjpeg: true,
+};
+const OG_PNG_OPTIONS: sharp.PngOptions = { compressionLevel: 9, adaptiveFiltering: true };
+const OG_WEBP_OPTIONS: sharp.WebpOptions = { quality: 80 };
+
+/**
+ * Encode a finished card. JPEG is what every card is served as by default; PNG and
+ * WebP exist because `/og/climb` has always honoured `format`, and it still must.
+ */
+export async function encodeOgCard(
+  image: sharp.Sharp,
+  format: OutputFormat = 'jpeg',
+): Promise<{ buffer: Buffer; contentType: string }> {
+  if (format === 'png') return { buffer: await image.png(OG_PNG_OPTIONS).toBuffer(), contentType: 'image/png' };
+  if (format === 'webp') return { buffer: await image.webp(OG_WEBP_OPTIONS).toBuffer(), contentType: 'image/webp' };
+  return { buffer: await image.jpeg(OG_JPEG_OPTIONS).toBuffer(), contentType: 'image/jpeg' };
+}
 
 /** Canvas ground. Same colour the Aura veil washes toward on a dark field. */
 export const OG_FAMILY_GROUND = '#181225';
@@ -31,16 +91,86 @@ const COLUMN_RIGHT = OG_IMAGE_WIDTH - 24;
 /**
  * Where the wordmark sits on every family card, whichever slot it uses: its right
  * edge is fixed at the bottom right, the one spot that clears the text on the
- * left-aligned column, the wide narrow-slot hero and the centred no-art card.
+ * left-aligned column and the centred no-art card. The
+ * app icon sits left of it, so the pair grows leftward from that fixed edge.
  */
 export const OG_FAMILY_WORDMARK_RIGHT = 1160;
 export const OG_FAMILY_WORDMARK_TOP = 574;
 
-const BOARD_TOP_INSET = 14;
-const ART_HEIGHT = OG_IMAGE_HEIGHT - BOARD_TOP_INSET * 2;
+/**
+ * The app icon beside the wordmark: a rounded square this many pixels wide, this
+ * far left of the wordmark's first letter, centred on the letters' own height.
+ */
+export const OG_FAMILY_ICON_SIZE = 30;
+export const OG_FAMILY_ICON_GAP = 10;
+const ICON_CORNER_RADIUS = OG_FAMILY_ICON_SIZE * 0.22;
 
-/** The art slots. `none` draws no art and gives the text the width instead. */
-export type OgFamilySlot = 'full' | 'narrow' | 'none';
+/**
+ * `packages/web/app/icon.png` resized to `OG_FAMILY_ICON_SIZE` and committed beside
+ * this package, so the backend image carries it with the package source and no
+ * card resamples a 512px icon. It is in `OPAQUE_RENDER_INPUTS`: the climb card
+ * draws it. Resolved from this file rather than the working directory so tests,
+ * scripts and the container all find the same file.
+ */
+export const OG_FAMILY_ICON_PATH = join(dirname(fileURLToPath(import.meta.url)), '../assets/og-app-icon.png');
+
+let iconSourcePath = OG_FAMILY_ICON_PATH;
+let roundedIcon: Promise<Buffer> | undefined;
+
+/**
+ * Test seam: drop the decoded icon and read it from `iconPath` next time, so a
+ * test can make the read fail and then put the real file back.
+ */
+export function resetOgFamilyIcon(iconPath: string = OG_FAMILY_ICON_PATH): void {
+  iconSourcePath = iconPath;
+  roundedIcon = undefined;
+}
+
+/** The icon with its corners cut, decoded once per process. A failed read is not remembered. */
+function getRoundedIcon(): Promise<Buffer> {
+  const size = OG_FAMILY_ICON_SIZE;
+  const mask = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${ICON_CORNER_RADIUS}" fill="#fff"/></svg>`,
+  );
+  roundedIcon ??= sharp(iconSourcePath)
+    .resize(size, size)
+    .ensureAlpha()
+    .composite([{ input: mask, blend: 'dest-in' }])
+    .png()
+    .toBuffer()
+    .catch((error: unknown) => {
+      roundedIcon = undefined;
+      throw error;
+    });
+  return roundedIcon;
+}
+
+/** Rows of a raster that carry ink, and its first inked column. */
+async function measureInk(raster: Buffer): Promise<{ left: number; top: number; bottom: number }> {
+  const { data, info } = await sharp(raster).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  let left = width;
+  let top = height;
+  let bottom = -1;
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      if (data[(row * width + column) * channels + (channels - 1)] <= 8) continue;
+      left = Math.min(left, column);
+      top = Math.min(top, row);
+      bottom = row;
+    }
+  }
+  return bottom < 0 ? { left: 0, top: 0, bottom: height - 1 } : { left, top, bottom };
+}
+
+const ART_HEIGHT = OG_CARD_BOARD_BOX.height;
+
+/**
+ * The art slots. `full` draws the whole board left of the column; `none` draws no
+ * art and gives the text the width instead. There is no slot that crops a board:
+ * a slice of a wall cuts holds off the climb it is meant to show.
+ */
+export type OgFamilySlot = 'full' | 'none';
 
 type SlotGeometry = {
   /** Horizontal limits of the art on the canvas, or null for a card with no art. */
@@ -49,8 +179,7 @@ type SlotGeometry = {
 };
 
 const SLOTS: Record<OgFamilySlot, SlotGeometry> = {
-  full: { art: { left: 16, right: 560 }, columnLeft: 590 },
-  narrow: { art: { left: 0, right: 290 }, columnLeft: 322 },
+  full: { art: { left: OG_CARD_ART_LEFT, right: OG_CARD_ART_RIGHT }, columnLeft: OG_CARD_COLUMN_LEFT },
   // No art: the text is centred across the whole crop rather than left-aligned on
   // an empty field, so `columnLeft` is the crop's own left edge.
   none: { art: null, columnLeft: OG_FAMILY_CROP_LEFT },
@@ -71,14 +200,8 @@ export function ogFamilyArtBounds(slot: OgFamilySlot): { left: number; right: nu
   return SLOTS[slot].art;
 }
 
-/**
- * The box a board is fitted into for a slot, for `buildRenderConfig`'s `ogBox`.
- *
- * `narrow` only cares about height: the board is drawn at full card height and a
- * 290px slice of it is taken, so the width has to be big enough not to bind.
- */
-export function ogFamilyBoardBox(slot: Exclude<OgFamilySlot, 'none'>): { width: number; height: number } {
-  if (slot === 'narrow') return { width: OG_IMAGE_WIDTH, height: ART_HEIGHT };
+/** The box a board is fitted into, for `buildRenderConfig`'s `ogBox`. The whole board always fits. */
+export function ogFamilyBoardBox(): { width: number; height: number } {
   const art = SLOTS.full.art!;
   return { width: art.right - art.left, height: ART_HEIGHT };
 }
@@ -97,46 +220,24 @@ export type OgFamilyBoardPlacement = {
 /**
  * Where a rendered board of this size lands, and the part of it that shows.
  *
- * `full` right-aligns the board against the column (the climb card's rule: it
- * pulls a portrait board into the crop) and never draws past the art slot.
- * `narrow` takes a 290px slice centred on the lit holds, clamped to the board, so
- * a climb that lives on one side of the wall is not cropped out of its own card.
- *
- * @param litCentroidX Centroid of the lit holds in board-pixel coordinates; the
- * board's centre is used when nothing is lit.
+ * The board is right-aligned against the column (the climb card's rule: it pulls
+ * a portrait board into the crop) and never drawn past the art slot. It was
+ * fitted into `ogFamilyBoardBox()`, so the visible part is the whole board; the
+ * clamp only absorbs a pixel of rounding.
  */
-export function placeOgFamilyBoard(
-  slot: Exclude<OgFamilySlot, 'none'>,
-  boardWidth: number,
-  boardHeight: number,
-  litCentroidX?: number,
-): OgFamilyBoardPlacement {
-  const art = SLOTS[slot].art!;
+export function placeOgFamilyBoard(boardWidth: number, boardHeight: number): OgFamilyBoardPlacement {
+  const art = SLOTS.full.art!;
   const slotWidth = art.right - art.left;
-  const visibleWidth = Math.min(boardWidth, slotWidth);
-  const visibleHeight = Math.min(boardHeight, ART_HEIGHT);
-  const canvasTop = Math.max(0, BOARD_TOP_INSET + Math.round((ART_HEIGHT - boardHeight) / 2));
-
-  if (slot === 'full') {
-    return {
-      canvasLeft: Math.max(art.left, art.right - boardWidth),
-      canvasTop,
-      sourceLeft: boardWidth > slotWidth ? boardWidth - slotWidth : 0,
-      sourceTop: 0,
-      visibleWidth,
-      visibleHeight,
-    };
-  }
-
-  const centroid = litCentroidX ?? boardWidth / 2;
-  const sourceLeft = Math.min(Math.max(0, Math.round(centroid - visibleWidth / 2)), boardWidth - visibleWidth);
+  // The climb card's own placement, so a family board and a climb board sit in
+  // exactly the same spot.
+  const placed = placeOgBoard(boardWidth, boardHeight);
   return {
-    canvasLeft: art.left + Math.round((slotWidth - visibleWidth) / 2),
-    canvasTop,
-    sourceLeft,
+    canvasLeft: placed.left,
+    canvasTop: placed.top,
+    sourceLeft: boardWidth > slotWidth ? boardWidth - slotWidth : 0,
     sourceTop: 0,
-    visibleWidth,
-    visibleHeight,
+    visibleWidth: Math.min(boardWidth, slotWidth),
+    visibleHeight: Math.min(boardHeight, ART_HEIGHT),
   };
 }
 
@@ -296,7 +397,11 @@ export type OgFamilyDots = {
   label?: string;
 };
 
-/** The credit on the right of a narrow card. Never part of the hero, so it may sit outside the crop. */
+/**
+ * A credit under the stack: the climb behind a recap's grade. Never part of the
+ * hero, so it may run past the crop. `lines` are drawn as one muted row, joined
+ * with a middle dot, and the whole block is dropped when it would pass the floor.
+ */
 export type OgFamilyAside = { eyebrow: string; title: string; lines: readonly string[] };
 
 export type OgFamilyCardContent = {
@@ -311,8 +416,6 @@ export type OgFamilyCardContent = {
   dots?: OgFamilyDots;
   bars?: readonly OgFamilyBar[];
   aside?: OgFamilyAside;
-  /** Leave the corner mark off. Only for a card whose hero already says the name. */
-  hideWordmark?: boolean;
   /** Colour for the frosted ground of a card with no art and so no lit holds to take it from. */
   fieldGlow?: { points: { x: number; y: number; color: string }[]; source: { w: number; h: number } };
 };
@@ -324,38 +427,9 @@ const MIN_HERO_PT = 20;
 const HERO_MAX_HEIGHT = 340;
 const WRAP_HERO_STEP_PT = 4;
 const TRUNCATION_ATTEMPTS = 6;
-const PILL_HEIGHT = 44;
-const PILL_PADDING_X = 18;
-const PILL_DOT_SIZE = 12;
-const PILL_GAP = 10;
-
-const AVATAR_SIZE = 80;
-const AVATAR_GAP = 18;
-const AVATAR_RING_WIDTH = 3;
-
-/** Chart bars live in the lower column, above the wordmark's row and clear of the text. */
-const BARS_TOP = 486;
-const BARS_BOTTOM = 556;
-const BARS_CLEARANCE = 16;
-const BARS_MIN_COUNT = 3;
-const BAR_MAX_WIDTH = 40;
-const BAR_GAP = 6;
-const BAR_ZERO_HEIGHT = 4;
-const BAR_ZERO_COLOR = '#2A2438';
-
-/** Under this many dots they can afford to be big; over it they run one line. */
-const DOTS_LARGE_UP_TO = 10;
-const DOT_LARGE_SIZE = 40;
-const DOT_LARGE_GAP = 10;
-const DOT_SMALL_SIZE = 26;
-const DOT_SMALL_GAP = 8;
-const DOT_RING_WIDTH = 5;
-const DOT_LABEL_PT = 20;
-const DOT_LABEL_GAP = 12;
-
-const ASIDE_LEFT = 930;
-const ASIDE_TOP = 72;
-const ASIDE_WIDTH = 230;
+/** Space between the dots (or the last row) and the aside under them. */
+const ASIDE_GAP = 22;
+const ASIDE_LINE_SEPARATOR = ' · ';
 
 const LEFT_TO_RIGHT_MARK = '\u200E';
 const CJK_WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
@@ -364,9 +438,7 @@ type TextLayer = { input: Buffer; left: number; top: number };
 type TextRaster = { buffer: Buffer; width: number; height: number };
 type TextAlign = 'left' | 'right' | 'centre';
 
-// Temporary copy of og-card.ts's renderText so this module can ship without
-// touching a file in OPAQUE_RENDER_INPUTS. Deleted when the climb card moves
-// onto this grid and the two text paths become one.
+/** The one Pango text path every share card draws through. */
 async function renderRaster(
   markup: string,
   options: { fontFamily?: string; width?: number; align?: TextAlign },
@@ -622,91 +694,7 @@ async function renderPill(pill: OgFamilyPill, fontFamily: string | undefined) {
     { fontFamily },
   );
   const width = PILL_PADDING_X * 2 + PILL_DOT_SIZE + PILL_GAP + text.width;
-  const background = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${PILL_HEIGHT}">` +
-      `<rect x="1" y="1" width="${width - 2}" height="${PILL_HEIGHT - 2}" rx="${PILL_HEIGHT / 2 - 1}" fill="${pill.color}" fill-opacity="0.14" stroke="${pill.color}" stroke-opacity="0.75" stroke-width="2"/>` +
-      `<circle cx="${PILL_PADDING_X + PILL_DOT_SIZE / 2}" cy="${PILL_HEIGHT / 2}" r="${PILL_DOT_SIZE / 2}" fill="${pill.color}"/>` +
-      `</svg>`,
-  );
-  return { background, text, width };
-}
-
-/** A circular image, ringed, as one layer. The caller has already decoded and sized `png`. */
-async function renderAvatarImage(png: Buffer): Promise<Buffer> {
-  const radius = AVATAR_SIZE / 2;
-  const circle = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}"><circle cx="${radius}" cy="${radius}" r="${radius}" fill="#fff"/></svg>`,
-  );
-  const ring = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}"><circle cx="${radius}" cy="${radius}" r="${radius - AVATAR_RING_WIDTH / 2}" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="${AVATAR_RING_WIDTH}"/></svg>`,
-  );
-  const clipped = await sharp(png)
-    .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: 'cover' })
-    .ensureAlpha()
-    .composite([{ input: circle, blend: 'dest-in' }])
-    .png()
-    .toBuffer();
-  return sharp(clipped)
-    .composite([{ input: ring }])
-    .png()
-    .toBuffer();
-}
-
-function renderMonogramDisc(color: string): Buffer {
-  const radius = AVATAR_SIZE / 2;
-  return Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}"><circle cx="${radius}" cy="${radius}" r="${radius - AVATAR_RING_WIDTH / 2}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-opacity="0.6" stroke-width="${AVATAR_RING_WIDTH}"/></svg>`,
-  );
-}
-
-/** The dots as one SVG, plus how many it drew: the rest are carried by the `+N` label. */
-function renderDotsSvg(
-  dots: OgFamilyDots['dots'],
-  count: number,
-  size: number,
-  gap: number,
-): { svg: Buffer; width: number; height: number } {
-  const step = size + gap;
-  const width = Math.max(size, count * step - gap);
-  const circles = dots
-    .slice(0, count)
-    .map((dot, index) => {
-      const cx = index * step + size / 2;
-      const cy = size / 2;
-      return dot.filled
-        ? `<circle cx="${cx}" cy="${cy}" r="${size / 2}" fill="${dot.color}"/>`
-        : `<circle cx="${cx}" cy="${cy}" r="${(size - DOT_RING_WIDTH) / 2}" fill="none" stroke="${dot.color}" stroke-width="${DOT_RING_WIDTH}"/>`;
-    })
-    .join('');
-  return {
-    svg: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${size}">${circles}</svg>`),
-    width,
-    height: size,
-  };
-}
-
-/**
- * Bars as one SVG, scaled to the card's tallest. Bars with no count keep a flat
- * tick, so the x-axis stays a continuous scale from easiest to hardest.
- */
-function renderBarsSvg(bars: readonly OgFamilyBar[], maxWidth: number): { svg: Buffer; width: number; height: number } {
-  const height = BARS_BOTTOM - BARS_TOP;
-  const tallest = Math.max(1, ...bars.map((bar) => bar.value));
-  const barWidth = Math.min(BAR_MAX_WIDTH, Math.floor((maxWidth - BAR_GAP * (bars.length - 1)) / bars.length));
-  const width = bars.length * barWidth + BAR_GAP * (bars.length - 1);
-  const rects = bars
-    .map((bar, index) => {
-      const barHeight =
-        bar.value > 0 ? Math.max(BAR_ZERO_HEIGHT, Math.round((bar.value / tallest) * height)) : BAR_ZERO_HEIGHT;
-      const color = bar.value > 0 ? bar.color : BAR_ZERO_COLOR;
-      return `<rect x="${index * (barWidth + BAR_GAP)}" y="${height - barHeight}" width="${barWidth}" height="${barHeight}" rx="2" fill="${color}"/>`;
-    })
-    .join('');
-  return {
-    svg: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${rects}</svg>`),
-    width,
-    height,
-  };
+  return { background: renderPillBackground(pill.color, width), text, width };
 }
 
 export type OgFamilyHeroRect = { left: number; top: number; width: number; height: number; pt: number };
@@ -720,6 +708,9 @@ export type OgFamilyBlockRects = {
   aside?: { left: number; top: number; width: number; height: number };
 };
 
+/** The icon and wordmark together, for the geometry tests: nothing else may touch it. */
+export type OgFamilyBrandRect = { left: number; top: number; width: number; height: number };
+
 /**
  * Lay out the family's text stack for one card and return its composite layers.
  *
@@ -727,10 +718,15 @@ export type OgFamilyBlockRects = {
  * supporting rows use the rest of the column. A row that would run past the
  * floor is dropped rather than overlapped.
  */
-export async function renderOgFamilyTextLayers(
-  content: OgFamilyCardContent,
-): Promise<{ layers: TextLayer[]; hero: OgFamilyHeroRect; blocks: OgFamilyBlockRects }> {
-  const { slot, fontFamily, identity, pill, eyebrow, hero, rows, dots, bars, aside, hideWordmark } = content;
+export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Promise<{
+  layers: TextLayer[];
+  hero: OgFamilyHeroRect;
+  blocks: OgFamilyBlockRects;
+  brand: OgFamilyBrandRect;
+  /** Why the app icon is missing from `layers`, or null when it was drawn. */
+  iconError: string | null;
+}> {
+  const { slot, fontFamily, identity, pill, eyebrow, hero, rows, dots, bars, aside } = content;
   const bounds = ogFamilyHeroBounds(slot);
   const heroWidth = bounds.right - bounds.left;
   const columnWidth = COLUMN_RIGHT - bounds.left;
@@ -745,9 +741,8 @@ export async function renderOgFamilyTextLayers(
     if (direction === 'right') return bounds.right - width;
     return Math.round((bounds.left + bounds.right - width) / 2);
   };
-  // Only a left-aligned stack can use the rest of the column past the crop, and
-  // never when an aside already claims that side of the card.
-  const rowWidth = direction === 'left' && !aside ? columnWidth : heroWidth;
+  // Only a left-aligned stack can use the rest of the column past the crop.
+  const rowWidth = direction === 'left' ? columnWidth : heroWidth;
 
   const fitted = await fitHero(hero, { width: heroWidth }, fontFamily, direction);
   const heroRaster =
@@ -755,7 +750,7 @@ export async function renderOgFamilyTextLayers(
 
   const stacked: { input: Buffer; left: number; offset: number }[] = [];
   const blocks: OgFamilyBlockRects = {};
-  const blockOffsets: { identity?: number; dots?: number; eyebrow?: number } = {};
+  const blockOffsets: { identity?: number; dots?: number; eyebrow?: number; aside?: number } = {};
   let cursor = 0;
 
   if (identity) {
@@ -874,6 +869,56 @@ export async function renderOgFamilyTextLayers(
     }
   }
 
+  if (aside) {
+    const asideRows = [
+      await renderRaster(
+        `<span size="13pt" weight="700" letter_spacing="1200" foreground="${OG_FAMILY_MUTED}">${escapePangoMarkup(aside.eyebrow)}</span>`,
+        { fontFamily, ...(direction === 'left' ? {} : { width: rowWidth, align: direction }) },
+      ),
+      await renderRow(
+        { runs: [{ text: aside.title, color: OG_FAMILY_WHITE }], sizePt: 22, weight: 700, maxLines: 2 },
+        rowWidth,
+        fontFamily,
+        direction,
+      ),
+      ...(aside.lines.length > 0
+        ? [
+            await renderRow(
+              {
+                runs: [{ text: aside.lines.join(ASIDE_LINE_SEPARATOR), color: OG_FAMILY_MUTED }],
+                sizePt: 17,
+                weight: 500,
+                maxLines: 2,
+              },
+              rowWidth,
+              fontFamily,
+              direction,
+            ),
+          ]
+        : []),
+    ];
+    const gaps = [4, 6];
+    const asideHeight = asideRows.reduce(
+      (sum, raster, index) => sum + raster.height + (index < asideRows.length - 1 ? gaps[index] : 0),
+      0,
+    );
+    // The credit is the first thing to go when the stack runs out of room.
+    if (cursor + ASIDE_GAP + asideHeight <= COLUMN_FLOOR - COLUMN_TOP) {
+      cursor += ASIDE_GAP;
+      blockOffsets.aside = cursor;
+      let asideLeft = Number.POSITIVE_INFINITY;
+      let asideRight = Number.NEGATIVE_INFINITY;
+      asideRows.forEach((raster, index) => {
+        const left = anchor(raster.width);
+        stacked.push({ input: raster.buffer, left, offset: cursor });
+        asideLeft = Math.min(asideLeft, left);
+        asideRight = Math.max(asideRight, left + raster.width);
+        cursor += raster.height + (index < asideRows.length - 1 ? gaps[index] : 0);
+      });
+      blocks.aside = { left: asideLeft, top: 0, width: asideRight - asideLeft, height: asideHeight };
+    }
+  }
+
   // Bars go in only when the text is genuinely clear of them; the words always win.
   const drawBars = !!bars && bars.length >= BARS_MIN_COUNT && cursor <= BARS_TOP - BARS_CLEARANCE - COLUMN_TOP;
   const blockFloor = drawBars ? BARS_TOP - BARS_CLEARANCE : COLUMN_FLOOR;
@@ -887,6 +932,7 @@ export async function renderOgFamilyTextLayers(
   if (blocks.identity) blocks.identity.top = blockTop + (blockOffsets.identity ?? 0);
   if (blocks.eyebrow) blocks.eyebrow.top = blockTop + (blockOffsets.eyebrow ?? 0);
   if (blocks.dots) blocks.dots.top = blockTop + (blockOffsets.dots ?? 0);
+  if (blocks.aside) blocks.aside.top = blockTop + (blockOffsets.aside ?? 0);
 
   if (drawBars && bars) {
     const { svg, width, height } = renderBarsSvg(bars, columnWidth);
@@ -894,55 +940,29 @@ export async function renderOgFamilyTextLayers(
     blocks.bars = { left: bounds.left, top: BARS_TOP, width, height };
   }
 
-  if (aside) {
-    const asideRows = [
-      await renderRaster(
-        `<span size="13pt" weight="700" letter_spacing="1200" foreground="${OG_FAMILY_MUTED}">${escapePangoMarkup(aside.eyebrow)}</span>`,
-        { fontFamily },
-      ),
-      await renderRow(
-        { runs: [{ text: aside.title, color: OG_FAMILY_WHITE }], sizePt: 21, weight: 700, maxLines: 3 },
-        ASIDE_WIDTH,
-        fontFamily,
-        'left',
-      ),
-      ...(await Promise.all(
-        aside.lines.map((line) =>
-          renderRow(
-            { runs: [{ text: line, color: OG_FAMILY_MUTED }], sizePt: 16, weight: 500, maxLines: 2 },
-            ASIDE_WIDTH,
-            fontFamily,
-            'left',
-          ),
-        ),
-      )),
-    ];
-    let asideCursor = ASIDE_TOP;
-    let asideRight = ASIDE_LEFT;
-    for (const raster of asideRows) {
-      layers.push({ input: raster.buffer, left: ASIDE_LEFT, top: asideCursor });
-      asideRight = Math.max(asideRight, ASIDE_LEFT + raster.width);
-      asideCursor += raster.height + 8;
-    }
-    blocks.aside = {
-      left: ASIDE_LEFT,
-      top: ASIDE_TOP,
-      width: asideRight - ASIDE_LEFT,
-      height: asideCursor - ASIDE_TOP,
-    };
-  }
-
-  if (!hideWordmark) {
-    const wordmark = await renderRaster(
-      `<span size="16pt" weight="700" letter_spacing="1800" foreground="${WORDMARK_COLOR}">BOARDSESH</span>`,
-      { fontFamily },
-    );
-    layers.push({
-      input: wordmark.buffer,
-      left: OG_FAMILY_WORDMARK_RIGHT - wordmark.width,
-      top: OG_FAMILY_WORDMARK_TOP,
-    });
-  }
+  // The icon goes in before the wordmark, so the wordmark stays the last layer.
+  const wordmark = await renderRaster(
+    `<span size="16pt" weight="700" letter_spacing="1800" foreground="${WORDMARK_COLOR}">BOARDSESH</span>`,
+    { fontFamily },
+  );
+  const wordmarkLeft = OG_FAMILY_WORDMARK_RIGHT - wordmark.width;
+  // A missing or unreadable icon never costs the words: the wordmark is drawn on
+  // its own and `iconError` tells the caller the card is not the final drawing,
+  // so it must not be cached under the real key. The next card retries the read.
+  const [{ icon, iconError }, wordmarkInk] = await Promise.all([
+    getRoundedIcon().then(
+      (buffer) => ({ icon: buffer, iconError: null }),
+      (error: unknown) => ({ icon: null, iconError: error instanceof Error ? error.message : String(error) }),
+    ),
+    measureInk(wordmark.buffer),
+  ]);
+  const iconLeft = wordmarkLeft + wordmarkInk.left - OG_FAMILY_ICON_GAP - OG_FAMILY_ICON_SIZE;
+  const iconTop =
+    OG_FAMILY_WORDMARK_TOP + Math.round((wordmarkInk.top + wordmarkInk.bottom + 1 - OG_FAMILY_ICON_SIZE) / 2);
+  if (icon) layers.push({ input: icon, left: iconLeft, top: iconTop });
+  layers.push({ input: wordmark.buffer, left: wordmarkLeft, top: OG_FAMILY_WORDMARK_TOP });
+  const brandTop = Math.min(iconTop, OG_FAMILY_WORDMARK_TOP);
+  const brandBottom = Math.max(iconTop + OG_FAMILY_ICON_SIZE, OG_FAMILY_WORDMARK_TOP + wordmark.height);
 
   return {
     layers: layers.filter((layer) => layer.top >= 0 && layer.top < OG_IMAGE_HEIGHT),
@@ -954,6 +974,13 @@ export async function renderOgFamilyTextLayers(
       pt: heroRaster.pt,
     },
     blocks,
+    iconError,
+    brand: {
+      left: iconLeft,
+      top: brandTop,
+      width: OG_FAMILY_WORDMARK_RIGHT - iconLeft,
+      height: brandBottom - brandTop,
+    },
   };
 }
 
@@ -994,7 +1021,7 @@ export type OgFamilyArtLayers = {
   width: number;
   height: number;
   placement: OgFamilyBoardPlacement;
-  /** Draw the rounded frame around the board. Off for the bleeding `narrow` slice. */
+  /** Draw the rounded frame around the board. Off for a photo, which carries its own border. */
   frame: boolean;
 };
 
@@ -1003,7 +1030,7 @@ const PHOTO_CORNER_RADIUS = 16;
 /**
  * A photograph as art-slot layers: rounded and hairline-bordered like the board
  * frame, right against the column like a board, sized by the caller to fit
- * `ogFamilyBoardBox('full')`. A public photo carries no overlay of its own: a
+ * `ogFamilyBoardBox()`. A public photo carries no overlay of its own: a
  * spray wall's climb is drawn into `image` before it gets here.
  */
 export async function renderOgFamilyPhotoLayers(photo: {
@@ -1033,7 +1060,7 @@ export async function renderOgFamilyPhotoLayers(photo: {
     overlay: null,
     width,
     height,
-    placement: placeOgFamilyBoard('full', width, height),
+    placement: placeOgFamilyBoard(width, height),
     frame: false,
   };
 }
@@ -1068,8 +1095,10 @@ export async function composeOgFamilyCard(params: {
   slot: OgFamilySlot;
   art: OgFamilyArtLayers | null;
   textLayers: readonly sharp.OverlayOptions[];
+  /** JPEG unless a caller's URL contract says otherwise (`/og/climb`'s `format`). */
+  format?: OutputFormat;
 }): Promise<{ buffer: Buffer; contentType: string }> {
-  const { background, slot, art, textLayers } = params;
+  const { background, slot, art, textLayers, format } = params;
 
   const layers: sharp.OverlayOptions[] = [{ input: buildOgFamilyScrim(slot) }];
   if (art) {
@@ -1099,5 +1128,5 @@ export async function composeOgFamilyCard(params: {
     raw: { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, channels: 4 },
   }).composite(layers);
 
-  return { buffer: await composited.jpeg(OG_JPEG_OPTIONS).toBuffer(), contentType: 'image/jpeg' };
+  return encodeOgCard(composited, format);
 }

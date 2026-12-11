@@ -254,6 +254,8 @@ export interface ResourcePrivacyState {
   audience: PrivacyResourceAudience;
   locationAudience: PrivacyLocationAudience;
   inheritFollowers: boolean;
+  /** "Show to friends": lists an Unlisted or Invite-only board in the Friends' boards of its owner's friends (people who follow each other). */
+  listedToFollowers: boolean;
   revision: number;
   hasOverride: boolean;
 }
@@ -279,7 +281,7 @@ export async function getResourcePrivacy(
     };
   } else {
     const [session] = await executor
-      .select()
+      .select({ createdByUserId: schema.boardSessions.createdByUserId, isPublic: schema.boardSessions.isPublic })
       .from(schema.boardSessions)
       .where(eq(schema.boardSessions.id, resourceId))
       .limit(1);
@@ -291,7 +293,13 @@ export async function getResourcePrivacy(
     };
   }
   const [override] = await executor
-    .select()
+    .select({
+      audience: schema.resourcePrivacy.audience,
+      locationAudience: schema.resourcePrivacy.locationAudience,
+      inheritFollowers: schema.resourcePrivacy.inheritFollowers,
+      listedToFollowers: schema.resourcePrivacy.listedToFollowers,
+      revision: schema.resourcePrivacy.revision,
+    })
     .from(schema.resourcePrivacy)
     .where(and(eq(schema.resourcePrivacy.kind, kind), eq(schema.resourcePrivacy.resourceId, resourceId)))
     .limit(1);
@@ -302,6 +310,7 @@ export async function getResourcePrivacy(
     audience: override?.audience ?? legacy.audience,
     locationAudience: override?.locationAudience ?? legacy.locationAudience,
     inheritFollowers: override?.inheritFollowers ?? false,
+    listedToFollowers: override?.listedToFollowers ?? false,
     revision: override?.revision ?? 0,
     hasOverride: !!override,
   };
@@ -313,7 +322,7 @@ async function resourceViewer(
 ) {
   const [grant] = viewerId
     ? await executor
-        .select()
+        .select({ status: schema.resourceGrants.status })
         .from(schema.resourceGrants)
         .where(
           and(

@@ -22,6 +22,223 @@ cd fastlane && bundle exec fastlane ios next_build_number
 cd fastlane && bundle exec fastlane android next_version_code
 ```
 
+## Pending release — 2.8.3
+
+The next patch is **2.8.3**. `packages/mobile/app.config.ts` supplies the marketing
+version for both stores; each selected binary must report 2.8.3. The stores
+accepted 2.8.2, recorded by `release/ios-v2.8.2-1f21bcc3e573` (source
+`9017dfe212da2a72eb56fb7b134179b5bf11aff7`) and
+`release/android-v2.8.2-0d9a6e9eee6c` (source
+`50ff078224364f26893fa7a71a7ede26e80550ac`).
+
+The patch copy was checked against `main` at
+`aa3869be647586642f8588d8a4deac2c128a16ab` on 7 December 2026. Its headline is
+playlist discovery, epic [#8387](https://github.com/boardsesh/boardsesh/issues/8387):
+
+| Climber-visible change | Platforms | Merged evidence |
+| --- | --- | --- |
+| Discover shows playlists for your board, widens to all boards, and puts your playlists and a Boardsesh pick up top | iOS, Android | [#8392](https://github.com/boardsesh/boardsesh/pull/8392), [#8393](https://github.com/boardsesh/boardsesh/pull/8393), [#8395](https://github.com/boardsesh/boardsesh/pull/8395), [#8403](https://github.com/boardsesh/boardsesh/pull/8403) |
+| Search playlists and climbers on every board | iOS, Android | [#8398](https://github.com/boardsesh/boardsesh/pull/8398), [#8401](https://github.com/boardsesh/boardsesh/pull/8401), [#8402](https://github.com/boardsesh/boardsesh/pull/8402) |
+| Save other climbers' playlists and see who made them | iOS, Android | [#8391](https://github.com/boardsesh/boardsesh/pull/8391), [#8394](https://github.com/boardsesh/boardsesh/pull/8394) |
+| Share any playlist with a message that says what's in it; new playlists start public | iOS, Android | [#8397](https://github.com/boardsesh/boardsesh/pull/8397), [#8390](https://github.com/boardsesh/boardsesh/pull/8390) |
+| Boardsesh-made playlists for MoonBoard and more boards | iOS, Android | [#8396](https://github.com/boardsesh/boardsesh/pull/8396) |
+| Shared playlist links open in the app | Android | [#8389](https://github.com/boardsesh/boardsesh/pull/8389) |
+
+Apple notes are in all seven `metadata/<locale>/release_notes.txt` files. Play
+notes are in all six `metadata/android/<locale>/changelogs/default.txt` files;
+only they mention playlist links opening in the app. The Spraywall LED strip
+editor ([#7780](https://github.com/boardsesh/boardsesh/pull/7780)) and the iOS
+WLED hotspot fix ([#8329](https://github.com/boardsesh/boardsesh/pull/8329)) ship
+in 2.8.3 but stay out of the notes, which keep to five playlist bullets.
+
+**Check which binary carries the playlist work.** iOS 2.8.3 build 3 and Android
+versionCode 2002019 were uploaded from `9810081e9e81bb4a803e1e4c3e022b3f8ab75162`.
+That source has #8389, #8390, #8391, #8393, #8396 and #8404, but not #8394,
+#8395, #8397, #8398, #8401, #8402 or #8403. Those JavaScript changes reach a
+2.8.3 binary by OTA after launch. For an embedded bundle that matches every
+note, dispatch the native workflows from `main` with `force_native=true` and
+`source_sha` blank after these notes merge. Android reads each locale's
+changelog when uploading the AAB; `android metadata` does not update a release's
+What's New.
+
+1. Merge these notes, then confirm successful 2.8.3 uploads, exact build tags and
+   source SHAs.
+2. Refresh Apple screenshots with `mobile-screenshots-ios.yml` on `main`, using
+   `flow=app-store`, `gate=full`, `devices=common`, `fixtures=replay` and
+   `upload=true`. Inspect the upload result and contact sheets. The default
+   locale set excludes Chinese; use a separate `locales=zh-CN` upload when
+   refreshing that language.
+3. Upload Apple notes only to the editable 2.8.3 version with the guarded lane
+   below. Read its result: no editable version means the lane skips.
+4. Audit the exact builds, localized notes and screenshots before public review.
+   Follow the [store release runbook](../docs/operations/mobile-store-release.md)
+   for Android production and the release owner's final App Store Connect click.
+
+```bash
+vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
+cd fastlane
+bundle exec fastlane ios metadata expected_version:2.8.3
+```
+
+Apple permits 4,000 characters per release note; Play permits 500. Merging notes,
+uploading screenshots and preparing drafts do not prove the app is submitted.
+Record actual build identities and store readiness separately from this copy.
+
+## Archived release preparation — 2.8.2
+
+The following records the 2.8.2 preparation. Its version-specific build and upload
+instructions are historical; use the 2.8.3 section above for the current patch.
+
+The next patch is **2.8.2**. `packages/mobile/app.config.ts` supplies the marketing
+version for both stores; each selected binary must report 2.8.2. Apple already
+released 2.8.1 build 2, so that upload train is closed. Its accepted source is
+`27ce261c370c2c66c0c64103f16aeb22cd6deae1`, recorded by
+`release/ios-v2.8.1-137b88c15bce`.
+
+The patch copy was checked against `main` at
+`9017dfe212da2a72eb56fb7b134179b5bf11aff7` on 5 December 2026:
+
+| Climber-visible change | Platforms | Merged evidence |
+| --- | --- | --- |
+| Nearby boards and gyms work with approximate foreground location | iOS, Android | [#8205](https://github.com/boardsesh/boardsesh/pull/8205) |
+| The WLED setup beta sizes the selected LED output to the Spraywall's wiring | iOS, Android | [#8288](https://github.com/boardsesh/boardsesh/pull/8288), [#8315](https://github.com/boardsesh/boardsesh/pull/8315) |
+| Fix for launching Boardsesh on a folded iPhone Duo | iOS | [#8332](https://github.com/boardsesh/boardsesh/pull/8332) |
+
+Apple notes are in all seven `metadata/<locale>/release_notes.txt` files. Play
+notes are in all six `metadata/android/<locale>/changelogs/default.txt` files;
+they omit the iPhone-only fix. The existing offline icon fix remains in the app.
+MoonBoard's new one-time import is gated by `moonboard-logbook-import` and the
+backend's `importOpen` response, so these notes do not promise it is available.
+See the [MoonBoard import contract](../docs/backend/moonboard-migration.md).
+
+**Select fresh binaries containing these fixes.** The earlier iOS 2.8.2 build 1
+was uploaded from `2f9a74415fe46352f9c30b63e28495729c73f38d`, before #8332 merged.
+It cannot substantiate the Duo fix in these notes. A version-only commit does not
+start new native builds. For an intentional rebuild, dispatch the native
+workflows from `main` with `force_native=true` and `source_sha` blank after these
+notes merge. Android reads each locale's changelog when uploading the AAB;
+`android metadata` does not update a release's What's New.
+
+1. Merge these notes, then confirm successful 2.8.2 uploads, exact build tags and
+   source SHAs. iOS signing must include Hotspot Configuration for WLED setup;
+   the [release runbook](../docs/operations/mobile-store-release.md#embedded-icon-font-patch)
+   records the earlier provisioning-profile failure.
+2. Refresh Apple screenshots with `mobile-screenshots-ios.yml` on `main`, using
+   `flow=app-store`, `gate=full`, `devices=common`, `fixtures=replay` and
+   `upload=true`. Inspect the upload result and contact sheets. The default
+   locale set excludes Chinese; use a separate `locales=zh-CN` upload when
+   refreshing that language.
+3. Upload Apple notes only to the editable 2.8.2 version with the guarded lane
+   below. Read its result: no editable version means the lane skips.
+4. Audit the exact builds, localized notes and screenshots before public review.
+   Follow the [store release runbook](../docs/operations/mobile-store-release.md)
+   for Android production and the release owner's final App Store Connect click.
+
+```bash
+vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
+cd fastlane
+bundle exec fastlane ios metadata expected_version:2.8.2
+```
+
+Apple permits 4,000 characters per release note; Play permits 500. Merging notes,
+uploading screenshots and preparing drafts do not prove the app is submitted.
+Record actual build identities and store readiness separately from this copy.
+
+## Archived release preparation — 2.8.0
+
+The following records the 2.8.0 preparation. Its version-specific build and upload
+instructions are historical; use the 2.8.3 section above for the current patch.
+
+The next feature release is **2.8.0**, replacing the unreleased 2.7.1 target.
+`packages/mobile/app.config.ts` is the marketing-version source for both stores;
+build numbers and Android versionCodes still come from the store queries below.
+Do not reuse a 2.7.1 binary for this release: the uploaded binary must report 2.8.0.
+
+The copy was reviewed against `main` at `2181f715fd` on 19 November 2026,
+using the last store-accepted native releases rather than the newer 2.7.1 tester
+builds. The platform baselines differ:
+
+| Platform | Accepted release tag | Source commit | Build |
+| --- | --- | --- | --- |
+| iOS | `release/ios-v2.7.0-e171c5f7e69a` | `7b8b3ffef6` | 13 |
+| Android | `release/android-v2.7.0-1e5c2708a946` | `38aa9d1897` | 2001566 |
+
+Apple notes live in all seven `metadata/<locale>/release_notes.txt` files. Play
+notes live in all six `metadata/android/<locale>/changelogs/default.txt` files.
+Simplified Chinese uses `zh-Hans` on Apple and `zh-CN` on Play, with complete
+listing text and a language announcement in the localized 2.8.0 notes. Chinese
+screenshots remain separate from the default upload matrix.
+Descriptions, Apple promotional text and Play short descriptions are refreshed
+in the same locales. Descriptions lead with cross-board climbing, shared sessions
+and training, with one compatibility list. Play notes lead with climber benefits. Names, subtitles, search keywords and URLs retain their
+existing positioning.
+
+| User-visible change | Merged evidence |
+| --- | --- |
+| WLED Spraywall setup, optional Bluetooth installation beta, brightness and Wi-Fi auto-off | #7341, #7377, #7468, #7472, #7454 |
+| Home: weekly climbing, climbs at your level, projects and last workout | #7714, #7754, #7759 |
+| Timed workouts for everyone, repeated pyramid descent, timer preferences | #7818, #7822, #7812 |
+| Nearby boards, gym walls, My climbs and Kilter Verified filtering | #7576, #7580, #7643, #7658, #7602, #7388 |
+| Shared link previews and playlist sharing | #7344, #7372, #7380, #7383, #7389, #7410, #7417 |
+| Refreshed layouts, text sizing and accessible climb transitions | #7603, #7622, #7635, #7711, #7720, #7726, #7833 |
+| Simpler Android interface, compact navigation, filter sheets and lock-screen controls | #7325, #7326, #7328, #7330, #7333, #7318, #7352 |
+| GPU-accelerated board rendering on supported boards and devices | #7542, #7556, #7566, #7568, #7644 |
+| Permissioned logbook access, workout handoff from training apps and developer documentation | #7406, #7697, #7776, #7823 |
+
+Keep these limits when revising the copy: WLED auto-off is Wi-Fi-only; Bluetooth
+firmware installation is an opt-in beta for matching controllers. Home sections
+remain customizable. GPU rendering is capability- and rollout-gated, so the
+listing describes supported boards and devices rather than promising every layout.
+The 2.8.0 integration copy includes opening workouts from compatible training
+apps and permissioned logbook access, as confirmed by the release owner on
+19 November 2026. Developer details link to https://www.boardsesh.com/developers/.
+No named third-party app or universal compatibility is promised. These metadata
+changes do not change deployment settings.
+
+**Native build requirement:** #7352 is already merged on `main`. Its Android
+lock-screen card uses a climb-coloured background, bulb and Next in the collapsed
+card, and a timed-drive ring. This feature is Android-only and requires a fresh
+native build. Select 2.8.0 binaries that include the reviewed changes above;
+rebasing this PR does not itself build or publish them.
+
+1. Merge the version and notes before selecting the final native builds.
+   Check the Main Native Release result for a validated 2.8.0 stamp. A version-only
+   change does not change the fingerprint; if no changed native snapshot is
+   waiting, it alone does not start new binaries. The next native change adopts
+   the raised version. For an immediate version-only rebuild, dispatch the native
+   workflows from `main` with `force_native=true` and leave `source_sha` blank.
+2. Confirm the exact 2.8.0 uploads and build tags before preparing store drafts.
+   If an older iOS version is still open, `ios draft_submission` defers rather
+   than renaming it. Inspect its state in App Store Connect and resolve the old
+   draft before rerunning Mobile Store Draft Submission; never attach a 2.7.1
+   build to the 2.8.0 version.
+3. Once the editable iOS version is 2.8.0, push the localized notes with the
+   guarded command below. This lane skips when there is no editable version and
+   refuses a different editable version. Read its result to confirm an upload.
+4. Audit the selected binary, localized notes and screenshots before the separate
+   manual public submission. Play notes travel with `android upload_beta`;
+   `android metadata` only changes listing text.
+
+```bash
+cd fastlane
+bundle exec fastlane ios metadata expected_version:2.8.0
+cd ..
+```
+
+Apple allows 4,000 characters per release note; Play allows 500. Validate every
+locale before uploading:
+
+```bash
+vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
+```
+
+The automatic Mobile Store Metadata workflow writes the currently editable iOS
+version. Check its target after merging these notes, especially while an older
+draft remains open. The guarded command above and the 2.8.0 draft's metadata
+follow-up ensure the final notes belong to the intended release.
+See the [store release runbook](../docs/operations/mobile-store-release.md) for exact-build
+selection, draft recovery, audits and manual submission.
+
 ## Native tester updates — `android upload_beta`, `ios testflight`
 
 Pushes to `main` and `release/next` automatically build a replacement when the
@@ -35,7 +252,7 @@ tester can install either build.
 JavaScript-only changes continue through the separate OTA workflows. A binary
 can only receive OTA bundles matching its runtime fingerprint; choosing staging
 cannot make an older native binary load an incompatible bundle. See the
-[OTA runbook](../docs/mobile-ota-updates.md).
+[OTA runbook](../docs/operations/mobile-ota-updates.md).
 
 The native workflows call these lanes after building and checking the artifacts:
 
@@ -51,6 +268,7 @@ bundle exec fastlane ios testflight
 | `ANDROID_VERSION_CODE` | Exact expected uploaded versionCode |
 | `BOARDSESH_MOBILE_VERSION` | Semver release label from the build pipeline |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Existing Play service-account JSON |
+| `REPLACE_BETA_REVIEW_VERSION_CODE` | Optional exact older beta build whose pending review may be replaced |
 
 Android options `aab:`, `version_code:`, and `version:` override those inputs.
 `metadata_path:` defaults to committed `fastlane/metadata/android`; every
@@ -62,11 +280,18 @@ uploaded versionCode, validates both track assignments, and commits once.
 The release label is supplied by the build pipeline; the lane does not separately
 extract the embedded AAB versionName.
 
-The pinned Google API client commits with
+By default, the pinned Google API client commits with
 `changes_not_sent_for_review: false` and
 `changes_in_review_behavior: "ERROR_IF_IN_REVIEW"`. Existing review conflicts
-fail the upload; the lane never cancels a review, retries with an unsubmitted
-release, or changes production. A commit receipt is submission evidence, not
+fail the upload. An explicit `replace_beta_review_version_code:` option (or its
+environment input) permits replacing only that exact beta review with a newer
+build. The lane refreshes production and beta review evidence before opening its
+edit and immediately before commit. A production review, different beta review,
+ambiguous result, or unreadable response stops the replacement. If the prior
+review finished, the commit retains `ERROR_IF_IN_REVIEW`; otherwise it uses
+`CANCEL_IN_REVIEW_AND_SUBMIT` to restart review for the new tester build.
+Neither path retries with an unsubmitted release or changes production.
+A commit receipt is submission evidence, not
 proof of publication or delivery. Google review and managed publishing can keep
 open testing unchanged until they finish. Audit the exact build afterward.
 
@@ -205,7 +430,7 @@ Italian phone slot 07 uses `07-session-detail.png`, framed from the native
 session recap, until a reviewed Italian physical Live Activity fixture exists.
 CPP/ad/video campaigns keep their four app locales and five Apple locales.
 The default listing uses the dedicated Apple campaign fixture described in the
-[creative asset runbook](../docs/app-store-creative-assets.md).
+[creative asset runbook](../docs/marketing/app-store-creative-assets.md).
 Android and navigation smoke keep their existing fixture pin. Review every
 locale/device set in the canonical upload tree before publication. Explicit
 record/live captures are diagnostic; the iOS workflow requires replay for store
@@ -217,7 +442,7 @@ locale/device set. Failed captures still retain diagnostics and run image gates,
 but cannot prepare Apple credentials or upload. Capture-only defaults leave the
 store unchanged. Qualifying
 automatic release-train runs can also upload a complete verified set. The Android
-workflow is separate. See [mobile store release](../docs/mobile-store-release.md)
+workflow is separate. See [mobile store release](../docs/operations/mobile-store-release.md)
 for the trigger and review sequence.
 
 ### Apple Header and Search Results
@@ -226,7 +451,7 @@ for the trigger and review sequence.
 `creative-assets.json` source/output manifest outside the screenshot upload tree.
 These are organic App Store creative assets, not screenshot slots. The fastlane
 lanes above do not upload or publish them. Use the manual Asset Library review
-and placement steps in the [creative asset runbook](../docs/app-store-creative-assets.md).
+and placement steps in the [creative asset runbook](../docs/marketing/app-store-creative-assets.md).
 Keep native captures and their locale/device identity together when generating
 localized assets.
 

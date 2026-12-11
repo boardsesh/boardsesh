@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { GET_CONSENT_REGION, GET_MY_ANALYTICS_CONSENT } from '@boardsesh/graphql/operations/analytics-consent';
 import { createRegionDefaultConsent, serializeConsentCookieValue, type ConsentRecord } from '@boardsesh/consent';
@@ -20,7 +20,18 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
 }));
 vi.mock('@/app/components/i18n/locale-link', () => ({
-  default: ({ href, children }: { href: string; children?: React.ReactNode }) => <a href={href}>{children}</a>,
+  default: ({ href, children, onNavigate }: { href: string; children?: React.ReactNode; onNavigate?: () => void }) => (
+    <a
+      href={href}
+      onClick={(event) => {
+        // Exercise the Next navigation callback without navigating JSDOM.
+        event.preventDefault();
+        onNavigate?.();
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: null }) }));
 vi.mock('@/app/lib/graphql/client', () => ({
@@ -45,22 +56,31 @@ function consentCookie(): string | undefined {
   return cookies.startsWith('boardsesh-consent=') ? cookies.slice('boardsesh-consent='.length) : undefined;
 }
 
-async function renderBanner() {
+async function renderBanner(showReadiness = false) {
   const { ConsentProvider, useConsent } = await import('../consent-provider');
   const { default: ConsentBanner } = await import('../consent-banner');
   function OpenChoices() {
-    const { openChoices, granted } = useConsent();
+    const { openChoices, granted, promptShowing } = useConsent();
     return (
       <>
         <button onClick={openChoices}>open-privacy-choices</button>
         <span data-testid="analytics-authorized">{granted ? 'on' : 'off'}</span>
+        <span data-testid="prompt-showing">{promptShowing ? 'showing' : 'clear'}</span>
       </>
     );
   }
   return render(
     <ConsentProvider>
       <OpenChoices />
-      <ConsentBanner />
+      <ConsentBanner>
+        {showReadiness
+          ? ({ settled, prompt }) => (
+              <output data-testid="region-readiness">
+                {settled ? 'settled' : 'pending'}:{prompt ? 'prompt' : 'no-prompt'}
+              </output>
+            )
+          : undefined}
+      </ConsentBanner>
     </ConsentProvider>,
   );
 }
@@ -114,12 +134,107 @@ function regionLookups(): number {
 }
 
 describe('consent banner by region', () => {
+  it('shares refreshed region state with the welcome on foreground resume', async () => {
+    transport.region = false;
+    const view = await renderBanner(true);
+    await waitFor(() => expect(view.getByTestId('region-readiness').textContent).toBe('settled:no-prompt'));
+    let resolveRegion!: (promptRequired: boolean) => void;
+    transport.pendingRegion = new Promise((resolve) => {
+      resolveRegion = resolve;
+    });
+    fireEvent.focus(window);
+    await waitFor(() => expect(view.getByTestId('region-readiness').textContent).toBe('pending:no-prompt'));
+    await act(async () => resolveRegion(true));
+    await waitFor(() => expect(view.getByTestId('region-readiness').textContent).toBe('settled:prompt'));
+    expect(view.getByTestId('consent-banner')).toBeTruthy();
+    expect(regionLookups()).toBe(2);
+  });
+
+  it('reports pending until the shared region lookup resolves', async () => {
+    let resolveRegion!: (promptRequired: boolean) => void;
+    transport.pendingRegion = new Promise((resolve) => {
+      resolveRegion = resolve;
+    });
+    const view = await renderBanner(true);
+    expect(view.getByTestId('region-readiness').textContent).toBe('pending:no-prompt');
+    await act(async () => resolveRegion(true));
+    await waitFor(() => expect(view.getByTestId('region-readiness').textContent).toBe('settled:prompt'));
+    expect(regionLookups()).toBe(1);
+  });
+
+  it('settles without a prompt when the shared lookup permits it', async () => {
+    let resolveRegion!: (promptRequired: boolean) => void;
+    transport.pendingRegion = new Promise((resolve) => {
+      resolveRegion = resolve;
+    });
+    const view = await renderBanner(true);
+    expect(view.getByTestId('region-readiness').textContent).toBe('pending:no-prompt');
+    await act(async () => resolveRegion(false));
+    await waitFor(() => expect(view.getByTestId('region-readiness').textContent).toBe('settled:no-prompt'));
+    expect(regionLookups()).toBe(1);
+  });
+
   it('shows the banner to a visitor in a prompt region, and writes nothing', async () => {
     transport.region = true;
     const view = await renderBanner();
     expect(await view.findByTestId('consent-banner')).toBeTruthy();
     expect(consentCookie()).toBeUndefined();
     expect(regionLookups()).toBe(1);
+  });
+
+  it('opens the full disclosure without answering the compact notice', async () => {
+    const view = await renderBanner();
+    const banner = await view.findByTestId('consent-banner');
+    expect(within(banner).getByText('bannerSummary')).toBeTruthy();
+    expect(within(banner).queryByText('body')).toBeNull();
+    expect(within(banner).queryByText('adMeasurement')).toBeNull();
+
+    fireEvent.click(within(banner).getByRole('button', { name: 'details' }));
+    const dialog = await view.findByRole('dialog', { name: 'privacyChoices' });
+    expect(within(dialog).getByText('body')).toBeTruthy();
+    expect(within(dialog).getByText('adMeasurement')).toBeTruthy();
+    expect(within(dialog).getByRole('link', { name: 'privacyLink' }).getAttribute('href')).toBe('/privacy');
+    expect(consentCookie()).toBeUndefined();
+    expect(await sendsAnalytics()).toBe(false);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'close' }));
+    await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
+    expect(view.getByTestId('consent-banner')).toBeTruthy();
+    expect(consentCookie()).toBeUndefined();
+  });
+
+  it('closes Details for policy navigation without answering consent', async () => {
+    const view = await renderBanner();
+    const banner = await view.findByTestId('consent-banner');
+    fireEvent.click(within(banner).getByRole('button', { name: 'details' }));
+    const dialog = await view.findByRole('dialog', { name: 'privacyChoices' });
+    fireEvent.click(within(dialog).getByRole('link', { name: 'privacyLink' }));
+    await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
+    expect(consentCookie()).toBeUndefined();
+    expect(await sendsAnalytics()).toBe(false);
+    expect(view.getByTestId('consent-banner')).toBeTruthy();
+  });
+
+  it('gives both answers the same button treatment', async () => {
+    const view = await renderBanner();
+    const banner = await view.findByTestId('consent-banner');
+    const allow = within(banner).getByRole('button', { name: 'allow' });
+    const deny = within(banner).getByRole('button', { name: 'deny' });
+    expect(allow.className).toBe(deny.className);
+    expect(allow.parentElement).toBe(deny.parentElement);
+    expect(getComputedStyle(allow.parentElement!).flexDirection).toBe('row');
+  });
+
+  it.each([
+    { label: 'allow', choice: 'granted' },
+    { label: 'deny', choice: 'denied' },
+  ])('saves the explicit $choice answer from the compact notice', async ({ label, choice }) => {
+    const view = await renderBanner();
+    const banner = await view.findByTestId('consent-banner');
+    fireEvent.click(within(banner).getByRole('button', { name: label }));
+    await waitFor(() => expect(consentCookie()).toMatch(new RegExp(`^v1\\.${choice}\\.\\d+\\.web$`)));
+    await waitFor(() => expect(view.queryByTestId('consent-banner')).toBeNull());
+    expect(await sendsAnalytics()).toBe(choice === 'granted');
   });
 
   it('never shows the banner outside the prompt regions and stores the region default', async () => {
@@ -198,7 +313,8 @@ describe('consent banner by region', () => {
     const view = await renderBanner();
     await waitFor(() => expect(consentCookie()).toMatch(/\.region$/));
     fireEvent.click(view.getByRole('button', { name: 'open-privacy-choices' }));
-    fireEvent.click(await view.findByRole('button', { name: 'deny' }));
+    const dialog = await view.findByRole('dialog', { name: 'privacyChoices' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'deny' }));
     await waitFor(() => expect(consentCookie()).toMatch(/^v1\.denied\.\d+\.web$/));
     expect(document.documentElement.dataset.consent).toBe('denied');
   });
@@ -374,5 +490,41 @@ describe('consent banner by region', () => {
     transport.region = true;
     const view = await renderBanner();
     expect(await view.findByTestId('consent-banner')).toBeTruthy();
+  });
+});
+
+describe('consent card visibility in the consent context', () => {
+  it('reports the card while it is up and clears once the visitor answers', async () => {
+    transport.region = true;
+    const view = await renderBanner();
+    const banner = await view.findByTestId('consent-banner');
+    expect(view.getByTestId('prompt-showing').textContent).toBe('showing');
+
+    fireEvent.click(within(banner).getByRole('button', { name: 'deny' }));
+
+    await waitFor(() => expect(view.getByTestId('prompt-showing').textContent).toBe('clear'));
+  });
+
+  it('counts a lookup still in flight as the card possibly coming up', async () => {
+    let resolveRegion!: (promptRequired: boolean) => void;
+    transport.pendingRegion = new Promise((resolve) => {
+      resolveRegion = resolve;
+    });
+    const view = await renderBanner();
+    await waitFor(() => expect(regionLookups()).toBe(1));
+    expect(view.getByTestId('prompt-showing').textContent).toBe('showing');
+
+    await act(async () => resolveRegion(false));
+
+    await waitFor(() => expect(view.getByTestId('prompt-showing').textContent).toBe('clear'));
+  });
+
+  it('clears for Global Privacy Control outside the prompt regions, with no answer stored', async () => {
+    transport.headerGpc = true;
+    transport.region = false;
+    const view = await renderBanner();
+
+    await waitFor(() => expect(view.getByTestId('prompt-showing').textContent).toBe('clear'));
+    expect(consentCookie()).toBeUndefined();
   });
 });

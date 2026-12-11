@@ -7,7 +7,7 @@ import type { SearchRequestPagination } from '@/app/lib/types';
  * `/b/{slug}/{angle}/list` on a spray wall: where its share link lands, and what
  * the `?wall=` capability does and does not open.
  *
- * The route must never reach `getBoardDetailsForBoard` for a wall — there is no
+ * The route must never reach `getBoardImageDetailsForBoard` for a wall — there is no
  * catalogue row to resolve and it throws, which would be a 500 on a URL the gym
  * page links to.
  */
@@ -49,6 +49,10 @@ function boardFor(visibility: 'public' | 'unlisted' | 'private') {
 
 const resolveBoardBySlug = vi.fn(async (_slug: string, _wallUuid?: string) => boardFor('unlisted'));
 
+vi.mock('@/app/lib/backend-url', () => ({
+  getPublicBackendHttpUrl: () => 'https://ws.boardsesh.com',
+}));
+
 vi.mock('@/app/lib/board-slug-utils', () => ({
   resolveBoardBySlug,
   boardToRouteParamsFromAngleSegment: vi.fn(() => ({
@@ -60,11 +64,12 @@ vi.mock('@/app/lib/board-slug-utils', () => ({
   })),
 }));
 
-const getBoardDetailsForBoard = vi.fn(() => {
+const getBoardImageDetailsForBoard = vi.fn(() => {
   throw new Error('the catalogue has no size row for a spray wall');
 });
-vi.mock('@/app/lib/board-utils', () => ({
-  getBoardDetailsForBoard: () => getBoardDetailsForBoard(),
+vi.mock('@/app/lib/board-image-details', async () => ({
+  ...(await vi.importActual<typeof import('@/app/lib/board-image-details')>('@/app/lib/board-image-details')),
+  getBoardImageDetailsForBoard: () => getBoardImageDetailsForBoard(),
 }));
 
 const fetchFrontDoorListPage = vi.fn();
@@ -110,9 +115,9 @@ vi.mock('@/app/lib/spray/spray-wall-render-data.server', () => ({
 vi.mock('@/app/components/climb-front-door/static-list-front-door', () => ({ default: () => null }));
 vi.mock('@/app/components/spray-wall/spray-wall-front-door', () => ({ default: () => null }));
 
-const { default: BoardSlugListPage, generateMetadata } = await import('../page');
+const { default: BoardSlugListPage, generateMetadata } = await import('@/app/(site)/b/[board_slug]/[angle]/list/page');
 const { default: SprayWallListPage } = await import('../spray-wall-view');
-const { default: BoardQrLandingTracker } = await import('../board-qr-landing-tracker');
+const { default: QrLandingTracker } = await import('@/app/components/climb-front-door/qr-landing-tracker');
 const { default: StaticListFrontDoor } = await import('@/app/components/climb-front-door/static-list-front-door');
 
 /** The page's top-level elements: a fragment's children, or the one element. */
@@ -168,16 +173,16 @@ describe('the /b/{slug}/{angle}/list route on a spray wall', () => {
     const wallBranch = topLevelElements(element).find((child) => child.type === SprayWallListPage);
 
     expect(wallBranch?.props).toEqual({ board: boardFor('unlisted'), wallParam: WALL_UUID });
-    expect(getBoardDetailsForBoard).not.toHaveBeenCalled();
+    expect(getBoardImageDetailsForBoard).not.toHaveBeenCalled();
     expect(fetchFrontDoorListPage).not.toHaveBeenCalled();
   });
 
   it("counts a scan of the wall's printed code, naming the board type and nothing else (#4415)", async () => {
     const element = await BoardSlugListPage(propsWith(WALL_UUID));
-    const tracker = topLevelElements(element).find((child) => child.type === BoardQrLandingTracker);
+    const tracker = topLevelElements(element).find((child) => child.type === QrLandingTracker);
 
     // The tracker gets no slug, no name and no uuid: `Board QR Scanned` names no wall.
-    expect(tracker?.props).toEqual({ boardType: 'spray' });
+    expect(tracker?.props).toEqual({ kind: 'board', boardType: 'spray' });
   });
 
   it('counts a scan on a catalogue board list too', async () => {
@@ -190,7 +195,10 @@ describe('the /b/{slug}/{angle}/list route on a spray wall', () => {
     });
     const children = topLevelElements(element);
 
-    expect(children.find((child) => child.type === BoardQrLandingTracker)?.props).toEqual({ boardType: 'kilter' });
+    expect(children.find((child) => child.type === QrLandingTracker)?.props).toEqual({
+      kind: 'board',
+      boardType: 'kilter',
+    });
     expect(children.some((child) => child.type === StaticListFrontDoor)).toBe(true);
   });
 
@@ -244,6 +252,49 @@ describe('the wall page metadata', () => {
 
     resolveBoardBySlug.mockResolvedValue(boardFor('unlisted'));
     expect(JSON.stringify((await generateMetadata(propsWith(WALL_UUID))).title)).toContain('spray.wall.metadata.title');
+  });
+});
+
+function imageUrlOf(metadata: Awaited<ReturnType<typeof generateMetadata>>): string | undefined {
+  const images = metadata.openGraph?.images as Array<{ url: string }> | undefined;
+  return images?.[0]?.url;
+}
+
+describe('the wall share preview', () => {
+  it('gives a public wall with a public photo the backend place card, on its slug alone', async () => {
+    resolveBoardBySlug.mockResolvedValue(boardFor('public'));
+
+    const metadata = await generateMetadata(propsWith(WALL_UUID));
+
+    expect(imageUrlOf(metadata)).toMatch(
+      /^https:\/\/ws\.boardsesh\.com\/og\/place\?kind=board&slug=garage-wall&v=[0-9a-f]{12}-[0-9a-z]+$/,
+    );
+    expect(metadata.openGraph?.title).toBe('spray.wall.metadata.ogTitle');
+    expect(metadata.openGraph?.description).toBe('spray.wall.metadata.ogDescription');
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+
+  it('keeps an unlisted wall on the generic card, so its capability and photo stay out of the preview', async () => {
+    resolveBoardBySlug.mockResolvedValue(boardFor('unlisted'));
+
+    const metadata = await generateMetadata(propsWith(WALL_UUID));
+
+    expect(imageUrlOf(metadata)).toBe('/opengraph-image');
+    expect(JSON.stringify(metadata)).not.toContain(WALL_UUID);
+    expect(JSON.stringify(metadata)).not.toContain('presigned');
+    expect(fetchSprayWallPageData).not.toHaveBeenCalled();
+  });
+
+  it('keeps a public wall with no public photo copy on the generic card, which the backend would 404', async () => {
+    resolveBoardBySlug.mockResolvedValue(boardFor('public'));
+    fetchSprayWallPageData.mockResolvedValue({
+      ...WALL_DATA,
+      wall: { ...WALL_DATA.wall, publicPhotoUrl: null },
+    } as never);
+
+    const metadata = await generateMetadata(propsWith());
+
+    expect(imageUrlOf(metadata)).toBe('/opengraph-image');
   });
 });
 

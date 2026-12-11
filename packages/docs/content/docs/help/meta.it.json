@@ -1,0 +1,21 @@
+{
+  "title": "Aiuto",
+  "description": "Guide per climber, proprietari di pannelli, palestre e costruttori",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Climber---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "workouts",
+    "account",
+    "privacy",
+    "../faq",
+    "---Proprietari e costruttori---",
+    "(your-wall)",
+    "(gyms)"
+  ]
+}

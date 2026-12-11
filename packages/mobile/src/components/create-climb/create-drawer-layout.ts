@@ -30,6 +30,8 @@
  * screen, in every state. Erring high is cheap but it is not free.
  */
 export const ABOVE_FOLD_CHROME = 290;
+/** Initial compact action bar budget; live layout replaces it for translated or larger text. */
+export const CREATE_ACTION_BAR_HEIGHT = 158;
 
 /**
  * The route transport card, which carries the whole route control set: marginTop
@@ -67,6 +69,10 @@ export type BoardBudget = {
   insetBottom: number;
   /** Whether the route transport is on screen — a boulder pays nothing for it. */
   showRouteTransport: boolean;
+  /** Save-blocking missing-hold notice only. Secondary actions never reduce the wall. */
+  missingHoldsHeight?: number;
+  /** Measured brush, tool and status rows; large text can grow all three. */
+  actionBarHeight?: number;
 };
 
 /** Height budget left for the board once the drawer's fixed chrome is reserved. */
@@ -74,6 +80,12 @@ export function computeBoardMaxHeight(budget: BoardBudget): number {
   const routeSlotReserve = budget.showRouteTransport ? PLAYBACK_TRANSPORT_RESERVE : 0;
   return Math.max(
     MIN_BOARD_HEIGHT,
-    budget.windowHeight - budget.insetTop - budget.insetBottom - ABOVE_FOLD_CHROME - routeSlotReserve,
+    budget.windowHeight -
+      budget.insetTop -
+      budget.insetBottom -
+      ABOVE_FOLD_CHROME -
+      ((budget.actionBarHeight ?? CREATE_ACTION_BAR_HEIGHT) - CREATE_ACTION_BAR_HEIGHT) -
+      routeSlotReserve -
+      (budget.missingHoldsHeight ?? 0),
   );
 }

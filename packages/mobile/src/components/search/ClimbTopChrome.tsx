@@ -9,8 +9,7 @@
 // variant matches it on MaterialTopAppBar: the avatar, an empty title slot that
 // TalkBack still reads as "Climbs" (or the climb on the wall as a compact pill),
 // then history and the ⋮ menu. Create is ⋮'s first row on a phone, + in the bar
-// on a regular-width tablet. Its angle is the first chip in the filter row
-// (FilterChipRow), pinned under the bar in a dense 48dp row.
+// on a regular-width tablet. Angle sits beside the avatar, as on iPhone.
 
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
@@ -28,6 +27,7 @@ import { iconMap } from '../icon-map';
 import { CollapsingTopChrome } from '../chrome';
 import { useSettledHeaderValue } from '../chrome/use-settled-header-value';
 import { ClimbListBoardActions, climbListBoardActionCount } from '../chrome/ClimbListBoardActions';
+import { MaterialAngleAction } from '../chrome/MaterialBoardActions';
 import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { GradeRangeRail, type GradeRailChange } from '../grade';
@@ -57,7 +57,7 @@ import { GradeFilterControl } from './GradeFilterControl';
 // reads as a matched set (M3 docked/inline height).
 const MATERIAL_CONTROL_HEIGHT = 48;
 
-type ClimbTopChromeProps = {
+export type ClimbTopChromeProps = {
   /** Optional persistent plain centre title (the legacy filter summary, e.g.
    *  "V4–V6 · Quality"). Omitted when the persistent filter chips carry the filter
    *  state — the centre then reads empty (the redundant "All climbs" label is
@@ -71,7 +71,7 @@ type ClimbTopChromeProps = {
   /** Show a brand-coloured dot on the board button — the one-time onboarding cue
    *  pointing a new user at the "now on the wall" sheet. */
   showBoardBadge?: boolean;
-  /** Report the board button to the showcase-video recorder (screenshot mode),
+  /** Report the board button to the layout observer,
    *  on both variants: the glass board glyph and the Material board switcher. */
   anchorBoardButton?: boolean;
   onHeightChange: (height: number) => void;
@@ -106,7 +106,7 @@ type ClimbTopChromeProps = {
   /** Android Material only: the native chip row (`filterChrome`) is the default
    *  filtering surface. When set, the Material top-chrome filter affordances (grade
    *  control, filter button, condensed summary) are suppressed and `filterChrome` is
-   *  rendered under the app bar instead; the angle chip and the in-chrome grade rail
+   *  rendered under the app bar instead; the toolbar angle and in-chrome grade rail
    *  stay. Always false on Liquid Glass (its own path renders `filterChrome`). */
   showPersistentChips?: boolean;
   /** Legacy native scroll-edge wiring. The filter row draws only its individual capsules. */
@@ -141,7 +141,7 @@ function ClimbTopChromeComponent({
 }: ClimbTopChromeProps) {
   const { t } = useTranslation('climbs');
   const { t: tCommon } = useTranslation('common');
-  const { systemColors, variant } = useTheme();
+  const { variant } = useTheme();
   const { data: activeBoard } = useActiveBoard();
   const glassGradeRail = useFloatingHeaderControls();
   // The centre slot: the climb on the wall, the "You have the board" capsule, or
@@ -257,6 +257,7 @@ function ClimbTopChromeComponent({
     }
     return (
       <WallStatusCapsule
+        boardId={headerCapsule.wall.boardId}
         climb={headerCapsule.wall.climb}
         boardName={boardName}
         presentation={headerCapsule.presentation}
@@ -301,6 +302,132 @@ function ClimbTopChromeComponent({
     () => (materialCreateInMenu ? { label: createLabel, onPress: onCreate } : undefined),
     [materialCreateInMenu, createLabel, onCreate],
   );
+  return (
+    <ClimbTopChromeView
+      title={title}
+      boardName={boardName}
+      canCreate={canCreate}
+      onCreate={onCreate}
+      onOpenBoardDetail={onOpenBoardDetail}
+      showBoardBadge={showBoardBadge}
+      anchorBoardButton={anchorBoardButton}
+      onHeightChange={onHeightChange}
+      onCloseGrade={onCloseGrade}
+      onDismissGradePopover={onDismissGradePopover}
+      activeFilterCount={activeFilterCount}
+      onOpenFilters={onOpenFilters}
+      filterSummary={filterSummary}
+      gradeBound={gradeBound}
+      grades={grades}
+      lastUsedGradeId={lastUsedGradeId}
+      gradeRailVisible={gradeRailVisible}
+      gradeRecenterKey={gradeRecenterKey}
+      gradeChip={gradeChip}
+      onOpenGrade={onOpenGrade}
+      onGradeChange={onGradeChange}
+      filterChrome={filterChrome}
+      showPersistentChips={showPersistentChips}
+      scrollEdge={scrollEdge}
+      glassGradeRail={glassGradeRail}
+      materialCreateInMenu={materialCreateInMenu}
+      wallCapsule={wallCapsule}
+      materialLeading={
+        <>
+          <UserAvatarToolbarAction variant="material" />
+          <MaterialAngleAction />
+        </>
+      }
+      materialTrailing={
+        <ClimbListBoardActions
+          material
+          onOpenHistory={onOpenBoardDetail}
+          badge={showBoardBadge}
+          showcaseAnchor={anchorBoardButton}
+          createRow={materialCreateRow}
+        />
+      }
+      glassHeader={(children) => (
+        <CollapsingTopChrome
+          materialTitle={tCommon('mobile.nav.climbs')}
+          centerTitle={title}
+          // The tab names the screen: the iOS native header draws no "Climbs" title.
+          titleHidden
+          // "On the wall" status — a compact capsule in the centre islands slot (where
+          // the title used to sit) while the wall's climb is trusted and not hidden, or
+          // "You have the board"; otherwise undefined, so the centre falls back to the
+          // title.
+          centerContent={wallCapsule}
+          canCreate={canCreate}
+          onCreate={onCreate}
+          createAccessibilityLabel={t('mobile.create.fab.ariaLabel')}
+          onOpenBoardSwitcher={onOpenBoardDetail}
+          boardBadge={showBoardBadge}
+          anchorBoardButton={anchorBoardButton}
+          boardControls={{
+            content: (
+              <ClimbListBoardActions
+                onOpenHistory={onOpenBoardDetail}
+                badge={showBoardBadge}
+                showcaseAnchor={anchorBoardButton}
+              />
+            ),
+            actionCount: climbListBoardActionCount(activeBoard),
+          }}
+          climbListBarActions={climbListBarActions}
+          onHeightChange={onHeightChange}
+          scrollEdge={scrollEdge}
+          hideLight
+        >
+          {children}
+        </CollapsingTopChrome>
+      )}
+    />
+  );
+}
+
+export type ClimbTopChromeViewProps = ClimbTopChromeProps & {
+  glassGradeRail: boolean;
+  materialCreateInMenu: boolean;
+  wallCapsule?: ReactNode;
+  materialLeading: ReactNode;
+  materialTrailing: ReactNode;
+  /** Supplies native/floating chrome with presentation-only controls. */
+  glassHeader: (children: ReactNode) => ReactNode;
+};
+
+/** Shared Material controls and Liquid Glass filter content, with no live board state. */
+export function ClimbTopChromeView({
+  boardName,
+  canCreate,
+  onCreate,
+  onHeightChange,
+  onCloseGrade,
+  activeFilterCount = 0,
+  onOpenFilters,
+  filterSummary,
+  gradeBound,
+  grades = [],
+  lastUsedGradeId,
+  gradeRailVisible = false,
+  gradeRecenterKey,
+  gradeChip,
+  onOpenGrade,
+  onGradeChange,
+  filterChrome,
+  showPersistentChips = false,
+  scrollEdge,
+  glassGradeRail,
+  materialCreateInMenu,
+  wallCapsule,
+  materialLeading,
+  materialTrailing,
+  glassHeader,
+}: ClimbTopChromeViewProps) {
+  const { t } = useTranslation('climbs');
+  const { t: tCommon } = useTranslation('common');
+  const { systemColors, variant } = useTheme();
+  const isMaterial = selectByVariant(variant, { material: true, liquidGlass: false });
+  const createLabel = t('mobile.create.fab.ariaLabel');
   const gradeRail =
     gradeRailVisible && gradeBound && onGradeChange ? (
       <GradeRangeRail
@@ -316,7 +443,7 @@ function ClimbTopChromeComponent({
   if (isMaterial) {
     // When the persistent chip row is the default filtering surface, the Material
     // top-chrome filter affordances (grade control, filter button, condensed summary)
-    // are suppressed — the chips own filtering. The angle is the row's first chip,
+    // are suppressed — the chips own filtering. Angle stays in the toolbar,
     // view options live in the toolbar menu, and the Grade chip continues to open
     // the in-chrome rail.
     const showTopChromeFilters = !showPersistentChips;
@@ -370,7 +497,7 @@ function ClimbTopChromeComponent({
                 ) : null}
 
                 {/* The quick row carries the condensed summary when the persistent
-                chip row is off. The angle rides the persistent chip row instead. */}
+                chip row is off. */}
                 {visibleFilterSummary ? (
                   <View pointerEvents="box-none" style={styles.materialQuickRow}>
                     <Chip
@@ -405,7 +532,7 @@ function ClimbTopChromeComponent({
           </>
         }
       >
-        <UserAvatarToolbarAction variant="material" />
+        {materialLeading}
         {/* The title slot, empty as on iOS: the tab names the screen and ⋮ switches
           boards. The climb on the wall sits in it as a compact pill while presence
           trusts it. TalkBack reads the screen's name from the header under it in
@@ -429,59 +556,13 @@ function ClimbTopChromeComponent({
             accessibilityLabel={createLabel}
           />
         ) : null}
-        <ClimbListBoardActions
-          material
-          onOpenHistory={onOpenBoardDetail}
-          badge={showBoardBadge}
-          showcaseAnchor={anchorBoardButton}
-          createRow={materialCreateRow}
-        />
+        {materialTrailing}
       </MaterialTopAppBar>
     );
   }
 
-  // Liquid-glass variant: the shared chrome (left/right glass islands over the
-  // progressive blur) with the filter chips as its below-row content. The native
-  // header draws no title; off it, an optional filter summary can sit in the
-  // centre via `centerTitle`.
-  //
-  // `hideLight`: the climbs tab suppresses the toolbar BLE lightbulb. Board-LED
-  // control already lives on the queue bar / current-climb pill
-  // (BoardControlIndicator); a second bulb in the top-right island reads like a
-  // list/filter affordance next to the filter chips and confused users. Discover
-  // and the other chromes keep their bulb.
-  return (
-    <CollapsingTopChrome
-      materialTitle={tCommon('mobile.nav.climbs')}
-      centerTitle={title}
-      // The tab names the screen: the iOS native header draws no "Climbs" title.
-      titleHidden
-      // "On the wall" status — a compact capsule in the centre islands slot (where
-      // the title used to sit) while the wall's climb is trusted and not hidden, or
-      // "You have the board"; otherwise undefined, so the centre falls back to the
-      // title.
-      centerContent={wallCapsule}
-      canCreate={canCreate}
-      onCreate={onCreate}
-      createAccessibilityLabel={t('mobile.create.fab.ariaLabel')}
-      onOpenBoardSwitcher={onOpenBoardDetail}
-      boardBadge={showBoardBadge}
-      anchorBoardButton={anchorBoardButton}
-      boardControls={{
-        content: (
-          <ClimbListBoardActions
-            onOpenHistory={onOpenBoardDetail}
-            badge={showBoardBadge}
-            showcaseAnchor={anchorBoardButton}
-          />
-        ),
-        actionCount: climbListBoardActionCount(activeBoard),
-      }}
-      climbListBarActions={climbListBarActions}
-      onHeightChange={onHeightChange}
-      scrollEdge={scrollEdge}
-      hideLight
-    >
+  return glassHeader(
+    <>
       {/* Persistent filter chips sit right under the header on every glass path,
           so filtering is always glanceable. */}
       {filterChrome}
@@ -495,7 +576,7 @@ function ClimbTopChromeComponent({
           {gradeRail}
         </View>
       ) : null}
-    </CollapsingTopChrome>
+    </>,
   );
 }
 

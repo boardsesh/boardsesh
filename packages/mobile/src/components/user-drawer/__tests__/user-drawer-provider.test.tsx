@@ -83,13 +83,14 @@ const qaState = vi.hoisted(() => ({
   runningPrNumber: null as number | null,
   verdictSubmittedKey: null as string | null,
 }));
-const profileState = vi.hoisted(() => ({ isTester: false }));
+const profileState = vi.hoisted(() => ({ isTester: false, loaded: true }));
 // The moderation kill switch and the sign-in state, mutable per test.
 const drawerState = vi.hoisted(() => ({ climbModerationEnabled: true, isAuthenticated: true }));
 const signOutFailureAlertMock = vi.hoisted(() => vi.fn());
 // The Account support row: the store rules and the Show support asks switch are
 // one answer from lib/support-asks.ts, covered by its own suite.
 const supportState = vi.hoisted(() => ({ allowed: false }));
+const localeState = vi.hoisted(() => ({ language: 'en-US' }));
 const supportAnalytics = vi.hoisted(() => ({ trackSupportLinkTapped: vi.fn() }));
 
 // The launch hold is covered by its own suite; here the screen renders as is.
@@ -149,6 +150,7 @@ vi.mock('expo-web-browser', () => browser);
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { language: localeState.language },
     // Interpolates `{{name}}` like the real `t`, so the QA rows (which carry the
     // PR number) assert on the string a user actually reads.
     t: (key: string, values?: Record<string, unknown>) => {
@@ -161,12 +163,14 @@ vi.mock('react-i18next', () => ({
           'userDrawer.about': 'About',
           'userDrawer.joinDiscord': 'Join Discord',
           'userDrawer.logout': 'Log out',
+          'profile:mobile.signOut': 'Sign out',
           'userDrawer.myPlaylists': 'My playlists',
           'userDrawer.newBadge': 'New',
           'userDrawer.rateBoardsesh': 'Rate Boardsesh',
           'userDrawer.reportBug': 'Report a bug',
           'userDrawer.whatsNew': "What's New",
           'mobile.supportAsks.accountRow': 'Support Boardsesh',
+          'mobile.settings.language.contributeTitle': 'Help translate',
           'userDrawer.qa.pick': 'Test a PR preview',
           'userDrawer.qa.finishTesting': 'Finish testing #{{prNumber}}',
           'userDrawer.qa.testPlan': 'Test plan #{{prNumber}}',
@@ -219,13 +223,15 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({
-    data: {
-      id: 'user-1',
-      displayName: 'Alex',
-      email: 'alex@example.com',
-      avatarUrl: null,
-      isTester: profileState.isTester,
-    },
+    data: profileState.loaded
+      ? {
+          id: 'user-1',
+          displayName: 'Alex',
+          email: 'alex@example.com',
+          avatarUrl: null,
+          isTester: profileState.isTester,
+        }
+      : undefined,
   }),
 }));
 // The QA rows read the surfing capability the root layout published and the
@@ -389,9 +395,12 @@ beforeEach(() => {
   qaState.runningPrNumber = null;
   qaState.verdictSubmittedKey = null;
   profileState.isTester = false;
+  profileState.loaded = true;
   drawerState.climbModerationEnabled = true;
   drawerState.isAuthenticated = true;
   supportState.allowed = false;
+  localeState.language = 'en-US';
+  vi.stubEnv('EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL', undefined);
   supportAnalytics.trackSupportLinkTapped.mockClear();
   reanimated.closeCallbacks.length = 0;
   segmentsMock.current = [];
@@ -407,6 +416,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 // Fire the captured close-animation completion callback(s), which mirror the
@@ -785,6 +795,47 @@ describe('UserDrawerProvider repeated avatar taps (#7124)', () => {
   });
 });
 
+describe('browser sign-out discoverability', () => {
+  it.each([true, false])('places Sign out before every menu row with profile loaded: %s', (loaded) => {
+    platform.OS = 'web';
+    profileState.loaded = loaded;
+    supportState.allowed = true;
+    const { container } = render(<Harness showScreen />);
+
+    const rowTitles = Array.from(container.querySelectorAll('[data-row-title]')).map((row) =>
+      row.getAttribute('data-row-title'),
+    );
+    expect(rowTitles[0]).toBe('Sign out');
+    expect(screen.getAllByText('Sign out')).toHaveLength(1);
+    expect(screen.queryByText('Log out')).toBeNull();
+    if (loaded) {
+      const profileHeader = screen.getByLabelText('profile.editAction');
+      expect(profileHeader.nextElementSibling?.contains(screen.getByText('Sign out'))).toBe(true);
+    }
+  });
+
+  it('does not offer browser sign-out to a signed-out visitor', () => {
+    platform.OS = 'web';
+    drawerState.isAuthenticated = false;
+    profileState.loaded = false;
+    render(<Harness showScreen />);
+
+    expect(screen.queryByText('Sign out')).toBeNull();
+    expect(screen.queryByText('Log out')).toBeNull();
+  });
+
+  it.each(['ios', 'android'])('keeps %s Log out as the final menu row', (platformName) => {
+    platform.OS = platformName;
+    const { container } = render(<Harness showScreen />);
+
+    const rowTitles = Array.from(container.querySelectorAll('[data-row-title]')).map((row) =>
+      row.getAttribute('data-row-title'),
+    );
+    expect(rowTitles.at(-1)).toBe('Log out');
+    expect(screen.queryByText('Sign out')).toBeNull();
+  });
+});
+
 describe('user-drawer route Discord CTA', () => {
   it('renders Join Discord directly below Report a bug and opens the invite after the route unmounts', () => {
     const { container, rerender } = render(<Harness showScreen />);
@@ -1001,6 +1052,150 @@ describe('user-drawer library rows', () => {
   });
 });
 
+describe('user-drawer Chinese translation row', () => {
+  const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSewiiQkpQG5bT2UVYEdqDRmeSSs26h50xJLrR-rYORuZIj17g/viewform';
+
+  function rowTitles(container: HTMLElement): (string | null)[] {
+    return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
+  }
+
+  it('shows translation help first for Chinese while donations are unavailable', () => {
+    localeState.language = 'zh-CN';
+    const { container } = render(<Harness showScreen />);
+
+    expect(rowTitles(container).slice(0, 2)).toEqual(['Help translate', 'Change board']);
+    expect(screen.queryByText('Support Boardsesh')).toBeNull();
+  });
+
+  it.each(['en-US', 'zh-TW', 'fr'])('does not show the Chinese form for %s', (locale) => {
+    localeState.language = locale;
+    render(<Harness showScreen />);
+    expect(screen.queryByText('Help translate')).toBeNull();
+  });
+
+  it('keeps donation and translation rows together above Change board', () => {
+    localeState.language = 'zh-CN';
+    supportState.allowed = true;
+    const { container } = render(<Harness showScreen />);
+    expect(rowTitles(container).slice(0, 3)).toEqual(['Support Boardsesh', 'Help translate', 'Change board']);
+  });
+
+  it('updates visibility when the active language changes', () => {
+    const { rerender } = render(<Harness showScreen />);
+    expect(screen.queryByText('Help translate')).toBeNull();
+    localeState.language = 'zh-CN';
+    rerender(<Harness showScreen />);
+    expect(screen.getByText('Help translate')).toBeTruthy();
+    localeState.language = 'en-US';
+    rerender(<Harness showScreen />);
+    expect(screen.queryByText('Help translate')).toBeNull();
+  });
+
+  it('honors an explicitly disabled form without hiding permitted donations', () => {
+    localeState.language = 'zh-CN';
+    supportState.allowed = true;
+    vi.stubEnv('EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL', '');
+    render(<Harness showScreen />);
+    expect(screen.queryByText('Help translate')).toBeNull();
+    expect(screen.getByText('Support Boardsesh')).toBeTruthy();
+  });
+
+  it('opens the public form above iOS Account without dismissing its presenter or donation analytics', () => {
+    localeState.language = 'zh-CN';
+    platform.OS = 'ios';
+    render(
+      <UserDrawerProvider>
+        <AccountMenu presentation="account" />
+      </UserDrawerProvider>,
+    );
+    fireEvent.click(screen.getByText('Help translate'));
+
+    expect(browser.openBrowserAsync).toHaveBeenCalledExactlyOnceWith(formUrl);
+    expect(routerMock.back).not.toHaveBeenCalled();
+    expect(reanimated.closeCallbacks).toHaveLength(0);
+    expect(supportAnalytics.trackSupportLinkTapped).not.toHaveBeenCalled();
+  });
+
+  it('shares the native browser in-flight guard across translation and donation rows', async () => {
+    localeState.language = 'zh-CN';
+    platform.OS = 'ios';
+    supportState.allowed = true;
+    let finishBrowser = () => {};
+    browser.openBrowserAsync.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishBrowser = resolve;
+        }),
+    );
+    render(
+      <UserDrawerProvider>
+        <AccountMenu presentation="account" />
+      </UserDrawerProvider>,
+    );
+
+    fireEvent.click(screen.getByText('Help translate'));
+    fireEvent.click(screen.getByText('Help translate'));
+    fireEvent.click(screen.getByText('Support Boardsesh'));
+    expect(browser.openBrowserAsync).toHaveBeenCalledExactlyOnceWith(formUrl);
+    expect(supportAnalytics.trackSupportLinkTapped).not.toHaveBeenCalled();
+
+    await act(async () => finishBrowser());
+    fireEvent.click(screen.getByText('Support Boardsesh'));
+    expect(browser.openBrowserAsync).toHaveBeenCalledTimes(2);
+    expect(supportAnalytics.trackSupportLinkTapped).toHaveBeenCalledExactlyOnceWith('account');
+  });
+
+  it('allows translation retry after a failed native browser presentation', async () => {
+    localeState.language = 'zh-CN';
+    platform.OS = 'ios';
+    browser.openBrowserAsync.mockRejectedValueOnce(new Error('Browser unavailable'));
+    render(
+      <UserDrawerProvider>
+        <AccountMenu presentation="account" />
+      </UserDrawerProvider>,
+    );
+    await act(async () => fireEvent.click(screen.getByText('Help translate')));
+    fireEvent.click(screen.getByText('Help translate'));
+    expect(browser.openBrowserAsync).toHaveBeenCalledTimes(2);
+    expect(routerMock.back).not.toHaveBeenCalled();
+    expect(supportAnalytics.trackSupportLinkTapped).not.toHaveBeenCalled();
+  });
+
+  it.each(['unmounted', 'closing', 'unfocused'])('ignores translation presses from %s iOS Account', (boundary) => {
+    localeState.language = 'zh-CN';
+    platform.OS = 'ios';
+    const { unmount } = render(
+      <UserDrawerProvider>
+        <AccountMenu presentation="account" />
+      </UserDrawerProvider>,
+    );
+    const pressTranslate = rowHandlers.get('Help translate');
+    expect(pressTranslate).toBeDefined();
+    if (boundary === 'unmounted') unmount();
+    else if (boundary === 'unfocused') navigationMocks.focus.current = false;
+    else
+      act(() =>
+        navigationMocks.accountListeners
+          .get('transitionStart')
+          ?.forEach((listener) => listener({ data: { closing: true } })),
+      );
+    act(() => pressTranslate?.());
+    expect(browser.openBrowserAsync).not.toHaveBeenCalled();
+    expect(supportAnalytics.trackSupportLinkTapped).not.toHaveBeenCalled();
+  });
+
+  it('opens the form only after the Android drawer unmounts', () => {
+    localeState.language = 'zh-CN';
+    const { rerender } = render(<Harness showScreen />);
+    fireEvent.click(screen.getByText('Help translate'));
+    expect(browser.openBrowserAsync).not.toHaveBeenCalled();
+    flushDrawerClose();
+    rerender(<Harness showScreen={false} />);
+    expect(browser.openBrowserAsync).toHaveBeenCalledExactlyOnceWith(formUrl);
+    expect(supportAnalytics.trackSupportLinkTapped).not.toHaveBeenCalled();
+  });
+});
+
 describe('user-drawer Support Boardsesh row', () => {
   function rowTitles(container: HTMLElement): (string | null)[] {
     return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
@@ -1107,7 +1302,7 @@ describe('user-drawer Support Boardsesh row', () => {
   });
 });
 
-// Crowdsourced QA (docs/crowdsourced-qa-mobile.md). The rows exist for every
+// Crowdsourced QA (docs/qa/crowdsourced-qa-mobile.md). The rows exist for every
 // user on a binary that can actually load a PR preview — the tester role gates
 // the cold-start prompt, not the menu entry.
 describe('user-drawer crowdsourced-QA rows', () => {
@@ -1357,7 +1552,7 @@ describe('native Account navigation', () => {
     );
     const { rerender } = render(<AccountHarness showScreen />);
 
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText(platformName === 'web' ? 'Sign out' : 'Log out'));
 
     expect(routerMock.back).toHaveBeenCalledTimes(1);
     expect(confirmSignOutMock).not.toHaveBeenCalled();
@@ -1371,7 +1566,7 @@ describe('native Account navigation', () => {
     platform.OS = platformName;
     const { rerender } = render(<Harness showScreen />);
 
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText(platformName === 'web' ? 'Sign out' : 'Log out'));
 
     expect(routerMock.back).not.toHaveBeenCalled();
     expect(confirmSignOutMock).not.toHaveBeenCalled();

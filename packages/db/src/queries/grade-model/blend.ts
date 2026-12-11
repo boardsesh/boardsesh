@@ -8,6 +8,8 @@ import {
   GATE_NO_SHOCK_MAX_MOVE,
   GATE_NO_SHOCK_MIN_ASCENTS,
   GRADE_BANDS,
+  OBSERVED_ANGLE_PRIOR_FLOOR_BOARDS,
+  OBSERVED_ANGLE_PRIOR_VARIANCE_FLOOR,
   PROVISIONAL_MIN_ASCENTS,
   PUBLISH_HYSTERESIS_GRADE,
   TAU_SQUARED_CLAMP,
@@ -19,8 +21,9 @@ import type { ClimbAngleObservation, GradeCoefficients, PosteriorGrade } from '.
 
 export function gradeBandForDifficulty(difficulty: number | null): GradeBandKey {
   if (difficulty === null || !Number.isFinite(difficulty)) return 'v3-5';
-  for (const band of GRADE_BANDS) {
-    if (difficulty >= band.min && difficulty <= band.max) return band.key;
+  for (let bandIndex = GRADE_BANDS.length - 1; bandIndex >= 0; bandIndex--) {
+    const band = GRADE_BANDS[bandIndex];
+    if (difficulty >= band.min) return band.key;
   }
   return 'v9+';
 }
@@ -168,8 +171,13 @@ export function computePosteriorGrade(
   const band = gradeBandForDifficulty(target.displayDifficulty ?? target.difficultyAverage);
   const echo = echoFractionFor(coefficients, target.boardType);
   const sigma = sigmaWithinFor(coefficients, target.boardType, band);
-  const tau2 = tauSquaredFor(coefficients, target.boardType, band);
   const nEff = effectiveN(target.ascensionistCount, echo);
+  const fittedTau2 = tauSquaredFor(coefficients, target.boardType, band);
+  const preserveObservedPooling =
+    target.difficultyAverage !== null &&
+    nEff > 0 &&
+    (OBSERVED_ANGLE_PRIOR_FLOOR_BOARDS as readonly string[]).includes(target.boardType);
+  const tau2 = preserveObservedPooling ? Math.max(fittedTau2, OBSERVED_ANGLE_PRIOR_VARIANCE_FLOOR) : fittedTau2;
   const prior = crossAnglePriorDetailed(target, siblings, coefficients);
   const priorVariance = prior === null ? null : tau2 + (sigma * sigma) / prior.effectiveNTotal;
 

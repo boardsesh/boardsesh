@@ -17,8 +17,8 @@ import {
 } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
 import { eq, ne, and, count, isNull, isNotNull, sql, ilike, or, asc, desc, inArray, like, type SQL } from 'drizzle-orm';
-import { GraphQLError } from 'graphql';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
+import type { ConnectionContext, SerialBoardRequestCard } from '@boardsesh/shared-schema';
 import { normaliseSetIds } from '@boardsesh/board-config';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { readSprayWallImportProgress } from '@boardsesh/db/queries';
@@ -36,14 +36,16 @@ import {
   PinBoardInputSchema,
   RecordBoardOpenedInputSchema,
   SearchBoardsInputSchema,
+  PublicSprayWallsInputSchema,
   PopularBoardConfigsInputSchema,
   SerialNumberLookupSchema,
   RecordBoardSerialInputSchema,
+  boardAngleInputSchemaFor,
   UUIDSchema,
   BOARD_ANGLE_VALIDATION_MESSAGE,
   isBoardAngleSupported,
 } from '../../../validation/schemas';
-import { generateUniqueGymSlug, requireBoardGymLinkAccess, userCanEditGym } from './gyms';
+import { generateUniqueGymSlug, requireBoardGymLinkAccess, resolveCanonicalGymByUuid, userCanEditGym } from './gyms';
 import { resolveAutoGymForBoard } from './gym-matching';
 import {
   loadProjectionGym,
@@ -51,9 +53,22 @@ import {
   projectBoardLocation,
 } from '../../../services/board-location-projection';
 import { findBlockingDuplicate, type BoardLocation } from './board-duplicates';
+import { assertNoExistingWalls, collectWallScope, type WallScope } from './existing-wall-check';
 import { assertBoardCapNotReached } from './board-limits';
 import { syncLocationGeography } from './location-geography';
-import { getUserCommunityRoles, hasAdminOrLeader, rolesGrantAdminOrLeader, requireAdmin } from './roles';
+import { getUserCommunityRoles, rolesGrantAdminOrLeader, requireAdmin, type CommunityRoleScope } from './roles';
+import { rolesGrantAdmin } from '@boardsesh/community-roles';
+import { gymClaimProbationEndsAt, gymClaimProbationError, loadGymClaimProbations } from './gym-claim-guardrails';
+import type { BoardModerationActorRole, BoardModerationEventDetails } from '@boardsesh/db/schema';
+import {
+  recordBoardModerationEvent,
+  recordStaffBoardEdit,
+  viewerGymManagerRole,
+  type ModerationExecutor,
+} from './board-moderation-events';
+import { onBoardDeleted } from './directory-reports/lifecycle';
+import { transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
+import { loadBoardReportFlags } from './directory-reports/read';
 import {
   SYSTEM_BOARD_OWNER_ID,
   followBoardMergeChain,
@@ -64,10 +79,13 @@ import { assertKnownBoardConfig } from '../board-presence/board-catalog';
 import { isSprayBoardType, sprayBoardRowIsReadable } from '../climbs/spray-read-access';
 import { publishBoardQueuePreviewTombstoneForBoard } from '../../../services/board-queue-preview';
 import { logger } from '../../../utils/logger';
+import { serialBoardRequestCards } from './serial-board-reveal';
+import { isFieldSelected, selectedFieldNames } from '../shared/selected-fields';
 import { isUniqueViolation } from '../../../utils/postgres-errors';
 import { getPopularConfigs } from '../../../services/popular-board-configs';
 import { lockAndAssertBoardSerialAvailable } from '../board-serial-write-lock';
 import { listableSprayWallCondition, ownedUnfinishedSprayWallCondition } from '../board/spray-wall-listing';
+import { myBoardsMembershipCondition } from './my-boards-membership';
 
 // ============================================
 // Helpers
@@ -149,7 +167,7 @@ type DuplicateBoardCandidate = {
  *
  * `excludeBoardId` is the row being edited — a board must never block itself.
  */
-async function findOwnedBlockingDuplicate(
+export async function findOwnedBlockingDuplicate(
   opts: {
     ownerId: string;
     boardType: string;
@@ -270,36 +288,203 @@ export async function resolveBoardFromPath(
   return candidates.find((candidate) => normaliseSetIds(candidate.setIds) === targetSetIds)?.id ?? null;
 }
 
+type BoardEditExecutor = ModerationExecutor;
+
 /**
- * Whether a user owns or is an admin member of a gym. Used to authorize editing
- * a board through its linked gym (gym owners/admins may fix the gym's boards).
+ * Whether a user owns or is an admin member of a live gym. Used to authorize
+ * editing a board through its linked gym (gym owners/admins may fix the gym's
+ * boards) and, on SYSTEM boards only, deleting it.
  */
-type BoardEditExecutor = NonNullable<Parameters<typeof getUserCommunityRoles>[1]>;
-
 async function viewerCanAdminGym(gymId: number, userId: string, executor: BoardEditExecutor = db): Promise<boolean> {
-  const [ownedGym] = await executor
-    .select({ id: dbSchema.gyms.id })
+  return (await viewerGymManagerRole(gymId, userId, executor)) !== null;
+}
+
+/**
+ * Who may delete a board (docs/product/gym-board-governance.md, decision 1):
+ * - its creator;
+ * - the owner or an admin of its live linked gym, on a SYSTEM (synced) board
+ *   only. A climber's board at the gym is theirs: staff take it off the
+ *   listing with `detachBoardFromGym` instead. Not while the gym is in its
+ *   14-day claim probation (docs/product/gym-claims.md): that refusal carries
+ *   `GYM_CLAIM_PROBATION`;
+ * - a global admin, on any board, probation or not.
+ *
+ * A non-owner must also be able to read the board: gym management and admin
+ * status never reveal a private board by UUID. Returns the role used, which
+ * the caller records on a non-owner delete. Callers run it again inside the
+ * delete's transaction, against the locked row, so authority revoked while the
+ * delete waited is not used.
+ *
+ * `viewerMayDeleteBoard` is the same rule over pre-loaded authority, for
+ * `UserBoard.canDelete`. Change both together.
+ * A matching receipt may skip visibility for an already-deleted row only;
+ * its current actor authority and claim probation still apply.
+ */
+export async function requireBoardDeleteAccess(
+  userId: string,
+  board: Pick<typeof dbSchema.userBoards.$inferSelect, 'uuid' | 'ownerId' | 'gymId'> & { deletedAt?: Date | null },
+  executor: BoardEditExecutor = db,
+  options: { deletedReceiptReplay?: boolean } = {},
+): Promise<BoardModerationActorRole> {
+  if (board.ownerId === userId) return 'board_owner';
+  const actorRole = await boardDeleteAuthority(userId, board, executor);
+  if (!actorRole) {
+    throw new Error('Not authorized to delete this board');
+  }
+  if (
+    !(options.deletedReceiptReplay && board.deletedAt != null) &&
+    !(await canAccessResource('board', board.uuid, userId, executor))
+  ) {
+    throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+  }
+  return actorRole;
+}
+
+async function boardDeleteAuthority(
+  userId: string,
+  board: Pick<typeof dbSchema.userBoards.$inferSelect, 'ownerId' | 'gymId'>,
+  executor: BoardEditExecutor,
+): Promise<BoardModerationActorRole | null> {
+  if (board.ownerId === SYSTEM_BOARD_OWNER_ID && board.gymId != null) {
+    const gymRole = await viewerGymManagerRole(board.gymId, userId, executor);
+    if (gymRole) {
+      const probationEndsAt = await gymClaimProbationEndsAt(board.gymId, executor);
+      if (probationEndsAt === null) return gymRole;
+      if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) return 'global_admin';
+      throw gymClaimProbationError(probationEndsAt);
+    }
+  }
+  if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) return 'global_admin';
+  return null;
+}
+
+type BoardPermissionFacts = Pick<typeof dbSchema.userBoards.$inferSelect, 'ownerId' | 'gymId' | 'deletedAt'>;
+
+/** `requireBoardDeleteAccess`'s rule for a board the viewer can already read. */
+function viewerMayDeleteBoard(
+  board: BoardPermissionFacts,
+  viewerId: string,
+  authority: ViewerGymAuthority,
+  viewerRoles: readonly CommunityRoleScope[],
+): boolean {
+  if (board.deletedAt != null) return false;
+  if (board.ownerId === viewerId) return true;
+  if (
+    board.ownerId === SYSTEM_BOARD_OWNER_ID &&
+    board.gymId != null &&
+    authority.managedGymIds.has(board.gymId) &&
+    !authority.probationGymIds.has(board.gymId)
+  ) {
+    return true;
+  }
+  return rolesGrantAdmin(viewerRoles, null);
+}
+
+/**
+ * Whether the viewer can take this board off its gym's listing: its creator
+ * (with `linkBoardToGym`, gym null) or anyone who passes `requireGymEditAccess`
+ * for the board's gym (with `detachBoardFromGym`). A synced (SYSTEM) board is
+ * deleted, not removed, so only a global admin may remove one; the rule
+ * `detachBoardFromGym` enforces.
+ */
+function viewerMayRemoveBoardFromGym(
+  board: BoardPermissionFacts,
+  viewerId: string,
+  authority: ViewerGymAuthority,
+  viewerRoles: readonly CommunityRoleScope[],
+): boolean {
+  if (board.deletedAt != null || board.gymId == null) return false;
+  if (board.ownerId === viewerId) return true;
+  if (!authority.editableGymIds.has(board.gymId)) return false;
+  return board.ownerId !== SYSTEM_BOARD_OWNER_ID || rolesGrantAdmin(viewerRoles, null);
+}
+
+/** The viewer's relationship to each live gym among a set of board links. */
+type ViewerGymRow = { id: number; ownerId: string; memberRole: string | null };
+
+type ViewerGymAuthority = {
+  /** Live gyms the viewer owns or admins: board edit, and delete of SYSTEM boards. */
+  managedGymIds: Set<number>;
+  /** Live gyms that pass `requireGymEditAccess` for the viewer: detach. */
+  editableGymIds: Set<number>;
+  /** Of the managed gyms, those in claim probation: no delete of SYSTEM boards there. */
+  probationGymIds: Set<number>;
+};
+
+const NO_GYM_AUTHORITY = (): ViewerGymAuthority => ({
+  managedGymIds: new Set<number>(),
+  editableGymIds: new Set<number>(),
+  probationGymIds: new Set<number>(),
+});
+
+/** One query: the viewer's ownership and membership role at each live gym. */
+async function loadViewerGymRows(
+  gymIds: readonly number[],
+  viewerId: string,
+  executor: BoardEditExecutor = db,
+): Promise<ViewerGymRow[]> {
+  if (gymIds.length === 0) return [];
+  return executor
+    .select({ id: dbSchema.gyms.id, ownerId: dbSchema.gyms.ownerId, memberRole: dbSchema.gymMembers.role })
     .from(dbSchema.gyms)
-    .where(and(eq(dbSchema.gyms.id, gymId), eq(dbSchema.gyms.ownerId, userId), isNull(dbSchema.gyms.deletedAt)))
-    .limit(1);
-
-  if (ownedGym) return true;
-
-  const [adminMembership] = await executor
-    .select({ role: dbSchema.gymMembers.role })
-    .from(dbSchema.gymMembers)
-    .innerJoin(dbSchema.gyms, eq(dbSchema.gyms.id, dbSchema.gymMembers.gymId))
-    .where(
-      and(
-        eq(dbSchema.gymMembers.gymId, gymId),
-        eq(dbSchema.gymMembers.userId, userId),
-        eq(dbSchema.gymMembers.role, 'admin'),
-        isNull(dbSchema.gyms.deletedAt),
-      ),
+    .leftJoin(
+      dbSchema.gymMembers,
+      and(eq(dbSchema.gymMembers.gymId, dbSchema.gyms.id), eq(dbSchema.gymMembers.userId, viewerId)),
     )
-    .limit(1);
+    .where(and(inArray(dbSchema.gyms.id, [...gymIds]), isNull(dbSchema.gyms.deletedAt)));
+}
 
-  return !!adminMembership;
+/**
+ * Gym authority for a whole list of boards without a query per row. Mirrors
+ * `requireGymEditAccess`: owner, gym admin or editor, or a community admin or
+ * leader whose role is global or scoped to a board type live at the gym. The
+ * covering-role read runs only for a viewer holding a scoped role.
+ */
+async function resolveViewerGymAuthority(
+  gymRows: readonly ViewerGymRow[],
+  viewerId: string,
+  viewerRoles: readonly CommunityRoleScope[],
+  executor: BoardEditExecutor = db,
+): Promise<ViewerGymAuthority> {
+  const managedGymIds = new Set<number>();
+  const editableGymIds = new Set<number>();
+  const liveGymIds = [...new Set(gymRows.map((row) => row.id))];
+  for (const row of gymRows) {
+    const isOwner = row.ownerId === viewerId;
+    if (isOwner || row.memberRole === 'admin') managedGymIds.add(row.id);
+    if (isOwner || row.memberRole === 'admin' || row.memberRole === 'editor') editableGymIds.add(row.id);
+  }
+  // One read for every managed gym, only when the viewer manages any.
+  const probationGymIds = new Set((await loadGymClaimProbations([...managedGymIds], executor)).keys());
+  if (liveGymIds.length === 0) return { managedGymIds, editableGymIds, probationGymIds };
+
+  if (rolesGrantAdminOrLeader([...viewerRoles], null)) {
+    for (const gymId of liveGymIds) editableGymIds.add(gymId);
+    return { managedGymIds, editableGymIds, probationGymIds };
+  }
+  const scopedBoardTypes = [
+    ...new Set(
+      viewerRoles.flatMap((role) =>
+        role.boardType !== null && rolesGrantAdminOrLeader([role], role.boardType) ? [role.boardType] : [],
+      ),
+    ),
+  ];
+  if (scopedBoardTypes.length > 0) {
+    const coveredGyms = await executor
+      .selectDistinct({ gymId: dbSchema.userBoards.gymId })
+      .from(dbSchema.userBoards)
+      .where(
+        and(
+          inArray(dbSchema.userBoards.gymId, liveGymIds),
+          inArray(dbSchema.userBoards.boardType, scopedBoardTypes),
+          isNull(dbSchema.userBoards.deletedAt),
+        ),
+      );
+    for (const { gymId } of coveredGyms) {
+      if (gymId != null) editableGymIds.add(gymId);
+    }
+  }
+  return { managedGymIds, editableGymIds, probationGymIds };
 }
 
 /**
@@ -432,9 +617,10 @@ async function resolveBoardFollowingMerges(
 }
 
 /**
- * Enrich a board row with computed fields (counts, names, follow status).
+ * Enrich a board row with computed fields (counts, names, follow status). The
+ * caller has already checked the viewer may read the board.
  */
-async function enrichBoard(
+export async function enrichBoard(
   board: typeof dbSchema.userBoards.$inferSelect,
   authenticatedUserId?: string,
   distanceMeters?: number | null,
@@ -447,8 +633,8 @@ async function enrichBoard(
     commentStatsResult,
     followCheckResult,
     gymInfoResult,
-    canEditByRole,
-    canEditByGym,
+    viewerRoles,
+    viewerGymRows,
     pinResult,
   ] = await Promise.all([
     // Get owner profile
@@ -508,13 +694,13 @@ async function enrichBoard(
     // location is hidden from sees instead when the gym is public.
     loadProjectionGym(board.gymId),
 
-    // Whether the viewer is a community admin/leader for this board type
-    authenticatedUserId ? hasAdminOrLeader(authenticatedUserId, board.boardType) : Promise.resolve(false),
+    // The viewer's community roles (edit, delete and covering-role checks)
+    authenticatedUserId ? getUserCommunityRoles(authenticatedUserId) : Promise.resolve([]),
 
-    // Whether the viewer owns/admins the board's linked gym
+    // The viewer's standing at the board's linked gym
     authenticatedUserId && board.gymId != null
-      ? viewerCanAdminGym(board.gymId, authenticatedUserId)
-      : Promise.resolve(false),
+      ? loadViewerGymRows([board.gymId], authenticatedUserId)
+      : Promise.resolve([]),
 
     // Whether the viewer pinned this board.
     authenticatedUserId
@@ -542,14 +728,33 @@ async function enrichBoard(
   const commentStats = commentStatsResult[0];
   const isFollowedByMe = Number(followCheckResult[0]?.count || 0) > 0;
   const location = projectBoardLocation(board, gymInfoResult, showLocation);
+  const gymAuthority = authenticatedUserId
+    ? await resolveViewerGymAuthority(viewerGymRows, authenticatedUserId, viewerRoles)
+    : NO_GYM_AUTHORITY();
   const canEdit = authenticatedUserId
-    ? board.ownerId === authenticatedUserId || (canEditByRole && boardIsRoleEditable(board)) || canEditByGym
+    ? board.ownerId === authenticatedUserId ||
+      (rolesGrantAdminOrLeader(viewerRoles, board.boardType) && boardIsRoleEditable(board)) ||
+      (board.gymId != null && gymAuthority.managedGymIds.has(board.gymId))
+    : false;
+  // The delete gate's read check is `canAccessResource`. Callers let this
+  // viewer read the row through `canAccessBoard`, which also admits a member of
+  // a live session on a home wall, so a non-owner the rule admits (gym staff on
+  // a synced board, a global admin) takes that check too: one query, only then.
+  const canDelete =
+    authenticatedUserId != null &&
+    viewerMayDeleteBoard(board, authenticatedUserId, gymAuthority, viewerRoles) &&
+    (board.ownerId === authenticatedUserId || (await canAccessResource('board', board.uuid, authenticatedUserId)));
+  const canRemoveFromGym = authenticatedUserId
+    ? viewerMayRemoveBoardFromGym(board, authenticatedUserId, gymAuthority, viewerRoles)
     : false;
 
   const sprayImport =
     canEdit && isSprayBoardType(board.boardType)
       ? ((await readSprayWallImportProgress(db, [board.uuid]))[0] ?? null)
       : null;
+  // Waiting reports the viewer can act on, and whether they reported it
+  // (docs/product/directory-reports.md).
+  const reportFlags = (await loadBoardReportFlags([board], authenticatedUserId, viewerRoles)).get(board.id);
 
   return {
     sprayImport,
@@ -598,7 +803,11 @@ async function enrichBoard(
     serialNumber: board.serialNumber ?? null,
     timerName: board.timerName ?? null,
     canEdit,
+    canDelete,
+    canRemoveFromGym,
     isPinnedByMe: pinResult.length > 0,
+    openReportCount: reportFlags?.openReportCount ?? null,
+    viewerHasOpenReport: reportFlags?.viewerHasOpenReport ?? null,
   };
 }
 
@@ -634,139 +843,102 @@ export async function enrichBoards(
   const ownerIds = [...new Set(boards.map((b) => b.board.ownerId))];
   const gymIds = [...new Set(boards.map((b) => b.board.gymId).filter((id): id is number => id != null))];
 
-  const [
-    ownerRows,
-    tickRows,
-    followerRows,
-    commentRows,
-    followRows,
-    gymRows,
-    viewerRoles,
-    ownedGymRows,
-    adminGymRows,
-    pinRows,
-  ] = await Promise.all([
-    // Batch owner profiles
-    db
-      .select({
-        userId: dbSchema.users.id,
-        name: dbSchema.users.name,
-        image: dbSchema.users.image,
-        displayName: dbSchema.userProfiles.displayName,
-        avatarUrl: dbSchema.userProfiles.avatarUrl,
-      })
-      .from(dbSchema.users)
-      .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
-      .where(inArray(dbSchema.users.id, ownerIds)),
+  const [ownerRows, tickRows, followerRows, commentRows, followRows, gymRows, viewerRoles, viewerGymRows, pinRows] =
+    await Promise.all([
+      // Batch owner profiles
+      db
+        .select({
+          userId: dbSchema.users.id,
+          name: dbSchema.users.name,
+          image: dbSchema.users.image,
+          displayName: dbSchema.userProfiles.displayName,
+          avatarUrl: dbSchema.userProfiles.avatarUrl,
+        })
+        .from(dbSchema.users)
+        .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
+        .where(inArray(dbSchema.users.id, ownerIds)),
 
-    // Batch tick stats per board
-    db
-      .select({
-        boardId: dbSchema.boardseshTicks.boardId,
-        totalAscents: count(),
-        uniqueClimbers: sql<number>`COUNT(DISTINCT ${dbSchema.boardseshTicks.userId})`,
-      })
-      .from(dbSchema.boardseshTicks)
-      .where(
-        and(
-          inArray(dbSchema.boardseshTicks.boardId, boardIds),
-          or(eq(dbSchema.boardseshTicks.status, 'flash'), eq(dbSchema.boardseshTicks.status, 'send')),
-        ),
-      )
-      .groupBy(dbSchema.boardseshTicks.boardId),
+      // Batch tick stats per board
+      db
+        .select({
+          boardId: dbSchema.boardseshTicks.boardId,
+          totalAscents: count(),
+          uniqueClimbers: sql<number>`COUNT(DISTINCT ${dbSchema.boardseshTicks.userId})`,
+        })
+        .from(dbSchema.boardseshTicks)
+        .where(
+          and(
+            inArray(dbSchema.boardseshTicks.boardId, boardIds),
+            or(eq(dbSchema.boardseshTicks.status, 'flash'), eq(dbSchema.boardseshTicks.status, 'send')),
+          ),
+        )
+        .groupBy(dbSchema.boardseshTicks.boardId),
 
-    // Batch follower counts per board
-    db
-      .select({
-        boardUuid: dbSchema.boardFollows.boardUuid,
-        count: count(),
-      })
-      .from(dbSchema.boardFollows)
-      .where(inArray(dbSchema.boardFollows.boardUuid, boardUuids))
-      .groupBy(dbSchema.boardFollows.boardUuid),
+      // Batch follower counts per board
+      db
+        .select({
+          boardUuid: dbSchema.boardFollows.boardUuid,
+          count: count(),
+        })
+        .from(dbSchema.boardFollows)
+        .where(inArray(dbSchema.boardFollows.boardUuid, boardUuids))
+        .groupBy(dbSchema.boardFollows.boardUuid),
 
-    // Batch comment counts per board
-    db
-      .select({
-        entityId: dbSchema.comments.entityId,
-        count: count(),
-      })
-      .from(dbSchema.comments)
-      .where(
-        and(
-          eq(dbSchema.comments.entityType, 'board'),
-          inArray(dbSchema.comments.entityId, boardUuids),
-          isNull(dbSchema.comments.deletedAt),
-          commentPrivacyCondition(authenticatedUserId),
-        ),
-      )
-      .groupBy(dbSchema.comments.entityId),
+      // Batch comment counts per board
+      db
+        .select({
+          entityId: dbSchema.comments.entityId,
+          count: count(),
+        })
+        .from(dbSchema.comments)
+        .where(
+          and(
+            eq(dbSchema.comments.entityType, 'board'),
+            inArray(dbSchema.comments.entityId, boardUuids),
+            isNull(dbSchema.comments.deletedAt),
+            commentPrivacyCondition(authenticatedUserId),
+          ),
+        )
+        .groupBy(dbSchema.comments.entityId),
 
-    // Batch follow status for authenticated user
-    authenticatedUserId
-      ? db
-          .select({ boardUuid: dbSchema.boardFollows.boardUuid })
-          .from(dbSchema.boardFollows)
-          .where(
-            and(
-              eq(dbSchema.boardFollows.userId, authenticatedUserId),
-              inArray(dbSchema.boardFollows.boardUuid, boardUuids),
-            ),
-          )
-      : Promise.resolve([]),
+      // Batch follow status for authenticated user
+      authenticatedUserId
+        ? db
+            .select({ boardUuid: dbSchema.boardFollows.boardUuid })
+            .from(dbSchema.boardFollows)
+            .where(
+              and(
+                eq(dbSchema.boardFollows.userId, authenticatedUserId),
+                inArray(dbSchema.boardFollows.boardUuid, boardUuids),
+              ),
+            )
+        : Promise.resolve([]),
 
-    // Batch gym info: the link, and the place shown instead of a hidden one.
-    loadProjectionGyms(gymIds),
+      // Batch gym info: the link, and the place shown instead of a hidden one.
+      loadProjectionGyms(gymIds),
 
-    // Viewer's community roles — fetched once, applied per board by board type
-    authenticatedUserId ? getUserCommunityRoles(authenticatedUserId) : Promise.resolve([]),
+      // Viewer's community roles — fetched once, applied per board by board type
+      authenticatedUserId ? getUserCommunityRoles(authenticatedUserId) : Promise.resolve([]),
 
-    // Gyms (among the referenced ones) the viewer owns — grants edit on their boards
-    authenticatedUserId && gymIds.length > 0
-      ? db
-          .select({ id: dbSchema.gyms.id })
-          .from(dbSchema.gyms)
-          .where(
-            and(
-              inArray(dbSchema.gyms.id, gymIds),
-              eq(dbSchema.gyms.ownerId, authenticatedUserId),
-              isNull(dbSchema.gyms.deletedAt),
-            ),
-          )
-      : Promise.resolve([]),
+      // The viewer's standing at every referenced live gym: one query.
+      authenticatedUserId ? loadViewerGymRows(gymIds, authenticatedUserId) : Promise.resolve([]),
 
-    // Gyms (among the referenced ones) the viewer is an admin member of
-    authenticatedUserId && gymIds.length > 0
-      ? db
-          .select({ gymId: dbSchema.gymMembers.gymId })
-          .from(dbSchema.gymMembers)
-          .innerJoin(dbSchema.gyms, eq(dbSchema.gyms.id, dbSchema.gymMembers.gymId))
-          .where(
-            and(
-              inArray(dbSchema.gymMembers.gymId, gymIds),
-              eq(dbSchema.gymMembers.userId, authenticatedUserId),
-              eq(dbSchema.gymMembers.role, 'admin'),
-              isNull(dbSchema.gyms.deletedAt),
-            ),
-          )
-      : Promise.resolve([]),
-
-    // Boards the viewer has pinned. Kept here rather than joined into each
-    // caller's query so every surface that returns a UserBoard reports the
-    // pin, not just myBoards.
-    authenticatedUserId
-      ? db
-          .select({ boardUuid: dbSchema.userBoardActivity.boardUuid })
-          .from(dbSchema.userBoardActivity)
-          .where(
-            and(
-              inArray(dbSchema.userBoardActivity.boardUuid, boardUuids),
-              eq(dbSchema.userBoardActivity.userId, authenticatedUserId),
-              isNotNull(dbSchema.userBoardActivity.pinnedAt),
-            ),
-          )
-      : Promise.resolve([]),
-  ]);
+      // Boards the viewer has pinned. Kept here rather than joined into each
+      // caller's query so every surface that returns a UserBoard reports the
+      // pin, not just myBoards.
+      authenticatedUserId
+        ? db
+            .select({ boardUuid: dbSchema.userBoardActivity.boardUuid })
+            .from(dbSchema.userBoardActivity)
+            .where(
+              and(
+                inArray(dbSchema.userBoardActivity.boardUuid, boardUuids),
+                eq(dbSchema.userBoardActivity.userId, authenticatedUserId),
+                isNotNull(dbSchema.userBoardActivity.pinnedAt),
+              ),
+            )
+        : Promise.resolve([]),
+    ]);
 
   // Index results for O(1) lookups
   const ownerMap = new Map(ownerRows.map((r) => [r.userId, r]));
@@ -776,11 +948,12 @@ export async function enrichBoards(
   const followedSet = new Set(followRows.map((r) => r.boardUuid));
   const pinnedSet = new Set(pinRows.map((r) => r.boardUuid));
   const gymMap = gymRows;
-  // Gym ids the viewer can edit boards through (owns the gym OR is an admin member)
-  const editableGymIds = new Set<number>([
-    ...(ownedGymRows as Array<{ id: number }>).map((row) => row.id),
-    ...(adminGymRows as Array<{ gymId: number }>).map((row) => row.gymId),
-  ]);
+  // Managed gyms grant board edit (and delete of SYSTEM boards); editable gyms
+  // grant removing a board from the listing.
+  const gymAuthority = authenticatedUserId
+    ? await resolveViewerGymAuthority(viewerGymRows, authenticatedUserId, viewerRoles)
+    : NO_GYM_AUTHORITY();
+  const boardEditGymIds = gymAuthority.managedGymIds;
 
   const editableSprayWallUuids = authenticatedUserId
     ? boards
@@ -789,12 +962,18 @@ export async function enrichBoards(
             isSprayBoardType(board.boardType) &&
             (board.ownerId === authenticatedUserId ||
               (rolesGrantAdminOrLeader(viewerRoles, board.boardType) && boardIsRoleEditable(board)) ||
-              (board.gymId != null && editableGymIds.has(board.gymId))),
+              (board.gymId != null && boardEditGymIds.has(board.gymId))),
         )
         .map(({ board }) => board.uuid)
     : [];
   const sprayImportByWall = new Map(
     (await readSprayWallImportProgress(db, editableSprayWallUuids)).map((progress) => [progress.wallUuid, progress]),
+  );
+  // Waiting reports the viewer can act on, for every board in two reads.
+  const reportFlagsByBoard = await loadBoardReportFlags(
+    boards.map(({ board }) => board),
+    authenticatedUserId,
+    viewerRoles,
   );
 
   return Promise.all(
@@ -809,7 +988,17 @@ export async function enrichBoards(
       const canEdit = authenticatedUserId
         ? board.ownerId === authenticatedUserId ||
           (rolesGrantAdminOrLeader(viewerRoles, board.boardType) && boardIsRoleEditable(board)) ||
-          (board.gymId != null && editableGymIds.has(board.gymId))
+          (board.gymId != null && boardEditGymIds.has(board.gymId))
+        : false;
+      // `boards` passed the access filter above, so the delete gate's read
+      // check holds already, unless that filter read as someone else (a wall
+      // device's owner): then only the viewer's own board counts.
+      const canDelete =
+        authenticatedUserId && (accessUserId === authenticatedUserId || board.ownerId === authenticatedUserId)
+          ? viewerMayDeleteBoard(board, authenticatedUserId, gymAuthority, viewerRoles)
+          : false;
+      const canRemoveFromGym = authenticatedUserId
+        ? viewerMayRemoveBoardFromGym(board, authenticatedUserId, gymAuthority, viewerRoles)
         : false;
 
       return {
@@ -857,7 +1046,11 @@ export async function enrichBoards(
         serialNumber: board.serialNumber ?? null,
         timerName: board.timerName ?? null,
         canEdit,
+        canDelete,
+        canRemoveFromGym,
         isPinnedByMe: pinnedSet.has(board.uuid),
+        openReportCount: reportFlagsByBoard.get(board.id)?.openReportCount ?? null,
+        viewerHasOpenReport: reportFlagsByBoard.get(board.id)?.viewerHasOpenReport ?? null,
       };
     }),
   );
@@ -920,6 +1113,8 @@ async function projectAnonymousSerialBoards(boards: Array<typeof dbSchema.userBo
       serialNumber: board.serialNumber ?? null,
       timerName: null,
       canEdit: false,
+      canDelete: false,
+      canRemoveFromGym: false,
       // Anonymous caller: no identity, so nothing can be pinned.
       isPinnedByMe: false,
     };
@@ -972,6 +1167,174 @@ export async function readGymBoardsForStranger(gymUuid: string): Promise<{ board
     .where(and(eq(dbSchema.gyms.uuid, gymUuid), ...gymBoardListingConditions(undefined, false)))
     .orderBy(dbSchema.userBoards.boardType, dbSchema.userBoards.angle)
     .limit(GYM_CARD_BOARD_VARIANTS_LIMIT);
+}
+
+/** Shared search predicates keep the public directory and app search in sync. */
+async function searchBoardPage(
+  validatedInput: z.infer<typeof SearchBoardsInputSchema>,
+  ctx: Pick<ConnectionContext, 'userId' | 'isAuthenticated'>,
+) {
+  const { query, boardType, boardTypes, layoutIds, sizeIds, angles, latitude, longitude, radiusKm } = validatedInput;
+  const limit = validatedInput.limit ?? 20;
+  const offset = validatedInput.offset ?? 0;
+  const useProximity = latitude !== undefined && longitude !== undefined;
+
+  if (useProximity) {
+    // PostGIS proximity search path using Drizzle query builder
+    const radiusMeters = (radiusKm ?? 1) * 1000;
+    const lon = Number(longitude);
+    const lat = Number(latitude);
+
+    const userPoint = sql`ST_MakePoint(${lon}, ${lat})::geography`;
+    // "location" is a PostGIS geography column added via raw migration, not in the Drizzle schema
+    const locationCol = sql`${dbSchema.userBoards}.location`;
+    const distanceMeters = sql<number>`ST_Distance(${locationCol}, ${userPoint})`.as('distance_meters');
+
+    // Build shared WHERE conditions
+    const conditions = [
+      eq(dbSchema.userBoards.isPublic, true),
+      boardGymListedCondition(dbSchema.userBoards.gymId),
+      resourceAccessCondition('board', dbSchema.userBoards.uuid, ctx.userId),
+      eq(dbSchema.userBoards.isUnlisted, false),
+      isNull(dbSchema.userBoards.deletedAt),
+      // A wall can carry `is_public` before it has a published photo — the flag
+      // and the first publish are two separate moments — and search must not
+      // offer a board with no holds on it (SW-14).
+      listableSprayWallCondition(ctx.isAuthenticated ? ctx.userId : undefined),
+      sql`${locationCol} IS NOT NULL`,
+      sql`ST_DWithin(${locationCol}, ${userPoint}, ${radiusMeters})`,
+      resourceLocationCondition(dbSchema.userBoards.uuid, ctx.userId),
+    ];
+
+    if (boardType) {
+      conditions.push(eq(dbSchema.userBoards.boardType, boardType));
+    }
+    if (boardTypes && boardTypes.length > 0) {
+      conditions.push(inArray(dbSchema.userBoards.boardType, boardTypes));
+    }
+    if (layoutIds && layoutIds.length > 0) {
+      conditions.push(inArray(dbSchema.userBoards.layoutId, layoutIds));
+    }
+    if (sizeIds && sizeIds.length > 0) {
+      conditions.push(inArray(dbSchema.userBoards.sizeId, sizeIds));
+    }
+    if (angles && angles.length > 0) {
+      conditions.push(inArray(dbSchema.userBoards.angle, angles));
+    }
+    if (query) {
+      const escapedQuery = query.replace(/[%_\\]/g, '\\$&');
+      conditions.push(
+        or(
+          ilike(dbSchema.userBoards.name, `%${escapedQuery}%`),
+          and(
+            resourceLocationCondition(dbSchema.userBoards.uuid, ctx.userId),
+            ilike(dbSchema.userBoards.locationName, `%${escapedQuery}%`),
+          ),
+        )!,
+      );
+    }
+
+    const whereClause = and(...conditions);
+
+    const [countResult] = await db.select({ count: count() }).from(dbSchema.userBoards).where(whereClause);
+
+    const totalCount = Number(countResult?.count || 0);
+
+    const boards = await db
+      .select({
+        board: dbSchema.userBoards,
+        distanceMeters,
+      })
+      .from(dbSchema.userBoards)
+      .where(whereClause)
+      // id: total order for OFFSET paging
+      .orderBy(sql`distance_meters ASC`, asc(dbSchema.userBoards.id))
+      .limit(limit)
+      .offset(offset);
+
+    const enrichedBoards = await enrichBoards(
+      boards.map(({ board, distanceMeters: dist }) => ({ board, distanceMeters: dist })),
+      ctx.isAuthenticated ? ctx.userId : undefined,
+    );
+
+    return {
+      boards: enrichedBoards,
+      totalCount,
+      hasMore: offset + enrichedBoards.length < totalCount,
+    };
+  }
+
+  // Text-only search path (no proximity)
+  const conditions = [
+    eq(dbSchema.userBoards.isPublic, true),
+    boardGymListedCondition(dbSchema.userBoards.gymId),
+    resourceAccessCondition('board', dbSchema.userBoards.uuid, ctx.userId),
+    eq(dbSchema.userBoards.isUnlisted, false),
+    isNull(dbSchema.userBoards.deletedAt),
+    // Same rule as the proximity path above: a public wall with nothing
+    // published is not a result (SW-14).
+    listableSprayWallCondition(ctx.isAuthenticated ? ctx.userId : undefined),
+  ];
+
+  if (boardType) {
+    conditions.push(eq(dbSchema.userBoards.boardType, boardType));
+  }
+
+  if (boardTypes && boardTypes.length > 0) {
+    conditions.push(inArray(dbSchema.userBoards.boardType, boardTypes));
+  }
+
+  if (layoutIds && layoutIds.length > 0) {
+    conditions.push(inArray(dbSchema.userBoards.layoutId, layoutIds));
+  }
+
+  if (sizeIds && sizeIds.length > 0) {
+    conditions.push(inArray(dbSchema.userBoards.sizeId, sizeIds));
+  }
+
+  if (angles && angles.length > 0) {
+    conditions.push(inArray(dbSchema.userBoards.angle, angles));
+  }
+
+  if (query) {
+    // Escape SQL LIKE wildcards to prevent wildcard injection
+    const escapedQuery = query.replace(/[%_\\]/g, '\\$&');
+    conditions.push(
+      or(
+        ilike(dbSchema.userBoards.name, `%${escapedQuery}%`),
+        and(
+          resourceLocationCondition(dbSchema.userBoards.uuid, ctx.userId),
+          ilike(dbSchema.userBoards.locationName, `%${escapedQuery}%`),
+        ),
+      )!,
+    );
+  }
+
+  const whereClause = and(...conditions);
+
+  const [countResult] = await db.select({ count: count() }).from(dbSchema.userBoards).where(whereClause);
+
+  const totalCount = Number(countResult?.count || 0);
+
+  const boards = await db
+    .select()
+    .from(dbSchema.userBoards)
+    .where(whereClause)
+    // id: total order for OFFSET paging
+    .orderBy(desc(dbSchema.userBoards.createdAt), asc(dbSchema.userBoards.id))
+    .limit(limit)
+    .offset(offset);
+
+  const enrichedBoards = await enrichBoards(
+    boards.map((b) => ({ board: b })),
+    ctx.isAuthenticated ? ctx.userId : undefined,
+  );
+
+  return {
+    boards: enrichedBoards,
+    totalCount,
+    hasMore: offset + boards.length < totalCount,
+  };
 }
 
 export const socialBoardQueries = {
@@ -1188,7 +1551,12 @@ export const socialBoardQueries = {
     return enriched;
   },
 
-  observedBoardSerialMatches: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
+  observedBoardSerialMatches: async (
+    _: unknown,
+    { input }: { input: unknown },
+    ctx: ConnectionContext,
+    info?: GraphQLResolveInfo,
+  ) => {
     await applyRateLimit(ctx, 20, 'observedBoardSerialMatches');
     const observed = validateInput(
       z
@@ -1227,6 +1595,12 @@ export const socialBoardQueries = {
       | Awaited<ReturnType<typeof projectAnonymousSerialBoards>>[number]
       | Awaited<ReturnType<typeof enrichBoards>>[number]
     >();
+    // Signed-in only: a private home board the viewer cannot open may say
+    // whose it is (serial-board-reveal.ts). Its stub stays in `candidates`
+    // unchanged, so a binary that predates the cards sees what it always did,
+    // and one that does not ask for the cards spends none of its caps.
+    const wantsRequestCards = isFieldSelected(selectedFieldNames(info), 'candidateRequestCards');
+    let requestCards = new Map<string, SerialBoardRequestCard>();
     if (!ctx.isAuthenticated) {
       const projected = await projectAnonymousSerialBoards(rows);
       rows.forEach((board, index) => candidatesByUuid.set(board.uuid, projected[index]));
@@ -1236,24 +1610,36 @@ export const socialBoardQueries = {
       );
       const readable = rows.filter((_, index) => visibility[index]);
       const hidden = rows.filter((_, index) => !visibility[index]);
-      const [enriched, projected] = await Promise.all([
+      const [enriched, projected, cards] = await Promise.all([
         enrichBoards(
           readable.map((board) => ({ board })),
           ctx.userId,
           { allowUnlistedLink: false },
         ),
         projectAnonymousSerialBoards(hidden),
+        wantsRequestCards
+          ? serialBoardRequestCards(
+              ctx.userId!,
+              hidden.map((board) => board.uuid),
+            )
+          : requestCards,
       ]);
       enriched.forEach((board) => candidatesByUuid.set(board.uuid, board));
       hidden.forEach((board, index) => candidatesByUuid.set(board.uuid, projected[index]));
+      requestCards = cards;
     }
-    return unique.map((entry) => ({
-      ...entry,
-      candidates: rows
-        .filter((board) => board.boardType === entry.boardType && board.serialNumber === entry.observedSerialNumber)
-        .map((board) => candidatesByUuid.get(board.uuid))
-        .filter((board) => board !== undefined),
-    }));
+    return unique.map((entry) => {
+      const matched = rows.flatMap((board) => {
+        if (board.boardType !== entry.boardType || board.serialNumber !== entry.observedSerialNumber) return [];
+        const candidate = candidatesByUuid.get(board.uuid);
+        return candidate ? [{ candidate, requestCard: requestCards.get(board.uuid) ?? null }] : [];
+      });
+      return {
+        ...entry,
+        candidates: matched.map(({ candidate }) => candidate),
+        candidateRequestCards: matched.map(({ requestCard }) => requestCard),
+      };
+    });
   },
 
   /**
@@ -1335,18 +1721,11 @@ export const socialBoardQueries = {
     const limit = validatedInput.limit ?? 20;
     const offset = validatedInput.offset ?? 0;
 
-    // Get UUIDs of boards the user follows
-    const followedBoardUuids = await db
-      .select({ boardUuid: dbSchema.boardFollows.boardUuid })
-      .from(dbSchema.boardFollows)
-      .where(eq(dbSchema.boardFollows.userId, userId));
-
-    const followedUuids = followedBoardUuids.map((f) => f.boardUuid);
-
-    // Build WHERE: owned OR followed, and not deleted
-    const ownerCondition = eq(dbSchema.userBoards.ownerId, userId);
-    const followedCondition = followedUuids.length > 0 ? inArray(dbSchema.userBoards.uuid, followedUuids) : undefined;
-    const matchCondition = followedCondition ? or(ownerCondition, followedCondition)! : ownerCondition;
+    // Owned OR followed-and-still-readable. A followed board the viewer can no
+    // longer open drops out here, in the WHERE, so the count agrees with the
+    // pages. Same link reading as the enrichBoards filter below, since a saved
+    // board is one the viewer was handed.
+    const matchCondition = await myBoardsMembershipCondition(userId);
     // In the WHERE the COUNT and the paged read share, never a post-filter:
     // dropping rows from the page alone would leave the count promising results
     // the last page does not have. Board pickers require a published generation
@@ -1446,160 +1825,15 @@ export const socialBoardQueries = {
   searchBoards: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     await applyRateLimit(ctx, 20, 'searchBoards');
     const validatedInput = validateInput(SearchBoardsInputSchema, input, 'input');
-    const { query, boardType, boardTypes, layoutIds, sizeIds, latitude, longitude, radiusKm } = validatedInput;
-    const limit = validatedInput.limit ?? 20;
-    const offset = validatedInput.offset ?? 0;
-    const useProximity = latitude !== undefined && longitude !== undefined;
+    return searchBoardPage(validatedInput, ctx);
+  },
 
-    if (useProximity) {
-      // PostGIS proximity search path using Drizzle query builder
-      const radiusMeters = (radiusKm ?? 1) * 1000;
-      const lon = Number(longitude);
-      const lat = Number(latitude);
-
-      const userPoint = sql`ST_MakePoint(${lon}, ${lat})::geography`;
-      // "location" is a PostGIS geography column added via raw migration, not in the Drizzle schema
-      const locationCol = sql`${dbSchema.userBoards}.location`;
-      const distanceMeters = sql<number>`ST_Distance(${locationCol}, ${userPoint})`.as('distance_meters');
-
-      // Build shared WHERE conditions
-      const conditions = [
-        eq(dbSchema.userBoards.isPublic, true),
-        boardGymListedCondition(dbSchema.userBoards.gymId),
-        resourceAccessCondition('board', dbSchema.userBoards.uuid, ctx.userId),
-        eq(dbSchema.userBoards.isUnlisted, false),
-        isNull(dbSchema.userBoards.deletedAt),
-        // A wall can carry `is_public` before it has a published photo — the flag
-        // and the first publish are two separate moments — and search must not
-        // offer a board with no holds on it (SW-14).
-        listableSprayWallCondition(ctx.isAuthenticated ? ctx.userId : undefined),
-        sql`${locationCol} IS NOT NULL`,
-        sql`ST_DWithin(${locationCol}, ${userPoint}, ${radiusMeters})`,
-        resourceLocationCondition(dbSchema.userBoards.uuid, ctx.userId),
-      ];
-
-      if (boardType) {
-        conditions.push(eq(dbSchema.userBoards.boardType, boardType));
-      }
-      if (boardTypes && boardTypes.length > 0) {
-        conditions.push(inArray(dbSchema.userBoards.boardType, boardTypes));
-      }
-      if (layoutIds && layoutIds.length > 0) {
-        conditions.push(inArray(dbSchema.userBoards.layoutId, layoutIds));
-      }
-      if (sizeIds && sizeIds.length > 0) {
-        conditions.push(inArray(dbSchema.userBoards.sizeId, sizeIds));
-      }
-      if (query) {
-        const escapedQuery = query.replace(/[%_\\]/g, '\\$&');
-        conditions.push(
-          or(
-            ilike(dbSchema.userBoards.name, `%${escapedQuery}%`),
-            and(
-              resourceLocationCondition(dbSchema.userBoards.uuid, ctx.userId),
-              ilike(dbSchema.userBoards.locationName, `%${escapedQuery}%`),
-            ),
-          )!,
-        );
-      }
-
-      const whereClause = and(...conditions);
-
-      const [countResult] = await db.select({ count: count() }).from(dbSchema.userBoards).where(whereClause);
-
-      const totalCount = Number(countResult?.count || 0);
-
-      const boards = await db
-        .select({
-          board: dbSchema.userBoards,
-          distanceMeters,
-        })
-        .from(dbSchema.userBoards)
-        .where(whereClause)
-        // id: total order for OFFSET paging
-        .orderBy(sql`distance_meters ASC`, asc(dbSchema.userBoards.id))
-        .limit(limit)
-        .offset(offset);
-
-      const enrichedBoards = await enrichBoards(
-        boards.map(({ board, distanceMeters: dist }) => ({ board, distanceMeters: dist })),
-        ctx.isAuthenticated ? ctx.userId : undefined,
-      );
-
-      return {
-        boards: enrichedBoards,
-        totalCount,
-        hasMore: offset + enrichedBoards.length < totalCount,
-      };
-    }
-
-    // Text-only search path (no proximity)
-    const conditions = [
-      eq(dbSchema.userBoards.isPublic, true),
-      boardGymListedCondition(dbSchema.userBoards.gymId),
-      resourceAccessCondition('board', dbSchema.userBoards.uuid, ctx.userId),
-      eq(dbSchema.userBoards.isUnlisted, false),
-      isNull(dbSchema.userBoards.deletedAt),
-      // Same rule as the proximity path above: a public wall with nothing
-      // published is not a result (SW-14).
-      listableSprayWallCondition(ctx.isAuthenticated ? ctx.userId : undefined),
-    ];
-
-    if (boardType) {
-      conditions.push(eq(dbSchema.userBoards.boardType, boardType));
-    }
-
-    if (boardTypes && boardTypes.length > 0) {
-      conditions.push(inArray(dbSchema.userBoards.boardType, boardTypes));
-    }
-
-    if (layoutIds && layoutIds.length > 0) {
-      conditions.push(inArray(dbSchema.userBoards.layoutId, layoutIds));
-    }
-
-    if (sizeIds && sizeIds.length > 0) {
-      conditions.push(inArray(dbSchema.userBoards.sizeId, sizeIds));
-    }
-
-    if (query) {
-      // Escape SQL LIKE wildcards to prevent wildcard injection
-      const escapedQuery = query.replace(/[%_\\]/g, '\\$&');
-      conditions.push(
-        or(
-          ilike(dbSchema.userBoards.name, `%${escapedQuery}%`),
-          and(
-            resourceLocationCondition(dbSchema.userBoards.uuid, ctx.userId),
-            ilike(dbSchema.userBoards.locationName, `%${escapedQuery}%`),
-          ),
-        )!,
-      );
-    }
-
-    const whereClause = and(...conditions);
-
-    const [countResult] = await db.select({ count: count() }).from(dbSchema.userBoards).where(whereClause);
-
-    const totalCount = Number(countResult?.count || 0);
-
-    const boards = await db
-      .select()
-      .from(dbSchema.userBoards)
-      .where(whereClause)
-      // id: total order for OFFSET paging
-      .orderBy(desc(dbSchema.userBoards.createdAt), asc(dbSchema.userBoards.id))
-      .limit(limit)
-      .offset(offset);
-
-    const enrichedBoards = await enrichBoards(
-      boards.map((b) => ({ board: b })),
-      ctx.isAuthenticated ? ctx.userId : undefined,
-    );
-
-    return {
-      boards: enrichedBoards,
-      totalCount,
-      hasMore: offset + boards.length < totalCount,
-    };
+  /** Public website reads share the web server's IP, so use a bounded SSR allowance. */
+  publicSprayWalls: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
+    // Charge the real caller before stripping its authority from the read.
+    await applyRateLimit(ctx, 300, 'publicSprayWalls');
+    const validatedInput = validateInput(PublicSprayWallsInputSchema, input, 'input');
+    return searchBoardPage({ ...validatedInput, boardType: 'spray' }, { isAuthenticated: false });
   },
 
   /**
@@ -1716,7 +1950,7 @@ export const socialBoardQueries = {
 
     // Get leaderboard entries. `hardestGrade` falls back to the climb's
     // consensus grade when the user didn't attach a personal override (NULL
-    // difficulty means "use consensus" — see docs/ascents-and-attempts.md).
+    // difficulty means "use consensus" — see docs/data/ascents-and-attempts.md).
     // board_climb_stats joined on its PK so the join doesn't multiply rows.
     const entries = await db
       .select({
@@ -1843,6 +2077,39 @@ export const socialBoardQueries = {
 // Mutations
 // ============================================
 
+/** Preference writers commit before a merge, or explicitly refuse a stale merged identity. */
+async function mutateBoardPreference(
+  boardUuid: string,
+  requireActive: boolean,
+  work: (transaction: DbTransaction, boardUuid: string) => Promise<unknown>,
+): Promise<boolean> {
+  return db.transaction(
+    async (transaction) => {
+      const [board] = await transaction
+        .select({
+          uuid: dbSchema.userBoards.uuid,
+          deletedAt: dbSchema.userBoards.deletedAt,
+          mergedIntoBoardUuid: dbSchema.userBoards.mergedIntoBoardUuid,
+        })
+        .from(dbSchema.userBoards)
+        .where(eq(dbSchema.userBoards.uuid, boardUuid))
+        .for('share')
+        .limit(1);
+      if (board?.mergedIntoBoardUuid)
+        throw new GraphQLError('This board was merged. Refresh your boards before changing this preference.', {
+          extensions: { code: 'CONFLICT' },
+        });
+      if (!board || (requireActive && board.deletedAt)) {
+        if (requireActive) throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+        return true;
+      }
+      await work(transaction, board.uuid);
+      return true;
+    },
+    { isolationLevel: 'read committed' },
+  );
+}
+
 type ValidatedBoardUpdate = z.infer<typeof UpdateBoardInputSchema>;
 
 /** Admin authority changes metadata access, never ownership or wall publication. */
@@ -1873,11 +2140,34 @@ function assertAdminBoardFields(
   }
 }
 
+/** Input keys that steer the write rather than change the board. */
+const BOARD_EDIT_CONTROL_KEYS = new Set(['boardUuid', 'allowDuplicateConfig']);
+
+/**
+ * The board fields an edit actually changes. Edit screens echo every field
+ * back with a rename, so a field that was sent is not necessarily a change.
+ */
+function changedBoardFields(input: Record<string, unknown>, before: typeof dbSchema.userBoards.$inferSelect): string[] {
+  const previousValues: Record<string, unknown> = { ...before };
+  return Object.entries(input)
+    .filter(([field, value]) => {
+      if (value === undefined || BOARD_EDIT_CONTROL_KEYS.has(field)) return false;
+      const previous = previousValues[field];
+      if (field === 'setIds' && typeof value === 'string' && typeof previous === 'string') {
+        return normaliseSetIds(value) !== normaliseSetIds(previous);
+      }
+      return value !== previous;
+    })
+    .map(([field]) => field)
+    .sort();
+}
+
 /** Shared row writer; the admin mode is internal and authenticates its own caller. */
 export async function updateBoardRecord(
   input: unknown,
   ctx: ConnectionContext,
   access: 'standard' | 'admin' = 'standard',
+  audit?: { reason: string; details?: BoardModerationEventDetails },
 ): Promise<typeof dbSchema.userBoards.$inferSelect> {
   requireAuthenticated(ctx);
   if (access === 'admin') await requireAdmin(ctx);
@@ -1921,6 +2211,9 @@ export async function updateBoardRecord(
     throw new GraphQLError(BOARD_ANGLE_VALIDATION_MESSAGE, {
       extensions: { code: 'BAD_USER_INPUT' },
     });
+  }
+  if (validatedInput.angle !== undefined) {
+    validateInput(boardAngleInputSchemaFor(board.boardType), validatedInput.angle, 'input.angle');
   }
 
   // Editing a soft-deleted board restores it (see `updateValues.deletedAt`
@@ -2048,7 +2341,7 @@ export async function updateBoardRecord(
   // kiosk tombstone below.
   let kioskAudienceChanged = false;
   try {
-    const updatedRows = await db.transaction(async (tx) => {
+    const updatedRows = await transactionWithAfterCommit(async (tx) => {
       kioskAudienceChanged = false;
       // Serialize partial edits to the same board before deriving the final
       // serial+config tuple. Without this row lock, a serial-only edit could
@@ -2069,10 +2362,12 @@ export async function updateBoardRecord(
         isPublic: boolean;
         isUnlisted: boolean;
         hideLocation: boolean;
+        gymId: number | string | null;
       }>(
         await tx.execute(sql`
           SELECT serial_number AS "serialNumber",
                  owner_id AS "ownerId",
+                 gym_id AS "gymId",
                  board_type AS "boardType",
                  layout_id AS "layoutId",
                  size_id AS "sizeId",
@@ -2252,7 +2547,28 @@ export async function updateBoardRecord(
             .where(policyCondition);
         }
       }
-      return tx.update(dbSchema.userBoards).set(updateValues).where(eq(dbSchema.userBoards.id, board.id)).returning();
+      const rows = await tx
+        .update(dbSchema.userBoards)
+        .set(updateValues)
+        .where(eq(dbSchema.userBoards.id, board.id))
+        .returning();
+      // Someone other than the creator changed it: on the record, in the same
+      // transaction, against the board as it is now.
+      await recordStaffBoardEdit(tx, {
+        actorUserId: userId,
+        board: {
+          id: board.id,
+          ownerId: lockedBoard.ownerId,
+          gymId: lockedBoard.gymId == null ? null : Number(lockedBoard.gymId),
+          boardType: lockedBoard.boardType,
+        },
+        mutation: access === 'admin' ? 'adminUpdateBoard' : 'updateBoard',
+        fields: changedBoardFields(validatedInput, board),
+        actorRole: access === 'admin' ? 'global_admin' : undefined,
+        reason: audit?.reason,
+        details: audit?.details,
+      });
+      return rows;
     });
     [updated] = updatedRows;
   } catch (error) {
@@ -2585,13 +2901,61 @@ export const socialBoardMutations = {
     const uuid = uuidv4();
     const slug = await generateUniqueSlug(validatedInput.name);
 
+    // The existing-wall recheck (#8151, docs/product/existing-wall-check.md).
+    // Opt-in: a client that doesn't send `existingWallCheck` gets exactly the
+    // behaviour from before it existed. It only runs for a board without a
+    // serial (the serial guard already settles those) and only once the board
+    // lands on a gym. Spray walls have their own setup and never run it.
+    const wallCheckMode =
+      validatedInput.existingWallCheck != null &&
+      !validatedInput.serialNumber &&
+      !isSprayBoardType(validatedInput.boardType)
+        ? validatedInput.existingWallCheck
+        : null;
+    const wallCheckDraft = {
+      boardType: validatedInput.boardType,
+      layoutId: validatedInput.layoutId,
+      sizeId: validatedInput.sizeId,
+      setIds: validatedInput.setIds,
+    };
+    // The scope (which gyms' walls count) is read on the pool, always BEFORE the
+    // insert's transaction opens. Inside the transaction only the lock and the
+    // wall read run, on the transaction itself, so a create never holds its
+    // transaction's connection while it waits for a second one.
+    const checkExistingWalls = (scope: WallScope, transaction?: DbTransaction) =>
+      wallCheckMode == null
+        ? Promise.resolve()
+        : assertNoExistingWalls({
+            scope,
+            draft: wallCheckDraft,
+            viewerId: userId,
+            mode: wallCheckMode,
+            acknowledgedWallUuids: validatedInput.acknowledgedWallUuids ?? [],
+            transaction,
+          });
+
     // Resolve the gym this board belongs to. An explicit gymUuid goes through the
     // shared link gate (owner/admin, or a nearby public gym the caller is adding
     // their own board to); otherwise infer one from the location.
     let gymId: number | null = null;
+    // The gyms whose walls the recheck reads, once a gym is known. Null when the
+    // recheck is off or the board lands on no gym.
+    let wallCheckScope: WallScope | null = null;
     let mintGymNamed: string | null = null;
 
     if (validatedInput.gymUuid) {
+      if (wallCheckMode != null) {
+        // Before the link gate, so a create refused over an existing wall never
+        // spends the climber's 5/min foreign-gym link bucket. Only for a gym the
+        // caller may see: a missing or hidden private gym goes on to the gate,
+        // which refuses it as "Gym not found" exactly as before, rather than
+        // this check answering differently for it.
+        const requestedGym = await resolveCanonicalGymByUuid(validatedInput.gymUuid);
+        if (requestedGym && (requestedGym.isPublic || (await userCanEditGym(requestedGym, userId)))) {
+          wallCheckScope = await collectWallScope({ kind: 'gym', gym: requestedGym });
+          await checkExistingWalls(wallCheckScope);
+        }
+      }
       const gym = await requireBoardGymLinkAccess({
         ctx,
         gymUuid: validatedInput.gymUuid,
@@ -2601,6 +2965,12 @@ export const socialBoardMutations = {
         boardLongitude: incomingLocation.longitude,
       });
       gymId = gym.id;
+      // The gate resolves the same canonical gym, so the early scope is reused.
+      // It is only missing when the early run was skipped for a gym the caller
+      // can't see, which the gate has just let through for its owner or admin.
+      if (wallCheckMode != null && (wallCheckScope == null || wallCheckScope.selectedGymId !== gym.id)) {
+        wallCheckScope = await collectWallScope({ kind: 'gym', gym });
+      }
     } else {
       const resolution = await resolveAutoGymForBoard({
         userId,
@@ -2610,8 +2980,30 @@ export const socialBoardMutations = {
       });
       if (resolution.action === 'attach') {
         gymId = resolution.gymId;
+        if (wallCheckMode != null) {
+          const [attachedGym] = await db
+            .select()
+            .from(dbSchema.gyms)
+            .where(and(eq(dbSchema.gyms.id, resolution.gymId), isNull(dbSchema.gyms.deletedAt)))
+            .limit(1);
+          // The resolver just picked this gym as live. Gone a moment later means
+          // it was deleted or merged in between; fail rather than create without
+          // the check the client asked for.
+          if (!attachedGym) throw new Error('The gym for this board changed while it was being added. Try again.');
+          wallCheckScope = await collectWallScope({ kind: 'gym', gym: attachedGym });
+        }
       } else if (resolution.action === 'mint') {
         mintGymNamed = resolution.name;
+        // Minting a new gym: the walls that count are on public, listed gyms
+        // within 150 m of the typed location. Without coordinates there is no
+        // "nearby" to search.
+        if (wallCheckMode != null && incomingLocation.latitude != null && incomingLocation.longitude != null) {
+          wallCheckScope = await collectWallScope({
+            kind: 'point',
+            latitude: incomingLocation.latitude,
+            longitude: incomingLocation.longitude,
+          });
+        }
       }
     }
 
@@ -2675,6 +3067,12 @@ export const socialBoardMutations = {
     const insertGuardedBoard = async (linkedGymId: number | null) => {
       try {
         return await db.transaction(async (tx) => {
+          // The authoritative existing-wall check: under the gym-wall locks, so a
+          // concurrent create of the same wall is seen. Gym locks before the
+          // serial lock. A no-op without `existingWallCheck`.
+          if (linkedGymId != null && wallCheckScope != null) {
+            await checkExistingWalls(wallCheckScope, tx);
+          }
           await lockAndAssertBoardSerialAvailable(tx, validatedInput, userId);
           const [insertedBoard] = await tx
             .insert(dbSchema.userBoards)
@@ -2691,10 +3089,21 @@ export const socialBoardMutations = {
 
     if (mintGymNamed != null) {
       const gymName = mintGymNamed;
+      // Set when the existing-wall recheck inside the mint's transaction throws,
+      // so the catch below can tell it apart from a gym-creation failure.
+      let wallRecheckFailed = false;
       try {
         const gymUuid = uuidv4();
         const gymSlug = await generateUniqueGymSlug(gymName);
         const result = await db.transaction(async (tx) => {
+          if (wallCheckScope != null) {
+            try {
+              await checkExistingWalls(wallCheckScope, tx);
+            } catch (error) {
+              wallRecheckFailed = true;
+              throw error;
+            }
+          }
           await lockAndAssertBoardSerialAvailable(tx, validatedInput, userId);
 
           const [newGym] = await tx
@@ -2731,6 +3140,12 @@ export const socialBoardMutations = {
         // swallow it and retry the insert below — that fallback would create the
         // very cross-owner duplicate the guard just refused.
         if (error instanceof GraphQLError && error.extensions.code === 'BOARD_SERIAL_EXISTS') throw error;
+        // Likewise ANY failure of the existing-wall recheck the client asked for:
+        // its refusal, and equally a lookup or lock that failed. The fallback
+        // inserts the board with no gym, so it never runs the check; falling back
+        // would create the board unchecked. The fallback is for gym creation
+        // failing, nothing else.
+        if (wallRecheckFailed) throw error;
         // The gym couldn't be minted; still create the board, unlinked, rather
         // than failing the whole create.
         logger.error('Auto-gym creation failed, creating board without gym:', error);
@@ -2777,7 +3192,8 @@ export const socialBoardMutations = {
   },
 
   /**
-   * Soft-delete a board
+   * Soft-delete a board: its creator, the gym's owner or admin on a SYSTEM
+   * board, or a global admin (`requireBoardDeleteAccess`).
    */
   deleteBoard: async (_: unknown, { boardUuid }: { boardUuid: string }, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
@@ -2789,9 +3205,10 @@ export const socialBoardMutations = {
     const [board] = await db
       .select({
         id: dbSchema.userBoards.id,
+        uuid: dbSchema.userBoards.uuid,
         ownerId: dbSchema.userBoards.ownerId,
+        gymId: dbSchema.userBoards.gymId,
         boardType: dbSchema.userBoards.boardType,
-        isPublic: dbSchema.userBoards.isPublic,
       })
       .from(dbSchema.userBoards)
       .where(and(eq(dbSchema.userBoards.uuid, boardUuid), isNull(dbSchema.userBoards.deletedAt)))
@@ -2801,37 +3218,63 @@ export const socialBoardMutations = {
       throw new Error('Board not found');
     }
 
-    if (board.ownerId !== userId) {
-      throw new Error('Not authorized to delete this board');
-    }
+    await requireBoardDeleteAccess(userId, board);
+
+    let retractPreview = false;
 
     if (isSprayBoardType(board.boardType)) {
       // Every caller, including older apps, must tombstone the wall and retract
       // its feed and public photo. Load lazily because spray-walls uses board
-      // authorization helpers from this module. Keep the owner check above:
-      // generic board deletion must not grant gym editors wall deletion.
+      // authorization helpers from this module. deleteSprayWall rechecks this
+      // same deletion gate after its account/wall locks, against the current
+      // gym, and records a non-owner delete.
       const { sprayWallMutations } = await import('../board/spray-walls');
-      await sprayWallMutations.deleteSprayWall(_, { uuid: boardUuid }, ctx);
+      await sprayWallMutations.deleteSprayWall(
+        _,
+        {
+          uuid: boardUuid,
+          beforeBoardDelete: async (_currentBoard, tx) => {
+            retractPreview = await canAccessResource('board', boardUuid, null, tx);
+          },
+        },
+        ctx,
+      );
     } else {
-      // Freeze it too, so a later sync can't resurrect the board the owner
-      // deliberately removed (the board upsert clears deletedAt).
-      const deletedAt = new Date();
-      await db
-        .update(dbSchema.userBoards)
-        .set({ deletedAt, syncFrozenAt: deletedAt })
-        .where(eq(dbSchema.userBoards.id, board.id));
+      await transactionWithAfterCommit(async (tx) => {
+        const [currentBoard] = await tx
+          .select()
+          .from(dbSchema.userBoards)
+          .where(and(eq(dbSchema.userBoards.id, board.id), isNull(dbSchema.userBoards.deletedAt)))
+          .limit(1)
+          .for('update');
+        if (!currentBoard) throw new Error('Board not found');
+        const actorRole = await requireBoardDeleteAccess(userId, currentBoard, tx);
+        retractPreview = await canAccessResource('board', boardUuid, null, tx);
+
+        // Freeze it too, so a later sync cannot resurrect the removed board.
+        const deletedAt = new Date();
+        await tx
+          .update(dbSchema.userBoards)
+          .set({ deletedAt, syncFrozenAt: deletedAt })
+          .where(eq(dbSchema.userBoards.id, board.id));
+        // Reports about the board close as deleted; a creator hears when it wasn't them.
+        await onBoardDeleted(tx, { board: currentBoard, actorUserId: userId, actorRole });
+        if (actorRole !== 'board_owner') {
+          await recordBoardModerationEvent(tx, {
+            boardId: board.id,
+            gymId: currentBoard.gymId,
+            actorUserId: userId,
+            actorRole,
+            action: 'deleted',
+            details: { mutation: 'deleteBoard' },
+          });
+        }
+      });
     }
 
-    // Same reasoning as the public→private flip in updateBoard: a soft-deleted
-    // board drops out of the anon-readable set, so the preview producer goes
-    // quiet and kiosks would keep the last snapshot. Gate on the pre-delete
-    // row's anon-readability (a private board's channel never carried a
-    // snapshot, and publishing on it would leak the deletion's timing).
-    // `isPublic` alone is the whole gate: the other half of
-    // `isBoardAnonReadable` — system-owned boards — is unreachable here,
-    // because the ownership check above only lets the authenticated owner
-    // through and nobody can authenticate as the synthetic system owner.
-    if (board.isPublic) {
+    // Use the policy before deletion, including system-owned and Unlisted
+    // boards. Private channels must not reveal the timing of a deletion.
+    if (retractPreview) {
       try {
         await publishBoardQueuePreviewTombstoneForBoard(board.id);
       } catch (error) {
@@ -2869,6 +3312,7 @@ export const socialBoardMutations = {
             uuid: dbSchema.userBoards.uuid,
             ownerId: dbSchema.userBoards.ownerId,
             isPublic: dbSchema.userBoards.isPublic,
+            boardType: dbSchema.userBoards.boardType,
           })
           .from(dbSchema.userBoards)
           .where(and(eq(dbSchema.userBoards.uuid, validatedInput.boardUuid), isNull(dbSchema.userBoards.deletedAt)))
@@ -2879,7 +3323,17 @@ export const socialBoardMutations = {
           throw new Error('Board not found');
         }
 
-        if (!board.isPublic && board.ownerId !== userId) {
+        // Anyone who can open the board by its uuid may save it: a member of a
+        // Followers or Invite-only board, a holder of an Unlisted board's link.
+        // Read under the board's share lock, which privacy writers wait on, so a
+        // removal that commits first wins. Spray walls keep their own rules and
+        // the old public-only check.
+        const mayFollow =
+          board.ownerId === userId ||
+          (isSprayBoardType(board.boardType)
+            ? board.isPublic
+            : await canAccessResource('board', board.uuid, userId, tx));
+        if (!mayFollow) {
           throw new Error('Cannot follow a private board');
         }
 
@@ -2911,13 +3365,11 @@ export const socialBoardMutations = {
     const validatedInput = validateInput(FollowBoardInputSchema, input, 'input');
     const userId = ctx.userId!;
 
-    await db
-      .delete(dbSchema.boardFollows)
-      .where(
-        and(eq(dbSchema.boardFollows.userId, userId), eq(dbSchema.boardFollows.boardUuid, validatedInput.boardUuid)),
-      );
-
-    return true;
+    return mutateBoardPreference(validatedInput.boardUuid, false, async (transaction, boardUuid) => {
+      await transaction
+        .delete(dbSchema.boardFollows)
+        .where(and(eq(dbSchema.boardFollows.userId, userId), eq(dbSchema.boardFollows.boardUuid, boardUuid)));
+    });
   },
 
   /**
@@ -2935,31 +3387,21 @@ export const socialBoardMutations = {
     const validatedInput = validateInput(PinBoardInputSchema, input, 'input');
     const userId = ctx.userId!;
 
-    const [board] = await db
-      .select({ uuid: dbSchema.userBoards.uuid })
-      .from(dbSchema.userBoards)
-      .where(and(eq(dbSchema.userBoards.uuid, validatedInput.boardUuid), isNull(dbSchema.userBoards.deletedAt)))
-      .limit(1);
-
-    if (!board) {
-      throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
-    }
-
-    await db
-      .insert(dbSchema.userBoardActivity)
-      .values({ userId, boardUuid: board.uuid, pinnedAt: new Date() })
-      .onConflictDoUpdate({
-        target: [dbSchema.userBoardActivity.userId, dbSchema.userBoardActivity.boardUuid],
-        // COALESCE keeps an existing pin's original time. Only pinnedAt is
-        // touched — clobbering lastUsedAt here would reset the recency of a
-        // board you just pinned.
-        set: {
-          pinnedAt: sql`COALESCE(${dbSchema.userBoardActivity.pinnedAt}, now())`,
-          updatedAt: new Date(),
-        },
-      });
-
-    return true;
+    return mutateBoardPreference(validatedInput.boardUuid, true, async (transaction, boardUuid) => {
+      await transaction
+        .insert(dbSchema.userBoardActivity)
+        .values({ userId, boardUuid, pinnedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [dbSchema.userBoardActivity.userId, dbSchema.userBoardActivity.boardUuid],
+          // COALESCE keeps an existing pin's original time. Only pinnedAt is
+          // touched — clobbering lastUsedAt here would reset the recency of a
+          // board you just pinned.
+          set: {
+            pinnedAt: sql`COALESCE(${dbSchema.userBoardActivity.pinnedAt}, now())`,
+            updatedAt: new Date(),
+          },
+        });
+    });
   },
 
   /**
@@ -2976,17 +3418,12 @@ export const socialBoardMutations = {
     const userId = ctx.userId!;
 
     // The row is kept, not deleted — it still carries last_used_at.
-    await db
-      .update(dbSchema.userBoardActivity)
-      .set({ pinnedAt: null, updatedAt: new Date() })
-      .where(
-        and(
-          eq(dbSchema.userBoardActivity.userId, userId),
-          eq(dbSchema.userBoardActivity.boardUuid, validatedInput.boardUuid),
-        ),
-      );
-
-    return true;
+    return mutateBoardPreference(validatedInput.boardUuid, false, async (transaction, boardUuid) => {
+      await transaction
+        .update(dbSchema.userBoardActivity)
+        .set({ pinnedAt: null, updatedAt: new Date() })
+        .where(and(eq(dbSchema.userBoardActivity.userId, userId), eq(dbSchema.userBoardActivity.boardUuid, boardUuid)));
+    });
   },
 
   /**
@@ -3009,31 +3446,21 @@ export const socialBoardMutations = {
     const validatedInput = validateInput(RecordBoardOpenedInputSchema, input, 'input');
     const userId = ctx.userId!;
 
-    const [board] = await db
-      .select({ uuid: dbSchema.userBoards.uuid })
-      .from(dbSchema.userBoards)
-      .where(and(eq(dbSchema.userBoards.uuid, validatedInput.boardUuid), isNull(dbSchema.userBoards.deletedAt)))
-      .limit(1);
+    return mutateBoardPreference(validatedInput.boardUuid, true, async (transaction, boardUuid) => {
+      const now = new Date();
 
-    if (!board) {
-      throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
-    }
-
-    const now = new Date();
-
-    await db
-      .insert(dbSchema.userBoardActivity)
-      .values({ userId, boardUuid: board.uuid, lastUsedAt: now })
-      .onConflictDoUpdate({
-        target: [dbSchema.userBoardActivity.userId, dbSchema.userBoardActivity.boardUuid],
-        // GREATEST, not a plain assignment: a delayed or replayed call must
-        // never drag the timestamp backwards. pinnedAt is untouched.
-        set: {
-          lastUsedAt: sql`GREATEST(${dbSchema.userBoardActivity.lastUsedAt}, excluded.last_used_at)`,
-          updatedAt: now,
-        },
-      });
-
-    return true;
+      await transaction
+        .insert(dbSchema.userBoardActivity)
+        .values({ userId, boardUuid, lastUsedAt: now })
+        .onConflictDoUpdate({
+          target: [dbSchema.userBoardActivity.userId, dbSchema.userBoardActivity.boardUuid],
+          // GREATEST, not a plain assignment: a delayed or replayed call must
+          // never drag the timestamp backwards. pinnedAt is untouched.
+          set: {
+            lastUsedAt: sql`GREATEST(${dbSchema.userBoardActivity.lastUsedAt}, excluded.last_used_at)`,
+            updatedAt: now,
+          },
+        });
+    });
   },
 };

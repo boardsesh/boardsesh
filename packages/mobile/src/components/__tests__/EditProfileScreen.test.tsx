@@ -310,10 +310,11 @@ describe('EditProfileScreen', () => {
     act(() => saveAction().onPress());
 
     await waitFor(() => {
-      expect(mutateAsyncMock).toHaveBeenCalledExactlyOnceWith({ displayName: 'Alex' });
       expect(showToastMock.mock.calls).toEqual([['profile.avatarUploadFailed', 'warning']]);
       expect(saveAction().loading).toBe(false);
     });
+    // The saved name did not change, so there is nothing else to send.
+    expect(mutateAsyncMock).not.toHaveBeenCalled();
     expect(routerBackMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('avatar').getAttribute('data-uri')).toBe('file://compressed-avatar.jpg');
     expect(saveAction().disabled).toBe(false);
@@ -323,8 +324,7 @@ describe('EditProfileScreen', () => {
     await waitFor(() => expect(routerBackMock).toHaveBeenCalledOnce());
     expect(launchImageLibraryMock).toHaveBeenCalledOnce();
     expect(uploadAvatarMock).toHaveBeenCalledTimes(2);
-    expect(mutateAsyncMock).toHaveBeenLastCalledWith({
-      displayName: 'Alex',
+    expect(mutateAsyncMock).toHaveBeenCalledExactlyOnceWith({
       avatarUrl: 'https://ws.example.com/static/avatars/11111111-1111-4111-8111-111111111111.jpg?v=upload-123',
     });
     expect(showToastMock).toHaveBeenLastCalledWith('profile.saved', 'success');

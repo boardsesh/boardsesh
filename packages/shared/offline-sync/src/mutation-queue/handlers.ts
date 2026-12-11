@@ -1,7 +1,11 @@
 import type { PendingMutation } from './queue';
 import { graphqlErrorRejectsUnknownInputField } from './error-classification';
 
-export type GraphQLFetch = <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
+export type GraphQLFetch = <T>(
+  query: string,
+  variables?: Record<string, unknown>,
+  options?: { offlineWriteDeliveryId?: string },
+) => Promise<T>;
 
 const MUTATIONS: Record<string, string> = {
   SaveClimb: `mutation SaveClimb($input: SaveClimbInput!) { saveClimb(input: $input) { uuid } }`,
@@ -24,6 +28,8 @@ const MUTATIONS: Record<string, string> = {
   UnfollowPlaylist: `mutation UnfollowPlaylist($input: FollowPlaylistInput!) { unfollowPlaylist(input: $input) }`,
   PinPlaylist: `mutation PinPlaylist($input: PinPlaylistInput!) { pinPlaylist(input: $input) }`,
   UnpinPlaylist: `mutation UnpinPlaylist($input: PinPlaylistInput!) { unpinPlaylist(input: $input) }`,
+  SavePlaylist: `mutation SavePlaylist($input: SavePlaylistInput!) { savePlaylist(input: $input) }`,
+  UnsavePlaylist: `mutation UnsavePlaylist($input: SavePlaylistInput!) { unsavePlaylist(input: $input) }`,
   RecordSessionWorkout: `mutation RecordSessionWorkout($input: RecordSessionWorkoutInput!) { recordSessionWorkout(input: $input) }`,
 };
 
@@ -47,6 +53,7 @@ export const UPDATE_TICK_INPUT_FIELDS = [
   'isBenchmark',
   'comment',
   'climbedAt',
+  'reportingTime',
   'angle',
 ] as const;
 
@@ -64,10 +71,12 @@ export const UPDATE_TICK_INPUT_FIELDS = [
  * the version that was live when the climb was climbed (#6023). The app no
  * longer sends it, but a tick queued by an earlier bundle still carries it in
  * its stored payload and is replayed as stored, so the entry stays until no
- * such outbox row can be left.
+ * such outbox row can be left. Reporting time certifies optional analytics
+ * precision; the original climbedAt still saves correctly on an older server.
  */
 const DROPPABLE_INPUT_FIELDS: Record<string, readonly string[]> = {
-  SaveTick: ['climbRevision'],
+  SaveTick: ['climbRevision', 'reportingTime'],
+  UpdateTick: ['reportingTime'],
 };
 
 /**
@@ -252,21 +261,28 @@ function buildDispatch(mutation: PendingMutation): MutationDispatch {
           throw new Error(`Unknown operation "${mutation.operation}" for table "${mutation.table_name}"`);
       }
 
-    case 'user_playlist_pins':
+    // Save (#8387) writes the same pin row, so it shares this table and the
+    // server books it there too. A Save write carries `via: 'save'`: its delete
+    // must run UnsavePlaylist, which also drops a follow an older app left, or
+    // the playlist would stay saved. A row without the marker is a plain pin
+    // write (queued by an older bundle) and keeps its pin mutations.
+    case 'user_playlist_pins': {
+      const viaSave = payload.via === 'save';
       switch (mutation.operation) {
         case 'create':
           return {
-            mutationName: 'PinPlaylist',
+            mutationName: viaSave ? 'SavePlaylist' : 'PinPlaylist',
             variables: { input: { playlistUuid: payload.playlistUuid } },
           };
         case 'delete':
           return {
-            mutationName: 'UnpinPlaylist',
+            mutationName: viaSave ? 'UnsavePlaylist' : 'UnpinPlaylist',
             variables: { input: { playlistUuid: payload.playlistUuid } },
           };
         default:
           throw new Error(`Unknown operation "${mutation.operation}" for table "${mutation.table_name}"`);
       }
+    }
 
     // The workout a climber followed in a session (#6903). The payload is the
     // whole RecordSessionWorkoutInput; the server writes it only when its
@@ -303,14 +319,17 @@ export async function processMutation(mutation: PendingMutation, graphqlFetch: G
   if (!query) {
     throw new Error(`No GraphQL mutation defined for "${mutationName}"`);
   }
+  const requestOptions = mutation.delivery_id ? { offlineWriteDeliveryId: mutation.delivery_id } : undefined;
   try {
-    await graphqlFetch(query, variables);
+    if (requestOptions) await graphqlFetch(query, variables, requestOptions);
+    else await graphqlFetch(query, variables);
   } catch (error) {
     // One retry, without the optional field the server said it does not know.
     // Any other failure, and a failure of the retry, is thrown as it came so
     // the drainer classifies it the way it always has.
     const trimmedVariables = withoutRejectedInputFields(mutationName, variables, error);
     if (!trimmedVariables) throw error;
-    await graphqlFetch(query, trimmedVariables);
+    if (requestOptions) await graphqlFetch(query, trimmedVariables, requestOptions);
+    else await graphqlFetch(query, trimmedVariables);
   }
 }

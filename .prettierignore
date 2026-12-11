@@ -2,17 +2,21 @@
 # formatted copy (and the `changelog-owned` CI gate rejects changelog edits). See vite.config.ts.
 **/*.generated.json
 **/drizzle/meta/
-# The disposable Better Auth schema uses its own generated migration journal.
-packages/db/auth-prototype-migrations/meta/
 # Traced hold silhouettes (#2202). `scripts/generate-board-art-geometry.ts` emits one
 # polygon per line and `--check` byte-compares the result, so a formatting pass that
 # reflows the coordinate arrays would put the drift gate permanently red — and it triples
 # the file size for data nobody reads by eye. Nested dir, so the `**/generated/**` glob in
 # vite.config.ts fmt.ignore is not enough on its own.
 packages/shared/board-art-geometry/src/generated/
+# The fixed Quantum maps are generator-owned; their drift test compares exact
+# output bytes. The captured input's byte hash is recorded in the metadata.
+packages/board-constants/src/generated/
+docs/quantum-board-geometry/catalogue-snapshot.json
 # The committed public API contract. `scripts/generate-public-api-openapi.ts` writes it with
 # JSON.stringify and `--check` byte-compares, so a formatting pass would red the drift gate.
 packages/shared/public-api/src/generated/
+# Immutable asset maps are emitted and byte-compared by generate-static-assets.
+packages/shared/static-assets/src/generated/
 
 # Local-only board-data exports (gitignored, see .gitignore). If an operator drops an
 # export here to run an importer, don't let `vp check` try to reformat the raw data.
@@ -26,8 +30,8 @@ CHANGELOG.md
 # .clang-format; its JS build scripts and Markdown aren't held to the web/mobile Prettier
 # config (the CI PR-lint already skips `embedded/`).
 embedded/
-docs/embedded-architecture.md
-# Recorded screenshot fixtures (docs/mobile-screenshot-fixtures.md). The record
+docs/boards/embedded-architecture.md
+# Recorded screenshot fixtures (docs/qa/mobile-screenshot-fixtures.md). The record
 # backend writes these files and `vp run mobile:screenshot-fixtures-merge`
 # rewrites the manifest; a formatting pass would put both permanently at odds
 # with what the next recording emits.
@@ -39,12 +43,12 @@ packages/mobile/screenshot-fixtures/
 packages/mobile/.maestro/
 
 # Markdown is not formatted. The formatter's emphasis pairing does not follow
-# CommonMark's intraword-underscore rule: on docs/websocket-implementation.md it
+# CommonMark's intraword-underscore rule: on docs/backend/websocket-implementation.md it
 # paired the `_` inside the bare identifier NOT_FOUND with a later `_signed-in_`
 # and emitted NOT*FOUND + \_signed-in*, corrupting an identifier in prose on
 # every run. Prose gains little from auto-formatting and has content the
 # formatter can get wrong. Mirrored in vite.config.ts fmt.ignore.
-# The CHANGELOG.md and docs/embedded-architecture.md entries above are now
+# The CHANGELOG.md and docs/boards/embedded-architecture.md entries above are now
 # subsumed by this, but stay: they document why those two must never be
 # formatted even if markdown formatting is ever reinstated.
 *.md
@@ -66,3 +70,12 @@ ml/holds/**/*.json
 # json.dumps(indent=2)) and regenerated whenever the model is retrained.
 # Mirrors the fmt ignore list in vite.config.ts.
 packages/shared/hold-detection/src/__tests__/fixtures/*.json
+
+# Exact published migration evidence; retain the original journal bytes.
+packages/backend/src/auth/authority/__tests__/fixtures/historical-private-browser-v1/_journal.json
+
+*.mdx
+
+packages/docs/.source/
+packages/docs/public/
+packages/docs/app/velvet.generated.css

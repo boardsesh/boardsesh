@@ -445,3 +445,17 @@ it('registers Android Back after the navigator effects on a cold mount', async (
   expect(rootBack).not.toHaveBeenCalled();
   expect(bridge.timings.at(-1)?.target).toBe(900);
 });
+
+// #8126: every open slides, including the mini-player's, so every swipe close
+// slides offscreen first and then removes the route.
+it('slides a swiped player offscreen before removing it', () => {
+  const scrollY = { value: 0 } as SharedValue<number>;
+  const { result } = renderHook(() => {
+    const motion = usePlaySwipeDismiss(1);
+    useDrawerDismissGesture({ onDismiss: motion.close, swipeDismiss: motion.swipeDismiss, scrollYSV: scrollY });
+    return motion;
+  });
+  releaseGesture();
+  expect(bridge.springs).toHaveLength(1);
+  expect(result.current.swipeDismiss).not.toHaveProperty('onNativeDismiss');
+});

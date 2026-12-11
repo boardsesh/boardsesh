@@ -1,12 +1,12 @@
 import { createAsyncIterator } from '../shared/async-iterators';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { normalizeLocationAudience, type PrivacyContentType, type PrivacyResourceKind } from '@boardsesh/privacy';
 import * as schema from '@boardsesh/db/schema';
-import { db } from '../../../db/client';
+import { db, deferDatabaseEffect } from '../../../db/client';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import {
   canViewUserActivity,
@@ -15,11 +15,17 @@ import {
   getResourcePrivacy,
   isApprovedFollower,
   requirePrivacyControls,
+  resourceAccess,
   setContentPrivacy,
 } from '../../../services/privacy';
 import { publishSocialEvent } from '../../../events';
-import { isShareLinkAudience, revokeBoardShareLinks } from '../../../services/board-share-links';
+import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../../../events/follow-request-notifications';
+import {
+  deleteBoardAccessRequestNotifications,
+  notifyBoardAccessApproved,
+  notifyBoardAccessRequested,
+} from '../../../events/board-access-notifications';
 import { logger } from '../../../utils/logger';
 
 const resourceAudience = z.enum(['public', 'unlisted', 'followers', 'invite_only', 'only_me']);
@@ -54,8 +60,21 @@ const resourceSchema = z
     audience: resourceAudience,
     locationAudience: locationAudience.optional(),
     inheritFollowers: z.boolean().optional(),
+    // Only listing: lists an Unlisted or Invite-only board in the Friends'
+    // boards of the owner's friends (mutual follows); it grants no access.
+    // Omitted keeps the stored value while the board stays Unlisted or
+    // Invite-only; any other audience clears it (see `listedToFollowersAudience`).
+    listedToFollowers: z.boolean().optional(),
   })
   .strict();
+/**
+ * The audiences "Show to friends" applies to. Saving a board with any
+ * other audience turns the switch off, so a round trip through Public or Only
+ * me cannot re-list the board in Friends' boards without a fresh choice.
+ */
+function listedToFollowersAudience(audience: z.infer<typeof resourceAudience>): boolean {
+  return audience === 'unlisted' || audience === 'invite_only';
+}
 /**
  * One page of an owner's access list. A share link lets anyone holding it add
  * themselves, so the list can outgrow a page: the app pages by `offset`, and a
@@ -66,6 +85,14 @@ const accessListArgsSchema = z.object({
   offset: z.number().int().min(0).max(1_000_000).nullish(),
   userIds: z.array(identifier).max(ACCESS_LIST_PAGE_SIZE).nullish(),
 });
+/**
+ * Asking to climb on someone's board tells its owner, so it is capped per
+ * climber per day on top of the per-minute privacy mutation limit. Asking
+ * again while a request waits counts too: it is still a call. Only board asks
+ * count: asking to join a session keeps the per-minute limit alone.
+ */
+export const RESOURCE_ACCESS_REQUESTS_PER_DAY = 5;
+const RESOURCE_ACCESS_REQUEST_WINDOW_MS = 24 * 60 * 60 * 1000;
 function notFound(): never {
   throw new GraphQLError('Not found', { extensions: { code: 'NOT_FOUND' } });
 }
@@ -296,11 +323,11 @@ async function lockOwnedResource(
   kind: PrivacyResourceKind,
   resourceId: string,
   userId: string,
-): Promise<void> {
+): Promise<{ boardType: string | null }> {
   const rows =
     kind === 'board'
       ? await transaction
-          .select({ ownerId: schema.userBoards.ownerId })
+          .select({ ownerId: schema.userBoards.ownerId, boardType: schema.userBoards.boardType })
           .from(schema.userBoards)
           .where(
             and(
@@ -311,11 +338,32 @@ async function lockOwnedResource(
           )
           .for('update')
       : await transaction
-          .select({ ownerId: schema.boardSessions.createdByUserId })
+          .select({ ownerId: schema.boardSessions.createdByUserId, boardType: sql<string | null>`NULL` })
           .from(schema.boardSessions)
           .where(and(eq(schema.boardSessions.id, resourceId), eq(schema.boardSessions.createdByUserId, userId)))
           .for('update');
   if (rows.length === 0) notFound();
+  return { boardType: rows[0].boardType };
+}
+/** Delete one person's waiting request; true when there was one. Approved and revoked rows stay. */
+async function deletePendingGrant(
+  transaction: PrivacyTransaction,
+  kind: PrivacyResourceKind,
+  resourceId: string,
+  userId: string,
+): Promise<boolean> {
+  const deleted = await transaction
+    .delete(schema.resourceGrants)
+    .where(
+      and(
+        eq(schema.resourceGrants.kind, kind),
+        eq(schema.resourceGrants.resourceId, resourceId),
+        eq(schema.resourceGrants.userId, userId),
+        eq(schema.resourceGrants.status, 'pending'),
+      ),
+    )
+    .returning({ userId: schema.resourceGrants.userId });
+  return deleted.length > 0;
 }
 async function requireResourceOwner(kind: PrivacyResourceKind, resourceId: string, userId: string) {
   const resource = await getResourcePrivacy(kind, resourceId);
@@ -617,6 +665,13 @@ export const privacyMutations = {
         .where(eq(schema.userBoards.uuid, update.resourceId))
         .limit(1);
       if (board?.boardType === 'spray') {
+        // A spray wall is never listed in Friends' boards, so the switch has
+        // nothing to do there. Turning it on is refused rather than dropped;
+        // false (what a settings round trip sends) is accepted.
+        if (update.listedToFollowers === true)
+          throw new GraphQLError('Spray walls cannot be shown to friends', {
+            extensions: { code: 'BAD_USER_INPUT' },
+          });
         const { updateSprayResourcePrivacy } = await import('../board/spray-walls');
         await updateSprayResourcePrivacy(
           update.resourceId,
@@ -671,6 +726,9 @@ export const privacyMutations = {
         audience: update.audience,
         locationAudience: update.locationAudience ?? lockedOverride?.locationAudience ?? current.locationAudience,
         inheritFollowers: update.inheritFollowers ?? lockedOverride?.inheritFollowers ?? current.inheritFollowers,
+        listedToFollowers: listedToFollowersAudience(update.audience)
+          ? (update.listedToFollowers ?? lockedOverride?.listedToFollowers ?? current.listedToFollowers)
+          : false,
         updatedAt: new Date(),
       };
       await transaction
@@ -711,12 +769,61 @@ export const privacyMutations = {
     ctx: ConnectionContext,
   ) => {
     const userId = await privacyActor(ctx);
-    const resource = await getResourcePrivacy(kind, resourceId);
-    if (!resource || !resource.ownerId || resource.audience === 'only_me') notFound();
-    await db
-      .insert(schema.resourceGrants)
-      .values({ kind, resourceId, userId, status: 'pending' })
-      .onConflictDoNothing();
+    if (kind === 'board')
+      await applyRateLimit(ctx, RESOURCE_ACCESS_REQUESTS_PER_DAY, 'requestResourceAccessDaily', {
+        windowMs: RESOURCE_ACCESS_REQUEST_WINDOW_MS,
+      });
+    const ownerToNotify = await db.transaction(async (transaction) => {
+      // The grant's user FK must not acquire a user lock after the board lock:
+      // owner privacy writers lock users before resources too.
+      await transaction
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(eq(schema.users.id, userId))
+        .for('key share');
+      const locked =
+        kind === 'board'
+          ? await transaction
+              .select({ id: schema.userBoards.id })
+              .from(schema.userBoards)
+              .where(
+                and(
+                  eq(schema.userBoards.uuid, resourceId),
+                  isNull(schema.userBoards.deletedAt),
+                  isNull(schema.userBoards.mergedIntoBoardUuid),
+                ),
+              )
+              .for('share')
+          : await transaction
+              .select({ id: schema.boardSessions.id })
+              .from(schema.boardSessions)
+              .where(eq(schema.boardSessions.id, resourceId))
+              .for('share');
+      if (locked.length === 0) notFound();
+      // Re-read after obtaining the resource lock. A merge/delete that won the
+      // lock must not leave a pending grant on its now-dead original identity.
+      const resource = await getResourcePrivacy(kind, resourceId, transaction);
+      if (!resource || !resource.ownerId || resource.audience === 'only_me') notFound();
+      // A board the climber can already open (Public, Unlisted, Followers for a
+      // follower, a member, the owner) has nothing to ask for: answer the same
+      // way, write nothing and tell nobody. This is the reading the board's
+      // own uuid gets (`canAccessBoard` with the uuid presented), which is the
+      // key this mutation is called with.
+      if (kind === 'board' && (await resourceAccess(kind, resourceId, userId, transaction)).withLink) return null;
+      // Any existing row wins: a waiting request stays one request, a member
+      // stays a member, and someone the owner removed stays removed without
+      // the owner hearing about it.
+      const inserted = await transaction
+        .insert(schema.resourceGrants)
+        .values({ kind, resourceId, userId, status: 'pending' })
+        .onConflictDoNothing()
+        .returning({ userId: schema.resourceGrants.userId });
+      return kind === 'board' && inserted.length > 0 && resource.ownerId !== userId ? resource.ownerId : null;
+    });
+    if (ownerToNotify)
+      await deferDatabaseEffect(async () => {
+        await notifyBoardAccessRequested(userId, ownerToNotify, resourceId);
+      });
     return true;
   },
   approveResourceAccess: async (
@@ -726,9 +833,9 @@ export const privacyMutations = {
   ) => {
     const ownerId = await privacyActor(ctx);
     await requireResourceOwner(input.kind, input.resourceId, ownerId);
-    await db.transaction(async (transaction) => {
-      await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
-      await transaction
+    const approvedBoardRequest = await db.transaction(async (transaction) => {
+      const { boardType } = await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
+      const approved = await transaction
         .update(schema.resourceGrants)
         .set({ status: 'approved', invitedBy: ownerId, updatedAt: new Date() })
         .where(
@@ -738,10 +845,57 @@ export const privacyMutations = {
             eq(schema.resourceGrants.userId, input.userId),
             eq(schema.resourceGrants.status, 'pending'),
           ),
-        );
+        )
+        .returning({ userId: schema.resourceGrants.userId });
+      // The climber asked to climb here: an approval puts the board in their
+      // Your boards. An owner's name invite (inviteResourceMember) does not,
+      // so a stranger cannot push a board into someone's picker. A spray wall
+      // is never saved this way: followBoard keeps its own rule for those.
+      if (input.kind !== 'board' || approved.length === 0) return false;
+      if (boardType !== 'spray') await saveToYourBoards(transaction, input.userId, input.resourceId);
+      // Answered: the owner's "wants to climb" row has nothing left to act on.
+      await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
+      return true;
     });
+    if (approvedBoardRequest)
+      await deferDatabaseEffect(async () => {
+        await notifyBoardAccessApproved(ownerId, input.userId, input.resourceId);
+      });
     await notifyResourceChanged(input.kind, input.resourceId);
     return true;
+  },
+  /**
+   * Say no to a waiting request. Only the pending row goes, so the climber can
+   * ask again later (within the daily cap); a member or a removed person is
+   * left as they are. Declining is not a ban: that is revokeResourceAccess.
+   */
+  declineResourceAccess: async (
+    _: unknown,
+    input: { kind: PrivacyResourceKind; resourceId: string; userId: string },
+    ctx: ConnectionContext,
+  ) => {
+    const ownerId = await privacyActor(ctx);
+    await requireResourceOwner(input.kind, input.resourceId, ownerId);
+    return db.transaction(async (transaction) => {
+      await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
+      const declined = await deletePendingGrant(transaction, input.kind, input.resourceId, input.userId);
+      if (input.kind === 'board')
+        await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
+      return declined;
+    });
+  },
+  /** Take back your own waiting request. Nothing else about your access changes. */
+  cancelResourceAccessRequest: async (
+    _: unknown,
+    { kind, resourceId }: { kind: PrivacyResourceKind; resourceId: string },
+    ctx: ConnectionContext,
+  ) => {
+    const userId = await privacyActor(ctx);
+    return db.transaction(async (transaction) => {
+      const cancelled = await deletePendingGrant(transaction, kind, resourceId, userId);
+      if (kind === 'board') await deleteBoardAccessRequestNotifications(transaction, userId, resourceId);
+      return cancelled;
+    });
   },
   revokeResourceAccess: async (
     _: unknown,
@@ -762,6 +916,9 @@ export const privacyMutations = {
           target: [schema.resourceGrants.kind, schema.resourceGrants.resourceId, schema.resourceGrants.userId],
           set: { status: 'revoked', invitedBy: ownerId, updatedAt: new Date() },
         });
+      // Removing someone answers their waiting request too.
+      if (input.kind === 'board')
+        await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
     });
     await notifyResourceChanged(input.kind, input.resourceId);
     return true;
@@ -788,6 +945,9 @@ export const privacyMutations = {
           target: [schema.resourceGrants.kind, schema.resourceGrants.resourceId, schema.resourceGrants.userId],
           set: { status: 'approved', invitedBy: ownerId, updatedAt: new Date() },
         });
+      // Inviting someone who was waiting answers their request too.
+      if (input.kind === 'board')
+        await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
     });
     await notifyResourceChanged(input.kind, input.resourceId);
     return true;

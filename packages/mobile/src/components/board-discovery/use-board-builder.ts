@@ -8,7 +8,11 @@ import {
   getBoardLayouts,
   getBoardSizesForLayoutId,
   getBoardSetsForLayoutAndSize,
-  getDefaultBoardSizeForLayout,
+  selectSetupLayout,
+  selectSetupSize,
+  toggleSetupSet,
+  getBoardCapabilities,
+  normalizeBoardCatalogAngles,
 } from '@boardsesh/board-config';
 import { defaultAngle } from '../../lib/boards/default-angle';
 import type { BoardConfigPreset } from '../../lib/boards/board-config-preset';
@@ -71,16 +75,28 @@ export type BoardBuilderOptions = {
   preset?: (boardName: BoardName) => BoardConfigPreset | null;
   /**
    * The board type to open on when there is no `seed`, instead of the first
-   * supported board. The Bluetooth quickstart passes the type it heard, so a
+   * supported board. The picker's In range slot passes the type it heard, so a
    * climber at a MoonBoard lands on MoonBoard chips (and its preset), not
    * Kilter's.
    */
   initialBoardName?: BoardName;
+  /**
+   * The serial to open with when there is no `seed`: the one unsaved box of
+   * `initialBoardName` the picker's In range slot heard (`builderSerialForRow`).
+   * The builder's serial checks run on it like a typed one. It is said out
+   * loud (`heardSerial`) while it stands, and goes when the board type moves
+   * off the one it was heard as.
+   */
+  initialSerialNumber?: string;
 };
 
 function sameSetup(preset: BoardConfigPreset, layoutId: number | null, sizeId: number | null, setIds: number[]) {
   if (preset.layoutId !== layoutId || preset.sizeId !== sizeId) return false;
   return normaliseSetIds(preset.setIds.join(',')) === normaliseSetIds(setIds.join(','));
+}
+
+function sameAngles(first: readonly number[], second: readonly number[]): boolean {
+  return first.length === second.length && first.every((angle, index) => angle === second[index]);
 }
 
 /**
@@ -111,6 +127,10 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   const [sizeId, setSizeId] = useState<number | null>(seed?.sizeId ?? initialPreset?.sizeId ?? null);
   const [setIds, setSetIds] = useState<number[]>(seed ? parseSetIds(seed.setIds) : (initialPreset?.setIds ?? []));
   const [angle, setAngle] = useState<number>(seed?.angle ?? defaultAngle(initialBoard));
+  // Downloaded angles come from the catalogue query after a model is
+  // selected. Keeping that result in the builder lets create and edit share the
+  // same validation boundary without putting network I/O in this pure hook.
+  const [catalogAngles, setCatalogAngles] = useState<number[]>([]);
   // Meta seeds (edit) run once here — NOT in the re-seed effect — so re-renders
   // can't clobber edits. Create / Popular omit them, so the home-board defaults apply.
   const [name, setName] = useState(seed?.name ?? '');
@@ -143,7 +163,14 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(
     seed?.latitude != null && seed?.longitude != null ? { latitude: seed.latitude, longitude: seed.longitude } : null,
   );
-  const [serialNumber, setSerialNumber] = useState(seed?.serialNumber ?? '');
+  // The serial the In range slot heard, and the board type it was heard as.
+  const [heardSerialOffer] = useState(() =>
+    !seed && options?.initialSerialNumber ? { serial: options.initialSerialNumber, boardName: initialBoard } : null,
+  );
+  const heardSerialOfferRef = useRef(heardSerialOffer);
+  const [serialNumber, setSerialNumber] = useState(seed?.serialNumber ?? heardSerialOffer?.serial ?? '');
+  // Shown above the fold while the field still holds it untouched.
+  const heardSerial = heardSerialOffer !== null && serialNumber === heardSerialOffer.serial ? serialNumber : null;
   const [timerName, setTimerName] = useState(seed?.timerName ?? '');
   // The gym this board sits in. Picking one is what gets the board onto the map
   // under a gym rather than as a lone pin (#4166).
@@ -166,6 +193,7 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     setSizeId(current.sizeId);
     setSetIds(parseSetIds(current.setIds));
     setAngle(current.angle ?? defaultAngle(current.boardName));
+    setCatalogAngles([]);
   }, [seedKey]);
 
   // Late preset data (#5654). The popular list the preset reads is usually
@@ -178,6 +206,12 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   // nothing to add when the type changes.
   const boardNameRef = useRef(boardName);
   boardNameRef.current = boardName;
+  // The current layout and size, for the selects below to tell a re-pick of
+  // the ticked value (a no-op) from a change, without new callback identities.
+  const layoutIdRef = useRef(layoutId);
+  layoutIdRef.current = layoutId;
+  const sizeIdRef = useRef(sizeId);
+  sizeIdRef.current = sizeId;
   const appliedPresetRef = useRef(appliedPreset);
   appliedPresetRef.current = appliedPreset;
   const presetOption = options?.preset;
@@ -200,15 +234,23 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     () => (layoutId != null && sizeId != null ? getBoardSetsForLayoutAndSize(boardName, layoutId, sizeId) : []),
     [boardName, layoutId, sizeId],
   );
-  const angles = ANGLES[boardName] ?? [];
+  const requiresCatalogAngles = getBoardCapabilities(boardName).angleOptionsSource === 'catalog';
+  const angles = requiresCatalogAngles ? catalogAngles : (ANGLES[boardName] ?? []);
   const rawLayoutName = layouts.find((layout) => layout.id === layoutId)?.name ?? boardName;
 
   // Each level resets everything below it so the cascade stays consistent.
+  // The reset rules are `@boardsesh/board-config`'s setup selection, the same
+  // ones the "Set up wrong" report fields use, so the two never drift.
   // Stable across renders (deps are only the levels above) so memoised chip
   // rows don't re-render when an unrelated field — e.g. the dragged angle —
   // changes. With a preset, "resets" means "moves to that type's preset", so a
   // climber switching from Kilter to Tension still has a working Save.
+  //
+  // Picking the value already picked changes nothing: a menu or a chip row
+  // hands back its ticked option too, and resetting the levels below on that
+  // would throw away the setup under the climber's thumb.
   const selectBoard = useCallback((next: BoardName) => {
+    if (next === boardNameRef.current) return;
     const preset = presetRef.current?.(next) ?? null;
     setupTouchedRef.current = false;
     setBoardName(next);
@@ -217,16 +259,25 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     setSetIds(preset?.setIds ?? []);
     setAppliedPreset(preset);
     setAngle(defaultAngle(next));
+    setCatalogAngles([]);
+    // A heard serial belongs to the box's own board type: another type is
+    // another box. One the climber typed over stays.
+    const offer = heardSerialOfferRef.current;
+    if (offer && next !== offer.boardName) {
+      setSerialNumber((current) => (current === offer.serial ? '' : current));
+    }
   }, []);
   const selectLayout = useCallback(
     (next: number) => {
+      if (next === layoutIdRef.current) return;
       setupTouchedRef.current = true;
-      setLayoutId(next);
-      const defaultSize = getDefaultBoardSizeForLayout(boardName, next);
-      setSizeId(defaultSize);
-      setSetIds(
-        defaultSize != null ? getBoardSetsForLayoutAndSize(boardName, next, defaultSize).map((set) => set.id) : [],
-      );
+      // The layout's default size and every set of it come with it. The rule
+      // replaces every level below the board type, so none is passed in.
+      const selected = selectSetupLayout({ boardName, layoutId: null, sizeId: null, setIds: [] }, next);
+      setLayoutId(selected.layoutId);
+      setSizeId(selected.sizeId);
+      setSetIds(selected.setIds);
+      if (getBoardCapabilities(boardName).angleOptionsSource === 'catalog') setCatalogAngles([]);
     },
     [boardName],
   );
@@ -234,18 +285,38 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     (next: number) => {
       // Pre-select every set for the size — the common case (a "Full Ride" owner
       // has them all), and why the set toggles live behind Advanced.
+      if (next === sizeIdRef.current) return;
       setupTouchedRef.current = true;
-      setSizeId(next);
-      setSetIds(layoutId != null ? getBoardSetsForLayoutAndSize(boardName, layoutId, next).map((set) => set.id) : []);
+      const selected = selectSetupSize({ boardName, layoutId, sizeId: null, setIds: [] }, next);
+      setSizeId(selected.sizeId);
+      setSetIds(selected.setIds);
+      if (getBoardCapabilities(boardName).angleOptionsSource === 'catalog') setCatalogAngles([]);
     },
     [boardName, layoutId],
   );
-  const toggleSet = useCallback((id: number) => {
-    setupTouchedRef.current = true;
-    setSetIds((prev) => (prev.includes(id) ? prev.filter((set) => set !== id) : [...prev, id]));
+  const toggleSet = useCallback(
+    (id: number) => {
+      setupTouchedRef.current = true;
+      // A toggle reads only the sets, so the levels between are left out.
+      setSetIds((prev) => toggleSetupSet({ boardName, layoutId: null, sizeId: null, setIds: prev }, id).setIds);
+    },
+    [boardName],
+  );
+
+  const setCatalogAngleOptions = useCallback((nextAngles: readonly number[]) => {
+    const normalizedAngles = normalizeBoardCatalogAngles(nextAngles);
+    setCatalogAngles((previousAngles) =>
+      sameAngles(previousAngles, normalizedAngles) ? previousAngles : normalizedAngles,
+    );
+    // Preserve an edit seed or the user's selection when it is valid. Only seed
+    // the first sorted catalogue value after the query has returned options.
+    if (normalizedAngles.length > 0) {
+      setAngle((previousAngle) => (normalizedAngles.includes(previousAngle) ? previousAngle : normalizedAngles[0]));
+    }
   }, []);
 
-  const canCreate = layoutId != null && sizeId != null && setIds.length > 0;
+  const hasRequiredCatalogAngle = !requiresCatalogAngles || angles.length > 0;
+  const canCreate = layoutId != null && sizeId != null && setIds.length > 0 && hasRequiredCatalogAngle;
   // The selection is exactly the preset the builder chose for this board type:
   // a board saved like this was never changed below the board-type chips.
   const presetKept = appliedPreset != null && sameSetup(appliedPreset, layoutId, sizeId, setIds);
@@ -287,7 +358,7 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
    * used when the user left the name blank; defaults to the cleaned layout name.
    */
   const buildCreateInput = (fallbackName?: string): CreateBoardInput | null => {
-    if (layoutId == null || sizeId == null || setIds.length === 0) return null;
+    if (layoutId == null || sizeId == null || setIds.length === 0 || !hasRequiredCatalogAngle) return null;
     return {
       boardType: boardName,
       layoutId,
@@ -339,7 +410,7 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
       currentConfig?: { layoutId: number; sizeId: number; setIds: string };
     },
   ): UpdateBoardInput | null => {
-    if (layoutId == null || sizeId == null || setIds.length === 0) return null;
+    if (layoutId == null || sizeId == null || setIds.length === 0 || !hasRequiredCatalogAngle) return null;
     const input: UpdateBoardInput = {
       boardUuid,
       name: name.trim() || options?.fallbackName?.trim() || cleanLayoutName(rawLayoutName, boardName),
@@ -401,6 +472,7 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     timerName,
     selectedGym,
     // derived
+    heardSerial,
     layouts,
     sizes,
     sets,
@@ -413,6 +485,7 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     selectLayout,
     selectSize,
     toggleSet,
+    setCatalogAngleOptions,
     setAngle,
     setName,
     setIsOwned,

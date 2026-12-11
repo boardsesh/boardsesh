@@ -53,6 +53,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { redisClientManager } from '../../../redis/client';
 import { requireAdmin } from '../social/roles';
+import { publicClimbRelatedContent } from './public-climb-related-content';
 
 // Debug logging flag - only log in development
 const DEBUG = process.env.NODE_ENV === 'development';
@@ -120,6 +121,7 @@ function cacheHoldHeatmap(cacheKey: string, stats: HoldStat[]): void {
 }
 
 export const climbQueries = {
+  publicClimbRelatedContent,
   /**
    * Per-hold usage over the climbs a search matches — the hold heatmap's live
    * path. Admin only: every other climber answers this on device from the
@@ -197,7 +199,7 @@ export const climbQueries = {
    * Used by the playview drawer's similar-climbs panel and the web climb page's
    * similar-climbs strip (both 0.5).
    *
-   * Two paths (docs/similar-climbs.md):
+   * Two paths (docs/data/similar-climbs.md):
    *  - Admins (`hasCatalogQueryAccess`) run the live Jaccard CTE, cached.
    *  - Everyone else, anonymous callers included (the web front door calls
    *    anonymously), reads the nightly `board_climb_neighbors` index. A bare

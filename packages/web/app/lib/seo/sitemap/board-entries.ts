@@ -1,4 +1,5 @@
-import { ANGLES, toBoardName } from '@boardsesh/board-config';
+import { ANGLES, supportsStaticBoardRender, toBoardName } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import { isIndexableBoardType } from './indexable-boards';
 import type { PopularBoardConfig } from '@boardsesh/shared-schema';
 import { popularConfigListUrl } from '@/app/lib/url-utils';
@@ -56,7 +57,12 @@ export function boardConfigsToItems(configs: readonly PopularBoardConfig[]): Sit
 
   for (const config of configs) {
     const boardName = toBoardName(config.boardType);
-    if (!boardName) continue;
+    if (!boardName || !supportsStaticBoardRender(boardName)) continue;
+
+    // A setup that has not shipped (the Quantum Belay Board today) has a list
+    // page that answers notFound(), so its URL would be a 404 submitted to Google.
+    const { layoutId, sizeId, setIds } = config;
+    if (!isBoardConfigReleased(boardName, { layoutId, sizeId, setIds })) continue;
 
     // Never submit a private board type for crawling (see `isIndexableBoardType`).
     if (!isIndexableBoardType(config.boardType)) continue;

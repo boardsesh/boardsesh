@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   buildCommunityPlaylistsInput,
@@ -28,6 +28,14 @@ import { Text } from '../../../src/components/Text';
 import { Icon } from '../../../src/components/Icon';
 import { ActivityIndicator } from '../../../src/components/ActivityIndicator';
 import { PlaylistListRow, PlaylistListRowSeparator } from '../../../src/components/playlist';
+import { DiscoverScopeCapsule } from '../../../src/components/playlist/DiscoverScopeCapsule';
+import { offScopeBoardLabel, useDiscoverScope } from '../../../src/lib/discover/discover-scope';
+import {
+  applyCommunityBrowse,
+  parseCommunityBrowse,
+  type CommunityBrowse,
+  type CommunityBrowseParams,
+} from '../../../src/lib/discover/playlist-browse';
 import { GradeRangeRail } from '../../../src/components/grade';
 import { useAuth } from '../../../src/providers/auth-provider';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -44,6 +52,30 @@ const PAGE_SIZE = 20;
 
 function playlistKey(playlist: DiscoverablePlaylist): string {
   return playlist.uuid;
+}
+
+type CommunityParams = CommunityBrowseParams & {
+  /** The shelf "See all" came from: 'popular' or 'recent'. */
+  sort?: string;
+  /** 'following' from the "From climbers you follow" shelf. */
+  creator?: string;
+};
+
+/**
+ * The filters a "See all" opens on: the shelf's own sort, and Following from
+ * that shelf. A search Browse tile's grade band opens already picked.
+ */
+export function initialCommunityFilters(
+  params: CommunityParams,
+  browse: CommunityBrowse | null = null,
+): CommunityPlaylistFilters {
+  return {
+    ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
+    ...(params.sort === 'popular' || params.sort === 'recent' ? { sort: params.sort } : {}),
+    ...(params.creator === 'following' ? { creator: 'following' as const } : {}),
+    ...(browse?.minGrade !== undefined ? { minGrade: browse.minGrade } : {}),
+    ...(browse?.maxGrade !== undefined ? { maxGrade: browse.maxGrade } : {}),
+  };
 }
 
 /**
@@ -66,14 +98,29 @@ export default function CommunityPlaylistsScreen() {
     refetch: refetchProfile,
   } = useProfile({ enabled: isAuthenticated });
   const { data: activeBoard, isLoading: activeBoardLoading } = useActiveBoard();
-  const boardType = activeBoard?.boardType ?? '';
+  const params = useLocalSearchParams<CommunityParams>();
+  // A playlist search Browse tile (#8387) opens this list on one board, grade
+  // band, kind of Boardsesh mix or size, under the tile's own title. Read once:
+  // the list then belongs to the climber's own filters.
+  const [browse] = useState(() => parseCommunityBrowse(params));
+  // A tile's board is fixed: no capsule, and Discover's remembered width is left alone.
+  const fixedBoardType = browse?.boardType;
+  const fixedLayoutId = fixedBoardType ? browse?.layoutId : undefined;
+  // The same width as the Discover hub, remembered per board: widening here
+  // widens there too. It never changes the active board.
+  const { scope, widths, setWidth } = useDiscoverScope(activeBoard);
+  const scopeWidth = scope.width;
+  const scopeBoardType = fixedBoardType ?? scope.boardType;
+  const scopeLayoutId = fixedBoardType ? fixedLayoutId : scope.layoutId;
+  // Grades are read on one board type's scale, so "All boards" has no grade filter.
+  const boardType = scopeBoardType ?? '';
   const { data: grades } = useGrades(boardType);
   const { gradeFormat } = useGradeFormat();
   const formatPlaylistGradeBand = usePlaylistGradeBand();
 
   const viewerId = isAuthenticated ? (profile?.id ?? null) : null;
 
-  const [pickedFilters, setFilters] = useState<CommunityPlaylistFilters>(DEFAULT_COMMUNITY_PLAYLIST_FILTERS);
+  const [pickedFilters, setFilters] = useState<CommunityPlaylistFilters>(() => initialCommunityFilters(params, browse));
   // The field echoes every keystroke; `filters.search` follows after a pause so
   // typing a word costs one request, not one per letter.
   const [searchInput, setSearchInput] = useState('');
@@ -104,7 +151,9 @@ export default function CommunityPlaylistsScreen() {
   const toggleGradeRail = useCallback(() => setGradeRailOpen((open) => !open), []);
   // Grade ids are read on the board they were picked on (MoonBoard's 16 is V2,
   // everyone else's V3), so a band only applies while that board is active.
-  const [gradeBoardType, setGradeBoardType] = useState<string | null>(null);
+  const [gradeBoardType, setGradeBoardType] = useState<string | null>(() =>
+    browse?.minGrade !== undefined || browse?.maxGrade !== undefined ? (fixedBoardType ?? null) : null,
+  );
   const setGradeBound = useCallback(
     (bound: GradeBound) => {
       setGradeBoardType(boardType);
@@ -130,12 +179,11 @@ export default function CommunityPlaylistsScreen() {
 
   const input = useMemo(
     () =>
-      buildCommunityPlaylistsInput(filters, {
-        viewerId,
-        boardType: activeBoard?.boardType,
-        layoutId: activeBoard?.layoutId,
-      }),
-    [filters, viewerId, activeBoard?.boardType, activeBoard?.layoutId],
+      applyCommunityBrowse(
+        buildCommunityPlaylistsInput(filters, { viewerId, boardType: scopeBoardType, layoutId: scopeLayoutId }),
+        browse,
+      ),
+    [filters, viewerId, scopeBoardType, scopeLayoutId, browse],
   );
 
   // Hold the first request until the board and the viewer are known, so the
@@ -219,6 +267,9 @@ export default function CommunityPlaylistsScreen() {
     router.push(`/(tabs)/discover/${uuid}`);
   }, []);
 
+  // A widened scope names each other board under the playlist's title. A
+  // tile's whole brand is wide too; a tile's one layout is not.
+  const widened = fixedBoardType ? fixedLayoutId === undefined : scopeWidth !== 'layout';
   // `t` changes only with the locale, the band formatter only with the grade format.
   const renderItem = useCallback(
     ({ item, index }: { item: DiscoverablePlaylist; index: number }) => (
@@ -234,10 +285,17 @@ export default function CommunityPlaylistsScreen() {
           climbCount: t('detail.climbCount', { count: item.climbCount }),
         })}
         gradeLabel={formatPlaylistGradeBand(item.gradeSummary, item.boardType)}
+        boardLabel={widened ? offScopeBoardLabel(item, activeBoard) : null}
         onPressUuid={goToPlaylist}
       />
     ),
-    [formatPlaylistGradeBand, goToPlaylist, t],
+    [activeBoard, formatPlaylistGradeBand, goToPlaylist, t, widened],
+  );
+  // Everything a row reads beyond its item, so FlashList redraws the rows when
+  // any of it changes (the active board names other boards under the title).
+  const rowInvalidation = useMemo(
+    () => ({ activeBoard, formatPlaylistGradeBand, t, widened }),
+    [activeBoard, formatPlaylistGradeBand, t, widened],
   );
 
   // One page per end-reach. The hook ignores a call while a page is in flight
@@ -284,10 +342,10 @@ export default function CommunityPlaylistsScreen() {
     listEmpty = (
       <View style={[styles.centered, styles.stateBlock]}>
         <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
+        <Text tone="secondary" variant="headline" style={styles.stateTitle}>
           {t('library.community.errors.loadTitle')}
         </Text>
-        <Text variant="subheadline" style={styles.stateSubtitle}>
+        <Text tone="tertiary" variant="subheadline" style={styles.stateSubtitle}>
           {t('library.community.errors.loadDescription')}
         </Text>
         <PressableSurface
@@ -296,7 +354,7 @@ export default function CommunityPlaylistsScreen() {
           accessibilityLabel={t('library.errors.tryAgain')}
           hitSlop={8}
         >
-          <Text variant="subheadline" color={brandColors.primary} style={styles.stateCta}>
+          <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.stateCta}>
             {t('library.errors.tryAgain')}
           </Text>
         </PressableSurface>
@@ -306,10 +364,10 @@ export default function CommunityPlaylistsScreen() {
     listEmpty = (
       <View style={[styles.centered, styles.stateBlock]}>
         <Icon name="people" size={48} color={systemColors.tertiaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
+        <Text tone="secondary" variant="headline" style={styles.stateTitle}>
           {t('library.community.emptyFollowing.title')}
         </Text>
-        <Text variant="subheadline" style={styles.stateSubtitle}>
+        <Text tone="tertiary" variant="subheadline" style={styles.stateSubtitle}>
           {t('library.community.emptyFollowing.description')}
         </Text>
       </View>
@@ -318,10 +376,10 @@ export default function CommunityPlaylistsScreen() {
     listEmpty = (
       <View style={[styles.centered, styles.stateBlock]}>
         <Icon name="search" size={48} color={systemColors.tertiaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
+        <Text tone="secondary" variant="headline" style={styles.stateTitle}>
           {t('library.community.noMatches.title')}
         </Text>
-        <Text variant="subheadline" style={styles.stateSubtitle}>
+        <Text tone="tertiary" variant="subheadline" style={styles.stateSubtitle}>
           {t('library.community.noMatches.description')}
         </Text>
         <PressableSurface
@@ -330,7 +388,7 @@ export default function CommunityPlaylistsScreen() {
           accessibilityLabel={t('library.community.noMatches.clearFilters')}
           hitSlop={8}
         >
-          <Text variant="subheadline" color={brandColors.primary} style={styles.stateCta}>
+          <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.stateCta}>
             {t('library.community.noMatches.clearFilters')}
           </Text>
         </PressableSurface>
@@ -340,10 +398,10 @@ export default function CommunityPlaylistsScreen() {
     listEmpty = (
       <View style={[styles.centered, styles.stateBlock]}>
         <Icon name="playlist" size={48} color={systemColors.tertiaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
+        <Text tone="secondary" variant="headline" style={styles.stateTitle}>
           {t('library.community.empty.title')}
         </Text>
-        <Text variant="subheadline" style={styles.stateSubtitle}>
+        <Text tone="tertiary" variant="subheadline" style={styles.stateSubtitle}>
           {t('library.community.empty.description')}
         </Text>
       </View>
@@ -352,7 +410,13 @@ export default function CommunityPlaylistsScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+      {browse?.title ? <Stack.Screen options={{ title: browse.title }} /> : null}
       <ReadableColumn style={styles.readableViewport}>
+        {fixedBoardType ? null : (
+          <View style={styles.scopeRow}>
+            <DiscoverScopeCapsule board={activeBoard} width={scopeWidth} widths={widths} onChange={setWidth} />
+          </View>
+        )}
         <View style={styles.filterBar}>
           <SearchField
             value={searchInput}
@@ -360,7 +424,8 @@ export default function CommunityPlaylistsScreen() {
             placeholder={t('library.community.searchPlaceholder')}
             clearAccessibilityLabel={t('library.allPlaylists.clearSearch')}
           />
-          {viewerId ? (
+          {/* Boardsesh makes every mix, so "who made it" has one answer. */}
+          {viewerId && !browse?.mixKind ? (
             <SegmentedControl
               options={creatorOptions}
               selectedKey={creatorScope}
@@ -374,12 +439,15 @@ export default function CommunityPlaylistsScreen() {
             onSelect={setSort}
             accessibilityLabel={t('library.community.sortLabel')}
           />
-          <SegmentedControl
-            options={sizeOptions}
-            selectedKey={filters.size}
-            onSelect={setSize}
-            accessibilityLabel={t('library.community.sizeLabel')}
-          />
+          {/* A size tile (Short sessions) is the size already. */}
+          {browse?.maxClimbs === undefined ? (
+            <SegmentedControl
+              options={sizeOptions}
+              selectedKey={filters.size}
+              onSelect={setSize}
+              accessibilityLabel={t('library.community.sizeLabel')}
+            />
+          ) : null}
           {/* No active board, no grade scale to pick from: the chip waits for one. */}
           {grades && grades.length > 0 ? (
             <>
@@ -392,7 +460,7 @@ export default function CommunityPlaylistsScreen() {
                 accessibilityState={{ expanded: gradeRailOpen }}
                 style={[styles.gradeChip, { backgroundColor: systemColors.tertiaryFill }]}
               >
-                <Text variant="subheadline" style={styles.gradeChipLabel}>
+                <Text emphasized variant="subheadline">
                   {t('library.community.gradeLabel')}
                 </Text>
                 <Text
@@ -430,6 +498,7 @@ export default function CommunityPlaylistsScreen() {
 
         <FlashList
           data={playlists}
+          extraData={rowInvalidation}
           keyExtractor={playlistKey}
           renderItem={renderItem}
           ItemSeparatorComponent={PlaylistListRowSeparator}
@@ -457,7 +526,7 @@ export default function CommunityPlaylistsScreen() {
                 <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
                   {t('library.community.errors.loadTitle')}
                 </Text>
-                <Text variant="subheadline" color={brandColors.primary} style={styles.footerRetry}>
+                <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
                   {t('library.errors.tryAgain')}
                 </Text>
               </PressableSurface>
@@ -471,7 +540,7 @@ export default function CommunityPlaylistsScreen() {
                 <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
                   {t('library.community.loadMoreError')}
                 </Text>
-                <Text variant="subheadline" color={brandColors.primary} style={styles.footerRetry}>
+                <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
                   {t('library.errors.tryAgain')}
                 </Text>
               </PressableSurface>
@@ -494,6 +563,8 @@ const STATE_BLOCK_TOP_INSET = spacing[16];
 
 const styles = StyleSheet.create({
   readableViewport: { flex: 1, minHeight: 0, minWidth: 0 },
+  // The capsule row brings its own 16pt gutter.
+  scopeRow: { marginTop: spacing[1] },
   flex: {
     flex: 1,
   },
@@ -518,9 +589,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[2],
     borderRadius: spacing[2],
   },
-  gradeChipLabel: {
-    fontWeight: '600',
-  },
   gradeChipValue: {
     flex: 1,
   },
@@ -531,16 +599,13 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     marginTop: spacing[3],
-    opacity: 0.6,
     textAlign: 'center',
   },
   stateSubtitle: {
-    opacity: 0.4,
     textAlign: 'center',
   },
   stateCta: {
     marginTop: spacing[3],
-    fontWeight: '600',
   },
   footer: {
     paddingVertical: spacing[4],
@@ -551,6 +616,5 @@ const styles = StyleSheet.create({
   },
   footerRetry: {
     marginTop: spacing[1],
-    fontWeight: '600',
   },
 });

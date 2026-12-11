@@ -24,13 +24,63 @@
         "hint": "Legt fest, wessen Boulder du siehst"
       },
       "sections": {
+        "week": {
+          "title": "Diese Woche",
+          "sessions_one": "{{count}} Session",
+          "sessions_other": "{{count}} Sessions",
+          "sends_one": "{{count}} Begehung",
+          "sends_other": "{{count}} Begehungen",
+          "hardest": "Am schwersten diese Woche: {{grade}}",
+          "weeksRunning_one": "{{count}} Woche am Stück",
+          "weeksRunning_other": "{{count}} Wochen am Stück",
+          "recordFirstGrade": "Neu: dein erster {{grade}}",
+          "recordHardestFlash": "Neu: dein schwerster Flash, {{grade}}",
+          "recordClimb": "{{record}} · {{climb}}",
+          "empty": "Trag eine Begehung ein, um deine Woche zu starten",
+          "dayClimbed": "{{day}}, geklettert",
+          "openRecord": "{{climb}} öffnen"
+        },
         "session": {
           "startTitle": "Starte eine Session",
           "startBody": "Wähl ein Workout oder kletter einfach",
           "running": "Session läuft",
-          "open": "Session öffnen"
+          "open": "Session öffnen",
+          "lastWorkoutToday": "Letztes Workout · Heute",
+          "lastWorkoutYesterday": "Letztes Workout · Gestern",
+          "lastWorkoutOn": "Letztes Workout · {{day}}",
+          "lastWorkoutSends_one": "{{count}} Begehung",
+          "lastWorkoutSends_other": "{{count}} Begehungen"
+        },
+        "projects": {
+          "title": "Zurück zu deinen Projekten",
+          "tries_one": "{{count}} Versuch",
+          "tries_other": "{{count}} Versuche",
+          "seeAll": "Alle ansehen",
+          "unknownClimb": "Unbekannter Boulder"
+        },
+        "newBenchmarks": {
+          "titleVerified": "Neue verifizierte Boulder",
+          "titleBenchmarks": "Neue Benchmark-Boulder",
+          "titleMixed": "Neu auf deinen Boards",
+          "caption_one": "{{count}} neuer auf deinem {{size}}-Board",
+          "caption_other": "{{count}} neue auf deinem {{size}}-Board",
+          "captionBoards_one": "{{count}} neuer auf deinen Boards",
+          "captionBoards_other": "{{count}} neue auf deinen Boards",
+          "eyebrowVerified": "Verifiziert {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "{{count}} ansehen",
+          "seeAll_other": "Alle {{count}} ansehen",
+          "markSeen": "Als gesehen markieren",
+          "markSeenA11y": "Diese neuen Benchmark-Boulder als gesehen markieren",
+          "listCaptionVerified_one": "{{count}} neuer verifizierter Boulder",
+          "listCaptionVerified_other": "{{count}} neue verifizierte Boulder",
+          "listCaptionBenchmark_one": "{{count}} neuer Benchmark-Boulder",
+          "listCaptionBenchmark_other": "{{count}} neue Benchmark-Boulder",
+          "listEmpty": "Gerade nichts Neues auf deinen Boards",
+          "listError": "Neue Benchmark-Boulder konnten nicht geladen werden"
         },
         "playlists": {
+          "title": "Auf deinem Level, noch nicht getoppt",
           "all": "Alle Playlists"
         },
         "empty": {

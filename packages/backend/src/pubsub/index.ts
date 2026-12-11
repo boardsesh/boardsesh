@@ -2,10 +2,12 @@ import type {
   QueueEvent,
   SessionEvent,
   NotificationEvent,
+  AppBugReportChangedEvent,
   CommentEvent,
   NewClimbCreatedEvent,
   BoardPresenceEvent,
   BoardPresenceClimb,
+  BoardLayersSnapshot,
   BoardQueuePreview,
   ClimbStatsEvent,
 } from '@boardsesh/shared-schema';
@@ -19,8 +21,11 @@ import {
   type CommitBoardClimbInput,
   type CommitBoardClimbResult,
   type StoredBoardClear,
+  type CommitBoardLayersResult,
+  type BoardLayersStaleResult,
 } from './board-presence-store';
 import { logger } from '../utils/logger';
+import { queueDatabaseEffect } from '../db/client';
 
 // Board-presence gate/commit types live with their implementation in
 // board-presence-store.ts; re-exported here so consumers keep importing them
@@ -30,12 +35,14 @@ export type {
   CommitBoardClimbInput,
   CommitBoardClimbResult,
   StoredBoardClear,
+  CommitBoardLayersResult,
 } from './board-presence-store';
 export { boardReportDedupMarker } from './board-presence-store';
 
 type QueueSubscriber = ChannelSubscriber<QueueEvent>;
 type SessionSubscriber = ChannelSubscriber<SessionEvent>;
 type NotificationSubscriber = ChannelSubscriber<NotificationEvent>;
+type AppBugReportSubscriber = ChannelSubscriber<AppBugReportChangedEvent>;
 type CommentSubscriber = ChannelSubscriber<CommentEvent>;
 type NewClimbSubscriber = ChannelSubscriber<NewClimbCreatedEvent>;
 type BoardPresenceSubscriber = ChannelSubscriber<BoardPresenceEvent>;
@@ -61,7 +68,7 @@ const EVENT_BUFFER_TTL = 300; // 5 minutes
  * - Events are only dispatched to local subscribers
  * - Used when REDIS_URL is not configured
  *
- * The eight domains below (queue, session, notification, comment, new-climb,
+ * The nine domains below (queue, session, notification, app-bug-report, comment, new-climb,
  * climb-stats, board-presence, board-queue) all share the exact same subscribe/publish/fan-in mechanics
  * — that generic behavior lives in `PubSubChannel` (./channel.ts). Each
  * `redisSubscribe`/`redisUnsubscribe`/`redisPublish` closure below resolves to
@@ -96,6 +103,14 @@ class PubSub {
     redisSubscribe: (userId) => this.redisAdapter?.subscribeNotificationChannel(userId) ?? Promise.resolve(),
     redisUnsubscribe: (userId) => this.redisAdapter?.unsubscribeNotificationChannel(userId) ?? Promise.resolve(),
     redisPublish: (userId, event) => this.redisAdapter?.publishNotificationEvent(userId, event) ?? Promise.resolve(),
+    isRedisRequired: () => this.redisRequired,
+    logger,
+  });
+  private readonly appBugReportChannel = new PubSubChannel<AppBugReportChangedEvent>({
+    label: 'app bug report',
+    redisSubscribe: (userId) => this.redisAdapter?.subscribeAppBugReportChannel(userId) ?? Promise.resolve(),
+    redisUnsubscribe: (userId) => this.redisAdapter?.unsubscribeAppBugReportChannel(userId) ?? Promise.resolve(),
+    redisPublish: (userId, event) => this.redisAdapter?.publishAppBugReportChanged(userId, event) ?? Promise.resolve(),
     isRedisRequired: () => this.redisRequired,
     logger,
   });
@@ -218,6 +233,7 @@ class PubSub {
       queue: this.queueChannel.getRuntimeStats(),
       session: this.sessionChannel.getRuntimeStats(),
       notification: this.notificationChannel.getRuntimeStats(),
+      appBugReport: this.appBugReportChannel.getRuntimeStats(),
       comment: this.commentChannel.getRuntimeStats(),
       newClimb: this.newClimbChannel.getRuntimeStats(),
       climbStats: this.climbStatsChannel.getRuntimeStats(),
@@ -272,6 +288,10 @@ class PubSub {
 
     this.redisAdapter.onNotificationMessage((userId, event) => {
       this.notificationChannel.dispatchLocal(userId, event);
+    });
+
+    this.redisAdapter.onAppBugReportMessage((userId, event) => {
+      this.appBugReportChannel.dispatchLocal(userId, event);
     });
 
     this.redisAdapter.onCommentMessage((entityKey, event) => {
@@ -407,7 +427,7 @@ class PubSub {
    * `graphql/resolvers/queue/mutations.ts`.
    *
    * `options.buffer: false` keeps an event out of the replay buffer as well.
-   * The F3 trailing `CurrentClimbChanged` (docs/current-climb-outside-queue.md,
+   * The F3 trailing `CurrentClimbChanged` (docs/product/current-climb-outside-queue.md,
    * section 2) uses it: it shares its `FullSync`'s sequence and carries
    * nothing the `FullSync` lacks, so buffering it would only halve how far back
    * the 100-entry buffer reaches for the #3933 merge, and a replay sorted by
@@ -481,7 +501,18 @@ class PubSub {
    * Dispatches locally first, then publishes to Redis for other instances.
    */
   publishNotificationEvent(userId: string, event: NotificationEvent): void {
+    if (queueDatabaseEffect(() => this.publishNotificationEvent(userId, event))) return;
     this.notificationChannel.publish(userId, event);
+  }
+
+  /** Owner-scoped cache changes are separate from persisted inbox notifications. */
+  async subscribeAppBugReportChanges(userId: string, callback: AppBugReportSubscriber): Promise<() => void> {
+    this.ensureRedisIfRequired();
+    return this.appBugReportChannel.subscribe(userId, callback);
+  }
+
+  publishAppBugReportChanged(userId: string, event: AppBugReportChangedEvent): void {
+    this.appBugReportChannel.publish(userId, event);
   }
 
   /**
@@ -499,6 +530,7 @@ class PubSub {
    * Dispatches locally first, then publishes to Redis for other instances.
    */
   publishCommentEvent(entityKey: string, event: CommentEvent): void {
+    if (queueDatabaseEffect(() => this.publishCommentEvent(entityKey, event))) return;
     this.commentChannel.publish(entityKey, event);
   }
 
@@ -563,6 +595,7 @@ class PubSub {
    * readable board + isPublic session) — the channel itself is gate-free.
    */
   publishBoardQueuePreview(boardId: string, preview: BoardQueuePreview): void {
+    if (queueDatabaseEffect(() => this.publishBoardQueuePreview(boardId, preview))) return;
     this.boardQueueChannel.publish(boardId, preview);
   }
 
@@ -614,6 +647,30 @@ class PubSub {
     return this.boardPresenceStore.getBoardDiscoveryClimb(boardId);
   }
 
+  /** Read the latest confirmed, sanitized QuantumBoard roster. */
+  async getBoardLayers(boardId: string): Promise<BoardLayersSnapshot | null> {
+    return this.boardPresenceStore.getBoardLayers(boardId);
+  }
+
+  /** Atomically commit a Quantum roster, public holder, and private connection claim. */
+  async commitBoardLayers(
+    boardId: string,
+    snapshot: BoardLayersSnapshot,
+    emitterId: string,
+    claimToken: string,
+  ): Promise<CommitBoardLayersResult> {
+    return this.boardPresenceStore.commitBoardLayers(boardId, snapshot, emitterId, claimToken);
+  }
+
+  /** Stale a roster only if it still belongs to the cleared writer emitter. */
+  async markBoardLayersStaleIfOwned(
+    boardId: string,
+    ownerToken: string,
+    snapshot: BoardLayersSnapshot,
+  ): Promise<BoardLayersStaleResult | null> {
+    return this.boardPresenceStore.markBoardLayersStaleIfOwned(boardId, ownerToken, snapshot);
+  }
+
   /** Record that a user is connected to a board (proof-of-presence). TTL'd; a reconnect re-stamps. */
   async stampBoardMembership(boardId: string, userId: string): Promise<void> {
     return this.boardPresenceStore.stampBoardMembership(boardId, userId);
@@ -634,7 +691,6 @@ class PubSub {
     return this.boardPresenceStore.commitBoardClimb(input);
   }
 
-  /** Clear the board's holder only if `emitterId` still holds it (atomic compare-and-delete). */
   async commitBoardClear(boardId: string, clear: StoredBoardClear): Promise<boolean> {
     return this.boardPresenceStore.commitBoardClear(boardId, clear);
   }
@@ -643,8 +699,8 @@ class PubSub {
     return this.boardPresenceStore.getActiveBoardClear(boardId);
   }
 
-  async clearBoardWriterIf(boardId: string, emitterId: string): Promise<boolean> {
-    return this.boardPresenceStore.clearBoardWriterIf(boardId, emitterId);
+  async clearBoardWriterIf(boardId: string, emitterId: string, layerClaimToken?: string): Promise<number | null> {
+    return this.boardPresenceStore.clearBoardWriterIf(boardId, emitterId, layerClaimToken);
   }
 
   /** The board's current connection holder emitter id, or null when free. */

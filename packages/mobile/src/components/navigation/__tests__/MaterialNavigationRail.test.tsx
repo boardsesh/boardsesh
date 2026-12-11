@@ -59,8 +59,14 @@ vi.mock('../SidebarWallCell', () => ({
   SidebarWallCell: () => createElement('aside', { 'data-wall-cell': 'true' }),
 }));
 
-vi.mock('@expo/vector-icons/MaterialCommunityIcons', () => ({
-  default: ({ name }: { name: string }) => createElement('span', { 'data-icon': name }),
+vi.mock('../../../lib/material-design-icon-font', () => ({
+  isMaterialDesignIconFontReady: () => true,
+  subscribeToMaterialDesignIconFont: () => () => {},
+  loadMaterialDesignIconFont: () => Promise.resolve(),
+}));
+
+vi.mock('@react-native-vector-icons/material-design-icons', () => ({
+  MaterialDesignIcons: ({ name }: { name: string }) => createElement('span', { 'data-icon': name }),
 }));
 
 vi.mock('../../../providers/theme-provider', () => ({

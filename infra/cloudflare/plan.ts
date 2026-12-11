@@ -7,19 +7,30 @@
 // lives in scripts/cloudflare-apply.ts.
 
 import {
+  CACHE_RULE_DESCRIPTION,
   CACHE_RULE_PHASE,
   COMPRESSION_RULE_PHASE,
+  CONFIGURATION_RULE_PHASE,
   DYNAMIC_REDIRECT_RULE_PHASE,
+  LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+  OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
   RATE_LIMIT_RULE_PHASE,
   REQUEST_HEADER_RULE_PHASE,
   RESPONSE_HEADER_RULE_PHASE,
   SSL_MODE_STRENGTH,
   WAF_RULE_PHASE,
   ZONE_NAME,
+  ZONE_PLANS,
+  ZONE_PLAN_RULE_QUOTAS,
+  zonePlanAllows,
 } from './config';
 import type {
+  CloudflareDesiredState,
+  WithheldCloudflareRule,
+  ZonePlan,
   CacheRuleDesired,
   CompressionRuleDesired,
+  ConfigurationRuleDesired,
   DnsRecordDesired,
   R2BucketDesired,
   R2Cors,
@@ -41,7 +52,8 @@ export type ManagedRuleDesired =
   | RedirectRuleDesired
   | RequestHeaderRuleDesired
   | ResponseHeaderRuleDesired
-  | CompressionRuleDesired;
+  | CompressionRuleDesired
+  | ConfigurationRuleDesired;
 
 /** A DNS record as Cloudflare returns it. Which fields are owned depends on the desired record's management mode. */
 export interface LiveDnsRecord {
@@ -118,7 +130,8 @@ export type ManagedRuleResource =
   | 'redirect-rule'
   | 'request-header-rule'
   | 'response-header-rule'
-  | 'compression-rule';
+  | 'compression-rule'
+  | 'configuration-rule';
 
 /**
  * Every ruleset phase this tool owns, in one place.
@@ -161,6 +174,7 @@ export interface DesiredRuleSets {
   requestHeaderRules: RequestHeaderRuleDesired[];
   responseHeaderRules: ResponseHeaderRuleDesired[];
   compressionRules: CompressionRuleDesired[];
+  configurationRules: ConfigurationRuleDesired[];
 }
 
 export const MANAGED_RULE_PHASES = [
@@ -232,6 +246,17 @@ export const MANAGED_RULE_PHASES = [
     // fail loudly.
     optional: false,
   },
+  {
+    resource: 'configuration-rule',
+    phase: CONFIGURATION_RULE_PHASE,
+    label: 'Configuration rule',
+    selectLive: (live) => live.rules['configuration-rule'],
+    selectDesired: (desired) => desired.configurationRules,
+    // Production returned 403 on 2026-11-26: Config Rules Edit is separate
+    // from the existing Transform Rules / Zone WAF scopes. Bootstrap it
+    // without blocking unrelated deploys, then require it after a live apply.
+    optional: true,
+  },
 ] as const satisfies readonly ManagedRulePhase[];
 
 /**
@@ -264,6 +289,114 @@ export function resolveRulePhase(resource: ManagedRuleResource): ManagedRulePhas
     );
   }
   return entry;
+}
+
+export interface ZonePlanCheck {
+  /** `error` stops the run before any write. */
+  level: 'info' | 'warn' | 'error';
+  lines: string[];
+  /** The plan whose quotas the live rule counts are held to: the live plan when readable, else the declared one. */
+  effectivePlan: ZonePlan;
+}
+
+function describeWithheldRule(rule: WithheldCloudflareRule): string {
+  const kind = rule.phase === RATE_LIMIT_RULE_PHASE ? 'Rate-limit rule' : 'WAF rule';
+  return `${kind} "${rule.description}" needs the ${rule.minimumPlan} plan`;
+}
+
+/**
+ * Compare the plan the config declares with the one Cloudflare reports.
+ *
+ * - Live plan cheaper than declared: an error. Rules gated on the declared plan
+ *   would be refused, and a refused phase write fails the deploy halfway.
+ * - Live plan dearer: a warning naming the withheld rules it would allow, so
+ *   an upgrade that nobody followed with a config change shows up in the log.
+ * - Unreadable or unknown: a warning; the declared plan is used.
+ *
+ * Withheld rules are listed in every case, so the deploy log always says
+ * which declared rules are not live.
+ */
+export function checkZonePlan(
+  declaredPlan: ZonePlan,
+  livePlanId: string | null,
+  withheld: readonly WithheldCloudflareRule[],
+): ZonePlanCheck {
+  const withheldLines = withheld.map((rule) => `  withheld: ${describeWithheldRule(rule)}`);
+  const livePlan = ZONE_PLANS.find((plan) => plan === livePlanId);
+  if (!livePlan) {
+    return {
+      level: 'warn',
+      lines: [
+        `[cf-apply] Could not read the zone's plan (got ${livePlanId ?? 'nothing'}); ` +
+          `using CLOUDFLARE_ZONE_PLAN = '${declaredPlan}'.`,
+        ...withheldLines,
+      ],
+      effectivePlan: declaredPlan,
+    };
+  }
+  if (!zonePlanAllows(livePlan, declaredPlan)) {
+    return {
+      level: 'error',
+      // No `[cf-apply]` prefix: the run throws this, and the CLI adds one.
+      lines: [
+        `The zone is on the ${livePlan} plan, but CLOUDFLARE_ZONE_PLAN in infra/cloudflare/config.ts ` +
+          `says '${declaredPlan}'. Cloudflare would refuse the rules that plan allows. Set it to '${livePlan}'.`,
+      ],
+      effectivePlan: livePlan,
+    };
+  }
+  const allowedNow = withheld.filter((rule) => zonePlanAllows(livePlan, rule.minimumPlan));
+  if (allowedNow.length > 0) {
+    return {
+      level: 'warn',
+      lines: [
+        `[cf-apply] The zone is on the ${livePlan} plan, which has room for ${allowedNow.length} withheld ` +
+          `rule(s). Set CLOUDFLARE_ZONE_PLAN in infra/cloudflare/config.ts to '${livePlan}' to apply them.`,
+        ...withheldLines,
+      ],
+      effectivePlan: livePlan,
+    };
+  }
+  return { level: 'info', lines: [`[cf-apply] Plan: ${livePlan}`, ...withheldLines], effectivePlan: livePlan };
+}
+
+/**
+ * The phases where a plan caps the rule count, checked against the LIVE
+ * phase: the rules the apply would PUT are every rule already there that this
+ * tool does not own (dashboard rules, or a withheld rule someone created by
+ * hand) plus every desired one. The config-time check in
+ * `resolveCloudflareStateForPlan` sees only the declared rules.
+ *
+ * Returns one line per phase that would not fit, empty when all fit. A phase
+ * this token could not read is skipped, as everywhere else.
+ */
+export function ruleQuotaProblems(desired: CloudflareDesiredState, live: LiveState, plan: ZonePlan): string[] {
+  const quota = ZONE_PLAN_RULE_QUOTAS[plan];
+  const cappedPhases = [
+    { resource: 'cache-rule', rules: desired.cacheRules, limit: quota.cacheRules, label: 'cache rules' },
+    { resource: 'waf-rule', rules: desired.wafRules, limit: quota.customRules, label: 'WAF custom rules' },
+    {
+      resource: 'rate-limit-rule',
+      rules: desired.rateLimitRules,
+      limit: quota.rateLimitRules,
+      label: 'rate-limit rules',
+    },
+  ] as const;
+  const problems: string[] = [];
+  for (const { resource, rules, limit, label } of cappedPhases) {
+    if (live.unavailableRulePhases?.has(resource)) continue;
+    const merged = upsertCacheRule(live.rules[resource], [...rules]).rules;
+    if (merged.length <= limit) continue;
+    const { phase } = resolveRulePhase(resource);
+    problems.push(
+      `${phase} would hold ${merged.length} ${label} (${merged.length - rules.length} not managed here, ` +
+        `${rules.length} declared), but the ${plan} plan allows ${limit}. Nothing was written. Remove a rule ` +
+        (resource === 'cache-rule'
+          ? 'in the dashboard or fold compatible cache rules together.'
+          : 'in the dashboard, fold one into another, or gate one in MINIMUM_PLAN_BY_RULE.'),
+    );
+  }
+  return problems;
 }
 
 export interface PlanOptions {
@@ -352,8 +485,10 @@ function sameRule(liveRule: RulesetRule | undefined, nextRule: RulesetRule): boo
 export interface CacheRuleUpsertResult {
   /** The rules array to PUT back. Foreign rules keep their order and every field verbatim. */
   rules: RulesetRule[];
-  /** Whether our rule was created or updated (false = already in the desired state). */
+  /** Whether the phase needs a write. */
   changed: boolean;
+  /** Owned rules replaced in the same phase write. */
+  retired: RulesetRule[];
 }
 
 /**
@@ -384,9 +519,21 @@ export function upsertCacheRule(
   const desired = Array.isArray(desiredRules) ? desiredRules : [desiredRules];
   const managedDescriptions = new Set(desired.map((rule) => rule.description));
   const isManaged = (rule: RulesetRule) => rule.description !== undefined && managedDescriptions.has(rule.description);
+  const foldsPartnerImages =
+    !managedDescriptions.has(LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION) &&
+    desired.some(
+      (rule) =>
+        rule.action === 'set_cache_settings' &&
+        rule.description === CACHE_RULE_DESCRIPTION &&
+        rule.expression === OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
+    );
+  const retired = foldsPartnerImages
+    ? existingRules.filter((rule) => rule.description === LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION)
+    : [];
+  const retainedRules = retired.length > 0 ? existingRules.filter((rule) => !retired.includes(rule)) : existingRules;
 
   const idByDescription = new Map<string, string>();
-  for (const rule of existingRules) {
+  for (const rule of retainedRules) {
     if (isManaged(rule) && rule.id) idByDescription.set(rule.description as string, rule.id);
   }
 
@@ -395,18 +542,18 @@ export function upsertCacheRule(
     return existingId ? { id: existingId, ...rule } : { ...rule };
   });
 
-  const foreignRules = existingRules.filter((rule) => !isManaged(rule));
-  const firstManagedIndex = existingRules.findIndex(isManaged);
+  const foreignRules = retainedRules.filter((rule) => !isManaged(rule));
+  const firstManagedIndex = retainedRules.findIndex(isManaged);
   const insertAt =
     firstManagedIndex === -1
       ? foreignRules.length
-      : existingRules.slice(0, firstManagedIndex).filter((rule) => !isManaged(rule)).length;
+      : retainedRules.slice(0, firstManagedIndex).filter((rule) => !isManaged(rule)).length;
 
   const rules = [...foreignRules.slice(0, insertAt), ...managedBlock, ...foreignRules.slice(insertAt)];
   const changed =
     rules.length !== existingRules.length || rules.some((rule, index) => !sameRule(existingRules[index], rule));
 
-  return { rules: changed ? rules : existingRules, changed };
+  return { rules: changed ? rules : existingRules, changed, retired };
 }
 
 /** Render Cloudflare's special automatic-TTL value without mislabelling future explicit TTLs. */
@@ -450,7 +597,9 @@ export function diffDnsRecord(desired: DnsRecordDesired, liveRecord: LiveDnsReco
 
   const driftedFields: string[] = [];
   if (liveRecord.type !== desired.type) driftedFields.push(`type ${liveRecord.type} → ${desired.type}`);
-  if (liveRecord.content !== desired.content) driftedFields.push(`content ${liveRecord.content} → ${desired.content}`);
+  // Cloudflare returns TXT content wrapped in double quotes; the config holds the bare value.
+  const liveContent = desired.type === 'TXT' ? liveRecord.content.replace(/^"(.*)"$/, '$1') : liveRecord.content;
+  if (liveContent !== desired.content) driftedFields.push(`content ${liveContent} → ${desired.content}`);
   if (liveRecord.ttl !== desired.ttl) {
     driftedFields.push(`ttl ${describeDnsTtl(liveRecord.ttl)} → ${describeDnsTtl(desired.ttl)}`);
   }
@@ -485,12 +634,12 @@ export function diffManagedRules(
   desiredRules: readonly ManagedRuleDesired[],
   resource: ManagedRuleResource,
 ): PlannedChange[] {
-  const { changed } = upsertCacheRule(existingRules, [...desiredRules]);
+  const { changed, retired } = upsertCacheRule(existingRules, [...desiredRules]);
   if (!changed) return [];
 
   const managedDescriptions = new Set(desiredRules.map((rule) => rule.description));
   const foreignCount = existingRules.filter(
-    (rule) => rule.description === undefined || !managedDescriptions.has(rule.description),
+    (rule) => !retired.includes(rule) && (rule.description === undefined || !managedDescriptions.has(rule.description)),
   ).length;
   const { label } = resolveRulePhase(resource);
 
@@ -504,6 +653,13 @@ export function diffManagedRules(
         ? `${label} "${desiredRule.description}" differs from desired — will update`
         : `${label} "${desiredRule.description}" missing — will create`,
       detail: `${desiredRule.action}: ${desiredRule.expression}`,
+    });
+  }
+  for (const retiredRule of retired) {
+    changes.push({
+      resource,
+      summary: `${label} "${retiredRule.description}" replaced by "${CACHE_RULE_DESCRIPTION}" — will remove standalone rule`,
+      detail: `${retiredRule.action}: ${retiredRule.expression}`,
     });
   }
 

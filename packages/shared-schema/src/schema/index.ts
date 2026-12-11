@@ -15,10 +15,12 @@ import { boardEntitiesTypeDefs } from './board-entities';
 import { gymsTypeDefs } from './gyms';
 import { gymKiosksTypeDefs } from './gym-kiosks';
 import { gymActivityStatsTypeDefs } from './gym-activity-stats';
+import { setterSitemapTypeDefs } from './setter-sitemap';
 import { notificationsTypeDefs } from './notifications';
 import { proposalsTypeDefs } from './proposals';
 import { socialTypeDefs } from './social';
 import { newClimbFeedTypeDefs } from './new-climb-feed';
+import { publicClimbRelatedContentTypeDefs } from './public-climb-related-content';
 import { queriesTypeDefs } from './queries';
 import { mutationsTypeDefs } from './mutations';
 import { subscriptionsTypeDefs } from './subscriptions';
@@ -37,13 +39,25 @@ import { sprayWallsTypeDefs, sprayWallResetTypeDefs, sprayWallModerationTypeDefs
 import { sprayDetectionTypeDefs } from './spray-detection';
 import { sprayTrainingTypeDefs } from './spray-training';
 import { sessionWorkoutsTypeDefs } from './session-workouts';
+import { partnerSessionHistoryTypeDefs } from './partner-session-history';
 import { userDataExportTypeDefs } from './user-data-export';
 import { analyticsConsentTypeDefs } from './analytics-consent';
 import { projectNewsEmailTypeDefs } from './project-news-email';
+import { oauthClientsTypeDefs } from './oauth-clients';
+import { partnerDeveloperEmailTypeDefs } from './partner-developer-email';
+import { adminPartnerAppsTypeDefs } from './admin-partner-apps';
+import { partnerWebhooksTypeDefs } from './partner-webhooks';
+import { appWorkoutsTypeDefs } from './app-workouts';
+import { connectedAppsTypeDefs } from './connected-apps';
 import { appleAdsAttributionTypeDefs } from './apple-ads-attribution';
 import { releaseContextTypeDefs } from './release-context';
+import { cncPacksTypeDefs } from './cnc-packs';
+import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
+import { directoryReportsTypeDefs } from './directory-reports';
+import { newBenchmarksTypeDefs } from './new-benchmarks';
 
 export const typeDefs = [
+  offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,
   appleAdsAttributionTypeDefs,
@@ -63,10 +77,12 @@ export const typeDefs = [
   gymsTypeDefs,
   gymKiosksTypeDefs,
   gymActivityStatsTypeDefs,
+  setterSitemapTypeDefs,
   notificationsTypeDefs,
   proposalsTypeDefs,
   socialTypeDefs,
   newClimbFeedTypeDefs,
+  publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
@@ -77,8 +93,10 @@ export const typeDefs = [
   sprayDetectionTypeDefs,
   sprayTrainingTypeDefs,
   sessionWorkoutsTypeDefs,
+  partnerSessionHistoryTypeDefs,
   sprayWallResetTypeDefs,
   sprayWallModerationTypeDefs,
+  cncPacksTypeDefs,
   queriesTypeDefs,
   mutationsTypeDefs,
   subscriptionsTypeDefs,
@@ -90,4 +108,12 @@ export const typeDefs = [
   userDataExportTypeDefs,
   analyticsConsentTypeDefs,
   projectNewsEmailTypeDefs,
+  oauthClientsTypeDefs,
+  partnerDeveloperEmailTypeDefs,
+  adminPartnerAppsTypeDefs,
+  partnerWebhooksTypeDefs,
+  appWorkoutsTypeDefs,
+  connectedAppsTypeDefs,
+  directoryReportsTypeDefs,
+  newBenchmarksTypeDefs,
 ];

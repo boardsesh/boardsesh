@@ -4,10 +4,10 @@ import { useTypographyStyles, type TypographyScale } from '../../../src/hooks/us
 import { PressableSurface } from '../../../src/components/PressableSurface';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useUserPlaylists } from '@boardsesh/playlists-react';
-import type { Playlist } from '@boardsesh/graphql/operations/playlists';
+import type { Playlist, PlaylistLibrarySource } from '@boardsesh/graphql/operations/playlists';
 import { Text } from '../../../src/components/Text';
 import { Icon } from '../../../src/components/Icon';
 import { ActivityIndicator } from '../../../src/components/ActivityIndicator';
@@ -15,7 +15,9 @@ import { PlaylistListRow, PlaylistListRowSeparator } from '../../../src/componen
 import { useAuth } from '../../../src/providers/auth-provider';
 import { useTheme } from '../../../src/providers/theme-provider';
 import { useAuthToken } from '../../../src/lib/graphql/use-auth-token';
-import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
+import { CapsuleRow } from '../../../src/components/filter-capsules/CapsuleRow';
+import type { Capsule } from '../../../src/components/filter-capsules/CapsuleRow.types';
+import { LIBRARY_SOURCES, libraryRowMeta, librarySourceFromParam } from '../../../src/lib/playlists/library-source';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useDrainAllPages } from '../../../src/hooks/use-drain-all-pages';
 import { sortAndFilterPlaylists } from '../../../src/lib/sort-filter-playlists';
@@ -24,12 +26,12 @@ import { usePullRefresh } from '../../../src/hooks/use-pull-refresh';
 import { useUserReadRefresh } from '../../../src/hooks/use-user-read-refresh';
 
 /**
- * "My Playlists" — the full, vertical, alphabetical list of the signed-in user's
- * own playlists with a title filter. The horizontal "Jump Back In" shelf on
- * Discover surfaces a few by recency; this expands it so a categorized library
- * (move type, projects at an angle) is easy to scan and search. Auto-generated /
- * smart playlists never appear here — they come from separate queries, so
- * `useUserPlaylists` already returns owned playlists only.
+ * "My Playlists" — the full, vertical, alphabetical library with a title
+ * filter. Chips pick All · Made by you · Saved (#8387); a `source=saved` param
+ * (Discover's "N more saved on other boards ›") opens on Saved. The list spans
+ * every board, so each row names its board, and a saved playlist names who made
+ * it. Auto-generated / smart playlists never appear here — they come from
+ * separate queries.
  */
 export default function AllPlaylistsScreen() {
   const styles = useTypographyStyles(createStyles);
@@ -38,19 +40,42 @@ export default function AllPlaylistsScreen() {
   const bottomChrome = useBottomChromeMetrics();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { data: token = null } = useAuthToken();
-  const { data: activeBoard } = useActiveBoard();
+  const { source: sourceParam } = useLocalSearchParams<{ source?: string | string[] }>();
+  const [source, setSource] = useState<PlaylistLibrarySource>(() => librarySourceFromParam(sourceParam));
+  // A second push of this screen with another param (the Saved footer while it
+  // is already open) moves the chips too.
+  const lastSourceParamRef = useRef(sourceParam);
+  if (lastSourceParamRef.current !== sourceParam) {
+    lastSourceParamRef.current = sourceParam;
+    setSource(librarySourceFromParam(sourceParam));
+  }
 
   const effectiveToken = isAuthenticated ? token : null;
 
-  // Scope to the active board (matching the Discover hub's board filter), so this
-  // screen is the full version of the "Jump Back In" shelf it expands.
+  // Every board: saved playlists are the point of "find it on any board", and
+  // the rows name their board, so mixing boards reads clearly.
   const { playlists, isLoading, isLoadingMore, hasMore, hasError, hasLoadMoreError, loadMore, retryLoadMore, refetch } =
     useUserPlaylists({
       token: effectiveToken,
-      boardType: activeBoard?.boardType,
-      layoutId: activeBoard?.layoutId,
+      source,
       pageSize: 50,
     });
+
+  const sourceLabels = useMemo<Record<PlaylistLibrarySource, string>>(
+    () => ({ ALL: t('save.library.all'), OWNED: t('save.library.owned'), SAVED: t('save.library.saved') }),
+    [t],
+  );
+  const capsules = useMemo<Capsule[]>(
+    () =>
+      LIBRARY_SOURCES.map((option) => ({
+        kind: 'toggle',
+        key: option,
+        label: sourceLabels[option],
+        active: option === source,
+        onPress: () => setSource(option),
+      })),
+    [sourceLabels, source],
+  );
 
   // Drain every page so the alphabetical sort + title filter see the whole
   // library, not just the first page.
@@ -100,10 +125,11 @@ export default function AllPlaylistsScreen() {
         color={item.color}
         icon={item.icon}
         index={index}
+        meta={libraryRowMeta(item, t)}
         onPressUuid={goToPlaylist}
       />
     ),
-    [goToPlaylist],
+    [goToPlaylist, t],
   );
 
   // Signed-out (reachable only via deep link — the entry points are gated on auth).
@@ -116,7 +142,7 @@ export default function AllPlaylistsScreen() {
             {t('library.signInBanner.title')}
           </Text>
           <PressableSurface onPress={() => router.push('/auth/login')} accessibilityRole="button" hitSlop={8}>
-            <Text variant="subheadline" color={brandColors.primary} style={styles.stateCta}>
+            <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.stateCta}>
               {t('library.signInBanner.cta')}
             </Text>
           </PressableSurface>
@@ -128,9 +154,14 @@ export default function AllPlaylistsScreen() {
   // The first page failed and nothing is on screen — offer a retry rather than
   // falling through to the "no playlists yet" empty state. A retry flips
   // isLoading back on, so the spinner branch below takes over while it's inflight.
+  // The chips stay: offline, All and Saved decline (saves do not sync) while
+  // Made by you still reads the phone, so this must not be a dead end.
   if (hasError && !isLoading && playlists.length === 0) {
     return (
       <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+        <View style={styles.chipRow}>
+          <CapsuleRow capsules={capsules} />
+        </View>
         <ReadableColumn style={[styles.readableViewport, styles.centered]}>
           <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
           <Text variant="headline" style={styles.stateTitle}>
@@ -145,7 +176,7 @@ export default function AllPlaylistsScreen() {
             accessibilityLabel={t('library.errors.tryAgain')}
             hitSlop={8}
           >
-            <Text variant="subheadline" color={brandColors.primary} style={styles.stateCta}>
+            <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.stateCta}>
               {t('library.errors.tryAgain')}
             </Text>
           </PressableSurface>
@@ -187,6 +218,10 @@ export default function AllPlaylistsScreen() {
           </View>
         </View>
 
+        <View style={styles.chipRow}>
+          <CapsuleRow capsules={capsules} />
+        </View>
+
         {showInitialSpinner ? (
           <View style={[styles.flex, styles.centered]}>
             <ActivityIndicator size="large" />
@@ -213,13 +248,15 @@ export default function AllPlaylistsScreen() {
               <View style={[styles.centered, styles.emptyBlock]}>
                 <Icon name="playlist" size={48} color={systemColors.tertiaryLabel} />
                 <Text variant="headline" style={styles.stateTitle}>
-                  {playlists.length === 0
-                    ? t('library.empty.title')
-                    : t('library.allPlaylists.noResults', { query: query.trim() })}
+                  {playlists.length > 0
+                    ? t('library.allPlaylists.noResults', { query: query.trim() })
+                    : source === 'SAVED'
+                      ? t('save.library.savedEmptyTitle')
+                      : t('library.empty.title')}
                 </Text>
                 {playlists.length === 0 ? (
                   <Text variant="subheadline" style={styles.stateSubtitle}>
-                    {t('library.empty.description')}
+                    {source === 'SAVED' ? t('save.library.savedEmptyDescription') : t('library.empty.description')}
                   </Text>
                 ) : null}
               </View>
@@ -235,7 +272,7 @@ export default function AllPlaylistsScreen() {
                   <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
                     {t('library.allPlaylists.loadMoreError')}
                   </Text>
-                  <Text variant="subheadline" color={brandColors.primary} style={styles.footerRetry}>
+                  <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
                     {t('library.errors.tryAgain')}
                   </Text>
                 </PressableSurface>
@@ -265,6 +302,9 @@ const createStyles = (textStyles: TypographyScale) =>
     centered: {
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    chipRow: {
+      paddingBottom: spacing[1],
     },
     searchWrap: {
       paddingHorizontal: spacing[4],
@@ -300,7 +340,6 @@ const createStyles = (textStyles: TypographyScale) =>
     },
     stateCta: {
       marginTop: spacing[3],
-      fontWeight: '600',
     },
     footer: {
       paddingVertical: spacing[4],
@@ -311,6 +350,5 @@ const createStyles = (textStyles: TypographyScale) =>
     },
     footerRetry: {
       marginTop: spacing[1],
-      fontWeight: '600',
     },
   });

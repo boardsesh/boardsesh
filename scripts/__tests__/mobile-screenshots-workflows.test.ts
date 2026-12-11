@@ -55,6 +55,7 @@ interface WorkflowJob {
   if?: string;
   environment?: string;
   'timeout-minutes'?: number;
+  'runs-on'?: string;
   permissions?: Record<string, string>;
   env?: Record<string, string>;
   strategy?: { 'max-parallel'?: number; matrix?: unknown; 'fail-fast'?: boolean };
@@ -199,6 +200,7 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       'frozen_now',
       'upload',
       'publish_baseline',
+      'content_baseline',
       'cpp_target',
       'cpp_action',
       'cpp_keyword_ids',
@@ -215,6 +217,8 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
     ]);
     expect(dispatch.inputs?.gate.default).toBe('full');
     expect(dispatch.inputs?.publish_baseline.default).toBe(false);
+    expect(dispatch.inputs?.content_baseline.default).toBe('compare');
+    expect(dispatch.inputs?.content_baseline.options).toEqual(['compare', 'floor-only']);
     expect(dispatch.inputs?.cpp_target.default).toBe('none');
     expect(dispatch.inputs?.cpp_action.default).toBe('capture');
     expect(dispatch.inputs?.cpp_keyword_ids.default).toBe('');
@@ -263,22 +267,49 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
     const appLocales = JSON.parse(compute.match(/ios_locales='([^']+)'/)?.[1] ?? '[]') as string[];
     expect(appLocales).toEqual(['en-US', 'es', 'fr', 'de', 'it']);
     expect(devices.length * appLocales.length).toBe(25);
-    expect(devices.length * Object.keys(STORE_CAPTION_LOCALES).length).toBe(30);
+    const defaultStoreLocales = Object.entries(STORE_CAPTION_LOCALES).filter(([, locale]) =>
+      appLocales.includes(locale),
+    );
+    expect(devices.length * defaultStoreLocales.length).toBe(30);
   });
 
   it.each([
+    ['iphone-duo', 'xcode-27-xlarge'],
+    ['iphone-16-pro-max', 'xcode-27'],
+    ['iphone-16-pro', 'xcode-27'],
+    ['ipad-pro-13-inch-m5', 'xcode-27'],
+    ['ipad-pro-11-inch-m5', 'xcode-27'],
+  ])('runs %s captures on %s', (deviceSlug, expectedRunner) => {
+    const expression = workflow.jobs['ios-capture']['runs-on'];
+    expect(expression).toBeDefined();
+    const runner = runInNewContext(
+      flatten(expression)
+        .replace(/^\$\{\{\s*/, '')
+        .replace(/\s*\}\}$/, ''),
+      { matrix: { device: { slug: deviceSlug } } },
+    );
+    expect(runner).toBe(expectedRunner);
+    // The probe is always a Pro Max; CPPs never include the Duo.
+    expect(workflow.jobs.probe['runs-on']).toBe('xcode-27');
+    expect(workflow.jobs['cpp-capture']['runs-on']).toBe('xcode-27');
+  });
+
+  it.each<{ selection: string; locales: string; eventName?: string; uploadInput?: string }>([
     { selection: 'common', locales: '' },
     { selection: 'phones', locales: '' },
     { selection: 'ipads', locales: '' },
     { selection: 'duo', locales: 'en-US' },
+    { selection: 'common', locales: 'zh-CN' },
+    { selection: 'common', locales: 'zh-CN', uploadInput: 'true' },
+    { selection: 'phone-pro-max', locales: ' zh-CN,fr,zh-CN ' },
     ...['phone-pro', 'phone-pro-max', 'duo'].flatMap((selection) => [
       { selection, locales: '' },
       { selection, locales: 'it' },
       { selection, locales: '', eventName: 'workflow_run' },
     ]),
   ])(
-    'supports capture-only $selection device selection with locales="$locales"',
-    ({ selection, locales, eventName = 'workflow_dispatch' }) => {
+    'supports $selection device selection with locales="$locales"',
+    ({ selection, locales, eventName = 'workflow_dispatch', uploadInput = 'false' }) => {
       const directory = mkdtempSync(join(tmpdir(), 'capture-device-matrix-'));
       const output = join(directory, 'output');
       try {
@@ -289,8 +320,8 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
             ...process.env,
             LOCALES: locales,
             FLOW: 'app-store',
-            UPLOAD_INPUT: 'false',
-            GATE_INPUT: 'probe',
+            UPLOAD_INPUT: uploadInput,
+            GATE_INPUT: uploadInput === 'true' ? 'full' : 'probe',
             FIXTURES_MODE: 'replay',
             PUBLISH_BASELINE: 'false',
             DEVICE_SELECTION: selection,
@@ -305,7 +336,10 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
         const matrix = JSON.parse(
           lines.find((line) => line.startsWith('ios_matrix_full='))!.slice('ios_matrix_full='.length),
         ) as { locale: string[]; device: Array<{ slug: string }> };
-        expect(matrix.locale).toEqual(locales ? [locales] : ['en-US', 'es', 'fr', 'de', 'it']);
+        const selectedLocales = locales
+          ? [...new Set(locales.split(',').map((locale) => locale.trim()))]
+          : ['en-US', 'es', 'fr', 'de', 'it'];
+        expect(matrix.locale).toEqual(selectedLocales);
         const singleDevices: Record<string, { name: string; slug: string }> = {
           'phone-pro': { name: 'iPhone 16 Pro', slug: 'iphone-16-pro' },
           'phone-pro-max': { name: 'iPhone 16 Pro Max', slug: 'iphone-16-pro-max' },
@@ -315,12 +349,12 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
         expect(matrix.device).toHaveLength(selection === 'common' ? 5 : singleDevice ? 1 : 2);
         if (singleDevice) {
           expect(matrix.device).toEqual([singleDevice]);
-          expect(matrix.locale.length * matrix.device.length).toBe(locales ? 1 : 5);
+          expect(matrix.locale.length * matrix.device.length).toBe(selectedLocales.length);
         } else if (selection !== 'common')
           expect(
             matrix.device.every((device) => device.slug.startsWith(selection === 'phones' ? 'iphone-' : 'ipad-')),
           ).toBe(true);
-        expect(lines).toContain(selection === 'common' ? 'gate=probe' : 'gate=full');
+        expect(lines).toContain(selection === 'common' && !locales ? 'gate=probe' : 'gate=full');
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
@@ -328,6 +362,12 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
   );
 
   it.each([
+    { DEVICE_SELECTION: 'common', LOCALES: 'zh-Hans' },
+    { DEVICE_SELECTION: 'common', LOCALES: 'zh-CN,ja' },
+    { DEVICE_SELECTION: 'common', LOCALES: ' , ' },
+    { DEVICE_SELECTION: 'common', LOCALES: 'zh-CN', UPLOAD_INPUT: 'true', FLOW: 'onboarding' },
+    { DEVICE_SELECTION: 'common', LOCALES: 'zh-CN', UPLOAD_INPUT: 'true', GATE_INPUT: 'probe' },
+    { DEVICE_SELECTION: 'common', LOCALES: 'zh-CN', PUBLISH_BASELINE: 'true' },
     { DEVICE_SELECTION: 'unknown' },
     { DEVICE_SELECTION: 'phones', UPLOAD_INPUT: 'true' },
     { DEVICE_SELECTION: 'ipads', PUBLISH_BASELINE: 'true' },
@@ -546,8 +586,28 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
     const finalize = workflow.jobs['ios-finalize'];
     const uploadStep = (finalize.steps ?? []).find((step) => step.name === 'Upload screenshots to App Store Connect');
     expect(flatten(uploadStep?.if)).toBe(
-      "${{ success() && env.FULL_SET_CAPTURED == 'true' && " +
+      "${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && " +
         "(env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}",
+    );
+  });
+
+  it('stages and validates a complete selected-language upload before Apple credentials', () => {
+    const finalize = workflow.jobs['ios-finalize'];
+    const steps = finalize.steps ?? [];
+    const preflightIndex = steps.findIndex((step) => step.name === 'Validate and stage selected-language upload');
+    const keyIndex = steps.findIndex((step) => step.name === 'Decode App Store Connect API key');
+    expect(preflightIndex).toBeGreaterThan(-1);
+    expect(preflightIndex).toBeLessThan(keyIndex);
+    const preflight = steps[preflightIndex];
+    expect(preflight.if).toContain("env.SELECTED_SET_CAPTURED == 'true'");
+    expect(preflight.env?.APP_LOCALES_JSON).toBe('${{ needs.setup.outputs.ios_locales }}');
+    expect(preflight.run).toContain('prepare-selected-ios-screenshots.ts');
+    expect(preflight.run).toContain('--output "$RUNNER_TEMP/selected-ios-upload"');
+    expect(preflight.run).toContain('--baseline "$RUNNER_TEMP/previous-baseline"');
+    expect(finalize.env?.SELECTED_SET_CAPTURED).toContain("needs.ios-capture.result == 'success'");
+    expect(finalize.env?.SELECTED_SET_CAPTURED).toContain('inputs.upload == true');
+    expect(steps.find((step) => step.name === 'Publish screenshot baseline')?.if).not.toContain(
+      'SELECTED_SET_CAPTURED',
     );
   });
 
@@ -556,7 +616,11 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
     ['manual cancelled capture', 'workflow_dispatch', 'cancelled', 'app-store', '', true, true, false],
     ['manual skipped capture', 'workflow_dispatch', 'skipped', 'app-store', '', true, true, false],
     ['manual full successful capture', 'workflow_dispatch', 'success', 'app-store', '', true, true, true],
-    ['manual narrowed capture', 'workflow_dispatch', 'success', 'app-store', 'en-US', true, true, false],
+    ['manual selected English capture', 'workflow_dispatch', 'success', 'app-store', 'en-US', true, true, true],
+    ['manual selected Chinese capture', 'workflow_dispatch', 'success', 'app-store', 'zh-CN', true, true, true],
+    ['manual selected failed capture', 'workflow_dispatch', 'failure', 'app-store', 'zh-CN', true, true, false],
+    ['manual selected content failure', 'workflow_dispatch', 'success', 'app-store', 'zh-CN', true, false, false],
+    ['manual selected capture-only', 'workflow_dispatch', 'success', 'app-store', 'zh-CN', false, true, false],
     ['manual onboarding capture', 'workflow_dispatch', 'success', 'onboarding', '', true, true, false],
     ['manual capture-only', 'workflow_dispatch', 'success', 'app-store', '', false, true, false],
     ['automatic full capture', 'workflow_run', 'success', null, null, false, true, true],
@@ -585,9 +649,13 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       const env = {
         MANUAL_UPLOAD_RUN: String(evaluate(finalize.env?.MANUAL_UPLOAD_RUN, context)),
         FULL_SET_CAPTURED: String(evaluate(finalize.env?.FULL_SET_CAPTURED, context)),
+        SELECTED_SET_CAPTURED: String(evaluate(finalize.env?.SELECTED_SET_CAPTURED, context)),
       };
       for (const name of [
+        'Checkout trusted screenshot upload tooling',
+        'Install trusted screenshot upload tooling',
         'Set up Ruby + fastlane',
+        'Install fastlane gems',
         'Decode App Store Connect API key',
         'Upload screenshots to App Store Connect',
       ]) {
@@ -626,6 +694,26 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       }
     },
   );
+
+  it('lets only a dispatch skip the content gate baseline ratio', () => {
+    const contentStep = workflow.jobs['ios-finalize'].steps?.find((step) => step.name === 'Assert screenshot content');
+    const mode = (event: string, input: string | undefined) =>
+      runInNewContext(
+        flatten(contentStep?.env?.CONTENT_BASELINE)
+          .replace(/^\$\{\{\s*/, '')
+          .replace(/\s*\}\}$/, ''),
+        { github: { event_name: event }, inputs: { content_baseline: input } },
+      );
+    expect(mode('workflow_run', undefined)).toBe('compare');
+    expect(mode('workflow_run', 'floor-only')).toBe('compare');
+    expect(mode('workflow_dispatch', 'compare')).toBe('compare');
+    expect(mode('workflow_dispatch', 'floor-only')).toBe('floor-only');
+    // Floor-only drops the ratio, never the floor, and says so in the summary.
+    const floorOnlyBranch = contentStep?.run?.split('elif')[0] ?? '';
+    expect(floorOnlyBranch).toContain('vp run screenshot:assert-content -- --dir app-stores/apple/screenshots');
+    expect(floorOnlyBranch).not.toContain('--baseline-dir');
+    expect(floorOnlyBranch).toContain('GITHUB_STEP_SUMMARY');
+  });
 
   it('keeps the native simulator-app identity in ios-build', () => {
     const buildSteps = workflow.jobs['ios-build'].steps ?? [];
@@ -820,7 +908,8 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
     for (const [jobName, job] of Object.entries(workflow.jobs)) {
       const checkouts = (job.steps ?? []).filter((step) => (step.uses ?? '').startsWith('actions/checkout@'));
       for (const step of checkouts) {
-        const tooling = step.with?.path === '.boardsesh/cache-tooling';
+        const tooling =
+          step.with?.path === '.boardsesh/cache-tooling' || step.with?.path === '.boardsesh/store-upload-tooling';
         expect(step.with?.ref, `${jobName} must pin its application or tooling sha`).toBe(
           tooling || jobName === entry.firstJob
             ? '${{ github.workflow_sha }}'
@@ -876,6 +965,54 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
     },
   );
 
+  it('offers fixed Android smoke fixture recording without screenshot publication or image gates', () => {
+    const workflow = parseWorkflow(ANDROID_WORKFLOW_PATH);
+    const dispatch = workflow.on?.workflow_dispatch as {
+      inputs: Record<string, { options?: string[] }>;
+    };
+    expect(dispatch.inputs.flow.options).toContain('smoke-fixtures');
+    expect(dispatch.inputs.flow.options).not.toContain('smoke');
+    const steps = workflow.jobs.android.steps ?? [];
+    const recording = workflow.jobs['record-smoke-fixtures'];
+    expect(recording.if).toContain("inputs.flow == 'smoke-fixtures'");
+    expect(workflow.jobs.android.if).toContain("inputs.flow != 'smoke-fixtures'");
+    expect(recording.permissions).toEqual({ contents: 'read' });
+    expect(recording.environment).toBeUndefined();
+    expect(recording.steps?.find((step) => step.name === 'Record exact mobile smoke requests')?.run).toBe(
+      'vp exec tsx scripts/record-mobile-smoke-qa-fixtures.ts',
+    );
+    const fixedGuard = workflow.jobs.gate.steps?.find((step) => step.name === 'Validate fixed smoke fixture inputs');
+    expect(fixedGuard?.run).toContain('"$FIXTURES" != record');
+    expect(fixedGuard?.run).toContain('"$COMMIT_TO_MAIN" != false');
+    expect(fixedGuard?.run).toContain('"$SHARE_PREVIEW" != false');
+    expect(fixedGuard?.run).toContain('exit 1');
+    expect(
+      recording.steps?.some((step) => /maestro|android-emulator|git push|Discord/.test(JSON.stringify(step))),
+    ).toBe(false);
+    const capture = steps.find((step) => step.name === 'Capture Android screenshots');
+    expect(capture?.with?.flow).toBe("${{ inputs.flow || 'app-store' }}");
+    expect(capture?.with?.fixtures).toBe("${{ inputs.fixtures || 'replay' }}");
+    const guard = steps.find((step) => step.name === 'Validate commit inputs');
+    expect(guard?.if).toBe("${{ env.COMMIT_RUN == 'true' && (inputs.flow || 'app-store') != 'app-store' }}");
+    expect(guard?.run).toContain('exit 1');
+    for (const name of [
+      'Assert screenshots are not blank',
+      'Assert screenshot dimensions',
+      'Post screenshots to Discord',
+      'Commit screenshots to main',
+    ]) {
+      expect(steps.find((step) => step.name === name)?.if, name).toContain(
+        "(inputs.flow || 'app-store') == 'app-store'",
+      );
+    }
+    for (const name of ['Upload native captures for review', 'Upload screenshots artifact']) {
+      expect(steps.find((step) => step.name === name)?.if, name).toBe('always()');
+    }
+    expect(steps.find((step) => step.name === 'Upload recorded fixtures')?.if).toBe(
+      "${{ always() && inputs.fixtures == 'record' }}",
+    );
+  });
+
   it.each(workflows)('$platform only reads dispatch inputs in null-tolerant positions', (entry) => {
     expect(nullIntolerantInputReads(readYaml(entry.path))).toEqual([]);
   });
@@ -917,7 +1054,7 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
     });
     const previewStep = workflow.jobs.android.steps?.find((step) => step.name === 'Post screenshots to Discord');
     expect(flatten(previewStep?.if)).toBe(
-      "${{ success() && inputs.flow != 'onboarding' && inputs.fixtures != 'record' && (github.event_name != 'workflow_dispatch' || inputs.share_preview == true) }}",
+      "${{ success() && (inputs.flow || 'app-store') == 'app-store' && inputs.fixtures != 'record' && (github.event_name != 'workflow_dispatch' || inputs.share_preview == true) }}",
     );
   });
 
@@ -937,9 +1074,11 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
 
   it('gates the whole Android capture on one job instead of fifteen steps', () => {
     const workflow = parseWorkflow(ANDROID_WORKFLOW_PATH);
-    expect(Object.keys(workflow.jobs)).toEqual(['gate', 'android']);
+    expect(Object.keys(workflow.jobs)).toEqual(['gate', 'record-smoke-fixtures', 'android']);
     expect(workflow.jobs.android.needs).toBe('gate');
-    expect(flatten(workflow.jobs.android.if)).toBe("needs.gate.outputs.shipped == 'true'");
+    expect(flatten(workflow.jobs.android.if)).toBe(
+      "needs.gate.outputs.shipped == 'true' && inputs.flow != 'smoke-fixtures'",
+    );
   });
 });
 

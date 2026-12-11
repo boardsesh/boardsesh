@@ -5,6 +5,43 @@ const token = 'a363934b-b7ba-41ba-a279-52185daa100e';
 const email = 'Climber+tag@example.test';
 const url = `https://www.boardsesh.test/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}&src=mail`;
 
+describe('first-password telemetry boundary', () => {
+  it.each([
+    '/auth/confirm-first-password',
+    '/fr/auth/confirm-first-password/',
+    '/api/internal/auth/first-password/submit',
+    // The rebuilt www routes (#7596 B5e2).
+    '/api/auth/first-password/confirm',
+    '/api/auth/first-password/status',
+    '/api/auth/first-password/recover',
+  ])('redacts the new confirmation URL and structured body at %s', (path) => {
+    const capability = 'E'.repeat(43);
+    const marked = `${path}#token=${capability}&operation=${'a'.repeat(64)}`;
+    expect(redactPasswordRecoveryUrls(marked)).toBe(`${path}#[redacted]`);
+    const result = scrubPasswordRecoveryEvent({
+      request: {
+        url: path,
+        data: { confirmationToken: capability, password: 'exact-password', confirmPassword: 'exact-password' },
+        query_string: `token=${capability}`,
+      },
+    });
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain(capability);
+    expect(serialized).not.toContain('exact-password');
+    expect(result.request.query_string).toBe('[redacted]');
+  });
+  it('redacts an encoded confirmation field in the actual public submit context', () => {
+    const capability = 'E'.repeat(43);
+    expect(
+      JSON.stringify(
+        scrubPasswordRecoveryEvent({
+          request: { url: '/api/internal/auth/first-password/submit', data: { '%63onfirmationToken': capability } },
+        }),
+      ),
+    ).not.toContain(capability);
+  });
+});
+
 describe('password recovery telemetry capabilities', () => {
   it.each(['/auth/reset-password', '/fr/auth/reset-password/', '/app/auth/reset-password', '/api/auth/reset-password'])(
     'scrubs the entire capability query and fragment on %s',
@@ -282,5 +319,51 @@ describe('password recovery telemetry capabilities', () => {
     expect(result).not.toContain(capability);
     expect(result).not.toContain('Climber');
     expect(result).not.toContain('src');
+  });
+});
+
+describe('partner OAuth sign-in and consent requests', () => {
+  const signature = 'k7Jq2mVxP0sRt4wYb9nC1dEfGhIjKlMnOpQrStUvWx8';
+  const state = 'app-state-8f3c2d1e';
+  const signedQuery = `response_type=code&client_id=bsk_app&state=${state}&code_challenge=E9Melhoa2Ow&exp=1700000600&sig=${signature}`;
+
+  it.each(['/oauth/consent', '/oauth/sign-in', '/de/oauth/consent/', 'https://www.boardsesh.com/es/oauth/sign-in'])(
+    'drops the whole signed request on %s',
+    (path) => {
+      const result = redactPasswordRecoveryUrls(`${path}?${signedQuery}`);
+      expect(result).toBe(`${path}?[redacted]`);
+    },
+  );
+
+  it('drops it when the sign-in page rides encoded in a callbackUrl', () => {
+    const result = redactPasswordRecoveryUrls(
+      `/auth/login?callbackUrl=${encodeURIComponent(`/oauth/sign-in?${signedQuery}&error=Callback`)}`,
+    );
+    expect(result).not.toContain(signature);
+    expect(result).not.toContain(state);
+  });
+
+  it('scrubs the request out of event URLs, breadcrumbs and a posted oauth_query body', () => {
+    const pageUrl = `https://www.boardsesh.com/oauth/consent?${signedQuery}`;
+    const scrubbed = scrubPasswordRecoveryEvent({
+      request: { url: pageUrl, query_string: signedQuery },
+      breadcrumbs: [{ category: 'navigation', data: { from: pageUrl, to: '/oauth/consent' } }],
+      extra: { body: { accept: true, oauth_query: signedQuery } },
+    });
+    const serialized = JSON.stringify(scrubbed);
+    expect(serialized).not.toContain(signature);
+    expect(serialized).not.toContain(state);
+    expect(scrubbed.request.query_string).toBe('[redacted]');
+    expect(scrubbed.extra.body.accept).toBe(true);
+  });
+
+  it('leaves lookalike paths alone', () => {
+    for (const original of [
+      '/oauthentication?sig=public',
+      '/oauth/consent-help?client_id=public',
+      '/api/auth/oauth2/token',
+    ]) {
+      expect(redactPasswordRecoveryUrls(original)).toBe(original);
+    }
   });
 });

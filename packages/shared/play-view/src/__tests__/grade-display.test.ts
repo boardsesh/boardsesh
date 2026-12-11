@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  defaultGradeDisplayFormatForLocale,
   getGradeColorWithOpacity,
   isLightColor,
   getGradeTextColor,
@@ -279,6 +280,18 @@ describe('formatGradeBand', () => {
     expect(formatGradeBand(16, 16, 'v-grade', 'moonboard')).toBe('V2');
   });
 
+  it('sets thin spaces round the dash when an end carries a "+"', () => {
+    // 6a+ (17) is V3+ on Kilter.
+    expect(formatGradeBand(17, 22, 'v-grade')).toBe('V3+ – V6');
+    expect(formatGradeBand(16, 17, 'v-grade', 'kilter')).toBe('V3 – V3+');
+    // Font grades carry "+" too.
+    expect(formatGradeBand(17, 20, 'font')).toBe('6A+ – 6C');
+    // No "+" at either end: no spaces.
+    expect(formatGradeBand(16, 22, 'v-grade')).toBe('V3–V6');
+    // MoonBoard's 6a+ is a plain V3.
+    expect(formatGradeBand(17, 22, 'v-grade', 'moonboard')).not.toContain(' ');
+  });
+
   it('falls back to the end that is on the scale, and to null when neither is', () => {
     expect(formatGradeBand(16, 999, 'v-grade')).toBe('V3');
     expect(formatGradeBand(null, 20, 'v-grade')).toBe('V5');
@@ -349,5 +362,25 @@ describe('MoonBoard grade scale', () => {
 
   it('keeps the "+" where MoonBoard still has two Font grades per V grade', () => {
     expect(formatVGrade('6b+/V4', 'moonboard')).toBe('V4+');
+  });
+});
+
+describe('defaultGradeDisplayFormatForLocale', () => {
+  it('defaults Spanish, French, German and Italian to Font', () => {
+    expect(defaultGradeDisplayFormatForLocale('es')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('fr')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('fr-CA')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('es_MX')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('ES')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('de')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('de-AT')).toBe('font');
+    expect(defaultGradeDisplayFormatForLocale('it')).toBe('font');
+  });
+
+  it('defaults every other language to V', () => {
+    expect(defaultGradeDisplayFormatForLocale('en-US')).toBe('v-grade');
+    expect(defaultGradeDisplayFormatForLocale('en-GB')).toBe('v-grade');
+    expect(defaultGradeDisplayFormatForLocale(undefined)).toBe('v-grade');
+    expect(defaultGradeDisplayFormatForLocale('')).toBe('v-grade');
   });
 });

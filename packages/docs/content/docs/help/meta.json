@@ -1,0 +1,21 @@
+{
+  "title": "Help",
+  "description": "Guides for climbers, board owners, gyms and builders",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Climbers---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "workouts",
+    "account",
+    "privacy",
+    "../faq",
+    "---Owners and builders---",
+    "(your-wall)",
+    "(gyms)"
+  ]
+}

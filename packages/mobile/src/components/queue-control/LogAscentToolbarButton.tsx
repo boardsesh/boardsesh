@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { Climb } from '@boardsesh/queue';
+import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { PressableSurface } from '../PressableSurface';
 import { Icon } from '../Icon';
 import { glassSize } from '../../theme/layout';
@@ -11,6 +12,7 @@ import { useTheme } from '../../providers/theme-provider';
 
 type LogAscentToolbarButtonProps = {
   climb: Climb;
+  boardConfigOverride?: BoardConfig;
   queueItemUuid?: string;
   /** The flip to log, when the bar shows the climber's last pick: the pick's own (`useLogAscentAction`). */
   isMirror?: boolean;
@@ -40,13 +42,15 @@ export function LogAscentToolbarButton({
   iconSize = 26,
   placement,
   appearance = 'plain',
+  boardConfigOverride,
 }: LogAscentToolbarButtonProps) {
-  const { brandColors } = useTheme();
+  const { systemColors } = useTheme();
   const { accessibilityLabel, disabled, handleLogAscentPress, iconColor, popStyle } = useLogAscentAction(
     climb,
     placement,
     queueItemUuid,
     isMirror,
+    boardConfigOverride,
   );
 
   return (
@@ -62,7 +66,7 @@ export function LogAscentToolbarButton({
         style={[styles.action, { width: size, height: size }, disabled ? styles.disabled : null]}
       >
         {appearance === 'hero' ? (
-          <Icon maxFontSizeMultiplier={1} name="checkmark.circle.fill" size={iconSize} color={brandColors.primary} />
+          <Icon maxFontSizeMultiplier={1} name="checkmark.circle.fill" size={iconSize} color={systemColors.accent} />
         ) : (
           <Icon maxFontSizeMultiplier={1} name="check.small" size={iconSize} color={iconColor} />
         )}

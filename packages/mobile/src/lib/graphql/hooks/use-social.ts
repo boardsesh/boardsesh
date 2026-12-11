@@ -32,8 +32,8 @@ import { batchVoteSummaryEntityIds, type SocialEntityType } from '@boardsesh/sha
 import { getHttpClient } from '../client';
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
 import { useToggleAuthorFollow } from './use-followed-authors';
+import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
 import { updateUserFollowCaches } from './user-follow-cache';
-import { screenshotModeNextPageParam } from '../../screenshot-mode';
 
 const SOCIAL_PAGE_SIZE = 30;
 
@@ -71,10 +71,7 @@ export function useFollowers(userId: string | undefined, enabled = true) {
       return response.followers;
     },
     getNextPageParam: (lastPage, allPages) =>
-      screenshotModeNextPageParam(
-        lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.users.length, 0) : undefined,
-        allPages.length,
-      ),
+      lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.users.length, 0) : undefined,
     enabled: enabled && !!userId,
   });
 }
@@ -96,10 +93,7 @@ export function useFollowing(userId: string | undefined, enabled = true) {
       return response.following;
     },
     getNextPageParam: (lastPage, allPages) =>
-      screenshotModeNextPageParam(
-        lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.users.length, 0) : undefined,
-        allPages.length,
-      ),
+      lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.users.length, 0) : undefined,
     enabled: enabled && !!userId,
   });
 }
@@ -123,10 +117,7 @@ export function useSearchUsers(query: string, enabled = true) {
       return response.searchUsers;
     },
     getNextPageParam: (lastPage, allPages) =>
-      screenshotModeNextPageParam(
-        lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.results.length, 0) : undefined,
-        allPages.length,
-      ),
+      lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.results.length, 0) : undefined,
     enabled: enabled && trimmedQuery.length >= 2,
   });
 }
@@ -164,6 +155,10 @@ export function useToggleUserFollow(currentUserId: string | undefined) {
       void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
       // The follow-back list behind a "new followers" notification.
       void queryClient.invalidateQueries({ queryKey: [NOTIFICATION_ACTORS_QUERY_KEY] });
+      // Friends' boards list the boards of people the viewer and the owner
+      // follow both ways, so a follow can add some and an unfollow drops them:
+      // the picker shelf and "A friend's board" both sit under this root.
+      void queryClient.invalidateQueries({ queryKey: [FRIENDS_BOARDS_QUERY_KEY] });
     },
   });
 }
@@ -185,10 +180,7 @@ export function useUserClimbs(userId: string | undefined, enabled = true) {
       return response.userClimbs;
     },
     getNextPageParam: (lastPage, allPages) =>
-      screenshotModeNextPageParam(
-        lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
-        allPages.length,
-      ),
+      lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
     enabled: enabled && !!userId,
   });
 }

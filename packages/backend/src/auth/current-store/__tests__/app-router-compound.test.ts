@@ -1,3 +1,4 @@
+import { grantIdentityMirrorBackendTables, revokeIdentityMirrorBackendTables } from './fixtures/mirror-grants';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import type { DbInstance } from '@boardsesh/db/client';
@@ -25,7 +26,7 @@ import { CURRENT_EMAIL_NORMALIZER_VERSION, type ExpectedCurrentStoreAuthority } 
 import { recordSecurityMutation } from '../security-mutations';
 import { startAppRouterCompound } from './fixtures/app-router-compound';
 
-type Provider = 'google' | 'apple' | 'facebook';
+type Provider = 'google' | 'apple';
 interface Outcome {
   user: {
     id: string;
@@ -159,6 +160,7 @@ describe('synthetic App Router compound source/intent authority', () => {
       );
       trackedRoles.push(role);
       await transaction.execute(sql`GRANT USAGE ON SCHEMA public TO ${sql.identifier(role)}`);
+      await grantIdentityMirrorBackendTables(transaction, role);
       await transaction.execute(
         sql`GRANT SELECT,INSERT,UPDATE ON TABLE ${sql.join([users, accounts, authEmailProjection, authEmailReservations, authEmailReservationMembers, authSubjectCutoffs], sql`, `)} TO ${sql.identifier(role)}`,
       );
@@ -233,6 +235,7 @@ describe('synthetic App Router compound source/intent authority', () => {
         failures.push(new Error('Owned compound schema grant cleanup failed'));
       }
       try {
+        await revokeIdentityMirrorBackendTables(db, owned);
         await admin(sql`DROP ROLE IF EXISTS ${sql.identifier(owned)}`);
       } catch {
         failures.push(new Error('Owned compound role cleanup failed'));
@@ -261,7 +264,7 @@ describe('synthetic App Router compound source/intent authority', () => {
     expect(await terminal(command.flow)).toHaveLength(1);
     expect(JSON.stringify(await db.select().from(verificationTokens)).includes(result.sourceProof)).toBe(false);
   });
-  it.each(['google', 'apple', 'facebook'] as const)(
+  it.each(['google', 'apple'] as const)(
     'retains existing %s subject owner and profile when claims are changed or missing',
     async (provider) => {
       const user = await seed();

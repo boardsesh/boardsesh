@@ -160,7 +160,7 @@ ensure_job_queue_schema() {
 }
 
 # 0272_sync_deletions_cutoff_guard refuses to run until an administrator has installed the
-# deletion-sync cutoff helper and its NOLOGIN owner (docs/sync-deletions-cutoff.md):
+# deletion-sync cutoff helper and its NOLOGIN owner (docs/data/sync-deletions-cutoff.md):
 # the migration login cannot grant the statistics role the helper needs. A dev
 # volume created before that migration has neither, so install them first, with
 # the same development adapter CI, E2E and the dev-db image build use. It returns
@@ -307,7 +307,8 @@ PG_CONTAINER=$(docker compose ps -q postgres)
 
 echo "Waiting for postgres to be healthy..."
 attempts=0
-max_attempts=30
+# A cold CI runner can take over 30 s to start the seeded image (#7810, run 44349715985).
+max_attempts=120
 until docker exec "$PG_CONTAINER" pg_isready -U postgres -q 2>/dev/null; do
   attempts=$((attempts + 1))
   if [ "$attempts" -ge "$max_attempts" ]; then

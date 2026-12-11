@@ -103,11 +103,21 @@ describe('the mobile-store-draft lock', () => {
     expect(concurrency['group']).toContain('mobile-store-draft');
   });
 
+  it('queues the final screenshot recovery upload with store drafts', () => {
+    const recovery = load('final-ios-screenshot-recovery.yml');
+    expect(recovery.jobs['finalize']?.concurrency).toEqual({
+      group: 'mobile-store-draft',
+      'cancel-in-progress': false,
+      queue: 'max',
+    });
+  });
+
   it('finds every member of the group, so none is left without queue: max', () => {
     const members = readdirSync('.github/workflows').filter(
       (name) => read(name).includes("'mobile-store-draft'") || /group: mobile-store-draft$/m.test(read(name)),
     );
     expect(members.sort()).toEqual([
+      'final-ios-screenshot-recovery.yml',
       'mobile-store-audit.yml',
       'mobile-store-draft.yml',
       'mobile-store-metadata.yml',
@@ -351,12 +361,10 @@ describe('store writes', () => {
   });
 });
 
-describe('release on approval and 100% stay on the automatic path', () => {
-  // The shared draft lane, the hand-run release control and the hand-run review
-  // submission keep MANUAL; only mobile-store-submit.yml asks for AFTER_APPROVAL.
-  it('asks for AFTER_APPROVAL only from mobile-store-submit.yml', () => {
+describe('release timing changes stay separate from review policy checks', () => {
+  it('only the combined submission changes release timing to AFTER_APPROVAL', () => {
     const askers = readdirSync('.github/workflows').filter((name) => read(name).includes('AFTER_APPROVAL'));
-    expect(askers).toEqual(['mobile-store-submit.yml']);
+    expect(askers.sort()).toEqual(['mobile-store-review-submission.yml', 'mobile-store-submit.yml']);
     expect(step('submit-ios', 'Release on approval').env?.['STORE_RELEASE_TYPE']).toBe('AFTER_APPROVAL');
     expect(step('submit-ios', 'Submit for App Review').run).toContain('release_type:AFTER_APPROVAL');
     const fastfile = readFileSync('fastlane/Fastfile', 'utf8');
@@ -369,6 +377,24 @@ describe('release on approval and 100% stay on the automatic path', () => {
     expect(readFileSync('fastlane/lib/store_release_control.rb', 'utf8')).toContain(
       'ENV.fetch("STORE_RELEASE_TYPE", "MANUAL")',
     );
+  });
+
+  it('checks the explicitly selected existing policy in the snapshot-bound review workflow', () => {
+    const review = load('mobile-store-review-submission.yml');
+    const inputs = (review.on['workflow_dispatch'] as { inputs: Record<string, Record<string, unknown>> }).inputs;
+    expect(inputs['release_type']).toMatchObject({
+      type: 'choice',
+      options: ['MANUAL', 'AFTER_APPROVAL'],
+      default: 'MANUAL',
+      required: true,
+    });
+    const reviewStep = review.jobs['review']?.steps?.find(
+      (entry) => entry.name === 'Plan or submit reviewed Apple surfaces',
+    );
+    expect(reviewStep?.env?.['REVIEW_RELEASE_TYPE']).toBe('${{ inputs.release_type }}');
+    expect(reviewStep?.env?.['REVIEW_SNAPSHOT_SHA256']).toBe('${{ inputs.snapshot_sha256 }}');
+    expect(reviewStep?.run).toContain('"release_type:$REVIEW_RELEASE_TYPE"');
+    expect(read('mobile-store-review-submission.yml')).not.toContain('store_release_control');
   });
 
   it('releases Android at 100% through Android Production Release’s own code', () => {

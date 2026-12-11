@@ -1,3 +1,4 @@
+vi.mock('../climb-actions/ClimbMenu', () => import('../../../test/climb-menu-stub'));
 // @vitest-environment jsdom
 vi.mock('../climb-actions/ClimbActionsMenu', () => import('../../../test/climb-menu-stub'));
 vi.mock('../PressableSurface', () => {
@@ -379,6 +380,18 @@ describe('ClimbListRow screen-reader activation', () => {
     expect(climbMenuTestState.openedRows?.map((row) => row.id)).toEqual(['share']);
     expect(onOpenActions).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('opens the lifted menu from a card without adding an ellipsis', () => {
+    const onPress = vi.fn();
+    const { queryByTestId } = render(
+      <ClimbListRow climb={climb} {...boardProps} liftedMenu onPress={onPress} onOpenActions={resolveClimbActions} />,
+    );
+    const hold = rowGestures.exclusive.find((gesture) => gesture.kind === 'longPress');
+    expect(hold?.enabled).toBe(true);
+    act(() => hold?.onStart?.());
+    expect(onPress).not.toHaveBeenCalled();
+    expect(queryByTestId('climb-row-more-button')).toBeNull();
   });
 
   it('makes the main-list hold exclusive with opening the player, even when its ellipsis is hidden', () => {

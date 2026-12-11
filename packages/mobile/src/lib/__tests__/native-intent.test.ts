@@ -1,5 +1,5 @@
 import { grantAnalyticsForTest } from '../../../test/consent-fixture';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getShareExtensionKeyMock = vi.fn();
 vi.mock('expo-share-intent', () => ({
@@ -8,6 +8,8 @@ vi.mock('expo-share-intent', () => ({
 
 import { redirectSystemPath } from '../../../app/+native-intent';
 import { setSetting } from '../../settings/hooks';
+import { updateConsentState } from '../consent-state';
+import { consumeConsentDestination } from '../consent-navigation';
 
 const JOIN_LINK = '/join/123e4567-e89b-12d3-a456-426614174000';
 
@@ -32,6 +34,15 @@ describe('redirectSystemPath', () => {
   it('leaves ordinary deep links untouched', () => {
     getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
     expect(redirectSystemPath({ path: JOIN_LINK, initial: true })).toBe(JOIN_LINK);
+  });
+
+  it.each([
+    'https://www.boardsesh.com/playlists/5d3b1c7e-2a4f-4f0e-9d53-6f1a2b3c4d5e',
+    'https://www.boardsesh.com/es/playlists/5d3b1c7e-2a4f-4f0e-9d53-6f1a2b3c4d5e',
+  ])('hands a shared playlist link to the router unchanged (%s)', (playlistLink) => {
+    getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
+    expect(redirectSystemPath({ path: playlistLink, initial: true })).toBe(playlistLink);
+    expect(redirectSystemPath({ path: playlistLink, initial: false })).toBe(playlistLink);
   });
 
   // #6289: the start-up tab is for a plain launch. A link opens where it
@@ -160,3 +171,41 @@ describe('redirectSystemPath', () => {
 });
 
 beforeEach(() => grantAnalyticsForTest());
+
+describe('isolated story deep links before consent', () => {
+  beforeEach(() => {
+    updateConsentState({ settled: false });
+    consumeConsentDestination();
+    vi.stubGlobal('__DEV__', true);
+  });
+  afterEach(() => {
+    consumeConsentDestination();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([true, false])('opens stories without the application consent provider (initial=%s)', (initial) => {
+    for (const path of [
+      'com.boardsesh.app://dev/stories/player--tension?theme=dark&shot=123',
+      'com.boardsesh.app:///dev/stories/player--kilter',
+      '/dev/stories',
+      '/dev/story-tabs/climbs?storyId=climbs--default',
+    ]) {
+      expect(redirectSystemPath({ path, initial })).toBe(path);
+      expect(consumeConsentDestination()).toBeNull();
+    }
+  });
+
+  it('still defers application routes and similarly named paths', () => {
+    for (const path of ['/join/session', '/dev/stories-other', '/dev/story-tabs-other']) {
+      expect(redirectSystemPath({ path, initial: false })).toBe('');
+      expect(consumeConsentDestination()).toBe(path);
+    }
+  });
+
+  it('does not bypass consent in production', () => {
+    vi.stubGlobal('__DEV__', false);
+    const path = '/dev/stories/player--kilter';
+    expect(redirectSystemPath({ path, initial: true })).toBe('/');
+    expect(consumeConsentDestination()).toBe(path);
+  });
+});

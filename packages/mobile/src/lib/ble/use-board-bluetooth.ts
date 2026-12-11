@@ -44,7 +44,9 @@ import {
 import { requestBleRuntimePermissionStatus, requestOptionalNotificationPermission } from './use-ble-permissions';
 import { describeBlePermissionDenial } from './android-location-permission';
 import { alertBluetoothPermissionDenied, alertBluetoothUnavailable } from './bluetooth-unavailable-alert';
+import { useBrowserBluetoothGuidance } from './use-browser-bluetooth-guidance';
 import { manufacturerCompanyId } from './advertisement';
+import { classifyBleDisconnect, isAndroidGattFailure } from './disconnect-category';
 import type {
   BleAdapterOptions,
   BleDisconnectInfo,
@@ -54,7 +56,15 @@ import type {
   DiscoveredDevice,
 } from './types';
 import type { HoldPlacement } from '../../components/board-renderer/types';
-import { track } from '../analytics';
+import { capture, track } from '../analytics';
+import {
+  bleEvidenceProperties,
+  createBleEvidenceId,
+  nativeControllerEvidence,
+  type BleConnectionEvidence,
+  type BlePickerEvidenceContext,
+} from './controller-evidence';
+import type { NativeBleConnectedDevice } from '../../../modules/live-activity/src/index';
 import { reportHandledError } from '../error-reporting';
 import { clearBleDiagnosticsTags, setBleDiagnosticsTags } from '../sentry';
 import { buildHoldColorOverrideSignature, type HoldColorOverrides } from '../hold-color-overrides';
@@ -80,6 +90,7 @@ import {
   soonestForgetAfter,
 } from './remembered-board-expiry';
 import { subscribeRememberedBoardsSignOut } from './remembered-boards-sign-out';
+import { forgetRecognizedBoardDevice, rememberRecognizedBoardDevice } from './recognized-board-devices-store';
 import type { BleWriteActivityStore } from './write-activity-store';
 import { getBleEncodingSignature } from './encoding-signature';
 import type { PickerBoardTarget } from './picker-device-target';
@@ -90,12 +101,13 @@ import { boardUuidOrNull } from '../boards/board-identity';
 //  - null  → don't report. The user dismissed the device picker
 //    ('user_cancelled') — that's the app doing exactly what was asked, not a fault.
 //  - 'warning' → environmental, not an app bug: the board is off, out of range,
-//    or the GATT connect timed out ('board_not_found' / 'connect_failed').
+//    the GATT connect timed out, or the browser blocked access.
 //  - 'error' → a genuine fault worth surfacing ('unavailable' / 'service_missing'
 //    / 'unknown').
 export function bleConnectReportLevel(category: BleFailureCategory): 'warning' | 'error' | null {
   if (category === 'user_cancelled') return null;
-  if (category === 'board_not_found' || category === 'connect_failed') return 'warning';
+  if (category === 'board_not_found' || category === 'connect_failed' || category === 'permission_denied')
+    return 'warning';
   return 'error';
 }
 
@@ -298,6 +310,8 @@ export type PickerState = {
   // Kept EMPTY while `searching`: boards only reach the sheet (and the serial
   // lookup behind it) once the list is on screen (#5658).
   devices: DiscoveredDevice[];
+  /** Read at the existing summary flush, scoped to this picker and adapter. */
+  getEvidenceContext?: () => BlePickerEvidenceContext;
   isScanning: boolean;
   handleSelect: (deviceId: string) => void;
   handleCancel: () => void;
@@ -319,6 +333,13 @@ export type PickerState = {
   // The closing sheet's dismissal settled: drop the picker state.
   handleClosed: () => void;
 };
+
+type EvidenceDevicePickerFn = (
+  subscribe: Parameters<DevicePickerFn>[0],
+  targetSearch?: Parameters<DevicePickerFn>[1],
+  signal?: Parameters<DevicePickerFn>[2],
+  getControllerEvidence?: () => BleConnectionEvidence | undefined,
+) => Promise<string>;
 
 // Identity of a board pairing: the silent-reconnect and adoption guards only
 // trust a remembered/native connection while the active board still matches.
@@ -499,6 +520,7 @@ export type BleDisconnectTrigger =
   | 'link_drop';
 
 export type BleConnectionEnded = {
+  controllerEvidence?: BleConnectionEvidence;
   reason: 'user' | 'unexpected';
   disconnectTrigger: BleDisconnectTrigger;
   connectionDurationSec: number;
@@ -556,6 +578,8 @@ type ActiveBleConnectionLifetime = {
   generation: number;
   configIdentity: string;
   startedAtMs: number;
+  setupComplete: boolean;
+  controllerEvidence?: BleConnectionEvidence;
   attribution: Omit<BleConnectionEnded, 'reason' | 'disconnectTrigger' | 'connectionDurationSec' | 'disconnectInfo'>;
 };
 
@@ -706,6 +730,7 @@ export function useBoardBluetooth({
   // Connect-failure copy lives in the shared `common.bluetooth.*` keys so web
   // and mobile describe the same failure the same way.
   const { t: tCommon } = useTranslation('common');
+  const showBrowserBluetoothGuidance = useBrowserBluetoothGuidance();
   const [loading, setLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
 
@@ -1022,11 +1047,12 @@ export function useBoardBluetooth({
 
   const beginConnectionLifetime = useCallback(
     (adapter: BluetoothAdapter, generation: number, configIdentity: string) => {
-      activeConnectionLifetimeRef.current = {
+      const lifetime: ActiveBleConnectionLifetime = {
         adapter,
         generation,
         configIdentity,
         startedAtMs: Date.now(),
+        setupComplete: false,
         attribution: {
           boardName: boardName ?? '',
           layoutId,
@@ -1035,6 +1061,8 @@ export function useBoardBluetooth({
           inSession: analyticsInSessionRef.current,
         },
       };
+      activeConnectionLifetimeRef.current = lifetime;
+      return lifetime;
     },
     [boardName, layoutId, setIds, sizeId],
   );
@@ -1090,6 +1118,7 @@ export function useBoardBluetooth({
       if (notify) {
         onConnectionEndedRef.current?.({
           ...lifetime.attribution,
+          ...(lifetime.controllerEvidence ? { controllerEvidence: lifetime.controllerEvidence } : {}),
           reason,
           disconnectTrigger,
           connectionDurationSec: Math.max(0, Math.round((Date.now() - lifetime.startedAtMs) / 1000)),
@@ -1135,14 +1164,23 @@ export function useBoardBluetooth({
   // The picker for one connect. With a saved board (`targetSearch`) it opens at
   // the tap in `searching` and moves to `list` or closes itself, as the adapter
   // reports (see RNBleAdapter.requestAndConnect for the state machine, #5658).
-  const devicePicker = useCallback<DevicePickerFn>(
-    (subscribe, targetSearch) => {
+  const devicePicker = useCallback<EvidenceDevicePickerFn>(
+    (subscribe, targetSearch, _abortSignal, getControllerEvidence) => {
       return new Promise<string>((resolve, reject) => {
         pickerSessionCounterRef.current += 1;
         const sessionId = pickerSessionCounterRef.current;
         // The picker promise settles exactly once, whoever gets there first: a
         // pick, a cancel, the auto-select, or connect()'s failure path.
         let settled = false;
+        let selectedDeviceId: string | undefined;
+        const getEvidenceContext = (): BlePickerEvidenceContext => {
+          const evidence = getControllerEvidence?.();
+          const selected = selectedDeviceId ?? evidence?.selectedDeviceId;
+          return {
+            capability: evidence?.scan.capability ?? 'unsupported',
+            ...(selected ? { selectedDeviceId: selected } : {}),
+          };
+        };
         let mode: PickerState['mode'] = targetSearch ? 'searching' : 'list';
         const targetUuid = boardUuidOrNull(boardUuid);
         // The box this phone remembers for the board by its BLE id (a MoonBoard
@@ -1189,6 +1227,7 @@ export function useBoardBluetooth({
         const handleSelect = (deviceId: string) => {
           if (settled) return;
           settled = true;
+          selectedDeviceId = deviceId;
           releaseRejectRef();
           // Keep the native sheet mounted through its dismissal, as for an
           // auto-selected board. Tearing it down here can blank the player
@@ -1228,6 +1267,7 @@ export function useBoardBluetooth({
           targetBoard,
           showAllBoards: false,
           devices: [],
+          getEvidenceContext,
           isScanning: true,
           handleSelect,
           handleCancel,
@@ -1348,8 +1388,14 @@ export function useBoardBluetooth({
       }
       consumeConnectionLifetime(expectedAdapter, expectedGeneration, 'unexpected', 'link_drop', info);
       clearConnectionAfterDrop(expectedAdapter);
+      // Setup failures already get a connect-failure alert. Once setup has
+      // succeeded, this drop otherwise only closes the controls and goes silent.
+      // Consuming the generation above keeps duplicate/stale callbacks silent.
+      if (lifetime.setupComplete && classifyBleDisconnect(info) === 'authentication_failed') {
+        Alert.alert(t('ble.authenticationFailedTitle'), t('ble.authenticationFailedBody'));
+      }
     },
-    [clearConnectionAfterDrop, consumeConnectionLifetime],
+    [clearConnectionAfterDrop, consumeConnectionLifetime, t],
   );
 
   const sendFramesToBoard = useCallback(
@@ -1745,9 +1791,24 @@ export function useBoardBluetooth({
           const bleFailureReason = classifyBleFailureReason(error);
           console.error('Error sending frames to board:', error);
           const writeDiagnostics = await fetchWriteDiagnostics();
+          // Diagnostics can outlive the link: a native disconnect or a deliberate
+          // reconnect may consume this generation while the fetch is pending.
+          // Keep that winner's attribution and never charge the replacement's
+          // write-failure streak or report a takeover from this stale write.
+          const currentLifetime = activeConnectionLifetimeRef.current;
+          if (
+            combinedSignal.aborted ||
+            adapterRef.current !== sendAdapter ||
+            currentLifetime?.adapter !== sendAdapter ||
+            currentLifetime?.generation !== sendGeneration
+          ) {
+            return;
+          }
+          const nativeErrorCodes = blePlxErrorCodes(error);
           track(SHARED_EVENTS.ClimbSentToBoardFailure, {
             ...boardAnalyticsProperties,
             failureReason: bleFailureReason,
+            ...nativeErrorCodes,
             ...bleWriteDiagnosticsProperties(writeDiagnostics),
           });
           // A write that fails because the link is gone is a lost link. The
@@ -1790,11 +1851,21 @@ export function useBoardBluetooth({
             // The tug-of-war signal (another device grabbed a shared board) only
             // fits the predicate-matched case; a MoonBoard link timeout isn't a
             // steal, so don't mislabel it.
-            if (lostLink) {
+            const disconnectInfo: BleDisconnectInfo = {
+              source: 'write-failure',
+              bleErrorCode: nativeErrorCodes.bleErrorCode,
+              androidErrorCode: nativeErrorCodes.androidErrorCode,
+              iosErrorCode: nativeErrorCodes.iosErrorCode,
+            };
+            if (
+              lostLink &&
+              classifyBleDisconnect(disconnectInfo) !== 'authentication_failed' &&
+              !isAndroidGattFailure(disconnectInfo)
+            ) {
               track(SHARED_EVENTS.BluetoothConnectionStolen, { boardName, layoutId, sizeId });
             }
             if (sendAdapter && sendGeneration !== null) {
-              handleDisconnection(sendAdapter, sendGeneration, { source: 'write-failure' });
+              handleDisconnection(sendAdapter, sendGeneration, disconnectInfo);
             }
           }
           return false;
@@ -1886,11 +1957,15 @@ export function useBoardBluetooth({
       // diagnostics (which services the board exposed) for a service_missing
       // report (#3480); `adapter` itself is block-scoped to the try.
       let connectAdapter: BluetoothAdapter | null = null;
+      const connectionAttemptId = createBleEvidenceId();
+      let attemptEvidence: BleConnectionEvidence | undefined;
       // The picker session this connect opened (an adapter opens at most one per
       // requestAndConnect), so the catch below can scope its cleanup to it.
       let connectPickerSessionId: number | null = null;
-      const connectDevicePicker: DevicePickerFn = (subscribe, targetSearch) => {
-        const pickerPromise = devicePicker(subscribe, targetSearch);
+      const connectDevicePicker: DevicePickerFn = (subscribe, targetSearch, abortSignal) => {
+        const pickerPromise = devicePicker(subscribe, targetSearch, abortSignal, () =>
+          connectAdapter?.getControllerEvidence?.(),
+        );
         // The picker's executor ran synchronously, so the counter now holds its session.
         connectPickerSessionId ??= pickerSessionCounterRef.current;
         return pickerPromise;
@@ -1908,7 +1983,8 @@ export function useBoardBluetooth({
         if (permissionStatus === 'unsupported') {
           // Expo web in a browser with no Web Bluetooth. Not a denial: there is
           // nothing to allow, so no permission copy and no Permission Denied event.
-          await alertBluetoothUnavailable({ reason: 'unsupported', boardName, t, tCommon });
+          if (showBrowserBluetoothGuidance) await showBrowserBluetoothGuidance(boardName);
+          else await alertBluetoothUnavailable({ reason: 'unsupported', boardName, t, tCommon });
           return false;
         }
         if (permissionStatus !== 'granted') {
@@ -1942,7 +2018,11 @@ export function useBoardBluetooth({
         const available = await adapter.isAvailable();
         if (!available) {
           // Blocked (iOS denial) and radio-off used to share "Bluetooth is off".
-          await alertBluetoothUnavailable({ boardName, t, tCommon });
+          if (showBrowserBluetoothGuidance) {
+            await showBrowserBluetoothGuidance(boardName, { category: 'unavailable' });
+          } else {
+            await alertBluetoothUnavailable({ boardName, t, tCommon });
+          }
           return false;
         }
 
@@ -1986,7 +2066,9 @@ export function useBoardBluetooth({
         // Surface the scan on the session-recording timeline / PostHog. `reconnect`
         // distinguishes a deliberate same-board reconnect (lightbulb — by serial for
         // Aurora, by device id for MoonBoard) from a fresh picker-driven connect.
-        track(SHARED_EVENTS.BluetoothScanStarted, {
+        capture(SHARED_EVENTS.BluetoothScanStarted, {
+          bleEvidenceVersion: 1,
+          bleConnectionAttemptId: connectionAttemptId,
           boardName,
           layoutId,
           sizeId,
@@ -2011,6 +2093,7 @@ export function useBoardBluetooth({
         }
 
         const connection = await adapter.requestAndConnect(reconnectSerial, reconnectDeviceId);
+        attemptEvidence = connection.evidence ?? adapter.getControllerEvidence?.();
         apiLevelRef.current = parseApiLevel(connection.deviceName);
         configuredDeviceNameRef.current = connection.deviceName;
         configuredDeviceIdRef.current = connection.deviceId;
@@ -2030,7 +2113,8 @@ export function useBoardBluetooth({
         unsubDisconnectRef.current = adapter.onDisconnect((info) => {
           handleDisconnection(adapter, connectionGeneration, info);
         });
-        beginConnectionLifetime(adapter, connectionGeneration, connectionIdentity);
+        const connectionLifetime = beginConnectionLifetime(adapter, connectionGeneration, connectionIdentity);
+        connectionLifetime.controllerEvidence = attemptEvidence;
         const connectionHandle = createConnectionHandle(
           adapter,
           connectionGeneration,
@@ -2096,14 +2180,14 @@ export function useBoardBluetooth({
         // Kilter-built box (`Kilter Board`) has none, so we remember its BLE
         // peripheral id and reconnect by matching that on the next scan.
         // Without a full config there is no usable key (the reconnect comparison
-        // against currentConfigKey could never match). A fake-Bluetooth
-        // screenshot build's pretend board (screenshot-fake-adapter.ts) is never
-        // remembered: persisting it would leave the install reconnecting to a
-        // peripheral that doesn't exist. Inlined so it folds away elsewhere.
-        const isScreenshotFakeBoard =
-          process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' && process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE === '1';
+        // against currentConfigKey could never match).
         let rememberedConfigKey: string | null = null;
-        if (!isScreenshotFakeBoard && layoutId !== undefined && sizeId !== undefined) {
+        let rememberedByDeviceId = false;
+        if (
+          !('persistConnection' in adapter && adapter.persistConnection === false) &&
+          layoutId !== undefined &&
+          sizeId !== undefined
+        ) {
           const configKey = boardConfigKey(boardName, layoutId, sizeId, boardUuid);
           if (parsedSerial) {
             rememberConnectedBoard({ configKey, serial: parsedSerial });
@@ -2111,6 +2195,7 @@ export function useBoardBluetooth({
           } else if (boardName === 'moonboard' || isSerialLessBoxOfBoard(connection.deviceName, boardName)) {
             rememberConnectedBoard({ configKey, deviceId: connection.deviceId });
             rememberedConfigKey = configKey;
+            rememberedByDeviceId = true;
           }
         }
         // A hang-up keeps a remembered board for 10 minutes, but not one this
@@ -2120,6 +2205,16 @@ export function useBoardBluetooth({
         const wrongBoxConnect =
           (getConnectedViaMismatchOverride?.() ?? false) || advertisesAnotherBoard(connection.deviceName, boardName);
         hangUpKeepsBoardRef.current = wrongBoxConnect ? null : rememberedConfigKey;
+        // Identity, not a reconnect target: the board picker's in-range rows
+        // name this serial-less box as this board from now on, on this phone
+        // (recognized-board-devices-store.ts). A wrong-box connect proves the
+        // box is not this board, so a recognition saying it is goes instead.
+        // Fire-and-forget; neither call rejects.
+        if (wrongBoxConnect) {
+          void forgetRecognizedBoardDevice(connection.deviceId, boardUuid);
+        } else if (rememberedByDeviceId) {
+          void rememberRecognizedBoardDevice(connection.deviceId, { uuid: boardUuid, boardType: boardName });
+        }
 
         // Send initial frames if provided. `sendSource: 'connect'` makes the
         // resulting Climb Sent to Board Success/Failure/Skipped attributable to
@@ -2161,14 +2256,15 @@ export function useBoardBluetooth({
         //   - false is NOT returned when the adapter's onDisconnect fires during
         //     the write: write() resolves, the send reports success, and the
         //     teardown has already happened. The boolean misses that case entirely.
-        if (adapterRef.current !== adapter) {
+        if (adapterRef.current !== adapter || activeConnectionLifetimeRef.current !== connectionLifetime) {
           // clearConnectionAfterDrop already flipped isConnected to false, aborted
           // this write generation, disposed the adapter and cleared the Sentry BLE
           // tags — including onConnectionChange?.(false) without a preceding true,
           // which no consumer reads today but a future one must tolerate.
           connectInitialSendRef.current = null;
-          Alert.alert(t('ble.connectionFailedTitle'), tCommon('bluetooth.connectFailed'));
-          track(SHARED_EVENTS.BluetoothConnectionFailed, {
+          capture(SHARED_EVENTS.BluetoothConnectionFailed, {
+            ...bleEvidenceProperties(attemptEvidence ?? connectAdapter?.getControllerEvidence?.()),
+            bleConnectionAttemptId: connectionAttemptId,
             boardName,
             layoutId,
             sizeId,
@@ -2176,6 +2272,11 @@ export function useBoardBluetooth({
             // block below; this one is only reachable from the initial write.
             failureReason: 'dropped_after_connect',
           });
+          if (showBrowserBluetoothGuidance) {
+            await showBrowserBluetoothGuidance(boardName, { category: 'connect_failed', afterBoardSwitch });
+          } else {
+            Alert.alert(t('ble.connectionFailedTitle'), tCommon('bluetooth.connectFailed'));
+          }
           return false;
         }
 
@@ -2201,6 +2302,7 @@ export function useBoardBluetooth({
             ? { frames: initialFrames, mirrored: !!mirrored, colorSignature, encodingSignature }
             : null;
 
+        connectionLifetime.setupComplete = true;
         setIsConnected(true);
         onConnectionChange?.(true);
         onConnectSuccess?.(parsedSerial, connectionHandle);
@@ -2216,6 +2318,24 @@ export function useBoardBluetooth({
         // (getNativeBleConnectedDevice already swallows native errors → null, but
         // be explicit so analytics parity can't regress).
         const connectionDiagnostics = await getNativeBleConnectedDevice().catch(() => null);
+        // A disconnect or deliberate replacement can win while diagnostics are
+        // pending. Do not restore its tags or report success for a dead generation.
+        if (adapterRef.current !== adapter || activeConnectionLifetimeRef.current !== connectionLifetime) {
+          return false;
+        }
+        if (
+          connectionDiagnostics?.deviceId === connection.deviceId &&
+          connectionDiagnostics.controllerEvidence?.deviceId === connection.deviceId
+        ) {
+          const nativeEvidence = nativeControllerEvidence(
+            connection.deviceId,
+            connectionDiagnostics.controllerEvidence,
+          );
+          // The generation-checked native record adds discovery diagnostics;
+          // the selected scan remains the immutable record of this attempt.
+          attemptEvidence = { ...nativeEvidence, scan: attemptEvidence?.scan ?? nativeEvidence.scan };
+          connectionLifetime.controllerEvidence = attemptEvidence;
+        }
         setBleDiagnosticsTags(connectionDiagnostics);
         // apiLevel is the level parseApiLevel actually picked; deviceNamePresent
         // records whether an advertised name was even available. parseApiLevel
@@ -2223,7 +2343,9 @@ export function useBoardBluetooth({
         // encoding drops LED positions > 1023 — so a v3 board connecting with no
         // advertised name would light only part of the wall. These two props let
         // us see in PostHog whether that fallback ever fires in the wild.
-        track(SHARED_EVENTS.BluetoothConnectionSuccess, {
+        capture(SHARED_EVENTS.BluetoothConnectionSuccess, {
+          ...bleEvidenceProperties(attemptEvidence ?? connectAdapter?.getControllerEvidence?.()),
+          bleConnectionAttemptId: connectionAttemptId,
           boardName,
           layoutId,
           sizeId,
@@ -2258,8 +2380,8 @@ export function useBoardBluetooth({
         // Classify once, up front: it decides both whether this reaches error
         // tracking and the user copy below. A user dismissing the device picker
         // ('user_cancelled') isn't a failure — don't log it as one or report it.
-        // board_not_found / connect_failed are environmental (board off, out of
-        // range, GATT timeout), not app bugs, so they go in as warnings. Genuine
+        // Board/radio problems and blocked browser access are environmental,
+        // not app bugs, so they go in as warnings. Genuine
         // faults (unavailable / service_missing / unknown) stay at error level.
         const failureCategory = classifyBleFailure(error);
         const reportLevel = bleConnectReportLevel(failureCategory);
@@ -2323,31 +2445,6 @@ export function useBoardBluetooth({
         // A connect that followed a board switch says so: the climber is now on
         // another board than the one they tapped from, and "move closer" alone
         // reads as if the old board had failed.
-        switch (failureCategory) {
-          case 'user_cancelled':
-            break;
-          case 'unavailable':
-            await alertBluetoothUnavailable({ boardName, t, tCommon });
-            break;
-          case 'board_not_found':
-            Alert.alert(t('ble.connectionFailedTitle'), tCommon('bluetooth.boardNotFound'));
-            break;
-          case 'service_missing':
-            Alert.alert(t('ble.connectionFailedTitle'), tCommon('bluetooth.serviceMissing'));
-            break;
-          case 'connect_failed':
-            Alert.alert(
-              t('ble.connectionFailedTitle'),
-              afterBoardSwitch ? tCommon('bluetooth.boardSwitchConnectFailed') : tCommon('bluetooth.connectFailed'),
-            );
-            break;
-          default:
-            Alert.alert(
-              t('ble.connectionFailedTitle'),
-              afterBoardSwitch ? tCommon('bluetooth.boardSwitchConnectFailed') : tCommon('bluetooth.unknownError'),
-            );
-        }
-
         // A dismissed picker gets its own event rather than being counted as a
         // connect failure (#3088) — it used to be 2,478 of 3,467 'Bluetooth
         // Connection Failed' events, so the reported failure rate read 15.5%
@@ -2361,13 +2458,17 @@ export function useBoardBluetooth({
         // a dismissal. #3088 tracks distinguishing these sources before using
         // this event as a metric of deliberate user dismissals.
         if (failureCategory === 'user_cancelled') {
-          track(SHARED_EVENTS.BluetoothConnectionCancelled, {
+          capture(SHARED_EVENTS.BluetoothConnectionCancelled, {
+            ...bleEvidenceProperties(attemptEvidence ?? connectAdapter?.getControllerEvidence?.()),
+            bleConnectionAttemptId: connectionAttemptId,
             boardName,
             layoutId,
             sizeId,
           });
         } else {
-          track(SHARED_EVENTS.BluetoothConnectionFailed, {
+          capture(SHARED_EVENTS.BluetoothConnectionFailed, {
+            ...bleEvidenceProperties(attemptEvidence ?? connectAdapter?.getControllerEvidence?.()),
+            bleConnectionAttemptId: connectionAttemptId,
             boardName,
             layoutId,
             sizeId,
@@ -2390,6 +2491,40 @@ export function useBoardBluetooth({
             // web / native iOS.
             ...blePlxErrorCodes(error),
           });
+        }
+
+        // Record the failure before awaiting the dialog: restarting Brave from
+        // its instructions must not lose the connection-failure event.
+        if (showBrowserBluetoothGuidance && failureCategory !== 'user_cancelled') {
+          await showBrowserBluetoothGuidance(boardName, { category: failureCategory, afterBoardSwitch });
+        } else {
+          switch (failureCategory) {
+            case 'user_cancelled':
+              break;
+            case 'permission_denied':
+              await alertBluetoothUnavailable({ reason: 'unauthorized', boardName, t, tCommon });
+              break;
+            case 'unavailable':
+              await alertBluetoothUnavailable({ boardName, t, tCommon });
+              break;
+            case 'board_not_found':
+              Alert.alert(t('ble.connectionFailedTitle'), tCommon('bluetooth.boardNotFound'));
+              break;
+            case 'service_missing':
+              Alert.alert(t('ble.connectionFailedTitle'), tCommon('bluetooth.serviceMissing'));
+              break;
+            case 'connect_failed':
+              Alert.alert(
+                t('ble.connectionFailedTitle'),
+                afterBoardSwitch ? tCommon('bluetooth.boardSwitchConnectFailed') : tCommon('bluetooth.connectFailed'),
+              );
+              break;
+            default:
+              Alert.alert(
+                t('ble.connectionFailedTitle'),
+                afterBoardSwitch ? tCommon('bluetooth.boardSwitchConnectFailed') : tCommon('bluetooth.unknownError'),
+              );
+          }
         }
       } finally {
         connectInFlightRef.current = false;
@@ -2440,6 +2575,7 @@ export function useBoardBluetooth({
       encodingSignature,
       writeActivityStore,
       devicePicker,
+      showBrowserBluetoothGuidance,
       t,
       tCommon,
     ],
@@ -2587,7 +2723,13 @@ export function useBoardBluetooth({
     // adoption takes back despite a deliberate teardown.
     const adoptsBulbReconnect = (connectOrigin: string | undefined) =>
       keptBoardReleaseSettledRef.current && connectOrigin === 'liveActivityIntent';
-    const adopt = (deviceId: string, rawDeviceName?: string, nativeConfigKey?: string, connectOrigin?: string) => {
+    const adopt = (
+      deviceId: string,
+      rawDeviceName?: string,
+      nativeConfigKey?: string,
+      connectOrigin?: string,
+      nativeRecord?: NativeBleConnectedDevice,
+    ) => {
       if (cancelled) return;
       // The bridge sends '' for a missing name — normalise so name parsing
       // (board type, serial, API level) sees undefined instead.
@@ -2681,7 +2823,8 @@ export function useBoardBluetooth({
       unsubDisconnectRef.current = adapter.onDisconnect((info) => {
         handleDisconnection(adapter, connectionGeneration, info);
       });
-      beginConnectionLifetime(adapter, connectionGeneration, currentConnectionIdentity);
+      const connectionLifetime = beginConnectionLifetime(adapter, connectionGeneration, currentConnectionIdentity);
+      connectionLifetime.controllerEvidence = nativeControllerEvidence(deviceId, nativeRecord?.controllerEvidence);
       const connectionHandle = createConnectionHandle(
         adapter,
         connectionGeneration,
@@ -2717,10 +2860,13 @@ export function useBoardBluetooth({
         rememberConnectedBoard({ configKey: currentConfigKey, serial });
       } else if (rememberDeviceId) {
         rememberConnectedBoard({ configKey: currentConfigKey, deviceId });
+        // Same identity as a connect records (see connect()); fire-and-forget.
+        void rememberRecognizedBoardDevice(deviceId, { uuid: boardUuid, boardType: boardName });
       }
       // Adoption only takes a box named for this board (or the one paired for
       // it), so a hang-up keeps whatever was just remembered.
       hangUpKeepsBoardRef.current = serial || rememberDeviceId ? currentConfigKey : null;
+      connectionLifetime.setupComplete = true;
       setIsConnected(true);
       onConnectionChange?.(true);
       onConnectSuccess?.(serial, connectionHandle);
@@ -2766,7 +2912,7 @@ export function useBoardBluetooth({
       const reconciliationGeneration = nativeReconciliationGenerationRef.current;
       void getNativeBleConnectedDevice().then((device) => {
         if (cancelled || reconciliationGeneration !== nativeReconciliationGenerationRef.current) return;
-        if (device) adopt(device.deviceId, device.name, device.configKey, device.connectOrigin);
+        if (device) adopt(device.deviceId, device.name, device.configKey, device.connectOrigin, device);
       });
     };
     const connectedSubscription = subscribeNativeBleConnected((payload) => {

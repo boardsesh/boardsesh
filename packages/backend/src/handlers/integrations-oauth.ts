@@ -16,6 +16,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { getProvider, isSupportedProvider, type ProviderName } from '../integrations/registry';
 import { signIntegrationState, verifyIntegrationHandoff, verifyIntegrationState } from '../integrations/state';
 import { upsertCredential } from '../integrations/credentials';
+import { getIntegrationAvailability } from '../integrations/availability';
 import { redisClientManager } from '../redis/client';
 import { logger } from '../utils/logger';
 
@@ -137,6 +138,10 @@ export async function handleIntegrationOAuthStart(
     sendText(res, 401, 'Handoff code already used');
     return;
   }
+  if (!getIntegrationAvailability(verifiedHandoff.userId, providerName).available) {
+    sendText(res, 403, 'Integration is not available');
+    return;
+  }
 
   const backendPublicUrl = getBackendPublicUrl();
   if (!backendPublicUrl) {
@@ -195,6 +200,10 @@ export async function handleIntegrationOAuthCallback(
     redirectError(res, providerDbName, 'state_invalid' satisfies CallbackReason);
     return;
   }
+  if (!getIntegrationAvailability(verifiedState.userId, providerDbName).available) {
+    redirectError(res, providerDbName, 'integration_unavailable');
+    return;
+  }
 
   const code = url.searchParams.get('code');
   if (!code) {
@@ -234,7 +243,7 @@ export async function handleIntegrationOAuthCallback(
   }
 
   try {
-    await upsertCredential(verifiedState.userId, providerDbName, tokens);
+    await upsertCredential(verifiedState.userId, providerDbName, { ...tokens, scopes: grantedScopes.join(',') });
   } catch (error) {
     logger.error('[Integrations] Credential persistence failed:', error);
     redirectError(res, providerDbName, 'persist_failed' satisfies CallbackReason);

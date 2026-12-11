@@ -7,13 +7,15 @@ import { DEEP_LINK_SEGMENTS } from '../deep-link-segments';
  * side by side on a launch, and whichever finishes its reads first shows while
  * the other stands down on its route. Neither outranks the other. When this
  * notice is the one that yields, that costs nothing: the note is durable in the
- * database and the climber is told on the next launch instead.
+ * database and the climber is told on the next launch instead. The same goes
+ * for `moonboard-import`, the MoonBoard logbook invite.
  */
 export const SEND_RECOVERY_BLOCKED_TOP_SEGMENTS: ReadonlySet<string> = new Set([
   ...DEEP_LINK_SEGMENTS,
   'onboarding',
   'send-recovery',
   'qa',
+  'moonboard-import',
 ]);
 
 export type SendRecoveryInput = {
@@ -30,7 +32,6 @@ export type SendRecoveryInput = {
    * `undefined` while the read is still in flight — never treat that as none.
    */
   recoveredCount: number | null | undefined;
-  screenshotMode: boolean;
   /** The cold start came in through a deep link, so the climber has intent elsewhere. */
   launchedByDeepLink: boolean;
   topSegment: string | undefined;
@@ -65,7 +66,6 @@ export function decideSendRecovery(input: SendRecoveryInput): SendRecoveryDecisi
   if (input.recoveredCount === undefined) return 'wait';
   if (input.onboardingSeen === undefined) return 'wait';
 
-  if (input.screenshotMode) return 'none';
   if (input.recoveredCount === null || input.recoveredCount < 1) return 'none';
   if (input.launchedByDeepLink) return 'none';
   // The first-run walkthrough always wins a cold start. `none`, not `wait`: the

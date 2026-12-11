@@ -3,14 +3,15 @@ name: Mobile OTA Backport (Approved Release)
 # Ships a JS-only fix to an already-APPROVED store release over-the-air, without a
 # new store build. It checks out that release's frozen anchor
 # (release/<platform>-v<version>-<shortfp>, cut by mobile-auto-version-bump.yml on
-# approval), cherry-picks the fix onto it, and publishes an OTA under the anchor's
+# approval), or a later compatible main source explicitly selected with source_sha,
+# cherry-picks the fix onto that source, and publishes an OTA under the anchor's
 # fingerprint — which is exactly the fingerprint that release's installs request.
 #
 # The safety rail is the fingerprint check: after the cherry-pick it resolves the
-# runtimeVersion and aborts unless its 12-char prefix equals the <shortfp> baked
-# into the anchor tag. A drift means the cherry-pick touched native inputs, so the
+# runtimeVersion before and after the fix and requires the full native fingerprint
+# recorded on the approved anchor commit. The tag suffix must match that record. A drift means the cherry-pick touched native inputs, so the
 # OTA would resolve a fingerprint no shipped binary has and silently never land —
-# better to fail loudly. See docs/mobile-ota-updates.md.
+# better to fail loudly. See docs/operations/mobile-ota-updates.md.
 #
 # V2 is GONE (destroyed 2026-08-25): this backport publishes only to the V3 server
 # (updates.boardsesh.com) via the eoas CLI pinned in scripts/lib/eoas.ts (used by
@@ -18,7 +19,7 @@ name: Mobile OTA Backport (Approved Release)
 # V3-fingerprint release anchors. Pre-V3 (old-fleet) binaries point at the deleted
 # V2 host, get no OTA at all, and recover only by store-updating to a V3 build.
 #
-# Manual only. Prepare the fix as normal commits on main (or anywhere fetchable)
+# Manual only. Prepare the fix as reviewed commits on main
 # first, then dispatch this with those commit SHAs.
 
 on:
@@ -35,6 +36,14 @@ on:
       fix_commits:
         description: 'JS-only commit SHA(s) to cherry-pick onto the anchor (space/comma separated)'
         required: true
+      omit_docs:
+        description: 'Omit only docs/**/*.md when replaying fixes across repository documentation layouts'
+        type: boolean
+        default: false
+      source_sha:
+        description: 'Optional full main SHA of the currently deployed compatible OTA source; empty uses the approved anchor'
+        required: false
+        default: ''
       confirm_android_shipped:
         description: 'Required for an Android backport: the Android anchor is cut on iOS approval, so confirm this version actually shipped on Google Play first.'
         type: boolean
@@ -81,7 +90,7 @@ env:
   # Manifest base for the offline snapshot bootstrap (bundle-only, no fingerprint
   # effect). Public R2 host; keep in sync with SNAPSHOT_PUBLIC_BASE_URL in
   # blackheathdc-ansible/inventories/boardsesh_workers.yml (batch defaults).
-  # Cutover: docs/board-snapshots.md#batch-worker-owner-export-board-snapshots-family.
+  # Cutover: docs/data/board-snapshots.md#batch-worker-owner-export-board-snapshots-family.
   EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.boardsesh.com/board-snapshots/v1-gzip
   # Compatibility input for frozen V3 release anchors. Their app.config.ts reads
   # this variable to emit expo-channel-name; the current config ignores it and
@@ -91,7 +100,7 @@ env:
   # Pin RN's fetch as the global `fetch` (not expo/fetch), which crashes Hermes by
   # tearing down JSI promises off-thread (Sentry 7595562195). Bundle-only flag — it
   # doesn't enter the resolved config, so it never moves the fingerprint. Kept in
-  # lockstep with the other mobile fingerprint workflows. See docs/mobile-ota-updates.md.
+  # lockstep with the other mobile fingerprint workflows. See docs/operations/mobile-ota-updates.md.
   EXPO_PUBLIC_USE_RN_FETCH: '1'
 
 jobs:
@@ -153,6 +162,9 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          # Install only after selecting the frozen source below. Installing main
+          # first leaves generated files for newer packages behind on old sources.
+          run-install: false
 
       # The hotfix tree is about to move to an older release anchor, which may
       # predate OTA source-map support. Snapshot the exact trusted workflow commit
@@ -164,6 +176,7 @@ jobs:
           mkdir -p "$tooling_root/scripts/lib"
           for source_path in \
             scripts/mobile-publish.ts \
+            scripts/mobile-ota-backport-replay.ts \
             scripts/lib/mobile-release-policy.ts \
             scripts/lib/release-tags.ts \
             scripts/lib/ota-preview-boot-receipt.ts \
@@ -189,6 +202,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           PLATFORM: ${{ matrix.platform }}
           FIX_COMMITS: ${{ inputs.fix_commits }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
           CONFIRM_ANDROID_SHIPPED: ${{ inputs.confirm_android_shipped }}
         run: |
           set -euo pipefail
@@ -216,12 +230,35 @@ jobs:
             exit 1
           fi
           tag="${tags[0]}"
+          anchor_sha="$(git rev-parse --verify "${tag}^{commit}")"
+          case "$PLATFORM" in
+            ios) native_platform=iOS ;;
+            android) native_platform=Android ;;
+            *) echo "::error::Unknown backport platform."; exit 1 ;;
+          esac
+          mapfile -t fingerprints < <(git show -s --format=%B "$anchor_sha" | sed -n "/^Native-${native_platform}-Fingerprint:/p")
+          if ! printf '%s' "${tag##*-}" | grep -qE '^[0-9a-f]{12}$'; then
+            echo "::error::Approved anchor tag must end in its 12-character native fingerprint."
+            exit 1
+          fi
+          expected_runtime=''
+          if [ "${#fingerprints[@]}" -eq 0 ] && [ -z "${SOURCE_SHA:-}" ]; then
+            # Legacy anchors predate full-hash trailers. Their own unchanged tree
+            # must resolve the tag prefix; that resolved full hash pins the fix.
+            echo "::notice::Legacy anchor: resolving its full native fingerprint before the fix."
+          elif [ "${#fingerprints[@]}" -eq 1 ] && printf '%s' "${fingerprints[0]}" | grep -qE "^Native-${native_platform}-Fingerprint: [0-9a-f]{40}$"; then
+            expected_runtime="${fingerprints[0]#*: }"
+            if [ "${tag##*-}" != "${expected_runtime:0:12}" ]; then
+              echo "::error::Approved anchor tag does not match its full native fingerprint record."
+              exit 1
+            fi
+          else
+            echo "::error::Selected source requires exactly one full Native-${native_platform}-Fingerprint on the approved anchor."
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "shortfp=${tag##*-}" >> "$GITHUB_OUTPUT"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -B "hotfix/${PLATFORM}-v${VERSION}-${GITHUB_RUN_ID}" "$tag"
+          echo "expected_runtime=$expected_runtime" >> "$GITHUB_OUTPUT"
 
           # Split into an array and reject any token that looks like a git flag, so
           # a malformed "commit" like -n / --abort can't be smuggled in as an option.
@@ -255,8 +292,101 @@ jobs:
             fi
             resolved+=("$full")
           done
-          echo "Cherry-picking onto $tag: ${resolved[*]}"
-          git cherry-pick "${resolved[@]}"
+          baseline_sha="$anchor_sha"
+          if [ -n "${SOURCE_SHA:-}" ]; then
+            if ! printf '%s' "$SOURCE_SHA" | grep -qE '^[0-9a-f]{40}$'; then
+              echo "::error::source_sha must be a full 40-character commit SHA."
+              exit 1
+            fi
+            if ! baseline_sha="$(git rev-parse --verify --quiet "${SOURCE_SHA}^{commit}")"; then
+              echo "::error::source_sha is not a known commit."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$baseline_sha" origin/main; then
+              echo "::error::source_sha must already be on main."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$anchor_sha" "$baseline_sha"; then
+              echo "::error::source_sha must descend from the approved release anchor."
+              exit 1
+            fi
+          fi
+          echo "baseline_sha=$baseline_sha" >> "$GITHUB_OUTPUT"
+          echo "fix_commits=${resolved[*]}" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B "hotfix/${PLATFORM}-v${VERSION}-${GITHUB_RUN_ID}" "$baseline_sha"
+
+      - name: Install baseline Node.js dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Write .env for Expo build-time inlining
+        working-directory: packages/mobile
+        run: |
+          cat > .env <<EOF
+          EXPO_PUBLIC_BACKEND_URL=$EXPO_PUBLIC_BACKEND_URL
+          EXPO_PUBLIC_WS_URL=$EXPO_PUBLIC_WS_URL
+          EXPO_PUBLIC_WEB_URL=$EXPO_PUBLIC_WEB_URL
+          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+          EXPO_PUBLIC_SENTRY_DSN=$EXPO_PUBLIC_SENTRY_DSN
+          EXPO_PUBLIC_POSTHOG_KEY=$EXPO_PUBLIC_POSTHOG_KEY
+          EXPO_PUBLIC_SNAPSHOT_BASE_URL=$EXPO_PUBLIC_SNAPSHOT_BASE_URL
+          EXPO_PUBLIC_USE_RN_FETCH=$EXPO_PUBLIC_USE_RN_FETCH
+          EOF
+
+      - name: Resolve baseline fingerprint before applying the fix
+        id: baseline_fingerprint
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          EXPECTED_RUNTIME: ${{ steps.anchor.outputs.expected_runtime }}
+          EXPECTED_SHORTFP: ${{ steps.anchor.outputs.shortfp }}
+          GOOGLE_MAPS_API_KEY: ${{ matrix.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "${EXPO_UPDATES_FINGERPRINT_OVERRIDE:-}" ]; then
+            echo "::error::Fingerprint overrides are forbidden for a backport."
+            exit 1
+          fi
+          raw="$(cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform "$PLATFORM")"
+          fp="$(printf '%s' "$raw" | jq -r '.runtimeVersion // empty')"
+          if ! printf '%s' "$fp" | grep -qiE '^[0-9a-f]{40}$'; then
+            echo "::error::Could not resolve the baseline native fingerprint."
+            exit 1
+          fi
+          fp="$(printf '%s' "$fp" | tr '[:upper:]' '[:lower:]')"
+          if [ -n "$EXPECTED_RUNTIME" ] && [ "$fp" != "$EXPECTED_RUNTIME" ]; then
+            echo "::error::Baseline native fingerprint $fp differs from approved anchor $EXPECTED_RUNTIME."
+            exit 1
+          fi
+          if [ "${fp:0:12}" != "$EXPECTED_SHORTFP" ]; then
+            echo "::error::Baseline native fingerprint $fp differs from approved anchor prefix $EXPECTED_SHORTFP."
+            exit 1
+          fi
+          echo "runtime_version=$fp" >> "$GITHUB_OUTPUT"
+          echo "::notice::Baseline native fingerprint matches the approved anchor."
+
+      - name: Apply reviewed fix commits to the verified source
+        env:
+          FIX_COMMITS: ${{ steps.anchor.outputs.fix_commits }}
+          OMIT_DOCS: ${{ inputs.omit_docs }}
+        run: |
+          set -euo pipefail
+          read -r -a commits <<< "$FIX_COMMITS"
+          if [ "${#commits[@]}" -eq 0 ]; then echo "::error::No reviewed fix commits resolved."; exit 1; fi
+          for commit in "${commits[@]}"; do
+            if ! printf '%s' "$commit" | grep -qE '^[0-9a-f]{40}$' || ! git merge-base --is-ancestor "$commit" origin/main; then
+              echo "::error::Refusing an unreviewed fix commit."
+              exit 1
+            fi
+          done
+          echo "Cherry-picking onto verified source $(git rev-parse HEAD): ${commits[*]}"
+          if [ "$OMIT_DOCS" = "true" ]; then
+            node --experimental-strip-types "$RUNNER_TEMP/ota-publish-tooling/scripts/mobile-ota-backport-replay.ts" "${commits[@]}"
+          else
+            git cherry-pick "${commits[@]}"
+          fi
 
       - name: Overlay trusted OTA publish tooling
         run: |
@@ -285,7 +415,7 @@ jobs:
             exit 1
           fi
 
-      # Install AFTER the anchor checkout + cherry-pick so node_modules matches the
+      # Reinstall AFTER the verified source + cherry-pick so node_modules matches the
       # OLD release's lockfile, not main's. `vp` resolves the packageManager from
       # that checked-out tree, so a frozen pre-pnpm anchor still installs with its
       # pinned Bun version. Resolving the fingerprint against main's deps would
@@ -301,31 +431,19 @@ jobs:
         run: |
           node --import tsx --input-type=module --eval 'import * as sourceMapTools from "./scripts/mobile-upload-sourcemaps.ts"; console.log((sourceMapTools.default ?? sourceMapTools).resolveInstalledSentryUploader("packages/mobile"));'
 
-      - name: Write .env for Expo build-time inlining
-        working-directory: packages/mobile
-        run: |
-          cat > .env <<EOF
-          EXPO_PUBLIC_BACKEND_URL=$EXPO_PUBLIC_BACKEND_URL
-          EXPO_PUBLIC_WS_URL=$EXPO_PUBLIC_WS_URL
-          EXPO_PUBLIC_WEB_URL=$EXPO_PUBLIC_WEB_URL
-          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
-          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID
-          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
-          EXPO_PUBLIC_SENTRY_DSN=$EXPO_PUBLIC_SENTRY_DSN
-          EXPO_PUBLIC_POSTHOG_KEY=$EXPO_PUBLIC_POSTHOG_KEY
-          EXPO_PUBLIC_SNAPSHOT_BASE_URL=$EXPO_PUBLIC_SNAPSHOT_BASE_URL
-          EXPO_PUBLIC_USE_RN_FETCH=$EXPO_PUBLIC_USE_RN_FETCH
-          EOF
-
       - name: Resolve fingerprint and verify it matches the approved anchor
         id: fingerprint
         env:
           PLATFORM: ${{ matrix.platform }}
-          EXPECTED_SHORTFP: ${{ steps.anchor.outputs.shortfp }}
+          EXPECTED_RUNTIME: ${{ steps.baseline_fingerprint.outputs.runtime_version }}
           # Android's approved fingerprint was resolved WITH the maps key; iOS without.
           GOOGLE_MAPS_API_KEY: ${{ matrix.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
         run: |
           set -uo pipefail
+          if [ -n "${EXPO_UPDATES_FINGERPRINT_OVERRIDE:-}" ]; then
+            echo "::error::Fingerprint overrides are forbidden for a backport."
+            exit 1
+          fi
           # Keep stderr visible: if the resolve fails for a reason other than a
           # fingerprint mismatch (missing dep, config/network error), surfacing it
           # beats the bare "Could not resolve" message below with no root cause.
@@ -336,15 +454,13 @@ jobs:
             echo "::error::Could not resolve the $PLATFORM fingerprint for the hotfix tree."
             exit 1
           fi
-          # Lowercase before comparing: the anchor's shortfp is always lowercase hex,
-          # so a stray uppercase resolve would false-mismatch and wrongly abort.
-          short="$(printf '%s' "${fp:0:12}" | tr '[:upper:]' '[:lower:]')"
-          if [ "$short" != "$EXPECTED_SHORTFP" ]; then
-            echo "::error::Resolved fingerprint $short != approved anchor $EXPECTED_SHORTFP. The cherry-pick changed native inputs, so an OTA published now would resolve a fingerprint no shipped ${{ inputs.version }} binary has and never land. Aborting — ship this fix as a new native build instead."
+          fp="$(printf '%s' "$fp" | tr '[:upper:]' '[:lower:]')"
+          if [ "$fp" != "$EXPECTED_RUNTIME" ]; then
+            echo "::error::Hotfix native fingerprint $fp differs from approved anchor $EXPECTED_RUNTIME. The fix or tooling changed native inputs; refusing to publish."
             exit 1
           fi
-          echo "::notice::$PLATFORM fingerprint $short matches the approved anchor — safe to publish."
-          echo "runtime_version=$(printf '%s' "$fp" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "::notice::$PLATFORM full native fingerprint matches the approved anchor — safe to publish."
+          echo "runtime_version=$fp" >> "$GITHUB_OUTPUT"
 
       - name: Await trusted main unlock before the backport publish
         id: unlock
@@ -362,6 +478,7 @@ jobs:
         if: ${{ !inputs.dry_run && steps.unlock.outcome == 'success' }}
         env:
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          OTA_EXPECT_RUNTIME_VERSION: ${{ steps.fingerprint.outputs.runtime_version }}
           PLATFORM: ${{ matrix.platform }}
           GOOGLE_MAPS_API_KEY: ${{ matrix.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
           VERSION: ${{ inputs.version }}

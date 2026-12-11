@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Switch to {{board}} to climb this",
-    "subtitle": "This is a {{board}} climb. Switch boards to queue it.",
-    "cta": "Switch board"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Session Not Found",
@@ -12,16 +7,41 @@
     "join": {
       "title": "Join Session",
       "description": "Join a climbing session on Boardsesh",
-      "headlineWithLeader": "Join {{name}} on the wall",
-      "headlineDefault": "Join the crew on the wall",
-      "descriptionDefault": "Jump into this climbing session on Boardsesh. Get on the wall.",
-      "descriptionLive": "{{sessionName}} is live on Boardsesh. Get on the wall.",
-      "descriptionBoardWithSends_one": "{{boardInfo}}. {{count}} send so far{{gradeSummary}}. Get on the wall.",
-      "descriptionBoardWithSends_other": "{{boardInfo}}. {{count}} sends so far{{gradeSummary}}. Get on the wall.",
-      "descriptionBoardNoSends": "{{boardInfo}}. No sends yet. Get on the wall.",
-      "boardAtAngle": "{{boardLabel}} at {{angle}}°",
-      "gradeOn": " on {{grade}}",
-      "gradeRange": " from {{first}} to {{last}}"
+      "ogTitleBoardAngle": "Join {{name}} on the {{board}} at {{angle}}°",
+      "ogTitleBoard": "Join {{name}} on the {{board}}",
+      "ogTitleWall": "Join {{name}} on the wall",
+      "ogTitleCrewBoardAngle": "Join the crew on the {{board}} at {{angle}}°",
+      "ogTitleCrewBoard": "Join the crew on the {{board}}",
+      "ogTitleCrewWall": "Join the crew on the wall",
+      "ogDescriptionSends_one": "{{count}} send so far, hardest {{grade}}. Tap to jump in.",
+      "ogDescriptionSends_other": "{{count}} sends so far, hardest {{grade}}. Tap to jump in.",
+      "ogDescriptionSendsNoGrade_one": "{{count}} send so far. Tap to jump in.",
+      "ogDescriptionSendsNoGrade_other": "{{count}} sends so far. Tap to jump in.",
+      "ogDescriptionNoSends": "No sends yet, first one's yours."
+    },
+    "recap": {
+      "nameFallback": "A climber",
+      "nameCrew_one": "{{name}} + {{count}} other",
+      "nameCrew_other": "{{name}} + {{count}} others",
+      "nameCrewUnnamed_one": "{{count}} climber",
+      "nameCrewUnnamed_other": "{{count}} climbers",
+      "ogTitleSession": "{{name}} on Boardsesh",
+      "ogTitleProjecting": "{{name}} was projecting {{grade}}",
+      "ogTitleProjectingCrew": "{{name}} were projecting {{grade}}",
+      "ogTitleOneFlash": "{{name}} flashed {{grade}} on {{boards}}",
+      "ogTitleOneSend": "{{name}} sent {{grade}} on {{boards}}",
+      "ogTitleAllFlashed_one": "{{name}} flashed {{count}} climb, hardest {{grade}}",
+      "ogTitleAllFlashed_other": "{{name}} flashed {{count}} climbs, hardest {{grade}}",
+      "ogTitleSends_one": "{{name}} sent {{count}}, hardest {{grade}}",
+      "ogTitleSends_other": "{{name}} sent {{count}}, hardest {{grade}}",
+      "ogTitleSendsNoGrade_one": "{{name}} sent {{count}} climb",
+      "ogTitleSendsNoGrade_other": "{{name}} sent {{count}} climbs",
+      "ogSendsInDuration_one": "{{count}} send in {{duration}} on {{boards}}.",
+      "ogSendsInDuration_other": "{{count}} sends in {{duration}} on {{boards}}.",
+      "ogSendsOnBoards_one": "{{count}} send on {{boards}}.",
+      "ogSendsOnBoards_other": "{{count}} sends on {{boards}}.",
+      "ogDescriptionProjecting_one": "{{count}} try logged on {{boards}}, no send yet.",
+      "ogDescriptionProjecting_other": "{{count}} tries logged on {{boards}}, no sends yet."
     }
   },
   "boardPresence": {
@@ -121,7 +141,6 @@
     "hoursAndMinutes": "{{hours}}h {{mins}}min",
     "shareToStrava": "Share to Strava",
     "sharingToStrava": "Sharing to Strava…",
-    "sharedToStrava": "Shared to Strava",
     "shareToStravaFailed": "Couldn't share to Strava",
     "flashes": "Flashes",
     "heroNiceSession": "Nice session.",
@@ -146,7 +165,27 @@
     "recapSaveError": "Couldn't save your recap. Try again.",
     "commentLabel": "Recap",
     "commentPlaceholder": "How was the sesh? Add a few words…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "View on Strava",
+    "stravaCheckStatus": "Check upload status",
+    "stravaUncertain": "Strava may already have this activity. Check Strava before uploading again, then contact Boardsesh support to resolve the upload.",
+    "stravaReconnect": "Reconnect Strava in Settings → Connected apps to upload this session.",
+    "stravaWaitingForSync": "Finish syncing your session before uploading or saving a card. Retry unsaved changes in Sync issues.",
+    "stravaOpenFailed": "Could not open Strava. Try again.",
+    "stravaCard": {
+      "preview": "Preview session card",
+      "title": "Your session card",
+      "save": "Save or share",
+      "saveFailed": "Could not share your card. Try again.",
+      "loadFailed": "Could not prepare your card. Check that your session has finished saving.",
+      "busy": "Lots of cards are being drawn right now. Try again in a moment.",
+      "imageDescription": "Your personal climbing session summary",
+      "format": "Card shape",
+      "formatSquare": "Square",
+      "formatStory": "Story",
+      "attachHelp": "Save this image to your photos. In Strava, open your activity → Edit Activity → Add Photos/Videos. The card is not attached automatically."
+    },
+    "stravaAlreadyShared": "Already shared to Strava"
   },
   "overview": {
     "goal": "Goal: {{goal}}"
@@ -427,7 +466,8 @@
       "leaveSessionAction": "Leave",
       "endForEveryone": "End it for everyone",
       "leaveInsteadAction": "Just leave instead",
-      "endSessionFailedLeft": "Couldn't end the session — you've left it instead."
+      "endSessionFailedLeft": "Couldn't end the session — you've left it instead.",
+      "endSessionSavePending": "Your session ended, but its sharing status could not be saved. Reopen the app to try again."
     },
     "restTimer": {
       "armLabel": "Rest timer",
@@ -463,6 +503,10 @@
       "workoutPacingRest": "{{stage}} · {{rest}} rest after each climb",
       "workoutPacingSets": "{{stage}} · {{reps}} reps a set, {{setRest}} between sets",
       "workoutPacingSetsWithRepRest": "{{stage}} · {{reps}} reps a set, {{repRest}} between reps, {{setRest}} between sets",
+      "workoutPacingRounds_one": "{{stage}} · {{count}} climb a round, {{climbRest}} between climbs, {{roundRest}} between rounds",
+      "workoutPacingRounds_other": "{{stage}} · {{count}} climbs a round, {{climbRest}} between climbs, {{roundRest}} between rounds",
+      "workoutPacingOneClimbRounds_one": "{{stage}} · {{count}} round on one climb, {{roundRest}} between rounds",
+      "workoutPacingOneClimbRounds_other": "{{stage}} · {{count}} rounds on one climb, {{roundRest}} between rounds",
       "workoutPacingInterval": "{{stage}} · A new climb every {{interval}}",
       "workoutPacingAdvanceTick": "Moves to the next climb once you log this one.",
       "workoutPacingAdvanceSend": "Moves to the next climb once you send this one. Log an attempt to rest and go again.",
@@ -546,6 +590,7 @@
       "emptyTitle": "Nobody's on this wall yet",
       "emptyBody": "Connect and send a climb to kick off the history.",
       "historyHeader": "Lit on this wall",
+      "historyWindow": "Last 7 days",
       "statsHeader": "This wall",
       "statSent_one": "send",
       "statSent_other": "sends",
@@ -615,6 +660,7 @@
         "headerSwitcherHintClose": "Hides the other boards"
       },
       "kilterHistorySource": "Displayed via Kilter",
+      "auroraHistorySource": "Displayed via {{board}}",
       "retryHistory": "Try loading history again",
       "wallDisplay": {
         "open": "Wall display",
@@ -640,6 +686,7 @@
       "currentClimbHint": "Opens the climb",
       "restLabel": "Rest",
       "setRestLabel": "Set rest",
+      "roundRestLabel": "Round rest",
       "timerPausedLabel": "Timer paused",
       "nextBeatLabel": "Next climb in",
       "workoutEndsLabel": "Workout ends in",
@@ -665,6 +712,7 @@
       "tallySkipped_one": "{{count}} skipped",
       "tallySkipped_other": "{{count}} skipped",
       "restCardSetDone": "Set {{set}} done",
+      "restCardRoundDone": "Round {{round}} done",
       "restCardStageDone": "{{stage}} done",
       "restCardStageDoneAccessibilityLabel": "{{stage}} done",
       "restCardThenRep": "Then rep {{rep}} of {{reps}} · Set {{set}} of {{sets}}",
@@ -731,6 +779,9 @@
       "preGeneratorHardestFirst": "Hardest first",
       "preGeneratorHardestFirstDescription": "Start at your top grade and step down.",
       "preGeneratorBlockSummaryHardestFirst": "hardest first",
+      "preGeneratorSameClimbsDown": "Same climbs down",
+      "preGeneratorSameClimbsDownDescription": "Come back down on the climbs you went up.",
+      "preGeneratorBlockSummarySameClimbsDown": "same climbs down",
       "preGeneratorNumberOfClimbs": "Climbs",
       "preGeneratorSets": "Sets",
       "preGeneratorRepsPerSet": "Reps per set",
@@ -846,10 +897,15 @@
       "workoutCardTitle": "Your workout",
       "workoutStagePosition": "{{stage}} · {{position}} of {{total}}",
       "workoutStageSetPosition": "{{stage}} · Rep {{rep}} of {{reps}} · Set {{set}} of {{sets}}",
+      "workoutStageRoundOnlyPosition": "{{stage}} · Round {{round}} of {{rounds}}",
       "workoutStageTopBarAria": "Workout: {{stage}}, climb {{position}} of {{total}}",
       "workoutStageTopBarTryAria": "{{position}}, try {{number}}",
       "workoutStageTopBarSetAria": "Workout: {{stage}}, rep {{rep}} of {{reps}}, set {{set}} of {{sets}}",
+      "workoutStageTopBarRoundAria": "Workout: {{stage}}, climb {{climb}} of {{climbs}}, round {{round}} of {{rounds}}",
+      "workoutStageTopBarRoundOnlyAria": "Workout: {{stage}}, round {{round}} of {{rounds}}",
+      "workoutStageTopBarStageAria": "Workout: {{stage}}",
       "workoutStageSetCount": "Rep {{rep}} of {{reps}} · Set {{set}} of {{sets}}",
+      "workoutStageRoundOnlyCount": "Round {{round}} of {{rounds}}",
       "workoutStageClimbs_one": "{{count}} climb",
       "workoutStageClimbs_other": "{{count}} climbs",
       "workoutStageToGo_one": "{{count}} to go",
@@ -906,7 +962,9 @@
       "browseClimbs": "Browse climbs",
       "changeBoard": "Change board",
       "chooseBoard": "Choose board",
-      "noBoardSelected": "No board selected"
+      "noBoardSelected": "No board selected",
+      "workoutStageRoundCount": "Climb {{climb}} of {{climbs}} · Round {{round}} of {{rounds}}",
+      "workoutStageRoundPosition": "{{stage}} · Climb {{climb}} of {{climbs}} · Round {{round}} of {{rounds}}"
     }
   },
   "playView": {
@@ -935,7 +993,9 @@
         "previewFirstAnnounce": "Preview, not on the wall. Put on board lights it."
       },
       "backToCurrentNamed": "Back to your climb: {{name}}",
-      "backToWallNamed": "Back to the climb on the wall: {{name}}"
+      "backToWallNamed": "Back to the climb on the wall: {{name}}",
+      "otherBoardClimb": "{{board}} climb",
+      "otherBoardClimbYoureOn": "{{board}} climb · you're on {{active}}"
     },
     "wallControl": {
       "connectHint": "Connects your board and lights this climb",
@@ -963,6 +1023,7 @@
       "crewPutUp": "Your crew put up {{climb}}",
       "boardTakenBy": "{{name}} took the board",
       "boardTakenOtherPhone": "Another phone has the board",
+      "someoneElseConnected": "Someone else connected",
       "boardDropped": "Board disconnected · Put on board reconnects",
       "holderHasBoard": "{{name}} has the board",
       "crewHasBoard": "Your crew has the board",
@@ -981,7 +1042,12 @@
       "windowStartedMinute": "You are driving the wall. It stops a minute after the last climb lights. Light every climb keeps it going.",
       "windowStartedMinutes_other": "You are driving the wall. It stops {{count}} minutes after the last climb lights. Light every climb keeps it going.",
       "sheetStatusPreview": "Preview · not on the wall",
-      "sheetStatusDriving": "You are driving the wall. Every climb you pick lights up."
+      "sheetStatusDriving": "You are driving the wall. Every climb you pick lights up.",
+      "switchToBoard": "Switch to {{board}}",
+      "switchBoard": "Switch board",
+      "youAreOn": "You're on {{board}}",
+      "switchBoardHint": "Switches to {{board}}. This climb stays open.",
+      "switchBoardPickerHint": "Opens your boards"
     },
     "setActive": "Set active",
     "paneEmpty": {
@@ -1044,6 +1110,8 @@
       "previousInQueue": "Previous in your queue",
       "nowIn": "Now in {{name}}",
       "nowInPosition": "Now in {{name}}, {{position}} of {{total}}",
+      "climbAria": "{{name}}, {{grade}}",
+      "climbPositionAria": "{{name}}, {{grade}}, {{position}} of {{total}}",
       "searchResults": "Search results",
       "setterClimbs": "{{name}}'s climbs",
       "logbook": "Logbook",
@@ -1137,5 +1205,64 @@
     "repFlash": "Flash",
     "repSend": "Sent",
     "repAttempt": "Attempt"
+  },
+  "partnerWorkouts": {
+    "openWebsite": "Open on the website",
+    "newSessionRequired": "End your current session, then start this round workout in a new session.",
+    "personalSessionRequired": "Start a personal session to use this workout.",
+    "routeTitle": "Workout from an app",
+    "from": "From {{app}}",
+    "unavailable": "App workouts are not available yet.",
+    "wrongAccount": "This workout was sent to a different Boardsesh account.",
+    "switchAccount": "Switch account",
+    "loadError": "This workout could not be opened.",
+    "retry": "Try again",
+    "finished": "This workout has already finished or is no longer available.",
+    "startError": "The workout could not start. Try again.",
+    "freeform": "Follow these instructions at your own pace.",
+    "clamped": "The grades were adjusted to the nearest grades on this board.",
+    "chooseBoard": "Choose your board below to start.",
+    "noClimbs": "No climbs match this plan on your board.",
+    "shortfall": "{{found}} of {{planned}} planned climbs are available.",
+    "start": "Start this workout",
+    "add": "Add to this session",
+    "endCurrent": "End current session",
+    "dismiss": "Dismiss workout",
+    "startTimer": "Start timer",
+    "countdown": "{{seconds}} seconds remaining",
+    "webTitle": "Open your planned session",
+    "webDescription": "Open Boardsesh to climb the workout your connected app planned.",
+    "openApp": "Open in Boardsesh",
+    "downloadIos": "Get Boardsesh for iPhone",
+    "downloadAndroid": "Get Boardsesh for Android",
+    "blocks": {
+      "warmUp": "Warm-up",
+      "volume": "Volume",
+      "pyramid": "Pyramid",
+      "ladder": "Ladder",
+      "gradeFocus": "Grade focus",
+      "onTheMinute": "On the minute",
+      "fourByFour": "4×4",
+      "limitBouldering": "Limit bouldering",
+      "freeClimbing": "Free climbing"
+    },
+    "climbCount": "Planned climbs: {{count}}",
+    "rounds": "Rounds: {{count}} · Rest between climbs: {{climbRest}}s · Between rounds: {{roundRest}}s",
+    "rest": "Rest after each climb: {{seconds}}s",
+    "advanceAfterFalls": "Move on after a fall",
+    "advanceAfterFallsHint": "On: advance after any logged attempt. Off: wait for a send.",
+    "queueFull": "Your queue is full. Make room before adding this workout.",
+    "syncError": "Your workout started, but its plan could not be saved. Keep Boardsesh open and try syncing again.",
+    "targetGrade": "Target grade: {{grade}}",
+    "resume": "Resume this workout",
+    "privacyLoading": "Checking session privacy…",
+    "budgetShortfall": "{{found}} of {{planned}} planned climbs fit the queue and workout limits."
+  },
+  "partnerHistory": {
+    "title": "Open your session",
+    "description": "Open a completed session you recorded or joined in Boardsesh.",
+    "unavailable": "This session isn’t available for this account. Sign in with the account that recorded or joined it.",
+    "loadError": "Couldn’t open this session. Try again.",
+    "retry": "Try again"
   }
 }

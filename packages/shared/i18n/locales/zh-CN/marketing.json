@@ -1,0 +1,508 @@
+{
+  "metadata": {
+    "home": {
+      "title": "兼容 Kilter、Tension 和 MoonBoard 的攀岩应用",
+      "description": "选条线路，在训练板上点亮，和岩友共用一个队列。免费使用，兼容 Kilter、Tension 和 MoonBoard 等训练板。",
+      "ogDescription": "选条线路，在训练板上点亮，和岩友共用一个队列。",
+      "ogTitle": "换训练板，不换应用"
+    },
+    "about": {
+      "title": "攀岩者打造，向所有人开放",
+      "description": "一个应用支持多种攀岩训练板。开源，由社区共同建设。"
+    },
+    "support": {
+      "title": "捐助服务器运行",
+      "description": "Boardsesh 免费且开源。你的支持帮助支付托管、数据库和基础设施费用，让服务继续运行。"
+    },
+    "legal": {
+      "title": "法律与知识产权政策",
+      "description": "Boardsesh 法律与知识产权政策，包括我们对线路数据、互操作性和商标使用的立场。"
+    },
+    "privacy": {
+      "title": "隐私政策",
+      "description": "Boardsesh 隐私政策：我们如何处理你的数据。"
+    }
+  },
+  "home": {
+    "hero": {
+      "title": "换训练板，不换应用",
+      "eyebrow": "免费使用，兼容 Kilter、Tension 和 MoonBoard 等训练板。",
+      "subtitle": "选条线路，在训练板上点亮，和岩友共用一个队列。",
+      "compareApps": "对比 Boardsesh 与你的训练板应用（英语）",
+      "ctaInstallIos": "App Store 下载",
+      "ctaInstallAndroid": "去商店下载 Google Play",
+      "ctaUpdate": "更新应用",
+      "qrTitle": "扫码在手机上获取应用",
+      "qrBody": "iPhone 和 Android 均可免费使用。",
+      "qrImageLabel": "在手机上打开 Boardsesh 的二维码",
+      "proof": "过去 30 天，约有 {{formattedClimbers}} 位攀岩者使用 Boardsesh 在训练板上点亮线路，累计 {{formattedClimbs}} 次。",
+      "tensionShotAlt": "Boardsesh 中的 Tension 训练板线路",
+      "moonboardShotAlt": "Boardsesh 中的 MoonBoard 线路",
+      "playShotAlt": "Boardsesh 中打开的线路，岩点已在训练板上点亮"
+    },
+    "cards": {},
+    "gymSearch": {
+      "title": "查找附近训练板",
+      "lead_one": "训练板名录已收录 {{formattedCount}} 处岩馆、俱乐部岩壁和家庭岩壁。",
+      "lead_other": "训练板名录已收录 {{formattedCount}} 处岩馆、俱乐部岩壁和家庭岩壁。",
+      "leadNoCount": "这里已收录设有训练板的岩馆、俱乐部岩墙和车库。按名称或城镇搜索，也可让浏览器定位。"
+    },
+    "boards": {
+      "title": "热门训练板",
+      "lead": "找到你攀爬的训练板，在应用中打开，和岩友一起攀。",
+      "ranking": "按在各训练板记录过完攀的人数排名。预览为快照，并非实时更新。",
+      "climbers_one": "{{formattedCount}} 位攀岩者",
+      "climbers_other": "{{formattedCount}} 位攀岩者",
+      "preview": "训练板预览：{{board}}",
+      "typeAngle": "{{board}} · {{angle}}°",
+      "selectedClimb": "已选线路：{{climb}}",
+      "open": "在这块训练板上攀爬"
+    },
+    "recentBeta": {
+      "title": "最新 Beta",
+      "lead": "看看线路和 Beta：攀岩者刚刚分享的视频。"
+    },
+    "showcase": {
+      "videoLabel": "演示：一个应用支持所有训练板和 Spraywall，接着展示岩友队列、训练计划与完攀记录。",
+      "scenes": {
+        "boards": "多种训练板，一个应用。",
+        "spray": "也支持你的 Spraywall。",
+        "wall": "看看墙上正在攀什么。",
+        "crew": "和岩友，共享一个队列。",
+        "workouts": "先安排训练，再按计划攀爬。",
+        "island": "直接在锁屏上切换到下一条线路。",
+        "log": "记住每次完攀。",
+        "outro": "少看手机，多爬岩墙。"
+      },
+      "unsupported": "浏览器无法播放此视频。",
+      "pause": "暂停演示",
+      "play": "播放演示"
+    },
+    "features": {
+      "title": "和岩友一起攀爬是什么样的？",
+      "lead": "从第一条线路到最后一次完攀，把整场攀爬连在一起。",
+      "queue": {
+        "title": "和岩友，共享实时队列。",
+        "body": "一起添加线路，所有人实时同步。",
+        "shotAlt": "Boardsesh 共享队列，显示岩友们接下来要攀的线路"
+      },
+      "wall": {
+        "title": "看看墙上正在攀什么。",
+        "body": "浏览下一条线路时，仍能看到当前点亮的线路。",
+        "shotAlt": "浏览其他线路时，当前点亮的线路仍然可见"
+      },
+      "profile": {
+        "title": "所有训练板，一份个人记录。",
+        "body": "查看各块训练板上的完攀与进步。",
+        "shotAlt": "Boardsesh 个人页面中跨训练板的完攀与进步"
+      },
+      "spray": {}
+    },
+    "support": {
+      "eyebrow": "免费，而且会一直如此",
+      "title": "Boardsesh 靠攀岩者一起支持",
+      "chipIn": "出一份力",
+      "source": "阅读源码",
+      "otherWays": "暂时没有余钱？"
+    },
+    "supportBanner": {
+      "text": "感谢攀岩者的捐助，Boardsesh 保持免费且无广告。无论一次性还是每月支持，都能帮上忙。",
+      "cta": "支持我们",
+      "close": "关闭"
+    }
+  },
+  "about": {
+    "hero": {
+      "title": "攀岩者打造，向所有人开放。",
+      "subtitle": "由不想每块训练板都换一个应用的攀岩者打造。"
+    },
+    "openSource": {
+      "title": "开源",
+      "body": "代码以 Apache 2.0 许可公开，你可以运行自己的副本。目前请从 CONTRIBUTING.md 开始，持续维护的自托管指南仍在规划中。",
+      "cta": "在 GitHub 查看 →"
+    },
+    "api": {
+      "title": "API 文档",
+      "body": "线路和难度读取 API 已公开。应用也可经攀岩者授权，通过独立 OAuth API 读取其日志；当前访问规则见开发者指南。",
+      "cta": "探索 API 文档 →",
+      "status": {
+        "open": "应用注册已开放。",
+        "invitation": "测试期间，应用注册仅限受邀用户。",
+        "unavailable": "应用连接暂不可用。"
+      }
+    },
+    "community": {
+      "title": "加入社区",
+      "body": "无论你写代码、定线路，还是只想告诉我们哪里出了问题，我们都想听听。",
+      "discord": "在 Discord 加入岩友们",
+      "support": "捐助 Boardsesh"
+    },
+    "legalLink": "法律与知识产权政策",
+    "footer": "攀岩者打造，向所有人开放。",
+    "story": {
+      "title": "为什么会有 Boardsesh",
+      "p1": "每种训练板都有自己的应用、登录和日志。在岩馆攀 Kilter，度假时攀 MoonBoard，两份记录从不相遇。",
+      "p2": "2026 年 3 月旧版 Kilter 应用停止工作后，一些攀岩者无法再访问自己的历史记录。如今 Boardsesh 支持下载日志：打开“设置 → 账号 → 导出攀爬数据”，选择一种训练板即可。代码以 Apache 2.0 许可公开。",
+      "link": "发生了什么，以及如何导出你的数据"
+    },
+    "who": {
+      "title": "谁在开发",
+      "body": "Boardsesh 由居住在澳大利亚悉尼的训练板攀岩者 Marco de Jongh 运营，其他攀岩者贡献代码、翻译和问题报告。可通过 support@boardsesh.com 联系他。",
+      "cta": "查看代码贡献者"
+    },
+    "next": {
+      "title": "接下来做什么",
+      "body": "支持更多训练板、改善离线攀爬，并从更多应用导入历史记录。在 Discord 关注路线图并参与讨论。",
+      "cta": "阅读路线图"
+    },
+    "profile": {
+      "title": "多种训练板，一个个人主页",
+      "shotAlt": "Boardsesh 个人主页展示你在各块训练板上的完攀记录和进步"
+    }
+  },
+  "support": {
+    "hero": {
+      "title": "让 Boardsesh 继续运行",
+      "ctaMonthly": "支持我们"
+    },
+    "promise": "无论是否捐助，每位攀岩者都使用同一个应用。应用内没有广告。",
+    "why": {
+      "title": "为什么有此页面",
+      "p1": "维持 Boardsesh 需要支付托管、数据库和开发时间。",
+      "p2": "代码以 Apache 2.0 许可公开，你可以运行自己的副本。如果有余力，你的支持会帮助开发继续。"
+    },
+    "rails": {
+      "title": "支持方式"
+    },
+    "sponsors": {
+      "title": "GitHub Sponsors",
+      "body": "按月支持 Boardsesh。如果你已有 GitHub 账号，这种方式最方便。",
+      "cta": "在 GitHub 赞助"
+    },
+    "oneTime": {
+      "title": "一次性捐助",
+      "body": "在浏览器中使用银行卡、Apple Pay 或 Google Pay 付款，无需账号。",
+      "cta": "捐助一次"
+    },
+    "chooser": {
+      "cadenceLabel": "频率",
+      "monthly": "每月",
+      "once": "捐助一次",
+      "currencyLabel": "币种",
+      "aud": "AUD",
+      "usd": "USD",
+      "perMonth": "{{amount}}/月",
+      "monthlyBody": "每月支持用于支付 Boardsesh 的开发时间。可在浏览器使用银行卡、Apple Pay 或 Google Pay，无需账号。",
+      "publicName": "结账时填写的姓名可能在感谢支持者时公开显示。留空即可匿名捐助。",
+      "manage": "已在按月支持？在 Stripe 修改或停止 →"
+    },
+    "otherWays": {
+      "title": "其他帮助方式",
+      "body": "捐钱只是其中一种。以下四种方式都能推动应用进步。",
+      "bug": {
+        "title": "报告问题",
+        "body": "告诉我们哪种训练板出了什么问题，以及你原本期望的结果。",
+        "cta": "在 GitHub 提交问题 →"
+      },
+      "translate": {
+        "title": "翻译一个页面",
+        "body": "西班牙语、法语、德语和意大利语翻译目录都在代码仓库中。修正一句话，或添加一种语言。",
+        "cta": "浏览翻译目录 →"
+      },
+      "patch": {
+        "title": "帮忙修复代码问题",
+        "body": "整个应用均已公开：网页端、移动端、后端，以及背后的训练板数据。",
+        "cta": "看看它如何构建 →"
+      },
+      "discord": {
+        "title": "加入 Discord",
+        "body": "问问大家在做什么，聊聊难度，告诉我们还缺什么。",
+        "cta": "来打个招呼 →"
+      }
+    },
+    "honesty": {
+      "title": "请了解",
+      "p1": "捐助不能抵税，Boardsesh 不是慈善机构。",
+      "p2": "支持用于服务器和开发时间，不会解锁额外应用功能。"
+    },
+    "thanks": {
+      "title": "感谢",
+      "body": "感谢每位已赞助 Boardsesh、报告问题、提交补丁或翻译页面的人。是你们让开发继续前进。"
+    },
+    "thanksState": {
+      "title": "谢谢",
+      "body": "你的支持已收到，将直接用于 Boardsesh 开发。"
+    },
+    "aboutLink": "进一步了解项目 →",
+    "docsLink": "在 GitHub 阅读源码",
+    "footer": "所有人免费使用，有余力的人共同支持。",
+    "legalLink": "阅读法律政策",
+    "privacyLink": "阅读隐私政策"
+  },
+  "legal": {
+    "intro": {
+      "title": "法律与知识产权政策",
+      "p1": "Boardsesh 是免费、开源、由社区共同打造的应用，用于浏览线路及使用兼容攀岩训练板，包括 Kilter、Tension 和 MoonBoard。",
+      "p2": "我们认为，攀岩者应能自由选择如何使用自己购买的硬件，社区创造的数据也应继续向社区开放。"
+    },
+    "climbData": {
+      "title": "我们对线路数据的立场",
+      "facts": {
+        "title": "线路属于事实数据",
+        "p1": "标准化训练板上的一条线路，是固定标准布局中的岩点位置列表（例如“从 A5 起步，使用 B12、C3、D18，在 K11 结束”），加上难度等级和岩墙角度。这些是事实性、功能性的信息，类似棋局位置、GPS 坐标或电话号码，而非具有独创性的著作。",
+        "p2": "根据美国版权法，事实不受版权保护（<em>Feist Publications, Inc. v. Rural Telephone Service Co.</em>, 499 U.S. 340 (1991)）。岩点数量有限（通常为 200 至 500 个）的标准训练板，所产生的线路定义本质上受限，具有事实性和功能性。"
+      },
+      "community": {
+        "title": "数据库由社区创建",
+        "p1": "这些训练板的线路数据库几乎全部由用户生成。各位攀岩者创建并提交线路，训练板制造商并非内容作者，而是提供提交和展示渠道。",
+        "p2": "不同制造商的许可情况有所不同，但制造商均不拥有社区线路数据的所有权：",
+        "aurora": "<strong>Aurora Climbing</strong>（Kilter Board、Tension Board 等）：Aurora 使用条款授予其对用户提交内容“永久、不受限制、无限、非独占、不可撤销的许可”。关键在于，此许可为<strong>非独占</strong>：它并不向 Aurora 转移所有权，也不妨碍原作者或第三方独立使用、收集或展示相同的事实数据。",
+        "moonLabel": "Moon Climbing（MoonBoard）：",
+        "moonBody": "截至最近一次审阅 Moon Climbing 的公开法律文件（2026 年 2 月），我们未发现专门适用于 MoonBoard 应用或其线路数据库的服务条款、最终用户许可协议或投稿内容许可。与这里所有训练板一样，我们的立场基于上述原则：线路定义是事实性、功能性数据，数据库由社区创建。"
+      },
+      "compilation": {
+        "title": "完整数据库的汇编保护较弱",
+        "body": "即使数据库编排可作为汇编获得有限版权保护，美国最高法院也已认定，保护仅覆盖有创意的选择或编排，而不覆盖底层事实。未经过编辑筛选、完整收集所有用户投稿的数据库（如这些服务所做的）类似按字母排列的电话簿，而法院在 <em>Feist</em> 案中认定后者不受保护。"
+      }
+    },
+    "attribution": {
+      "title": "署名与尊重创作者",
+      "intro": "我们尊重攀岩社区和定线者。",
+      "item1": "有线路创作者信息时，我们会使用其用户名署名。",
+      "item2": "我们不会声称自己创作了并非由我们创建的线路。",
+      "item3Start": "如果你是线路作者并希望将其移除，请",
+      "item3Link": "提交问题",
+      "item3End": "或联系我们，我们会及时尊重并处理你的请求。"
+    },
+    "interop": {
+      "title": "互操作性与硬件兼容性",
+      "intro": "本项目提供与标准攀岩训练板硬件兼容的软件和硬件设计。已购买训练板的攀岩者，有权在自己的硬件上使用第三方软件和控制器。",
+      "software": {
+        "title": "软件互操作性",
+        "body": "应用通过标准蓝牙协议与训练板控制器通信。这些训练板的蓝牙协议未加密，并基于通用硬件（由标准蓝牙控制器驱动的 WS2812B 可寻址 LED）。为实现互操作性而开发兼容蓝牙接口，在美国和欧盟法律下已有合法性依据（<em>Sega Enterprises Ltd. v. Accolade, Inc.</em>, 977 F.2d 1510 (9th Cir. 1992)；欧盟指令 2009/24/EC 第 6 条）。"
+      },
+      "controller": {
+        "title": "开源控制器",
+        "p1": "本项目也提供开源控制器硬件和固件设计。控制器为独立原创实现，使用与官方控制器相同的蓝牙协议通信。它基于通用组件（标准微控制器和 WS2812B LED），不包含任何训练板制造商的专有固件、代码或硬件设计。据我们所知，目前没有覆盖现有训练板制造商所用 LED 控制器系统的专利。",
+        "p2": "我们的控制器旨在兼容本项目软件，也可由用户自行决定与制造商官方应用配合使用。此类互操作均由最终用户在自己的硬件上发起。"
+      }
+    },
+    "hostedService": {
+      "title": "托管服务与 API 访问",
+      "p1": "Boardsesh 代码以 Apache 2.0 许可开源。该许可覆盖代码，不覆盖托管服务，即 Boardsesh 应用和网站连接的账号、线路数据库、日志同步和实时服务器。这些服务由我们运营并承担费用。",
+      "p2Start": "公开 API 的文档位于",
+      "p2Link": "API 文档页面",
+      "p2End": "，用途是集成：在服务速率限制内读取线路数据，或代表已登录攀岩者操作其自身账号的工具。",
+      "p3": "托管服务不作为其他应用的后端。公开分发的应用或派生项目，若将账号、攀爬、训练板控制或活动运行在 Boardsesh 服务器上，需获得我们的书面许可，而我们目前不授予此许可。经攀岩者同意，将其 Boardsesh 账号连接到你的应用则不同：通过 OAuth API、在开发者文档列明的权限内，并遵守注册应用时接受的开发者条款，这属于集成，无需我们进一步许可。如果派生 Boardsesh，也请运行自己的后端。代码公开正是为了这一用途。目前请从 CONTRIBUTING.md 中的开发环境开始，官方自托管文档仍在规划中。",
+      "partnerImages": "Boardsesh 为合作应用渲染的图片带有 Boardsesh 标识。该标识表明图片由哪款软件绘制，并不代表对训练板设计、岩点或任何制造商美术作品的权利主张。",
+      "p4Start": "你也不必从空数据库开始。",
+      "p4Link": "每夜训练板快照",
+      "p4End": "是公开的线路目录 SQLite 文件，提供这些文件的成本较低，欢迎使用。我们也愿意讨论向其他服务同步线路和难度等非用户数据。",
+      "contact": "政策相关问题："
+    },
+    "trademark": {
+      "title": "商标使用",
+      "body": "我们仅使用训练板和产品名称（例如“Kilter Board”、“MoonBoard”、“Tension Board”）说明硬件兼容性与互操作性。这些名称是其各自所有者的商标。本项目与 Aurora Climbing、Moon Climbing 或任何训练板制造商没有关联，也未获其认可或赞助。"
+    },
+    "dmca": {
+      "title": "DMCA 与下架请求",
+      "intro": "我们认真对待知识产权问题。如果你认为本项目中的材料侵犯了你的版权，请提供以下信息联系我们：",
+      "item1": "说明你认为遭到侵权的受版权保护作品。",
+      "item2": "说明你认为构成侵权的材料，并提供足以让我们定位的详情。",
+      "item3": "你的联系信息（姓名、地址、邮箱、电话号码）。",
+      "item4": "声明你善意地认为，该使用未经版权所有者、其代理人或法律授权。",
+      "item5": "声明通知信息准确，且你是版权所有者或获授权代表其行事，并承担伪证责任。",
+      "review1": "我们会及时、善意地审查所有有效请求。如果认为下架请求源于材料误认或对法律的误解，我们也可能提交反通知。",
+      "contactLabel": "联系方式："
+    },
+    "community": {
+      "title": "致社区",
+      "p1": "攀岩社区长期以来都有公开分享 Beta 的传统。本项目正是延续这一精神。我们无意损害任何公司，而是希望为攀岩者提供更好的工具，使用他们已拥有的硬件和共同创造的数据。",
+      "p2": "制造商仍会从这一生态中受益。本项目推动对其实体产品（岩点、训练板、面板）的需求，这些产品提供了实际价值。我们只是认为，攀岩者理应可以选择如何使用自己的硬件。",
+      "p3": "如果你是训练板制造商，希望讨论合作或有任何疑虑，我们欢迎公开沟通，请联系我们。"
+    },
+    "thirdParty": {
+      "title": "第三方声明",
+      "iconLabel": "人物坠落图标",
+      "iconFrom": "来自",
+      "fontAwesomeLink": "Font Awesome Free 6.7.2",
+      "byAuthor": "，作者 @fontawesome。",
+      "licenseLabel": "许可：",
+      "licenseLink": "CC BY 4.0",
+      "copyright": "。Copyright 2024 Fonticons, Inc."
+    },
+    "footer": "本文仅供参考，不构成法律意见。最后更新：2026 年 8 月 10 日"
+  },
+  "privacy": {
+    "title": "隐私政策",
+    "lastUpdated": "最后更新：2026 年 11 月 18 日",
+    "intro1": "Boardsesh 是通过蓝牙控制攀岩训练板（Kilter、Tension、MoonBoard）的开源应用。本政策说明我们收集什么数据、原因以及如何处理。",
+    "intro2ProductAnalytics": "简而言之，我们仅收集应用正常运行所需的数据。不出售你的数据，Boardsesh 内没有广告，也不与数据经纪商分享数据。我们会在 Reddit 和 Instagram 宣传 Boardsesh，网站分析包括下文说明的 Meta 和 Reddit 广告效果衡量。",
+    "collect": {
+      "title": "我们收集的内容",
+      "accountLabel": "账号信息。",
+      "accountBody": "创建账号时，我们会保存你的邮箱和用户名。邮箱用于身份验证；只有在你主动开启后，才会用于发送项目动态邮件。用户名显示在个人资料中，其他用户可在攀爬活动和社交功能中看到。",
+      "projectNewsLabel": "项目动态邮件。",
+      "projectNewsBody": "只有在你开启“通过邮件接收项目动态”后（在 App 的设置 → 账号中，或在网站的设置页面），我们才会使用你的邮箱，每年给你发送几封邮件，介绍 Boardsesh 的新动态以及支持项目的方式。无论你住在哪里，它默认关闭，除非你自己开启。法律依据是你的同意。我们会保存你开启和关闭的时间与来源，作为同意的证明，直到你删除账号。每封邮件都会注明发件人，并附有无需登录即可使用的退订链接；你也可以随时在设置中关闭。关闭后不会再收到后续邮件。我们绝不会向未开启的人发送这些邮件。",
+      "activityLabel": "攀爬活动。",
+      "activityBody": "记录完攀或尝试时，我们会保存线路详情、难度、日期及你添加的备注，用于攀爬日志和进步追踪。",
+      "locationLabel": "位置。",
+      "locationBody": "若你授予位置权限，我们会使用大致位置帮助发现附近活动。我们不会在后台追踪你的位置，也不保存位置历史。",
+      "productAnalyticsLabel": "产品分析。",
+      "productAnalyticsBody": "我们使用 PostHog 分析功能使用、页面访问、性能及可选的应用会话回放。在欧盟、欧洲经济区、英国、瑞士、直布罗陀、泽西、根西、马恩岛、中国、韩国、安道尔、摩纳哥、圣马力诺、梵蒂冈、法罗群岛和魁北克，以及无法确定你所在地时，我们会先征求同意，只有允许分析后才运行 PostHog。其他地区基于改善 Boardsesh 的合法利益，默认开启分析，你可随时在设置或隐私选择中关闭；如果浏览器发送 Global Privacy Control 信号，我们视为拒绝。我们根据 Cloudflare 报告的连接国家和加拿大省份作此判断，但不保存这些位置信息。已登录用户的分析可与你的 Boardsesh 账号关联。安装归因在所有地区都需要你主动选择允许，默认开启分析不会启用安装归因。经你允许，Android 安装归因可能包含 Play Store 安装来源和活动信息；iOS 则通过我们后端使用 Apple AdServices，衡量哪些 Apple Ads 活动带来注册和攀爬活动。我们向 PostHog 分享已验证的广告活动标识和下载状态，绝不分享归因令牌。我们不会使用这些数据向你展示广告。",
+      "adMeasurementLabel": "网站广告效果衡量。",
+      "adMeasurementBody": "我们在 Reddit 和 Instagram 宣传 Boardsesh。网站分析开启时，会加载 Meta Pixel 和 Reddit Pixel，让 Meta 和 Reddit 告诉我们哪些广告带来访客和应用商店按钮点击。它们会收到你在 boardsesh.com 访问的页面、应用商店按钮点击（哪个商店及按钮位置），以及像素从浏览器读取的 IP 地址、浏览器信息和其自身 Cookie。我们绝不向它们发送邮箱、账号或其他联系信息。在需事先征求同意的地区，只有在横幅开始明确列出 Meta 和 Reddit 后作出的允许才有效。其他地区遵循分析默认设置，在隐私选择中拒绝或浏览器发送 Global Privacy Control 信号时停止。广告衡量绝不会在应用、公共屏幕、嵌入组件或登录页面运行。",
+      "serviceStatsLabel": "第一方服务统计。",
+      "serviceStatsBody": "基于了解服务使用情况的合法利益，无论是否同意分析，我们都会在自己的数据库记录已登录账号的活跃日期和平台。这些记录保留 13 个月。仅汇总后的每日、每周和每月计数发送到 PostHog。未登录访客不计入这些基于账号的活跃用户统计。"
+    },
+    "bluetooth": {
+      "title": "蓝牙",
+      "body": "Boardsesh 使用低功耗蓝牙（BLE）连接攀岩训练板的 LED 控制器。蓝牙连接仅用于发送岩点点亮指令，不会传输个人数据。除配对时的基本设备识别外，应用不读取训练板数据。"
+    },
+    "location": {
+      "title": "位置数据",
+      "body1": "位置访问是可选的。授权后仅用于让附近攀岩者发现你的活动。只有活动进行期间才会将位置分享给服务器。我们不保存位置历史、不建立位置画像，也不在活动发现功能之外分享位置数据。",
+      "body2": "你可随时在设备设置中撤销位置权限。没有此权限，应用仍可完整使用。"
+    },
+    "sprayPhotos": {
+      "title": "Spraywall 照片",
+      "body1": "添加 Spraywall 时，我们会保存照片和你标注的岩点。照片可见范围取决于墙的设置：私密、仅链接可见或公开。岩馆成员也能看到关联到该岩馆的 Spraywall。",
+      "body2": "每面 Spraywall 都有“帮助训练岩点识别”开关。开启时，我们会用照片和你标注的岩点训练岩点识别器，即在新 Spraywall 照片中找出岩点的功能。Boardsesh 管理员会先检查，确保内容适合训练。此规则适用于所有可见性，包括私密 Spraywall。训练副本保存在私有存储中，不会在 Boardsesh 之外分享或发布。",
+      "body3": "新建 Spraywall 时该开关默认开启，你可当时更改，也可之后随时在编辑训练板中更改。开关推出前添加的 Spraywall，或不显示此开关的旧版应用添加的 Spraywall，默认关闭。开关开启时，我们基于改善岩点识别的合法利益进行训练；关闭即表示反对，并按下文所述生效。",
+      "body4": "关闭开关、删除 Spraywall 或删除账号后，该墙会在 24 小时内从存储训练集中移除。已为一次训练下载的副本最多还可使用 7 天，并在下次获取训练集时删除。已训练的模型会保留学习结果，但不保存照片副本。",
+      "body5": "若 Spraywall 被举报，无论开关状态如何，Boardsesh 管理员都可查看照片以审核举报。删除 Spraywall 后，我们会在 30 天后删除照片。删除账号时，Spraywall 照片会一并删除；训练副本按上述时限移除。重置 Spraywall 会将旧墙及其照片保留为已归档墙，直到你也将其删除。在任一版本关闭开关，会同时对两者生效。"
+    },
+    "connectedApps": {
+      "title": "你连接的应用",
+      "intro": "你可以将其他应用（如训练规划工具）连接到 Boardsesh 账号。分享任何内容前，Boardsesh 会显示应用、开发者、隐私政策链接及其申请查看的内容。只有选择允许后才分享。",
+      "whatItGets": "根据你的授权，应用可以看到显示名称、头像和日志中的每条记录，包括设为“仅自己可见”的记录。每条记录附有对应线路的名称、难度、训练板及布局。也包括他人设置、仍为草稿或不公开的线路，因为这条记录属于你的日志。在他人的非公开 Spraywall 上，应用可获得攀爬记录，但看不到线路名称或 Spraywall 名称。",
+      "afterSharing": "应用收到数据后，如何使用数据由其自身隐私政策规定。",
+      "disconnect": "你可随时在 Boardsesh 设置中断开应用。任何密码变更，包括重置或首次设置密码，都会断开全部应用。此后应用无法读取新内容。断开连接或删除 Boardsesh 账号，不会删除应用已复制的数据；请向该应用提出删除要求。"
+    },
+    "thirdParty": {
+      "title": "第三方服务",
+      "posthogLabel": "PostHog。",
+      "posthogBody": "PostHog 在美国处理可选产品分析和应用会话回放。我们也发送不含账号标识的最少运行事件，用于服务稳定、公共屏幕和更新健康状况，以及汇总活跃用户计数。参阅 ",
+      "posthogLink": "PostHog 隐私政策",
+      "adPixelsLabel": "Meta 和 Reddit。",
+      "adPixelsBody": "网站分析开启时，Meta Platforms 和 Reddit 接收网站广告衡量数据（见“我们收集的内容”）。它们也按各自隐私政策使用这些数据，可能在美国处理。参阅 ",
+      "metaLink": "Meta 隐私政策",
+      "adPixelsJoin": " 和 ",
+      "redditLink": "Reddit 隐私政策",
+      "adPixelsBodyEnd": "。",
+      "hostingLabel": "Railway 和 Cloudflare。",
+      "hostingLink": "Railway 隐私政策",
+      "cloudflareLink": "Cloudflare 隐私政策",
+      "sentryLabel": "Sentry。",
+      "sentryLink": "Sentry 隐私政策",
+      "expoLabel": "Expo EAS Observe。",
+      "expoLink": "Expo Observe 文档",
+      "hostingBody": "我们使用 Railway 托管应用和数据库，使用 Cloudflare 提供内容分发、浏览器应用托管及媒体存储。这些服务商处理提供 Boardsesh 所需的请求。参阅 ",
+      "sentryBody": "基于维持 Boardsesh 运行的合法利益，我们使用 Sentry 监测错误。默认个人信息收集已禁用；错误报告受限，并移除敏感字段。拒绝分析后，此服务仍开启。参阅 ",
+      "expoBody": "基于维持 Boardsesh 运行的合法利益，我们在自有服务器使用 Expo Observe 收集性能计时、设备与构建信息及错误诊断。拒绝分析后，诊断仍开启。SDK 安装和会话标识用于更新健康检查；我们不向 Observe 关联 Boardsesh 账号身份。参阅 ",
+      "stripeLabel": "Stripe。",
+      "stripeBody": "通过支持页面捐助时，由 Stripe 处理付款。Stripe 接收银行卡或钱包信息、邮箱、账单国家，以及结账时输入的姓名或地址。Boardsesh 永远看不到完整卡号。我们能看到邮箱、输入的姓名、金额、账单国家（结账要求时也包括邮编或地址）、卡组织、卡号末四位和有效期，以及来源页面的简短标签。这些信息用于执行你请求的付款、发送收据和答复问题，并按税法要求保留支付记录。法律依据是履行你请求的付款服务和保存记录的法定义务。填写的姓名可能在感谢支持者时显示；希望匿名请留空。参阅 ",
+      "stripeLink": "Stripe 隐私政策"
+    },
+    "sharing": {
+      "title": "数据分享",
+      "body1ProductAnalytics": "我们不出售你的数据，不在 Boardsesh 内展示广告，也不与数据经纪商分享信息。上述服务商为托管、存储、付款、服务可靠性和可选分析处理数据，网站分析包括 Meta 和 Reddit 广告效果衡量。Aurora Climbing 同步仅在你启用后运行。",
+      "body2": "参与攀爬活动等社交功能时，其他 Boardsesh 用户可看到你的用户名、资料和记录的线路。这些内容在应用中可见，是产品运作方式的一部分。",
+      "body3SprayPhotos": "我们不会把 Spraywall 照片或你标注的岩点交给他人训练。唯一使用它们训练的模型是我们自己的岩点识别器。他人按墙的可见性设置查看照片；岩馆成员可查看关联到该馆的 Spraywall，包括私密墙。公开 Spraywall 照片可在开放网络访问。"
+    },
+    "retention": {
+      "title": "数据保留",
+      "body": "只要账号仍有效，我们就保留账号数据和攀爬历史。停止使用 Boardsesh 后，数据仍会保留，直到你删除账号。",
+      "donations": "如果你曾捐助，支付服务商和我们的财务记录会按税法要求保留付款记录。这些记录独立于 Boardsesh 账号。对捐助记录有疑问？请发邮件给我们。"
+    },
+    "deletion": {
+      "title": "删除账号",
+      "intro": "你可随时删除账号及所有关联数据，有以下两种方式：",
+      "inApp": "应用内：",
+      "inAppBody": " 点击头像，打开设置，再进入账号，点击删除账号。删除任何内容前会要求你确认。",
+      "onWeb": "网页端：",
+      "onWebBody": " 登录 ",
+      "onWebLink": "app.boardsesh.com",
+      "onWebBodyEnd": "，从头像菜单打开设置，再进入账号，即可找到同样的删除账号按钮。",
+      "permanent": "删除立即生效且永久有效。确认后，我们会从服务器移除邮箱、用户名、攀爬日志、队列数据和活动历史。此操作无法撤销。"
+    },
+    "children": {
+      "title": "儿童",
+      "body": "Boardsesh 不面向 13 岁以下儿童。我们不会明知而收集 13 岁以下儿童的个人信息。如果你认为 13 岁以下儿童创建了账号，请联系我们，我们会将其删除。"
+    },
+    "changes": {
+      "title": "政策变更",
+      "body": "修改本隐私政策时，我们会在此页面更新条文和“最后更新”日期。重大变更也可能通过应用通知你。"
+    },
+    "contact": {
+      "title": "联系方式",
+      "body1Start": "对本政策或你的数据有疑问？请发邮件至 ",
+      "body1Email": "support@boardsesh.com",
+      "body1End": "。",
+      "body2Start": "Boardsesh 是开源的。通过阅读以下平台上的源码，你可准确了解应用收集哪些数据及如何处理：",
+      "body2Link": "GitHub",
+      "body2End": "。"
+    },
+    "choices": {
+      "title": "Cookie 与隐私选择",
+      "storageBody": "必要存储包括 NextAuth 登录及登录流程 Cookie、语言偏好（boardsesh-locale）、设备偏好，以及 boardsesh-consent Cookie。同意 Cookie 有效一年，在 boardsesh.com 和 app.boardsesh.com 之间共享。无需事先询问的地区，网站首次访问会将其设为默认分析状态。分析开启时（你选择允许，或无需询问地区的默认状态），PostHog 保存标识和事件（网站的 ph_* 以及应用的 SDK 存储）。拒绝或撤回会清除分析标识，并停止可选分析、回放和安装归因事件。基本崩溃与第一方性能诊断仍开启。功能开关仍使用内存客户端，已登录开关可使用账号 ID。",
+      "adCookiesBody": "广告衡量开启时，Meta Pixel 设置 _fbp（从 Meta 广告进入时还会设置 _fbc），Reddit Pixel 设置 _rdt_uuid（从 Reddit 广告进入时还会设置 _rdt_cid），各自最长保留 90 天。在隐私选择中拒绝后，两种像素立即停止，并删除这些 Cookie。",
+      "changeBody": "通过网站页脚的隐私选择，或“设置 → 隐私”中的分析更改选择。决定会保存在设备上，登录时也保存在账号中。默认开启分析的地区，默认状态仅保存在设备，不会当作同意存入账号。账号拒绝优先于设备允许；账号允许会用于尚未作答的设备。我们保留决定历史作为同意证据，直到账号删除。匿名、短期的更新健康事件和公共屏幕事件仍会启用，以保证服务可靠。"
+    },
+    "operator": "Boardsesh 由 Marco de Jongh 运营，他负责本政策所述数据。如有数据问题，请联系 support@boardsesh.com。",
+    "boardAccounts": {
+      "title": "已关联训练板账号",
+      "sync": "关联账号后，Boardsesh 会在后台检查新完攀，时间间隔可能不同。记录仅单向导入 Boardsesh，在这里新增的内容不会传回原应用。在“设置 → 已连接应用”取消关联，可停止后续导入。",
+      "credentials": "Kilter：Boardsesh 保存加密登录令牌，不保存 Kilter 密码。Tension 及其他 Aurora 训练板账号（Decoy、Touchstone、Grasshopper 和 So iLL）：为获取新完攀，我们会加密保存用户名和密码。这些凭证仅用于你请求的账号连接。取消关联会移除保存的凭证，但不会删除已导入线路。",
+      "legalBasis": "我们处理这些凭证，以提供你请求的账号连接，法律依据为履行该服务。取消关联后，也可能向 Kilter 请求撤销令牌；本地移除不会等待 Kilter 响应。"
+    }
+  },
+  "preview": {
+    "label": "应用预览",
+    "ios": "iOS",
+    "android": "Android"
+  },
+  "funding": {
+    "title": "谁在承担费用",
+    "body": "Boardsesh 免费，所有人都能使用全部功能。有余力的攀岩者共同捐助，支付服务器和开发时间。捐助不会获得额外应用功能。"
+  },
+  "trust": {
+    "title": "攀岩者最先问的问题",
+    "legal": "阅读兼容性与法律政策",
+    "import": "导入你的日志",
+    "privacy": "阅读隐私政策",
+    "questions": {
+      "operator": {
+        "question": "谁在运营 Boardsesh？",
+        "answer": "Boardsesh 由居住在澳大利亚悉尼的训练板攀岩者 Marco de Jongh 运营，其他攀岩者共同贡献。联系邮箱为 support@boardsesh.com。"
+      },
+      "funding": {
+        "question": "为什么能免费？"
+      },
+      "compatibility": {
+        "question": "可以在我的 Kilter、Tension 或 MoonBoard 上使用吗？",
+        "answer": "Boardsesh 是面向兼容训练板的独立软件，并非由 Aurora Climbing、Kilter 或 Moon Climbing 开发或认可。法律政策中说明了兼容性和托管服务规则。"
+      },
+      "import": {
+        "question": "可以导入 Kilter 或 Tension 历史记录吗？",
+        "answer": "可以。在“设置 → 已连接应用”关联账号即可。记录仅单向导入 Boardsesh，在这里新增的内容不会传回。日志指南也介绍了旧版 Aurora 导出文件。"
+      },
+      "password": {
+        "question": "训练板账号密码如何处理？",
+        "answer": "Kilter：在已连接应用输入登录信息。Boardsesh 会将其换为加密令牌，不保存 Kilter 密码。Tension 及其他 Aurora 训练板账号：用户名和密码会加密保存，以便获取历史记录。取消关联会移除保存的凭证，并停止后续导入。"
+      },
+      "shutdown": {
+        "question": "如果 Boardsesh 关闭怎么办？",
+        "answer": "你现在就可在“设置 → 账号 → 导出攀爬数据”按训练板下载日志。代码和每夜线路目录下载均公开，因此可在 Boardsesh 之外保留副本。"
+      },
+      "tracking": {
+        "question": "Boardsesh 会追踪我吗？",
+        "answer": "网站隐私选择和“设置 → 隐私”中的分析选项控制可选的产品分析。基本崩溃与性能诊断用于维持服务。隐私政策说明了每个服务商接收的内容。"
+      },
+      "sprayPrivacy": {
+        "question": "Spraywall 照片可以保持私密吗？",
+        "answer": "请将 Spraywall 设为私密而非公开。岩馆成员可以查看关联到该岩馆的私密 Spraywall。公开 Spraywall 的照片可在开放网络访问。"
+      }
+    }
+  }
+}

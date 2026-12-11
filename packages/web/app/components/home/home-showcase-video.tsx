@@ -1,14 +1,13 @@
 'use client';
 
 import React from 'react';
-import { preload } from 'react-dom';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
+import { styled } from '@mui/material/styles';
 import PauseRounded from '@mui/icons-material/PauseRounded';
 import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
-import { useTranslation } from 'react-i18next';
 import { useAutoplayVideo } from '@/app/hooks/use-autoplay-video';
-import { track } from '@/app/lib/analytics';
+import { track } from '@/app/lib/analytics-capture';
 import {
   SHOWCASE_CUT,
   SHOWCASE_POSTER_HEIGHT,
@@ -16,6 +15,7 @@ import {
   SHOWCASE_QUARTILE_THRESHOLDS,
   SHOWCASE_VIDEO_PROGRESS_EVENT,
   showcaseVideoSources,
+  showcasePosterSources,
   type ShowcaseQuartile,
   type ShowcaseVideoProgressProperties,
 } from '@/app/lib/showcase-video';
@@ -25,6 +25,10 @@ import styles from './home-showcase-video.module.css';
 const IDLE_TIMEOUT_MS = 3000;
 /** Fallback delay where `requestIdleCallback` does not exist (Safari). */
 const IDLE_FALLBACK_MS = 200;
+
+// Box treats width/height as system styles. Forward intrinsic dimensions to the
+// image instead, leaving the responsive sizing in the existing stylesheet.
+const PosterImage = styled('img')({});
 
 /**
  * Runs `start` once the window has fired `load` and the main thread has gone
@@ -66,8 +70,7 @@ function readsDataSaver(): boolean {
 /**
  * The hero video: a 9:16 demo of the app, silent and looping.
  *
- * The poster is a plain `<img>` (sized, high priority, decoded with the page)
- * because it is the largest thing in the first paint. The video sits on top of
+ * The responsive poster loads eagerly at high priority for the first paint. The video sits on top of
  * it in the same box, invisible until its first frame plays, and gets no `src`
  * until the page has loaded and gone idle. Readers who save data or ask for
  * reduced motion keep the poster and get a play button.
@@ -75,10 +78,17 @@ function readsDataSaver(): boolean {
  * The video's headlines are burned into its pixels, so the same words render as
  * a visually hidden caption for screen readers and crawlers.
  */
-export default function HomeShowcaseVideo() {
-  const { t } = useTranslation('marketing');
+export type HomeShowcaseVideoCopy = {
+  videoLabel: string;
+  unsupported: string;
+  play: string;
+  pause: string;
+  scenes: { id: string; headline: string }[];
+};
+
+export default function HomeShowcaseVideo({ copy }: { copy: HomeShowcaseVideoCopy }) {
   const sources = React.useMemo(() => showcaseVideoSources(), []);
-  preload(sources.poster, { as: 'image', fetchPriority: 'high' });
+  const posterSources = React.useMemo(() => showcasePosterSources(), []);
 
   const [dataSaver, setDataSaver] = React.useState<boolean | null>(null);
   const [sourceReady, setSourceReady] = React.useState(false);
@@ -89,7 +99,7 @@ export default function HomeShowcaseVideo() {
   // The hook needs to know whether autoplay is allowed before it may touch the
   // video, so `enabled` follows the two values read below.
   const [autoplayAllowed, setAutoplayAllowed] = React.useState(false);
-  const { videoRef, prefersReducedMotion, autoplayRefused, isShowingVideo, userPaused, toggleUserPaused } =
+  const { videoRef, inView, prefersReducedMotion, autoplayRefused, isShowingVideo, userPaused, toggleUserPaused } =
     useAutoplayVideo({
       rootMargin: '0px',
       threshold: 0.1,
@@ -106,9 +116,9 @@ export default function HomeShowcaseVideo() {
   }, [dataSaver, prefersReducedMotion]);
 
   React.useEffect(() => {
-    if (!autoplayAllowed) return;
+    if (!autoplayAllowed || !inView) return;
     return whenLoadedAndIdle(() => setSourceReady(true));
-  }, [autoplayAllowed]);
+  }, [autoplayAllowed, inView]);
 
   const ensureSource = React.useCallback(
     (video: HTMLVideoElement) => {
@@ -180,44 +190,33 @@ export default function HomeShowcaseVideo() {
     }
   }, [videoRef, autoplayAllowed, sourceReady, userPaused, toggleUserPaused, ensureSource]);
 
-  const scenes = React.useMemo(
-    () => [
-      { id: 'boards', headline: t('home.showcase.scenes.boards') },
-      { id: 'spray', headline: t('home.showcase.scenes.spray') },
-      { id: 'wall', headline: t('home.showcase.scenes.wall') },
-      { id: 'crew', headline: t('home.showcase.scenes.crew') },
-      { id: 'workouts', headline: t('home.showcase.scenes.workouts') },
-      { id: 'island', headline: t('home.showcase.scenes.island') },
-      { id: 'log', headline: t('home.showcase.scenes.log') },
-      { id: 'outro', headline: t('home.showcase.scenes.outro') },
-    ],
-    [t],
-  );
   // Autoplay held back by the reader's settings and autoplay refused by the
   // browser look the same: the poster stays and a big play button starts it.
   const idleWaitingForPlay = (holdsAutoplay || autoplayRefused) && !isShowingVideo && videoPaused;
 
   return (
     <Box component="figure" className={styles.figure}>
-      <img
+      <PosterImage
         className={styles.poster}
-        src={sources.poster}
+        {...posterSources}
         width={SHOWCASE_POSTER_WIDTH}
         height={SHOWCASE_POSTER_HEIGHT}
         alt=""
+        loading="eager"
         fetchPriority="high"
+        decoding="async"
       />
       <video
         ref={videoRef}
         className={styles.video}
         data-active={isShowingVideo ? 'true' : 'false'}
-        aria-label={t('home.showcase.videoLabel')}
+        aria-label={copy.videoLabel}
         muted
         loop
         playsInline
         preload="none"
       >
-        {t('home.showcase.unsupported')}
+        {copy.unsupported}
       </video>
       {/* One control set for every path: no native controls, even when the
           browser refuses autoplay. The video stays hidden until a frame plays,
@@ -226,14 +225,14 @@ export default function HomeShowcaseVideo() {
       <IconButton
         className={idleWaitingForPlay ? styles.toggleCentered : styles.toggle}
         size={idleWaitingForPlay ? 'large' : 'small'}
-        aria-label={videoPaused ? t('home.showcase.play') : t('home.showcase.pause')}
+        aria-label={videoPaused ? copy.play : copy.pause}
         onClick={handleToggle}
       >
         {videoPaused ? <PlayArrowRounded /> : <PauseRounded />}
       </IconButton>
       <Box component="figcaption" className={styles.sceneList}>
         <ul>
-          {scenes.map((scene) => (
+          {copy.scenes.map((scene) => (
             <li key={scene.id}>{scene.headline}</li>
           ))}
         </ul>

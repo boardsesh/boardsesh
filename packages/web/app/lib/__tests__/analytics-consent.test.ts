@@ -48,15 +48,148 @@ beforeEach(() => {
   harness.granted = false;
   harness.deviceGranted = null;
   harness.clients.length = 0;
+  harness.network.mockResolvedValue({ status: 200, text: async () => '', json: async () => ({}) });
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'test');
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', 'https://posthog.test');
   Object.defineProperty(window, 'location', { configurable: true, value: new URL('https://boardsesh.com/') });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
 });
+
+describe('web feature flag request deduplication', () => {
+  const flagsUrl = 'https://posthog.test/flags/?v=2';
+  const requestBody = JSON.stringify({ distinct_id: 'account-a', person_properties: { role: 'user' } });
+  const requestOptions = { method: 'POST' as const, headers: {}, body: requestBody };
+  const successfulResponse = () => {
+    const body = JSON.stringify({ requestId: 'response-1', flags: { 'example-kill': { enabled: false } } });
+    return { status: 200, text: async () => body, json: async () => JSON.parse(body) as Record<string, unknown> };
+  };
+
+  async function createClient() {
+    harness.granted = true;
+    harness.network.mockResolvedValue(successfulResponse());
+    const analytics = await import('../analytics');
+    analytics.setAnalyticsFlagAccountId('account-a');
+    analytics.subscribePosthogFeatureFlags(() => {});
+    return { analytics, client: harness.clients[0] };
+  }
+
+  it('reuses an identical queued reload and supplies independent JSON bodies', async () => {
+    const { client } = await createClient();
+    const first = await client.fetch(flagsUrl, requestOptions);
+    const second = await client.fetch(flagsUrl, requestOptions);
+    const firstPayload = await first.json();
+    const secondPayload = await second.json();
+    expect(firstPayload).toEqual(secondPayload);
+    expect(firstPayload).not.toBe(secondPayload);
+    expect(harness.network).toHaveBeenCalledOnce();
+  });
+
+  it('immediately refreshes changed targeting and account round trips', async () => {
+    const { analytics, client } = await createClient();
+    await client.fetch(flagsUrl, requestOptions);
+    await client.fetch(flagsUrl, {
+      ...requestOptions,
+      body: JSON.stringify({ distinct_id: 'account-a', person_properties: { role: 'tester' } }),
+    });
+    analytics.setAnalyticsFlagAccountId('account-b');
+    await client.fetch(flagsUrl, requestOptions);
+    analytics.setAnalyticsFlagAccountId('account-a');
+    await client.fetch(flagsUrl, requestOptions);
+    expect(harness.network).toHaveBeenCalledTimes(4);
+  });
+
+  it('fetches again after one second and keeps distinct URL requests separate', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { client } = await createClient();
+    await client.fetch(flagsUrl, requestOptions);
+    vi.setSystemTime(Date.now() + 1000);
+    await client.fetch(flagsUrl, requestOptions);
+    await client.fetch(`${flagsUrl}&config=true`, requestOptions);
+    expect(harness.network).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not retain unsuccessful responses or deduplicate capture and config', async () => {
+    const { client } = await createClient();
+    harness.network.mockResolvedValueOnce({ status: 503, text: async () => '{}', json: async () => ({}) });
+    expect((await client.fetch(flagsUrl, requestOptions)).status).toBe(503);
+    expect((await client.fetch(flagsUrl, requestOptions)).status).toBe(200);
+    for (const path of ['batch/', 'array/test/config']) {
+      await client.fetch(`https://posthog.test/${path}`, requestOptions);
+      await client.fetch(`https://posthog.test/${path}`, requestOptions);
+    }
+    expect(harness.network).toHaveBeenCalledTimes(6);
+  });
+
+  it('rejects an already aborted caller even when a matching result is available', async () => {
+    const { client } = await createClient();
+    await client.fetch(flagsUrl, requestOptions);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(client.fetch(flagsUrl, { ...requestOptions, signal: controller.signal })).rejects.toThrow(
+      'Feature flag request was aborted',
+    );
+    expect(harness.network).toHaveBeenCalledOnce();
+  });
+
+  it('does not retain a success whose caller aborted while its body was arriving', async () => {
+    const { client } = await createClient();
+    let finishBody: (body: string) => void = () => {};
+    const body = new Promise<string>((resolve) => {
+      finishBody = resolve;
+    });
+    harness.network.mockResolvedValueOnce({ status: 200, text: () => body, json: async () => ({}) });
+    const controller = new AbortController();
+    const first = client.fetch(flagsUrl, { ...requestOptions, signal: controller.signal });
+    await vi.waitFor(() => expect(harness.network).toHaveBeenCalledOnce());
+    controller.abort();
+    finishBody(await successfulResponse().text());
+    await expect(first).rejects.toThrow('Feature flag request was aborted');
+    await client.fetch(flagsUrl, requestOptions);
+    expect(harness.network).toHaveBeenCalledTimes(2);
+  });
+
+  it('surfaces retryable HTTP status without waiting for an error body', async () => {
+    const { client } = await createClient();
+    const readBody = vi.fn(() => new Promise<string>(() => {}));
+    harness.network.mockResolvedValueOnce({ status: 503, text: readBody, json: async () => ({}) });
+    expect((await client.fetch(flagsUrl, requestOptions)).status).toBe(503);
+    expect(readBody).not.toHaveBeenCalled();
+    expect((await client.fetch(flagsUrl, requestOptions)).status).toBe(200);
+    expect(harness.network).toHaveBeenCalledTimes(2);
+  });
+
+  it('cannot reuse a consented client response after withdrawal', async () => {
+    const { analytics, client } = await createClient();
+    await client.fetch(flagsUrl, requestOptions);
+    harness.granted = false;
+    harness.change();
+    await expect(client.fetch(flagsUrl, requestOptions)).rejects.toThrow('Analytics consent');
+    analytics.subscribePosthogFeatureFlags(() => {});
+    const replacement = harness.clients.at(-1)!;
+    expect(replacement).not.toBe(client);
+    await replacement.fetch(flagsUrl, requestOptions);
+    expect(harness.network).toHaveBeenCalledTimes(2);
+  });
+});
 describe('web analytics consent lifecycle', () => {
+  it.each([true, false, 'true', 'false', 'control'])(
+    'keeps board rollout SDK values strictly boolean (%s)',
+    async (rawFlag) => {
+      const analytics = await import('../analytics');
+      analytics.readPosthogFeatureFlags([]);
+      const client = harness.clients[0];
+      expect(client).toBeTruthy();
+      Object.assign(client!, { getFeatureFlag: () => rawFlag });
+      expect(analytics.readPosthogFeatureFlags(['quantum-board'])).toEqual(
+        typeof rawFlag === 'boolean' ? { 'quantum-board': rawFlag } : {},
+      );
+    },
+  );
+
   it('preserves consented acquisition and conversions through anonymous sign-in authority checks', async () => {
     harness.granted = true;
     harness.deviceGranted = true;
@@ -117,7 +250,7 @@ describe('web analytics consent lifecycle', () => {
 
   it('keeps flags live in memory while every product entrypoint sends nothing', async () => {
     const analytics = await import('../analytics');
-    analytics.readPosthogFeatureFlags(['gym-kiosk']);
+    analytics.readPosthogFeatureFlags(['moonboard-wide-angles']);
     expect(harness.constructors).toHaveBeenCalledWith(
       expect.objectContaining({ persistence: 'memory', defaultOptIn: false }),
     );

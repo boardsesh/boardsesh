@@ -80,6 +80,15 @@ type BuildRenderConfigParams = {
   ogBox?: { width: number; height: number };
   /** Per-board hold-state colour/style map (from HOLD_STATE_MAP[boardName]). */
   boardStates: HoldStateRecord;
+  /**
+   * Draw the climb mirrored: every lit hold at its `mirroredHoldId` partner's
+   * place. Omitted means false, which is what every public render and the
+   * version projection ask for, so BOARD_RENDER_VERSION does not move. The web
+   * app mirrors a public render with CSS instead of asking for one. A caller
+   * starting from a tick resolves its flag through `resolveRenderMirrored`
+   * first, since only a board that mirrors can draw it.
+   */
+  mirrored?: boolean;
   /** Injected so web can pass its (mockable) THUMBNAIL_WIDTH; defaults to the shared constant. */
   thumbnailWidth?: number;
   /** "aura" draws the veil + glow treatment; omitted/"classic" renders exactly as today (issue #2202). */
@@ -185,6 +194,7 @@ export function buildRenderConfig({
   isOgVariant,
   ogBox = OG_CARD_BOARD_BOX,
   boardStates,
+  mirrored = false,
   thumbnailWidth = THUMBNAIL_WIDTH,
   renderMode,
   glowFalloff,
@@ -248,9 +258,7 @@ export function buildRenderConfig({
   }
 
   // Lit holds get their silhouette geometry attached in aura mode — plus
-  // their mirroredHoldId partner, so the geometry is already in place for
-  // whenever a mirrored render is requested (this builder always emits
-  // `mirrored: false` today; see the comment below).
+  // their mirroredHoldId partner, which is the hold a mirrored render draws.
   const litHoldIds = isAura ? litHoldIdsFromFirstFrame(frames) : null;
 
   // Modern Classic IS Aura without the silhouettes: the renderer already
@@ -321,7 +329,7 @@ export function buildRenderConfig({
     board_height: boardDetails.boardHeight,
     output_width: outputWidth,
     frames,
-    mirrored: false,
+    mirrored,
     // OG cards get the thumbnail stroke treatment (thicker rings, larger
     // markers) so holds stay readable at chat-preview sizes.
     thumbnail: thumbnail || isOgVariant,

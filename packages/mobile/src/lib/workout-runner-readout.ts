@@ -132,6 +132,8 @@ export type WorkoutRunnerRest = {
   endsWorkout: boolean;
   /** Every rep of the current 4x4 set is logged, so this is the set rest. */
   closesSet: boolean;
+  /** The current visit ends a partner 4x4 round. Display only. */
+  closesRound: boolean;
   armed: boolean;
   /** Armed and frozen. */
   paused: boolean;
@@ -209,6 +211,18 @@ export function workoutClimbGo(
   log: readonly WorkoutTickLogEntry[],
 ): WorkoutClimbGo | null {
   const stage = run.stages.find((runStage) => runStage.id === stageId);
+  if (stage?.pacing?.mode === 'afterTick' && stage.pacing.advanceOn === 'round') {
+    const { rounds } = stage.pacing;
+    const ordinal = rounds.positionByItemUuid[queueItemUuid];
+    if (ordinal === undefined) return null;
+    return {
+      kind: 'round',
+      number: Math.floor(ordinal / rounds.climbCount) + 1,
+      total: rounds.roundCount,
+      climb: (ordinal % rounds.climbCount) + 1,
+      climbs: rounds.climbCount,
+    };
+  }
   const repsPerSet = stageRepsPerSet(stage);
   if (repsPerSet !== null) {
     const repsLogged = countWorkoutRunTicks(log, queueItemUuid);
@@ -407,6 +421,7 @@ export function describeWorkoutRunner({
         drivesWall: canAdvanceQueue,
         endsWorkout: onTheMinute && onLastStaged,
         closesSet: stagePacing.closesSet,
+        closesRound: stagePacing.closesRound === true,
         armed: rest.armed,
         paused: rest.armed && !rest.isRunning,
         timing: rest.armed && rest.anchorMs !== null && (resting || (!done && onTheMinute && !rest.queueEnded)),

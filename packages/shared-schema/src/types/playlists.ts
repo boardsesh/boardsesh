@@ -5,6 +5,11 @@ import type { ClimbSearchInput } from './climb';
 export type SearchPlaylistsInput = {
   query: string;
   boardType?: string;
+  layoutId?: number | null;
+  preferBoardType?: string | null;
+  preferLayoutId?: number | null;
+  /** true: only Boardsesh mixes; false: only climbers' playlists; omitted: both. */
+  generatedRecommendation?: boolean | null;
   limit?: number;
   offset?: number;
 };
@@ -24,6 +29,10 @@ export type DiscoverablePlaylist = {
   creatorId: string;
   creatorName: string;
   isGeneratedRecommendation: boolean;
+  /** Which Boardsesh mix ('crowd-favorites', 'hidden-gems', 'fresh'); null for a climber's playlist. */
+  generatedKind?: string | null;
+  /** The angle a Boardsesh mix was picked for; null for a climber's playlist. */
+  generatedAngle?: number | null;
 };
 
 export type SearchPlaylistsResult = {

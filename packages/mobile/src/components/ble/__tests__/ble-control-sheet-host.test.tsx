@@ -1,19 +1,22 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 
 const mockSetMoonboardLightAdjacentHolds = vi.fn();
 const mockReassertWall = vi.fn();
 const mockBluetooth = {
   isConnected: true,
+  canDriveWall: false,
   boardName: 'moonboard',
+  layoutId: 7001,
   moonboardLightAdjacentHolds: false,
   setMoonboardLightAdjacentHolds: mockSetMoonboardLightAdjacentHolds,
   reassertWall: mockReassertWall,
   armUndoWallChangeToast: vi.fn(),
   clearBoard: vi.fn(),
   turnOffAllLights: vi.fn((): Promise<boolean> | undefined => undefined),
+  releaseVirtualWall: vi.fn(),
 };
 const mockBluetoothContext = vi.hoisted(() => ({
   current: null as typeof mockBluetooth | null,
@@ -21,10 +24,14 @@ const mockBluetoothContext = vi.hoisted(() => ({
 const mockBleControlSheet = vi.hoisted(() => ({
   props: null as {
     showLightAdjacentHolds: boolean;
+    spraywallAdjacentLighting?: boolean;
+    lightAdjacentHoldsEnabled: boolean;
     onToggleLightAdjacentHolds: (enabled: boolean) => void;
     onClearLights: () => void;
     onReassert: () => void;
     showLightingSwitches?: boolean;
+    showDisconnectWhenDrivingEnds?: boolean;
+    onDisconnect?: () => void;
     linked?: boolean;
     onDrive?: () => void;
     status?: unknown;
@@ -40,7 +47,13 @@ const mockBleControlSheet = vi.hoisted(() => ({
   } | null,
 }));
 const settingsAnalytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
+vi.mock('../QuantumBleControlSheet', () => ({ QuantumBleControlSheet: () => null }));
+vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: undefined }) }));
 vi.mock('../../../lib/settings-analytics', () => settingsAnalytics);
+const spraywallLighting = vi.hoisted(() => ({ eligible: false }));
+vi.mock('../../../lib/spray/use-spray-wall-adjacent-lighting', () => ({
+  useSprayWallAdjacentLightingEligible: () => spraywallLighting.eligible,
+}));
 
 vi.mock('../../../providers/bluetooth-provider', () => ({
   useOptionalBluetoothContext: () => mockBluetoothContext.current,
@@ -68,7 +81,10 @@ vi.mock('../../../lib/analytics-wall-control', () => ({
   trackDriveModeEnded: vi.fn(),
   trackDriveModeStarted: vi.fn(),
 }));
-vi.mock('../../../providers/queue-provider', () => ({ useIsSharedSession: () => false }));
+vi.mock('../../../providers/queue-provider', () => ({
+  useIsSharedSession: () => false,
+  useQueueData: () => ({ currentClimbQueueItem: null }),
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 vi.mock('../BleControlSheet', () => ({
@@ -101,10 +117,12 @@ describe('BleControlSheetHost', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockBluetooth.boardName = 'moonboard';
+    mockBluetooth.moonboardLightAdjacentHolds = false;
     mockBluetoothContext.current = mockBluetooth;
     mockBleControlSheet.props = null;
     mockSettings.values = {};
     mockSettings.setters = {};
+    spraywallLighting.eligible = false;
   });
 
   // 2.7, spec B4: the timer at the wall in two taps, on both sheets.
@@ -245,6 +263,33 @@ describe('BleControlSheetHost', () => {
     expect(mockBleControlSheet.props?.showLightAdjacentHolds).toBe(false);
   });
 
+  it.each([true, false])('shows the Spraywall control only when its layout is eligible: %s', (eligible) => {
+    mockBluetooth.boardName = 'spray';
+    spraywallLighting.eligible = eligible;
+    mockSettings.values = { spraywallLightAdjacentHolds: true };
+    render(<BleControlSheetHost visible onClose={vi.fn()} showLightingSwitches={false} />);
+    expect(mockBleControlSheet.props?.showLightAdjacentHolds).toBe(eligible);
+    expect(mockBleControlSheet.props?.spraywallAdjacentLighting).toBe(eligible);
+    if (eligible) expect(mockBleControlSheet.props?.lightAdjacentHoldsEnabled).toBe(true);
+  });
+
+  it('saves Spraywall upper lighting independently and leaves relighting to the committed setting', () => {
+    mockBluetooth.boardName = 'spray';
+    spraywallLighting.eligible = true;
+    mockBluetooth.moonboardLightAdjacentHolds = true;
+    const { getByText } = render(<BleControlSheetHost visible onClose={vi.fn()} />);
+    expect(mockBleControlSheet.props?.lightAdjacentHoldsEnabled).toBe(false);
+    fireEvent.click(getByText('toggle adjacent holds'));
+    expect(settingsAnalytics.trackSettingChanged).toHaveBeenCalledExactlyOnceWith(
+      'boardControls',
+      'spraywallLightAdjacentHolds',
+      true,
+    );
+    expect(mockSettings.setters.spraywallLightAdjacentHolds).toHaveBeenCalledExactlyOnceWith(true);
+    expect(mockSetMoonboardLightAdjacentHolds).not.toHaveBeenCalled();
+    expect(mockReassertWall).not.toHaveBeenCalled();
+  });
+
   // #6939: the player's wall status line learns the wall went dark from here.
   it('remembers which climb Turn off all lights darkened, and Re-light forgets it', () => {
     resetWallCleared();
@@ -366,6 +411,29 @@ describe('BleControlSheetHost', () => {
     expect(container.firstChild).toBeNull();
     expect(mockBleControlSheet.props).toBeNull();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps LAN controls open, hides the Bluetooth timer and releases its virtual hold', () => {
+    mockBluetoothContext.current = { ...mockBluetooth, boardName: 'spray', isConnected: false, canDriveWall: true };
+    const onClose = vi.fn();
+    render(<BleControlSheetHost visible onClose={onClose} />);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockBleControlSheet.props?.linked).toBe(true);
+    expect(mockBleControlSheet.props?.showDisconnectWhenDrivingEnds).toBe(false);
+    mockBleControlSheet.props?.onDisconnect?.();
+    expect(mockBluetooth.releaseVirtualWall).toHaveBeenCalledOnce();
+  });
+
+  it('marks a LAN wall dark only after a successful physical clear', async () => {
+    resetWallCleared();
+    mockBluetoothContext.current = { ...mockBluetooth, boardName: 'spray', isConnected: false, canDriveWall: true };
+    mockBluetooth.turnOffAllLights.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<BleControlSheetHost visible onClose={vi.fn()} clearedClimbUuid="lan-route" />);
+    const cleared = renderHook(() => useWallClearedClimbUuid());
+    await act(async () => mockBleControlSheet.props?.onClearLights());
+    expect(cleared.result.current).toBeNull();
+    await act(async () => mockBleControlSheet.props?.onClearLights());
+    expect(cleared.result.current).toBe('lan-route');
   });
 
   // #7113: a sheet offering Light every climb opens with no link, showing that row.

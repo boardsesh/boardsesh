@@ -4,12 +4,15 @@ import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { soleAccount } from '@boardsesh/auth-protocol/account-email';
+import { findAccountsByEmail, lockAccountEmailSnapshot } from '@boardsesh/db/queries/account-email';
 import { sendVerificationEmail } from '@boardsesh/email';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import { AuthBackendUnavailableError, webPasswordMode } from '@/app/lib/auth/password-command-client.server';
 import { resendVerificationWithCommand } from '@/app/lib/auth/email-verification-command.server';
 import { passwordCommandUnavailableResponse } from '@/app/lib/auth/register-password-command.server';
 import { stagedPasswordClientKey } from '@/app/lib/auth/trusted-client-ip.server';
+import { LEGACY_EMAIL_VERIFICATION_LIFETIME_MS } from '@/app/lib/auth/legacy-link-account';
 
 // Zod schema for email validation
 const resendVerificationSchema = z.object({
@@ -67,25 +70,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: validationResult.error.issues[0].message }, { status: 400 });
     }
 
-    const { email } = validationResult.data;
     const db = getDb();
 
-    // Check if user exists and is unverified
-    const user = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
+    // Check if user exists and is unverified. Any capitalisation reaches the
+    // account, but only one account: an address several accounts share is
+    // answered like an unknown one.
+    const account = soleAccount(await findAccountsByEmail(db, validationResult.data.email));
 
     // Don't reveal user status - return same message for all cases
     // Use consistent delay for all paths to prevent timing attacks
-    if (user.length === 0 || user[0].emailVerified) {
+    if (!account || account.emailVerified) {
       await consistentDelay(startTime);
       return NextResponse.json({ message: genericMessage }, { status: 200 });
     }
 
+    // The link and its token carry the address as stored, so verify-email
+    // finds this same row by exact match.
+    const { email } = account;
+
     // Generate new token
     const token = crypto.randomUUID();
-    const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    const expires = new Date(Date.now() + LEGACY_EMAIL_VERIFICATION_LIFETIME_MS);
 
     // Delete existing tokens and create new one atomically
-    await db.transaction(async (tx) => {
+    const issued = await db.transaction(async (tx) => {
+      if (!(await lockAccountEmailSnapshot(tx, account))) return false;
       await tx.delete(schema.verificationTokens).where(eq(schema.verificationTokens.identifier, email));
 
       await tx.insert(schema.verificationTokens).values({
@@ -93,7 +102,12 @@ export async function POST(request: NextRequest) {
         token,
         expires,
       });
+      return true;
     });
+    if (!issued) {
+      await consistentDelay(startTime);
+      return NextResponse.json({ message: genericMessage }, { status: 200 });
+    }
 
     // `?.trim() ||`, not `??`: Dockerfile.web's runner stage declares
     // `ENV BASE_URL=$BASE_URL`, which is the EMPTY STRING in an image built

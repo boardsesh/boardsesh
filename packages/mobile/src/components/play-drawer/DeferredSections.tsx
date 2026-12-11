@@ -191,7 +191,7 @@ export const DeferredSections = memo(function DeferredSections({
   const { t } = useTranslation('session');
   const { t: tClimbs } = useTranslation('climbs');
   const { isAuthenticated } = useAuth();
-  const { brandColors } = useTheme();
+  const { brandColors, systemColors } = useTheme();
   const { gradeFormat } = useGradeFormat();
   const boardseshGradeEnabled = useBoardseshGradeEnabled();
   const visibleSections = useMemo(
@@ -203,7 +203,6 @@ export const DeferredSections = memo(function DeferredSections({
         boardseshGradeEnabled,
         description: climb.description,
         boardName,
-        screenshotMode: process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1',
       }),
     [sections, order, isAuthenticated, boardseshGradeEnabled, climb.description, boardName],
   );
@@ -549,7 +548,7 @@ export const DeferredSections = memo(function DeferredSections({
                       pressed && { backgroundColor: `${brandColors.primary}1A` },
                     ]}
                   >
-                    <Icon name="add" size={22} color={brandColors.primary} />
+                    <Icon name="add" size={22} color={systemColors.accent} />
                   </PressableSurface>
                 ) : undefined
               }

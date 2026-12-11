@@ -1,0 +1,25 @@
+---
+title: "Boardsesh partner API reference"
+description: "Explore the scoped REST API and download its OpenAPI 3.1 contract."
+---
+
+
+import { CodeSample } from '@/components/code-sample';
+import { ApiOperationIndex } from '@/components/api-page';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Registration is by invitation. Contact support@boardsesh.com for access."} />
+
+The API host is https://api.boardsesh.com. Calls under /v1 use an opaque Bearer token for the resource https://api.boardsesh.com/v1. OAuth endpoints and their metadata are separate from this REST contract. The reference below uses the same committed OpenAPI document as the backend.
+
+Generate a client from the document or run the Prism mock below. Every response example is illustrative. The mock cannot authorize an app, refresh a token, maintain a snapshot or enforce ownership. Use your own account for those flows.
+
+<a href="/openapi-partner.json" download>Download OpenAPI 3.1</a>
+
+<CodeSample id="mock" title={"Use the published contract"} />
+
+<ApiOperationIndex document="partner" lang="en" />
+
+[Developer overview](/en/developers)
+
+[Overview](/en/api)

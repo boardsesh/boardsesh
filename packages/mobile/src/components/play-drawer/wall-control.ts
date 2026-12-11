@@ -1,3 +1,4 @@
+import { BOARD_LAYER_COLORS } from '@boardsesh/board-layers';
 /**
  * The player's board control (#7000): what it says about the climb on screen,
  * whose board it is, and what a tap or a hold on it does. One model
@@ -46,6 +47,9 @@ export const WINDOW_RING_WIDTH = 2;
  * - `move_to_board` — the climb on screen is on another board at this gym: a
  *   tap moves there (a crew session too), connects, and lights it. Linked to
  *   this board or not, solo or in a crew.
+ * - `switch_board` — the climb on screen is drawn on a board the climber isn't
+ *   at and can't walk to from here (#8510): a tap makes that board theirs, or
+ *   opens their boards, and the climb stays open. Nothing is lit or relayed.
  * - `null` — nothing to offer: no board selected, no climb, or a climb this
  *   wall can't light (see `offWall`).
  */
@@ -59,7 +63,31 @@ export type WallControlState =
   | 'take_wall'
   | 'release_wall'
   | 'move_to_board'
+  | 'switch_board'
   | null;
+
+/**
+ * Where the switch goes for a climb on a board the climber isn't at
+ * (`resolveSwitchBoardTarget`, the same rule the tap runs), and the words the
+ * label and its fallbacks need.
+ *
+ * - `name` — the target as the label says it: a gym board's name, the
+ *   climber's own board's name, or the climb's board model for the picker.
+ * - `brand` — the board family ("Kilter", "Spraywall"), the shorter label
+ *   when `name` doesn't fit.
+ * - `activeName` — the board the climber is on now, for "You're on …"; null
+ *   with no board selected.
+ * - `activeBrand` — that board's family, in the same words as `brand`. The
+ *   label never offers a word that names where the climber already is:
+ *   "Switch to Kilter" on a Kilter reads as a tap that does nothing.
+ */
+export type WallSwitchBoard = {
+  via: 'gym' | 'owned' | 'picker';
+  name: string;
+  brand: string;
+  activeName: string | null;
+  activeBrand: string | null;
+};
 
 export type WallControlStateInput = {
   /** The browse latch's control (`resolveCommitButton`). */
@@ -75,9 +103,10 @@ export type WallControlStateInput = {
   /** The climb on screen is lit on the wall (`resolveWallLit` says `lit`). */
   displayedLit: boolean;
   /**
-   * The connected wall can't light the climb on screen: the switch-board
-   * overlay is up, the climb belongs to another board, or the board has no
-   * lights. A tap would only re-send the queue head, so there is no control.
+   * The connected wall can't light the climb on screen: the climb belongs to
+   * another board, or the board has no lights. A tap would only re-send the
+   * queue head, so there is no control, unless the climb's board is somewhere
+   * to go (`gymBoardName`, `switchBoard`).
    */
   offWall: boolean;
   /** Board presence names the climb on screen as the wall's climb. */
@@ -96,6 +125,12 @@ export type WallControlStateInput = {
    * Marco). The control reads the crew's board instead of Put on {board}.
    */
   crewGymBoard?: boolean;
+  /**
+   * The climb on screen is drawn on a board the climber isn't at, and no board
+   * at this gym draws it (#8510): where a tap switches to. Null for every
+   * other climb, and signed out.
+   */
+  switchBoard?: WallSwitchBoard | null;
 };
 
 /** First match wins. */
@@ -111,6 +146,7 @@ export function resolveWallControlState({
   presenceFresh = false,
   gymBoardName = null,
   crewGymBoard = false,
+  switchBoard = null,
 }: WallControlStateInput): WallControlState {
   // No live link, on the climb presence says is on the wall (QA #147): trust
   // presence for an hour, then ask to connect. Never "Put on the wall": the
@@ -129,6 +165,10 @@ export function resolveWallControlState({
     if (crewGymBoard) return commitButton === 'putOnWall' ? 'put_on_wall' : 'crew';
     return 'move_to_board';
   }
+  // A board the climber isn't at draws the climb (#8510). Nothing here can
+  // light it, so the one thing to offer is going there: ahead of a preview's
+  // Put on the wall, a wall with no lights, and a crewmate's board.
+  if (switchBoard) return 'switch_board';
   if (commitButton === 'putOnWall') return 'put_on_wall';
   if (pressAction === 'takeWall') return 'take_wall';
   if (pressAction === 'releaseWall') return 'release_wall';
@@ -177,6 +217,8 @@ export function resolveWallHolder({
  * - `relay`, `take_wall`, `release_wall` — as the bulb always has.
  * - `move_to_board` — move to the gym board that draws the climb, connect
  *   there, and light it (a preview is put up first).
+ * - `switch_board` — make the climb's board the climber's own, or open their
+ *   boards (#8510). The climb stays on screen.
  * - `noop` — nothing to do (a connect already in flight, say).
  */
 export type WallControlAction =
@@ -190,6 +232,7 @@ export type WallControlAction =
   | 'take_wall'
   | 'release_wall'
   | 'move_to_board'
+  | 'switch_board'
   | 'noop';
 
 export type WallControlActionInput = {
@@ -238,6 +281,8 @@ export function resolveWallControlAction({
       return 'release_wall';
     case 'move_to_board':
       return 'move_to_board';
+    case 'switch_board':
+      return 'switch_board';
     case null:
       return 'noop';
   }
@@ -276,9 +321,12 @@ export function resolveWallBulbLook(
   return 'off';
 }
 
+/** The states Wall Control Shown reports: each asks the climber to act. */
+export type ActionableWallControlState = 'connect' | 'put_on_wall' | 'switch_board';
+
 /** Wall Control Shown fires only for the states that ask the climber to act. */
-export function isActionableWallControlState(state: WallControlState): state is 'connect' | 'put_on_wall' {
-  return state === 'connect' || state === 'put_on_wall';
+export function isActionableWallControlState(state: WallControlState): state is ActionableWallControlState {
+  return state === 'connect' || state === 'put_on_wall' || state === 'switch_board';
 }
 
 /**
@@ -332,7 +380,8 @@ export type WallControlLabelKey =
   | 'onOtherPhone'
   | 'takeWall'
   | 'releaseWall'
-  | 'putOnGymBoard';
+  | 'putOnGymBoard'
+  | 'switchToBoard';
 
 /**
  * Where things stand, spoken after the label ("Put on board, Sam has the
@@ -346,7 +395,8 @@ export type WallControlA11yValueKey =
   | 'holderHasBoard'
   | 'crewHasBoard'
   | 'onOtherPhone'
-  | 'onWall';
+  | 'onWall'
+  | 'youAreOn';
 
 /** What a tap does, spoken as the hint. */
 export type WallControlA11yHintKey =
@@ -358,7 +408,9 @@ export type WallControlA11yHintKey =
   | 'relayHint'
   | 'relayHintCrew'
   | 'relayHintOtherPhone'
-  | 'moveToGymBoardHint';
+  | 'moveToGymBoardHint'
+  | 'switchBoardHint'
+  | 'switchBoardPickerHint';
 
 /** The bulb's value, after its "Board lights" label. */
 export type WallControlBulbValueKey =
@@ -368,7 +420,8 @@ export type WallControlBulbValueKey =
   | 'onCrewBoard'
   | 'onOtherPhone'
   | 'valueOtherClimb'
-  | 'valueOff';
+  | 'valueOff'
+  | 'youAreOn';
 
 export type WallControlInput = WallControlStateInput & {
   /** This phone holds a wall with no lights (`useLightbulbControl().wallHeldLocally`). */
@@ -480,12 +533,16 @@ export type WallControlSwipeAction = 'drive' | null;
  * - `longPress` is the board sheet, whenever this phone holds the link.
  */
 export type WallControlModel = {
+  /** A layered controller's explicitly chosen color, shown as a circle. */
+  layerColor?: string | null;
   state: WallControlState;
   holder: WallHolder;
   holderName: string | null;
   holderFace: WallControlFace | null;
   /** The gym board a tap moves to, for `move_to_board`. */
   gymBoardName: string | null;
+  /** Where a tap switches to, for `switch_board` (#8510). */
+  switchBoard: WallSwitchBoard | null;
   /**
    * What a tap on any view of the board control does: the wall button (full
    * width or compact), the player's first-row bulb, and the MiniPlayer's bulb
@@ -579,6 +636,8 @@ function labelKeyOf(
       return 'releaseWall';
     case 'move_to_board':
       return 'putOnGymBoard';
+    case 'switch_board':
+      return 'switchToBoard';
     case null:
       return null;
   }
@@ -588,6 +647,7 @@ function hintKeyOf(
   action: WallControlAction,
   holderName: string | null,
   holderIsSelfAccount: boolean,
+  switchBoard: WallSwitchBoard | null,
 ): WallControlA11yHintKey | null {
   switch (action) {
     case 'disconnect':
@@ -605,6 +665,8 @@ function hintKeyOf(
       return holderName ? 'relayHint' : 'relayHintCrew';
     case 'move_to_board':
       return 'moveToGymBoardHint';
+    case 'switch_board':
+      return switchBoard?.via === 'picker' ? 'switchBoardPickerHint' : 'switchBoardHint';
     default:
       return null;
   }
@@ -613,6 +675,7 @@ function hintKeyOf(
 /** The one rule for every view of the board control. */
 export function resolveWallControl(input: WallControlInput): WallControlModel {
   const state = resolveWallControlState(input);
+  if (state === 'switch_board') return switchBoardControl(input);
   const selfHolds = input.localConnected || input.wallHeldLocally;
   // The crew's gym board is lit from a crewmate's phone, whatever this one holds.
   const onCrewGymBoard = Boolean(input.gymBoardName) && input.crewGymBoard === true;
@@ -710,7 +773,7 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
   const a11yHintKey =
     state === 'on_wall_unlinked' && tapAction !== 'noop'
       ? 'lightAgainHint'
-      : hintKeyOf(tapAction, holderName, onOtherPhone);
+      : hintKeyOf(tapAction, holderName, onOtherPhone, null);
   let a11yValueKey: WallControlA11yValueKey | null = null;
   if (labelKey === null) a11yValueKey = null;
   // A timed drive's time left is its value, said by the button on its own 10 s step.
@@ -733,6 +796,7 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
     holderName,
     holderFace,
     gymBoardName: state === 'move_to_board' ? (input.gymBoardName ?? null) : null,
+    switchBoard: null,
     tapAction,
     swipeAction,
     tapDrive,
@@ -754,6 +818,56 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
   };
 }
 
+/**
+ * Switch to {board} (#8510): the climb is drawn on a board the climber isn't
+ * at. The tap goes there and nothing else: no face (whoever holds this wall
+ * says nothing about that one), no swipe to drive or keep-lighting, and no
+ * board sheet on a hold. The wall button keeps its plain tonal look and the
+ * transfer glyph, never the frost; a bulb (the first row's, the MiniPlayer's)
+ * shows this phone's link as it is, as it does for a preview's Put on board.
+ */
+function switchBoardControl(input: WallControlInput): WallControlModel {
+  const switchBoard = input.switchBoard ?? null;
+  const tapAction: WallControlAction = input.confirmArmed ? 'noop' : 'switch_board';
+  const youAreOn = switchBoard?.activeName ? 'youAreOn' : null;
+  const selfHolds = input.localConnected || input.wallHeldLocally;
+  return {
+    ...EMPTY_WALL_CONTROL,
+    state: 'switch_board',
+    switchBoard,
+    tapAction,
+    labelKey: 'switchToBoard',
+    a11yValueKey: youAreOn,
+    a11yHintKey: hintKeyOf(tapAction, null, false, switchBoard),
+    bulbValueKey: youAreOn ?? 'valueOff',
+    // A connect or a write in flight is this wall's, not the board a tap goes
+    // to: no spinner, and the hint stays the switch's.
+    look: resolveWallBulbLook('switch_board', selfHolds),
+  };
+}
+
+/** Explicit layer selection is the sole arming path for a layered controller.
+ * Ordinary keep-lighting settings must not arm a drive behind its color picker. */
+export function withLayeredWallControl(
+  model: WallControlModel,
+  layer: { drivingSlot?: number | null; drivingPhase?: 'off' | 'arming' | 'live' } | null,
+): WallControlModel {
+  if (!layer || model.state === 'switch_board' || model.state === 'move_to_board') return model;
+  const explicit = { ...model, tapDrive: null, tapKeepLighting: null };
+  if (layer.drivingSlot == null) return { ...explicit, driving: false, drivePhase: 'off' };
+  return {
+    ...explicit,
+    layerColor: BOARD_LAYER_COLORS[layer.drivingSlot]?.hex ?? null,
+    tapAction: 'stop_driving',
+    swipeAction: null,
+    labelKey: 'youAreDriving',
+    a11yHintKey: 'stopDrivingHint',
+    driving: true,
+    lightWindow: false,
+    drivePhase: layer.drivingPhase === 'live' ? 'live' : 'arming',
+  };
+}
+
 /** Nothing to offer: no board, no Bluetooth, or a reader with no wall. The views keep their room. */
 export const EMPTY_WALL_CONTROL: WallControlModel = Object.freeze({
   state: null,
@@ -761,6 +875,7 @@ export const EMPTY_WALL_CONTROL: WallControlModel = Object.freeze({
   holderName: null,
   holderFace: null,
   gymBoardName: null,
+  switchBoard: null,
   tapAction: 'noop',
   swipeAction: null,
   tapDrive: null,

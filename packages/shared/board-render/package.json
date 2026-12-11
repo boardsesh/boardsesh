@@ -10,6 +10,11 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./background": {
+      "types": "./src/background.ts",
+      "import": "./src/background.ts",
+      "default": "./src/background.ts"
+    },
     "./render-config": {
       "types": "./src/render-config.ts",
       "import": "./src/render-config.ts",
@@ -20,6 +25,11 @@
       "import": "./src/validation.ts",
       "default": "./src/validation.ts"
     },
+    "./og-board-line": {
+      "types": "./src/og-board-line.ts",
+      "import": "./src/og-board-line.ts",
+      "default": "./src/og-board-line.ts"
+    },
     "./og-card": {
       "types": "./src/og-card.ts",
       "import": "./src/og-card.ts",
@@ -29,6 +39,11 @@
       "types": "./src/render-version-projection.ts",
       "import": "./src/render-version-projection.ts",
       "default": "./src/render-version-projection.ts"
+    },
+    "./dark-art": {
+      "types": "./src/dark-art.ts",
+      "import": "./src/dark-art.ts",
+      "default": "./src/dark-art.ts"
     },
     "./og-family": {
       "types": "./src/og-family.ts",
@@ -49,6 +64,16 @@
       "types": "./src/generated/render-version.ts",
       "import": "./src/generated/render-version.ts",
       "default": "./src/generated/render-version.ts"
+    },
+    "./partner-version": {
+      "types": "./src/generated/partner-render-version.ts",
+      "import": "./src/generated/partner-render-version.ts",
+      "default": "./src/generated/partner-render-version.ts"
+    },
+    "./partner-watermark": {
+      "types": "./src/partner-watermark.ts",
+      "import": "./src/partner-watermark.ts",
+      "default": "./src/partner-watermark.ts"
     },
     "./frosted-bokeh": {
       "types": "./src/frosted-bokeh.ts",

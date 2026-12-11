@@ -1,11 +1,16 @@
-/** Automated AI training/search crawlers. Human-triggered unfurlers are separate. */
-export const AI_CRAWLER_TOKENS = [
+/**
+ * Crawlers that collect pages to train AI models. They give nothing back: no
+ * link, no citation, no visit. Blocked at every layer.
+ *
+ * Their search siblings (OAI-SearchBot, Claude-SearchBot, PerplexityBot,
+ * Amzn-SearchBot) were on this list until 2026-11-24 and are now on
+ * CRAWLER_ALLOW_TOKENS: they fetch a page to cite it, with a link, in an AI
+ * answer, which is how the app comparison pages get found. Human-triggered
+ * fetchers (ChatGPT-User and friends) were already allowed.
+ */
+export const AI_TRAINING_CRAWLER_TOKENS = [
   'gptbot',
-  'oai-searchbot',
   'claudebot',
-  'claude-searchbot',
-  'perplexitybot',
-  'amzn-searchbot',
   'amazonbot',
   'bytespider',
   'ccbot',
@@ -51,7 +56,7 @@ export const COST_BLOCKED_CRAWLER_TOKENS = [
  * and the origin fallback in `middleware.ts` — so a token can never be blocked
  * at one layer and allowed at another.
  */
-export const BLOCKED_CRAWLER_TOKENS = [...AI_CRAWLER_TOKENS, ...COST_BLOCKED_CRAWLER_TOKENS] as const;
+export const BLOCKED_CRAWLER_TOKENS = [...AI_TRAINING_CRAWLER_TOKENS, ...COST_BLOCKED_CRAWLER_TOKENS] as const;
 
 /**
  * Search engines, share unfurlers and the operational agents we depend on.
@@ -148,7 +153,7 @@ export const CRAWLER_ALLOW_TOKENS = [
   // `httpclient` signature. Flashed devices cannot be patched from here.
   'esp32httpclient',
   // LZRvision, a laser projector that lights Boardsesh climbs on a spray wall
-  // (docs/wall-devices.md). Its Python client opens the ws /graphql socket, and
+  // (docs/boards/wall-devices.md). Its Python client opens the ws /graphql socket, and
   // the upgrade is a GET, so the `python` signature refused it before the
   // backend saw its controller key: `Python/3.12 websockets/13.1` got a 403
   // from Cloudflare on 2026-11-03, where the same handshake with no UA got 101.
@@ -160,6 +165,16 @@ export const CRAWLER_ALLOW_TOKENS = [
   'chatgpt-user',
   'claude-user',
   'perplexity-user',
+  // AI search crawlers, moved off the block list on 2026-11-24 (owner
+  // decision). They index pages so an AI answer can cite them with a link back:
+  // the same trade a search engine makes. Their training siblings stay blocked
+  // (AI_TRAINING_CRAWLER_TOKENS). Each carries the `bot` signature, so without
+  // an entry the default-deny would still refuse them. None contains a blocked
+  // token as a substring (`claude-searchbot` is not `claudebot`).
+  'oai-searchbot',
+  'claude-searchbot',
+  'perplexitybot',
+  'amzn-searchbot',
   // Not an agent: Cubot is an Android phone brand, and its model string
   // (`CUBOT P50`) lands in real browser and Dalvik UAs. Without this, the
   // `bot` signature would block climbers on those phones.
@@ -206,7 +221,7 @@ export const AUTOMATION_SIGNATURE_TOKENS = [
  * imports, because the Cloudflare apply script loads it directly. A test pins
  * the list to SUPPORTED_LOCALES.
  */
-export const LOCALE_PATH_SEGMENTS = ['es', 'fr', 'de', 'it'] as const;
+export const LOCALE_PATH_SEGMENTS = ['es', 'fr', 'de', 'it', 'zh-CN'] as const;
 
 function withLocaleForms(paths: readonly string[]): string[] {
   return paths.flatMap((path) => [path, ...LOCALE_PATH_SEGMENTS.map((localeSegment) => `/${localeSegment}${path}`)]);
@@ -235,13 +250,18 @@ function withLocaleForms(paths: readonly string[]): string[] {
  *   The default-deny exists for crawl cost, and a sign-in or consent page is not
  *   where that cost is. www serves these pages under each locale prefix too, so
  *   they are exempt in every locale form.
+ * - `/integrations/strava/webhook` (ws) is called by Strava's servers: a GET
+ *   to confirm a webhook subscription, then event POSTs. Its user agent is not
+ *   ours to choose, and a 403 there makes Strava refuse the subscription. The
+ *   handler checks the verify token itself.
  */
 export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATHS: readonly string[] = [
   '/health',
   '/health/db',
   '/api/health',
+  '/integrations/strava/webhook',
   '/robots.txt',
-  ...withLocaleForms(['/developers']),
+  ...withLocaleForms(['/llms.txt', '/developers']),
 ];
 export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES: readonly string[] = [
   '/.well-known/',
@@ -250,6 +270,50 @@ export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES: readonly string[] = [
   '/api/auth/oauth2/',
   ...withLocaleForms(['/oauth/', '/developers/', '/auth/login']),
 ];
+
+/** Claude search may index guides, but its bulk entity crawl is a cost control (#8122). */
+export const CLAUDE_SEARCH_CRAWLER_TOKEN = 'claude-searchbot';
+
+// Keep this import-free: the Cloudflare apply tool loads this module directly.
+// A fixture pins these roots to the supported board catalogue plus the short URL tree.
+export const CLAUDE_SEARCH_BOARD_ROOTS = [
+  'b',
+  'kilter',
+  'tension',
+  'moonboard',
+  'decoy',
+  'touchstone',
+  'grasshopper',
+  'soill',
+  'woods',
+  'spray',
+  'quantum',
+] as const;
+export const CLAUDE_SEARCH_BOARD_PATH_PREFIXES = withLocaleForms(CLAUDE_SEARCH_BOARD_ROOTS.map((root) => `/${root}/`));
+export const CLAUDE_SEARCH_SETTER_PATHS = withLocaleForms(['/setter']);
+export const CLAUDE_SEARCH_SETTER_PATH_PREFIXES = withLocaleForms(['/setter/']);
+export const CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS = ['/view/', '/list/'] as const;
+export const CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES = ['/list'] as const;
+
+/** RFC 9309 wildcards share the same route roots and segment boundaries as enforcement. */
+export const CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS = [
+  ...CLAUDE_SEARCH_SETTER_PATHS.map((path) => `${path}$`),
+  ...CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
+  ...CLAUDE_SEARCH_BOARD_PATH_PREFIXES.flatMap((prefix) => [
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.map((segment) => `${prefix}*${segment}*`),
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.map((suffix) => `${prefix}*${suffix}$`),
+  ]),
+];
+
+export function isClaudeSearchRestrictedPath(pathname: string): boolean {
+  return (
+    CLAUDE_SEARCH_SETTER_PATHS.includes(pathname) ||
+    CLAUDE_SEARCH_SETTER_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+    (CLAUDE_SEARCH_BOARD_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
+      (CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.some((segment) => pathname.includes(segment)) ||
+        CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.some((suffix) => pathname.endsWith(suffix))))
+  );
+}
 
 function includesAny(normalizedUserAgent: string, tokens: readonly string[]): boolean {
   return tokens.some((token) => normalizedUserAgent.includes(token));
@@ -268,11 +332,12 @@ function isDefaultDenyExemptPath(pathname: string): boolean {
  * hostname in September).
  *
  * 1. A named crawler (BLOCKED_CRAWLER_TOKENS) is blocked on every method.
- * 2. Any other self-identified automation is blocked on GET, off the exempt
+ * 2. Claude-SearchBot is refused on GET of climb/list/setter paths.
+ * 3. Any other self-identified automation is blocked on GET, off the exempt
  *    paths, unless CRAWLER_ALLOW_TOKENS names it. GET-only matches the edge
  *    rule, whose allow-rule `skip` is GET-only too.
  *
- * Pass `automationDefaultDeny: false` to apply rule 1 alone. The middleware
+ * Pass `automationDefaultDeny: false` to apply rules 1 and 2 alone. The middleware
  * does that outside production (see `isOriginAutomationDefaultDenyEnabled`).
  */
 export function isBlockedCrawler(
@@ -282,6 +347,12 @@ export function isBlockedCrawler(
 ): boolean {
   const normalizedUserAgent = userAgent?.toLowerCase() ?? '';
   if (includesAny(normalizedUserAgent, BLOCKED_CRAWLER_TOKENS)) return true;
+  if (
+    request.method === 'GET' &&
+    normalizedUserAgent.includes(CLAUDE_SEARCH_CRAWLER_TOKEN) &&
+    isClaudeSearchRestrictedPath(request.pathname)
+  )
+    return true;
   if (!automationDefaultDeny) return false;
   if (request.method !== 'GET' || isDefaultDenyExemptPath(request.pathname)) return false;
   return (
@@ -291,7 +362,7 @@ export function isBlockedCrawler(
 }
 
 /**
- * Whether the origin applies rule 2 of `isBlockedCrawler` (the automation
+ * Whether the origin applies rule 3 of `isBlockedCrawler` (the automation
  * default-deny). Named crawlers are refused in every environment regardless.
  *
  * The Cloudflare edge rule is the primary enforcement. The origin copy exists

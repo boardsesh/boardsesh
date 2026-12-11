@@ -73,7 +73,7 @@ function ignoredRootPattern(filePath) {
 const ignoredRoots = ['.agents', '.claude', '.codex', '.local-work', '.boardsesh'].map((name) =>
   ignoredRootPattern(path.join(monorepoRoot, name)),
 );
-// The recorded screenshot fixture set (docs/mobile-screenshot-fixtures.md) lives
+// The recorded screenshot fixture set (docs/qa/mobile-screenshot-fixtures.md) lives
 // inside this package but is data, never imported: hundreds of JSON bodies and
 // static assets that a record run rewrites while Metro is watching. Crawling it
 // costs startup time and hands the file watcher churn for nothing.
@@ -124,6 +124,7 @@ const webReactDomRoot = path.resolve(projectRoot, 'web-runtime/node_modules/reac
 // Native resolution never enters these tables, preserving the existing
 // iOS/Android module graph and OTA fingerprint.
 const WEB_SHIM_MODULES = {
+  'react-native-gesture-handler/ReanimatedSwipeable': path.resolve(projectRoot, 'src/web-shims/reanimated-swipeable'),
   '@expo/ui/community/bottom-sheet': path.resolve(projectRoot, 'src/web-shims/bottom-sheet'),
   '@react-native-google-signin/google-signin': path.resolve(projectRoot, 'src/web-shims/google-signin'),
   '@react-native-async-storage/async-storage': path.resolve(projectRoot, 'src/web-shims/async-storage'),

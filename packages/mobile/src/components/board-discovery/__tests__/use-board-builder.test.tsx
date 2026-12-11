@@ -6,6 +6,24 @@ import { useBoardBuilder } from '../use-board-builder';
 // Kilter layout 1 = "Original"; selecting it auto-picks a default size + all its
 // sets, which is the behaviour that lets the per-set toggles stay behind Advanced.
 describe('useBoardBuilder', () => {
+  it('keeps loaded model angles when the selected model, size, or identical board preset is tapped again', () => {
+    const preset = { layoutId: 9101, sizeId: 9201, setIds: [1] };
+    const { result } = renderHook(() => useBoardBuilder(null, { initialBoardName: 'quantum', preset: () => preset }));
+    act(() => result.current.setCatalogAngleOptions([20, 30, 40]));
+    act(() => result.current.setAngle(30));
+
+    for (const reselect of [
+      () => result.current.selectLayout(9101),
+      () => result.current.selectSize(9201),
+      () => result.current.selectBoard('quantum'),
+    ]) {
+      act(reselect);
+      expect(result.current.angles).toEqual([20, 30, 40]);
+      expect(result.current.angle).toBe(30);
+      expect(result.current.canCreate).toBe(true);
+    }
+  });
+
   it('starts a new board public with its location hidden, with or without privacy controls', () => {
     const { result, rerender } = renderHook(({ privacyEnabled }) => useBoardBuilder(null, { privacyEnabled }), {
       initialProps: { privacyEnabled: false },
@@ -65,6 +83,62 @@ describe('useBoardBuilder', () => {
     });
   });
 
+  it('selects exact Quantum models and waits for signed catalogue angles', () => {
+    const { result } = renderHook(() =>
+      useBoardBuilder({ boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' }),
+    );
+
+    expect(result.current.layouts.map((layout) => layout.id)).toEqual([9101, 9104]);
+    expect(result.current.angles).toEqual([]);
+    expect(result.current.canCreate).toBe(false);
+    expect(result.current.buildCreateInput()).toBeNull();
+
+    act(() => result.current.setCatalogAngleOptions([45, 20, 45, Number.NaN, 120]));
+    expect(result.current.angles).toEqual([20, 45]);
+    expect(result.current.angle).toBe(20);
+    expect(result.current.canCreate).toBe(true);
+
+    act(() => result.current.selectLayout(9104));
+    expect(result.current.sizeId).toBe(9204);
+    expect(result.current.setIds).toEqual([1]);
+    expect(result.current.angles).toEqual([]);
+    expect(result.current.canCreate).toBe(false);
+
+    act(() => result.current.setCatalogAngleOptions([35]));
+    expect(result.current.buildCreateInput()).toMatchObject({
+      boardType: 'quantum',
+      layoutId: 9104,
+      sizeId: 9204,
+      setIds: '1',
+      angle: 35,
+      isAngleAdjustable: true,
+    });
+  });
+
+  it('preserves a valid Quantum edit angle after catalogue hydration', () => {
+    const { result } = renderHook(() =>
+      useBoardBuilder({ boardName: 'quantum', layoutId: 9101, sizeId: 9203, setIds: '1', angle: 40 }),
+    );
+
+    act(() => result.current.setCatalogAngleOptions([20, 40, 50]));
+
+    expect(result.current.angle).toBe(40);
+    expect(result.current.buildUpdateInput('quantum-board')).toMatchObject({ angle: 40 });
+  });
+
+  it('requires fresh catalog angles when a downloaded edit seed changes models', () => {
+    const first = { boardName: 'quantum' as const, layoutId: 9101, sizeId: 9201, setIds: '1', angle: 40 };
+    const { result, rerender } = renderHook(({ seed }) => useBoardBuilder(seed), { initialProps: { seed: first } });
+    act(() => result.current.setCatalogAngleOptions([20, 40]));
+    expect(result.current.canCreate).toBe(true);
+    rerender({ seed: { ...first, layoutId: 9104, sizeId: 9204 } });
+    expect(result.current.angles).toEqual([]);
+    expect(result.current.buildCreateInput()).toBeNull();
+    act(() => result.current.setCatalogAngleOptions([25, 50]));
+    expect(result.current.angle).toBe(25);
+    expect(result.current.buildCreateInput()).toMatchObject({ layoutId: 9104, sizeId: 9204, angle: 25 });
+  });
+
   it('resets downstream selections when the board changes', () => {
     const { result } = renderHook(() => useBoardBuilder());
     act(() => result.current.selectBoard('kilter'));
@@ -77,6 +151,49 @@ describe('useBoardBuilder', () => {
     expect(result.current.sizeId).toBeNull();
     expect(result.current.setIds).toEqual([]);
     expect(result.current.canCreate).toBe(false);
+  });
+
+  // A menu or chip row hands back its ticked option too: re-picking it must
+  // keep the setup below it, not reset it.
+  describe('re-picking the value already picked', () => {
+    function builtKilter() {
+      const { result } = renderHook(() => useBoardBuilder());
+      act(() => result.current.selectBoard('kilter'));
+      act(() => result.current.selectLayout(8));
+      const sizeId = result.current.sizes[1]?.id;
+      if (sizeId === undefined) throw new Error('Kilter Homewall has no second size');
+      act(() => result.current.selectSize(sizeId));
+      // A set taken off by hand, which any reset would put back.
+      const firstSet = result.current.setIds[0];
+      if (firstSet === undefined) throw new Error('no sets');
+      act(() => result.current.toggleSet(firstSet));
+      return { result, setup: { layoutId: 8, sizeId, setIds: [...result.current.setIds] } };
+    }
+
+    it('keeps everything on the same board type', () => {
+      const { result, setup } = builtKilter();
+      act(() => result.current.selectBoard('kilter'));
+      expect(result.current).toMatchObject(setup);
+    });
+
+    it('keeps the size and sets on the same layout', () => {
+      const { result, setup } = builtKilter();
+      act(() => result.current.selectLayout(8));
+      expect(result.current).toMatchObject(setup);
+    });
+
+    it('keeps the sets on the same size', () => {
+      const { result, setup } = builtKilter();
+      act(() => result.current.selectSize(setup.sizeId));
+      expect(result.current).toMatchObject(setup);
+    });
+
+    it('still resets below a real change', () => {
+      const { result, setup } = builtKilter();
+      act(() => result.current.selectLayout(1));
+      expect(result.current.layoutId).toBe(1);
+      expect(result.current.setIds).not.toEqual(setup.setIds);
+    });
   });
 
   // #5654, "My own board": the builder opens with a setup chosen, so the
@@ -522,5 +639,56 @@ describe('useBoardBuilder', () => {
     expect(input?.layoutId).toBe(1);
     expect(input?.sizeId).toBe(10);
     expect(input?.setIds).toBe('1,20');
+  });
+});
+
+// The one unsaved box the In range slot heard: its serial fills the field, is
+// said out loud while it stands, and belongs to its own board type.
+describe('useBoardBuilder with a heard serial', () => {
+  function renderHeard() {
+    return renderHook(() => useBoardBuilder(null, { initialBoardName: 'kilter', initialSerialNumber: '751737' }));
+  }
+
+  it('opens with the serial filled in and said out loud', () => {
+    const { result } = renderHeard();
+    expect(result.current.serialNumber).toBe('751737');
+    expect(result.current.heardSerial).toBe('751737');
+  });
+
+  it('clears it when the board type moves off the one it was heard as', () => {
+    const { result } = renderHeard();
+    act(() => result.current.selectBoard('tension'));
+    expect(result.current.serialNumber).toBe('');
+    expect(result.current.heardSerial).toBeNull();
+    // Coming back does not bring it back: the climber moved off that box.
+    act(() => result.current.selectBoard('kilter'));
+    expect(result.current.serialNumber).toBe('');
+  });
+
+  it('keeps it on a tap of the same board type', () => {
+    const { result } = renderHeard();
+    act(() => result.current.selectBoard('kilter'));
+    expect(result.current.serialNumber).toBe('751737');
+  });
+
+  it('keeps a serial the climber typed over it, on any board type', () => {
+    const { result } = renderHeard();
+    act(() => result.current.setSerialNumber('999999'));
+    expect(result.current.heardSerial).toBeNull();
+    act(() => result.current.selectBoard('tension'));
+    expect(result.current.serialNumber).toBe('999999');
+  });
+
+  it('says nothing without one, and a seed (an edit) never takes it', () => {
+    const { result: plain } = renderHook(() => useBoardBuilder(null, { initialBoardName: 'kilter' }));
+    expect(plain.current.heardSerial).toBeNull();
+    const { result: edit } = renderHook(() =>
+      useBoardBuilder(
+        { boardName: 'kilter', layoutId: 1, sizeId: 7, setIds: '1', serialNumber: 'OWN' },
+        { initialSerialNumber: '751737' },
+      ),
+    );
+    expect(edit.current.serialNumber).toBe('OWN');
+    expect(edit.current.heardSerial).toBeNull();
   });
 });

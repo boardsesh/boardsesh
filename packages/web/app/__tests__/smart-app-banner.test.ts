@@ -13,11 +13,67 @@ import { IOS_APP_STORE_ID, IOS_APP_STORE_URL } from '../lib/store-urls';
  */
 
 vi.mock('server-only', () => ({}));
+vi.mock('next/font/local', () => ({
+  default: () => ({ className: 'display-font', variable: '--font-display' }),
+}));
 
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 vi.mock('next/headers', () => ({ headers: async () => requestHeaders.current }));
 
-const rootLayout = await import('../layout');
+const rootLayout = await import('@/app/(site)/layout');
+const marketingLayout = await import('@/app/(marketing)/layout');
+const localizedHomeLayout = await import('@/app/(localized-home)/[board_name]/layout');
+const { default: MarketingDocument } = await import('../components/marketing/marketing-document');
+
+async function marketingDocumentForRequest() {
+  const locale = requestHeaders.current.get('x-boardsesh-locale');
+  const document =
+    locale && locale !== 'en-US'
+      ? await localizedHomeLayout.default({ children: null, params: Promise.resolve({ board_name: locale }) })
+      : marketingLayout.default({ children: null });
+  expect(document.type).toBe(MarketingDocument);
+  return MarketingDocument(document.props);
+}
+
+function findBrowserSeed(node: unknown): unknown {
+  if (typeof node !== 'object' || node === null) return undefined;
+  if (Array.isArray(node)) return node.map(findBrowserSeed).find((seed) => seed !== undefined);
+  const element = node as { props?: { initialBrowser?: unknown; children?: unknown } };
+  return element.props?.initialBrowser ?? findBrowserSeed(element.props?.children);
+}
+
+describe('shared marketing document', () => {
+  it.each(['/', '/apps', '/apps/kilter', '/compare/spray-wall-apps'])(
+    'uses identical initial platform markup for %s across browsers',
+    async (pathname) => {
+      const seeds = [];
+      for (const userAgent of ['iPhone', 'Android', 'Windows NT 10.0']) {
+        requestHeaders.current = new Headers({ [PATHNAME_HEADER]: pathname, 'user-agent': userAgent });
+        seeds.push(findBrowserSeed(await marketingDocumentForRequest()));
+      }
+      expect(seeds[0]).toBeDefined();
+      expect(seeds[0]).toEqual(seeds[1]);
+      expect(seeds[1]).toEqual(seeds[2]);
+    },
+  );
+
+  it('prerenders localized homepages without request-dependent platform markup', async () => {
+    requestHeaders.current = new Headers({
+      [PATHNAME_HEADER]: '/',
+      'x-boardsesh-locale': 'fr',
+      'user-agent': 'iPhone',
+    });
+    const frenchDocument = await marketingDocumentForRequest();
+    expect(frenchDocument.props.lang).toBe('fr');
+    requestHeaders.current.set('user-agent', 'Android');
+    expect(findBrowserSeed(frenchDocument)).toEqual(findBrowserSeed(await marketingDocumentForRequest()));
+  });
+
+  it('allows browser zoom beyond the initial scale', () => {
+    expect(marketingLayout.viewport.maximumScale).toBeUndefined();
+    expect(marketingLayout.viewport.userScalable).not.toBe(false);
+  });
+});
 
 /** The tag's `content` for a request, split into its `key=value` parts; `null` when the page has no tag. */
 async function bannerFor(headerEntries: Record<string, string>): Promise<Map<string, string> | null> {
@@ -127,7 +183,7 @@ describe('root layout Smart App Banner', () => {
  */
 describe('nothing below the root layout replaces metadata.other', () => {
   const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const ROOT_LAYOUT_FILE = 'layout.tsx';
+  const ROOT_METADATA_FILE = 'lib/seo/application-document-metadata.ts';
   const SOURCE_FILE = /\.tsx?$/;
   const TEST_FILE = /\.test\.tsx?$/;
   /** A file that builds or types Next metadata. */
@@ -149,21 +205,31 @@ describe('nothing below the root layout replaces metadata.other', () => {
     .map((filePath) => ({ file: relative(APP_ROOT, filePath), source: readFileSync(filePath, 'utf8') }))
     .filter(({ source }) => BUILDS_METADATA.test(source));
 
-  it('finds the root layout, so the scan is looking at real files', () => {
-    const rootLayoutSource = metadataFiles.find(({ file }) => file === ROOT_LAYOUT_FILE)?.source;
+  it('finds the shared root metadata, so the scan is looking at real files', () => {
+    const rootLayoutSource = metadataFiles.find(({ file }) => file === ROOT_METADATA_FILE)?.source;
 
     expect(rootLayoutSource).toBeDefined();
     expect(SETS_OTHER.test(rootLayoutSource ?? '')).toBe(true);
+    for (const root of ['(site)', '(public-entity)']) {
+      expect(readFileSync(join(APP_ROOT, root, 'layout.tsx'), 'utf8')).toContain(
+        "export { generateMetadata, viewport } from '@/app/lib/seo/application-document-metadata'",
+      );
+    }
     expect(metadataFiles.length).toBeGreaterThan(20);
   });
 
-  it('leaves `other` to the root layout', () => {
+  it('preserves the banner when a page supplies its own metadata.other', () => {
     const offenders = metadataFiles
-      .filter(({ file, source }) => file !== ROOT_LAYOUT_FILE && SETS_OTHER.test(source))
+      .filter(
+        ({ file, source }) =>
+          file !== ROOT_METADATA_FILE &&
+          SETS_OTHER.test(source) &&
+          !(source.includes('SMART_APP_BANNER_META_NAME') && source.includes('smartAppBannerContent')),
+      )
       .map(({ file }) => file);
 
-    // A file listed here drops the Smart App Banner from its pages. Spread the
-    // root's entry into its `other`, or move the banner out of `metadata.other`.
+    // Static marketing pages supply an explicit route/locale banner. Other
+    // metadata builders must continue inheriting it from the dynamic root.
     expect(offenders).toEqual([]);
   });
 });

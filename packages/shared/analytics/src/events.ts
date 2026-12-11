@@ -71,7 +71,6 @@ export const SHARED_EVENTS = {
   // question: of the newcomers who never sign in, how many tapped anything.
   AuthOptionTapped: 'Auth Option Tapped',
   // Queue / session
-  AddToQueue: 'Add to Queue',
   ClimbAddedToQueue: 'Climb Added to Queue',
   // A climb from a DIFFERENT board than the queue is on was tapped, so the
   // cross-board prompt was raised. Props: { outcome: 'add' | 'switch' | 'cancel',
@@ -261,7 +260,7 @@ export const SHARED_EVENTS = {
   // fallback: 'probe' | 'validation-error' }. Fired at most once per launch
   // while the answer is true, and on every false: any false after the F3
   // backend is live, outside a deploy window, means a rollback or a probe that
-  // broke. See docs/current-climb-outside-queue.md, section 8 (telemetry).
+  // broke. See docs/product/current-climb-outside-queue.md, section 8 (telemetry).
   QueueServerProbe: 'Queue Server Probe',
   // F3 (#6666): the solo queue snapshot a cold start restored, once per launch.
   // Props: { historyCount, upNextCount, upNextDuplicates (climbs appearing more
@@ -279,6 +278,28 @@ export const SHARED_EVENTS = {
   // (for the same climb it keeps the older time). Holds with no release at all
   // mean a stuck gate.
   BoardStaleCurrentReleased: 'Board Stale Current Released',
+  // A climber widened or narrowed what Discover shows with the capsule under its
+  // title. Props: { from, to, boardType } where from/to are 'layout' (their
+  // board's layout, the default), 'brand' (every layout of the board type) or
+  // 'all' (every board). boardType is the active board's, null without one.
+  // The capsule never changes the active board.
+  DiscoverScopeChanged: 'Discover Scope Changed',
+  // A climber searched Discover's playlists: pressed Search on the keyboard,
+  // tapped a recent search, or opened a result. Once per query.
+  // Props: { queryLength, scope, resultCount, creatorCount, mixCount, topResult }
+  // where scope is 'all' (search covers every board since the Browse redesign;
+  // early preview builds also sent 'layout' | 'brand'), resultCount the
+  // climber-made playlists found, creatorCount the climbers listed, mixCount
+  // the Boardsesh-made lists found and topResult 'board' | 'playlist' |
+  // 'climber' | 'mix' | 'none'. The query text is never sent: it can be
+  // someone's name.
+  PlaylistSearchSubmitted: 'Playlist Search Submitted',
+  // A climber narrowed playlist search without typing: tapped a Browse tile
+  // before typing, or a result chip after. Props: { via: 'tile' | 'chip', value }
+  // where a tile's value is 'board' | 'v0-v2' | 'v3-v5' | 'v6-v8' | 'v9-plus' |
+  // 'crowd-favorites' | 'hidden-gems' | 'fresh' | 'short' and a chip's is
+  // 'all' | 'playlists' | 'climbers' | 'mixes'. Never a board or climber name.
+  PlaylistSearchRefined: 'Playlist Search Refined',
   // Props: { kind: 'field' | 'preset', field?, value?, preset? }. Controller interactions only.
   ClimbRowDisplayChanged: 'Climb Row Display Changed',
   // A climber changed a toggle, select or segmented control on a Settings page.
@@ -299,8 +320,28 @@ export const SHARED_EVENTS = {
   ClimbShared: 'Climb Shared',
   // Tapped Share on a playlist or setter page. Web sends the same two names with
   // `method` native/clipboard; mobile sends `method: 'share'`, an intent. Props:
-  // { playlistUuid, method } and { username, method }.
+  // { playlistUuid, method } and { username, method }. Mobile's playlist share
+  // also sends `madePublic: boolean` (#8387): true when the owner shared a
+  // private playlist through "Make public and share", so the share sheet opened
+  // right after it went public.
   PlaylistShared: 'Playlist Shared',
+  // A climber's playlist became public (epic #8387). Props: { source: 'create' |
+  // 'edit' | 'share' | 'nudge', boardType }. `create` fires when the server
+  // returns a new playlist as public; `edit` when the owner moves an existing one
+  // from another audience to Public; `share` when Share on a private playlist
+  // made it public before the share sheet opened; `nudge` from the one-time
+  // "Share it?" card on the owner's private playlist. Mobile only for now.
+  // `Create Playlist` fires only from Add to playlist → New playlist, not from
+  // the Discover create sheet, so do not divide one by the other.
+  PlaylistMadePublic: 'Playlist Made Public',
+  // The one-time "Share it?" card on the owner's own private playlist with 8 or
+  // more climbs (#8387). Shown once per playlist; after two Not now across
+  // playlists it stops for that account. Mobile only. Props: { boardType,
+  // climbCount }. `Playlist Made Public` with source 'nudge' is its yes.
+  PlaylistPublishNudgeShown: 'Playlist Publish Nudge Shown',
+  // Not now on that card. Props: { boardType, notNowCount } (the count after
+  // this tap: 2 means the card will not show again for this account).
+  PlaylistPublishNudgeDismissed: 'Playlist Publish Nudge Dismissed',
   SetterShared: 'Setter Shared',
   // A climber sent a community report on a climb. Props: { kind: 'hide' |
   // 'grade', boardType, status: 'created' | 'added' | 'already_reported' }.
@@ -308,8 +349,30 @@ export const SHARED_EVENTS = {
   // gathering reports, mostly `already_reported` means the UI isn't telling
   // people their report already landed.
   ClimbReported: 'Climb Reported',
+  // A climber sent "Report a problem" on a board or gym listing from the app
+  // (docs/product/directory-reports.md). Props: { targetKind: 'board' | 'gym',
+  // reason, status: 'created' | 'added' | 'already_reported', platform,
+  // hadSuggestion, setupOutcome }. `hadSuggestion` is true when a "Set up wrong"
+  // report carried a suggested setup; `setupOutcome` is the server's answer to
+  // it ('APPLIED' | 'SENT_FOR_REVIEW'), null without one.
+  // Deliberately not the backend's `Board Report Submitted`: that one counts
+  // every filed report anonymously after its transaction commits and feeds the
+  // launch metric. This one is the climber's side, tied to their person, so a
+  // funnel from the menu row to a sent report can be read. Two names keep an
+  // insight on either from counting every report twice.
+  ReportProblemSent: 'Report Problem Sent',
+  // A climber's suggested setup changed the board for everyone, and they
+  // tapped "Climb it now" on the report sheet's done step. Props: { boardType,
+  // gymListingState }. Read it against `Report Problem Sent` with
+  // `setupOutcome: 'APPLIED'` for how many go straight to the wall.
+  BoardSetupClimbedNow: 'Board Setup Climbed Now',
   OpenInAuroraApp: 'Open in Aurora App',
   CreatePlaylist: 'Create Playlist',
+  // A climber saved or unsaved someone's playlist (epic #8387; Save replaces
+  // Follow + Pin and writes a pin). Props: { saved: boolean, boardType }. Fired
+  // when the write is taken (sent, or queued offline), not when it fails. An
+  // owner pinning their own playlist is not a save and does not fire it.
+  PlaylistSaved: 'Playlist Saved',
   AddToPlaylist: 'Add to Playlist',
   RemoveFromPlaylist: 'Remove from Playlist',
   // Create climb
@@ -329,7 +392,7 @@ export const SHARED_EVENTS = {
   // single-workout funnels keep their meaning. `workoutTypes` is every block the
   // climber built, warm-ups included, in run order, comma-joined
   // (`warmUp,pyramid,volume`): a string because web `track()` types arrays out
-  // (docs/gym-funnel-analytics.md), and not sorted because the order is the workout.
+  // (docs/analytics/gym-funnel-analytics.md), and not sorted because the order is the workout.
   // `phase` is 'pre_session' for the workout queued at Start and 'in_session'
   // for a block added to a running session (one workout block, never a warm-up);
   // events from before it existed are all Start. Same values as
@@ -337,6 +400,10 @@ export const SHARED_EVENTS = {
   // rows came from a nearby grade because their own grade ran short; absent
   // on events from before borrowing.
   SessionQueueGenerated: 'Session Queue Generated',
+  // Partner workout handoff; split every metric by board_name.
+  AppWorkoutOpened: 'App Workout Opened',
+  AppWorkoutStarted: 'App Workout Started',
+  AppWorkoutCompleted: 'App Workout Completed',
   // Deep-link session join
   SessionJoined: 'Session Joined',
   // Live sessions ("Climbing now" rail on Home, "Climbing here now" block in
@@ -351,6 +418,14 @@ export const SHARED_EVENTS = {
   LiveSessionCardTapped: 'Live Session Card Tapped',
   LiveSessionJoined: 'Live Session Joined',
   StartSessionPromptTapped: 'Start Session Prompt Tapped',
+  // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
+  // | 'projects' | 'newBenchmarks' | 'playlists', target }: `target` names what
+  // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
+  // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
+  // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
+  // screen views for the share of Home visits that act on a section. Added
+  // together with retiring 'Add to Queue', which had no call site left.
+  HomeSectionTapped: 'Home Section Tapped',
   // The creator's "show this session live" switch. { isPublic, phase:
   // 'pre_session' | 'in_session' }.
   SessionVisibilityChanged: 'Session Visibility Changed',
@@ -384,6 +459,17 @@ export const SHARED_EVENTS = {
   // never carried it. The CTA href itself stays UTM-free — attribution is
   // these properties, because the app route has to match the bare pathname.
   ClimbHandoffClicked: 'Climb Handoff Clicked',
+  // The playlist page's sibling of `Climb Handoff Clicked`: a reader on
+  // www's /playlists/{uuid} taps "Open in your browser" (on a phone, the text
+  // link under the store button). Props: {
+  // environment: 'production-web', surface: 'playlist_front_door', boardName
+  // (the playlist's board type), layoutId (null for a synced circuit),
+  // isPublic, playlistUuid (public playlists only), locale, campaign:
+  // 'front_door' }. A separate name, not a third `surface` on the climb event:
+  // the hand-off lands on the app's /discover/{uuid}, which fires no
+  // `Board Route Handoff`, so folding it in would drag down the climb
+  // hand-off's completion rate with clicks that can never complete.
+  PlaylistHandoffClicked: 'Playlist Handoff Clicked',
   // Logbook search / filter usage — privacy-safe (counts, field names, and the
   // sort choice only; never the raw query text, grade, date or setter values).
   // Drives the "which capsules earn a default pin" call. Props:
@@ -442,6 +528,10 @@ export const SHARED_EVENTS = {
   // #7343); both are absent on one-tap workout logs.
   TickLogged: 'Tick Logged',
   // Bluetooth / hardware
+  // Mobile lifecycle and scan events may carry bleEvidenceVersion, bleScanId
+  // and bounded bleEvidence JSON. Raw platform handles and advertisement bytes
+  // are diagnostic observations, not verified manufacturer controller IDs.
+  // Evidence spans every supported board family; older clients omit it.
   BluetoothConnectionSuccess: 'Bluetooth Connection Success',
   BluetoothConnectionFailed: 'Bluetooth Connection Failed',
   // A climber dismissing the device picker is intent, not a failure. Kept
@@ -545,10 +635,12 @@ export const SHARED_EVENTS = {
   // transition. Primitives-only context serializes ordered slots/actions with commas.
   PlayDrawerActionsShown: 'Play Drawer Actions Shown',
   // Mobile-only (#7000): the player's wall button asked the climber to act on
-  // the climb on screen, only for the two states that ask: 'connect' (no board
+  // the climb on screen, only for the states that ask: 'connect' (no board
   // linked; "Connect board", or the bulb while it is back in the first row),
-  // once per player open, and 'put_on_wall' (a preview or crew browse), once per
-  // climb per open. Props: { state, climbUuid }; `climbUuid` is the climb on
+  // once per player open, 'put_on_wall' (a preview or crew browse), once per
+  // climb per open, and from #8510 'switch_board' (Switch to {board}, a climb
+  // drawn on a board the climber isn't at), once per climb per open. Before
+  // #8510 such a climb sat behind a lock card and sent nothing. Props: { state, climbUuid }; `climbUuid` is the climb on
   // screen when it was first shown. Read with Wall Control Tapped for "lit from
   // a preview per time it was offered". Roughly 10-20k per 28 days at today's
   // ~10.6k player sessions. Events from the QA builds of PR #7017 also carry a
@@ -561,13 +653,15 @@ export const SHARED_EVENTS = {
   // Mobile-only (#7000): a tap on any view of the player's board control (one
   // handler, so one event per tap). Props: { state, action, control }. `state`:
   // 'connect' | 'on_wall_unlinked' | 'put_on_wall' | 'lit' | 'dark' | 'crew' |
-  // 'take_wall' | 'release_wall' | 'move_to_board' | 'none', what the control
+  // 'take_wall' | 'release_wall' | 'move_to_board' | 'switch_board' | 'none', what the control
   // showed when tapped ('move_to_board': Put on {board}, a climb on another
-  // board at this gym, #7076; 'on_wall_unlinked': On the wall per presence, lit under an hour ago, with
+  // board at this gym, #7076; 'switch_board': Switch to {board}, a climb drawn
+  // on a board the climber isn't at, #8510, with `via` 'gym' | 'owned' |
+  // 'picker' saying where the tap went and its action 'switch_board'; 'on_wall_unlinked': On the wall per presence, lit under an hour ago, with
   // no live link; its tap connects and lights it again, 'relight' for the
   // climber's own climb, 'put_on_wall' for a preview). `action`:
   // 'disconnect' | 'stop_driving' | 'connect' | 'put_on_wall' | 'relight' | 'relay' |
-  // 'take_wall' | 'release_wall' | 'move_to_board' | 'noop', what the tap did ('disconnect' is a
+  // 'take_wall' | 'release_wall' | 'move_to_board' | 'switch_board' | 'noop', what the tap did ('disconnect' is a
   // tap on Disconnect board, state 'lit', called You have the board before
   // #7113; QA builds before Marco's phone test sent 'open_sheet' there instead;
   // 'stop_driving' (#7113) is a tap on You are driving the wall, state 'lit':
@@ -612,9 +706,13 @@ export const SHARED_EVENTS = {
   // Mobile-only (#5654): the /boards Bluetooth quickstart scan ended. Before this
   // the quickstart scanned without any event, so a climber who found their board
   // through it never counted as having scanned. Fires once per scan that started
-  // the radio. Props: { outcome, found_count, serialless_count, moonboard_count }.
+  // the radio. Props: { outcome, found_count, serialless_count, moonboard_count,
+  // trigger }.
   // `outcome`: 'completed' (the 15 s window ran out), 'stopped' (the sheet
-  // closed or a board was picked first), 'error' (the scan errored).
+  // closed, the picker left the screen or went to the background, or a board was
+  // picked first), 'error' (the scan errored), 'preempted' (2026-11, picker
+  // scans only: another Bluetooth scan, such as the rest timer's connect, took
+  // the radio).
   // `found_count` is the number of distinct board serials heard, before GraphQL
   // resolves them to boards. It stays serials-only so its series doesn't break.
   // `serialless_count` (2026-10) counts boards heard with no serial, one per BLE
@@ -623,6 +721,12 @@ export const SHARED_EVENTS = {
   // a controller rotating its private address mid-scan can count twice. A scan
   // that heard nothing has all three at zero; older events have no
   // `serialless_count`.
+  // `trigger` (2026-11) says who started the scan: 'picker_auto' (the board
+  // picker's In range slot scanning by itself on open) or 'picker_tap' (that
+  // slot's Continue, Scan and Scan again). 'sheet' was the Bluetooth quickstart
+  // sheet, until the picker layout OTA retired it; older events have no
+  // `trigger` and are all the sheet's. The picker scans on most opens, so
+  // filter on `trigger` to keep the sheet's series apart.
   BoardQuickstartScanFinished: 'Board Quickstart Scan Finished',
   // Fired once per device-picker session (on close) with tallies of how each
   // listed device's board preview resolved: saved board, recorded serial
@@ -660,6 +764,8 @@ export const SHARED_EVENTS = {
   // advertisement payload (manufacturerData/serviceData hex, service UUIDs, name)
   // so we can find where newer bare-name boxes stash their serial / LED
   // generation. Batched by reconCorrelationId. Not fired on normal connects.
+  // Also carries the versioned bounded evidence used by normal scan/lifecycle
+  // events; the existing opt-in cohort and per-board emission count are retained.
   BleAdvertisementRecon: 'BLE Advertisement Recon',
   ClimbSentToBoardSuccess: 'Climb Sent to Board Success',
   ClimbSentToBoardFailure: 'Climb Sent to Board Failure',
@@ -877,15 +983,20 @@ export const SHARED_EVENTS = {
   //
   // FirstBoardPathChosen: a tap on one of its choices. Props: { path: 'gym' |
   // 'own' | 'scan' | 'gym_map' | 'spray_wall', entry }. 'gym_map' is "Find your
-  // gym on the map", offered under At a gym. 'spray_wall' is "Add my spray
-  // wall", offered only on the 'no_board' entry. A
-  // climber can try several; each tap fires.
+  // gym on the map", offered under At a gym. 'spray_wall' is "My Spraywall",
+  // offered on both entries since 2026-11 (before that, 'no_board' only).
+  // 'scan' was the "Scan for the board in front of me" link until 2026-11; it
+  // now means a tap in the In range slot above the choices (Continue, Scan, a
+  // board, or a way forward for a board it can't name). A climber can try
+  // several; each tap fires.
   //
   // FirstBoardPickerSkipped: the picker closed with no board bound, which is
   // the skip rate the launch reads against. Props: { method: 'close_button' |
   // 'dismissed' ('close_button' is the header X, "Not now" from the launch
   // gate and Close from Climbs; 'dismissed' is a swipe down or Android back),
-  // secondsOpen, lastPath (the last choice tapped, or null), entry }. A bind
+  // secondsOpen, lastPath (the last choice tapped, or null), entry,
+  // nearbyResultCount (from 2026-11: boards "At a gym" had found when the picker
+  // closed, null when it had not searched or answered) }. A bind
   // from ANY path the picker leads to (the list, the builder, the gym map, the
   // Bluetooth scan) counts as not skipped.
   FirstBoardPathChosen: 'First Board Path Chosen',
@@ -976,11 +1087,25 @@ export const SHARED_EVENTS = {
   // and board-creation counts.
   // `isPublic` is absent on a reset's replacement: the clone is private until
   // its publish gives it the old wall's audience, which the client cannot see.
+  //
+  // From 2026-11 (#8151) the mobile builder adds `kind` (home | gym | null: the
+  // flow the builder was opened from, null when it was opened bare or the
+  // create-board-gym-first flag is off), `candidateCount` (existing walls the
+  // climber was shown on the builder's "already has" sheet, against their
+  // setup, and said were different; 0 when none) and
+  // `confirmedDistinct` (the create went out as CONFIRMED_SEPARATE).
+  // With the add-board-wizard flag the mobile builder also sends `wizardPath`
+  // (gym | home, null when not opened from the wizard) and `wizardEntry` (as
+  // on Add Board Wizard Step Viewed, null when not opened from the wizard), so
+  // builder completion splits by entry with the flag on or off.
   BoardCreated: 'Board Created',
   // Props: { boardType, source, error_reason: 'duplicate_config' | 'rate_limited'
   //          | 'auth' | 'board_limit' | 'exception' }. 'board_limit' is the
   //          per-account board cap: a refusal no retry can clear, so it is worth
   //          keeping out of the 'exception' bucket.
+  // From 2026-11 (#8151) the mobile builder also sends 'unknown_config': the
+  // setup isn't in the catalogue, found by the app's own check of the bundled
+  // catalogue before Save goes out, or by the server's UNKNOWN_BOARD_CONFIG.
   BoardCreateFailed: 'Board Create Failed',
   // The user already owned this board, so nothing was created and we activated
   // the existing one instead. Props: { boardType, source, preset, presetKept }
@@ -990,8 +1115,10 @@ export const SHARED_EVENTS = {
   // Prompted >= ReusedExisting + Created{allowedDuplicate}: if prompts stop
   // converting, creation is silently dead-ending again.
   // Props: { boardType, source, hasLocation }. `source` names the surface AND the
-  // flow: 'popular_seed' / 'scratch' / 'web_drawer' are creates; 'mobile_edit' /
-  // 'web_edit_drawer' are edits, where the choice is save-anyway vs keep-editing
+  // flow: 'popular_seed' (a Popular setups card, retired 2026-11) / 'scratch' /
+  // 'web_drawer' are creates; 'mobile_edit' / 'web_edit_drawer' /
+  // 'web_report_review' (Manage gym's Use this setup) are edits, where the
+  // choice is save-anyway vs keep-editing
   // (there is no existing board to switch to), so they never convert to
   // ReusedExisting — split on `source` before reading that ratio.
   BoardDuplicatePrompted: 'Board Duplicate Prompted',
@@ -1001,7 +1128,8 @@ export const SHARED_EVENTS = {
   // create screen's unmount unless a board was created, reused or followed on
   // the way out.
   // Props: { boardType, hadLayout, hadSize (what was selected when they left),
-  //          source: 'popular_seed' | 'scratch' (as on Board Created),
+  //          source: 'scratch' ('popular_seed' until the Popular setups
+  //          cards went in 2026-11; as on Board Created),
   //          preset (opened from "My own board", which preselects the board
   //          type's most used setup when the popular list carries the type, so
   //          hadLayout/hadSize usually start true: split on it and boardType),
@@ -1009,6 +1137,16 @@ export const SHARED_EVENTS = {
   //          picker path that opened it), submitAttempted (Save was tapped at
   //          least once, so a server refusal or a duplicate prompt came first),
   //          secondsOpen }.
+  // From 2026-11 (#8151) it also carries `kind` (home | gym | null, as on Board
+  // Created) and `step`: form (the builder), or, with the
+  // create-board-gym-first flag, choice ("Where's this board?") or find (the
+  // gym search and wall list). The gym-first screens send only kind, step,
+  // openedFrom and secondsOpen. One event per flow: the step the climber left
+  // from reports it and the screens under it stay quiet.
+  // With the add-board-wizard flag the wizard's screens report as step choice
+  // (Where's the board?), find (Which gym? and Boards at {gym}) or board
+  // (Which board?), and the builder adds wizardPath and wizardEntry as on Board
+  // Created.
   BoardBuilderAbandoned: 'Board Builder Abandoned',
   // Spray walls — the add-a-wall funnel (epic #5346, SW-09). Four steps, each
   // fired once per wall, so the drop-off between them is readable without a
@@ -1043,7 +1181,7 @@ export const SHARED_EVENTS = {
   // who sees it can still finish — but the count of walls that published and
   // then sat on "Setting your wall up…", by where they sat.
   SprayWallBindStalled: 'Spray Wall Bind Stalled',
-  // Spray walls — a reset (docs/spray-walls.md, "Archive and reset"). A reset
+  // Spray walls — a reset (docs/product/spray-walls.md, "Archive and reset"). A reset
   // clones the wall's settings into a new wall the owner photographs and marks
   // in the add-a-wall wizard; its first publish archives the old wall.
   //
@@ -1078,6 +1216,43 @@ export const SHARED_EVENTS = {
   // the value for the app's own landing, which is not built yet. The gym
   // poster's scan is the separate `Gym QR Scanned` on `/gym/{slug}`.
   BoardQrScanned: 'Board QR Scanned',
+  // A climb page's QR code was scanned and the climb page loaded on the phone.
+  // The code sits beside "Open in your browser" on a laptop and encodes the
+  // climb page itself with `?src=qr&medium=desktop`; the landing reads the
+  // pair, fires this once, and drops it from the address bar. Props:
+  // { medium: 'desktop', surface: 'web' | 'app', boardType } (`boardType` from
+  // `boardTypeProperty`). Built by `climbQrScanned` (climb-qr-events.ts).
+  // Nothing names the climb. Only www fires it today (`surface: 'web'`): a
+  // phone with the app opens climb links in the app, so this counts phones
+  // without it.
+  ClimbQrScanned: 'Climb QR Scanned',
+  // A board list's QR code was scanned and the list loaded on the phone. The
+  // same desktop code as a climb page's, beside "Open in your browser" on a
+  // board's climb list (`/…/{angle}/list?src=qr&medium=desktop`). Props and
+  // parser are the climb event's: { medium: 'desktop', surface: 'web' | 'app',
+  // boardType }. Built by `listQrScanned` (climb-qr-events.ts). A separate name
+  // so `Climb QR Scanned` stays a count of climb pages. Only www fires it
+  // (`surface: 'web'`).
+  ListQrScanned: 'List QR Scanned',
+  // A setter page's QR code was scanned and the page loaded on the phone. The
+  // same desktop code, shown from md on `/setter/{name}` in place of the
+  // phone's store buttons (`/setter/{name}?src=qr&medium=desktop`). Props and
+  // parser are the climb event's: { medium: 'desktop', surface: 'web' | 'app',
+  // boardType } (the board most of the page's climbs sit on). Built by
+  // `setterQrScanned` (climb-qr-events.ts). Only www fires it.
+  SetterQrScanned: 'Setter QR Scanned',
+  // A public playlist's QR code was scanned and the playlist loaded on the
+  // phone. The same desktop code, under the playlist's "Open in your browser"
+  // from md (`/playlists/{uuid}?src=qr&medium=desktop`). Props and parser are
+  // the climb event's, `boardType` the playlist's board. Built by
+  // `playlistQrScanned` (climb-qr-events.ts). Only www fires it.
+  PlaylistQrScanned: 'Playlist QR Scanned',
+  // The home page's QR code was scanned and the home page loaded on the phone.
+  // The same desktop code, shown in the hero from md in place of the phone's
+  // store badge (`/?src=qr&medium=desktop`). Props and parser are the climb
+  // event's; the home page has no board, so `boardType` is always null. Built
+  // by `homeQrScanned` (climb-qr-events.ts). Only www fires it.
+  HomeQrScanned: 'Home QR Scanned',
   // Board presence — "now on the wall" (board-level collaboration, keyed on the
   // shared board_id resolved from the BLE serial). `boardId` is attached as an
   // event PROPERTY at the call sites — never the raw serial. Keep these to user
@@ -1088,20 +1263,200 @@ export const SHARED_EVENTS = {
   // source: onboarding | no_board (Climbs' "Pick your board" empty state,
   // #5654) | session | board_picker (other/unknown entry) | gym_finder (the
   // gym map opened on its own, from Home or My gyms; the map pushed from the
-  // picker's "Find gym" reports no opening, the picker did).
+  // picker's "Find gym" reports no opening, the picker did) | add_wizard (the
+  // add-a-board wizard's Whose board? reached from Manage boards or an old
+  // link; reached from the picker it reports no opening, the picker did).
   // hadActiveBoard is null when storage could not be read, not false.
+  // locationStatus (from 2026-11): idle | loading | granted | denied |
+  // unavailable, as known at the opening. Until the location re-ask OTA it was
+  // sent before the "already allowed?" read came back, so it always read idle;
+  // since then the opening waits for that read (outside "Where do you climb?",
+  // which reads nothing on open), so an allowed climber reads loading or
+  // granted and everyone else idle. locationPermission (from the same OTA):
+  // unknown | ask | blocked | granted, the read itself; unknown under "Where
+  // do you climb?" or when the read failed. The gym finder's own opening
+  // carries neither.
   BoardPickerOpened: 'Board Picker Opened',
   // Existing-board selection in that picker, only after a successful write.
   // sameBoard compares UUIDs; sameConfig compares board type/layout/size/sets.
   // source matches the opening that led here: a pick on the gym map pushed from
   // the picker carries the picker's source, a pick on a map opened on its own
-  // carries gym_finder. pickSource: your_boards | nearby | offline | bluetooth |
-  // gym_finder | null (the list the board was tapped in). followed: the pick
+  // carries gym_finder, and Whose board? does the same (add_wizard on its own). pickSource: your_boards | nearby | offline | bluetooth
+  // (a board the picker's scan put at the top; the Bluetooth sheet before
+  // 2026-11) | gym_walls (a wall At {gym} because of the board you're on; the
+  // "Also at {gym}" rows before that) | gym_finder | friends (a board someone
+  // the viewer follows owns, from 2026-11) | null (the list the board
+  // was tapped in). section (from 2026-11): at_gym | hero | your_boards |
+  // near_you | offline | map | friends_boards (the picker's Friends' boards) |
+  // friend_step (the add-a-board wizard's Whose board?) | null (where it was drawn), with position, its
+  // 0-based place there (null when it has none). nearbyResultCount (from
+  // 2026-11): boards the Near you search had returned by the pick, 0 for
+  // nothing within 20 km, null when it did not search, was still searching or
+  // failed; absent on the gym finder. followed: the pick
   // added the board to Your boards (#5654); false when it was already theirs,
   // was someone else's private board, the viewer was signed out, or it came
   // from the on-device rows shown with no connection.
   // New-board creation/onboarding activation have their own existing events.
   BoardPickerSelectionCompleted: 'Board Picker Selection Completed',
+  // Mobile only. The "See gyms near you" card asked for location. Props: {
+  // surface: board_picker (the picker, where Near you would be) | gym_finder
+  // (the gym map with no place to show yet), permission: ask (Allow shows the
+  // system prompt) | blocked (Allow opens Settings) }. Once per card per
+  // screen visit. Never shown while location is allowed, and never for 14
+  // days after a "Not now" on any surface. Nothing on open ever shows the
+  // system prompt; only the card's Allow does.
+  LocationAskShown: 'Location Ask Shown',
+  // Mobile only. The climber answered that card. Props: { surface (as above),
+  // answer: allow (tapped Allow, the system prompt ran) | open_settings
+  // (tapped Allow while blocked; sent when the app comes back to the
+  // foreground, so a climber who never comes back sends nothing) | not_now
+  // (snoozed every surface for 14 days), permission: unknown | ask | blocked
+  // | granted, the permission after the answer (for allow, what the prompt
+  // left, sent as it closes, before the fix; for open_settings, what Settings
+  // left; for not_now, unchanged) }. The gym map's quiet "Use my location"
+  // under its search line (shown after a Not now) sends neither event.
+  LocationAskAnswered: 'Location Ask Answered',
+  // Mobile only. A row picked from a board card's menu in the picker. Props:
+  // { action: climb_here | pin | unpin | download | details | edit | unfollow
+  // | delete, via: menu_button (the ⋯ beside the title) | long_press (a hold
+  // on the card or row) | accessibility (a VoiceOver or TalkBack action),
+  // section: your_boards | nearby | at_gym (from 2026-11: the climber's own and
+  // followed walls in the At {gym} list) }. Fires when the row is picked, before any confirm,
+  // so a delete counts even when the climber backs out of the dialog. A
+  // climb_here pick still sends its own Board Picker Selection Completed.
+  // Expected under 200 a week.
+  BoardCardAction: 'Board Card Action',
+  // Mobile only. A way to add a board picked in the board picker. Props:
+  // { kind: board (the builder) | spraywall (the add-a-wall wizard) | gym_map
+  // (the gym finder), surface: picker (the + in the picker's top bar) | manage
+  // (the + on Manage boards) | empty_state (the buttons under "No boards yet")
+  // | first_run ("Where do you climb?": My own board, My Spraywall, Find your
+  // gym on the map) | gym_page (a gym page's "Set up a board", from 2026-11),
+  // boardKind?: home | gym (from 2026-11, #8151, only with the
+  // create-board-gym-first flag: which of the + menu's two board rows, or the
+  // entry that already said; absent when the choice is still to come on
+  // "Where's this board?" or the flag is off) }. Fires on the tap, before the
+  // route opens; what the route makes has its own events (Board Created, the
+  // spray funnel, Board Picker Selection Completed with gym_finder). Expected
+  // about 1 per 10 picker opens.
+  BoardPickerAddSelected: 'Board Picker Add Selected',
+  // The gym-first create-board flow (#8151, flag create-board-gym-first). None
+  // of these carry coordinates or anything typed. Funnel: Board Kind Chosen
+  // (gym) -> Board Wall Search Started -> Board Wall Candidates Shown -> Board
+  // Wall Candidate Used (followed an existing wall: no board created) or Board
+  // Wall Not Listed Confirmed -> Board Created.
+  //
+  // Home or gym answered. Props: { kind: home | gym, surface: picker | manage
+  // | where ("Where's this board?") | first_run | in_range | gym_page,
+  // preAnswered (the entry already said which: first run's My own board, In
+  // range's It's my own board, a gym page) }.
+  // From the add-board-wizard flag (which replaced create-board-gym-first) the
+  // wizard's step 1 sends it with surface where, and kind can also be spray (A
+  // spray wall, handed off to the add-a-wall wizard) or friend (A friend's
+  // board, from 2026-11: Whose board?, a board someone they follow owns). First run's inline At
+  // home, In range's It's my own board and a gym page still send it with
+  // preAnswered true.
+  BoardKindChosen: 'Board Kind Chosen',
+  // Mobile only, flag add-board-wizard. A screen of the add-a-board wizard
+  // opened. Props: { step: where (Where's the board?) | gym (Which gym?, the
+  // map) | gym_boards (Boards at {gym}) | new_gym (Add your gym, from 2026-11:
+  // the gym isn't listed) | board (Which board?, the type tiles)
+  // | setup (the builder) | spray (handed off to the add-a-wall wizard, whose
+  // own Spray Wall events take over) | friend (Whose board?, from 2026-11: a
+  // friend's board, step 2 of 2), path: gym | home | spray | friend (null on step
+  // 1, before it is answered), entry: picker | manage (the + on either) |
+  // empty_state | first_run | gym_page | in_range | link (an old
+  // /boards/where, /boards/find-wall or bare /boards/create link redirected
+  // in) }. Once per screen mount, so Back then forward counts twice. Funnel:
+  // where -> gym -> gym_boards -> setup, where -> gym -> new_gym -> (board ->)
+  // setup, or where -> board -> setup; then Board
+  // Created, which carries the same entry and path.
+  AddBoardWizardStepViewed: 'Add Board Wizard Step Viewed',
+  // The climber began looking for their gym's wall. Props: { method: location
+  // (a fix came back) | text (the first search typed; length only) | place (a
+  // town picked from the search's suggestions) | gym_page (opened straight on
+  // a gym's walls), boardType (the type chosen, or null), queryLength }. Once
+  // per method per screen.
+  BoardWallSearchStarted: 'Board Wall Search Started',
+  // A gym's existing walls came back. Props: { boardType, exactCount,
+  // nearMissCount (SETS_DIFFER + LAYOUT_OR_SIZE_DIFFERS), nearbyCount (walls on
+  // public listings within 150 m), otherTypeCount (the gym's walls of other
+  // types, collapsed under Other boards here), atGymCount (walls at the gym
+  // with no draft to compare against: the find step has none), lookup: ok |
+  // failed, trigger: find_step (the gym's wall list) | pre_submit (Save was
+  // refused with BOARD_EXISTING_WALLS) }. Once per gym and type per screen.
+  // From PR 3 of #8151, pre_submit also carries mismatchCount (walls on another
+  // layout or size, from the follow-up lookup with the climber's setup; they
+  // never block, so the refusal doesn't name them) and mismatchLookup: ok |
+  // failed | none (no gym to look in). It fires once that lookup has settled.
+  BoardWallCandidatesShown: 'Board Wall Candidates Shown',
+  // The climber took an existing wall instead of adding one: followed (when it
+  // wasn't theirs yet) and made active. Props: { match: exact | near_miss |
+  // nearby | at_gym (no draft to compare) | other_type, position (0-based, as
+  // drawn in its shelf),
+  // alreadyFollowed, fixSetupStarted (true when the climber picked "Use it and
+  // fix its setup" on the builder's near-miss "Is this your wall?" step, which
+  // opens Report a problem on "Set up wrong" after the bind; whether a report
+  // was then sent is Report Problem Sent), trigger: find_step | pre_submit }.
+  // On pre_submit, near_miss covers both Set up differently and the Possible
+  // setup mismatch shelf (another layout or size).
+  BoardWallCandidateUsed: 'Board Wall Candidate Used',
+  // The climber said theirs is a different wall and went on to the builder.
+  // Props: { candidateCount (walls listed when they confirmed; nothing is
+  // acknowledged here, the builder's Save is still checked), lookup: ok
+  // | failed ("Add it anyway": the check could not run) }. Not sent when the
+  // gym had no walls: there was nothing to confirm.
+  BoardWallNotListedConfirmed: 'Board Wall Not Listed Confirmed',
+  // A lookup on the gym-first screens failed (shown as Try again, never as "no
+  // boards"). Props: { stage: gyms | gym_boards, error_reason:
+  // offline | rate_limited | exception }.
+  BoardWallLookupFailed: 'Board Wall Lookup Failed',
+  // The gym finders (mobile only, from 2026-11): the add-a-board wizard's
+  // "Which gym?" step, the gym map and the builders' gym row. Each carries
+  // `surface`: wizard_gym_step | gyms_map (the root map and the board
+  // picker's copy) | builder_gym_picker (Edit board, Set up or a spray wall's
+  // details choosing the board's gym; there "Add my gym" is "My gym isn't
+  // listed"). Built by gym-finder-events.ts; none of them carries a gym,
+  // coordinates or anything typed.
+  //
+  // A gym was chosen. Props: { surface, section: list (a row tapped without
+  // its pin) | map_pin (the row a pin tap had selected, or on the gym map the
+  // pin itself) }. On the wizard it fires on the row tap that opens Boards at
+  // {gym}; on the gym map when a gym is opened to show its boards (a board
+  // picked there is still Board Picker Selection Completed).
+  GymFinderGymPicked: 'Gym Finder Gym Picked',
+  // "Add my gym" tapped (the gym isn't listed). Props: { surface }. Fires
+  // signed out too, before sign-in is asked for.
+  GymFinderAddMyGymTapped: 'Gym Finder Add My Gym Tapped',
+  // The search field was used. Props: { surface, kind: town (a town picked
+  // from the suggestions, or on the gym map a typed place that geocoded) |
+  // name (a gym-name search ran) }. Once per kind per screen visit.
+  GymFinderSearchUsed: 'Gym Finder Search Used',
+  // The map card's locate button was tapped (fly back to the climber, or ask
+  // for location when there is no fix). Props: { surface }.
+  GymFinderLocateTapped: 'Gym Finder Locate Tapped',
+  // A climber added a gym (mobile, from 2026-11: the add-a-board wizard's "Add
+  // your gym", after "Add my gym" on Which gym?). Built by gymCreated in
+  // gym-finder-events.ts. Props: { surface: wizard, similarShown (how many
+  // different listed gyms were shown as already listed nearby, from the
+  // lookup as the name and pin settled or from a GYM_SIMILAR_EXISTS refusal),
+  // confirmedSeparate (the save said some of them were not this gym),
+  // hasAddress, locationSource: device (the device fix, the map not moved
+  // since) | map (the map moved under the dot) | address (a typed address
+  // geocoded and the map not moved since, on native or where the map can't
+  // draw) }. town is in the type but never sent: a picked town only moves the
+  // map, and Save waits until the climber moves it under the dot (map). Once
+  // per created gym; a refusal is not sent. Names no gym, place or text typed.
+  GymCreated: 'Gym Created',
+  // A gym's page opened, once per gym per visit, after the gym loaded and the
+  // viewer's identity resolved. Props: { surface: app (the app's gym page,
+  // from 2026-11) | web (reserved for www's /gym/{slug}), listingState:
+  // UNCLAIMED | CLIMBER_LISTED | RUN_BY_GYM, viewerRole: signed_out | climber
+  // | member | moderator (edits the gym without being its staff: a community
+  // leader or our team) | editor | admin | owner }. No gym id: the question is
+  // how often staff and climbers open the page, not which gym. Expected a few
+  // hundred a week.
+  GymPageViewed: 'Gym Page Viewed',
   // The launch follow heal (#5654): fired when the app follows the board it
   // launched on because the server says it is neither the climber's nor
   // followed. Repairs picks made before picks followed boards, and keeps
@@ -1125,10 +1480,11 @@ export const SHARED_EVENTS = {
   // code paths write the active board and, until these existed, none of them
   // emitted anything — so "my board changed on its own" and "switching did
   // nothing" were equally unfalsifiable. `source` is what drove the write, so a
-  // spike from one surface is attributable. Props:
-  // { source, toBoardUuid?, sameGym, sameConfig, hadBleLink, inSession }.
+  // spike from one surface is attributable. `fromBoardUuid` is the board being
+  // left (absent with none bound), so a swap says where it came from too. Props:
+  // { source, fromBoardUuid?, toBoardUuid?, sameGym, sameConfig, hadBleLink, inSession }.
   BoardSwapCompleted: 'Board Swap Completed',
-  // Props: { source, toBoardUuid?, reason }.
+  // Props: { source, fromBoardUuid?, toBoardUuid?, reason }.
   BoardSwapFailed: 'Board Swap Failed',
   // Fired each time "load older" resolves a page of durable history (past the
   // live feed's in-memory HISTORY_CAP window). Props:
@@ -1188,6 +1544,26 @@ export const SHARED_EVENTS = {
   // 'unknown' is an explicit, expected value — the trigger is persisted per scope, but a scope enabled by
   // a build that predates this event has none.
   OfflineBoardDownloadStarted: 'Offline Board Download Started',
+  // Request generation and actual work attempts, including requests held before
+  // SQLite/network readiness. Bootstrap failures remain nonterminal while paging
+  // can recover. Published only through the existing product-consent gate.
+  // Props: { scopeKey, requestId, attemptId?, state, requestedAt, origin, trigger,
+  // reason?, stage?, completionSource? }. Recovered origins have unknown request time.
+  OfflineBoardDownloadLifecycle: 'Offline Board Download Lifecycle',
+  // One requested scope, before schema/connectivity can prevent Started (#7989).
+  // Props: requestId, batchId, scopeKey, requestedAt, requestedScopeCount, trigger,
+  // source. Retries reuse IDs; the mobile settings ledger survives relaunch.
+  OfflineBoardDownloadRequested: 'Offline Board Download Requested',
+  // Once per durable request when the engine first touches its pending scope,
+  // including resumed work whose legacy once-ever Started marker survived.
+  OfflineBoardDownloadRequestStarted: 'Offline Board Download Request Started',
+  // Persisted completion/availability/cancellation observation. Props above plus
+  // outcome: completed | already_available | cancelled, resolvedAt. A recovered
+  // completion is dated when observed, never backdated to an unknown marker write.
+  OfflineBoardDownloadRequestResolved: 'Offline Board Download Request Resolved',
+  // Lifecycle filesystem samples include DB/WAL/SHM, artifacts and wall photos.
+  // Never a complete peak measurement: peakCoverage is always incomplete.
+  OfflineDownloadStorageSampled: 'Offline Download Storage Sampled',
   // Fired once per board scope when its INITIAL download completes (every board
   // table reached the tail), so the snapshot-bootstrap warm-up can be compared
   // against the plain paged crawl in the field. Props: { scopeKey,
@@ -1693,7 +2069,7 @@ export const SHARED_EVENTS = {
   // `Climb First Action` trio that once measured the classic-vs-Aura A/B was
   // retired once the flags went away and nothing read the events. Full
   // contract, property tables and the stratification rule (never pool across
-  // boardName or glowFalloffSource): docs/board-render-analytics.md. Builders
+  // boardName or glowFalloffSource): docs/analytics/board-render-analytics.md. Builders
   // live in board-render-events.ts, re-exported from @boardsesh/analytics.
   //
   // The climber changed a Boardsesh render setting from the settings screen
@@ -1708,6 +2084,12 @@ export const SHARED_EVENTS = {
   // without minting thousands of events; `failures_this_session` still counts
   // past the cap, so a truncated stream is legible as truncated.
   BoardRenderFailed: 'Board Render Failed',
+  AuraGpuFallback: 'Aura GPU Fallback',
+  AuraGpuPrepared: 'Aura GPU Prepared',
+  // How a cold live-GPU request first put holds on the board (GPU frame, an
+  // already-cached PNG, or the PNG hedge after the grace period) and how long it
+  // took. Sampled like the two above; docs/analytics/board-render-analytics.md.
+  AuraGpuFirstHolds: 'Aura GPU First Holds',
   // A saved render preset or CVD palette preset was applied (issue #2202,
   // settings-screen PR). No extra props beyond the common ones — the event IS
   // "the common props now carry a preset_id/palette_id".

@@ -7,6 +7,7 @@ import { getDatabaseHandle } from '../../db';
 import { isOfflineEngineEnabled } from '../offline-engine';
 import { searchClimbsLocal, countClimbsLocal, isOfflineSearchSupported } from '../../db/queries/search-climbs-local';
 import { getClimbLocal } from '../../db/queries/get-climb-local';
+import { isClimbWithdrawn } from '../../db/queries/withdrawn-climb';
 import { fillClimbRevisionNumbersLocal } from '../../db/queries/climb-revisions-local';
 import { getBoardseshGradeLocal, getBoardseshGradesForAnglesLocal } from '../../db/queries/get-boardsesh-grade-local';
 import { getSetterStatsLocal } from '../../db/queries/get-setter-stats-local';
@@ -31,6 +32,7 @@ import {
 import { recordLocalUserRead, type OfflineUserReadFamily } from './offline-user-read-recovery';
 import { registerOfflineUserOperations } from './offline-user-operations';
 import { assertLocalUserDataOwner, canServeLocalUserData, ensureHoldIndex } from '@boardsesh/offline-sync';
+import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
 import type { OfflineReadLane, OfflineReadSurface, OfflineUnavailableReason } from '@boardsesh/offline-sync';
 import { getSimilarClimbsLocal } from '../../db/queries/get-similar-climbs-local';
 import { parseHoldRows } from '../../offline/hold-index-parser';
@@ -239,7 +241,7 @@ const searchBoardName = ({ input }: SearchClimbsQueryVariables) => input.boardNa
 
 // `SearchClimbs` and `GetClimb` cannot select `holdsRevisionNumber`: the App
 // Store screenshot fixtures pin both documents by hash
-// (docs/mobile-screenshot-fixtures.md). A climb read over the network therefore
+// (docs/qa/mobile-screenshot-fixtures.md). A climb read over the network therefore
 // gets its holds version from the phone's own `board_climbs` row, one indexed
 // read per page. A climb the phone does not hold stays without it, and its sent
 // glyph counts every tick (#6023).
@@ -310,24 +312,32 @@ registerOfflineOperation<SearchClimbsQueryVariables, SearchClimbsCountQueryRespo
   networkVariables: withLostHoldRule,
 });
 
+type LocalClimbDetailResponse = GetClimbQueryResponse & { locallyWithdrawn?: true };
+
 for (const document of [GET_CLIMB, GET_SPRAY_CLIMB])
-  registerOfflineOperation<GetClimbQueryVariables, GetClimbQueryResponse>({
+  registerOfflineOperation<GetClimbQueryVariables, LocalClimbDetailResponse>({
     document,
     surface: 'climb_detail',
     boardNameOf: (variables) => variables.boardName,
-    // Detail has no filters — local whenever the exact scope is downloaded.
-    canServeLocal: (db, variables) => isBoardDownloadedLocally(db, scopeOf(variables)),
-    resolveLocal: async (db, variables) => ({
-      climb: await getClimbLocal(db, {
-        boardName: variables.boardName,
-        layoutId: variables.layoutId,
-        angle: variables.angle,
-        climbUuid: variables.climbUuid,
-        viewerId: await readViewerId(),
-      }),
-    }),
+    canServeLocal: async (db, variables) =>
+      (await isBoardDownloadedLocally(db, scopeOf(variables))) ||
+      (boardHidesWithdrawnClimbs(variables.boardName) && (await isClimbWithdrawn(variables.climbUuid, db))),
+    resolveLocal: async (db, variables) => {
+      if (boardHidesWithdrawnClimbs(variables.boardName) && (await isClimbWithdrawn(variables.climbUuid, db))) {
+        return { climb: null, locallyWithdrawn: true };
+      }
+      return {
+        climb: await getClimbLocal(db, {
+          boardName: variables.boardName,
+          layoutId: variables.layoutId,
+          angle: variables.angle,
+          climbUuid: variables.climbUuid,
+          viewerId: await readViewerId(),
+        }),
+      };
+    },
     offlineFallback: () => ({ climb: null }),
-    isLocalMiss: (response) => response.climb === null,
+    isLocalMiss: (response) => response.climb === null && !response.locallyWithdrawn,
     enrichNetworkResponse: fillDetailRevisionNumbers,
   });
 

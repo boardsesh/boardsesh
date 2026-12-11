@@ -41,11 +41,29 @@ import {
 } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import { rowsFromResult } from '@boardsesh/db/client';
-import { db } from '../../../db/client';
+import { db, queueDatabaseEffect } from '../../../db/client';
+import { transactionWithAfterCommit } from '../../../db/after-commit';
 import { logger } from '../../../utils/logger';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { readViewerIdForBoard } from '../climbs/spray-read-access';
-import { canEditBoard, enrichBoards, generateUniqueSlug, requireBoardEditAccess } from '../social/boards';
+import {
+  canEditBoard,
+  enrichBoards,
+  generateUniqueSlug,
+  requireBoardDeleteAccess,
+  requireBoardEditAccess,
+} from '../social/boards';
+import type { BoardModerationActorRole } from '@boardsesh/db/schema';
+import {
+  boardHeldOffGymError,
+  isBoardHeldOffGym,
+  recordBoardModerationEvent,
+  recordOwnerGymLinkChange,
+  recordStaffBoardEdit,
+  resolveBoardEditActorRole,
+  viewerGymManagerRole,
+} from '../social/board-moderation-events';
+import { onBoardDeleted } from '../social/directory-reports/lifecycle';
 import { requireBoardGymLinkAccess, resolveCanonicalGymByUuid } from '../social/gyms';
 import { syncLocationGeography } from '../social/location-geography';
 import {
@@ -76,6 +94,8 @@ import {
   presignGetObject,
 } from '../../../storage/s3';
 import { sprayWallIsListable } from './spray-wall-listing';
+import { followPublishedSprayRefinements } from './spray-hold-refinements';
+import { expandSprayHoldUsageIds, sprayHoldUsageAncestors } from './spray-hold-refinements';
 import { resizedVariantKey } from '../../../lib/image-resize';
 import { sprayVersionQuality, sprayWallArtState } from '../../../lib/spray-wall-art';
 import {
@@ -93,6 +113,7 @@ import {
   RemoveSprayWallHoldsInputSchema,
   ResetSprayWallInputSchema,
   SprayWallHoldUsageArgsSchema,
+  SprayWallHoldUsageSummaryArgsSchema,
   SetSprayWallRenderSettingsInputSchema,
   UpdateSprayWallInputSchema,
   SPRAY_HOLD_AUTO_REVIEW_WIRE_NAME,
@@ -108,7 +129,7 @@ import {
  * A wall is not a new kind of thing — it is a runtime-created catalogue layout
  * under the ninth board type, so queue, play, ticks, stats, playlists, feed,
  * comments, search and the duplicate gate work on it unchanged
- * (`docs/spray-walls.md`). What lives here is the per-wall state that does NOT
+ * (`docs/product/spray-walls.md`). What lives here is the per-wall state that does NOT
  * belong on immutable catalogue rows: which photograph is current, where each
  * hold sits in the canonical frame, and when each hold went on or came off.
  *
@@ -229,7 +250,7 @@ export function sprayWallArchivedError(): GraphQLError {
  * Only for writes that would change what the wall IS: setting or editing a
  * climb, and every hold and version writer. Ticks, deleting a draft climb,
  * discarding a draft version, renaming, the look and deleting the wall stay
- * allowed on an archived wall (docs/spray-walls.md, "Archive and reset").
+ * allowed on an archived wall (docs/product/spray-walls.md, "Archive and reset").
  */
 export async function assertSprayWallNotArchivedUnderLock(
   executor: SprayWriteTransaction,
@@ -271,7 +292,7 @@ async function publishedVersionIdUnderLock(tx: SprayWriteTransaction, wallId: nu
  * angle and visibility. `undefined` for a missing or soft-deleted wall — callers
  * turn that into a null query result or a not-found mutation error.
  */
-async function loadWall(where: 'uuid' | 'layoutId', value: string | number): Promise<LoadedWall | undefined> {
+export async function loadWall(where: 'uuid' | 'layoutId', value: string | number): Promise<LoadedWall | undefined> {
   const [row] = await db
     .select({ wall: dbSchema.sprayWalls, board: dbSchema.userBoards })
     .from(dbSchema.sprayWalls)
@@ -744,7 +765,7 @@ async function toGraphQLWall(
     holdCount: wall.holdCount,
     publicPhotoUrl: publicWallPhotoUrl(board, wall),
     viewerCanEdit: canEdit,
-    // Retired (docs/spray-walls.md, "What an older app gets back"). Only a climb's
+    // Retired (docs/product/spray-walls.md, "What an older app gets back"). Only a climb's
     // setter edits it, within 24 hours, and that right comes from the climb. False
     // here keeps an older app from offering an edit of someone else's climb that
     // `updateClimb` would refuse; the stored `climb_edit_policy` is not read.
@@ -1070,6 +1091,7 @@ async function copyWallPhotoToPublicBucket(boardUuid: string, photoKey: string |
  */
 async function deletePublicWallPhoto(key: string | null | undefined): Promise<void> {
   if (!key || !isS3Configured('media')) return;
+  if (queueDatabaseEffect(() => deletePublicWallPhoto(key))) return;
   try {
     await deleteFromS3('media', key);
   } catch (error) {
@@ -1743,6 +1765,7 @@ async function publishDraftUnderLock(
   // `sprayWallHoldUsage`). AFTER the status flip, because the recompute only counts
   // removals by generations that have landed, and until that update this version
   // is a draft.
+  await followPublishedSprayRefinements(tx, wall, Number(draft.id));
   const climbsChanged = await recomputeMissingHoldCounts(tx, wall.id);
 
   // The generated wall looks for the new generation, queued with the publish so
@@ -1842,7 +1865,7 @@ export const sprayWallQueries = {
     const validatedUuid = validateInput(UUIDSchema, uuid, 'uuid');
 
     // A wall device reads its owner's hold coordinates over the same socket it
-    // watches `boardNowPlaying` on (docs/wall-devices.md). canEdit below stays on
+    // watches `boardNowPlaying` on (docs/boards/wall-devices.md). canEdit below stays on
     // ctx, so a key reads published versions only.
     const visible = await loadVisibleWallForReader(validatedUuid, ctx);
     if (!visible) return null;
@@ -1907,33 +1930,86 @@ export const sprayWallQueries = {
     const requested = [...new Set(validated.holdIds)];
     if (requested.length === 0) return [];
 
-    const isPublished = and(eq(dbSchema.boardClimbs.isDraft, false), eq(dbSchema.boardClimbs.isListed, true));
+    const ancestorsByHold = await sprayHoldUsageAncestors(db, wall.id, requested);
+    const usageIds = [...new Set([...ancestorsByHold.values()].flat())];
     const rows = await db
       .select({
         holdId: dbSchema.boardClimbHolds.holdId,
-        publishedClimbCount: sql<number>`count(*) FILTER (WHERE ${isPublished})::int`,
-        draftClimbCount: sql<number>`count(*) FILTER (WHERE ${eq(dbSchema.boardClimbs.isDraft, true)})::int`,
+        climbUuid: dbSchema.boardClimbs.uuid,
+        isDraft: dbSchema.boardClimbs.isDraft,
+        isListed: dbSchema.boardClimbs.isListed,
       })
       .from(dbSchema.boardClimbHolds)
       .innerJoin(dbSchema.boardClimbs, eq(dbSchema.boardClimbs.uuid, dbSchema.boardClimbHolds.climbUuid))
       .where(
         and(
           eq(dbSchema.boardClimbHolds.boardType, 'spray'),
-          inArray(dbSchema.boardClimbHolds.holdId, requested),
+          inArray(dbSchema.boardClimbHolds.holdId, usageIds),
           eq(dbSchema.boardClimbs.boardType, 'spray'),
           eq(dbSchema.boardClimbs.layoutId, wall.layoutId),
           eq(dbSchema.boardClimbs.isHidden, false),
           sql`COALESCE(${dbSchema.boardClimbs.retiredByReset}, false) = false`,
         ),
-      )
-      .groupBy(dbSchema.boardClimbHolds.holdId);
+      );
 
-    const usageByHold = new Map(rows.map((row) => [row.holdId, row]));
-    return requested.map((holdId) => ({
-      holdId,
-      publishedClimbCount: usageByHold.get(holdId)?.publishedClimbCount ?? 0,
-      draftClimbCount: usageByHold.get(holdId)?.draftClimbCount ?? 0,
-    }));
+    const usageByHold = new Map<number, { published: Set<string>; drafts: Set<string> }>();
+    for (const row of rows) {
+      let usage = usageByHold.get(row.holdId);
+      if (!usage) {
+        usage = { published: new Set(), drafts: new Set() };
+        usageByHold.set(row.holdId, usage);
+      }
+      if (row.isDraft === true) usage.drafts.add(row.climbUuid);
+      else if (row.isDraft === false && row.isListed === true) usage.published.add(row.climbUuid);
+    }
+    return requested.map((holdId) => {
+      const published = new Set<string>();
+      const drafts = new Set<string>();
+      for (const ancestorId of ancestorsByHold.get(holdId) ?? [holdId]) {
+        const usage = usageByHold.get(ancestorId);
+        if (!usage) continue;
+        for (const climbUuid of usage.published) published.add(climbUuid);
+        for (const climbUuid of usage.drafts) drafts.add(climbUuid);
+      }
+      return { holdId, publishedClimbCount: published.size, draftClimbCount: drafts.size };
+    });
+  },
+
+  /** One count for the whole save, rather than one count per affected hold. */
+  sprayWallHoldUsageSummary: async (
+    _: unknown,
+    { wallUuid, holdIds }: { wallUuid: unknown; holdIds: unknown },
+    ctx: ConnectionContext,
+  ) => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, WALL_QUERY_RATE_LIMIT, 'sprayWallHoldUsageSummary');
+    const validated = validateInput(SprayWallHoldUsageSummaryArgsSchema, { wallUuid, holdIds }, 'input');
+    const { wall } = await loadEditableWall(ctx, validated.wallUuid);
+    if (wall.archivedAt != null) throw sprayWallArchivedError();
+
+    const requested = [...new Set(validated.holdIds)];
+    if (requested.length === 0) return { publishedClimbCount: 0, draftClimbCount: 0 };
+
+    const usageIds = await expandSprayHoldUsageIds(db, wall.id, requested);
+    const isPublished = and(eq(dbSchema.boardClimbs.isDraft, false), eq(dbSchema.boardClimbs.isListed, true));
+    const [summary] = await db
+      .select({
+        publishedClimbCount: sql<number>`count(DISTINCT ${dbSchema.boardClimbs.uuid}) FILTER (WHERE ${isPublished})::int`,
+        draftClimbCount: sql<number>`count(DISTINCT ${dbSchema.boardClimbs.uuid}) FILTER (WHERE ${eq(dbSchema.boardClimbs.isDraft, true)})::int`,
+      })
+      .from(dbSchema.boardClimbHolds)
+      .innerJoin(dbSchema.boardClimbs, eq(dbSchema.boardClimbs.uuid, dbSchema.boardClimbHolds.climbUuid))
+      .where(
+        and(
+          eq(dbSchema.boardClimbHolds.boardType, 'spray'),
+          inArray(dbSchema.boardClimbHolds.holdId, usageIds),
+          eq(dbSchema.boardClimbs.boardType, 'spray'),
+          eq(dbSchema.boardClimbs.layoutId, wall.layoutId),
+          eq(dbSchema.boardClimbs.isHidden, false),
+          sql`COALESCE(${dbSchema.boardClimbs.retiredByReset}, false) = false`,
+        ),
+      );
+    return summary;
   },
 
   /**
@@ -2227,7 +2303,7 @@ async function insertSprayWallRows(tx: SprayWriteTransaction, settings: NewSpray
       // than the board type — `scanFamilyForBoard('spray')` still answers
       // 'aurora', because every non-MoonBoard board falls through to it. So a
       // wall created with `has_leds = true` would offer a climber a Bluetooth
-      // scan for a wall that has no controller. See docs/spray-walls.md.
+      // scan for a wall that has no controller. See docs/product/spray-walls.md.
       hasLeds: false,
       // A wall's angle is fixed for its life: stats are keyed by angle and a
       // spray wall does not adjust.
@@ -2536,7 +2612,7 @@ export const sprayWallMutations = {
   },
 
   /**
-   * Start a reset by cloning the wall (docs/spray-walls.md, "Archive and reset").
+   * Start a reset by cloning the wall (docs/product/spray-walls.md, "Archive and reset").
    *
    * The clone copies settings only. The owner photographs the wall and marks its
    * holds from scratch in the add-wall wizard, and the clone's first publish
@@ -2975,7 +3051,7 @@ export const sprayWallMutations = {
     await applyRateLimit(ctx, WALL_MUTATION_RATE_LIMIT, 'setSprayWallRenderSettings');
 
     const validated = validateInput(SetSprayWallRenderSettingsInputSchema, input, 'input');
-    const { wall } = await loadEditableWall(ctx, validated.uuid);
+    const { wall, board } = await loadEditableWall(ctx, validated.uuid);
 
     // An older client sends `{ mode, boardsesh }` with no `background` key.
     // That is "change the look", not "go back to the photo", so the stored
@@ -3006,10 +3082,13 @@ export const sprayWallMutations = {
       }
     }
 
-    await db
-      .update(dbSchema.sprayWalls)
-      .set({ renderSettings, updatedAt: new Date() })
-      .where(eq(dbSchema.sprayWalls.id, wall.id));
+    await transactionWithAfterCommit(async (tx) => {
+      await tx
+        .update(dbSchema.sprayWalls)
+        .set({ renderSettings, updatedAt: new Date() })
+        .where(eq(dbSchema.sprayWalls.id, wall.id));
+      await recordStaffBoardEdit(tx, { actorUserId: ctx.userId!, board, mutation: 'setSprayWallRenderSettings' });
+    });
 
     // Backfill: only for the PUBLISHED version of a live wall. A draft gets its
     // art when it is published; an archived wall gets no new art.
@@ -3109,9 +3188,10 @@ export const sprayWallMutations = {
       // Correcting an inherited hold is therefore a REMOVAL plus an ADDITION, the
       // same shape a moved hold takes elsewhere in this table: the old row is
       // stamped `removed_version_id` at this draft, a new row gets a new catalogue
-      // id, and `moved_from_hold_id` links the two so remix can suggest the
-      // successor. The published generation keeps the geometry it was published
-      // with, and the climbs on it stay exactly where they were.
+      // id, and `moved_from_hold_id` links the two. `is_refinement` distinguishes
+      // these drawing corrections from physical remove/add moves. Climbs keep
+      // their old references until publish, then follow the corrected drawing.
+      // The published generation keeps its geometry throughout draft editing.
       const inPlaceEdits = corrections.filter(
         (hold) => Number(aliveById.get(hold.id!)!.installedVersionId) === Number(version.id),
       );
@@ -3203,6 +3283,7 @@ export const sprayWallMutations = {
             outline: hold.outline ?? null,
             installedVersionId: version.id,
             movedFromHoldId: predecessorId,
+            isRefinement: hold.id != null,
             source: hold.source,
             confidence: hold.confidence ?? null,
             ...newRowProvenance[index],
@@ -3243,7 +3324,11 @@ export const sprayWallMutations = {
             cy: hold.cy,
             r: hold.r,
             outline: hold.outline ?? null,
-            movedFromHoldId: hold.movedFromHoldId ?? null,
+            // A draft correction keeps its established lineage even if an older
+            // client omits it on the next save. It is server-owned identity.
+            movedFromHoldId: aliveById.get(hold.id!)!.isRefinement
+              ? aliveById.get(hold.id!)!.movedFromHoldId
+              : (hold.movedFromHoldId ?? null),
             source: hold.source,
             confidence: hold.confidence ?? null,
             ...resolveHoldProvenance(hold, aliveById.get(hold.id!), validOrigins, wall.id),
@@ -3361,7 +3446,7 @@ export const sprayWallMutations = {
     const validated = validateInput(CommitSprayWallVersionInputSchema, input, 'input');
     const { wall, board } = await loadEditableWall(ctx, validated.wallUuid);
 
-    const committed = await db.transaction(async (tx) => {
+    const committed = await transactionWithAfterCommit(async (tx) => {
       await lockCooperativeFixedSystemOwnerTransaction(tx, ownerOrderMode);
       await lockWallForWrite(tx, wall.id);
       await assertSprayWallNotArchivedUnderLock(tx, wall.id);
@@ -3372,7 +3457,9 @@ export const sprayWallMutations = {
       // `publishDraftUnderLock`, before anything is written. The reset decisions
       // (`kept`, `removed`, `added`, `fullReset`) are ignored: they only ever
       // described an in-place reset.
-      return publishDraftUnderLock(tx, wall, Number(version.id));
+      const publishedDraft = await publishDraftUnderLock(tx, wall, Number(version.id));
+      await recordStaffBoardEdit(tx, { actorUserId: ctx.userId!, board, mutation: 'commitSprayWallVersion' });
+      return publishedDraft;
     });
 
     logger.info('Spray wall version committed', {
@@ -3434,7 +3521,7 @@ export const sprayWallMutations = {
       });
     }
 
-    const publishedDraft = await db.transaction(async (tx) => {
+    const publishedDraft = await transactionWithAfterCommit(async (tx) => {
       // Non-blocking, and a no-op unless cooperative ordering is switched on.
       await lockCooperativeFixedSystemOwnerTransaction(tx, ownerOrderMode);
 
@@ -3449,7 +3536,13 @@ export const sprayWallMutations = {
       // means — the retired reset, the supersede, the hold count,
       // the catalogue image and the integrity recompute are one sequence with one
       // owner.
-      return publishDraftUnderLock(tx, found.wall, found.version.id);
+      const published = await publishDraftUnderLock(tx, found.wall, found.version.id);
+      await recordStaffBoardEdit(tx, {
+        actorUserId: ctx.userId!,
+        board: found.board,
+        mutation: 'publishSprayWallVersion',
+      });
+      return published;
     });
     const published = publishedDraft.version;
 
@@ -3502,7 +3595,7 @@ export const sprayWallMutations = {
     if (!found) throw notFoundError();
     await requireBoardEditAccess(ctx, found.board);
 
-    await db.transaction(async (tx) => {
+    await transactionWithAfterCommit(async (tx) => {
       await lockWallForWrite(tx, found.wall.id);
       // Re-read under the lock; the fast path above can be stale.
       const version = await loadDraftVersion(tx, found.wall.id, found.version.id);
@@ -3558,6 +3651,11 @@ export const sprayWallMutations = {
       // 3. …and the version itself. Its photo object is now unreferenced; SW-17
       //    (#5450) sweeps the bucket.
       await tx.delete(dbSchema.sprayWallVersions).where(eq(dbSchema.sprayWallVersions.id, version.id));
+      await recordStaffBoardEdit(tx, {
+        actorUserId: ctx.userId!,
+        board: found.board,
+        mutation: 'discardSprayWallVersion',
+      });
 
       // 4. If that was the wall's ONLY version and nothing was ever published, the
       //    wall has no frame any more — so the frame that version DEFINED has to go
@@ -3610,12 +3708,30 @@ export const sprayWallMutations = {
     return true;
   },
 
-  deleteSprayWall: async (_: unknown, { uuid }: { uuid: unknown }, ctx: ConnectionContext) => {
+  deleteSprayWall: async (
+    _: unknown,
+    {
+      uuid,
+      beforeBoardDelete,
+    }: {
+      uuid: unknown;
+      /** Internal hook for deleteBoard; not a GraphQL argument. */
+      beforeBoardDelete?: (board: typeof dbSchema.userBoards.$inferSelect, tx: SprayWriteTransaction) => Promise<void>;
+    },
+    ctx: ConnectionContext,
+  ) => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, WALL_MUTATION_RATE_LIMIT, 'deleteSprayWall');
 
     const validatedUuid = validateInput(UUIDSchema, uuid, 'uuid');
-    const { wall, board } = await loadEditableWall(ctx, validatedUuid);
+    const userId = ctx.userId!;
+    // The board deletion gate, read check included, not the edit gate: a wall is
+    // deleted by its creator, a global admin, or (on a SYSTEM wall) the owner or
+    // an admin of its gym. Rechecked under the locks below.
+    const loaded = await loadWall('uuid', validatedUuid);
+    if (!loaded) throw notFoundError();
+    const { wall, board } = loaded;
+    await requireBoardDeleteAccess(userId, board);
 
     // Soft delete only, on both rows. The catalogue rows and every climb ever set
     // on the wall stay behind — a deleted wall stops being reachable, it does not
@@ -3626,7 +3742,7 @@ export const sprayWallMutations = {
     const deletedAt = new Date();
     /** The public copy the tombstone orphans, deleted after the commit. */
     let orphanedPublicKey: string | null = null;
-    await db.transaction(async (tx) => {
+    await transactionWithAfterCommit(async (tx) => {
       // Deleting the wall its owner sees switches training consent off on the
       // rest of the reset family (below), which writes other walls' rows. Their
       // locks come first, behind the owner's account lock, in the order
@@ -3637,6 +3753,20 @@ export const sprayWallMutations = {
       // flight would stamp `current_version_id` onto a wall this transaction is
       // deleting.
       await lockWallForWrite(tx, wall.id);
+
+      // Gym links and roles can change while this delete waits for the wall
+      // locks. Lock the current board only AFTER the account and wall locks so
+      // this path keeps the same order as every other spray-wall writer, then
+      // recheck the deletion gate against it.
+      const [currentBoard] = await tx
+        .select()
+        .from(dbSchema.userBoards)
+        .where(and(eq(dbSchema.userBoards.id, board.id), isNull(dbSchema.userBoards.deletedAt)))
+        .limit(1)
+        .for('update');
+      if (!currentBoard || currentBoard.ownerId !== board.ownerId) throw notFoundError();
+      const actorRole = await requireBoardDeleteAccess(userId, currentBoard, tx);
+      if (beforeBoardDelete) await beforeBoardDelete(currentBoard, tx);
 
       // A deleted wall stops being reachable, so its feed rows have to go too —
       // they are served straight from `feed_items` and would outlive it otherwise.
@@ -3688,6 +3818,18 @@ export const sprayWallMutations = {
         .update(dbSchema.userBoards)
         .set({ deletedAt, syncFrozenAt: deletedAt })
         .where(eq(dbSchema.userBoards.id, board.id));
+      // Reports about the wall close as deleted; a creator hears when it wasn't them.
+      await onBoardDeleted(tx, { board: currentBoard, actorUserId: userId, actorRole });
+      if (actorRole !== 'board_owner') {
+        await recordBoardModerationEvent(tx, {
+          boardId: board.id,
+          gymId: currentBoard.gymId,
+          actorUserId: userId,
+          actorRole,
+          action: 'deleted',
+          details: { mutation: 'deleteSprayWall' },
+        });
+      }
     });
 
     // AFTER the commit, never before: a delete inside the transaction would destroy
@@ -3801,6 +3943,71 @@ async function lockResetFamilyForWrite(tx: SprayWriteTransaction, ownerId: strin
     await lockWallForWrite(tx, familyWallId);
   }
   return familyWallIds;
+}
+
+/**
+ * What `updateSprayWall` records about a wall it changed, in its transaction:
+ * - the owner moving their wall between gyms is a creator's link change
+ *   (`recordOwnerGymLinkChange`), which a staff re-list reads;
+ * - a non-owner taking the wall off its gym is a staff removal, which holds the
+ *   creator off self-linking it back (the `detachBoardFromGym` rule);
+ * - a non-owner's other changes are a staff edit, naming the fields;
+ * - a link that lifted a staff hold is a relink by that gym's staff.
+ */
+async function recordSprayWallBoardEvents(
+  tx: SprayWriteTransaction,
+  input: {
+    actorUserId: string;
+    /** The board as it is under the lock, before `updates`. */
+    board: typeof dbSchema.userBoards.$inferSelect;
+    updates: Partial<typeof dbSchema.userBoards.$inferInsert>;
+    /** The gym role a link that lifted a hold used, decided under the lock. Null otherwise. */
+    relinkActorRole: BoardModerationActorRole | null;
+  },
+): Promise<void> {
+  const { actorUserId, board, updates, relinkActorRole } = input;
+  const nextGymId = updates.gymId;
+  const movesGym = nextGymId !== undefined && nextGymId !== board.gymId;
+  if (board.ownerId === actorUserId) {
+    if (movesGym) {
+      await recordOwnerGymLinkChange(tx, {
+        boardId: board.id,
+        actorUserId,
+        fromGymId: board.gymId,
+        toGymId: nextGymId ?? null,
+        mutation: 'updateSprayWall',
+        linkActorRole: relinkActorRole ?? undefined,
+      });
+    }
+    return;
+  }
+  const removesFromGym = movesGym && nextGymId === null;
+  if (removesFromGym) {
+    await recordBoardModerationEvent(tx, {
+      boardId: board.id,
+      gymId: board.gymId,
+      actorUserId,
+      actorRole: await resolveBoardEditActorRole(actorUserId, board, tx),
+      action: 'removed_from_gym',
+      details: { mutation: 'updateSprayWall' },
+    });
+  }
+  const previousValues: Record<string, unknown> = { ...board };
+  const changedFields = Object.entries(updates)
+    .filter(([field, value]) => !(field === 'gymId' && removesFromGym) && value !== previousValues[field])
+    .map(([field]) => field)
+    .sort();
+  await recordStaffBoardEdit(tx, { actorUserId, board, mutation: 'updateSprayWall', fields: changedFields });
+  if (relinkActorRole && nextGymId != null) {
+    await recordBoardModerationEvent(tx, {
+      boardId: board.id,
+      gymId: nextGymId,
+      actorUserId,
+      actorRole: relinkActorRole,
+      action: 'relinked',
+      details: { mutation: 'updateSprayWall' },
+    });
+  }
 }
 
 async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privacyUpdate?: SprayResourcePrivacyUpdate) {
@@ -3924,13 +4131,13 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
         gymUuid: validated.gymUuid,
         userId: ctx.userId!,
         boardOwnerId: board.ownerId,
+        boardId: board.id,
         boardLatitude: nextLatitude,
         boardLongitude: nextLongitude,
       });
       nextGymId = gym.id;
     }
   }
-
   const updates: Partial<typeof dbSchema.userBoards.$inferInsert> = {};
   if (validated.name !== undefined) updates.name = validated.name;
   if (validated.description !== undefined) updates.description = validated.description;
@@ -3999,7 +4206,7 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
   let revokedFamilyWallIds: number[] = [];
 
   try {
-    await db.transaction(async (tx) => {
+    await transactionWithAfterCommit(async (tx) => {
       // Revoking consent writes every wall in the family, so it takes all of
       // their locks, this wall's included, before anything else is locked.
       revokedFamilyWallIds =
@@ -4026,6 +4233,9 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
         }
       }
 
+      // The board row is locked after the wall (account, wall, then board row):
+      // `detachBoardFromGym` and `linkBoardToGym` write under this row lock, so
+      // the gym link and its hold read below cannot change before the write.
       const [boardNow] = await tx
         .select({
           isPublic: dbSchema.userBoards.isPublic,
@@ -4033,10 +4243,12 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
           hideLocation: dbSchema.userBoards.hideLocation,
           deletedAt: dbSchema.userBoards.deletedAt,
           ownerId: dbSchema.userBoards.ownerId,
+          gymId: dbSchema.userBoards.gymId,
         })
         .from(dbSchema.userBoards)
         .where(eq(dbSchema.userBoards.id, board.id))
-        .limit(1);
+        .limit(1)
+        .for('update');
 
       const [wallNow] = await tx
         .select({
@@ -4070,6 +4282,15 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
         throw new GraphQLError('Only the climber who set this wall up can hide or show where it is', {
           extensions: { code: SPRAY_WALL_CODES.visibilityOwnerOnly },
         });
+      }
+      // A link to a gym whose staff removed the wall got past the gate only on
+      // that gym's own staff path, so it lifts the hold. Decided here, against
+      // the locked row: a removal that committed after the gate holds the wall
+      // off, and a caller who is not that gym's owner or admin is refused.
+      let relinkActorRole: BoardModerationActorRole | null = null;
+      if (nextGymId != null && nextGymId !== boardNow.gymId && (await isBoardHeldOffGym(board.id, nextGymId, tx))) {
+        relinkActorRole = await viewerGymManagerRole(nextGymId, ctx.userId!, tx);
+        if (!relinkActorRole) throw boardHeldOffGymError();
       }
       let hasPolicy = false;
       let effectiveVisibility: { isPublic?: boolean; isUnlisted?: boolean } = stagedVisibility;
@@ -4146,6 +4367,12 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
       if (Object.keys(updates).length > 0) {
         await tx.update(dbSchema.userBoards).set(updates).where(eq(dbSchema.userBoards.id, board.id));
       }
+      await recordSprayWallBoardEvents(tx, {
+        actorUserId: ctx.userId!,
+        board: { ...board, ownerId: boardNow.ownerId, gymId: boardNow.gymId },
+        updates,
+        relinkActorRole,
+      });
 
       if (losingPublic) {
         const retracted = await purgeSprayWallFeedItems(tx, wall.layoutId);

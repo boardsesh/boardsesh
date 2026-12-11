@@ -173,6 +173,48 @@ export const GET_SPRAY_WALL_BY_LAYOUT = gql`
   }
 `;
 
+/** Board-picker photos, without loading or registering a wall's hold geometry. */
+export const GET_SPRAY_WALL_THUMBNAIL = gql`
+  query GetSprayWallThumbnail($uuid: ID!, $includeDrafts: Boolean!) {
+    sprayWall(uuid: $uuid) {
+      uuid
+      layoutId
+      currentVersion {
+        id
+        photo {
+          url
+          width
+          height
+          expiresAt
+        }
+      }
+      versions @include(if: $includeDrafts) {
+        id
+        photo {
+          url
+          width
+          height
+          expiresAt
+        }
+      }
+    }
+  }
+`;
+
+export type SprayWallThumbnailVersion = {
+  id: string;
+  photo: Pick<SprayWallPhoto, 'url' | 'width' | 'height' | 'expiresAt'> | null;
+};
+
+export type GetSprayWallThumbnailQueryResponse = {
+  sprayWall: {
+    uuid: string;
+    layoutId: number;
+    currentVersion: SprayWallThumbnailVersion | null;
+    versions?: SprayWallThumbnailVersion[];
+  } | null;
+};
+
 export const GET_SPRAY_WALL_RENDER_DATA = gql`
   query GetSprayWallRenderData($uuid: ID!, $version: Int) {
     sprayWallRenderData(uuid: $uuid, version: $version) {
@@ -192,6 +234,69 @@ export const GET_SPRAY_WALL_RENDER_DATA = gql`
     }
   }
 `;
+
+/**
+ * A wall's LED setup, separate from `SPRAY_WALL_FIELDS` for the reason
+ * `GET_SPRAY_WALL_LOOK` gives: an older backend fails this operation alone, and
+ * costs the phone only a refresh. It keeps the copy it already has.
+ */
+export const GET_SPRAY_WALL_LED_SETUP = gql`
+  query GetSprayWallLedSetup($boardUuid: ID!) {
+    sprayWallLedSetup(boardUuid: $boardUuid) {
+      viewerCanEdit
+      setup {
+        boardUuid
+        controllerType
+        controllerUrl
+        enabled
+        brightness
+        autoOffMinutes
+        layout
+        updatedAt
+      }
+    }
+  }
+`;
+
+export type SprayWallLedSetupData = {
+  boardUuid: string;
+  controllerType: string;
+  controllerUrl: string;
+  enabled: boolean;
+  brightness: number;
+  autoOffMinutes: number;
+  layout: unknown;
+  updatedAt: string;
+};
+
+export type GetSprayWallLedSetupQueryVariables = { boardUuid: string };
+export type GetSprayWallLedSetupQueryResponse = {
+  sprayWallLedSetup: { viewerCanEdit: boolean; setup: SprayWallLedSetupData | null } | null;
+};
+
+export const SAVE_SPRAY_WALL_LED_SETUP = gql`
+  mutation SaveSprayWallLedSetup($input: SaveSprayWallLedSetupInput!) {
+    saveSprayWallLedSetup(input: $input) {
+      boardUuid
+      updatedAt
+    }
+  }
+`;
+
+export type SaveSprayWallLedSetupMutationVariables = {
+  input: {
+    boardUuid: string;
+    controllerType?: string;
+    controllerUrl?: string;
+    enabled?: boolean;
+    brightness?: number;
+    autoOffMinutes?: number;
+    layout?: unknown;
+  };
+};
+export type SaveSprayWallLedSetupMutationResponse = {
+  saveSprayWallLedSetup: { boardUuid: string; updatedAt: string };
+};
 
 /**
  * Draft reads verify the immutable row id even when a discarded number is reused.
@@ -314,6 +419,16 @@ export const GET_SPRAY_WALL_HOLD_USAGE = gql`
   }
 `;
 
+/** Distinct climbs affected by the whole removal, including saves above 500 holds. */
+export const GET_SPRAY_WALL_HOLD_USAGE_SUMMARY = gql`
+  query GetSprayWallHoldUsageSummary($wallUuid: ID!, $holdIds: [Int!]!) {
+    sprayWallHoldUsageSummary(wallUuid: $wallUuid, holdIds: $holdIds) {
+      publishedClimbCount
+      draftClimbCount
+    }
+  }
+`;
+
 /**
  * Start a reset: clone the wall's settings into a new, unfinished wall. The owner
  * photographs and marks it in the add-wall wizard, and its first publish archives
@@ -375,7 +490,7 @@ export const GET_SPRAY_WALL_LOOK = gql`
 `;
 
 /**
- * Where the wall stands in a reset (`docs/spray-walls.md`, "Archive and reset"):
+ * Where the wall stands in a reset (`docs/product/spray-walls.md`, "Archive and reset"):
  * when a reset archived it, the wall it was cloned from, and the published wall
  * that replaced it.
  *

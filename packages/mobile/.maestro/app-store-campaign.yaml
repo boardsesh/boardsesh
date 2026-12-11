@@ -1,3 +1,6 @@
+# Deprecated live-route commands: retained only as the capture filename inventory.
+# Use vp run mobile:screenshots -- --flow <name>; its story runner ignores these commands.
+# Do not execute this file directly with Maestro.
 appId: com.boardsesh.app
 name: multiboard App Store campaign sources
 ---
@@ -372,8 +375,7 @@ name: multiboard App Store campaign sources
 - extendedWaitUntil:
     visible: 'Friday board crew'
     timeout: 60000
-# Open through the established board route; the native accessory zoom hides
-# its accessibility subtree from XCTest while the retained tab host is covered.
+# Open through the established board route.
 - openLink: com.boardsesh.app://home
 - tapOn:
     text: 'Open'
@@ -412,4 +414,4 @@ name: multiboard App Store campaign sources
 # reliably start or capture ActivityKit with the simulator replay client. Keep
 # that native card separate from these full-screen app captures; it is never a
 # fabricated widget or a relabeled simulator screenshot. Local regeneration is
-# documented in docs/live-activity-creative-captures.md with its provenance.
+# documented in docs/marketing/live-activity-creative-captures.md with its provenance.

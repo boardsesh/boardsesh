@@ -8,6 +8,8 @@ export type IntegrationCredentialHealth = 'active' | 'expired' | 'error' | 'revo
 
 export type IntegrationStatus = {
   provider: IntegrationProvider;
+  available: boolean;
+  unavailableReason?: string | null;
   connected: boolean;
   externalAccountName?: string | null;
   autoSyncEnabled: boolean;
@@ -19,8 +21,19 @@ export type IntegrationStatus = {
 export type IntegrationExportResult = {
   provider: IntegrationProvider;
   sessionId: string;
+  state: IntegrationExportState;
   externalActivityId?: string | null;
   externalActivityUrl?: string | null;
   syncedAt?: string | null;
   error?: string | null;
+};
+
+export type IntegrationExportState = 'QUEUED' | 'UPLOADING' | 'SUCCEEDED' | 'FAILED' | 'UNCERTAIN' | 'CANCELLED';
+
+export type SessionCardFormat = 'SQUARE' | 'STORY';
+
+export type IntegrationSessionPreview = {
+  name: string;
+  description: string;
+  imageDataUrl: string;
 };

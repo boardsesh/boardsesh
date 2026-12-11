@@ -1,3 +1,4 @@
+import { isBoardTypeVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import { CATALOGUE_BOARD_TYPES } from '@boardsesh/board-constants';
 import type { BoardName } from '@boardsesh/shared-schema';
 import {
@@ -114,6 +115,12 @@ export type DirectoryQuery = Omit<GymBoardFilter, 'boardTypes'> & {
   radiusKm: number | null;
   /** 1-based. */
   page: number;
+  /**
+   * `?claim=1`: someone came to find their own gym and claim it. Result cards
+   * carry a Claim this gym button, and the param rides every link and form on
+   * the page so a search or a page turn keeps it.
+   */
+  claimMode?: boolean;
 };
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
@@ -146,7 +153,11 @@ function parseFiniteNumber(raw: string | undefined): number | null {
  * here so the page renders its clean default instead of the backend deciding
  * what a nonsense filter means.
  */
-export function parseDirectoryQuery(facet: DirectoryFacet, searchParams: DirectorySearchParams): DirectoryQuery {
+export function parseDirectoryQuery(
+  facet: DirectoryFacet,
+  searchParams: DirectorySearchParams,
+  visibilityFlags: BoardVisibilityFlags = {},
+): DirectoryQuery {
   const query = (firstValue(searchParams.q) ?? '').trim().slice(0, MAX_QUERY_LENGTH);
 
   // The whole board half — types, layouts, sizes, angles — comes from the shared
@@ -156,9 +167,13 @@ export function parseDirectoryQuery(facet: DirectoryFacet, searchParams: Directo
   // `/gyms/kilter?boardType=tension` render Tension gyms under a Kilter h1, and
   // locking it is also what unlocks the layout tier on `/gyms/kilter` with no
   // query param at all (one board type, which is what layouts need).
-  const boardFilter = parseGymBoardFilter(
+  const requestedBoardFilter = parseGymBoardFilter(
     searchParams,
     facet === 'all' ? {} : { lockedBoardTypes: [facet as BoardName] },
+  );
+  const boardFilter = setBoardTypesFilter(
+    requestedBoardFilter,
+    (requestedBoardFilter.boardTypes ?? []).filter((boardType) => isBoardTypeVisible(boardType, visibilityFlags)),
   );
 
   const latitude = parseFiniteNumber(firstValue(searchParams.lat));
@@ -198,6 +213,8 @@ export function parseDirectoryQuery(facet: DirectoryFacet, searchParams: Directo
     longitude: hasValidOrigin ? roundCoordinate(longitude) : null,
     radiusKm,
     page,
+    // Only the exact scalar, like the gym page's `?claim=1`.
+    ...(searchParams.claim === '1' ? { claimMode: true } : {}),
   };
 }
 
@@ -229,6 +246,9 @@ export function buildDirectoryHref(facet: DirectoryFacet, query: DirectoryQuery,
   }
   if (page > 1) {
     params.set('page', String(page));
+  }
+  if (query.claimMode) {
+    params.set('claim', '1');
   }
 
   const search = params.toString();

@@ -1,0 +1,17 @@
+{
+  "title": "Developers",
+  "description": "Connect an app to a climber's logbook, plus the API reference",
+  "root": true,
+  "pages": [
+    "index",
+    "auth",
+    "sync",
+    "webhooks",
+    "workouts",
+    "errors",
+    "reference",
+    "changelog",
+    "---API reference---",
+    "...../api"
+  ]
+}

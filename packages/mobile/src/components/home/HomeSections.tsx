@@ -3,8 +3,11 @@ import { LiveSessionsRail } from '../live-sessions/LiveSessionsRail';
 import type { HomeTopSectionId } from '../../lib/home-sections';
 import { HomeBetaSection } from './HomeBetaSection';
 import { HomeBoardSection } from './HomeBoardSection';
+import { HomeNewBenchmarksSection } from './HomeNewBenchmarksSection';
 import { HomePlaylistsSection } from './HomePlaylistsSection';
+import { HomeProjectsSection } from './HomeProjectsSection';
 import { HomeSessionSection } from './HomeSessionSection';
+import { HomeWeekSection } from './HomeWeekSection';
 
 type HomeSectionsProps = {
   /** The switched-on sections above the feed, in the climber's order. */
@@ -14,7 +17,7 @@ type HomeSectionsProps = {
    * wait for that first visit, so launching on Climbs costs Home nothing.
    */
   cardsReady: boolean;
-  /** Climbing now's scope: the selected board in gym mode, null in crew mode. */
+  /** Climbing now's and New benchmarks' scope: the selected board in gym mode, null in crew mode. */
   liveBoardUuid: string | null;
   /** False until Home's scope has settled, so a cold start fetches Climbing now and Fresh beta once. */
   liveEnabled: boolean;
@@ -42,10 +45,18 @@ export const HomeSections = memo(function HomeSections({
   const sessionCardShows = sectionIds.includes('session');
   return sectionIds.map((sectionId) => {
     switch (sectionId) {
+      case 'week':
+        return cardsReady ? <HomeWeekSection key={sectionId} /> : null;
       case 'board':
         return cardsReady ? <HomeBoardSection key={sectionId} /> : null;
       case 'session':
         return cardsReady ? <HomeSessionSection key={sectionId} /> : null;
+      case 'projects':
+        return cardsReady ? <HomeProjectsSection key={sectionId} /> : null;
+      case 'newBenchmarks':
+        return cardsReady ? (
+          <HomeNewBenchmarksSection key={sectionId} boardUuid={liveBoardUuid} enabled={liveEnabled} />
+        ) : null;
       case 'playlists':
         return cardsReady ? <HomePlaylistsSection key={sectionId} /> : null;
       // The rail mounts as it always has and holds its own reads on `liveEnabled`.

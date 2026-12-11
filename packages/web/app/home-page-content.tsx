@@ -1,333 +1,308 @@
-'use client';
-
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
-
+import Image from 'next/image';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
+import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
-import InstallMobileOutlined from '@mui/icons-material/InstallMobileOutlined';
-import SystemUpdateOutlined from '@mui/icons-material/SystemUpdateOutlined';
-import BluetoothOutlined from '@mui/icons-material/BluetoothOutlined';
-import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
-import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
-import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined';
-import { useInboundCampaign } from '@/app/hooks/use-inbound-campaign';
-import { buildStoreUrl } from '@/app/lib/store-links';
-import { resolveHeroInstall } from '@/app/lib/hero-install';
-import { useTranslation } from 'react-i18next';
-import { themeTokens } from '@/app/theme/theme-config';
-import { brandCtaSx, brandCtaOutlinedSx } from '@/app/components/ui/brand-cta';
-import PopularBoardRail from '@/app/components/board-entity/popular-board-rail';
-import { APP_URL } from '@/app/lib/app-origin';
-import type { BoardDiscoveryBoard } from '@boardsesh/shared-schema';
-import type { RecentBetaLinkRow } from '@/app/lib/server-recent-beta-links';
+import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { isBoardTypeVisible } from '@boardsesh/board-config/visibility';
+import {
+  compatibilityBoardSelected,
+  spraywallPathClicked,
+  gymClaimPathClicked,
+  partnerContactClicked,
+} from '@boardsesh/analytics';
+import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
+import StoreInstallButtons from '@/app/components/marketing/store-install-buttons';
+import { PageSection, PageCard } from '@/app/components/ui/page-shell';
+import LocaleLink from '@/app/components/i18n/locale-link';
+import { resolveMarketingStaticAssetUrl } from '@/app/lib/marketing-static-asset-url';
+import { DEFAULT_LOCALE, type Locale } from '@/app/lib/i18n/config';
 import HomeRecentBetaSection from '@/app/components/beta-videos/home-recent-beta-section';
-import HomeGymCard from '@/app/components/home-gym-card/home-gym-card';
-import StartClimbingButton from '@/app/components/start-climbing-button';
-import { MarketingScreenshot, MarketingPreviewSwitch } from '@/app/components/marketing/marketing-screenshot';
-import { trackAppInstallClick } from '@/app/lib/track-app-install-click';
-import { useInstallPlatform } from '@/app/hooks/use-install-platform';
-import OnboardingCard from '@/app/components/home/onboarding-card';
+import { MarketingScreenshot } from '@/app/components/marketing/marketing-screenshot';
+import { MarketingPreviewSwitchControl } from '@/app/components/marketing/marketing-preview-switch-control';
 import HomeShowcaseVideo from '@/app/components/home/home-showcase-video';
+import HomeBuildPlansCard from '@/app/components/home/home-build-plans-card';
+import { WebsiteJourneyLink } from '@/app/components/marketing/website-journey-link';
+import { WebsiteJourneyChip } from '@/app/components/marketing/website-journey-chip';
+import { QuantumCompatibilityChip } from '@/app/components/marketing/quantum-compatibility-chip';
+import { getServerTranslationForLocale, loadServerResources } from '@/app/lib/i18n/server';
+import { selectI18nResources } from '@/app/lib/i18n/select-resources';
 import styles from './home-page-content.module.css';
-import { sectionHeadingTypeClassName } from '@/app/components/ui/page-shell';
 
 type HomePageContentProps = {
-  initialBoards?: BoardDiscoveryBoard[];
-  /** Pre-formatted on the server; the hero never sees the raw numbers. */
+  locale: Locale;
   heroProof?: string;
-  initialRecentBeta?: RecentBetaLinkRow[];
   /**
-   * Sections rendered on the SERVER and passed down as slots.
-   *
-   * This component is `'use client'` because the hero reads the visitor's
-   * platform. These three are async React Server Components that fetch their
-   * own data, so they cannot be imported here — a client module cannot await a
-   * server one. Rendering them in `page.tsx` and handing them down keeps their
-   * markup server-rendered (which is the point: the gym links and the marketing
-   * copy have to be in the first HTML a crawler sees) while letting them sit
-   * between two client blocks.
+   * The laptop's install block: the QR code card with both store badges
+   * (`PhoneQrCard`). Rendered by the server page and handed down, so the code
+   * arrives as plain SVG and `qrcode.react` never ships to the browser. Shown
+   * from 1100px; below that the hero shows this visitor's store badge instead.
    */
+  desktopInstall?: React.ReactNode;
   gymSearch?: React.ReactNode;
   featureStrip?: React.ReactNode;
   supportBlock?: React.ReactNode;
-  /**
-   * The monthly support banner. `page.tsx` passes it only inside its window
-   * (`support-banner-window.ts`, days 1 to 7 of each month) and once a monthly
-   * Payment Link exists, so otherwise the slot is empty and
-   * nothing about it is in the HTML. It is fixed to the viewport, so where it
-   * sits here only sets its place in the reading order.
-   */
   supportBanner?: React.ReactNode;
+  trustFaq?: React.ReactNode;
 };
+const LINK_TARGET = { display: 'inline-flex', alignItems: 'center', minHeight: 44 } as const;
 
-// Shared rounded-full brand CTA styling for the hero buttons — the Velvet violet
-// fill with an amber spark glow (Velvet's warm half on the hero). The
-// scheme-aware fill clears AA with white text in both modes. The global MUI
-// Button override adds a translateY(-1px) on hover; cancel it so the CTA stays
-// anchored under the warm glow.
-// The homepage hero is the one surface that carries the amber glow.
-const HERO_CTA_SX = brandCtaSx({ size: 'large', glow: true });
-
-// The second store on desktop: outlined, so it is clearly the same kind of
-// action as the primary without competing with it for weight. Same size step as
-// HERO_CTA_SX above, from the same ramp, so the pair cannot drift again.
-const HERO_SECONDARY_CTA_SX = brandCtaOutlinedSx({ size: 'large' });
-
-// The web hand-off reads as a link, so it takes the foreground violet rather
-// than the fill — #A78BFA on text, never behind white.
-const HERO_WEB_CTA_SX = {
-  textTransform: 'none',
-  fontWeight: themeTokens.typography.fontWeight.semibold,
-  color: 'var(--color-primary)',
-  '&:hover': { backgroundColor: 'var(--semantic-selected-light)' },
-} as const;
-
-export default function HomePageContent({
-  initialBoards,
+export default async function HomePageContent({
+  locale,
   heroProof,
-  initialRecentBeta = [],
+  desktopInstall,
   gymSearch,
   featureStrip,
   supportBlock,
   supportBanner,
+  trustFaq,
 }: HomePageContentProps) {
-  const { t, i18n } = useTranslation('marketing');
-  // The video's text is burned in English, so only the English page shows it;
-  // every other locale keeps the phone stack.
-  const showsHeroVideo = i18n.language === 'en-US';
-  const { platform: installPlatform, nativeStore } = useInstallPlatform();
-  // A visitor who landed on a tagged link keeps that source in the store link.
-  const inboundCampaign = useInboundCampaign();
-
-  // Hero CTA drives app installs. The store, label and icon follow the detected
-  // platform — except on desktop, where there is no phone OS to infer and the
-  // hero offers both stores rather than guessing.
-  const heroInstall = resolveHeroInstall(installPlatform, nativeStore);
-  const HeroInstallIcon = heroInstall.mode === 'update' ? SystemUpdateOutlined : InstallMobileOutlined;
-  const heroInstallButtons = heroInstall.stores.map((store, index) => ({
-    store,
-    url: buildStoreUrl(store, { placement: 'hero', inbound: inboundCampaign }),
-    source: store === 'android' ? ('google-play' as const) : ('app-store' as const),
-    label:
-      heroInstall.mode === 'update'
-        ? t('home.hero.ctaUpdate')
-        : store === 'android'
-          ? t('home.hero.ctaInstallAndroid')
-          : t('home.hero.ctaInstallIos'),
-    // Only the first store reads as the primary action; a second filled pill of
-    // equal weight would be no hierarchy at all.
-    primary: index === 0,
-  }));
-
+  const [{ t }, betaResources] = await Promise.all([
+    getServerTranslationForLocale(locale, 'marketing'),
+    loadServerResources(locale, ['common']),
+  ]);
+  const { t: website } = await getServerTranslationForLocale(locale, 'website');
+  const showsHeroVideo = locale === 'en-US';
+  const sprayGuideHref = buildDocsUrl('help/spray-walls', locale);
   return (
-    // Page-level translate="no" was removed because it blocked browser
-    // translation of every static UI label on this page. The error boundary
-    // (app/error.tsx) auto-recovers from any residual translator-DOM
-    // NotFoundError (issue #2064).
-    <Box
-      sx={{
-        minHeight: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <Box
-        component="main"
-        className={styles.main}
-        sx={{
-          flex: 1,
-          pt: 'var(--global-header-height)',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        {supportBanner}
-
-        {/* Hero: Install-the-app CTA */}
-        <Box className={styles.hero}>
-          <Box className={styles.heroCopy}>
-            <Typography component="p" className={styles.heroEyebrow}>
-              {t('home.hero.eyebrow')}
-            </Typography>
-            {/* `component` fixes the semantics: MUI maps a variant to its literal
-              tag, so this used to server-render no <h1> at all on the
-              highest-traffic indexable page on the site. The size is set here
-              rather than by variant — the hero is the one large thing on the
-              page and it was rendering at h5, smaller than the section headings
-              further down. */}
-            <Typography
-              variant="h3"
-              component="h1"
-              className={styles.heroTitle}
-              fontWeight={themeTokens.typography.fontWeight.bold}
-              sx={{
-                color: 'var(--bs-text-brand-primary)',
+    <Box component="main" className={styles.main} sx={{ pt: 'var(--global-header-height)' }}>
+      {supportBanner}
+      <Box component="section" className={styles.hero}>
+        <Box className={styles.heroCopy}>
+          <MuiLink
+            component={LocaleLink}
+            href="/boards"
+            underline="always"
+            className={styles.heroEyebrow}
+            sx={LINK_TARGET}
+          >
+            {t('home.hero.eyebrow')}
+          </MuiLink>
+          <Typography component="h1" className={styles.heroTitle}>
+            {t('home.hero.title')}
+          </Typography>
+          <Typography component="p" className={styles.heroLead}>
+            {t('home.hero.subtitle')}
+          </Typography>
+          {/* Phones (and narrow windows): the official badge for this visitor's
+              store. A phone that scanned the laptop's code lands here, so the
+              badge's link id says `hero.desktop` after a scan. */}
+          <Box className={styles.heroActions}>
+            <StoreInstallButtons
+              placement="hero"
+              sharedHtml={showsHeroVideo}
+              align="start"
+              qrLanding="home"
+              labels={{
+                ios: t('home.hero.ctaInstallIos'),
+                android: t('home.hero.ctaInstallAndroid'),
+                update: t('home.hero.ctaUpdate'),
+                locale,
               }}
-            >
-              {t('home.hero.title')}
-            </Typography>
-            <Typography variant="body1" className={styles.heroLead}>
-              {t('home.hero.subtitle')}
-            </Typography>
-            {/* The site made no claim about itself anywhere — no number, no
-                rating, not one climber's words. For a free project that IS the
-                trust story, so it goes in the one place everyone reads. */}
-            {heroProof && (
-              <Typography variant="body2" className={styles.heroProof}>
-                {heroProof}
-              </Typography>
-            )}
-            {/* Store-first, per the marketing wireframe: the app is the product
-              and the web is the way in for someone who has not installed it.
-              A phone browser gets the one store that matches it; a desktop
-              browser gets both. Retired native shells receive an update link. */}
-            <Box className={styles.heroActions}>
-              {heroInstallButtons.map((button) => (
-                <Button
-                  key={button.store}
-                  variant={button.primary ? 'contained' : 'outlined'}
-                  size="large"
-                  startIcon={<HeroInstallIcon />}
-                  href={button.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    trackAppInstallClick({
-                      platform: button.store,
-                      source: button.source,
-                      placement: 'hero',
-                      mode: heroInstall.mode,
-                    });
-                  }}
-                  sx={button.primary ? HERO_CTA_SX : HERO_SECONDARY_CTA_SX}
-                >
-                  {button.label}
-                </Button>
-              ))}
-            </Box>
-            {/* Secondary: hand off to the Expo-web app (single sign-on when logged
-              in, the app's own login otherwise). A text link, not a second
-              filled pill — two equal-weight buttons is no hierarchy at all. */}
-            <StartClimbingButton
-              label={t('home.hero.startClimbingWeb')}
-              ariaLabel={t('home.hero.startClimbingAria')}
-              size="large"
-              variant="text"
-              sx={HERO_WEB_CTA_SX}
             />
           </Box>
-          <Box className={styles.previewGroup}>
-            {showsHeroVideo ? (
-              <Box className={`${styles.heroPreview} ${styles.heroShowcase}`}>
-                <HomeShowcaseVideo />
-              </Box>
-            ) : (
-              <>
-                <Box className={styles.heroPreview}>
-                  <MarketingScreenshot
-                    shot="tension"
-                    alt={t('home.hero.tensionShotAlt')}
-                    sizes="(max-width: 760px) 42vw, 230px"
-                    className={`${styles.previewPhone} ${styles.previewLeft}`}
-                  />
-                  <MarketingScreenshot
-                    shot="moonboard"
-                    alt={t('home.hero.moonboardShotAlt')}
-                    sizes="(max-width: 760px) 42vw, 230px"
-                    className={`${styles.previewPhone} ${styles.previewRight}`}
-                  />
-                  <MarketingScreenshot
-                    shot="kilter"
-                    alt={t('home.hero.playShotAlt')}
-                    sizes="(max-width: 760px) 48vw, 260px"
-                    preload
-                    className={`${styles.previewPhone} ${styles.previewPrimary}`}
-                  />
-                </Box>
-                <MarketingPreviewSwitch />
-              </>
-            )}
-          </Box>
-        </Box>
-
-        {featureStrip}
-        <PopularBoardRail boards={initialBoards ?? []} />
-        {gymSearch}
-        <HomeRecentBetaSection initialRecentBeta={initialRecentBeta} />
-
-        {/* Onboarding Cards */}
-        {/* The stack used to be a single column capped at 420px, which on a
-            1440px screen was a narrow ribbon of cards down the middle with
-            empty violet either side. A CSS grid (no JS breakpoint) gives two
-            columns once there is room and stays one column on a phone. The
-            section header spans the full width via gridColumn: '1 / -1'. */}
-        <Box
-          className={styles.onboarding}
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
-            gap: 1.5,
-            width: '100%',
-          }}
-        >
-          <Typography
-            variant="h3"
-            component="h2"
-            className={sectionHeadingTypeClassName}
-            sx={{ gridColumn: '1 / -1', mb: 1.5 }}
+          {desktopInstall ? <Box className={styles.heroDesktopInstall}>{desktopInstall}</Box> : null}
+          {/* Under whichever install block this width shows: the board app guides.
+              `/apps` is English-only, so every homepage links the unprefixed path
+              (no locale redirect) and the non-English labels say "(in English)". */}
+          <MuiLink
+            component={LocaleLink}
+            href="/apps"
+            locale={DEFAULT_LOCALE}
+            hrefLang="en"
+            underline="always"
+            sx={LINK_TARGET}
           >
-            {t('home.onboardingHeader')}
-          </Typography>
-
-          {/* Signed-in only: the gym you help run, with Manage / View links.
-              Self-gates to null for signed-out visitors and for climbers with
-              no gym. */}
-          <Box sx={{ gridColumn: '1 / -1' }}>
-            <HomeGymCard />
-          </Box>
-
-          {/* The "find a gym" nudge the drawers used to carry, restored now that
-              the directory exists. Everyone sees it, including the signed-out
-              visitors HomeGymCard renders nothing for. */}
-          <OnboardingCard
-            icon={<PlaceOutlined />}
-            title={t('home.cards.gymTitle')}
-            description={t('home.cards.gymDescription')}
-            accent="brand"
-            href="/gyms"
-          />
-
-          <OnboardingCard
-            icon={<WarningAmberOutlined />}
-            title={t('home.cards.auroraTitle')}
-            description={t('home.cards.auroraDescription')}
-            accent="brand"
-            href="/aurora-migration"
-          />
-
-          <OnboardingCard
-            icon={<LocalOfferOutlined />}
-            title={t('home.cards.playlistTitle')}
-            description={t('home.cards.playlistDescription')}
-            accent="brand"
-            href="/playlists"
-          />
-
-          <OnboardingCard
-            icon={<BluetoothOutlined />}
-            title={t('home.cards.bluetoothTitle')}
-            description={t('home.cards.bluetoothDescription')}
-            accent="brand"
-            href={APP_URL}
-            external
+            {t('home.hero.compareApps')}
+          </MuiLink>
+        </Box>
+        <Box className={styles.previewGroup}>
+          {showsHeroVideo ? (
+            <Box className={`${styles.heroPreview} ${styles.heroShowcase}`}>
+              <HomeShowcaseVideo
+                copy={{
+                  videoLabel: t('home.showcase.videoLabel'),
+                  unsupported: t('home.showcase.unsupported'),
+                  play: t('home.showcase.play'),
+                  pause: t('home.showcase.pause'),
+                  scenes: ['boards', 'spray', 'wall', 'crew', 'workouts', 'island', 'log', 'outro'].map((id) => ({
+                    id,
+                    headline: t(`home.showcase.scenes.${id}`),
+                  })),
+                }}
+              />
+            </Box>
+          ) : (
+            <>
+              <Box className={styles.heroPreview}>
+                <MarketingScreenshot
+                  shot="tension"
+                  alt={t('home.hero.tensionShotAlt')}
+                  sizes="(max-width: 760px) 42vw, 230px"
+                  className={`${styles.previewPhone} ${styles.previewLeft}`}
+                />
+                <MarketingScreenshot
+                  shot="moonboard"
+                  alt={t('home.hero.moonboardShotAlt')}
+                  sizes="(max-width: 760px) 42vw, 230px"
+                  className={`${styles.previewPhone} ${styles.previewRight}`}
+                />
+                <MarketingScreenshot
+                  shot="kilter"
+                  alt={t('home.hero.playShotAlt')}
+                  sizes="(max-width: 760px) 48vw, 260px"
+                  className={`${styles.previewPhone} ${styles.previewPrimary}`}
+                />
+              </Box>
+              <MarketingPreviewSwitchControl
+                labels={{ label: t('preview.label'), ios: t('preview.ios'), android: t('preview.android') }}
+              />
+            </>
+          )}
+        </Box>
+      </Box>
+      <PageCard className={styles.sprayCard}>
+        <PageSection title={website('sprayTitle')} lead={website('sprayLead')}>
+          <WebsiteJourneyLink href={sprayGuideHref} event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
+            {website('sprayRoute')}
+          </WebsiteJourneyLink>
+          <MuiLink
+            component={LocaleLink}
+            href={buildDocsUrl('help/spray-walls#photo', locale)}
+            sx={{ ...LINK_TARGET, ml: 2 }}
+          >
+            {website('photoGuide')}
+          </MuiLink>
+        </PageSection>
+        {/* The real home wall the spray wall guide shows: beside the copy on a laptop, under it on a phone. */}
+        <Image
+          src={resolveMarketingStaticAssetUrl('/images/help/spray-wall-photo.webp')}
+          alt={website('homeSprayPhotoAlt')}
+          width={1752}
+          height={2047}
+          sizes="(max-width: 760px) 90vw, 320px"
+          loading="lazy"
+          className={styles.sprayPhoto}
+        />
+      </PageCard>
+      {/* Right under the spray wall: both are for climbers with a wall of their
+          own, and this is the one for people still building it. */}
+      <HomeBuildPlansCard
+        copy={{
+          title: website('buildPlans.title'),
+          lead: website('buildPlans.lead'),
+          includedLabel: website('buildPlans.includedLabel'),
+          included: [
+            {
+              id: 'dxf',
+              label: website('buildPlans.included.dxf.label'),
+              body: website('buildPlans.included.dxf.body'),
+            },
+            {
+              id: 'checkSheets',
+              label: website('buildPlans.included.checkSheets.label'),
+              body: website('buildPlans.included.checkSheets.body'),
+            },
+            {
+              id: 'cutList',
+              label: website('buildPlans.included.cutList.label'),
+              body: website('buildPlans.included.cutList.body'),
+            },
+            {
+              id: 'licence',
+              label: website('buildPlans.included.licence.label'),
+              body: website('buildPlans.included.licence.body'),
+            },
+          ],
+          cta: website('buildPlans.cta'),
+          compatibility: website('buildPlans.compatibility'),
+          drawingCaption: website('buildPlans.drawingCaption'),
+        }}
+      />
+      <PageSection title={website('boardChoices')}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          {SUPPORTED_BOARDS.filter((board) => board !== 'spray' && isBoardTypeVisible(board)).map((board) => (
+            <WebsiteJourneyChip
+              key={board}
+              href={`/boards#${board}`}
+              event={compatibilityBoardSelected(board, 'home-chip')}
+              label={boardTypeLabel(board)}
+            />
+          ))}
+          <QuantumCompatibilityChip />
+          <WebsiteJourneyChip
+            href={sprayGuideHref}
+            event={spraywallPathClicked('home-chip')}
+            label={website('wallCard')}
           />
         </Box>
-
-        {/* Support — last thing before the footer, so it catches people who
-            have just read what the app does and are already convinced. */}
-        {supportBlock}
-      </Box>
+        <MuiLink component={LocaleLink} href="/apps" locale="en-US" sx={{ ...LINK_TARGET, mt: 2 }}>
+          {website('appGuidesLink')}
+        </MuiLink>
+      </PageSection>
+      <PageCard>
+        <PageSection title={website('importTitle')} lead={website('importBody')} className={styles.importBand}>
+          <MuiLink component={LocaleLink} href="/bring-your-logbook" sx={LINK_TARGET} className={styles.importAction}>
+            {website('importLink')}
+          </MuiLink>
+          <Typography variant="body2" color="text.secondary">
+            {website('trust')}
+          </Typography>
+        </PageSection>
+      </PageCard>
+      {featureStrip}
+      <HomeRecentBetaSection
+        locale={locale}
+        resources={selectI18nResources(betaResources, { common: ['betaVideos'] })}
+        title={t('home.recentBeta.title')}
+        lead={t('home.recentBeta.lead')}
+      />
+      {heroProof ? (
+        <Box component="aside" className={styles.proofStrip}>
+          <Typography component="p" variant="h5">
+            {heroProof}
+          </Typography>
+          <Typography component="p" variant="body2" color="text.secondary">
+            {website('proofNote')}
+          </Typography>
+        </Box>
+      ) : null}
+      {gymSearch}
+      <PageSection title={website('runWall')}>
+        <Box className={styles.wallGrid}>
+          <PageCard>
+            <PageSection headingLevel={3} title={website('gymCard')} lead={website('gymBody')}>
+              <WebsiteJourneyLink href="/gyms?claim=1" event={gymClaimPathClicked('home')} sx={LINK_TARGET}>
+                {website('claimGym')}
+              </WebsiteJourneyLink>
+              <MuiLink component={LocaleLink} href="/for-gyms" sx={LINK_TARGET}>
+                {website('forGymsTitle')}
+              </MuiLink>
+            </PageSection>
+          </PageCard>
+          <PageCard>
+            <PageSection headingLevel={3} title={website('wallCard')} lead={website('sprayNoLights')}>
+              <WebsiteJourneyLink href={sprayGuideHref} event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
+                {website('sprayRoute')}
+              </WebsiteJourneyLink>
+            </PageSection>
+          </PageCard>
+          <PageCard>
+            <PageSection headingLevel={3} title={website('partnerCard')} lead={website('partnerBody')}>
+              <WebsiteJourneyLink
+                href="mailto:support@boardsesh.com?subject=Boardsesh%20wall%20partnership"
+                event={partnerContactClicked('partner', 'home')}
+                sx={LINK_TARGET}
+              >
+                {website('contact')}
+              </WebsiteJourneyLink>
+            </PageSection>
+          </PageCard>
+        </Box>
+      </PageSection>
+      {trustFaq}
+      {supportBlock}
     </Box>
   );
 }

@@ -89,10 +89,10 @@ export function boardPlaceLabel(board: BoardLabelSource, options?: BoardLabelOpt
 }
 
 // "Kilter Board Original" → "Original", "Tension Board 2 Mirror" → "Mirror".
-// Mirrors the builder's cleanLayoutName
-// (packages/mobile/src/components/board-discovery/board-builder-labels.ts);
-// that file keeps its own copy until the rest of the builder labels move here.
-function cleanLayoutName(rawName: string, boardName: string): string {
+// The one copy: the app's board builder re-exports it
+// (packages/mobile/src/components/board-discovery/board-builder-labels.ts), and
+// the setup labels (`setup-labels.ts`) name layouts with it.
+export function cleanLayoutName(rawName: string, boardName: string): string {
   const brand = formatBoardDisplayName(boardName);
   const cleaned = rawName
     .replace(new RegExp(`\\b${brand}\\b`, 'gi'), '')
@@ -104,14 +104,12 @@ function cleanLayoutName(rawName: string, boardName: string): string {
   return cleaned || rawName;
 }
 
-/** "12 x 14" → "12×14". Same cleanup the builder's formatSizeDimensions does. */
-function formatSizeDimensions(size: { name: string }): string {
+/** Formats numeric dimensions such as "12 x 14" and preserves names such as "XL". */
+export function formatSizeDimensions(size: { name: string }): string {
   return size.name
-    .replace(/\s*high\s*/gi, '')
-    .replace(/\s*wide\s*/gi, '')
+    .replace(/(\d+(?:\.\d+)?)(?:\s*high)?\s*[x×]\s*(\d+(?:\.\d+)?)(?:\s*wide\b)?/i, '$1×$2')
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\s*x\s*/i, '×');
+    .trim();
 }
 
 /** The board's cleaned layout name ("Kilter Board Original" → "Original"), or null. */
@@ -275,4 +273,28 @@ export function stripGymNamePrefix(boardName: string, gymName: string | null | u
   if (gym === null) return boardName;
   const stripped = boardName.replace(new RegExp(`^\\s*${escapeForRegExp(gym)}\\s*[-–—]\\s*`, 'i'), '').trim();
   return stripped || boardName;
+}
+
+/**
+ * A playlist's board as climbers say it: brand plus cleaned layout, "Kilter
+ * Original", "Tension Mirror", "MoonBoard 2016" (#8387). Takes the server's
+ * `layoutName` when it sent one, else the bundled catalogue's name for
+ * `layoutId`; with neither (a circuit spread over several layouts, a spray
+ * wall) it is the brand alone.
+ */
+export function playlistBoardLabel(playlist: {
+  boardType: string;
+  layoutId?: number | null;
+  layoutName?: string | null;
+}): string {
+  const brand = formatBoardDisplayName(playlist.boardType);
+  const boardName = toBoardName(playlist.boardType);
+  const rawName =
+    present(playlist.layoutName) ??
+    (boardName !== null && playlist.layoutId != null ? present(getLayoutName(boardName, playlist.layoutId)) : null);
+  if (rawName === null) return brand;
+  const layout = present(cleanLayoutName(rawName, playlist.boardType));
+  if (layout === null) return brand;
+  // A layout whose own name is the brand ("MoonBoard 2016" cleans to "2016").
+  return layout.toLowerCase().startsWith(brand.toLowerCase()) ? layout : `${brand} ${layout}`;
 }

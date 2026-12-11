@@ -14,6 +14,7 @@ import { I18nContext, I18nextProvider, initReactI18next } from 'react-i18next';
 import { loadCatalog } from '@boardsesh/i18n/catalog-loader';
 import { DEFAULT_LOCALE, DEFAULT_NAMESPACE, SUPPORTED_LOCALES, type Locale } from './config';
 import { reportMissingI18nKey } from './missing-key-reporter';
+import { DocumentLocaleProvider } from './document-locale-context';
 
 // This provider has two lifetimes, because `'use client'` does not mean
 // "browser only" — a client component is rendered to HTML on the server on
@@ -86,14 +87,23 @@ function getClientInstance(
     // don't narrow the spread.
     const inherited =
       (parentInstance?.language === locale ? parentInstance.getDataByLanguage(locale) : undefined) ?? {};
-    return createConfiguredInstance(locale, { ...inherited, ...resources });
+    // i18next deep-merges into an existing bundle. Copy inherited bundles
+    // into an empty store so a nested page cannot mutate its parent's copy.
+    const instance = createConfiguredInstance(locale, {});
+    for (const [namespace, bundle] of Object.entries(inherited)) {
+      instance.addResourceBundle(locale, namespace, bundle, true, true);
+    }
+    for (const [namespace, bundle] of Object.entries(resources)) {
+      instance.addResourceBundle(locale, namespace, bundle, true, true);
+    }
+    return instance;
   }
 
   if (clientInstance) {
     for (const [ns, bundle] of Object.entries(resources)) {
-      if (!clientInstance.hasResourceBundle(locale, ns)) {
-        clientInstance.addResourceBundle(locale, ns, bundle, true, true);
-      }
+      // A route may seed another subtree of a namespace already loaded by the
+      // preceding page. Merge it without discarding the earlier route's copy.
+      clientInstance.addResourceBundle(locale, ns, bundle, true, true);
     }
     if (clientInstance.language !== locale) {
       void clientInstance.changeLanguage(locale);
@@ -127,5 +137,9 @@ export function I18nProvider({
     () => getClientInstance(locale, resources, parentInstance),
     [locale, resources, parentInstance],
   );
-  return <I18nextProvider i18n={instance}>{children}</I18nextProvider>;
+  return (
+    <DocumentLocaleProvider locale={locale}>
+      <I18nextProvider i18n={instance}>{children}</I18nextProvider>
+    </DocumentLocaleProvider>
+  );
 }

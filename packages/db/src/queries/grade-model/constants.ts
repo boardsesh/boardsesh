@@ -2,13 +2,13 @@
  * Boardsesh grade model — versions and thresholds.
  *
  * Full model spec, data rationale, and the adversarial-review findings behind
- * every number here: docs/boardsesh-grade.md. Bump MODEL_VERSION on any change
+ * every number here: docs/data/boardsesh-grade.md. Bump MODEL_VERSION on any change
  * to the blend/tier/hysteresis logic; COEFF versions are stamped per weekly
  * refit by the refresh job.
  */
 
 /** Blend/tier/hysteresis logic version, stored on every published row. */
-export const GRADE_MODEL_VERSION = 'v2.1'; // v2.1: zero-evidence cross-angle projections
+export const GRADE_MODEL_VERSION = 'v2.2'; // adjusted angle fit, contiguous bands, numeric ascent weights
 
 /**
  * Boards whose upstream `difficulty_average` is a live crowd mean (fractional,
@@ -151,12 +151,26 @@ export const DEFAULT_TAU_SQUARED = 1.0;
 /** τ² is clamped here so shrinkage never becomes degenerate. */
 export const TAU_SQUARED_CLAMP: readonly [number, number] = [0.05, 4.0];
 
-/** Grade bands (display-difficulty buckets) used for σ_within and the angle surface. */
+/**
+ * Preserve the observed-angle pooling strength validated before v2.2. These
+ * boards' published τ² values were all 4 because bigint weights concatenated.
+ * Correcting that arithmetic must not silently increase how strongly a prior
+ * overrides an existing crowd grade. This is a policy floor, not a fitted
+ * residual variance; zero-evidence projections still use the fitted variance.
+ */
+export const OBSERVED_ANGLE_PRIOR_FLOOR_BOARDS = ['kilter', 'tension', 'grasshopper', 'decoy'] as const;
+export const OBSERVED_ANGLE_PRIOR_VARIANCE_FLOOR = 4;
+
+/**
+ * Continuous grade bands used for σ_within and the angle surface. Each lower
+ * bound is inclusive; the next band's lower bound is exclusive. Crowd means,
+ * pooled display grades and projected grades can fall between integer IDs.
+ */
 export const GRADE_BANDS = [
-  { key: 'v0-2', min: 0, max: 15 },
-  { key: 'v3-5', min: 16, max: 20 },
-  { key: 'v6-8', min: 21, max: 24 },
-  { key: 'v9+', min: 25, max: 99 },
+  { key: 'v0-2', min: 0 },
+  { key: 'v3-5', min: 16 },
+  { key: 'v6-8', min: 21 },
+  { key: 'v9+', min: 25 },
 ] as const;
 export type GradeBandKey = (typeof GRADE_BANDS)[number]['key'];
 
@@ -170,7 +184,7 @@ export const OFFSET_MIN_GRADED_SENDS_PER_BOARD = 10;
 /** Leave-one-user-out instability above this blocks publishing universal grades. */
 export const OFFSET_LOO_MAX_DELTA = 0.5;
 
-/** Gates (see docs/boardsesh-grade.md → Validation gates). */
+/** Gates (see docs/data/boardsesh-grade.md → Validation gates). */
 export const GATE_TAIL_MAE_IMPROVEMENT = 0.2; // aspirational improvement bar, reported not enforced
 export const GATE_BACKTEST_REGRESSION_TOLERANCE = 0.01; // shrunk MAE may not exceed raw by more than this
 export const GATE_NO_SHOCK_MAX_MOVE = 1.0; // no ≥50-ascent climb moves further than this from its raw mean

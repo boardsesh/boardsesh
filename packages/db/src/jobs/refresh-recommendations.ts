@@ -4,87 +4,54 @@
  *   1. Recompute `board_setter_stats` from the catalog (setter popularity prior).
  *   2. Mine PostHog `Climb Sent to Board Success` into `board_climb_send_stats`
  *      (the Boardsesh "trending" signal). Skipped, with a warning, without a key.
- *   3. Regenerate the public per-board cohort playlists ("Best of Kilter 10x12
- *      @ 40°"-style) that surface in the Discover scroll.
+ *   3. Regenerate the public per-board cohort playlists ("Crowd Favorites ·
+ *      MoonBoard 2016 @ 40°"-style; the table is `./cohort-playlists`).
  *   4. Take the weekly `board_climb_stats_history` snapshot for the boards no
  *      sync daemon snapshots.
+ *   5. Diff every board's official benchmarks into `board_benchmark_marks`
+ *      (`refreshBenchmarkMarks`), then rebuild the Boardsesh-made "New
+ *      benchmarks" playlists from it (`refreshNewBenchmarkPlaylists`). See
+ *      docs/data/new-benchmarks.md.
  *
  * Callers: the CLI `packages/db/scripts/refresh-recommendations.ts` and the
- * batch worker's `refresh-recommendations` family (docs/background-workers.md).
+ * batch worker's `refresh-recommendations` family (docs/backend/background-workers.md).
  * Reads go through `db`; every write batch goes through `transact`; the PostHog
  * request goes through neither, so no transaction is ever held open across it.
  *
  * Idempotent: setter/send stats upsert in place; cohort playlists upsert by a
- * deterministic `generated_recommendation` key and have their climbs replaced.
+ * deterministic `generated_recommendation` key and have their climbs replaced;
+ * the benchmark diff plans nothing on a second run.
  */
 import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { getSizeFullnessTiers } from '@boardsesh/board-constants/size-comparison';
-import { getProductSize, getSetsForLayoutAndSize, getLayout } from '@boardsesh/board-constants/product-sizes';
-import type { BoardName } from '@boardsesh/shared-schema';
 import { playlists, playlistClimbs, playlistOwnership } from '../schema/app/playlists';
 import { boardClimbs } from '../schema/boards/unified';
 import { boardClimbSendStats } from '../schema/app/recommendation-stats';
-import {
-  buildRecomputeSetterStatsSql,
-  buildRecommendationRefsSql,
-  type BoardTarget,
-  type RecommendationType,
-} from '../queries/recommendations';
+import { buildRecomputeSetterStatsSql, buildRecommendationRefsSql } from '../queries/recommendations';
 import { rowsOf } from '../queries/util/rows';
 import { snapshotClimbStatsHistoryIfDue } from '../queries/climb-stats';
 import { refreshPlaylistGradeSummariesFor } from '../queries/playlists/grade-summaries';
 import { ensureJobSystemUser } from './system-user';
+import {
+  COHORT_SIZE,
+  COHORT_VARIANTS,
+  COHORTS,
+  cohortKey,
+  cohortPlaylistName,
+  cohortTarget,
+  type Cohort,
+  type CohortVariant,
+} from './cohort-playlists';
+import { refreshBenchmarkMarks, type BenchmarkMarksBoardResult } from './benchmark-marks';
+import { planNewBenchmarkPlaylistWrites, type NewBenchmarkPlaylistsResult } from './new-benchmark-playlists';
 import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
 
 const SYSTEM_USER_ID = RECOMMENDATIONS_USER_ID;
-const COHORT_SIZE = 50;
 const FRESH_WINDOW_DAYS = 365;
 /** A hung PostHog query must not eat the job's lease. */
 const POSTHOG_TIMEOUT_MS = 60_000;
-
-type Cohort = { boardType: BoardName; layoutId: number; sizeId: number; angle: number };
-
-// Curated high-value cohorts (verified ids). Kilter Original + Homewall and the
-// three Tension layouts cover the boards owners actually have.
-const COHORTS: Cohort[] = [
-  { boardType: 'kilter', layoutId: 8, sizeId: 17, angle: 40 }, // Homewall 7x10
-  { boardType: 'kilter', layoutId: 8, sizeId: 21, angle: 40 }, // Homewall 10x10
-  { boardType: 'kilter', layoutId: 8, sizeId: 25, angle: 40 }, // Homewall 10x12
-  { boardType: 'kilter', layoutId: 8, sizeId: 25, angle: 45 },
-  { boardType: 'kilter', layoutId: 1, sizeId: 10, angle: 40 }, // Original 12x12
-  { boardType: 'kilter', layoutId: 1, sizeId: 7, angle: 40 }, // Original 12x14
-  { boardType: 'tension', layoutId: 9, sizeId: 1, angle: 40 }, // Original Full Wall
-  { boardType: 'tension', layoutId: 10, sizeId: 6, angle: 40 }, // TB2 Mirror 12x12
-  { boardType: 'tension', layoutId: 11, sizeId: 6, angle: 40 }, // TB2 Spray 12x12
-];
-
-const PUBLIC_VARIANTS: ReadonlyArray<{
-  type: RecommendationType;
-  slug: string;
-  label: string;
-  color: string;
-  icon: string;
-}> = [
-  {
-    type: 'RECOMMENDED_CROWD_FAVORITES',
-    slug: 'crowd-favorites',
-    label: 'Crowd Favorites',
-    color: '#d65a4f',
-    icon: 'LocalFireDepartmentOutlined',
-  },
-  {
-    type: 'RECOMMENDED_HIDDEN_GEMS',
-    slug: 'hidden-gems',
-    label: 'Hidden Gems',
-    color: '#9C27B0',
-    icon: 'DiamondOutlined',
-  },
-  { type: 'RECOMMENDED_FRESH', slug: 'fresh', label: 'Fresh', color: '#FBBF24', icon: 'EnergySavingsLeafOutlined' },
-];
-
-const BOARD_LABEL: Record<string, string> = { kilter: 'Kilter', tension: 'Tension' };
 
 // Weekly board_climb_stats_history catch-all for boards the sync daemons don't
 // snapshot: MoonBoard (no periodic sync daemon at all — it froze with no writer
@@ -122,6 +89,8 @@ export function posthogConfigFromEnvironment(
 export type RefreshRecommendationsOptions = JobRunOptions & {
   /** Omit to skip the send-stats refresh (logged as a warning). */
   posthog?: PosthogQueryConfig;
+  /** The run's clock, for the benchmark diff's dates. Default: now. */
+  now?: Date;
 };
 
 export type SendStatsOutcome =
@@ -132,6 +101,8 @@ export type RefreshRecommendationsResult = {
   sendStats: SendStatsOutcome;
   playlists: Array<{ name: string; count: number; skipped: boolean }>;
   history: Array<{ board: string; written: number; skipped: boolean }>;
+  benchmarkMarks: BenchmarkMarksBoardResult[];
+  newBenchmarkPlaylists: NewBenchmarkPlaylistsResult;
 };
 
 const SEND_STATS_HOGQL = `
@@ -258,28 +229,6 @@ async function refreshSendStats(
   return { status: 'rebuilt', rows: values.length, ambiguous };
 }
 
-function cohortTarget(cohort: Cohort): BoardTarget {
-  const setIds = getSetsForLayoutAndSize(cohort.boardType, cohort.layoutId, cohort.sizeId).map((set) => set.id);
-  return {
-    boardType: cohort.boardType,
-    layoutId: cohort.layoutId,
-    sizeId: cohort.sizeId,
-    angle: cohort.angle,
-    setIds: setIds.length > 0 ? setIds : null,
-  };
-}
-
-function cohortPlaylistName(variantLabel: string, cohort: Cohort): string {
-  const sizeName = getProductSize(cohort.boardType, cohort.sizeId)?.name ?? `size ${cohort.sizeId}`;
-  const layoutName = getLayout(cohort.boardType, cohort.layoutId)?.name ?? '';
-  // Layout names disambiguate same-size cohorts (e.g. TB2 Mirror vs Spray).
-  // Most already lead with the brand; prefix the board label when they don't.
-  const base = layoutName.toLowerCase().includes(cohort.boardType)
-    ? layoutName
-    : `${BOARD_LABEL[cohort.boardType] ?? cohort.boardType} ${layoutName}`.trim();
-  return `${variantLabel} · ${base} ${sizeName} @ ${cohort.angle}°`;
-}
-
 /**
  * A bounded description of a failed band recompute: the error's class (the
  * driver's, under drizzle's wrapper) and its SQLSTATE. Drizzle puts the whole
@@ -333,11 +282,76 @@ export async function refreshCohortPlaylistBand(
   }
 }
 
+/** One Boardsesh-made playlist as it should stand after the write. */
+type GeneratedPlaylistSpec = {
+  /** The `generated_recommendation` key the upsert conflicts on. */
+  key: string;
+  boardType: string;
+  layoutId: number;
+  name: string;
+  color: string;
+  icon: string;
+  /** In position order. Never empty: callers skip rather than publish an empty playlist. */
+  climbs: ReadonlyArray<{ climbUuid: string; angle: number }>;
+};
+
+/**
+ * Upsert a Boardsesh-made playlist (a cohort list or a new-benchmarks list) by
+ * its key and atomically swap its climbs inside the caller's transaction: a
+ * crash mid-swap must never leave a published playlist empty. Owned by the
+ * recommendations system user, whose public name is "Boardsesh". Then
+ * recompute its grade band (`refreshCohortPlaylistBand`).
+ */
+async function writeGeneratedPlaylist(
+  transaction: JobDatabase,
+  spec: GeneratedPlaylistSpec,
+  log: JobLogger,
+): Promise<void> {
+  const { key, boardType, layoutId, name, color, icon, climbs } = spec;
+  const inserted = await transaction
+    .insert(playlists)
+    .values({
+      uuid: randomUUID(),
+      boardType,
+      layoutId,
+      name,
+      description: null,
+      isPublic: true,
+      color,
+      icon,
+      generatedRecommendation: key,
+    })
+    .onConflictDoUpdate({
+      target: playlists.generatedRecommendation,
+      set: { name, color, icon, isPublic: true, updatedAt: new Date() },
+    })
+    .returning({ id: playlists.id });
+
+  const playlistId = inserted[0].id;
+
+  await transaction
+    .insert(playlistOwnership)
+    .values({ playlistId, userId: SYSTEM_USER_ID, role: 'owner' })
+    .onConflictDoNothing();
+
+  await transaction.delete(playlistClimbs).where(eq(playlistClimbs.playlistId, playlistId));
+  await transaction.insert(playlistClimbs).values(
+    climbs.map((climb, index) => ({
+      playlistId,
+      climbUuid: climb.climbUuid,
+      angle: climb.angle,
+      position: index,
+    })),
+  );
+
+  await refreshCohortPlaylistBand(transaction, playlistId, name, log);
+}
+
 async function upsertCohortPlaylist(
   db: JobDatabase,
   transact: JobTransact,
   cohort: Cohort,
-  variant: (typeof PUBLIC_VARIANTS)[number],
+  variant: CohortVariant,
   log: JobLogger,
 ): Promise<{ name: string; count: number; skipped: boolean }> {
   const target = cohortTarget(cohort);
@@ -369,51 +383,65 @@ async function upsertCohortPlaylist(
     return { name, count: 0, skipped: true };
   }
 
-  const key = `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}:${cohort.angle}:${variant.slug}`;
+  const key = cohortKey(cohort, variant);
 
-  // Upsert the playlist and atomically swap its climbs — a crash mid-swap must
-  // never leave a published playlist empty.
-  await transact(async (transaction) => {
-    const inserted = await transaction
-      .insert(playlists)
-      .values({
-        uuid: randomUUID(),
+  await transact((transaction) =>
+    writeGeneratedPlaylist(
+      transaction,
+      {
+        key,
         boardType: cohort.boardType,
         layoutId: cohort.layoutId,
         name,
-        description: null,
-        isPublic: true,
         color: variant.color,
         icon: variant.icon,
-        generatedRecommendation: key,
-      })
-      .onConflictDoUpdate({
-        target: playlists.generatedRecommendation,
-        set: { name, color: variant.color, icon: variant.icon, isPublic: true, updatedAt: new Date() },
-      })
-      .returning({ id: playlists.id });
-
-    const playlistId = inserted[0].id;
-
-    await transaction
-      .insert(playlistOwnership)
-      .values({ playlistId, userId: SYSTEM_USER_ID, role: 'owner' })
-      .onConflictDoNothing();
-
-    await transaction.delete(playlistClimbs).where(eq(playlistClimbs.playlistId, playlistId));
-    await transaction.insert(playlistClimbs).values(
-      refs.map((ref, index) => ({
-        playlistId,
-        climbUuid: ref.climb_uuid,
-        angle: cohort.angle,
-        position: index,
-      })),
-    );
-
-    await refreshCohortPlaylistBand(transaction, playlistId, name, log);
-  });
+        climbs: refs.map((ref) => ({ climbUuid: ref.climb_uuid, angle: cohort.angle })),
+      },
+      log,
+    ),
+  );
 
   return { name, count: refs.length, skipped: false };
+}
+
+/**
+ * Build, refresh or unpublish the new-benchmarks playlists, one transaction per
+ * playlist, through the same writer as the cohort lists. Unpublish, never
+ * delete: a list comes back if its layout gets marks again.
+ */
+async function refreshNewBenchmarkPlaylists(
+  db: JobDatabase,
+  transact: JobTransact,
+  signal: AbortSignal,
+  log: JobLogger,
+): Promise<NewBenchmarkPlaylistsResult> {
+  const plan = await planNewBenchmarkPlaylistWrites(db);
+  const written: NewBenchmarkPlaylistsResult['written'] = [];
+  for (const write of plan.writes) {
+    signal.throwIfAborted();
+    await transact((transaction) => writeGeneratedPlaylist(transaction, write.spec, log));
+    written.push({ name: write.spec.name, count: write.spec.climbs.length });
+    log.info(`[recs]   ${write.spec.name} → ${write.spec.climbs.length} climbs (${write.markCount} new marks)`);
+  }
+  for (const playlist of plan.unpublish) {
+    signal.throwIfAborted();
+    await transact((transaction) =>
+      transaction
+        .update(playlists)
+        .set({ isPublic: false, updatedAt: new Date() })
+        .where(eq(playlists.id, playlist.id)),
+    );
+    log.info(`[recs]   ${playlist.key} → unpublished (no new marks left)`);
+  }
+  log.info(
+    `[recs]   new-benchmarks playlists: ${written.length} written, ${plan.unchanged.length} unchanged, ${plan.belowMinimum.length} below the minimum, ${plan.unpublish.length} unpublished`,
+  );
+  return {
+    written,
+    unchanged: plan.unchanged.length,
+    belowMinimum: plan.belowMinimum.length,
+    unpublished: plan.unpublish.length,
+  };
 }
 
 export async function runRefreshRecommendations(
@@ -437,9 +465,9 @@ export async function runRefreshRecommendations(
   log.info('[recs] generating cohort playlists…');
   const playlistResults: RefreshRecommendationsResult['playlists'] = [];
   for (const cohort of COHORTS) {
-    for (const variant of PUBLIC_VARIANTS) {
+    for (const slug of cohort.variants) {
       signal.throwIfAborted();
-      const result = await upsertCohortPlaylist(db, transact, cohort, variant, log);
+      const result = await upsertCohortPlaylist(db, transact, cohort, COHORT_VARIANTS[slug], log);
       playlistResults.push(result);
       log.info(
         `[recs]   ${result.name} → ${result.skipped ? 'SKIPPED (0 climbs, kept previous)' : `${result.count} climbs`}`,
@@ -459,6 +487,14 @@ export async function runRefreshRecommendations(
     history.push({ board, written, skipped });
     log.info(`[recs]   history ${board} → ${skipped ? 'not due (skipped)' : `${written} rows`}`);
   }
+
+  // After the history catch-up, so a seeded board's first run sees this
+  // week's snapshot.
+  log.info('[recs] diffing official benchmarks into the new-benchmarks ledger…');
+  const benchmarkMarks = await refreshBenchmarkMarks({ db, transact, signal, log, now: options.now ?? new Date() });
+  signal.throwIfAborted();
+  log.info('[recs] generating new-benchmarks playlists…');
+  const newBenchmarkPlaylists = await refreshNewBenchmarkPlaylists(db, transact, signal, log);
   log.info('[recs] done.');
-  return { sendStats, playlists: playlistResults, history };
+  return { sendStats, playlists: playlistResults, history, benchmarkMarks, newBenchmarkPlaylists };
 }

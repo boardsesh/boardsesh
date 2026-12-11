@@ -1,0 +1,356 @@
+{
+  "metadata": {
+    "title": "Tus apps | Boardsesh para desarrolladores",
+    "description": "Registra una app que lee el logbook de Boardsesh de un escalador cuando este la aprueba."
+  },
+  "page": {
+    "eyebrow": "Boardsesh para desarrolladores",
+    "title": "Tus apps",
+    "lead": "Registra una app para que los escaladores puedan conectarla a su logbook de Boardsesh. No se comparte nada hasta que un escalador aprueba tu app en la pantalla de consentimiento.",
+    "register": "Registrar una app",
+    "limits": "Hasta {{apps}} apps por cuenta. Cada app nueva puede conectar {{connections}} escaladores y {{perDay}} escaladores nuevos al día."
+  },
+  "states": {
+    "loading": "Cargando tus apps…",
+    "empty": {
+      "title": "Aún no tienes apps",
+      "body": "Registra una app para obtener un client ID. Una app cuyo servidor canjea el código también recibe un client secret.",
+      "action": "Registrar tu primera app"
+    },
+    "notAvailable": {
+      "title": "El registro de apps aún no está abierto",
+      "body": "Boardsesh todavía no ha activado las apps de terceros. Vuelve más tarde."
+    },
+    "notAllowlisted": {
+      "title": "Por ahora el registro de apps es solo por invitación",
+      "body": "Tu cuenta no está en la lista de invitados. Pide acceso al equipo de Boardsesh."
+    },
+    "inviteCheckFailed": {
+      "title": "No pudimos comprobar tu invitación",
+      "body": "Boardsesh no pudo consultar la lista de invitados. Inténtalo de nuevo en un minuto."
+    },
+    "paused": {
+      "title": "El registro de apps está en pausa",
+      "body": "Boardsesh ha pausado las apps de terceros un momento. Inténtalo de nuevo en un minuto."
+    },
+    "banned": {
+      "title": "Esta cuenta no puede usar la consola de desarrollador",
+      "body": "Boardsesh ha vetado esta cuenta en la consola de desarrollador y ha suspendido sus apps. Si crees que es un error, escribe a {{email}}."
+    },
+    "failed": {
+      "title": "Tus apps no se cargaron",
+      "body": "Revisa tu conexión e inténtalo de nuevo.",
+      "retry": "Reintentar"
+    }
+  },
+  "app": {
+    "publisher": "Creada por {{publisher}}",
+    "noPublisher": "Sin autor. Edita la app para añadirlo; hasta entonces la pantalla de consentimiento no muestra la línea «Creada por».",
+    "clientId": "Client ID",
+    "kind": {
+      "WEB": "App web",
+      "NATIVE": "App nativa"
+    },
+    "clientTypeTerm": "Tipo de cliente",
+    "auth": {
+      "NONE": "Pública: sin secret, solo PKCE",
+      "CLIENT_SECRET_BASIC": "Confidencial: secret en una cabecera HTTP Basic",
+      "CLIENT_SECRET_POST": "Confidencial: secret en el cuerpo del formulario"
+    },
+    "redirectUris": "Redirect URIs",
+    "homepage": "Página web",
+    "privacyPolicy": "Política de privacidad",
+    "linksTerm": "Enlaces",
+    "linksLabel": "Enlaces de {{app}}",
+    "connectionsTerm": "Escaladores",
+    "connections_one": "{{count}} de {{max}} escaladores conectados",
+    "connections_other": "{{count}} de {{max}} escaladores conectados",
+    "newPerDay": "Hasta {{count}} escaladores nuevos al día",
+    "registeredTerm": "Registrada",
+    "terms": {
+      "term": "Condiciones para desarrolladores",
+      "accepted": "Versión {{version}}",
+      "none": "Ninguna aceptada todavía",
+      "outdated": {
+        "title": "Nuevas condiciones para desarrolladores",
+        "body": "Esta app no ha aceptado las condiciones para desarrolladores actuales. Algunas funciones de la API las necesitan."
+      },
+      "read": "Lee las condiciones (se abren en una pestaña nueva)",
+      "accept": "Aceptar las condiciones actuales",
+      "accepting": "Aceptando…"
+    },
+    "suspended": {
+      "title": "Suspendida por Boardsesh",
+      "body": "Esta app no recibe tokens y no se puede cambiar ni eliminar. Motivo: {{reason}}",
+      "noReason": "Esta app no recibe tokens y no se puede cambiar ni eliminar."
+    },
+    "actions": {
+      "label": "Acciones de {{app}}",
+      "edit": "Editar",
+      "rotate": "Nuevo secret",
+      "delete": "Eliminar"
+    }
+  },
+  "form": {
+    "createTitle": "Registrar una app",
+    "editTitle": "Editar {{app}}",
+    "name": "Nombre de la app",
+    "nameHelp": "Los escaladores lo ven en la pantalla de consentimiento. De 3 a 50 caracteres.",
+    "publisher": "Autor",
+    "publisherHelp": "La persona o empresa que hace la app. Los escaladores ven «Creada por» con este nombre.",
+    "homepage": "URL de la página web (opcional)",
+    "privacyPolicy": "URL de la política de privacidad",
+    "urlHelp": "Empieza por https://. Se enlaza desde la pantalla de consentimiento.",
+    "applicationType": "Adónde vuelve el inicio de sesión",
+    "applicationTypeWeb": "Un sitio web",
+    "applicationTypeWebHelp": "Solo redirect URIs con https://.",
+    "applicationTypeNative": "Una app móvil, de escritorio o de línea de comandos",
+    "applicationTypeNativeHelp": "También admite http://127.0.0.1 o http://[::1] en cualquier puerto, y un esquema propio como com.example.app:/oauth/boardsesh.",
+    "clientType": "Dónde se canjea el código por tokens",
+    "clientTypeConfidential": "En mi servidor",
+    "clientTypeConfidentialHelp": "Recibes un client secret. Guárdalo solo en el servidor.",
+    "clientTypePublic": "En el dispositivo o en el navegador",
+    "clientTypePublicHelp": "Sin secret. PKCE protege el código. Úsalo para todo lo que distribuyas a los usuarios.",
+    "secretMethod": "Cómo envía el secret tu servidor",
+    "secretMethodBasic": "Cabecera HTTP Basic (recomendado)",
+    "secretMethodPost": "En el cuerpo del formulario",
+    "redirectUris": "Redirect URIs",
+    "redirectUrisHelp": "Una por línea, hasta 10. Deben coincidir exactamente, salvo el puerto de una dirección loopback.",
+    "fixed": "Fijado al registrar: {{kind}}, {{auth}}.",
+    "required": "Rellena este campo.",
+    "cancel": "Cancelar",
+    "create": "Registrar app",
+    "creating": "Registrando…",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "refused": "Boardsesh no guardó esta app",
+    "readTerms": "Lee las condiciones para desarrolladores (se abren en una pestaña nueva)",
+    "acceptTerms": "Acepto las condiciones de Boardsesh para desarrolladores para esta app",
+    "acceptTermsRequired": "Acepta las condiciones para desarrolladores para registrar una app."
+  },
+  "secret": {
+    "createdTitle": "{{app}} está registrada",
+    "rotatedTitle": "Nuevo secret para {{app}}",
+    "createdWarning": "Copia el client secret ahora. Boardsesh no lo volverá a mostrar.",
+    "rotatedWarning": "El secret anterior ya no funciona. Copia el nuevo ahora: Boardsesh no lo volverá a mostrar.",
+    "lostHelp": "¿Lo perdiste? Crea un secret nuevo desde la tarjeta de la app. El anterior deja de funcionar al instante.",
+    "publicNote": "Esta es una app pública, así que no tiene secret. Envía un PKCE code challenge en cada autorización.",
+    "clientSecret": "Client secret",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo tú.",
+    "confirmSaved": "He guardado el secret",
+    "done": "Listo"
+  },
+  "rotate": {
+    "title": "¿Crear un secret nuevo para {{app}}?",
+    "body": "El secret actual deja de funcionar en cuanto confirmes. Las peticiones de token de tu servidor fallan hasta que despliegues el nuevo.",
+    "confirm": "Crear secret nuevo",
+    "working": "Creando un secret nuevo…"
+  },
+  "delete": {
+    "title": "¿Eliminar {{app}}?",
+    "connected_one": "Hay {{count}} escalador conectado. Al eliminar la app se desconecta al instante y sus tokens dejan de funcionar.",
+    "connected_other": "Hay {{count}} escaladores conectados. Al eliminar la app se desconectan todos al instante y sus tokens dejan de funcionar.",
+    "noneConnected": "No hay escaladores conectados. Cualquier inicio de sesión en curso de esta app deja de funcionar.",
+    "permanent": "No se puede deshacer.",
+    "confirm": "Eliminar app",
+    "working": "Eliminando…"
+  },
+  "toasts": {
+    "saved": "Cambios guardados",
+    "deleted": "{{app}} eliminada",
+    "termsAccepted": "Condiciones actuales aceptadas para {{app}}"
+  },
+  "errors": {
+    "busy": "Boardsesh está ocupado. Inténtalo de nuevo en unos segundos.",
+    "rateLimited": "Demasiados cambios en un minuto. Espera un momento e inténtalo de nuevo.",
+    "gone": "Esta app ya no existe. Se actualizó la lista.",
+    "suspended": "Boardsesh suspendió esta app, así que no se puede cambiar.",
+    "emailNotVerified": "Verifica tu correo electrónico antes de registrar una app.",
+    "registrationPaused": "El registro de apps nuevas está en pausa por ahora. Tus apps siguen funcionando y puedes seguir editándolas. Vuelve a intentarlo más tarde.",
+    "registrationLimitReached": "Esta cuenta ha registrado {{apps}} apps en los últimos {{days}} días, que es el límite. Las apps eliminadas también cuentan, así que vuelve a intentarlo más tarde.",
+    "appNameReserved": "Este nombre de app se parece demasiado a un nombre que Boardsesh protege. Si tienes derecho a usarlo, escribe a {{email}}.",
+    "publisherNameReserved": "Este nombre de autor se parece demasiado a un nombre que Boardsesh protege. Si tienes derecho a usarlo, escribe a {{email}}.",
+    "appNotManaged": "Boardsesh gestiona la configuración de esta app, así que no se puede cambiar aquí. Escribe a {{email}}.",
+    "generic": "Algo salió mal. Inténtalo de nuevo."
+  },
+  "signInAgain": {
+    "title": "Vuelve a iniciar sesión para hacer este cambio",
+    "body": "Para cambiar las redirect URIs, crear un secret nuevo o eliminar una app, tienes que haber iniciado sesión en los últimos {{minutes}} minutos. Así nadie más que tenga tu sesión puede quedarse con tu app.",
+    "next": "Cerrarás sesión, volverás a iniciarla y regresarás directamente aquí. Después, haz el cambio otra vez.",
+    "formKept": "Tus cambios siguen en el formulario detrás de este mensaje. Al volver a iniciar sesión sales de esta página y se borran, así que copia antes las redirect URIs que hayas escrito.",
+    "button": "Volver a iniciar sesión"
+  },
+  "terms": {
+    "metadata": {
+      "title": "Developer terms | Boardsesh for developers",
+      "description": "The terms an app accepts when it registers to connect to Boardsesh accounts."
+    },
+    "title": "Boardsesh developer terms",
+    "version": "Version {{version}}",
+    "intro": "These terms apply to anyone who registers an app that connects to Boardsesh accounts through the Boardsesh API. You accept them when you register an app, for yourself and for everyone who works on the app with you.",
+    "data": {
+      "title": "Climbers’ data",
+      "items": {
+        "purpose": "Use what a climber shares only for the features they connected your app for.",
+        "noSale": "Don’t sell or rent it, and don’t share it with anyone for advertising, profiling or data brokering.",
+        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it. The one exception is the climb image of a tick the climber shares. “Climb images” says what counts as sharing.",
+        "delete": "Delete a climber’s Boardsesh data when they disconnect your app or ask you to, unless they ask you to keep it.",
+        "privacyPolicy": "Have a privacy policy that says what you do with Boardsesh data, and register its link with your app. Climbers see it before they approve.",
+        "security": "Keep tokens and client secrets on your server or in the device’s secure storage, never in a URL or a log. If you learn that one leaked, or that someone reached climbers’ data without permission, tell us at legal@boardsesh.com within 72 hours."
+      }
+    },
+    "api": {
+      "title": "Using the API",
+      "items": {
+        "limits": "Stay within the rate limits, and wait as long as Retry-After says.",
+        "scopes": "Ask only for the scopes you use. Don’t try to get around a scope, a limit, a suspension or a climber’s choices.",
+        "catalog": "Don’t use the API to copy Boardsesh’s climb catalogue. The public nightly snapshots are there for that.",
+        "service": "Board control, sessions and the climb catalogue are not part of the API. An app whose accounts, climbing, board control or sessions run on Boardsesh’s servers needs our written permission, which we don’t currently give."
+      }
+    },
+    "images": {
+      "title": "Climb images",
+      "items": {
+        "mark": "Climb images from the Boardsesh image API carry the Boardsesh mark. Show each image whole, and don’t crop, cover, blur or remove the mark. If you draw climb images yourself from data you got from Boardsesh, through the API or the nightly snapshots, show the Boardsesh mark or the words “Climb data from Boardsesh” with each image.",
+        "source": "Get climb images only from the image API. Don’t use Boardsesh’s other image addresses in your app or service.",
+        "sharing": "You may show a climb image to other people only when the climber shares that tick. Sharing means the climber chooses to share each tick with an action in your app, such as a share button. A feed that is public by default is not sharing. Don’t collect the climb images you show to other people into a list, gallery or catalogue of climbs. You may show climbers their own climb images in your app, for example as thumbnails in their logbook.",
+        "expiry": "Fetch an image again after its expiry time. When the API stops returning an image, stop showing the copies your app or service hosts or serves. This doesn’t cover copies the climber already shared outside your app."
+      }
+    },
+    "names": {
+      "title": "Names and trademarks",
+      "items": {
+        "worksWith": "Say that your app works with Boardsesh, for example “Works with Boardsesh” or “Import your Boardsesh logbook”. Don’t suggest that Boardsesh made, reviewed or endorses your app.",
+        "ownName": "Don’t use Boardsesh, or anything that looks like it, in your app’s name, publisher name or icon.",
+        "boardBrands": "Kilter, Tension, MoonBoard and other board names belong to their owners. Use them only to say which board a climb is on, and don’t suggest that a board maker endorses your app or Boardsesh."
+      }
+    },
+    "ours": {
+      "title": "What Boardsesh may do",
+      "items": {
+        "suspend": "Suspend or delete an app that breaks these terms, puts climbers at risk or overloads the service. When we suspend an app, the console shows you the reason.",
+        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. Some API features need the current version of these terms. The console asks you to accept it.",
+        "asIs": "The API is provided as it is, with no promise that it is always available or free of errors."
+      }
+    },
+    "ending": {
+      "title": "Stopping",
+      "body": "You can delete your app in the console at any time, and every climber’s connection to it ends at once. Then delete the Boardsesh data you hold, unless a climber asked you to keep theirs."
+    },
+    "contact": "Questions about these terms: legal@boardsesh.com"
+  },
+  "emailVerification": {
+    "title": "Verifica tu correo de desarrollador",
+    "lead": "Confirma tu correo antes de registrar una aplicación.",
+    "description": "Envía un enlace de confirmación a {{email}}. Cada correo nuevo sustituye el enlace anterior.",
+    "send": "Enviar correo de confirmación",
+    "sending": "Enviando…",
+    "sent": "Revisa tu bandeja de entrada. El enlace caduca en 30 minutos.",
+    "sentHelp": "¿No llega el correo en unos minutos? Revisa la carpeta de spam y, si no está, escribe a {{email}}.",
+    "paused": "Los correos de confirmación están en pausa por ahora. Vuelve a intentarlo dentro de una hora.",
+    "inboxLimit": "Esta bandeja de entrada ya recibió los correos de confirmación de hoy. Escribe a {{email}} y confirmaremos tu dirección.",
+    "unavailable": "Los correos de confirmación no están disponibles ahora mismo. Vuelve a intentarlo más tarde o escribe a {{email}}.",
+    "alreadyVerified": "Tu correo de desarrollador está confirmado. Cargando tus aplicaciones…",
+    "failed": "No se pudo enviar el correo. Espera un minuto y vuelve a intentarlo.",
+    "registrationPaused": "El registro de nuevos desarrolladores está en pausa por ahora, así que no se puede enviar el correo de confirmación. Vuelve a intentarlo más tarde.",
+    "confirmDescription": "Confirma solo si solicitaste este correo para la cuenta con la que has iniciado sesión.",
+    "signInHelp": "Inicia sesión en otra pestaña y vuelve aquí. Usa la cuenta que solicitó este correo.",
+    "signIn": "Iniciar sesión",
+    "confirm": "Confirmar correo de desarrollador",
+    "confirming": "Confirmando…",
+    "verified": "Tu correo de desarrollador está verificado. Ya puedes registrar una aplicación.",
+    "invalid": "Este enlace ha caducado, se ha sustituido o pertenece a otra cuenta. Solicita otro correo en la consola de desarrollador.",
+    "back": "Abrir aplicaciones de desarrollador"
+  },
+  "webhooks": {
+    "open": "Webhooks",
+    "title": "Webhooks de {{app}}",
+    "description": "Recibe un aviso cuando cambie un diario, termine un entrenamiento o finalice una conexión. Los avisos no contienen datos de escalada.",
+    "loading": "Cargando ajustes de webhooks…",
+    "failed": "No se pudieron guardar o cargar los ajustes. Vuelve a intentarlo.",
+    "retry": "Reintentar",
+    "url": "URL HTTPS del endpoint",
+    "urlHelp": "HTTPS público por el puerto 443. Se rechazan direcciones privadas y redirecciones.",
+    "events": "Eventos de notificación",
+    "enabled": "Activar entregas",
+    "save": "Guardar webhook",
+    "saving": "Guardando…",
+    "saved": "Webhook guardado.",
+    "testQueued": "Entrega de prueba en cola. Actualiza la lista para ver el resultado.",
+    "verificationQueued": "Entrega de verificación en cola. Actualiza la lista para ver el resultado. Las entregas empiezan tras un 2xx.",
+    "secretOnce": "Copia este secreto ahora. No se volverá a mostrar.",
+    "secret": "Secreto de firma del webhook",
+    "rotationHelp": "Tras rotar, las peticiones llevan firmas de ambos secretos durante 24 horas. Actualiza tu receptor antes de que caduque el antiguo.",
+    "rotate": "Rotar secreto de firma",
+    "test": "Enviar prueba",
+    "verify": "Enviar verificación",
+    "disable": "Desactivar entregas",
+    "enable": "Reactivar entregas",
+    "deliveries": "Entregas recientes",
+    "refresh": "Actualizar entregas",
+    "noDeliveries": "Aún no hay entregas.",
+    "delivery": "{{event}} · {{status}} · {{attempts}} intentos · HTTP {{code}}",
+    "noResponse": "sin respuesta",
+    "close": "Cerrar",
+    "endpointGone": "El endpoint respondió HTTP 410. Corrígelo y reactiva las entregas.",
+    "failuresDisabled": "Las entregas se desactivaron por fallos repetidos. Corrige el endpoint y reactívalas.",
+    "verificationPending": "Las entregas empiezan cuando este endpoint supera la verificación. Añade el secreto de firma a tu receptor y envía una entrega de verificación. Tu endpoint debe responder con cualquier 2xx en 5 segundos.",
+    "reauthBody": "Cambiar los ajustes o rotar el secreto requiere haber iniciado sesión en los últimos {{minutes}} minutos. Vuelve a iniciar sesión para proteger el destino de los avisos.",
+    "reauthForm": "Volver a iniciar sesión abandona esta página y descarta los cambios sin guardar. Copia la URL del endpoint antes de continuar.",
+    "deliveryStatus": {
+      "delivered": "Entregado",
+      "failed": "Fallido",
+      "cancelled": "Cancelado",
+      "retrying": "Reintentando",
+      "pending": "Pendiente"
+    },
+    "rotationAvailableAfter": "Puedes volver a rotar el secreto después de {{time}}."
+  },
+  "gymMcp": {
+    "title": "Gestiona tus rocódromos con un asistente de IA",
+    "lead": "Conecta ChatGPT o Claude a Boardsesh para consultar la actividad y gestionar tu rocódromo desde una conversación.",
+    "availability": "El acceso se está habilitando por etapas. Si tu cuenta aún no puede conectarse, sigue usando Gestionar rocódromo y vuelve a intentarlo cuando tengas acceso.",
+    "links": {
+      "gyms": "Encuentra tu rocódromo",
+      "connections": "Gestiona las aplicaciones conectadas",
+      "support": "Obtén ayuda para conectarte"
+    },
+    "setup": {
+      "title": "Conecta tu asistente",
+      "endpoint": "URL del servidor MCP alojado",
+      "copy": "Copia la URL del servidor",
+      "copied": "URL del servidor copiada",
+      "copyFailed": "No se pudo copiar. Selecciona la URL de arriba y cópiala.",
+      "steps": {
+        "add": "Añade un servidor MCP remoto personalizado en los plugins de ChatGPT o los conectores de Claude.",
+        "paste": "Pega la URL. Elige OAuth y la opción de identidad publicada del cliente.",
+        "signIn": "Inicia sesión en Boardsesh y revisa los permisos antes de permitir el acceso.",
+        "try": "Abre una conversación con el conector y pregunta qué rocódromos puedes gestionar."
+      },
+      "requirements": "No necesitas instalar nada ni registrar una aplicación de desarrollador. Tu cuenta y tu espacio de trabajo deben permitir conexiones MCP personalizadas. Los ajustes y planes disponibles dependen del proveedor.",
+      "chatgptGuide": "Guía de conexión de ChatGPT",
+      "claudeGuide": "Guía de conexión de Claude"
+    },
+    "access": {
+      "title": "Qué puede hacer tu asistente",
+      "gyms": "Una conexión incluye todos los rocódromos que tu cuenta de Boardsesh puede gestionar, también los que se añadan después. Tu rol actual limita cada acción.",
+      "actions": "Leer informes de actividad, editar el perfil y la imagen del rocódromo, gestionar plafones y pantallas, responder a comentarios y cambiar los accesos del personal que te correspondan.",
+      "approvals": "Revisa las solicitudes de cambio antes de aprobarlas en el asistente. El asistente decide cuándo pide aprobación; Boardsesh comprueba tus permisos actuales en cada operación.",
+      "privacy": "Los resultados de las herramientas se comparten con el asistente que elijas. Introduce tu contraseña de Boardsesh solo en la página de inicio de sesión de Boardsesh."
+    },
+    "examples": {
+      "title": "Prueba una petición",
+      "activity": "«Muéstrame la actividad de los últimos 30 días de mi rocódromo, incluidos los límites de cobertura».",
+      "tv": "«Crea una pantalla con nuestros plafones Kilter y Tension».",
+      "profile": "«Actualiza la descripción del rocódromo para indicar que abrimos a las 8 los sábados».",
+      "photos": "Para una foto o un logotipo, proporciona una URL de imagen HTTPS pública. También puedes subir un archivo desde la pestaña de perfil o de imagen del rocódromo."
+    },
+    "disconnect": {
+      "title": "Detén el acceso del asistente",
+      "body": "Abre Ajustes, busca el asistente en Aplicaciones conectadas y elige Desconectar. Las siguientes solicitudes dejarán de funcionar. La información ya compartida permanece en el asistente."
+    },
+    "pilotAvailability": "Este conector está en una prueba piloto solo por invitación. Solo pueden conectarse las cuentas de Boardsesh invitadas. Espera tu invitación antes de seguir los pasos de inicio de sesión que aparecen abajo."
+  }
+}

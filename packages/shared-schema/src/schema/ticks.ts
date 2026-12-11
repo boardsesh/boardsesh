@@ -56,7 +56,7 @@ export const ticksTypeDefs = /* GraphQL */ `
     quality: Int
     "Effective quality for display: COALESCE(quality, the climber's own synced star rating for this climb+angle from board_climb_ratings). Both are 1-5 native (no rescaling). Still nullable when neither exists. Populated by read queries; mutation responses don't compute it."
     effectiveQuality: Int
-    "User's personal grade override as a difficulty_id. Null means the user did not attach a personal grade — read \`effectiveDifficulty\` for the value to display (it falls back to the climb's consensus). See docs/ascents-and-attempts.md."
+    "User's personal grade override as a difficulty_id. Null means the user did not attach a personal grade — read \`effectiveDifficulty\` for the value to display (it falls back to the climb's consensus). See docs/data/ascents-and-attempts.md."
     difficulty: Int
     "Effective grade for display and aggregation: COALESCE(difficulty, ROUND(consensus_difficulty)). Still nullable when the climb has no consensus yet."
     effectiveDifficulty: Int
@@ -103,6 +103,19 @@ export const ticksTypeDefs = /* GraphQL */ `
   """
   Input for recording a climb attempt.
   """
+  enum TickReportingTimePrecision {
+    instant
+    day
+  }
+
+  input TickReportingTimeInput {
+    precision: TickReportingTimePrecision!
+    "The chosen calendar date, in YYYY-MM-DD form, for a day-only tick."
+    date: String
+    "IANA zone of the author’s chosen calendar date."
+    timeZone: String
+  }
+
   input SaveTickInput {
     privacy: PrivacyPublicationInput
     "Optional client-generated UUID for offline idempotent replay"
@@ -131,6 +144,7 @@ export const ticksTypeDefs = /* GraphQL */ `
     comment: String!
     "When the climb was attempted (ISO 8601)"
     climbedAt: String!
+    reportingTime: TickReportingTimeInput
     "Session ID if in a session"
     sessionId: String
     "Layout ID for board resolution"
@@ -169,6 +183,7 @@ export const ticksTypeDefs = /* GraphQL */ `
     comment: String
     "When the climb was attempted (ISO 8601)"
     climbedAt: String
+    reportingTime: TickReportingTimeInput
     "Board angle to move this ascent to"
     angle: Int
   }

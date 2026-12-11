@@ -91,7 +91,7 @@ name: Mobile Screenshots (iOS)
 #                  that gap: it diffs the changed paths between the baseline's
 #                  commit and this run's commit and forces the fan-out (`force_full`)
 #                  whenever one falls in a documented blind spot, regardless of what
-#                  the pixel comparison found. See docs/mobile-store-release.md.
+#                  the pixel comparison found. See docs/operations/mobile-store-release.md.
 #   ios-capture  — matrix of locale (en-US, es, fr, de, it) × device (the 6.9" iPhone 16
 #                  Pro Max and 6.3" Pro, the iPad Pro 13-inch and 11-inch, a
 #                  separate slot that doesn't auto-scale, and the iPhone Duo,
@@ -162,7 +162,7 @@ on:
           - full
           - probe
       locales:
-        description: 'iOS locales to capture (comma-separated, e.g. "en-US" or "en-US,es,fr"). Empty = the full en-US,es,fr,de,it set. A narrowed set (or the onboarding flow) skips the App Store dimension gate, which needs all six store locales at once.'
+        description: 'App languages to capture: e.g. "zh-CN" for Chinese only, or "zh-CN,fr". Empty = en-US,es,fr,de,it. Selected languages can upload with devices=common, gate=full and upload=true; publish_baseline must stay false. Use app codes, not Apple folder names such as zh-Hans.'
         type: string
         default: ''
       devices:
@@ -205,13 +205,18 @@ on:
         type: string
         default: ''
       upload:
-        description: 'Upload captured screenshots to App Store Connect. Requires the full App Store set (app-store flow, empty locales).'
+        description: 'Upload captured screenshots to App Store Connect. Requires app-store flow, gate=full and devices=common. With locales set, replaces only those languages; other App Store languages stay unchanged.'
         type: boolean
         default: false
       publish_baseline:
         description: 'After a green FULL capture, publish the set as the `screenshots-baseline` prerelease that the probe gate compares against. Automatic runs after a native deploy do this themselves; set it on a dispatch (gate=full, or gate=probe when no baseline exists yet) to refresh the baseline by hand.'
         type: boolean
         default: false
+      content_baseline:
+        description: '"compare" (default) fails a shot under 40% of its baseline size as a likely mid-load capture. "floor-only" skips that ratio for this dispatch and keeps the 60 KB floor: use it once, with publish_baseline, after a deliberate screen change makes the old baseline incomparable, and check every contact sheet of that run. Automatic runs always compare.'
+        type: choice
+        options: [compare, floor-only]
+        default: compare
       cpp_target:
         description: 'Custom product page target. none keeps the default listing pipeline.'
         type: choice
@@ -478,17 +483,28 @@ jobs:
           if [ -z "$locales" ]; then
             ios_locales='["en-US","es","fr","de","it"]'
           else
-            ios_locales=$(printf '%s' "$locales" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | jq -R . | jq -cs . || true)
+            ios_locales=$(printf '%s' "$locales" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | jq -R . | jq -cs 'reduce .[] as $locale ([]; if index($locale) == null then . + [$locale] else . end)' || true)
             if [ -z "$ios_locales" ] || [ "$ios_locales" = "[]" ]; then
               echo "::error::locales='$locales' resolved to no valid entries."
               exit 1
             fi
           fi
-          # Uploading mutates the live App Store listing and needs the full store
-          # set, so refuse a contradictory narrowed/onboarding upload up front (on
+          # Reject unknown app languages here, before reserving a macOS runner.
+          # Read the shared config directly: setup has Node, but no dependencies.
+          supported_locales=$(node --experimental-strip-types --disable-warning=ExperimentalWarning --input-type=module -e 'import { SUPPORTED_LOCALES } from "./packages/shared/i18n/src/config.ts"; process.stdout.write(JSON.stringify(SUPPORTED_LOCALES));')
+          if ! printf '%s' "$ios_locales" | jq -e --argjson supported "$supported_locales" 'all(.[]; . as $locale | $supported | index($locale) != null)' >/dev/null; then
+            echo "::error::locales must contain supported app languages: $supported_locales. Use zh-CN for Simplified Chinese, not zh-Hans."
+            exit 1
+          fi
+          # Uploading mutates the live App Store listing. Every requested language
+          # needs its complete device set, so refuse an onboarding upload (on
           # this cheap ubuntu job) instead of failing ~40 min later inside fastlane.
-          if [ "$upload" = "true" ] && { [ -n "$locales" ] || [ "$flow" = "onboarding" ]; }; then
-            echo "::error::upload=true requires the full App Store set: flow=app-store and empty locales. Narrowed / onboarding runs are capture-only."
+          if [ "$upload" = "true" ] && [ "$flow" != "app-store" ]; then
+            echo "::error::upload=true requires flow=app-store. Onboarding runs are capture-only."
+            exit 1
+          fi
+          if [ "$PUBLISH_BASELINE" = "true" ] && [ -n "$locales" ]; then
+            echo '::error::publish_baseline=true requires empty locales; a language subset cannot replace the full baseline.'
             exit 1
           fi
           # Same reasoning for the probe gate: an upload must carry the whole set,
@@ -688,7 +704,8 @@ jobs:
     # adds one the gate must not quietly disappear with the implicit needs check.
     if: needs.setup.outputs.gate == 'probe' && needs.setup.outputs.shipped == 'true' && (inputs.cpp_target == null || inputs.cpp_target == 'none')
     runs-on: xcode-27
-    timeout-minutes: 60
+    # Shares the full phone capture's bounded boot/retry budget (see ios-capture).
+    timeout-minutes: 90
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
       changed_files: ${{ steps.compare.outputs.changed_files }}
@@ -863,8 +880,14 @@ jobs:
     # `&&`/`||` return the actual operand, not a coerced boolean, and a matrix
     # JSON string is always non-empty (truthy) — so `false && x` short-circuits
     # to `false` without evaluating `x`, and `false || y` then evaluates to `y`.
-    runs-on: xcode-27
-    timeout-minutes: 60
+    # The Duo's post-restart launchctl cleanup stalls on the standard runner;
+    # the same helper and toolchain succeeded on xlarge (run 44068744445).
+    # Keep the other four devices on the standard runner and all deadlines intact.
+    runs-on: ${{ matrix.device.slug == 'iphone-duo' && 'xcode-27-xlarge' || 'xcode-27' }}
+    # A cold-boot recovery consumed 40 minutes before 13 healthy stories completed
+    # in 20 minutes. Allow the remaining captures and artifact upload to finish;
+    # individual boot, launch and story readiness deadlines stay bounded.
+    timeout-minutes: 90
     strategy:
       # One shard failing shouldn't abandon the rest — let them all finish so
       # ios-finalize can report exactly which (locale, device) is short.
@@ -969,7 +992,7 @@ jobs:
     # actually captured, so an unchanged probe needs no environment. A
     # train-triggered run resolves Production because #5477 added main to
     # that environment's deployment-branch policy (a one-time owner action, noted
-    # in docs/mobile-store-release.md); without it every automatic upload would
+    # in docs/operations/mobile-store-release.md); without it every automatic upload would
     # fail with a branch-policy rejection instead of a missing secret.
     environment: >-
       ${{ ((github.event_name == 'workflow_dispatch' && inputs.upload) ||
@@ -1002,12 +1025,19 @@ jobs:
       # genuinely expected here regardless of how the probe fared. Any shard
       # ios-capture itself failed to produce is still caught by the dimension
       # gate below, which every upload and baseline-refresh step is already
-      # conditioned on via `success()`. Only such a run may refresh the baseline
-      # or push to App Store Connect.
+      # conditioned on via `success()`. Only such a run may refresh the baseline;
+      # selected-language uploads use their separate complete-set preflight.
       FULL_SET_CAPTURED: >-
         ${{ needs.ios-capture.result == 'success' &&
             (inputs.flow == null || inputs.flow == 'app-store') &&
             (inputs.locales == null || inputs.locales == '') &&
+            (inputs.devices == null || inputs.devices == '' || inputs.devices == 'common') }}
+      # Explicit selected-language writes require a successful complete device
+      # matrix. Their own preflight below runs before any Apple credentials.
+      SELECTED_SET_CAPTURED: >-
+        ${{ github.event_name == 'workflow_dispatch' && inputs.upload == true &&
+            needs.ios-capture.result == 'success' && inputs.flow == 'app-store' &&
+            inputs.locales != null && inputs.locales != '' &&
             (inputs.devices == null || inputs.devices == '' || inputs.devices == 'common') }}
 
     steps:
@@ -1056,9 +1086,9 @@ jobs:
       # locales at once, which is why it runs here after the merge, not per-shard.
       - name: Assert screenshot dimensions
         # The gate needs the full App Store set (all six store locales, app-store
-        # flow). Skip it for the onboarding flow, a narrowed `locales` run, or an
-        # unchanged probe — those are capture-only and hold one shard at most; the
-        # per-shard artifacts are still produced + uploaded. `success() &&` is kept
+        # flow). Selected-language uploads use the complete subset preflight
+        # below; onboarding and unchanged-probe runs remain capture-only.
+        # Per-shard artifacts are still retained. `success() &&` is kept
         # here for readability, not because it's load-bearing: per docs.github.com
         # (Expressions -> Status check functions), a custom `if:` that omits
         # success()/failure()/always()/cancelled() still gets the default
@@ -1077,7 +1107,7 @@ jobs:
       # `if` as the dimension gate: both protect the same automatic upload below.
       - name: Fetch previous screenshot baseline
         id: previous_baseline
-        if: ${{ success() && env.UNCHANGED != 'true' && inputs.flow != 'onboarding' && (inputs.locales == '' || inputs.locales == null) && (inputs.devices == null || inputs.devices == '' || inputs.devices == 'common') }}
+        if: ${{ success() && env.UNCHANGED != 'true' && inputs.flow != 'onboarding' && (inputs.locales == '' || inputs.locales == null || env.SELECTED_SET_CAPTURED == 'true') && (inputs.devices == null || inputs.devices == '' || inputs.devices == 'common') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1095,9 +1125,15 @@ jobs:
         if: ${{ success() && env.UNCHANGED != 'true' && inputs.flow != 'onboarding' && (inputs.locales == '' || inputs.locales == null) && (inputs.devices == null || inputs.devices == '' || inputs.devices == 'common') }}
         env:
           BASELINE_FOUND: ${{ steps.previous_baseline.outputs.found }}
+          # Dispatch-only escape hatch; automatic runs always compare.
+          CONTENT_BASELINE: ${{ github.event_name == 'workflow_dispatch' && inputs.content_baseline || 'compare' }}
         run: |
           set -euo pipefail
-          if [ "$BASELINE_FOUND" = "true" ]; then
+          if [ "$CONTENT_BASELINE" = "floor-only" ]; then
+            echo "::warning::content_baseline=floor-only: baseline size ratio skipped for this run; 60 KB floor still applies."
+            echo "Content gate: **floor-only** (dispatch input). Baseline ratio skipped; check every contact sheet of this run." >> "$GITHUB_STEP_SUMMARY"
+            vp run screenshot:assert-content -- --dir app-stores/apple/screenshots
+          elif [ "$BASELINE_FOUND" = "true" ]; then
             vp run screenshot:assert-content -- \
               --dir app-stores/apple/screenshots \
               --baseline-dir "$RUNNER_TEMP/previous-baseline"
@@ -1105,28 +1141,84 @@ jobs:
             vp run screenshot:assert-content -- --dir app-stores/apple/screenshots
           fi
 
+      - name: Validate and stage selected-language upload
+        if: ${{ success() && env.SELECTED_SET_CAPTURED == 'true' }}
+        env:
+          APP_LOCALES_JSON: ${{ needs.setup.outputs.ios_locales }}
+          BASELINE_FOUND: ${{ steps.previous_baseline.outputs.found }}
+          CONTENT_BASELINE: ${{ inputs.content_baseline || 'compare' }}
+        run: |
+          set -euo pipefail
+          args=(--app-locales "$APP_LOCALES_JSON" --source app-stores/apple/screenshots --output "$RUNNER_TEMP/selected-ios-upload")
+          if [ "$BASELINE_FOUND" = true ] && [ "$CONTENT_BASELINE" != floor-only ]; then
+            args+=(--baseline "$RUNNER_TEMP/previous-baseline")
+          fi
+          vp exec tsx scripts/prepare-selected-ios-screenshots.ts "${args[@]}"
+
       # --- Upload to App Store Connect ---
       # Screenshots ONLY — no binary, no metadata, no review submission. Gated
-      # behind the `upload` input on a dispatch and a successful full capture on
-      # both manual and automatic runs. Apple only accepts screenshot changes
+      # behind the `upload` input on a dispatch and a successful complete capture
+      # of every requested language and device. Apple only accepts screenshot changes
       # on a version in "Prepare for Submission", and the lane pre-flights that:
-      # with no editable version it skips with a summary instead of failing, and
-      # mobile-store-draft.yml attaches the published baseline once it creates
-      # one. The `success() &&` prefix below is kept for readability, not because
+      # explicit selected-language uploads fail if that version is unavailable
+      # or differs from the captured app version. Default full-set uploads keep
+      # the existing skip-and-summary behavior when no version is editable.
+      # The `success() &&` prefix below is kept for readability, not because
       # it changes behaviour: per docs.github.com (Expressions -> Status check
       # functions), a custom `if:` that omits
       # success()/failure()/always()/cancelled() still gets the default
       # success() ANDed in automatically, so these steps would already skip after
       # a prior failure without it. fastlane's screenshots lane is a pure network
       # upload (no Xcode), so it runs fine on ubuntu.
+      - name: Checkout trusted screenshot upload tooling
+        if: ${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .boardsesh/store-upload-tooling
+          sparse-checkout: fastlane
+          persist-credentials: false
+
+      # An older uploaded binary can predate the remote-locale fence in the
+      # screenshots lane. Keep its app config and captured tree, but always use
+      # the uploader and matching gems pinned to this workflow's own revision.
+      - name: Install trusted screenshot upload tooling
+        if: ${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
+        env:
+          APP_SOURCE_SHA: ${{ needs.setup.outputs.source_sha }}
+          STORE_UPLOAD_TOOLING_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          tooling_root=.boardsesh/store-upload-tooling
+          if [ "$(git rev-parse HEAD)" != "$APP_SOURCE_SHA" ] ||
+             [ "$(git -C "$tooling_root" rev-parse HEAD)" != "$STORE_UPLOAD_TOOLING_SHA" ]; then
+            echo "::error::Application or screenshot uploader checkout does not match its immutable source."
+            exit 1
+          fi
+          if [ ! -d fastlane ] || [ -L fastlane ]; then
+            echo "::error::Expected a regular application fastlane directory."
+            exit 1
+          fi
+          for filename in Fastfile Gemfile Gemfile.lock; do
+            test -f "$tooling_root/fastlane/$filename"
+            test ! -L "$tooling_root/fastlane/$filename"
+          done
+          test -d "$tooling_root/fastlane/lib"
+          test ! -L "$tooling_root/fastlane/lib"
+          rm -f fastlane/Fastfile fastlane/Gemfile fastlane/Gemfile.lock
+          rm -rf fastlane/lib
+          cp "$tooling_root/fastlane/Fastfile" "$tooling_root/fastlane/Gemfile" "$tooling_root/fastlane/Gemfile.lock" fastlane/
+          cp -R "$tooling_root/fastlane/lib" fastlane/lib
+          printf 'Application source: %s\nScreenshot upload tooling: %s\n' "$APP_SOURCE_SHA" "$STORE_UPLOAD_TOOLING_SHA"
+
       - name: Set up Ruby + fastlane
-        if: ${{ success() && env.FULL_SET_CAPTURED == 'true' && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
+        if: ${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
           working-directory: fastlane
       - name: Install fastlane gems
-        if: ${{ success() && env.FULL_SET_CAPTURED == 'true' && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
+        if: ${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
         working-directory: fastlane
         run: |
           bundle config set --local path "$PWD/vendor/bundle"
@@ -1134,7 +1226,7 @@ jobs:
           bundle install --jobs 4
 
       - name: Decode App Store Connect API key
-        if: ${{ success() && env.FULL_SET_CAPTURED == 'true' && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
+        if: ${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
@@ -1149,7 +1241,7 @@ jobs:
           echo "ASC_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
       - name: Upload screenshots to App Store Connect
-        if: ${{ success() && env.FULL_SET_CAPTURED == 'true' && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
+        if: ${{ success() && (env.FULL_SET_CAPTURED == 'true' || env.SELECTED_SET_CAPTURED == 'true') && (env.MANUAL_UPLOAD_RUN == 'true' || github.event_name == 'workflow_run') }}
         working-directory: fastlane
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}

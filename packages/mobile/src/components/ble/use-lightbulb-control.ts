@@ -1,4 +1,10 @@
 import { useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  useOptionalQuantumBluetoothActions,
+  useOptionalQuantumBluetoothState,
+} from '../../providers/quantum-bluetooth-context';
+import { useToast } from '../../providers/toast-provider';
 import { useOptionalBluetoothContext } from '../../providers/bluetooth-provider';
 import {
   trackBoardConnectTapped,
@@ -17,6 +23,7 @@ import { useClimbBoardConnect } from '../../lib/boards/climb-board-connect-conte
 import type { ClimbBoardModel } from '../../lib/boards/gym-board-for-climb';
 import { drivesWithoutBluetooth } from '../../lib/boards/board-lighting';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { useLightbulbLabels } from './use-lightbulb-labels';
 
 /** Which bulb was tapped, for Board Connect Tapped. */
 export type LightbulbSurface = Extract<
@@ -39,8 +46,8 @@ type UseLightbulbControlOptions = {
   /**
    * Opens the BLE controls sheet (Re-light / Turn off all lights / Disconnect).
    * Wired to the returned `onLongPress` so every lightbulb shares one gesture
-   * vocabulary: short press connects/disconnects, long press (when connected)
-   * opens the labelled controls. Omit on surfaces with no long-press affordance.
+   * vocabulary: the adapter resolves short press, and long press (when connected)
+   * opens the labelled controls. Explicit-slot controllers also open controls on short press. Omit on surfaces with no long-press affordance.
    */
   onOpenControls?: (source: BoardControlsSource) => void;
   /**
@@ -81,10 +88,12 @@ export type LightbulbControl = {
   localConnected: boolean;
   /** A connect/disconnect is in flight — the bulb pulses while pending. */
   pending: boolean;
+  available: boolean;
+  accessibilityLabel: string;
+  drivingAccessibilityLabel: string;
   /**
-   * Connect (relighting the remembered board) / disconnect toggle — or, while a
-   * session peer authoritatively holds the board, the relay described on
-   * `onRelayToHolder`.
+   * Run the resolved press action: connect, disconnect, open explicit controls,
+   * take/release a wall, or relay the displayed climb through its holder.
    */
   onPress: () => void;
   /**
@@ -132,8 +141,7 @@ export type LightbulbControl = {
   /**
    * Long-press: opens the BLE controls sheet when this device holds the link.
    * No-op when disconnected (short press connects) or when no `onOpenControls`
-   * was supplied. Gated on `localConnected` (BLE only), so a virtual hold never
-   * offers a Re-light / Turn off / Disconnect sheet for a wall with no lights.
+   * was supplied. Also available while this phone drives a spray wall over LAN.
    */
   onLongPress: () => void;
   /**
@@ -164,6 +172,11 @@ export type LightbulbControl = {
  */
 export function useLightbulbControl(options: UseLightbulbControlOptions): LightbulbControl {
   const { surface, placement, onOpenControls, onRelayToHolder, canRelay = onRelayToHolder != null } = options;
+  const quantumActions = useOptionalQuantumBluetoothActions();
+  const quantumState = useOptionalQuantumBluetoothState();
+  const quantumDriving = quantumState?.drivingSlot != null;
+  const { showToast } = useToast();
+  const { t } = useTranslation('common');
   // Ownership/lit derivation is shared with the Live Activity bridge via this
   // hook so the in-app bulb and the lock-screen bulb can never disagree.
   const {
@@ -171,6 +184,9 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     lit,
     localConnected,
     pending,
+    isQuantum,
+    quantumDriverStatus,
+    controlAvailable,
     ledless,
     wallHeldLocally,
     inAppBoardConnection,
@@ -187,20 +203,42 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
   const holderIsAuthoritative = holderConfirmed || crewHolderUnconfirmed;
   const climbBoardConnect = useClimbBoardConnect();
 
-  const pressAction = useMemo(
-    () =>
-      derivePlayDrawerLightbulbPressAction({
-        hasBluetooth: bluetooth != null,
-        isBluetoothConnected: bluetooth?.isConnected ?? false,
-        isBluetoothLoading: bluetooth?.loading ?? false,
-        ledless,
-        wallDevice: bluetooth?.wallDevice ?? false,
-        wallHeld: wallHeldLocally,
-        holderIsAuthoritative,
-        canRelay,
-      }),
-    [bluetooth, holderIsAuthoritative, canRelay, ledless, wallHeldLocally],
-  );
+  const quantumPeer = quantumDriverStatus === 'peer';
+  const quantumCanConnect = quantumDriverStatus === 'available';
+  const pressAction = useMemo((): PlayDrawerLightbulbPressAction => {
+    if (isQuantum) {
+      if (!controlAvailable || pending || !quantumCanConnect) {
+        return 'noop';
+      }
+      if (!localConnected) return 'connect';
+      if (quantumState?.selectedSlot != null) return 'disconnect';
+      return 'openControls';
+    }
+    return derivePlayDrawerLightbulbPressAction({
+      hasBluetooth: bluetooth != null,
+      isBluetoothConnected: bluetooth?.isConnected ?? false,
+      isBluetoothLoading: bluetooth?.loading ?? false,
+      ledless,
+      wallDevice: bluetooth?.wallDevice ?? false,
+      wallHeld: wallHeldLocally,
+      holderIsAuthoritative,
+      canRelay,
+    });
+  }, [
+    bluetooth,
+    holderIsAuthoritative,
+    canRelay,
+    ledless,
+    wallHeldLocally,
+    isQuantum,
+    quantumCanConnect,
+    controlAvailable,
+    pending,
+    localConnected,
+    quantumState?.selectedSlot,
+  ]);
+
+  const labels = useLightbulbLabels(pressAction, holderIsAuthoritative);
 
   // Bluetooth Connection Success / Failed record the outcome a few hundred ms
   // later. The tap itself is tracked too (#5654): a tap that dies at a denied
@@ -232,6 +270,14 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     async (surfaceOverride?: ConnectSurface, climb?: ClimbBoardModel | null): Promise<boolean> => {
       // The same gate onPress applies, so a caller that skips its own check
       // can't open a second link while one is pending or a peer holds the wall.
+      if (isQuantum) {
+        if (!quantumActions || !quantumCanConnect || !controlAvailable || pending || localConnected) {
+          return false;
+        }
+        const connected = await quantumActions.connect();
+        if (connected) onOpenControls?.({ surface, placement });
+        return connected;
+      }
       if (!bluetooth || pressAction !== 'connect') return false;
       // The climb decides which board to connect to, not the board that happens
       // to be selected. Connecting to the selected board would scan for the
@@ -252,7 +298,21 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
       // (MoonBoard). With neither remembered, the adapter opens the picker.
       return bluetooth.connect(undefined, undefined, reconnectSerial, reconnectDeviceId);
     },
-    [bluetooth, pressAction, surface, placement, climbBoardConnect, connectAfterMove],
+    [
+      bluetooth,
+      pressAction,
+      surface,
+      placement,
+      climbBoardConnect,
+      connectAfterMove,
+      isQuantum,
+      quantumActions,
+      quantumCanConnect,
+      controlAvailable,
+      pending,
+      localConnected,
+      onOpenControls,
+    ],
   );
 
   const moveToClimbBoard = useCallback(
@@ -268,6 +328,29 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
   );
 
   const onPress = useCallback(() => {
+    if (isQuantum) {
+      if (quantumPeer) {
+        showToast(t('lightControl.quantum.sessionDriver'));
+        return;
+      }
+      if (!quantumActions || !quantumCanConnect || pending || !controlAvailable) return;
+      // A driving tap stops this layer; a later tap disconnects. A connected
+      // idle link asks for its free color before any drive can start.
+      if (localConnected) {
+        if (quantumDriving) void quantumActions.stopDriving().catch(() => {});
+        else if (quantumState?.selectedSlot != null) void quantumActions.disconnect();
+        else onOpenControls?.({ surface, placement });
+      } else {
+        void quantumActions
+          .connect()
+          .then((connected) => {
+            if (!connected) showToast(t('bluetooth.connectFailed'), 'error');
+            else onOpenControls?.({ surface, placement });
+          })
+          .catch(() => showToast(t('bluetooth.connectFailed'), 'error'));
+      }
+      return;
+    }
     if (!bluetooth) return;
     if (pressAction === 'noop') return;
 
@@ -306,21 +389,47 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     // and makes this device the holder; on disconnect the bluetooth provider
     // fires the release itself, so we don't report here.
     void connect();
-  }, [bluetooth, pressAction, onRelayToHolder, connect]);
+  }, [
+    bluetooth,
+    pressAction,
+    onRelayToHolder,
+    connect,
+    isQuantum,
+    quantumPeer,
+    quantumDriving,
+    quantumState?.selectedSlot,
+    quantumCanConnect,
+    quantumActions,
+    pending,
+    controlAvailable,
+    localConnected,
+    onOpenControls,
+    surface,
+    placement,
+    showToast,
+    t,
+  ]);
 
   const onLongPress = useCallback(() => {
     // Long-press is a power-user shortcut into the controls sheet; only meaningful
     // while THIS device holds the link (the sheet self-guards too). Disconnected,
     // long-press does nothing — short press connects.
-    if (!localConnected) return;
+    if (!localConnected && !(bluetooth?.boardName === 'spray' && bluetooth.canDriveWall)) return;
     onOpenControls?.({ surface, placement });
-  }, [localConnected, onOpenControls, surface, placement]);
+  }, [localConnected, bluetooth, onOpenControls, surface, placement]);
+
+  let accessibilityLabel = labels.accessibilityLabel;
+  if (quantumPeer) accessibilityLabel = t('lightControl.quantum.sessionDriver');
+  else if (quantumDriving) accessibilityLabel = t('settings:ble.barControl.stopDrivingLabel');
 
   return {
     bluetooth,
     lit,
     localConnected,
     pending,
+    available: controlAvailable,
+    ...labels,
+    accessibilityLabel,
     onPress,
     connect,
     moveToClimbBoard,

@@ -69,7 +69,7 @@ function KeepBoardsOffline() {
  *
  * One consequence to keep in mind when adding a row: a `router.push` aimed at a
  * TAB route from here stacks a second `(tabs)` instance on top of Settings (the
- * cross-navigator trap in docs/mobile-sheets-vs-routes.md). Use `router.dismissTo`
+ * cross-navigator trap in docs/mobile/mobile-sheets-vs-routes.md). Use `router.dismissTo`
  * for those — it pops back to the tabs already in the root stack and drops
  * Settings on the way.
  *
@@ -122,6 +122,7 @@ export default function SettingsLayout() {
         />
         <Stack.Screen name="climbs" options={{ title: settingsPageTitle('climbs', t) }} />
         <Stack.Screen name="home" options={{ title: settingsPageTitle('home', t) }} />
+        <Stack.Screen name="discover" options={{ title: settingsPageTitle('discover', t) }} />
         <Stack.Screen name="timers" options={{ title: settingsPageTitle('timers', t) }} />
         <Stack.Screen name="early-access" options={{ title: settingsPageTitle('earlyAccess', t) }} />
         <Stack.Screen name="developer" options={{ title: settingsPageTitle('developer', t) }} />
@@ -134,11 +135,15 @@ export default function SettingsLayout() {
         <Stack.Screen name="edit" options={{ title: tSettings('profile.editAction') }} />
         <Stack.Screen name="export" options={{ title: tSettings('export.title') }} />
         <Stack.Screen name="watch-pair" options={{ title: tSettings('watchPairing.title') }} />
+        {/* No title here: the page names itself after the app it shows. */}
+        <Stack.Screen name="connected-app" />
         {/* i18n-ignore-next-line — preview-only screen */}
         <Stack.Screen name="branch-switcher" options={{ title: 'Branch Switcher' }} />
         <Stack.Screen name="dev-servers" options={{ title: t('mobile.settings.metroServersTitle') }} />
         {/* i18n-ignore-next-line — tester-only screen */}
         <Stack.Screen name="feature-flags" options={{ title: 'Feature Flags' }} />
+        {/* i18n-ignore-next-line — tester-only screen */}
+        <Stack.Screen name="board-motion-lab" options={{ title: 'Board motion lab' }} />
         {/* i18n-ignore-next-line — tester-only screen */}
         <Stack.Screen name="dev-offline-writes" options={{ title: 'Offline Writes' }} />
         {/* i18n-ignore-next-line — tester-only screen */}

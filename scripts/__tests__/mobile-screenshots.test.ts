@@ -23,6 +23,7 @@ import {
   queueButtonReadinessSelector,
   buildScreenshotSessionEnv,
   collectScreenshots,
+  clearNativeCaptureThumbnails,
   deviceSlug,
   findFrozenClockProblems,
   findOrCreateIosDevice,
@@ -36,6 +37,7 @@ import {
   findDuplicateScreenshotGroups,
   findScreenshotRenderProblems,
   iosSourceFlowFile,
+  iosSimulatorLaunchArgs,
   screenshotLogcatState,
   summariseScreenshotRender,
   writeCapturedScreenshots,
@@ -220,7 +222,17 @@ describe('parseArgs', () => {
 
   it('rejects invalid locales and empty comma lists', () => {
     expect(() => parseArgs(['--locales', 'ja'])).toThrow(/supported app locales/);
+    expect(() => parseArgs(['--locales', 'zh-Hans'])).toThrow(/supported app locales/);
+    expect(() => parseArgs(['--locales', ' , '])).toThrow(/at least one locale/);
     expect(() => parseArgs(['--devices', ','])).toThrow(/at least one device/);
+  });
+
+  it('captures only selected app languages and removes duplicate selections', () => {
+    expect(parseArgs(['--locales', 'zh-CN']).appLocales).toEqual(['zh-CN']);
+    expect(parseArgs(['--locales', ' zh-CN,fr,zh-CN ']).appLocales).toEqual(['zh-CN', 'fr']);
+    expect(resolveAppStoreLocaleTargets(parseArgs(['--locales', 'zh-CN']).appLocales)).toEqual([
+      { appLocale: 'zh-CN', appStoreLocales: ['zh-Hans'] },
+    ]);
   });
 
   it('rejects an unknown flag and a value-less flag', () => {
@@ -935,14 +947,11 @@ describe('findScreenshotRenderProblems', () => {
     expect(summariseScreenshotRender(log)[1]).toBe('[screenshot] render mode: aura (requested aura, probe ok)');
   });
 
-  // The gate asserts the app asked for the run's mode, so this constant has to be
-  // the same value screenshot-mode.ts falls back to. Read as text rather than
-  // imported: that module is bundled for React Native and pulling it into a node
-  // test would drag its dependency graph along for one string.
-  it('pins its idea of the app default to what screenshot-mode.ts actually falls back to', () => {
-    const source = readFileSync('packages/mobile/src/lib/screenshot-mode.ts', 'utf8');
-    const fallback = source.match(/EXPO_PUBLIC_SCREENSHOT_RENDER_MODE\?\.trim\(\) \|\| '([a-z]+)'/)?.[1];
-    expect(fallback, 'screenshot-mode.ts must keep a literal render-mode fallback').toBeTruthy();
+  // Read the native root as text: importing it in Node would load native modules.
+  it('pins the capture default to the isolated story root renderer default', () => {
+    const source = readFileSync('packages/mobile/src/dev/stories/StoryRoot.tsx', 'utf8');
+    const fallback = source.match(/EXPO_PUBLIC_STORY_RENDER_MODE \?\? '([a-z]+)'/)?.[1];
+    expect(fallback, 'StoryRoot must keep a literal render-mode fallback').toBeTruthy();
     expect(fallback).toBe(DEFAULT_SCREENSHOT_RENDER_MODE);
   });
 });
@@ -1022,6 +1031,51 @@ describe('findDuplicateScreenshotGroups', () => {
 });
 
 describe('writeCapturedScreenshots', () => {
+  it('refreshes Chinese only and preserves every other locale and device folder', () => {
+    const root = mkdtempSync(join(tmpdir(), 'chinese-store-captures-'));
+    try {
+      const capture = join(root, 'capture');
+      const storeRoot = join(root, 'stores');
+      const screenshots = join(storeRoot, 'apple', 'screenshots');
+      const chinesePhone = join(screenshots, 'zh-Hans', 'iphone-16-pro-max');
+      const preservedShards = [
+        join(screenshots, 'en-US', 'iphone-16-pro-max'),
+        join(screenshots, 'fr-FR', 'iphone-16-pro-max'),
+        join(screenshots, 'zh-Hans', 'ipad-pro-13-inch-m5'),
+      ];
+      for (const directory of [capture, chinesePhone, ...preservedShards]) mkdirSync(directory, { recursive: true });
+      writeFileSync(join(capture, '00-climbs.png'), 'new Chinese capture');
+      writeFileSync(join(chinesePhone, 'old.png'), 'old Chinese capture');
+      for (const directory of preservedShards) writeFileSync(join(directory, 'previous.png'), directory);
+
+      const [target] = resolveAppStoreLocaleTargets(parseArgs(['--locales', 'zh-CN']).appLocales);
+      const saved = collectScreenshots(capture, 'ios', 'iPhone 16 Pro Max', target.appStoreLocales, false, storeRoot);
+
+      expect(saved).toEqual([join(chinesePhone, '00-climbs.png')]);
+      expect(readdirSync(chinesePhone)).toEqual(['00-climbs.png']);
+      expect(readFileSync(saved[0], 'utf8')).toBe('new Chinese capture');
+      for (const directory of preservedShards) {
+        expect(readdirSync(directory)).toEqual(['previous.png']);
+        expect(readFileSync(join(directory, 'previous.png'), 'utf8')).toBe(directory);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it.each([null, []])('saves Android captures without store locales: %s', (locales) => {
+    const root = mkdtempSync(join(tmpdir(), 'android-story-captures-'));
+    try {
+      const capture = join(root, 'capture');
+      mkdirSync(capture);
+      writeFileSync(join(capture, '01-climbs.png'), 'captured pixels');
+      const saved = collectScreenshots(capture, 'android', 'Pixel 2', locales, false, join(root, 'stores'));
+      expect(saved).toEqual([join(root, 'stores/google/screenshots/pixel-2/01-climbs.png')]);
+      expect(readFileSync(saved[0], 'utf8')).toBe('captured pixels');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it.each(['ios', 'android'] as const)('rejects an empty %s capture before framing previous raw images', (platform) => {
     const root = mkdtempSync(join(tmpdir(), 'screenshot-empty-capture-'));
     try {
@@ -2166,5 +2220,37 @@ describe('bounded iOS Maestro invocation', () => {
       ),
     ).toThrow('lease rejected');
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('native capture cache isolation', () => {
+  it('removes prior thumbnails while preserving unrelated app-group state', () => {
+    const root = mkdtempSync(join(tmpdir(), 'native-capture-cache-'));
+    try {
+      const cache = join(root, 'thumbnails');
+      mkdirSync(cache);
+      writeFileSync(join(cache, 'prior-classic.webp'), 'stale board pixels');
+      writeFileSync(join(cache, 'cache-version'), '6');
+      writeFileSync(join(root, 'session.json'), 'keep');
+      clearNativeCaptureThumbnails(root);
+      expect(readdirSync(cache)).toEqual(['cache-version']);
+      expect(readFileSync(join(root, 'session.json'), 'utf8')).toBe('keep');
+      clearNativeCaptureThumbnails(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('iOS simulator Metro launch', () => {
+  it('uses the native initial URL argument without invoking an OS deep-link dialog', () => {
+    expect(iosSimulatorLaunchArgs('owned-simulator', 8181)).toEqual([
+      'simctl',
+      'launch',
+      'owned-simulator',
+      'com.boardsesh.app',
+      '--initialUrl',
+      'http://localhost:8181',
+    ]);
   });
 });

@@ -10,6 +10,9 @@
  * board-palette lookups and CLI are tooling for that investigation, not something
  * a settings screen needs.
  *
+ * The OkLab / OkLCh maths is not copied here: it comes from `@boardsesh/velvet-tokens`
+ * (`oklch.ts`), the one copy the apps and the palettes share.
+ *
  * Pipeline, in order:
  *   hex -> sRGB 8-bit -> linear (IEC 61966-2-1 curve)
  *   CVD: 3x3 matrix in LINEAR RGB (Viénot 1999; Machado, Oliveira & Fernandes 2009
@@ -39,6 +42,8 @@
  * Viénot/Machado-protan/deutan ΔE00 figure the spike published, using the same
  * literal hexes (so this file needs no board-catalogue dependency to be tested).
  */
+
+import { linearChannelToSrgb, linearSrgbToOklab, oklabToOklch, srgbChannelToLinear } from '@boardsesh/velvet-tokens';
 
 export type RgbTuple = readonly [number, number, number];
 export type LabTuple = readonly [number, number, number];
@@ -112,14 +117,12 @@ export function toHex([red, green, blue]: RgbTuple): string {
 
 /** sRGB 8-bit channel -> linear (IEC 61966-2-1). */
 function channelToLinear(channel: number): number {
-  const normalized = channel / 255;
-  return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  return srgbChannelToLinear(channel / 255);
 }
 
 /** Linear channel -> sRGB 8-bit, clamped + rounded. */
 function channelToSrgb(value: number): number {
-  const encoded = value <= 0.0031308 ? value * 12.92 : 1.055 * Math.max(0, value) ** (1 / 2.4) - 0.055;
-  return Math.max(0, Math.min(255, Math.round(encoded * 255)));
+  return Math.round(linearChannelToSrgb(value) * 255);
 }
 
 export function rgbToLinear([red, green, blue]: RgbTuple): RgbTuple {
@@ -179,26 +182,17 @@ export function contrastRatioHex(hexA: string, hexB: string): number {
   return contrastRatio(parseHex(hexA), parseHex(hexB));
 }
 
-/** OkLab (Ottosson 2020) straight from linear RGB. */
-export function linearToOklab([red, green, blue]: RgbTuple): LabTuple {
-  const longWave = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
-  const mediumWave = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
-  const shortWave = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
-  return [
-    0.2104542553 * longWave + 0.793617785 * mediumWave - 0.0040720468 * shortWave,
-    1.9779984951 * longWave - 2.428592205 * mediumWave + 0.4505937099 * shortWave,
-    0.0259040371 * longWave + 0.7827717662 * mediumWave - 0.808675766 * shortWave,
-  ];
+/** OkLab (Ottosson 2020) straight from linear RGB, through the shared `@boardsesh/velvet-tokens` maths. */
+export function linearToOklab(rgb: RgbTuple): LabTuple {
+  return linearSrgbToOklab(rgb);
 }
 
 export type Oklch = { L: number; C: number; h: number };
 
+/** OkLCh of an 8-bit sRGB colour, in this module's short `{ L, C, h }` form; a grey gets hue 0. */
 export function oklch(rgb: RgbTuple): Oklch {
-  const [lightness, aAxis, bAxis] = linearToOklab(rgbToLinear(rgb));
-  const chroma = Math.hypot(aAxis, bAxis);
-  let hue = (Math.atan2(bAxis, aAxis) * 180) / Math.PI;
-  if (hue < 0) hue += 360;
-  return { L: lightness, C: chroma, h: chroma < 1e-6 ? 0 : hue };
+  const { lightness, chroma, hue } = oklabToOklch(linearToOklab(rgbToLinear(rgb)));
+  return { L: lightness, C: chroma, h: hue };
 }
 
 /** sRGB D65 matrix -> CIE XYZ -> CIE Lab (D65 white). */

@@ -20,17 +20,15 @@ export type BackendAnalyticsEvent =
   // zero is the signal to turn the check into a rejection (#3942).
   | 'Tick Climb Not In Catalog'
   // The daily first-party DAU/WAU/MAU counts from user_activity_days. Counts
-  // only, on one fixed system id. See docs/analytics-consent.md.
+  // only, on one fixed system id. See docs/analytics/analytics-consent.md.
   | 'Active Users Snapshot'
   // Versioned historical action-proxy counts; never substitute for request MAU.
   | 'Historical Active Users Snapshot'
-  // Once-a-minute per-replica count of GraphQL operations per client app
-  // (services/client-usage.ts). One event per (client, version, transport).
-  | 'Client Usage Summary'
+  | 'App Workout Completed'
   // One personless weekly roll-up of the spray-wall fleet's health (issue
   // #6062). The distinct id is a fixed synthetic actor; count WEEKS, and read
   // the properties, never the event volume. Contract:
-  // services/analytics/wall-health-events.ts and docs/growth-metrics.md.
+  // services/analytics/wall-health-events.ts and docs/analytics/growth-metrics.md.
   | 'Spray Wall Health Weekly'
   // The monthly community recap (community-monthly-stats batch family): one
   // summary and twenty ranked rows (top gyms, top climbers) per UTC month, on
@@ -38,14 +36,58 @@ export type BackendAnalyticsEvent =
   // deterministic uuids. Dedupe by uuid, keep the newest. `Community Monthly
   // Rank` carries the one personal value a backend event may carry, see
   // below. Contract: services/analytics/community-monthly-events.ts and
-  // docs/growth-metrics.md.
+  // docs/analytics/growth-metrics.md.
   | 'Community Monthly Summary'
-  | 'Community Monthly Rank';
+  | 'Community Monthly Rank'
+  // Fires from the Stripe webhook once a build-pack payment is confirmed —
+  // never from the browser. The purchase is a server fact, and a client-side
+  // "Checkout Started" is not one: it fires whether or not the card clears,
+  // and an ad blocker eats it either way. Stratify revenue by `tier` and
+  // `board_name`; the two tiers are 5x apart in price, so pooling them makes
+  // the average meaningless.
+  // `amount_cents` is GST-inclusive — it is `session.amount_total`, i.e. what
+  // Stripe actually charged, not the catalogue's pre-tax display price.
+  // `amount_excluding_tax_cents` is the GST-exclusive equivalent, derived from
+  // `session.total_details.amount_tax` when Stripe reported a tax breakdown
+  // (null otherwise); use it rather than deriving a pre-tax figure from
+  // `amount_cents` with a guessed rate.
+  | 'Build Plans Pack Purchased'
+  // Fires from the worker's preview completion — the free, watermarked pack
+  // that now stands between "configured a wall" and "paid for one". It is the
+  // top of the build-plans funnel and the denominator every later step is read
+  // against: previews generated → `Checkout Started` (client, at finalise) →
+  // `Build Plans Pack Purchased`. Backend events count operations, not people;
+  // `preview_index` above 1 is a generator retry, not a buyer iterating, since
+  // changing anything writes a new order row.
+  | 'Build Plans Preview Generated'
+  // Fires from the authenticated download route, once per successful stream.
+  // Counts EVENTS, not distinct users, on purpose: a buyer re-downloading their
+  // own pack is the signal (a pack that is fetched twenty times is a pack
+  // someone is having trouble with, or sharing).
+  | 'Build Plans Pack Downloaded'
+  // Directory reports (docs/product/directory-reports.md). Counts of what
+  // happened to boards and gym listings, never who: no board, gym or account
+  // id travels. `Board Report Submitted` {targetKind, reason, status, routedTo};
+  // `Board Report Resolved` {targetKind, reason, outcome, resolvedBy, hoursOpen},
+  // whose share resolved without an admin is the launch metric;
+  // `Board Removed From Gym` {by} and `Board Deleted` {by}, where `by` is
+  // creator | gym_staff | moderator | admin.
+  // Suggested setups: `Board Setup Suggested` {outcome: APPLIED |
+  // SENT_FOR_REVIEW, reason: a BoardSetupReviewReason or null, boardType,
+  // gymState: UNCLAIMED | CLIMBER_LISTED | RUN_BY_GYM | NO_GYM} for every
+  // report that carried one, and `Board Setup Change Undone` {by: creator |
+  // gym_staff | admin}.
+  | 'Board Report Submitted'
+  | 'Board Report Resolved'
+  | 'Board Removed From Gym'
+  | 'Board Deleted'
+  | 'Board Setup Suggested'
+  | 'Board Setup Change Undone';
 
 /**
  * Backend events are operational telemetry sent under legitimate interest, not
  * product analytics, so they must not identify anyone whatever that person's
- * consent (docs/analytics-consent.md). That is enforced here rather than at each
+ * consent (docs/analytics/analytics-consent.md). That is enforced here rather than at each
  * call site:
  *
  * - there is no way to pass a distinct id. Every event gets its own random one
@@ -69,7 +111,7 @@ export type BackendAnalyticsEvent =
  * every month in that window within 7 days. The Monday run also re-sends the
  * month that just left the window with every name removed, so a name lives
  * here for at most 13 months plus a week. Nothing else may name a person here
- * (docs/analytics-consent.md, "Named climbers in the community recap").
+ * (docs/analytics/analytics-consent.md, "Named climbers in the community recap").
  */
 interface CaptureBackendEventOptions {
   properties?: AnalyticsProperties;

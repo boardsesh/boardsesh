@@ -240,6 +240,27 @@ describe('the running server on the API host', () => {
     ['GET', '/health/db'],
     ['GET', '/robots.txt'],
     ['GET', '/graphql'],
+    // PARTNER_OAUTH_MODE is unset in this suite, so every partner route is off.
+    ['GET', '/api/auth/oauth2/authorize'],
+    ['POST', '/api/auth/oauth2/token'],
+    ['POST', '/api/auth/oauth2/revoke'],
+    ['POST', '/api/auth/oauth2/consent'],
+    ['POST', '/api/auth/oauth2/consent-details'],
+    ['GET', '/.well-known/oauth-authorization-server/api/auth'],
+    ['GET', '/api/auth/.well-known/oauth-authorization-server'],
+    ['GET', '/api/auth/error'],
+    // The public /v1 API shares the mode, so it is off too.
+    ['GET', '/v1/me'],
+    ['DELETE', '/v1/connection'],
+    ['OPTIONS', '/v1/me'],
+    ['OPTIONS', '/v1/connection'],
+    ['GET', '/v1/openapi.json'],
+    // So are the logbook routes (L4).
+    ['GET', '/v1/logbook/changes'],
+    ['GET', '/v1/logbook/changes?cursor=c3.expired'],
+    ['GET', '/v1/logbook/ticks/0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77'],
+    ['OPTIONS', '/v1/logbook/changes'],
+    ['OPTIONS', '/v1/logbook/ticks/0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77'],
   ])('answers %s %s with 404', async (method, path) => {
     expect(await send(method, path, API_HOSTNAME)).toEqual({
       status: 404,

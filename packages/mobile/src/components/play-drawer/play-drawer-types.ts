@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem, PlaylistSuggestionSource, SetCurrentClimbOptions } from '@boardsesh/queue';
 import type { ReadyBoardArtSnapshot } from '../../lib/board-render/ready-board-art';
+import type { SwitchBoardLabels, SwitchBoardTarget } from '../../lib/boards/switch-board-target';
+import type { SwitchBoardOutcome } from '../../lib/boards/use-switch-board';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
 import type { SwipeDismissAnimation } from './use-drawer-dismiss-gesture';
 
@@ -59,7 +61,7 @@ export type PlayDrawerOpenOptions = {
    * preview-first pick of the climb already up (a queue sheet row, Replay from
    * here, the playlist switch). Every other open of the current climb is a
    * pick, which lights a climb the #4979 hold kept dark
-   * (docs/current-climb-outside-queue.md, section 6); this one only shows the
+   * (docs/product/current-climb-outside-queue.md, section 6); this one only shows the
    * climb, so a hold stays and the player offers Put on the wall.
    */
   reopensCurrent?: boolean;
@@ -116,6 +118,8 @@ export type PlayerSidePanelClimb = {
 };
 
 export type PlayDrawerProps = {
+  /** Opaque host surface for the board veil; panes keep their own rendering default. */
+  fieldColorOverride?: string;
   /** `/play` owns the transform so its backing and content travel together. */
   swipeDismiss?: SwipeDismissAnimation;
   onClose?: () => void;
@@ -128,21 +132,28 @@ export type PlayDrawerProps = {
    *  which would target the host's closed-player instance). */
   onOpenQueue: () => void;
   /** When true, the displayed climb belongs to a board other than the user's
-   *  active board — render the switch-board overlay over the controls. */
+   *  active board: the wall button offers Switch to {board} (#8510), unless a
+   *  board at this gym draws it (`reachableBoardKeys`). */
   boardMismatch?: boolean;
   /**
    * Board models standing at the same gym as the active board. A climb on one of
-   * them gets the "move to that board" invitation instead of the lock scrim.
-   * Omit it and every board-foreign climb keeps blocking, exactly as before.
+   * them gets Put on {board}, the walk, instead of Switch to {board}.
    */
   reachableBoardKeys?: ReadonlySet<string>;
-  /** Human-readable name of the climb's board, shown in the overlay message. */
-  mismatchBoardLabel?: string;
+  /**
+   * Where Switch to {board} goes for the displayed climb's board, and what it is
+   * called: the same rule `onSwitchBoard` runs, so the label and the tap name
+   * one board. `labels` carries the catalogue's words (a spray wall is a
+   * "Spraywall" in every locale). Omitted, the wall button offers no switch.
+   */
+  resolveSwitchBoard?: (boardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
   /** Switch to the climb's board (one-tap if owned, else the board picker). The
    *  drawer passes the board it resolved for the displayed climb when the
    *  mismatch was discovered from the climb rather than handed in as an
-   *  override — the host has no override to read in that case. */
-  onSwitchBoard?: (boardConfig?: BoardConfig) => void;
+   *  override — the host has no override to read in that case. A one-tap
+   *  switch hands back how it ended, so the drawer can forget the climb it
+   *  kept for a switch that failed. */
+  onSwitchBoard?: (boardConfig?: BoardConfig) => Promise<SwitchBoardOutcome> | void;
   /** Supplied only by the `/play` route. The persistent iPad pane omits it. */
   dismissPlayerAndWait?: DismissSurfaceAndWait;
   /** The climb to show; applied on mount and whenever `nonce` changes. */

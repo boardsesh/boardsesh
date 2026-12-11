@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, type MutableRefObject } from 'react';
-import { PixelRatio, View, StyleSheet } from 'react-native';
+import type { BoardRenderStyle } from '../lib/board-render-style';
+import React, { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
+import { PixelRatio, View, StyleSheet, type ColorValue } from 'react-native';
 import type { BoardName } from '@boardsesh/shared-schema';
+import { getBoardImageMirrored } from '../lib/board-image-mirroring';
 import { useNativeClimbRender } from '../hooks/use-native-climb-render';
 import { isBoardArtInMemory, warmBoardArtMemory } from '../lib/board-render/warm-board-art-memory';
 import { useTheme } from '../providers/theme-provider';
@@ -79,6 +81,27 @@ type ClimbListThumbnailProps = {
    * internal render width scales with `width` so the enlarged cell stays crisp.
    */
   size?: { width: number; height: number };
+  onArtDisplayed?: () => void;
+  renderStyleOverride?: BoardRenderStyle;
+  onArtError?: (error: unknown) => void;
+  /** Overrides the cell's corner radius (a playlist cover's render sits flush against its spine: 0). */
+  cornerRadius?: number;
+  /**
+   * What fills the cell until the holds have painted. Defaults to the system
+   * fill; a playlist cover passes its own ground so the cover never flashes grey.
+   */
+  placeholderColor?: ColorValue;
+  /**
+   * Overrides the overlay width a sized cell renders at. A playlist cover asks
+   * for the list's width (`LIST_RENDER_WIDTH_FLOOR`) so it shares the climb
+   * list's cached render instead of drawing one of its own.
+   */
+  renderWidth?: number;
+  /**
+   * `false`: draw a spray wall only from what the phone already holds, never
+   * asking the loader for it. A playlist cover passes `false`.
+   */
+  loadSprayWall?: boolean;
 };
 
 /**
@@ -100,9 +123,17 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   layoutId,
   sizeId,
   setIds,
-  mirrored,
+  mirrored: requestedMirrored,
   size,
+  onArtDisplayed,
+  renderStyleOverride,
+  onArtError,
+  cornerRadius,
+  placeholderColor,
+  renderWidth,
+  loadSprayWall,
 }: ClimbListThumbnailProps) {
+  const mirrored = getBoardImageMirrored(boardName, requestedMirrored);
   const { systemColors } = useTheme();
   const listCell = useClimbListThumbnailSize();
   const cell = size ?? listCell;
@@ -115,6 +146,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     onOverlayError,
     backgroundPaths,
     missingBackgroundCount,
+    backgroundsLoading,
     backgroundBaseColor,
     artworkIdentity,
     getReadyBoardArtSnapshot,
@@ -125,10 +157,20 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     sizeId,
     setIds,
     filledStyle: true,
-    renderWidth: size
-      ? sizedThumbnailRenderWidth(size.width)
-      : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get()),
+    renderStyleOverride,
+    loadSprayWall,
+    renderWidth:
+      renderWidth ??
+      (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get())),
   });
+
+  useEffect(() => {
+    if (missingBackgroundCount > 0 && !backgroundsLoading) {
+      onArtError?.(new Error('Board background artwork unavailable'));
+    } else if (frames.length > 0 && overlayUnavailable) {
+      onArtError?.(new Error('Climb hold overlay unavailable'));
+    }
+  }, [missingBackgroundCount, backgroundsLoading, overlayUnavailable, frames, onArtError]);
 
   // Rendered when the row took this climb (a revisit, or a row the list warmed
   // ahead of the scroll) is not enough on its own: on a hard flick the row can
@@ -142,30 +184,55 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     overlayUri,
     overlayLoadKey,
     backgroundPaths,
+    backgroundsLoading,
+    missingBackgroundCount,
+    overlayUnavailable,
   ]);
-  const displayedRef = useRef<{ identity: string; loadKey: string | null }>({
+  const displayedRef = useRef<{ identity: string; loadKey: string | null; notified: boolean }>({
     identity: displayIdentity,
     loadKey: null,
+    notified: false,
   });
   if (displayedRef.current.identity !== displayIdentity)
-    displayedRef.current = { identity: displayIdentity, loadKey: null };
+    displayedRef.current = { identity: displayIdentity, loadKey: null, notified: false };
+  const artworkAvailable =
+    !backgroundsLoading &&
+    missingBackgroundCount === 0 &&
+    backgroundPaths.length > 0 &&
+    (frames.length === 0 || (!!overlayUri && !overlayUnavailable));
+  // Layer display events alone can describe an empty or partial stack. Only
+  // the strict readiness signal confirms that all required layers painted.
+  const handleArtReadinessChange = useCallback(
+    (ready: boolean) => {
+      const displayed = displayedRef.current;
+      if (!ready || !artworkAvailable || displayed.identity !== displayIdentity || displayed.notified) return;
+      displayed.notified = true;
+      onArtDisplayed?.();
+    },
+    [artworkAvailable, displayIdentity, onArtDisplayed],
+  );
   if (readyBoardArtRef) {
     readyBoardArtRef.current = {
       read: () => {
-        if (!climbUuid || displayedRef.current.identity !== displayIdentity) return undefined;
+        if (!climbUuid || !artworkAvailable || displayedRef.current.identity !== displayIdentity) return undefined;
         return getReadyBoardArtSnapshot(climbUuid, mirrored ?? false, displayedRef.current.loadKey);
       },
     };
   }
 
   return (
-    <View style={[styles.container, cell]}>
+    <View style={[styles.container, cell, cornerRadius !== undefined && { borderRadius: cornerRadius }]}>
       <LayeredClimbImage
+        onArtError={onArtError}
+        onArtReadinessChange={handleArtReadinessChange}
+        overlayRequired={frames.length > 0}
         overlayUri={overlayUri}
         overlayLoadKey={overlayLoadKey}
         displayIdentity={displayIdentity}
         onArtDisplayed={(loadKey) => {
-          if (displayedRef.current.identity === displayIdentity) displayedRef.current.loadKey = loadKey;
+          if (displayedRef.current.identity === displayIdentity) {
+            displayedRef.current.loadKey = loadKey;
+          }
         }}
         onOverlayLoad={onOverlayLoad}
         onOverlayError={onOverlayError}
@@ -183,7 +250,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
         revealWithOverlay={
           frames.length > 0 && !overlayPaintsWithBoard && !overlayUnavailable ? 'each-climb' : undefined
         }
-        revealPlaceholderColor={systemColors.fill}
+        revealPlaceholderColor={placeholderColor ?? systemColors.fill}
       />
     </View>
   );

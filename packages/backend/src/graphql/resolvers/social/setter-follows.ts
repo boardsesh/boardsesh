@@ -1,18 +1,18 @@
 import { requestPrivacyFollow, removePrivacyFollow } from '../privacy';
-import { canViewUserActivity, userActivityVisibilityCondition } from '../../../services/privacy';
-import { eq, and, count, desc, sql, ilike, inArray } from 'drizzle-orm';
-import { isSizeScopedBoard, resolveRenderBoard } from '@boardsesh/board-config';
+import { fetchUserClimbs } from '../shared/user-climbs';
+import { userActivityVisibilityCondition } from '../../../services/privacy';
+import { eq, and, count, desc, sql, ilike, inArray, exists, isNotNull } from 'drizzle-orm';
+import { isSizeScopedBoard } from '@boardsesh/board-config';
 import { type ConnectionContext, type Climb, type BoardName, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
-import { executeRows } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { getClimbStars, getGradeLabel, toConfidenceTier } from '@boardsesh/db/queries';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
-import { fetchOwnerBoards } from '../shared/render-board';
 import {
   FollowSetterInputSchema,
   SetterProfileInputSchema,
+  SetterAvatarsInputSchema,
   SetterClimbsInputSchema,
   SetterClimbsFullInputSchema,
   SearchUsersInputSchema,
@@ -43,11 +43,15 @@ const DEFAULT_ANGLE = 40;
  * any climb, and stays private to viewers who may not see its activity.
  */
 function visibleSetterClimbConditions(username: string, viewerUserId: string | null | undefined) {
+  return [eq(dbSchema.boardClimbs.setterUsername, username), ...publishedClimbConditions(viewerUserId)];
+}
+
+/** `visibleSetterClimbConditions` without the name: published, listed, and not on a spray wall the viewer can't read. */
+function publishedClimbConditions(viewerUserId: string | null | undefined) {
   return [
-    eq(dbSchema.boardClimbs.setterUsername, username),
     eq(dbSchema.boardClimbs.isListed, true),
     eq(dbSchema.boardClimbs.isDraft, false),
-    // The docblock above says `is_listed` IS the visibility rule here, and spray is
+    // `visibleSetterClimbConditions` says `is_listed` IS the visibility rule, and spray is
     // the board that breaks that: a spray climb is stored listed, so without this a
     // caller could name a setter, filter `boardType: "spray"`, and read the climbs
     // they set on their own private home wall. A no-op on every other board type.
@@ -70,12 +74,44 @@ function listableSetterClimbConditions(username: string, viewerUserId: string | 
   return [...visibleSetterClimbConditions(username, viewerUserId), eq(dbSchema.boardClimbs.isHidden, false)];
 }
 
+/** The account a setter name points to, with the fields that name it. */
+type SetterAccount = {
+  userId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  userName: string | null;
+  userImage: string | null;
+};
+
+/** The photo a setter account shows: its Boardsesh avatar, else its sign-in provider's picture. */
+function setterAccountAvatarUrl(account: SetterAccount | null | undefined): string | null {
+  return account?.avatarUrl || account?.userImage || null;
+}
+
 /**
- * The Boardsesh account a setter name points to for this viewer, or null.
- * `boardTypes` are the boards the name has visible climbs on.
+ * The Boardsesh account each setter name points to for this viewer, keyed by
+ * the name exactly as stored (`setter_username` and `board_username` match
+ * case-sensitively). A name with no such account is absent from the map.
+ *
+ * The one place the rule lives: `setterProfile` and the follow mutations
+ * (through `getSetterAccount`) and `setterAvatars` all read it. At most two
+ * queries, however many names: one for the accounts that set the names'
+ * climbs, and one for the linked logins of the names that one left unresolved.
+ *
+ * `boardTypes` are the boards to look on. A linked login only counts on a board
+ * type the name has visible climbs on, checked here per name, so a caller may
+ * pass a board without first proving every name has climbs there.
  */
-async function getSetterAccount(username: string, viewerUserId: string | null | undefined, boardTypes: string[]) {
-  // The Boardsesh account behind the name. First the account that set this
+async function getSetterAccounts(
+  boardTypes: readonly string[],
+  usernames: readonly string[],
+  viewerUserId: string | null | undefined,
+): Promise<Map<string, SetterAccount>> {
+  const names = [...new Set(usernames)];
+  const accounts = new Map<string, SetterAccount>();
+  if (names.length === 0 || boardTypes.length === 0) return accounts;
+
+  // The Boardsesh account behind each name. First the account that set the
   // name's listable climbs: who set a published, listed climb is public with
   // it, a private account included, and a MoonBoard or other Boardsesh climb
   // has no linked login to find it by. A climb the community hid names no
@@ -88,44 +124,91 @@ async function getSetterAccount(username: string, viewerUserId: string | null | 
     userImage: dbSchema.users.image,
   };
   const authors = await db
-    .select({ userId: dbSchema.users.id, ...identityColumns })
+    .selectDistinctOn([dbSchema.boardClimbs.setterUsername], {
+      setterUsername: dbSchema.boardClimbs.setterUsername,
+      userId: dbSchema.users.id,
+      ...identityColumns,
+    })
     .from(dbSchema.boardClimbs)
     .innerJoin(dbSchema.users, eq(dbSchema.boardClimbs.userId, dbSchema.users.id))
     .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
-    .where(and(...listableSetterClimbConditions(username, viewerUserId)))
+    .where(
+      and(
+        inArray(dbSchema.boardClimbs.setterUsername, names),
+        inArray(dbSchema.boardClimbs.boardType, [...boardTypes]),
+        ...publishedClimbConditions(viewerUserId),
+        eq(dbSchema.boardClimbs.isHidden, false),
+        // Implied by the join. Spelled out so the planner may use the partial
+        // `board_climbs_user_id_idx` rather than read every synced climb.
+        isNotNull(dbSchema.boardClimbs.userId),
+      ),
+    )
     .groupBy(
+      dbSchema.boardClimbs.setterUsername,
       dbSchema.users.id,
       dbSchema.userProfiles.displayName,
       dbSchema.userProfiles.avatarUrl,
       dbSchema.users.name,
       dbSchema.users.image,
     )
-    .orderBy(desc(count()), dbSchema.users.id)
-    .limit(1);
+    .orderBy(dbSchema.boardClimbs.setterUsername, desc(count()), dbSchema.users.id);
+  for (const { setterUsername, ...account } of authors) {
+    if (setterUsername !== null) accounts.set(setterUsername, account);
+  }
 
-  // Otherwise a Kilter or Tension login linked under this name, on a board
+  // Otherwise a Kilter or Tension login linked under the name, on a board
   // type the name has visible climbs on. That login is on no climb, so a
   // private account's stays with the viewers who may see its activity.
   // Ordered as the web setter hero orders it.
-  const linkedUsers =
-    authors.length > 0
-      ? authors
-      : await db
-          .select({ userId: dbSchema.userBoardMappings.userId, ...identityColumns })
-          .from(dbSchema.userBoardMappings)
-          .innerJoin(dbSchema.users, eq(dbSchema.userBoardMappings.userId, dbSchema.users.id))
-          .leftJoin(dbSchema.userProfiles, eq(dbSchema.userBoardMappings.userId, dbSchema.userProfiles.userId))
-          .where(
-            and(
-              eq(dbSchema.userBoardMappings.boardUsername, username),
-              inArray(dbSchema.userBoardMappings.boardType, boardTypes),
-              userActivityVisibilityCondition(dbSchema.userBoardMappings.userId, viewerUserId),
+  const unresolved = names.filter((name) => !accounts.has(name));
+  if (unresolved.length === 0) return accounts;
+  const linkedLogins = await db
+    .selectDistinctOn([dbSchema.userBoardMappings.boardUsername], {
+      setterUsername: dbSchema.userBoardMappings.boardUsername,
+      userId: dbSchema.userBoardMappings.userId,
+      ...identityColumns,
+    })
+    .from(dbSchema.userBoardMappings)
+    .innerJoin(dbSchema.users, eq(dbSchema.userBoardMappings.userId, dbSchema.users.id))
+    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userBoardMappings.userId, dbSchema.userProfiles.userId))
+    .where(
+      and(
+        inArray(dbSchema.userBoardMappings.boardUsername, unresolved),
+        inArray(dbSchema.userBoardMappings.boardType, [...boardTypes]),
+        exists(
+          db
+            .select({ uuid: dbSchema.boardClimbs.uuid })
+            .from(dbSchema.boardClimbs)
+            .where(
+              and(
+                eq(dbSchema.boardClimbs.setterUsername, dbSchema.userBoardMappings.boardUsername),
+                eq(dbSchema.boardClimbs.boardType, dbSchema.userBoardMappings.boardType),
+                ...publishedClimbConditions(viewerUserId),
+              ),
             ),
-          )
-          .orderBy(sql`${dbSchema.userProfiles.userId} IS NULL`, dbSchema.userBoardMappings.userId)
-          .limit(1);
+        ),
+        userActivityVisibilityCondition(dbSchema.userBoardMappings.userId, viewerUserId),
+      ),
+    )
+    .orderBy(
+      dbSchema.userBoardMappings.boardUsername,
+      sql`${dbSchema.userProfiles.userId} IS NULL`,
+      dbSchema.userBoardMappings.userId,
+    );
+  for (const { setterUsername, ...account } of linkedLogins) {
+    if (setterUsername !== null) accounts.set(setterUsername, account);
+  }
 
-  return linkedUsers[0] ?? null;
+  return accounts;
+}
+
+/**
+ * The Boardsesh account a setter name points to for this viewer, or null.
+ * `boardTypes` are the boards the name has visible climbs on.
+ */
+async function getSetterAccount(username: string, viewerUserId: string | null | undefined, boardTypes: string[]) {
+  const accounts = await getSetterAccounts(boardTypes, [username], viewerUserId);
+  return accounts.get(username) ?? null;
 }
 
 /**
@@ -243,8 +326,37 @@ export const setterFollowQueries = {
       isFollowedByMe,
       linkedUserId: linkedUser?.userId ?? null,
       linkedUserDisplayName: linkedUser?.displayName || linkedUser?.userName || null,
-      linkedUserAvatarUrl: linkedUser?.avatarUrl || linkedUser?.userImage || null,
+      linkedUserAvatarUrl: setterAccountAvatarUrl(linkedUser),
     };
+  },
+
+  /**
+   * Photos for a page of setter names on one board: the Discover setter row.
+   * A separate, network-only query because `setterStats` answers from the
+   * device once a board is downloaded, so a photo on `SetterStat` would be
+   * missing for exactly those climbers.
+   *
+   * Each name resolves to its account by `getSetterAccounts`, the rule
+   * `setterProfile` names it by, on this board only. A name gets an entry only
+   * when that account has a photo; every other name is left out, so the client
+   * reads "no entry" as "draw the monogram". `userId` is on every entry, which
+   * also lets the screenshot recorder recognise the photo as a person's.
+   */
+  setterAvatars: async (
+    _: unknown,
+    args: { boardType: string; usernames: string[] },
+    ctx: ConnectionContext,
+  ): Promise<Array<{ setterUsername: string; userId: string; avatarUrl: string }>> => {
+    // A public read, budgeted like the other per-screen public queries.
+    await applyRateLimit(ctx, 60, 'setterAvatars');
+    const { boardType, usernames } = validateInput(SetterAvatarsInputSchema, args, 'setterAvatars');
+
+    const accounts = await getSetterAccounts([boardType], usernames, ctx.isAuthenticated ? ctx.userId : null);
+    return [...new Set(usernames)].flatMap((setterUsername) => {
+      const account = accounts.get(setterUsername);
+      const avatarUrl = setterAccountAvatarUrl(account);
+      return account && avatarUrl ? [{ setterUsername, userId: account.userId, avatarUrl }] : [];
+    });
   },
 
   /**
@@ -424,6 +536,7 @@ export const setterFollowQueries = {
           frames: tables.climbs.frames,
           frames_count: tables.climbs.framesCount,
           frames_pace: tables.climbs.framesPace,
+          controller_route_uuid: tables.climbs.controllerRouteUuid,
           // The sizes this climb fits on; the client's size-compatibility check
           // needs it to tell Woods' two sizes apart (their hold ids overlap as
           // different holds).
@@ -489,6 +602,7 @@ export const setterFollowQueries = {
         frames: result.frames || '',
         framesCount: result.frames_count ?? null,
         framesPace: result.frames_pace ?? null,
+        controllerRouteUuid: result.controller_route_uuid ?? null,
         compatibleSizeIds: result.compatible_size_ids ?? null,
         requiredSetIds: result.required_set_ids ?? null,
         missingHoldCount: result.missing_hold_count ?? null,
@@ -552,6 +666,7 @@ export const setterFollowQueries = {
           frames: tables.climbs.frames,
           frames_count: tables.climbs.framesCount,
           frames_pace: tables.climbs.framesPace,
+          controller_route_uuid: tables.climbs.controllerRouteUuid,
           compatible_size_ids: tables.climbs.compatibleSizeIds,
           required_set_ids: tables.climbs.requiredSetIds,
           // How many of the climb's holds have come off the wall — see get-climb.ts.
@@ -622,6 +737,7 @@ export const setterFollowQueries = {
           frames: result.frames || '',
           framesCount: result.frames_count ?? null,
           framesPace: result.frames_pace ?? null,
+          controllerRouteUuid: result.controller_route_uuid ?? null,
           compatibleSizeIds: result.compatible_size_ids ?? null,
           requiredSetIds: result.required_set_ids ?? null,
           missingHoldCount: result.missing_hold_count ?? null,
@@ -659,258 +775,7 @@ export const setterFollowQueries = {
     ctx: ConnectionContext,
   ): Promise<{ climbs: Climb[]; totalCount: number; hasMore: boolean }> => {
     const validatedInput = validateInput(UserClimbsInputSchema, input, 'input');
-    const { userId, sortBy, limit, offset } = validatedInput;
-
-    // A published, listed climb is public whoever set it, and so is who set it,
-    // so the climbs whose `user_id` is this account go to everyone, a private
-    // account's included. Anyone but the owner gets the published, listed,
-    // unhidden climbs only (below); the owner also gets their unlisted and
-    // community-hidden ones.
-    const isSelf = !!ctx.userId && ctx.userId === userId;
-
-    // 1. Look up linked Aurora usernames. Climbs imported under a linked Kilter
-    // or Tension login carry no `user_id`, so listing them under the account
-    // would name its board logins: a private account's stay with the viewers
-    // who may see its activity.
-    const showLinkedLogins = isSelf || (await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, userId));
-    const mappings = showLinkedLogins
-      ? await db
-          .select({
-            boardType: dbSchema.userBoardMappings.boardType,
-            boardUsername: dbSchema.userBoardMappings.boardUsername,
-          })
-          .from(dbSchema.userBoardMappings)
-          .where(eq(dbSchema.userBoardMappings.userId, userId))
-      : [];
-
-    const linkedMappings = mappings.filter(
-      (mapping): mapping is { boardType: string; boardUsername: string } =>
-        mapping.boardUsername !== null && mapping.boardUsername.length > 0,
-    );
-
-    // 2. Build WHERE condition: userId match OR (boardType + setterUsername) in linked mappings, AND not draft
-    const tables = UNIFIED_TABLES;
-    const linkedOwnershipCondition =
-      linkedMappings.length > 0
-        ? sql.join(
-            linkedMappings.map(
-              ({ boardType, boardUsername }) =>
-                sql`(${tables.climbs.boardType} = ${boardType} AND ${tables.climbs.setterUsername} = ${boardUsername})`,
-            ),
-            sql` OR `,
-          )
-        : null;
-
-    const ownershipCondition = linkedOwnershipCondition
-      ? sql`(${tables.climbs.userId} = ${userId} OR ${linkedOwnershipCondition})`
-      : eq(tables.climbs.userId, userId);
-
-    // No is_hidden predicate for the setter themselves: this is their own climbs
-    // list. Someone whose climb was hidden by the community has to be able to see
-    // that it happened — the row carries `is_hidden` so the UI can say so — rather
-    // than watching it vanish from their profile with no explanation. For anyone
-    // else it is a browse surface, and moderation `hide` keeps hiding there.
-    // Scoped to no board type at all, so a spray climb rides along with every
-    // other board a climber has set on — including the layout id of their private
-    // wall. The condition is a no-op on the other eight board types.
-    const whereCondition = and(
-      ownershipCondition,
-      eq(tables.climbs.isDraft, false),
-      isSelf ? undefined : eq(tables.climbs.isListed, true),
-      isSelf ? undefined : eq(tables.climbs.isHidden, false),
-      sprayClimbVisibilityCondition(
-        { boardType: tables.climbs.boardType, layoutId: tables.climbs.layoutId },
-        ctx.userId,
-      ),
-    );
-
-    // 3. Get total count
-    const [countResult] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(tables.climbs)
-      .where(whereCondition);
-
-    const totalCount = Number(countResult?.count ?? 0);
-
-    // 4. Get climbs with stats at the most popular angle, but only compute stats for owned climbs.
-    const ownershipSql =
-      linkedMappings.length > 0
-        ? sql`(c.user_id = ${userId} OR ${sql.join(
-            linkedMappings.map(
-              ({ boardType, boardUsername }) =>
-                sql`(c.board_type = ${boardType} AND c.setter_username = ${boardUsername})`,
-            ),
-            sql` OR `,
-          )})`
-        : sql`c.user_id = ${userId}`;
-
-    const orderSql =
-      sortBy === 'popular'
-        ? sql`COALESCE(best.ascensionist_count, 0) DESC`
-        : sql`owned_climbs.created_at DESC NULLS LAST`;
-
-    type RawRow = {
-      uuid: string;
-      layout_id: number | null;
-      board_type: string;
-      setter_username: string | null;
-      name: string | null;
-      description: string | null;
-      frames: string | null;
-      frames_count: number | null;
-      frames_pace: number | null;
-      compatible_size_ids: number[] | null;
-      missing_hold_count: number | null;
-      revision_number: number | null;
-      holds_revision_number: number | null;
-      characteristics: string[] | null;
-      required_set_ids: number[] | null;
-      is_hidden: boolean | null;
-      stats_angle: number | null;
-      ascensionist_count: number | null;
-      difficulty_id: number | null;
-      quality_average: number | null;
-      difficulty_error: number | null;
-      benchmark_difficulty: number | null;
-      boardsesh_difficulty: number | null;
-      boardsesh_confidence: string | null;
-    };
-
-    const rawRows = await executeRows<RawRow>(
-      db,
-      sql`
-      WITH owned_climbs AS (
-        SELECT
-          c.uuid,
-          c.layout_id,
-          c.board_type,
-          c.setter_username,
-          c.name,
-          c.description,
-          c.frames,
-          c.frames_count,
-          c.frames_pace,
-          c.compatible_size_ids,
-          c.missing_hold_count,
-          c.revision_number,
-          c.holds_revision_number,
-          c.characteristics,
-          c.required_set_ids,
-          c.is_hidden,
-          c.created_at
-        FROM board_climbs c
-        WHERE ${ownershipSql} AND c.is_draft = false
-          ${isSelf ? sql`` : sql`AND c.is_listed = true AND c.is_hidden = false`}
-          -- The row list is built by this CTE, not by the drizzle whereCondition
-          -- used for the count above — so the spray rule has to be stated here too
-          -- or the count hides a private wall's climbs while the list returns them.
-          AND ${sprayClimbVisibilityCondition({ boardType: sql`c.board_type`, layoutId: sql`c.layout_id` }, ctx.userId)}
-      ),
-      best_angle AS (
-        SELECT DISTINCT ON (stats.board_type, stats.climb_uuid)
-          stats.board_type,
-          stats.climb_uuid,
-          stats.angle,
-          stats.ascensionist_count,
-          stats.display_difficulty,
-          stats.quality_average,
-          stats.difficulty_average,
-          stats.benchmark_difficulty
-        FROM board_climb_stats stats
-        INNER JOIN owned_climbs
-          ON owned_climbs.board_type = stats.board_type
-         AND owned_climbs.uuid = stats.climb_uuid
-        ORDER BY stats.board_type, stats.climb_uuid, stats.ascensionist_count DESC NULLS LAST, stats.angle ASC
-      )
-      SELECT
-        owned_climbs.uuid,
-        owned_climbs.layout_id,
-        owned_climbs.board_type,
-        owned_climbs.setter_username,
-        owned_climbs.name,
-        owned_climbs.description,
-        owned_climbs.frames,
-        owned_climbs.frames_count,
-        owned_climbs.frames_pace,
-        owned_climbs.compatible_size_ids,
-        owned_climbs.missing_hold_count,
-        owned_climbs.revision_number,
-        owned_climbs.holds_revision_number,
-        owned_climbs.characteristics,
-        owned_climbs.required_set_ids,
-        owned_climbs.is_hidden,
-        best.angle AS stats_angle,
-        best.ascensionist_count,
-        ROUND(best.display_difficulty::numeric, 0)::int AS difficulty_id,
-        ROUND(best.quality_average::numeric, 2) AS quality_average,
-        ROUND(best.difficulty_average::numeric - best.display_difficulty::numeric, 2) AS difficulty_error,
-        best.benchmark_difficulty,
-        COALESCE(grades.universal_grade, grades.local_grade) AS boardsesh_difficulty,
-        grades.confidence AS boardsesh_confidence
-      FROM owned_climbs
-      LEFT JOIN best_angle best
-        ON best.board_type = owned_climbs.board_type
-       AND best.climb_uuid = owned_climbs.uuid
-      LEFT JOIN board_climb_grades grades
-        ON grades.board_type = owned_climbs.board_type
-       AND grades.climb_uuid = owned_climbs.uuid
-       AND grades.angle = best.angle
-      ORDER BY ${orderSql}, owned_climbs.uuid DESC
-      LIMIT ${limit + 1}
-      OFFSET ${offset}
-    `,
-    );
-
-    const hasMore = rawRows.length > limit;
-    const trimmedResults = hasMore ? rawRows.slice(0, limit) : rawRows;
-
-    // Draw a setter's climbs on their own wall rather than on the biggest size
-    // the layout comes in — the profile Climbs tab has no board in its route.
-    const ownerBoards = (await fetchOwnerBoards([userId])).get(userId) ?? [];
-
-    const climbs: Climb[] = trimmedResults.map((result) => {
-      const boardName = (result.board_type || 'kilter') as BoardName;
-      return {
-        uuid: result.uuid,
-        layoutId: result.layout_id,
-        setter_username: result.setter_username || '',
-        name: result.name || '',
-        description: result.description || '',
-        frames: result.frames || '',
-        framesCount: result.frames_count ?? null,
-        framesPace: result.frames_pace ?? null,
-        compatibleSizeIds: result.compatible_size_ids ?? null,
-        requiredSetIds: result.required_set_ids ?? null,
-        missingHoldCount: result.missing_hold_count ?? null,
-        revisionNumber: result.revision_number ?? null,
-        holdsRevisionNumber: result.holds_revision_number ?? null,
-        characteristics: result.characteristics ?? null,
-        is_hidden: result.is_hidden ?? false,
-        angle: result.stats_angle ?? DEFAULT_ANGLE,
-        statsAngle: result.stats_angle ?? null,
-        ascensionist_count: Number(result.ascensionist_count || 0),
-        difficulty: getGradeLabel(result.difficulty_id, boardName),
-        quality_average: result.quality_average?.toString() || '0',
-        stars: getClimbStars(result.quality_average),
-        difficulty_error: result.difficulty_error?.toString() || '0',
-        benchmark_difficulty:
-          result.benchmark_difficulty && result.benchmark_difficulty > 0
-            ? result.benchmark_difficulty.toString()
-            : null,
-        boardType: boardName,
-        boardseshDifficulty: result.boardsesh_difficulty == null ? null : Number(result.boardsesh_difficulty),
-        boardseshConfidence: toConfidenceTier(result.boardsesh_confidence),
-        renderBoard: resolveRenderBoard({
-          boardType: boardName,
-          climbLayoutId: result.layout_id,
-          compatibleSizeIds: result.compatible_size_ids,
-          requiredSetIds: result.required_set_ids,
-          ownerBoards,
-        }),
-      };
-    });
-
-    return { climbs, totalCount, hasMore };
+    return fetchUserClimbs(validatedInput, ctx);
   },
 
   /**

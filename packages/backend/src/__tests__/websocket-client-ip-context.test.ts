@@ -22,6 +22,7 @@ const { createdContexts } = vi.hoisted(() => ({
     | 'connectionId'
     | 'clientIp'
     | 'socketPeerIp'
+    | 'trustedClientIp'
     | 'clientIdentity'
     | 'clientIdentityRaw'
     | 'userId'
@@ -65,6 +66,7 @@ vi.mock('../services/room-manager', () => ({
     registerClient: vi.fn().mockResolvedValue('participant-1'),
     clearBoardWriterForConnection: vi.fn().mockResolvedValue(undefined),
     disconnectClient: vi.fn().mockResolvedValue(undefined),
+    markClientClosing: vi.fn(() => false),
     removeClient: vi.fn().mockResolvedValue(undefined),
   },
 }));
@@ -82,6 +84,7 @@ vi.mock('../graphql/context', async (importOriginal) => {
 });
 
 import { setupWebSocketServer } from '../websocket/setup';
+import { createYogaInstance } from '../graphql/yoga';
 import { getClientUsageSnapshotForTests, stopClientUsageReporter } from '../services/client-usage';
 import { logger } from '../utils/logger';
 
@@ -175,6 +178,25 @@ describe('WebSocket connection context client IP', () => {
 
     expect(context.clientIp).toBe('203.0.113.7');
     expect(context.socketPeerIp).toBe('127.0.0.1');
+  });
+
+  it('puts a trusted limit key beside clientIp: no cf-connecting-ip from a non-edge peer, IPv6 as its /64', async () => {
+    const spoofed = await connectAndReadContext({
+      'cf-connecting-ip': '203.0.113.7',
+      'x-forwarded-for': '198.51.100.9, 198.51.100.20',
+    });
+    // Loopback stands in for the private ingress, whose appended hop counts.
+    // That hop is no Cloudflare edge, so its cf-connecting-ip is not believed.
+    expect(spoofed.clientIp).toBe('203.0.113.7');
+    expect(spoofed.trustedClientIp).toBe('198.51.100.20');
+    // Through a Cloudflare edge hop, the edge's header is the key.
+    const throughEdge = await connectAndReadContext({
+      'cf-connecting-ip': '203.0.113.7',
+      'x-forwarded-for': '172.68.1.1',
+    });
+    expect(throughEdge.trustedClientIp).toBe('203.0.113.7');
+    const ipv6 = await connectAndReadContext({ 'x-forwarded-for': '2001:db8:51:7::beef' });
+    expect(ipv6.trustedClientIp).toBe('2001:db8:51:7::/64');
   });
 
   it('keys on the last forwarded hop, ignoring an attacker-prefixed entry', async () => {
@@ -365,6 +387,40 @@ describe('WebSocket connection context client IP', () => {
     expect(response).toContain('"path":["redeemBoardShareLink"]');
     expect(response).not.toContain('Board share link request could not be processed');
     expect(response).not.toContain(token);
+  });
+
+  it.each([
+    [
+      'deep named fragment',
+      `{ __type(name: "Query") { ...Deep } }
+      fragment Deep on __Type { ${'ofType { '.repeat(9)}name${' }'.repeat(9)} }`,
+      'Query depth limit of 10',
+    ],
+    [
+      'expensive aliases',
+      `{ ${Array.from({ length: 5001 }, (_, index) => `field${index}: __typename`).join(' ')} }`,
+      'Query Cost limit of 5000',
+    ],
+    [
+      'fragment cycle',
+      '{ __type(name: "Query") { ...Cycle } } fragment Cycle on __Type { ofType { ...Cycle } }',
+      'Cannot spread fragment "Cycle" within itself',
+    ],
+  ])('rejects %s equally on real HTTP and WebSocket transports', async (_label, query, expectedError) => {
+    const httpResponse = await createYogaInstance().fetch('http://localhost/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query }),
+    });
+    const httpResult = (await httpResponse.json()) as { errors: { message: string }[] };
+    const socketResult = JSON.parse(await sendBoardShareOperation({ query })) as {
+      type: string;
+      payload: { message: string }[];
+    };
+    expect(socketResult.type).toBe('error');
+    const socketErrors = socketResult.payload.map((error) => error.message);
+    expect(socketErrors).toEqual(httpResult.errors.map((error) => error.message));
+    expect(socketErrors).toEqual(expect.arrayContaining([expect.stringContaining(expectedError)]));
   });
 
   /** Subscribe once on a fresh signed-out socket and resolve the first error or result frame. */

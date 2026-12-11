@@ -62,13 +62,14 @@
  * The disk assertion needs no extra config: it reads the volume through Railway's
  * API, which CI can reach even though ClickHouse's private DSN host it cannot.
  *
- * See docs/railway.md and infra/railway/config.ts.
+ * See docs/operations/railway.md and infra/railway/config.ts.
  */
 
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   CLICKHOUSE_DATABASE,
+  CLICKHOUSE_SERVICE_NAME,
   CLICKHOUSE_VOLUME_NAME,
   OTA_SERVER_VERSION,
   desiredRailwayState,
@@ -487,6 +488,7 @@ async function fetchVariables(
     const hasVariableAssertions =
       declared.requiredVars.length > 0 ||
       (declared.forbiddenVars?.length ?? 0) > 0 ||
+      (declared.optionalVars?.length ?? 0) > 0 ||
       (declared.optionalConstrainedVars?.length ?? 0) > 0 ||
       (declared.requiredConstrainedVars?.length ?? 0) > 0 ||
       (declared.requiredOneOfVars?.length ?? 0) > 0;
@@ -1100,6 +1102,7 @@ interface AppliedDeployment {
 }
 
 export interface MainDependencies {
+  desired?: RailwayDesiredState;
   rollbackDeployment?: RollbackDeployment;
   sleep?: (milliseconds: number) => Promise<void>;
   /** Resolves to null when the URL answers, or to the reason it did not. */
@@ -1112,7 +1115,7 @@ export interface MainDependencies {
  * domain answers at its root. So this catches a host that is not there, and
  * nothing subtler. A host attached to the wrong bucket, or one that neither
  * caches nor compresses, still passes; the curl gate in
- * docs/mobile-ota-updates.md is what covers those.
+ * docs/operations/mobile-ota-updates.md is what covers those.
  */
 async function defaultProbePreflightUrl(url: string): Promise<string | null> {
   try {
@@ -1224,7 +1227,7 @@ export async function main(
     return 1;
   }
 
-  const desired = desiredRailwayState;
+  const desired = dependencies.desired ?? desiredRailwayState;
   const rollbackDeployment = dependencies.rollbackDeployment ?? defaultRollbackDeployment;
   const deploymentSleep = dependencies.sleep ?? ((milliseconds: number) => delay(milliseconds));
   const supplied = collectSuppliedVars(process.env);
@@ -1239,14 +1242,23 @@ export async function main(
   }
   console.log('');
 
-  const clickhouseTtl = await fetchClickHouseTtl(process.env.CLICKHOUSE_URL?.trim(), CLICKHOUSE_DATABASE);
-  if (clickhouseTtl === null) {
+  const ownsClickHouse = desired.services.some(
+    (service) => service.name === CLICKHOUSE_SERVICE_NAME && service.management === 'managed',
+  );
+  const clickhouseTtl = ownsClickHouse
+    ? await fetchClickHouseTtl(process.env.CLICKHOUSE_URL?.trim(), CLICKHOUSE_DATABASE)
+    : null;
+  if (ownsClickHouse && clickhouseTtl === null) {
     console.log('[railway-apply] Retention check skipped: no CLICKHOUSE_URL in this environment.');
   }
 
   // Railway's API answers this even from CI, unlike ClickHouse itself.
   const volumes = await fetchVolumes(token, projectId, project.environmentId, CLICKHOUSE_VOLUME_NAME);
-  if (volumes.clickhouse === null) {
+  if (!ownsClickHouse) {
+    // Continue reading mounts for the remaining services, but ignore retained OTA
+    // disks completely: their checks now belong to the homelab deployment.
+    volumes.clickhouse = null;
+  } else if (volumes.clickhouse === null) {
     console.log(`[railway-apply] Disk check skipped: no volume named "${CLICKHOUSE_VOLUME_NAME}".`);
   } else {
     const usedPercent = (volumes.clickhouse.usedMb / volumes.clickhouse.capacityMb) * 100;

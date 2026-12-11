@@ -39,6 +39,7 @@ const settingsFile = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
@@ -211,17 +212,20 @@ describe('HomeSettingsScreen', () => {
   });
 
   it('hosts the movable sections with switches and arrows, in the saved order, the feed left out', () => {
-    homeSectionsStore.move('climbingNow', -1);
+    homeSectionsStore.move('playlists', -1);
     render(createElement(HomeSettingsScreen));
     expect(hostedRow().fullBleed).toBe(true);
-    // A first guess until the list reports what it drew: five rows at the default text size.
-    expect(hostedRow().height).toBe(5 * 68);
+    // A first guess until the list reports what it drew: eight rows at the default text size.
+    expect(hostedRow().height).toBe(8 * 68);
     const { container } = renderHostedRows();
     expect(switchLabels(container)).toEqual([
-      `${SECTION_KEY}.board`,
+      `${SECTION_KEY}.week`,
       `${SECTION_KEY}.session`,
       `${SECTION_KEY}.climbingNow`,
+      `${SECTION_KEY}.projects`,
       `${SECTION_KEY}.playlists`,
+      `${SECTION_KEY}.newBenchmarks`,
+      `${SECTION_KEY}.board`,
       `${SECTION_KEY}.beta`,
     ]);
     expect(container.querySelector('[data-testid="section-layout-move-up-board"]')).not.toBeNull();
@@ -235,7 +239,7 @@ describe('HomeSettingsScreen', () => {
     const reportLayout = captured.layoutHandlers.get('home-settings-sections');
     if (!reportLayout) throw new Error('hosted rows report no layout');
     act(() => reportLayout({ nativeEvent: { layout: { width: 0, height: 0 } } }));
-    expect(hostedRow().height).toBe(5 * 68);
+    expect(hostedRow().height).toBe(8 * 68);
     act(() => reportLayout({ nativeEvent: { layout: { width: 343, height: 321.4 } } }));
     expect(hostedRow().height).toBe(322);
   });
@@ -248,11 +252,14 @@ describe('HomeSettingsScreen', () => {
     });
     expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'beta' }]);
     expect(homeSectionsStore.getLayout().order).toEqual([
-      'board',
+      'week',
       'session',
+      'climbingNow',
+      'projects',
+      'newBenchmarks',
       'playlists',
       'beta',
-      'climbingNow',
+      'board',
       'feed',
     ]);
 
@@ -260,31 +267,45 @@ describe('HomeSettingsScreen', () => {
       homeSectionsStore.setVisible('beta', true);
     });
     // Home draws the switched-on sections above the feed in the stored order.
-    expect(visibleTopHomeSections(homeSectionsStore.getLayout())).toEqual(['beta', 'climbingNow']);
+    expect(visibleTopHomeSections(homeSectionsStore.getLayout())).toEqual([
+      'week',
+      'session',
+      'climbingNow',
+      'projects',
+      'newBenchmarks',
+      'playlists',
+      'beta',
+    ]);
 
     cleanup();
     render(createElement(HomeCustomizeSheet, { visible: true, onClose: vi.fn() }));
     expect(screen.getAllByRole('switch').map((element) => element.getAttribute('aria-label'))).toEqual([
-      `${SECTION_KEY}.board`,
+      `${SECTION_KEY}.week`,
       `${SECTION_KEY}.session`,
+      `${SECTION_KEY}.climbingNow`,
+      `${SECTION_KEY}.projects`,
+      `${SECTION_KEY}.newBenchmarks`,
       `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.beta`,
-      `${SECTION_KEY}.climbingNow`,
+      `${SECTION_KEY}.board`,
       `${SECTION_KEY}.feed`,
     ]);
   });
 
   it('on Android, draws native switches in the saved order with move buttons, and a move saves the order', () => {
     platform.OS = 'android';
-    homeSectionsStore.move('climbingNow', -1);
+    homeSectionsStore.move('playlists', -1);
     render(createElement(HomeSettingsScreen));
     const sectionRows = () =>
       (captured.model?.sections.find((section) => section.key === 'sections')?.rows ?? []) as MoreToggleRow[];
     expect(sectionRows().map((row) => [row.kind, row.key])).toEqual([
-      ['toggle', 'board'],
+      ['toggle', 'week'],
       ['toggle', 'session'],
       ['toggle', 'climbingNow'],
+      ['toggle', 'projects'],
       ['toggle', 'playlists'],
+      ['toggle', 'newBenchmarks'],
+      ['toggle', 'board'],
       ['toggle', 'beta'],
     ]);
     expect(rows().some((row) => row.kind === 'custom')).toBe(false);
@@ -294,26 +315,38 @@ describe('HomeSettingsScreen', () => {
       ['moveUp:true', 'moveDown:true'],
       ['moveUp:true', 'moveDown:true'],
       ['moveUp:true', 'moveDown:true'],
+      ['moveUp:true', 'moveDown:true'],
+      ['moveUp:true', 'moveDown:true'],
+      ['moveUp:true', 'moveDown:true'],
       ['moveUp:true', 'moveDown:false'],
     ]);
     expect(toggle('feed').actions).toBeUndefined();
 
-    act(() => toggle('climbingNow').actions?.[0].onPress());
-    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'climbingNow' }]);
+    act(() => toggle('board').actions?.[0].onPress());
+    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'board' }]);
     expect(settings.values.get('homeSectionsV1')).toMatchObject({
-      order: ['board', 'climbingNow', 'session', 'playlists', 'beta', 'feed'],
+      order: ['week', 'session', 'climbingNow', 'projects', 'playlists', 'board', 'newBenchmarks', 'beta', 'feed'],
     });
     expect(announce.announceQueued).toHaveBeenCalledWith(
-      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.climbingNow`, position: 2, count: 5 })}`,
+      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.board`, position: 6, count: 8 })}`,
     );
-    expect(sectionRows().map((row) => row.key)).toEqual(['board', 'climbingNow', 'session', 'playlists', 'beta']);
+    expect(sectionRows().map((row) => row.key)).toEqual([
+      'week',
+      'session',
+      'climbingNow',
+      'projects',
+      'playlists',
+      'board',
+      'newBenchmarks',
+      'beta',
+    ]);
 
     // A disabled button does nothing.
-    act(() => toggle('board').actions?.[0].onPress());
+    act(() => toggle('week').actions?.[0].onPress());
     expect(settingChangedCalls()).toHaveLength(1);
 
-    act(() => toggle('playlists').onValueChange(true));
-    expect(homeSectionsStore.getLayout().visible.playlists).toBe(true);
+    act(() => toggle('board').onValueChange(true));
+    expect(homeSectionsStore.getLayout().visible.board).toBe(true);
   });
 
   it('reports a switch once, under the Home page', () => {

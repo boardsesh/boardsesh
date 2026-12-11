@@ -23,18 +23,46 @@ import { useOnboardingLinkOffer } from '../onboarding/use-onboarding-link-offer'
 import { reportError } from '../error-reporting';
 import { track } from '../analytics';
 import type { BoardReturnTo } from './board-return-to';
+import { consumePendingBoardRecognition } from './pending-board-recognition';
 
 /**
  * Which list the climber tapped the board in. Analytics only: it rides the
- * `Board Picker Selection Completed` event so a pick from Near you, the
- * Bluetooth scan or the gym finder can be told apart from a switch between
- * boards they already have.
+ * `Board Picker Selection Completed` event so a pick from Near you, a board
+ * the picker's scan put at the top ('bluetooth'), a wall At {gym} that came
+ * from the board you're on ('gym_walls') or the gym finder can be told apart
+ * from a switch between boards they already have.
  */
-export type BoardPickSource = 'your_boards' | 'nearby' | 'offline' | 'bluetooth' | 'gym_finder';
+export type BoardPickSource =
+  | 'your_boards'
+  | 'nearby'
+  | 'offline'
+  | 'bluetooth'
+  | 'gym_walls'
+  | 'gym_finder'
+  | 'friends';
+
+/**
+ * The picker section the board sat in, as drawn: At {gym}, the one board
+ * heard somewhere else ('hero'), Your boards, Near you, the offline list, or
+ * the gym map. Analytics only, beside `pickSource`, which names the list the
+ * board came from rather than where it was drawn.
+ */
+export type BoardPickSection =
+  | 'at_gym'
+  | 'hero'
+  | 'your_boards'
+  | 'near_you'
+  | 'offline'
+  | 'map'
+  | 'friends_boards'
+  | 'friend_step';
 
 /** What the caller knows about the tap, passed per bind. */
 export type ActivateBoardPick = {
   pickSource?: BoardPickSource;
+  section?: BoardPickSection;
+  /** The board's 0-based place in its section, in the order drawn; null when it has none to give. */
+  position?: number | null;
 };
 
 /** What `onBound` learns about the bind that just landed. */
@@ -47,6 +75,10 @@ export type BoundBoard = {
    * or when it is someone else's private board, which can't be followed.
    */
   followed: boolean;
+  /** The section the board was drawn in, when the caller said. */
+  section?: BoardPickSection;
+  /** Its 0-based place in that section, when the caller said. */
+  position?: number | null;
 };
 
 export type ActivateBoardOptions = {
@@ -102,6 +134,20 @@ export type ActivateBoardOptions = {
    * Whether the bind buzzes. Off for the builder, whose submit tap already did.
    */
   haptic?: boolean;
+  /**
+   * Whether this bind may name a box the In range slot is holding
+   * (pending-board-recognition.ts). On for the routes the slot's three ways
+   * forward lead to: the picker, the gym map and the builder. Off for Manage
+   * boards: switching to a board there, even with the picker open underneath,
+   * says nothing about the box the climber stood at.
+   */
+  recognizesHeldBox?: boolean;
+  /**
+   * Whether the bind adopts the board (follows it, offers its download). Off
+   * where the caller follows it itself: a friend's board, which may be private,
+   * and adoption never follows a private board (`shouldFollowBoard`).
+   */
+  adopt?: boolean;
 };
 
 /**
@@ -117,6 +163,8 @@ export function useActivateBoard({
   onBound,
   writeFailure = 'toast',
   haptic = true,
+  recognizesHeldBox = true,
+  adopt = true,
 }: ActivateBoardOptions) {
   const router = useRouter();
   const { t } = useTranslation('boards');
@@ -134,7 +182,8 @@ export function useActivateBoard({
       if (haptic) hapticSelection();
       try {
         // Persists to AsyncStorage + the ['activeBoard'] cache.
-        await setActiveBoard(board);
+        const activated = await setActiveBoard(board);
+        if (activated === false) return;
 
         if (source === 'onboarding') {
           // The real activation metric — board history turns on the moment a
@@ -160,16 +209,23 @@ export function useActivateBoard({
         return;
       }
 
+      // A box the picker's In range slot heard but could not name, which the
+      // climber set off to find: a bound board of its type is that box, here or
+      // on whichever route got them here. Never rejects.
+      if (recognizesHeldBox) void consumePendingBoardRecognition(board);
+
       if (onBound) {
         try {
           await onBound(board, {
             pickSource: pick?.pickSource,
+            section: pick?.section,
+            position: pick?.position,
             // Asked before adoption runs (it waits for the navigation below), from
             // the same decision adoption uses, so the pick event can say whether
             // this board landed in Your boards. Both callbacks come from the
             // render that built this bind, so a viewer id that loads mid-bind
             // reaches the next pick, never just one half of this one.
-            followed: !isLocalOnly && willFollowFoundBoard(board),
+            followed: adopt && !isLocalOnly && willFollowFoundBoard(board),
           });
         } catch (error: unknown) {
           reportError(error);
@@ -200,7 +256,7 @@ export function useActivateBoard({
       // download. Re-selecting a board already in My Boards is a no-op for follow.
       // Fire-and-forget: its own errors are handled inside and intentionally
       // don't reach the catch above, which only guards the bind.
-      if (!isLocalOnly) void adoptFoundBoard(board);
+      if (adopt && !isLocalOnly) void adoptFoundBoard(board);
     },
     [
       setActiveBoard,
@@ -217,6 +273,8 @@ export function useActivateBoard({
       onBound,
       writeFailure,
       haptic,
+      recognizesHeldBox,
+      adopt,
     ],
   );
 }

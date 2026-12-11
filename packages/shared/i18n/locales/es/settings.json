@@ -51,9 +51,14 @@
     "settings": {
       "title": "Ajustes",
       "description": "Gestiona tu cuenta de Boardsesh, tu perfil y tus preferencias"
+    },
+    "firstPassword": {
+      "title": "Añadir una contraseña",
+      "description": "Añade una contraseña a tu cuenta de Boardsesh"
     }
   },
   "title": "Ajustes",
+  "signOut": "Cerrar sesión",
   "loading": {
     "profileError": "No se pudo cargar el perfil"
   },
@@ -122,7 +127,10 @@
       "mismatch": "Las contraseñas no coinciden",
       "saveError": "No se pudo guardar la contraseña",
       "retryError": "No se pudo guardar la contraseña. Inténtalo de nuevo."
-    }
+    },
+    "reauthenticationRequired": "Vuelve a iniciar sesión para establecer una contraseña.",
+    "reauthenticate": "Volver a iniciar sesión",
+    "accountChanged": "Tu cuenta ha cambiado. Comprueba la cuenta que se muestra e inténtalo de nuevo."
   },
   "controllers": {
     "title": "Controladores ESP32",
@@ -260,6 +268,10 @@
       "rateLimited": "Demasiados intentos. Inténtalo más tarde.",
       "requestFailed": "No se pudo guardar el vínculo. Inténtalo de nuevo.",
       "loadFailed": "No se pudieron cargar tus cuentas de plafón.",
+      "importPreparingTitle": "Preparar la importación de Aurora",
+      "importSelecting": "Elige tu exportación JSON de Aurora.",
+      "importPreparing": "Leyendo tu exportación...",
+      "importChooseAnother": "Elegir otro archivo",
       "importMissingUser": "Elige un archivo de exportación JSON de Aurora.",
       "importNotJson": "Ese archivo no es una exportación JSON. Elige la exportación de Aurora que termina en .json.",
       "importBoardWarning": "Esto parece {{layoutName}}. Importa a {{boardName}} solo si es correcto.",
@@ -387,6 +399,85 @@
         "attemptsSummary": "{{imported}} importados, {{skipped}} omitidos (ya existían), {{failed}} sin emparejar",
         "unresolvedTitle": "{{count}} problemas de MoonBoard no se pudieron emparejar",
         "partialBody": "Es posible que algunos datos de MoonBoard no se hayan importado. Volver a importar el mismo archivo es seguro y completará lo que falte."
+      },
+      "logbookImport": {
+        "title": "Trae tu logbook, favoritos y listas de MoonBoard",
+        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Tus favoritos siguen siendo favoritos y tus listas pasan a ser listas de Boardsesh.",
+        "points": {
+          "login": "Inicia sesión con tu cuenta de MoonBoard para que copiemos tu logbook, favoritos y listas. La guardamos cifrada, no la usamos para nada más y borramos tu contraseña en cuanto esté todo copiado.",
+          "once": "Lo copiamos todo una sola vez. Puede tardar un rato y todo aparece en Boardsesh cuando termina.",
+          "unlink": "Desvincula cuando quieras en Ajustes › Aplicaciones conectadas. Lo que ya copiamos se queda."
+        },
+        "fields": {
+          "username": "Correo o usuario de MoonBoard",
+          "password": "Contraseña de MoonBoard",
+          "showPassword": "Mostrar contraseña",
+          "hidePassword": "Ocultar contraseña"
+        },
+        "connect": "Conectar MoonBoard",
+        "notNow": "Ahora no",
+        "close": "Cerrar",
+        "disclaimer": "Compatible con MoonBoard. Boardsesh no está hecho ni respaldado por Moon Climbing.",
+        "loading": "Comprobando tu vínculo con MoonBoard",
+        "loadFailed": "No pudimos comprobar tu vínculo con MoonBoard.",
+        "retry": "Reintentar",
+        "ready": {
+          "title": "MoonBoard conectado",
+          "body": "Copia tu logbook, favoritos y listas cuando quieras. Lo hacemos una sola vez, así que registra antes en MoonBoard tus últimas sesiones.",
+          "stopped": "La última copia se detuvo antes de terminar. Vuelve a intentarlo.",
+          "request": "Copiarlo todo"
+        },
+        "relink": {
+          "title": "Vuelve a iniciar sesión en MoonBoard",
+          "body": "MoonBoard no aceptó tu contraseña guardada. Escríbela de nuevo para copiar tus bloques.",
+          "submit": "Conectar y copiar"
+        },
+        "inProgress": {
+          "title": "Tus bloques de MoonBoard están en camino",
+          "queued": "Esperando su turno",
+          "copying": "Copiando ahora",
+          "retrying": "Hubo un problema, lo intentamos de nuevo",
+          "body": "Puede tardar un rato. Tu logbook, favoritos y listas se completan cuando termina, y puedes cerrar esta pantalla."
+        },
+        "done": {
+          "title": "Tus bloques de MoonBoard ya están aquí",
+          "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
+          "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
+          "close": "Listo"
+        },
+        "unlink": "Desvincular MoonBoard",
+        "unlinkConfirm": {
+          "title": "¿Desvincular MoonBoard?",
+          "message": "Borramos tu cuenta de MoonBoard y paramos una copia que no haya terminado. Lo que ya copiamos se queda en Boardsesh.",
+          "confirm": "Desvincular",
+          "cancel": "Cancelar"
+        },
+        "unlinked": "MoonBoard desvinculado",
+        "errors": {
+          "wrongLogin": "MoonBoard no aceptó ese correo o usuario y contraseña. Revísalos y vuelve a intentarlo en un minuto.",
+          "rateLimited_one": "Demasiados intentos. Vuelve a probar en {{count}} minuto.",
+          "rateLimited_other": "Demasiados intentos. Vuelve a probar en {{count}} minutos.",
+          "moonboardUnavailable_one": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minuto.",
+          "moonboardUnavailable_other": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minutos.",
+          "notOpen": "Traer tus bloques de MoonBoard aún no está activado. Vuelve pronto.",
+          "notLinked": "Conecta antes tu cuenta de MoonBoard.",
+          "signedOut": "Vuelve a iniciar sesión en Boardsesh y prueba otra vez.",
+          "network": "Sin conexión. Revisa tu señal y vuelve a intentarlo.",
+          "failed": "No funcionó. Vuelve a intentarlo."
+        },
+        "card": {
+          "copy": "Trae tu logbook, favoritos y listas de MoonBoard con tu cuenta de MoonBoard. ¿Ya tienes una exportación CSV de MoonBoard? Importa el archivo aquí.",
+          "start": "Traerlo todo",
+          "request": "Copiarlo todo",
+          "progress": "Ver progreso",
+          "manage": "Gestionar vínculo",
+          "status": {
+            "connected": "Conectado",
+            "copying": "Copiando",
+            "copied": "Copiado",
+            "stopped": "Detenido"
+          }
+        }
       }
     }
   },
@@ -398,7 +489,8 @@
     "successRating": "Gracias — registrado.",
     "successBug": "Fallo registrado — gracias.",
     "errorRating": "No se pudo enviar — inténtalo de nuevo en un momento.",
-    "joinDiscord": "Únete a Discord"
+    "joinDiscord": "Únete a Discord",
+    "successBugSignedIn": "Error registrado. Lo encontrarás en «Tus informes de errores»."
   },
   "feedbackForm": {
     "bugPlaceholder": "¿Qué estabas haciendo? ¿Qué esperabas y qué viste?",
@@ -408,8 +500,9 @@
     "starRating_other": "{{count}} estrellas",
     "bluetoothBugLabel": "Tengo problemas con el Bluetooth",
     "bluetoothBugDescription": "Busca plafones cercanos y nos envía lo que emiten, para entender por qué el tuyo no se conecta. No se controla ningún plafón: solo escuchamos.",
-    "contactConsentLabel": "¿Podemos contactarte sobre esto?",
-    "contactConsentDescription": "Nos permite enviarte por correo el enlace al problema y escribirte si necesitamos más detalles."
+    "contactConsentLabel": "Envíame correos sobre este informe",
+    "contactConsentDescription": "Nos permite enviarte el enlace de la incidencia y hacer un seguimiento por correo. Las respuestas en la app siempre están disponibles.",
+    "inAppRepliesDescription": "Lee y responde a nuestros mensajes en «Tus informes de errores». Tus respuestas aparecen públicamente en nuestro seguimiento de errores."
   },
   "boardConfigMismatch": {
     "title": "La configuración del plafón no coincide",
@@ -509,6 +602,8 @@
     "boardControls": "Controles del plafón",
     "sendFailedTitle": "No se pudo iluminar el plafón",
     "connectionFailedTitle": "No se pudo conectar",
+    "authenticationFailedTitle": "Desconexión por un error de Bluetooth",
+    "authenticationFailedBody": "La autenticación de Bluetooth ha fallado. Toca Poner en el plafón para volver a intentarlo. Si sigue ocurriendo, desactiva y vuelve a activar Bluetooth y prueba la aplicación del fabricante del plafón.",
     "permissionRequired": "Permiso de Bluetooth necesario",
     "errorPermissionDenied": "Permite los permisos de Bluetooth para conectar un plafón.",
     "tryAgain": "Reintentar",
@@ -545,7 +640,17 @@
       "stopDrivingHint": "Los siguientes bloques que elijas se abren en vista previa"
     },
     "relayToWall": "Poner tu bloque en el plafón",
-    "peerDrivingBoard": "Otra persona tiene el plafón"
+    "peerDrivingBoard": "Otra persona tiene el plafón",
+    "browserBlocked": {
+      "title": "El acceso a Bluetooth está bloqueado",
+      "message": "Tu navegador ha bloqueado el acceso a Bluetooth. Permite que Boardsesh use Bluetooth en los ajustes del navegador y vuelve a intentarlo.\n\n¿Usas Brave? Activa Web Bluetooth en brave://flags/#brave-web-bluetooth-api, reinicia Brave y vuelve a intentarlo."
+    },
+    "browserUnavailable": "Bluetooth no está disponible ahora mismo. Comprueba que este dispositivo tenga Bluetooth, actívalo y vuelve a intentarlo.",
+    "browserUnsupported": {
+      "title": "Bluetooth en tu navegador",
+      "message": "Este navegador todavía no puede conectarse a tu plafón. En Firefox de escritorio, instala WebBT y WebBT Server y vuelve a cargar Boardsesh. La compatibilidad con Linux es experimental. Puedes seguir explorando bloques y grados.",
+      "setup": "Configurar WebBT"
+    }
   },
   "integrations": {
     "title": "Aplicaciones conectadas",
@@ -562,21 +667,68 @@
       "connectedAs": "Conectado como {{name}}",
       "connected": "Conectado",
       "autoSync": "Subir sesiones automáticamente",
-      "autoSyncDescription": "Las sesiones terminadas aparecen en tu feed de Strava como actividades de escalada.",
+      "autoSyncDescription": "Al activarlo, tus sesiones grabadas terminadas se suben como actividades de escalada. Tu privacidad en Strava decide quién puede verlas.",
       "disconnect": "Desconectar",
       "disconnectConfirmTitle": "¿Desconectar Strava?",
       "disconnectConfirmBody": "Las nuevas sesiones dejarán de subirse a Strava. Las actividades ya subidas se quedan en Strava.",
       "reconnect": "Reconectar",
-      "expired": "La conexión caducó. Reconecta para seguir subiendo."
+      "expired": "La conexión caducó. Reconecta para seguir subiendo.",
+      "connectDescription": "Conecta tu cuenta para compartir tus sesiones grabadas. Las cargas automáticas solo empiezan cuando las activas. Tu privacidad en Strava decide quién puede verlas.",
+      "unavailable": "La conexión con Strava aún no está disponible. Puedes guardar una tarjeta de tu sesión.",
+      "loadFailed": "No se pudo comprobar tu conexión con Strava. Inténtalo de nuevo."
     },
     "toast": {
       "connected": "Strava conectado",
       "connectFailed": "No se pudo conectar con Strava",
-      "disconnected": "Strava desconectado",
-      "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo."
+      "disconnected": "Desconectado. Se han eliminado tus datos guardados de Strava.",
+      "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo.",
+      "autoSyncFailed": "No se pudieron cambiar las cargas automáticas. Inténtalo de nuevo."
     },
     "garmin": {
       "title": "Garmin"
+    },
+    "partnerApps": {
+      "title": "Apps con acceso",
+      "empty": "Aún no hay apps conectadas. Las apps que conectes a tu cuenta de Boardsesh aparecen aquí.",
+      "footer": "Desconectar una aplicación detiene su acceso. Lo que ya haya copiado permanece en la aplicación.",
+      "gone": "Esta app ya no está conectada.",
+      "loadFailed": "No se pudo cargar esta app. Revisa tu conexión e inténtalo de nuevo.",
+      "retry": "Reintentar",
+      "scopesHeading": "Qué puede hacer {{app}}",
+      "unnamedApp": "App sin nombre",
+      "publisher": "De {{publisher}}",
+      "connected": "Conectada el {{date}}",
+      "lastUsed": "Último uso {{time}}",
+      "lastUsedRecently": "Usada en la última hora",
+      "notUsedYet": "Aún sin usar",
+      "suspended": "Boardsesh ha pausado esta aplicación. Ahora no puede acceder a tu cuenta.",
+      "suspendedShort": "Pausada por Boardsesh",
+      "scopes": {
+        "logbookRead": "Ve todos los registros de tu logbook, en todos los plafones",
+        "logbookOnlyMe": "Incluidos los registros que tienes en «Solo yo»",
+        "logbookUnlisted": "Incluidos los bloques no listados y los borradores de otros setters que hayas registrado",
+        "logbookSpraywall": "Los bloques del Spraywall «Privado» o «Solo con enlace» de otra persona llegan sin su nombre",
+        "profileRead": "Ve tu nombre y tu foto de perfil",
+        "offlineAccess": "Mantiene este acceso hasta que la desconectes",
+        "other": "Otro acceso: {{scope}}",
+        "workoutsRead": "Leer los resultados de los entrenamientos de esta app",
+        "workoutsWrite": "Planificar y cancelar tus entrenamientos",
+        "sessionsRead": "Lee tus sesiones completadas, notas privadas del resumen y entrenamientos completos, incluidos los de otras aplicaciones",
+        "gymsRead": "Leer los rocódromos que puedes gestionar, incluidos sus plafones, miembros e informes de actividad",
+        "gymsWrite": "Actualizar tus rocódromos, plafones, pantallas y conversaciones según tus permisos actuales",
+        "gymsAccessWrite": "Cambiar el acceso del personal donde tu rol actual lo permita",
+        "gymAccess": "El acceso incluye todos los rocódromos que puedes gestionar ahora y los que gestiones más adelante. Si pierdes un rol, pierdes ese acceso.",
+        "gymsAdminRead": "Revisar registros duplicados de rocódromos y plafones de Boardsesh como administrador global",
+        "gymsAdminWrite": "Corregir y fusionar registros de rocódromos y plafones, incluida la publicación de sus ubicaciones, como administrador global"
+      },
+      "disconnect": "Desconectar",
+      "disconnectA11y": "Desconectar {{app}}",
+      "disconnectConfirmTitle": "¿Desconectar {{app}}?",
+      "disconnectConfirmBody": "{{app}} deja de ver tu cuenta al instante. Lo que ya copió se queda en la app. Para volver a usarla, conéctala desde la app.",
+      "disconnected": "{{app}} desconectada",
+      "disconnectFailed": "No se pudo desconectar {{app}}. Inténtalo de nuevo.",
+      "cancel": "Cancelar",
+      "close": "Cerrar"
     }
   },
   "watchPairing": {
@@ -651,6 +803,9 @@
     "postAudience": "¿Quién puede ver esto?",
     "revisionChanged": "Tus ajustes de privacidad han cambiado. Elige el público de nuevo.",
     "allowFollowers": "Permitir seguidores aprobados",
+    "listedToFollowers": "Mostrar a amigos",
+    "listedToFollowersUnlistedHint": "Tus amigos (personas que sigues y te siguen) lo ven en Plafones de amigos y pueden escalar en él.",
+    "listedToFollowersInviteHint": "Tus amigos lo ven en Plafones de amigos y pueden pedir escalar. Tú apruebas cada solicitud.",
     "manageAccess": "Gestionar acceso",
     "removeAccess": "Quitar acceso",
     "invite": "Invitar",
@@ -667,5 +822,94 @@
     "description": "Unos pocos correos al año sobre las novedades de Boardsesh y cómo apoyarlo. Está desactivado hasta que lo actives, y puedes desactivarlo aquí o desde cualquier correo.",
     "loadFailed": "No se pudo cargar tu ajuste de correo.",
     "saveFailed": "No se pudo guardar. Tu ajuste de correo no ha cambiado. Conéctate e inténtalo de nuevo."
+  },
+  "reloadRequired": {
+    "message": "Esta página está desactualizada. Recárgala para continuar.",
+    "action": "Recargar"
+  },
+  "writeRefused": {
+    "tryAgain": "No se completó. Inténtalo de nuevo."
+  },
+  "signInMethods": {
+    "title": "Formas de iniciar sesión",
+    "description": "Cómo inicias sesión en Boardsesh. Cada cambio te pide confirmar que eres tú y cierra tu sesión en tus otros dispositivos.",
+    "password": "Contraseña",
+    "passwordSet": "Configurada",
+    "passwordNotSet": "Sin configurar",
+    "connect": "Conectar {{provider}}",
+    "disconnect": "Desconectar",
+    "notAvailableYet": "Aún no disponible",
+    "onlyMethod": "Es tu única forma de iniciar sesión. Añade otra antes de desconectarla.",
+    "noPassword": "Aún no tienes contraseña. Añade una para iniciar sesión con tu correo y para confirmar cambios aquí.",
+    "setPassword": "Crear contraseña",
+    "confirmLink": "Confirma que eres tú para conectar {{provider}}.",
+    "confirmUnlink": "Confirma que eres tú para desconectar {{provider}}.",
+    "passwordLabel": "Contraseña",
+    "confirm": "Confirmar",
+    "continueWithGoogle": "Continuar con Google",
+    "cancel": "Cancelar",
+    "wrongPassword": "Esa contraseña no funcionó. Inténtalo otra vez.",
+    "tryAgainSoon": "No se pudo completar. Inténtalo en un minuto.",
+    "loadFailed": "No pudimos cargar tus formas de iniciar sesión.",
+    "retry": "Reintentar",
+    "results": {
+      "linked": "{{provider}} está conectado. Tus otros dispositivos te pedirán iniciar sesión otra vez.",
+      "unlinked": "{{provider}} está desconectado. Tus otros dispositivos te pedirán iniciar sesión otra vez.",
+      "cancelled": "No cambió nada: cancelaste en el proveedor.",
+      "expired": "Tardó demasiado. Empieza otra vez.",
+      "state_mismatch": "Esa respuesta no corresponde a esta solicitud. Empieza otra vez.",
+      "session_required": "Vuelve a iniciar sesión y empieza de nuevo.",
+      "identity_changed": "Ahora tienes la sesión iniciada con otra cuenta.",
+      "provider_not_verified": "El proveedor no pudo confirmar esa cuenta. Inténtalo otra vez.",
+      "unavailable": "No se pudo completar. Inténtalo en un minuto.",
+      "reauthentication_required": "Ese inicio de sesión no era lo bastante reciente. Confirma otra vez que eres tú.",
+      "last_usable_method": "No puedes quitar tu única forma de iniciar sesión.",
+      "ownership_conflict": "Esa cuenta ya está conectada a otra cuenta de Boardsesh.",
+      "too_many_pending": "Hay demasiados cambios pendientes. Inténtalo en 15 minutos.",
+      "provider_unavailable": "Ese proveedor no está disponible ahora.",
+      "replayed": "Esa solicitud ya se usó. Empieza otra vez.",
+      "failed": "No funcionó. Inténtalo otra vez."
+    },
+    "disconnectProvider": "Desconectar {{provider}}",
+    "cancelPending": "Cancelar cambios pendientes",
+    "pendingCancelled": "Cancelado. Inténtalo ahora; lo que siga pendiente termina en menos de 15 minutos."
+  },
+  "firstPassword": {
+    "title": "Añadir una contraseña",
+    "description": "Te enviaremos un enlace a {{email}}. Ábrelo en este navegador en menos de cinco minutos para elegir tu contraseña.",
+    "send": "Envíame un enlace",
+    "sendAgain": "Enviar otro enlace",
+    "sent": "Enlace enviado a {{email}}. Ábrelo en este navegador en menos de cinco minutos.",
+    "notEligible": "No podemos añadir una contraseña a esta cuenta desde aquí. Si ya tiene una, inicia sesión con ella.",
+    "tryAgainSoon": "No pudimos enviar el enlace. Inténtalo más tarde.",
+    "back": "Volver a Ajustes"
+  },
+  "bugReports": {
+    "title": "Tus informes de errores",
+    "detailTitle": "Informe de error",
+    "empty": "Tus informes de errores aparecerán aquí.",
+    "signIn": "Inicia sesión para ver tus informes de errores",
+    "loadError": "No se han podido cargar tus informes.",
+    "threadError": "No se ha podido cargar esta conversación.",
+    "notFound": "Este informe ya no está disponible.",
+    "retry": "Reintentar",
+    "loadOlder": "Cargar mensajes anteriores",
+    "loadMore": "Cargar más informes",
+    "replyPlaceholder": "Añade una respuesta",
+    "send": "Enviar respuesta",
+    "sendError": "No se ha podido enviar tu respuesta. Inténtalo de nuevo.",
+    "staff": "Boardsesh",
+    "you": "Tú",
+    "readOnly": "Podrás responder cuando tu informe tenga una incidencia de GitHub enlazada.",
+    "github": "Seguimiento público de errores",
+    "statusNew": "Recibido",
+    "statusInProgress": "En curso",
+    "statusResolved": "Resuelto",
+    "statusWontFix": "Cerrado",
+    "noMessages": "Las respuestas de Boardsesh aparecerán aquí.",
+    "publicNotice": "Tu respuesta aparece públicamente en nuestro seguimiento de errores de GitHub. Cualquiera puede leerla. No necesitas una cuenta de GitHub. No incluyas información personal.",
+    "pending": "Pendiente de publicación…",
+    "failed": "Esta respuesta aún no ha llegado al seguimiento de errores.",
+    "retrySend": "Volver a enviar"
   }
 }

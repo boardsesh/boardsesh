@@ -3,6 +3,9 @@ import { requireOptionalNativeModule, type EventSubscription } from 'expo-module
 // --- BoardBle native module ---
 
 export type NativeBleScanEvent = {
+  /** Evidence scan identity and true peripheral cache name on newer binaries. */
+  scanId?: string;
+  cachedName?: string;
   device: { deviceId: string; name: string };
   localName: string;
   rssi: number;
@@ -45,7 +48,46 @@ export type NativeBleConnectedEvent = {
   deviceName?: string;
 };
 
+export type NativeBleControllerEvidence = {
+  manufacturerDataOriginalBytes?: number;
+  serviceDataOriginalBytes?: Record<string, number>;
+  discoveredServicesOriginalCount?: number;
+  version?: number;
+  deviceId: string;
+  localName?: string;
+  cachedName?: string;
+  serviceUuids?: string[];
+  manufacturerData?: string;
+  serviceData?: Record<string, string>;
+  observedAt?: string;
+  advertisementStatus: 'observed' | 'cached' | 'not_observed';
+  truncated?: boolean;
+  connectionGeneration?: number;
+  discoveredServices?: string[];
+  discoveryMode?: 'targeted' | 'full';
+  discoveryOutcome?: 'pending' | 'complete' | 'failed';
+  writeServiceUuid?: string;
+  writeCharacteristicUuid?: string;
+};
+
+/** Immutable success evidence returned by newer token-bound native connects. */
+export type NativeBlePreparedConnectResult = {
+  deviceId: string;
+  preparationToken: string;
+  connectionGeneration: number;
+  controllerEvidence: NativeBleControllerEvidence;
+};
+
+export type NativeBleScanEvidence = {
+  version: 1;
+  scanId: string;
+  devices: NativeBleControllerEvidence[];
+  complete: boolean;
+  droppedCount: number;
+};
+
 export type NativeBleConnectedDevice = {
+  controllerEvidence?: NativeBleControllerEvidence;
   deviceId: string;
   name?: string;
   /** The configuration successfully paired with this exact peripheral (#7122). */
@@ -122,6 +164,7 @@ export type NativeBleWriteDiagnostics = {
  * unknown third controller generation (unfamiliar service UUIDs).
  */
 export type NativeBleConnectDiagnostics = {
+  controllerEvidence?: NativeBleControllerEvidence;
   /** Service UUIDs actually discovered on the peripheral before it failed. */
   discoveredServices: string[];
 };
@@ -204,7 +247,7 @@ type BoardBleNativeModule = {
    */
   prepareBoardConnection?(options: NativeBlePrepareBoardConnectionOptions): Promise<string>;
   /** Connect only for the attempt returned by prepareBoardConnection (#7122). */
-  connectPreparedBoard?(deviceId: string, preparationToken: string): Promise<void>;
+  connectPreparedBoard?(deviceId: string, preparationToken: string): Promise<NativeBlePreparedConnectResult | void>;
   disconnect(): Promise<void>;
   /**
    * Disconnect Bluetooth when driving ends (2.7): free the board but keep the
@@ -229,6 +272,13 @@ type BoardBleNativeModule = {
    * (an OTA JS update can run against an older binary).
    */
   getConnectedDevice?(): Promise<NativeBleConnectedDevice | null>;
+  /** Additive diagnostic APIs; never assumed present on an older native binary. */
+  startScanWithEvidence?(serviceUuids: string[], scanId: string): Promise<void>;
+  getScanEvidence?(scanId: string, selectedDeviceId: string): Promise<NativeBleScanEvidence | null>;
+  getLastConnectDiagnosticsForDevice?(
+    deviceId: string,
+    preparationToken: string,
+  ): Promise<NativeBleConnectDiagnostics | null>;
   /**
    * Diagnostics of the most recent failed JS write, for tagging the failure
    * analytics event (a rejected promise can't carry them). Only present on
@@ -385,6 +435,11 @@ export type LiveActivityUpdateOptions = {
    */
   androidThumbnailOverlayPath?: string | null;
   androidThumbnailBackgroundPaths?: string[];
+  /**
+   * Android-only: the lock screen card's bokeh and grade as JSON (#7327). Absent
+   * means the classic card, so an older bundle and the kill switch both get it.
+   */
+  androidBokehJson?: string;
   /**
    * Android-only: no board is remembered for the current config, so the
    * notification's outline bulb opens the app instead of starting a background
@@ -650,7 +705,7 @@ export const liveActivityNative = requireOptionalNativeModule<LiveActivityNative
 // --- SessionPresence native module (Android) ---
 
 // The Android counterpart to the iOS LiveActivity module: a foreground service +
-// ongoing media-style notification that keeps the BLE connection alive in the
+// ongoing custom notification that keeps the BLE connection alive in the
 // background and surfaces Previous/Next session controls. It deliberately
 // mirrors the LiveActivity method names + the queueNavigate event shape so the
 // JS seam (live-activity-plugin) can drive either platform through one selector.
@@ -683,10 +738,22 @@ type SessionPresenceNativeModule = {
    * compatibility with binaries that predate it; callers fall back to setTimeout.
    */
   delay?(ms: number): Promise<void>;
+  /** True on binaries that report a card they could not post as drawn. */
+  supportsNotificationPostFailed?: boolean;
   addListener(event: 'queueMirror', listener: (payload: WidgetMirrorEvent) => void): EventSubscription;
   addListener(event: 'queueNavigate', listener: (payload: WidgetQueueNavigateEvent) => void): EventSubscription;
   // Android-only: lightbulb taps on the ongoing notification (reconnect/reassert).
   addListener(event: 'boardControl', listener: (payload: BoardControlEvent) => void): EventSubscription;
+  addListener(
+    event: 'notificationPostFailed',
+    listener: (payload: NotificationPostFailedEvent) => void,
+  ): EventSubscription;
+};
+
+/** Fixed stage names and an exception class only: never a message or payload value. */
+export type NotificationPostFailedEvent = {
+  stage: string;
+  errorName?: string | null;
 };
 
 export const sessionPresenceNative = requireOptionalNativeModule<SessionPresenceNativeModule>('SessionPresence');

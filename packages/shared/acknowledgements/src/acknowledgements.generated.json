@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-11-09T17:18:16.477Z",
+  "generatedAt": "2026-12-07T20:38:55.611Z",
   "contributors": [
     {
       "login": "marcodejongh",
       "name": "Marco de Jongh",
       "avatarUrl": "https://avatars.githubusercontent.com/u/1107647?u=63993f18e3d652404c7a04ae91a5f7a505fdef5c&v=4",
       "htmlUrl": "https://github.com/marcodejongh",
-      "pullRequests": 4922,
-      "issues": 1699,
-      "contributions": 6621
+      "pullRequests": 5640,
+      "issues": 1939,
+      "contributions": 7579
     },
     {
       "login": "ES-Alexander",
@@ -24,9 +24,9 @@
       "name": "Alex Sánchez",
       "avatarUrl": "https://avatars.githubusercontent.com/u/10997544?u=41ac204494f58d9a5f32b3652af16a75c20869df&v=4",
       "htmlUrl": "https://github.com/alejandrosanchezcabana",
-      "pullRequests": 48,
-      "issues": 24,
-      "contributions": 72
+      "pullRequests": 62,
+      "issues": 26,
+      "contributions": 88
     },
     {
       "login": "fallaciousreasoning",
@@ -54,6 +54,15 @@
       "pullRequests": 10,
       "issues": 12,
       "contributions": 22
+    },
+    {
+      "login": "higubar",
+      "name": null,
+      "avatarUrl": "https://avatars.githubusercontent.com/u/35271065?v=4",
+      "htmlUrl": "https://github.com/higubar",
+      "pullRequests": 9,
+      "issues": 1,
+      "contributions": 10
     },
     {
       "login": "shelldandy",
@@ -89,6 +98,15 @@
       "htmlUrl": "https://github.com/0at",
       "pullRequests": 3,
       "issues": 2,
+      "contributions": 5
+    },
+    {
+      "login": "Mrten",
+      "name": null,
+      "avatarUrl": "https://avatars.githubusercontent.com/u/1662703?v=4",
+      "htmlUrl": "https://github.com/Mrten",
+      "pullRequests": 0,
+      "issues": 5,
       "contributions": 5
     },
     {
@@ -191,6 +209,24 @@
       "contributions": 2
     },
     {
+      "login": "jakebresnehan",
+      "name": "Jake Bresnehan",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/227719?u=d6706a1fe1887342ecdf5b597255ccd357fe6412&v=4",
+      "htmlUrl": "https://github.com/jakebresnehan",
+      "pullRequests": 0,
+      "issues": 2,
+      "contributions": 2
+    },
+    {
+      "login": "Spikeystrike",
+      "name": null,
+      "avatarUrl": "https://avatars.githubusercontent.com/u/45663981?v=4",
+      "htmlUrl": "https://github.com/Spikeystrike",
+      "pullRequests": 2,
+      "issues": 0,
+      "contributions": 2
+    },
+    {
       "login": "Stevie-Ray",
       "name": "Stevie-Ray Hartog",
       "avatarUrl": "https://avatars.githubusercontent.com/u/5747715?u=a115ed824673a80e1d66b83ae63e635f9472a90f&v=4",
@@ -206,6 +242,15 @@
       "htmlUrl": "https://github.com/TigR77",
       "pullRequests": 2,
       "issues": 0,
+      "contributions": 2
+    },
+    {
+      "login": "zaymonoid",
+      "name": "Zaymon Antonio",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/12402727?u=363284695c0b01e54bb235b4e3b0fefdefc21465&v=4",
+      "htmlUrl": "https://github.com/zaymonoid",
+      "pullRequests": 1,
+      "issues": 1,
       "contributions": 2
     },
     {
@@ -267,15 +312,6 @@
       "name": "evan",
       "avatarUrl": "https://avatars.githubusercontent.com/u/117702363?u=ec83065536892ff4f8a46aa80503b11bc02fbc56&v=4",
       "htmlUrl": "https://github.com/evankroz",
-      "pullRequests": 0,
-      "issues": 1,
-      "contributions": 1
-    },
-    {
-      "login": "eylulsenakumral",
-      "name": "Eylül Sena Kumral",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/266769144?v=4",
-      "htmlUrl": "https://github.com/eylulsenakumral",
       "pullRequests": 0,
       "issues": 1,
       "contributions": 1
@@ -416,15 +452,6 @@
       "contributions": 1
     },
     {
-      "login": "Spikeystrike",
-      "name": null,
-      "avatarUrl": "https://avatars.githubusercontent.com/u/45663981?v=4",
-      "htmlUrl": "https://github.com/Spikeystrike",
-      "pullRequests": 1,
-      "issues": 0,
-      "contributions": 1
-    },
-    {
       "login": "T1llK",
       "name": null,
       "avatarUrl": "https://avatars.githubusercontent.com/u/75973120?v=4",
@@ -497,7 +524,13 @@
       "name": "Vu ",
       "avatarUrl": "https://avatars.githubusercontent.com/u/19793147?u=3fdb4dac37e28a5c0b94f561d17a929196309963&v=4",
       "url": "https://github.com/vukyle"
+    },
+    {
+      "login": "hansmrtn",
+      "name": null,
+      "avatarUrl": "https://avatars.githubusercontent.com/u/282867?u=faeca744bc90efb783b822b56dc03f4e9ed0dee5&v=4",
+      "url": "https://github.com/hansmrtn"
     }
   ],
-  "privateSponsorCount": 3
+  "privateSponsorCount": 4
 }

@@ -1,0 +1,21 @@
+{
+  "title": "Aide",
+  "description": "Guides pour les grimpeurs, les propriétaires de boards, les salles et les constructeurs",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Grimpeurs---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "workouts",
+    "account",
+    "privacy",
+    "../faq",
+    "---Propriétaires et constructeurs---",
+    "(your-wall)",
+    "(gyms)"
+  ]
+}

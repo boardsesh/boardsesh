@@ -1,7 +1,8 @@
+import { isBoardLaunchFlag } from '@boardsesh/board-config/visibility';
 import * as Sentry from '@sentry/nextjs';
 import { PostHog } from 'posthog-js-lite';
-import { createAnalytics } from '@boardsesh/analytics';
-import { isAdminAnalyticsUrl, isEmbedAnalyticsUrl, isKioskAnalyticsUrl } from './analytics-paths';
+import { createAnalytics, createFeatureFlagRequestDeduplicator } from '@boardsesh/analytics';
+import { isAdminAnalyticsUrl, isProductAnalyticsFreeUrl } from './analytics-paths';
 import { searchCarriesBoardInvite } from './board-invite';
 import { redactShareCapabilities, scrubShareCapabilitiesFromEvent } from './share-capability';
 import { getWebConsentRecord, hasAnalyticsConsent, subscribeWebConsent } from './consent';
@@ -85,6 +86,7 @@ export function isBackendPosthogProxy(host: string, backendUrl: string | null): 
 
 function installConsentTransport(client: PostHog, backendProxyHost: string | null): void {
   const sdkFetch = client.fetch.bind(client);
+  const requestFlags = createFeatureFlagRequestDeduplicator();
   const requests = new Set<AbortController>();
   activeRequests.set(client, requests);
   client.fetch = async (url, options) => {
@@ -124,7 +126,20 @@ function installConsentTransport(client: PostHog, backendProxyHost: string | nul
         ? { ...options.headers, [ANALYTICS_CONSENT_HEADER]: ANALYTICS_CONSENT_HEADER_GRANTED }
         : options.headers;
     try {
-      return await sdkFetch(url, { ...options, headers, signal: controller.signal });
+      const send = () => sdkFetch(url, { ...options, headers, signal: controller.signal });
+      // The SDK queues a second reload when subscriptions arrive during init.
+      // Reuse only identical targeting inputs in that burst, on this client.
+      if (flagsRequest && typeof options.body === 'string') {
+        if (controller.signal.aborted) throw new Error('Feature flag request was aborted');
+        const response = await requestFlags(
+          JSON.stringify([url, options.method, flagAccountId, hasAnalyticsConsent(), options.body]),
+          send,
+          () => controller.signal.aborted,
+        );
+        if (controller.signal.aborted) throw new Error('Feature flag request was aborted');
+        return response;
+      }
+      return await send();
     } finally {
       requests.delete(controller);
       options.signal?.removeEventListener('abort', abort);
@@ -195,7 +210,7 @@ const shouldDebugAnalytics = process.env.NEXT_PUBLIC_ANALYTICS_DEBUG === '1';
 
 function getPosthog(): PostHog | null {
   if (typeof window === 'undefined') return null;
-  if (isEmbedAnalyticsUrl(window.location.pathname) || isKioskAnalyticsUrl(window.location.pathname)) return null;
+  if (isProductAnalyticsFreeUrl(window.location.pathname)) return null;
   // A home board's share link, or the sign-in page carrying it back: the SDK
   // stamps `location.href` on every event, and that URL holds a membership token.
   // `before_send` below scrubs the token from every event anyway; this stays as
@@ -217,7 +232,7 @@ function getPosthog(): PostHog | null {
 
   // Crawlers that execute our JS boot this SDK and, holding no cookies, mint a
   // fresh person per page load: Applebot was 917 of the 946 web "users" on 2026-09-10.
-  // Not isCrawlerUserAgent — that one counts real YandexSearch users as bots. docs/feature-flags.md.
+  // Not isCrawlerUserAgent — that one counts real YandexSearch users as bots. docs/operations/feature-flags.md.
   if (isAutomatedCrawlerUserAgent(navigator.userAgent)) return null;
 
   const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
@@ -361,8 +376,7 @@ function shouldSkipProductAnalytics(): boolean {
   return (
     !hasAnalyticsConsent() ||
     isCurrentAdminAnalyticsPage() ||
-    (typeof window !== 'undefined' &&
-      (isEmbedAnalyticsUrl(window.location.pathname) || isKioskAnalyticsUrl(window.location.pathname)))
+    (typeof window !== 'undefined' && isProductAnalyticsFreeUrl(window.location.pathname))
   );
 }
 const core = createAnalytics(getPosthog, { shouldSkip: shouldSkipProductAnalytics });
@@ -570,10 +584,14 @@ export function readPosthogFeatureFlags(keys: readonly string[]): Record<string,
     let rawFlagValue: unknown;
     if (typeof featureFlagClient.getFeatureFlag === 'function') {
       rawFlagValue = featureFlagClient.getFeatureFlag(key, READ_WITHOUT_EXPOSURE_EVENT);
-    } else if (typeof featureFlagClient.isFeatureEnabled === 'function') {
+    } else if (typeof featureFlagClient.isFeatureEnabled === 'function' && !isBoardLaunchFlag(key)) {
       rawFlagValue = featureFlagClient.isFeatureEnabled(key, READ_WITHOUT_EXPOSURE_EVENT);
     }
-    const flagValue = coerceFeatureFlagBoolean(rawFlagValue);
+    const flagValue = isBoardLaunchFlag(key)
+      ? typeof rawFlagValue === 'boolean'
+        ? rawFlagValue
+        : undefined
+      : coerceFeatureFlagBoolean(rawFlagValue);
     if (flagValue !== undefined) {
       flags[key] = flagValue;
     }

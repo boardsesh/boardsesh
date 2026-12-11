@@ -1,30 +1,43 @@
-import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql, sum, type SQL } from 'drizzle-orm';
-import { boardClimbAliases, boardseshTicks, logbookSnapshotChunks, logbookSnapshots } from '@boardsesh/db/schema';
+import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  boardClimbAliases,
+  boardSessions,
+  boardseshTicks,
+  logbookSnapshotChunks,
+  logbookSnapshotSessionChunks,
+  logbookSnapshots,
+} from '@boardsesh/db/schema';
 import type { LogbookSnapshotChunkTick } from '@boardsesh/db/schema';
 import type { BackgroundJobTransaction } from '@boardsesh/db/queries';
 import type { Database } from '../db/client';
 import { logger } from '../utils/logger';
+import { eligiblePartnerSessionCondition } from './public-api/sessions';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import {
   LOGBOOK_FEED_MAX_PAGE_SIZE,
   LOGBOOK_FEED_MIN_PAGE_SIZE,
+  boundLogbookReadTransaction,
   logbookFeedAliasJoin,
   logbookFeedTickColumns,
   logbookVisibleTicksFilter,
   positionIsBefore,
   readLogbookFeedState,
+  ticksOf,
+  sessionsOf,
   type FeedTransaction,
   type LogbookFeedCursor,
   type LogbookFeedEntry,
   type LogbookFeedState,
   type LogbookFeedTick,
+  type LogbookPageReader,
 } from './logbook-feed';
+import { partnerBusyReason, recordPartnerBusyRefusal } from './partner-busy-refusals';
 
 /**
  * The complete logbook snapshot a partner app downloads before following the
- * change feed. Design and proof: docs/integration-platform.md, "Complete
- * bootstrap and transition". Nothing calls this yet; L4's
- * `GET /v1/logbook/changes` will.
+ * change feed. Design and proof: docs/integrations/integration-platform.md, "Complete
+ * bootstrap and transition". `GET /v1/logbook/changes` without a cursor, or
+ * with a snapshot cursor, drives it (handlers/public-api/logbook.ts).
  *
  * Hand-off. A snapshot captures the horizon H first, in its own transaction,
  * then copies the ticks over many short transactions. Every copied page reads
@@ -40,9 +53,9 @@ import {
  * request never holds a transaction across the build and an abandoned build
  * resumes from where it stopped.
  *
- * L4 must run these on a small dedicated pool, as many connections as there are
- * build slots plus one or two, so a cold chunk cannot hold a connection the
- * first-party queries need (`DB_POOL_MAX` defaults to 5).
+ * The API runs these on a small dedicated pool (`LOGBOOK_SNAPSHOT_POOL_MAX` in
+ * auth/partner/logbook-access.ts), so a cold chunk cannot hold a connection
+ * the first-party queries need (`DB_POOL_MAX` defaults to 5).
  */
 
 /** Readable for one hour from the moment the copy finishes, whether or not the reclaim job has run. */
@@ -50,7 +63,7 @@ export const LOGBOOK_SNAPSHOT_TTL_SECONDS = 3600;
 /**
  * How long a build may run before it is abandoned. The one-hour TTL only starts
  * once the copy is done, because the client cannot download anything before then.
- * The sizing is in docs/integration-platform.md, "What it costs".
+ * The sizing is in docs/integrations/integration-platform.md, "What it costs".
  */
 export const LOGBOOK_SNAPSHOT_BUILD_DEADLINE_SECONDS = 3 * 3600;
 /** One chunk holds one maximum feed page, so a page read touches at most two chunks. */
@@ -113,9 +126,13 @@ export type LogbookSnapshotBinding = {
   userId: string;
   connectionId: string;
   connectionGeneration: number;
+  includesSessions?: boolean;
 };
 
 export type LogbookSnapshotCursor = { snapshotId: string; position: number };
+
+/** A build that ended this way stays refused until its verdict expires, this many seconds from now. */
+export type LogbookSnapshotVerdict = { reason: 'too_large' | 'stalled'; retryAfterSeconds: number };
 
 export type LogbookSnapshotStart =
   | {
@@ -124,7 +141,12 @@ export type LogbookSnapshotStart =
       /** False when the call joined a snapshot that already existed: only real creations spend the rate limit. */
       created: boolean;
     }
-  | { status: 'unavailable'; reason: 'capacity' | 'too_large' | 'stalled' | 'busy' };
+  /**
+   * `creation_limited`: the caller said a new snapshot may not be created now
+   * (its creation limit is spent) and there was none to join.
+   */
+  | { status: 'unavailable'; reason: 'capacity' | 'busy' | 'creation_limited' }
+  | ({ status: 'unavailable' } & LogbookSnapshotVerdict);
 
 export type LogbookSnapshotBuildProgress =
   | { status: 'building' }
@@ -150,7 +172,8 @@ export type LogbookSnapshotPage =
       hasMore: true;
     }
   | { status: 'building' }
-  | { status: 'expired'; reason: LogbookSnapshotExpiredReason };
+  | { status: 'expired'; reason: Exclude<LogbookSnapshotExpiredReason, LogbookSnapshotVerdict['reason']> }
+  | ({ status: 'expired' } & LogbookSnapshotVerdict);
 
 export type LogbookSnapshotReclaimResult = {
   snapshotsRemoved: number;
@@ -163,12 +186,16 @@ function snapshotIsLive(): SQL {
   return gt(logbookSnapshots.expiresAt, sql`now()`);
 }
 
+/** Whole seconds until the row expires, by the database clock, at least 1. */
+const secondsUntilExpiry = sql<number>`GREATEST(1, CEIL(EXTRACT(EPOCH FROM ${logbookSnapshots.expiresAt} - now())))::int`;
+
 /** The one rule that keeps a snapshot private to its connection. */
 function snapshotBelongsTo(binding: LogbookSnapshotBinding): SQL {
   return and(
     eq(logbookSnapshots.userId, binding.userId),
     eq(logbookSnapshots.connectionId, binding.connectionId),
     eq(logbookSnapshots.connectionGeneration, binding.connectionGeneration),
+    eq(logbookSnapshots.includesSessions, binding.includesSessions ?? false),
   ) as SQL;
 }
 
@@ -205,7 +232,7 @@ async function takeBuildSlot(transaction: FeedTransaction): Promise<boolean> {
 
 async function storedTicksAcrossSnapshots(transaction: FeedTransaction): Promise<number> {
   const [{ storedTicks }] = await transaction
-    .select({ storedTicks: sum(logbookSnapshots.tickCount) })
+    .select({ storedTicks: sql<number>`sum(${logbookSnapshots.tickCount} + ${logbookSnapshots.sessionCount})` })
     .from(logbookSnapshots);
   return Number(storedTicks ?? 0);
 }
@@ -236,20 +263,27 @@ function snapshotCanBeJoined(
  * Nothing is retired until the new snapshot is certain to be created, so a
  * capacity refusal leaves the old one readable.
  *
+ * `createAllowed: false` still joins, and answers `creation_limited` where it
+ * would have created: the API passes it once the connection has spent its
+ * creation limit, so a retry that joins is never refused for that limit.
+ *
  * H is read before the row exists, and the row commits before any tick is
  * copied, so every copied page is read after H.
  */
 export async function startLogbookSnapshot(
   database: Database,
   binding: LogbookSnapshotBinding,
-  options: { maxStoredTicks?: number } = {},
+  options: { maxStoredTicks?: number; createAllowed?: boolean } = {},
 ): Promise<LogbookSnapshotStart> {
   try {
     return await createOrJoinSnapshot(database, binding, options);
   } catch (error) {
     // A chunk holding the old row, or another start on this connection. Nothing
     // was committed, so the caller can simply come back.
-    if (isOutOfTimeError(error)) return { status: 'unavailable', reason: 'busy' };
+    if (isOutOfTimeError(error)) {
+      recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
+      return { status: 'unavailable', reason: 'busy' };
+    }
     throw error;
   }
 }
@@ -257,7 +291,10 @@ export async function startLogbookSnapshot(
 async function createOrJoinSnapshot(
   database: Database,
   binding: LogbookSnapshotBinding,
-  { maxStoredTicks = LOGBOOK_SNAPSHOT_MAX_STORED_TICKS }: { maxStoredTicks?: number },
+  {
+    maxStoredTicks = LOGBOOK_SNAPSHOT_MAX_STORED_TICKS,
+    createAllowed = true,
+  }: { maxStoredTicks?: number; createAllowed?: boolean },
 ): Promise<LogbookSnapshotStart> {
   return database.transaction(async (transaction): Promise<LogbookSnapshotStart> => {
     await boundThisTransaction(transaction);
@@ -274,16 +311,19 @@ async function createOrJoinSnapshot(
         status: logbookSnapshots.status,
         feedGeneration: logbookSnapshots.feedGeneration,
         horizonTxid: logbookSnapshots.horizonTxid,
+        retryAfterSeconds: secondsUntilExpiry,
       })
       .from(logbookSnapshots)
       .where(and(snapshotBelongsTo(binding), ne(logbookSnapshots.status, 'retired'), snapshotIsLive()));
 
     if (existing && snapshotCanBeJoined(existing, feedState)) {
       if (existing.status === 'too_large' || existing.status === 'stalled') {
-        return { status: 'unavailable', reason: existing.status };
+        return { status: 'unavailable', reason: existing.status, retryAfterSeconds: existing.retryAfterSeconds };
       }
       return { status: 'started', cursor: { snapshotId: existing.id, position: 0 }, created: false };
     }
+
+    if (!createAllowed) return { status: 'unavailable', reason: 'creation_limited' };
 
     if ((await storedTicksAcrossSnapshots(transaction)) >= maxStoredTicks) {
       return { status: 'unavailable', reason: 'capacity' };
@@ -300,6 +340,7 @@ async function createOrJoinSnapshot(
         userId: binding.userId,
         connectionId: binding.connectionId,
         connectionGeneration: binding.connectionGeneration,
+        includesSessions: binding.includesSessions ?? false,
         feedGeneration: feedState.generation,
         horizonTxid: feedState.horizon,
         expiresAt: sql`now() + make_interval(secs => ${LOGBOOK_SNAPSHOT_BUILD_DEADLINE_SECONDS})`,
@@ -328,6 +369,10 @@ async function buildNextChunk(
     const [snapshot] = await transaction
       .select({
         tickCount: logbookSnapshots.tickCount,
+        ticksComplete: logbookSnapshots.ticksComplete,
+        sessionCount: logbookSnapshots.sessionCount,
+        sessionChunkCount: logbookSnapshots.sessionChunkCount,
+        nextSessionExportId: logbookSnapshots.nextSessionExportId,
         chunkCount: logbookSnapshots.chunkCount,
         nextUpdatedAt: logbookSnapshots.nextUpdatedAt,
         nextTickId: logbookSnapshots.nextTickId,
@@ -353,6 +398,48 @@ async function buildNextChunk(
     // build at the cap waits for the reclaim job rather than failing.
     if ((await storedTicksAcrossSnapshots(transaction)) >= maxStoredTicks) {
       return { progress: { status: 'building' }, copied: false };
+    }
+
+    if (snapshot.ticksComplete && binding.includesSessions) {
+      const rows = await transaction
+        .select({ exportId: boardSessions.exportId })
+        .from(boardSessions)
+        .where(
+          and(
+            eligiblePartnerSessionCondition(binding.userId),
+            snapshot.nextSessionExportId ? gt(boardSessions.exportId, snapshot.nextSessionExportId) : undefined,
+          ),
+        )
+        .orderBy(asc(boardSessions.exportId))
+        .limit(LOGBOOK_SNAPSHOT_CHUNK_TICKS);
+      const sessionCount = snapshot.sessionCount + rows.length;
+      if (sessionCount + snapshot.tickCount > maxTicks) {
+        await transaction
+          .update(logbookSnapshots)
+          .set({ status: 'too_large', expiresAt: sql`now() + make_interval(secs => ${LOGBOOK_SNAPSHOT_TTL_SECONDS})` })
+          .where(eq(logbookSnapshots.id, snapshotId));
+        return { progress: { status: 'too_large' }, copied: false };
+      }
+      if (rows.length > 0)
+        await transaction.insert(logbookSnapshotSessionChunks).values({
+          snapshotId,
+          chunkIndex: snapshot.sessionChunkCount,
+          sessionExportIds: rows.map((row) => row.exportId),
+        });
+      const complete = rows.length < LOGBOOK_SNAPSHOT_CHUNK_TICKS;
+      await transaction
+        .update(logbookSnapshots)
+        .set({
+          status: complete ? 'ready' : 'building',
+          sessionCount,
+          sessionChunkCount: snapshot.sessionChunkCount + (rows.length > 0 ? 1 : 0),
+          nextSessionExportId: rows.at(-1)?.exportId ?? snapshot.nextSessionExportId,
+          chunkTimeoutStreak: 0,
+          retryNotBefore: null,
+          ...(complete ? { expiresAt: sql`now() + make_interval(secs => ${LOGBOOK_SNAPSHOT_TTL_SECONDS})` } : {}),
+        })
+        .where(eq(logbookSnapshots.id, snapshotId));
+      return { progress: complete ? { status: 'ready' } : { status: 'building' }, copied: true };
     }
 
     const keyset =
@@ -394,12 +481,14 @@ async function buildNextChunk(
     }
 
     // A short chunk means the keyset ran off the end of the logbook.
-    const complete = rows.length < LOGBOOK_SNAPSHOT_CHUNK_TICKS;
+    const ticksComplete = rows.length < LOGBOOK_SNAPSHOT_CHUNK_TICKS;
+    const complete = ticksComplete && !binding.includesSessions;
     const lastRow = rows[rows.length - 1];
     await transaction
       .update(logbookSnapshots)
       .set({
         status: complete ? 'ready' : 'building',
+        ticksComplete,
         tickCount,
         chunkCount: rows.length > 0 ? snapshot.chunkCount + 1 : snapshot.chunkCount,
         nextUpdatedAt: lastRow ? lastRow.updatedAt : snapshot.nextUpdatedAt,
@@ -523,10 +612,24 @@ export async function advanceLogbookSnapshotBuild(
  *
  * The last page returns the feed cursor `(H, 0)` and `hasMore: true` so the app
  * keeps going into catch-up.
+ *
+ * A build that ended `too_large` or `stalled` answers `expired` with that
+ * reason and the seconds until its verdict lapses. `withinRead` runs for a page
+ * that serves ticks, in the page's transaction.
  */
 export async function readLogbookSnapshotPage(
   database: Database,
-  { binding, cursor, limit }: { binding: LogbookSnapshotBinding; cursor: LogbookSnapshotCursor; limit: number },
+  {
+    binding,
+    cursor,
+    limit,
+    withinRead,
+  }: {
+    binding: LogbookSnapshotBinding;
+    cursor: LogbookSnapshotCursor;
+    limit: number;
+    withinRead?: LogbookPageReader;
+  },
 ): Promise<LogbookSnapshotPage> {
   if (!Number.isInteger(limit) || limit < LOGBOOK_FEED_MIN_PAGE_SIZE || limit > LOGBOOK_FEED_MAX_PAGE_SIZE) {
     throw new RangeError(`Logbook feed limit must be ${LOGBOOK_FEED_MIN_PAGE_SIZE}-${LOGBOOK_FEED_MAX_PAGE_SIZE}`);
@@ -537,6 +640,7 @@ export async function readLogbookSnapshotPage(
 
   return database.transaction(
     async (transaction): Promise<LogbookSnapshotPage> => {
+      await boundLogbookReadTransaction(transaction);
       const feedState = await readLogbookFeedState(transaction);
       const [snapshot] = await transaction
         .select({
@@ -544,13 +648,15 @@ export async function readLogbookSnapshotPage(
           feedGeneration: logbookSnapshots.feedGeneration,
           horizonTxid: logbookSnapshots.horizonTxid,
           tickCount: logbookSnapshots.tickCount,
+          sessionCount: logbookSnapshots.sessionCount,
+          retryAfterSeconds: secondsUntilExpiry,
         })
         .from(logbookSnapshots)
         .where(and(eq(logbookSnapshots.id, cursor.snapshotId), snapshotBelongsTo(binding), snapshotIsLive()));
 
       if (!snapshot || snapshot.status === 'retired') return { status: 'expired', reason: 'snapshot_not_found' };
       if (snapshot.status === 'too_large' || snapshot.status === 'stalled') {
-        return { status: 'expired', reason: snapshot.status };
+        return { status: 'expired', reason: snapshot.status, retryAfterSeconds: snapshot.retryAfterSeconds };
       }
       if (snapshot.feedGeneration !== feedState.generation) {
         return { status: 'expired', reason: 'generation_mismatch' };
@@ -560,23 +666,54 @@ export async function readLogbookSnapshotPage(
       }
       if (snapshot.status === 'building') return { status: 'building' };
 
-      const start = Math.min(cursor.position, snapshot.tickCount);
-      const end = Math.min(start + limit, snapshot.tickCount);
-      const ticks = end > start ? await readTickRange(transaction, cursor.snapshotId, start, end) : [];
-
-      const entries = ticks.map((tick): LogbookFeedEntry => ({ type: 'tick', tick }));
+      const totalCount = snapshot.tickCount + snapshot.sessionCount;
+      const start = Math.min(cursor.position, totalCount);
+      const end = Math.min(start + limit, totalCount);
+      const tickEnd = Math.min(end, snapshot.tickCount);
+      const ticks = tickEnd > start ? await readTickRange(transaction, cursor.snapshotId, start, tickEnd) : [];
+      const sessionStart = Math.max(0, start - snapshot.tickCount);
+      const sessionEnd = Math.max(0, end - snapshot.tickCount);
+      const sessionIds =
+        sessionEnd > sessionStart
+          ? await readSessionRange(transaction, cursor.snapshotId, sessionStart, sessionEnd)
+          : [];
+      const entries: LogbookFeedEntry[] = [
+        ...ticks.map((tick): LogbookFeedEntry => ({ type: 'tick', tick })),
+        ...sessionIds.map((id): LogbookFeedEntry => ({ type: 'session', id })),
+      ];
+      await withinRead?.(transaction, ticksOf(entries), sessionsOf(entries));
       const next: Extract<LogbookSnapshotPage, { status: 'ok' }>['next'] =
-        end < snapshot.tickCount
+        end < totalCount
           ? { kind: 'snapshot', cursor: { snapshotId: cursor.snapshotId, position: end } }
-          : {
-              kind: 'changes',
-              cursor: { generation: snapshot.feedGeneration, txid: snapshot.horizonTxid, seq: '0' },
-            };
+          : { kind: 'changes', cursor: { generation: snapshot.feedGeneration, txid: snapshot.horizonTxid, seq: '0' } };
 
       return { status: 'ok', entries, next, hasMore: true };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
+}
+
+/** Session identities `[start, end)`; content is never frozen into snapshot storage. */
+async function readSessionRange(
+  transaction: FeedTransaction,
+  snapshotId: string,
+  start: number,
+  end: number,
+): Promise<string[]> {
+  const firstChunk = Math.floor(start / LOGBOOK_SNAPSHOT_CHUNK_TICKS);
+  const lastChunk = Math.floor((end - 1) / LOGBOOK_SNAPSHOT_CHUNK_TICKS);
+  const chunks = await transaction
+    .select({ sessionExportIds: logbookSnapshotSessionChunks.sessionExportIds })
+    .from(logbookSnapshotSessionChunks)
+    .where(
+      and(
+        eq(logbookSnapshotSessionChunks.snapshotId, snapshotId),
+        sql`${logbookSnapshotSessionChunks.chunkIndex} BETWEEN ${firstChunk} AND ${lastChunk}`,
+      ),
+    )
+    .orderBy(asc(logbookSnapshotSessionChunks.chunkIndex));
+  const offset = start - firstChunk * LOGBOOK_SNAPSHOT_CHUNK_TICKS;
+  return chunks.flatMap((chunk) => chunk.sessionExportIds).slice(offset, offset + end - start);
 }
 
 /** Ticks `[start, end)` of the stream, from the one or two chunks that hold them. */
@@ -654,18 +791,45 @@ export async function reclaimExpiredLogbookSnapshots(
         .where(inArray(sql`(${logbookSnapshotChunks.snapshotId}, ${logbookSnapshotChunks.chunkIndex})`, chunksToDelete))
         .returning({ snapshotId: logbookSnapshotChunks.snapshotId });
 
+      const remainingChunkBudget = chunksPerBatch - deletedChunks.length;
+      const sessionChunksToDelete = transaction
+        .select({
+          snapshotId: logbookSnapshotSessionChunks.snapshotId,
+          chunkIndex: logbookSnapshotSessionChunks.chunkIndex,
+        })
+        .from(logbookSnapshotSessionChunks)
+        .where(inArray(logbookSnapshotSessionChunks.snapshotId, expiredIds))
+        .orderBy(asc(logbookSnapshotSessionChunks.snapshotId), asc(logbookSnapshotSessionChunks.chunkIndex))
+        .limit(remainingChunkBudget);
+      const deletedSessionChunks =
+        remainingChunkBudget > 0
+          ? await transaction
+              .delete(logbookSnapshotSessionChunks)
+              .where(
+                inArray(
+                  sql`(${logbookSnapshotSessionChunks.snapshotId}, ${logbookSnapshotSessionChunks.chunkIndex})`,
+                  sessionChunksToDelete,
+                ),
+              )
+              .returning({ snapshotId: logbookSnapshotSessionChunks.snapshotId })
+          : [];
+
       // A header goes only when none of its chunks are left, so a large
       // snapshot spans batches and an interrupted run loses nothing.
       const stillHolding = await transaction
         .selectDistinct({ snapshotId: logbookSnapshotChunks.snapshotId })
         .from(logbookSnapshotChunks)
         .where(inArray(logbookSnapshotChunks.snapshotId, expiredIds));
-      const unfinished = new Set(stillHolding.map((row) => row.snapshotId));
+      const stillHoldingSessions = await transaction
+        .selectDistinct({ snapshotId: logbookSnapshotSessionChunks.snapshotId })
+        .from(logbookSnapshotSessionChunks)
+        .where(inArray(logbookSnapshotSessionChunks.snapshotId, expiredIds));
+      const unfinished = new Set([...stillHolding, ...stillHoldingSessions].map((row) => row.snapshotId));
       const finishedIds = expiredIds.filter((id) => !unfinished.has(id));
       if (finishedIds.length > 0) {
         await transaction.delete(logbookSnapshots).where(inArray(logbookSnapshots.id, finishedIds));
       }
-      return { chunks: deletedChunks.length, snapshots: finishedIds.length };
+      return { chunks: deletedChunks.length + deletedSessionChunks.length, snapshots: finishedIds.length };
     });
 
     if (!removed) return { snapshotsRemoved, chunksRemoved, capped: false };

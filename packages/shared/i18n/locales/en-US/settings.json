@@ -51,9 +51,14 @@
     "settings": {
       "title": "Settings",
       "description": "Manage your Boardsesh account, profile, and preferences"
+    },
+    "firstPassword": {
+      "title": "Add a password",
+      "description": "Add a password to your Boardsesh account"
     }
   },
   "title": "Settings",
+  "signOut": "Sign out",
   "loading": {
     "profileError": "Failed to load profile"
   },
@@ -122,7 +127,10 @@
       "mismatch": "Passwords do not match",
       "saveError": "Failed to set password",
       "retryError": "Failed to set password. Please try again."
-    }
+    },
+    "reauthenticationRequired": "Sign in again to set a password.",
+    "reauthenticate": "Sign in again",
+    "accountChanged": "Your account changed. Check the account shown and try again."
   },
   "controllers": {
     "title": "ESP32 Controllers",
@@ -359,6 +367,85 @@
         "attemptsSummary": "{{imported}} imported, {{skipped}} skipped (already exist), {{failed}} unmatched",
         "unresolvedTitle": "{{count}} MoonBoard problems couldn't be matched",
         "partialBody": "Some MoonBoard data may not have been imported. Re-importing the same file is safe and will fill in the gaps."
+      },
+      "logbookImport": {
+        "title": "Bring your MoonBoard logbook, favorites and lists over",
+        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Your favorites stay favorites, and your lists become playlists.",
+        "points": {
+          "login": "Sign in with your MoonBoard login so we can copy your logbook, favorites and lists. We keep it encrypted, use it for nothing else, and delete your password once everything is copied.",
+          "once": "We copy them once. It can take a while, and everything shows up in Boardsesh when it's done.",
+          "unlink": "Unlink any time in Settings › Connected apps. Anything already copied stays."
+        },
+        "fields": {
+          "username": "MoonBoard email or username",
+          "password": "MoonBoard password",
+          "showPassword": "Show password",
+          "hidePassword": "Hide password"
+        },
+        "connect": "Connect MoonBoard",
+        "notNow": "Not now",
+        "close": "Close",
+        "disclaimer": "Works with MoonBoard. Boardsesh isn't made or endorsed by Moon Climbing.",
+        "loading": "Checking your MoonBoard link",
+        "loadFailed": "We couldn't check your MoonBoard link.",
+        "retry": "Try again",
+        "ready": {
+          "title": "MoonBoard connected",
+          "body": "Copy your logbook, favorites and lists over when you're ready. We do it once, so log any last sessions on MoonBoard first.",
+          "stopped": "Your last copy stopped before it finished. Try it again.",
+          "request": "Copy everything over"
+        },
+        "relink": {
+          "title": "Sign in to MoonBoard again",
+          "body": "MoonBoard didn't accept your saved password. Enter it again to copy your climbs.",
+          "submit": "Connect and copy"
+        },
+        "inProgress": {
+          "title": "Your MoonBoard climbs are on their way",
+          "queued": "Waiting its turn",
+          "copying": "Copying now",
+          "retrying": "Hit a snag, trying again",
+          "body": "This can take a while. Your logbook, favorites and playlists fill in when it's done, and you can close this screen."
+        },
+        "done": {
+          "title": "Your MoonBoard climbs are in",
+          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
+          "loginDeleted": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
+          "close": "Done"
+        },
+        "unlink": "Unlink MoonBoard",
+        "unlinkConfirm": {
+          "title": "Unlink MoonBoard?",
+          "message": "We delete your MoonBoard login and stop a copy that hasn't finished. Anything already copied stays in Boardsesh.",
+          "confirm": "Unlink",
+          "cancel": "Cancel"
+        },
+        "unlinked": "MoonBoard unlinked",
+        "errors": {
+          "wrongLogin": "MoonBoard didn't accept that email or username and password. Check them and try again in a minute.",
+          "rateLimited_one": "Too many tries. Try again in {{count}} minute.",
+          "rateLimited_other": "Too many tries. Try again in {{count}} minutes.",
+          "moonboardUnavailable_one": "We can't reach MoonBoard right now. Try again in {{count}} minute.",
+          "moonboardUnavailable_other": "We can't reach MoonBoard right now. Try again in {{count}} minutes.",
+          "notOpen": "Bringing MoonBoard climbs over isn't switched on yet. Check back soon.",
+          "notLinked": "Connect your MoonBoard account first.",
+          "signedOut": "Sign in to Boardsesh again, then try once more.",
+          "network": "No connection. Check your signal and try again.",
+          "failed": "That didn't work. Try again."
+        },
+        "card": {
+          "copy": "Bring your MoonBoard logbook, favorites and lists over with your MoonBoard login. Already have a MoonBoard CSV export? Import the file here.",
+          "start": "Bring it all over",
+          "request": "Copy everything over",
+          "progress": "See progress",
+          "manage": "Manage link",
+          "status": {
+            "connected": "Connected",
+            "copying": "Copying",
+            "copied": "Copied",
+            "stopped": "Stopped"
+          }
+        }
       }
     },
     "mobile": {
@@ -374,6 +461,10 @@
       "rateLimited": "Too many attempts. Try again later.",
       "requestFailed": "Couldn't save that link. Try again.",
       "loadFailed": "Couldn't load your board accounts.",
+      "importPreparingTitle": "Prepare Aurora import",
+      "importSelecting": "Choose your Aurora JSON export.",
+      "importPreparing": "Reading your export...",
+      "importChooseAnother": "Choose another file",
       "importMissingUser": "Pick an Aurora JSON export file.",
       "importNotJson": "That file isn't a JSON export. Pick the Aurora export that ends in .json.",
       "importBoardWarning": "This looks like {{layoutName}}. Import to {{boardName}} only if that's right.",
@@ -398,7 +489,8 @@
     "successRating": "Thanks — logged.",
     "successBug": "Bug logged — thanks.",
     "errorRating": "Couldn't send that — try again in a moment.",
-    "joinDiscord": "Join Discord"
+    "joinDiscord": "Join Discord",
+    "successBugSignedIn": "Bug logged. Find it in Your bug reports."
   },
   "feedbackForm": {
     "bugPlaceholder": "What were you doing? What did you expect vs see?",
@@ -406,10 +498,11 @@
     "remainingChars": "{{count}} more characters to go",
     "bluetoothBugLabel": "I'm having Bluetooth trouble",
     "bluetoothBugDescription": "Scans for nearby boards and sends us what they broadcast, so we can figure out why yours won't connect. No board is controlled — we just listen.",
-    "contactConsentLabel": "Can we contact you about this?",
-    "contactConsentDescription": "Lets us email you the issue link and follow up if we need more detail.",
+    "contactConsentLabel": "Email me about this report",
+    "contactConsentDescription": "Lets us email you the issue link and follow up. In-app replies are always available.",
     "starRating_one": "{{count}} star",
-    "starRating_other": "{{count}} stars"
+    "starRating_other": "{{count}} stars",
+    "inAppRepliesDescription": "Read and reply to our messages in Your bug reports. Your replies appear publicly on our bug tracker."
   },
   "boardConfigMismatch": {
     "title": "Board configuration doesn't match",
@@ -509,6 +602,8 @@
     "boardControls": "Board controls",
     "sendFailedTitle": "Couldn't light board",
     "connectionFailedTitle": "Couldn't connect",
+    "authenticationFailedTitle": "Disconnected due to a Bluetooth error",
+    "authenticationFailedBody": "Bluetooth authentication failed. Tap Put on board to try again. If it keeps happening, turn Bluetooth off and on and try the board manufacturer's app.",
     "permissionRequired": "Bluetooth permission required",
     "errorPermissionDenied": "Allow Bluetooth permissions to connect a board.",
     "tryAgain": "Try again",
@@ -545,7 +640,17 @@
       "stopDrivingHint": "Your next picks open as previews"
     },
     "relayToWall": "Put your climb on the wall",
-    "peerDrivingBoard": "Someone else has the board"
+    "peerDrivingBoard": "Someone else has the board",
+    "browserBlocked": {
+      "title": "Bluetooth access is blocked",
+      "message": "Your browser blocked Bluetooth access. Allow Bluetooth for Boardsesh in your browser settings, then try again.\n\nUsing Brave? Enable Web Bluetooth at brave://flags/#brave-web-bluetooth-api, restart Brave, then try again."
+    },
+    "browserUnavailable": "Bluetooth isn't available right now. Make sure this device has Bluetooth, turn it on, then try again.",
+    "browserUnsupported": {
+      "title": "Bluetooth in your browser",
+      "message": "This browser can’t connect to your board yet. In desktop Firefox, install WebBT and WebBT Server, then reload Boardsesh. Linux support is experimental. You can still browse climbs and grades.",
+      "setup": "WebBT setup"
+    }
   },
   "integrations": {
     "title": "Connected apps",
@@ -562,21 +667,68 @@
       "connectedAs": "Connected as {{name}}",
       "connected": "Connected",
       "autoSync": "Upload sessions automatically",
-      "autoSyncDescription": "Finished sessions appear on your Strava feed as rock climbing activities.",
+      "autoSyncDescription": "When enabled, your finished recorded sessions upload as rock climbing activities. Your Strava privacy settings decide who can see them.",
       "disconnect": "Disconnect",
       "disconnectConfirmTitle": "Disconnect Strava?",
       "disconnectConfirmBody": "New sessions will stop uploading to Strava. Activities already uploaded stay on Strava.",
       "reconnect": "Reconnect",
-      "expired": "Connection expired. Reconnect to keep uploading."
+      "expired": "Connection expired. Reconnect to keep uploading.",
+      "connectDescription": "Connect to share your recorded sessions. Automatic uploads start only when you turn them on. Your Strava privacy settings decide who can see them.",
+      "unavailable": "Strava linking is not available yet. You can still save a session card.",
+      "loadFailed": "Could not check your Strava connection. Try again."
     },
     "toast": {
       "connected": "Strava connected",
       "connectFailed": "Couldn't connect to Strava",
-      "disconnected": "Strava disconnected",
-      "disconnectFailed": "Couldn't disconnect Strava. Try again."
+      "disconnected": "Disconnected. Your saved Strava details were removed.",
+      "disconnectFailed": "Couldn't disconnect Strava. Try again.",
+      "autoSyncFailed": "Could not change automatic uploads. Try again."
     },
     "garmin": {
       "title": "Garmin"
+    },
+    "partnerApps": {
+      "title": "Apps with access",
+      "empty": "No apps connected yet. Apps you connect to your Boardsesh account show up here.",
+      "footer": "Disconnecting an app stops its access. What it already copied stays with the app.",
+      "gone": "This app isn't connected any more.",
+      "loadFailed": "Couldn't load this app. Check your connection and try again.",
+      "retry": "Try again",
+      "scopesHeading": "What {{app}} can do",
+      "unnamedApp": "Unnamed app",
+      "publisher": "By {{publisher}}",
+      "connected": "Connected {{date}}",
+      "lastUsed": "Last used {{time}}",
+      "lastUsedRecently": "Used in the last hour",
+      "notUsedYet": "Not used yet",
+      "suspended": "Boardsesh paused this app. It cannot access your account right now.",
+      "suspendedShort": "Paused by Boardsesh",
+      "scopes": {
+        "logbookRead": "Sees every tick in your logbook, on every board",
+        "logbookOnlyMe": "Including ticks you keep to “Only me”",
+        "logbookUnlisted": "Including other setters' unlisted climbs and drafts you've logged",
+        "logbookSpraywall": "Climbs on someone else's Private or Link only Spraywall arrive without their names",
+        "profileRead": "Sees your display name and profile photo",
+        "offlineAccess": "Keeps this access until you disconnect it",
+        "other": "Other access: {{scope}}",
+        "workoutsRead": "Read the results of workouts this app planned",
+        "workoutsWrite": "Plan and cancel workouts for you",
+        "sessionsRead": "Reads your completed sessions, private recap notes and full workouts, including workouts from other apps",
+        "gymsRead": "Read the gyms you can manage, including their boards, members and activity reports",
+        "gymsWrite": "Update your gyms, boards, TVs and discussions within your current permissions",
+        "gymsAccessWrite": "Change staff access where your current role allows it",
+        "gymAccess": "Access covers every gym you can manage now and any you manage later. Losing a gym role removes that access.",
+        "gymsAdminRead": "Inspect duplicate gym and board records across Boardsesh as a global admin",
+        "gymsAdminWrite": "Correct and merge gym and board records, including making board locations public, as a global admin"
+      },
+      "disconnect": "Disconnect",
+      "disconnectA11y": "Disconnect {{app}}",
+      "disconnectConfirmTitle": "Disconnect {{app}}?",
+      "disconnectConfirmBody": "{{app}} stops seeing your account right away. Anything it already copied stays with the app. To use it again, connect it from the app.",
+      "disconnected": "{{app}} disconnected",
+      "disconnectFailed": "Couldn't disconnect {{app}}. Try again.",
+      "cancel": "Cancel",
+      "close": "Close"
     }
   },
   "watchPairing": {
@@ -651,6 +803,9 @@
     "postAudience": "Who can see this?",
     "revisionChanged": "Your privacy settings changed. Choose an audience again.",
     "allowFollowers": "Allow approved followers",
+    "listedToFollowers": "Show to friends",
+    "listedToFollowersUnlistedHint": "Friends (people you follow who follow you back) see it under Friends' boards and can climb it.",
+    "listedToFollowersInviteHint": "Friends see it under Friends' boards and can ask to climb. You approve each one.",
     "manageAccess": "Manage access",
     "removeAccess": "Remove access",
     "invite": "Invite",
@@ -667,5 +822,94 @@
     "description": "A few emails a year about what's new in Boardsesh and how to support it. It's off until you turn it on, and you can turn it off here or from any email.",
     "loadFailed": "Couldn't load your email setting.",
     "saveFailed": "Couldn't save. Your email setting hasn't changed. Connect and try again."
+  },
+  "reloadRequired": {
+    "message": "This page is out of date. Reload it to continue.",
+    "action": "Reload"
+  },
+  "writeRefused": {
+    "tryAgain": "That didn't go through. Try again."
+  },
+  "signInMethods": {
+    "title": "Sign-in methods",
+    "description": "How you sign in to Boardsesh. A change asks you to confirm it's you, and signs you out on your other devices.",
+    "password": "Password",
+    "passwordSet": "Set",
+    "passwordNotSet": "Not set",
+    "connect": "Connect {{provider}}",
+    "disconnect": "Disconnect",
+    "notAvailableYet": "Not available yet",
+    "onlyMethod": "This is your only way to sign in. Add another one before you disconnect it.",
+    "noPassword": "You don't have a password yet. Add one to sign in with your email and to confirm changes here.",
+    "setPassword": "Set a password",
+    "confirmLink": "Confirm it's you to connect {{provider}}.",
+    "confirmUnlink": "Confirm it's you to disconnect {{provider}}.",
+    "passwordLabel": "Password",
+    "confirm": "Confirm",
+    "continueWithGoogle": "Continue with Google",
+    "cancel": "Cancel",
+    "wrongPassword": "That password didn't work. Try again.",
+    "tryAgainSoon": "That didn't go through. Try again in a minute.",
+    "loadFailed": "We couldn't load your sign-in methods.",
+    "retry": "Try again",
+    "results": {
+      "linked": "{{provider}} is connected. Your other devices will ask you to sign in again.",
+      "unlinked": "{{provider}} is disconnected. Your other devices will ask you to sign in again.",
+      "cancelled": "Nothing changed: you cancelled at the provider.",
+      "expired": "That took too long. Start again.",
+      "state_mismatch": "That answer didn't match this request. Start again.",
+      "session_required": "Sign in again, then start over.",
+      "identity_changed": "You're signed in as someone else now.",
+      "provider_not_verified": "The provider couldn't confirm that account. Try again.",
+      "unavailable": "That didn't go through. Try again in a minute.",
+      "reauthentication_required": "That sign-in wasn't recent enough. Confirm it's you again.",
+      "last_usable_method": "You can't remove your only way to sign in.",
+      "ownership_conflict": "That account is already connected to another Boardsesh account.",
+      "too_many_pending": "Too many changes are waiting. Try again in 15 minutes.",
+      "provider_unavailable": "That provider isn't available right now.",
+      "replayed": "That request was already used. Start again.",
+      "failed": "That didn't work. Try again."
+    },
+    "disconnectProvider": "Disconnect {{provider}}",
+    "cancelPending": "Cancel pending changes",
+    "pendingCancelled": "Cancelled. Try again now; anything still waiting ends within 15 minutes."
+  },
+  "firstPassword": {
+    "title": "Add a password",
+    "description": "We'll email a link to {{email}}. Open it in this browser within five minutes to choose your password.",
+    "send": "Email me a link",
+    "sendAgain": "Send another link",
+    "sent": "Link sent to {{email}}. Open it in this browser within five minutes.",
+    "notEligible": "We can't add a password to this account from here. If it already has one, sign in with it.",
+    "tryAgainSoon": "We couldn't send the link. Try again later.",
+    "back": "Back to Settings"
+  },
+  "bugReports": {
+    "title": "Your bug reports",
+    "detailTitle": "Bug report",
+    "empty": "Your bug reports will appear here.",
+    "signIn": "Sign in to see your bug reports",
+    "loadError": "Couldn’t load your reports.",
+    "threadError": "Couldn’t load this conversation.",
+    "notFound": "This report is no longer available.",
+    "retry": "Try again",
+    "loadOlder": "Load earlier messages",
+    "loadMore": "Load more reports",
+    "replyPlaceholder": "Add a reply",
+    "send": "Send reply",
+    "sendError": "Couldn’t send your reply. Try again.",
+    "staff": "Boardsesh",
+    "you": "You",
+    "readOnly": "Replies will be available once your report has a linked GitHub issue.",
+    "github": "Public bug tracker",
+    "statusNew": "Received",
+    "statusInProgress": "In progress",
+    "statusResolved": "Resolved",
+    "statusWontFix": "Closed",
+    "noMessages": "Replies from Boardsesh will appear here.",
+    "publicNotice": "Your reply appears publicly on our GitHub bug tracker. Anyone can read it. You don’t need a GitHub account. Don’t include personal information.",
+    "pending": "Waiting to post…",
+    "failed": "This reply hasn’t reached the bug tracker yet.",
+    "retrySend": "Try sending again"
   }
 }

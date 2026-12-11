@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Cambia a {{board}} para escalar este bloque",
-    "subtitle": "Este es un bloque de {{board}}. Cambia de plafón para ponerlo en cola.",
-    "cta": "Cambiar de plafón"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Sesión no encontrada",
@@ -12,16 +7,41 @@
     "join": {
       "title": "Únete a la sesión",
       "description": "Únete a una sesión de escalada en Boardsesh",
-      "headlineWithLeader": "Únete a {{name}} en la pared",
-      "headlineDefault": "Únete al grupo en la pared",
-      "descriptionDefault": "Métete en esta sesión de escalada en Boardsesh. A la pared.",
-      "descriptionLive": "{{sessionName}} está en directo en Boardsesh. A la pared.",
-      "descriptionBoardWithSends_one": "{{boardInfo}}. {{count}} encadene hasta ahora{{gradeSummary}}. A la pared.",
-      "descriptionBoardWithSends_other": "{{boardInfo}}. {{count}} encadenes hasta ahora{{gradeSummary}}. A la pared.",
-      "descriptionBoardNoSends": "{{boardInfo}}. Sin encadenes todavía. A la pared.",
-      "boardAtAngle": "{{boardLabel}} a {{angle}}°",
-      "gradeOn": " en {{grade}}",
-      "gradeRange": " de {{first}} a {{last}}"
+      "ogTitleBoardAngle": "Únete a {{name}} en el plafón {{board}} a {{angle}}°",
+      "ogTitleBoard": "Únete a {{name}} en el plafón {{board}}",
+      "ogTitleWall": "Únete a {{name}} en el muro",
+      "ogTitleCrewBoardAngle": "Únete al grupo en el plafón {{board}} a {{angle}}°",
+      "ogTitleCrewBoard": "Únete al grupo en el plafón {{board}}",
+      "ogTitleCrewWall": "Únete al grupo en el muro",
+      "ogDescriptionSends_one": "{{count}} encadene por ahora, el más duro {{grade}}. Toca para unirte.",
+      "ogDescriptionSends_other": "{{count}} encadenes por ahora, el más duro {{grade}}. Toca para unirte.",
+      "ogDescriptionSendsNoGrade_one": "{{count}} encadene por ahora. Toca para unirte.",
+      "ogDescriptionSendsNoGrade_other": "{{count}} encadenes por ahora. Toca para unirte.",
+      "ogDescriptionNoSends": "Sin encadenes todavía, el primero es tuyo."
+    },
+    "recap": {
+      "nameFallback": "Un escalador",
+      "nameCrew_one": "{{name}} y {{count}} más",
+      "nameCrew_other": "{{name}} y {{count}} más",
+      "nameCrewUnnamed_one": "{{count}} escalador",
+      "nameCrewUnnamed_other": "{{count}} escaladores",
+      "ogTitleSession": "{{name}} en Boardsesh",
+      "ogTitleProjecting": "{{name}} estuvo proyectando {{grade}}",
+      "ogTitleProjectingCrew": "{{name}} estuvieron proyectando {{grade}}",
+      "ogTitleOneFlash": "{{name}} flasheó {{grade}} en {{boards}}",
+      "ogTitleOneSend": "{{name}} encadenó {{grade}} en {{boards}}",
+      "ogTitleAllFlashed_one": "{{name}} flasheó {{count}} bloque, el más duro {{grade}}",
+      "ogTitleAllFlashed_other": "{{name}} flasheó {{count}} bloques, el más duro {{grade}}",
+      "ogTitleSends_one": "{{name}} encadenó {{count}}, el más duro {{grade}}",
+      "ogTitleSends_other": "{{name}} encadenó {{count}}, el más duro {{grade}}",
+      "ogTitleSendsNoGrade_one": "{{name}} encadenó {{count}} bloque",
+      "ogTitleSendsNoGrade_other": "{{name}} encadenó {{count}} bloques",
+      "ogSendsInDuration_one": "{{count}} encadene en {{duration}} en {{boards}}.",
+      "ogSendsInDuration_other": "{{count}} encadenes en {{duration}} en {{boards}}.",
+      "ogSendsOnBoards_one": "{{count}} encadene en {{boards}}.",
+      "ogSendsOnBoards_other": "{{count}} encadenes en {{boards}}.",
+      "ogDescriptionProjecting_one": "{{count}} intento en {{boards}}, todavía sin encadene.",
+      "ogDescriptionProjecting_other": "{{count}} intentos en {{boards}}, todavía sin encadenes."
     }
   },
   "boardPresence": {
@@ -121,7 +141,6 @@
     "hoursAndMinutes": "{{hours}}h {{mins}}min",
     "shareToStrava": "Compartir en Strava",
     "sharingToStrava": "Compartiendo en Strava…",
-    "sharedToStrava": "Compartido en Strava",
     "shareToStravaFailed": "No se pudo compartir en Strava",
     "flashes": "Flashes",
     "heroNiceSession": "Buena sesión.",
@@ -146,7 +165,27 @@
     "recapSaveError": "No se pudo guardar tu resumen. Inténtalo de nuevo.",
     "commentLabel": "Resumen",
     "commentPlaceholder": "¿Qué tal la sesión? Añade unas palabras…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "Ver en Strava",
+    "stravaCheckStatus": "Comprobar la carga",
+    "stravaUncertain": "Puede que Strava ya tenga esta actividad. Compruébalo antes de volver a subirla y contacta con el soporte de Boardsesh para resolver la carga.",
+    "stravaReconnect": "Vuelve a conectar Strava en Ajustes → Apps conectadas para subir esta sesión.",
+    "stravaWaitingForSync": "Termina de sincronizar tu sesión antes de subirla o guardar una tarjeta. Reintenta los cambios sin guardar en Problemas de sincronización.",
+    "stravaOpenFailed": "No se pudo abrir Strava. Inténtalo de nuevo.",
+    "stravaCard": {
+      "preview": "Vista previa de la tarjeta",
+      "title": "La tarjeta de tu sesión",
+      "save": "Guardar o compartir",
+      "saveFailed": "No se pudo compartir tu tarjeta. Inténtalo de nuevo.",
+      "loadFailed": "No se pudo preparar tu tarjeta. Comprueba que tu sesión haya terminado de guardarse.",
+      "busy": "Ahora mismo se están creando muchas tarjetas. Vuelve a intentarlo en un momento.",
+      "imageDescription": "El resumen de tu sesión de escalada",
+      "format": "Formato de la tarjeta",
+      "formatSquare": "Cuadrada",
+      "formatStory": "Historia",
+      "attachHelp": "Guarda esta imagen en tus fotos. En Strava, abre tu actividad → Editar actividad → Añadir fotos/vídeos. La tarjeta no se adjunta automáticamente."
+    },
+    "stravaAlreadyShared": "Ya se ha compartido en Strava"
   },
   "overview": {
     "goal": "Objetivo: {{goal}}"
@@ -427,7 +466,8 @@
       "leaveSessionAction": "Salir",
       "endForEveryone": "Terminarla para todos",
       "leaveInsteadAction": "Solo salir",
-      "endSessionFailedLeft": "No se pudo terminar la sesión: has salido de ella."
+      "endSessionFailedLeft": "No se pudo terminar la sesión: has salido de ella.",
+      "endSessionSavePending": "Tu sesión ha terminado, pero no se ha podido guardar su estado para compartirla. Vuelve a abrir la app para reintentarlo."
     },
     "restTimer": {
       "armLabel": "Temporizador de descanso",
@@ -463,6 +503,10 @@
       "workoutPacingRest": "{{stage}} · {{rest}} de descanso tras cada bloque",
       "workoutPacingSets": "{{stage}} · {{reps}} repeticiones por serie, {{setRest}} entre series",
       "workoutPacingSetsWithRepRest": "{{stage}} · {{reps}} repeticiones por serie, {{repRest}} entre repeticiones, {{setRest}} entre series",
+      "workoutPacingRounds_one": "{{stage}} · {{count}} bloque por ronda, {{climbRest}} entre bloques, {{roundRest}} entre rondas",
+      "workoutPacingRounds_other": "{{stage}} · {{count}} bloques por ronda, {{climbRest}} entre bloques, {{roundRest}} entre rondas",
+      "workoutPacingOneClimbRounds_one": "{{stage}} · {{count}} ronda en un solo bloque, {{roundRest}} entre rondas",
+      "workoutPacingOneClimbRounds_other": "{{stage}} · {{count}} rondas en un solo bloque, {{roundRest}} entre rondas",
       "workoutPacingInterval": "{{stage}} · Un bloque nuevo cada {{interval}}",
       "workoutPacingAdvanceTick": "Pasa al siguiente bloque cuando registres este.",
       "workoutPacingAdvanceSend": "Pasa al siguiente bloque cuando encadenes este. Registra un intento para descansar y volver a probar.",
@@ -546,6 +590,7 @@
       "emptyTitle": "Aún no hay nadie en este muro",
       "emptyBody": "Conéctate y envía un bloque para empezar el historial.",
       "historyHeader": "Encendidos en este muro",
+      "historyWindow": "Últimos 7 días",
       "statsHeader": "Este muro",
       "statSent_one": "encadene",
       "statSent_other": "encadenes",
@@ -615,6 +660,7 @@
         "headerSwitcherHintClose": "Oculta los otros plafones"
       },
       "kilterHistorySource": "Iluminado desde Kilter",
+      "auroraHistorySource": "Iluminado desde {{board}}",
       "retryHistory": "Volver a cargar el historial",
       "wallDisplay": {
         "open": "Pantalla de muro",
@@ -640,6 +686,7 @@
       "currentClimbHint": "Abre el bloque",
       "restLabel": "Descanso",
       "setRestLabel": "Descanso entre series",
+      "roundRestLabel": "Descanso entre rondas",
       "timerPausedLabel": "Temporizador en pausa",
       "nextBeatLabel": "Siguiente bloque en",
       "workoutEndsLabel": "El entrenamiento termina en",
@@ -665,6 +712,7 @@
       "tallySkipped_one": "{{count}} saltado",
       "tallySkipped_other": "{{count}} saltados",
       "restCardSetDone": "Serie {{set}} terminada",
+      "restCardRoundDone": "Ronda {{round}} terminada",
       "restCardStageDone": "{{stage}} · fase terminada",
       "restCardStageDoneAccessibilityLabel": "{{stage}}, fase terminada",
       "restCardThenRep": "Luego, rep. {{rep}} de {{reps}} · Serie {{set}} de {{sets}}",
@@ -731,6 +779,9 @@
       "preGeneratorHardestFirst": "Primero lo más difícil",
       "preGeneratorHardestFirstDescription": "Empieza en tu grado máximo y baja paso a paso.",
       "preGeneratorBlockSummaryHardestFirst": "primero lo más difícil",
+      "preGeneratorSameClimbsDown": "Mismos bloques al bajar",
+      "preGeneratorSameClimbsDownDescription": "Baja por los mismos bloques que subiste.",
+      "preGeneratorBlockSummarySameClimbsDown": "mismos bloques al bajar",
       "preGeneratorNumberOfClimbs": "Bloques",
       "preGeneratorSets": "Series",
       "preGeneratorRepsPerSet": "Repeticiones por serie",
@@ -846,10 +897,15 @@
       "workoutCardTitle": "Tu entrenamiento",
       "workoutStagePosition": "{{stage}} · {{position}} de {{total}}",
       "workoutStageSetPosition": "{{stage}} · Rep. {{rep}} de {{reps}} · Serie {{set}} de {{sets}}",
+      "workoutStageRoundOnlyPosition": "{{stage}} · Ronda {{round}} de {{rounds}}",
       "workoutStageTopBarAria": "Entrenamiento: {{stage}}, bloque {{position}} de {{total}}",
       "workoutStageTopBarTryAria": "{{position}}, intento {{number}}",
       "workoutStageTopBarSetAria": "Entrenamiento: {{stage}}, repetición {{rep}} de {{reps}}, serie {{set}} de {{sets}}",
+      "workoutStageTopBarRoundAria": "Entrenamiento: {{stage}}, bloque {{climb}} de {{climbs}}, ronda {{round}} de {{rounds}}",
+      "workoutStageTopBarRoundOnlyAria": "Entrenamiento: {{stage}}, ronda {{round}} de {{rounds}}",
+      "workoutStageTopBarStageAria": "Entrenamiento: {{stage}}",
       "workoutStageSetCount": "Rep. {{rep}} de {{reps}} · Serie {{set}} de {{sets}}",
+      "workoutStageRoundOnlyCount": "Ronda {{round}} de {{rounds}}",
       "workoutStageClimbs_one": "{{count}} bloque",
       "workoutStageClimbs_other": "{{count}} bloques",
       "workoutStageToGo_one": "Queda {{count}}",
@@ -906,7 +962,9 @@
       "browseClimbs": "Explorar bloques",
       "changeBoard": "Cambiar de plafón",
       "chooseBoard": "Elegir plafón",
-      "noBoardSelected": "Ningún plafón seleccionado"
+      "noBoardSelected": "Ningún plafón seleccionado",
+      "workoutStageRoundCount": "Bloque {{climb}} de {{climbs}} · Ronda {{round}} de {{rounds}}",
+      "workoutStageRoundPosition": "{{stage}} · Bloque {{climb}} de {{climbs}} · Ronda {{round}} de {{rounds}}"
     }
   },
   "playView": {
@@ -935,7 +993,9 @@
         "previewFirstAnnounce": "Vista previa, no está en el plafón. Poner en el plafón enciende el bloque."
       },
       "backToCurrentNamed": "Volver a tu bloque: {{name}}",
-      "backToWallNamed": "Volver al bloque del plafón: {{name}}"
+      "backToWallNamed": "Volver al bloque del plafón: {{name}}",
+      "otherBoardClimb": "Bloque de {{board}}",
+      "otherBoardClimbYoureOn": "Bloque de {{board}} · estás en {{active}}"
     },
     "wallControl": {
       "connectHint": "Conecta tu plafón y enciende este bloque",
@@ -963,6 +1023,7 @@
       "crewPutUp": "Tu grupo ha encendido {{climb}}",
       "boardTakenBy": "{{name}} ha tomado el plafón",
       "boardTakenOtherPhone": "Otro móvil tiene el plafón",
+      "someoneElseConnected": "Otra persona se ha conectado",
       "boardDropped": "Plafón desconectado · Poner en el plafón lo reconecta",
       "holderHasBoard": "{{name}} tiene el plafón",
       "crewHasBoard": "Tu grupo tiene el plafón",
@@ -981,7 +1042,12 @@
       "windowStartedMinute": "Estás al mando del plafón. Termina un minuto después del último bloque encendido. Encender cada bloque lo mantiene.",
       "windowStartedMinutes_other": "Estás al mando del plafón. Termina {{count}} minutos después del último bloque encendido. Encender cada bloque lo mantiene.",
       "sheetStatusPreview": "Vista previa · no está en el plafón",
-      "sheetStatusDriving": "Estás al mando del plafón. Cada bloque que elijas se enciende."
+      "sheetStatusDriving": "Estás al mando del plafón. Cada bloque que elijas se enciende.",
+      "switchToBoard": "Cambiar a {{board}}",
+      "switchBoard": "Cambiar de plafón",
+      "youAreOn": "Estás en {{board}}",
+      "switchBoardHint": "Cambia a {{board}}. Este bloque sigue abierto.",
+      "switchBoardPickerHint": "Abre tus plafones"
     },
     "setActive": "Activar",
     "paneEmpty": {
@@ -1044,6 +1110,8 @@
       "previousInQueue": "Anterior en tu cola",
       "nowIn": "Ahora en la lista {{name}}",
       "nowInPosition": "Ahora en la lista {{name}}, {{position}} de {{total}}",
+      "climbAria": "{{name}}, {{grade}}",
+      "climbPositionAria": "{{name}}, {{grade}}, {{position}} de {{total}}",
       "searchResults": "Resultados de búsqueda",
       "setterClimbs": "Bloques de {{name}}",
       "logbook": "Historial",
@@ -1137,5 +1205,64 @@
     "repFlash": "Flash",
     "repSend": "Encadenado",
     "repAttempt": "Intento"
+  },
+  "partnerWorkouts": {
+    "openWebsite": "Abrir en la web",
+    "newSessionRequired": "Termina tu sesión actual y empieza este entrenamiento por rondas en una sesión nueva.",
+    "personalSessionRequired": "Inicia una sesión personal para usar este entrenamiento.",
+    "routeTitle": "Entrenamiento de una app",
+    "from": "De {{app}}",
+    "unavailable": "Los entrenamientos de apps aún no están disponibles.",
+    "wrongAccount": "Este entrenamiento se envió a otra cuenta de Boardsesh.",
+    "switchAccount": "Cambiar de cuenta",
+    "loadError": "No se pudo abrir este entrenamiento.",
+    "retry": "Reintentar",
+    "finished": "Este entrenamiento ya terminó o dejó de estar disponible.",
+    "startError": "No se pudo iniciar el entrenamiento. Inténtalo de nuevo.",
+    "freeform": "Sigue estas instrucciones a tu ritmo.",
+    "clamped": "Los grados se ajustaron a los más cercanos de este plafón.",
+    "chooseBoard": "Elige tu plafón abajo para empezar.",
+    "noClimbs": "Ningún bloque de tu plafón coincide con este plan.",
+    "shortfall": "Hay {{found}} de los {{planned}} bloques previstos.",
+    "start": "Empezar este entrenamiento",
+    "add": "Añadir a esta sesión",
+    "endCurrent": "Terminar la sesión actual",
+    "dismiss": "Descartar entrenamiento",
+    "startTimer": "Iniciar cronómetro",
+    "countdown": "Quedan {{seconds}} segundos",
+    "webTitle": "Abre tu sesión planificada",
+    "webDescription": "Abre Boardsesh para escalar el entrenamiento de tu app conectada.",
+    "openApp": "Abrir en Boardsesh",
+    "downloadIos": "Descargar Boardsesh para iPhone",
+    "downloadAndroid": "Descargar Boardsesh para Android",
+    "blocks": {
+      "warmUp": "Calentamiento",
+      "volume": "Volumen",
+      "pyramid": "Pirámide",
+      "ladder": "Escalera",
+      "gradeFocus": "Grado objetivo",
+      "onTheMinute": "Cada minuto",
+      "fourByFour": "4×4",
+      "limitBouldering": "Búlder límite",
+      "freeClimbing": "Escalada libre"
+    },
+    "climbCount": "Bloques previstos: {{count}}",
+    "rounds": "Rondas: {{count}} · Descanso entre bloques: {{climbRest}}s · Entre rondas: {{roundRest}}s",
+    "rest": "Descanso después de cada bloque: {{seconds}}s",
+    "advanceAfterFalls": "Pasar al siguiente bloque tras una caída",
+    "advanceAfterFallsHint": "Activado: pasa al siguiente bloque tras cualquier intento registrado. Desactivado: espera a que encadenes.",
+    "queueFull": "Tu cola está llena. Haz sitio antes de añadir el entrenamiento.",
+    "syncError": "El entrenamiento empezó, pero no se pudo guardar el plan. Mantén Boardsesh abierto e intenta sincronizar de nuevo.",
+    "targetGrade": "Grado objetivo: {{grade}}",
+    "resume": "Retomar este entrenamiento",
+    "privacyLoading": "Comprobando la privacidad de la sesión…",
+    "budgetShortfall": "Caben {{found}} de {{planned}} bloques previstos en los límites de la cola y del entrenamiento."
+  },
+  "partnerHistory": {
+    "title": "Abre tu sesión",
+    "description": "Abre una sesión completada que registraste o a la que te uniste en Boardsesh.",
+    "unavailable": "Esta sesión no está disponible para esta cuenta. Inicia sesión con la cuenta que la registró o se unió a ella.",
+    "loadError": "No se ha podido abrir esta sesión. Inténtalo de nuevo.",
+    "retry": "Reintentar"
   }
 }

@@ -3,7 +3,7 @@
 // the real exported tokens (no copied numbers): every label, outline and accent
 // pairing on every surface step, the nav label over the overlay bar, the ladder's
 // order, and chroma 0 on every neutral. The values themselves are documented in
-// docs/ai-design-guidelines.md ("Material surfaces: Graphite").
+// docs/design/ai-design-guidelines.md ("Material surfaces: Graphite").
 import { describe, expect, it, vi } from 'vitest';
 
 // colors.ts touches Platform/PlatformColor at import; Android skips the iOS branch.
@@ -15,6 +15,7 @@ vi.mock('react-native-paper', () => ({
 }));
 
 import { blendOpaque } from '@boardsesh/velvet-tokens';
+import { oklch, parseHex } from '../../lib/color-contrast-oracle';
 import {
   materialFloatingBarSurface,
   materialSurfaceContainers,
@@ -172,6 +173,12 @@ describe.each(SCHEMES)('Graphite Material theme (%s)', (scheme) => {
     expect(m3.secondaryContainer).toBe(materialTonalContainers[scheme].secondaryContainer);
   });
 
+  it('keeps the tonal containers and their ink on the brand Ultraviolet hue (OKLCH ~287)', () => {
+    for (const [role, color] of Object.entries(materialTonalContainers[scheme])) {
+      expect(Math.abs(oklch(parseHex(color)).h - 287), `${role} ${color}`).toBeLessThan(1.5);
+    }
+  });
+
   it('moves the container ladder one way only: rising in dark, falling in light', () => {
     const ladder = [
       containers.lowest,
@@ -279,7 +286,7 @@ describe.each(SCHEMES)('Graphite Material theme (%s)', (scheme) => {
 describe('Liquid Glass keeps its violet values', () => {
   it('splits the tertiary fill and the drawer tint by variant', () => {
     expect(tertiaryFillFallback.liquidGlass).toEqual({
-      light: 'rgba(109, 40, 217, 0.06)',
+      light: 'rgba(91, 34, 242, 0.06)',
       dark: 'rgba(199, 184, 232, 0.07)',
     });
     expect(playDrawerMaterialTint.liquidGlass.dark).toBe('rgba(15, 11, 22, 0.55)');

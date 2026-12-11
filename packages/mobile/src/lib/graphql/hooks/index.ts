@@ -1,3 +1,5 @@
+import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
+import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 import { useQuery, useMutation, useQueryClient, keepPreviousData, onlineManager } from '@tanstack/react-query';
 import type {
   BoardName,
@@ -31,6 +33,7 @@ import {
   type UpdateSessionVariables,
   type UpdateSessionResponse,
 } from '@boardsesh/graphql/operations';
+import { retireGymReportingReceiptsForGym } from '@boardsesh/graphql';
 import { GET_FAVORITES, type FavoritesQueryResponse } from '@boardsesh/graphql/operations/favorites';
 import { getGradesForBoard, toBoardName } from '@boardsesh/board-config';
 import { useBoardAdapter } from '@boardsesh/board-react';
@@ -71,11 +74,13 @@ import {
   REVOKE_GYM_WRITE_ACCESS,
   REQUEST_GYM_CLAIM,
   LINK_BOARD_TO_GYM,
+  DETACH_BOARD_FROM_GYM,
   type SearchGymsQueryResponse,
   type GetGymQueryResponse,
   type GetMyGymsQueryResponse,
   type UpdateGymMutationResponse,
   type LinkBoardToGymMutationResponse,
+  type DetachBoardFromGymMutationResponse,
   type GetGymMembersQueryResponse,
   type GrantGymWriteAccessMutationResponse,
   type RevokeGymWriteAccessMutationResponse,
@@ -252,7 +257,7 @@ function setFavoriteStatusCache(
 }
 
 function graphqlFetchFromClient(): GraphQLFetch {
-  return (query, variables) => getHttpClient().request(query, variables);
+  return offlineWriteFetch;
 }
 
 function scheduleDrain(
@@ -328,12 +333,18 @@ export function useMyBoards(input?: MyBoardsInput, options?: { enabled?: boolean
   });
 }
 
-export function useBoard(boardUuid: string | null) {
+/**
+ * One board by uuid. `staleTime: 0` makes this read refetch on arrival even
+ * when the cache holds a fresh copy: a deep link must not act on a board a
+ * staff removal changed a minute ago.
+ */
+export function useBoard(boardUuid: string | null, options?: { staleTime?: number }) {
   return useQuery({
     queryKey: ['board', boardUuid],
     queryFn: () => getHttpClient().request<GetBoardQueryResponse>(GET_BOARD, { boardUuid }),
     select: (data) => data.board,
     enabled: !!boardUuid,
+    ...(options?.staleTime !== undefined ? { staleTime: options.staleTime } : {}),
   });
 }
 
@@ -346,6 +357,7 @@ export function useBoard(boardUuid: string | null) {
  * merged-away uuid resolves to the surviving canonical board (a *different*
  * uuid) while a plain-deleted board resolves to `null`.
  */
+export { useManagedMyGyms } from './use-managed-my-gyms';
 export { fetchBoardByUuid } from './fetch-board-by-uuid';
 
 // `fetchAllMyBoards` — the paginated companion to `fetchBoardByUuid` — lives in
@@ -358,6 +370,11 @@ export { fetchAllMyBoards } from './fetch-all-my-boards';
 // `useGymBoards` is split out for that same reason — it has its own suite —
 // and re-exported here so gym callers keep one import path.
 export { useGymBoards } from './use-gym-boards';
+export {
+  useExistingWallCandidates,
+  fetchExistingWallCandidates,
+  EXISTING_WALL_CANDIDATES_QUERY_KEY,
+} from './use-existing-wall-candidates';
 
 /**
  * A single gym by uuid, including the viewer's `canEdit` flag. Backs the
@@ -448,7 +465,15 @@ export function fetchBoardsBySerialNumbers(serialNumbers: string[]): Promise<Use
  * Correlate typed BLE observations through a batch wrapper because stored
  * serial fields are owner-only. Untyped form lookups retain the legacy query.
  */
-export function useBoardsBySerialNumbers(serialNumbers: string[], advertisedTypes: AdvertisedBoardTypes = new Map()) {
+/** The serial lookup's query key prefix: an ask to climb reads it again, so a request card says Requested. */
+export const BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY = 'boardsBySerialNumbers';
+
+export function useBoardsBySerialNumbers(
+  serialNumbers: string[],
+  advertisedTypes: AdvertisedBoardTypes = new Map(),
+  /** Also ask for request cards (`fetchBoardsForObservedSerials`): the In range slot only. */
+  { requestCards = false }: { requestCards?: boolean } = {},
+) {
   // Sorted entries, not the map, so the key hashes stably across renders while
   // still changing when a late-arriving device name reveals a type. Memoized to
   // match useResolvedBleDeviceBoards: React Query's structural hashing already
@@ -459,8 +484,8 @@ export function useBoardsBySerialNumbers(serialNumbers: string[], advertisedType
     [advertisedTypes],
   );
   return useQuery({
-    queryKey: ['boardsBySerialNumbers', serialNumbers, advertisedTypeEntries],
-    queryFn: () => fetchBoardsForObservedSerials(serialNumbers, advertisedTypes),
+    queryKey: [BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY, serialNumbers, advertisedTypeEntries, requestCards],
+    queryFn: () => fetchBoardsForObservedSerials(serialNumbers, advertisedTypes, { requestCards }),
     enabled: serialNumbers.length > 0,
   });
 }
@@ -602,14 +627,20 @@ export function useNearbyGyms(
 
 export function useCreateBoard() {
   const queryClient = useQueryClient();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boardVisibilityRef = useRef(isBoardConfigVisible);
+  boardVisibilityRef.current = isBoardConfigVisible;
   return useMutation({
     mutationFn: async (input: CreateBoardInput) => {
+      if (!boardVisibilityRef.current(input)) throw new Error('Board unavailable');
       const response = await getHttpClient().request<CreateBoardMutationResponse>(CREATE_BOARD, { input });
       return response.createBoard;
     },
     onSuccess: () => {
-      // A freshly created board should appear in the user's board list.
+      // A freshly created board should appear in the user's board list, and in
+      // its gym's wall list the next time someone looks for it there.
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['existingWallCandidates'] });
     },
   });
 }
@@ -697,6 +728,7 @@ export function useUpdateGym() {
     },
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['gym', updated.uuid] });
+      void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
@@ -723,6 +755,34 @@ export function useLinkBoardToGym() {
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
+    },
+  });
+}
+
+/**
+ * Gym staff taking a board someone else added off their gym's listing. The
+ * board stays with its creator; the server also holds it off this gym, so the
+ * creator can't link it straight back. The board's own creator removes it with
+ * `useLinkBoardToGym` and a null gym instead. A synced board is refused with
+ * `SYSTEM_BOARD_DELETE_INSTEAD` (see `isSystemBoardDeleteInsteadError`).
+ */
+export function useDetachBoardFromGym() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { boardUuid: string; gymUuid: string }) => {
+      const response = await getHttpClient().request<DetachBoardFromGymMutationResponse>(DETACH_BOARD_FROM_GYM, {
+        input,
+      });
+      return response.detachBoardFromGym;
+    },
+    onSuccess: (removed, variables) => {
+      if (removed) void retireGymReportingReceiptsForGym(queryClient, variables.gymUuid);
+      void queryClient.invalidateQueries({ queryKey: ['board', variables.boardUuid] });
+      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      void queryClient.invalidateQueries({ queryKey: ['gym', variables.gymUuid] });
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
     },
   });
@@ -807,6 +867,9 @@ export function useRequestGymClaim() {
       if (result.status !== 'approved') return;
       void queryClient.invalidateQueries({ queryKey: ['gym', input.gymUuid] });
       void queryClient.invalidateQueries({ queryKey: ['gymMembers', input.gymUuid] });
+      // The new owner's board roster carries staff-only actions the cached
+      // 5-minute copy was read without.
+      void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
     },
@@ -864,6 +927,8 @@ export function useFollowBoard(options?: {
     },
     onSuccess: (_followed, board) => {
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      // A gym's wall list badges the walls the climber follows.
+      void queryClient.invalidateQueries({ queryKey: ['existingWallCandidates'] });
       options?.onFollowed?.(board);
     },
     // Config-level (survives unmount, like onSuccess). A rejected follow otherwise
@@ -1005,12 +1070,13 @@ export function useGrades(boardName: string, enabled = true) {
   });
 }
 
-export function useAngles(boardName: string, layoutId: number) {
+export function useAngles(boardName: string, layoutId: number, enabled = true) {
   return useQuery({
     queryKey: ['angles', boardName, layoutId],
     queryFn: () => getHttpClient().request<GetAnglesQueryResponse>(GET_ANGLES, { boardName, layoutId }),
     select: (data) => data.angles,
     staleTime: 24 * 60 * 60 * 1000,
+    enabled: enabled && boardName.length > 0 && layoutId > 0,
   });
 }
 
@@ -1071,11 +1137,19 @@ export function useSetterStats(input: SetterStatsInput, enabled = true) {
   });
 }
 
+/** The setter row's photos, network only; see the module. */
+export { useSetterAvatars } from './use-setter-avatars';
+
 export function useClimb(variables: GetClimbQueryVariables | null) {
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const eligibleVariables = variables && isBoardConfigVisible(variables) ? variables : null;
   const scopedVariables =
-    variables?.boardName === 'spray'
-      ? { ...variables, sprayWallUuid: variables.sprayWallUuid ?? getSprayWall(variables.layoutId)?.wallUuid }
-      : variables;
+    eligibleVariables?.boardName === 'spray'
+      ? {
+          ...eligibleVariables,
+          sprayWallUuid: eligibleVariables.sprayWallUuid ?? getSprayWall(eligibleVariables.layoutId)?.wallUuid,
+        }
+      : eligibleVariables;
   return useQuery({
     queryKey: [...CLIMB_QUERY_KEY, scopedVariables],
     queryFn: () =>
@@ -1084,7 +1158,7 @@ export function useClimb(variables: GetClimbQueryVariables | null) {
         scopedVariables!,
       ),
     select: (data) => data.climb,
-    enabled: !!variables,
+    enabled: !!scopedVariables,
   });
 }
 
@@ -1704,12 +1778,8 @@ export { useSessionDetail, useSessionPreview, useSessionOwnerUserId } from './us
 // any new native reach makes Rolldown's scan hit react-native's Flow source and
 // fail the whole file. Its three consumers import it by path instead.
 export { useDeleteAccountInfo, useDeleteAccount } from './use-delete-account';
-export {
-  useIntegrationStatuses,
-  useDisconnectIntegration,
-  useSetIntegrationAutoSync,
-  useSyncSessionToIntegration,
-} from './use-integrations';
+// Integration hooks bind private results to the credential generation and read
+// the native outbox. Import them directly to keep native I/O out of this barrel.
 
 // ============================================
 // Hold Outline Overrides (admin outline editor)

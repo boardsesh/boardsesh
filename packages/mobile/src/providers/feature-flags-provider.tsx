@@ -1,3 +1,4 @@
+import { QUANTUM_BOARD_FLAG } from '@boardsesh/board-config/capabilities';
 // FeatureFlagsProvider — mirrors `packages/web/app/components/providers/feature-flags-provider.tsx`.
 // Mobile reads live PostHog flags when the SDK is available, accepts an
 // optional `flags` prop as a local/dev/emergency override, and falls back to an
@@ -20,13 +21,22 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  readPosthogFeatureFlags,
+  readPosthogFeatureFlagSnapshot,
   readPosthogFeatureFlagsRequestId,
   subscribePosthogFeatureFlags,
 } from '../lib/analytics';
 import { useFeatureFlagOverrides, type FeatureFlagOverrides } from '../lib/feature-flag-overrides';
 import { isDevBuild } from '../lib/is-dev-build';
+import { climbOverlayGpuApiVersion } from '../lib/board-render/gpu-native-capability';
+import { useSetting } from '../settings';
 import { isOfflineDownloadsEnabled } from './offline-downloads-enabled';
+import {
+  AURA_GPU_FLAG,
+  DEFAULT_AURA_GPU_ROLLOUT,
+  parseAuraGpuRollout,
+  auraGpuRolloutEnabled,
+  type AuraGpuRollout,
+} from '../lib/board-render/gpu-rollout';
 
 export type FeatureFlags = Record<string, boolean | string | undefined>;
 
@@ -59,12 +69,31 @@ export type FeatureFlagDefinition = {
    * — the layer that actually knows the region — is overruled. Marking the flag
    * here makes the override apply in `__DEV__` builds only (QA still exercises
    * the path in a dev client) and be ignored in production, where PostHog stays
-   * authoritative. See `donation-links-v2` and docs/feature-flags.md.
+   * authoritative. See `donation-links-v2` and docs/operations/feature-flags.md.
    */
   policyControlled?: boolean;
 };
 
 export const FEATURE_FLAG_DEFINITIONS = [
+  {
+    key: QUANTUM_BOARD_FLAG,
+    label: 'Quantum Board',
+    description: 'Show Quantum Board in board discovery and setup. Off or unresolved keeps it hidden.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'app-workouts',
+    label: 'Partner workouts',
+    description: 'Open a planned session from a connected app and read back the results.',
+    defaultEnabled: false,
+  },
+  {
+    key: AURA_GPU_FLAG,
+    label: 'Aura GPU rendering',
+    description:
+      'Emergency switch: false uses PNG everywhere. Unresolved preserves Homewall. The versioned payload enables catalogue families individually; disabledFamilies overrides enabledFamilies.',
+    defaultEnabled: true,
+  },
   {
     key: 'privacy-consent-step-kill',
     label: 'Privacy step kill switch',
@@ -150,7 +179,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'stale-current-hold-kill',
     label: 'Disable the stale-climb hold',
     description:
-      'Emergency kill switch for the #4979 hold (F3, docs/current-climb-outside-queue.md section 6): when the climb on the wall has not changed for 4 hours, connecting a board keeps it dark and the wall button reads Put on board. With it on, connecting lights that climb as before. Unresolved reads as enabled.',
+      'Emergency kill switch for the #4979 hold (F3, docs/product/current-climb-outside-queue.md section 6): when the climb on the wall has not changed for 4 hours, connecting a board keeps it dark and the wall button reads Put on board. With it on, connecting lights that climb as before. Unresolved reads as enabled.',
+  },
+  {
+    key: 'android-notification-bokeh-kill',
+    label: 'Disable the Android bokeh session card',
+    description:
+      'Emergency kill switch for the Android lock screen card (#7327). With it on, the app stops sending the card payload and the notification goes back to the classic layout on its next update. Unresolved reads as enabled.',
   },
   {
     key: 'moonboard-wide-angles',
@@ -175,13 +210,41 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'Donation links',
     policyControlled: true,
     description:
-      'POLICY-CONTROLLED: an on-device override is ignored in production builds, so this row does nothing on a store binary — PostHog decides. Turn the Acknowledgements support text into a tappable link to boardsesh.com/support. A POSITIVE rollout flag — unresolved reads as off, which renders the compliant unlinked text. On a phone the app only ever shows the link on an iPhone whose App Store storefront is USA (read natively); Android and screenshot mode always get the unlinked text whatever this flag says. The Expo browser app ignores this flag and has its own, donation-links-web-kill. Rolled out to everyone with no conditions. The -v2 suffix keeps older Android bundles, which read the old donation-links key and still carried an Android branch, off: never create that old key.',
+      'POLICY-CONTROLLED: an on-device override is ignored in production builds, so this row does nothing on a store binary — PostHog decides. Turn the Acknowledgements support text into a tappable link to boardsesh.com/support. A POSITIVE rollout flag — unresolved reads as off, which renders the compliant unlinked text. On a phone the app only ever shows the link on an iPhone whose App Store storefront is USA (read natively); Android always gets the unlinked text whatever this flag says. The Expo browser app ignores this flag and has its own, donation-links-web-kill. Rolled out to everyone with no conditions. The -v2 suffix keeps older Android bundles, which read the old donation-links key and still carried an Android branch, off: never create that old key.',
   },
   {
     key: 'donation-links-web-kill',
     label: 'Donation links kill switch (browser app)',
     description:
       'Emergency kill switch for support asks in the Expo browser app at /app, which no store rule covers and so ignores donation-links-v2. On hides the Support Boardsesh row in Account and turns the Acknowledgements link back into unlinked text, without a deploy. Native builds never read it. Unresolved reads as enabled.',
+  },
+  {
+    key: 'directory-reports',
+    label: 'Report a problem on boards and gyms',
+    description:
+      'Report a problem on a board or gym listing, the report review sheet for creators and gym staff, "About this board" in the Climbs menu, and the explainers on the board and gym edit screens. The same PostHog flag gates the backend (docs/product/directory-reports.md): turn it on with a plain 100% release once this build is out. A POSITIVE rollout flag: unresolved or off shows none of it.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'directory-setup-suggestions',
+    label: 'Suggest the right setup on "Set up wrong"',
+    description:
+      'Layout, size, holds and angle menus on a "Set up wrong" report, the "Climb it now" step when the change applied, "Use this setup" on the report review sheet, and Undo on the climber-change notice. Sits on top of directory-reports. The same PostHog flag gates the backend (docs/product/directory-reports.md, "The directory-setup-suggestions flag"): turn it on with a plain 100% release once this build is out. A POSITIVE rollout flag: unresolved or off shows the plain note field.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'moonboard-logbook-import',
+    label: 'MoonBoard logbook import',
+    description:
+      'The once-only "Bring your MoonBoard logbook, favorites and lists over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring it all over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'add-board-wizard',
+    label: 'Add a board wizard',
+    description:
+      "The + opens one \"Add a board\" wizard: Where's the board? (at a gym, at home, a spray wall), then the gym map and the gym's boards, or the board type tiles, then the restyled Set up screen. A gym page's Set up a board opens on the gym's boards, and first run's At home opens the board type tiles. Replaces create-board-gym-first. The builder sends the server's existing-wall check whatever this flag says. A POSITIVE rollout flag, rolled out by percentage: unresolved or off keeps the + menu (Set up a board, Add a Spraywall, Find a gym) and the old builder.",
+    defaultEnabled: false,
   },
   {
     key: 'climb-moderation-kill',
@@ -220,6 +283,12 @@ export const FEATURE_FLAG_DEFINITIONS = [
       'Emergency kill switch for the board picker the launch gate opens by itself for a new account (at most 7 days old) with no board (#5654). With it on, the gate logs would_present and opens nothing; Find my board and every other way into the picker keep working. Unresolved reads as enabled, but the gate waits for flags to resolve before it pushes.',
   },
   {
+    key: 'picker-auto-scan-kill',
+    label: 'Stop the board picker scanning by itself',
+    description:
+      "Emergency kill switch for the board picker's In range slot scanning over Bluetooth on open. With it on, the slot waits for a tap on its Scan button instead; nothing else changes, and the Bluetooth question is still only asked from a tap. Unresolved reads as enabled.",
+  },
+  {
     key: 'first-connect-cta-kill',
     label: 'Disable the connect step',
     description:
@@ -239,6 +308,18 @@ export const FEATURE_FLAG_DEFINITIONS = [
       'Kill switch for hide-on-scroll on Android phones: scrolling down a tab slides the tab bar away and drops the MiniPlayer card to the bottom; scrolling up brings it back. With it on, the bar sits below the screen, opaque, and never moves, exactly as before. Also the QA switch for comparing the two. Unresolved reads as enabled.',
   },
   {
+    key: 'player-swap-look-kill',
+    label: 'Plain climb swap on the player board',
+    description:
+      "Kill switch for the player board's swap look: dragging dims the old holds into standby rings from the edge the next climb comes from and shows the next climb as faint halos behind that front; letting go fills them in along the same sweep. With it on, the board swaps climbs exactly as before, a plain fade. Also the QA switch for comparing the two; it takes effect on the open board. Older builds, Reduce Motion and Differentiate Without Color always get the plain fade. Unresolved reads as enabled.",
+  },
+  {
+    key: 'png-wall-fade-kill',
+    label: 'Slide the player board without the GPU',
+    description:
+      "Kill switch for the player board's still wall when it draws pictures instead of the GPU board (older builds, no GPU, playback, or the GPU board switched off in Settings › Board): the wall stays put, dragging dims the climb to 40%, and letting go brings the next climb up from 40% to full. Reduce Motion gets a quick dissolve. With it on, the whole board slides from climb to climb as before. Also the QA switch for comparing the two; it takes effect on the open board. Unresolved reads as enabled.",
+  },
+  {
     key: 'early-updates',
     label: 'Early updates',
     description:
@@ -252,17 +333,16 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
-    key: 'workout-timed-blocks',
-    label: 'Timed workout blocks',
-    description:
-      'Offers the 4x4, Limit Bouldering and On the Minute blocks on the Record tab and in "Add a block" before they launch (#5380): 8 type chips instead of 5. Dev builds always offer them. A POSITIVE rollout flag, off by default: with no value at all a store build shows the 5 chips climbers have today. Screenshot mode ignores it.',
-    defaultEnabled: false,
-  },
-  {
     key: 'wall-swipe-to-drive',
     label: 'Swipe the wall button to drive',
     description:
-      "Swipe the player's wall button left to drive the wall (#7113): connect, light the climb, and light every climb picked after it, in a crew too. With it on the button shows ‹‹ chevrons, the frost peeks in once (in up to 3 sessions), the screen-reader action \"Light every climb\" appears, and the board sheet gets a Light every climb row. It also gates Put on board's timed drive (2.7) and Always drive the wall's always-on drive: off, Put on board lights one climb, nothing drives the wall, and every pick is a preview. A POSITIVE rollout flag: unresolved or off is the button with no swipe. Dev builds read it as on unless it is set to off here; screenshot mode ignores it.",
+      "Swipe the player's wall button left to drive the wall (#7113): connect, light the climb, and light every climb picked after it, in a crew too. With it on the button shows ‹‹ chevrons, the frost peeks in once (in up to 3 sessions), the screen-reader action \"Light every climb\" appears, and the board sheet gets a Light every climb row. It also gates Put on board's timed drive (2.7) and Always drive the wall's always-on drive: off, Put on board lights one climb, nothing drives the wall, and every pick is a preview. A POSITIVE rollout flag: unresolved or off is the button with no swipe. Dev builds read it as on unless it is set to off here.",
+  },
+  {
+    key: 'wall-frost-motion',
+    label: 'Moving frost on the driving wall button',
+    description:
+      "While you drive the wall, the wall button's frost is drawn by a native GPU shader: its lights breathe slowly and slide to the next climb's holds on Next. iOS and Android 13+ builds with the native module; older Android versions, the web and older binaries keep the still frost. Reduce Motion keeps it still too. A POSITIVE rollout flag: unresolved or off is today's still frost. Dev builds read it as on unless it is set to off here.",
   },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
@@ -337,9 +417,12 @@ const FeatureFlagsFreshContext = createContext<boolean>(false);
  */
 export const FEATURE_FLAG_RESOLUTION_TIMEOUT_MS = 2000;
 
+const AuraGpuRolloutContext = createContext<AuraGpuRollout>(DEFAULT_AURA_GPU_ROLLOUT);
+
 export function FeatureFlagsProvider({
   flags = DEFAULT_FEATURE_FLAGS,
   staticFlagsAreFinal = true,
+  payloads,
   children,
 }: {
   flags?: FeatureFlags;
@@ -351,9 +434,12 @@ export function FeatureFlagsProvider({
    * gate act before a switch flipped in PostHog could reach it.
    */
   staticFlagsAreFinal?: boolean;
+  /** Explicit local/test policy; remote policy otherwise shares flag authority. */
+  payloads?: Readonly<Record<string, unknown>>;
   children: ReactNode;
 }) {
   const [posthogFlags, setPosthogFlags] = useState<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
+  const [posthogGpuRollout, setPosthogGpuRollout] = useState(DEFAULT_AURA_GPU_ROLLOUT);
   const [resolved, setResolved] = useState(false);
   const [fresh, setFresh] = useState(false);
   // The response the cached bag came from. Read during the first render, before
@@ -364,9 +450,17 @@ export function FeatureFlagsProvider({
   useEffect(() => {
     let mounted = true;
     const refreshFlags = () => {
-      const nextFlags = readPosthogFeatureFlags(FEATURE_FLAG_DEFINITIONS);
+      const nextSnapshot = readPosthogFeatureFlagSnapshot(FEATURE_FLAG_DEFINITIONS, [AURA_GPU_FLAG]);
+      const nextFlags = nextSnapshot.flags;
       if (!mounted) return;
       setPosthogFlags((previousFlags) => (featureFlagsEqual(previousFlags, nextFlags) ? previousFlags : nextFlags));
+      const nextPolicy = parseAuraGpuRollout(nextSnapshot.payloads[AURA_GPU_FLAG]);
+      setPosthogGpuRollout((previousPolicy) =>
+        previousPolicy.enabledFamilies.join(',') === nextPolicy.enabledFamilies.join(',') &&
+        previousPolicy.disabledFamilies.join(',') === nextPolicy.disabledFamilies.join(',')
+          ? previousPolicy
+          : nextPolicy,
+      );
       const requestId = readPosthogFeatureFlagsRequestId();
       setFresh(requestId !== undefined && requestId !== cachedRequestIdRef.current);
     };
@@ -404,14 +498,27 @@ export function FeatureFlagsProvider({
     }
     // Local tester overrides win over the static env override, which wins over
     // the live PostHog value.
-    return { ...posthogFlags, ...flags, ...honouredOverrides };
+    const mergedFlags = { ...posthogFlags, ...flags, ...honouredOverrides };
+    // A tester may turn GPU rendering off locally, but cannot bypass a fleet
+    // emergency disable with an old forced-on preference.
+    if (posthogFlags[AURA_GPU_FLAG] === false) mergedFlags[AURA_GPU_FLAG] = false;
+    return mergedFlags;
   }, [posthogFlags, flags, overrides]);
+
+  const gpuRollout = useMemo(() => {
+    if (!payloads || !Object.prototype.hasOwnProperty.call(payloads, AURA_GPU_FLAG)) return posthogGpuRollout;
+    const explicitPolicy = parseAuraGpuRollout(payloads[AURA_GPU_FLAG]);
+    return {
+      ...explicitPolicy,
+      disabledFamilies: [...new Set([...posthogGpuRollout.disabledFamilies, ...explicitPolicy.disabledFamilies])],
+    };
+  }, [payloads, posthogGpuRollout]);
 
   return (
     <FeatureFlagsContext.Provider value={value}>
       <FeatureFlagsResolvedContext.Provider value={resolved || hasStaticFlags}>
         <FeatureFlagsFreshContext.Provider value={fresh || hasStaticFlags}>
-          {children}
+          <AuraGpuRolloutContext.Provider value={gpuRollout}>{children}</AuraGpuRolloutContext.Provider>
         </FeatureFlagsFreshContext.Provider>
       </FeatureFlagsResolvedContext.Provider>
     </FeatureFlagsContext.Provider>
@@ -497,6 +604,50 @@ export function useClimbModerationEnabled(): boolean {
 }
 
 /**
+ * Report a problem on boards and gyms (#8043). Positive and fail-closed: off,
+ * missing or unresolved hides every entry point, because the backend refuses
+ * a report while its own copy of the same flag is off.
+ */
+export function useDirectoryReportsEnabled(): boolean {
+  return useFeatureFlag('directory-reports') === true;
+}
+
+/**
+ * Suggest the right setup on a "Set up wrong" report (docs/product/directory-reports.md,
+ * "Suggested setup"). Positive and fail-closed like `directory-reports`, which it
+ * sits on: off, missing or unresolved keeps the report's plain note field, hides
+ * "Use this setup" on the review sheet and Undo on the climber-change notice.
+ */
+export function useDirectorySetupSuggestionsEnabled(): boolean {
+  return useFeatureFlag('directory-setup-suggestions') === true;
+}
+
+/**
+ * Bring a MoonBoard logbook over (docs/backend/moonboard-migration.md, "The app").
+ * Positive and fail-closed: off, missing or unresolved shows no invite and keeps
+ * the MoonBoard card's "Request your data" email, because the backend refuses a
+ * link or an import request while its own copy of the same flag is off.
+ */
+export function useMoonBoardLogbookImportEnabled(): boolean {
+  return useFeatureFlag('moonboard-logbook-import') === true;
+}
+
+/**
+ * The add-a-board wizard (docs/product/existing-wall-check.md, "The app"): the
+ * + opens `/boards/add`, and the builder is restyled. Positive and fail-closed:
+ * off, missing or unresolved keeps the + menu and the old builder. Only the
+ * screens hang on it; the builder's existing-wall check is sent either way.
+ */
+export function useAddBoardWizardEnabled(): boolean {
+  return useFeatureFlag('add-board-wizard') === true;
+}
+
+/** Kill switch for the Android lock screen card (#7327). Missing or unresolved reads as enabled. */
+export function useAndroidNotificationCardEnabled(): boolean {
+  return useFeatureFlag('android-notification-bokeh-kill') !== true;
+}
+
+/**
  * Kill switch for the active-board follow heal (#5654): the silent `followBoard`
  * the app sends at launch for a board that is bound on this phone but missing
  * from Your boards.
@@ -536,6 +687,24 @@ export function useTabBarHideOnScrollEnabled(): boolean {
   return useFeatureFlag('tab-bar-hide-on-scroll-kill') !== true;
 }
 
+/**
+ * Kill switch for the player board's swap look (`play-drawer/player-swap-look.ts`).
+ * Unresolved reads as enabled; switched on, the board runs the shipped wall
+ * swap, live on an open board. Also the QA switch for comparing the two.
+ */
+export function usePlayerSwapLookEnabled(): boolean {
+  return useFeatureFlag('player-swap-look-kill') !== true;
+}
+
+/**
+ * Kill switch for the PNG player board's still wall (`play-drawer/png-swap-layers.ts`).
+ * Unresolved reads as enabled; switched on, the board slides whole from climb
+ * to climb again, live on an open board. Also the QA switch for comparing the two.
+ */
+export function usePngWallFadeEnabled(): boolean {
+  return useFeatureFlag('png-wall-fade-kill') !== true;
+}
+
 export function useQaTesterGateEnabled(): boolean {
   return useFeatureFlag('qa-tester-gate-kill') !== true;
 }
@@ -553,6 +722,16 @@ export function useSendRecoveryGateEnabled(): boolean {
  */
 export function useFirstBoardPickerEnabled(): boolean {
   return useFeatureFlag('first-board-picker-kill') !== true;
+}
+
+/**
+ * Kill switch for the board picker's In range slot scanning by itself on open.
+ * With it on the slot shows its Scan button and scans on a tap only. Unresolved
+ * reads as "not killed": the scan never prompts on open whatever this says
+ * (picker-scan-phase.ts), so the first frames can scan safely.
+ */
+export function usePickerAutoScanEnabled(): boolean {
+  return useFeatureFlag('picker-auto-scan-kill') !== true;
 }
 
 /**
@@ -635,18 +814,9 @@ export function useSharedSessionBrowseEnabled(): boolean {
   return useFeatureFlag('shared-session-browse') === true;
 }
 
-/**
- * The flag half of the timed workout blocks gate (#5380): whether
- * `workout-timed-blocks` is on. `timedWorkoutBlocksOffered` adds every dev build
- * and the screenshot-mode rule, so read the chips through that, not this alone.
- *
- * A POSITIVE rollout flag, read strictly like `useBoardseshGradeEnabled`:
- * missing/undefined reads as OFF, which is the chips climbers have today. A
- * tester whose flag lands a moment after the Record tab opens sees the timed
- * chips appear; nothing is acted on before that.
- */
-export function useWorkoutTimedBlocksFlag(): boolean {
-  return useFeatureFlag('workout-timed-blocks') === true;
+export function useAppWorkoutsFlag(): boolean {
+  const enabled = useFeatureFlag('app-workouts');
+  return process.env.EXPO_PUBLIC_APP_WORKOUTS === 'true' || enabled === true;
 }
 
 /**
@@ -655,23 +825,58 @@ export function useWorkoutTimedBlocksFlag(): boolean {
  * sheet's row. A POSITIVE rollout flag read strictly: unresolved or off is
  * today's button, so the first frames of a cold open never offer a swipe a
  * flag then takes back. Dev builds read it as on unless a tester turns it off
- * on the Feature Flags screen. Explicit store hero captures opt in through
- * screenshot driving; other screenshot flows and E2E smokes keep it off.
+ * on the Feature Flags screen.
  */
 export function useWallSwipeToDriveEnabled(): boolean {
   return wallSwipeToDriveOffered(useFeatureFlag('wall-swipe-to-drive'));
 }
 
+/**
+ * The driving wall button's moving frost: the GPU-drawn lights that breathe
+ * and change climbs with the board's swap. A POSITIVE rollout flag read strictly, like
+ * `wall-swipe-to-drive`: unresolved or off is today's still frost. Dev builds
+ * read it as on unless a tester turns it off.
+ */
+export function useWallFrostMotionEnabled(): boolean {
+  return wallFrostMotionOffered(useFeatureFlag('wall-frost-motion'));
+}
+
+/**
+ * The ONE place every GPU surface asks. Remote kill switch, then the climber's
+ * GPU acceleration setting (synchronous MMKV, so first render is already right
+ * and a flip reaches mounted boards at once), then the rollout.
+ */
+export function useGpuClimbOverlayEnabled(boardName?: string, layoutId?: number): boolean {
+  const [userEnabled] = useSetting('gpuAcceleration');
+  return auraGpuRolloutEnabled({
+    flag: useFeatureFlag(AURA_GPU_FLAG),
+    policy: useContext(AuraGpuRolloutContext),
+    userEnabled,
+    boardName,
+    layoutId,
+  });
+}
+
+/**
+ * Whether the GPU acceleration switch in Settings has anything to do: this
+ * binary carries the native overlay module and the remote kill switch is not off.
+ */
+export function useGpuAccelerationSettingOffered(): boolean {
+  return climbOverlayGpuApiVersion > 0 && useFeatureFlag(AURA_GPU_FLAG) !== false;
+}
+
+/** The rule behind `useWallFrostMotionEnabled`, for tests. */
+export function wallFrostMotionOffered(flag: boolean | string | undefined): boolean {
+  return __DEV__ ? flag !== false : flag === true;
+}
+
 /** The rule behind `useWallSwipeToDriveEnabled`, for tests. */
 export function wallSwipeToDriveOffered(flag: boolean | string | undefined): boolean {
-  if (process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1') {
-    return process.env.EXPO_PUBLIC_SCREENSHOT_DRIVING === '1' && process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE === '1';
-  }
   return __DEV__ ? flag !== false : flag === true;
 }
 
 /**
- * F3 now-slot mode (#6666, docs/current-climb-outside-queue.md section 8). A
+ * F3 now-slot mode (#6666, docs/product/current-climb-outside-queue.md section 8). A
  * POSITIVE flag read `=== true`: unresolved or off is legacy mode, with today's
  * GraphQL documents and today's reducer, so it is a kill switch for every
  * failure the Now slot can cause. In a session it is not enough on its own: the
@@ -682,7 +887,7 @@ export function useQueueNowSlotEnabled(): boolean {
 }
 
 /**
- * The #4979 hold (docs/current-climb-outside-queue.md, section 6): after 4 h
+ * The #4979 hold (docs/product/current-climb-outside-queue.md, section 6): after 4 h
  * with the same climb on the wall, connecting a board does not light it. A KILL
  * switch read `!== true`, so unresolved means the hold is on: a positive flag
  * would read off for the first frames of a cold open, which is exactly when the

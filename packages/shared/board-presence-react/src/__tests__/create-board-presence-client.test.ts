@@ -87,7 +87,7 @@ describe('createBoardPresenceClient', () => {
     const unsub = client.subscribeNowPlaying(42, onEvent, onError, onComplete);
 
     expect(harness.subscribe).toHaveBeenCalledTimes(1);
-    expect(harness.subscribeCalls[0].variables).toEqual({ boardId: 42 });
+    expect(harness.subscribeCalls[0].variables).toEqual({ boardId: 42, includeAurora: true });
     expect(harness.subscribeCalls[0].query).toContain('boardNowPlaying');
 
     const event: BoardPresenceEvent = { __typename: 'BoardClimbSet', climb: makeClimb('c1') };
@@ -195,6 +195,46 @@ describe('createBoardPresenceClient', () => {
 
     harness.setExecuteResult({});
     expect(await client.fetchConnection(9)).toBeNull();
+  });
+
+  it('fetches and reports sanitized Quantum board layers', async () => {
+    const client = createBoardPresenceClient(harness.transport);
+    const snapshot = {
+      boardId: 9,
+      layers: [
+        {
+          color: '#00FF00',
+          remainingSeconds: 60,
+          climbUuid: null,
+          angle: null,
+          geometryKnown: false,
+          placementIds: [],
+        },
+      ],
+      observedAt: '2026-08-30T00:00:00.000Z',
+      stale: false,
+      seq: 7,
+    };
+    harness.setExecuteResult({ boardLayers: snapshot });
+
+    expect(await client.fetchLayers(9)).toEqual(snapshot);
+    expect(harness.executeCalls[0].query).toContain('boardLayers');
+
+    harness.setExecuteResult({ reportBoardLayers: snapshot });
+    expect(await client.reportLayers(9, snapshot.layers)).toEqual(snapshot);
+    expect(harness.executeCalls[1].variables).toEqual({
+      boardId: 9,
+      layers: [
+        {
+          color: '#00FF00',
+          remainingSeconds: 60,
+          climbUuid: null,
+          angle: null,
+          geometryKnown: false,
+        },
+      ],
+    });
+    expect(harness.executeCalls[1].query).toContain('reportBoardLayers');
   });
 
   it('reports a climb with the boardId, climb and angle, treating a non-true response as not accepted', async () => {
@@ -431,4 +471,20 @@ it('forwards the held UUID to every presence read and the subscription', async (
     expect(operation.query).toContain('boardUuid: $boardUuid');
   }
   expect(harness.executeCalls).toHaveLength(7);
+});
+
+describe('Aurora history capability', () => {
+  it('opts every imported-history read into Aurora while preserving the wall access key', async () => {
+    const harness = makeTransport();
+    const client = createBoardPresenceClient(harness.transport);
+    const boardUuid = 'wall-access-key';
+    harness.setExecuteResult({ boardRecentHistory: [], boardHistoryPage: { entries: [], nextCursor: null } });
+    await client.fetchRecentHistory(42, boardUuid);
+    await client.fetchHistoryPage(42, { boardUuid, limit: 25 });
+    client.subscribeNowPlaying(42, () => {}, undefined, undefined, boardUuid);
+    for (const operation of [...harness.executeCalls, ...harness.subscribeCalls]) {
+      expect(operation.variables).toMatchObject({ boardId: 42, boardUuid, includeAurora: true });
+      expect(operation.query).toContain('includeAurora: $includeAurora');
+    }
+  });
 });

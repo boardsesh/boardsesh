@@ -1,4 +1,15 @@
-import { bigint, bigserial, customType, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  bigint,
+  bigserial,
+  customType,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -12,7 +23,7 @@ export const xid8 = customType<{ data: string; driverData: string }>({
 });
 
 /**
- * Change log behind the public logbook feed (docs/integration-platform.md,
+ * Change log behind the public logbook feed (docs/integrations/integration-platform.md,
  * "Incremental sync"). One narrow row per public tick change, written only by
  * triggers in the same transaction as the tick write. A row
  * says "this tick changed"; the payload is always read from the tick at read
@@ -41,9 +52,33 @@ export const logbookChanges = pgTable(
   (table) => ({
     // The feed read: a range scan on (user, position).
     userPositionIdx: index('logbook_changes_user_position_idx').on(table.userId, table.txid, table.seq),
+    globalPositionIdx: index('logbook_changes_global_position_idx').on(table.txid, table.seq),
     // For the 90-day retention job. BRIN because the table is append-only and
     // created_at follows insertion order, so it stays tiny.
     createdAtBrinIdx: index('logbook_changes_created_at_brin_idx').using('brin', table.createdAt),
+  }),
+);
+
+/** Session changes share the tick log's sequence, so both logs have one durable order. */
+export const logbookSessionChanges = pgTable(
+  'logbook_session_changes',
+  {
+    seq: bigint({ mode: 'bigint' })
+      .primaryKey()
+      .notNull()
+      .default(sql`nextval('public.logbook_changes_seq_seq'::regclass)`),
+    txid: xid8('txid')
+      .notNull()
+      .default(sql`pg_current_xact_id()`),
+    userId: text('user_id').notNull(),
+    // No FK: a deleted session still needs an addressable tombstone.
+    sessionExportId: uuid('session_export_id').notNull(),
+    removeIfMissing: boolean('remove_if_missing').default(false).notNull(),
+    createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => ({
+    userPositionIdx: index('logbook_session_changes_user_position_idx').on(table.userId, table.txid, table.seq),
+    globalPositionIdx: index('logbook_session_changes_global_position_idx').on(table.txid, table.seq),
   }),
 );
 
@@ -53,7 +88,7 @@ export const LOGBOOK_CHANGE_WATERMARK_SINGLETON_ID = 1;
  * The feed's persistent state, one row (`id = 1`).
  *
  * `feedGeneration` is a random id written into every cursor. Rotating it (see
- * the "moving the database" runbook in docs/integration-platform.md) makes
+ * the "moving the database" runbook in docs/integrations/integration-platform.md) makes
  * every outstanding cursor answer `410`, even when transaction ids overlap
  * after a restore. `prunedThrough*` is the retention watermark: a cursor below
  * it answers `410`, a cursor at or above it is valid however old it is.

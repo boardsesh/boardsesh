@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useNavigation } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import type { BottomSheet } from '@expo/ui/community/bottom-sheet';
+import type { BottomSheet } from '../sheet-presentation';
 import type { GroupedNotification, SocialEntityType } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
 import { HeaderTrailingButton } from '../HeaderActionButtons';
@@ -14,16 +14,22 @@ import { OfflineState } from '../OfflineState';
 import { CommentSheet } from '../you/CommentSheet';
 import { notificationClimbRender } from './notification-climb-render';
 import { NotificationRow } from './NotificationRow';
+import { isAnswerableBoardAccessRequest } from './answerable-notification';
 import { useNotificationNavigation, type OpenCommentThread } from './use-notification-navigation';
+import { useUndoSetupChange } from './use-undo-setup-change';
 import {
+  useAnswerBoardAccessRequest,
   useAnswerFollowRequest,
   useGroupedNotifications,
   useMarkAllAsRead,
+  useRequestNotification,
+  isRequestNotificationUuid,
   useUnreadNotificationCount,
 } from '../../lib/graphql/hooks/use-notifications';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useTheme } from '../../providers/theme-provider';
+import { useDirectorySetupSuggestionsEnabled } from '../../providers/feature-flags-provider';
 import { spacing } from '../../theme/tokens';
 
 // Module-level so the empty-list identity is stable across renders, and hoisted
@@ -33,14 +39,21 @@ const EMPTY_GROUPS: GroupedNotification[] = [];
 const keyExtractor = (group: GroupedNotification) => group.uuid;
 
 /**
- * Three row shapes share this list: a 44x56 board thumbnail, a 40pt avatar,
- * and a follow request with its Approve / Decline buttons. FlashList recycles a cell's subtree across items, so without this it
+ * Four row shapes share this list: a 44x56 board thumbnail, a 40pt avatar,
+ * a follow request with its Approve / Decline buttons, and a climber's setup
+ * change with its Undo. FlashList recycles a cell's subtree across items, so without this it
  * would hand a thumbnail cell to an avatar row and remount the whole leading
  * slot mid-scroll. Separate types keep a recycling pool per shape — the same
  * thing GymListPanel and LogbookTab do. Hoisted so the prop identity is stable.
  */
 const getItemType = (group: GroupedNotification) =>
-  group.type === 'follow_request' ? 'followRequest' : notificationClimbRender(group) ? 'climb' : 'plain';
+  group.type === 'follow_request' || isAnswerableBoardAccessRequest(group)
+    ? 'followRequest'
+    : group.type === 'board_setup_changed_by_climber'
+      ? 'setupChange'
+      : notificationClimbRender(group)
+        ? 'climb'
+        : 'plain';
 
 /** The thread a tapped comment/vote row opens; null while the sheet is closed. */
 type CommentThread = { entityType: SocialEntityType; entityId: string };
@@ -60,6 +73,14 @@ export default function NotificationsScreen() {
   const { systemColors, brandColors } = useTheme();
   const navigation = useNavigation();
   const bottomChrome = useBottomChromeMetrics();
+  const focused = useIsFocused();
+  const { request } = useLocalSearchParams<{ request?: string | string[] }>();
+  const requestUuid = isRequestNotificationUuid(request) ? request : undefined;
+  const requestQuery = useRequestNotification(requestUuid, focused);
+  // A tapped ask gets its own single-actor row even when the regular inbox
+  // groups several askers on a board or the ask is older than the first page.
+  // Once answered or cancelled, the server returns null and the full inbox resumes.
+  const showingRequest = !!requestUuid && requestQuery.data !== null;
 
   // Destructured, not held as `query`: React Query mints a fresh result object
   // on every render, so a callback listing the whole object as a dep gets a new
@@ -67,20 +88,25 @@ export default function NotificationsScreen() {
   // stable across renders.
   const {
     data,
-    status,
-    fetchStatus,
-    isPending,
-    isError,
-    isRefetching,
+    status: listStatus,
+    fetchStatus: listFetchStatus,
+    isPending: listPending,
+    isError: listError,
+    isRefetching: listRefetching,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
     refetch,
-  } = useGroupedNotifications();
+  } = useGroupedNotifications(focused && !showingRequest);
   const unreadCount = useUnreadNotificationCount();
   const { mutate: markAllAsRead } = useMarkAllAsRead();
   // Stable (React Query's mutateAsync), so it can ride into every memoized row.
   const answerFollowRequest = useAnswerFollowRequest();
+  const answerBoardAccessRequest = useAnswerBoardAccessRequest();
+  // Undo on a climber's setup change, behind the same flag as the setup fields.
+  const undoSetupChange = useUndoSetupChange();
+  const setupSuggestionsEnabled = useDirectorySetupSuggestionsEnabled();
+  const onUndoSetupChange = setupSuggestionsEnabled ? undoSetupChange : undefined;
 
   // The comment thread lives here rather than in the navigation hook so that
   // hook keeps returning ONE stable callback: `openCommentThread` is empty-dep
@@ -96,22 +122,41 @@ export default function NotificationsScreen() {
 
   const handlePress = useNotificationNavigation(openCommentThread);
 
-  const groups = useMemo(() => data?.pages.flatMap((page) => page.groups) ?? EMPTY_GROUPS, [data]);
+  const requestNotification = requestQuery.data;
+  const groups = useMemo(
+    () =>
+      showingRequest
+        ? requestNotification
+          ? [requestNotification]
+          : EMPTY_GROUPS
+        : (data?.pages.flatMap((page) => page.groups) ?? EMPTY_GROUPS),
+    [showingRequest, requestNotification, data],
+  );
+  const status = showingRequest ? requestQuery.status : listStatus;
+  const fetchStatus = showingRequest ? requestQuery.fetchStatus : listFetchStatus;
+  const isPending = showingRequest ? requestQuery.isPending : listPending;
+  const isError = showingRequest ? requestQuery.isError : listError;
+  const isRefetching = showingRequest ? requestQuery.isRefetching : listRefetching;
+  const refetchRequest = requestQuery.refetch;
 
   // Notifications are network-only. `query-provider` runs React Query in
   // `offlineFirst`, so an offline fetch PAUSES rather than failing: `isPending`
   // never clears and the screen would spin forever without this branch.
-  const offline = useOfflineQueryState({ status, fetchStatus, data });
+  const offline = useOfflineQueryState({ status, fetchStatus, data: showingRequest ? requestNotification : data });
   const showOffline = offline.isBlocked && groups.length === 0;
   const showSpinner = !showOffline && isPending && groups.length === 0;
   const showError = !showOffline && isError && groups.length === 0;
 
   const handleMarkAllAsRead = useCallback(() => markAllAsRead(), [markAllAsRead]);
-  const handleRefresh = useCallback(() => void refetch(), [refetch]);
+  const handleRefresh = useCallback(() => {
+    if (showingRequest) void refetchRequest({ cancelRefetch: false });
+    else void refetch({ cancelRefetch: false });
+  }, [showingRequest, refetchRequest, refetch]);
 
   const handleEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (!showingRequest && focused && hasNextPage && !isFetchingNextPage && !isRefetching && fetchStatus === 'idle')
+      void fetchNextPage({ cancelRefetch: false });
+  }, [showingRequest, focused, hasNextPage, isFetchingNextPage, isRefetching, fetchStatus, fetchNextPage]);
 
   // "Mark all as read" lives in the native header rather than the list body, so
   // it stays reachable while the list is scrolled (the `setters` / `zone` filter
@@ -122,20 +167,26 @@ export default function NotificationsScreen() {
   useEffect(() => {
     navigation.setOptions({
       headerRight:
-        unreadCount > 0 && groups.length > 0
+        !showingRequest && unreadCount > 0 && groups.length > 0
           ? () => <HeaderTrailingButton label={t('markAllRead')} onPress={handleMarkAllAsRead} />
           : undefined,
     });
     // `groups.length` is a dep here on purpose. The perf playbook's ban on array
     // `.length` deps is about `renderItem` (it re-renders every row); this effect
     // only re-runs `setOptions` on the native header.
-  }, [navigation, unreadCount, groups.length, handleMarkAllAsRead, t]);
+  }, [navigation, showingRequest, unreadCount, groups.length, handleMarkAllAsRead, t]);
 
   const renderItem = useCallback(
     ({ item }: { item: GroupedNotification }) => (
-      <NotificationRow notification={item} onPress={handlePress} onAnswerFollowRequest={answerFollowRequest} />
+      <NotificationRow
+        notification={item}
+        onPress={handlePress}
+        onAnswerFollowRequest={answerFollowRequest}
+        onAnswerBoardAccessRequest={answerBoardAccessRequest}
+        onUndoSetupChange={onUndoSetupChange}
+      />
     ),
-    [handlePress, answerFollowRequest],
+    [handlePress, answerFollowRequest, answerBoardAccessRequest, onUndoSetupChange],
   );
 
   return (
@@ -162,7 +213,7 @@ export default function NotificationsScreen() {
           ) : showError ? (
             <View style={styles.stateBlock}>
               <Icon name="error" size={32} color={systemColors.error} />
-              <Text variant="headline" style={styles.stateTitle}>
+              <Text tone="secondary" variant="headline" style={styles.stateTitle}>
                 {t('errors.load')}
               </Text>
               <View style={styles.stateCta}>
@@ -172,14 +223,14 @@ export default function NotificationsScreen() {
           ) : (
             <View style={styles.stateBlock}>
               <Icon name="notification" size={48} color={systemColors.tertiaryLabel} />
-              <Text variant="headline" style={styles.stateTitle}>
+              <Text tone="secondary" variant="headline" style={styles.stateTitle}>
                 {t('empty')}
               </Text>
             </View>
           )
         }
         ListFooterComponent={
-          isFetchingNextPage ? (
+          !showingRequest && isFetchingNextPage ? (
             <View style={styles.footer}>
               <ActivityIndicator size="small" />
             </View>
@@ -191,7 +242,7 @@ export default function NotificationsScreen() {
           // pops at the top of the list every time the user paginates at the
           // bottom. The footer spinner already owns that state.
           <RefreshControl
-            refreshing={isRefetching && !isFetchingNextPage}
+            refreshing={isRefetching && (showingRequest || !isFetchingNextPage)}
             onRefresh={handleRefresh}
             tintColor={brandColors.primary}
           />
@@ -221,7 +272,6 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     marginTop: spacing[3],
-    opacity: 0.65,
     textAlign: 'center',
   },
   stateCta: {

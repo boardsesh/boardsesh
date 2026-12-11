@@ -10,6 +10,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { trackQueueSheetOpened } from '../../lib/queue-navigation-analytics';
 import { queueSheetOpenContext } from '../../lib/queue-sheet-open-context';
 import { useShareClimbAction } from '../../hooks/use-share-climb-action';
+import { useCurrentClimbSurface } from '../../hooks/use-current-climb-surface';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
@@ -25,6 +26,7 @@ import { MiniPlayerTrackPager, useMiniPlayerNavigation } from './use-mini-player
 import { describeMiniPlayerStep } from './mini-player-step-label';
 import { useQueueActions } from '../../providers/queue-provider';
 import { getLastPick, setLastPickMirrored } from '../../lib/last-pick-store';
+import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
 
 type MiniPlayerIconButtonProps = {
   iconName: IconName;
@@ -112,7 +114,8 @@ export function useMiniPlayerFavorite({
   const { data: serverFavorited } = useFavoriteStatus(boardName, climb.uuid, angle, { enabled });
   const { mutate: toggleFavorite } = useToggleFavorite();
   const isFavorited = serverFavorited ?? false;
-  const toggle = useCallback(() => {
+  const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
+  const mutateFavorite = useCallback(() => {
     hapticSelection();
     toggleFavorite(
       {
@@ -123,6 +126,7 @@ export function useMiniPlayerFavorite({
       { onError: () => showToast(t('playView.favoriteError'), 'error') },
     );
   }, [isFavorited, climb.uuid, boardName, layoutId, angle, bluetoothConnected, source, toggleFavorite, showToast, t]);
+  const toggle = useCallback(() => runClimbAction(mutateFavorite), [runClimbAction, mutateFavorite]);
   return { isFavorited, toggle };
 }
 
@@ -160,7 +164,8 @@ function MiniPlayerFavoriteButton({
 function MiniPlayerShareButton({ climb, climbBoard, size, wideLayout }: ClimbButtonProps) {
   const { t } = useTranslation('climbs');
   const { systemColors } = useTheme();
-  const handleShare = useShareClimbAction({
+  const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
+  const share = useShareClimbAction({
     // The queue's climb is the shared-schema climb the player shares.
     climb,
     boardName: climbBoard.boardName,
@@ -170,6 +175,7 @@ function MiniPlayerShareButton({ climb, climbBoard, size, wideLayout }: ClimbBut
     angle: climbBoard.angle,
     source: 'mini_player',
   });
+  const handleShare = useCallback(() => runClimbAction(share), [runClimbAction, share]);
   return (
     <MiniPlayerIconButton
       iconName="share"
@@ -200,7 +206,8 @@ export function useMiniPlayerMirrorToggle({
 }): { isMirrored: boolean; toggle: () => void } {
   const { mirrorCurrentClimb, getQueueSnapshot } = useQueueActions();
   const isMirrored = climb.mirrored === true;
-  const toggle = useCallback(() => {
+  const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
+  const mirror = useCallback(() => {
     const snapshot = getQueueSnapshot();
     const headItem = snapshot.currentClimbQueueItem;
     const shared = snapshot.sessionId != null;
@@ -225,12 +232,6 @@ export function useMiniPlayerMirrorToggle({
       return;
     }
     if (!queueItemUuid || headItem?.uuid !== queueItemUuid || headItem.climb.uuid !== climb.uuid) return;
-    if (
-      process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' &&
-      process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS?.includes('screenshotClimbId=') === true &&
-      shared
-    )
-      return;
     const mirrored = !(headItem.climb.mirrored === true);
     hapticSelection();
     track(SHARED_EVENTS.MirrorClimb, {
@@ -243,6 +244,7 @@ export function useMiniPlayerMirrorToggle({
     });
     void mirrorCurrentClimb(mirrored, headItem.uuid);
   }, [getQueueSnapshot, queueItemUuid, climb.uuid, climbBoard, mirrorCurrentClimb]);
+  const toggle = useCallback(() => runClimbAction(mirror), [runClimbAction, mirror]);
   return { isMirrored, toggle };
 }
 
@@ -352,9 +354,11 @@ function MiniPlayerTransportButtons({
 }) {
   const { t } = useTranslation('session');
   const navigation = useMiniPlayerNavigation();
-  // The host stays mounted under the player, which pages its own track.
+  // The route and desktop pane page their own track. A second pager would
+  // clear the preview loader's pin while that player is still walking its list.
   const segments = useSegments();
-  const playerOpen = isPlayerRoute(segments);
+  const { home } = useCurrentClimbSurface();
+  const playerOpen = isPlayerRoute(segments) || home === 'detailPane';
   return (
     <>
       {buttonIds.includes('next') && !playerOpen ? <MiniPlayerTrackPager /> : null}

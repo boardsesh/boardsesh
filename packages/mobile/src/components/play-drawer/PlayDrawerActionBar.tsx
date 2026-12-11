@@ -9,7 +9,7 @@ import type { BusyWallQuestionModel } from './busy-wall-question';
 import { WorkoutOutcomeRow } from './WorkoutOutcomeRow';
 import { AnglePill } from './AnglePill';
 import type { WorkoutOutcomeTarget } from './workout-outcome';
-import { WALL_CONTROL_HEIGHT, WallControlButton } from './WallControlButton';
+import { WALL_CONTROL_HEIGHT, WallControlButton, type WallControlSwap } from './WallControlButton';
 import { WallControlBulb } from './WallControlBulb';
 import { EMPTY_WALL_CONTROL, type WallControlModel } from './wall-control';
 import type { WallGlowInput } from './use-wall-glow';
@@ -63,6 +63,7 @@ type PlayDrawerActionBarProps = {
    * the bulb draw. Both views draw only this, so they can't disagree.
    */
   wallControl?: WallControlModel;
+  wallControlBoardId?: number | null;
   /** A tap on one view of the board control; the host's `useWallControl` runs it. */
   onWallControlPress?: (control: WallControlSurface) => void;
   /** A hold on one view of the board control: the board sheet, while this phone holds the link. */
@@ -80,6 +81,8 @@ type PlayDrawerActionBarProps = {
   boardControl?: PlayerBoardControl;
   /** The lit wall button's glow (F1b): the climb's lit holds, while it is lit. */
   wallGlow?: WallGlowInput | null;
+  /** The board's swap, for the wall button's moving frost to follow (`WallControlSwap`). */
+  wallSwap?: WallControlSwap;
   /**
    * The MiniPlayer beside the player stands in for its first row (#7000: the
    * open Duo's pane, a tablet's player route; `playerMirroredByMiniPlayer`).
@@ -126,6 +129,12 @@ type PlayDrawerActionBarProps = {
   /** Confirm only: Put mine up. Debounced by `useBusyWallQuestion`. */
   onCommit?: () => void;
   ascentCount: number;
+  /**
+   * The board the climb on screen is drawn on, said after Log ascent ("Spray
+   * wall climb") when it isn't the board the climber is on (#8510): the tick
+   * goes in that board's logbook. Null on the climber's own board.
+   */
+  tickBoardValue?: string | null;
   currentAngle?: number;
   /**
    * Who is looking.
@@ -186,6 +195,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   remainingQueueCount,
   upNextBadgeCount = null,
   wallControl = EMPTY_WALL_CONTROL,
+  wallControlBoardId = null,
   onWallControlPress,
   onWallControlLongPress,
   onWallControlDrive,
@@ -193,6 +203,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   onWallControlSwipeCancel,
   boardControl = 'wallButton',
   wallGlow = null,
+  wallSwap,
   miniPlayerMirrors = false,
   showLightbulb = true,
   hasWall = true,
@@ -204,6 +215,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   onKeepTheirs,
   onCommit,
   ascentCount,
+  tickBoardValue = null,
   currentAngle,
   viewer = 'member',
   onSignInPress,
@@ -249,6 +261,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     previousNext,
     hasWall,
     boardControl,
+    boardSwitch: wallControl.state === 'switch_board',
     miniPlayerMirrors,
   });
   // No wall to light and nothing to commit: the second row folds away.
@@ -387,7 +400,9 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
             the screen's edge, so this one keeps its width (no spansRow). */}
           <WallControlButton
             model={wallControl}
+            targetBoardId={wallControlBoardId}
             glow={wallGlow}
+            swap={wallSwap}
             onPress={pressWallButton}
             onLongPress={holdWallButton}
             onDrive={driveWallButton}
@@ -421,8 +436,10 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
           <View style={styles.compactCenter}>
             <WallControlButton
               model={wallControl}
+              targetBoardId={wallControlBoardId}
               compact
               glow={wallGlow}
+              swap={wallSwap}
               onPress={pressWallButton}
               onLongPress={holdWallButton}
               onDrive={driveWallButton}
@@ -487,6 +504,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
               onPress={isAnonymous ? handleSignIn : onTickPress}
               onLongPress={isAnonymous ? undefined : onTickLongPress}
               accessibilityLabel={isAnonymous ? t('mobile.anonymous.tickAria') : t('playView.tickFab.logAscentAria')}
+              accessibilityValue={isAnonymous ? null : tickBoardValue}
             />
           </View>
           <View style={drawerActionBarStyles.primarySlot}>
@@ -538,10 +556,12 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
                     <WallControlButton
                       key={item}
                       model={wallControl}
+                      targetBoardId={wallControlBoardId}
                       // Alone in the row it reaches the screen's edges; between
                       // the bulb row's buttons it doesn't.
                       spansRow={wallControlSpansRow}
                       glow={wallGlow}
+                      swap={wallSwap}
                       onPress={pressWallButton}
                       onLongPress={holdWallButton}
                       onDrive={driveWallButton}
@@ -734,9 +754,11 @@ type TickButtonProps = {
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
+  /** Which board's logbook the tick goes in, when it isn't the climber's own. */
+  accessibilityValue?: string | null;
 };
 
-function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel }: TickButtonProps) {
+function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel, accessibilityValue }: TickButtonProps) {
   const { systemColors } = useTheme();
   const tickColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
   const handleLongPress = useCallback(() => {
@@ -752,6 +774,7 @@ function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel }: T
       onLongPress={handleLongPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityValue={accessibilityValue ? { text: accessibilityValue } : undefined}
       style={({ pressed }) => [
         drawerActionBarStyles.actionButton,
         styles.tickButton,

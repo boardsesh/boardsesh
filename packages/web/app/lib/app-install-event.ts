@@ -33,15 +33,43 @@ export type AppInstallSource = 'app-store' | 'google-play' | 'capacitor-retireme
  *    placement that also sets `gymSlug`.
  *  - `help`: the store pair on /help and on its seven sub-pages. It sent no
  *    placement before #6027.
- *  - `climb-view`: a climb page, in both route trees (`ClimbFrontDoor`).
- *  - `climb-list`: a board's climb list (`StaticListFrontDoor`).
+ *  - `climb-view`: a climb page, in both route trees (`ClimbFrontDoor`): the
+ *    phone's store badge (`MobileStorePrimary`).
+ *  - `climb-qr-card`: the store pair in the QR card a climb page shows from md
+ *    (`PhoneQrCard`), so a laptop's store click reads apart from a phone's.
+ *  - `climb-list`: a board's climb list (`StaticListFrontDoor`): the phone's
+ *    store badge.
+ *  - `climb-list-qr-card`: the store pair in the QR card a board list shows
+ *    from md, apart from the phone's badge like `climb-qr-card`.
+ *  - `setter`: a setter's page: the store pair under the header, phones only
+ *    since the QR card took its place from md.
+ *  - `setter-qr-card`: the store pair in the QR card a setter's page shows
+ *    from md.
+ *  - `playlist`: a playlist's page: the phone's store badge.
+ *  - `playlist-qr-card`: the store pair in the QR card a public playlist shows
+ *    from md.
+ *  - `home-qr-card`: the store badges in the QR card the home hero shows from
+ *    1100px, apart from the phone's badge, which keeps `hero`.
+ *  - `setup-report`: the store badge (both badges from md) in the report
+ *    dialog after a climber's suggested setup changed a board for everyone
+ *    ("Climb it now in the Boardsesh app", docs/product/directory-reports.md).
+ *  - `board-invite`: the store pair under a board invite link's sign-in and
+ *    Join screens (`/b/{slug}?invite=`), for a friend who opened it without the app.
  *  - `spray-climb`: a climb on a spray wall (`SprayClimbFrontDoor`).
  *  - `spray-wall`: a Spraywall's own page (`SprayWallFrontDoor`), where its
  *    share link and its printed QR land (#4415). After a scan the link id is
  *    `spray-wall.board`; nothing in it names the wall.
  *  - `gyms-directory`: `/gyms` and its three board pages.
+ *  - `sticky-bar`: the install strip at the bottom of a phone's climb page
+ *    (`StickyInstallBar`), on Android and on iOS browsers that show no Smart
+ *    App Banner.
+ *  - `climb-app-module`: the store pair under "What you get in the app" near
+ *    the end of a climb page (`ClimbAppShowcase`), so a click after reading
+ *    the app's benefits reads apart from the hero's.
  *  - `site-banner`: the iOS Smart App Banner (`smart-app-banner.ts`). It is a
  *    campaign token only; Safari reports no tap, so no click carries it.
+ *  - `bring-your-logbook`: the Kilter and Tension import guide.
+ *  - `auth-login`: store buttons beneath the sign-in and registration form.
  *  - `join-page`: reserved for the session invite page (#6004), so that button
  *    and its store link share one vocabulary from the first commit.
  *
@@ -61,9 +89,38 @@ export const APP_INSTALL_PLACEMENTS = [
   'climb-list',
   'spray-climb',
   'spray-wall',
+  'spraywalls',
   'gyms-directory',
+  'bring-your-logbook',
   'join-page',
   'site-banner',
+  'header',
+  'setter',
+  'playlist',
+  'playlists',
+  'board-compat',
+  'home-chip',
+  'help-spray',
+  'logbook-import',
+  'sticky-bar',
+  'about',
+  'support',
+  'run-a-wall',
+  'auth-login',
+  'climb-qr-card',
+  'climb-app-module',
+  'climb-list-qr-card',
+  'setter-qr-card',
+  'playlist-qr-card',
+  'home-qr-card',
+  'setup-report',
+  'board-invite',
+  'compare-hub',
+  'compare-kilter',
+  'compare-aurora',
+  'compare-moonboard',
+  'compare-woods',
+  'compare-spray',
 ] as const;
 
 /**

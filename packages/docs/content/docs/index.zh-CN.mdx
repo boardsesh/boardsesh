@@ -1,0 +1,28 @@
+---
+title: "Boardsesh 文档"
+description: "为你的下一次训练板攀爬活动提供帮助。"
+---
+
+<HomeSearch label={"搜索指南、问题和 API"} />
+
+<InstallLinks placement={"help"} iosLabel={"App Store 下载"} androidLabel={"去商店下载 Google Play"} />
+
+## 帮助 [#help]
+
+<GuideCards guides={[{"href": "/zh-CN/help/board-and-bluetooth", "title": "在训练板上显示线路", "body": "点亮线路、控制岩墙，并排查训练板连接问题。", "shot": "drive-timed"}, {"href": "/zh-CN/help/finding-climbs", "title": "查找、浏览和保存线路", "body": "滑动列表，按难度或岩点筛选，创建线路清单。", "shot": "discover"}, {"href": "/zh-CN/help/sessions", "title": "和岩友一起攀爬", "body": "发起活动，用二维码邀请岩友。", "shot": "live-sessions"}, {"href": "/zh-CN/help/logbook", "title": "攀爬日志与 Beta 视频", "body": "记录和编辑完攀，添加 Beta 视频。", "shot": "logbook"}, {"href": "/zh-CN/help/spray-walls", "title": "设置你的 Spraywall（喷点墙）", "body": "拍摄 Spraywall，修正 Boardsesh 识别的岩点。", "shot": "spray-editor-select"}]} faq={{"href": "/zh-CN/faq", "title": "攀岩者最先问的问题", "questions": [{"href": "/zh-CN/faq#operator", "title": "谁在运营 Boardsesh？"}, {"href": "/zh-CN/faq#funding", "title": "为什么能免费？"}, {"href": "/zh-CN/faq#compatibility", "title": "可以在我的 Kilter、Tension 或 MoonBoard 上使用吗？"}, {"href": "/zh-CN/faq#import", "title": "可以导入 Kilter 或 Tension 历史记录吗？"}]}} />
+
+## 你自己的岩墙 [#own-wall]
+
+<LinkCards items={[{"href": "/zh-CN/help/add-a-board", "title": "添加你的训练板", "body": "添加你岩馆的墙、家用训练板、朋友的训练板或 Spraywall，然后在上面攀爬。"}, {"href": "/zh-CN/help/build-plans", "title": "家用岩墙的建造图纸", "body": "为你自己的家用岩墙提供免费 CNC 文件：面板、核对图纸和切割清单。"}, {"href": "/zh-CN/help/wall-devices", "title": "在你自己的硬件上点亮线路", "body": "把投影仪、LED 灯带或显示屏连接到训练板的实时数据流。"}]} />
+
+## 岩馆 [#gyms]
+
+<LinkCards items={[{"href": "/zh-CN/help/claim-your-gym", "title": "查找并认领你的岩馆", "body": "认领你岩馆的记录，让员工能修正它的训练板和信息。"}, {"href": "/zh-CN/help/gym-boards", "title": "管理你岩馆的训练板", "body": "让岩馆的训练板列表和你的岩墙保持一致，并回复举报。"}]} />
+
+## 开发者 [#developers]
+
+<LinkCards items={[{"href": "/zh-CN/developers", "title": "将应用连接到攀岩者日志", "body": "攀岩者授权后，训练规划工具、日志应用或你自己的脚本即可读取其 Boardsesh 攀爬记录。他们可随时断开连接。"}, {"href": "/zh-CN/developers/auth", "title": "通过 OAuth 连接攀岩者", "body": "注册应用，使用 PKCE 授权，并安全保存轮换凭证。"}, {"href": "/zh-CN/developers/sync", "title": "同步完整攀爬日志", "body": "下载完整快照，将变化与游标一起提交，并在过期后安全恢复。"}, {"href": "/zh-CN/developers/errors", "title": "处理 API 故障与限制", "body": "了解何时刷新、重建日志、等待或请攀岩者重新连接。"}]} />
+
+## API 参考 [#api]
+
+<LinkCards items={[{"href": "/zh-CN/api/rest", "title": "公开 REST 参考", "body": "使用 /api/v1/ 查询公开线路、难度、训练板配置和网址简称。这些读取端点不使用登录 Cookie，也不注册用户或修改资料。"}, {"href": "/zh-CN/api/partner", "title": "Boardsesh 合作应用 API 参考", "body": "探索带权限范围的 REST API，并下载 OpenAPI 3.1 契约。"}, {"href": "/zh-CN/api/graphql", "title": "内部 GraphQL 架构", "body": "GraphQL 和活动协议支撑 Boardsesh 应用。这些是内部接口，并非为其他应用后端提供支持的 API。派生项目需运行自己的服务。请参阅贡献者参考和托管服务政策。"}]} />

@@ -59,7 +59,6 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ brandColors: { primary: '#6D28D9' }, systemColors: { label: '#111', separator: '#ccc' } }),
 }));
 vi.mock('../../../lib/open-url', () => ({ openExternalUrl: openUrl }));
-vi.mock('../../../lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
 const { PreviewFirstSpotlightCard } = await import('../PreviewFirstSpotlightCard');
 const copy = commonCatalog.mobile.changelog.previewFirstSpotlight;
 const KEY = 'changelog_spotlight_preview_first';
@@ -89,7 +88,7 @@ describe('PreviewFirstSpotlightCard', () => {
     render(createElement(PreviewFirstSpotlightCard));
     fireEvent.click(await screen.findByText(copy.cta));
     expect(openUrl).toHaveBeenCalledWith(
-      'https://www.boardsesh.com/es/help/board-and-bluetooth#driving',
+      'https://docs.boardsesh.com/es/help/board-and-bluetooth#driving',
       'whats-new-preview-first',
     );
   });
@@ -123,11 +122,10 @@ describe('PreviewFirstSpotlightCard', () => {
     expect(screen.queryByRole('heading')).toBeNull();
   });
 
-  it('never shows on a captured store screen', async () => {
+  it('uses saved spotlight state regardless of retired capture flags', async () => {
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
     render(createElement(PreviewFirstSpotlightCard));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(secure.get).not.toHaveBeenCalled();
-    expect(screen.queryByRole('heading')).toBeNull();
+    expect((await screen.findByRole('heading')).textContent).toBe(copy.title);
+    expect(secure.get).toHaveBeenCalled();
   });
 });

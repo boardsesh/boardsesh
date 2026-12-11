@@ -1,0 +1,6 @@
+{
+  "title": "Referenz der öffentlichen Boulder-API",
+  "description": "Öffentliche Boulder-Daten lesen, ohne Konto",
+  "root": true,
+  "pages": ["index", "rest", "partner", "graphql"]
+}

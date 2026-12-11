@@ -5,8 +5,8 @@
  * the violet identity in sync across platforms.
  *
  * Pure TS: no react-native, no MUI, no DOM. Platform-specific resolution
- * (iOS PlatformColor, M3 tonal containers, Android fallbacks, Liquid-Glass tint)
- * stays in each app and computes on top of these anchors.
+ * (iOS PlatformColor, Android fallbacks, Liquid-Glass tint) stays in each app and
+ * computes on top of these anchors.
  */
 
 // Dev-only warning gate. `process.env.NODE_ENV` is inlined by Next at build and is
@@ -15,7 +15,19 @@
 const isDev = process.env.NODE_ENV !== 'production';
 
 /**
- * Brand colors — "Velvet Send" system, anchored on the logo's V11–V16 purples.
+ * Brand colors — "Velvet Send" system. The violet is "Ultraviolet": OKLCH hue
+ * ~287. Stock Tailwind violet, the one it replaced, read bland; Ultraviolet sits
+ * clear of the V13–V16 grade purples and the blue hand-hold LEDs on the board.
+ *
+ * Accent system rules:
+ * 1. Tint and fill share one hue (~287) and differ only in lightness.
+ * 2. A selection wash mixes from the FILL, never the tint: fill at 0.13 in light,
+ *    fill at 0.20 in dark (`SELECTION_WASH_ALPHA` in the mobile app).
+ * 3. Every dark violet sits on the sRGB gamut edge (blue channel at FF): the most
+ *    chroma the screen has at its lightness, so dark mode lifts the violet and
+ *    never greys it. (This replaced "dark fill chroma ≥ light fill chroma", which
+ *    no fill light enough for a 3:1 edge on #2C2C2E can meet: sRGB tops out at
+ *    C 0.239 there, against the light fill's 0.271.)
  *
  * `brandColors` holds the LIGHT-scheme values (and the scheme-agnostic anchors);
  * `brandColorsDark` overrides the few roles that need a different value in dark
@@ -30,62 +42,105 @@ const isDev = process.env.NODE_ENV !== 'production';
  * - `primary`/`tint`: brand colour for FOREGROUND use (text, icons, links, borders).
  * - `primaryFill`: brand colour for a FILLED surface/button background.
  * - `primaryStrong`: brand foreground for text on a TONAL violet wash (the
- *   player's wall button): one step deeper than `primary` in light, so the label
- *   keeps 4.6:1 on the 20% wash over every sheet; the same lifted violet in dark.
+ *   player's wall button: `primaryFill` at 20%). One step deeper than `primary`
+ *   in light and one step lighter in dark, same hue, so the label clears 4.5:1
+ *   on the wash over every sheet.
  * - `onPrimary`: text/icon colour sitting on `primaryFill`.
- * - `accent`: warm amber spark for highlights — FILL-ONLY, always pair with dark text.
- * - `onAccent`: the ink that pairs with `accent`. Same value in both schemes because
- *   `accent` itself doesn't change per scheme — a filled amber chip reads identically
- *   in light and dark, so its text must too.
+ * - `accent`: the mint spark for highlights — FILL or STROKE only (outlines, dots,
+ *   a fill under `onAccent` ink), never text: the light mint is 3.32:1 on white. It
+ *   differs per scheme (#0F9F86 light, #3EE6C1 dark). Mint replaced the amber
+ *   spark, which sat between the V2/V3 grade oranges; mint (OKLCH hue ~175) sits
+ *   about 33° from the green start-hold LED and 25° from the cyan hand-hold LED,
+ *   and pairs with Ultraviolet.
+ * - `onAccent`: the ink that pairs with `accent`. The same #16111F in both schemes:
+ *   5.58:1 on the light mint, 11.72:1 on the dark one.
  * - `live`: the "this climb is physically lit / now on the wall" status hue. A
  *   dedicated role (not `warning`) so a future warning retune can't silently shift
- *   the board-presence affordance. Resolves to the warm amber per scheme.
+ *   the board-presence affordance. Resolves to the warm amber per scheme. It is not
+ *   the spark: "lit" stays amber whatever the spark is.
+ * - `onLive`: text/icon on a `live` fill: white on the light amber (5.02:1), the
+ *   dark ink on the dark amber (11.09:1). The lit wall button, the bar bulb and the
+ *   Material wall pill all draw it.
  * - `historyFill`: the FILLED slate bar behind the wall kiosk's "viewing history"
  *   state — a positive, distinct-from-amber signal, not an absence-of-amber wash.
  *   White text clears AA on both schemes.
  *
- * Contrast (WCAG, light): white-on-primary #6D28D9 = 7.10:1; black-on-accent = 8.95:1.
+ * Contrast (WCAG, light): #5B22F2 is 7.10:1 on #FFFFFF and 6.37:1 on #F2F2F7, and
+ * white on it is 7.10:1. `primaryStrong` #4A16CF is 5.81:1 on the 20% fill wash
+ * over #F2F2F7 (6.43:1 over white). `onAccent` on the mint `accent` = 5.58:1.
  */
 export const brandColors = {
-  tint: '#6D28D9',
-  primary: '#6D28D9',
-  primaryFill: '#6D28D9',
-  primaryStrong: '#5B21B6',
+  tint: '#5B22F2',
+  primary: '#5B22F2',
+  primaryFill: '#5B22F2',
+  primaryStrong: '#4A16CF',
   onPrimary: '#FFFFFF',
-  accent: '#FF8A3D',
+  accent: '#0F9F86',
   onAccent: '#16111F',
   success: '#047857',
   warning: '#B45309',
   error: '#C81E1E',
   live: '#B45309',
+  onLive: '#FFFFFF',
   historyFill: '#475569',
 } as const;
 
 /**
- * Dark-scheme brand overrides. The dark violet primary is too low-contrast as a
- * foreground on near-black, so the tint lifts to #A78BFA; filled buttons use a
- * brighter #7C3AED so white text still clears AA (5.70:1). Semantic tones brighten
- * for legibility on dark surfaces. Same keys as `brandColors`.
+ * Dark-scheme brand overrides. The light violet is too low-contrast as a
+ * foreground on near-black, so the tint lifts to #9784FF; filled buttons use a
+ * brighter #7855FF, light enough that the fill's own edge clears 3:1 on every dark
+ * card (3.76:1 on #1A1A1A, 3.68:1 on #1C1C1E, 3.01:1 on #2C2C2E) and dark enough
+ * that white text still clears AA (4.62:1). Semantic tones brighten for legibility
+ * on dark surfaces. Same keys as `brandColors`.
  *
- * Contrast (WCAG, dark): #A78BFA tint 6.25:1 on #1C1C1E and 5.12:1 on the iOS
- * elevated grouped card (#2C2C2E) — legible for text and controls drawn on a card.
- * #7C3AED is a FILL only: white-on-#7C3AED = 5.70:1, but #7C3AED itself is 2.45:1
- * on #2C2C2E, so never use it as a control tint or text on a dark card.
+ * Contrast (WCAG, dark): #9784FF tint 7.06:1 on #000000, 5.72:1 on #1C1C1E and
+ * 4.69:1 on the iOS elevated grouped card (#2C2C2E) — legible for text and
+ * controls drawn on a card. #7855FF is a FILL only: at 3.01:1 on #2C2C2E it is
+ * under the 4.5:1 text needs, so never use it as a control tint or text on a dark
+ * card. `primaryStrong` #A294FF is the tint's hue lifted until it clears 4.5:1 on
+ * the 20% fill wash over #2C2C2E (4.52:1; 5.45:1 over #1C1C1E).
  */
 export const brandColorsDark = {
-  tint: '#A78BFA',
-  primary: '#A78BFA',
-  primaryFill: '#7C3AED',
-  primaryStrong: '#A78BFA',
+  tint: '#9784FF',
+  primary: '#9784FF',
+  primaryFill: '#7855FF',
+  primaryStrong: '#A294FF',
   onPrimary: '#FFFFFF',
-  accent: '#FF8A3D',
+  // Lifted for dark grounds: 10.77:1 on #1C1C1E, and `onAccent` on it 11.72:1.
+  accent: '#3EE6C1',
   onAccent: '#16111F',
   success: '#34D399',
   warning: '#FBBF24',
   error: '#F87171',
   live: '#FBBF24',
+  onLive: '#16111F',
   historyFill: '#64748B',
 } as const;
+
+/**
+ * The brand swatches the app itself offered for a saved colour (the mobile playlist
+ * form's first two swatches) before a retune, mapped to the token that replaced each.
+ * Keyed by uppercase `#RRGGBB`. Readers map a saved colour through `currentBrandColor`
+ * so an old playlist shows today's brand instead of a colour the app no longer uses.
+ *
+ * Only values the app offered as swatches belong here. Other retired brand hexes
+ * (#7C3AED, #A78BFA, #5B21B6) were never swatches; they are stock Tailwind values a
+ * climber or Aurora could have picked on purpose, so they stay as saved.
+ */
+export const RETIRED_BRAND_COLORS: Readonly<Record<string, string>> = {
+  // The Velvet violet swatch, before Ultraviolet.
+  '#6D28D9': brandColors.primaryFill,
+  // The amber spark swatch, before mint.
+  '#FF8A3D': brandColors.accent,
+};
+
+/**
+ * The current brand colour for a saved colour: a retired brand hex maps to the token
+ * that replaced it (case-insensitive); any other colour comes back unchanged.
+ */
+export function currentBrandColor(color: string): string {
+  return RETIRED_BRAND_COLORS[color.toUpperCase()] ?? color;
+}
 
 /**
  * Material 3 surfaces for the Material UI variant of the React Native app (Android,
@@ -93,9 +148,10 @@ export const brandColorsDark = {
  *
  * "Graphite": every neutral here is pure grey (R = G = B, chroma 0). Violet is kept
  * for action and state only: `accent`, the brand fills, and the opaque M3 tonal
- * containers the app builds on top of these anchors. Labels are opaque so text
- * contrast clears WCAG AA; `material-theme-contrast.test.ts` in the mobile app pins
- * every pairing.
+ * containers (`materialTonalContainers`, below). The container ladder
+ * (`materialSurfaceContainers`) and the control outline (`materialOutline`) sit
+ * below too. Labels are opaque so text contrast clears WCAG AA;
+ * `material-theme-contrast.test.ts` in the mobile app pins every pairing.
  *
  * Contrast (WCAG): dark label #EDEDED 16.5:1 on the #0E0E0E page and 14.2:1 on the
  * #1E1E1E card; secondary #B0B0B0 6.2:1 or more on every container step; tertiary
@@ -103,12 +159,12 @@ export const brandColorsDark = {
  * Light label #1A1A1A 12.3:1 or more; secondary #5A5A5A 4.89:1 or more; tertiary
  * #686868 4.98:1 on the #F2F2F2 page, so it stays on page, card, lowest and low.
  *
- * Web shares only the BRAND colours from this package (`brandColors`/`brandColorsDark`
- * — see `theme-config.ts`). The web SURFACE ladder is deliberately NOT these anchors:
- * www keeps its own hand-tuned violet page → card → elevated ladder in
- * `packages/web/app/theme/theme-config.ts` (dark #110A20 / #251B3A / #2F234A), so the
- * marketing site stays velvet while the app goes neutral. That divergence is guarded
- * by `velvet-tokens-parity.test.ts`; changing either side is a conscious decision.
+ * www reads the dark half too: `packages/web/app/theme/theme-config.ts` takes its page →
+ * card → elevated ladder, labels, separator, fill and the selected container from here
+ * (with `materialSurfaceContainers`, `materialTonalContainers` and `materialOutline`), so
+ * www and the Expo browser app at /app sit on one Graphite ground.
+ * `velvet-tokens-parity.test.ts` in the web app asserts the web ladder IS these anchors;
+ * a retune here moves both apps.
  */
 export const materialSurfaces = {
   light: {
@@ -131,7 +187,7 @@ export const materialSurfaces = {
     // Neutral track for segmented controls and small fills.
     fill: 'rgba(0, 0, 0, 0.08)',
     // Interactive-accent foreground: brand violet, lifted in dark.
-    accent: '#6D28D9',
+    accent: '#5B22F2',
   },
   dark: {
     background: '#0E0E0E',
@@ -145,9 +201,70 @@ export const materialSurfaces = {
     tertiaryLabel: '#8F8F8F',
     separator: 'rgba(255, 255, 255, 0.12)',
     fill: 'rgba(255, 255, 255, 0.10)',
-    accent: '#A78BFA',
+    accent: '#9784FF',
   },
 } as const;
+
+/**
+ * M3 surface-container tones for the Material variant, hand-set per scheme.
+ *
+ * "Graphite": pure greys (R = G = B), so depth reads by tone with no violet cast.
+ * Dark rises from the #0E0E0E page in steps of about 1.5 to 4 L*; the #1E1E1E card
+ * (`secondaryBackground`) sits between `base` and `high`. Light falls from the
+ * #F2F2F2 page, below the white card. Each step is one Paper elevation level:
+ * `low`↔level1, `base`↔level2, `high`↔level3, `level4`↔level4, `highest`↔level5.
+ *
+ * `base` is the MiniPlayer ground. It stays at #1A1A1A in dark so the filled
+ * #7855FF play button keeps a 3:1 edge on it (3.76:1); a lighter base erodes it.
+ * `material-theme-contrast.test.ts` in the mobile app pins every label, outline and
+ * accent pairing.
+ */
+export const materialSurfaceContainers = {
+  light: {
+    lowest: '#EEEEEE',
+    low: '#EAEAEA',
+    base: '#E4E4E4',
+    high: '#DFDFDF',
+    level4: '#DCDCDC',
+    highest: '#D9D9D9',
+  },
+  dark: {
+    lowest: '#121212',
+    low: '#161616',
+    base: '#1A1A1A',
+    high: '#262626',
+    level4: '#2A2A2A',
+    highest: '#2E2E2E',
+  },
+} as const;
+
+/**
+ * Opaque M3 tonal containers, the one place Material keeps a violet surface: the
+ * selected or current state (nav pill, selected chip, Stepper, tonal button,
+ * connected MiniPlayer). Opaque so they read the same over any ground; a
+ * translucent wash took the colour of whatever sat under it.
+ *
+ * On the brand's Ultraviolet hue: each is M3's baseline container moved to OKLCH
+ * hue 287 at the same lightness and chroma (sRGB caps the lightest at C 0.042).
+ * The baseline sat at 293–304, a pinker violet than the tint beside it.
+ *
+ * Contrast (WCAG): ink #21005D on #E1E0FF 13.3:1 and on #DEDDFC 13.0:1; ink #E1E0FF
+ * on #483A8E 7.18:1 and on #34276B 9.89:1.
+ */
+export const materialTonalContainers = {
+  light: { primaryContainer: '#E1E0FF', secondaryContainer: '#DEDDFC', ink: '#21005D' },
+  dark: { primaryContainer: '#483A8E', secondaryContainer: '#34276B', ink: '#E1E0FF' },
+} as const;
+
+/**
+ * The M3 `outline` role: the opaque control-boundary grey (text fields, outlined
+ * buttons). A fixed mid grey that clears 3:1 on every Graphite container step.
+ *
+ * Contrast (WCAG): dark #8A8A8A 5.59:1 on #0E0E0E, 4.83:1 on #1E1E1E, 4.38:1 on
+ * #262626 and 3.93:1 on #2E2E2E (the highest step); light #7A7A7A 3.04:1 on #D9D9D9
+ * (the highest step).
+ */
+export const materialOutline = { light: '#7A7A7A', dark: '#8A8A8A' } as const;
 
 /**
  * The violet-tinted Material surfaces the app shipped before "Graphite", frozen for
@@ -257,3 +374,9 @@ export type BrandColors = typeof brandColors;
 export type MaterialSurfaces = typeof materialSurfaces;
 export type MarketingSurfaces = typeof marketingSurfaces;
 export type MaterialSurfaceKey = keyof typeof materialSurfaces.light;
+/** One scheme's container table, widened to plain strings so a fixture can supply its own. */
+export type MaterialSurfaceContainers = Record<keyof typeof materialSurfaceContainers.light, string>;
+
+// OKLCH maths (the one copy the apps share) and the setter monograms built on it.
+export * from './oklch';
+export * from './monogram';

@@ -4,11 +4,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server';
 import { CLIMB_SESSION_COOKIE } from '@/app/lib/climb-session-cookie';
-import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER } from '@/app/lib/i18n/config';
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
 import { PATHNAME_HEADER } from '@/app/lib/request-pathname-header';
 
 const {
-  getClimbViewPageCacheTTL,
+  isClimbViewRequest,
   getListPageCacheTTL,
   hasUserSpecificFilters,
   isBoardPosterRequest,
@@ -39,8 +39,8 @@ describe('blocked crawler origin rejection', () => {
 
   it.each([
     'GPTBot/1.4',
-    'Claude-SearchBot/1.0',
-    'AMZN-SEARCHBOT/0.1',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
+    'Mozilla/5.0 (compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)',
     // Blocked on cost, not on what it does with the content: 36% of www
     // requests on 2026-09-10 against 3.6% for real browsers, on the climb-view
     // SSR path. See COST_BLOCKED_CRAWLER_TOKENS in app/lib/crawler-policy.ts.
@@ -72,6 +72,12 @@ describe('blocked crawler origin rejection', () => {
     'facebookexternalhit/1.1',
     'ChatGPT-User/1.0',
     'Claude-User/1.0',
+    // AI search crawlers: they cite pages with a link, so they crawl like a search
+    // engine (2026-11-24). Their training siblings are rejected above.
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +searchbot@anthropic.com)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+    'Mozilla/5.0 (compatible; Amzn-SearchBot/0.1)',
     'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
     'SentryUptimeBot/1.0 (+http://docs.sentry.io/product/alerts/uptime-monitoring/)',
     'boardsesh-production-smoke/1.0',
@@ -322,68 +328,32 @@ describe('getListPageCacheTTL', () => {
   });
 });
 
-describe('getClimbViewPageCacheTTL', () => {
-  describe('route matching', () => {
-    it('matches the slug view format', () => {
-      expect(getClimbViewPageCacheTTL(SLUG_VIEW, sp())).toBe(TTL_24H);
-    });
-
-    it('matches the named-segment (legacy) view format', () => {
-      expect(getClimbViewPageCacheTTL(NAMED_VIEW, sp())).toBe(TTL_24H);
-    });
-
-    it('matches the numeric view format (so its redirect is cacheable)', () => {
-      expect(getClimbViewPageCacheTTL(NUMERIC_VIEW, sp())).toBe(TTL_24H);
-    });
-
-    it('matches the tension board view', () => {
-      expect(getClimbViewPageCacheTTL('/tension/original/12x12/screw_bolt/30/view/some-climb-uuid', sp())).toBe(
-        TTL_24H,
-      );
-    });
-
-    it('rejects an unsupported board (legacy view shape)', () => {
-      expect(getClimbViewPageCacheTTL('/fakeboard/1/10/1,20/40/view/some-uuid', sp())).toBeNull();
-    });
-
-    it('rejects a list page', () => {
-      expect(getClimbViewPageCacheTTL(LEGACY_LIST, sp())).toBeNull();
-      expect(getClimbViewPageCacheTTL(SLUG_LIST, sp())).toBeNull();
-    });
-
-    it('rejects a play page (the play redirect page carries no OG card worth caching)', () => {
-      expect(getClimbViewPageCacheTTL('/kilter/1/10/1,20/40/play/some-uuid', sp())).toBeNull();
-      expect(getClimbViewPageCacheTTL('/b/kilter-original-12x12/40/play/some-uuid', sp())).toBeNull();
-    });
-
-    it('rejects a create page', () => {
-      expect(getClimbViewPageCacheTTL('/kilter/original/12x12-square/screw_bolt/40/create', sp())).toBeNull();
-    });
-
-    it('rejects the slug view shape with a wrong segment count', () => {
-      // /b/[board_slug]/view/[uuid] is missing the angle segment.
-      expect(getClimbViewPageCacheTTL('/b/kilter-original-12x12/view/some-uuid', sp())).toBeNull();
-    });
-
-    it('rejects the root and settings paths', () => {
-      expect(getClimbViewPageCacheTTL('/', sp())).toBeNull();
-      expect(getClimbViewPageCacheTTL('/settings', sp())).toBeNull();
-    });
+describe('isClimbViewRequest', () => {
+  it.each([
+    SLUG_VIEW,
+    NAMED_VIEW,
+    NUMERIC_VIEW,
+    '/spray/229/229/1/40/view/climb-uuid',
+    '/tension/original/12x12/screw_bolt/30/view/some-climb-uuid',
+    '/b/board/40/view/climb%2Fname-uuid',
+    '/%6bilter/original/12x12-square/screw_bolt/40/%76iew/climb',
+    `${SLUG_VIEW}/`,
+  ])('identifies the climb document at %s', (pathname) => {
+    expect(isClimbViewRequest(pathname)).toBe(true);
   });
 
-  describe('search params', () => {
-    it('caches with non-user-specific params (tracking/query noise)', () => {
-      expect(getClimbViewPageCacheTTL(SLUG_VIEW, sp({ utm_source: 'twitter' }))).toBe(TTL_24H);
-    });
-
-    it.each([
-      ['hideAttempted', 'true'],
-      ['showOnlyCompleted', '1'],
-      ['onlyDrafts', 'true'],
-    ])('skips cache for user-specific %s=%s (matching list behavior)', (param, value) => {
-      expect(getClimbViewPageCacheTTL(SLUG_VIEW, sp({ [param]: value }))).toBeNull();
-      expect(getClimbViewPageCacheTTL(NAMED_VIEW, sp({ [param]: value }))).toBeNull();
-    });
+  it.each([
+    '/fakeboard/1/10/1,20/40/view/some-uuid',
+    LEGACY_LIST,
+    SLUG_LIST,
+    '/kilter/1/10/1,20/40/play/some-uuid',
+    '/b/kilter-original-12x12/40/play/some-uuid',
+    '/kilter/original/12x12-square/screw_bolt/40/create',
+    '/b/kilter-original-12x12/view/some-uuid',
+    '/',
+    '/settings',
+  ])('leaves unrelated route policy alone at %s', (pathname) => {
+    expect(isClimbViewRequest(pathname)).toBe(false);
   });
 });
 
@@ -792,40 +762,55 @@ describe('middleware cache headers on list pages', () => {
 });
 
 describe('middleware cache headers on climb view pages', () => {
-  const expectedClimbViewCacheHeader = `s-maxage=${TTL_24H}, stale-while-revalidate=${TTL_24H * 7}`;
+  function expectPrivate(response: Response) {
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('CDN-Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toBe('no-store');
+  }
 
-  it.each([
-    ['slug view', SLUG_VIEW],
-    ['named-segment view', NAMED_VIEW],
-    // The numeric view URL 308-redirects to its slug form; caching the request
-    // lets the CDN serve that deterministic redirect without re-rendering.
-    ['numeric view (redirect)', NUMERIC_VIEW],
-  ])('sets 24h CDN cache headers on the %s URL', (_shape, url) => {
-    const response = middleware(makeRequest(url));
-    expect(response.headers.get('Vercel-CDN-Cache-Control')).toBe(expectedClimbViewCacheHeader);
-    expect(response.headers.get('CDN-Cache-Control')).toBe(expectedClimbViewCacheHeader);
+  const prefixes = SUPPORTED_LOCALES.map((locale) => (locale === DEFAULT_LOCALE ? '' : `/${locale}`));
+  it.each(prefixes.flatMap((prefix) => [SLUG_VIEW, NAMED_VIEW, NUMERIC_VIEW].map((path) => `${prefix}${path}`)))(
+    'prevents delivered document storage at %s',
+    (url) => {
+      expectPrivate(middleware(makeRequest(url)));
+    },
+  );
+
+  const requestVariants: [string, Record<string, string>][] = [
+    ['', {}],
+    ['?_rsc=', { rsc: '1' }],
+    ['?_rsc=owned&layout=wide', { rsc: '1', 'next-router-prefetch': '1' }],
+    ['?hideAttempted=true', {}],
+    ['?utm_source=owned&anything=else', { 'next-router-prefetch': '1' }],
+  ];
+  it.each(requestVariants)('protects HTML, Flight, prefetch and query variants %s', (search, headers) => {
+    for (const path of [SLUG_VIEW, NAMED_VIEW]) {
+      const request = makeRequest(`/fr${path}${search}`);
+      for (const [name, content] of Object.entries(headers)) request.headers.set(name, content);
+      expectPrivate(middleware(request));
+    }
+  });
+
+  it('protects encoded dynamic leaves without splitting their slashes', () => {
+    expectPrivate(middleware(makeRequest('/fr/b/garage/40/view/climb%2Fname-uuid')));
+    expectPrivate(middleware(makeRequest('/kilter/original/12x12-square/screw_bolt/40/view/climb%2Fname-uuid')));
+  });
+
+  it('protects early session redirects and crawler refusals', () => {
+    const redirected = middleware(makeRequest(`${SLUG_VIEW}?session=owned-session`));
+    expect(redirected.status).toBe(307);
+    expectPrivate(redirected);
+    const blocked = makeRequest(NAMED_VIEW);
+    blocked.headers.set('user-agent', 'GPTBot/1.4');
+    const response = middleware(blocked);
+    expect(response.status).toBe(403);
+    expectPrivate(response);
   });
 
   it('does not cache a play page', () => {
     const response = middleware(makeRequest('/kilter/1/10/1,20/40/play/some-uuid'));
     expect(response.headers.has('Vercel-CDN-Cache-Control')).toBe(false);
   });
-
-  it('does not cache a view page carrying a user-specific filter', () => {
-    const response = middleware(makeRequest(`${SLUG_VIEW}?hideAttempted=true`));
-    expect(response.headers.has('Vercel-CDN-Cache-Control')).toBe(false);
-  });
-
-  it.each(['es', 'fr', 'de'])(
-    'cache-keys %s and en separately (header follows the original locale-prefixed URL)',
-    (locale) => {
-      const enResponse = middleware(makeRequest(SLUG_VIEW));
-      const localizedResponse = middleware(makeRequest(`/${locale}${SLUG_VIEW}`));
-      // Both are cacheable, but the CDN keys them by their distinct request URLs.
-      expect(enResponse.headers.get('Vercel-CDN-Cache-Control')).toBe(expectedClimbViewCacheHeader);
-      expect(localizedResponse.headers.get('Vercel-CDN-Cache-Control')).toBe(expectedClimbViewCacheHeader);
-    },
-  );
 
   it.each(['es', 'fr', 'de'])(
     'never caches the sticky-locale redirect to %s — a cookie-varying 307 must not enter the CDN',
@@ -838,10 +823,23 @@ describe('middleware cache headers on climb view pages', () => {
       // redirect would be cached under the plain URL and served to every visitor.
       expect(response.status).toBe(307);
       expect(response.headers.get('location')).toContain(`/${locale}`);
-      expect(response.headers.has('Vercel-CDN-Cache-Control')).toBe(false);
-      expect(response.headers.has('CDN-Cache-Control')).toBe(false);
+      expectPrivate(response);
     },
   );
+});
+
+describe('middleware cache headers on legacy spray climb redirects', () => {
+  it.each([
+    '/spray/229/229/1/40/view/CEA229E4A8D84644B7DF7BC6F8A47222',
+    '/spray/229/229/1/40/view/climb-uuid?wall=11111111-1111-4111-8111-111111111111',
+    '/fr/spray/229/229/1/40/view/climb-uuid',
+    '/fr/spray/229/229/1/40/view/climb-uuid?wall=11111111-1111-4111-8111-111111111111',
+  ])('leaves the handler no-store headers intact on %s', (url) => {
+    const response = middleware(makeRequest(url));
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('CDN-Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Vercel-CDN-Cache-Control')).toBe('no-store');
+  });
 });
 
 // An unlisted spray wall answers 200 only while it stays unlisted and unhidden,
@@ -859,17 +857,15 @@ describe('middleware cache headers on a spray wall share link (?wall=)', () => {
     expect(response.headers.get('Vercel-CDN-Cache-Control')).toBe('no-store');
   });
 
-  it('keeps caching the same pages without the param', () => {
-    const response = middleware(makeRequest(SLUG_VIEW));
-    expect(response.headers.get('CDN-Cache-Control')).toBe(
-      `s-maxage=${TTL_24H}, stale-while-revalidate=${TTL_24H * 7}`,
-    );
+  it('keeps ordinary public lists cached without the capability param', () => {
+    const response = middleware(makeRequest(SLUG_LIST));
+    expect(response.headers.get('CDN-Cache-Control')).toBe(`s-maxage=${TTL_15M}, stale-while-revalidate=${TTL_15M}`);
   });
 
   it('gives the TTL helpers no window for a capability URL either', () => {
     const withWall = new URLSearchParams({ wall: '11111111-1111-4111-8111-111111111111' });
     expect(getListPageCacheTTL('/b/garage-wall/40/list', withWall)).toBeNull();
-    expect(getClimbViewPageCacheTTL('/b/garage-wall/40/view/some-climb', withWall)).toBeNull();
+    expect(isClimbViewRequest('/b/garage-wall/40/view/some-climb')).toBe(true);
   });
 });
 
@@ -939,7 +935,7 @@ describe('middleware cache headers on a home board share link (?invite=)', () =>
   it('gives the TTL helpers no window for a share link either', () => {
     const withInvite = new URLSearchParams({ invite: TOKEN });
     expect(getListPageCacheTTL('/b/the-garage/40/list', withInvite)).toBeNull();
-    expect(getClimbViewPageCacheTTL('/b/the-garage/40/view/some-climb', withInvite)).toBeNull();
+    expect(isClimbViewRequest('/b/the-garage/40/view/some-climb')).toBe(true);
   });
 });
 
@@ -1070,6 +1066,75 @@ describe('middleware forwards the routing pathname header', () => {
   });
 });
 
+describe('English-only app guide routing', () => {
+  it('keeps a French language preference through an English guide visit and return', () => {
+    const frenchBoards = middleware(makeRequest('/fr/boards'));
+    const frenchPreference = frenchBoards.cookies.get(LOCALE_COOKIE);
+    expect(frenchPreference?.value).toBe('fr');
+
+    const guideAlias = makeRequest('/es/apps/kilter?ref=test&tag=one&tag=two');
+    guideAlias.cookies.set(LOCALE_COOKIE, frenchPreference!.value);
+    const redirect = middleware(guideAlias);
+    expect(redirect.status).toBe(307);
+    expect(redirect.headers.get('location')).toBe('http://localhost:3000/apps/kilter?ref=test&tag=one&tag=two');
+    expect(redirect.headers.has('set-cookie')).toBe(false);
+
+    const englishGuide = makeRequest(redirect.headers.get('location')!);
+    englishGuide.cookies.set(LOCALE_COOKIE, frenchPreference!.value);
+    englishGuide.headers.set(LOCALE_HEADER, 'es');
+    const guide = middleware(englishGuide);
+    expect(guide.status).toBe(200);
+    expect(guide.headers.has('location')).toBe(false);
+    expect(guide.headers.has('x-middleware-rewrite')).toBe(false);
+    expect(guide.headers.has('set-cookie')).toBe(false);
+    expect(guide.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe(DEFAULT_LOCALE);
+    expect(guide.headers.get(`x-middleware-request-${PATHNAME_HEADER}`)).toBe('/apps/kilter');
+
+    const returnToBoards = makeRequest('/boards');
+    returnToBoards.cookies.set(LOCALE_COOKIE, frenchPreference!.value);
+    const localizedReturn = middleware(returnToBoards);
+    expect(localizedReturn.status).toBe(307);
+    expect(localizedReturn.headers.get('location')).toBe('http://localhost:3000/fr/boards');
+    expect(frenchBoards.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe('fr');
+  });
+
+  it.each(['/apps', '/apps/unknown', '/compare/spray-wall-apps'])(
+    'takes /fr%s to its unprefixed route in one redirect, preserving the query',
+    (path) => {
+      const query = '?ref=a%26b&session=unchanged';
+      const alias = makeRequest(`/fr${path}${query}`);
+      alias.cookies.set(LOCALE_COOKIE, 'fr');
+      const redirect = middleware(alias);
+      expect(redirect.status).toBe(307);
+      expect(redirect.headers.get('location')).toBe(`http://localhost:3000${path}${query}`);
+      expect(redirect.headers.has('set-cookie')).toBe(false);
+
+      const canonical = makeRequest(redirect.headers.get('location')!);
+      canonical.cookies.set(LOCALE_COOKIE, 'fr');
+      const response = middleware(canonical);
+      expect(response.headers.has('location')).toBe(false);
+      expect(response.headers.has('set-cookie')).toBe(false);
+      expect(response.headers.get(`x-middleware-request-${PATHNAME_HEADER}`)).toBe(path);
+    },
+  );
+
+  it.each(['/app', '/apps-plus', '/developers/apps', '/compare/spray-wall-apps-other'])(
+    'keeps the normal locale rewrite for /fr%s',
+    (path) => {
+      const response = middleware(makeRequest(`/fr${path}`));
+      expect(response.headers.get('x-middleware-rewrite')).toBe(`http://localhost:3000${path}`);
+      expect(response.cookies.get(LOCALE_COOKIE)?.value).toBe('fr');
+    },
+  );
+
+  it('applies capability privacy headers to a guide alias redirect', () => {
+    const response = middleware(makeRequest('/fr/apps?invite=private'));
+    expect(response.status).toBe(307);
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(response.headers.get('cdn-cache-control')).toBe('no-store');
+  });
+});
+
 // --- Cross-subdomain auth CORS for the standalone Expo-web app ---
 
 function makeCorsRequest(url: string, options: { origin?: string; method?: string } = {}): NextRequest {
@@ -1117,6 +1182,46 @@ describe('middleware cross-subdomain auth CORS', () => {
     const response = middleware(makeCorsRequest('/api/auth/csrf', { origin: preview }));
 
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(preview);
+  });
+
+  it.each(['/api/auth/session', '/api/internal/ws-auth', '/api/auth/providers-config'])(
+    'allows credentialed reads from the flat PR app on %s',
+    (path) => {
+      const preview = 'https://pr-123.boardsesh.com';
+      const response = middleware(makeCorsRequest(path, { origin: preview }));
+
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe(preview);
+      expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+      expect(response.headers.get('Vary')).toContain('Origin');
+    },
+  );
+
+  it('allows a flat PR app credentials preflight', () => {
+    const preview = 'https://pr-123.boardsesh.com';
+    const response = middleware(
+      makeCorsRequest('/api/auth/callback/credentials', { origin: preview, method: 'OPTIONS' }),
+    );
+
+    expect(response.status).toBe(204);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(preview);
+    expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+    expect(response.headers.get('Access-Control-Allow-Methods')).toContain('POST');
+  });
+
+  it.each([
+    'http://pr-123.boardsesh.com',
+    'https://pr-0.boardsesh.com',
+    'https://pr-0123.boardsesh.com',
+    'https://pr-example.boardsesh.com',
+    'https://pr-123.boardsesh.com.evil.com',
+    'https://evil-pr-123.boardsesh.com',
+    'https://pr-123.boardsesh.com:8443',
+    'https://pr-123.boardsesh.com/path',
+  ])('does not grant credentialed CORS to %s', (origin) => {
+    const response = middleware(makeCorsRequest('/api/auth/session', { origin }));
+
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(response.headers.get('Access-Control-Allow-Credentials')).toBeNull();
   });
 
   it.each(['/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'])(
@@ -1174,5 +1279,76 @@ describe('middleware cross-subdomain auth CORS', () => {
     const response = middleware(makeCorsRequest('/api/auth/session'));
 
     expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+});
+
+describe('anonymous marketing HTML caching', () => {
+  it.each(['/', '/apps', '/apps/kilter', '/apps/aurora', '/apps/moonboard', '/apps/woods', '/compare/spray-wall-apps'])(
+    'marks %s cacheable and varies protected request fields',
+    (pathname) => {
+      const response = middleware(new NextRequest(`https://www.boardsesh.com${pathname}`));
+      expect(response.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=300, stale-while-revalidate=300');
+      expect(response.headers.get('cdn-cache-control')).toBe('s-maxage=300, stale-while-revalidate=300');
+      const vary = response.headers.get('vary')?.toLowerCase();
+      expect(vary).toContain('cookie');
+      expect(vary).toContain('authorization');
+      expect(vary).toContain('rsc');
+    },
+  );
+  it.each<Record<string, string>>([
+    { cookie: '__Secure-next-auth.session-token.0=secret' },
+    { cookie: '__Secure-boardsesh.session_token=secret' },
+    { cookie: '__Secure-boardsesh.bridged_session_token=secret' },
+    { authorization: 'Bearer secret' },
+    { rsc: '1' },
+    { 'next-router-prefetch': '1' },
+  ])('bypasses credential and router variants %j', (headers) => {
+    const response = middleware(new NextRequest('https://www.boardsesh.com/apps/kilter', { headers }));
+    expect(response.headers.get('cdn-cache-control')).toBe('no-store');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+  it('does not cache a saved-language redirect or its localized homepage', () => {
+    const redirect = middleware(
+      new NextRequest('https://www.boardsesh.com/', { headers: { cookie: `${LOCALE_COOKIE}=es` } }),
+    );
+    expect(redirect.status).toBe(307);
+    expect(redirect.headers.get('cdn-cache-control')).toBe('no-store');
+    expect(redirect.headers.get('cache-control')).toBe('private, no-store');
+    const localized = middleware(new NextRequest('https://www.boardsesh.com/es/'));
+    expect(localized.headers.get('cdn-cache-control')).toBe('no-store');
+    expect(localized.headers.get('cache-control')).toBe('private, no-store');
+  });
+  it('keeps guide aliases and unknown guides outside the public cache', () => {
+    for (const pathname of ['/es/apps/kilter', '/apps/no-such-guide', '/apps/kilter?utm_source=test']) {
+      const response = middleware(new NextRequest(`https://www.boardsesh.com${pathname}`));
+      expect(response.headers.get('cdn-cache-control')).toBe('no-store');
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    }
+  });
+});
+
+describe('prerendered locale homepage routing', () => {
+  it.each(['es', 'fr', 'de', 'it'])('keeps /%s on its own static route and preserves the locale cookie', (locale) => {
+    const response = middleware(makeRequest(`/${locale}`));
+    expect(response.status).toBe(200);
+    expect(response.headers.has('x-middleware-rewrite')).toBe(false);
+    expect(response.headers.get(`x-middleware-request-${LOCALE_HEADER}`)).toBe(locale);
+    expect(response.cookies.get(LOCALE_COOKIE)?.value).toBe(locale);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('cdn-cache-control')).toBe('no-store');
+  });
+
+  it.each(['/fr/de', '/es/fr/', '/de/it'])('rejects a nested locale homepage alias %s', (pathname) => {
+    const response = middleware(makeRequest(pathname));
+    expect(response.status).toBe(404);
+    expect(response.headers.get('X-Robots-Tag')).toContain('noindex');
+    expect(response.headers.has('x-middleware-rewrite')).toBe(false);
+  });
+
+  it('keeps the session redirect outside the static marketing cache', () => {
+    const response = middleware(makeRequest('/?session=shared-session'));
+    expect(response.status).toBe(307);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('cdn-cache-control')).toBe('no-store');
   });
 });

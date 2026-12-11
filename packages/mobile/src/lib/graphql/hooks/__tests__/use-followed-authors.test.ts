@@ -1,3 +1,17 @@
+// Delivery metadata is covered by offline-write-context.test.ts; keep these unit tests native-free.
+vi.mock('../../../../offline/offline-write-context', () => ({
+  readOfflineWriteRelease: () => ({
+    platform: 'ios',
+    appVersion: null,
+    runtimeVersion: null,
+    updateId: null,
+    isEmbedded: null,
+    branch: null,
+  }),
+  enqueueMeasuredMutation: async (...args: Parameters<typeof import('@boardsesh/offline-sync').enqueue>) =>
+    (await import('@boardsesh/offline-sync')).enqueue(...args),
+}));
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
@@ -35,7 +49,7 @@ afterEach(() => {
 
 // These cases own one mutable database fixture; overlap is introduced explicitly
 // inside the race tests, not by running separate fixtures concurrently.
-describe.sequential('followed author snapshot refresh', () => {
+describe('followed author snapshot refresh', { concurrent: false }, () => {
   it('persists successive snapshots without resetting the request generation', async () => {
     for (const setter of ['first', 'second', 'third']) {
       const authors = { setterUsernames: [setter], users: [] };
@@ -108,7 +122,7 @@ describe.sequential('followed author snapshot refresh', () => {
 // #6689. While the launch update gate can still reload this runtime, the snapshot
 // write is a transaction a reload could strand: on Android it would hold SQLite's
 // write lock until the process dies. The bridge loads again once the launch settles.
-describe.sequential('followed authors while a launch reload is still possible', () => {
+describe('followed authors while a launch reload is still possible', { concurrent: false }, () => {
   it('serves the stored snapshot without a request or a write', async () => {
     setLaunchReloadPossible(true);
 

@@ -1,4 +1,29 @@
 // @vitest-environment jsdom
+vi.mock('../CreateAddHoldsRow', () => ({
+  CreateAddHoldsRow: ({
+    onPress,
+    disabled,
+    opening,
+    failed,
+  }: {
+    onPress: () => void;
+    disabled?: boolean;
+    opening?: boolean;
+    failed?: boolean;
+  }) =>
+    createElement(
+      'div',
+      null,
+      createElement(
+        'button',
+        { onClick: onPress, disabled: disabled || opening },
+        opening ? 'mobile.create.holds.opening' : 'mobile.create.holds.add',
+      ),
+      createElement('span', null, 'mobile.create.holds.hint'),
+      failed ? createElement('span', null, 'mobile.create.holds.openFailed') : null,
+    ),
+}));
+vi.mock('../../ble/BleControlSheetHost', () => ({ BleControlSheetHost: () => null }));
 vi.mock('../AccessibleHoldList', () => ({ AccessibleHoldList: () => null }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
@@ -130,9 +155,15 @@ function makeController(overrides: Record<string, unknown> = {}): Controller {
     startingCount: 0,
     finishCount: 0,
     focusNameSignal: 0,
-    bleConnected: false,
-    bleConnecting: false,
-    handleToggleBle: vi.fn(),
+    wallControl: {
+      available: false,
+      connected: false,
+      pending: false,
+      onPress: vi.fn(),
+      controlsVisible: false,
+      closeControls: vi.fn(),
+      controlClimbTarget: null,
+    },
     litUpHoldsMap: {},
     handlePaint: vi.fn(),
     selectedBrush: 'HAND',

@@ -1,7 +1,19 @@
+import { quantumUuidsEqual } from '@boardsesh/ble-protocol/quantum';
+import {
+  useOptionalQuantumBluetoothState,
+  useOptionalQuantumBluetoothActions,
+} from '../../providers/quantum-bluetooth-context';
+import { useQuery } from '@tanstack/react-query';
+import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
+import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
+import { isClimbWithdrawn } from '../../db/queries/withdrawn-climb';
+import { PlayTopChromeView } from './PlayTopChromeView';
+import { PlayStageView } from './PlayStageView';
 import { randomUUID } from 'expo-crypto';
 import { registerClimbActionPresenters } from '../climb-actions/climb-action-presenters';
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -31,27 +43,38 @@ import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { configKey, getQueueBoardKey, isClimbOnReachableBoard } from '@boardsesh/queue';
 import type { ClimbQueueItem, PlaylistSuggestionSource } from '@boardsesh/queue';
 import { boardSupportsMirroring } from '@boardsesh/play-view';
-import { formatRenderBoardLabel, resolveClimbRenderBoard } from '../../lib/boards/climb-render-board';
+import { BoardPresenceClientContext } from '@boardsesh/board-presence-react';
+import {
+  formatBoardKindLabel,
+  formatRenderBoardLabel,
+  isClimbBoardAvailable,
+  resolveClimbRenderBoard,
+} from '../../lib/boards/climb-render-board';
 import {
   findGymBoardToConnectForClimb,
   gymBoardButtonName,
   sessionBoardPathNamesBoard,
 } from '../../lib/boards/gym-board-for-climb';
 import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
-import type { ActiveSubDrawer } from '@boardsesh/play-view';
-import { SHARED_EVENTS, wallControlPreviewReason, type DriveModeStartedBy } from '@boardsesh/analytics';
+import { useCrewGymBoardHeld } from '../../lib/boards/use-crew-gym-board-held';
+import type { ActiveSubDrawer, TrackLabelModel } from '@boardsesh/play-view';
+import {
+  SHARED_EVENTS,
+  wallControlPreviewReason,
+  type DriveModeStartedBy,
+  type QueueNavigationDirection,
+} from '@boardsesh/analytics';
 import { buildOpeningLayoutKey } from './opening-layout-cache';
 import { usePlayNavigationModel } from './use-play-navigation-model';
 import { usePlayLayoutMeasurements, usePlayOpeningLayout } from './use-play-opening-layout';
 import { DeferredBoard } from './DeferredBoard';
-import { ScreenshotDriveController } from './ScreenshotDriveController';
-import { screenshotPaintedClimbTestId, screenshotLocalMirrorTestId } from '../../lib/screenshot-climb-selection';
 import { PlayCoreSheetHosts } from './PlayCoreSheetHosts';
 import { usePlayFavorite } from './use-play-favorite';
 import { usePlaySelectionController, type PlayNavigationStep } from './use-play-selection-controller';
 import { trackQueueNavigation, trackQueueSheetOpened } from '../../lib/queue-navigation-analytics';
 import { queueSheetOpenContext } from '../../lib/queue-sheet-open-context';
 import { useAnySheetVisible } from '../../lib/sheet-visibility-store';
+import { usePlayerKeyboardNavigation } from './use-player-keyboard-navigation';
 import {
   buildPlayDrawerActionsContext,
   isPlayDrawerWallControlRendered,
@@ -61,10 +84,14 @@ import { useDeferredUntilFrame } from '../../hooks/use-deferred-until-frame';
 import { BoardRenderUnavailable } from './BoardRenderUnavailable';
 import { PlaybackControls } from '../playback/PlaybackControls';
 import { useMobilePlayback } from './use-mobile-playback';
-import { LivePlayDrawerHeader, PreparedPlayDrawerHeader, useLivePlayDrawerHeaderModel } from './PlayDrawerHeader';
+import { LivePlayDrawerHeader, describePlayDrawerGrade, useLivePlayDrawerHeaderModel } from './PlayDrawerHeader';
+import { formatBoardClimbValue } from './board-climb-value';
+import { useBoardValueAnnouncement } from './use-board-value-announcement';
 import { PlayDrawerStatusBarScrim } from './PlayDrawerStatusBarScrim';
 import { copyClimbName } from './copy-climb-name';
 import { SwipeableHeader } from './SwipeableHeader';
+import { useSwipeStaleContentStyle } from './use-swipe-stale-content';
+import { CollapsibleSummaryStyleContext } from '../collapsible-summary-style';
 import {
   useSwipeNavigation,
   useSwipePager,
@@ -110,9 +137,8 @@ import { formatBusyWallCaption } from './busy-wall-question-text';
 import { useBusyWallQuestion } from './use-busy-wall-question';
 import { claimJoinedBrowseNotice, claimSoloBrowseNotice } from './joined-browse-notice';
 import { previewNeedsAngleReanchor, reanchorPreviewAtAngle } from './preview-angle-anchor';
-import { SwitchBoardOverlay } from './SwitchBoardOverlay';
 import { DeferredSections } from './DeferredSections';
-import { PanePlaceholder } from './PanePlaceholder';
+import { EmptyState } from '../EmptyState';
 import { useRoutePlayerHandoff } from './use-route-player-handoff';
 import {
   computeDrawerFirstScreenHeight,
@@ -143,14 +169,14 @@ import { RestTimerPillHost } from '../queue-control/RestTimerPillHost';
 import { useWorkoutRun } from '../../lib/workout-run-store';
 import { useWorkoutQueueUuids, useWorkoutStageParts } from './use-workout-stage-label';
 import { WorkoutRunnerOverlay } from './WorkoutRunnerOverlay';
-import { useDevScenarioPlayer } from '../../dev/stories/load';
-import { ChromeIconButton, useChromeIconButtonSize } from '../ChromeIconButton';
+import { useChromeIconButtonSize } from '../ChromeIconButton';
 import { topBarByVariant } from '../../theme/top-bar';
 import {
   usePlaylistSuggestionSource,
   useQueueData,
   useQueueActions,
   useQueueSessionId,
+  useQueueSessionControls,
   useIsSharedSession,
   useIsCrewSession,
 } from '../../providers/queue-provider';
@@ -164,7 +190,11 @@ import {
   type KeepLightingPlan,
 } from '../../lib/keep-lighting';
 import { useAuth } from '../../providers/auth-provider';
-import { useBoardseshGradeEnabled, useWallSwipeToDriveEnabled } from '../../providers/feature-flags-provider';
+import {
+  useBoardseshGradeEnabled,
+  useWallFrostMotionEnabled,
+  useWallSwipeToDriveEnabled,
+} from '../../providers/feature-flags-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useClimb, useGymBoards, useProfile } from '../../lib/graphql/hooks';
 import { useBluetoothWriteInProgress } from '../../providers/bluetooth-write-activity';
@@ -174,6 +204,7 @@ import {
   type PlayCoreEnhancementSnapshot,
 } from './PlayCoreEnhancements';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { boardLooselyMatches } from '../../lib/boards/board-matches';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import { useViewerUserId } from '../../hooks/use-viewer-user-id';
 import { useHorizontalSafeArea } from '../../hooks/use-horizontal-safe-area';
@@ -186,16 +217,19 @@ import { useMiniPlayerMirrorsPlayer } from './use-mini-player-mirrors';
 import { isWallPresenceTrusted, usePresenceFresh } from '../../lib/board-presence/presence-freshness';
 import { resolvePlayerAngle } from './player-angle';
 import { activeBoardIsMoonboard } from '../../hooks/use-active-board-is-moonboard';
-import { isMoonboardBoardName } from '@boardsesh/board-config';
+import { isMoonboardBoardName, supportsPublicClimbLinks } from '@boardsesh/board-config';
+import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
 import { LostHoldsBanner } from './LostHoldsBanner';
 import { useLostHoldRemix } from './use-lost-hold-remix';
 import { getBoardRenderData } from '../../lib/board-details';
+import { resolvePlayerWallLink } from '../../lib/spray/spray-led-wall-link';
+import { useSprayWallLedsEnabled } from '../../lib/spray/use-spray-wall-leds-enabled';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { hapticSuccess } from '../../lib/haptics';
 import { resolveTickMirror } from '../../lib/queue-mirror-orientation';
 import { usePlayDrawerWakeLock } from './use-play-drawer-wake-lock';
 import { swipeStaysViewOnly } from './play-drawer-navigation';
-import { useLightbulbControl } from '../ble/use-lightbulb-control';
+import { useLightbulbControl, type LightbulbControl } from '../ble/use-lightbulb-control';
 import { disconnectAllBluetooth } from '../../lib/ble/bluetooth-status-store';
 import { trackBoardControlsOpened } from '../../lib/analytics-board-connect';
 import {
@@ -204,24 +238,35 @@ import {
   resolveBoardSheetStatus,
   resolveWallControl,
   type WallControlState,
+  type WallSwitchBoard,
+  withLayeredWallControl,
 } from './wall-control';
 import { useWallControl, type DriveStartOutcome } from './use-wall-control';
 import { useDriveLightingMode, useDriveModePhase, useDrivingStoppedForLink } from './drive-mode-store';
 import { startDrive, startKeepLighting } from './drive-runner';
 import { formatCrewPutUp, useCrewPutUp } from './crew-put-up-store';
-import { formatLetsGo, useLetsGo } from './board-lets-go-store';
+import { formatLetsGo, resolveLetsGoTargetBoardId, useLetsGo } from './board-lets-go-store';
 import { useParseFrames } from '../board-renderer/use-parse-frames';
 import type { HoldPlacement } from '../board-renderer/types';
 import { useHoldStateColors } from './use-hold-state-colors';
 import type { WallGlowInput } from './use-wall-glow';
+import type { BoardSwapFrame } from './swap-look';
+import type { WallControlSwap } from './WallControlButton';
+import { PLAYER_SWAP_LOOK_ENCODED } from './player-swap-look';
+import { readFrostedBokehSwapFrameApi } from '../../../modules/frosted-bokeh-gpu/src/swap-frame-api';
+import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { buildWallGlowInput } from './wall-glow-input';
 import { wallControlFrostHasLeds, wallControlUsesFrost } from './wall-control-frost';
 import { boardHasLights, litByWallDevice } from '../../lib/boards/board-lighting';
 
 const EMPTY_HOLD_PLACEMENTS: HoldPlacement[] = [];
+/** Whether this binary's wall-button frost can follow the board's swap; read once. */
+const FROST_FOLLOWS_SWAP = readFrostedBokehSwapFrameApi() >= 1;
+/** A workout stage holds the top bar: the board's value names no list position then. */
+const NO_TRACK_LABEL: TrackLabelModel = { kind: 'hidden' };
 import { useWallHolderIdentity } from './use-wall-holder-name';
 import { track } from '../../lib/analytics';
-import { spacing, sheetStyles } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import type { BoardConfig, PlayDrawerProps } from './play-drawer-types';
 import { pickBoardOverride, useLastPickWriter, type PickLatchStart } from './use-last-pick-writer';
 import { useSharedBrowseLatch } from './shared-browse-latch';
@@ -245,9 +290,6 @@ const ScrollView =
 function swipePageId(item: ClimbQueueItem | null | undefined): string {
   return item?.climb?.uuid || item?.uuid || 'unresolved';
 }
-// How far right of the centre line the top row's trailing cluster starts: half
-// the 36pt grabber plus an 8pt gap, so the timer can never reach the grabber.
-const TOP_TRAILING_CENTRE_CLEARANCE = 26;
 // ⋯'s anchor as AppMenu draws it, which is split by OS rather than by variant:
 // Android's M3 overflow IconButton is a 48dp target, iOS and web draw 44pt.
 const MENU_ANCHOR_SIZE =
@@ -259,11 +301,6 @@ const DEFAULT_SECTION_HEADER_HEIGHT = 52;
 
 // How long the session must stay solo before an armed browse latch lets go.
 export { SHARED_BROWSE_LATCH_RELEASE_MS } from './shared-browse-latch';
-
-/** A typical switch-board card at the default text size, until the real one is measured. */
-const SWITCH_BOARD_CARD_HEIGHT_ESTIMATE = 184;
-/** Room kept above and below the card inside the controls region. */
-const SWITCH_BOARD_CARD_MARGIN = spacing[2];
 
 /**
  * Full-screen "now playing" player (Spotify-style track view). Rendered as the
@@ -307,6 +344,7 @@ function settleRelightHeldAfterConnect(
 }
 
 export function PlayCore({
+  fieldColorOverride,
   swipeDismiss,
   onClose,
   boardConfig,
@@ -315,7 +353,7 @@ export function PlayCore({
   onOpenQueue,
   boardMismatch = false,
   reachableBoardKeys,
-  mismatchBoardLabel,
+  resolveSwitchBoard,
   onSwitchBoard,
   dismissPlayerAndWait,
   openTarget,
@@ -341,6 +379,7 @@ export function PlayCore({
   // The copy-name toast strings live in the `climbs` namespace, with the rest
   // of the climb actions' copy.
   const { t: tClimbs } = useTranslation('climbs');
+  const { t: tBoards } = useTranslation('boards');
   const insets = useSafeAreaInsets();
   // Clear of iPhone Duo's side status bar on the route; none in the pane. 0 on a
   // portrait iPhone. See playContentSideInsets.
@@ -475,6 +514,10 @@ export function PlayCore({
   // queue lookups that name the neighbours, because the dismiss gesture below
   // reads the offset. See use-swipe-pager.
   const { pager: swipePager, stepSignal: swipeStepSignal } = useSwipePager();
+  // The sections' collapsed lines (the Logbook's "1 send · sent at 35°") fade
+  // with the outgoing header and stay hidden until the step that changed the
+  // climb has rendered, so they never describe the climb that left.
+  const staleSummaryStyle = useSwipeStaleContentStyle(swipePager);
   const swipeTranslateX = swipePager.translateX;
   const swipeIsAnimating = swipePager.isAnimating;
 
@@ -519,6 +562,9 @@ export function PlayCore({
   const isCrewSession = useIsCrewSession();
   const playlistSuggestionSource = usePlaylistSuggestionSource();
   const bluetooth = useOptionalBluetoothContext();
+  const quantumState = useOptionalQuantumBluetoothState();
+  const quantumActions = useOptionalQuantumBluetoothActions();
+  const layeredControl = quantumState?.status !== undefined && quantumState.status !== 'inactive';
   // Always drive the wall (Settings › Board): this phone drives with no end
   // whenever its link holds the board (`DriveModeWatcher`), so the wall
   // control's press only drops a stop where it applies (`alwaysDriveHere`).
@@ -528,7 +574,8 @@ export function PlayCore({
   // A press on the frosted button stops it and keeps the link; picks then
   // stay previews until the link drops or the next Put on board, whatever
   // Always drive the wall says (the setting never flips).
-  const driveModePhase = useDriveModePhase();
+  const legacyDriveModePhase = useDriveModePhase();
+  const driveModePhase = layeredControl ? (quantumState.drivingPhase ?? 'off') : legacyDriveModePhase;
   const drivingStopped = useDrivingStoppedForLink();
   const drivingLive = driveModePhase === 'live';
   // Put on board's timed drive (2.7, Stop driving after): a live drive with an
@@ -584,15 +631,23 @@ export function PlayCore({
   const tabletopFoldTop = useTabletopFoldTop();
   const tabletop = !isPane && tabletopFoldTop !== null;
   const controlsAbove = controlsPosition === 'above' && !tabletop;
-  // The switch-board card's height, so the controls region can hold all of it
-  // (see `controlsRegion`). Starts from a typical card and follows the measured one.
-  const [switchBoardCardHeight, setSwitchBoardCardHeight] = useState(SWITCH_BOARD_CARD_HEIGHT_ESTIMATE);
-  const handleSwitchBoardCardHeight = useCallback((height: number) => {
-    const measured = Math.ceil(height);
-    setSwitchBoardCardHeight((previous) => (Math.abs(previous - measured) > 1 ? measured : previous));
-  }, []);
 
-  const displayedQueueItem = drawerPreviewItem ?? currentClimbQueueItem;
+  const pendingDisplayItem = drawerPreviewItem ?? currentClimbQueueItem;
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const displayBoardAvailable = isClimbBoardAvailable(pendingDisplayItem?.climb, boardConfig, isBoardConfigVisible);
+  const withdrawableClimbUuid =
+    displayBoardAvailable &&
+    (boardHidesWithdrawnClimbs(boardConfig.boardName) || boardHidesWithdrawnClimbs(pendingDisplayItem?.climb.boardType))
+      ? pendingDisplayItem?.climb.uuid
+      : undefined;
+  const withdrawal = useQuery({
+    queryKey: ['climb', 'withdrawn', withdrawableClimbUuid],
+    queryFn: () => isClimbWithdrawn(withdrawableClimbUuid!),
+    enabled: !!withdrawableClimbUuid,
+    networkMode: 'always',
+  });
+  const displayedQueueItem =
+    displayBoardAvailable && (!withdrawableClimbUuid || withdrawal.data === false) ? pendingDisplayItem : null;
   const displayedClimb = displayedQueueItem?.climb;
   // The slot ⋯ → Play next moves when the same climb is queued twice.
   const displayedQueueItemUuid = displayedQueueItem?.uuid;
@@ -621,10 +676,14 @@ export function PlayCore({
   // `boardType`/`layoutId` — and drawing them against the active board's
   // placements matches none of their hold ids, so the renderer drops every hold
   // and paints a veil over bare board art. Draw each climb on ITS board instead,
-  // at its own angle, and let the mismatch raise the switch-board gate below.
+  // at its own angle; a board elsewhere gets Switch to {board} below (#8510).
+  // A spray climb that does not say its angle is drawn at its wall's, which is
+  // only known once the wall registers, and the tick logs the drawn angle.
+  const displayedClimbSprayToken = useSprayWallToken(displayedClimb?.boardType, displayedClimb?.layoutId);
   const renderBoardResolution = useMemo(
     () => resolveClimbRenderBoard(displayedClimb, boardConfig),
-    [displayedClimb, boardConfig],
+    // `displayedClimbSprayToken` re-resolves this when the climb's wall lands.
+    [displayedClimb, boardConfig, displayedClimbSprayToken],
   );
   const renderBoardConfig = renderBoardResolution?.boardConfig ?? boardConfig;
 
@@ -641,7 +700,6 @@ export function PlayCore({
         boardseshGradeEnabled: drawerGradeSectionEnabled,
         description: displayedClimb?.description,
         boardName: renderBoardConfig.boardName as BoardName,
-        screenshotMode: process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1',
       }),
     [
       sections,
@@ -737,15 +795,15 @@ export function PlayCore({
   // Only `'incompatible'` raises it — never `'upsized'`, which is the same board
   // name and layout on a bigger wall (and a MoonBoard climb wanting a set this
   // wall hasn't got). There is no other board to switch TO in that case: the
-  // host matches owned boards by name + layout, so the scrim's one button would
+  // host matches owned boards by name + layout, so Switch to {board} would
   // "switch" to the board the climber is already on and never clear. Playlist
   // rows already draw those on the upsized board without a prompt; so do we.
   const climbBoardMismatch = renderBoardResolution?.fit === 'incompatible';
   // ...but on another board at the gym the climber is standing in, which is a
   // walk rather than a wall. Queue navigation already treats those as targets
   // rather than skipping them, so a swipe lands here routinely now — and meeting
-  // a lock scrim that says "switch boards to queue it" for a climb they queued on
-  // purpose, twenty metres from the board that draws it, is the wrong answer.
+  // a switch for a climb they queued on purpose, twenty metres from the board
+  // that draws it, is the wrong answer: Put on {board} walks them there.
   // The same predicate the queue provider navigates by. Without it here, the
   // drawer's peek, "N left" and canNext are computed from a DIFFERENT rule than
   // the swipe they describe — and with a reachable climb as the only thing left,
@@ -757,21 +815,62 @@ export function PlayCore({
       isClimbOnReachableBoard(climb, reachableBoardKeys);
   }, [reachableBoardKeys]);
 
+  // The climb on screen is not the active board's, whoever noticed: the opener
+  // (`boardMismatch`, a logbook, session or profile row pinned to its own board)
+  // or the climb itself. Every rule about "another board's climb" reads this, so
+  // a climb opened on its own board and one swiped onto behave the same.
+  const climbOnOtherBoard = boardMismatch || climbBoardMismatch;
+  // Reachability reads the board the climb is DRAWN on, which is the opener's
+  // board for an override and the climb's own for a discovered mismatch. Asking
+  // only about the discovered case left a logbook tick on the gym's other board
+  // asking for a switch instead of offering Put on {board} (#8510).
   const climbBoardReachable =
-    climbBoardMismatch &&
+    climbOnOtherBoard &&
     reachableBoardKeys != null &&
     reachableBoardKeys.has(configKey({ boardName: renderBoardConfig.boardName, layoutId: renderBoardConfig.layoutId }));
-  // Only the genuinely-elsewhere case blocks. Everything gated on this — the
-  // a11y trap, the preview relay, the auto-activate — keeps its old meaning,
-  // because a reachable climb is one the controls underneath can still act on.
-  const showBoardMismatch = (boardMismatch || climbBoardMismatch) && !climbBoardReachable;
-  const switchBoardLabel = climbBoardMismatch ? formatRenderBoardLabel(renderBoardConfig) : mismatchBoardLabel;
+  // The climb is drawn on a board the climber isn't at and can't walk to from
+  // here: "elsewhere". The wall button says Switch to {board} (#8510) and every
+  // other control stays live; what reads this keeps a wall that can't draw the
+  // climb from acting on it: the preview relay, the commit bar, Fell / Sent.
+  const showBoardMismatch = climbOnOtherBoard && !climbBoardReachable;
   // The host resolves an explicit override on its own; when the mismatch came
   // from the climb there is no override to read, so hand it the board we
-  // resolved so "Switch board" lands on the CLIMB's board.
+  // resolved so Switch to {board} lands on the CLIMB's board. The label asks
+  // the same resolver the tap runs, so the two never name different boards.
+  const switchBoardConfig = climbBoardMismatch ? renderBoardConfig : undefined;
+  const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
+  previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
+  // The preview Switch to {board} was tapped on, and the board it was tapped
+  // from. The switch lands on the new board's remembered angle, and the angle
+  // effect below reads this so that angle change keeps the climb on screen,
+  // driving or not. Only an angle that comes with a change of board is the
+  // switch's. The hold ends on any change of board (the effect after the angle
+  // effect) and when the switch fails: a switch to a board at the same angle
+  // changes no angle, and the climber's own angle change after it must still go
+  // back to the wall's climb.
+  const activeBoardKey = getQueueBoardKey({
+    board_name: boardConfig.boardName,
+    layout_id: boardConfig.layoutId,
+    size_id: boardConfig.sizeId,
+    set_ids: boardConfig.setIds,
+  });
+  const activeBoardKeyRef = useRef(activeBoardKey);
+  activeBoardKeyRef.current = activeBoardKey;
+  const switchHoldRef = useRef<{ previewUuid: string | null; fromBoardKey: string } | null>(null);
   const handleSwitchBoard = useCallback(() => {
-    onSwitchBoard?.(climbBoardMismatch ? renderBoardConfig : undefined);
-  }, [onSwitchBoard, climbBoardMismatch, renderBoardConfig]);
+    switchHoldRef.current = { previewUuid: previewItemUuidRef.current, fromBoardKey: activeBoardKeyRef.current };
+    const outcome = onSwitchBoard?.(switchBoardConfig);
+    if (!outcome) return;
+    // A failed switch moved nothing, so it keeps nothing. A second tap while it
+    // was in flight only answered 'noop', so any hold left is this switch's;
+    // 'noop' itself keeps it for the switch in flight, whose board change ends it.
+    const releaseHold = () => {
+      switchHoldRef.current = null;
+    };
+    void outcome.then((result) => {
+      if (result === 'failed') releaseHold();
+    }, releaseHold);
+  }, [onSwitchBoard, switchBoardConfig]);
 
   // Everything the DISPLAYED climb is drawn from reads the resolved board. The
   // selected board's own angle stays behind `activeAngle`: the angle pill and
@@ -855,31 +954,62 @@ export function PlayCore({
   // resolves to 'noop' — reported honestly rather than claiming a 'relay' that
   // could only early-return. `showBoardMismatch` is excluded for the same reason the
   // commit bar excludes it (resolveCommitBarModel): committing a climb from a
-  // board the climber isn't on must not reach the wall. That was previously safe
-  // only because the SwitchBoardOverlay scrim happens to cover the bulb.
+  // board the climber isn't on must not reach the wall. The wall button offers
+  // Switch to {board} there instead (#8510).
   const canRelayToHolder = isPreview && !showBoardMismatch;
   const {
     lit: lightbulbActive,
-    localConnected: bluetoothConnected,
+    localConnected: radioConnected,
     pending: lightbulbPending,
+    available: lightbulbAvailable,
     onPress: handleLightbulb,
-    connect: connectLightbulb,
+    connect: connectRadio,
     moveToClimbBoard: moveLightbulbToClimbBoard,
-    pressAction: lightbulbPressAction,
+    pressAction: bulbPressAction,
     holderIsAuthoritative: lightbulbHolderIsAuthoritative,
     wallHeldLocally,
     ledless: boardIsLedless,
   } = useLightbulbControl({
     surface: 'play_drawer',
+    onOpenControls: () => setBleControlVisible(true),
     onRelayToHolder: handleRelayToHolder,
     canRelay: canRelayToHolder,
   });
   const { data: activeBoardForNavigation } = useActiveBoard();
+  // A spray wall with its LED setup on for this phone. Only the wall the
+  // provider drives counts: the LAN sender lights that wall and no other, so a
+  // climb from another board or wall never borrows it.
+  const sprayLedsEnabled = useSprayWallLedsEnabled(boardName, layoutId);
+  const sprayLedWall = sprayLedsEnabled && bluetooth?.boardName === boardName && bluetooth.layoutId === layoutId;
+  const {
+    pressAction: lightbulbPressAction,
+    phoneLinked,
+    sprayLedHold,
+  } = resolvePlayerWallLink({
+    sprayLedWall,
+    pressAction: bulbPressAction,
+    radioConnected,
+    wallHeldLocally,
+    holderIsAuthoritative: lightbulbHolderIsAuthoritative,
+    canRelay: canRelayToHolder,
+  });
+  // A spray wall's connect is taking the wall: no radio and no picker, and the
+  // auto-sender's first send on the hold lights the climb.
+  const connectLightbulb = useCallback<LightbulbControl['connect']>(
+    (surface, climb) => {
+      if (!sprayLedWall) return connectRadio(surface, climb);
+      if (lightbulbPressAction !== 'connect') return Promise.resolve(false);
+      bluetooth?.takeVirtualWall();
+      return Promise.resolve(bluetooth !== null);
+    },
+    [sprayLedWall, connectRadio, lightbulbPressAction, bluetooth],
+  );
   // Something on the wall lights up: an LED kit, or a wall device that follows
   // the board feed (`boardHasLights`). A wall-device board keeps the wall button
   // and the lit state even though its bulb takes the wall instead of connecting.
   // `ledless` above is the bulb's `drivesWithoutBluetooth` (no light kit, or a
-  // wall device), so a board it marks has lights only through its wall device.
+  // wall device), so a board it marks has lights only through its wall device,
+  // or on a spray wall through this phone's LED setup, which counts the same.
   // The type is the rendered climb's board, as before; the wall device counts
   // only while that is the active board's type, so a climb rendered on another
   // board never borrows this one's device.
@@ -887,9 +1017,11 @@ export function PlayCore({
     () => ({
       boardType: boardName,
       hasLeds: !boardIsLedless,
-      litByWallDevice: activeBoardForNavigation?.boardType === boardName && litByWallDevice(activeBoardForNavigation),
+      litByWallDevice:
+        sprayLedWall ||
+        (activeBoardForNavigation?.boardType === boardName && litByWallDevice(activeBoardForNavigation)),
     }),
-    [boardName, boardIsLedless, activeBoardForNavigation],
+    [boardName, boardIsLedless, activeBoardForNavigation, sprayLedWall],
   );
   const playerBoardHasLights = boardHasLights(playerBoardLighting);
   // The board at this gym that draws the climb on screen, when it isn't the
@@ -914,13 +1046,37 @@ export function PlayCore({
       playerGymBoards,
     ],
   );
-  const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards) : null;
-  // A crewmate moved the session to that board and lights it there. In a crew,
-  // the climb is theirs to light: this phone relays to them rather than taking
-  // the board (Marco: crewmates keep their own board and see the crew's state).
+  // A spray wall is named in the climber's language ("Spraywall"), as every
+  // board list names it: on Put on {board} here, and on Switch to {board} and
+  // the caption below.
+  const sprayKindLabel = tBoards('mobile.boardDetail.spray.kind');
+  const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards, sprayKindLabel) : null;
+  const presenceBinding = useContext(BoardPresenceClientContext);
+  const wallControlTarget = showBoardMismatch
+    ? null
+    : climbGymBoard
+      ? climbGymBoard
+      : activeBoardForNavigation &&
+          boardLooselyMatches(
+            { boardName: activeBoardForNavigation.boardType, layoutId: activeBoardForNavigation.layoutId },
+            { boardName, layoutId },
+          )
+        ? activeBoardForNavigation
+        : null;
+  const wallControlBoardId = resolveLetsGoTargetBoardId(
+    wallControlTarget,
+    presenceBinding?.client ? presenceBinding : null,
+  );
+  // Moving the session names the intended wall before the picker connects.
+  // Only a live member holding that target makes it the crew's board; otherwise
+  // Put on {board} must still let this phone move there and connect (#7181).
   const sessionBoardPath = useSessionBoardPath();
-  const climbOnCrewGymBoard =
-    isSharedSession && climbGymBoard !== null && sessionBoardPathNamesBoard(sessionBoardPath, climbGymBoard);
+  const { sessionMemberUserIds } = useQueueSessionControls();
+  const crewGymBoardTarget =
+    isSharedSession && climbGymBoard !== null && sessionBoardPathNamesBoard(sessionBoardPath, climbGymBoard)
+      ? climbGymBoard
+      : null;
+  const climbOnCrewGymBoard = useCrewGymBoardHeld(crewGymBoardTarget, sessionMemberUserIds);
   const activeBoardForLoggingRef = useRef(activeBoardForNavigation);
   activeBoardForLoggingRef.current = activeBoardForNavigation;
   // View options lists the MoonBoard-only Active holds switch on a MoonBoard
@@ -1046,11 +1202,11 @@ export function PlayCore({
     viewOnly: isPreview,
     // A climb from another board is suppressed for a harder reason: its hold ids
     // address a different wall, so writing them lights the WRONG holds on the
-    // connected board. The scrim hides the play controls, but a party peer's
-    // playback event starts the engine with no local tap, so the guard belongs
-    // here rather than on the button (#5099). Frames only — the crew still
+    // connected board. The play controls stay live (#8510), and a party peer's
+    // playback event starts the engine with no local tap either, so the guard
+    // belongs here rather than on a button (#5099). Frames only — the crew still
     // hears the playback, it is this wall that cannot show it.
-    suppressWallWrites: climbBoardMismatch,
+    suppressWallWrites: climbOnOtherBoard,
   });
 
   // Auto-close the tick bar when the climb changes.
@@ -1134,7 +1290,7 @@ export function PlayCore({
   // so no browse chrome claims otherwise. A climb from another board stays a
   // preview: the wall this phone drives can't light it. The latch itself is
   // kept, so it is back once driving ends if a crew is still here.
-  const previewOnOtherBoard = isPreview && (boardMismatch || climbBoardMismatch);
+  const previewOnOtherBoard = isPreview && climbOnOtherBoard;
   const browseLatchActive =
     isPreview &&
     swipeStaysViewOnly({
@@ -1170,8 +1326,6 @@ export function PlayCore({
   // THAT wall, so a crewmate who lit something while the player was closed is
   // still asked about. Only for the preview it came with.
   const latchSeedRef = useRef<{ itemUuid: string; start: PickLatchStart } | null>(null);
-  const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
-  previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
   const browseLatchActiveRef = useRef(browseLatchActive);
   browseLatchActiveRef.current = browseLatchActive;
   useEffect(() => {
@@ -1240,7 +1394,10 @@ export function PlayCore({
     // activation button — the old banner's contract.
     previewPinned: isPreview,
     isAnonymous,
-    boardMismatch,
+    // Elsewhere, not merely another board: a climb on a board at this gym (an
+    // opener's override included) keeps Put on {board} and the busy-wall
+    // question, and the wall button's Switch to {board} answers the rest.
+    boardMismatch: showBoardMismatch,
     displayedClimbUuid: displayedClimbUuid ?? null,
     committedHeadUuid: currentClimbQueueItem?.climb.uuid ?? null,
     wallClimbUuid,
@@ -1250,7 +1407,7 @@ export function PlayCore({
     // while the board is found. Never while
     // another account holds the board: it takes one phone at a time.
     tapConnects:
-      (lightbulbPressAction === 'connect' || (lightbulbPending && !bluetoothConnected)) &&
+      (lightbulbPressAction === 'connect' || (lightbulbPending && !phoneLinked)) &&
       !(bluetooth?.wallHeldByOtherUser ?? false),
   });
   // #4979: the board connected but the hold kept this climb dark, because it
@@ -1275,12 +1432,12 @@ export function PlayCore({
   // forgets it, so the next connect's lit climb doesn't read dark; so does the
   // wall coming back to the cleared climb (clear A, Next, Previous), since that
   // write lit it again.
-  const linkedBeforeRef = useRef(bluetoothConnected);
+  const linkedBeforeRef = useRef(phoneLinked);
   useEffect(() => {
-    const dropped = linkedBeforeRef.current && !bluetoothConnected;
-    linkedBeforeRef.current = bluetoothConnected;
+    const dropped = linkedBeforeRef.current && !phoneLinked;
+    linkedBeforeRef.current = phoneLinked;
     if (dropped) resetWallCleared();
-  }, [bluetoothConnected]);
+  }, [phoneLinked]);
   const wallClimbBeforeRef = useRef(wallClimbUuid);
   useEffect(() => {
     const changed = wallClimbBeforeRef.current !== wallClimbUuid;
@@ -1289,7 +1446,7 @@ export function PlayCore({
   }, [wallClimbUuid, wallClearedClimbUuid]);
   const clearedClimbOnScreen =
     wallClearedClimbUuid !== null &&
-    bluetoothConnected &&
+    phoneLinked &&
     !isAnonymous &&
     !showBoardMismatch &&
     displayedClimbUuid === wallClearedClimbUuid &&
@@ -1324,24 +1481,23 @@ export function PlayCore({
     // Known only on this phone, the one holding the link.
     currentDark: displayedClimbDark,
     // A reachable other board's climb: the connected wall refuses its holds.
-    otherBoard: climbBoardMismatch,
+    otherBoard: climbOnOtherBoard,
   });
   // Whether the climb on screen is lit, for the wall button's "Lit on the
   // wall" (#6939, #7000): the board draws the same glowing holds whether or not
   // they are lit, so this is what says so. A story can force it, and the back
   // chip below, to shoot every wall state on one simulator.
-  const scenarioPlayer = useDevScenarioPlayer();
   // A crewmate's phone turned the lights off on this climb (#7015): board
   // presence says so. Only read without this phone's own link: the phone holding
   // the link has its own store above, which a re-light resets at once, while the
   // feed's copy would wait for the echo and read dark over a lit climb.
   const feedClearedClimbUuid = usePresenceClearedClimbUuid();
-  const presenceClearedClimbUuid = bluetoothConnected ? null : feedClearedClimbUuid;
+  const presenceClearedClimbUuid = phoneLinked ? null : feedClearedClimbUuid;
   const displayedWallLit = resolveWallLit({
     isAnonymous,
     boardHasLights: bluetooth !== null && playerBoardHasLights,
     boardMismatch: showBoardMismatch,
-    otherBoard: climbBoardMismatch,
+    otherBoard: climbOnOtherBoard,
     displayedClimbUuid: displayedClimbUuid ?? null,
     committedHeadUuid: currentClimbQueueItem?.climb.uuid ?? null,
     wallClimbUuid,
@@ -1351,16 +1507,26 @@ export function PlayCore({
     presenceClearedClimbUuid,
     presenceFresh: wallPresenceFresh,
   });
-  const wallLit = scenarioPlayer?.wallLit !== undefined ? scenarioPlayer.wallLit : displayedWallLit;
+  const wallLit = displayedWallLit;
   // "Turn off all lights" from a preview of the climb on the wall (not the queue
   // head): the board sheet marks the wall's climb, so this preview reads dark.
   const clearedWallPreviewOnScreen =
     wallClearedClimbUuid !== null &&
-    bluetoothConnected &&
+    phoneLinked &&
     displayedClimbUuid === wallClearedClimbUuid &&
     displayedClimbUuid === wallClimbUuid &&
     currentClimbQueueItem?.climb.uuid !== wallClearedClimbUuid;
-  const displayedLit = wallLit === 'lit' && !clearedWallPreviewOnScreen;
+  const displayedLit = layeredControl
+    ? Boolean(
+        displayedClimb?.controllerRouteUuid &&
+        quantumState.player &&
+        quantumState.roster?.players.some(
+          (player) =>
+            quantumUuidsEqual(player.userId, quantumState.player!.controllerUserUuid) &&
+            quantumUuidsEqual(player.routeId, displayedClimb.controllerRouteUuid!),
+        ),
+      )
+    : wallLit === 'lit' && !clearedWallPreviewOnScreen;
   // A timed workout block's one-tap Fell / Sent (#6231): the climb on the wall,
   // in a stage that paces the rest, that this climber can log from here. It
   // takes the second row (`workoutOutcome` below), and the bulb comes back to
@@ -1417,9 +1583,7 @@ export function PlayCore({
   // What the browse latch asks for: Put on the wall (one of the wall button's
   // states), or the busy-wall question in the wall button's place. A story can
   // force the question (`ScenarioOverrides.player.busyWall`).
-  const scenarioBusyWall = scenarioPlayer?.busyWall ?? null;
-  const commitButton: ActionBarCommitButton =
-    scenarioBusyWall !== null ? 'confirm' : resolveCommitButton(commitBarModel);
+  const commitButton: ActionBarCommitButton = resolveCommitButton(commitBarModel);
   const busyWallUp = commitButton === 'confirm';
   // The board control (#7000): what it says about the climb on screen, whose
   // board it is, and what a tap and a hold do. One model for every view of
@@ -1432,7 +1596,7 @@ export function PlayCore({
   // Unknown (signed out, nothing loaded yet) is never read as somebody else.
   const viewerUserId = useViewerUserId();
   // A story can say this phone holds the board (`ScenarioOverrides.player.selfHoldsBoard`).
-  const wallLinked = scenarioPlayer?.selfHoldsBoard === true || bluetoothConnected;
+  const wallLinked = phoneLinked;
   const selfHoldsBoard = wallLinked || wallHeldLocally;
   // This climber's profile: their face while they hold the board.
   const { data: wallSelfProfile } = useProfile({ enabled: selfHoldsBoard && !isAnonymous });
@@ -1443,64 +1607,123 @@ export function PlayCore({
         : null,
     [wallSelfProfile],
   );
+  // Switch to {board} (#8510): where the switch goes and what it says, from the
+  // host's one rule, the one the tap runs (`onSwitchBoard`). Signed out there
+  // is no board of one's own to switch, so no switch.
+  const switchTarget = useMemo(
+    () =>
+      showBoardMismatch && !isAnonymous && resolveSwitchBoard
+        ? resolveSwitchBoard(switchBoardConfig, { sprayKindLabel })
+        : null,
+    [showBoardMismatch, isAnonymous, resolveSwitchBoard, switchBoardConfig, sprayKindLabel],
+  );
+  const activeBoardName = formatActiveBoardLabel(activeBoardForNavigation, { includeAngle: false, sprayKindLabel });
+  const activeBoardType = activeBoardForNavigation?.boardType ?? null;
+  const wallSwitchBoard = useMemo<WallSwitchBoard | null>(
+    () =>
+      switchTarget
+        ? {
+            via: switchTarget.via,
+            name: switchTarget.name,
+            brand: formatBoardKindLabel(renderBoardConfig.boardName, sprayKindLabel),
+            activeName: activeBoardName,
+            activeBrand: activeBoardType ? formatBoardKindLabel(activeBoardType, sprayKindLabel) : null,
+          }
+        : null,
+    [switchTarget, renderBoardConfig.boardName, sprayKindLabel, activeBoardName, activeBoardType],
+  );
+  // The climb's board as the player names it while it is elsewhere (#8510):
+  // as Switch to {board} names it, else the climb's board model.
+  const elsewhereBoardName =
+    showBoardMismatch && !isAnonymous
+      ? (switchTarget?.name ?? formatRenderBoardLabel(renderBoardConfig, sprayKindLabel))
+      : null;
+  // The top bar's caption for such a climb: that board, and the board the
+  // climber is on. Beside the art, never on it.
+  const otherBoardCaptionInput = useMemo(
+    () => (elsewhereBoardName !== null ? { boardName: elsewhereBoardName, activeName: activeBoardName } : null),
+    [elsewhereBoardName, activeBoardName],
+  );
+  // Log names the board the tick goes in while that board is elsewhere. A
+  // climb on another board at this gym reads as it always has.
+  const tickBoardValue =
+    elsewhereBoardName !== null ? t('playView.wallState.otherBoardClimb', { board: elsewhereBoardName }) : null;
+  // The tick sheet's subtitle ("Spraywall · 40°") for a tick opened on the
+  // climb on screen while its board is elsewhere. Every other tick, a same-gym
+  // board's included, keeps the crowd's grade.
+  const tickBoardLabel =
+    elsewhereBoardName !== null && tickTarget?.climb.uuid === displayedClimbUuid ? elsewhereBoardName : null;
+  // Said once on landing or swiping onto the climb, as a screen reader reads the caption.
+  const otherBoardSpokenLine = otherBoardCaptionInput
+    ? spokenCaption(formatBrowseCaption({ kind: 'otherBoard', ...otherBoardCaptionInput }, t) ?? '')
+    : null;
   const wallControl = useMemo(
     () =>
-      resolveWallControl({
-        commitButton,
-        pressAction: lightbulbPressAction,
-        holderIsAuthoritative: lightbulbHolderIsAuthoritative,
-        localConnected: wallLinked,
-        pending: lightbulbPending,
-        displayedLit,
-        // The switch-board overlay, another board's climb, or a board with no
-        // lights: the connected wall can't light what's on screen.
-        offWall: showBoardMismatch || climbBoardMismatch || !playerBoardHasLights,
-        // ...unless another board at this gym draws it: then Put on {board} (#7076).
-        gymBoardName: climbGymBoardName,
-        crewGymBoard: climbOnCrewGymBoard,
-        wallHeldLocally,
-        // On the wall per presence with no link (QA #147).
-        displayedIsWallClimb: wallClimb.uuid !== null && displayedClimbUuid === wallClimb.uuid,
-        presenceFresh: wallPresenceFresh,
-        displayedIsOwnCurrent:
-          displayedClimbUuid != null && displayedClimbUuid === (currentClimbQueueItem?.climb.uuid ?? null),
-        // Presence's named holder only, never whoever lit the climb: this phone's
-        // own climb from before a relaunch is not "On your other phone".
-        holderIsSelfAccount: isHolderSelfAccount(wallHolderIdentity.holderUserId, viewerUserId),
-        selfFace,
-        crewFace: wallHolderIdentity.face,
-        confirmArmed: busyWallUp,
-        commitLabel: commitBarModel.commitLabel,
-        otherClimbLit: wallClimbUuid !== null && wallClimbUuid !== displayedClimbUuid,
-        writing: wallWriting,
-        // Driving the board: a swipe from here goes up on the wall (#7017).
-        navigationCommits: navigationCommits && !browseLatchActive,
-        driveMode: driveModePhase,
-        drivingStopped,
-        // Keep-lighting's session read, the roster alone: the one the watcher
-        // ends a window on when In a session too turns off.
-        crewSession: isCrewSession,
-        // Always drive the wall drives here: the press only drops a stop.
-        alwaysDrive: alwaysDriveHere,
-        // After Put on board, keep lighting (2.7): Stop driving after, the
-        // same choice on every board.
-        keepLighting,
-        drivesInSession: putOnBoardDrivesInSession,
-        // The swipe's flag is keep-lighting's kill switch too.
-        swipeToDriveEnabled,
-        lightWindow,
-      }),
+      withLayeredWallControl(
+        resolveWallControl({
+          commitButton,
+          pressAction: lightbulbPressAction,
+          holderIsAuthoritative: lightbulbHolderIsAuthoritative,
+          localConnected: wallLinked,
+          pending: lightbulbPending,
+          displayedLit,
+          // Another board's climb, or a board with no lights: the connected wall
+          // can't light what's on screen.
+          offWall: climbOnOtherBoard || !playerBoardHasLights,
+          // ...unless another board at this gym draws it: then Put on {board} (#7076).
+          gymBoardName: climbGymBoardName,
+          crewGymBoard: climbOnCrewGymBoard,
+          // ...or it is drawn on a board elsewhere: then Switch to {board} (#8510).
+          switchBoard: wallSwitchBoard,
+          wallHeldLocally,
+          // On the wall per presence with no link (QA #147).
+          displayedIsWallClimb: !layeredControl && wallClimb.uuid !== null && displayedClimbUuid === wallClimb.uuid,
+          presenceFresh: wallPresenceFresh,
+          displayedIsOwnCurrent:
+            displayedClimbUuid != null && displayedClimbUuid === (currentClimbQueueItem?.climb.uuid ?? null),
+          // Presence's named holder only, never whoever lit the climb: this phone's
+          // own climb from before a relaunch is not "On your other phone".
+          holderIsSelfAccount: isHolderSelfAccount(wallHolderIdentity.holderUserId, viewerUserId),
+          selfFace,
+          crewFace: wallHolderIdentity.face,
+          confirmArmed: busyWallUp,
+          commitLabel: commitBarModel.commitLabel,
+          otherClimbLit: wallClimbUuid !== null && wallClimbUuid !== displayedClimbUuid,
+          writing: wallWriting,
+          // Driving the board: a swipe from here goes up on the wall (#7017).
+          navigationCommits: navigationCommits && !browseLatchActive,
+          driveMode: driveModePhase,
+          drivingStopped: layeredControl ? false : drivingStopped,
+          // Keep-lighting's session read, the roster alone: the one the watcher
+          // ends a window on when In a session too turns off.
+          crewSession: isCrewSession,
+          // Always drive the wall drives here: the press only drops a stop.
+          alwaysDrive: alwaysDriveHere,
+          // After Put on board, keep lighting (2.7): Stop driving after, the
+          // same choice on every board.
+          keepLighting,
+          drivesInSession: putOnBoardDrivesInSession,
+          // The swipe's flag is keep-lighting's kill switch too.
+          swipeToDriveEnabled,
+          lightWindow: layeredControl ? false : lightWindow,
+        }),
+        // A connected Quantum layer belongs to the active board; foreign-board
+        // switches, moves and crew relays keep the climb’s own control.
+        layeredControl && !climbOnOtherBoard ? quantumState : null,
+      ),
     [
       commitButton,
+      layeredControl,
+      quantumState,
       lightbulbPressAction,
       lightbulbHolderIsAuthoritative,
       wallLinked,
       lightbulbPending,
       displayedLit,
-      showBoardMismatch,
-      climbBoardMismatch,
+      climbOnOtherBoard,
       climbGymBoardName,
       climbOnCrewGymBoard,
+      wallSwitchBoard,
       playerBoardHasLights,
       wallHeldLocally,
       wallClimb.uuid,
@@ -1551,12 +1774,15 @@ export function PlayCore({
         buttons: playerButtons.buttons,
         previousNext: playerButtons.previousNext,
         boardControl: playerButtons.boardControl,
+        // Switch to {board} keeps the wall button's place, wall or no wall here.
+        boardSwitch: wallControlState === 'switch_board',
         miniPlayerMirrors,
       }),
     [
       supportsMirroring,
       isAnonymous,
       commitButton,
+      wallControlState,
       workoutOutcome,
       hasBluetooth,
       playerHasWall,
@@ -1661,6 +1887,9 @@ export function PlayCore({
     pillState: wallPillState,
     climbName: displayedClimb?.name ?? null,
     previewFirstDue: previewFirstTip.announcementDue,
+    climbUuid: displayedClimbUuid ?? null,
+    otherBoardLine: otherBoardSpokenLine,
+    activeBoardName,
   });
 
   // Something silently changed what a swipe does, so say so to a screen reader,
@@ -1742,14 +1971,7 @@ export function PlayCore({
       }),
     [isPreview, isAnonymous, displayedClimbUuid, committedHeadUuid, wallClimbUuid, wallPresenceTrusted, isPane],
   );
-  // A story's forced chip replaces the resolved one, so its back target, its
-  // press and the holder pip all read the one value.
-  const headerPill: HeaderPill =
-    scenarioPlayer?.wallPill === undefined
-      ? resolvedHeaderPill
-      : scenarioPlayer.wallPill === 'browsing'
-        ? { state: 'browsing', backTarget: 'current' }
-        : null;
+  const headerPill: HeaderPill = resolvedHeaderPill;
   const headerPillState = headerPill?.state ?? null;
   const headerBackTarget = headerPill?.backTarget ?? null;
   // The wall shows the climber's own climb, by trusted presence: the end card
@@ -1778,8 +2000,9 @@ export function PlayCore({
     wallClimbName: wallClimb.name,
     inCrew: isSharedSession,
     wallDriven: lightbulbActive,
-    holdsLink: bluetoothConnected,
+    holdsLink: phoneLinked,
     wallPresenceTrusted,
+    otherBoard: otherBoardCaptionInput,
   });
   const browseCaption = formatBrowseCaption(
     displayedLit && browseCaptionModel?.kind === 'preview' ? null : browseCaptionModel,
@@ -1797,10 +2020,33 @@ export function PlayCore({
   useEffect(() => {
     setDrawerPreviewIsWallClimb(false);
     const policy = angleBrowsePolicyRef.current;
+    // A board switch's angle, not one the climber picked: the climb they
+    // switched for stays (#8510). By then it is on the active board, so the
+    // foreign-board rule no longer covers it.
+    const switchHold = switchHoldRef.current;
+    switchHoldRef.current = null;
+    if (
+      switchHold !== null &&
+      switchHold.previewUuid !== null &&
+      switchHold.previewUuid === previewItemUuidRef.current &&
+      switchHold.fromBoardKey !== activeBoardKeyRef.current
+    ) {
+      return;
+    }
     if (policy.isAnonymous || policy.previewOnOtherBoard || !policy.drivingLive) return;
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
   }, [activeAngle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
+  // Any change of board ends the switch's hold on the climb, angle or not.
+  // Keyed on the drawer's board, never the active board's uuid: the host clears
+  // its override a commit after the board changes, and the drawer's board takes
+  // the new board and its angle together then, so the effect above has read the
+  // hold first when both change. A switch to a board at the same angle never
+  // runs that effect, so this is what keeps the climber's next angle change
+  // from keeping the climb.
+  useEffect(() => {
+    switchHoldRef.current = null;
+  }, [activeBoardKey]);
 
   // Re-anchor the pinned preview at the live angle. Only fetches while the
   // preview's baked-in grade actually belongs to a different angle, and the patch
@@ -1831,6 +2077,7 @@ export function PlayCore({
     source: 'play_drawer',
     analyticsContext: actionsAnalytics,
   });
+  const canShareDisplayedClimb = !displayedClimbIsDraft && supportsPublicClimbLinks(boardName);
 
   // A draft is visible to its setter alone: a share link opens nowhere for
   // anyone else, and the only person who can report it is the setter (#5960).
@@ -1886,9 +2133,13 @@ export function PlayCore({
   // the latch the preview decision reads (`browseByDefault`), not the live
   // roster: after a peer leaves mid-browse the latch still makes a step a preview.
   // Each step also runs the then-signposts (the note, the crossing tick), which
-  // say which walk it took for the event.
+  // say which walk it took for the event, and queues the board's value to be
+  // announced where it lands.
+  // Set on every render below, once the value it announces is known.
+  const noteBoardValueStepRef = useRef<((direction: QueueNavigationDirection) => void) | null>(null);
   const handleNavigationStep = useCallback(
-    (step: PlayNavigationStep) =>
+    (step: PlayNavigationStep) => {
+      noteBoardValueStepRef.current?.(step.direction);
       trackQueueNavigation(
         {
           ...step,
@@ -1902,7 +2153,8 @@ export function PlayCore({
           walk: noteSignpostStep(step),
         },
         actionsAnalytics,
-      ),
+      );
+    },
     [
       browseByDefault,
       alwaysDrive,
@@ -1913,20 +2165,16 @@ export function PlayCore({
       noteSignpostStep,
     ],
   );
+  // Another board's climb goes through the queue's cross-board prompt (Add
+  // anyway, Switch, Cancel) like any add (#8510), not a silent refusal.
   const handlePlayNext = useCallback(() => {
     const snapshot = getQueueSnapshot();
-    if (
-      !displayedClimb ||
-      isAnonymous ||
-      showBoardMismatch ||
-      displayedClimb.uuid === snapshot.currentClimbQueueItem?.climb.uuid
-    )
-      return;
+    if (!displayedClimb || isAnonymous || displayedClimb.uuid === snapshot.currentClimbQueueItem?.climb.uuid) return;
     void playNext({
       item: { uuid: randomUUID(), climb: displayedClimb },
       queueItemUuid: resolveQueuedSlotUuid(snapshot.queue, displayedQueueSlotUuid),
     });
-  }, [displayedClimb, isAnonymous, showBoardMismatch, getQueueSnapshot, playNext, displayedQueueSlotUuid]);
+  }, [displayedClimb, isAnonymous, getQueueSnapshot, playNext, displayedQueueSlotUuid]);
 
   // `Queue Sheet Opened`: the action bar's queue button and the ⋯ menu's row.
   // Both also say what the player showed and how full Up next was (Then-signposts).
@@ -2099,6 +2347,12 @@ export function PlayCore({
   // the busy-wall question took the tap, so Put on board's keep-lighting
   // (`useWallControl`) waits for its Put mine up.
   const handleLightThisClimb = useCallback((): boolean => {
+    if (layeredControl) {
+      if (commitBarModel.mode === 'commit' && !handleSetActive()) return false;
+      if (phoneLinked) setBleControlVisible(true);
+      else void connectLightbulb('play_drawer', displayedClimb ?? null);
+      return true;
+    }
     if (commitBarModel.mode === 'commit') {
       if (!commitBarModel.connectsOnCommit) return handleSetActive();
       // The busy-wall question can take the tap instead of a commit: then nothing
@@ -2120,10 +2374,11 @@ export function PlayCore({
       );
       return true;
     }
-    if (!bluetoothConnected) return false;
+    if (!phoneLinked) return false;
     handlePutHeldClimbOnWall();
     return true;
   }, [
+    layeredControl,
     commitBarModel.mode,
     commitBarModel.connectsOnCommit,
     displayedClimb,
@@ -2131,7 +2386,7 @@ export function PlayCore({
     connectLightbulb,
     lightbulbPressAction,
     currentClimbQueueItem,
-    bluetoothConnected,
+    phoneLinked,
     handlePutHeldClimbOnWall,
   ]);
   // "On the wall" with no link (QA #147, Marco): the tap still connects and
@@ -2151,7 +2406,7 @@ export function PlayCore({
       resetWallCleared();
       bluetoothForRelightRef.current?.reassertWall(options);
     };
-    if (bluetoothConnected) {
+    if (phoneLinked) {
       relight();
       return true;
     }
@@ -2161,14 +2416,7 @@ export function PlayCore({
       if (connected) relight({ carryToConnect: true });
     });
     return true;
-  }, [
-    currentClimbQueueItem,
-    commitBarModel.mode,
-    handleSetActive,
-    displayedClimb,
-    bluetoothConnected,
-    connectLightbulb,
-  ]);
+  }, [currentClimbQueueItem, commitBarModel.mode, handleSetActive, displayedClimb, phoneLinked, connectLightbulb]);
   // Start driving the wall (#7113): what the wall button's swipe and its
   // "Light every climb" action run, through `useWallControl`. Built on the
   // light-again path: the climb on screen goes up (a preview is committed
@@ -2188,6 +2436,10 @@ export function PlayCore({
       // Behind the swipe's flag. During Put on board's keep-lighting window the
       // swipe and Light every climb make the drive open-ended (`startDrive`).
       if (!swipeToDriveEnabled) return 'unavailable';
+      if (layeredControl) {
+        handleLightThisClimb();
+        return 'unavailable';
+      }
       const committing = commitBarModel.mode === 'commit';
       const climb = committing ? (displayedClimb ?? null) : (currentClimbQueueItem?.climb ?? null);
       return startDrive({
@@ -2198,7 +2450,7 @@ export function PlayCore({
         startedBy,
         committing,
         commit: () => handleSetActive({ skipBusyWall: true }),
-        connected: bluetoothConnected,
+        connected: phoneLinked,
         connect: () => connectLightbulb(committing ? 'put_on_wall' : 'play_drawer', climb),
         // A press, so after its connect the ask carries to the link it brought
         // up (`carryToConnect`); with the link already up that is a no-op.
@@ -2210,13 +2462,15 @@ export function PlayCore({
     },
     [
       swipeToDriveEnabled,
+      layeredControl,
+      handleLightThisClimb,
       sessionId,
       boardName,
       currentClimbQueueItem,
       commitBarModel.mode,
       handleSetActive,
       displayedClimb,
-      bluetoothConnected,
+      phoneLinked,
       connectLightbulb,
     ],
   );
@@ -2248,16 +2502,14 @@ export function PlayCore({
   // the caption once. Its words replace the browse caption while it is up.
   const busyWallHolder = useMemo(
     () =>
-      scenarioBusyWall
-        ? { name: scenarioBusyWall.holderName, avatarUrl: null }
-        : busyWallUp
-          ? resolveBusyWallHolder({
-              mover: currentClimbMover ?? null,
-              wallClimbUuid,
-              currentClimbUuid: currentClimbQueueItem?.climb.uuid ?? null,
-            })
-          : null,
-    [scenarioBusyWall, busyWallUp, currentClimbQueueItem, currentClimbMover, wallClimbUuid],
+      busyWallUp
+        ? resolveBusyWallHolder({
+            mover: currentClimbMover ?? null,
+            wallClimbUuid,
+            currentClimbUuid: currentClimbQueueItem?.climb.uuid ?? null,
+          })
+        : null,
+    [busyWallUp, currentClimbQueueItem, currentClimbMover, wallClimbUuid],
   );
   // Put mine up and Keep theirs go through the board control's handler (built
   // below), so a press whose keep-lighting waited on the question gets it once
@@ -2272,7 +2524,7 @@ export function PlayCore({
   const busyWall = useBusyWallQuestion({
     armed: busyWallUp,
     holder: busyWallHolder,
-    wallClimbName: scenarioBusyWall?.climbName ?? wallClimb.name,
+    wallClimbName: wallClimb.name,
     selfHoldsBoard,
     onKeep: handleBusyWallKeep,
     // Confirmation makes tapAction a noop; the state still names the board move.
@@ -2288,71 +2540,97 @@ export function PlayCore({
   // beside the board art and never over it (`use-board-lets-go.ts`).
   const letsGo = useLetsGo();
   const letsGoCaption = letsGo ? formatLetsGo(letsGo, t, { short: true }) : null;
-  // Line 2's order: the busy wall, the board letting go, a crewmate's put-up, the preview note
-  // ("Preview · Up next: 4 waiting", in place of "not on the wall"), the browse
-  // caption, then on the climber's own climb "Up next first · 4 climbs".
+  // Line 2's order: the busy wall, the board letting go, a crewmate's put-up,
+  // another board's climb ("Spraywall climb · you're on Kilter", #8510), the
+  // preview note ("Preview · Up next: 4 waiting", in place of "not on the
+  // wall"), the browse caption, then on the climber's own climb "Up next first
+  // · 4 climbs".
+  const otherBoardCaption = browseCaptionModel?.kind === 'otherBoard' ? browseCaption : null;
   const topBarCaption = busyWall.model
     ? formatBusyWallCaption(busyWall.model, t)
     : (letsGoCaption ??
       crewPutUpCaption ??
+      otherBoardCaption ??
       thenSignposts.previewNote ??
       browseCaption ??
       thenSignposts.upNextFirstCaption);
   // The note on line 2 now: only then does it spend its caps (once per open,
-  // three per run), and a screen reader hears it as the board's value, which
-  // VoiceOver and TalkBack read after the adjust action that earned it.
+  // three per run). TalkBack reads it as the board's value after the adjust
+  // action that earned it; on iOS the board carries no value and VoiceOver
+  // hears the landing announcement instead.
   const previewNoteOnLine = resolvePreviewNoteOnLine({
     previewNote: thenSignposts.previewNote,
     busyWallUp: busyWall.model != null,
     letsGoCaption,
     crewPutUpCaption,
+    otherBoardCaption,
   });
   const { markPreviewNoteShown } = thenSignposts;
   useEffect(() => {
     if (previewNoteOnLine !== null) markPreviewNoteShown();
   }, [previewNoteOnLine, markPreviewNoteShown]);
-  const boardValueText = previewNoteOnLine !== null ? spokenCaption(previewNoteOnLine) : boardSignposts.valueText;
+  const boardExtraValueText = previewNoteOnLine !== null ? spokenCaption(previewNoteOnLine) : boardSignposts.valueText;
   // The board sheet (Re-light / Turn off all lights / Disconnect). A hold on
   // the board control opens it through `useWallControl`, which logs Board
   // Controls Opened with the view; ⋯ › Board controls logs its own.
   const openBoardSheet = useCallback(() => {
-    if (!bluetooth?.isConnected) return;
+    if (!phoneLinked) return;
     setBleControlVisible(true);
-  }, [bluetooth]);
+  }, [phoneLinked]);
   // The board sheet offers Light every climb wherever the swipe is offered
   // (#7113): the visible way in for the bulb view, and for Put on board with
   // no link, where a hold opens no sheet. So ⋯ › Board controls opens it then
   // even with no link, showing only that row.
   const sheetOffersDrive = swipeToDriveEnabled && !isAnonymous && wallControl.swipeAction === 'drive';
   const handleMenuBoardControls = useCallback(() => {
-    if (!bluetooth?.isConnected && !sheetOffersDrive) return;
+    if (!phoneLinked && !sheetOffersDrive) return;
     trackBoardControlsOpened({ surface: 'play_drawer', source: 'player_menu' });
     setBleControlVisible(true);
-  }, [bluetooth, sheetOffersDrive]);
+  }, [phoneLinked, sheetOffersDrive]);
+  // Disconnect board. A spray wall's LAN hold has no radio to hang up, so it
+  // gives the wall back, as the board sheet's Disconnect does there.
+  const handleDisconnectBoard = useCallback(() => {
+    if (sprayLedHold) bluetooth?.releaseVirtualWall();
+    else disconnectAllBluetooth();
+  }, [sprayLedHold, bluetooth]);
+  // The bulb's own press would take a crewmate's spray wall from them: it knows
+  // nothing of the LED setup, so the relay is run from here.
+  const relaysFromPlayer = climbOnCrewGymBoard || (sprayLedWall && lightbulbPressAction === 'relay');
   // What each tap action runs; `useWallControl` (below) picks one from the model.
   const wallControlRunners = useMemo(
     () => ({
       light: handleLightThisClimb,
+      stopDriving: layeredControl
+        ? () => {
+            void quantumActions?.stopDriving().catch(() => {});
+          }
+        : undefined,
       // On the crew's gym board the relay commits the preview to the session;
       // the bulb's own press would connect this phone to its own board.
-      toggle: climbOnCrewGymBoard ? handleRelayToHolder : handleLightbulb,
+      toggle: relaysFromPlayer ? handleRelayToHolder : handleLightbulb,
       // Disconnect board: let go of it, as the board sheet's Disconnect does.
       // That frees it for the next climber; it stays remembered for 10 minutes.
-      disconnect: disconnectAllBluetooth,
+      disconnect: handleDisconnectBoard,
       openSheet: openBoardSheet,
-      lightAgain: handleLightAgain,
+      lightAgain: layeredControl ? handleLightThisClimb : handleLightAgain,
       moveToBoard: handleMoveToGymBoard,
+      // Switch to {board} (#8510): the host's switch, the climb left on screen.
+      switchBoard: handleSwitchBoard,
       drive: startDriving,
-      keepLighting: handleKeepLighting,
+      keepLighting: layeredControl ? () => {} : handleKeepLighting,
     }),
     [
       handleLightThisClimb,
-      climbOnCrewGymBoard,
+      layeredControl,
+      quantumActions,
+      relaysFromPlayer,
       handleRelayToHolder,
       handleLightbulb,
+      handleDisconnectBoard,
       openBoardSheet,
       handleLightAgain,
       handleMoveToGymBoard,
+      handleSwitchBoard,
       startDriving,
       handleKeepLighting,
     ],
@@ -2402,14 +2680,6 @@ export function PlayCore({
 
   const handleMirror = useCallback(() => {
     if (!displayedClimbUuid) return;
-    // New CPP selections may photograph a local preview, never change a crew's
-    // shared orientation if its session restores between readiness and the tap.
-    if (
-      process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' &&
-      process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS?.includes('screenshotClimbId=') === true &&
-      sharesMirrorState
-    )
-      return;
     track(SHARED_EVENTS.MirrorClimb, {
       ...actionsAnalytics,
       climbUuid: displayedClimbUuid,
@@ -2563,7 +2833,7 @@ export function PlayCore({
   // Climber logs card: "See all logs" opens the virtualised list; a row opens
   // that climber's profile; the empty states lead to climber search. Both routes
   // are plain cards on the root stack, and on iOS a card pushed while the
-  // `/play` modal is up lands beneath it (docs/mobile-sheets-vs-routes.md), so
+  // `/play` modal is up lands beneath it (docs/mobile/mobile-sheets-vs-routes.md), so
   // they leave through `usePushAfterPlayerDismiss`.
   const handleOpenClimberLogs = useCallback(() => {
     setClimberLogsClimbUuid(displayedClimbUuid ?? null);
@@ -2688,6 +2958,11 @@ export function PlayCore({
       onPress={handleBackToLive}
     />
   ) : undefined;
+  // What every drawn header holds in the chip's place: the real chip, invisible,
+  // so it measures the same flank (with or without the driver's face).
+  const headerLeadingReserve = headerPillState ? (
+    <WallStatePill state={headerPillState} backTarget={headerBackTarget} reserveOnly />
+  ) : undefined;
   const currentHeaderModel = useLivePlayDrawerHeaderModel({
     climb: displayedClimb ?? null,
     boardName: boardName as BoardName,
@@ -2699,8 +2974,8 @@ export function PlayCore({
   });
   // Wall Control Shown: only while the control that asks is drawn: the wall
   // button, or for a connect the bulb (the player's, or the MiniPlayer's
-  // standing in for it).
-  const wallControlDrawn = !isAnonymous && !showBoardMismatch && isWallControlDrawn(actionBarLayout, wallControlState);
+  // standing in for it). Switch to {board} counts (#8510).
+  const wallControlDrawn = !isAnonymous && isWallControlDrawn(actionBarLayout, wallControlState);
   // The one handler behind every view of the board control: the tap, the
   // hold, and the three events, once each whichever view was used.
   const wallControlHandlers = useWallControl({
@@ -2712,7 +2987,7 @@ export function PlayCore({
     // is the stretch it shows a climb rather than its placeholder.
     playerOpen: isPane ? displayedClimb != null : isSheetOpen,
     visible: wallControlDrawn,
-    linked: bluetoothConnected,
+    linked: phoneLinked,
     // Why the climb on screen is a preview: how often a default preview gets
     // lit is the 2.7 question.
     previewReason: wallControlPreviewReason({
@@ -2722,6 +2997,24 @@ export function PlayCore({
     }),
   });
   wallControlAnswersRef.current = wallControlHandlers;
+  // The board's spoken value: the climb on screen by name and grade, and its
+  // place in the list the top bar names ("Yoshi's Island, V5, 5 of 40"), then
+  // Up next's stretch or the preview note. Every adjust reads it, and a step
+  // the climber took announces it where it lands.
+  const boardValueText = formatBoardClimbValue({
+    climbName: currentHeaderModel?.headerProps.name,
+    grade: currentHeaderModel ? describePlayDrawerGrade(currentHeaderModel.headerProps, tClimbs) : null,
+    trackLabel: workoutStageParts === null ? currentTrackLabel : NO_TRACK_LABEL,
+    extra: boardExtraValueText,
+    t,
+    locale: trackLocale,
+  });
+  noteBoardValueStepRef.current = useBoardValueAnnouncement({
+    displayedClimbUuid: displayedClimb?.uuid ?? null,
+    nextClimbUuid: navigationState.nextItem?.climb?.uuid ?? null,
+    previousClimbUuid: navigationState.prevItem?.climb?.uuid ?? null,
+    value: boardValueText,
+  });
   // The MiniPlayer's bulb on an unlit last pick (owner decision A): the preview
   // it opened has landed, so press Put on board for it through this handler,
   // the wall button's own path. In a crew it waits for the browse latch, so
@@ -2799,6 +3092,58 @@ export function PlayCore({
     wallGlowFrames,
     isMirrored,
   ]);
+  // The frost follows the board's swap (option I): the board copies each swap
+  // frame here on the UI thread, and the button gets the neighbours' holds once
+  // per pair: only while the frost is up and moving (the flag, no Reduce
+  // Motion) on a binary whose frost can follow. Anywhere else nothing parses.
+  const frostSwapFrames = useSharedValue<BoardSwapFrame | null>(null);
+  const frostMotionOffered = useWallFrostMotionEnabled();
+  const reduceMotion = useReduceMotion();
+  const frostFollowsBoard = wallGlowShown && FROST_FOLLOWS_SWAP && frostMotionOffered && !reduceMotion;
+  const nextGlowFrames = frostFollowsBoard ? (nextPeekFrames ?? '') : '';
+  const previousGlowFrames = frostFollowsBoard ? (prevPeekFrames ?? '') : '';
+  const holdPlacements = boardRenderData?.holdsData ?? EMPTY_HOLD_PLACEMENTS;
+  const nextGlowParsed = useParseFrames(nextGlowFrames, boardName as BoardName, holdPlacements, isMirrored);
+  const previousGlowParsed = useParseFrames(previousGlowFrames, boardName as BoardName, holdPlacements, isMirrored);
+  const nextClimbUuid = nextHeaderClimb?.uuid ?? null;
+  const previousClimbUuid = previousHeaderClimb?.uuid ?? null;
+  const nextWallGlowInput = useMemo<WallGlowInput | null>(() => {
+    if (!nextGlowFrames || !boardRenderData) return null;
+    return buildWallGlowInput({
+      parsedHolds: nextGlowParsed,
+      roleColors: holdStateColours,
+      boardWidth: boardRenderData.boardWidth,
+      boardHeight: boardRenderData.boardHeight,
+      climbUuid: nextClimbUuid,
+      frames: nextGlowFrames,
+      mirrored: isMirrored,
+    });
+  }, [nextGlowFrames, boardRenderData, nextGlowParsed, holdStateColours, nextClimbUuid, isMirrored]);
+  const previousWallGlowInput = useMemo<WallGlowInput | null>(() => {
+    if (!previousGlowFrames || !boardRenderData) return null;
+    return buildWallGlowInput({
+      parsedHolds: previousGlowParsed,
+      roleColors: holdStateColours,
+      boardWidth: boardRenderData.boardWidth,
+      boardHeight: boardRenderData.boardHeight,
+      climbUuid: previousClimbUuid,
+      frames: previousGlowFrames,
+      mirrored: isMirrored,
+    });
+  }, [previousGlowFrames, boardRenderData, previousGlowParsed, holdStateColours, previousClimbUuid, isMirrored]);
+  const wallSwap = useMemo<WallControlSwap | undefined>(
+    () =>
+      frostFollowsBoard
+        ? {
+            frames: frostSwapFrames,
+            centerPage: swipeCenterPage,
+            previous: previousWallGlowInput,
+            next: nextWallGlowInput,
+            look: PLAYER_SWAP_LOOK_ENCODED,
+          }
+        : undefined,
+    [frostFollowsBoard, frostSwapFrames, swipeCenterPage, previousWallGlowInput, nextWallGlowInput],
+  );
   // View options draws its buttons preview for the board on screen.
   const buttonsPreviewBoard = useMemo(
     () => ({ supportsMirroring, angleAvailable, angle: activeAngle, showLightbulb: hasBluetooth }),
@@ -2951,13 +3296,21 @@ export function PlayCore({
     climberLogsOpen ||
     fullLogbookClimbUuid !== null ||
     bleControlVisible;
+  const playerKeyboardProps = usePlayerKeyboardNavigation({
+    enabled: displayedClimb != null && !routeHasOpenWork && !anySheetVisible,
+    label: displayedClimb?.name,
+    canPrevious: navigationState.canPrevious,
+    canNext: canPressNext,
+    onPrevious: handlePrevButton,
+    onNext: handleNextPress,
+    onEscape: trackEndCardVisible ? closeTrackEndCard : isPane ? undefined : handleDismiss,
+  });
   usePlayDrawerActionsExposure({
     context: actionsAnalytics,
     climbUuid: displayedClimbUuid ?? null,
     boardName,
     layoutId,
-    visible:
-      !miniPlayerMirrors && !showBoardMismatch && !routeHasOpenWork && !anySheetVisible && boardRenderData !== null,
+    visible: !miniPlayerMirrors && !routeHasOpenWork && !anySheetVisible && boardRenderData !== null,
   });
   const handleDrawerAngleChange = useCallback(
     (nextAngle: number) => {
@@ -2989,15 +3342,6 @@ export function PlayCore({
     requestBelowFoldContent,
   });
   const showPanePlaceholder = shouldShowPanePlaceholder(isPane, displayedClimb != null);
-  // Beside the panel the header swipes across the board column, not the window,
-  // so the title keeps pace with the board and its neighbour enters at the
-  // column's edge. Measured only while the panel is up.
-  const [playerColumnWidth, setPlayerColumnWidth] = useState(0);
-  const handlePlayerColumnLayout = useCallback((event: LayoutChangeEvent) => {
-    const measured = Math.round(event.nativeEvent.layout.width);
-    setPlayerColumnWidth((previous) => (previous === measured ? previous : measured));
-  }, []);
-  const headerViewportWidth = hasSidePanel && playerColumnWidth > 0 ? playerColumnWidth : windowWidth;
   // The landscape iPad panel follows the climb on screen. Memoised on what it
   // reads, so the panel's memoised content skips the player's own re-renders.
   const sidePanelClimb = useMemo(
@@ -3008,26 +3352,11 @@ export function PlayCore({
     [displayedClimb, boardName, layoutId, angle, handleOpenFullLogbook],
   );
 
-  // Controls region — gated by the switch-board overlay when the displayed
-  // climb is on a board the user isn't currently on. Board art + swipe stay
-  // interactive for viewing. The controls are wrapped so assistive tech can't
-  // reach them while gated (on BOTH platforms — the scrim's
-  // accessibilityViewIsModal is iOS-only); the overlay itself stays a sibling so
-  // its "Switch board" action remains focusable.
-  //
-  // It sits under the board, or between the header and the board when the
-  // climber chose Above the board (#6229). The block moves whole, so the scrim
-  // and its card still cover every control. Above the board the bar leads and
-  // the playback slider follows, so the slider stays next to the board.
-  //
-  // The card is taller than the controls (more so with the small row switched
-  // off), and a card that spilled out of the region would sit under whichever
-  // sibling comes next (the board above the fold, the first section below it),
-  // which then takes the taps meant for Switch board. So while the card is up
-  // the region is at least as tall as the card. Above the board the region also
-  // sits over its later siblings, in case a font change outgrows the last
-  // measurement for a frame.
-  const showSwitchBoardCard = showBoardMismatch && onSwitchBoard != null;
+  // The controls region sits under the board, or between the header and the
+  // board when the climber chose Above the board (#6229); it moves whole. Above
+  // the board the bar leads and the playback slider follows, so the slider
+  // stays next to the board. A climb drawn on a board elsewhere locks nothing
+  // here (#8510): the wall button says Switch to {board} and the rest stays live.
   const playbackControls = playback.isAnimatable ? (
     <PlaybackControls
       frameIndex={playback.frameIndex}
@@ -3049,8 +3378,8 @@ export function PlayCore({
     <PlayDrawerActionBar
       onPrimaryLayout={actionsVisibility.onPrimaryLayout}
       onSecondaryLayout={actionsVisibility.onSecondaryLayout}
-      canSwipePrevious={scenarioPlayer?.previousNextEnabled === true || navigationState.canPrevious}
-      canSwipeNext={scenarioPlayer?.previousNextEnabled === true || canPressNext}
+      canSwipePrevious={navigationState.canPrevious}
+      canSwipeNext={canPressNext}
       isMirrored={isMirrored}
       supportsMirroring={supportsMirroring}
       isFavorited={isFavorited}
@@ -3058,7 +3387,9 @@ export function PlayCore({
       upNextBadgeCount={listWalkUpNextCount}
       // The board control's one model and one handler, whichever view draws it.
       wallControl={wallControl}
+      wallControlBoardId={wallControlBoardId}
       wallGlow={wallGlowShown ? wallGlowInput : null}
+      wallSwap={wallSwap}
       miniPlayerMirrors={miniPlayerMirrors}
       onWallControlPress={wallControlHandlers.press}
       onWallControlLongPress={wallControlHandlers.longPress}
@@ -3075,7 +3406,7 @@ export function PlayCore({
       // uuid they do not have and whose first-ever visit would
       // open with a pairing prompt. Anonymous wall lighting is
       // its own feature (#4606), not a v1 side effect.
-      showLightbulb={bluetooth !== null}
+      showLightbulb={lightbulbAvailable}
       hasWall={playerHasWall}
       // The back chip owns the driver's face whenever it renders
       // the avatar; suppress the bulb's pip so the same face never
@@ -3094,6 +3425,7 @@ export function PlayCore({
       // The busy-wall question's Put mine up.
       onCommit={busyWall.put}
       ascentCount={ascentCount}
+      tickBoardValue={tickBoardValue}
       onPrevClick={handlePrevButton}
       onNextClick={handleNextPress}
       onMirror={handleMirror}
@@ -3101,7 +3433,7 @@ export function PlayCore({
       onOpenQueue={handleOpenQueueFromBar}
       onPlayNext={handlePlayNext}
       playNextDisabled={displayedClimbUuid === currentClimbQueueItem?.climb.uuid}
-      onShare={displayedClimbIsDraft ? undefined : handleShare}
+      onShare={canShareDisplayedClimb ? handleShare : undefined}
       onTickPress={handleTickFabPress}
       onTickLongPress={handleTickFabLongPress}
       viewer={viewer}
@@ -3120,45 +3452,9 @@ export function PlayCore({
     </View>
   );
   const controlsRegion = (
-    <View
-      testID="play-drawer-controls-region"
-      onLayout={actionsVisibility.onLayout}
-      style={[
-        styles.controlsRegion,
-        controlsAbove && styles.controlsRegionAbove,
-        showSwitchBoardCard && { minHeight: switchBoardCardHeight + SWITCH_BOARD_CARD_MARGIN * 2 },
-      ]}
-    >
-      <View
-        accessibilityElementsHidden={showBoardMismatch}
-        importantForAccessibility={showBoardMismatch ? 'no-hide-descendants' : 'auto'}
-      >
-        {controlsAbove ? measuredActionBar : playbackControls}
-        {controlsAbove ? playbackControls : measuredActionBar}
-        {process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' &&
-        process.env.EXPO_PUBLIC_SCREENSHOT_DRIVING === '1' &&
-        process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE === '1' ? (
-          <ScreenshotDriveController
-            boardUuid={activeBoardForNavigation?.uuid ?? null}
-            climbUuid={displayedClimbUuid ?? null}
-            eligible={wallControlDrawn && !boardIsLedless && boardName !== 'spray' && !climbBoardMismatch}
-            sessionId={sessionId}
-            connected={bluetoothConnected}
-            displayedLit={displayedLit}
-            mirrored={isMirrored}
-            model={wallControl}
-            start={() => startDriving('action')}
-          />
-        ) : null}
-      </View>
-
-      {showSwitchBoardCard ? (
-        <SwitchBoardOverlay
-          boardLabel={switchBoardLabel ?? ''}
-          onSwitchBoard={handleSwitchBoard}
-          onCardHeight={handleSwitchBoardCardHeight}
-        />
-      ) : null}
+    <View testID="play-drawer-controls-region" onLayout={actionsVisibility.onLayout}>
+      {controlsAbove ? measuredActionBar : playbackControls}
+      {controlsAbove ? playbackControls : measuredActionBar}
     </View>
   );
 
@@ -3167,15 +3463,13 @@ export function PlayCore({
     // The board column is always its own view, so a rotation that brings the
     // side panel in or out never remounts the board.
     <View
+      {...playerKeyboardProps}
       ref={actionsVisibility.viewportRef}
       collapsable={false}
       onLayout={actionsVisibility.onLayout}
       style={[styles.root, hasSidePanel ? styles.rootSideBySide : null]}
     >
-      <View
-        style={[styles.playerColumn, hasSidePanel ? styles.playerColumnSideBySide : null]}
-        onLayout={hasSidePanel ? handlePlayerColumnLayout : undefined}
-      >
+      <View style={[styles.playerColumn, hasSidePanel ? styles.playerColumnSideBySide : null]}>
         {enhancementsReady ? (
           <PlayCoreEnhancements
             boardName={boardName}
@@ -3187,11 +3481,12 @@ export function PlayCore({
         ) : null}
         {showPanePlaceholder ? (
           (paneEmptyState ?? (
-            <PanePlaceholder
+            <EmptyState
+              size="screen"
+              icon="search"
               title={t('playView.paneEmpty.title')}
-              subtitle={t('playView.paneEmpty.subtitle')}
-              paddingTop={(paneTopInset ? insets.top : 0) + spacing[8]}
-              paddingBottom={insets.bottom}
+              body={t('playView.paneEmpty.subtitle')}
+              style={{ paddingTop: (paneTopInset ? insets.top : 0) + spacing[8], paddingBottom: insets.bottom }}
             />
           ))
         ) : (
@@ -3239,285 +3534,235 @@ export function PlayCore({
                         },
                       ]}
                     >
-                      <View style={styles.firstScreenContent}>
-                        <View style={styles.topRow}>
-                          {/* The persistent pane has no dismiss, so it shows no grabber or
-                          close chevron; the route keeps both. */}
-                          {!isPane ? (
-                            <>
-                              <View style={[sheetStyles.indicator, styles.grabber]} />
-                              {/* A chevron, not an xmark: the player minimises, it isn't closed. */}
-                              <ChromeIconButton
-                                testID="play-drawer-close"
-                                icon="chevron.down"
-                                onPress={handleDismiss}
-                                accessibilityLabel={t('playView.closeAria')}
-                                style={styles.closeButton}
-                              />
-                            </>
-                          ) : null}
-                          {/* The workout stage or the list the player walks, under the grabber. Takes no
-                          touches of its own, but keeps them (no pointerEvents="none"),
-                          which on Android would hide it from TalkBack's explore by touch. */}
-                          {topBarParts || topBarCaption ? (
-                            <View
-                              style={[
-                                styles.topListContext,
-                                {
-                                  height: chromeButtonSize,
-                                  left: topListContextFrame.left,
-                                  right: topListContextFrame.right,
-                                },
-                                topListContextFrame.measured ? null : styles.topListContextUnmeasured,
-                              ]}
-                            >
-                              <PlayListContext
-                                parts={topBarParts}
-                                caption={topBarCaption}
-                                testID="play-drawer-track-label"
-                              />
-                            </View>
-                          ) : null}
-                          {/* Mirrored across the grabber from the close chevron: the rest
-                          timer (#5378), then ⋯. The timer has its own host — and so its
-                          own sheet — because a root-level sheet would present UNDER this
-                          transparent modal. The cluster runs from just right of the
-                          grabber to the edge, so the grabber stays centred and a long
-                          timer shrinks rather than sliding under it. It sits outside
-                          the commit bar and the switch-board scrim, so ⋯ stays in reach
-                          while browsing and on another board's climb. */}
-                          <View style={[styles.topTrailing, { height: chromeButtonSize }]} pointerEvents="box-none">
-                            <View style={styles.topTrailingContent} onLayout={handleTopTrailingLayout}>
-                              <View style={styles.restTimerSlot}>
-                                <RestTimerPillHost compact />
-                              </View>
-                              {/* Every row is an account action, and the signed-out reader's
+                      <PlayStageView
+                        boardHorizontalInset={0}
+                        topChrome={
+                          <PlayTopChromeView
+                            isPane={isPane}
+                            onDismiss={handleDismiss}
+                            closeLabel={t('playView.closeAria')}
+                            chromeButtonSize={chromeButtonSize}
+                            onTrailingLayout={handleTopTrailingLayout}
+                            caption={
+                              topBarParts || topBarCaption ? (
+                                <View
+                                  style={[
+                                    styles.topListContext,
+                                    {
+                                      height: chromeButtonSize,
+                                      left: topListContextFrame.left,
+                                      right: topListContextFrame.right,
+                                    },
+                                    topListContextFrame.measured ? null : styles.topListContextUnmeasured,
+                                  ]}
+                                >
+                                  <PlayListContext
+                                    parts={topBarParts}
+                                    caption={topBarCaption}
+                                    testID="play-drawer-track-label"
+                                  />
+                                </View>
+                              ) : null
+                            }
+                            trailing={
+                              <>
+                                <View style={styles.restTimerSlot}>
+                                  <RestTimerPillHost compact />
+                                </View>
+                                {/* Every row is an account action, and the signed-out reader's
                             gate bounces most of their targets to login. Mounted a frame
                             after the board, like the rest of the drawer's reads; the
                             placeholder holds its place so the timer never jumps. */}
-                              {isAnonymous ? null : (
-                                <View style={styles.menuSlot}>
-                                  {enhancementsReady ? (
-                                    <PlayDrawerActionsMenu
-                                      climb={displayedClimb}
-                                      boardConfig={renderBoardConfig}
-                                      queueItemUuid={displayedQueueSlotUuid}
-                                      isAuthenticated={isAuthenticated}
-                                      analyticsContext={actionsAnalytics}
-                                      hidden={actionBarLayout.hidden}
-                                      boardMismatch={showBoardMismatch}
-                                      isFavorited={isFavorited}
-                                      isMirrored={isMirrored}
-                                      onToggleFavorite={handleToggleFavoriteFromMenu}
-                                      onToggleMirror={handleMirror}
-                                      onOpenAngle={isAngleAdjustable ? handleOpenAngleSelector : undefined}
-                                      onTick={handleOpenTickForClimb}
-                                      onAddBetaVideo={handleOpenAddBetaVideoForClimb}
-                                      onReportClimb={handleOpenReportClimbForClimb}
-                                      onSelectPlaylist={handleOpenAddToPlaylistForClimb}
-                                      onOpenQueue={handleOpenQueueFromMenu}
-                                      onOpenViewOptions={handleOpenSectionsSettings}
-                                      dismissPlayerAndWait={dismissPlayerAndWait}
-                                      onOpenBoardControls={
-                                        bluetoothConnected || sheetOffersDrive ? handleMenuBoardControls : undefined
-                                      }
-                                    />
-                                  ) : (
-                                    <View style={styles.menuPlaceholder} />
-                                  )}
-                                </View>
-                              )}
-                            </View>
-                          </View>
-                        </View>
-
-                        {/* Title + grade swipe with the board: same translateX, same
-                        tilt/fling; the next climb's header slides in edge-adjacent.
-                        Wrapped only to measure where the header ends, which is what
-                        the wall-state callout hangs from. */}
-                        <View onLayout={onHeaderMeasured}>
-                          <SwipeableHeader
-                            pager={swipePager}
-                            centerPage={swipeCenterPage}
-                            viewportWidth={headerViewportWidth}
-                            // The header a screen reader reads, in one place that
-                            // the climb changing never moves: every drawn header
-                            // below is hidden from it.
-                            accessibilityStandIn={
-                              currentHeaderModel ? (
-                                <PlayDrawerHeaderAccessibility
-                                  model={currentHeaderModel}
-                                  pillState={headerPillState}
-                                  pillBackTarget={headerBackTarget}
-                                  pillTargetName={headerBackTargetName}
-                                  pillLatched={browseLatchActive}
-                                  onPillPress={handleBackToLive}
-                                  onLongPressName={handleCopyName}
-                                  onPressSetter={openSetterPlaylist}
-                                />
-                              ) : null
-                            }
-                            current={
-                              currentHeaderModel ? (
-                                <PreparedPlayDrawerHeader
-                                  model={currentHeaderModel}
-                                  // What the WALL is doing rides the header's leading slot
-                                  // (left of the name, opposite the grade). It's absent
-                                  // entirely when there are no wall stakes, so the plain solo
-                                  // header keeps today's mirrored-flank centring.
-                                  leading={headerLeading}
-                                  onLongPressName={handleCopyName}
-                                  onPressSetter={openSetterPlaylist}
-                                />
-                              ) : null
-                            }
-                            // A neighbour's header reserves the same flank the
-                            // current one spends on the pill, so the name and its
-                            // attribute glyphs slide across at a fixed position
-                            // instead of stepping mid-swipe. Invisible and
-                            // a11y-hidden: it holds space, it claims nothing.
-                            previous={
-                              previousHeaderClimb ? (
-                                <LivePlayDrawerHeader
-                                  climb={previousHeaderClimb}
-                                  boardName={previousHeaderBoard.boardName as BoardName}
-                                  layoutId={previousHeaderBoard.layoutId}
-                                  angle={previousHeaderBoard.angle}
-                                  leading={
-                                    headerPillState ? (
-                                      <WallStatePill
-                                        state={headerPillState}
-                                        backTarget={headerBackTarget}
-                                        reserveOnly
+                                {isAnonymous ? null : (
+                                  <View style={styles.menuSlot}>
+                                    {enhancementsReady ? (
+                                      <PlayDrawerActionsMenu
+                                        climb={displayedClimb}
+                                        boardConfig={renderBoardConfig}
+                                        queueItemUuid={displayedQueueSlotUuid}
+                                        isAuthenticated={isAuthenticated}
+                                        analyticsContext={actionsAnalytics}
+                                        hidden={actionBarLayout.hidden}
+                                        isFavorited={isFavorited}
+                                        isMirrored={isMirrored}
+                                        onToggleFavorite={handleToggleFavoriteFromMenu}
+                                        onToggleMirror={handleMirror}
+                                        onOpenAngle={isAngleAdjustable ? handleOpenAngleSelector : undefined}
+                                        onTick={handleOpenTickForClimb}
+                                        onAddBetaVideo={handleOpenAddBetaVideoForClimb}
+                                        onReportClimb={handleOpenReportClimbForClimb}
+                                        onSelectPlaylist={handleOpenAddToPlaylistForClimb}
+                                        onOpenQueue={handleOpenQueueFromMenu}
+                                        onOpenViewOptions={handleOpenSectionsSettings}
+                                        dismissPlayerAndWait={dismissPlayerAndWait}
+                                        onOpenBoardControls={
+                                          phoneLinked || sheetOffersDrive ? handleMenuBoardControls : undefined
+                                        }
                                       />
-                                    ) : undefined
-                                  }
-                                />
-                              ) : null
-                            }
-                            next={
-                              nextHeaderClimb ? (
-                                <LivePlayDrawerHeader
-                                  climb={nextHeaderClimb}
-                                  boardName={nextHeaderBoard.boardName as BoardName}
-                                  layoutId={nextHeaderBoard.layoutId}
-                                  angle={nextHeaderBoard.angle}
-                                  leading={
-                                    headerPillState ? (
-                                      <WallStatePill
-                                        state={headerPillState}
-                                        backTarget={headerBackTarget}
-                                        reserveOnly
-                                      />
-                                    ) : undefined
-                                  }
-                                />
-                              ) : null
+                                    ) : (
+                                      <View style={styles.menuPlaceholder} />
+                                    )}
+                                  </View>
+                                )}
+                              </>
                             }
                           />
-                        </View>
-
-                        {controlsAbove ? controlsRegion : null}
-
-                        {/* A climb that lost a hold. Still listed, playable and
-                          loggable, but nothing else on this screen would say why
-                          the board draws fewer holds than the setter painted.
-                          Above the board, because it is about what the board is
-                          showing. */}
-                        <LostHoldsBanner count={lostHoldCount} onRemix={handleRemixLostHolds ?? undefined} />
-
-                        <View style={styles.boardSection} onLayout={handleBoardContainerLayout}>
-                          {boardRenderData ? (
-                            <DeferredBoard
-                              capturePaintedTestID={screenshotPaintedClimbTestId(
-                                process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1',
-                                activeBoardForNavigation,
-                                renderBoardConfig,
-                                displayedClimb,
-                                isMirrored,
-                              )}
-                              captureLocalMirrorTestID={screenshotLocalMirrorTestId(
-                                {
-                                  captureEnabled:
-                                    process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1' &&
-                                    process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS?.includes('screenshotClimbId=') ===
-                                      true,
-                                  supportsMirroring,
-                                  sessionId,
-                                  isPreview,
-                                },
-                                activeBoardForNavigation,
-                                renderBoardConfig,
-                                displayedClimb,
-                              )}
-                              open={isSheetOpen}
-                              containerSize={boardContainerSize}
-                              boardName={boardName as BoardName}
-                              boardRenderData={boardRenderData}
-                              layoutId={layoutId}
-                              sizeId={sizeId}
-                              setIds={setIds}
-                              readyBoardArt={
-                                openTarget?.climb.uuid === displayedClimb.uuid
-                                  ? openTarget.options?.readyBoardArt
-                                  : undefined
-                              }
-                              currentFrames={displayedClimb.frames}
-                              currentFrameOverride={playback.isAnimatable ? playback.currentFrameString : null}
-                              nextFrames={nextPeekFrames}
-                              prevFrames={prevPeekFrames}
-                              prefetchFrames={upcomingPrefetchFrames}
-                              mirrored={isMirrored}
-                              canSwipeNext={canPressNext}
-                              canSwipePrevious={navigationState.canPrevious}
-                              onSwipeNext={handleNextAdjust}
-                              onSwipePrevious={handlePrevSwipe}
-                              accessibilityValueText={boardValueText}
-                              nextActionLabel={boardSignposts.nextActionLabel}
-                              previousActionLabel={boardSignposts.previousActionLabel}
-                              onResetZoomReady={handleResetZoomReady}
-                              enabled={!isTickBarActive}
-                              scrollRef={scrollGestureRef}
+                        }
+                        header={
+                          <View onLayout={onHeaderMeasured}>
+                            <SwipeableHeader
                               pager={swipePager}
                               centerPage={swipeCenterPage}
-                              dismissRef={dismissGestureRef}
+                              // What the WALL is doing rides the header's leading slot
+                              // (left of the name, opposite the grade). Drawn once, over
+                              // the slots, so the back chip stays put through a swipe;
+                              // every header below reserves its width. Absent when there
+                              // are no wall stakes, so the plain solo header keeps
+                              // today's mirrored-flank centring.
+                              leading={headerLeading}
+                              // The header a screen reader reads, in one place that
+                              // the climb changing never moves: every drawn header
+                              // below is hidden from it.
+                              accessibilityStandIn={
+                                currentHeaderModel ? (
+                                  <PlayDrawerHeaderAccessibility
+                                    model={currentHeaderModel}
+                                    pillState={headerPillState}
+                                    pillBackTarget={headerBackTarget}
+                                    pillTargetName={headerBackTargetName}
+                                    pillLatched={browseLatchActive}
+                                    onPillPress={handleBackToLive}
+                                    onLongPressName={handleCopyName}
+                                    onPressSetter={openSetterPlaylist}
+                                  />
+                                ) : null
+                              }
+                              // All three headers are one component, so the neighbour that
+                              // becomes current is the header already on screen, gaining
+                              // only its handlers. Each reserves the flank the pinned chip
+                              // takes, so the name and its attribute glyphs sit at one
+                              // position in every header. The reserve is invisible and
+                              // a11y-hidden: it holds space, it claims nothing.
+                              current={
+                                currentHeaderModel ? (
+                                  <LivePlayDrawerHeader
+                                    model={currentHeaderModel}
+                                    climb={null}
+                                    boardName={boardName as BoardName}
+                                    layoutId={layoutId}
+                                    angle={angle}
+                                    leading={headerLeadingReserve}
+                                    onLongPressName={handleCopyName}
+                                    onPressSetter={openSetterPlaylist}
+                                  />
+                                ) : null
+                              }
+                              previous={
+                                previousHeaderClimb ? (
+                                  <LivePlayDrawerHeader
+                                    peek
+                                    climb={previousHeaderClimb}
+                                    boardName={previousHeaderBoard.boardName as BoardName}
+                                    layoutId={previousHeaderBoard.layoutId}
+                                    angle={previousHeaderBoard.angle}
+                                    leading={headerLeadingReserve}
+                                  />
+                                ) : null
+                              }
+                              next={
+                                nextHeaderClimb ? (
+                                  <LivePlayDrawerHeader
+                                    peek
+                                    climb={nextHeaderClimb}
+                                    boardName={nextHeaderBoard.boardName as BoardName}
+                                    layoutId={nextHeaderBoard.layoutId}
+                                    angle={nextHeaderBoard.angle}
+                                    leading={headerLeadingReserve}
+                                  />
+                                ) : null
+                              }
                             />
-                          ) : (
-                            <BoardRenderUnavailable
-                              boardName={boardName}
-                              layoutId={layoutId}
-                              sizeId={sizeId}
-                              setIds={setIds}
-                              climbUuid={displayedClimb.uuid}
-                              climbName={displayedClimb.name}
-                            />
-                          )}
-                          {/* A timed block's rest and "Workout done" (#6291), for the
+                          </View>
+                        }
+                        notice={<LostHoldsBanner count={lostHoldCount} onRemix={handleRemixLostHolds ?? undefined} />}
+                        controls={controlsRegion}
+                        controlsAbove={controlsAbove}
+                        controlsBelowFold={tabletop}
+                        onBoardLayout={handleBoardContainerLayout}
+                        board={
+                          <>
+                            {boardRenderData ? (
+                              <DeferredBoard
+                                fieldColorOverride={fieldColorOverride}
+                                open={isSheetOpen}
+                                containerSize={boardContainerSize}
+                                restingHorizontalInset={spacing[4]}
+                                boardName={boardName as BoardName}
+                                boardRenderData={boardRenderData}
+                                layoutId={layoutId}
+                                sizeId={sizeId}
+                                setIds={setIds}
+                                readyBoardArt={
+                                  openTarget?.climb.uuid === displayedClimb.uuid
+                                    ? openTarget.options?.readyBoardArt
+                                    : undefined
+                                }
+                                currentFrames={displayedClimb.frames}
+                                currentFrameOverride={playback.isAnimatable ? playback.currentFrameString : null}
+                                nextFrames={nextPeekFrames}
+                                prevFrames={prevPeekFrames}
+                                prefetchFrames={upcomingPrefetchFrames}
+                                mirrored={isMirrored}
+                                canSwipeNext={canPressNext}
+                                canSwipePrevious={navigationState.canPrevious}
+                                onSwipeNext={handleNextAdjust}
+                                onSwipePrevious={handlePrevSwipe}
+                                accessibilityValueText={boardValueText}
+                                nextActionLabel={boardSignposts.nextActionLabel}
+                                previousActionLabel={boardSignposts.previousActionLabel}
+                                onResetZoomReady={handleResetZoomReady}
+                                enabled={!isTickBarActive}
+                                scrollRef={scrollGestureRef}
+                                pager={swipePager}
+                                centerPage={swipeCenterPage}
+                                dismissRef={dismissGestureRef}
+                                swapFrameMirror={frostFollowsBoard ? frostSwapFrames : undefined}
+                              />
+                            ) : (
+                              <BoardRenderUnavailable
+                                boardName={boardName}
+                                layoutId={layoutId}
+                                sizeId={sizeId}
+                                setIds={setIds}
+                                climbUuid={displayedClimb.uuid}
+                                climbName={displayedClimb.name}
+                              />
+                            )}
+                            {/* A timed block's rest and "Workout done" (#6291), for the
                             climb on the wall. The rest card leaves the board live;
-                            both wait while the end-of-list card or the switch-board
-                            gate owns the board. */}
-                          <WorkoutRunnerOverlay
-                            sessionId={sessionId}
-                            run={workoutRun}
-                            displayedQueueItemUuid={displayedQueueItemUuid ?? null}
-                            boardName={boardName}
-                            suppressed={trackEndCardVisible || showBoardMismatch}
-                            onSeeWorkout={handleSeeWorkout}
-                          />
-                          {/* Over the board only: the header and the action bar
-                            stay live, so Previous still walks back along the list. */}
-                          {trackEndCardVisible && trackEndCard ? (
-                            <TrackEndCard
-                              model={trackEndCard}
-                              committedOnWall={committedOnWall}
-                              onKeepGoing={handleTrackEndKeepGoing}
-                              onDismiss={closeTrackEndCard}
+                            both wait while the end-of-list card owns the board, or
+                            while the climb on screen is drawn on a board elsewhere. */}
+                            <WorkoutRunnerOverlay
+                              sessionId={sessionId}
+                              run={workoutRun}
+                              displayedQueueItemUuid={displayedQueueItemUuid ?? null}
+                              boardName={boardName}
+                              suppressed={trackEndCardVisible || showBoardMismatch}
+                              onSeeWorkout={handleSeeWorkout}
                             />
-                          ) : null}
-                        </View>
-
-                        {controlsAbove || tabletop ? null : controlsRegion}
-                      </View>
+                            {/* Over the board only: the header and the action bar
+                            stay live, so Previous still walks back along the list. */}
+                            {trackEndCardVisible && trackEndCard ? (
+                              <TrackEndCard
+                                model={trackEndCard}
+                                committedOnWall={committedOnWall}
+                                onKeepGoing={handleTrackEndKeepGoing}
+                                onDismiss={closeTrackEndCard}
+                              />
+                            ) : null}
+                          </>
+                        }
+                      />
                     </View>
 
                     {/* Tabletop: the fold's gutter, then the controls below it, out
@@ -3561,27 +3806,29 @@ export function PlayCore({
                               : null
                           }
                         >
-                          <DeferredSections
-                            climb={displayedClimb}
-                            boardName={boardName as BoardName}
-                            layoutId={layoutId}
-                            sizeId={sizeId}
-                            setIds={setIds}
-                            angle={angle}
-                            enabled={isSheetOpen}
-                            contentEnabled={belowFoldContentRequested}
-                            sections={sections}
-                            order={sectionOrder}
-                            onSimilarClimbPress={handleSimilarClimbPress}
-                            onFirstSectionHeaderLayout={onSectionHeaderMeasured}
-                            onFirstSectionLayout={handleFirstSectionLayout}
-                            onFirstSectionToggle={handleFirstSectionToggle}
-                            onAddBetaVideo={isAuthenticated ? handleOpenAddBetaVideo : undefined}
-                            onOpenFullLogbook={handleOpenFullLogbook}
-                            onOpenClimberLogs={handleOpenClimberLogs}
-                            onOpenClimberProfile={handleOpenClimberProfile}
-                            onFindClimbers={handleFindClimbers}
-                          />
+                          <CollapsibleSummaryStyleContext.Provider value={staleSummaryStyle}>
+                            <DeferredSections
+                              climb={displayedClimb}
+                              boardName={boardName as BoardName}
+                              layoutId={layoutId}
+                              sizeId={sizeId}
+                              setIds={setIds}
+                              angle={angle}
+                              enabled={isSheetOpen}
+                              contentEnabled={belowFoldContentRequested}
+                              sections={sections}
+                              order={sectionOrder}
+                              onSimilarClimbPress={handleSimilarClimbPress}
+                              onFirstSectionHeaderLayout={onSectionHeaderMeasured}
+                              onFirstSectionLayout={handleFirstSectionLayout}
+                              onFirstSectionToggle={handleFirstSectionToggle}
+                              onAddBetaVideo={isAuthenticated ? handleOpenAddBetaVideo : undefined}
+                              onOpenFullLogbook={handleOpenFullLogbook}
+                              onOpenClimberLogs={handleOpenClimberLogs}
+                              onOpenClimberProfile={handleOpenClimberProfile}
+                              onFindClimbers={handleFindClimbers}
+                            />
+                          </CollapsibleSummaryStyleContext.Provider>
                         </PlaybackFrameContext.Provider>
                       </View>
                     )}
@@ -3629,6 +3876,7 @@ export function PlayCore({
           playlistTarget={playlistTarget}
           reportTarget={reportTarget}
           tickTarget={tickTarget}
+          tickBoardLabel={tickBoardLabel}
           isMirrored={isMirrored}
           boardseshActive={boardseshActive}
           sessionId={sessionId}
@@ -3681,18 +3929,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
   },
-  // Takes the whole first screen so the board section inside keeps its flex:1
-  // share; exists only to give the wall-state callout a sibling it can hide from
-  // assistive tech while it's open.
-  firstScreenContent: {
-    flex: 1,
-  },
-  // At the top of the row, as on a system sheet, so the list label can sit
-  // under it on the buttons' centre line.
-  grabber: {
-    position: 'absolute',
-    top: 5,
-  },
   // Spans the room ⌄ and the timer + ⋯ cluster leave (insets set inline), and
   // centres the label on the buttons' centre line.
   topListContext: {
@@ -3702,36 +3938,6 @@ const styles = StyleSheet.create({
   },
   topListContextUnmeasured: {
     opacity: 0,
-  },
-  // Hugs the timer and ⋯ so its width says how much of the row they use; it
-  // shrinks with the timer, so a long time still never crosses the grabber.
-  topTrailingContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  // Lines the close button, ⋯ and the list label up on one centre line; the
-  // grabber sits at its top and the close button overlays the left edge.
-  topRow: {
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Mirrors closeButton across the grabber, and spans from just right of it
-  // (half the 36pt grabber plus a gap) to the edge. Absolute so the grabber stays
-  // centred on the row no matter how wide the timer's digits run; the timer
-  // shrinks inside it instead of crossing the middle.
-  topTrailing: {
-    position: 'absolute',
-    top: 0,
-    left: '50%',
-    marginLeft: TOP_TRAILING_CENTRE_CLEARANCE,
-    right: spacing[2],
-    zIndex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
   },
   // Collapses to nothing while no timer is armed, so ⋯ keeps the chevron's inset.
   restTimerSlot: {
@@ -3747,25 +3953,5 @@ const styles = StyleSheet.create({
   menuPlaceholder: {
     width: MENU_ANCHOR_SIZE,
     height: MENU_ANCHOR_SIZE,
-  },
-  closeButton: {
-    position: 'absolute',
-    top: 0,
-    left: spacing[2],
-    zIndex: 2,
-  },
-  boardSection: {
-    flex: 1,
-    position: 'relative',
-    marginHorizontal: spacing[4],
-  },
-  // Anchors the switch-board overlay so its scrim covers exactly the playback +
-  // action controls, leaving the board art and header above it interactive.
-  controlsRegion: {
-    position: 'relative',
-  },
-  // Over the lost-holds banner and the board, its later siblings.
-  controlsRegionAbove: {
-    zIndex: 1,
   },
 });

@@ -10,8 +10,8 @@ import { marketingSurfaces } from '@boardsesh/velvet-tokens';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const rawDir = resolve(root, '.boardsesh/spray-editor/raw');
 const workDir = resolve(root, '.boardsesh/spray-editor/render');
-const videoDir = resolve(root, 'packages/web/public/videos/help');
-const posterDir = resolve(root, 'packages/web/public/images/help/clips');
+const videoDir = resolve(root, 'packages/docs/media/videos/help');
+const posterDir = resolve(root, 'packages/docs/media/images/help/clips');
 const palette = marketingSurfaces.dark;
 const fps = 15;
 const maxBytes = 2_000_000;
@@ -406,7 +406,7 @@ async function main(): Promise<void> {
     throw new Error('Use --check, --stills, --shots or --landscape');
   }
   if (flags.includes('--shots')) {
-    const directory = resolve(root, 'packages/web/public/images/help');
+    const directory = resolve(root, 'packages/docs/media/images/help');
     mkdirSync(directory, { recursive: true });
     for (const name of ['select', 'draw', 'corners']) {
       const source = resolve(rawDir, `${name}.png`);
