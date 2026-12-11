@@ -32,6 +32,7 @@ const report: AppFeedbackReport = {
   githubIssueUrl: 'https://github.com/boardsesh/boardsesh/issues/42',
   reporter: { userId: 'reporter-account', email: 'reporter@example.invalid' },
   screenshotUrls: [],
+  recordingUrls: [],
   needsReply: true,
 };
 const directory = {

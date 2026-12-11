@@ -138,7 +138,9 @@
       "canaryYes": "是",
       "canaryNo": "否",
       "canaryUnknown": "未知",
-      "canaryCheckedAt": "灰度检查时间"
+      "canaryCheckedAt": "灰度检查时间",
+      "recordings": "录屏",
+      "recordingLink": "录屏 {{index}}"
     },
     "empty": "没有符合筛选条件的反馈。",
     "error": "无法加载反馈。",

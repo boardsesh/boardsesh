@@ -1397,5 +1397,23 @@
   "moonboardImport": {},
   "otaPreview": {
     "metadata": {}
+  },
+  "feedbackAttachments": {
+    "addAria": "Aggiungi immagini o registrazioni",
+    "removeAria": "Rimuovi {{name}}",
+    "attachedCount_one": "{{count}} file allegato",
+    "attachedCount_other": "{{count}} file allegati",
+    "fileSize": "{{size}} MiB",
+    "publicWarning": "Le immagini e le registrazioni che alleghi vengono pubblicate su GitHub, in pubblico. Controlla che non contengano informazioni private prima di inviare.",
+    "limits": "Fino a 4 file. Ogni registrazione può pesare fino a 95 MiB.",
+    "unsupported": "Scegli un’immagine o una registrazione MP4, MOV o WebM.",
+    "tooLarge": "Quella registrazione supera i 95 MiB. Accorciala e condividila di nuovo.",
+    "tooMany": "Puoi allegare 4 file. Sono stati tenuti i primi 4.",
+    "pickFailed": "Impossibile leggere quel file: scegline un altro.",
+    "uploadFailed": "Impossibile caricare i tuoi file: la segnalazione è ancora qui, riprova.",
+    "saveFailed": "Impossibile salvare la bozza. Tieni aperta questa segnalazione e riprova.",
+    "cleanupFailed": "La segnalazione è stata inviata. Tocca di nuovo Invia per finire di cancellare questa bozza.",
+    "missingDraft": "Questa segnalazione condivisa non è più disponibile. Condividi di nuovo i tuoi file.",
+    "receiveFailed": "Impossibile allegare i file condivisi. Condividili di nuovo per riprovare."
   }
 }

@@ -23,6 +23,7 @@ patchedDependencies:
   expo-dev-launcher@58.1.0: feac0aad38da3a5da168c905b1537aea0d6d3907dde4ba9992914692783ff613
   expo-image@58.0.19: 8800eb5f5fa1f1a97eeb1b17f5d52cded0a5aea95227cba2cb8915521558d4e0
   expo-modules-core@58.2.1: b762c48d6130816557e4f8576814ee632d1b8842aeb5000fa7b30d5699a14b2d
+  expo-share-intent@9.0.0: cc3a6af05ec0571b2a22711fa32bd5f25d042a34cc5e6b2a38bac4b24a309f12
   expo-sqlite@58.0.18: be9798b14b494c7d69bc51f94a06de4826ed7e99694b0c83d5fbd3c27066e2ab
   expo-updates@58.0.23: 80ba572adb7ae90e4471d50b1115e28edf8427bf7e2bd3fdfbe4d00b4d0fe24c
   next@16.4.6: 58a886fb9413410ab3fdea6fa75a5ef130130db83126d41677e46e32f15056dc
@@ -1081,7 +1082,7 @@ importers:
         version: 58.0.3(expo@58.1.1)
       expo-share-intent:
         specifier: 9.0.0
-        version: 9.0.0(expo-constants@58.0.16)(expo-linking@58.0.17)(expo@58.1.1)(react-native@0.88.1(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
+        version: 9.0.0(patch_hash=cc3a6af05ec0571b2a22711fa32bd5f25d042a34cc5e6b2a38bac4b24a309f12)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo@58.1.1)(react-native@0.88.1(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
       expo-sharing:
         specifier: 58.0.24
         version: 58.0.24(expo@58.1.1)(react-native@0.88.1(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2)
@@ -21032,7 +21033,7 @@ snapshots:
 
   expo-server@58.1.1: {}
 
-  expo-share-intent@9.0.0(expo-constants@58.0.16)(expo-linking@58.0.17)(expo@58.1.1)(react-native@0.88.1(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2):
+  expo-share-intent@9.0.0(patch_hash=cc3a6af05ec0571b2a22711fa32bd5f25d042a34cc5e6b2a38bac4b24a309f12)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo@58.1.1)(react-native@0.88.1(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2):
     dependencies:
       '@expo/config-plugins': 58.0.10(supports-color@8.1.1)(typescript@7.0.2)
       expo: 58.1.1(03e36d044af26de730f52fe7881259fa)

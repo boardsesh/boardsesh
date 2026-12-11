@@ -20,6 +20,7 @@ const report: AppFeedbackReport = {
   comment: 'Shared a broken screen',
   screenshotUrls: ['https://media.boardsesh.com/image.jpg'],
   recordingUrls: ['https://media.boardsesh.com/movie.mov'],
+  needsReply: false,
 };
 beforeEach(() => {
   vi.clearAllMocks();

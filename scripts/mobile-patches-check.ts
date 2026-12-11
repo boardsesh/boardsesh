@@ -139,7 +139,7 @@ export const RULES: readonly PatchRule[] = [
       'redirectToHostApp(type: .media)',
     ],
     forbiddenSubstrings: ['await handleImages(', 'await handleVideos('],
-    patchedKey: 'expo-share-intent@8.0.1',
+    patchedKey: 'expo-share-intent@9.0.0',
   },
   {
     package: 'expo-share-intent',
@@ -160,7 +160,7 @@ export const RULES: readonly PatchRule[] = [
       'resolver.query(uri, null, null, null, null)!!',
       'getAbsolutePath(',
     ],
-    patchedKey: 'expo-share-intent@8.0.1',
+    patchedKey: 'expo-share-intent@9.0.0',
   },
   {
     package: 'expo-modules-core',
