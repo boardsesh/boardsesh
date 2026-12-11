@@ -1,3 +1,39 @@
+"""
+Global-admin settings for native releases with a known issue.
+"""
+type NativeReleasePolicy {
+  platform: MobileStorePlatform!
+  nativeVersion: String!
+  bad: Boolean!
+  firstFixedVersion: String
+  reason: String
+  setBy: ID
+  createdAt: String!
+  updatedAt: String!
+}
+
+input SetNativeReleasePolicyInput {
+  platform: MobileStorePlatform!
+  nativeVersion: String!
+  bad: Boolean!
+  firstFixedVersion: String
+  reason: String
+}
+
+extend type Query {
+  """
+  All native-release policies, including cleared rows. Global admins only.
+  """
+  adminNativeReleasePolicies: [NativeReleasePolicy!]!
+}
+
+extend type Mutation {
+  """
+  Set or clear a native-release warning without deleting its record. Global admins only.
+  """
+  adminSetNativeReleasePolicy(input: SetNativeReleasePolicyInput!): NativeReleasePolicy!
+}
+
 input OfflineWriteReleaseInput {
   applicationId: String
   platform: String!
@@ -13913,6 +13949,43 @@ extend type Mutation {
   snapshotActiveUsers(day: String): ActiveUsersSnapshotResult!
   "HTTP cron credentials only. Deletes user_activity_days rows older than 60 days."
   purgeExpiredUserActivity: UserActivityPurgeResult!
+}
+
+enum MobileStorePlatform {
+  ios
+  android
+}
+
+type MobileStoreRelease {
+  latestVersion: String!
+  critical: Boolean!
+  firstNewerMinorAvailableAt: String!
+  checkedAt: String!
+  storeUrl: String!
+}
+
+extend type Query {
+  """
+  Latest publicly available native release; null when no reliable newer eligible release is known.
+  """
+  mobileStoreRelease(platform: MobileStorePlatform!, nativeVersion: String!): MobileStoreRelease
+}
+
+type CriticalOtaNotification {
+  updateId: String!
+  runtimeVersion: String!
+  publishedAt: String!
+}
+
+extend type Query {
+  """
+  A critical fix still served to this native runtime; null after applying or superseding it.
+  """
+  criticalOtaNotification(
+    platform: MobileStorePlatform!
+    runtimeVersion: String!
+    runningUpdateId: String
+  ): CriticalOtaNotification
 }
 
 """

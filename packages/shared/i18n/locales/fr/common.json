@@ -1001,7 +1001,26 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "storeUpdate": {
+      "weeklyTitle": "Une mise à jour de Boardsesh est disponible",
+      "frequentTitle": "Profite des dernières améliorations de Boardsesh",
+      "dailyTitle": "Ta version de Boardsesh est ancienne",
+      "iosBody": "Passe à la version {{version}} sur l’App Store pour profiter des dernières améliorations.",
+      "androidBody": "Passe à la version {{version}} sur Google Play pour profiter des dernières améliorations.",
+      "update": "Mettre Boardsesh à jour",
+      "later": "Plus tard",
+      "stopReminders": "Ne plus me le rappeler",
+      "openFailed": "Impossible d’ouvrir la boutique. Réessaie.",
+      "criticalTitle": "Une mise à jour critique de Boardsesh est disponible",
+      "criticalBody": "Passe à la version {{version}} depuis la boutique pour obtenir un correctif critique."
+    },
+    "criticalOta": {
+      "title": "Un correctif critique est disponible",
+      "body": "Mets Boardsesh à jour avant ton prochain bloc.",
+      "update": "Obtenir le correctif",
+      "later": "Plus tard"
+    }
   },
   "lightControl": {
     "turnOffAll": "Tout éteindre",

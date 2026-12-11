@@ -1,3 +1,4 @@
+import { nativeReleasePoliciesTypeDefs } from './native-release-policies';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
 import { scalarTypeDefs } from './scalars';
@@ -42,6 +43,8 @@ import { sessionWorkoutsTypeDefs } from './session-workouts';
 import { partnerSessionHistoryTypeDefs } from './partner-session-history';
 import { userDataExportTypeDefs } from './user-data-export';
 import { analyticsConsentTypeDefs } from './analytics-consent';
+import { mobileStoreReleaseTypeDefs } from './mobile-store-release';
+import { criticalOtaNotificationTypeDefs } from './critical-ota-notification';
 import { oauthClientsTypeDefs } from './oauth-clients';
 import { partnerDeveloperEmailTypeDefs } from './partner-developer-email';
 import { adminPartnerAppsTypeDefs } from './admin-partner-apps';
@@ -56,6 +59,7 @@ import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 
 export const typeDefs = [
+  nativeReleasePoliciesTypeDefs,
   offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,
@@ -106,6 +110,8 @@ export const typeDefs = [
   boardPresenceTypeDefs,
   userDataExportTypeDefs,
   analyticsConsentTypeDefs,
+  mobileStoreReleaseTypeDefs,
+  criticalOtaNotificationTypeDefs,
   oauthClientsTypeDefs,
   partnerDeveloperEmailTypeDefs,
   adminPartnerAppsTypeDefs,

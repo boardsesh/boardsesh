@@ -4,6 +4,10 @@
  */
 
 import { readFileSync } from 'node:fs';
+const nativeReleasePoliciesSchema = readFileSync(
+  new URL('../../../db/drizzle/0369_native_release_policies.sql', import.meta.url),
+  'utf8',
+).replaceAll('--> statement-breakpoint', '');
 const gymDirectoryRepairAuditSchema = readFileSync(
   new URL('../../../db/drizzle/0349_gym_directory_repair_audit.sql', import.meta.url),
   'utf8',
@@ -2837,4 +2841,6 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${gymDirectoryRepairActorRetentionSchema};
   DROP TABLE IF EXISTS board_benchmark_marks;
   ${benchmarkMarksSchema};
+  DROP TABLE IF EXISTS native_release_policies;
+  ${nativeReleasePoliciesSchema};
 `;

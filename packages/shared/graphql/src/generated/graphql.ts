@@ -3195,6 +3195,13 @@ export type CrewSessionItem = {
   session: SessionFeedItem;
 };
 
+export type CriticalOtaNotification = {
+  __typename?: 'CriticalOtaNotification';
+  publishedAt: Scalars['String']['output'];
+  runtimeVersion: Scalars['String']['output'];
+  updateId: Scalars['String']['output'];
+};
+
 /** Event when the current climb changes. */
 export type CurrentClimbChanged = {
   __typename?: 'CurrentClimbChanged';
@@ -5801,6 +5808,17 @@ export type MobileReleaseStatusInput = {
   updateId?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type MobileStorePlatform = 'android' | 'ios';
+
+export type MobileStoreRelease = {
+  __typename?: 'MobileStoreRelease';
+  checkedAt: Scalars['String']['output'];
+  critical: Scalars['Boolean']['output'];
+  firstNewerMinorAvailableAt: Scalars['String']['output'];
+  latestVersion: Scalars['String']['output'];
+  storeUrl: Scalars['String']['output'];
+};
+
 export type MoonBoardClimbDuplicateCandidateInput = {
   clientKey: Scalars['String']['input'];
   holds: MoonBoardHoldsInput;
@@ -5858,6 +5876,8 @@ export type Mutation = {
    * Optional position parameter for inserting at specific index.
    */
   addQueueItem: ClimbQueueItem;
+  /** Set or clear a native-release warning without deleting its record. Global admins only. */
+  adminSetNativeReleasePolicy: NativeReleasePolicy;
   /** Edit active board metadata as a global admin; privacy and credentials remain owner-only. */
   adminUpdateBoard: AdminBoard;
   approveFollowRequest: Scalars['Boolean']['output'];
@@ -6851,6 +6871,11 @@ export type MutationAddGymMemberArgs = {
 export type MutationAddQueueItemArgs = {
   item: ClimbQueueItemInput;
   position?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAdminSetNativeReleasePolicyArgs = {
+  input: SetNativeReleasePolicyInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -7990,6 +8015,19 @@ export type MyGymsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Global-admin settings for native releases with a known issue. */
+export type NativeReleasePolicy = {
+  __typename?: 'NativeReleasePolicy';
+  bad: Scalars['Boolean']['output'];
+  createdAt: Scalars['String']['output'];
+  firstFixedVersion?: Maybe<Scalars['String']['output']>;
+  nativeVersion: Scalars['String']['output'];
+  platform: MobileStorePlatform;
+  reason?: Maybe<Scalars['String']['output']>;
+  setBy?: Maybe<Scalars['ID']['output']>;
+  updatedAt: Scalars['String']['output'];
 };
 
 /** A new benchmark on a shelf, ranked for the climber who asked. */
@@ -9258,6 +9296,8 @@ export type Query = {
   adminCncOrders: CncOrderConnection;
   /** The admin queue. Global admins only. status defaults to escalated. */
   adminDirectoryReports: DirectoryReportConnection;
+  /** All native-release policies, including cleared rows. Global admins only. */
+  adminNativeReleasePolicies: Array<NativeReleasePolicy>;
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
@@ -9548,6 +9588,8 @@ export type Query = {
   controllerGymManifest: ControllerGymManifest;
   /** Sessions and the last 30 days of published climbs from followed authors. */
   crewFeed: CrewFeedResult;
+  /** A critical fix still served to this native runtime; null after applying or superseding it. */
+  criticalOtaNotification?: Maybe<CriticalOtaNotification>;
   /**
    * Get the user's default board (first owned, then most used).
    * Requires authentication.
@@ -9756,6 +9798,8 @@ export type Query = {
   lookupGymAddressCoordinates?: Maybe<GymAddressCoordinates>;
   /** Current release context. Available without signing in. */
   mobileReleaseStatus: ReleaseContext;
+  /** Latest publicly available native release; null when no reliable newer eligible release is known. */
+  mobileStoreRelease?: Maybe<MobileStoreRelease>;
   /** The signed-in climber's current analytics consent, or null when they have never answered. */
   myAnalyticsConsent?: Maybe<AnalyticsConsent>;
   /**
@@ -10680,6 +10724,13 @@ export type QueryCrewFeedArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryCriticalOtaNotificationArgs = {
+  platform: MobileStorePlatform;
+  runningUpdateId?: InputMaybe<Scalars['String']['input']>;
+  runtimeVersion: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryDiscoverPlaylistsArgs = {
   input: DiscoverPlaylistsInput;
 };
@@ -10859,6 +10910,12 @@ export type QueryLookupGymAddressCoordinatesArgs = {
 /** Root query type for all read operations. */
 export type QueryMobileReleaseStatusArgs = {
   input: MobileReleaseStatusInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMobileStoreReleaseArgs = {
+  nativeVersion: Scalars['String']['input'];
+  platform: MobileStorePlatform;
 };
 
 /** Root query type for all read operations. */
@@ -13163,6 +13220,14 @@ export type SetGymReportingTimeZoneInput = {
   gymUuid: Scalars['ID']['input'];
   /** A valid IANA zone, or null to clear the setting. */
   timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SetNativeReleasePolicyInput = {
+  bad: Scalars['Boolean']['input'];
+  firstFixedVersion?: InputMaybe<Scalars['String']['input']>;
+  nativeVersion: Scalars['String']['input'];
+  platform: MobileStorePlatform;
+  reason?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Result of `setSessionRestCadence`. */
@@ -16972,6 +17037,22 @@ export type CreateSessionMutation = {
   };
 };
 
+export type CriticalOtaNotificationQueryVariables = Exact<{
+  platform: MobileStorePlatform;
+  runtimeVersion: Scalars['String']['input'];
+  runningUpdateId?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type CriticalOtaNotificationQuery = {
+  __typename?: 'Query';
+  criticalOtaNotification?: {
+    __typename?: 'CriticalOtaNotification';
+    updateId: string;
+    runtimeVersion: string;
+    publishedAt: string;
+  } | null;
+};
+
 export type FavoritesQueryVariables = Exact<{
   boardName: Scalars['String']['input'];
   climbUuids: Array<Scalars['String']['input']> | Scalars['String']['input'];
@@ -17513,6 +17594,59 @@ export type ClearLocationSyncFreezeMutation = {
     entityType: LocationSyncEntityType;
     entityUuid: string;
     previousSyncFrozenAt?: string | null;
+  };
+};
+
+export type MobileStoreReleaseQueryVariables = Exact<{
+  platform: MobileStorePlatform;
+  nativeVersion: Scalars['String']['input'];
+}>;
+
+export type MobileStoreReleaseQuery = {
+  __typename?: 'Query';
+  mobileStoreRelease?: {
+    __typename?: 'MobileStoreRelease';
+    latestVersion: string;
+    critical: boolean;
+    firstNewerMinorAvailableAt: string;
+    checkedAt: string;
+    storeUrl: string;
+  } | null;
+};
+
+export type AdminNativeReleasePoliciesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type AdminNativeReleasePoliciesQuery = {
+  __typename?: 'Query';
+  adminNativeReleasePolicies: Array<{
+    __typename?: 'NativeReleasePolicy';
+    platform: MobileStorePlatform;
+    nativeVersion: string;
+    bad: boolean;
+    firstFixedVersion?: string | null;
+    reason?: string | null;
+    setBy?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+};
+
+export type AdminSetNativeReleasePolicyMutationVariables = Exact<{
+  input: SetNativeReleasePolicyInput;
+}>;
+
+export type AdminSetNativeReleasePolicyMutation = {
+  __typename?: 'Mutation';
+  adminSetNativeReleasePolicy: {
+    __typename?: 'NativeReleasePolicy';
+    platform: MobileStorePlatform;
+    nativeVersion: string;
+    bad: boolean;
+    firstFixedVersion?: string | null;
+    reason?: string | null;
+    setBy?: string | null;
+    createdAt: string;
+    updatedAt: string;
   };
 };
 
@@ -23860,6 +23994,70 @@ export const CreateSessionDocument = {
     },
   ],
 } as unknown as DocumentNode<CreateSessionMutation, CreateSessionMutationVariables>;
+export const CriticalOtaNotificationDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'CriticalOtaNotification' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'platform' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'MobileStorePlatform' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'runtimeVersion' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'runningUpdateId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'criticalOtaNotification' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'platform' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'platform' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'runtimeVersion' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'runtimeVersion' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'runningUpdateId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'runningUpdateId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'updateId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'runtimeVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'publishedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CriticalOtaNotificationQuery, CriticalOtaNotificationQueryVariables>;
 export const FavoritesDocument = {
   kind: 'Document',
   definitions: [
@@ -25130,6 +25328,143 @@ export const ClearLocationSyncFreezeDocument = {
     },
   ],
 } as unknown as DocumentNode<ClearLocationSyncFreezeMutation, ClearLocationSyncFreezeMutationVariables>;
+export const MobileStoreReleaseDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'MobileStoreRelease' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'platform' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'MobileStorePlatform' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'nativeVersion' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mobileStoreRelease' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'platform' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'platform' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'nativeVersion' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'nativeVersion' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'latestVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'critical' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstNewerMinorAvailableAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'checkedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'storeUrl' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MobileStoreReleaseQuery, MobileStoreReleaseQueryVariables>;
+export const AdminNativeReleasePoliciesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'AdminNativeReleasePolicies' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'adminNativeReleasePolicies' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'platform' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nativeVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'bad' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstFixedVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setBy' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AdminNativeReleasePoliciesQuery, AdminNativeReleasePoliciesQueryVariables>;
+export const AdminSetNativeReleasePolicyDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AdminSetNativeReleasePolicy' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'SetNativeReleasePolicyInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'adminSetNativeReleasePolicy' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'platform' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nativeVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'bad' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstFixedVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setBy' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AdminSetNativeReleasePolicyMutation, AdminSetNativeReleasePolicyMutationVariables>;
 export const GetNewBenchmarksForMeDocument = {
   kind: 'Document',
   definitions: [

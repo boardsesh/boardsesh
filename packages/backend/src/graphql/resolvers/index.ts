@@ -1,3 +1,4 @@
+import { nativeReleasePolicyQueries, nativeReleasePolicyMutations } from './native-release-policies';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
 import { boardSessionPrivacyResolvers } from './shared/board-session-privacy';
@@ -110,6 +111,8 @@ import { feedbackQueries } from './feedback/queries';
 import { mobileReleaseStatusQueries } from './mobile-release-status';
 import { qaMutations } from './qa/mutations';
 import { qaQueries } from './qa/queries';
+import { mobileStoreReleaseQueries } from './mobile-store-release';
+import { criticalOtaNotificationQueries } from './critical-ota-notification';
 import { integrationQueries } from './integrations/queries';
 import { integrationMutations } from './integrations/mutations';
 import { oauthClientMutations, oauthClientQueries } from './oauth-clients/partner-registration';
@@ -213,9 +216,13 @@ export const resolvers = {
     ...qaQueries,
     ...cncPackQueries,
     ...cncComputationQueries,
+    ...mobileStoreReleaseQueries,
+    ...nativeReleasePolicyQueries,
+    ...criticalOtaNotificationQueries,
   },
 
   Mutation: {
+    ...nativeReleasePolicyMutations,
     ...offlineWriteDeliveryMutations,
     ...privacyMutations,
     ...boardShareLinkMutations,

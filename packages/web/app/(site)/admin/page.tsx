@@ -17,6 +17,7 @@ import type { CommunityRoleAssignment } from '@boardsesh/shared-schema';
 import RoleManagement from '@/app/components/admin/role-management';
 import CommunitySettingsPanel from '@/app/components/admin/community-settings-panel';
 import GymSettingsPanel from '@/app/components/admin/gym-settings-panel';
+import NativeReleasePoliciesPanel from '@/app/components/admin/native-release-policies-panel';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { rolesGrantGlobalAdmin, rolesGrantScopedAdmin } from '@/app/lib/admin/admin-scope';
 
@@ -152,16 +153,18 @@ export default function AdminPage() {
       </Box>
 
       <Box sx={{ borderBottom: 1, borderColor: themeTokens.neutral[200], mb: 3 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
           <Tab label={t('tabs.roles')} sx={{ textTransform: 'none' }} />
           <Tab label={t('tabs.settings')} sx={{ textTransform: 'none' }} />
           <Tab label={t('tabs.gyms')} sx={{ textTransform: 'none' }} />
+          <Tab label={t('tabs.nativeReleases')} sx={{ textTransform: 'none' }} />
         </Tabs>
       </Box>
 
       {tab === 0 && <RoleManagement />}
       {tab === 1 && <CommunitySettingsPanel />}
       {tab === 2 && <GymSettingsPanel />}
+      {tab === 3 && <NativeReleasePoliciesPanel />}
     </Container>
   );
 }

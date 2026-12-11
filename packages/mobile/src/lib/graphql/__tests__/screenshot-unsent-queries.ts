@@ -39,6 +39,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbStatsHistory',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
+  'CriticalOtaNotification', // Production-only release advice; capture builds are development builds.
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
   // reads wait for its first focus. No capture flow focuses Discover: store shots are view
   // stories (the Discover shot draws fixture covers), and the smoke flow never opens Discover.
@@ -141,6 +142,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'IncomingFollowRequests',
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
+  'MobileStoreRelease', // Native store advice is suppressed on development capture builds.
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
   'PrivacyRelationship',
   'ProfilePrivacy',
