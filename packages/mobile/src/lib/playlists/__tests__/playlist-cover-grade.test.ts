@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { whiteContrast } from '@boardsesh/playlist-covers';
+import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
+import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
 
@@ -64,5 +66,34 @@ describe('playlistCoverGrade', () => {
   it('is null without a board or a grade', () => {
     expect(playlistCoverGrade({ coverGradeLow: 16, coverGradeHigh: 24 }, 'v-grade')).toBeNull();
     expect(playlistCoverGrade({ coverBoardType: 'kilter', coverGradeLow: 16 }, 'v-grade')).toBeNull();
+  });
+
+  it('keeps white type readable on every ground any board and format can produce, and never cuts a V grade', () => {
+    for (const board of SUPPORTED_BOARDS) {
+      const ids = getBoulderGradesForBoard(board).map((grade) => grade.difficulty_id);
+      // An id off the board's scale stands in for a missing or unknown difficulty.
+      const ends = [...ids, -1];
+      for (const format of ['v-grade', 'font', 'both'] as const) {
+        for (const low of ends) {
+          for (const high of ends) {
+            if (low > high && high !== -1) continue;
+            const grade = playlistCoverGrade(
+              { coverBoardType: board, coverGradeLow: low, coverGradeHigh: high },
+              format,
+            );
+            const label = `${board} ${format} ${low}-${high}`;
+            if (low === -1 && high === -1) {
+              expect(grade, label).toBeNull();
+              continue;
+            }
+            expect(grade, label).not.toBeNull();
+            for (const stop of grade?.stops ?? []) expect(whiteContrast(stop), label).toBeGreaterThanOrEqual(4.5);
+            for (const text of [grade?.low ?? '', grade?.high ?? '', ...(grade?.range.stacked ?? [])]) {
+              expect(text, label).not.toMatch(/V(?!\d)/);
+            }
+          }
+        }
+      }
+    }
   });
 });

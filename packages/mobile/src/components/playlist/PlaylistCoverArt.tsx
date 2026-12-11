@@ -480,7 +480,8 @@ const styles = StyleSheet.create({
   },
   plate: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   lockup: { position: 'absolute' },
-  kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING, opacity: 0.92 },
+  // Full white: at 92% the kicker fell to 4.1:1 on the lightest grade grounds, under the 4.5:1 small type needs.
+  kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },
   range: { color: iosSystemColors.white, fontWeight: '900' },
   emoji: { position: 'absolute' },
   centre: {
