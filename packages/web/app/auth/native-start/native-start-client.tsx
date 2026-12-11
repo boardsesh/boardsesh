@@ -31,9 +31,11 @@ function NativeStartInner() {
 
     const prepareAttribution = async () => {
       if (controller.signal.aborted) return;
+      let requiresAttempt = false;
       try {
         const callback = new URL(callbackUrl, window.location.origin);
         const attemptId = callback.searchParams.get('attemptId');
+        requiresAttempt = callback.searchParams.get('appVariant') === 'dev';
         if (
           callback.origin === window.location.origin &&
           callback.pathname === '/api/auth/native/callback' &&
@@ -49,17 +51,24 @@ function NativeStartInner() {
             const response = await fetch('/api/auth/native/attempt', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ attemptId, provider }),
+              body: JSON.stringify({
+                attemptId,
+                provider,
+                appVariant: callback.searchParams.get('appVariant') ?? undefined,
+              }),
               credentials: 'same-origin',
               signal: attribution.signal,
             });
             await response.arrayBuffer();
+            if (requiresAttempt && !response.ok) throw new Error('Native routing proof unavailable');
           } finally {
             clearTimeout(attributionTimeout);
             controller.signal.removeEventListener('abort', stop);
           }
         }
       } catch {
+        // The Dev app's return route is proven only by this marker, so its sign-in stops here.
+        if (requiresAttempt) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
         // Missing attribution proof must never block the OAuth fallback.
       }
     };

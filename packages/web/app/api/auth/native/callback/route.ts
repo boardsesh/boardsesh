@@ -15,7 +15,9 @@ import {
   NATIVE_OAUTH_ATTEMPT_COOKIE,
   verifyNativeOAuthAttempt,
 } from '@/app/lib/auth/native-oauth-transfer';
+import { NATIVE_OAUTH_ATTEMPT_LIFETIME_MS } from '@/app/lib/auth/native-oauth-attempt.server';
 import { NATIVE_OAUTH_CALLBACK_SCHEME } from '@/app/lib/auth/native-oauth-config';
+import { nativeAppIdentity, parseNativeAppVariant } from '@boardsesh/shared-schema/native-app-identity';
 
 const sanitizeNextPath = (nextPath: string | null): string => (nextPath && nextPath.startsWith('/') ? nextPath : '/');
 
@@ -53,6 +55,22 @@ const deepLinkRedirect = (url: string) => {
   return response;
 };
 
+/**
+ * The installed app this callback returns to, or null for a request to refuse.
+ * The destination is one of two allowlisted schemes, never a caller's URL. The
+ * Dev app is chosen only by the signed attempt cookie its own sign-in started;
+ * a Dev attempt cannot be turned into a production return either.
+ */
+function nativeCallbackUrl(request: NextRequest): string | null {
+  const appVariant = parseNativeAppVariant(request.nextUrl.searchParams.get('appVariant'));
+  if (!appVariant) return null;
+  const attempt = verifyNativeOAuthAttempt(request.cookies.get(NATIVE_OAUTH_ATTEMPT_COOKIE)?.value);
+  if (attempt && (attempt.appVariant ?? 'production') !== appVariant) return null;
+  if (appVariant !== 'dev') return NATIVE_OAUTH_CALLBACK_SCHEME;
+  if (!attempt || attempt.attemptId !== request.nextUrl.searchParams.get('attemptId')) return null;
+  return `${nativeAppIdentity(appVariant).scheme}://auth/callback`;
+}
+
 type CreationProof = NonNullable<Session['nativeOAuthCreationProof']>;
 
 /**
@@ -66,6 +84,8 @@ function verifiedCreationProof(
 ) {
   const attempt = verifyNativeOAuthAttempt(request.cookies.get(NATIVE_OAUTH_ATTEMPT_COOKIE)?.value);
   return attempt &&
+    // A Dev marker outlives the receipt window; it keeps routing, not attribution.
+    Date.now() - attempt.startedAt <= NATIVE_OAUTH_ATTEMPT_LIFETIME_MS &&
     attempt.attemptId === request.nextUrl.searchParams.get('attemptId') &&
     attempt.provider === request.nextUrl.searchParams.get('provider') &&
     proof?.provider === attempt.provider &&
@@ -82,9 +102,9 @@ function verifiedCreationProof(
     : {};
 }
 
-const transferRedirect = (transferToken: string, nextPath: string) =>
+const transferRedirect = (callbackUrl: string, transferToken: string, nextPath: string) =>
   deepLinkRedirect(
-    `${NATIVE_OAUTH_CALLBACK_SCHEME}?transferToken=${encodeURIComponent(transferToken)}&next=${encodeURIComponent(nextPath)}`,
+    `${callbackUrl}?transferToken=${encodeURIComponent(transferToken)}&next=${encodeURIComponent(nextPath)}`,
   );
 
 /**
@@ -104,12 +124,11 @@ const transferRedirect = (transferToken: string, nextPath: string) =>
  * session, and the session read would return it while that sign-in is
  * minutes old.
  */
-async function canonicalNativeCallback(request: NextRequest, nextPath: string): Promise<Response> {
+async function canonicalNativeCallback(request: NextRequest, callbackUrl: string, nextPath: string): Promise<Response> {
   const { serverBrowserSession } = await import('@/app/lib/auth/server-browser-session.server');
   const resolved = await serverBrowserSession({ method: 'GET' });
-  if (!resolved || resolved.kind === 'legacy')
-    return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_unavailable`);
-  if (resolved.kind === 'signed-out') return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_missing`);
+  if (!resolved || resolved.kind === 'legacy') return deepLinkRedirect(`${callbackUrl}?error=session_unavailable`);
+  if (resolved.kind === 'signed-out') return deepLinkRedirect(`${callbackUrl}?error=session_missing`);
   const { session } = resolved;
   // Outside the `try`: an authority outage reading the cookie is `session_unavailable` (GET's catch).
   const twin = await capturePresentedWebCredential(request);
@@ -143,22 +162,22 @@ async function canonicalNativeCallback(request: NextRequest, nextPath: string): 
       ...verifiedCreationProof(request, creationProof, session),
     });
   } catch {
-    return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=token_issue_failed`);
+    return deepLinkRedirect(`${callbackUrl}?error=token_issue_failed`);
   }
-  return transferRedirect(transferToken, nextPath);
+  return transferRedirect(callbackUrl, transferToken, nextPath);
 }
 
-async function nativeCallback(request: NextRequest) {
+async function nativeCallback(request: NextRequest, callbackUrl: string) {
   const nextPath = sanitizeNextPath(request.nextUrl.searchParams.get('next'));
   const rawMode = process.env[BROWSER_SESSION_MODE_ENV];
   if (rawMode !== undefined && rawMode !== '' && rawMode !== 'legacy') {
     const browserSession = browserSessionRouteMode();
     if (browserSession.kind === 'unavailable') throw new CredentialAuthorityUnavailable();
-    if (browserSession.kind === 'better-auth') return canonicalNativeCallback(request, nextPath);
+    if (browserSession.kind === 'better-auth') return canonicalNativeCallback(request, callbackUrl, nextPath);
   }
   const session = await getAdmittedServerSession();
   if (!session?.user?.id) {
-    return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_missing`);
+    return deepLinkRedirect(`${callbackUrl}?error=session_missing`);
   }
 
   const verifiedProof = verifiedCreationProof(request, session.nativeOAuthCreationProof, {
@@ -193,19 +212,21 @@ async function nativeCallback(request: NextRequest) {
       ...verifiedProof,
     });
   } catch {
-    return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=token_issue_failed`);
+    return deepLinkRedirect(`${callbackUrl}?error=token_issue_failed`);
   }
 
-  return transferRedirect(transferToken, nextPath);
+  return transferRedirect(callbackUrl, transferToken, nextPath);
 }
 
 export async function GET(request: NextRequest) {
+  const callbackUrl = nativeCallbackUrl(request);
+  if (!callbackUrl) return new NextResponse(null, { status: 400 });
   try {
-    return await nativeCallback(request);
+    return await nativeCallback(request, callbackUrl);
   } catch (error) {
     // The in-app browser only closes on a redirect to the app scheme.
     if (error instanceof CredentialAuthorityUnavailable) {
-      return deepLinkRedirect(`${NATIVE_OAUTH_CALLBACK_SCHEME}?error=session_unavailable`);
+      return deepLinkRedirect(`${callbackUrl}?error=session_unavailable`);
     }
     throw error;
   }

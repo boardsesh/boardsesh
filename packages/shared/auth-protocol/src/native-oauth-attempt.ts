@@ -2,7 +2,16 @@
  * an account, session, account creation, or authentication freshness. */
 export const NATIVE_OAUTH_ATTEMPT_COOKIE = 'boardsesh-native-oauth-attempt';
 export const NATIVE_OAUTH_ATTEMPT_LIFETIME_MS = 120_000;
-export type NativeOAuthAttempt = { attemptId: string; provider: 'apple' | 'google'; startedAt: number };
+/** The Dev app's marker also proves which installed app the browser returns to. A
+ * tester may wait on a provider screen while Metro reloads, so it lives longer. */
+export const NATIVE_OAUTH_DEV_ATTEMPT_LIFETIME_MS = 600_000;
+export type NativeOAuthAttempt = {
+  attemptId: string;
+  provider: 'apple' | 'google';
+  startedAt: number;
+  /** Absent on markers the production app starts. */
+  appVariant?: 'production' | 'dev';
+};
 
 export interface NativeOAuthAttemptCrypto {
   encode(text: string): string;
@@ -37,10 +46,17 @@ export function createNativeOAuthAttemptCodec(crypto: NativeOAuthAttemptCrypto) 
         typeof attempt.startedAt !== 'number' ||
         !Number.isSafeInteger(attempt.startedAt) ||
         attempt.startedAt > now ||
-        now - attempt.startedAt > NATIVE_OAUTH_ATTEMPT_LIFETIME_MS
+        (attempt.appVariant !== undefined && attempt.appVariant !== 'production' && attempt.appVariant !== 'dev') ||
+        now - attempt.startedAt >
+          (attempt.appVariant === 'dev' ? NATIVE_OAUTH_DEV_ATTEMPT_LIFETIME_MS : NATIVE_OAUTH_ATTEMPT_LIFETIME_MS)
       )
         return null;
-      return { attemptId: attempt.attemptId, provider: attempt.provider, startedAt: attempt.startedAt };
+      return {
+        attemptId: attempt.attemptId,
+        provider: attempt.provider,
+        startedAt: attempt.startedAt,
+        ...(attempt.appVariant ? { appVariant: attempt.appVariant } : {}),
+      };
     } catch {
       return null;
     }

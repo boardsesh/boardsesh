@@ -3,7 +3,8 @@ import { isSameOriginPath } from './routing/same-origin-path';
 
 let pendingDestination: string | null = null;
 
-const APP_SCHEME_PREFIX = 'com.boardsesh.app://';
+// The app's own scheme, including the Boardsesh Dev binary's (`com.boardsesh.app.dev://`).
+const APP_SCHEME_PREFIX = /^com\.boardsesh\.app(?:\.dev)?:\/\//;
 
 /**
  * The in-app route an incoming OS link points at.
@@ -15,8 +16,9 @@ const APP_SCHEME_PREFIX = 'com.boardsesh.app://';
  * Safari as `https://`.
  */
 function destinationOf(path: string): string {
-  if (path.startsWith(APP_SCHEME_PREFIX)) {
-    return `/${path.slice(APP_SCHEME_PREFIX.length).replace(/^\/+/, '')}`;
+  const ownScheme = APP_SCHEME_PREFIX.exec(path);
+  if (ownScheme) {
+    return `/${path.slice(ownScheme[0].length).replace(/^\/+/, '')}`;
   }
   const universalLink = /^https?:\/\/[^/?#]+(.*)$/.exec(path);
   if (!universalLink) return path;

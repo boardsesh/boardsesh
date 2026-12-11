@@ -4,6 +4,7 @@ import { createNativeOAuthAttemptCodec } from '@boardsesh/auth-protocol/native-o
 export {
   NATIVE_OAUTH_ATTEMPT_COOKIE,
   NATIVE_OAUTH_ATTEMPT_LIFETIME_MS,
+  NATIVE_OAUTH_DEV_ATTEMPT_LIFETIME_MS,
   type NativeOAuthAttempt,
 } from '@boardsesh/auth-protocol/native-oauth-attempt';
 

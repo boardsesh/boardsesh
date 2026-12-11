@@ -1,3 +1,4 @@
+import type { NativeAppVariant } from '@boardsesh/shared-schema/native-app-identity';
 import type { ConnectionContext, IntegrationStatus, IntegrationExportResult } from '@boardsesh/shared-schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import {
@@ -75,14 +76,14 @@ export const integrationMutations = {
    */
   createIntegrationOAuthHandoff: async (
     _: unknown,
-    args: { provider: IntegrationStatus['provider'] },
+    args: { provider: IntegrationStatus['provider']; appVariant?: NativeAppVariant },
     ctx: ConnectionContext,
   ): Promise<string> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'createIntegrationOAuthHandoff');
-    const { provider } = validateInput(IntegrationProviderArgsSchema, args, 'args');
+    const { provider, appVariant } = validateInput(IntegrationProviderArgsSchema, args, 'args');
     assertIntegrationAvailable(ctx.userId!, providerEnumToDb(provider));
-    return signIntegrationHandoff({ userId: ctx.userId!, provider: providerEnumToDb(provider) });
+    return signIntegrationHandoff({ userId: ctx.userId!, provider: providerEnumToDb(provider), appVariant });
   },
 
   /**
