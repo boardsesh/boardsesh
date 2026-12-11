@@ -2360,7 +2360,7 @@
     "error": "No se pudo eliminar el rocódromo. Inténtalo de nuevo.",
     "ask": "Pídenos que lo quitemos",
     "blockedOtherBoards": "Aquí hay plafones de otros escaladores, así que lo quita nuestro equipo.",
-    "blockedClaimed": "El personal gestiona este rocódromo en Boardsesh, así que lo quita nuestro equipo.",
+    "blockedClaimed": "Gestionas este rocódromo tras reclamarlo, así que lo quita nuestro equipo.",
     "help": "Cómo se quita un rocódromo"
   }
 }

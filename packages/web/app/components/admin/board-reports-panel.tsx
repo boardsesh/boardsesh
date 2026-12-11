@@ -278,7 +278,12 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
       await runSteps(steps, () => {
         gymHidden = true;
       });
-      setReports((previous) => previous.filter((candidate) => candidate.uuid !== report.uuid));
+      // Removing a gym closes every waiting report on it and its boards on the
+      // server, so they all leave the list (acting on one would find no gym).
+      const closedWithIt = (candidate: DirectoryReport) =>
+        candidate.uuid === report.uuid ||
+        (action === 'delete_gym' && Boolean(report.gymUuid) && candidate.gymUuid === report.gymUuid);
+      setReports((previous) => previous.filter((candidate) => !closedWithIt(candidate)));
       showMessage(successMessage(action), 'success');
     } catch (error) {
       console.error('[BoardReportsPanel] Action failed:', error);
@@ -553,7 +558,7 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
                       key={action}
                       size="small"
                       variant={action === 'keep' ? 'text' : 'outlined'}
-                      color={action === 'delete_board' ? 'error' : 'primary'}
+                      color={action === 'delete_board' || action === 'delete_gym' ? 'error' : 'primary'}
                       disabled={busyReportUuid !== null}
                       onClick={() => setConfirm({ report, action })}
                       sx={{ textTransform: 'none' }}
@@ -620,7 +625,7 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
               </Button>
               <Button
                 variant="contained"
-                color={confirm.action === 'delete_board' ? 'error' : 'primary'}
+                color={confirm.action === 'delete_board' || confirm.action === 'delete_gym' ? 'error' : 'primary'}
                 onClick={() => {
                   const { report, action } = confirm;
                   const note = action === 'keep' ? normalizeReportNote(keepNote) : null;

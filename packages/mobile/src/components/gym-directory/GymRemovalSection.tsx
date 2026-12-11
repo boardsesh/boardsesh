@@ -15,6 +15,7 @@ import { useDirectoryReportsEnabled } from '../../providers/feature-flags-provid
 import { useDeleteGym, useGymDeleteState } from '../../lib/graphql/hooks';
 import { openExternalUrl } from '../../lib/open-url';
 import { useReportProblemHost } from '../report-problem/use-report-problem';
+import { useGymRouteStack } from '../gym-page/use-gym-route-stack';
 import { spacing } from '../../theme/tokens';
 
 /**
@@ -28,6 +29,7 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
   const { t, i18n } = useTranslation('boards');
   const { systemColors } = useTheme();
   const router = useRouter();
+  const stack = useGymRouteStack();
   const { showToast } = useToast();
   const confirm = useConfirm();
   const reportsEnabled = useDirectoryReportsEnabled();
@@ -53,7 +55,11 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
     try {
       await deleteGym.mutateAsync(gym.uuid);
       showToast(t('gymDelete.deleted', { gym: gym.name }), 'success');
-      router.dismissTo('/boards');
+      // The gym page under this screen is gone too. In the board picker's stack,
+      // land on the picker; anywhere else, close the stack back to the tabs
+      // rather than open a picker the climber never asked for.
+      if (stack === 'boards') router.dismissTo('/boards');
+      else router.dismissAll();
     } catch {
       // Someone linked a board or claimed the gym since the screen loaded: the
       // server refuses, and the fresh answer swaps the row for Ask us to remove it.
@@ -61,7 +67,7 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
       setDeleting(false);
       void refetch();
     }
-  }, [deleting, confirm, t, gym.name, gym.uuid, deleteGym, showToast, router, refetch]);
+  }, [deleting, confirm, t, gym.name, gym.uuid, deleteGym, showToast, router, stack, refetch]);
 
   const openHelp = useCallback(() => {
     void openExternalUrl(buildDocsUrl(GYM_DELETE_HELP_PATH, language), 'gym-edit-delete-help');

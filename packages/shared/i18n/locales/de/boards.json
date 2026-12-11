@@ -2359,8 +2359,8 @@
     "deleted": "{{gym}} gelöscht",
     "error": "Die Halle konnte nicht gelöscht werden. Versuch es noch mal.",
     "ask": "Bitte uns, sie zu entfernen",
-    "blockedOtherBoards": "Hier sind Boards anderer Kletter*innen eingetragen, deshalb entfernt unser Team sie.",
-    "blockedClaimed": "Das Team der Halle verwaltet sie auf Boardsesh, deshalb entfernt unser Team sie.",
+    "blockedOtherBoards": "Hier sind Boards anderer Kletterer*innen eingetragen, deshalb entfernt unser Team sie.",
+    "blockedClaimed": "Du hast diese Halle beansprucht und verwaltest sie, deshalb entfernt unser Team sie.",
     "help": "So entfernst du eine Halle"
   }
 }

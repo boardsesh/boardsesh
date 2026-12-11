@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
@@ -43,17 +43,25 @@ export default function GymRemovalSection({ gym, reportsEnabled }: { gym: Gym; r
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Read through a ref: the browser token rotates every few minutes, and a key
+  // that changed with it would empty the answer and unmount an open dialog.
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+  const hasToken = Boolean(token);
+
   const deleteState = useQuery({
-    queryKey: ['gymDeleteState', gym.uuid, token],
+    queryKey: ['gymDeleteState', gym.uuid, hasToken],
     queryFn: async () => {
-      const client = createGraphQLHttpClient(token);
+      const client = createGraphQLHttpClient(tokenRef.current);
       const response = await client.request<GetGymDeleteStateQueryResponse, GetGymDeleteStateQueryVariables>(
         GET_GYM_DELETE_STATE,
         { gymUuid: gym.uuid },
       );
       return response.gym ? { canDelete: response.gym.canDelete, deleteBlocker: response.gym.deleteBlocker } : null;
     },
-    enabled: !!token,
+    enabled: hasToken,
     // A backend without the fields yet just leaves the section out.
     retry: false,
   });

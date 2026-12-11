@@ -2360,7 +2360,7 @@
     "error": "Couldn't delete the gym. Try again.",
     "ask": "Ask us to remove it",
     "blockedOtherBoards": "Other climbers' boards are listed here, so our team removes it.",
-    "blockedClaimed": "Staff run this gym on Boardsesh, so our team removes it.",
+    "blockedClaimed": "You run this gym through a claim, so our team removes it.",
     "help": "How removing a gym works"
   }
 }

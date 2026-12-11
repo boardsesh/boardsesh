@@ -2360,7 +2360,7 @@
     "error": "Non è stato possibile eliminare la palestra. Riprova.",
     "ask": "Chiedici di rimuoverla",
     "blockedOtherBoards": "Qui ci sono pannelli di altri climber, quindi la rimuove il nostro team.",
-    "blockedClaimed": "Lo staff gestisce questa palestra su Boardsesh, quindi la rimuove il nostro team.",
+    "blockedClaimed": "Gestisci questa palestra dopo averla rivendicata, quindi la rimuove il nostro team.",
     "help": "Come si rimuove una palestra"
   }
 }

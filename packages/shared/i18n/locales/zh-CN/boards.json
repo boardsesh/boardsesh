@@ -2360,7 +2360,7 @@
     "error": "无法删除岩馆，请重试。",
     "ask": "请我们移除",
     "blockedOtherBoards": "这里有其他攀岩者的训练板，所以由我们的团队移除。",
-    "blockedClaimed": "这家岩馆由员工在 Boardsesh 上管理，所以由我们的团队移除。",
+    "blockedClaimed": "你通过认领管理这家岩馆，所以由我们的团队移除。",
     "help": "如何移除岩馆"
   }
 }
