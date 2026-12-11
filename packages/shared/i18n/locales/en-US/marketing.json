@@ -453,6 +453,11 @@
       "sync": "After you link your account, Boardsesh checks for new sends in the background. Timing varies. Imports run one way into Boardsesh; nothing you log here goes back to their apps. Unlink the account in Settings → Connected apps to stop future imports.",
       "credentials": "For Kilter, Boardsesh saves an encrypted sign-in token, not your Kilter password. For Tension and other Aurora board accounts (Decoy, Touchstone, Grasshopper and So iLL), we save your username and password encrypted so we can fetch new sends. We use these credentials only for the account connection you request. Unlink removes the saved credential; it does not remove climbs already imported.",
       "legalBasis": "We process these credentials to provide the account connection you ask for. The legal basis is performing that service. Kilter token revocation may also be requested after unlinking; local removal does not depend on Kilter replying."
+    },
+    "standings": {
+      "title": "Standings and public rankings",
+      "body": "Board rankings count your readable sends. Public rankings can show your name, photo and send count when your account, tick and board privacy allow it. Private activity and the option to stay anonymous on boards you do not own still apply.",
+      "control": "In Settings → Privacy, choose to show your name, count without your name, or stay out of rankings. This applies to the app and gym screens. Gym screens have an additional choice that can hide more. Leaving rankings does not delete anything from your logbook."
     }
   },
   "preview": {

@@ -128,6 +128,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetSprayWallThumbnail',
   'GetSprayWallTrainingConsent',
   'GetSprayWallWithVersions',
+  // Only Settings → Privacy mounts this hook; capture flows never open it.
+  'GetStandingsPrivacy',
   'GetUserAscentCaptionMatches',
   'GetUserClimbs',
   'GetUserDataExport',

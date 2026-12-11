@@ -453,6 +453,11 @@
       "sync": "Tras vincular tu cuenta, Boardsesh busca nuevos encadenes en segundo plano. El tiempo puede variar. Las importaciones van solo hacia Boardsesh; nada de lo que registras aquí vuelve a sus apps. Desvincula la cuenta en Ajustes → Apps conectadas para detener futuras importaciones.",
       "credentials": "Para Kilter, Boardsesh guarda un token de acceso cifrado, no tu contraseña de Kilter. Para Tension y otras cuentas de plafones Aurora (Decoy, Touchstone, Grasshopper y So iLL), guardamos tu usuario y contraseña cifrados para obtener nuevos encadenes. Solo usamos estas credenciales para la conexión que solicitas. Desvincular elimina la credencial guardada, pero no los bloques ya importados.",
       "legalBasis": "Tratamos estas credenciales para prestar la conexión de cuenta que solicitas. La base jurídica es la prestación de ese servicio. Tras desvincular también podemos solicitar la revocación del token de Kilter; eliminarlo localmente no depende de que Kilter responda."
+    },
+    "standings": {
+      "title": "Clasificaciones y rankings públicos",
+      "body": "Las clasificaciones del plafón cuentan tus encadenes visibles. Pueden mostrar tu nombre, foto y número de encadenes cuando lo permiten la privacidad de tu cuenta, registro y plafón. Se siguen respetando la actividad privada y la opción de aparecer de forma anónima en plafones que no son tuyos.",
+      "control": "En Ajustes → Privacidad, elige mostrar tu nombre, contar sin tu nombre o quedar fuera de las clasificaciones. Se aplica a la app y a las pantallas del rocódromo. Las pantallas tienen una opción adicional para ocultar más. Salir de las clasificaciones no elimina nada de tu logbook."
     }
   },
   "preview": {

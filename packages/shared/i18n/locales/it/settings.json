@@ -904,5 +904,31 @@
     "pending": "In attesa di pubblicazione…",
     "failed": "Questa risposta non è ancora arrivata al registro dei bug.",
     "retrySend": "Riprova a inviare"
+  },
+  "standings": {
+    "title": "Classifiche",
+    "inApp": {
+      "title": "Nell’app",
+      "description": "Vale per tutte le classifiche di Boardsesh, compresi gli schermi delle palestre."
+    },
+    "gymScreens": {
+      "title": "Sugli schermi delle palestre",
+      "description": "Gli schermi delle palestre possono mostrare meno dell’impostazione dell’app qui sopra, mai di più. Il tuo nome resta nascosto qui quando scegli l’anonimato nell’app."
+    },
+    "options": {
+      "public": {
+        "title": "Mostra il mio nome",
+        "subtitle": "Gli altri climber vedono il tuo nome, la tua foto e i tuoi blocchi."
+      },
+      "anonymous": {
+        "title": "Conto, ma senza nome",
+        "subtitle": "Hai comunque una posizione e conti comunque nel totale. Tutti gli altri vedono un climber senza nome."
+      },
+      "off": {
+        "title": "Tienimi fuori",
+        "subtitle": "Non comparirai in questa classifica. Puoi comunque leggerla."
+      }
+    },
+    "privacyPrecedence": "Gli account privati e “Resta in anonimato sui pannelli che non possiedo” continuano a valere. Queste scelte non possono rendere la tua attività più pubblica."
   }
 }

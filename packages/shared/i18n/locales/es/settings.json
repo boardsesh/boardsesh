@@ -904,5 +904,31 @@
     "pending": "Pendiente de publicación…",
     "failed": "Esta respuesta aún no ha llegado al seguimiento de errores.",
     "retrySend": "Volver a enviar"
+  },
+  "standings": {
+    "title": "Clasificaciones",
+    "inApp": {
+      "title": "En la app",
+      "description": "Se aplica a todas las clasificaciones de Boardsesh, incluidas las pantallas del rocódromo."
+    },
+    "gymScreens": {
+      "title": "En pantallas del rocódromo",
+      "description": "Las pantallas del rocódromo pueden mostrar menos que el ajuste de la app, nunca más. Tu nombre sigue oculto aquí si eliges el anonimato en la app."
+    },
+    "options": {
+      "public": {
+        "title": "Mostrar mi nombre",
+        "subtitle": "Los demás escaladores ven tu nombre, tu foto y tus bloques."
+      },
+      "anonymous": {
+        "title": "Contar sin nombre",
+        "subtitle": "Sigues teniendo puesto y sigues contando en el total. Los demás ven un escalador sin nombre."
+      },
+      "off": {
+        "title": "Déjame fuera",
+        "subtitle": "No aparecerás en esta clasificación. Podrás seguir consultándola."
+      }
+    },
+    "privacyPrecedence": "Las cuentas privadas y «Mantener el anonimato en plafones que no son míos» siguen aplicándose. Estas opciones no pueden hacer tu actividad más pública."
   }
 }

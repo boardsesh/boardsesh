@@ -453,6 +453,11 @@
       "sync": "Dopo che colleghi l’account, Boardsesh cerca nuove ripetizioni in background. I tempi variano. Le importazioni vanno solo verso Boardsesh; nulla di ciò che registri qui torna alle loro app. Scollega l’account in Impostazioni → App collegate per fermare le importazioni future.",
       "credentials": "Per Kilter, Boardsesh salva un token di accesso cifrato, non la tua password Kilter. Per Tension e altri account dei pannelli Aurora (Decoy, Touchstone, Grasshopper e So iLL), salviamo nome utente e password cifrati per recuperare nuove ripetizioni. Usiamo queste credenziali solo per il collegamento richiesto. Scollegare rimuove le credenziali salvate, non i blocchi già importati.",
       "legalBasis": "Trattiamo queste credenziali per fornire il collegamento dell’account che richiedi. La base giuridica è l’esecuzione di quel servizio. Dopo lo scollegamento possiamo anche richiedere la revoca del token Kilter; la rimozione locale non dipende dalla risposta di Kilter."
+    },
+    "standings": {
+      "title": "Classifiche e classifiche pubbliche",
+      "body": "Le classifiche dei pannelli contano le tue ripetizioni leggibili. Le classifiche pubbliche possono mostrare il tuo nome, la tua foto e il numero di ripetizioni quando la privacy del tuo account, delle salite e del pannello lo consente. L’attività privata e l’opzione per restare in anonimato sui pannelli che non possiedi continuano a valere.",
+      "control": "In Impostazioni → Privacy scegli se mostrare il tuo nome, contare senza nome o restare fuori dalle classifiche. Vale per l’app e per gli schermi delle palestre. Gli schermi delle palestre hanno una scelta in più che può nascondere di più. Uscire dalle classifiche non cancella nulla dal tuo diario."
     }
   },
   "preview": {

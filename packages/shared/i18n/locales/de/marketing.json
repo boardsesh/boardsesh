@@ -453,6 +453,11 @@
       "sync": "Nach dem Verknüpfen prüft Boardsesh im Hintergrund auf neue Begehungen. Die Wartezeit variiert. Importe laufen nur zu Boardsesh; deine Einträge hier gehen nicht zurück an deren Apps. Trenne das Konto unter Einstellungen → Verbundene Apps, um künftige Importe zu stoppen.",
       "credentials": "Für Kilter speichert Boardsesh ein verschlüsseltes Anmeldetoken, nicht dein Kilter-Passwort. Für Tension und andere Aurora-Board-Konten (Decoy, Touchstone, Grasshopper und So iLL) speichern wir Benutzernamen und Passwort verschlüsselt, um neue Begehungen abzurufen. Diese Zugangsdaten dienen nur der von dir gewünschten Verbindung. Beim Trennen werden sie entfernt, bereits importierte Boulder bleiben erhalten.",
       "legalBasis": "Wir verarbeiten diese Zugangsdaten, um die von dir gewünschte Kontoverbindung bereitzustellen. Rechtsgrundlage ist die Erfüllung dieses Dienstes. Nach dem Trennen können wir auch den Widerruf des Kilter-Tokens anfordern; die lokale Löschung hängt nicht von Kilters Antwort ab."
+    },
+    "standings": {
+      "title": "Ranglisten und öffentliche Platzierungen",
+      "body": "Board-Ranglisten zählen deine sichtbaren Begehungen. Sie können deinen Namen, dein Foto und die Anzahl deiner Begehungen zeigen, wenn die Privatsphäre deines Kontos, deiner Einträge und des Boards es erlaubt. Private Aktivitäten und dein Wunsch, auf fremden Boards anonym zu bleiben, gelten weiterhin.",
+      "control": "Unter Einstellungen → Privatsphäre wählst du, ob dein Name erscheint, du anonym mitzählst oder aus Ranglisten ausgeschlossen bist. Das gilt für die App und Bildschirme in der Halle. Für Hallenbildschirme kannst du zusätzlich mehr verbergen. Deine Einträge im Routenbuch bleiben erhalten."
     }
   },
   "preview": {
