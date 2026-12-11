@@ -16,6 +16,7 @@ type MockListRowProps = {
   title: string;
   subtitle?: string;
   onPress?: () => void;
+  haptic?: boolean;
   disabled?: boolean;
   wrapSubtitle?: boolean;
   accessibilityState?: AccessibilityState;
@@ -23,11 +24,12 @@ type MockListRowProps = {
 // A pressable row is a button (as ListRow's PressableSurface); `disabled`
 // keeps it a button that ignores the press, as ListRow does.
 vi.mock('../ListRow', () => ({
-  ListRow: ({ title, subtitle, onPress, disabled, wrapSubtitle, accessibilityState }: MockListRowProps) =>
+  ListRow: ({ title, subtitle, onPress, haptic, disabled, wrapSubtitle, accessibilityState }: MockListRowProps) =>
     createElement(
       onPress ? 'button' : 'div',
       {
         onClick: onPress && !disabled ? onPress : undefined,
+        'data-haptic': haptic === false ? 'false' : undefined,
         'aria-disabled': disabled ? 'true' : undefined,
         'aria-busy': accessibilityState?.busy ? 'true' : undefined,
         'data-wrap': wrapSubtitle ? 'true' : undefined,
@@ -131,6 +133,29 @@ describe('QuantumBleControlSheet', () => {
     );
     expect(getByText(ACTIVE_ROW).tagName).toBe('DIV');
     expect(getByText(GREEN_ROW).tagName).toBe('BUTTON');
+  });
+
+  // The queue can empty while a pick is in flight: every color then stops being
+  // pickable, but the one in flight must stay the button screen-reader focus is on.
+  it('keeps the color in flight a busy button when its climb goes away mid-pick', () => {
+    const { getByText } = render(
+      <QuantumBleControlSheet {...props} rows={rows.map((row) => ({ ...row, canPick: false }))} busyAction={0} />,
+    );
+    const inFlight = getByText(GREEN_ROW);
+    expect(inFlight.tagName).toBe('BUTTON');
+    expect(inFlight.getAttribute('aria-busy')).toBe('true');
+    expect(inFlight.getAttribute('aria-disabled')).toBe('true');
+    expect(getByText(ACTIVE_ROW).tagName).toBe('DIV');
+    fireEvent.click(inFlight);
+    expect(props.onLayerPress).not.toHaveBeenCalled();
+  });
+
+  // A pick buzzes once, with its outcome (the host's success or error haptic).
+  it('leaves the press haptic off the color rows and on the other rows', () => {
+    const { getByText } = render(<QuantumBleControlSheet {...props} />);
+    expect(getByText(GREEN_ROW).getAttribute('data-haptic')).toBe('false');
+    expect(getByText('lightControl.quantum.removeColor').getAttribute('data-haptic')).toBeNull();
+    expect(getByText('lightControl.disconnect').getAttribute('data-haptic')).toBeNull();
   });
 
   it('lets long reasons wrap', () => {

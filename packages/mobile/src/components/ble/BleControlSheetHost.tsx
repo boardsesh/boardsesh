@@ -162,8 +162,13 @@ export function BleControlSheetHost({
   // Read without the throwing hook: the root host can mount outside a queue.
   const activeClimbUuid = useContext(QueueActiveClimbContext)?.activeClimbUuid ?? null;
 
+  // Counts closes. A pick or removal belongs to the opening it started in: one
+  // that settles after a close must not buzz, show its line, or close or
+  // unlock a later opening.
+  const sheetOpeningRef = useRef(0);
   useEffect(() => {
     if (!visible) {
+      sheetOpeningRef.current += 1;
       setBusyAction(null);
       setFailure(null);
     }
@@ -185,8 +190,10 @@ export function BleControlSheetHost({
     () => quantumLightSubject(lightClimb?.uuid ?? null, quantumTarget !== null, targetError),
     [lightClimb?.uuid, quantumTarget, targetError],
   );
-  // Read when a pick fails. The provider rejects a pick only after it has
-  // committed the queue move that caused it, so this already holds that move.
+  // Read when a pick fails. For the queue's climb, the provider rejects a pick
+  // only after it has committed the queue move that caused it, so this already
+  // holds that move. A climb passed in (`controlClimbTarget`) does not move
+  // with the queue: its key is unchanged and the line is the generic one.
   const lightSubjectKeyRef = useRef(lightSubject.key);
   lightSubjectKeyRef.current = lightSubject.key;
   // A pick failure describes the climb it failed to light. Once that climb
@@ -252,6 +259,8 @@ export function BleControlSheetHost({
       if (!quantumActions || busyAction !== null || !quantumTarget || !row.canPick) return;
       setBusyAction(row.slot);
       setFailure(null);
+      const opening = sheetOpeningRef.current;
+      const sameOpening = () => sheetOpeningRef.current === opening;
       // An outcome with no toast keeps its own haptic: success as the sheet
       // closes, error beside the line that says why.
       void quantumActions
@@ -261,14 +270,18 @@ export function BleControlSheetHost({
           expectedOwnedRouteUuid: row.action.kind === 'replace' ? row.action.activeRouteUuid : undefined,
         })
         .then(() => {
+          if (!sameOpening()) return;
           hapticSuccess();
           onClose();
         })
         .catch(() => {
+          if (!sameOpening()) return;
           hapticError();
           setFailure({ action: 'pick', lightSubjectKey: lightSubjectKeyRef.current });
         })
-        .finally(() => setBusyAction(null));
+        .finally(() => {
+          if (sameOpening()) setBusyAction(null);
+        });
     },
     [busyAction, onClose, quantumActions, quantumTarget],
   );
@@ -278,13 +291,18 @@ export function BleControlSheetHost({
       if (!quantumActions || busyAction !== null) return;
       setBusyAction(row.controllerUserUuid);
       setFailure(null);
+      const opening = sheetOpeningRef.current;
+      const sameOpening = () => sheetOpeningRef.current === opening;
       void quantumActions
         .removeLayer(row)
         .catch(() => {
+          if (!sameOpening()) return;
           hapticError();
           setFailure({ action: 'remove' });
         })
-        .finally(() => setBusyAction(null));
+        .finally(() => {
+          if (sameOpening()) setBusyAction(null);
+        });
     },
     [busyAction, quantumActions],
   );

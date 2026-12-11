@@ -134,7 +134,11 @@ export function QuantumBleControlSheet({
               wrapSubtitle
               leading={<View style={[styles.colorDot, { backgroundColor: row.colorHex }]} />}
               trailing={busyAction === row.slot ? <ActivityIndicator size="small" /> : undefined}
-              onPress={row.canPick ? () => onLayerPress(row) : undefined}
+              // The row in flight stays a button even if its climb goes away
+              // mid-pick, so screen-reader focus holds until the outcome lands.
+              onPress={row.canPick || busyAction === row.slot ? () => onLayerPress(row) : undefined}
+              // The pick's outcome buzzes once (success or error); the press does not.
+              haptic={false}
               disabled={anyBusy}
               accessibilityState={busyAction === row.slot ? BUSY_STATE : undefined}
               accessibilityLabel={t('lightControl.quantum.layerAction', { color: translatedColor, action: subtitle })}

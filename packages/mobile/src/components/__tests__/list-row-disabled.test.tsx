@@ -5,11 +5,17 @@ import { createElement, type ReactNode } from 'react';
 import type { AccessibilityState } from 'react-native';
 
 // `disabled` keeps a row the same button while another action in its sheet
-// runs: screen-reader focus stays on it, a press does nothing, and nothing
-// dims (PressableSurface's own `disabled` would).
+// runs: screen-reader focus stays on it, a press does nothing and shows
+// nothing, and the row does not dim (PressableSurface's own `disabled` would).
 const haptics = vi.hoisted(() => ({ hapticLight: vi.fn() }));
 const surface = vi.hoisted(() => ({
-  props: null as { disabled?: boolean; accessibilityState?: AccessibilityState; accessibilityLabel?: string } | null,
+  props: null as {
+    disabled?: boolean;
+    accessibilityState?: AccessibilityState;
+    accessibilityLabel?: string;
+    feedback?: string;
+    android_ripple?: { color?: string } | null;
+  } | null,
 }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
@@ -52,6 +58,9 @@ describe('ListRow disabled', () => {
     expect(surface.props?.accessibilityLabel).toBe('Green');
     expect(surface.props?.accessibilityState).toEqual({ disabled: true });
     expect(surface.props?.disabled).toBeUndefined();
+    // No press highlight on iOS and no ripple on Android while it is inert.
+    expect(surface.props?.feedback).toBe('none');
+    expect(surface.props?.android_ripple).toEqual({ color: 'transparent' });
 
     fireEvent.click(button);
     expect(onPress).not.toHaveBeenCalled();
@@ -72,5 +81,7 @@ describe('ListRow disabled', () => {
     expect(onPress).toHaveBeenCalledOnce();
     expect(haptics.hapticLight).toHaveBeenCalledOnce();
     expect(surface.props?.accessibilityState).toEqual({ busy: false });
+    expect(surface.props?.feedback).toBe('opacity');
+    expect(surface.props?.android_ripple).toBeUndefined();
   });
 });

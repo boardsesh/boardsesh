@@ -58,10 +58,13 @@ const mockQuantum = vi.hoisted(() => ({
   queueClimb: null as { uuid: string } | null,
   target: null as QuantumClimbLightTarget | null,
   sheetProps: null as ComponentProps<typeof QuantumBleControlSheet> | null,
+  /** Sees every render of the sheet, for tests about what a first render shows. */
+  onSheetRender: null as ((props: ComponentProps<typeof QuantumBleControlSheet>) => void) | null,
 }));
 vi.mock('../QuantumBleControlSheet', () => ({
   QuantumBleControlSheet: (props: ComponentProps<typeof QuantumBleControlSheet>) => {
     mockQuantum.sheetProps = props;
+    mockQuantum.onSheetRender?.(props);
     return null;
   },
 }));
@@ -532,6 +535,7 @@ describe('BleControlSheetHost on a Quantum wall', () => {
     mockQuantum.activeBoard = undefined;
     mockQuantum.queueClimb = null;
     mockQuantum.target = null;
+    mockQuantum.onSheetRender = null;
   });
 
   const GENERIC = 'lightControl.quantum.actionFailed';
@@ -694,9 +698,10 @@ describe('BleControlSheetHost on a Quantum wall', () => {
     expect(mockQuantum.sheetProps?.actionError).toBeNull();
   });
 
-  // A pick that fails after the climber swiped the sheet away is not waiting
-  // for them when they open it again.
-  it('clears a failure that landed while closed when the sheet reopens', async () => {
+  // A pick that fails after the climber swiped the sheet away never buzzes or
+  // stores its line: no render of the reopened sheet, the first included, has it
+  // (the first render is what a screen reader would announce).
+  it('ignores a pick that fails after the sheet closed', async () => {
     const pick = deferred();
     startDriving.mockReturnValue(pick.promise);
     const onClose = vi.fn();
@@ -705,10 +710,93 @@ describe('BleControlSheetHost on a Quantum wall', () => {
       view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
     });
     await act(async () => pick.reject(new Error('write failed')));
-    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+    const errorsShown: (string | null)[] = [];
+    mockQuantum.onSheetRender = (sheetProps) => errorsShown.push(sheetProps.actionError);
     await act(async () => {
       view.rerender(<BleControlSheetHost visible onClose={onClose} />);
     });
+    expect(errorsShown.length).toBeGreaterThan(0);
+    expect(errorsShown.every((error) => error === null)).toBe(true);
+  });
+
+  // A pick started in one opening must not act on the next: no haptic, no
+  // close, no error line, and it leaves the next opening's own pick running.
+  it.each([
+    ['lights', 'resolve'],
+    ['fails', 'reject'],
+  ] as const)('keeps a later opening untouched when an earlier pick %s', async (_case, outcome) => {
+    const firstPick = deferred();
+    const secondPick = deferred();
+    startDriving.mockReturnValueOnce(firstPick.promise).mockReturnValueOnce(secondPick.promise);
+    const onClose = vi.fn();
+    const view = await pickFirstColor(onClose);
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
+    });
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible onClose={onClose} />);
+    });
+    // Reopening refreshes the roster; a pick waits for that to settle.
+    await act(async () => {});
+    const secondRow = mockQuantum.sheetProps?.rows[1];
+    expect(secondRow?.action.kind).toBe('light');
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(secondRow!);
+    });
+    expect(mockQuantum.sheetProps?.busyAction).toBe(1);
+
+    await act(async () => {
+      if (outcome === 'resolve') firstPick.resolve();
+      else firstPick.reject(new Error('write failed'));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(haptics.hapticSuccess).not.toHaveBeenCalled();
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+    expect(mockQuantum.sheetProps?.busyAction).toBe(1);
+
+    await act(async () => secondPick.resolve());
+    expect(haptics.hapticSuccess).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a removal that fails after the sheet closed', async () => {
+    let rejectRemoval: (error: Error) => void = () => {};
+    removeLayer.mockReturnValue(
+      new Promise<never>((_resolve, reject) => {
+        rejectRemoval = reject;
+      }),
+    );
+    mockQuantum.state = {
+      ...mockQuantum.state!,
+      roster: {
+        revision: 1,
+        observedAtMs: 0,
+        players: [
+          {
+            userId: '20000000-0000-4000-8000-000000000001',
+            routeId: OWN_ROUTE,
+            color: 0x00ff00,
+            remainingSeconds: 60,
+          },
+        ],
+      },
+    };
+    const onClose = vi.fn();
+    const view = await openSheet(onClose);
+    const ownRemoval = mockQuantum.sheetProps?.removals[0];
+    expect(ownRemoval?.controllerRouteUuid).toBe(OWN_ROUTE);
+    await act(async () => {
+      mockQuantum.sheetProps?.onRemove(ownRemoval!);
+    });
+    expect(mockQuantum.sheetProps?.busyAction).toBe(ownRemoval?.controllerUserUuid);
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
+    });
+    await act(async () => rejectRemoval(new Error('write failed')));
+    expect(haptics.hapticError).not.toHaveBeenCalled();
     expect(mockQuantum.sheetProps?.actionError).toBeNull();
   });
 
