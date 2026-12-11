@@ -20,6 +20,11 @@ export async function capturePreEnforcementContext(
   transaction: CurrentStoreTransaction,
 ): Promise<PreEnforcementContext> {
   const manifest = await lockIdentityManifest(transaction);
+  assertPreEnforcementManifest(manifest);
+  return Object.freeze({ projectionId: manifest?.projectionId ?? null, writerEpoch: manifest?.writerEpoch ?? null });
+}
+
+export function assertPreEnforcementManifest(manifest: Awaited<ReturnType<typeof lockIdentityManifest>>): void {
   if (
     manifest &&
     (manifest.phase !== 'prepared' ||
@@ -27,7 +32,6 @@ export async function capturePreEnforcementContext(
       manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION)
   )
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
-  return Object.freeze({ projectionId: manifest?.projectionId ?? null, writerEpoch: manifest?.writerEpoch ?? null });
 }
 
 export async function revalidatePreEnforcementContext(

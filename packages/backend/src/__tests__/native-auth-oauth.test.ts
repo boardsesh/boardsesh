@@ -37,12 +37,14 @@ function makeAwaitableInsert(): Promise<unknown[]> & { onConflictDoNothing: () =
 
 function makeChain() {
   let admissionProjection = false;
+  let fullHolderScan = false;
   let selectedTable: unknown;
   const chain = {
     execute: async () => [{ transaction_isolation: 'read committed' }],
     select(projection?: Record<string, unknown>) {
       // Model a live subject for these legacy issuer unit tests. The separate
       // admission integration suite exercises actual primary rows and denial.
+      fullHolderScan = Boolean(projection && 'emailVerified' in projection && !('name' in projection));
       admissionProjection = Boolean(projection && 'deletedAt' in projection);
       return chain;
     },
@@ -51,6 +53,7 @@ function makeChain() {
     },
     from(table: unknown) {
       selectedTable = table;
+      if (fullHolderScan && table === users) return Promise.resolve(mockDbSelectQueue.shift() ?? []);
       return chain;
     },
     innerJoin() {
@@ -61,6 +64,9 @@ function makeChain() {
       // read separate from the queued identity/admission query responses.
       if (selectedTable === authEmailProjection) return Promise.resolve([]);
       return chain;
+    },
+    for() {
+      return Promise.resolve(mockDbSelectQueue.shift() ?? []);
     },
     orderBy() {
       return chain;
@@ -341,6 +347,7 @@ describe('handleNativeAuthOAuth', () => {
     queueSelect([]); // no account link by sub
     const createdAt = new Date('2025-01-01T00:00:00.000Z');
     queueSelect([{ id: 'web-user', email: 'web-user@example.com', emailVerified: null, createdAt }]); // matched by email
+    queueSelect([{ email: 'web-user@example.com' }]); // locked account address
     queueSelect([{ userId: 'web-user' }]); // the persisted link owner, read back after the insert
 
     const req = makeRequest({
@@ -379,6 +386,7 @@ describe('handleNativeAuthOAuth', () => {
         createdAt: new Date(),
       },
     ]);
+    queueSelect([{ email: 'verified@example.com' }]); // locked account address
     queueSelect([{ userId: 'verified-user' }]);
 
     const req = makeRequest({ method: 'POST', body: { provider: 'apple', identityToken: 'tok' } });
@@ -454,6 +462,7 @@ describe('handleNativeAuthOAuth', () => {
     });
     queueSelect([]);
     queueSelect([{ id: 'matched', email: 'Raced@example.com', emailVerified: null, createdAt: new Date() }]);
+    queueSelect([{ email: 'Raced@example.com' }]); // locked account address
     queueSelect([{ userId: 'someone-else' }]); // a concurrent sign-in linked the subject first
 
     const res = makeResponse();
