@@ -2347,5 +2347,20 @@
     "tooLarge": "This comparison is too large. Try one board or a shorter period.",
     "loadError": "Could not load the grade comparison.",
     "saveError": "Could not save the comparison playlist."
+  },
+  "gymDelete": {
+    "section": "Remove this gym",
+    "delete": "Delete gym",
+    "deleteHint": "Added it by mistake? Delete it. Your boards stay in your boards.",
+    "confirmTitle": "Delete {{gym}}?",
+    "confirmBody": "It comes off the map and out of search for everyone. Boards you added here stay in your boards, just not at a gym.",
+    "confirmAction": "Delete",
+    "cancel": "Cancel",
+    "deleted": "{{gym}} deleted",
+    "error": "Couldn't delete the gym. Try again.",
+    "ask": "Ask us to remove it",
+    "blockedOtherBoards": "Other climbers' boards are listed here, so our team removes it.",
+    "blockedClaimed": "You run this gym through a claim, so our team removes it.",
+    "help": "How removing a gym works"
   }
 }

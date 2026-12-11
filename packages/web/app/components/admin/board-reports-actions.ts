@@ -14,11 +14,12 @@ import type { DirectoryReport, DirectoryReportOutcome } from '@boardsesh/shared-
  * `resolve` is what closes the report.
  */
 
-export type AdminReportAction = 'delete_board' | 'remove_from_gym' | 'hide_gym' | 'keep';
+export type AdminReportAction = 'delete_board' | 'remove_from_gym' | 'delete_gym' | 'hide_gym' | 'keep';
 
 export type AdminReportStep =
   | { kind: 'delete_board'; boardUuid: string }
   | { kind: 'detach_board'; gymUuid: string; boardUuid: string }
+  | { kind: 'delete_gym'; gymUuid: string }
   | { kind: 'hide_gym'; gymUuid: string }
   | { kind: 'resolve'; reportUuid: string; outcome: DirectoryReportOutcome; note: string | null };
 
@@ -26,6 +27,7 @@ export type AdminReportStep =
 export function outcomeForAdminAction(action: AdminReportAction): DirectoryReportOutcome {
   switch (action) {
     case 'delete_board':
+    case 'delete_gym':
       return 'deleted';
     case 'remove_from_gym':
     case 'hide_gym':
@@ -42,14 +44,15 @@ export function outcomeForAdminAction(action: AdminReportAction): DirectoryRepor
  * - Board: delete it, remove it from the gym it was reported at, or keep it.
  *   A relist request (a creator asking to be put back) is kept or left: the
  *   board is not at the gym, so there is nothing to remove.
- * - Gym: hide it from search, or keep it. Merging is the duplicate-gyms tool's
- *   job; the row links there for a "listed twice" report.
+ * - Gym: remove the listing (a soft delete that also closes the gym's other
+ *   reports), hide it from search, or keep it. Merging is the duplicate-gyms
+ *   tool's job; the row links there for a "listed twice" report.
  */
 export function adminActionsFor(
   report: Pick<DirectoryReport, 'status' | 'viewerCanResolve' | 'targetKind' | 'reason' | 'boardUuid' | 'gymUuid'>,
 ): AdminReportAction[] {
   if (!isOpenDirectoryReportStatus(report.status) || !report.viewerCanResolve) return [];
-  if (report.targetKind === 'gym') return report.gymUuid ? ['hide_gym', 'keep'] : ['keep'];
+  if (report.targetKind === 'gym') return report.gymUuid ? ['delete_gym', 'hide_gym', 'keep'] : ['keep'];
   if (!report.boardUuid) return ['keep'];
   const actions: AdminReportAction[] = ['delete_board'];
   if (report.gymUuid && report.reason !== 'relist_request') actions.push('remove_from_gym');
@@ -80,6 +83,8 @@ export function planAdminAction(
       return report.boardUuid && report.gymUuid
         ? [{ kind: 'detach_board', gymUuid: report.gymUuid, boardUuid: report.boardUuid }, resolve]
         : null;
+    case 'delete_gym':
+      return report.gymUuid ? [{ kind: 'delete_gym', gymUuid: report.gymUuid }, resolve] : null;
     case 'hide_gym':
       return report.gymUuid ? [{ kind: 'hide_gym', gymUuid: report.gymUuid }, resolve] : null;
     case 'keep':

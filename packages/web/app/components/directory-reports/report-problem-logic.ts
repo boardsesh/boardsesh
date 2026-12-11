@@ -1,6 +1,6 @@
 import {
   BOARD_REPORT_REASONS_FOR_REPORTERS,
-  GYM_REPORT_REASONS,
+  gymReportReasonsFor,
   isSetupSuggestionAllowed,
   normalizeReportNote,
   pickReportAudience,
@@ -48,6 +48,11 @@ export type ReportGymSubject = {
   listingState: GymListingState | null;
   /** The viewer may claim this gym (`Gym.canClaim`). */
   canClaim: boolean;
+  /**
+   * The viewer may edit this gym: its owner asking us to remove it. They fix
+   * wrong details themselves, so that reason is left out (`gymReportReasonsFor`).
+   */
+  viewerCanEdit?: boolean;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -114,8 +119,10 @@ export const EMPTY_REPORT_DRAFT: ReportDraft = {
 };
 
 /** The reasons the dialog lists, in the order the design lists them. */
-export function reportReasonsFor(kind: ReportProblemTarget['kind']): readonly ReportReason[] {
-  return kind === 'board' ? BOARD_REPORT_REASONS_FOR_REPORTERS : GYM_REPORT_REASONS;
+export function reportReasonsFor(target: ReportProblemTarget): readonly ReportReason[] {
+  return target.kind === 'board'
+    ? BOARD_REPORT_REASONS_FOR_REPORTERS
+    : gymReportReasonsFor({ viewerCanEdit: target.gym.viewerCanEdit === true });
 }
 
 /** Whether the note field is required for the chosen reason ("Something else"). */

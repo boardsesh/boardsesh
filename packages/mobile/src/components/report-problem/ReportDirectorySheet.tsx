@@ -38,6 +38,7 @@ import {
   SETUP_CHANGE_BOARD_COOLDOWN_HOURS,
   SETUP_CHANGE_REVIEW_DAYS_AFTER_UNDO,
   SETUP_CHANGES_PER_CLIMBER_PER_DAY,
+  gymReportReasonsFor,
   isSetupSuggestionAllowed,
   normalizeReportNote,
   type BoardReportReason,
@@ -65,7 +66,6 @@ import { formatBoardSetupSummary, formatSetupSummary } from './setup-summary';
 import {
   BOARD_REASONS,
   DUPLICATE_NOT_SURE,
-  GYM_REASONS,
   boardReportAudience,
   canSendReport,
   canSendSetupReport,
@@ -431,8 +431,13 @@ export function ReportDirectorySheet({
     () =>
       target.kind === 'board'
         ? BOARD_REASONS.map((value) => ({ value, ...boardReasonLabel(value, t), disabled: pending }))
-        : GYM_REASONS.map((value) => ({ value, ...gymReasonLabel(value, t), disabled: pending })),
-    [target.kind, t, pending],
+        : // The gym's own owner asking us to remove it fixes wrong details themselves.
+          gymReportReasonsFor({ viewerCanEdit: target.gym.canEdit === true }).map((value) => ({
+            value,
+            ...gymReasonLabel(value, t),
+            disabled: pending,
+          })),
+    [target, t, pending],
   );
   const duplicateOptions = useMemo<RadioOption<string>[]>(
     () => [

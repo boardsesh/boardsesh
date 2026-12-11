@@ -2347,5 +2347,20 @@
     "tooLarge": "对比范围过大。请选择一块训练板或缩短时段。",
     "loadError": "无法加载难度对比。",
     "saveError": "无法保存用于对比的线路列表。"
+  },
+  "gymDelete": {
+    "section": "移除这家岩馆",
+    "delete": "删除岩馆",
+    "deleteHint": "误加了？删掉它。你的训练板仍会保留在你的训练板里。",
+    "confirmTitle": "要删除 {{gym}} 吗？",
+    "confirmBody": "所有人都将无法在地图和搜索中看到它。你在这里添加的训练板仍保留在你的训练板里，只是不再属于任何岩馆。",
+    "confirmAction": "删除",
+    "cancel": "取消",
+    "deleted": "已删除 {{gym}}",
+    "error": "无法删除岩馆，请重试。",
+    "ask": "请我们移除",
+    "blockedOtherBoards": "这里有其他攀岩者的训练板，所以由我们的团队移除。",
+    "blockedClaimed": "你通过认领管理这家岩馆，所以由我们的团队移除。",
+    "help": "如何移除岩馆"
   }
 }

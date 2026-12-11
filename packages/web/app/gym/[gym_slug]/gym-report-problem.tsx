@@ -117,7 +117,16 @@ export function ReportBoardButton({
  * page's details column (shown signed out too), an outlined one beside Claim
  * on the manage lock state.
  */
-export function ReportGymButton({ gymUuid, variant = 'text' }: { gymUuid: string; variant?: 'text' | 'outlined' }) {
+export function ReportGymButton({
+  gymUuid,
+  variant = 'text',
+  label,
+}: {
+  gymUuid: string;
+  variant?: 'text' | 'outlined';
+  /** Defaults to "Report a problem". The owner's delete section says "Ask us to remove it". */
+  label?: string;
+}) {
   const { t } = useTranslation('boards');
   const button = (
     <Button
@@ -127,7 +136,7 @@ export function ReportGymButton({ gymUuid, variant = 'text' }: { gymUuid: string
       onClick={(event) => requestGymReport(gymUuid, GYM_REPORT_KEY, event.currentTarget)}
       sx={{ textTransform: 'none', minHeight: 44, ...(variant === 'text' ? { color: 'text.secondary' } : {}) }}
     >
-      {t('report.action')}
+      {label ?? t('report.action')}
     </Button>
   );
   return variant === 'text' ? <Box sx={{ mb: 3 }}>{button}</Box> : button;

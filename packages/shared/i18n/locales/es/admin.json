@@ -805,7 +805,8 @@
       "hideGym": "Ocultar rocódromo de la búsqueda",
       "keep": "Dejar como está",
       "mergeGyms": "Fusionar en Rocódromos duplicados",
-      "openGym": "Abrir Gestionar rocódromo"
+      "openGym": "Abrir Gestionar rocódromo",
+      "deleteGym": "Quitar ficha"
     },
     "confirm": {
       "deleteTitle": "¿Eliminar {{board}} para todos?",
@@ -817,7 +818,9 @@
       "keepTitle": "¿Dejarlo como está?",
       "keepBody": "El reporte se cierra y quienes lo enviaron sabrán que se mantuvo.",
       "keepNoteLabel": "Una nota para ellos (opcional)",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "deleteGymTitle": "¿Quitar {{gym}}?",
+      "deleteGymBody": "Desaparece del mapa, de la búsqueda y de su página para todos. Los plafones de ahí se quedan con quien los añadió, solo que sin rocódromo. Los reportes abiertos del rocódromo se cierran como eliminados."
     },
     "snackbar": {
       "deleted": "Plafón eliminado. El reporte está cerrado.",
@@ -825,7 +828,8 @@
       "hidden": "Rocódromo oculto de la búsqueda. El reporte está cerrado.",
       "hiddenStillOpen": "Rocódromo oculto de la búsqueda, pero el reporte sigue abierto. Inténtalo de nuevo.",
       "kept": "Reporte cerrado.",
-      "failed": "No se pudo completar. Inténtalo de nuevo."
+      "failed": "No se pudo completar. Inténtalo de nuevo.",
+      "gymDeleted": "Rocódromo quitado. Sus reportes están cerrados."
     },
     "empty": "No hay nada aquí.",
     "error": "No se pudieron cargar los reportes. Inténtalo de nuevo.",

@@ -30,12 +30,15 @@ import type {
 } from '@boardsesh/shared-schema';
 import {
   DELETE_BOARD,
+  DELETE_GYM,
   DETACH_BOARD_FROM_GYM,
   GET_ADMIN_DIRECTORY_REPORTS,
   RESOLVE_DIRECTORY_REPORT,
   UPDATE_GYM,
   type DeleteBoardMutationResponse,
   type DeleteBoardMutationVariables,
+  type DeleteGymMutationResponse,
+  type DeleteGymMutationVariables,
   type DetachBoardFromGymMutationResponse,
   type DetachBoardFromGymMutationVariables,
   type GetAdminDirectoryReportsQueryResponse,
@@ -238,6 +241,13 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
             if (!isBoardNotAtGymError(error)) throw error;
           }
           break;
+        case 'delete_gym': {
+          const response = await client.request<DeleteGymMutationResponse, DeleteGymMutationVariables>(DELETE_GYM, {
+            gymUuid: step.gymUuid,
+          });
+          if (!response.deleteGym) throw new Error('deleteGym returned false');
+          break;
+        }
         case 'hide_gym':
           await client.request<UpdateGymMutationResponse, UpdateGymMutationVariables>(UPDATE_GYM, {
             input: { gymUuid: step.gymUuid, isListed: false },
@@ -268,7 +278,12 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
       await runSteps(steps, () => {
         gymHidden = true;
       });
-      setReports((previous) => previous.filter((candidate) => candidate.uuid !== report.uuid));
+      // Removing a gym closes every waiting report on it and its boards on the
+      // server, so they all leave the list (acting on one would find no gym).
+      const closedWithIt = (candidate: DirectoryReport) =>
+        candidate.uuid === report.uuid ||
+        (action === 'delete_gym' && Boolean(report.gymUuid) && candidate.gymUuid === report.gymUuid);
+      setReports((previous) => previous.filter((candidate) => !closedWithIt(candidate)));
       showMessage(successMessage(action), 'success');
     } catch (error) {
       console.error('[BoardReportsPanel] Action failed:', error);
@@ -291,6 +306,8 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
         return t('boardReports.snackbar.deleted');
       case 'remove_from_gym':
         return t('boardReports.snackbar.removed');
+      case 'delete_gym':
+        return t('boardReports.snackbar.gymDeleted');
       case 'hide_gym':
         return t('boardReports.snackbar.hidden');
       case 'keep':
@@ -304,6 +321,8 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
         return t('boardReports.actions.deleteBoard');
       case 'remove_from_gym':
         return t('boardReports.actions.removeFromGym');
+      case 'delete_gym':
+        return t('boardReports.actions.deleteGym');
       case 'hide_gym':
         return t('boardReports.actions.hideGym');
       case 'keep':
@@ -348,6 +367,8 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
         return t('boardReports.confirm.deleteTitle', { board: report.boardName ?? '' });
       case 'remove_from_gym':
         return t('boardReports.confirm.removeTitle', { board: report.boardName ?? '', gym: report.gymName ?? '' });
+      case 'delete_gym':
+        return t('boardReports.confirm.deleteGymTitle', { gym: report.gymName ?? '' });
       case 'hide_gym':
         return t('boardReports.confirm.hideTitle', { gym: report.gymName ?? '' });
       case 'keep':
@@ -361,6 +382,8 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
         return t('boardReports.confirm.deleteBody');
       case 'remove_from_gym':
         return t('boardReports.confirm.removeBody');
+      case 'delete_gym':
+        return t('boardReports.confirm.deleteGymBody');
       case 'hide_gym':
         return t('boardReports.confirm.hideBody');
       case 'keep':
@@ -535,7 +558,7 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
                       key={action}
                       size="small"
                       variant={action === 'keep' ? 'text' : 'outlined'}
-                      color={action === 'delete_board' ? 'error' : 'primary'}
+                      color={action === 'delete_board' || action === 'delete_gym' ? 'error' : 'primary'}
                       disabled={busyReportUuid !== null}
                       onClick={() => setConfirm({ report, action })}
                       sx={{ textTransform: 'none' }}
@@ -602,7 +625,7 @@ function DirectoryReportsQueue({ highlightReportUuid }: { highlightReportUuid: s
               </Button>
               <Button
                 variant="contained"
-                color={confirm.action === 'delete_board' ? 'error' : 'primary'}
+                color={confirm.action === 'delete_board' || confirm.action === 'delete_gym' ? 'error' : 'primary'}
                 onClick={() => {
                   const { report, action } = confirm;
                   const note = action === 'keep' ? normalizeReportNote(keepNote) : null;

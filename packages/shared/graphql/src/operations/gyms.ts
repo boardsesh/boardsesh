@@ -4,6 +4,7 @@ import type {
   GymAddressCoordinates,
   GymBoardSummary,
   GymConnection,
+  GymDeleteBlocker,
   MyGymClaim,
   GymMemberConnection,
   CreateGymInput,
@@ -150,6 +151,23 @@ export const GET_GYM_PENDING_CLAIM = gql`
         method
         createdAt
       }
+    }
+  }
+`;
+
+/**
+ * Whether the viewer may delete this gym themselves, and why not. Its own
+ * document, not GYM_FIELDS or GET_GYM, for the reason GET_GYM_PENDING_CLAIM is
+ * split out: the app's OTA can reach phones before the backend declaring
+ * these fields deploys, and an unknown field fails the whole document. Split
+ * out, that costs only the delete row.
+ */
+export const GET_GYM_DELETE_STATE = gql`
+  query GetGymDeleteState($gymUuid: ID!) {
+    gym(gymUuid: $gymUuid) {
+      uuid
+      canDelete
+      deleteBlocker
     }
   }
 `;
@@ -858,6 +876,14 @@ export type GetGymBySlugQueryVariables = {
 
 export type GetGymBySlugQueryResponse = {
   gymBySlug: Gym | null;
+};
+
+export type GetGymDeleteStateQueryVariables = {
+  gymUuid: string;
+};
+
+export type GetGymDeleteStateQueryResponse = {
+  gym: { uuid: string; canDelete: boolean; deleteBlocker: GymDeleteBlocker | null } | null;
 };
 
 export type GetGymPendingClaimQueryVariables = {

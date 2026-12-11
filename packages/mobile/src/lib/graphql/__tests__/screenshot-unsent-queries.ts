@@ -70,6 +70,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGym',
   // The gym page: only a pasted gym link asks by slug, and no capture flow opens the page.
   'GetGymBySlug',
+  'GetGymDeleteState', // Only the gym-edit screen asks, and no capture flow opens it.
   'GetGymMembers',
   'GetGymPendingClaim',
   'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.

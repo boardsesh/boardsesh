@@ -2347,5 +2347,20 @@
     "tooLarge": "Cette comparaison est trop large. Essaie un seul panneau ou une période plus courte.",
     "loadError": "Impossible de charger la comparaison des cotations.",
     "saveError": "Impossible d’enregistrer la liste de comparaison."
+  },
+  "gymDelete": {
+    "section": "Retirer cette salle",
+    "delete": "Supprimer la salle",
+    "deleteHint": "Tu l'as ajoutée par erreur ? Supprime-la. Tes boards restent dans tes boards.",
+    "confirmTitle": "Supprimer {{gym}} ?",
+    "confirmBody": "Elle disparaît de la carte et de la recherche pour tout le monde. Les boards que tu as ajoutées ici restent dans tes boards, simplement sans salle.",
+    "confirmAction": "Supprimer",
+    "cancel": "Annuler",
+    "deleted": "{{gym}} supprimée",
+    "error": "Impossible de supprimer la salle. Réessaie.",
+    "ask": "Nous demander de la retirer",
+    "blockedOtherBoards": "Des boards d'autres grimpeurs et grimpeuses sont listées ici, donc notre équipe s'en charge.",
+    "blockedClaimed": "Tu gères cette salle après l'avoir revendiquée, donc notre équipe s'en charge.",
+    "help": "Comment retirer une salle"
   }
 }
