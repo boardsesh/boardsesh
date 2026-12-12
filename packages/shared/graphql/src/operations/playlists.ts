@@ -609,9 +609,9 @@ export type DiscoverablePlaylist = {
   climbCount: number;
   creatorId: string;
   creatorName: string;
-  /** Who made it, with their picture. Only GET_USER_PUBLIC_PLAYLISTS selects it here. */
+  /** Who made it, with their picture. GET_USER_PUBLIC_PLAYLISTS and mobile's Discover cover documents select it. */
   creator?: PlaylistCreatorSummary;
-  /** "Saved by N". Only GET_USER_PUBLIC_PLAYLISTS selects it here. */
+  /** "Saved by N". GET_USER_PUBLIC_PLAYLISTS and mobile's Discover cover documents select it. */
   saveCount?: number;
   /**
    * The layout it is for: its own layoutId, else the layout most of its climbs

@@ -55,6 +55,14 @@ const configurations: Record<string, StoryBoardConfig> = {
     setIds: '12,13',
     angle: 40,
   },
+  // 12 high by 16 wide with both expansion sets: the landscape board, wider than it is tall.
+  'tension-2-mirror-16x12': {
+    boardName: 'tension',
+    layoutId: 10,
+    sizeId: 10,
+    setIds: '12,13,14,15',
+    angle: 40,
+  },
   'moonboard-2024': {
     boardName: 'moonboard',
     layoutId: 3,

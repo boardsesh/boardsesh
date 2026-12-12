@@ -102,6 +102,17 @@ type ClimbListThumbnailProps = {
    * asking the loader for it. A playlist cover passes `false`.
    */
   loadSprayWall?: boolean;
+  /**
+   * Caps the render's veil (the wash that darkens the wall between the lit
+   * holds). A playlist cover passes 0, so its gradient shows between the holds;
+   * the list and the player leave it unset.
+   */
+  maxVeilOpacity?: number;
+  /**
+   * The board photo's opacity under the lit holds. A playlist cover passes 0.4,
+   * so the unlit holds recede and the climb stands out; unset elsewhere.
+   */
+  backgroundOpacity?: number;
 };
 
 /**
@@ -132,6 +143,8 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   placeholderColor,
   renderWidth,
   loadSprayWall,
+  maxVeilOpacity,
+  backgroundOpacity,
 }: ClimbListThumbnailProps) {
   const mirrored = getBoardImageMirrored(boardName, requestedMirrored);
   const { systemColors } = useTheme();
@@ -159,6 +172,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     filledStyle: true,
     renderStyleOverride,
     loadSprayWall,
+    maxVeilOpacity,
     renderWidth:
       renderWidth ??
       (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get())),
@@ -237,6 +251,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
         onOverlayLoad={onOverlayLoad}
         onOverlayError={onOverlayError}
         backgroundPaths={backgroundPaths}
+        backgroundOpacity={backgroundOpacity}
         baseColor={backgroundBaseColor}
         missingBackgroundCount={missingBackgroundCount}
         mirrored={mirrored}

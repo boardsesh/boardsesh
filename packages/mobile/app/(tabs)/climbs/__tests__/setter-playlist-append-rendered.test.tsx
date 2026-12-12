@@ -346,6 +346,9 @@ vi.mock('../../../../src/components/playlist/PlaylistDetailCover', () => ({
 
 // Edit-mode helpers pull in react-native-gesture-handler / reanimated worklets
 // that don't parse under jsdom; the view defaults editMode off, so stub them.
+vi.mock('../../../../src/components/playlist/PlaylistPageHeader', () => ({
+  PlaylistPageHeader: () => createElement('div', { 'data-page-header': 'true' }),
+}));
 vi.mock('../../../../src/components/playlist/use-playlist-drag', () => ({
   usePlaylistDrag: () => ({
     isDragging: false,

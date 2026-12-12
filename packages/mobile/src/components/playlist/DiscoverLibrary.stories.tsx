@@ -7,6 +7,8 @@ import { ChromeIconButton } from '../ChromeIconButton';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { Text } from '../Text';
 import { DiscoverCustomizeButton } from './DiscoverCustomizeButton';
+import { useStoryPhotos } from '../../dev/stories/use-story-photos';
+import type { PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
 import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -51,6 +53,10 @@ type StoryPlaylist = {
   grade?: string;
   by?: string;
   climbCount: number;
+  /** Climbers other than the creator who saved it: the stamp's count. */
+  saves?: number;
+  /** Whose list: someone else's shows their face (the photo at this index, else a monogram), yours and Boardsesh's the count. */
+  owner?: 'boardsesh' | 'you' | { photo: number | null };
 };
 
 // Kilter Homewall, as on the round-3 mocks: synced circuits keep Aurora's
@@ -80,6 +86,8 @@ const MORE: StoryPlaylist[] = [
     grade: 'V1\u2009–\u2009V8+',
     by: '40°',
     climbCount: 50,
+    saves: 1240,
+    owner: 'boardsesh',
   },
   {
     uuid: 'g2',
@@ -90,6 +98,8 @@ const MORE: StoryPlaylist[] = [
     grade: 'V1–V8',
     by: '40°',
     climbCount: 50,
+    saves: 86,
+    owner: 'boardsesh',
   },
 ];
 
@@ -102,9 +112,31 @@ const POPULAR: StoryPlaylist[] = [
     grade: CLASSICS_BAND,
     by: 'Marek Sotola',
     climbCount: 30,
+    saves: 24,
+    owner: { photo: 0 },
   },
-  { uuid: 'p2', name: 'Kids', color: '#808080', ...HOMEWALL, grade: 'V0–V1', by: 'Brian Carlson', climbCount: 22 },
-  { uuid: 'p3', name: 'Power endurance', color: '#0000FF', ...HOMEWALL, grade: 'V4–V6', by: 'jwilder', climbCount: 18 },
+  {
+    uuid: 'p2',
+    name: 'Kids',
+    color: '#808080',
+    ...HOMEWALL,
+    grade: 'V0–V1',
+    by: 'Brian Carlson',
+    climbCount: 22,
+    saves: 0,
+    owner: { photo: null },
+  },
+  {
+    uuid: 'p3',
+    name: 'Power endurance',
+    color: '#0000FF',
+    ...HOMEWALL,
+    grade: 'V4–V6',
+    by: 'jwilder',
+    climbCount: 18,
+    saves: 9,
+    owner: { photo: 1 },
+  },
   {
     uuid: 'p4',
     name: 'TB2 Mirror Moves',
@@ -113,6 +145,8 @@ const POPULAR: StoryPlaylist[] = [
     grade: 'V4–V6',
     by: 'CompQueen',
     climbCount: 22,
+    saves: 312,
+    owner: { photo: 2 },
   },
   {
     uuid: 'p5',
@@ -123,15 +157,55 @@ const POPULAR: StoryPlaylist[] = [
     grade: 'V5–V7',
     by: 'senderone',
     climbCount: 15,
+    saves: 3,
+    owner: 'you',
   },
 ];
 
 const NEW: StoryPlaylist[] = [
-  { uuid: 'n1', name: 'j', color: '#FF0000', ...HOMEWALL, grade: 'V0–V2', by: 'MH49X2', climbCount: 6 },
-  { uuid: 'n2', name: 'tension proj', color: '#0F9F8A', ...HOMEWALL, grade: 'V5–V7', by: 'MH49X2', climbCount: 8 },
+  {
+    uuid: 'n1',
+    name: 'j',
+    color: '#FF0000',
+    ...HOMEWALL,
+    grade: 'V0–V2',
+    by: 'MH49X2',
+    climbCount: 6,
+    owner: { photo: null },
+  },
+  {
+    uuid: 'n2',
+    name: 'tension proj',
+    color: '#0F9F8A',
+    ...HOMEWALL,
+    grade: 'V5–V7',
+    by: 'MH49X2',
+    climbCount: 8,
+    owner: { photo: null },
+  },
   // The widest band a 104pt card meets: it wraps at the largest text sizes (#8406).
-  { uuid: 'n3', name: 'dream x4', color: '#047857', ...HOMEWALL, grade: 'V10–V14', by: 'MH49X2', climbCount: 4 },
-  { uuid: 'n4', name: 'projects', color: '#2563EB', ...HOMEWALL, grade: 'V5–V9', by: 'MH49X2', climbCount: 7 },
+  {
+    uuid: 'n3',
+    name: 'dream x4',
+    color: '#047857',
+    ...HOMEWALL,
+    grade: 'V10–V14',
+    by: 'MH49X2',
+    climbCount: 4,
+    owner: { photo: null },
+  },
+  // Your own: no face on the 104pt card, and its count has no room there.
+  {
+    uuid: 'n4',
+    name: 'projects',
+    color: '#2563EB',
+    ...HOMEWALL,
+    grade: 'V5–V9',
+    by: 'MH49X2',
+    climbCount: 7,
+    saves: 2,
+    owner: 'you',
+  },
   {
     uuid: 'n5',
     name: 'crimp week',
@@ -141,6 +215,7 @@ const NEW: StoryPlaylist[] = [
     grade: 'V4–V6',
     by: 'tonykk',
     climbCount: 10,
+    owner: { photo: 0 },
   },
 ];
 
@@ -244,7 +319,27 @@ const STORY_HERO_COVERS: PlaylistCoverRender[] = (DISCOVER_STORY_COVER_CLIMBS['c
 const NO_COVERS: PlaylistCoverRender[] = [];
 type StoryState = DiscoverLibraryViewProps['emptyState'] | 'ladder' | 'allBoards';
 
-function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
+/** A story card's stamp, the rule `playlistStampProps` applies to a real one. */
+function storyStamp(item: StoryPlaylist, photos: readonly string[]): PlaylistStampProps {
+  const count = item.saves && item.saves > 0 ? { stampSaveCount: item.saves } : {};
+  const owner = item.owner;
+  if (!owner || owner === 'boardsesh' || owner === 'you') return count;
+  return {
+    stampCreatorName: item.by,
+    stampCreatorAvatarUrl: owner.photo != null ? (photos[owner.photo] ?? null) : null,
+    ...count,
+  };
+}
+/** The caption beside a grade cover drops the grades it prints, and a Boardsesh mix's angle its kicker says. */
+function storyCaption(item: StoryPlaylist): { grade?: string; by?: string } {
+  const graded = STORY_GRADES[item.uuid];
+  if (!graded) return { grade: item.grade, by: item.by };
+  return { by: item.owner === 'boardsesh' && graded.angle != null ? undefined : item.by };
+}
+const NO_PHOTOS: readonly string[] = [];
+
+function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scrollY?: number }) {
+  const photos = useStoryPhotos();
   const { t } = useTranslation('playlists');
   const { t: tSession } = useTranslation('session');
   const { t: tBoards } = useTranslation('boards');
@@ -258,9 +353,10 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
   const scopeWidth: DiscoverScopeWidth = widened ? 'all' : 'layout';
   const cardText = useCallback(
     (item: StoryPlaylist): PlaylistCardTextSource => {
+      const caption = storyCaption(item);
       const muted = discoverMutedLine({
-        grade: item.grade,
-        byline: item.by,
+        grade: caption.grade,
+        byline: caption.by,
         boardLabel: LAYOUT_NAMES[`${item.boardType}:${item.layoutId}`],
         widened,
       });
@@ -283,10 +379,11 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
           mutedDetail={text.detail}
           onOpen={noop}
           {...storyCoverProps(item.uuid, item.boardType)}
+          {...storyStamp(item, photos ?? NO_PHOTOS)}
         />
       );
     },
-    [cardText],
+    [cardText, photos],
   );
   const renderLarge = useCallback(({ item }: { item: StoryPlaylist }) => renderCard(item, 'large'), [renderCard]);
   const renderSmall = useCallback(({ item }: { item: StoryPlaylist }) => renderCard(item, 'small'), [renderCard]);
@@ -365,7 +462,8 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
     <PlaylistHeroCard
       title="Crowd Favorites"
       eyebrow={t('library.sections.madeByBoardsesh')}
-      muted={{ grade: moon ? 'V4–V8' : 'V1–V6', detail: '40°' }}
+      muted={{ grade: null, detail: null }}
+      stampSaveCount={moon ? 41 : 2480}
       coverId="crowd-favorites-40"
       color="#D65A4F"
       mixKind="crowd-favorites"
@@ -375,6 +473,8 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
       {...(moon ? STORY_MOON_HERO_GRADES : STORY_HERO_GRADES)}
     />
   );
+  // Mount once the photos are on the phone, so a scrolled story's offset lands on the full shelves.
+  if (!photos) return <View style={[styles.fill, { backgroundColor: systemColors.background }]} />;
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <DiscoverLibraryView
@@ -388,6 +488,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
         emptyState={state === 'ladder' || state === 'allBoards' ? 'none' : state}
         offlineReason="offline"
         effectiveOffline={state === 'offline'}
+        initialScrollY={scrollY}
         onRetry={noop}
         onCreate={noop}
         chrome={
@@ -546,6 +647,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <DiscoverStory />,
+    },
+    scrolled: {
+      name: 'Scrolled to the shelves: faces and saves on the covers',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <DiscoverStory scrollY={760} />,
     },
     allBoards: {
       name: 'Widened to All boards',

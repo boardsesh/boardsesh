@@ -1154,7 +1154,8 @@ describe('DiscoverLibrary Made by Boardsesh pick', () => {
     const hero = container.querySelector('[data-hero]');
     expect(hero?.getAttribute('data-hero')).toBe('crowd-40');
     expect(hero?.textContent).toBe('Crowd Favorites');
-    expect(hero?.getAttribute('data-muted')).toMatch(/· 40°$/);
+    // The grade cover prints the grades, so the caption keeps only the angle its kicker doesn't say.
+    expect(hero?.getAttribute('data-muted')).toBe('40°');
     // The art draws its first three climbs, on the climber's board.
     expect(hero?.getAttribute('data-covers')).toBe('one@kilter:1:10,two@kilter:1:10,three@kilter:1:10');
     fireEvent.click(getByLabelText('open-hero'));
@@ -1230,11 +1231,12 @@ describe('DiscoverLibrary Made by Boardsesh pick', () => {
 });
 
 describe('DiscoverLibrary card muted line', () => {
-  it('reads grade first, then the creator, with no climb count and no board line', () => {
+  it('reads the creator alone beside a grade cover, with no climb count and no board line', () => {
     popularHook.playlists = [community('graded', { gradeSummary: GRADE_SUMMARY }), community('ungraded')];
     const { container } = renderHub();
+    // The grade cover prints the grades in big type: the caption doesn't repeat them.
     const graded = container.querySelector('[data-card="graded"]')?.getAttribute('data-muted') ?? '';
-    expect(graded).toMatch(/^V\d+–V\d+ · Sam$/);
+    expect(graded).toBe('Sam');
     expect(container.querySelector('[data-card="ungraded"]')?.getAttribute('data-muted')).toBe('Sam');
   });
 

@@ -48,6 +48,7 @@ import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/p
 import { createStyles } from './playlist-detail-styles';
 import { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
 import { PlaylistDetailCover } from './PlaylistDetailCover';
+import { PlaylistPageHeader, type PlaylistPageStamp } from './PlaylistPageHeader';
 import { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
 import { PlaylistPlayHeaderButton } from './PlaylistPlayHeaderButton';
 
@@ -109,6 +110,13 @@ export type PlaylistDetailHero = {
   subtitle?: string;
   /** Already-translated "Saved by N climbers" (public playlists, hidden at 0): the muted line's second half. */
   savedLabel?: string;
+  /**
+   * The stamp a graded list's page header prints under the range
+   * (`playlistStampProps`): the creator's face and name on someone else's
+   * list, the save count on a public one. When it shows the creator, the
+   * creator row goes; when it shows the count, the muted line drops "Saved by".
+   */
+  stamp?: PlaylistPageStamp;
 };
 
 /** The ≡ filter button in the header: what it shows and what it opens. */
@@ -717,24 +725,42 @@ export function PlaylistDetailPresentation({
   // and its buttons, gone by the cover's foot, so the title sits on the page.
   // Tamed, so the header's glass over it stays quiet.
   const pageWash = [baseColor, baseColor, withAlpha(baseColor, 0)] as const;
+  // A graded list opens on the page header (H1): the gradient full bleed with
+  // the range, the stamp and the climb, fading into the page. The stamp then
+  // carries the creator and the save count, so the lines below drop them.
+  const pageStamp = coverGrade ? (hero.stamp ?? null) : null;
+  const glassMutedLine =
+    pageStamp?.saveCount != null && pageStamp.saveCount > 0
+      ? t('detail.climbCount', { count: hero.climbCount })
+      : mutedLine;
+  const glassCreatorSlot = pageStamp?.creatorName ? null : creatorSlot;
 
   const header = (
     <View style={styles.hero}>
       {/* Measured: the header bar takes over once the title has gone under it. */}
       <View onLayout={handleHeroLayout}>
-        {/* Clear the native header's back + action buttons over the wash. */}
-        <View style={[styles.coverWash, { paddingTop: insets.top + spacing[12] + spacing[2] }]}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={pageWash}
-            locations={PAGE_WASH_LOCATIONS}
-            start={GRADIENT_START}
-            end={GRADIENT_END}
-            style={StyleSheet.absoluteFill}
+        {coverGrade ? (
+          <PlaylistPageHeader
+            grade={coverGrade}
+            candidates={hero.coverCandidates ?? NO_COVER_CANDIDATES}
+            pending={hero.coverPending ?? false}
+            stamp={pageStamp}
           />
-          {coverNode}
-        </View>
-        <View style={styles.heroTitleRow}>
+        ) : (
+          // Clear the native header's back + action buttons over the wash.
+          <View style={[styles.coverWash, { paddingTop: insets.top + spacing[12] + spacing[2] }]}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={pageWash}
+              locations={PAGE_WASH_LOCATIONS}
+              start={GRADIENT_START}
+              end={GRADIENT_END}
+              style={StyleSheet.absoluteFill}
+            />
+            {coverNode}
+          </View>
+        )}
+        <View style={[styles.heroTitleRow, coverGrade ? styles.heroTitleRowFlush : null]}>
           <Text variant="title1" emphasized numberOfLines={3} color={systemColors.label} style={styles.heroNameFlex}>
             {hero.name}
           </Text>
@@ -742,9 +768,9 @@ export function PlaylistDetailPresentation({
         </View>
       </View>
       <View style={styles.heroMeta}>
-        {creatorSlot}
+        {glassCreatorSlot}
         <Text variant="subheadline" color={systemColors.secondaryLabel}>
-          {mutedLine}
+          {glassMutedLine}
         </Text>
         {hero.description ? (
           <Text variant="footnote" numberOfLines={3} style={styles.heroDescription}>

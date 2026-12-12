@@ -18,6 +18,7 @@ const ctrl = vi.hoisted(() => ({
   thumbnails: [] as Array<Record<string, unknown>>,
   colourCovers: [] as Array<Record<string, unknown>>,
   gradients: [] as string[][],
+  stamps: [] as Array<Record<string, unknown>>,
 }));
 
 type HostProps = {
@@ -70,6 +71,7 @@ vi.mock('expo-linear-gradient', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
+    i18n: { language: 'en-US' },
   }),
 }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
@@ -87,11 +89,18 @@ vi.mock('../PlaylistCover', () => ({
     return createElement('div', { 'data-testid': 'colour-cover' });
   },
 }));
+vi.mock('../PlaylistCoverStamp', () => ({
+  PlaylistCoverStamp: (props: Record<string, unknown>) => {
+    ctrl.stamps.push(props);
+    return createElement('div', { 'data-testid': 'stamp' });
+  },
+}));
 vi.mock('../../../lib/playlists/cover-board-ready', () => ({
   useCoverBoardReady: () => ctrl.ready,
 }));
 
-import { PlaylistCoverArt } from '../PlaylistCoverArt';
+import { COVER_UNLIT_HOLD_OPACITY, COVER_VEIL_OPACITY, PlaylistCoverArt } from '../PlaylistCoverArt';
+import { GRADE_COVER_MARK_CLEARANCE } from '../playlist-grade-cover-layout';
 import { LIST_RENDER_WIDTH_FLOOR } from '../../climb-list-thumbnail-metrics';
 import { playlistCoverGrade } from '../../../lib/playlists/playlist-cover-grade';
 
@@ -127,10 +136,17 @@ beforeEach(() => {
   ctrl.thumbnails = [];
   ctrl.colourCovers = [];
   ctrl.gradients = [];
+  ctrl.stamps = [];
 });
 
+function drawnStyles(container: HTMLElement) {
+  return [...container.querySelectorAll('[data-style]')].map((node) =>
+    JSON.parse(node.getAttribute('data-style') ?? '{}'),
+  ) as Style[];
+}
+
 describe('PlaylistCoverArt, a graded list', () => {
-  it('draws the grade gradient, the lockup, the emoji and one climb on a turned plate', () => {
+  it('draws the grade gradient, the lockup, the emoji and one climb standing straight', () => {
     const { container } = render(
       <PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="card160" {...GRADE_PROPS} {...COVER_PROPS} />,
     );
@@ -149,21 +165,31 @@ describe('PlaylistCoverArt, a graded list', () => {
       renderWidth: LIST_RENDER_WIDTH_FLOOR,
       loadSprayWall: false,
     });
-    const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
-      JSON.parse(node.getAttribute('data-style') ?? '{}'),
-    );
-    expect(styles).toContainEqual(expect.objectContaining({ transform: [{ rotate: '-15deg' }] }));
+    // No turn anywhere: every cover's plate stands straight.
+    expect(drawnStyles(container).some((style) => 'transform' in style)).toBe(false);
   });
 
-  it('stands the hero’s plate upright', () => {
+  it('draws the climb see-through: no veil, no panel, unlit holds dimmed', () => {
+    for (const surface of ['card104', 'card160', 'detail'] as const) {
+      ctrl.thumbnails = [];
+      render(<PlaylistCoverArt coverId="p1" surface={surface} {...GRADE_PROPS} {...COVER_PROPS} />);
+      expect(lastThumbnail(), surface).toMatchObject({
+        maxVeilOpacity: COVER_VEIL_OPACITY,
+        backgroundOpacity: COVER_UNLIT_HOLD_OPACITY,
+        placeholderColor: 'transparent',
+        cornerRadius: 0,
+      });
+    }
+    expect(COVER_VEIL_OPACITY).toBe(0);
+    expect(COVER_UNLIT_HOLD_OPACITY).toBeCloseTo(0.4);
+  });
+
+  it('stands the hero’s plate on its bottom edge too', () => {
     const { container } = render(
       <PlaylistCoverArt coverId="p1" color="#0000FF" surface="hero" width={370} {...GRADE_PROPS} {...COVER_PROPS} />,
     );
     expect(ctrl.thumbnails).toHaveLength(1);
-    const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
-      JSON.parse(node.getAttribute('data-style') ?? '{}'),
-    );
-    expect(styles).toContainEqual(expect.objectContaining({ transform: [{ rotate: '0deg' }] }));
+    expect(drawnStyles(container).some((style) => 'transform' in style)).toBe(false);
   });
 
   it('leaves the emoji off a Boardsesh mix: its caption names it', () => {
@@ -249,6 +275,68 @@ describe('PlaylistCoverArt, a graded list', () => {
     expect(container.innerHTML).toBe('');
     rerender(<PlaylistCoverArt coverId="p1" surface="hero" width={370} {...GRADE_PROPS} {...COVER_PROPS} />);
     expect(ctrl.thumbnails).toHaveLength(1);
+  });
+});
+
+describe('PlaylistCoverArt stamp', () => {
+  it('prints the face and the count bottom-left on a 160pt card, clear of the plate', () => {
+    const { container } = render(
+      <PlaylistCoverArt
+        coverId="p1"
+        surface="card160"
+        {...GRADE_PROPS}
+        {...COVER_PROPS}
+        stampCreatorName="Sam"
+        stampCreatorAvatarUrl={null}
+        stampSaveCount={1240}
+      />,
+    );
+    expect(ctrl.stamps).toHaveLength(1);
+    const stamp = ctrl.stamps[0] as {
+      geometry: { kind: string; box: { x: number; y: number; w: number; h: number } };
+      face: { name: string } | null;
+      countText: string | null;
+    };
+    expect(stamp.geometry.kind).toBe('facePill');
+    expect(stamp.face?.name).toBe('Sam');
+    expect(stamp.countText).toBe('1.2k');
+    // The plate keeps 4pt clear of the capsule.
+    const plate = drawnStyles(container).find(
+      (style) => typeof style.left === 'number' && typeof style.height === 'number' && style.position === 'absolute',
+    );
+    expect(plate).toBeDefined();
+    if (plate) {
+      const box = stamp.geometry.box;
+      const plateLeft = plate.left as number;
+      const plateTop = plate.top as number;
+      const clearRight = plateLeft - (box.x + box.w) >= GRADE_COVER_MARK_CLEARANCE;
+      const clearAbove = box.y - (plateTop + (plate.height as number)) >= GRADE_COVER_MARK_CLEARANCE;
+      expect(clearRight || clearAbove).toBe(true);
+    }
+  });
+
+  it('prints only a face on the 104pt card, and nothing for a count alone there', () => {
+    render(
+      <PlaylistCoverArt coverId="p1" surface="card104" {...GRADE_PROPS} {...COVER_PROPS} stampCreatorName="Sam" />,
+    );
+    expect(ctrl.stamps[ctrl.stamps.length - 1]).toMatchObject({ geometry: { kind: 'face' }, countText: null });
+    ctrl.stamps = [];
+    render(<PlaylistCoverArt coverId="p2" surface="card104" {...GRADE_PROPS} {...COVER_PROPS} stampSaveCount={24} />);
+    expect(ctrl.stamps).toHaveLength(0);
+  });
+
+  it('prints no stamp without a name or a count, and none on the quick tile or the 240pt cover', () => {
+    render(<PlaylistCoverArt coverId="p1" surface="card160" {...GRADE_PROPS} {...COVER_PROPS} />);
+    render(<PlaylistCoverArt coverId="p2" surface="detail" {...GRADE_PROPS} {...COVER_PROPS} stampSaveCount={24} />);
+    render(
+      <PlaylistCoverArt coverId="p3" surface="tile56" {...GRADE_PROPS} stampCreatorName="Sam" stampSaveCount={9} />,
+    );
+    expect(ctrl.stamps).toHaveLength(0);
+  });
+
+  it('prints the count on a colour cover too', () => {
+    render(<PlaylistCoverArt coverId="p1" surface="card160" stampSaveCount={24} />);
+    expect(ctrl.stamps[ctrl.stamps.length - 1]).toMatchObject({ geometry: { kind: 'countPill' }, countText: '24' });
   });
 });
 

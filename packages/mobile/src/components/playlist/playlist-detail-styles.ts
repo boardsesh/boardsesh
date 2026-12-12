@@ -42,6 +42,10 @@ export const createStyles = (textStyles: TypographyScale) =>
       paddingHorizontal: spacing[4],
       paddingTop: spacing[4],
     },
+    // Under the page header (H1) the header's foot is the gap: the title starts near 365pt on a 402pt phone.
+    heroTitleRowFlush: {
+      paddingTop: 0,
+    },
     heroNameFlex: {
       flexShrink: 1,
     },

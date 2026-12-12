@@ -5,6 +5,7 @@ import type { PlaylistGradeSummary } from '@boardsesh/graphql/operations/playlis
 import type { DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
 import { playlistCoverAngle, playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
+import type { PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
 import { usePlaylistQuickPlay } from '../../lib/playlists/use-playlist-quick-play';
 import { PlaylistHeroCard } from './PlaylistHeroCard';
 
@@ -24,7 +25,7 @@ export type DiscoverHeroPlaylist = {
   gradeSummary?: PlaylistGradeSummary | null;
 };
 
-export type DiscoverHeroSectionProps = {
+export type DiscoverHeroSectionProps = PlaylistStampProps & {
   playlist: DiscoverHeroPlaylist;
   /** "Crowd Favorites": the list's kind, without the board its name repeats. */
   title: string;
@@ -41,6 +42,7 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
   muted,
   covers,
   onOpen,
+  ...stamp
 }: DiscoverHeroSectionProps) {
   const { t } = useTranslation('playlists');
   const layoutId = playlist.primaryLayoutId ?? playlist.layoutId ?? null;
@@ -67,6 +69,7 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
       icon={playlist.icon}
       mixKind={mixKind}
       covers={covers}
+      {...stamp}
       {...grade}
       onOpen={handleOpen}
       onPlay={quickPlay.canPlay ? quickPlay.play : undefined}

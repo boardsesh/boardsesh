@@ -74,6 +74,13 @@ type LayeredClimbImageProps = {
    */
   dimBackground?: boolean;
   /**
+   * The board photo's opacity under the holds overlay, 0–1. A playlist cover
+   * draws its unlit holds at 0.4 so the lit climb stands out on its gradient;
+   * every other surface leaves it unset and the photo draws at full strength.
+   * View-layer only — not baked into the cached PNG, so no cache-key impact.
+   */
+  backgroundOpacity?: number;
+  /**
    * Drop the holds overlay's 150ms cross-fade for this render. The play-drawer
    * carousel sets this while committing a swipe: the incoming climb's overlay is
    * already a memory-cache hit (the peek painted it during the drag), so an instant
@@ -223,6 +230,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
   missingBackgroundCount = 0,
   mirrored,
   dimBackground,
+  backgroundOpacity,
   suppressOverlayTransition,
   recyclingKey,
   revealWithOverlay,
@@ -494,9 +502,17 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     retainedOverlay.uri !== overlayUri
       ? retainedOverlay.uri
       : null);
+  const backgroundOpacityStyle = useMemo(
+    () => (backgroundOpacity != null ? { opacity: backgroundOpacity } : null),
+    [backgroundOpacity],
+  );
   const baseLayerStyle = useMemo(
-    () => (baseColor ? [styles.layer, { backgroundColor: baseColor }] : null),
-    [baseColor],
+    () => (baseColor ? [styles.layer, { backgroundColor: baseColor }, backgroundOpacityStyle] : null),
+    [baseColor, backgroundOpacityStyle],
+  );
+  const backgroundLayerStyle = useMemo(
+    () => (backgroundOpacityStyle ? [styles.layer, backgroundOpacityStyle] : styles.layer),
+    [backgroundOpacityStyle],
   );
   if (hidden) {
     return <View style={[styles.stack, mirrored && styles.mirrored]} />;
@@ -521,7 +537,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
           onNativeMounted={onNativeMounted}
           onNativeDisplayed={onNativeDisplayed}
           source={{ uri: backgroundImageUri(path) }}
-          style={concealed ? [styles.layer, concealed] : styles.layer}
+          style={concealed ? [backgroundLayerStyle, concealed] : backgroundLayerStyle}
           contentFit="contain"
           // `memory`, not `memory-disk`: every layer in this stack is already a
           // file on disk that we own (bundled board photos, the renderer's

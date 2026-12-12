@@ -18,6 +18,8 @@ import { spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import { PlaylistCoverArt, type PlaylistCoverArtSurface } from './PlaylistCoverArt';
 import { PlaylistHeroCard } from './PlaylistHeroCard';
+import { useStoryPhotos } from '../../dev/stories/use-story-photos';
+import type { PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
 
 const noop = () => {};
 
@@ -37,6 +39,8 @@ type CoverFixture = {
   /** The list's grade band as difficulty ids (10th, 90th percentile); unset draws the colour cover. */
   grades?: readonly [number, number];
   angle?: number;
+  /** The stamp, as `playlistStampProps` decides it; the photo index takes a story photo. */
+  stamp?: PlaylistStampProps & { photo?: number };
 };
 
 function firstClimb(key: string): PlaylistCoverClimb | undefined {
@@ -137,7 +141,15 @@ const FALLBACK_COVERS: CoverFixture[] = [
   },
 ];
 
-function CoverRow({ covers, surface }: { covers: readonly CoverFixture[]; surface: PlaylistCoverArtSurface }) {
+function CoverRow({
+  covers,
+  surface,
+  photos = NO_PHOTOS,
+}: {
+  covers: readonly CoverFixture[];
+  surface: PlaylistCoverArtSurface;
+  photos?: readonly string[];
+}) {
   return (
     <View style={styles.row}>
       {covers.map((cover) => (
@@ -152,6 +164,7 @@ function CoverRow({ covers, surface }: { covers: readonly CoverFixture[]; surfac
             {...playlistCoverRenderProps(
               resolvePlaylistCoverRender(cover.boardType, cover.climb, cover.board ?? HOMEWALL_7X10),
             )}
+            {...stampProps(cover, photos)}
           />
           <Text variant="caption2" tone="secondary" numberOfLines={1}>
             {cover.label}
@@ -159,6 +172,118 @@ function CoverRow({ covers, surface }: { covers: readonly CoverFixture[]; surfac
         </View>
       ))}
     </View>
+  );
+}
+
+const NO_PHOTOS: readonly string[] = [];
+
+function stampProps(cover: CoverFixture, photos: readonly string[]): PlaylistStampProps {
+  if (!cover.stamp) return {};
+  const { photo, ...stamp } = cover.stamp;
+  return photo != null ? { ...stamp, stampCreatorAvatarUrl: photos[photo] ?? null } : stamp;
+}
+
+// Every stamp case (Discover round 5, S4), on Homewall grade covers.
+const Q6 = { boardType: 'kilter', climb: firstClimb('q6'), grades: [16, 24] as const, angle: 40 };
+const STAMP_COVERS_160: CoverFixture[] = [
+  {
+    id: 's-face-count',
+    label: 'Sam’s: face + 24',
+    color: '#FF0000',
+    ...Q6,
+    stamp: { stampCreatorName: 'Sam', photo: 0, stampSaveCount: 24 },
+  },
+  {
+    id: 's-face-zero',
+    label: 'No saves: monogram',
+    color: '#0000FF',
+    boardType: 'kilter',
+    climb: firstClimb('q1'),
+    grades: [18, 22],
+    stamp: { stampCreatorName: 'Brian Carlson', stampCreatorAvatarUrl: null },
+  },
+  {
+    id: 's-own',
+    label: 'Yours, public: 1.2k',
+    color: '#8000FF',
+    boardType: 'kilter',
+    climb: firstClimb('q2'),
+    grades: [22, 27],
+    stamp: { stampSaveCount: 1240 },
+  },
+  {
+    id: 'crowd-favorites-40',
+    label: 'Boardsesh: 999k',
+    boardType: 'kilter',
+    mixKind: 'crowd-favorites',
+    climb: firstClimb('crowd-favorites-40'),
+    grades: [20, 22],
+    angle: 40,
+    stamp: { stampSaveCount: 999_400 },
+  },
+];
+const STAMP_COVERS_104: CoverFixture[] = [
+  { id: 's104-face', label: 'Face', color: '#FF0000', ...Q6, stamp: { stampCreatorName: 'Sam', photo: 1 } },
+  {
+    id: 's104-mono',
+    label: 'Monogram',
+    color: '#047857',
+    boardType: 'kilter',
+    climb: boardClimb('kilter-original-12x12'),
+    board: ORIGINAL_12X12,
+    grades: [27, 31],
+    stamp: { stampCreatorName: 'MH49X2', stampCreatorAvatarUrl: null },
+  },
+  { id: 's104-own', label: 'Yours: none', color: '#2563EB', ...Q6, stamp: { stampSaveCount: 2 } },
+  { id: 's104-private', label: 'Private: none', color: '#0F9F8A', ...Q6 },
+];
+const STAMP_COVERS_COLOUR: CoverFixture[] = [
+  {
+    id: 's-colour',
+    label: 'No grades: face + 9',
+    boardType: 'kilter',
+    color: '#0F9F8A',
+    icon: '🧗',
+    stamp: { stampCreatorName: 'jwilder', photo: 2, stampSaveCount: 9 },
+  },
+  { id: 's-private', label: 'Private, 0: none', ...Q6, color: '#FF8000' },
+];
+
+function StampGallery() {
+  const { systemColors } = useTheme();
+  const bottomInset = useStoryBottomInset();
+  const photos = useStoryPhotos();
+  return (
+    <ScrollView
+      style={{ backgroundColor: systemColors.background }}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomInset + spacing[6] }]}
+    >
+      {photos ? (
+        <>
+          <Section title="160: face + count, face alone, count alone">
+            <CoverRow covers={STAMP_COVERS_160} surface="card160" photos={photos} />
+          </Section>
+          <Section title="104: a face or nothing">
+            <CoverRow covers={STAMP_COVERS_104} surface="card104" photos={photos} />
+          </Section>
+          <Section title="Colour cover, and no stamp">
+            <CoverRow covers={STAMP_COVERS_COLOUR} surface="card104" photos={photos} />
+          </Section>
+          <PlaylistHeroCard
+            title="Crowd Favorites"
+            eyebrow="Made by Boardsesh"
+            muted={{ grade: null, detail: null }}
+            coverId="crowd-favorites-40"
+            mixKind="crowd-favorites"
+            covers={HERO_COVERS}
+            onOpen={noop}
+            onPlay={noop}
+            stampSaveCount={2480}
+            {...playlistCoverGradeProps('kilter', { p10Difficulty: 18, p90Difficulty: 24, gradedClimbCount: 40 }, 40)}
+          />
+        </>
+      ) : null}
+    </ScrollView>
   );
 }
 
@@ -336,8 +461,14 @@ const stories: StoryModule = {
       tab: 'discover',
       render: () => <CoverGallery part="heroes" />,
     },
+    stamps: {
+      name: 'Every stamp: face + count, face alone, count alone, 104 face, none',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <StampGallery />,
+    },
     heroBoards: {
-      name: 'The pick on a 12x12 and a MoonBoard: the plate stands upright',
+      name: 'The pick on a 12x12 and a MoonBoard: the plate stands straight',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <CoverGallery part="heroBoards" />,

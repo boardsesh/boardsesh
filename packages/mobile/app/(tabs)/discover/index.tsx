@@ -105,6 +105,7 @@ import {
   type PlaylistCoverRender,
 } from '../../../src/lib/playlists/playlist-cover-board';
 import { playlistCoverAngle, playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
+import { captionAngle, captionGrade, discoverCardStamp } from '../../../src/lib/discover/discover-card-social';
 import type { PlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { SMART_PLAYLISTS, smartPlaylistHref, type SmartPlaylistPresentation } from '../../../src/lib/smart-playlists';
 import { useAuth } from '../../../src/providers/auth-provider';
@@ -648,7 +649,11 @@ export default function DiscoverLibrary() {
   const communityCardText = useCallback(
     (playlist: DiscoverablePlaylist): PlaylistCardTextSource => {
       const muted = discoverMutedLine({
-        grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
+        // A grade cover prints the grades: the caption leaves them out.
+        grade: captionGrade(
+          formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
+          playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary),
+        ),
         byline: playlist.creatorName,
         boardLabel: widened ? widenedBoardLabel(playlist, activeBoard) : null,
         widened,
@@ -671,6 +676,7 @@ export default function DiscoverLibrary() {
           mutedGrade={text.grade}
           mutedDetail={text.detail}
           onOpen={goToPlaylist}
+          {...discoverCardStamp(playlist, userId)}
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
           )}
@@ -682,7 +688,7 @@ export default function DiscoverLibrary() {
         />
       );
     },
-    [communityCardText, coverBoard, goToPlaylist],
+    [communityCardText, coverBoard, goToPlaylist, userId],
   );
   const renderLargeCommunityCard = useCallback(
     ({ item }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, 'large'),
@@ -712,9 +718,15 @@ export default function DiscoverLibrary() {
       const { title, angle } = generatedPlaylistDisplay(playlist.name);
       const boardLabel = widened ? widenedBoardLabel(playlist, activeBoard) : null;
       const sizeName = sizedMixes.has(playlist.uuid) ? mixSizeName(playlist) : null;
+      // The grade cover prints the grades and, in its kicker, the angle: the caption repeats neither.
+      const cover = playlistCoverGradeProps(
+        playlist.boardType,
+        playlist.gradeSummary,
+        playlistCoverAngle(playlist.name, playlist.creatorId),
+      );
       const muted = discoverMutedLine({
-        grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
-        byline: angleLabel(angle),
+        grade: captionGrade(formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType), cover),
+        byline: captionAngle(angleLabel(angle), cover),
         boardLabel: boardLabel && sizeName ? `${boardLabel} ${sizeName}` : (sizeName ?? boardLabel),
         widened,
       });
@@ -758,6 +770,7 @@ export default function DiscoverLibrary() {
           mutedGrade={text.grade}
           mutedDetail={text.detail}
           onOpen={goToPlaylist}
+          {...discoverCardStamp(card.playlist, userId)}
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(card.playlist.boardType, card.playlist.coverClimbs?.[0], coverBoard),
           )}
@@ -769,7 +782,7 @@ export default function DiscoverLibrary() {
         />
       );
     },
-    [moreCardText, coverBoard, goToPlaylist, goToSmartPlaylist],
+    [moreCardText, coverBoard, goToPlaylist, goToSmartPlaylist, userId],
   );
 
   // New benchmarks: the card says the board and angle; the muted line, the grade
@@ -777,7 +790,10 @@ export default function DiscoverLibrary() {
   const newBenchmarksCardText = useCallback(
     (playlist: DiscoverablePlaylist): PlaylistCardTextSource => ({
       title: newBenchmarksCardTitle(playlist.name),
-      grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType) || null,
+      grade: captionGrade(
+        formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
+        playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary),
+      ),
       detail: climbCountLabel(playlist.climbCount),
     }),
     [climbCountLabel, formatPlaylistGradeBand],
@@ -796,6 +812,7 @@ export default function DiscoverLibrary() {
           mutedGrade={text.grade}
           mutedDetail={text.detail}
           onOpen={goToPlaylist}
+          {...discoverCardStamp(playlist, userId)}
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
           )}
@@ -807,7 +824,7 @@ export default function DiscoverLibrary() {
         />
       );
     },
-    [newBenchmarksCardText, coverBoard, goToPlaylist],
+    [newBenchmarksCardText, coverBoard, goToPlaylist, userId],
   );
   // See all opens the list for the climber's own board, in Discover's stack, the
   // way every Boardsesh list on the hub opens.
@@ -1184,6 +1201,7 @@ export default function DiscoverLibrary() {
           muted={heroDisplay.muted}
           covers={heroCovers}
           onOpen={goToPlaylist}
+          {...discoverCardStamp(hero, userId)}
         />
       ) : null,
     moreFromBoardsesh: () =>

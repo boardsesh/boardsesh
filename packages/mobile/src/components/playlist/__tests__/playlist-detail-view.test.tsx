@@ -417,6 +417,28 @@ vi.mock('../PlaylistDetailCover', () => ({
     }),
 }));
 
+// A graded list's page header (H1): its geometry is in playlist-page-header-layout.test; here only what it is handed.
+vi.mock('../PlaylistPageHeader', () => ({
+  PlaylistPageHeader: ({
+    grade,
+    candidates,
+    pending,
+    stamp,
+  }: {
+    grade: { range: { line: string } };
+    candidates: readonly { climbUuid: string }[];
+    pending: boolean;
+    stamp: { creatorName?: string; saveCount?: number } | null;
+  }) =>
+    createElement('div', {
+      'data-page-header': grade.range.line,
+      'data-cover-candidates': candidates.map((candidate) => candidate.climbUuid).join(','),
+      'data-cover-pending': String(pending),
+      'data-stamp-name': stamp?.creatorName ?? '',
+      'data-stamp-count': stamp?.saveCount == null ? '' : String(stamp.saveCount),
+    }),
+}));
+
 // Edit-mode helpers pull in react-native-gesture-handler / reanimated worklets
 // that don't parse under jsdom; the view defaults editMode off, so stub them.
 vi.mock('../use-playlist-drag', () => ({
@@ -820,6 +842,73 @@ describe('PlaylistDetailView', () => {
       <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0 }, creatorSlot: <span>by Sam</span> })} />,
     );
     expect(getByText('by Sam')).not.toBeNull();
+  });
+
+  describe('graded page header (H1)', () => {
+    const GRADED = { coverBoardType: 'kilter', coverGradeLow: 16, coverGradeHigh: 24, coverAngle: 40 };
+
+    it('opens a graded list on the page header instead of the square cover', () => {
+      const { container } = render(
+        <PlaylistDetailView
+          {...makeProps({
+            hero: {
+              name: 'P',
+              climbCount: 3,
+              coverGrade: GRADED,
+              coverCandidates: [{ climbUuid: 'even-keel' } as never],
+              coverPending: false,
+            },
+          })}
+        />,
+      );
+      const header = container.querySelector('[data-page-header]');
+      expect(header?.getAttribute('data-page-header')).toBe('V3–V8');
+      expect(header?.getAttribute('data-cover-candidates')).toBe('even-keel');
+      expect(container.querySelector('[data-detail-cover]')).toBeNull();
+    });
+
+    it('lets the stamp carry the creator and the saves, so the lines below drop them', () => {
+      const { container, queryByText, getByText } = render(
+        <PlaylistDetailView
+          {...makeProps({
+            hero: {
+              name: 'P',
+              climbCount: 3,
+              coverGrade: GRADED,
+              savedLabel: 'Saved by 12 climbers',
+              stamp: { creatorName: 'Sam', creatorUserId: 'sam', saveCount: 12 },
+            },
+            creatorSlot: <span>by Sam</span>,
+          })}
+        />,
+      );
+      const header = container.querySelector('[data-page-header]');
+      expect(header?.getAttribute('data-stamp-name')).toBe('Sam');
+      expect(header?.getAttribute('data-stamp-count')).toBe('12');
+      expect(queryByText('by Sam')).toBeNull();
+      expect(getByText('detail.climbCount')).not.toBeNull();
+    });
+
+    it('keeps the creator row when the stamp shows only the count (a Boardsesh list)', () => {
+      const { getByText } = render(
+        <PlaylistDetailView
+          {...makeProps({
+            hero: { name: 'P', climbCount: 3, coverGrade: GRADED, stamp: { saveCount: 4 } },
+            creatorSlot: <span>by Boardsesh</span>,
+          })}
+        />,
+      );
+      expect(getByText('by Boardsesh')).not.toBeNull();
+    });
+
+    it('keeps the square cover on Material', () => {
+      ctrl.variant = 'material';
+      const { container } = render(
+        <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 3, coverGrade: GRADED } })} />,
+      );
+      expect(container.querySelector('[data-page-header]')).toBeNull();
+      expect(container.querySelector('[data-detail-cover]')).not.toBeNull();
+    });
   });
 
   it('shows the footer slot only once every page has loaded', () => {
