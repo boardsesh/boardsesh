@@ -22,6 +22,9 @@ export const adminBoardsTypeDefs = /* GraphQL */ `
     isAngleAdjustable: Boolean!
     hasLeds: Boolean!
     litByWallDevice: Boolean!
+    moonboardLinkMode: MoonboardLinkMode
+    moonboardLinkDetected: MoonboardLinkMode
+    moonboardLinkModeEffective: MoonboardLinkMode
     "Owner-only, including in the admin registry."
     serialNumber: String
     "Owner-only, including in the admin registry."

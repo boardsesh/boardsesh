@@ -42,6 +42,12 @@ export type UserBoard = {
    * as `hasLeds`; only an explicit `true` changes behaviour.
    */
   litByWallDevice?: boolean;
+  /** MoonBoard only (#7220): the person's link-mode choice. */
+  moonboardLinkMode?: 'relay' | 'multi' | null;
+  /** MoonBoard only: the link mode the app detected from the controller. */
+  moonboardLinkDetected?: 'relay' | 'multi' | null;
+  /** MoonBoard only: choice, else detection, else 'relay'. Null for other boards. */
+  moonboardLinkModeEffective?: 'relay' | 'multi' | null;
   createdAt: string;
   layoutName?: string | null;
   sizeName?: string | null;
@@ -187,6 +193,7 @@ export type CreateBoardInput = {
   isAngleAdjustable?: boolean;
   hasLeds?: boolean;
   litByWallDevice?: boolean;
+  moonboardLinkMode?: 'relay' | 'multi' | null;
   serialNumber?: string;
   timerName?: string | null;
   /**
@@ -263,6 +270,8 @@ export type UpdateBoardInput = {
   isAngleAdjustable?: boolean;
   hasLeds?: boolean;
   litByWallDevice?: boolean;
+  /** MoonBoard only; null clears the person's choice so detection applies again. */
+  moonboardLinkMode?: 'relay' | 'multi' | null;
   layoutId?: number;
   sizeId?: number;
   setIds?: string;

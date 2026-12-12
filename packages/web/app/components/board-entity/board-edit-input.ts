@@ -21,6 +21,7 @@ export type EditableBoard = Pick<
   | 'isAngleAdjustable'
   | 'hasLeds'
   | 'litByWallDevice'
+  | 'moonboardLinkMode'
   | 'layoutId'
   | 'sizeId'
   | 'setIds'
@@ -87,6 +88,12 @@ export function buildBoardUpdateInput(
     if (fields.hasLeds !== undefined && fields.hasLeds !== (board.hasLeds ?? true)) input.hasLeds = fields.hasLeds;
     if (fields.litByWallDevice !== undefined && fields.litByWallDevice !== (board.litByWallDevice ?? false))
       input.litByWallDevice = fields.litByWallDevice;
+    if (
+      board.boardType === 'moonboard' &&
+      fields.moonboardLinkMode !== undefined &&
+      fields.moonboardLinkMode !== (board.moonboardLinkMode ?? null)
+    )
+      input.moonboardLinkMode = fields.moonboardLinkMode;
     if (fields.isAngleAdjustable !== undefined && fields.isAngleAdjustable !== board.isAngleAdjustable)
       input.isAngleAdjustable = fields.isAngleAdjustable;
     if (fields.layoutId !== undefined && fields.layoutId !== board.layoutId) input.layoutId = fields.layoutId;

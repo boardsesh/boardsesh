@@ -2584,6 +2584,13 @@
       "when": 1796767242181,
       "tag": "0368_request_notification_push_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796982632600,
+      "tag": "0369_moonboard_link_mode",
+      "breakpoints": true
     }
   ]
 }
