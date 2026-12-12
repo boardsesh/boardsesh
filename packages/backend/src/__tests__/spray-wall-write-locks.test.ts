@@ -38,6 +38,44 @@ const SPRAY_LOCK_SOURCE = readFileSync(
   fileURLToPath(new URL('../services/spray-wall-lock.ts', import.meta.url)),
   'utf8',
 );
+const MUTATIONS_SOURCE = readFileSync(
+  fileURLToPath(new URL('../graphql/resolvers/climbs/mutations.ts', import.meta.url)),
+  'utf8',
+);
+const CLIMB_AUTHORING_SOURCE = readFileSync(
+  fileURLToPath(new URL('../graphql/resolvers/climbs/climb-authoring.ts', import.meta.url)),
+  'utf8',
+);
+
+/**
+ * How `saveClimb` and `updateClimb` reach the wall lock.
+ *
+ * Both hand their spray checks to `assertClimbWallPlacements` (#8514), which runs
+ * the archived refusal, the alive-holds check and the visibility re-read in that
+ * order, each under the wall lock. The resolvers' half of the contract is this one
+ * statement: called inside the write transaction, before the climb row is written
+ * or locked, and the feed decision taken from what it returns.
+ */
+const CLIMB_WALL_CHECK_CALL = 'sprayMayAnnounce = await assertClimbWallPlacements(tx, authoring)';
+
+/** `saveClimb` opens on `db`, `updateClimb` on the receipt-wrapped `database`. */
+function transactionOpenAt(body: string): number {
+  return body.search(/\b(?:db|database)\.transaction\(/);
+}
+
+/**
+ * A stand-in for a drizzle select chain: every builder method returns the chain,
+ * and awaiting it yields `rows`. The scripted executors below hand one out per
+ * `select()`, so a test controls what each read returns, in order.
+ */
+function drizzleQueryResolvingTo(rows: unknown[]): Record<string, unknown> {
+  const chain: Record<string, unknown> = {};
+  for (const method of ['from', 'innerJoin', 'leftJoin', 'where', 'limit', 'orderBy']) {
+    chain[method] = () => chain;
+  }
+  chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve);
+  return chain;
+}
 
 /**
  * The tables whose rows ARE the wall's mutable state.
@@ -282,15 +320,6 @@ describe('assertSprayHoldsAreAlive re-resolves the published generation under th
     const calls: Recorded[] = [];
     let selectCount = 0;
 
-    const resolveTo = (rows: unknown[]) => {
-      const chain: Record<string, unknown> = {};
-      for (const method of ['from', 'innerJoin', 'leftJoin', 'where', 'limit', 'orderBy']) {
-        chain[method] = () => chain;
-      }
-      chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve);
-      return chain;
-    };
-
     const executor = {
       execute: (query: unknown) => {
         // `lockWallForWrite` is the only `execute` on this path.
@@ -301,10 +330,10 @@ describe('assertSprayHoldsAreAlive re-resolves the published generation under th
         selectCount += 1;
         if (selectCount === 1) {
           calls.push({ kind: 'select', detail: 'publishedVersion' });
-          return resolveTo([{ versionNumber: publishedVersion }]);
+          return drizzleQueryResolvingTo([{ versionNumber: publishedVersion }]);
         }
         calls.push({ kind: 'select', detail: 'aliveHolds' });
-        return resolveTo(aliveHoldIds.map((holdId) => ({ holdId })));
+        return drizzleQueryResolvingTo(aliveHoldIds.map((holdId) => ({ holdId })));
       },
     };
 
@@ -380,22 +409,11 @@ describe('publishDraftUnderLock refuses a wall that has been deleted', () => {
 });
 
 /**
- * The feed decision is made under the lock, not carried in from before it.
- *
- * `SprayClimbTarget.publishesFeedEvents` is resolved before the write transaction
- * and the event is emitted after it commits. A concurrent `updateSprayWall` going
- * private in that window runs its `feed_items` purge BEFORE the emit, so a decision
- * based on the stale value writes a fresh row the purge has already been past.
- *
- * Pinned at source as well as behaviourally, because the race is a window of a few
- * milliseconds: a DB-level interleave test would be flaky about hitting it, while
- * "the resolver reads this under the lock" is exactly the property that fixes it.
- */
-/**
- * The same race from the other side: `updateSprayWall` deciding whether the wall is
- * LOSING public status. Read before the transaction, that value is false for a wall
- * a concurrent update has just made public, so the `feed_items` purge is skipped and
- * the announcement made in that window outlives the wall's privacy.
+ * The same race as the climb.created decision below, from the other side:
+ * `updateSprayWall` deciding whether the wall is LOSING public status. Read before
+ * the transaction, that value is false for a wall a concurrent update has just made
+ * public, so the `feed_items` purge is skipped and the announcement made in that
+ * window outlives the wall's privacy.
  */
 describe('the feed retraction decision is re-read under the wall lock', () => {
   it('updateSprayWall reads is_public after the lock, not before', () => {
@@ -413,16 +431,23 @@ describe('the feed retraction decision is re-read under the wall lock', () => {
   });
 });
 
+/**
+ * The feed decision is made under the lock, not carried in from before it.
+ *
+ * `SprayClimbTarget.publishesFeedEvents` is resolved before the write transaction
+ * and the event is emitted after it commits. A concurrent `updateSprayWall` going
+ * private in that window runs its `feed_items` purge BEFORE the emit, so a decision
+ * based on the stale value writes a fresh row the purge has already been past.
+ *
+ * Pinned at source as well as behaviourally, because the race is a window of a few
+ * milliseconds: a DB-level interleave test would be flaky about hitting it, while
+ * "the resolver reads this under the lock" is exactly the property that fixes it.
+ */
 describe('the climb.created decision is re-read under the wall lock', () => {
-  const MUTATIONS_SOURCE = readFileSync(
-    fileURLToPath(new URL('../graphql/resolvers/climbs/mutations.ts', import.meta.url)),
-    'utf8',
-  );
-
   it.each(['saveClimb', 'updateClimb'])('%s decides from the locked read', (resolver) => {
     const body = functionBody(MUTATIONS_SOURCE, resolver);
 
-    const lockedReadAt = body.indexOf('sprayWallMayAnnounceUnderLock(');
+    const lockedReadAt = body.indexOf(CLIMB_WALL_CHECK_CALL);
     expect(lockedReadAt, `${resolver} never re-reads visibility under the lock`).toBeGreaterThanOrEqual(0);
 
     // And the emit must consult the variable that read fills, never the value
@@ -435,11 +460,15 @@ describe('the climb.created decision is re-read under the wall lock', () => {
     ).not.toMatch(/(?:mayAnnounce|transitioningToPublished)[^\n]*sprayTarget\.publishesFeedEvents/);
   });
 
+  it('assertClimbWallPlacements answers with the visibility it read under the lock', () => {
+    const body = functionBody(CLIMB_AUTHORING_SOURCE, 'assertClimbWallPlacements');
+    expect(body, 'the resolvers take their feed decision from this return value').toMatch(
+      /return sprayWallMayAnnounceUnderLock\(transaction, target\.wallId\);/,
+    );
+  });
+
   it('reads visibility only after taking the lock', async () => {
     const calls: string[] = [];
-    const chain: Record<string, unknown> = {};
-    for (const method of ['from', 'innerJoin', 'where', 'limit']) chain[method] = () => chain;
-    chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve([{ isPublic: false }]).then(resolve);
 
     const executor = {
       execute: () => {
@@ -448,7 +477,7 @@ describe('the climb.created decision is re-read under the wall lock', () => {
       },
       select: () => {
         calls.push('read');
-        return chain;
+        return drizzleQueryResolvingTo([{ isPublic: false }]);
       },
     } as never;
 
@@ -467,11 +496,6 @@ describe('the climb.created decision is re-read under the wall lock', () => {
  * What an archived wall still ALLOWS is behavioural, in spray-wall-reset-clone.test.ts.
  */
 describe('an archived wall refuses writes, decided under the wall lock', () => {
-  const MUTATIONS_SOURCE = readFileSync(
-    fileURLToPath(new URL('../graphql/resolvers/climbs/mutations.ts', import.meta.url)),
-    'utf8',
-  );
-
   it.each([
     'createSprayWallVersion',
     'upsertSprayWallHolds',
@@ -487,12 +511,32 @@ describe('an archived wall refuses writes, decided under the wall lock', () => {
     if (writeAt !== -1) expect(guardAt).toBeLessThan(writeAt);
   });
 
-  it.each(['saveClimb', 'updateClimb'])('%s checks under the lock, before the holds', (resolver) => {
+  it.each([
+    // The insert is the write: the climb row does not exist before it.
+    { resolver: 'saveClimb', rowAccess: 'tx.insert(UNIFIED_TABLES.climbs)' },
+    // The row lock, not the UPDATE: wall lock before row lock is the order every
+    // writer takes them in (see `lockClimbForEdit`), and the UPDATE follows it.
+    { resolver: 'updateClimb', rowAccess: 'lockClimbForEdit(' },
+  ])('$resolver checks under the lock, before it touches the climb row', ({ resolver, rowAccess }) => {
     const body = functionBody(MUTATIONS_SOURCE, resolver);
-    const guardAt = body.indexOf('assertSprayWallAcceptsClimbsUnderLock(');
-    expect(guardAt, `${resolver} never refuses an archived wall under the lock`).toBeGreaterThanOrEqual(0);
-    expect(guardAt).toBeLessThan(body.indexOf('assertSprayHoldsAreAlive('));
-    expect(guardAt).toBeGreaterThan(body.indexOf('db.transaction('));
+    const transactionAt = transactionOpenAt(body);
+    const guardAt = body.indexOf(CLIMB_WALL_CHECK_CALL);
+    const rowAt = body.indexOf(rowAccess);
+    expect(transactionAt, `${resolver} no longer opens a write transaction`).toBeGreaterThanOrEqual(0);
+    expect(guardAt, `${resolver} never refuses an archived wall under the lock`).toBeGreaterThan(transactionAt);
+    expect(rowAt, `${resolver} no longer reaches the climb row through ${rowAccess}`).toBeGreaterThanOrEqual(0);
+    expect(guardAt, `${resolver} touches the climb row before the wall checks`).toBeLessThan(rowAt);
+  });
+
+  it('assertClimbWallPlacements refuses an archived wall before it checks the holds', () => {
+    // First, so an archived wall is refused as archived rather than on its holds.
+    const body = functionBody(CLIMB_AUTHORING_SOURCE, 'assertClimbWallPlacements');
+    const archivedAt = body.indexOf('assertSprayWallAcceptsClimbsUnderLock(');
+    const holdsAt = body.indexOf('assertSprayHoldsAreAlive(');
+    const visibilityAt = body.indexOf('sprayWallMayAnnounceUnderLock(');
+    expect(archivedAt, 'assertClimbWallPlacements never refuses an archived wall').toBeGreaterThanOrEqual(0);
+    expect(holdsAt, 'the holds are checked before the archived refusal').toBeGreaterThan(archivedAt);
+    expect(visibilityAt).toBeGreaterThan(holdsAt);
   });
 
   it('takes the clone lock before the source lock, and account deletion walks walls the same way', () => {
@@ -569,5 +613,84 @@ describe('an archived wall refuses writes, decided under the wall lock', () => {
     expect(body.indexOf('clearTrainingConsent(')).toBeGreaterThan(sourceLockAt);
     expect(body).not.toContain('lockSprayWallAccount(');
     expect(body).not.toContain('lockResetFamilyForWrite(');
+  });
+});
+
+/**
+ * The same contract, behaviourally: the calls `assertClimbWallPlacements` makes to
+ * its transaction, in order. Through a scripted executor for the reason the
+ * `assertSprayHoldsAreAlive` tests above give: the order is the behaviour.
+ */
+describe('assertClimbWallPlacements runs every spray check under the wall lock', () => {
+  function scriptedExecutor(readResults: unknown[][]) {
+    const calls: Array<'lock' | 'read'> = [];
+    let reads = 0;
+
+    const executor = {
+      execute: (query: unknown) => {
+        // `lockWallForWrite` is the only `execute` on this path.
+        expect(JSON.stringify(query)).toContain('pg_advisory_xact_lock');
+        calls.push('lock');
+        return Promise.resolve([]);
+      },
+      select: () => {
+        const rows = readResults[reads] ?? [];
+        reads += 1;
+        calls.push('read');
+        return drizzleQueryResolvingTo(rows);
+      },
+    };
+
+    return { calls, executor: executor as never };
+  }
+
+  // The target says the wall announces; the reads under the lock get the last word.
+  const sprayPlan = {
+    sprayTarget: { wallId: 42, publishedVersionNumber: 7, publishesFeedEvents: true },
+    holds: [{ holdId: 11, frameNumber: 0, holdState: 'STARTING' }],
+  } as never;
+
+  it('locks before the archived read, then checks the holds, then re-reads visibility', async () => {
+    const { calls, executor } = scriptedExecutor([
+      [{ archivedAt: null }],
+      [{ versionNumber: 7 }],
+      [{ holdId: 11 }],
+      [{ isPublic: true, hiddenAt: null }],
+    ]);
+    const { assertClimbWallPlacements } = await import('../graphql/resolvers/climbs/climb-authoring');
+
+    await expect(assertClimbWallPlacements(executor, sprayPlan)).resolves.toBe(true);
+    expect(calls).toEqual(['lock', 'read', 'lock', 'read', 'read', 'lock', 'read']);
+  });
+
+  it('refuses an archived wall before it reads a single hold', async () => {
+    const { calls, executor } = scriptedExecutor([[{ archivedAt: new Date('2026-12-01T00:00:00Z') }]]);
+    const { assertClimbWallPlacements } = await import('../graphql/resolvers/climbs/climb-authoring');
+    const { SPRAY_WALL_CODES } = await import('../graphql/resolvers/board/spray-walls');
+
+    await expect(assertClimbWallPlacements(executor, sprayPlan)).rejects.toMatchObject({
+      extensions: { code: SPRAY_WALL_CODES.archived },
+    });
+    expect(calls).toEqual(['lock', 'read']);
+  });
+
+  it('answers from the locked read when the wall went private since the target was resolved', async () => {
+    const { executor } = scriptedExecutor([
+      [{ archivedAt: null }],
+      [{ versionNumber: 7 }],
+      [{ holdId: 11 }],
+      [{ isPublic: false, hiddenAt: null }],
+    ]);
+    const { assertClimbWallPlacements } = await import('../graphql/resolvers/climbs/climb-authoring');
+
+    await expect(assertClimbWallPlacements(executor, sprayPlan)).resolves.toBe(false);
+  });
+
+  it('leaves non-spray climbs alone: no wall lock, no reads', async () => {
+    const { calls, executor } = scriptedExecutor([]);
+    const { assertClimbWallPlacements } = await import('../graphql/resolvers/climbs/climb-authoring');
+
+    await expect(assertClimbWallPlacements(executor, { sprayTarget: null, holds: [] } as never)).resolves.toBe(false);
+    expect(calls).toEqual([]);
   });
 });
