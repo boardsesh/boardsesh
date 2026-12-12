@@ -20,6 +20,7 @@ vi.mock('@/app/components/similar-climbs/similar-climbs-list', () => ({ default:
 vi.mock('@/app/components/climb-list/static-climb-list', () => ({ default: () => null }));
 
 import ClimbFrontDoor from '../climb-front-door';
+import { resolveServerTree } from '@/app/lib/__tests__/helpers/resolve-server-tree';
 import StaticListFrontDoor from '../static-list-front-door';
 import SimilarClimbsList from '@/app/components/similar-climbs/similar-climbs-list';
 import StaticClimbList from '@/app/components/climb-list/static-climb-list';
@@ -60,8 +61,10 @@ describe('real server component board-image boundaries', () => {
       angle: 40,
       canonicalAngle: 40,
       angleStats: [],
-      similarClimbs: { status: 'loaded', items: [] },
-      betaLinks: { status: 'loaded', items: [] },
+      relatedContent: Promise.resolve({
+        similarClimbs: { status: 'loaded', items: [] },
+        betaLinks: { status: 'loaded', items: [] },
+      }),
       handoffPath: '/example',
       tree: 'config-tuple',
     });
@@ -74,7 +77,7 @@ describe('real server component board-image boundaries', () => {
       basePath: '/example/list',
       tree: 'config-tuple',
     });
-    const similarDetails = clientProps(climbTree, SimilarClimbsList).viewerBoardDetails;
+    const similarDetails = clientProps(await resolveServerTree(climbTree), SimilarClimbsList).viewerBoardDetails;
     const listDetails = clientProps(listTree, StaticClimbList).boardDetails;
     expect(similarDetails).toEqual(toBoardImageDetails(full));
     expect(listDetails).toEqual(toBoardImageDetails(full));

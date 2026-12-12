@@ -10,6 +10,7 @@ const { execute, captureMessage, scope } = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}));
 vi.mock('@/app/lib/graphql/server-cached-client', () => ({ executeGraphQLInternal: execute }));
 vi.mock('@sentry/nextjs', () => ({
+  getActiveSpan: () => undefined,
   captureMessage,
   withScope: (callback: (current: typeof scope) => void) => callback(scope),
 }));

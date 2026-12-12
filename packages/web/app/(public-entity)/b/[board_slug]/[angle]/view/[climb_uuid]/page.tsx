@@ -1,3 +1,4 @@
+import { withClimbStage } from '@/app/lib/observability/climb-performance';
 import { climbBoardForSearch, climbGradeForSearch } from '@/app/lib/seo/climb-display';
 import { buildClimbSearchDescription } from '@/app/lib/seo/search-description';
 import { boardTypeLabel } from '@boardsesh/board-constants';
@@ -172,50 +173,49 @@ export async function generateMetadata(props: BoardSlugViewPageProps): Promise<M
 }
 
 export default async function BoardSlugViewPage(props: BoardSlugViewPageProps) {
-  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
-  const wallParam = searchParams[WALL_CAPABILITY_PARAM];
+  return withClimbStage('climb.page.prepare', async () => {
+    const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
+    const wallParam = searchParams[WALL_CAPABILITY_PARAM];
 
-  // The capability has to reach the backend: without it an anonymous caller gets
-  // no row at all for an unlisted wall, because a slug alone is a guess.
-  const board = await resolveBoardBySlug(params.board_slug, readWallCapability(wallParam));
-  if (!board) {
-    return notFound();
-  }
-
-  const parsedBoardParams = boardToRouteParamsFromAngleSegment(board, params.angle);
-  if (!parsedBoardParams) return notFound();
-  const parsedParams = { ...parsedBoardParams, climb_uuid: extractUuidFromSlug(params.climb_uuid) };
-
-  if (board.boardType === SPRAY_BOARD_TYPE) {
-    // Deliberately outside the try/catch below: that block exists to keep a
-    // failed read from being reported as a 404 on an indexed URL, and the spray
-    // branch already makes the same split itself — `notFound()` for a wall
-    // nobody may see or a climb that is not there, a throw for anything else.
-    return <SprayViewPage board={board} parsedParams={parsedParams} wallParam={wallParam} />;
-  }
-
-  try {
-    const currentClimb = await getClimb(parsedParams);
-    if (!currentClimb) notFound();
-
-    if (currentClimb.uuid !== parsedParams.climb_uuid) {
-      // Keep the saved-board context and requested angle while retiring the
-      // alias identity. The resolved row, not a separate alias lookup, wins.
-      const targetUrl = constructBoardSlugViewUrl(
-        params.board_slug,
-        parsedParams.angle,
-        currentClimb.uuid,
-        resolveClimbDisplayName(currentClimb.name, parsedParams.board_name),
-      );
-      permanentRedirect(localeHref(targetUrl, await getLocale()));
+    // The capability has to reach the backend: without it an anonymous caller gets
+    // no row at all for an unlisted wall, because a slug alone is a guess.
+    const board = await resolveBoardBySlug(params.board_slug, readWallCapability(wallParam));
+    if (!board) {
+      return notFound();
     }
 
-    const boardDetails = getBoardImageDetailsForBoard(parsedParams);
-    const noindex = board.isUnlisted || !board.isPublic || board.gymIsListed === false;
+    const parsedBoardParams = boardToRouteParamsFromAngleSegment(board, params.angle);
+    if (!parsedBoardParams) return notFound();
+    const parsedParams = { ...parsedBoardParams, climb_uuid: extractUuidFromSlug(params.climb_uuid) };
 
-    const [angleStats, { similarClimbs, betaLinks }] = await Promise.all([
-      getClimbStatsForAllAngles(parsedParams.board_name, currentClimb.uuid),
-      getFrontDoorRelatedContent({
+    if (board.boardType === SPRAY_BOARD_TYPE) {
+      // Deliberately outside the try/catch below: that block exists to keep a
+      // failed read from being reported as a 404 on an indexed URL, and the spray
+      // branch already makes the same split itself — `notFound()` for a wall
+      // nobody may see or a climb that is not there, a throw for anything else.
+      return <SprayViewPage board={board} parsedParams={parsedParams} wallParam={wallParam} />;
+    }
+
+    try {
+      const currentClimb = await getClimb(parsedParams);
+      if (!currentClimb) notFound();
+
+      if (currentClimb.uuid !== parsedParams.climb_uuid) {
+        // Keep the saved-board context and requested angle while retiring the
+        // alias identity. The resolved row, not a separate alias lookup, wins.
+        const targetUrl = constructBoardSlugViewUrl(
+          params.board_slug,
+          parsedParams.angle,
+          currentClimb.uuid,
+          resolveClimbDisplayName(currentClimb.name, parsedParams.board_name),
+        );
+        permanentRedirect(localeHref(targetUrl, await getLocale()));
+      }
+
+      const boardDetails = getBoardImageDetailsForBoard(parsedParams);
+      const noindex = board.isUnlisted || !board.isPublic || board.gymIsListed === false;
+
+      const relatedContent = getFrontDoorRelatedContent({
         boardType: parsedParams.board_name,
         layoutId: parsedParams.layout_id,
         sizeId: parsedParams.size_id,
@@ -223,54 +223,54 @@ export default async function BoardSlugViewPage(props: BoardSlugViewPageProps) {
         angle: parsedParams.angle,
         climbUuid: currentClimb.uuid,
         includeNearby: !noindex && !currentClimb.is_hidden,
-      }),
-    ]);
-    const canonicalAngle = selectCanonicalClimbAngle({
-      boardName: parsedParams.board_name,
-      catalogAngle: currentClimb.catalogAngle,
-      angleStats,
-    });
+      });
+      const angleStats = await getClimbStatsForAllAngles(parsedParams.board_name, currentClimb.uuid);
+      const canonicalAngle = selectCanonicalClimbAngle({
+        boardName: parsedParams.board_name,
+        catalogAngle: currentClimb.catalogAngle,
+        angleStats,
+      });
 
-    const preloadUrls = buildOverlayPreloadUrls(boardDetails, currentClimb.frames, false);
+      const preloadUrls = buildOverlayPreloadUrls(boardDetails, currentClimb.frames, false);
 
-    return (
-      <>
-        {preloadUrls.map((preloadUrl) => (
-          <link key={preloadUrl} rel="preload" as="image" href={preloadUrl} fetchPriority="high" />
-        ))}
-        <ClimbFrontDoor
-          climb={currentClimb}
-          boardSlug={board.slug}
-          boardDetails={boardDetails}
-          angle={parsedParams.angle}
-          canonicalAngle={canonicalAngle}
-          angleStats={angleStats}
-          similarClimbs={similarClimbs}
-          betaLinks={betaLinks}
-          // The CTA hands off the `/b` pathname the reader is actually on: the
-          // app serves both URL shapes (post-#3823), and rewriting it to the
-          // config-tuple twin would drop the board context they arrived with.
-          // Not the canonical — `generateMetadata` above points that into the
-          // config-tuple tree (A1).
-          handoffPath={`/b/${params.board_slug}/${params.angle}/view/${params.climb_uuid}`}
-          tree="slug"
-          // Same condition `generateMetadata` uses to withhold the canonical, for
-          // the same reason: on a noindex page a `CreativeWork.url` naming the
-          // indexable config-tuple twin re-introduces exactly the conflicting
-          // signal the missing `alternates` block avoids.
-          noindex={noindex}
-        />
-      </>
-    );
-  } catch (error) {
-    // Same contract as the config-tuple twin: a missing climb is the
-    // `notFound()` above, a failed read is a 500. Swallowing a brownout into a
-    // 404 on an indexed URL reads as "delete this page". A digest is Next.js
-    // control flow (the `notFound()` above), not a failure — logging it would
-    // bury the brownout signal under routine 404s.
-    if (!(error !== null && typeof error === 'object' && 'digest' in error)) {
-      console.error('Error fetching climb view:', error);
+      return (
+        <>
+          {preloadUrls.map((preloadUrl) => (
+            <link key={preloadUrl} rel="preload" as="image" href={preloadUrl} fetchPriority="high" />
+          ))}
+          <ClimbFrontDoor
+            climb={currentClimb}
+            boardSlug={board.slug}
+            boardDetails={boardDetails}
+            angle={parsedParams.angle}
+            canonicalAngle={canonicalAngle}
+            angleStats={angleStats}
+            relatedContent={relatedContent}
+            // The CTA hands off the `/b` pathname the reader is actually on: the
+            // app serves both URL shapes (post-#3823), and rewriting it to the
+            // config-tuple twin would drop the board context they arrived with.
+            // Not the canonical — `generateMetadata` above points that into the
+            // config-tuple tree (A1).
+            handoffPath={`/b/${params.board_slug}/${params.angle}/view/${params.climb_uuid}`}
+            tree="slug"
+            // Same condition `generateMetadata` uses to withhold the canonical, for
+            // the same reason: on a noindex page a `CreativeWork.url` naming the
+            // indexable config-tuple twin re-introduces exactly the conflicting
+            // signal the missing `alternates` block avoids.
+            noindex={noindex}
+          />
+        </>
+      );
+    } catch (error) {
+      // Same contract as the config-tuple twin: a missing climb is the
+      // `notFound()` above, a failed read is a 500. Swallowing a brownout into a
+      // 404 on an indexed URL reads as "delete this page". A digest is Next.js
+      // control flow (the `notFound()` above), not a failure — logging it would
+      // bury the brownout signal under routine 404s.
+      if (!(error !== null && typeof error === 'object' && 'digest' in error)) {
+        console.error('Error fetching climb view:', error);
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }

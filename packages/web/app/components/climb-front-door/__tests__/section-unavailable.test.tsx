@@ -1,11 +1,16 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { renderToString } from 'react-dom/server';
+import { renderToString, renderToPipeableStream } from 'react-dom/server';
+import { Writable } from 'node:stream';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SimilarClimb } from '@boardsesh/shared-schema';
 import climbsEn from '@boardsesh/i18n/locales/en-US/climbs.json';
 import { resolveServerTree } from '@/app/lib/__tests__/helpers/resolve-server-tree';
-import type { FrontDoorSection, FrontDoorSimilarClimbs } from '@/app/lib/data/front-door-data.server';
+import type {
+  FrontDoorRelatedContent,
+  FrontDoorSection,
+  FrontDoorSimilarClimbs,
+} from '@/app/lib/data/front-door-data.server';
 import type { BetaLink } from '@/app/lib/beta-video-url';
 import type { BoardImageDetails, Climb } from '@/app/lib/types';
 
@@ -52,8 +57,8 @@ vi.mock('@/app/components/consent/consent-state-provider', () => ({
   useConsent: () => ({ granted: false, snapshot: { record: null }, dialogOpen: false }),
 }));
 vi.mock('../angle-table', () => ({ default: () => null }));
-vi.mock('../about-climb', () => ({ default: () => null }));
-vi.mock('@/app/components/climb-detail/climb-view-seo-fragment', () => ({ default: () => null }));
+vi.mock('../about-climb', () => ({ default: () => <p>Climb facts and description</p> }));
+vi.mock('@/app/components/climb-detail/climb-view-seo-fragment', () => ({ default: () => <h1>Test Climb</h1> }));
 vi.mock('../climb-app-showcase', () => ({ default: () => null }));
 
 vi.mock('@/app/components/board-renderer/util', () => ({
@@ -142,8 +147,7 @@ async function renderFrontDoor(sections: {
       angle={40}
       canonicalAngle={40}
       angleStats={[]}
-      similarClimbs={sections.similarClimbs}
-      betaLinks={sections.betaLinks}
+      relatedContent={Promise.resolve(sections)}
       handoffPath="/kilter/1/10/1,20/40/view/CLIMB-UNDER-TEST"
       tree="config-tuple"
     />
@@ -227,5 +231,87 @@ describe('front-door sections whose backend read timed out', () => {
 
     expect(html).toContain('frontDoor.similar.nearbyUnavailable');
     expect(html).not.toContain('similarClimbs.emptyOnLayout');
+  });
+});
+
+describe('supplementary server streaming', () => {
+  it('flushes the climb while related content is pending, then streams crawlable links', async () => {
+    let resolveRelated!: (content: FrontDoorRelatedContent) => void;
+    const relatedContent = new Promise<FrontDoorRelatedContent>((resolve) => {
+      resolveRelated = resolve;
+    });
+    const chunks: string[] = [];
+    const failures: unknown[] = [];
+    let resolveShell!: () => void;
+    const shell = new Promise<void>((resolve) => {
+      resolveShell = resolve;
+    });
+    let resolveFinished!: () => void;
+    const finished = new Promise<void>((resolve) => {
+      resolveFinished = resolve;
+    });
+    const destination = new Writable({
+      write(chunk, _encoding, callback) {
+        chunks.push(String(chunk));
+        callback();
+      },
+      final(callback) {
+        resolveFinished();
+        callback();
+      },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const element = (
+      <ClimbFrontDoor
+        climb={makeClimb()}
+        boardDetails={makeBoardDetails()}
+        angle={40}
+        canonicalAngle={40}
+        angleStats={[]}
+        relatedContent={relatedContent}
+        handoffPath="/example"
+        tree="config-tuple"
+      />
+    );
+    const stream = renderToPipeableStream(<QueryClientProvider client={queryClient}>{element}</QueryClientProvider>, {
+      onShellReady() {
+        stream.pipe(destination);
+        resolveShell();
+      },
+      onError(error) {
+        failures.push(error);
+      },
+    });
+    try {
+      await Promise.race([
+        shell,
+        new Promise<never>((_resolve, reject) => {
+          setTimeout(() => reject(new Error('main content waited for supplementary read')), 500);
+        }),
+      ]);
+      const firstChunks = chunks.join('');
+      expect(firstChunks).toContain('<h1>Test Climb</h1>');
+      expect(firstChunks).toContain('Climb facts and description');
+      expect(firstChunks).toContain('frontDoor.loading');
+      expect(firstChunks).toContain('data-climb-section="beta" aria-busy="true"');
+      expect(firstChunks).toContain('data-climb-section="similar" aria-busy="true"');
+      expect(firstChunks).not.toContain('Similar Boulder');
+      resolveRelated({
+        similarClimbs: { status: 'loaded', items: [makeSimilarClimb()] },
+        betaLinks: { status: 'loaded', items: [makeBetaLink()] },
+      });
+      await finished;
+      const fullHtml = chunks.join('');
+      expect(fullHtml).toContain('/view/similar-boulder-SIMILAR0');
+      expect(fullHtml).toContain('https://www.instagram.com/p/abc/');
+      expect(fullHtml).toContain('data-climb-section="beta" aria-busy="false"');
+      expect(fullHtml).toContain('data-climb-section="similar" aria-busy="false"');
+      expect(failures).toEqual([]);
+    } finally {
+      resolveRelated({ similarClimbs: { status: 'loaded', items: [] }, betaLinks: { status: 'loaded', items: [] } });
+      stream.abort();
+      destination.destroy();
+      queryClient.clear();
+    }
   });
 });

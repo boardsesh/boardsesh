@@ -1,3 +1,4 @@
+import { withClimbStage } from '@/app/lib/observability/climb-performance';
 import { climbBoardForSearch, climbGradeForSearch } from '@/app/lib/seo/climb-display';
 import { buildClimbSearchDescription } from '@/app/lib/seo/search-description';
 import { boardTypeLabel } from '@boardsesh/board-constants';
@@ -156,101 +157,100 @@ export async function generateMetadata(props: { params: Promise<BoardRouteParame
 }
 
 export default async function ClimbViewPage(props: { params: Promise<BoardRouteParametersWithUuid> }) {
-  const params = await props.params;
+  return withClimbStage('climb.page.prepare', async () => {
+    const params = await props.params;
 
-  try {
-    const { parsedParams, isNumericFormat } = await parseRouteParams(params);
+    try {
+      const { parsedParams, isNumericFormat } = await parseRouteParams(params);
 
-    // Fetch the climb once. On the redirect path we use its name to build the
-    // slug URL; on the normal path we pass it through to the SEO fragment and
-    // the drawer.
-    const currentClimb = await getClimb(parsedParams);
-    if (!currentClimb) notFound();
-    const needsSlugRedirect =
-      isNumericFormat || isUuidOnly(params.climb_uuid) || currentClimb.uuid !== parsedParams.climb_uuid;
+      // Fetch the climb once. On the redirect path we use its name to build the
+      // slug URL; on the normal path we pass it through to the SEO fragment and
+      // the drawer.
+      const currentClimb = await getClimb(parsedParams);
+      if (!currentClimb) notFound();
+      const needsSlugRedirect =
+        isNumericFormat || isUuidOnly(params.climb_uuid) || currentClimb.uuid !== parsedParams.climb_uuid;
 
-    // Send a Woods climb on a size it does not fit to one it does. 307, not
-    // 308: the target comes from climb data, which a re-measure can change.
-    const woodsTarget = woodsSizeRedirectTarget(parsedParams, currentClimb);
-    if (woodsTarget === 'none') notFound();
-    if (woodsTarget) {
-      const target = woodsTarget;
-      const targetUrl = tryConstructSlugViewUrl(
-        'woods',
-        target.layoutId,
-        target.sizeId,
-        target.setIds,
-        parsedParams.angle,
-        currentClimb.uuid,
-        currentClimb.name,
-      );
-      if (!targetUrl) notFound();
-      redirect(localeHref(targetUrl, await getLocale()));
-    }
-
-    if (needsSlugRedirect) {
-      const queries = await import('@/app/lib/data/queries');
-      const [layouts, sizes, sets] = await Promise.all([
-        Promise.resolve(queries.getLayouts(parsedParams.board_name)),
-        Promise.resolve(queries.getSizes(parsedParams.board_name, parsedParams.layout_id)),
-        Promise.resolve(queries.getSets(parsedParams.board_name, parsedParams.layout_id, parsedParams.size_id)),
-      ]);
-
-      const layout = layouts.find((l) => l.id === parsedParams.layout_id);
-      const size = sizes.find((s) => s.id === parsedParams.size_id);
-      const selectedSets = sets.filter((s) => parsedParams.set_ids.includes(s.id));
-
-      if (!layout || !size || selectedSets.length === 0) {
-        // A numeric/uuid-only URL whose layout/size/sets can't be resolved
-        // doesn't correspond to a real climb on this board configuration —
-        // 404 rather than silently falling through to render an empty list.
-        notFound();
-      }
-      // Id-aware, and it has to be: a 308 is cached by the browser forever, so
-      // the bare size slug the name-based builder emits would permanently pin
-      // /kilter/1/27/... to size 10 — a different physical board — and disagree
-      // with the canonical `generateMetadata` above builds from the same ids.
-      // The name-based builder stays as the fallback for a board the static
-      // tables don't carry but the queries above resolved.
-      const newUrl =
-        tryConstructSlugViewUrl(
-          parsedParams.board_name,
-          parsedParams.layout_id,
-          parsedParams.size_id,
-          parsedParams.set_ids,
-          parsedParams.angle,
-          currentClimb.uuid,
-          currentClimb.name,
-        ) ??
-        constructClimbViewUrlWithSlugs(
-          parsedParams.board_name,
-          layout.name,
-          size.name,
-          size.description,
-          selectedSets.map((s) => s.name),
+      // Send a Woods climb on a size it does not fit to one it does. 307, not
+      // 308: the target comes from climb data, which a re-measure can change.
+      const woodsTarget = woodsSizeRedirectTarget(parsedParams, currentClimb);
+      if (woodsTarget === 'none') notFound();
+      if (woodsTarget) {
+        const target = woodsTarget;
+        const targetUrl = tryConstructSlugViewUrl(
+          'woods',
+          target.layoutId,
+          target.sizeId,
+          target.setIds,
           parsedParams.angle,
           currentClimb.uuid,
           currentClimb.name,
         );
-      // `generateSlugFromText` (shared/play-view) is ASCII-only (`\w` doesn't
-      // match Cyrillic/CJK/emoji), so a climb whose name is entirely
-      // non-Latin slugs to '' and both builders above fall back to the bare
-      // uuid — the same value this route may already have been requested
-      // with. Compare against the RAW request path (not `parsedParams`, which
-      // normalises slugs/ids and would never match) so we only redirect when
-      // the target actually differs; otherwise `permanentRedirect(newUrl)`
-      // would 308 the page to itself forever.
-      const requestedPath = `/${params.board_name}/${params.layout_id}/${params.size_id}/${params.set_ids}/${params.angle}/view/${params.climb_uuid}`;
-      if (newUrl !== requestedPath) {
-        permanentRedirect(localeHref(newUrl, await getLocale()));
+        if (!targetUrl) notFound();
+        redirect(localeHref(targetUrl, await getLocale()));
       }
-    }
 
-    const boardDetails = getBoardImageDetailsForBoard(parsedParams);
+      if (needsSlugRedirect) {
+        const queries = await import('@/app/lib/data/queries');
+        const [layouts, sizes, sets] = await Promise.all([
+          Promise.resolve(queries.getLayouts(parsedParams.board_name)),
+          Promise.resolve(queries.getSizes(parsedParams.board_name, parsedParams.layout_id)),
+          Promise.resolve(queries.getSets(parsedParams.board_name, parsedParams.layout_id, parsedParams.size_id)),
+        ]);
 
-    const [angleStats, { similarClimbs, betaLinks }] = await Promise.all([
-      getClimbStatsForAllAngles(parsedParams.board_name, currentClimb.uuid),
-      getFrontDoorRelatedContent({
+        const layout = layouts.find((l) => l.id === parsedParams.layout_id);
+        const size = sizes.find((s) => s.id === parsedParams.size_id);
+        const selectedSets = sets.filter((s) => parsedParams.set_ids.includes(s.id));
+
+        if (!layout || !size || selectedSets.length === 0) {
+          // A numeric/uuid-only URL whose layout/size/sets can't be resolved
+          // doesn't correspond to a real climb on this board configuration —
+          // 404 rather than silently falling through to render an empty list.
+          notFound();
+        }
+        // Id-aware, and it has to be: a 308 is cached by the browser forever, so
+        // the bare size slug the name-based builder emits would permanently pin
+        // /kilter/1/27/... to size 10 — a different physical board — and disagree
+        // with the canonical `generateMetadata` above builds from the same ids.
+        // The name-based builder stays as the fallback for a board the static
+        // tables don't carry but the queries above resolved.
+        const newUrl =
+          tryConstructSlugViewUrl(
+            parsedParams.board_name,
+            parsedParams.layout_id,
+            parsedParams.size_id,
+            parsedParams.set_ids,
+            parsedParams.angle,
+            currentClimb.uuid,
+            currentClimb.name,
+          ) ??
+          constructClimbViewUrlWithSlugs(
+            parsedParams.board_name,
+            layout.name,
+            size.name,
+            size.description,
+            selectedSets.map((s) => s.name),
+            parsedParams.angle,
+            currentClimb.uuid,
+            currentClimb.name,
+          );
+        // `generateSlugFromText` (shared/play-view) is ASCII-only (`\w` doesn't
+        // match Cyrillic/CJK/emoji), so a climb whose name is entirely
+        // non-Latin slugs to '' and both builders above fall back to the bare
+        // uuid — the same value this route may already have been requested
+        // with. Compare against the RAW request path (not `parsedParams`, which
+        // normalises slugs/ids and would never match) so we only redirect when
+        // the target actually differs; otherwise `permanentRedirect(newUrl)`
+        // would 308 the page to itself forever.
+        const requestedPath = `/${params.board_name}/${params.layout_id}/${params.size_id}/${params.set_ids}/${params.angle}/view/${params.climb_uuid}`;
+        if (newUrl !== requestedPath) {
+          permanentRedirect(localeHref(newUrl, await getLocale()));
+        }
+      }
+
+      const boardDetails = getBoardImageDetailsForBoard(parsedParams);
+
+      const relatedContent = getFrontDoorRelatedContent({
         boardType: parsedParams.board_name,
         layoutId: parsedParams.layout_id,
         sizeId: parsedParams.size_id,
@@ -258,60 +258,60 @@ export default async function ClimbViewPage(props: { params: Promise<BoardRouteP
         angle: parsedParams.angle,
         climbUuid: currentClimb.uuid,
         includeNearby: !currentClimb.is_hidden,
-      }),
-    ]);
+      });
+      const angleStats = await getClimbStatsForAllAngles(parsedParams.board_name, currentClimb.uuid);
 
-    const preloadUrls = buildOverlayPreloadUrls(boardDetails, currentClimb.frames, false);
-    // Same name fallback `generateMetadata` used. An unnamed climb would
-    // otherwise get the `-{board} Climb-` slug in its canonical and the bare
-    // uuid form in the CTA — the hand-off would leave the page's own URL.
-    const handoffPath = buildCanonicalClimbViewUrl(
-      boardDetails,
-      parsedParams.angle,
-      currentClimb.uuid,
-      resolveClimbDisplayName(currentClimb.name, boardDetails.board_name),
-    );
-    const canonicalAngle = selectCanonicalClimbAngle({
-      boardName: parsedParams.board_name,
-      catalogAngle: currentClimb.catalogAngle,
-      angleStats,
-    });
+      const preloadUrls = buildOverlayPreloadUrls(boardDetails, currentClimb.frames, false);
+      // Same name fallback `generateMetadata` used. An unnamed climb would
+      // otherwise get the `-{board} Climb-` slug in its canonical and the bare
+      // uuid form in the CTA — the hand-off would leave the page's own URL.
+      const handoffPath = buildCanonicalClimbViewUrl(
+        boardDetails,
+        parsedParams.angle,
+        currentClimb.uuid,
+        resolveClimbDisplayName(currentClimb.name, boardDetails.board_name),
+      );
+      const canonicalAngle = selectCanonicalClimbAngle({
+        boardName: parsedParams.board_name,
+        catalogAngle: currentClimb.catalogAngle,
+        angleStats,
+      });
 
-    return (
-      <>
-        {preloadUrls.map((preloadUrl) => (
-          <link key={preloadUrl} rel="preload" as="image" href={preloadUrl} fetchPriority="high" />
-        ))}
-        <ClimbFrontDoor
-          climb={currentClimb}
-          boardDetails={boardDetails}
-          angle={parsedParams.angle}
-          canonicalAngle={canonicalAngle}
-          angleStats={angleStats}
-          similarClimbs={similarClimbs}
-          betaLinks={betaLinks}
-          handoffPath={handoffPath}
-          tree="config-tuple"
-        />
-      </>
-    );
-  } catch (error) {
-    // Everything reaches the error boundary, which is a 500. Next.js internals
-    // (permanentRedirect, notFound) carry a digest and get their own handling;
-    // a read failure is genuinely a 5xx and must say so. This used to end in
-    // `notFound()`, which meant a saturated pool or a dead database emitted a
-    // 404 on an indexed climb URL — at sitemap scale, an instruction to
-    // deindex. Google retries a 5xx and keeps the URL; that is the property
-    // that matters here. `notFound()` above still fires for a climb that really
-    // is not there.
-    //
-    // A digest is control flow, not a failure: `needsSlugRedirect` fires a 308
-    // on every legacy/uuid-only URL and `notFound()` fires on every stale
-    // sitemap entry, both routine and both high-volume on the crawl path.
-    // Logging them would bury the brownout signal this catch exists to surface.
-    if (!(error !== null && typeof error === 'object' && 'digest' in error)) {
-      console.error('Error fetching results or climb:', error);
+      return (
+        <>
+          {preloadUrls.map((preloadUrl) => (
+            <link key={preloadUrl} rel="preload" as="image" href={preloadUrl} fetchPriority="high" />
+          ))}
+          <ClimbFrontDoor
+            climb={currentClimb}
+            boardDetails={boardDetails}
+            angle={parsedParams.angle}
+            canonicalAngle={canonicalAngle}
+            angleStats={angleStats}
+            relatedContent={relatedContent}
+            handoffPath={handoffPath}
+            tree="config-tuple"
+          />
+        </>
+      );
+    } catch (error) {
+      // Everything reaches the error boundary, which is a 500. Next.js internals
+      // (permanentRedirect, notFound) carry a digest and get their own handling;
+      // a read failure is genuinely a 5xx and must say so. This used to end in
+      // `notFound()`, which meant a saturated pool or a dead database emitted a
+      // 404 on an indexed climb URL — at sitemap scale, an instruction to
+      // deindex. Google retries a 5xx and keeps the URL; that is the property
+      // that matters here. `notFound()` above still fires for a climb that really
+      // is not there.
+      //
+      // A digest is control flow, not a failure: `needsSlugRedirect` fires a 308
+      // on every legacy/uuid-only URL and `notFound()` fires on every stale
+      // sitemap entry, both routine and both high-volume on the crawl path.
+      // Logging them would bury the brownout signal this catch exists to surface.
+      if (!(error !== null && typeof error === 'object' && 'digest' in error)) {
+        console.error('Error fetching results or climb:', error);
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }

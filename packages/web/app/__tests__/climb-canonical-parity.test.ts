@@ -520,3 +520,96 @@ describe('/list canonical parity (A1 landed in W-15)', () => {
     expect(metadata.alternates).toBeUndefined();
   });
 });
+
+// This assertion observes the route promise itself. Eagerly resolving the whole
+// React tree would hide a page-level Promise.all that still waits for related content.
+describe('climb-page critical reads', () => {
+  async function preparePage(tree: 'config-tuple' | 'slug') {
+    if (tree === 'slug') {
+      return slugViewPage.default({
+        params: Promise.resolve({
+          board_slug: resolvedBoard.slug,
+          angle: '40',
+          climb_uuid: `my-test-climb-${CLIMB_UUID}`,
+        }),
+        searchParams: Promise.resolve({}),
+      });
+    }
+    const { parseRouteParams } = await import('@/app/lib/url-utils.server');
+    vi.mocked(parseRouteParams).mockResolvedValueOnce({
+      parsedParams: {
+        board_name: 'kilter',
+        layout_id: 1,
+        size_id: 10,
+        set_ids: [1, 20],
+        angle: 40,
+        climb_uuid: CLIMB_UUID,
+      },
+      isNumericFormat: false,
+    } as Awaited<ReturnType<typeof parseRouteParams>>);
+    return legacyViewPage.default({
+      params: Promise.resolve({
+        board_name: 'kilter',
+        layout_id: 'original',
+        size_id: '12x12-square',
+        set_ids: 'screw_bolt',
+        angle: '40',
+        climb_uuid: `my-test-climb-${CLIMB_UUID}`,
+      }),
+    });
+  }
+
+  it.each(['config-tuple', 'slug'] as const)(
+    '%s returns main content before supplementary reads resolve',
+    async (tree) => {
+      const { getFrontDoorRelatedContent } = await import('@/app/lib/data/front-door-data.server');
+      let releaseRelated!: (content: Awaited<ReturnType<typeof getFrontDoorRelatedContent>>) => void;
+      const pendingRelated = new Promise<Awaited<ReturnType<typeof getFrontDoorRelatedContent>>>((resolve) => {
+        releaseRelated = resolve;
+      });
+      vi.mocked(getFrontDoorRelatedContent).mockReturnValueOnce(pendingRelated);
+      let prepared = false;
+      const preparation = preparePage(tree).then((element) => {
+        prepared = true;
+        return element;
+      });
+      try {
+        await vi.waitFor(() => expect(prepared).toBe(true), { timeout: 500 });
+        expect(await preparation).toBeTruthy();
+      } finally {
+        releaseRelated({ similarClimbs: { status: 'loaded', items: [] }, betaLinks: { status: 'loaded', items: [] } });
+        await preparation;
+      }
+    },
+  );
+
+  it.each(['config-tuple', 'slug'] as const)('%s keeps authoritative angle stats before main content', async (tree) => {
+    let releaseStats!: (stats: Awaited<ReturnType<typeof getClimbStatsForAllAngles>>) => void;
+    const pendingStats = new Promise<Awaited<ReturnType<typeof getClimbStatsForAllAngles>>>((resolve) => {
+      releaseStats = resolve;
+    });
+    vi.mocked(getClimbStatsForAllAngles).mockReturnValueOnce(pendingStats);
+    let prepared = false;
+    const preparation = preparePage(tree).then((element) => {
+      prepared = true;
+      return element;
+    });
+    await vi.waitFor(() => expect(getClimbStatsForAllAngles).toHaveBeenCalled());
+    expect(prepared).toBe(false);
+    releaseStats([]);
+    expect(await preparation).toBeTruthy();
+  });
+
+  it.each(['config-tuple', 'slug'] as const)(
+    '%s propagates angle-read failure instead of preparing a successful page',
+    async (tree) => {
+      vi.mocked(getClimbStatsForAllAngles).mockRejectedValueOnce(new Error('angle database unavailable'));
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        await expect(preparePage(tree)).rejects.toThrow('angle database unavailable');
+      } finally {
+        consoleError.mockRestore();
+      }
+    },
+  );
+});

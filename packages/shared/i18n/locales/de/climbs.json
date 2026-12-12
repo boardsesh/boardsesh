@@ -976,6 +976,7 @@
     }
   },
   "frontDoor": {
+    "loading": "Wird geladen…",
     "breadcrumb": {
       "aria": "Brotkrümelnavigation",
       "home": "Boardsesh",

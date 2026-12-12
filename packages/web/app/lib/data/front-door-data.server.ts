@@ -9,6 +9,7 @@ import {
 import { executeGraphQLInternal } from '@/app/lib/graphql/server-cached-client';
 import { compactErrorMessage } from '@/app/lib/observability/compact-error';
 import { dedupeBetaLinks, mapBetaLinksResponse, type BetaLink } from '@/app/lib/beta-video-url';
+import { withClimbStage } from '@/app/lib/observability/climb-performance';
 import type { BoardName } from '@/app/lib/types';
 
 export type FrontDoorSection<Item> = { status: 'loaded'; items: Item[]; hasMore?: boolean } | { status: 'unavailable' };
@@ -102,42 +103,44 @@ export type FrontDoorRelatedContent = {
 export async function getFrontDoorRelatedContent(
   input: PublicClimbRelatedContentInput & { boardType: BoardName },
 ): Promise<FrontDoorRelatedContent> {
-  try {
-    const { publicClimbRelatedContent: content } = await executeGraphQLInternal<
-      PublicClimbRelatedContentQueryResponse,
-      PublicClimbRelatedContentQueryVariables
-    >(PUBLIC_CLIMB_RELATED_CONTENT, { input });
+  return withClimbStage('climb.related', async (): Promise<FrontDoorRelatedContent> => {
+    try {
+      const { publicClimbRelatedContent: content } = await executeGraphQLInternal<
+        PublicClimbRelatedContentQueryResponse,
+        PublicClimbRelatedContentQueryVariables
+      >(PUBLIC_CLIMB_RELATED_CONTENT, { input });
 
-    const sectionError = new Error('Backend section unavailable');
-    if (content.similarStatus === 'unavailable') reportFrontDoorOutage('similar-climbs', input, sectionError);
-    if (content.nearbyStatus === 'unavailable') reportFrontDoorOutage('nearby-climbs', input, sectionError);
-    if (content.betaStatus === 'unavailable') reportFrontDoorOutage('beta-links', input, sectionError);
-    const nearby =
-      content.nearbyStatus == null
-        ? undefined
-        : {
-            grade: content.nearbyGrade ?? '',
-            ...(content.nearbyStatus === 'loaded'
-              ? { status: 'loaded' as const, items: content.nearbyClimbs }
-              : { status: 'unavailable' as const }),
-          };
-    return {
-      similarClimbs:
-        content.similarStatus === 'loaded'
-          ? { status: 'loaded', items: content.similarClimbs, ...(nearby && { nearby }) }
-          : { status: 'unavailable' },
-      betaLinks:
-        content.betaStatus === 'loaded'
-          ? {
-              status: 'loaded',
-              items: dedupeBetaLinks(mapBetaLinksResponse(content.betaLinks)),
-              hasMore: content.betaHasMore,
-            }
-          : { status: 'unavailable' },
-    };
-  } catch (error) {
-    reportFrontDoorOutage('similar-climbs', input, error);
-    reportFrontDoorOutage('beta-links', input, error);
-    return { similarClimbs: { status: 'unavailable' }, betaLinks: { status: 'unavailable' } };
-  }
+      const sectionError = new Error('Backend section unavailable');
+      if (content.similarStatus === 'unavailable') reportFrontDoorOutage('similar-climbs', input, sectionError);
+      if (content.nearbyStatus === 'unavailable') reportFrontDoorOutage('nearby-climbs', input, sectionError);
+      if (content.betaStatus === 'unavailable') reportFrontDoorOutage('beta-links', input, sectionError);
+      const nearby =
+        content.nearbyStatus == null
+          ? undefined
+          : {
+              grade: content.nearbyGrade ?? '',
+              ...(content.nearbyStatus === 'loaded'
+                ? { status: 'loaded' as const, items: content.nearbyClimbs }
+                : { status: 'unavailable' as const }),
+            };
+      return {
+        similarClimbs:
+          content.similarStatus === 'loaded'
+            ? { status: 'loaded', items: content.similarClimbs, ...(nearby && { nearby }) }
+            : { status: 'unavailable' },
+        betaLinks:
+          content.betaStatus === 'loaded'
+            ? {
+                status: 'loaded',
+                items: dedupeBetaLinks(mapBetaLinksResponse(content.betaLinks)),
+                hasMore: content.betaHasMore,
+              }
+            : { status: 'unavailable' },
+      };
+    } catch (error) {
+      reportFrontDoorOutage('similar-climbs', input, error);
+      reportFrontDoorOutage('beta-links', input, error);
+      return { similarClimbs: { status: 'unavailable' }, betaLinks: { status: 'unavailable' } };
+    }
+  });
 }
