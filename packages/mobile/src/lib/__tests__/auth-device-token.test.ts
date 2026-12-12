@@ -109,6 +109,30 @@ beforeEach(() => {
   fetchMock.mockReset();
 });
 
+describe('native password retry delay', () => {
+  it.each([
+    [429, '86400', 86_400],
+    [429, '0', undefined],
+    [429, '-5', undefined],
+    [429, '5abc', undefined],
+    [429, '99999999999999999', undefined],
+    [429, null, undefined],
+    [503, '30', undefined],
+  ])('reads the delay only from a valid 429 header (status %i, header %s)', async (status, header, expected) => {
+    const headers = new Headers();
+    if (header !== null) headers.set('Retry-After', header);
+    fetchMock.mockResolvedValue(new Response(null, { status, headers }));
+
+    const result = await signInWithCredentials('climber@example.com', 'pw');
+    expect(result).toStrictEqual({
+      success: false,
+      status,
+      error: `HTTP ${status}`,
+      ...(expected === undefined ? {} : { retryAfterSeconds: expected }),
+    });
+  });
+});
+
 describe('with a backend that never returns deviceToken (production today)', () => {
   it('sends the same credentials request as before and stores nothing', async () => {
     fetchMock.mockImplementation(async () => tokenReply(USER_ID));

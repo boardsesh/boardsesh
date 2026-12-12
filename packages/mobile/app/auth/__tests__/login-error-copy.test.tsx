@@ -54,8 +54,12 @@ vi.mock('../../../src/providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({ colorScheme: 'light', systemColors: {}, brandColors: {} }),
 }));
-// `t` echoes the key, so an assertion names the catalog entry the screen chose.
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+// Echo the translation key and its substitutions to exercise the displayed wait.
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, substitutions?: Record<string, unknown>) => [key, ...Object.values(substitutions ?? {})].join(' '),
+  }),
+}));
 vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => router }));
 vi.mock('expo-image', () => ({ Image: () => null }));
 vi.mock('react-native', () => ({
@@ -145,6 +149,24 @@ describe('LoginScreen error copy', () => {
     await waitFor(() => expect(screen.getByText('login.toasts.tooManyAttempts')).toBeTruthy());
     // The backend's message is untranslated English, so it must not reach the form.
     expect(screen.queryByText(/Rate limit exceeded/)).toBeNull();
+    expect(reporting.reportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [42, 'login.toasts.retryInSeconds 42'],
+    [61, 'login.toasts.retryAfter summary.minutes 2'],
+    [3601, 'login.toasts.retryAfter summary.hoursAndMinutes 1 1'],
+    [86_400, 'login.toasts.retryAfter summary.hours 24'],
+  ])('shows the translated wait for a %i-second hold', async (retryAfterSeconds, expected) => {
+    auth.signInWithCredentials.mockResolvedValue({
+      success: false,
+      status: 429,
+      error: 'Rate limit exceeded',
+      retryAfterSeconds,
+    });
+
+    await submitLogin();
+    await waitFor(() => expect(screen.getByText(expected)).toBeTruthy());
     expect(reporting.reportError).not.toHaveBeenCalled();
   });
 

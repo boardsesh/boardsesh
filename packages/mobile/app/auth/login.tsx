@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS, loginProviderProperties } from '@boardsesh/analytics';
 import { classifyNativeAuthFailureReason } from '../../src/lib/native-auth-analytics';
+import { formatDurationMinutes } from '../../src/lib/format-duration-minutes';
 import { EMAIL_REGEX } from '../../src/lib/auth-validation';
 import { useAuth } from '../../src/providers/auth-provider';
 import { useTheme } from '../../src/providers/theme-provider';
@@ -29,6 +30,7 @@ export default function LoginScreen() {
   const styles = useTypographyStyles(createStyles);
   const { signInWithCredentials } = useAuth();
   const { t } = useTranslation('auth');
+  const { t: tSession } = useTranslation('session');
   const theme = useTheme();
   const router = useRouter();
   // Web only: the climb a signed-out visitor arrived for, carried here as
@@ -84,10 +86,15 @@ export default function LoginScreen() {
           // Wrong email/password is a normal user error, not telemetry-worthy.
           setError(t('login.toasts.invalidCredentials'));
         } else if (result.status === 429) {
-          // The shared native-auth rate limiter did its job. Expected on a gym's
-          // shared IP, so it is not telemetry-worthy either — and the backend's
-          // own message is untranslated English we should not put on screen.
-          setError(t('login.toasts.tooManyAttempts'));
+          const seconds = result.retryAfterSeconds;
+          if (seconds === undefined) {
+            setError(t('login.toasts.tooManyAttempts'));
+          } else if (seconds < 60) {
+            setError(t('login.toasts.retryInSeconds', { seconds }));
+          } else {
+            const duration = formatDurationMinutes(Math.ceil(seconds / 60), tSession);
+            setError(t('login.toasts.retryAfter', { duration }));
+          }
         } else {
           // An unexpected backend failure (5xx, malformed response, …) — report
           // it so a broken credentials endpoint is visible, not just a red toast.

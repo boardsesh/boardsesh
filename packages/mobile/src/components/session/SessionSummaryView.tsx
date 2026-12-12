@@ -1,3 +1,4 @@
+import { formatDurationMinutes } from '../../lib/format-duration-minutes';
 import type { SessionSummary } from '@boardsesh/shared-schema';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,15 +29,6 @@ import type { SessionWorkoutView } from './workout/types';
 import { workoutFeatured } from './workout/workout-summary-format';
 
 type TFunc = (key: string, opts?: Record<string, unknown>) => string;
-
-function formatDuration(minutes: number | null | undefined, t: TFunc): string {
-  if (!minutes || minutes <= 0) return '';
-  if (minutes < 60) return t('summary.minutes', { count: minutes });
-  const hours = Math.floor(minutes / 60);
-  const remainingMins = minutes % 60;
-  if (remainingMins === 0) return t('summary.hours', { count: hours });
-  return t('summary.hoursAndMinutes', { hours, mins: remainingMins });
-}
 
 /** Count-based celebratory headline. Deterministic, no historical lookup. */
 function heroHeadline(isParty: boolean, totalSends: number, t: TFunc): string {
@@ -133,7 +125,7 @@ export function SessionSummaryView({
   const totalAttempts = summary.totalAttempts;
   const hasSends = totalSends > 0;
 
-  const duration = formatDuration(summary.durationMinutes, t);
+  const duration = formatDurationMinutes(summary.durationMinutes, t);
   const whenLine = [sessionWhen, duration].filter(Boolean).join(' · ');
 
   const isWorkout = workout !== undefined;
