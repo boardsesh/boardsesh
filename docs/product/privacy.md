@@ -201,6 +201,20 @@ one rechecks board access and the anchor's current visibility on the primary, th
 reads only that climber's readable daily-card logs on that board and date. The
 detail applies the board's anonymity preference to identities, notes, and clips.
 
+## Board rankings
+
+Settings → Privacy includes a Standings section beside account privacy and “Stay anonymous on boards I don’t own”. `user_profiles.leaderboard_visibility` controls app rankings, and `gym_screen_visibility` can narrow gym-screen rankings further. Each accepts `public`, `anonymous` or `off`, defaulting to `public`. App consent is the ceiling: a gym screen cannot name an anonymous app participant or include someone who left app rankings. The public API treats its `surface` label as untrusted. Website embeds use app consent, while both rolling-session and period kiosk rankings request the stricter gym-screen projection.
+
+These choices never widen account, tick, climb or board privacy. `boardLeaderboard` retains `tickPrivacyCondition` in its entries and population count, and batches current identity through `visibleActivityUserIds` with the numeric board ID. Account-private or foreign-board-anonymous participants keep null identities, with no persistent pseudonym. An explicit anonymous ranking choice receives a keyed pseudonym only when the viewer could otherwise see that account’s identity; names and avatars are withheld. Ordinary board history keeps following its existing activity/anonymity rules: leaving rankings does not delete ticks or remove a send from wall history.
+
+`off` removes both the row and its contribution to the ranking population. Repeated logs count once per distinct climb, tied counts share a rank, and internal users do not rank. The kiosk’s session window is the preceding 180 minutes; it uses the same server query and consent filters as longer windows. Kiosks refresh every 60 seconds, while public website embeds refresh every five minutes. Existing rendered names clear on the next refresh.
+
+Migration `0369_standings_visibility_and_tick_bounds.sql` adds these choices, the internal/virtual flags, the send-date index and the grade constraint. The grade constraint remains `NOT VALID` so existing legacy zero-grade rows survive, while subsequent inserts and updates must use grades 1–39 or null. The virtual-board backfill names only system-owned Shared Feed rows without a gym; a climber’s similarly named wall stays unchanged.
+
+Deploy migration and backend before the mobile settings OTA. Tick creation and editing gain optional 120-per-minute limits, but `TICK_WRITE_RATE_LIMIT_ENABLED` defaults off. Enable it only after the OTA with Retry-After-aware offline draining reaches installed clients: older clients spend their persistent retry budget on throttles and could discard queued sends. New drainers honor the server’s cooldown without incrementing that budget, including through backgrounding and reconnects.
+
+Existing internal accounts have a concrete deployment helper: run `vp run db:mark-internal-users` against the intended database to inspect its dry run, then `vp run db:mark-internal-users -- --apply` to mark the five audited addresses listed in the script. It matches exact addresses, preserves existing flags, reports missing accounts and is idempotent. It never guesses from a name, a domain or the substring “test”. Further accounts require a separate named audit; no production backfill is performed by the migration or by developing this PR.
+
 ## Drafts
 
 Saved spray-wall drafts follow the wall's current access policy, including drafts created before this change. Anyone who can read that wall can read its draft climbs, holds, attribution, stats and grades, and signed-in climbers can log and grade them. An unlisted wall still requires its matching link capability; a layout ID never authorizes access. Only the climb's setter may edit, publish or delete a draft. Individual ticks retain their own activity privacy.

@@ -453,6 +453,11 @@
       "sync": "Après avoir lié ton compte, Boardsesh cherche de nouvelles croix en arrière-plan. Le délai varie. Les imports vont uniquement vers Boardsesh ; rien de ce que tu notes ici ne repart vers leurs applications. Délie le compte dans Réglages → Applications connectées pour arrêter les futurs imports.",
       "credentials": "Pour Kilter, Boardsesh conserve un jeton de connexion chiffré, pas ton mot de passe Kilter. Pour Tension et les autres comptes de boards Aurora (Decoy, Touchstone, Grasshopper et So iLL), nous conservons ton identifiant et ton mot de passe chiffrés afin de récupérer de nouvelles croix. Ces identifiants servent uniquement à la connexion demandée. Délier le compte supprime les identifiants conservés, pas les blocs déjà importés.",
       "legalBasis": "Nous traitons ces identifiants pour fournir la connexion de compte que tu demandes. La base juridique est l’exécution de ce service. Après la déconnexion, nous pouvons aussi demander la révocation du jeton Kilter ; sa suppression locale ne dépend pas d’une réponse de Kilter."
+    },
+    "standings": {
+      "title": "Classements et rankings publics",
+      "body": "Les classements de la board comptent tes croix visibles. Ils peuvent afficher ton nom, ta photo et ton nombre de croix si la confidentialité de ton compte, de tes croix et de la board le permet. Ton activité privée et ton choix de rester anonyme sur les boards qui ne t’appartiennent pas restent respectés.",
+      "control": "Dans Réglages → Confidentialité, choisis d’afficher ton nom, de compter sans ton nom ou de rester hors des classements. Cela s’applique à l’app et aux écrans de la salle. Les écrans ont un choix supplémentaire qui peut masquer davantage. Quitter les classements ne supprime rien de ton carnet."
     }
   },
   "preview": {
