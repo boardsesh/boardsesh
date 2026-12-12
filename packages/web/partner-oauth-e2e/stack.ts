@@ -65,6 +65,7 @@ export interface SeededAccount {
 }
 
 export interface PartnerOAuthStack {
+  canonicalSession: boolean;
   /** The browser's HTTP proxy. It tunnels only to the fixed app and test hosts above. */
   proxyServer: string;
   /** Where the partner app's server reaches the edge directly, as a backend calling api.boardsesh.com would. */
