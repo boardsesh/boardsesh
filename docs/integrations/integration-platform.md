@@ -1319,6 +1319,18 @@ Chromium and desktop WebKit.
 
 #### End-to-end journey
 
+The canonical session run starts a fresh Docker Compose PostgreSQL and Redis
+project on loopback. It seeds the accounts, prepares the credential-writer
+LOGIN and email reservations, and starts www and the backend in first-party
+Better Auth mode with partner registration in allowlist mode. Chromium and
+WebKit sign in through the password form and remove the legacy rollback cookie.
+The public PKCE client then requests a grant, reads the climber's own logbook,
+refreshes its token and disconnects. The edge handles the production hostnames
+locally. The run removes its service containers and volume at teardown.
+
+From `packages/web`, run
+`vp exec playwright test --config=playwright.partner-oauth-canonical.config.ts`.
+
 `packages/web/partner-oauth-e2e/` (#6981 F18) runs in two passes, one per
 `PARTNER_OAUTH_MODE`, each with its own backend and www (a server reads its mode
 once, at startup). The `allowlist` pass, production's mode today, runs seven

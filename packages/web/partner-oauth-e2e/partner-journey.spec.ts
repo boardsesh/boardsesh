@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import * as oauth from 'oauth4webapi';
 import { CREATE_OAUTH_CLIENT, SAVE_TICK } from '@boardsesh/graphql/operations';
 import { edgeFetch } from './edge';
+import { LEGACY_COOKIE, LOGIN_COOKIE, SESSION_COOKIE_NAME } from '../e2e/browser-session/stack';
 import {
   disconnectInConnectedApps,
   firstPartyToken,
@@ -65,9 +66,10 @@ test.describe.configure({ mode: 'serial' });
 
 test('an app registers, connects a climber on www, syncs the logbook, refreshes and is disconnected', async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
   const stack = readStack(browser.browserType().name(), 'journey');
+  expect(stack.canonicalSession).toBe(testInfo.config.metadata.firstPartySessionMode === 'better-auth');
   const appFetch = edgeFetch(stack.appEdgePort, stack.certificatePem, [API_HOST, WS_HOST, WWW_HOST]);
   const viaEdge = { [oauth.customFetch]: appFetch };
 
@@ -138,7 +140,23 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     // 3. The climber signs in on www and approves on the consent page.
     // -------------------------------------------------------------------
     const climber = await newVisitor(browser, stack);
-    await signInToConsent(climber.page, authorizeUrl.toString(), stack.climber, APP_NAME);
+    if (stack.canonicalSession) {
+      await signInOnLoginPage(climber.page, stack.climber);
+      await climber.context.clearCookies({ name: LEGACY_COOKIE });
+      for (const origin of [WWW_ORIGIN, ISSUER]) {
+        const credentialNames = (await climber.context.cookies(origin))
+          .map((cookie) => cookie.name)
+          .filter((name) => SESSION_COOKIE_NAME.test(name));
+        expect(credentialNames).toEqual([LOGIN_COOKIE]);
+      }
+      await climber.page.goto(authorizeUrl.toString());
+      await expect(
+        climber.page.getByRole('heading', { name: `Connect ${APP_NAME} to your Boardsesh account?` }),
+      ).toBeVisible();
+      await expect(climber.page.getByText(`Signed in as ${stack.climber.email}.`)).toBeVisible();
+    } else {
+      await signInToConsent(climber.page, authorizeUrl.toString(), stack.climber, APP_NAME);
+    }
     await expect(climber.page.getByText(`Made by ${PUBLISHER_NAME}`)).toBeVisible();
     await expect(climber.page.getByText('See every tick in your logbook, on every board')).toBeVisible();
     await expect(climber.page.getByText('See your display name and profile photo')).toBeVisible();

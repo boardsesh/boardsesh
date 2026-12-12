@@ -49,7 +49,12 @@ describe('partner-oauth-e2e.yml', () => {
       'packages/web/partner-oauth-e2e/**',
       'packages/web/playwright.partner-oauth.config.ts',
       'packages/web/playwright.partner-oauth-open.config.ts',
+      'packages/web/playwright.partner-oauth-canonical.config.ts',
+      'packages/web/e2e/browser-session/better-auth-environment.ts',
+      'packages/web/e2e/fixtures/normalize-legacy-social-seeds.sql',
+      'packages/backend/src/auth/authority/__tests__/fixtures/browser-session-e2e-database.ts',
       'scripts/partner-oauth-e2e.ts',
+      'scripts/partner-oauth-e2e-prepare-database.ts',
       '.github/workflows/partner-oauth-e2e.yml',
     ]);
   });
@@ -73,6 +78,7 @@ describe('partner-oauth-e2e.yml', () => {
   it('runs the journey as the repo task', () => {
     const runs = (workflow.jobs['partner-oauth'].steps ?? []).map((step) => step.run ?? '');
     expect(runs).toContain('vp run test:e2e:partner-oauth');
+    expect(runs).toContain('vp exec playwright test --config=playwright.partner-oauth-canonical.config.ts');
   });
 
   it('cancels a superseded PR run but never a nightly or a dispatch', () => {
