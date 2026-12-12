@@ -25,6 +25,7 @@ a production rollout or a physical-device result.
 | [Backend test database isolation](backend-test-isolation.md) | `backend-test-isolation.md` |
 | [Crowdsourced QA — the mobile half](crowdsourced-qa-mobile.md) | `crowdsourced-qa-mobile.md` |
 | [Crowdsourced QA](crowdsourced-qa.md) | `crowdsourced-qa.md` |
+| [iOS simulator boot probe](ios-simulator-boot-probe.md) | `ios-simulator-boot-probe.md` |
 | [iOS simulator screenshots](ios-simulator-screenshots.md) | `ios-simulator-screenshots.md` |
 | [Testing Live Activity Push Notifications Locally](live-activity-push-testing.md) | `live-activity-push-testing.md` |
 | [Local board hardware QA](local-board-qa.md) | `local-board-qa.md` |
