@@ -43,6 +43,8 @@ export type DiscoverLibraryViewProps = {
   chrome?: ReactNode;
   createAction?: ReactNode;
   overlays?: ReactNode;
+  /** Where the shelves start scrolled to, in points: the story captures use it for a scrolled shot. */
+  initialScrollY?: number;
 };
 
 /** Shared library layout; its owner supplies the bounded shelves and live actions. */
@@ -58,6 +60,7 @@ export function DiscoverLibraryView({
   onSignIn,
   emptyState,
   offlineReason,
+  initialScrollY,
   effectiveOffline,
   onRetry,
   onCreate,
@@ -80,6 +83,7 @@ export function DiscoverLibraryView({
           scrollIndicatorInsets={{ top: chromeHeight }}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
+          contentOffset={initialScrollY ? { x: 0, y: initialScrollY } : undefined}
           {...scrollEdge?.listProps}
           onScroll={onScroll}
           refreshControl={

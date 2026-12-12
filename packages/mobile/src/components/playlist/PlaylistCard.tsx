@@ -1,13 +1,15 @@
 import { PressableSurface } from '../PressableSurface';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { PlaylistMixKind } from '@boardsesh/playlist-covers';
 import { Text } from '../Text';
 import { hapticLight } from '../../lib/haptics';
 import { joinDiscoverMutedLine, type DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
 import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
-import type { PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
-import { PlaylistCoverArt, type PlaylistCoverArtSurface } from './PlaylistCoverArt';
+import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import { playlistStampLabel, type PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
+import { gradeCoverAccessibilityLabel, PlaylistCoverArt, type PlaylistCoverArtSurface } from './PlaylistCoverArt';
 import { DiscoverMutedLineText } from './DiscoverMutedLineText';
 import {
   PLAYLIST_CARD_ART,
@@ -24,7 +26,8 @@ import { PlaylistShelfTextContext } from './playlist-card-text-context';
 const CARD_COVER_SURFACE: Record<PlaylistCardSize, PlaylistCoverArtSurface> = { small: 'card104', large: 'card160' };
 
 export type PlaylistCardProps = PlaylistCoverRenderProps &
-  PlaylistCoverGradeProps & {
+  PlaylistCoverGradeProps &
+  PlaylistStampProps & {
     name: string;
     size: PlaylistCardSize;
     /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
@@ -40,11 +43,13 @@ export type PlaylistCardProps = PlaylistCoverRenderProps &
 
 /**
  * A square Discover card: the cover (the list's grade range and one of its
- * climbs on its grade colours, or the colour cover when it has no grades), a
- * title of up to two lines and the muted line. The cover is hidden from the
- * screen reader: the card's label already says the grade band. Inside a
- * `PlaylistShelf` the title takes the lines the shelf made room for, and the
- * muted line drops what follows the grade when it would be cut (#8406).
+ * climbs on its grade colours, or the colour cover when it has no grades; the
+ * stamp with who made it and how many saved it), a title of up to two lines
+ * and the muted line. A grade cover already prints the grades, so the muted
+ * line leaves them out. The cover is hidden from the screen reader: the card's
+ * label says the grades and the stamp in words. Inside a `PlaylistShelf` the
+ * title takes the lines the shelf made room for, and the muted line drops what
+ * follows the grade when it would be cut (#8406).
  */
 export const PlaylistCard = memo(function PlaylistCard({
   name,
@@ -57,6 +62,13 @@ export const PlaylistCard = memo(function PlaylistCard({
   onPress,
   ...cover
 }: PlaylistCardProps) {
+  const { t, i18n } = useTranslation('playlists');
+  const coverGrade = usePlaylistCoverGrade(cover);
+  // The cover says the grades in big type; the line under it doesn't repeat them.
+  const caption = useMemo(
+    () => (coverGrade && muted.grade ? { grade: null, detail: muted.detail } : muted),
+    [coverGrade, muted],
+  );
   const handlePress = useCallback(() => {
     hapticLight();
     onPress();
@@ -66,16 +78,22 @@ export const PlaylistCard = memo(function PlaylistCard({
   const showDetail = useMemo(
     () =>
       shelfText
-        ? playlistCardText(size, { title: name, grade: muted.grade, detail: muted.detail }, shelfText.metrics)
+        ? playlistCardText(size, { title: name, grade: caption.grade, detail: caption.detail }, shelfText.metrics)
             .showDetail
-        : size === 'large' || !muted.grade,
-    [shelfText, size, name, muted],
+        : size === 'large' || !caption.grade,
+    [shelfText, size, name, caption],
   );
 
   const artSize = PLAYLIST_CARD_ART[size];
-  // The screen reader hears the whole line, creator included, even when the card drops it.
-  const mutedText = joinDiscoverMutedLine(muted);
-  const accessibilityLabel = mutedText ? `${name}, ${mutedText}` : name;
+  // The screen reader hears the grades, the stamp and the whole line, creator
+  // included, even when the card drops it; the creator once.
+  const { stampCreatorName, stampSaveCount } = cover;
+  const accessibilityLabel = useMemo(() => {
+    const stampLabel = playlistStampLabel({ stampCreatorName, stampSaveCount }, t, i18n.language);
+    const grades = muted.grade ?? (coverGrade ? gradeCoverAccessibilityLabel(coverGrade, t) : null);
+    const detail = muted.detail && muted.detail !== stampCreatorName ? muted.detail : null;
+    return [name, joinDiscoverMutedLine({ grade: grades, detail }), stampLabel].filter(Boolean).join(', ');
+  }, [name, muted, coverGrade, stampCreatorName, stampSaveCount, t, i18n.language]);
 
   return (
     <PressableSurface
@@ -100,7 +118,7 @@ export const PlaylistCard = memo(function PlaylistCard({
         >
           {name}
         </Text>
-        <DiscoverMutedLineText line={muted} showDetail={showDetail} />
+        <DiscoverMutedLineText line={caption} showDetail={showDetail} />
       </View>
     </PressableSurface>
   );

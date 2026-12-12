@@ -1,15 +1,17 @@
 /**
- * Where a grade cover's type and climb plate sit (Discover covers, round 4,
- * direction C6). Pure: no React, no renderer, so the geometry unit-tests.
+ * Where a grade cover's type, climb plate and stamp sit (Discover covers,
+ * round 4 C6, straightened in round 5). Pure: no React, no renderer, so the
+ * geometry unit-tests.
  *
  * A grade cover is a diagonal gradient from the playlist's low grade colour to
  * its high one, a lockup top-left (the board's brand and angle, then the grade
- * range in big type) and one climb on a plate tilted 15°, bleeding off the
- * right edge. The wide hero stands its plate upright instead, right-aligned and
- * running off the bottom edge, so no wedge of empty ground shows under it. The
- * plate never sits under the type: the range takes the largest size that fits
- * beside it, the plate slides right, the range wraps to two lines, and only
- * then does the plate shrink, to two thirds of the cover's height at the least.
+ * range in big type) and one climb standing straight on the cover's bottom
+ * edge, right-aligned. The plate never sits under the type: the range takes the
+ * largest size that fits beside it, the range wraps to two lines, the plate
+ * slides off the right edge, and only then does it shrink. A stamp (the
+ * creator's face and the save count, bottom-left) is one more obstacle: the
+ * type keeps clear of it and the plate keeps {@link GRADE_COVER_MARK_CLEARANCE}
+ * from it.
  */
 
 /** One surface's type sizes and margin, in points. Fixed sizes: a cover is artwork, not text. */
@@ -22,53 +24,36 @@ export type GradeCoverSpec = {
   ladder: readonly number[];
   /** The playlist's emoji, top-right; 0 draws none. */
   emoji: number;
-  /** Tilted: turned 15° and floating, off the right edge. Upright: straight, off the bottom edge. */
-  plate: 'tilted' | 'upright';
+  /** The plate's height as a share of the cover's, largest first. */
+  plateShares: readonly number[];
 };
 
 export type GradeCoverSurface = 'card160' | 'card104' | 'detail' | 'hero';
 
+/** A square card's plate: a little shorter than the hero's, so the range keeps its size beside it. */
+export const GRADE_COVER_CARD_PLATE_SHARES = [0.85, 0.78, 0.72, 0.66, 0.6, 0.55] as const;
+/** The wide hero's plate, largest first. */
+export const GRADE_COVER_HERO_PLATE_SHARES = [0.92, 0.85, 0.78, 0.72, 0.66] as const;
+
 export const GRADE_COVER_SPECS: Readonly<Record<GradeCoverSurface, GradeCoverSpec>> = {
-  card104: { margin: 8, kicker: 8, ladder: [36, 28, 23], emoji: 12, plate: 'tilted' },
-  card160: { margin: 12, kicker: 10, ladder: [56, 44, 36, 30], emoji: 16, plate: 'tilted' },
-  detail: { margin: 16, kicker: 13, ladder: [84, 66, 54], emoji: 22, plate: 'tilted' },
-  hero: { margin: 16, kicker: 13, ladder: [104, 82, 66], emoji: 0, plate: 'upright' },
+  card104: { margin: 8, kicker: 8, ladder: [36, 28, 23], emoji: 12, plateShares: GRADE_COVER_CARD_PLATE_SHARES },
+  card160: { margin: 12, kicker: 10, ladder: [56, 44, 36, 30], emoji: 16, plateShares: GRADE_COVER_CARD_PLATE_SHARES },
+  detail: { margin: 16, kicker: 13, ladder: [84, 66, 54], emoji: 22, plateShares: GRADE_COVER_CARD_PLATE_SHARES },
+  hero: { margin: 16, kicker: 13, ladder: [104, 82, 66], emoji: 0, plateShares: GRADE_COVER_HERO_PLATE_SHARES },
 };
 
-/** The plate's turn, counter-clockwise on screen. */
-export const GRADE_COVER_PLATE_ANGLE = 15;
-/** The plate's height as a share of the cover's: the full size, then the two steps down. */
-export const GRADE_COVER_PLATE_SHARES = [0.75, 0.7, 0.66] as const;
-/** Where the plate's centre sits, as a share of the cover's height: raised a little above the middle. */
-export const GRADE_COVER_PLATE_CENTRES = [0.57, 0.6] as const;
-/** The most of the plate's area the cover's bottom edge may cut off. */
-export const GRADE_COVER_MAX_BOTTOM_CLIP = 0.02;
-/**
- * How much of the plate's turned box hangs off the right edge: a modest bleed
- * first (more of the board shows), a wider one only when no range size fits.
- */
-const PLATE_BLEEDS: readonly (readonly number[])[] = [
-  [0.15, 0.175, 0.2, 0.225, 0.25],
-  [0.275, 0.3, 0.325, 0.35, 0.375, 0.4, 0.425, 0.45],
-];
-/**
- * Tried last, and only for a climb with lit holds: a square board's holds
- * run to its right edge, which even a modest bleed cuts off. The box's corner
- * still leaves the cover, so the plate keeps running off the edge.
- */
-const LIGHT_BLEEDS: readonly number[] = [0.125, 0.1, 0.075, 0.05, 0.025, 0];
-/** The upright plate's height as a share of the cover's, largest first. */
-export const GRADE_COVER_UPRIGHT_PLATE_SHARES = [0.92, 0.85, 0.78, 0.72, 0.66] as const;
-/** Where the upright plate's right edge sits first: in by the margin, half of it, then flush, as shares of the margin. */
-const UPRIGHT_RIGHT_INSETS: readonly number[] = [1, 0.5, 0];
+/** The least gap, in points, between a stamp and the plate. */
+export const GRADE_COVER_MARK_CLEARANCE = 4;
+/** Where the plate's right edge sits first: in by the margin, half of it, then flush, as shares of the margin. */
+const RIGHT_INSETS: readonly number[] = [1, 0.5, 0];
 /** Tried only when the range fits beside no plate inside the cover, even stacked: how much of its width runs off the right edge. */
-const UPRIGHT_RIGHT_BLEEDS: readonly number[] = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
+const RIGHT_BLEEDS: readonly number[] = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
 /**
- * How much of the upright plate's height runs off the bottom edge: a little,
- * so its lower corners leave the cover, down to none (it sits on the edge) when
- * a lit hold near the board's foot would be cut.
+ * How much of the plate's height runs off the bottom edge: a little, so its
+ * lower corners leave the cover, down to none (it sits on the edge) when a lit
+ * hold near the board's foot would be cut.
  */
-const UPRIGHT_BOTTOM_BLEEDS: readonly number[] = [0.08, 0.04, 0];
+const BOTTOM_BLEEDS: readonly number[] = [0.08, 0.04, 0];
 /** A lit hold stays this far inside the cover's visible edge, in points. */
 const LIGHT_INSET = 2;
 /**
@@ -156,13 +141,12 @@ export function gradeCoverRange(
 }
 
 export type Box = { x: number; y: number; w: number; h: number };
-type Point = { x: number; y: number };
 
 /** A lit hold on its board: its centre and radius as shares of the board's width and height. */
 export type CoverLight = { u: number; v: number; r: number };
 
-/** The plate's frame before it turns: a View this size, turned about its centre by `-angle` degrees. */
-export type GradeCoverPlate = { left: number; top: number; width: number; height: number; angle: number };
+/** The plate's frame: a View this size, standing straight. */
+export type GradeCoverPlate = { left: number; top: number; width: number; height: number };
 
 export type GradeCoverLayout = {
   fontSize: number;
@@ -172,74 +156,24 @@ export type GradeCoverLayout = {
   plate: GradeCoverPlate | null;
 };
 
-/** The turned plate's corners, counter-clockwise on screen by `angle` degrees. */
-export function plateCorners(cx: number, cy: number, width: number, height: number, angle: number): Point[] {
-  return [
-    [-width / 2, -height / 2],
-    [width / 2, -height / 2],
-    [width / 2, height / 2],
-    [-width / 2, height / 2],
-  ].map(([dx, dy]) => turn(cx, cy, dx, dy, angle));
+/** Whether two boxes share any area (touching edges do not). */
+export function boxesOverlap(first: Box, second: Box): boolean {
+  return (
+    first.x < second.x + second.w &&
+    second.x < first.x + first.w &&
+    first.y < second.y + second.h &&
+    second.y < first.y + first.h
+  );
 }
 
-function turn(cx: number, cy: number, dx: number, dy: number, angle: number): Point {
-  const radians = (-angle * Math.PI) / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+/** A box grown by `by` points on every side. */
+export function growBox(box: Box, by: number): Box {
+  return { x: box.x - by, y: box.y - by, w: box.w + by * 2, h: box.h + by * 2 };
 }
 
-function boxCorners(box: Box): Point[] {
-  return [
-    { x: box.x, y: box.y },
-    { x: box.x + box.w, y: box.y },
-    { x: box.x + box.w, y: box.y + box.h },
-    { x: box.x, y: box.y + box.h },
-  ];
-}
-
-/** Separating-axis test for two convex quads. */
-export function quadsOverlap(first: readonly Point[], second: readonly Point[]): boolean {
-  for (const shape of [first, second]) {
-    for (let index = 0; index < shape.length; index += 1) {
-      const start = shape[index];
-      const end = shape[(index + 1) % shape.length];
-      const axis = { x: -(end.y - start.y), y: end.x - start.x };
-      const project = (points: readonly Point[]) => points.map((point) => point.x * axis.x + point.y * axis.y);
-      const one = project(first);
-      const two = project(second);
-      if (Math.max(...one) < Math.min(...two) || Math.max(...two) < Math.min(...one)) return false;
-    }
-  }
-  return true;
-}
-
-function polygonArea(points: readonly Point[]): number {
-  let area = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const start = points[index];
-    const end = points[(index + 1) % points.length];
-    area += start.x * end.y - end.x * start.y;
-  }
-  return Math.abs(area) / 2;
-}
-
-/** The share of a convex quad's area below `bottom` (Sutherland–Hodgman against one edge). */
-export function shareBelow(quad: readonly Point[], bottom: number): number {
-  const kept: Point[] = [];
-  for (let index = 0; index < quad.length; index += 1) {
-    const current = quad[index];
-    const next = quad[(index + 1) % quad.length];
-    const currentIn = current.y <= bottom;
-    const nextIn = next.y <= bottom;
-    if (currentIn) kept.push(current);
-    if (currentIn !== nextIn) {
-      const share = (bottom - current.y) / (next.y - current.y);
-      kept.push({ x: current.x + (next.x - current.x) * share, y: bottom });
-    }
-  }
-  const total = polygonArea(quad);
-  return total === 0 ? 0 : 1 - polygonArea(kept) / total;
+/** The plate's frame as a box. */
+export function plateBox(plate: GradeCoverPlate): Box {
+  return { x: plate.left, y: plate.top, w: plate.width, h: plate.height };
 }
 
 /**
@@ -248,22 +182,16 @@ export function shareBelow(quad: readonly Point[], bottom: number): number {
  */
 function lightsOverflow(
   lights: readonly CoverLight[],
-  plate: { cx: number; cy: number; width: number; height: number },
-  angle: number,
+  plate: GradeCoverPlate,
   coverWidth: number,
   coverHeight: number,
 ): number {
   let worst = 0;
   for (const light of lights) {
-    const centre = turn(plate.cx, plate.cy, (light.u - 0.5) * plate.width, (light.v - 0.5) * plate.height, angle);
+    const x = plate.left + light.u * plate.width;
+    const y = plate.top + light.v * plate.height;
     const radius = light.r * plate.width + LIGHT_INSET;
-    worst = Math.max(
-      worst,
-      radius - centre.x,
-      radius - centre.y,
-      centre.x + radius - coverWidth,
-      centre.y + radius - coverHeight,
-    );
+    worst = Math.max(worst, radius - x, radius - y, x + radius - coverWidth, y + radius - coverHeight);
   }
   return worst;
 }
@@ -280,8 +208,8 @@ export type GradeCoverLayoutInput = {
   /** The climb's lit holds, kept inside the visible part of the plate when any placement allows. */
   lights?: readonly CoverLight[] | null;
   hasEmoji: boolean;
-  /** A tilted plate's turn; an upright plate ignores it. */
-  angle?: number;
+  /** Marks on the gradient (the stamp): the type keeps clear of them, the plate keeps 4pt from them. */
+  marks?: readonly Box[];
 };
 
 type TextCandidate = { fontSize: number; lines: readonly string[] };
@@ -289,9 +217,10 @@ type TextCandidate = { fontSize: number; lines: readonly string[] };
 /**
  * The range's size and lines, and the plate's frame. In order of preference:
  * the plate at full size with every lit hold in view, the range on one line at
- * the largest size that fits beside it, a wider bleed, the range stacked, and
- * only then a smaller plate. When no placement keeps every lit hold in view,
- * the one that cuts the least off them. With no room at all, no plate.
+ * the largest size that fits beside it, the range stacked, the plate off the
+ * right edge, and only then a smaller plate. When no placement keeps every lit
+ * hold in view, the one that cuts the least off them. With no room at all, no
+ * plate.
  */
 export function layoutGradeCover({
   width,
@@ -302,7 +231,7 @@ export function layoutGradeCover({
   aspect,
   lights,
   hasEmoji,
-  angle = GRADE_COVER_PLATE_ANGLE,
+  marks = [],
 }: GradeCoverLayoutInput): GradeCoverLayout {
   const { margin } = spec;
   const top = margin - 2;
@@ -334,12 +263,13 @@ export function layoutGradeCover({
   const stacked: TextCandidate[] = range.stacked
     ? spec.ladder.map((fontSize) => ({ fontSize, lines: range.stacked ?? [] }))
     : [];
-  // The type alone fits the cover: inside the margins, above the bottom edge, and clear of the emoji.
+  // The type alone fits the cover: inside the margins, above the bottom edge, and clear of the emoji and the marks.
   const fitsAlone = (candidate: TextCandidate) => {
     const box = textBox(candidate);
     if (box.x + box.w > width - margin) return false;
     if (box.y + box.h > height - margin / 2) return false;
-    return !emojiBox || !quadsOverlap(boxCorners(box), boxCorners(emojiBox));
+    if (marks.some((mark) => boxesOverlap(box, mark))) return false;
+    return !emojiBox || !boxesOverlap(box, emojiBox);
   };
   const fittingOneLine = oneLine.filter(fitsAlone);
   const fittingStacked = stacked.filter(fitsAlone);
@@ -354,83 +284,66 @@ export function layoutGradeCover({
   if (aspect === null || !(aspect > 0)) return { ...alone, plate: null };
 
   const fixed = [kickerBox, ...(emojiBox ? [emojiBox] : [])];
-  const upright = spec.plate === 'upright';
-  const plateAngle = upright ? 0 : angle;
-  const radians = (plateAngle * Math.PI) / 180;
-  const shares: readonly number[] = upright ? GRADE_COVER_UPRIGHT_PLATE_SHARES : GRADE_COVER_PLATE_SHARES;
-
-  const hasLights = Boolean(lights?.length);
-  // A pass is a run of plate centres, best first, for one plate size.
-  type Pass = (plateWidth: number, plateHeight: number, boxWidth: number) => Point[];
-  const passes: Pass[] = upright
-    ? // Right-aligned inside the cover first; off the right edge only when the range fits no other way.
-      [
-        UPRIGHT_RIGHT_INSETS.map((inset) => () => width - margin * inset),
-        UPRIGHT_RIGHT_BLEEDS.map((bleed) => (plateWidth: number) => width + plateWidth * bleed),
-      ].map(
-        (rights) => (plateWidth, plateHeight) =>
-          rights.flatMap((right) =>
-            UPRIGHT_BOTTOM_BLEEDS.map((bleed) => ({
-              x: right(plateWidth) - plateWidth / 2,
-              y: height + plateHeight * bleed - plateHeight / 2,
-            })),
-          ),
-      )
-    : (hasLights ? [...PLATE_BLEEDS, LIGHT_BLEEDS] : PLATE_BLEEDS).map(
-        (bleeds) => (_plateWidth, _plateHeight, boxWidth) =>
-          GRADE_COVER_PLATE_CENTRES.flatMap((centre) =>
-            bleeds.map((bleed) => ({ x: width + boxWidth * bleed - boxWidth / 2, y: height * centre })),
-          ),
-      );
-  // A tilted plate: every one-line size at every bleed before the range stacks.
-  // An upright plate: the range stacks before the plate leaves the cover's side.
-  const groups = upright
-    ? passes.flatMap((pass) => [fittingOneLine, fittingStacked].map((candidates) => ({ pass, candidates })))
-    : [fittingOneLine, fittingStacked].flatMap((candidates) => passes.map((pass) => ({ pass, candidates })));
+  const markObstacles = marks.map((mark) => growBox(mark, GRADE_COVER_MARK_CLEARANCE));
+  // Right-aligned inside the cover first; off the right edge only when the range fits no other way.
+  const passes = [
+    RIGHT_INSETS.map((inset) => () => width - margin * inset),
+    RIGHT_BLEEDS.map((bleed) => (plateWidth: number) => width + plateWidth * bleed),
+  ];
+  // The range stacks before the plate leaves the cover's side.
+  const groups = passes.flatMap((rights) =>
+    [fittingOneLine, fittingStacked].map((candidates) => ({ rights, candidates })),
+  );
   // With lit holds, the first placement that keeps them all in view; failing
   // that, the one that cuts the least off the worst of them. A later placement
   // has to win by LIGHT_GAIN, so a sliver doesn't cost the type its size.
   let best: { layout: GradeCoverLayout; overflow: number } | null = null;
-  for (const share of shares) {
+  for (const share of spec.plateShares) {
     const plateHeight = height * share;
     const plateWidth = plateHeight * aspect;
-    const boxWidth = plateWidth * Math.cos(radians) + plateHeight * Math.sin(radians);
-    for (const { pass, candidates } of groups) {
-      const centres = pass(plateWidth, plateHeight, boxWidth);
+    for (const { rights, candidates } of groups) {
       for (const candidate of candidates) {
-        const obstacles = [...fixed, textBox(candidate)].map((box) =>
-          boxCorners({ x: box.x - gap, y: box.y - gap, w: box.w + gap * 2, h: box.h + gap * 2 }),
-        );
-        for (const { x: cx, y: cy } of centres) {
-          const quad = plateCorners(cx, cy, plateWidth, plateHeight, plateAngle);
-          // A tilted plate floats; an upright one runs off the bottom edge on purpose.
-          if (!upright && shareBelow(quad, height) > GRADE_COVER_MAX_BOTTOM_CLIP) continue;
-          if (obstacles.some((box) => quadsOverlap(quad, box))) continue;
-          const layout: GradeCoverLayout = {
-            ...candidate,
-            plate: {
-              left: cx - plateWidth / 2,
-              top: cy - plateHeight / 2,
+        const obstacles = [...[...fixed, textBox(candidate)].map((box) => growBox(box, gap)), ...markObstacles];
+        for (const right of rights) {
+          for (const bleed of BOTTOM_BLEEDS) {
+            const plate: GradeCoverPlate = {
+              left: right(plateWidth) - plateWidth,
+              top: height + plateHeight * bleed - plateHeight,
               width: plateWidth,
               height: plateHeight,
-              angle: plateAngle,
-            },
-          };
-          if (!lights?.length) return layout;
-          const overflow = lightsOverflow(
-            lights,
-            { cx, cy, width: plateWidth, height: plateHeight },
-            plateAngle,
-            width,
-            height,
-          );
-          if (overflow <= 0) return layout;
-          if (!best || overflow < best.overflow - LIGHT_GAIN) best = { layout, overflow };
+            };
+            const frame = plateBox(plate);
+            if (obstacles.some((box) => boxesOverlap(frame, box))) continue;
+            const layout: GradeCoverLayout = { ...candidate, plate };
+            if (!lights?.length) return layout;
+            const overflow = lightsOverflow(lights, plate, width, height);
+            if (overflow <= 0) return layout;
+            if (!best || overflow < best.overflow - LIGHT_GAIN) best = { layout, overflow };
+          }
         }
       }
     }
   }
   return best?.layout ?? { ...alone, plate: null };
+}
+
+/**
+ * A cover with a stamp, or without it when the stamp would cost too much: it
+ * stays only while the range keeps the plate beside it and stays at the
+ * ladder's second size or larger (or at the size it would take anyway). A
+ * dropped stamp leaves the cover exactly as it was without one.
+ */
+export function layoutGradeCoverWithMark(
+  input: Omit<GradeCoverLayoutInput, 'marks'>,
+  mark: Box | null,
+): { layout: GradeCoverLayout; markKept: boolean } {
+  const without = layoutGradeCover(input);
+  if (!mark) return { layout: without, markKept: false };
+  const withMark = layoutGradeCover({ ...input, marks: [mark] });
+  const floor = Math.min(without.fontSize, input.spec.ladder[1] ?? without.fontSize);
+  const plateLost = Boolean(without.plate) && !withMark.plate;
+  if (withMark.fontSize >= floor && !plateLost) return { layout: withMark, markKept: true };
+  return { layout: without, markKept: false };
 }
 
 /** The 56pt quick tile: no plate, only the grades. */

@@ -20,7 +20,10 @@ import {
   type PlaylistCoverRender,
   type PlaylistCoverRenderProps,
 } from '../../lib/playlists/playlist-cover-board';
+import { decimalSeparatorFor, compactSaveCount, type PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
 import { coverBoardAspect, coverRenderBox } from './playlist-cover-layout';
+import { coverStampGeometry, type CoverStampContent, type CoverStampGeometry } from './playlist-cover-stamp-layout';
+import { PlaylistCoverStamp } from './PlaylistCoverStamp';
 import {
   GRADE_COVER_SPECS,
   GRADE_TILE_CORNER_INSET,
@@ -29,7 +32,7 @@ import {
   KICKER_LETTER_SPACING,
   emojiLineHeight,
   kickerLineHeight,
-  layoutGradeCover,
+  layoutGradeCoverWithMark,
   layoutGradeTile,
   rangeLetterSpacing,
   rangeLineHeight,
@@ -55,7 +58,8 @@ const SURFACE_SIZE: Record<Exclude<PlaylistCoverArtSurface, 'hero'>, number> = {
 export const HERO_COVER_HEIGHT = 180;
 
 export type PlaylistCoverArtProps = PlaylistCoverRenderProps &
-  PlaylistCoverGradeProps & {
+  PlaylistCoverGradeProps &
+  PlaylistStampProps & {
     /** The playlist's uuid (`smart:TYPE` for a smart list): a grey colour takes a palette colour picked by it. */
     coverId: string;
     /** The colour the climber picked. Tamed; never drawn as it is. Only a cover with no grades shows it. */
@@ -88,11 +92,13 @@ export type PlaylistCoverArtProps = PlaylistCoverRenderProps &
   };
 
 /**
- * A playlist cover (Discover covers round 4, C6): a diagonal gradient from the
- * list's low grade colour to its high one, the board and the grade range in big
- * type top-left, and one climb from the list on a plate tilted 15° off the right
- * edge. The plate never sits under the type, and nothing is drawn over the
- * climb. The 56pt quick tile shows the grades only.
+ * A playlist cover (Discover covers round 4, C6; round 5): a diagonal gradient
+ * from the list's low grade colour to its high one, the board and the grade
+ * range in big type top-left, and one climb from the list standing straight on
+ * the bottom edge, its unlit holds dimmed and the gradient showing between
+ * them. The plate never sits under the type, and nothing is drawn over the
+ * climb. The stamp (who made it, how many saved it) sits bottom-left on the
+ * gradient, clear of the plate. The 56pt quick tile shows the grades only.
  *
  * A list with no graded climb (or a smart list) keeps the colour cover
  * (`PlaylistCover`): its tamed colour and emoji. A graded list whose climb
@@ -121,8 +127,17 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   coverGradeLow,
   coverGradeHigh,
   coverAngle,
+  stampCreatorName,
+  stampCreatorAvatarUrl,
+  stampSaveCount,
 }: PlaylistCoverArtProps) {
-  const { t } = useTranslation('playlists');
+  const { t, i18n } = useTranslation('playlists');
+  const language = i18n.language;
+  const stampContent = useMemo<CoverStampContent | null>(() => {
+    const face = Boolean(stampCreatorName);
+    const countText = stampSaveCount ? compactSaveCount(stampSaveCount, decimalSeparatorFor(language)) : null;
+    return face || countText ? { face, countText } : null;
+  }, [stampCreatorName, stampSaveCount, language]);
   const grade = usePlaylistCoverGrade({ coverBoardType, coverGradeLow, coverGradeHigh, coverAngle });
   const render = useMemo(
     () =>
@@ -152,6 +167,15 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   const frame = useMemo(() => ({ width, height, borderRadius: radius }), [width, height, radius]);
   const colors = useMemo(() => playlistCoverColors({ color, playlistId: coverId, mixKind }), [color, coverId, mixKind]);
 
+  const stamp = useMemo(
+    () => (stampContent ? coverStampGeometry(surface, stampContent, height) : null),
+    [stampContent, surface, height],
+  );
+  const stampFace = useMemo(
+    () => (stampCreatorName ? { name: stampCreatorName, avatarUrl: stampCreatorAvatarUrl ?? null } : null),
+    [stampCreatorName, stampCreatorAvatarUrl],
+  );
+
   if (width <= 0) return null;
 
   const accessibility =
@@ -172,7 +196,7 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   }
 
   if (!grade) {
-    return (
+    const colourCover = (
       <PlaylistCover
         coverId={coverId}
         color={color}
@@ -182,6 +206,13 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
         width={width}
         cornerRadius={cornerRadius}
       />
+    );
+    if (!stamp) return colourCover;
+    return (
+      <View style={frame} {...accessibility}>
+        {colourCover}
+        <PlaylistCoverStamp geometry={stamp} face={stampFace} countText={stampContent?.countText ?? null} />
+      </View>
     );
   }
 
@@ -207,8 +238,10 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
         width={width}
         height={height}
         emoji={emoji}
-        ground={colors.ground}
         onArtError={handleArtError}
+        stamp={stamp}
+        stampFace={stampFace}
+        stampCountText={stampContent?.countText ?? null}
       />
     </View>
   );
@@ -229,7 +262,7 @@ const GRADIENT_END = { x: 1, y: 1 };
 const GRAIN_OPACITY = 0.06;
 
 /** The ground: the two stops corner to corner, and a soft grain so it reads as print, not a flat fill. */
-const GradeGround = memo(function GradeGround({ stops }: { stops: readonly [string, string] }) {
+export const GradeGround = memo(function GradeGround({ stops }: { stops: readonly [string, string] }) {
   return (
     <>
       <LinearGradient colors={stops} start={GRADIENT_START} end={GRADIENT_END} style={StyleSheet.absoluteFill} />
@@ -245,15 +278,20 @@ type GradeCoverBodyProps = {
   width: number;
   height: number;
   emoji: string | null;
-  ground: string;
   onArtError: (error: unknown) => void;
+  /** The stamp's frame, before the solver decides whether it stays. */
+  stamp: CoverStampGeometry | null;
+  stampFace: { name: string; avatarUrl: string | null } | null;
+  stampCountText: string | null;
 };
 
 /**
  * Placed covers, kept across mounts: a shelf's rows recycle as it scrolls, and
  * the placement search tries a few hundred plate positions per cover.
  */
-const LAYOUT_CACHE = new Map<string, GradeCoverLayout>();
+const LAYOUT_CACHE = new Map<string, PlacedGradeCover>();
+
+type PlacedGradeCover = { layout: GradeCoverLayout; markKept: boolean };
 const LAYOUT_CACHE_LIMIT = 300;
 
 function placeGradeCover(
@@ -263,44 +301,63 @@ function placeGradeCover(
   grade: PlaylistCoverGrade,
   render: PlaylistCoverRender | null,
   hasEmoji: boolean,
-): GradeCoverLayout {
+  mark: CoverStampGeometry['box'] | null,
+): PlacedGradeCover {
   const climbKey = render
     ? [render.boardName, render.layoutId, render.sizeId, render.setIds, render.climbUuid, render.frames].join('|')
     : '';
-  const key = [surface, width, height, grade.kicker, grade.range.line, hasEmoji ? 1 : 0, climbKey].join('#');
+  const markKey = mark ? [mark.x, mark.y, mark.w, mark.h].join(',') : '';
+  const key = [surface, width, height, grade.kicker, grade.range.line, hasEmoji ? 1 : 0, climbKey, markKey].join('#');
   const cached = LAYOUT_CACHE.get(key);
   if (cached) return cached;
-  const layout = layoutGradeCover({
-    width,
-    height,
-    spec: GRADE_COVER_SPECS[surface],
-    kicker: grade.kicker,
-    range: grade.range,
-    aspect: render ? coverBoardAspect(render) : null,
-    lights: render ? coverClimbLights(render) : null,
-    hasEmoji,
-  });
+  const placed = layoutGradeCoverWithMark(
+    {
+      width,
+      height,
+      spec: GRADE_COVER_SPECS[surface],
+      kicker: grade.kicker,
+      range: grade.range,
+      aspect: render ? coverBoardAspect(render) : null,
+      lights: render ? coverClimbLights(render) : null,
+      hasEmoji,
+    },
+    mark,
+  );
   if (LAYOUT_CACHE.size >= LAYOUT_CACHE_LIMIT) {
     const oldest = LAYOUT_CACHE.keys().next();
     if (!oldest.done) LAYOUT_CACHE.delete(oldest.value);
   }
-  LAYOUT_CACHE.set(key, layout);
-  return layout;
+  LAYOUT_CACHE.set(key, placed);
+  return placed;
 }
 
-/** The plate and the type, placed once per climb and size. */
-function GradeCoverBody({ grade, render, surface, width, height, emoji, ground, onArtError }: GradeCoverBodyProps) {
+/**
+ * The plate, the type and the stamp, placed once per climb and size. A stamp
+ * that would push the range below the ladder's second size, or the plate off
+ * the cover, is left off (`layoutGradeCoverWithMark`).
+ */
+function GradeCoverBody({
+  grade,
+  render,
+  surface,
+  width,
+  height,
+  emoji,
+  onArtError,
+  stamp,
+  stampFace,
+  stampCountText,
+}: GradeCoverBodyProps) {
   const spec = GRADE_COVER_SPECS[surface];
   const showEmoji = Boolean(emoji) && spec.emoji > 0;
-  const layout = useMemo(
-    () => placeGradeCover(surface, width, height, grade, render, showEmoji),
-    [surface, width, height, grade, render, showEmoji],
+  const stampBox = stamp?.box ?? null;
+  const { layout, markKept } = useMemo(
+    () => placeGradeCover(surface, width, height, grade, render, showEmoji, stampBox),
+    [surface, width, height, grade, render, showEmoji, stampBox],
   );
   return (
     <>
-      {render && layout.plate ? (
-        <CoverPlate render={render} plate={layout.plate} scale={height / 160} ground={ground} onArtError={onArtError} />
-      ) : null}
+      {render && layout.plate ? <CoverPlate render={render} plate={layout.plate} onArtError={onArtError} /> : null}
       <GradeLockup kicker={grade.kicker} layout={layout} spec={spec} width={width} hasEmoji={showEmoji} />
       {showEmoji && emoji ? (
         <RNText
@@ -318,6 +375,7 @@ function GradeCoverBody({ grade, render, surface, width, height, emoji, ground, 
           {emoji}
         </RNText>
       ) : null}
+      {stamp && markKept ? <PlaylistCoverStamp geometry={stamp} face={stampFace} countText={stampCountText} /> : null}
     </>
   );
 }
@@ -325,44 +383,26 @@ function GradeCoverBody({ grade, render, surface, width, height, emoji, ground, 
 type CoverPlateProps = {
   render: PlaylistCoverRender;
   plate: GradeCoverPlate;
-  /** The cover's height over 160: the shadow and corners scale with it. */
-  scale: number;
-  ground: string;
   onArtError: (error: unknown) => void;
 };
 
-/** One climb on its board, on a plate turned by its angle (15°, or upright on the hero) with a soft shadow under it. */
-const CoverPlate = memo(function CoverPlate({ render, plate, scale, ground, onArtError }: CoverPlateProps) {
+/** A cover's veil: none, so the gradient shows between the holds. */
+export const COVER_VEIL_OPACITY = 0;
+/** The unlit holds on a cover: dimmed, so the lit climb stands out. The lit holds draw at full strength. */
+export const COVER_UNLIT_HOLD_OPACITY = 0.4;
+
+/**
+ * One climb on its board, standing straight on the plate's bottom edge. See-through:
+ * no panel, wash or shadow behind it, so only the holds draw on the gradient,
+ * the unlit ones at {@link COVER_UNLIT_HOLD_OPACITY}. Covers only: the climb list and
+ * the player draw their boards as before.
+ */
+export const CoverPlate = memo(function CoverPlate({ render, plate, onArtError }: CoverPlateProps) {
   const box = useMemo(() => coverRenderBox(render, plate.width, plate.height), [render, plate.width, plate.height]);
-  const radius = Math.max(3, Math.round(6 * scale));
-  // An upright plate stands on the cover's bottom edge: square bottom corners,
-  // so it reads as running off the edge even where it only touches it.
-  const upright = plate.angle === 0;
-  const frame = useMemo(() => {
-    // The shadow is drawn in the plate's own frame, so turn its offset back to
-    // point straight down on screen.
-    const drop = 6 * scale;
-    const radians = (plate.angle * Math.PI) / 180;
-    return {
-      left: plate.left,
-      top: plate.top,
-      width: plate.width,
-      height: plate.height,
-      ...(upright
-        ? {
-            borderTopLeftRadius: radius,
-            borderTopRightRadius: radius,
-            overflow: 'hidden' as const,
-            // The art is floored to whole points: sit it on the edge, not a hair above.
-            justifyContent: 'flex-end' as const,
-          }
-        : { borderRadius: radius }),
-      transform: [{ rotate: `${-plate.angle}deg` }],
-      boxShadow: `${(-drop * Math.sin(radians)).toFixed(1)}px ${(drop * Math.cos(radians)).toFixed(1)}px ${Math.round(
-        12 * scale,
-      )}px rgba(0, 0, 0, 0.18)`,
-    };
-  }, [plate, scale, radius, upright]);
+  const frame = useMemo(
+    () => ({ left: plate.left, top: plate.top, width: plate.width, height: plate.height }),
+    [plate.left, plate.top, plate.width, plate.height],
+  );
   if (!box) return null;
   return (
     <View style={[styles.plate, frame]}>
@@ -374,8 +414,10 @@ const CoverPlate = memo(function CoverPlate({ render, plate, scale, ground, onAr
         sizeId={render.sizeId}
         setIds={render.setIds}
         size={box}
-        cornerRadius={upright ? 0 : radius}
-        placeholderColor={ground}
+        cornerRadius={0}
+        placeholderColor="transparent"
+        maxVeilOpacity={COVER_VEIL_OPACITY}
+        backgroundOpacity={COVER_UNLIT_HOLD_OPACITY}
         renderWidth={LIST_RENDER_WIDTH_FLOOR}
         loadSprayWall={false}
         onArtError={onArtError}
@@ -482,7 +524,8 @@ const styles = StyleSheet.create({
     height: '100%',
     opacity: GRAIN_OPACITY,
   },
-  plate: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  // The art is floored to whole points: sit it on the plate's bottom edge, not a hair above.
+  plate: { position: 'absolute', alignItems: 'center', justifyContent: 'flex-end' },
   lockup: { position: 'absolute' },
   // Full white: at 92% the kicker fell to 4.1:1 on the lightest grade grounds, under the 4.5:1 small type needs.
   kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },

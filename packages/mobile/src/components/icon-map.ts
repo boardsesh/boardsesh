@@ -98,6 +98,8 @@ export const iconMap = {
   edit: { ios: 'pencil', android: 'pencil-outline' },
   pin: { ios: 'pin', android: 'pin-outline' },
   'pin.fill': { ios: 'pin.fill', android: 'pin' },
+  // A playlist's save count on its cover stamp (Discover round 5).
+  'saved.fill': { ios: 'bookmark.fill', android: 'bookmark' },
   transfer: { ios: 'arrow.left.arrow.right', android: 'swap-horizontal' },
   tag: { ios: 'tag', android: 'tag-outline' },
   // `checkmark` draws entirely above the baseline but reserves descender space

@@ -1,26 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GRADE_COVER_MAX_BOTTOM_CLIP,
-  GRADE_COVER_PLATE_ANGLE,
+  GRADE_COVER_CARD_PLATE_SHARES,
+  GRADE_COVER_HERO_PLATE_SHARES,
+  GRADE_COVER_MARK_CLEARANCE,
   GRADE_COVER_SPECS,
-  GRADE_COVER_UPRIGHT_PLATE_SHARES,
   GRADE_TILE_CORNER_SIZE,
   GRADE_TILE_TEXT_WIDTH,
   KICKER_LETTER_SPACING,
+  boxesOverlap,
   gradeCoverRange,
+  growBox,
   heavyTextWidth,
   kickerLineHeight,
   layoutGradeCover,
+  layoutGradeCoverWithMark,
   layoutGradeTile,
-  plateCorners,
-  quadsOverlap,
+  plateBox,
   rangeLetterSpacing,
   rangeLineHeight,
-  shareBelow,
+  type Box,
   type CoverLight,
   type GradeCoverLayout,
   type GradeCoverSurface,
 } from '../playlist-grade-cover-layout';
+import { coverStampGeometry } from '../playlist-cover-stamp-layout';
 
 /** Kilter Homewall 7x10 is about 0.78 wide per tall; the 12x12 boards are square. */
 const HOMEWALL_7X10 = 0.78;
@@ -32,7 +35,7 @@ const SIZES: Record<GradeCoverSurface, { width: number; height: number }> = {
   hero: { width: 370, height: 180 },
 };
 
-function textBoxes(surface: GradeCoverSurface, kicker: string, layout: GradeCoverLayout) {
+function textBoxes(surface: GradeCoverSurface, kicker: string, layout: GradeCoverLayout): Box[] {
   const spec = GRADE_COVER_SPECS[surface];
   const top = spec.margin - 2;
   const kickerLine = kickerLineHeight(spec.kicker);
@@ -49,29 +52,16 @@ function textBoxes(surface: GradeCoverSurface, kicker: string, layout: GradeCove
   ];
 }
 
-function corners(box: { x: number; y: number; w: number; h: number }) {
-  return [
-    { x: box.x, y: box.y },
-    { x: box.x + box.w, y: box.y },
-    { x: box.x + box.w, y: box.y + box.h },
-    { x: box.x, y: box.y + box.h },
-  ];
-}
+const SQUARE_SURFACES: GradeCoverSurface[] = ['card104', 'card160', 'detail'];
+const SMALLEST_CARD_SHARE = GRADE_COVER_CARD_PLATE_SHARES[GRADE_COVER_CARD_PLATE_SHARES.length - 1];
+const SMALLEST_HERO_SHARE = GRADE_COVER_HERO_PLATE_SHARES[GRADE_COVER_HERO_PLATE_SHARES.length - 1];
 
-function plateQuad(layout: GradeCoverLayout) {
-  const plate = layout.plate;
-  if (!plate) throw new Error('no plate');
-  return plateCorners(
-    plate.left + plate.width / 2,
-    plate.top + plate.height / 2,
-    plate.width,
-    plate.height,
-    plate.angle,
-  );
+/** The gap between two boxes that do not overlap, in points: the larger of the horizontal and vertical gaps. */
+function gapBetween(first: Box, second: Box): number {
+  const horizontal = Math.max(second.x - (first.x + first.w), first.x - (second.x + second.w));
+  const vertical = Math.max(second.y - (first.y + first.h), first.y - (second.y + second.h));
+  return Math.max(horizontal, vertical);
 }
-
-const TILTED: GradeCoverSurface[] = ['card104', 'card160', 'detail'];
-const SMALLEST_UPRIGHT_SHARE = GRADE_COVER_UPRIGHT_PLATE_SHARES[GRADE_COVER_UPRIGHT_PLATE_SHARES.length - 1];
 
 describe('gradeCoverRange', () => {
   it('joins two grades with an en dash and stacks them without one', () => {
@@ -95,8 +85,8 @@ describe('layoutGradeCover', () => {
     gradeCoverRange('V4', 'V4'),
   ].flatMap((range) => (range ? [range] : []));
 
-  it('never puts the plate under the type, and never cuts more than 2% off its bottom', () => {
-    for (const surface of TILTED) {
+  it('stands every square cover’s plate straight on the bottom edge, clear of the type', () => {
+    for (const surface of SQUARE_SURFACES) {
       for (const aspect of [HOMEWALL_7X10, SQUARE_12X12]) {
         for (const range of ranges) {
           for (const hasEmoji of [false, true]) {
@@ -111,17 +101,20 @@ describe('layoutGradeCover', () => {
               aspect,
               hasEmoji,
             });
-            expect(layout.plate, `${surface} ${aspect} ${range.line}`).not.toBeNull();
-            expect(layout.plate?.angle).toBe(GRADE_COVER_PLATE_ANGLE);
-            const quad = plateQuad(layout);
+            const label = `${surface} ${aspect} ${range.line}`;
+            const plate = layout.plate;
+            expect(plate, label).not.toBeNull();
+            if (!plate) continue;
+            // No angle at all: the frame is a plain box.
+            expect(Object.keys(plate).sort(), label).toEqual(['height', 'left', 'top', 'width']);
+            // It reaches the bottom edge, so no ground shows under it.
+            expect(plate.top + plate.height, label).toBeGreaterThanOrEqual(height);
+            // At most 8% of its height runs off the bottom.
+            expect(plate.top + plate.height - height, label).toBeLessThanOrEqual(plate.height * 0.08 + 0.01);
+            expect(plate.top, label).toBeGreaterThanOrEqual(0);
             for (const box of textBoxes(surface, kicker, layout)) {
-              expect(quadsOverlap(quad, corners(box)), `${surface} ${range.line}`).toBe(false);
+              expect(boxesOverlap(plateBox(plate), box), label).toBe(false);
             }
-            expect(shareBelow(quad, height)).toBeLessThanOrEqual(GRADE_COVER_MAX_BOTTOM_CLIP);
-            // Two thirds of the cover's height at the least, raised above the middle.
-            expect(layout.plate?.height ?? 0).toBeGreaterThanOrEqual(height * 0.66 - 0.01);
-            // It bleeds off the right edge.
-            expect(Math.max(...quad.map((point) => point.x))).toBeGreaterThan(width);
           }
         }
       }
@@ -146,17 +139,15 @@ describe('layoutGradeCover', () => {
           const plate = layout.plate;
           expect(plate, label).not.toBeNull();
           if (!plate) continue;
-          expect(plate.angle, label).toBe(0);
           // It touches or crosses the bottom edge: no ground shows under it.
           expect(plate.top + plate.height, label).toBeGreaterThanOrEqual(height);
           // Its top stays inside the cover.
           expect(plate.top, label).toBeGreaterThanOrEqual(0);
           // Right-aligned: its right edge sits on the margin's line or past it.
           expect(plate.left + plate.width, label).toBeGreaterThanOrEqual(width - GRADE_COVER_SPECS.hero.margin);
-          expect(plate.height, label).toBeGreaterThanOrEqual(height * SMALLEST_UPRIGHT_SHARE - 0.01);
-          const quad = plateQuad(layout);
+          expect(plate.height, label).toBeGreaterThanOrEqual(height * SMALLEST_HERO_SHARE - 0.01);
           for (const box of textBoxes('hero', kicker, layout)) {
-            expect(quadsOverlap(quad, corners(box)), label).toBe(false);
+            expect(boxesOverlap(plateBox(plate), box), label).toBe(false);
             // The type itself stays above the bottom edge.
             expect(box.y + box.h, label).toBeLessThanOrEqual(height);
           }
@@ -213,15 +204,10 @@ describe('layoutGradeCover', () => {
   function worstCut(layout: GradeCoverLayout, lights: readonly CoverLight[], width: number, height: number) {
     const plate = layout.plate;
     if (!plate) throw new Error('no plate');
-    const cx = plate.left + plate.width / 2;
-    const cy = plate.top + plate.height / 2;
-    const radians = (-plate.angle * Math.PI) / 180;
     let worst = -Infinity;
     for (const light of lights) {
-      const dx = (light.u - 0.5) * plate.width;
-      const dy = (light.v - 0.5) * plate.height;
-      const x = cx + dx * Math.cos(radians) - dy * Math.sin(radians);
-      const y = cy + dx * Math.sin(radians) + dy * Math.cos(radians);
+      const x = plate.left + light.u * plate.width;
+      const y = plate.top + light.v * plate.height;
       const radius = light.r * plate.width;
       worst = Math.max(worst, radius - x, radius - y, x + radius - width, y + radius - height);
     }
@@ -268,7 +254,7 @@ describe('layoutGradeCover', () => {
       const plain = layoutGradeCover(base);
       const lit = layoutGradeCover({ ...base, lights: edgeLights });
       expect(lit.plate, surface).not.toBeNull();
-      expect(lit.plate?.height ?? 0).toBeGreaterThanOrEqual(height * 0.66 - 0.01);
+      expect(lit.plate?.height ?? 0).toBeGreaterThanOrEqual(height * SMALLEST_CARD_SHARE - 0.01);
       expect(worstCut(lit, edgeLights, width, height), surface).toBeLessThan(
         worstCut(plain, edgeLights, width, height),
       );
@@ -304,12 +290,108 @@ describe('layoutGradeCover', () => {
   });
 });
 
-describe('shareBelow', () => {
-  it('measures the share of a quad past the bottom edge', () => {
-    const square = corners({ x: 0, y: 0, w: 10, h: 10 });
-    expect(shareBelow(square, 10)).toBe(0);
-    expect(shareBelow(square, 5)).toBeCloseTo(0.5);
-    expect(shareBelow(square, 0)).toBeCloseTo(1);
+describe('layoutGradeCoverWithMark (the stamp)', () => {
+  const ranges = [
+    gradeCoverRange('V4', 'V8'),
+    gradeCoverRange('V3', 'V10'),
+    gradeCoverRange('V10', 'V14'),
+    gradeCoverRange('6C', '7A+'),
+  ].flatMap((range) => (range ? [range] : []));
+  const STAMPS = [
+    { face: true, countText: '24' },
+    { face: true, countText: '1.2k' },
+    { face: false, countText: '999k' },
+    { face: true, countText: null },
+  ];
+
+  it(`keeps the plate at least ${GRADE_COVER_MARK_CLEARANCE}pt from a kept stamp, and the type off it`, () => {
+    for (const surface of ['card104', 'card160', 'hero'] as const) {
+      const { width, height } = SIZES[surface];
+      for (const content of STAMPS) {
+        const mark = coverStampGeometry(surface, content, height)?.box ?? null;
+        for (const aspect of [HOMEWALL_7X10, SQUARE_12X12]) {
+          for (const range of ranges) {
+            const kicker = 'KILTER 40°';
+            const { layout, markKept } = layoutGradeCoverWithMark(
+              { width, height, spec: GRADE_COVER_SPECS[surface], kicker, range, aspect, hasEmoji: false },
+              mark,
+            );
+            const label = `${surface} ${JSON.stringify(content)} ${aspect} ${range.line}`;
+            if (!mark || !markKept) continue;
+            if (layout.plate) {
+              expect(boxesOverlap(plateBox(layout.plate), growBox(mark, GRADE_COVER_MARK_CLEARANCE)), label).toBe(
+                false,
+              );
+              expect(gapBetween(plateBox(layout.plate), mark), label).toBeGreaterThanOrEqual(
+                GRADE_COVER_MARK_CLEARANCE,
+              );
+            }
+            for (const box of textBoxes(surface, kicker, layout)) {
+              expect(boxesOverlap(box, mark), label).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps the 104pt card’s range at 28pt or more with its plate when the face stays', () => {
+    const { width, height } = SIZES.card104;
+    const mark = coverStampGeometry('card104', { face: true, countText: null }, height)?.box ?? null;
+    expect(mark).not.toBeNull();
+    for (const aspect of [HOMEWALL_7X10, SQUARE_12X12]) {
+      for (const range of ranges) {
+        const input = {
+          width,
+          height,
+          spec: GRADE_COVER_SPECS.card104,
+          kicker: 'KILTER 40°',
+          range,
+          aspect,
+          hasEmoji: false,
+        };
+        const { layout, markKept } = layoutGradeCoverWithMark(input, mark);
+        const label = `${aspect} ${range.line}`;
+        if (markKept) {
+          expect(layout.plate, label).not.toBeNull();
+          expect(layout.fontSize, label).toBeGreaterThanOrEqual(Math.min(28, layoutGradeCover(input).fontSize));
+        } else {
+          // A dropped face leaves the cover exactly as it is without one.
+          expect(layout, label).toEqual(layoutGradeCover(input));
+        }
+      }
+    }
+    // The common case keeps it: a Homewall with a short range.
+    const range = gradeCoverRange('V4', 'V8');
+    if (!range) throw new Error('no range');
+    expect(
+      layoutGradeCoverWithMark(
+        {
+          width,
+          height,
+          spec: GRADE_COVER_SPECS.card104,
+          kicker: 'KILTER 40°',
+          range,
+          aspect: HOMEWALL_7X10,
+          hasEmoji: false,
+        },
+        mark,
+      ).markKept,
+    ).toBe(true);
+  });
+
+  it('lays the cover out as before without a stamp', () => {
+    const range = gradeCoverRange('V3', 'V10');
+    if (!range) throw new Error('no range');
+    const input = {
+      ...SIZES.card160,
+      spec: GRADE_COVER_SPECS.card160,
+      kicker: 'KILTER 40°',
+      range,
+      aspect: HOMEWALL_7X10,
+      hasEmoji: false,
+    };
+    expect(layoutGradeCoverWithMark(input, null)).toEqual({ layout: layoutGradeCover(input), markKept: false });
   });
 });
 

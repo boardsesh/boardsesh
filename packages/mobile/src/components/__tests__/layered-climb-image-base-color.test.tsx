@@ -29,13 +29,15 @@ vi.mock('react-native', () => ({
         'data-testid': testID,
         'aria-label': accessibilityLabel,
         'data-background-color': flatten(style).backgroundColor as string | undefined,
+        'data-opacity': flatten(style).opacity as number | undefined,
       },
       children,
     ),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
 vi.mock('expo-image', () => ({
-  Image: ({ source }: { source: { uri: string } }) => createElement('img', { src: source.uri }),
+  Image: ({ source, style }: { source: { uri: string }; style?: Style }) =>
+    createElement('img', { src: source.uri, 'data-opacity': flatten(style).opacity as number | undefined }),
 }));
 vi.mock('../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 
@@ -65,5 +67,29 @@ describe('LayeredClimbImage baseColor', () => {
     );
     expect(queryByTestId('layered-climb-image-base')).toBeNull();
     expect(getByLabelText('Missing background layer')).toBeTruthy();
+  });
+});
+
+describe('LayeredClimbImage backgroundOpacity', () => {
+  it('dims the board photo and its base under the holds, never the overlay', () => {
+    const { container, getByTestId } = render(
+      <LayeredClimbImage
+        overlayUri="file:///overlay.png"
+        backgroundPaths={['/cache/1-v5-cutout.webp']}
+        baseColor="#181225"
+        backgroundOpacity={0.4}
+      />,
+    );
+    const images = [...container.querySelectorAll('img')];
+    const board = images.find((image) => image.getAttribute('src')?.includes('1-v5-cutout'));
+    const overlay = images.find((image) => image.getAttribute('src') === 'file:///overlay.png');
+    expect(board?.getAttribute('data-opacity')).toBe('0.4');
+    expect(getByTestId('layered-climb-image-base').getAttribute('data-opacity')).toBe('0.4');
+    expect(overlay?.getAttribute('data-opacity') ?? null).not.toBe('0.4');
+  });
+
+  it('draws the photo at full strength when unset', () => {
+    const { container } = render(<LayeredClimbImage overlayUri={null} backgroundPaths={['/cache/1-v5.jpg']} />);
+    expect(container.querySelector('img')?.getAttribute('data-opacity')).toBeNull();
   });
 });

@@ -20,7 +20,8 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { shareLink } from '../../lib/share-link';
 import { playlistShareMessage } from '../../lib/playlists/playlist-share-message';
-import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import { playlistCoverGradeProps, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import type { PlaylistPageStamp } from './PlaylistPageHeader';
 import { PlaylistOwnerToolbar } from './PlaylistOwnerToolbar';
 import { PlaylistPublishNudgeCardView } from './PlaylistPublishNudgeCard';
 import { useNativeGlass } from '../../hooks/use-native-glass';
@@ -39,6 +40,27 @@ const HOMEWALL: StoryBoardPresentation = { ...STORY_BOARDS['kilter-homewall-7x10
 const HOMEWALL_CLIMBS = toQueueClimbs(HOMEWALL.climbs.slice(0, 3));
 const HOMEWALL_COVER = playlistDetailCoverCandidates(HOMEWALL_CLIMBS, 'kilter', HOMEWALL.board);
 const NO_CLIMBS: Climb[] = [];
+
+/** Real Tension Board 2 Mirror climbs: a square board on the page header. */
+const TENSION: StoryBoardPresentation = { ...STORY_BOARDS['tension-2-mirror'], label: 'Tension Board 2 Mirror' };
+const TENSION_CLIMBS = toQueueClimbs(TENSION.climbs.slice(0, 3));
+const TENSION_COVER = playlistDetailCoverCandidates(TENSION_CLIMBS, 'tension', TENSION.board);
+/** 7A to 7C on Tension's scale. */
+const TENSION_GRADE = playlistCoverGradeProps('tension', { p10Difficulty: 18, p90Difficulty: 23, gradedClimbCount: 3 });
+/** V0 to V2: the lightest gradient, where the white type and the stamp need their contrast most. */
+const LOW_GRADE = playlistCoverGradeProps('kilter', { p10Difficulty: 10, p90Difficulty: 13, gradedClimbCount: 3 });
+
+type StoryBoard = { presentation: StoryBoardPresentation; climbs: Climb[]; cover: typeof HOMEWALL_COVER };
+const HOMEWALL_BOARD: StoryBoard = { presentation: HOMEWALL, climbs: HOMEWALL_CLIMBS, cover: HOMEWALL_COVER };
+const TENSION_BOARD: StoryBoard = { presentation: TENSION, climbs: TENSION_CLIMBS, cover: TENSION_COVER };
+
+/** Someone else's list on the page header: Sam's monogram (no photo), the name, and 12 saves. */
+const SAM_STAMP: PlaylistPageStamp = {
+  creatorName: 'Sam',
+  creatorAvatarUrl: null,
+  creatorUserId: SAM.userId,
+  saveCount: 12,
+};
 
 function moreBySam(): DiscoverablePlaylist[] {
   const base = { createdAt: '2026-11-01', updatedAt: '2026-11-20', creatorId: SAM.userId, creatorName: 'Sam' };
@@ -86,7 +108,11 @@ function moreBySam(): DiscoverablePlaylist[] {
 }
 
 /** Someone else's public playlist (#8387): the cover, "by Sam", "Saved by 12", Save next to Play, More by Sam. */
-function OthersPlaylistStory(controls: StoryRenderControls) {
+function OthersPlaylistStory({
+  board,
+  coverGrade,
+  ...controls
+}: StoryRenderControls & { board?: StoryBoard; coverGrade?: PlaylistCoverGradeProps }) {
   const [isSaved, setIsSaved] = useState(false);
   const { t } = useTranslation('playlists');
   const toggle = useCallback(() => setIsSaved((saved) => !saved), []);
@@ -104,6 +130,9 @@ function OthersPlaylistStory(controls: StoryRenderControls) {
       icon="🔥"
       description="Short, steep and crimpy. Run it before you project."
       savedLabel={t('save.savedCount', { count: savedCount })}
+      stamp={{ ...SAM_STAMP, saveCount: savedCount }}
+      board={board}
+      coverGrade={coverGrade}
       actions={actions}
       creatorSlot={<PlaylistCreatorRow creator={SAM} />}
       footerSlot={
@@ -183,7 +212,10 @@ function StoryShareButton({ playlist, iconColor }: { playlist: Playlist; iconCol
  * public, Share opens the share sheet with "Tuesday power: 14 climbs, V3–V5,
  * Kilter Original".
  */
+const OWN_SAVES = 24;
+
 function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isPublic: boolean }) {
+  const { t } = useTranslation('playlists');
   const playlist = useMemo(() => ownPlaylist(isPublic), [isPublic]);
   const nativeGlass = useNativeGlass();
   const actions = useCallback(
@@ -208,6 +240,9 @@ function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isP
       icon="🔥"
       description="Short, steep and crimpy. Run it before you project."
       actions={actions}
+      // Public, 24 other climbers saved it: the stamp shows the count alone.
+      savedLabel={isPublic ? t('save.savedCount', { count: OWN_SAVES }) : undefined}
+      stamp={isPublic ? { saveCount: OWN_SAVES } : undefined}
       noticeSlot={
         isPublic ? null : <PlaylistPublishNudgeCardView name={playlist.name} onMakePublic={noop} onNotNow={noop} />
       }
@@ -237,6 +272,12 @@ type PlaylistStoryProps = StoryRenderControls & {
   creatorSlot?: ReactNode;
   noticeSlot?: ReactNode;
   footerSlot?: ReactNode;
+  /** The page header's stamp. */
+  stamp?: PlaylistPageStamp;
+  /** The rows' and the cover's board: the Homewall 7x10 when unset. */
+  board?: StoryBoard;
+  /** The cover's grade band: V3 to V8 on Kilter when unset. */
+  coverGrade?: PlaylistCoverGradeProps;
 };
 
 function PlaylistStory({
@@ -254,8 +295,11 @@ function PlaylistStory({
   creatorSlot,
   noticeSlot,
   footerSlot,
+  stamp,
+  board = HOMEWALL_BOARD,
+  coverGrade = STORY_COVER_GRADE,
 }: PlaylistStoryProps) {
-  const climbs = empty ? NO_CLIMBS : HOMEWALL_CLIMBS;
+  const climbs = empty ? NO_CLIMBS : board.climbs;
   const { onDisplayed, onViewableItemsChanged } = useVisibleArtReadiness(assetId, onReady);
   const { t } = useTranslation('playlists');
   const navigation = useNavigation();
@@ -266,7 +310,7 @@ function PlaylistStory({
   const bottomInset = useStoryBottomInset();
   const renderItem = useCallback(({ item }: { item: Climb }) => <StoryClimbRow climb={toSchemaClimb(item)} />, []);
   return (
-    <StoryBoardFixtureContext.Provider value={HOMEWALL}>
+    <StoryBoardFixtureContext.Provider value={board.presentation}>
       <StoryClimbArtObserverProvider onDisplayed={onDisplayed} onError={onError}>
         <PlaylistDetailPresentation
           hero={{
@@ -277,8 +321,9 @@ function PlaylistStory({
             icon,
             description,
             savedLabel,
-            coverCandidates: empty ? undefined : HOMEWALL_COVER,
-            coverGrade: empty ? undefined : STORY_COVER_GRADE,
+            stamp,
+            coverCandidates: empty ? undefined : board.cover,
+            coverGrade: empty ? undefined : coverGrade,
           }}
           actions={actions}
           creatorSlot={creatorSlot}
@@ -345,7 +390,7 @@ const stories: StoryModule = {
       ),
     },
     others: {
-      name: "Someone else's playlist: by, Saved by, Save and More by",
+      name: "Someone else's playlist: the page header's stamp (Sam · 12), Save and More by",
       layout: 'fullscreen',
       tab: 'discover',
       tabRoot: false,
@@ -361,12 +406,28 @@ const stories: StoryModule = {
       render: (controls) => <OwnPlaylistStory {...controls} isPublic={false} />,
     },
     'own-public': {
-      name: 'Your public playlist: Share opens the sheet with what is in it',
+      name: 'Your public playlist: the stamp shows its 24 saves, Share opens the sheet',
       layout: 'fullscreen',
       tab: 'discover',
       tabRoot: false,
       readiness: 'explicit',
       render: (controls) => <OwnPlaylistStory {...controls} isPublic />,
+    },
+    'h1-tension': {
+      name: 'The page header on a Tension 12x12: 7A–7C, a square board standing straight',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'explicit',
+      render: (controls) => <OthersPlaylistStory {...controls} board={TENSION_BOARD} coverGrade={TENSION_GRADE} />,
+    },
+    'h1-low-grades': {
+      name: 'The page header at V0–V2: the lightest gradient',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'explicit',
+      render: (controls) => <OthersPlaylistStory {...controls} coverGrade={LOW_GRADE} />,
     },
   },
 };

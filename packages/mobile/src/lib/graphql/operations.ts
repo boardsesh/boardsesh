@@ -2056,10 +2056,13 @@ export type RequestProviderSyncMutationResponse = {
 // The hub draws each playlist's grade band and one of its first climbs (the
 // pick may fall back to its second or third). Web keeps DISCOVER_PLAYLISTS and
 // the library documents as they are; these copies add `coverClimbs` (and, on
-// the library documents, `gradeSummary`) and go through the same hooks'
-// `document` option. Each returns what its original returns plus those fields,
-// so the hooks handle them unchanged. The offline reader answers the library
-// documents without `gradeSummary`: offline, a list there keeps its colour cover.
+// the library documents, `gradeSummary`), plus what the cover stamp shows
+// (`creator` and `saveCount` on the Discover documents, `saveCount` on the
+// library ones), and go through the same hooks' `document` option. Each
+// returns what its original returns plus those fields, so the hooks handle them
+// unchanged. The offline reader answers the library documents without
+// `gradeSummary` or `saveCount`: offline, a list there keeps its colour cover
+// and shows no count.
 
 /** What a cover needs to draw one climb: its holds and the layout and sizes it fits. */
 const PLAYLIST_COVER_CLIMB_FIELDS = `
@@ -2093,12 +2096,27 @@ const DISCOVER_PLAYLIST_ROW_FIELDS = `
   }
 `;
 
+/**
+ * The cover stamp (Discover round 5): who made it, with their public picture,
+ * and "Saved by N". Both are public: the creator's profile shows the name and
+ * picture, and the count never says who saved it.
+ */
+const DISCOVER_STAMP_FIELDS = `
+  creator {
+    userId
+    displayName
+    avatarUrl
+  }
+  saveCount
+`;
+
 /** A Discover shelf's page with each list's first climb (Popular, New, Following, New benchmarks). */
 export const DISCOVER_PLAYLISTS_WITH_COVER = gql`
   query DiscoverPlaylistsWithCover($input: DiscoverPlaylistsInput!) {
     discoverPlaylists(input: $input) {
       playlists {
         ${DISCOVER_PLAYLIST_ROW_FIELDS}
+        ${DISCOVER_STAMP_FIELDS}
         coverClimbs(limit: 1) {
           ${PLAYLIST_COVER_CLIMB_FIELDS}
         }
@@ -2115,6 +2133,7 @@ export const DISCOVER_MIXES_WITH_COVERS = gql`
     discoverPlaylists(input: $input) {
       playlists {
         ${DISCOVER_PLAYLIST_ROW_FIELDS}
+        ${DISCOVER_STAMP_FIELDS}
         coverClimbs(limit: 3) {
           ${PLAYLIST_COVER_CLIMB_FIELDS}
         }
@@ -2147,6 +2166,7 @@ export const GET_OWN_PLAYLISTS_WITH_COVER = gql`
     allUserPlaylists(input: $input) {
       playlists {
         ...PlaylistFields
+        saveCount
         ${PLAYLIST_GRADE_SUMMARY_FIELDS}
         coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
           ${PLAYLIST_COVER_CLIMB_FIELDS}
@@ -2172,6 +2192,7 @@ export const GET_LIBRARY_PLAYLISTS_WITH_COVER = gql`
         }
         primaryLayoutId
         layoutName
+        saveCount
         ${PLAYLIST_GRADE_SUMMARY_FIELDS}
         coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
           ${PLAYLIST_COVER_CLIMB_FIELDS}

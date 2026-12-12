@@ -80,6 +80,8 @@ import { usePlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-
 import { resolvePlaylistClimbRenderBoard } from '../../../src/lib/playlists/playlist-climb-render-board';
 import { usePlaylistDetailCover } from '../../../src/lib/playlists/playlist-detail-cover';
 import { playlistCoverAngle, playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
+import { playlistStampProps } from '../../../src/lib/playlists/playlist-stamp';
+import type { PlaylistPageStamp } from '../../../src/components/playlist/PlaylistPageHeader';
 import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
@@ -1028,6 +1030,30 @@ export default function PlaylistDetail() {
     [playlistBoardType, gradeSummary, playlistName, playlistCreatorId],
   );
 
+  // The page header's stamp (H1): someone else's list shows their face and
+  // name and opens their profile; a public list shows its saves; a Boardsesh
+  // list and your own show the count only.
+  const stamp = useMemo((): PlaylistPageStamp | undefined => {
+    if (!playlist) return undefined;
+    const props = playlistStampProps(
+      {
+        creatorId: playlist.creator?.userId,
+        creatorName: playlist.creator?.displayName,
+        creatorAvatarUrl: playlist.creator?.avatarUrl,
+        saveCount,
+        isPublic: playlist.isPublic,
+      },
+      { viewerId, showFace: true },
+    );
+    if (!props.stampCreatorName && !props.stampSaveCount) return undefined;
+    return {
+      creatorName: props.stampCreatorName,
+      creatorAvatarUrl: props.stampCreatorAvatarUrl,
+      creatorUserId: props.stampCreatorName ? playlist.creator?.userId : undefined,
+      saveCount: props.stampSaveCount,
+    };
+  }, [playlist, saveCount, viewerId]);
+
   const hero = useMemo(
     () => ({
       name: playlist?.name ?? t('metadata.detail.fallbackTitle'),
@@ -1043,8 +1069,9 @@ export default function PlaylistDetail() {
       description: playlist?.description,
       // "Saved by N climbers", hidden at 0. Counts climbers other than the owner.
       savedLabel: playlist?.isPublic && saveCount > 0 ? t('save.savedCount', { count: saveCount }) : undefined,
+      stamp,
     }),
-    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t, cover, coverGrade],
+    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t, cover, coverGrade, stamp],
   );
 
   // "Share it?" once, at the top of the owner's own private playlist (#8387).
