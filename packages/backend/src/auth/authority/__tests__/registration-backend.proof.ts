@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import postgres from 'postgres';
 import { eq } from 'drizzle-orm';
@@ -6,6 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   AUTH_PROTOCOL_VERSION,
   REGISTRATION_COMMAND_PATHS,
+  PRE_ENFORCEMENT_WEB_OAUTH_PATHS,
+  preEnforcementWebOAuthReplySchema,
   registerReplySchema,
   type AuthCommandReply,
 } from '@boardsesh/auth-protocol';
@@ -26,6 +28,7 @@ import {
 import { resetAllRateLimits } from '../../../utils/rate-limiter';
 import { closeCredentialDatabase } from '../../credential-database';
 import { prepareProjectionUnderUsersTableLock } from '../../current-store/email-reservations';
+import { handleCurrentStoreWebOAuth } from '../../../handlers/current-store-web-oauth';
 import { handleCurrentStoreRegistration } from '../../../handlers/current-store-registration';
 import { handleCurrentStoreWebAuth } from '../../../handlers/current-store-web-auth';
 import { handleNativeAuthRegister, __resetNativeAuthStateForTests } from '../../../handlers/native-auth';
@@ -79,9 +82,11 @@ describe('backend-first registration commands without future web adapters', () =
       const pending =
         request.url === '/auth/native/register'
           ? handleNativeAuthRegister(request, response, environment.ownerDatabase)
-          : request.url?.includes('/registration/v1/')
-            ? handleCurrentStoreRegistration(request, response, undefined, guards)
-            : handleCurrentStoreWebAuth(request, response);
+          : Object.values(PRE_ENFORCEMENT_WEB_OAUTH_PATHS).some((path) => path === request.url)
+            ? handleCurrentStoreWebOAuth(request, response)
+            : request.url?.includes('/registration/v1/')
+              ? handleCurrentStoreRegistration(request, response, undefined, guards)
+              : handleCurrentStoreWebAuth(request, response);
       void pending.catch(() => {
         if (!response.headersSent) response.writeHead(500);
         response.end();
@@ -146,6 +151,48 @@ describe('backend-first registration commands without future web adapters', () =
         contract: 'private-web-v1',
       }),
     ).rejects.toThrow();
+  });
+  it('creates and returns a pre-enforcement OAuth identity through the actual private LOGIN without wider grants', async () => {
+    vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', 'backend-staging');
+    vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');
+    const email = 'provider@example.test',
+      subject = randomUUID();
+    for (const createdUser of [true, false]) {
+      const binding = { flow: randomBytes(32).toString('hex'), provider: 'apple', actorCookie: null };
+      const command = { webOAuthProtocolVersion: 1, issuedAt: new Date().toISOString() };
+      const intent = await post(
+        { ...command, requestId: randomUUID(), operation: 'intent', payload: binding },
+        { path: PRE_ENFORCEMENT_WEB_OAUTH_PATHS.intent },
+      );
+      expect(intent).toMatchObject({ status: 200, body: { outcome: 'recorded' } });
+      const resolved = await post(
+        {
+          ...command,
+          requestId: randomUUID(),
+          operation: 'resolve',
+          credentialProofVersion: 1,
+          payload: {
+            ...binding,
+            subject,
+            email: createdUser ? email : null,
+            emailVerified: createdUser,
+            name: null,
+            image: null,
+          },
+        },
+        { path: PRE_ENFORCEMENT_WEB_OAUTH_PATHS.resolve },
+      );
+      expect(resolved.status).toBe(200);
+      expect(preEnforcementWebOAuthReplySchema.parse(resolved.body)).toMatchObject({
+        outcome: 'resolved',
+        createdUser,
+        user: { email, emailVerified: null },
+        credentialProof: { generation: 0, authenticatedAt: null, linkGuarded: false },
+      });
+    }
+    const counts =
+      await environment.owner`SELECT (SELECT count(*)::int FROM accounts WHERE "providerAccountId"=${subject}) AS links, (SELECT count(*)::int FROM auth_email_reservations) AS reservations,(SELECT count(*)::int FROM auth_session) AS sessions`;
+    expect(counts[0]).toEqual({ links: 1, reservations: 0, sessions: 0 });
   });
   it.each([false, true])(
     'registers, supersedes and consumes UID proofs before enforcement, prepared=%s',

@@ -82,6 +82,23 @@ export const webOAuthResolveCommandSchema = z
   .strict();
 export const webOAuthCommandSchema = z.union([webOAuthIntentCommandSchema, webOAuthResolveCommandSchema]);
 
+// Separate route and intent namespace. A provider-verified email assertion is
+// required to create an identity. An existing subject may return without email.
+export const PRE_ENFORCEMENT_WEB_OAUTH_PREFIX = '/api/internal/auth/current-store/pre-enforcement-web-oauth/v1';
+export const PRE_ENFORCEMENT_WEB_OAUTH_PATHS = {
+  intent: `${PRE_ENFORCEMENT_WEB_OAUTH_PREFIX}/intent`,
+  resolve: `${PRE_ENFORCEMENT_WEB_OAUTH_PREFIX}/resolve`,
+} as const;
+export const preEnforcementWebOAuthResolveSchema = webOAuthResolveCommandSchema.omit({ webSession: true }).extend({
+  credentialProofVersion: z.literal(WEB_CREDENTIAL_PROOF_VERSION),
+  payload: webOAuthResolveCommandSchema.shape.payload.extend({ emailVerified: z.boolean() }),
+});
+export const preEnforcementWebOAuthCommandSchema = z.union([
+  webOAuthIntentCommandSchema,
+  preEnforcementWebOAuthResolveSchema,
+]);
+export type PreEnforcementWebOAuthCommand = z.infer<typeof preEnforcementWebOAuthCommandSchema>;
+
 const GENERIC_DENIAL_CODES = ['identity_unavailable', 'replayed'] as const;
 /**
  * Only `resolve` sees a provider profile, so only it can name these outcomes.
@@ -125,22 +142,27 @@ export const webOAuthIntentReplySchema = z.union([
     .strict(),
   deniedReply('intent', GENERIC_DENIAL_CODES),
 ]);
-export const webOAuthResolveReplySchema = z.union([
-  z
-    .object({
-      ...metadata,
-      operation: z.literal('resolve'),
-      outcome: z.literal('resolved'),
-      credentialProof: webCredentialProofSchema.optional(),
-      /** Only when the command asked for one. `token` is the only copy. */
-      webSession: issuedWebSessionSchema.optional(),
-      user: webOAuthUserSchema,
-      createdUser: z.boolean(),
-      account: webOAuthAccountSchema,
-    })
-    .strict(),
-  deniedReply('resolve', RESOLVE_DENIAL_CODES),
+const resolvedIdentitySchema = z
+  .object({
+    ...metadata,
+    operation: z.literal('resolve'),
+    outcome: z.literal('resolved'),
+    credentialProof: webCredentialProofSchema.optional(),
+    /** Only when the command asked for one. `token` is the only copy. */
+    webSession: issuedWebSessionSchema.optional(),
+    user: webOAuthUserSchema,
+    createdUser: z.boolean(),
+    account: webOAuthAccountSchema,
+  })
+  .strict();
+const deniedResolveSchema = deniedReply('resolve', RESOLVE_DENIAL_CODES);
+export const webOAuthResolveReplySchema = z.union([resolvedIdentitySchema, deniedResolveSchema]);
+export const preEnforcementWebOAuthReplySchema = z.union([
+  webOAuthIntentReplySchema,
+  resolvedIdentitySchema.omit({ webSession: true }).extend({ credentialProof: webCredentialProofSchema }),
+  deniedResolveSchema,
 ]);
+export type PreEnforcementWebOAuthReply = z.infer<typeof preEnforcementWebOAuthReplySchema>;
 export const webOAuthReplySchema = z.union([webOAuthIntentReplySchema, webOAuthResolveReplySchema]);
 
 /** Transport/configuration uncertainty is separate from an authoritative denial. */
