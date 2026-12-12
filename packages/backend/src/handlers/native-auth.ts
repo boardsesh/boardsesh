@@ -4,7 +4,7 @@ import {
   revalidateRegistrationContext,
 } from '../auth/current-store/registration-context';
 import { issuePreEnforcementVerification } from '../auth/current-store/registration-family';
-import { assertLegacyIdentityWriterAllowed } from '../auth/current-store/identity-writer-gate';
+import { resolveLegacyNativeOAuthIdentity } from '../auth/current-store/legacy-native-oauth-identity';
 import {
   captureIdentityAuthority,
   revalidateIdentityAuthority,
@@ -27,16 +27,13 @@ import { readAuthTimeClaim } from '@boardsesh/auth-protocol/auth-time';
 import { cleanupNativeRefreshRows } from '../auth/authority/native-refresh-retention';
 import { bindNativeRefreshSession } from '../auth/authority/native-session';
 import { revokeNativeCredentials } from '../auth/authority/native-revocation';
-import { identityMirrorMode } from '../auth/authority/mirror-configuration';
 import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import { parseAccountCreationReceipt, type AccountCreationReceipt } from '@boardsesh/analytics';
 import { eq, and, isNull, DrizzleQueryError, sql } from 'drizzle-orm';
 import type { DbInstance } from '@boardsesh/db/client';
-import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
-import { findAccountHoldersByEmail } from '@boardsesh/db/queries/account-email';
-import { mobileRefreshTokens, users, accounts, userProfiles, authSessionDenials } from '@boardsesh/db/schema/auth';
+import { mobileRefreshTokens, authSessionDenials } from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
 import { redisClientManager } from '../redis/client';
 import { applyCorsHeaders } from './cors';
@@ -56,6 +53,7 @@ import { decideCredential, type SubjectCutoffState } from '../auth/credential-cu
 import { logger } from '../utils/logger';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import {
+  currentStoreAuthorityConfiguration,
   currentStoreNativeRegistrationConfiguration,
   currentStoreNativeOAuthConfiguration,
 } from '../auth/current-store/authority-configuration';
@@ -71,7 +69,6 @@ import { passwordGuessLimiter, type PasswordGuessAdmission } from '../auth/passw
 import { NATIVE_V1_DEVICE_TOKEN_HEADER } from '@boardsesh/auth-protocol/native-v1';
 import {
   resolveReservedNativeOAuthIdentity,
-  resolveNativeOAuthDisplayName as resolveDisplayName,
   type NativeOAuthProvider as OAuthProvider,
   type VerifiedNativeOAuthIdentity as VerifiedOAuthIdentity,
 } from '../auth/current-store/native-oauth-identity';
@@ -1383,131 +1380,28 @@ function parseForwardedName(value: unknown): ForwardedName | undefined {
   return forwarded.firstName !== undefined || forwarded.lastName !== undefined ? forwarded : undefined;
 }
 
-type FindOrCreateResult =
-  | {
-      status: 'ok';
-      tokenPair: Awaited<ReturnType<typeof generateTokenPair>>;
-      userId: string;
-      accountCreation?: AccountCreationReceipt;
-    }
-  | { status: 'no_email' }
-  | { status: 'conflict' };
-
-/**
- * Resolve the Boardsesh user for a verified identity and mint a token pair,
- * all inside one transaction:
- *   1. Existing `accounts` row for (provider, sub) → that user.
- *   2. Else the one `users` row the email names under the BA-02 rule (stored
- *      exactly as the normalized address, else the single row storing it in
- *      other capitals) → link it (insert the accounts row; mark email verified
- *      when the provider asserts it).
- *   3. Else, when no row holds the address in any capitalisation, create the
- *      user + profile + accounts link, storing the normalized address.
- * An address that is taken but names no single linkable account (several
- * capitalisations, two rows with the same text, or an unverified provider
- * email) is a conflict: no link and no new account. Apple resubmissions omit the email but always resolve via step 1.
- */
-async function findOrCreateOAuthUser(
-  provider: OAuthProvider,
-  identity: VerifiedOAuthIdentity,
-  forwardedName: ForwardedName | undefined,
-  origin: NativeCredentialOrigin,
-  database: DbInstance = db,
-): Promise<FindOrCreateResult> {
-  // This legacy auto-link writer lacks the staged gate/reservation protocol.
-  // Refuse it even when called directly rather than through the mode parser.
-  if (identityMirrorMode() === 'on') throw new Error('AUTH_IDENTITY_MIRROR refuses legacy native OAuth writes');
-  return database.transaction(async (tx) => {
-    await transactionSettings(tx);
-    await assertLegacyIdentityWriterAllowed(tx);
-    // 1. Link by the provider's stable subject id.
-    const linkedRows = await tx
-      .select({ userId: accounts.userId, createdAt: users.createdAt })
-      .from(accounts)
-      .innerJoin(users, eq(users.id, accounts.userId))
-      .where(and(eq(accounts.provider, provider), eq(accounts.providerAccountId, identity.sub)))
-      .limit(1);
-    const linked = linkedRows[0];
-    if (linked) {
-      const tokenPair = await generateTokenPair(linked.userId, tx, origin);
+/** Capture a reservation writer before outside-provider verification. The
+ * supported mixed deployment still calls the legacy native route after the
+ * current store starts enforcing reservations. It may only use that store.
+ * The explicit staged selector separately supports the selected authority. */
+async function captureNativeOAuthWriter(database: DbInstance) {
+  const configuration = currentStoreNativeOAuthConfiguration();
+  if (configuration.mode === 'legacy' && !process.env.CURRENT_STORE_AUTH_PROJECTION_ID) return null;
+  return database.transaction(async (transaction) => {
+    await transactionSettings(transaction);
+    if (configuration.mode === 'reserved-staging') {
       return {
-        status: 'ok',
-        tokenPair,
-        userId: linked.userId,
-        accountCreation: accountCreationReceipt(linked.userId, false, provider, linked.createdAt),
+        authority: configuration.authority,
+        receipt: await captureIdentityAuthority(transaction, configuration.authority),
       };
     }
-
-    const normalizedEmail = identity.email ? normalizeAccountEmail(identity.email) : null;
-    const holders = normalizedEmail ? await findAccountHoldersByEmail(tx, normalizedEmail) : null;
-
-    // 2. Link by email — ONLY when the provider asserts the email is verified.
-    // This is the security boundary NextAuth's allowDangerousEmailAccountLinking
-    // leaves to the provider: auto-linking an *unverified* provider email to an
-    // existing account would let anyone able to mint a token for an arbitrary
-    // email claim take over that account. Apple always verifies (real or relay);
-    // Google's email_verified is almost always true.
-    const matched = holders && identity.emailVerified ? soleAccount(holders) : null;
-    if (matched) {
-      await transactionSettings(tx);
-      await requireHumanSubjectForIssuance(tx, matched.id);
-      await tx
-        .insert(accounts)
-        .values({ userId: matched.id, type: 'oauth', provider, providerAccountId: identity.sub })
-        .onConflictDoNothing();
-      // The insert does nothing when a concurrent sign-in linked this subject
-      // first. Confirm who owns the link now; never mint for an unconfirmed owner.
-      const [link] = await tx
-        .select({ userId: accounts.userId })
-        .from(accounts)
-        .where(and(eq(accounts.provider, provider), eq(accounts.providerAccountId, identity.sub)))
-        .limit(1);
-      if (link?.userId !== matched.id) return { status: 'conflict' };
-      if (!matched.emailVerified) {
-        await tx.update(users).set({ emailVerified: new Date() }).where(eq(users.id, matched.id));
-      }
-      const tokenPair = await generateTokenPair(matched.id, tx, origin);
-      return {
-        status: 'ok',
-        tokenPair,
-        userId: matched.id,
-        accountCreation: accountCreationReceipt(matched.id, false, provider, matched.createdAt),
-      };
-    }
-
-    // The address is taken but names no single account to link (several
-    // capitalisations, two rows with the same text, or an unverified provider
-    // email): another account for it would add to a shared address.
-    if (holders && holders.kind !== 'none') return { status: 'conflict' };
-
-    // 3. Create. Email is NOT NULL on `users`; Apple/Google both return an
-    // email on first authorization (Apple's relay address when hidden), so a
-    // brand-new sub without an email is unexpected — reject rather than
-    // fabricate one.
-    if (!normalizedEmail) {
-      return { status: 'no_email' };
-    }
-
-    const newUserId = crypto.randomUUID();
-    const createdAt = new Date();
-    await tx.insert(users).values({
-      id: newUserId,
-      createdAt,
-      email: normalizedEmail,
-      name: resolveDisplayName(identity, forwardedName),
-      emailVerified: identity.emailVerified ? new Date() : null,
-    });
-    // Mirror the web `createUser` event: every user gets a profile row. New
-    // accounts start public (the column defaults); Private is opt-in.
-    await tx.insert(userProfiles).values({ userId: newUserId }).onConflictDoNothing();
-    await tx.insert(accounts).values({ userId: newUserId, type: 'oauth', provider, providerAccountId: identity.sub });
-    const tokenPair = await generateTokenPair(newUserId, tx, origin);
-    return {
-      status: 'ok',
-      tokenPair,
-      userId: newUserId,
-      accountCreation: accountCreationReceipt(newUserId, true, provider, createdAt),
-    };
+    const manifest = await lockIdentityManifest(transaction);
+    if (manifest?.phase !== 'enforced') return null;
+    if (manifest.writerAuthority !== 'current-store') throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    const authority = currentStoreAuthorityConfiguration(process.env);
+    const receipt = await captureIdentityAuthority(transaction, authority);
+    if (receipt.epoch !== authority.expectedWriterEpoch) throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    return { authority, receipt };
   });
 }
 
@@ -1565,28 +1459,15 @@ export async function handleNativeAuthOAuth(
     return;
   }
 
-  let configuration: ReturnType<typeof currentStoreNativeOAuthConfiguration>;
+  let writer: Awaited<ReturnType<typeof captureNativeOAuthWriter>>;
   try {
-    configuration = currentStoreNativeOAuthConfiguration();
+    writer = await captureNativeOAuthWriter(database);
   } catch {
-    logger.warn('[NativeAuth] Reserved OAuth unavailable', { category: 'configuration' });
+    logger.warn('[NativeAuth] Reserved OAuth unavailable', { category: 'configuration-or-authority' });
     sendJson(res, 503, { error: 'Service temporarily unavailable' });
     return;
   }
-  const staged = configuration.mode === 'reserved-staging';
-  let receipt: IdentityAuthorityReceipt | undefined;
-  if (configuration.mode === 'reserved-staging') {
-    try {
-      receipt = await database.transaction(async (transaction) => {
-        await transactionSettings(transaction);
-        return captureIdentityAuthority(transaction, configuration.authority);
-      });
-    } catch (error) {
-      reportReservedNativeOAuthFailure(res, error);
-      return;
-    }
-  }
-  const verified = await verifyProviderIdentityToken(provider, identityToken, nonce, staged);
+  const verified = await verifyProviderIdentityToken(provider, identityToken, nonce, writer !== null);
   if (verified.status === 'invalid') {
     sendJson(res, 401, { error: 'Invalid or expired identity token' });
     return;
@@ -1597,26 +1478,29 @@ export async function handleNativeAuthOAuth(
   }
   const { identity } = verified;
   const origin = signedInNow();
-  if (configuration.mode === 'reserved-staging') {
-    if (!receipt) {
-      reportReservedNativeOAuthFailure(res, new CurrentStoreFoundationError('STALE_AUTHORITY'));
-      return;
-    }
+  if (writer) {
     await handleReservedNativeOAuth(
       res,
       database,
-      configuration.authority,
+      writer.authority,
       provider,
       identity,
       parseForwardedName(name),
       origin,
-      receipt,
+      writer.receipt,
     );
     return;
   }
 
   try {
-    const result = await findOrCreateOAuthUser(provider, identity, parseForwardedName(name), origin, database);
+    const result = await database.transaction(async (transaction) => {
+      await transactionSettings(transaction);
+      const owner = await resolveLegacyNativeOAuthIdentity(transaction, provider, identity, parseForwardedName(name));
+      if (owner.status !== 'ok') return owner;
+      const tokenPair = await generateTokenPair(owner.userId, transaction, origin);
+      const accountCreation = accountCreationReceipt(owner.userId, owner.created, provider, owner.createdAt);
+      return { status: 'ok' as const, tokenPair, accountCreation };
+    });
     if (result.status === 'no_email') {
       logger.warn(`[NativeAuth] ${provider} sign-in for a new account without an email — rejecting`);
       sendJson(res, 401, { error: 'An email is required to create an account' });
@@ -1640,6 +1524,13 @@ export async function handleNativeAuthOAuth(
     );
   } catch (error) {
     if (respondNativeAdmissionFailure(res, error)) return;
+    if (
+      (error instanceof CurrentStoreFoundationError && error.code === 'STALE_AUTHORITY') ||
+      getPostgresErrorCode(error) === '55P03'
+    ) {
+      sendJson(res, 503, { error: 'Service temporarily unavailable' });
+      return;
+    }
     logger.error('[NativeAuth] OAuth sign-in failed', { code: 'OAUTH_SIGNIN_FAILED' });
     sendJson(res, 500, { error: 'Internal server error' });
   }

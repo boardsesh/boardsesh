@@ -67,6 +67,9 @@ startup check, so 210 cells in all.
 
 Prerequisites the code enforces are part of each row. An enforced manifest
 refuses legacy pair codes (503), so every enforced row runs source-bound pairing.
+On enforced current-store, even the legacy native OAuth selector must create a
+reservation for a new Google or Apple identity. The cells keep their independent
+selectors and assert the stored reservation for each new released-client signup.
 Generation needs source-bound pairing. Bridge `on` needs generation and the web
 SID denial writer (`CURRENT_STORE_WEB_SIGNOUT_MODE=backend-staging`). The identity
 mirror needs both staged native writers and delegated web set-password, which

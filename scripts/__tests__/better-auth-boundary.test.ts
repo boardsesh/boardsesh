@@ -523,7 +523,11 @@ interface ReviewedIdentityWriter {
 
 const REVIEWED_IDENTITY_WRITERS: Readonly<Record<string, ReviewedIdentityWriter>> = {
   // Legacy writers: the shared gate and manifest check before the first write.
-  'packages/backend/src/handlers/native-auth.ts': { writes: 6, gate: 'assertLegacyIdentityWriterAllowed(' },
+  'packages/backend/src/auth/current-store/legacy-native-oauth-identity.ts': {
+    writes: 4,
+    gate: 'lockLegacyIdentityWriterManifest(',
+  },
+  'packages/backend/src/handlers/native-auth.ts': { writes: 2, gate: 'requireHumanSubjectForIssuance(' },
   'packages/backend/src/graphql/resolvers/users/mutations.ts': {
     writes: 1,
     gate: 'beginLegacyAccountDeletion(',
