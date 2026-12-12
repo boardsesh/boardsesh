@@ -340,7 +340,7 @@ export function SprayHoldLedStep({
               onPress={() => choose(null)}
             />
             <SprayPhotoToolButton
-              icon="mirror"
+              icon="led.automatic"
               label={t('sprayLedSetup.holdLedsReset')}
               disabled={!linkedByHand}
               onPress={resetLink}

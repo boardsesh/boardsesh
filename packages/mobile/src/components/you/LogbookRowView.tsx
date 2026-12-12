@@ -523,7 +523,7 @@ export const LogbookRowView = memo(function LogbookRowView({
                   />
                   {ascent.isMirror ? (
                     <View style={styles.mirrorIcon}>
-                      <Icon name="mirror" size={12} color={systemColors.secondaryLabel} />
+                      <Icon name="mirror.fill" size={12} color={systemColors.secondaryLabel} />
                     </View>
                   ) : null}
                 </View>

@@ -21,6 +21,17 @@ describe('iconMap', () => {
     }
   });
 
+  it('draws mirror as a flip, never as the refresh or swap glyphs', () => {
+    // Circular arrows read as refresh (Discord feedback); a bare ⇆ is `transfer`.
+    const notMirror = new Set<string>([iconMap.refresh.ios, iconMap.transfer.ios, 'arrow.triangle.2.circlepath']);
+    const notMirrorAndroid = new Set<string>([iconMap.refresh.android, iconMap.transfer.android, 'sync']);
+    for (const name of ['mirror', 'mirror.fill'] as const) {
+      expect(notMirror.has(iconMap[name].ios)).toBe(false);
+      expect(notMirrorAndroid.has(iconMap[name].android)).toBe(false);
+    }
+    expect(iconMap['mirror.fill'].ios).toBe(`${iconMap.mirror.ios}.fill`);
+  });
+
   it('has unique keys', () => {
     const keys = Object.keys(iconMap);
     const uniqueKeys = new Set(keys);

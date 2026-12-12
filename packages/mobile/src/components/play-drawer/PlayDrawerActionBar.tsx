@@ -318,7 +318,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         return (
           <ActionButton
             size="lg"
-            iconName="mirror"
+            iconName={isMirrored ? 'mirror.fill' : 'mirror'}
             onPress={handleMirror}
             active={isMirrored}
             activeColor={theme.brandColors.primary}
@@ -597,7 +597,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
                     <ActionButton
                       key={item}
                       size="sm"
-                      iconName="mirror"
+                      iconName={isMirrored ? 'mirror.fill' : 'mirror'}
                       onPress={handleMirror}
                       active={isMirrored}
                       activeColor={theme.brandColors.primary}
