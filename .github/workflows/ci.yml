@@ -139,6 +139,9 @@ jobs:
               - '!packages/board-controller/**'
               - '!embedded/**'
             docs:
+              - 'scripts/ensure-docs-pages.mjs'
+              - 'scripts/__tests__/ensure-docs-pages.test.ts'
+              - '.github/workflows/docs-pages-provision.yml'
               - 'packages/shared/web-api-docs/**'
               - 'packages/shared-schema/**'
               - 'packages/shared/auth-protocol/**'
@@ -284,6 +287,9 @@ jobs:
             # the export/build scripts that produce it, and the workflow that
             # deploys it. See deploy/app-subdomain/README.md.
             deployConfig:
+              - 'scripts/ensure-docs-pages.mjs'
+              - 'scripts/__tests__/ensure-docs-pages.test.ts'
+              - '.github/workflows/docs-pages-provision.yml'
               # OTA/browser gates read workflows and policy files through fs.
               - 'scripts/lib/app-build-inputs.*'
               - 'scripts/lib/expo-web-inputs.*'
@@ -1040,6 +1046,7 @@ jobs:
             scripts/__tests__/untrusted-code-workflow-guard.test.ts \
             scripts/__tests__/expo-web-preview-controller.test.ts \
             scripts/__tests__/expo-web-preview-workflows.test.ts
+          vp test run --project scripts scripts/__tests__/ensure-docs-pages.test.ts --reporter=agent
           vp exec node --test scripts/production-deploy-changes.test.mjs
 
       # Same rationale as deploy-config: these two suites read their inputs

@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["ensure-docs-pages.mjs", "__tests__/ensure-docs-pages.test.ts"]
+}

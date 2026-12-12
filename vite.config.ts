@@ -1005,7 +1005,7 @@ export default defineConfig({
       // fails check:service-deploy-inputs and would need all three Dockerfiles
       // changed to ship build tooling into production images.
       'typecheck:scripts': {
-        command: 'tsc -p scripts/tsconfig.json',
+        command: 'tsc -p scripts/tsconfig.json && tsc -p scripts/tsconfig.docs-pages.json',
         dependsOn: ['codegen'],
       },
       'typecheck:shared': {
