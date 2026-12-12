@@ -94,9 +94,6 @@ export const ASSETS_HOSTNAME = 'assets.boardsesh.com';
 export const DOCS_HOSTNAME = 'docs.boardsesh.com';
 export const DOCS_PAGES_CNAME_TARGET = 'boardsesh-docs.pages.dev';
 
-/** Retained Tigris DNS target for rollback; absent from the desired DNS records. */
-export const ASSETS_CNAME_TARGET = 'boardsesh-static-assets.t3.tigrisbucket.io';
-
 /**
  * Partner climb image URLs on the API host (`GET /v1/images/{token}.{ext}`,
  * docs/integrations/partner-api.md "Climb images"). Served with no bearer and
@@ -1393,17 +1390,7 @@ export const APEX_REDIRECT_TARGET_EXPRESSION = `concat("https://${WWW_HOSTNAME}"
 /** Public custom domain for the R2 user-media bucket. */
 export const MEDIA_HOSTNAME = 'media.boardsesh.com';
 
-/**
- * Where the R2 static-assets bucket is proved before `assets.boardsesh.com`
- * points at it.
- *
- * The catalogue keys are `static/v1/<sha256>`: content-addressed, immutable,
- * written only when missing and never deleted. So Tigris and R2 can hold the
- * identical catalogue at the same time, and the publisher can upload and
- * validate all 365 objects through this hostname — signed HEAD, public GET,
- * SHA-256, MIME, cache headers, CORS — while every reader is still on Tigris.
- * That dry run is what proves R2 before the cutover, not after.
- */
+/** Staging domain for verifying immutable R2 assets before publication. */
 export const ASSETS_STAGING_HOSTNAME = 'assets-r2.boardsesh.com';
 
 /** Public R2 custom domain for the mobile board-snapshot artifacts. */
@@ -1643,22 +1630,16 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
     r2DevDomainEnabled: false,
     lifecycleRule: USER_EXPORT_LIFECYCLE_RULE,
   },
-  // Repo-owned board art, icons and brand marks — the catalogue behind
-  // assets.boardsesh.com, moving off Tigris (which serves it HTTP/1.1 from a
-  // single region, measured 614 ms TTFB and 4.62 s for 24 images from Sydney,
-  // with no edge cache because a Tigris custom domain cannot be proxied).
-  //
-  // Attach the live hostname only after the complete historical inventory
-  // passes staging verification and Production Deploy is frozen and drained.
-  // Keep the staging domain for verification. See docs/operations/static-assets.md.
+  // Repo-owned board art, icons and brand marks, served by R2 at
+  // assets.boardsesh.com. Keep the staging domain for verification.
+  // See docs/operations/static-assets.md.
   {
     name: 'boardsesh-static-assets',
     customDomain: ASSETS_HOSTNAME,
     r2DevDomainEnabled: false,
     cors: PUBLIC_READ_CORS,
   },
-  // Mobile bootstrap databases and manifests. Readers stay on Tigris until a
-  // complete R2 export has passed the migration checks in docs/data/board-snapshots.md.
+  // Mobile bootstrap databases and manifests, published and read through R2.
   {
     name: 'boardsesh-board-snapshots',
     customDomain: SNAPSHOTS_HOSTNAME,

@@ -2,7 +2,7 @@
 //
 // For every (board_type, layout_id) that has climbs, builds a small SQLite file
 // carrying ONLY `board_climbs` + `board_climb_stats` (plus a `snapshot_meta`
-// watermark table), optionally gzips it, and uploads it to Tigris/S3 under
+// watermark table), optionally gzips it, and uploads it to R2 under
 // `board-snapshots/v1/<boardType>/<layoutId>/<builtAt>.db`. After every artifact
 // lands, writes `board-snapshots/v1/manifest.json` LAST so a reader always sees
 // a consistent old-or-new manifest. Phase 3 (pull-client) reads that manifest to
@@ -85,13 +85,10 @@ const manifestKeyForPrefix = (keyPrefix: string): string => `${keyPrefix}/manife
 const MANIFEST_CACHE_CONTROL = 'public, max-age=300';
 const ARTIFACT_CONTENT_TYPE = 'application/x-sqlite3';
 
-// Public base for the manifest's artifact URLs. Tigris serves PUBLIC objects
-// only on the bucket's virtual-host domain (https://<bucket>.t3.tigrisfiles.io);
-// the S3 endpoint's path-style URL that getPublicUrl builds returns 403 for
-// unauthenticated GETs even on a public bucket. When set (no trailing slash
-// needed), entry URLs become `${base}/${key}`; unset falls back to getPublicUrl
-// for S3-compatible stores whose endpoint serves public reads directly. Read
-// lazily (not at module load) so tests can set it per-run.
+// Public custom-domain base for artifact URLs, separate from R2's signed S3
+// endpoint. The worker sets SNAPSHOT_PUBLIC_BASE_URL; direct script invocations
+// can also use the named bucket's SNAPSHOTS_PUBLIC_BASE_URL via getPublicUrl.
+// Read lazily so tests can configure each run independently.
 export function snapshotPublicBaseUrl(): string {
   return (process.env.SNAPSHOT_PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, '');
 }
@@ -1721,7 +1718,7 @@ export async function runExportWithOptions(
 
   if (!options.dryRun && !isS3Configured('snapshots')) {
     throw new Error(
-      'S3 is not configured (AWS_S3_BUCKET_NAME / AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY). Use --dry-run to build locally.',
+      'Snapshot storage is not configured (SNAPSHOTS_S3_BUCKET_NAME / SNAPSHOTS_AWS_ACCESS_KEY_ID / SNAPSHOTS_AWS_SECRET_ACCESS_KEY). Use --dry-run to build locally.',
     );
   }
 

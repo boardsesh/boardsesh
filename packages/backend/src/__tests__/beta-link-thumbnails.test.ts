@@ -27,6 +27,7 @@ import {
   instagramThumbnailKey,
   isOurS3Url,
   LEGACY_THUMBNAIL_URL_PREFIXES,
+  normalizeBetaThumbnailUrl,
   tiktokThumbnailKey,
 } from '../lib/beta-link-thumbnails';
 import { uploadToS3 } from '../storage/s3';
@@ -67,6 +68,39 @@ describe('beta-link-thumbnails: key + url helpers', () => {
     expect(isOurS3Url('https://t3.storageapi.dev/someone-elses-bucket/beta-link-thumbnails/instagram/ABC.jpg')).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['beta-link-thumbnails/instagram/ABC-123_xyz.jpg', 'beta-link-thumbnails/instagram/ABC-123_xyz.jpg'],
+    ['beta-link-thumbnails/tiktok/s123456789abcdef0.jpg', 'beta-link-thumbnails/tiktok/s123456789abcdef0.jpg'],
+    ['beta-link-thumbnails/tiktok/123456789.jpg?size=280', 'beta-link-thumbnails/tiktok/123456789.jpg@280.jpg'],
+  ])('routes a historical %s URL through the current media bucket', (objectPath, expectedKey) => {
+    const legacyUrl = `${LEGACY_THUMBNAIL_URL_PREFIXES[0]}${objectPath}`;
+    const canonicalUrl = normalizeBetaThumbnailUrl(legacyUrl);
+
+    expect(canonicalUrl).toBe(`/static/${objectPath}`);
+    const requestUrl = new URL(canonicalUrl!, 'https://ws.boardsesh.com');
+    expect(staticPathToMediaRedirect(requestUrl.pathname, requestUrl.searchParams, 'https://media.boardsesh.com')).toBe(
+      `https://media.boardsesh.com/${expectedKey}`,
+    );
+  });
+
+  it.each([
+    null,
+    '',
+    'not a URL',
+    '/static/beta-link-thumbnails/instagram/ABC.jpg',
+    'https://media.boardsesh.com/beta-link-thumbnails/instagram/ABC.jpg',
+    'https://example.com/beta-link-thumbnails/instagram/ABC.jpg',
+    'https://t3.storageapi.dev/other-bucket/beta-link-thumbnails/instagram/ABC.jpg',
+    'https://t3.storageapi.dev.evil.example/structured-parcel-ei3jl8g/beta-link-thumbnails/instagram/ABC.jpg',
+    `${LEGACY_THUMBNAIL_URL_PREFIXES[0]}avatars/user.jpg`,
+    `${LEGACY_THUMBNAIL_URL_PREFIXES[0]}beta-link-thumbnails/youtube/ABC.jpg`,
+    `${LEGACY_THUMBNAIL_URL_PREFIXES[0]}beta-link-thumbnails/instagram/../ABC.jpg`,
+    `${LEGACY_THUMBNAIL_URL_PREFIXES[0]}beta-link-thumbnails/instagram/%2e%2e%2fABC.jpg`,
+    `${LEGACY_THUMBNAIL_URL_PREFIXES[0]}beta-link-thumbnails/instagram/ABC.svg`,
+  ])('leaves unrelated or malformed thumbnail %s unchanged', (thumbnail) => {
+    expect(normalizeBetaThumbnailUrl(thumbnail)).toBe(thumbnail);
   });
 });
 

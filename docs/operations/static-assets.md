@@ -400,9 +400,9 @@ bucket credentials.
 
 ### First deployment
 
-Provision the empty bucket, public-read policy, CORS, Tigris custom-domain registration, repo-managed DNS, and
-Production secrets before merging the first catalog change. Confirm the Tigris custom-domain certificate is active
-before rerunning the deployment. The first main deployment uploads and validates the complete catalog before either
+Provision the R2 bucket, CORS, repo-managed R2 custom domain, and scoped
+Production publisher secrets before merging the first catalog change. Confirm the
+R2 domain is active and its public response passes CORS verification before rerunning the deployment. The first main deployment uploads and validates the complete catalog before either
 web build starts.
 Until that job succeeds, previews continue using their committed same-origin files and production remains on the
 previous deployment. Later runs upload only new content hashes but still validate the complete published catalog.

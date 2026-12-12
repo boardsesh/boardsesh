@@ -26,18 +26,11 @@ affected layout so a bulk gap does not remain in the first-download path.
 
 The homelab batch worker's `export-board-snapshots` family owns the **07:15 UTC** nightly and
 **:07, :22, :37, :52** live scans. That ownership cutover was confirmed in #5912 on September 30.
-GitHub Actions is disabled operationally and its retired schedules are removed from the repository.
-Its remaining manual trigger supports a complete R2 rehearsal before worker rotation.
-An explicit `Production` variable, `SNAPSHOT_PUBLISHER_STORAGE_TARGET=tigris`, enables that rehearsal;
-unset or `r2` blocks it before any export. This is an operator gate, not a lock shared with the worker.
-Before rotating the worker to R2, set the variable to `r2`, disable Actions, and drain queued/in-progress
-Actions runs. The old queued August 19 run (`32214742569`) remains unresolved: GitHub cancel/force-cancel
-reject it as not in progress. Keep the workflow disabled until that legacy Tigris publisher is proven
-unable to start; do not claim the queue is drained from those failed cancellation attempts.
-Exactly one publisher may own each storage target and prefix at a time.
-The permanent worker now uses R2 and the Production variable is `r2`, blocking
-further rehearsals. Backend snapshot scheduling was restored after normal
-producer acceptance; see the [live acceptance record](../operations/r2-migration-2026-10.md).
+The worker publishes to R2 and is the sole snapshot producer. The retired Actions
+workflow and its pre-cutover R2 rehearsal trigger have been removed. Exactly one
+publisher may own each storage target and prefix at a time. Backend scheduling was
+restored after normal producer acceptance; see the
+[live acceptance record](../operations/r2-migration-2026-10.md).
 
 **Dual-publish.** The nightly runs the export **twice**, targeting two prefixes via `--key-prefix`
 (default `board-snapshots/v1`):
@@ -322,10 +315,9 @@ never overlap:
    That original Actions fallback is retired; use the sole-worker rollback below.
 4. As soon as that nightly succeeds, remove the family from the backend's `BATCH_FAMILIES_DISABLED` and
    redeploy, so the live prefix goes no longer than one deploy without a scan.
-5. The cutover PR deletes the workflow's `schedule:`, updates
-   `scripts/__tests__/batch-families-cron.test.ts` and `scripts/__tests__/snapshot-export-workflow.test.ts`,
-   and limits `workflow_dispatch` to a complete `storage_target == r2` rehearsal, so a manual Tigris dispatch
-   cannot become a second publisher. Keep Actions disabled except during an explicitly gated rehearsal.
+5. The cutover originally removed the Actions schedule and retained a gated migration rehearsal.
+   That completed rehearsal has since been removed with the workflow. The batch-family cron test
+   now guards sole-worker ownership; do not recreate an Actions publisher.
 6. Wait for three nights of `succeeded` nightly rows and compare each night's manifest with the one
    before (entry count, per-layout row counts).
 
@@ -337,8 +329,8 @@ SELECT id, status FROM background_job_runs
 WHERE family = 'export-board-snapshots' AND status IN ('queued', 'running', 'retrying');
 ```
 
-returns nothing. Restore the complete legacy Tigris worker configuration, including
-both public bases, and run a full operator nightly with `skipPrune: true`. Verify
+returns nothing. Restore the complete rollback worker configuration, translating archived
+bucket credentials into named `SNAPSHOTS_*` settings and restoring both public bases, then run a full operator nightly with `skipPrune: true`. Verify
 the fresh manifests, artifacts, deletion replay boundaries, grades, and catalog
 before restoring the backend family's schedules. Keep Actions and DR publishing
 disabled; do not recreate a second publisher. If reader bases have changed, follow
@@ -1606,29 +1598,20 @@ serve the verified keys before using multi-board download speed as release evide
 That compatibility fallback can also miss a tombstone from a transaction that began before its scoped
 watermark; only a verified live gzip replay boundary carries the stronger long-transaction guarantee.
 
-### Required Production secrets
+### Required producer configuration
 
-The manual R2 rehearsal uses GitHub `Production` secrets `DATABASE_URL`,
-`SNAPSHOTS_R2_AWS_ENDPOINT_URL`, `SNAPSHOTS_R2_AWS_ACCESS_KEY_ID`, and
-`SNAPSHOTS_R2_AWS_SECRET_ACCESS_KEY`. It refuses to run unless the Production variable
-`SNAPSHOT_PUBLISHER_STORAGE_TARGET` is `tigris`; the worker now publishes to R2, so it stays `r2`.
-Legacy Tigris `AWS_*` credentials belong to the homelab producer's rollback configuration;
-Actions no longer consumes them. `SYNC_STABILITY_WINDOW_SECONDS` remains an optional variable
-passthrough and must match the backend's configured stability window.
+The homelab batch worker uses `SNAPSHOTS_S3_BUCKET_NAME`,
+`SNAPSHOTS_AWS_ENDPOINT_URL`, `SNAPSHOTS_AWS_ACCESS_KEY_ID`, and
+`SNAPSHOTS_AWS_SECRET_ACCESS_KEY`. Set `SNAPSHOTS_AWS_REGION=auto` for R2.
+Bare `AWS_*` fields no longer configure a backend storage handle. The retired
+Actions rehearsal does not consume Production storage secrets anymore.
+`SYNC_STABILITY_WINDOW_SECONDS` must match the backend's configured stability window.
 
-The Production environment restricts deployments to `main` and `release/next`, so `workflow_dispatch`
-runs of the export must be dispatched from `main` — a feature-branch dispatch fails immediately with a
-branch-policy rejection and zero log output.
-
-**Public URL base (Tigris quirk)**: the manifest's per-artifact `url` fields must be fetchable
-unauthenticated. Tigris serves public objects **only** on the bucket's virtual-host domain
-(`https://<bucket>.t3.tigrisfiles.io/<key>`); the S3 endpoint's path-style form that `getPublicUrl`
-builds (`https://t3.storage.dev/<bucket>/<key>`) returns 403 for anonymous GETs even on a public
-bucket. The exporter therefore uses `SNAPSHOT_PUBLIC_BASE_URL` (not a secret) to embed public URLs.
-The permanent R2 producer sets both singular `SNAPSHOT_PUBLIC_BASE_URL` and plural
-`SNAPSHOTS_PUBLIC_BASE_URL` to `https://snapshots.boardsesh.com`. Existing shipped
-readers retain their baked Tigris base until the verified reader OTA is installed.
-After cutover, the mobile value is `${SNAPSHOT_PUBLIC_BASE_URL}/board-snapshots/v1-gzip`.
+Manifest artifact URLs must be fetchable without a signature. The permanent R2
+producer sets both singular `SNAPSHOT_PUBLIC_BASE_URL` and plural
+`SNAPSHOTS_PUBLIC_BASE_URL` to `https://snapshots.boardsesh.com`; its S3 endpoint is
+only for signed operations. Mobile builds use
+`https://snapshots.boardsesh.com/board-snapshots/v1-gzip`.
 
 ### Moving the snapshot bucket to R2
 
@@ -1655,7 +1638,7 @@ vp run storage:verify-snapshots -- --expected-manifest /tmp/snapshot-expected-ma
   --built-after 2026-10-04T00:00:00.000Z
 ```
 
-Use the named `SNAPSHOTS_*` R2 configuration from [Required Production secrets](#required-production-secrets) when running locally. The coverage file must come from
+Use the named `SNAPSHOTS_*` R2 configuration from [Required producer configuration](#required-producer-configuration) when running locally. The coverage file must come from
 an active producer before the export, not the destination manifest under test. New layouts may be added,
 but expected layouts and grades cannot disappear; identity/gzip coverage must agree. No public manifest
 checksum/schema field is added. Download limits are 2 GiB per artifact and 5 minutes per body; metadata

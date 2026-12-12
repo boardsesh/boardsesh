@@ -20,6 +20,7 @@ import {
   getDevProxyThumbnailUrl,
   isOurS3Url,
   isS3Configured,
+  normalizeBetaThumbnailUrl,
   STATIC_THUMBNAIL_PREFIX,
 } from '../../../lib/beta-link-thumbnails';
 import { redisClientManager } from '../../../redis/client';
@@ -141,7 +142,7 @@ function passthroughResult(row: Row): BetaLinkResult {
     link: normalizeBetaVideoUrl(row.link),
     foreignUsername: row.foreignUsername,
     angle: row.angle,
-    thumbnail: isOurS3Url(row.thumbnail) ? row.thumbnail : null,
+    thumbnail: isOurS3Url(row.thumbnail) ? normalizeBetaThumbnailUrl(row.thumbnail) : null,
     isListed: row.isListed,
     createdAt: row.createdAt,
     tickUuid: row.tickUuid,
@@ -200,7 +201,7 @@ async function enrichRow(row: Row, cfg: EnrichConfig): Promise<BetaLinkResult | 
       link: normalizeBetaVideoUrl(row.link),
       foreignUsername: row.foreignUsername,
       angle: row.angle,
-      thumbnail: row.thumbnail,
+      thumbnail: normalizeBetaThumbnailUrl(row.thumbnail),
       isListed: row.isListed,
       createdAt: row.createdAt,
       tickUuid: row.tickUuid,

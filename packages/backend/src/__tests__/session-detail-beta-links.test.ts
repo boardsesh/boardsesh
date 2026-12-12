@@ -218,13 +218,14 @@ function makeBetaRow(overrides: {
   link: string;
   foreignUsername?: string | null;
   boardId?: number | null;
+  thumbnail?: string | null;
 }) {
   return {
     climbUuid: overrides.climbUuid,
     link: overrides.link,
     foreignUsername: overrides.foreignUsername ?? 'marco',
     angle: 40,
-    thumbnail: null,
+    thumbnail: overrides.thumbnail ?? null,
     isListed: true,
     createdAt: '2024-01-10T00:00:00.000Z',
     betaLinkTickUuid: overrides.tickUuid,
@@ -294,6 +295,22 @@ describe('sessionDetail per-tick betaLinks (tick-scoped to the crew)', () => {
     // The other send of the same climb has no clip attached → empty, not the
     // sibling's clip.
     expect(byUuid.get('tick-2')?.betaLinks).toEqual([]);
+  });
+
+  it.each([
+    ['instagram', LISTED_INSTAGRAM_LINK],
+    ['tiktok', LISTED_TIKTOK_LINK],
+  ])('routes a historical %s thumbnail through current media in the session carousel', async (platform, link) => {
+    betaLinkTestState.tickRows = [makeTickRow({ uuid: 'tick-1', climbUuid: 'climb-a', climbName: 'Crimpathon' })];
+    const persistedThumbnail = `https://t3.storageapi.dev/structured-parcel-ei3jl8g/beta-link-thumbnails/${platform}/ABC.jpg`;
+    const storedBeta = makeBetaRow({ tickUuid: 'tick-1', climbUuid: 'climb-a', link, thumbnail: persistedThumbnail });
+    betaLinkTestState.betaLinkRowsByQuery.push([storedBeta]);
+
+    const result = await sessionDetail(undefined, { sessionId: 'party-1' });
+
+    expect(result?.ticks[0]?.betaLinks?.[0]?.thumbnail).toBe(`/static/beta-link-thumbnails/${platform}/ABC.jpg`);
+    expect(storedBeta.thumbnail).toBe(persistedThumbnail);
+    expect(betaLinkTestState.betaLinkSelectCallCount.value).toBe(1);
   });
 
   it('scopes the query to the session tick uuids with is_listed + KayaClimb gates', async () => {
@@ -430,5 +447,15 @@ vi.mock('../services/privacy', async (importOriginal) => ({
   visibleBoardIdentityIds: vi.fn(
     async (boardIds: readonly (number | null | undefined)[]) =>
       new Set(boardIds.filter((boardId): boardId is number => boardId != null)),
+  ),
+}));
+
+vi.mock('../services/board-session-privacy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/board-session-privacy')>()),
+  // These carousel fixtures are public; keep policy lookups out of this mapper test.
+  sessionAnonymousUserIds: vi.fn(async () => new Set<string>()),
+  sessionVisibleUserIds: vi.fn(
+    async (userIds: readonly (string | null | undefined)[]) =>
+      new Set(userIds.filter((userId): userId is string => userId != null)),
   ),
 }));

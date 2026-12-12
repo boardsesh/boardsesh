@@ -64,9 +64,9 @@ type ExportRequest = z.infer<typeof payload>;
 
 /**
  * The fleet reads manifest URLs directly. Without SNAPSHOT_PUBLIC_BASE_URL the
- * exporter falls back to the store's path-style URL, which Tigris answers with
- * 403 for anonymous reads, so a run without it would publish a manifest no
- * client can follow. No retry fixes a missing variable.
+ * worker cannot publish a manifest clients can follow. R2's S3 API requires
+ * signed requests; public artifacts use the snapshot custom domain instead.
+ * No retry fixes a missing variable.
  */
 function requireSnapshotStorage(): void {
   if (!isS3Configured('snapshots')) {

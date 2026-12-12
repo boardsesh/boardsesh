@@ -97,7 +97,7 @@ Sentry.init({
     }),
 
   // Node defaults this to *every* host. Must be set: this process calls the
-  // Aurora APIs, Instagram/TikTok oEmbed and Tigris. See the constant.
+  // Aurora APIs, Instagram/TikTok oEmbed and R2. See the constant.
   tracePropagationTargets: BACKEND_TRACE_PROPAGATION_TARGETS,
 });
 

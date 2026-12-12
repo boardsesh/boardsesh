@@ -2,18 +2,9 @@
 // the environment. Pure: no SDK construction, no network, no module state — so
 // every resolution rule below is unit-testable by passing an env object in.
 //
-// Why named buckets at all. Before this module existed,
-// `storage/s3.ts` held ONE module-level client keyed to the bare `AWS_*`
-// variables. Three different buckets were already riding on those five names,
-// distinguished only by which process happened to be running:
-//
-//   - the Railway backend and web services  → the Railway object-storage bucket
-//   - the export-board-snapshots GitHub job → the Tigris board-snapshots bucket
-//
-// That worked only because no single process ever needed two of them. Splitting
-// user media (public, CDN-served) from user exports (private) breaks that
-// assumption, so the bucket became an explicit argument and each one got its
-// own env prefix.
+// Each bucket has its own prefix and credentials. Bare AWS_* variables are
+// deliberately ignored: the retired single-bucket configuration must never
+// become a fallback for public media, private exports or snapshot publication.
 
 import type { ObjectCannedACL } from '@aws-sdk/client-s3';
 
@@ -77,26 +68,8 @@ export type BucketConfig = Readonly<{
    */
   defaultAcl: ObjectCannedACL | null;
   /** Which env source supplied this config. Surfaced in the startup log and asserted in tests. */
-  source: 'prefixed' | 'legacy';
+  source: 'prefixed';
 }>;
-
-/**
- * Default ACL per bucket in LEGACY mode — the behaviour that predates named
- * buckets, preserved so a deploy without the new variables changes nothing.
- *
- * `private` is the one deliberate deviation. The old single-client module sent
- * `public-read` on every upload that did not override it, which for this
- * handle means the OCR test-data path (`handlers/ocr-test-data.ts`). That was
- * harmless only because the Railway bucket ignores ACLs outright; pointed at a
- * store that honours them, it would publish user-submitted screenshots. The
- * other private caller (`services/user-data-export.ts`) already passes
- * `acl: null` explicitly, so nothing relies on the old default here.
- */
-const LEGACY_DEFAULT_ACL: Readonly<Record<StorageBucket, ObjectCannedACL | null>> = {
-  media: 'public-read',
-  private: null,
-  snapshots: 'public-read',
-};
 
 function readTrimmed(env: EnvironmentSource, name: string): string | undefined {
   const raw = env[name];
@@ -162,11 +135,23 @@ function isR2Endpoint(endpointUrl: string | null): boolean {
 }
 
 /**
- * True when this bucket has its own `<PREFIX>_S3_BUCKET_NAME`, which is what
- * selects prefixed mode over the legacy `AWS_*` fallback.
+ * Any scoped setting means configuration was attempted. A missing bucket name
+ * must fail visibly instead of silently falling back to local disk.
  */
 function hasPrefixedConfig(bucket: StorageBucket, env: EnvironmentSource): boolean {
-  return readTrimmed(env, `${BUCKET_ENV_PREFIX[bucket]}_S3_BUCKET_NAME`) !== undefined;
+  const prefix = BUCKET_ENV_PREFIX[bucket];
+  return [
+    'S3_BUCKET_NAME',
+    'AWS_ENDPOINT_URL',
+    'AWS_ENDPOINT_URL_S3',
+    'AWS_REGION',
+    'AWS_DEFAULT_REGION',
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'PUBLIC_BASE_URL',
+    'DISABLE_ACL',
+    'S3_FORCE_PATH_STYLE',
+  ].some((suffix) => readTrimmed(env, `${prefix}_${suffix}`) !== undefined);
 }
 
 /**
@@ -200,10 +185,8 @@ function readPrefixedConfig(bucket: StorageBucket, env: EnvironmentSource): Buck
   // Accept the storage console's own exported names as aliases, the same habit
   // scripts/upload-static-assets.ts has, so rotating a key stays copy-paste.
   //
-  // `auto` is the right default for the S3-compatible stores we actually use
-  // (R2 and Tigris both want it) but would be nonsense in an AWS URL. That
-  // never happens: getPublicUrl refuses to build an amazonaws.com URL for a
-  // prefixed bucket at all — it demands <PREFIX>_PUBLIC_BASE_URL instead.
+  // R2 uses `auto`. Other S3-compatible stores can declare their region;
+  // public reads always require an explicit <PREFIX>_PUBLIC_BASE_URL.
   const region = readTrimmed(env, `${prefix}_AWS_REGION`) ?? readTrimmed(env, `${prefix}_AWS_DEFAULT_REGION`) ?? 'auto';
   const endpointUrl =
     normalizeBaseUrl(readTrimmed(env, `${prefix}_AWS_ENDPOINT_URL`)) ??
@@ -225,37 +208,11 @@ function readPrefixedConfig(bucket: StorageBucket, env: EnvironmentSource): Buck
     region,
     accessKeyId,
     secretAccessKey,
-    // Virtual-hosted is the S3 standard and what both R2 and Tigris prefer.
-    // Legacy mode keeps path-style (see readLegacyConfig) for the Railway bucket.
+    // Virtual-hosted is the S3 standard; local stores can opt into path-style.
     forcePathStyle: readBoolean(env, `${prefix}_S3_FORCE_PATH_STYLE`, false),
     publicBaseUrl,
     defaultAcl: readBoolean(env, `${prefix}_DISABLE_ACL`, aclDisabledByDefault) ? null : 'public-read',
     source: 'prefixed',
-  };
-}
-
-/**
- * Reads the pre-named-buckets `AWS_*` configuration, reproducing the old
- * single-client behaviour bit for bit — including `forcePathStyle: true` and
- * the `us-east-1` region default — so deploying the refactor without setting
- * any new variable is a genuine no-op.
- */
-function readLegacyConfig(bucket: StorageBucket, env: EnvironmentSource): BucketConfig | null {
-  const bucketName = readTrimmed(env, 'AWS_S3_BUCKET_NAME');
-  const accessKeyId = readTrimmed(env, 'AWS_ACCESS_KEY_ID');
-  const secretAccessKey = readTrimmed(env, 'AWS_SECRET_ACCESS_KEY');
-  if (!bucketName || !accessKeyId || !secretAccessKey) return null;
-
-  return {
-    bucketName,
-    endpointUrl: normalizeBaseUrl(readTrimmed(env, 'AWS_ENDPOINT_URL')),
-    region: readTrimmed(env, 'AWS_DEFAULT_REGION') ?? readTrimmed(env, 'AWS_REGION') ?? 'us-east-1',
-    accessKeyId,
-    secretAccessKey,
-    forcePathStyle: true,
-    publicBaseUrl: null,
-    defaultAcl: LEGACY_DEFAULT_ACL[bucket],
-    source: 'legacy',
   };
 }
 
@@ -271,7 +228,7 @@ export function readBucketConfig(bucket: StorageBucket, env: EnvironmentSource =
   if (hasPrefixedConfig(bucket, env)) {
     return readPrefixedConfig(bucket, env);
   }
-  return readLegacyConfig(bucket, env);
+  return null;
 }
 
 /** True when this bucket has a usable configuration. Never throws. */
