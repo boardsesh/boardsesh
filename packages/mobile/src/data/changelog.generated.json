@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-11T22:42:28.257Z",
+  "generatedAt": "2026-12-12T00:11:57.253Z",
   "entries": [
+    {
+      "prNumber": 8572,
+      "category": "improved",
+      "title": "Find climbs you haven’t logged in For You. Pick up unfinished climbs in Your Projects.",
+      "mergedAt": "2026-12-11T23:51:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8572"
+    },
     {
       "prNumber": 8568,
       "category": "new",

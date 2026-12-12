@@ -13,6 +13,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Improved
 
+- Find climbs you haven’t logged in For You. Pick up unfinished climbs in Your Projects. ([#8572](https://github.com/boardsesh/boardsesh/pull/8572))
 - New help page: how to report a board or gym, change a board's setup, and delete a gym you added by mistake. ([#8565](https://github.com/boardsesh/boardsesh/pull/8565))
 
 ### Fixed
