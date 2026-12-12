@@ -1091,12 +1091,20 @@ export default function PlaylistDetail() {
   // "by Sam" and "More by Sam" for someone else's playlist (#8387).
   const creator = !isOwner ? (playlist?.creator ?? null) : null;
   const creatorSlot = useMemo(() => (creator ? <PlaylistCreatorRow creator={creator} /> : null), [creator]);
+  const playlistLayoutId = playlist?.layoutId ?? null;
   const footerSlot = useMemo(
     () =>
       creator && !editMode ? (
-        <PlaylistMoreByShelf creatorId={creator.userId} creatorName={creator.displayName} playlistUuid={playlistUuid} />
+        <PlaylistMoreByShelf
+          creatorId={creator.userId}
+          creatorName={creator.displayName}
+          playlistUuid={playlistUuid}
+          playlistName={playlistName ?? ''}
+          boardType={playlistBoardType ?? ''}
+          layoutId={playlistLayoutId}
+        />
       ) : null,
-    [creator, editMode, playlistUuid],
+    [creator, editMode, playlistUuid, playlistName, playlistBoardType, playlistLayoutId],
   );
 
   // Metadata fetch threw (network/server error): react-query leaves `playlist`
