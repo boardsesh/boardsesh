@@ -448,11 +448,22 @@ describe('PARTNER_OAUTH_SECRETS', () => {
     ]);
   });
 
+  it('preserves decimal versions with padding or surrounding whitespace', async () => {
+    const { parsePartnerSecrets } = await import('../configuration');
+    expect(parsePartnerSecrets(` 002 :${VALID_SECRET},0:${VALID_SECRET}-old`)).toEqual([
+      { version: 2, value: VALID_SECRET },
+      { version: 0, value: `${VALID_SECRET}-old` },
+    ]);
+  });
+
   it.each([
     [undefined, /required/],
     ['', /required/],
     ['no-version-separator', /version:value/],
     ['x:not-numeric', /version:value/],
+    [`2x:${VALID_SECRET}`, /version:value/],
+    [`1.5:${VALID_SECRET}`, /version:value/],
+    [`1e2:${VALID_SECRET}`, /version:value/],
     ['1:too-short', /shorter than 32/],
     // An epoch-seconds version: logbook cursors carry nine digits, so it is refused at startup.
     [`1794292936:${VALID_SECRET}`, /above 999999999/],
