@@ -45,6 +45,13 @@ const NO_CLIMBS: Climb[] = [];
 const TENSION: StoryBoardPresentation = { ...STORY_BOARDS['tension-2-mirror'], label: 'Tension Board 2 Mirror' };
 const TENSION_CLIMBS = toQueueClimbs(TENSION.climbs.slice(0, 3));
 const TENSION_COVER = playlistDetailCoverCandidates(TENSION_CLIMBS, 'tension', TENSION.board);
+/** Real Tension Board 2 Mirror climbs on the 16 wide by 12 high board: the widest plate the header draws. */
+const TENSION_WIDE: StoryBoardPresentation = {
+  ...STORY_BOARDS['tension-2-mirror-16x12'],
+  label: 'Tension Board 2 Mirror 16x12',
+};
+const TENSION_WIDE_CLIMBS = toQueueClimbs(TENSION_WIDE.climbs.slice(0, 3));
+const TENSION_WIDE_COVER = playlistDetailCoverCandidates(TENSION_WIDE_CLIMBS, 'tension', TENSION_WIDE.board);
 /** 7A to 7C on Tension's scale. */
 const TENSION_GRADE = playlistCoverGradeProps('tension', { p10Difficulty: 18, p90Difficulty: 23, gradedClimbCount: 3 });
 /** V0 to V2: the lightest gradient, where the white type and the stamp need their contrast most. */
@@ -53,6 +60,17 @@ const LOW_GRADE = playlistCoverGradeProps('kilter', { p10Difficulty: 10, p90Diff
 type StoryBoard = { presentation: StoryBoardPresentation; climbs: Climb[]; cover: typeof HOMEWALL_COVER };
 const HOMEWALL_BOARD: StoryBoard = { presentation: HOMEWALL, climbs: HOMEWALL_CLIMBS, cover: HOMEWALL_COVER };
 const TENSION_BOARD: StoryBoard = { presentation: TENSION, climbs: TENSION_CLIMBS, cover: TENSION_COVER };
+const TENSION_WIDE_BOARD: StoryBoard = {
+  presentation: TENSION_WIDE,
+  climbs: TENSION_WIDE_CLIMBS,
+  cover: TENSION_WIDE_COVER,
+};
+/** V3 to V8 on Tension's scale: a range that stacks beside a narrowed column. */
+const TENSION_WIDE_GRADE = playlistCoverGradeProps('tension', {
+  p10Difficulty: 16,
+  p90Difficulty: 24,
+  gradedClimbCount: 3,
+});
 
 /** Someone else's list on the page header: Sam's monogram (no photo), the name, and 12 saves. */
 const SAM_STAMP: PlaylistPageStamp = {
@@ -420,6 +438,16 @@ const stories: StoryModule = {
       tabRoot: false,
       readiness: 'explicit',
       render: (controls) => <OthersPlaylistStory {...controls} board={TENSION_BOARD} coverGrade={TENSION_GRADE} />,
+    },
+    'h1-tension-landscape': {
+      name: 'The page header on a landscape Tension 16x12: the plate shrinks so the grades and the stamp keep their column',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'explicit',
+      render: (controls) => (
+        <OthersPlaylistStory {...controls} board={TENSION_WIDE_BOARD} coverGrade={TENSION_WIDE_GRADE} />
+      ),
     },
     'h1-low-grades': {
       name: 'The page header at V0–V2: the lightest gradient',

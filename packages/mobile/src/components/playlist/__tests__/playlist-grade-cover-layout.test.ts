@@ -1,3 +1,4 @@
+import { BOARD_IMAGE_DIMENSIONS } from '@boardsesh/board-config';
 import { describe, expect, it } from 'vitest';
 import {
   GRADE_COVER_CARD_PLATE_SHARES,
@@ -287,6 +288,83 @@ describe('layoutGradeCover', () => {
     expect(layout.plate).toBeNull();
     // Alone, the largest size the cover takes.
     expect(layout.fontSize).toBe(GRADE_COVER_SPECS.card160.ladder[0]);
+  });
+});
+
+describe('grade covers on every board shape', () => {
+  /** Every board shape in the catalogue's art, landscape Tension Board 2 and the wide Kilter board included. */
+  const ASPECTS = [
+    ...new Set(
+      Object.values(BOARD_IMAGE_DIMENSIONS).flatMap((images) =>
+        Object.values(images).map(({ width, height }) => width / height),
+      ),
+    ),
+  ];
+  const TB2_LANDSCAPE = 1461 / 1144;
+  const ranges = [
+    gradeCoverRange('V4', 'V8'),
+    gradeCoverRange('V3', 'V10'),
+    gradeCoverRange('V10', 'V14'),
+    gradeCoverRange('6C', '7A+'),
+    gradeCoverRange('V4', 'V4'),
+  ].flatMap((range) => (range ? [range] : []));
+  const STAMPS = [null, { face: true, countText: '1.2k' }, { face: false, countText: '24' }];
+  // The hero is the screen less its margins: 288pt on a 320pt phone up to 398pt on a 430pt one.
+  const SURFACES: readonly { surface: 'card104' | 'card160' | 'hero'; width: number; height: number }[] = [
+    { surface: 'card104', width: 104, height: 104 },
+    { surface: 'card160', width: 160, height: 160 },
+    { surface: 'hero', width: 288, height: 180 },
+    { surface: 'hero', width: 343, height: 180 },
+    { surface: 'hero', width: 398, height: 180 },
+  ];
+
+  it('never puts the plate on the type or the stamp, and never cuts a grade, landscape boards included', () => {
+    expect(ASPECTS).toContain(TB2_LANDSCAPE);
+    for (const { surface, width, height } of SURFACES) {
+      const spec = GRADE_COVER_SPECS[surface];
+      for (const aspect of ASPECTS) {
+        for (const range of ranges) {
+          for (const content of STAMPS) {
+            const kicker = 'TENSION 40°';
+            const mark = content ? (coverStampGeometry(surface, content, height)?.box ?? null) : null;
+            const { layout, markKept } = layoutGradeCoverWithMark(
+              { width, height, spec, kicker, range, aspect, hasEmoji: true },
+              mark,
+            );
+            const label = `${surface} ${width} ${aspect.toFixed(3)} ${range.line} ${JSON.stringify(content)}`;
+            const boxes = textBoxes(surface, kicker, layout);
+            // The range fits inside the cover's margins at the size picked.
+            expect(boxes[1].x + boxes[1].w, label).toBeLessThanOrEqual(width - spec.margin + 0.01);
+            const plate = layout.plate;
+            if (!plate) continue;
+            for (const box of boxes) expect(boxesOverlap(plateBox(plate), box), label).toBe(false);
+            if (mark && markKept) {
+              expect(boxesOverlap(plateBox(plate), growBox(mark, GRADE_COVER_MARK_CLEARANCE)), label).toBe(false);
+            }
+            // Straight on the bottom edge, in its board's shape.
+            expect(plate.top + plate.height, label).toBeGreaterThanOrEqual(height);
+            expect(plate.width / plate.height, label).toBeCloseTo(aspect);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps a landscape Tension Board 2 climb on the 160 card and the hero', () => {
+    for (const { surface, width, height } of SURFACES.filter((entry) => entry.surface !== 'card104')) {
+      for (const range of ranges) {
+        const layout = layoutGradeCover({
+          width,
+          height,
+          spec: GRADE_COVER_SPECS[surface],
+          kicker: 'TENSION 40°',
+          range,
+          aspect: TB2_LANDSCAPE,
+          hasEmoji: true,
+        });
+        expect(layout.plate, `${surface} ${width} ${range.line}`).not.toBeNull();
+      }
+    }
   });
 });
 

@@ -27,6 +27,7 @@ import {
   PAGE_HEADER_MARGIN,
   PAGE_HEADER_STAMP_HEIGHT,
   layoutPlaylistPageHeader,
+  type PageHeaderStamp,
 } from './playlist-page-header-layout';
 import { CoverPlate, GradeGround, gradeCoverAccessibilityLabel } from './PlaylistCoverArt';
 import { STAMP_FILL, StampAvatar } from './PlaylistCoverStamp';
@@ -96,10 +97,19 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
   const handleArtError = useCallback(() => {
     if (renderUuid) onRenderError(renderUuid);
   }, [renderUuid, onRenderError]);
-  const hasStamp = Boolean(stamp?.creatorName || stamp?.saveCount);
+  const stampKind: PageHeaderStamp = stamp?.creatorName ? 'face' : stamp?.saveCount ? 'count' : 'none';
+  const hasStamp = stampKind !== 'none';
   const layout = useMemo(
-    () => layoutPlaylistPageHeader({ width, topInset: insets.top, range: grade.range, aspect, hasStamp }),
-    [width, insets.top, grade.range, aspect, hasStamp],
+    () =>
+      layoutPlaylistPageHeader({
+        width,
+        topInset: insets.top,
+        range: grade.range,
+        kicker: grade.kicker,
+        aspect,
+        stamp: stampKind,
+      }),
+    [width, insets.top, grade.range, grade.kicker, aspect, stampKind],
   );
   const background = colorScheme === 'dark' ? iosDarkColors.background : iosSystemColors.white;
   const fade = useMemo(
@@ -118,7 +128,8 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
       root: { height: layout.height },
       fade: { top: layout.fadeFrom, height: layout.fadeTo - layout.fadeFrom },
       foot: { top: layout.fadeTo, backgroundColor: background },
-      lockup: { left: layout.lockupLeft, top: layout.lockupTop, width: width - PAGE_HEADER_MARGIN * 2 },
+      // The kicker and the range keep to the text column, so neither reaches the climb.
+      lockup: { left: layout.lockupLeft, top: layout.lockupTop, width: layout.lockupWidth },
       kicker: { fontSize: PAGE_HEADER_KICKER, lineHeight: kickerLineHeight(PAGE_HEADER_KICKER) },
       range: {
         width: layout.lockupWidth,
@@ -129,7 +140,7 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
       // The stamp keeps to the range's column, so a long name never reaches the climb.
       stamp: { left: PAGE_HEADER_MARGIN, top: layout.stampTop, maxWidth: layout.lockupWidth },
     }),
-    [width, layout, background],
+    [layout, background],
   );
   return (
     <View style={frames.root} onLayout={handleLayout}>
@@ -154,7 +165,13 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
         accessibilityRole="image"
         accessibilityLabel={gradeCoverAccessibilityLabel(grade, t)}
       >
-        <RNText allowFontScaling={false} numberOfLines={1} style={[styles.kicker, frames.kicker]}>
+        <RNText
+          allowFontScaling={false}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={[styles.kicker, frames.kicker]}
+        >
           {grade.kicker}
         </RNText>
         {layout.lines.map((line) => (
