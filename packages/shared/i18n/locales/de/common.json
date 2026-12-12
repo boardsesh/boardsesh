@@ -1001,7 +1001,26 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "storeUpdate": {
+      "weeklyTitle": "Ein Boardsesh-Update ist verfügbar",
+      "frequentTitle": "Hol dir die neuesten Verbesserungen für Boardsesh",
+      "dailyTitle": "Deine Boardsesh-Version ist veraltet",
+      "iosBody": "Aktualisiere im App Store auf {{version}}, um die neuesten Verbesserungen zu erhalten.",
+      "androidBody": "Aktualisiere bei Google Play auf {{version}}, um die neuesten Verbesserungen zu erhalten.",
+      "update": "Boardsesh aktualisieren",
+      "later": "Später",
+      "stopReminders": "Nicht mehr daran erinnern",
+      "openFailed": "Der Store konnte nicht geöffnet werden. Versuch es noch einmal.",
+      "criticalTitle": "Ein kritisches Boardsesh-Update ist verfügbar",
+      "criticalBody": "Aktualisiere im Store auf {{version}}, um einen kritischen Fehler zu beheben."
+    },
+    "criticalOta": {
+      "title": "Eine kritische Fehlerbehebung ist verfügbar",
+      "body": "Aktualisiere Boardsesh vor deinem nächsten Boulder.",
+      "update": "Fehlerbehebung laden",
+      "later": "Später"
+    }
   },
   "lightControl": {
     "turnOffAll": "Alle Lichter ausschalten",

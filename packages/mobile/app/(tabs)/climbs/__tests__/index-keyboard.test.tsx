@@ -1,3 +1,5 @@
+vi.mock('../../../../src/components/store-update/CriticalOtaCard', () => ({ CriticalOtaCard: () => null }));
+vi.mock('../../../../src/components/store-update/StoreUpdateCard', () => ({ StoreUpdateCard: () => null }));
 import { ContentRenderObserverProvider } from '../../../../src/components/ContentRenderObserver';
 // @vitest-environment jsdom
 vi.mock('../../../../src/lib/schedule-idle-task', () => ({

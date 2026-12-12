@@ -14,6 +14,7 @@
  */
 export const SERIAL_TEST_FILES = [
   'src/__tests__/partner-webhooks-queue.test.ts',
+  'src/__tests__/request-notification-push.test.ts',
   'src/workers/__tests__/jobs.test.ts',
   'src/workers/__tests__/snapshot-job-lease.test.ts',
   'src/workers/families/__tests__/aurora-user-sync.test.ts',

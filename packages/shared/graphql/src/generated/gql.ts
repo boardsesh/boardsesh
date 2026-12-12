@@ -56,6 +56,7 @@ type Documents = {
   '\n  query GetPartnerAppsEnabled {\n    partnerAppsEnabled\n  }\n': typeof types.GetPartnerAppsEnabledDocument;
   '\n  mutation DisconnectApp($connectionId: ID!) {\n    disconnectApp(connectionId: $connectionId)\n  }\n': typeof types.DisconnectAppDocument;
   '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n': typeof types.CreateSessionDocument;
+  '\n  query CriticalOtaNotification($platform: MobileStorePlatform!, $runtimeVersion: String!, $runningUpdateId: String) {\n    criticalOtaNotification(platform: $platform, runtimeVersion: $runtimeVersion, runningUpdateId: $runningUpdateId) {\n      updateId\n      runtimeVersion\n      publishedAt\n    }\n  }\n': typeof types.CriticalOtaNotificationDocument;
   '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n': typeof types.FavoritesDocument;
   '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n': typeof types.ToggleFavoriteDocument;
   '\n  query UserFavoritesCounts {\n    userFavoritesCounts {\n      boardName\n      count\n    }\n  }\n': typeof types.UserFavoritesCountsDocument;
@@ -78,6 +79,9 @@ type Documents = {
   '\n  query BoardLiveSessions($boardId: Int!, $boardUuid: ID) {\n    boardLiveSessions(boardId: $boardId, boardUuid: $boardUuid) {\n      ...LiveSessionFields\n    }\n  }\n  \n': typeof types.BoardLiveSessionsDocument;
   '\n  query FrozenLocationSyncEntities($input: FrozenLocationSyncEntitiesInput!) {\n    frozenLocationSyncEntities(input: $input) {\n      entities {\n        entityType\n        entityUuid\n        slug\n        name\n        boardType\n        isSystemOwned\n        ownerProtected\n        isDeleted\n        deletedAt\n        syncFrozenAt\n        sourceKeys\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.FrozenLocationSyncEntitiesDocument;
   '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n': typeof types.ClearLocationSyncFreezeDocument;
+  '\n  query MobileStoreRelease($platform: MobileStorePlatform!, $nativeVersion: String!) {\n    mobileStoreRelease(platform: $platform, nativeVersion: $nativeVersion) {\n      latestVersion\n      critical\n      firstNewerMinorAvailableAt\n      checkedAt\n      storeUrl\n    }\n  }\n': typeof types.MobileStoreReleaseDocument;
+  '\n  query AdminNativeReleasePolicies {\n    adminNativeReleasePolicies {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n': typeof types.AdminNativeReleasePoliciesDocument;
+  '\n  mutation AdminSetNativeReleasePolicy($input: SetNativeReleasePolicyInput!) {\n    adminSetNativeReleasePolicy(input: $input) {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n': typeof types.AdminSetNativeReleasePolicyDocument;
   '\n  query GetNewBenchmarksForMe($boardUuid: ID, $perBoard: Int) {\n    newBenchmarksForMe(boardUuid: $boardUuid, perBoard: $perBoard) {\n      fitKey\n      boards {\n        uuid\n        name\n        slug\n        boardType\n        layoutId\n        sizeId\n        setIds\n        angle\n        isAngleAdjustable\n      }\n      benchmarkTerm\n      totalNew\n      inGradeCount\n      newestMarkedAt\n      climbs {\n        angle\n        markedAt\n        inGradeRange\n        climb {\n          uuid\n          layoutId\n          boardType\n          setter_username\n          name\n          description\n          frames\n          framesCount\n          framesPace\n          controllerRouteUuid\n          angle\n          ascensionist_count\n          difficulty\n          quality_average\n          stars\n          difficulty_error\n          benchmark_difficulty\n          boardseshDifficulty\n          boardseshConfidence\n          compatibleSizeIds\n          characteristics\n          is_no_match\n        }\n      }\n    }\n  }\n': typeof types.GetNewBenchmarksForMeDocument;
   '\n  query GetNewClimbFeed($input: NewClimbFeedInput!) {\n    newClimbFeed(input: $input) {\n      items {\n        uuid\n        name\n        boardType\n        layoutId\n        setterDisplayName\n        setterAvatarUrl\n        angle\n        frames\n        difficultyName\n        isNoMatch\n        createdAt\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetNewClimbFeedDocument;
   '\n  query GetMyNewClimbSubscriptions {\n    myNewClimbSubscriptions {\n      id\n      boardType\n      layoutId\n      createdAt\n    }\n  }\n': typeof types.GetMyNewClimbSubscriptionsDocument;
@@ -315,6 +319,8 @@ const documents: Documents = {
     types.DisconnectAppDocument,
   '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n':
     types.CreateSessionDocument,
+  '\n  query CriticalOtaNotification($platform: MobileStorePlatform!, $runtimeVersion: String!, $runningUpdateId: String) {\n    criticalOtaNotification(platform: $platform, runtimeVersion: $runtimeVersion, runningUpdateId: $runningUpdateId) {\n      updateId\n      runtimeVersion\n      publishedAt\n    }\n  }\n':
+    types.CriticalOtaNotificationDocument,
   '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n':
     types.FavoritesDocument,
   '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n':
@@ -358,6 +364,12 @@ const documents: Documents = {
     types.FrozenLocationSyncEntitiesDocument,
   '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n':
     types.ClearLocationSyncFreezeDocument,
+  '\n  query MobileStoreRelease($platform: MobileStorePlatform!, $nativeVersion: String!) {\n    mobileStoreRelease(platform: $platform, nativeVersion: $nativeVersion) {\n      latestVersion\n      critical\n      firstNewerMinorAvailableAt\n      checkedAt\n      storeUrl\n    }\n  }\n':
+    types.MobileStoreReleaseDocument,
+  '\n  query AdminNativeReleasePolicies {\n    adminNativeReleasePolicies {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n':
+    types.AdminNativeReleasePoliciesDocument,
+  '\n  mutation AdminSetNativeReleasePolicy($input: SetNativeReleasePolicyInput!) {\n    adminSetNativeReleasePolicy(input: $input) {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n':
+    types.AdminSetNativeReleasePolicyDocument,
   '\n  query GetNewBenchmarksForMe($boardUuid: ID, $perBoard: Int) {\n    newBenchmarksForMe(boardUuid: $boardUuid, perBoard: $perBoard) {\n      fitKey\n      boards {\n        uuid\n        name\n        slug\n        boardType\n        layoutId\n        sizeId\n        setIds\n        angle\n        isAngleAdjustable\n      }\n      benchmarkTerm\n      totalNew\n      inGradeCount\n      newestMarkedAt\n      climbs {\n        angle\n        markedAt\n        inGradeRange\n        climb {\n          uuid\n          layoutId\n          boardType\n          setter_username\n          name\n          description\n          frames\n          framesCount\n          framesPace\n          controllerRouteUuid\n          angle\n          ascensionist_count\n          difficulty\n          quality_average\n          stars\n          difficulty_error\n          benchmark_difficulty\n          boardseshDifficulty\n          boardseshConfidence\n          compatibleSizeIds\n          characteristics\n          is_no_match\n        }\n      }\n    }\n  }\n':
     types.GetNewBenchmarksForMeDocument,
   '\n  query GetNewClimbFeed($input: NewClimbFeedInput!) {\n    newClimbFeed(input: $input) {\n      items {\n        uuid\n        name\n        boardType\n        layoutId\n        setterDisplayName\n        setterAvatarUrl\n        angle\n        frames\n        difficultyName\n        isNoMatch\n        createdAt\n      }\n      totalCount\n      hasMore\n    }\n  }\n':
@@ -932,6 +944,12 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: '\n  query CriticalOtaNotification($platform: MobileStorePlatform!, $runtimeVersion: String!, $runningUpdateId: String) {\n    criticalOtaNotification(platform: $platform, runtimeVersion: $runtimeVersion, runningUpdateId: $runningUpdateId) {\n      updateId\n      runtimeVersion\n      publishedAt\n    }\n  }\n',
+): (typeof documents)['\n  query CriticalOtaNotification($platform: MobileStorePlatform!, $runtimeVersion: String!, $runningUpdateId: String) {\n    criticalOtaNotification(platform: $platform, runtimeVersion: $runtimeVersion, runningUpdateId: $runningUpdateId) {\n      updateId\n      runtimeVersion\n      publishedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n',
 ): (typeof documents)['\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n'];
 /**
@@ -1060,6 +1078,24 @@ export function graphql(
 export function graphql(
   source: '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n',
 ): (typeof documents)['\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query MobileStoreRelease($platform: MobileStorePlatform!, $nativeVersion: String!) {\n    mobileStoreRelease(platform: $platform, nativeVersion: $nativeVersion) {\n      latestVersion\n      critical\n      firstNewerMinorAvailableAt\n      checkedAt\n      storeUrl\n    }\n  }\n',
+): (typeof documents)['\n  query MobileStoreRelease($platform: MobileStorePlatform!, $nativeVersion: String!) {\n    mobileStoreRelease(platform: $platform, nativeVersion: $nativeVersion) {\n      latestVersion\n      critical\n      firstNewerMinorAvailableAt\n      checkedAt\n      storeUrl\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query AdminNativeReleasePolicies {\n    adminNativeReleasePolicies {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n',
+): (typeof documents)['\n  query AdminNativeReleasePolicies {\n    adminNativeReleasePolicies {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation AdminSetNativeReleasePolicy($input: SetNativeReleasePolicyInput!) {\n    adminSetNativeReleasePolicy(input: $input) {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n',
+): (typeof documents)['\n  mutation AdminSetNativeReleasePolicy($input: SetNativeReleasePolicyInput!) {\n    adminSetNativeReleasePolicy(input: $input) {\n      platform\n      nativeVersion\n      bad\n      firstFixedVersion\n      reason\n      setBy\n      createdAt\n      updatedAt\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

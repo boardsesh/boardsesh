@@ -387,6 +387,7 @@ describe('critical production release credentials', () => {
     OTA_ADMIN_EMAIL: 'credential-test@example.invalid',
     OTA_ADMIN_PASSWORD: 'credential-test-password',
     EOO_TOKEN: 'credential-test-token',
+    GITHUB_TOKEN: 'credential-test-github-token',
   };
 
   it('checks all required secrets before acquiring external readiness evidence', () => {
@@ -395,6 +396,7 @@ describe('critical production release credentials', () => {
       OTA_ADMIN_EMAIL: '${{ secrets.OTA_ADMIN_EMAIL }}',
       OTA_ADMIN_PASSWORD: '${{ secrets.OTA_ADMIN_PASSWORD }}',
       EOO_TOKEN: '${{ secrets.EOO_TOKEN }}',
+      GITHUB_TOKEN: '${{ github.token }}',
     });
     const preflightIndex = steps.indexOf(preflight!);
     expect(preflightIndex).toBeGreaterThanOrEqual(0);

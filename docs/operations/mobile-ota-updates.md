@@ -3923,3 +3923,55 @@ Captured on an iPhone 17 Pro simulator running iOS 26.5:
 [automatic canary](images/whats-new-release-controls/canary-ios.png),
 [active preview](images/whats-new-release-controls/preview-ios.png), and
 [expanded options](images/whats-new-release-controls/options-ios.png).
+## Public store update reminders
+
+Accepted release anchors and publicly available update targets are separate signals.
+The Mobile Release Anchor workflow also collects public store metadata every six
+hours in an independent job. The 2.6.0 app uses that metadata for progressive,
+dismissible native-update reminders; it never treats an accepted-but-unpublished
+binary as an available update. See [mobile-store-release.md](mobile-store-release.md)
+for collector credentials, snapshot history, suppression rules, and activation
+through the release train's merge back into `main`.
+
+### Critical OTA notices in the app
+
+A successful critical promotion re-verifies both frozen platform exports against
+production, then records each exact update UUID in a successful GitHub deployment
+snapshot named `mobile-critical-ota-<platform>-<runtime>`. The backend's nullable
+`criticalOtaNotification` query uses its existing `OTA_STATUS_URL` and
+`OTA_STATUS_APP_ID` configuration to recheck the live production manifest. Notices
+stop when the target is superseded, rolled back, already running, or incompatible.
+Missing configuration, GitHub errors and unavailable manifests suppress the notice.
+The live availability check is cached for 60 seconds; the announcement itself does
+not expire while the fix remains the current production release.
+
+On Climbs, the notice waits for onboarding to finish and stays hidden during a
+session. Later dismisses that exact update on the install. A new critical fix can
+show again. Get the fix opens What's New; expand Update options, check for updates,
+then confirm the existing restart prompt. Preview, staging and early-update branches
+keep their chosen track. No notice starts a download or reload without an action.
+
+The promotion job needs `deployments: write`; its GitHub token writes metadata only
+after OTA verification succeeds. If that write fails, the OTA may already be live.
+Do not rerun critical promotion: its release authorization has been consumed.
+Recover only the announcement after re-verifying the archived exports and their
+current served UUIDs; never republish the OTA to repair notification metadata.
+
+For announcement-only recovery, restore the completed critical stage artifact and
+set `GITHUB_TOKEN`, `GITHUB_REPOSITORY` and `EXPO_UPDATES_URL`, then run:
+
+```sh
+node --experimental-strip-types scripts/mobile-ota-critical-announce.ts \
+  --stage <restored-stage> --source-sha <published-sha>
+```
+
+This requires matching completed supersession evidence and rechecks both archived
+exports against their current production heads before writing GitHub metadata.
+
+Launches with a running update UUID also use the existing read-only rollout viewer
+(`OTA_STATUS_EMAIL` and `OTA_STATUS_PASSWORD`, alongside the URL and app ID) to
+verify that the running UUID is outside the current automatic canary. An anonymous
+manifest may still serve the critical stable control while a phone runs a newer
+canary. Active canaries and unknown membership suppress advice; older/reverted
+canaries become eligible when the viewer confirms they are no longer active.
+Launches without a running update UUID do not need that membership lookup.
