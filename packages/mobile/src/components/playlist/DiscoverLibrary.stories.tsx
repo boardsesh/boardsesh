@@ -473,6 +473,8 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
       {...(moon ? STORY_MOON_HERO_GRADES : STORY_HERO_GRADES)}
     />
   );
+  // Mount once the photos are on the phone, so a scrolled story's offset lands on the full shelves.
+  if (!photos) return <View style={[styles.fill, { backgroundColor: systemColors.background }]} />;
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <DiscoverLibraryView
@@ -557,7 +559,7 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
           />
         }
         sections={
-          (state === 'none' || state === 'ladder' || state === 'allBoards') && photos ? (
+          state === 'none' || state === 'ladder' || state === 'allBoards' ? (
             <>
               <DiscoverQuickGrid
                 tiles={quickTiles}
@@ -650,7 +652,7 @@ const stories: StoryModule = {
       name: 'Scrolled to the shelves: faces and saves on the covers',
       layout: 'fullscreen',
       tab: 'discover',
-      render: () => <DiscoverStory scrollY={520} />,
+      render: () => <DiscoverStory scrollY={760} />,
     },
     allBoards: {
       name: 'Widened to All boards',

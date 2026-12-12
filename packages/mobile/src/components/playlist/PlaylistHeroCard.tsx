@@ -77,6 +77,7 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
   const { t, i18n } = useTranslation('playlists');
   const { brandColors } = useTheme();
   const coverGrade = usePlaylistCoverGrade(grade);
+  const { coverAngle } = grade;
   const caption = useMemo(
     () => (coverGrade && muted.grade ? { grade: null, detail: muted.detail } : muted),
     [coverGrade, muted],
@@ -84,10 +85,12 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
   const accessibilityLabel = useMemo(() => {
     const grades = muted.grade ?? (coverGrade ? gradeCoverAccessibilityLabel(coverGrade, t) : null);
     const stampLabel = playlistStampLabel({ stampCreatorName, stampSaveCount }, t, i18n.language);
-    return [eyebrow, title, joinDiscoverMutedLine({ grade: grades, detail: muted.detail }), stampLabel]
+    // A Boardsesh list's angle is printed only in the cover's kicker, which the screen reader skips.
+    const angle = coverGrade && coverAngle != null ? `${coverAngle}°` : null;
+    return [eyebrow, title, joinDiscoverMutedLine({ grade: grades, detail: muted.detail ?? angle }), stampLabel]
       .filter(Boolean)
       .join(', ');
-  }, [eyebrow, title, muted, coverGrade, stampCreatorName, stampSaveCount, t, i18n.language]);
+  }, [eyebrow, title, muted, coverGrade, coverAngle, stampCreatorName, stampSaveCount, t, i18n.language]);
   // The cover lays its type and plate out for the art's width, so it waits for it.
   const [artWidth, setArtWidth] = useState(0);
   const handleArtLayout = useCallback((event: LayoutChangeEvent) => {

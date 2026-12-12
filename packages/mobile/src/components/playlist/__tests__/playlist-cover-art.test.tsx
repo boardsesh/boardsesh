@@ -304,6 +304,7 @@ describe('PlaylistCoverArt stamp', () => {
     const plate = drawnStyles(container).find(
       (style) => typeof style.left === 'number' && typeof style.height === 'number' && style.position === 'absolute',
     );
+    expect(plate).toBeDefined();
     if (plate) {
       const box = stamp.geometry.box;
       const plateLeft = plate.left as number;

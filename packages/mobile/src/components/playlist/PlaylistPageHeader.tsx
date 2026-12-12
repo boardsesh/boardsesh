@@ -126,7 +126,8 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
         lineHeight: rangeLineHeight(layout.fontSize),
         letterSpacing: rangeLetterSpacing(layout.fontSize),
       },
-      stamp: { left: PAGE_HEADER_MARGIN, top: layout.stampTop },
+      // The stamp keeps to the range's column, so a long name never reaches the climb.
+      stamp: { left: PAGE_HEADER_MARGIN, top: layout.stampTop, maxWidth: layout.lockupWidth },
     }),
     [width, layout, background],
   );
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   lockup: { position: 'absolute' },
   kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },
   range: { color: iosSystemColors.white, fontWeight: '900' },
-  stampSlot: { position: 'absolute', flexDirection: 'row', maxWidth: '70%' },
+  stampSlot: { position: 'absolute', flexDirection: 'row' },
   stamp: {
     flexDirection: 'row',
     alignItems: 'center',

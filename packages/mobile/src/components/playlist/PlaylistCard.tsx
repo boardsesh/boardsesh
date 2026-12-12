@@ -87,13 +87,15 @@ export const PlaylistCard = memo(function PlaylistCard({
   const artSize = PLAYLIST_CARD_ART[size];
   // The screen reader hears the grades, the stamp and the whole line, creator
   // included, even when the card drops it; the creator once.
-  const { stampCreatorName, stampSaveCount } = cover;
+  const { stampCreatorName, stampSaveCount, coverAngle } = cover;
   const accessibilityLabel = useMemo(() => {
     const stampLabel = playlistStampLabel({ stampCreatorName, stampSaveCount }, t, i18n.language);
     const grades = muted.grade ?? (coverGrade ? gradeCoverAccessibilityLabel(coverGrade, t) : null);
-    const detail = muted.detail && muted.detail !== stampCreatorName ? muted.detail : null;
+    // A Boardsesh list's angle is printed only in the cover's kicker, which the screen reader skips.
+    const angle = coverGrade && coverAngle != null ? `${coverAngle}°` : null;
+    const detail = muted.detail && muted.detail !== stampCreatorName ? muted.detail : angle;
     return [name, joinDiscoverMutedLine({ grade: grades, detail }), stampLabel].filter(Boolean).join(', ');
-  }, [name, muted, coverGrade, stampCreatorName, stampSaveCount, t, i18n.language]);
+  }, [name, muted, coverGrade, coverAngle, stampCreatorName, stampSaveCount, t, i18n.language]);
 
   return (
     <PressableSurface

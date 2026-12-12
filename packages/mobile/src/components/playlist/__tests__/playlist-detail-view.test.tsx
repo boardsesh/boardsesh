@@ -417,7 +417,7 @@ vi.mock('../PlaylistDetailCover', () => ({
     }),
 }));
 
-// A graded list's page header (H1) draws in playlist-page-header.test; here only what it is handed.
+// A graded list's page header (H1): its geometry is in playlist-page-header-layout.test; here only what it is handed.
 vi.mock('../PlaylistPageHeader', () => ({
   PlaylistPageHeader: ({
     grade,

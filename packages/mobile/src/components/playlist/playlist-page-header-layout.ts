@@ -34,9 +34,13 @@ export const PAGE_HEADER_STAMP_HEIGHT = 28;
 const STAMP_GAP = 12;
 /** Below the plate, before the title. */
 const FOOT = 6;
-/** Where the fade starts and how far into it the type and stamp may reach, as shares of the plate's height. */
-const FADE_FROM = 0.5;
-const TYPE_REACH = 0.72;
+/**
+ * How far down the plate the type and the stamp may reach, as a share of its
+ * height; the fade into the page starts there, so they always sit on the solid
+ * gradient (white type never meets the light-mode wash).
+ */
+const TYPE_REACH = 0.65;
+const FADE_FROM = TYPE_REACH;
 
 export type PageHeaderLayoutInput = {
   /** The screen's width. */

@@ -380,6 +380,29 @@ describe('layoutGradeCoverWithMark (the stamp)', () => {
     ).toBe(true);
   });
 
+  it('keeps the stamp on the 160 card and the hero for a common Homewall range', () => {
+    const range = gradeCoverRange('V4', 'V8');
+    if (!range) throw new Error('no range');
+    for (const surface of ['card160', 'hero'] as const) {
+      const { width, height } = SIZES[surface];
+      const mark = coverStampGeometry(surface, { face: true, countText: '1.2k' }, height)?.box ?? null;
+      const { layout, markKept } = layoutGradeCoverWithMark(
+        {
+          width,
+          height,
+          spec: GRADE_COVER_SPECS[surface],
+          kicker: 'KILTER 40°',
+          range,
+          aspect: HOMEWALL_7X10,
+          hasEmoji: false,
+        },
+        mark,
+      );
+      expect(markKept, surface).toBe(true);
+      expect(layout.plate, surface).not.toBeNull();
+    }
+  });
+
   it('lays the cover out as before without a stamp', () => {
     const range = gradeCoverRange('V3', 'V10');
     if (!range) throw new Error('no range');

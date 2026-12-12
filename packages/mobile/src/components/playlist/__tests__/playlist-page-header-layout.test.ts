@@ -50,11 +50,13 @@ describe('layoutPlaylistPageHeader', () => {
     }
   });
 
-  it('keeps the stamp under the range, on the solid part of the gradient', () => {
+  it('keeps the stamp under the range, on the solid part of the gradient, beside the plate', () => {
     for (const range of RANGES) {
       const layout = layoutPlaylistPageHeader({ ...PHONE, range, aspect: PAGE_HEADER_DEFAULT_ASPECT, hasStamp: true });
       expect(layout.stampTop, range.line).toBeGreaterThan(layout.lockupTop);
-      expect(layout.stampTop + PAGE_HEADER_STAMP_HEIGHT, range.line).toBeLessThanOrEqual(layout.fadeTo);
+      expect(layout.stampTop + PAGE_HEADER_STAMP_HEIGHT, range.line).toBeLessThanOrEqual(layout.fadeFrom);
+      // The stamp's column (its max width) ends before the plate.
+      if (layout.plate) expect(layout.lockupLeft + layout.lockupWidth, range.line).toBeLessThan(layout.plate.left);
     }
   });
 
@@ -73,9 +75,12 @@ describe('layoutPlaylistPageHeader', () => {
     const range = gradeCoverRange('V3', 'V8');
     if (!range) throw new Error('no range');
     const loading = layoutPlaylistPageHeader({ ...PHONE, range, aspect: PAGE_HEADER_DEFAULT_ASPECT, hasStamp: true });
-    const landed = layoutPlaylistPageHeader({ ...PHONE, range, aspect: 0.78, hasStamp: true });
+    // A square board lands where the default 7x10 shape held the room.
+    const landed = layoutPlaylistPageHeader({ ...PHONE, range, aspect: 1, hasStamp: true });
     expect(landed.height).toBe(loading.height);
     expect(landed.plate?.top).toBe(loading.plate?.top);
+    expect(landed.plate?.height).toBe(loading.plate?.height);
+    expect(landed.plate?.width).toBeGreaterThan(loading.plate?.width ?? 0);
   });
 
   it('gives the range the whole width without a plate', () => {

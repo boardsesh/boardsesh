@@ -1,5 +1,12 @@
-import type { ReactNode } from 'react';
-import { View, RefreshControl, ScrollView, StyleSheet, type ScrollViewProps } from 'react-native';
+import { useCallback, useRef, type ReactNode } from 'react';
+import {
+  View,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ReadableColumn } from '../ReadableColumn';
 import { PressableSurface } from '../PressableSurface';
@@ -73,6 +80,17 @@ export function DiscoverLibraryView({
 }: DiscoverLibraryViewProps) {
   const { t } = useTranslation('playlists');
   const { systemColors, brandColors } = useTheme();
+  // A story's scrolled capture: once the shelves are tall enough, jump to the offset, once.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrolledTo = useRef(false);
+  const handleContentSize = useCallback(
+    (_width: number, height: number) => {
+      if (!initialScrollY || scrolledTo.current || height < initialScrollY) return;
+      scrolledTo.current = true;
+      scrollRef.current?.scrollTo({ y: initialScrollY, animated: false });
+    },
+    [initialScrollY],
+  );
   return (
     <View style={styles.flex}>
       <ReadableColumn style={styles.flex}>
@@ -83,7 +101,8 @@ export function DiscoverLibraryView({
           scrollIndicatorInsets={{ top: chromeHeight }}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
-          contentOffset={initialScrollY ? { x: 0, y: initialScrollY } : undefined}
+          ref={initialScrollY ? scrollRef : undefined}
+          onContentSizeChange={initialScrollY ? handleContentSize : undefined}
           {...scrollEdge?.listProps}
           onScroll={onScroll}
           refreshControl={
