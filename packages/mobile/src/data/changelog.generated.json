@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-12T00:11:57.253Z",
+  "generatedAt": "2026-12-12T22:56:11.201Z",
   "entries": [
+    {
+      "prNumber": 8339,
+      "category": "improved",
+      "title": "See the climb while nearby climbs and beta finish loading.",
+      "mergedAt": "2026-12-12T22:38:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8339"
+    },
+    {
+      "prNumber": 8497,
+      "category": "improved",
+      "title": "Keep the same logbook when you sign in on two phones at once.",
+      "mergedAt": "2026-12-12T22:38:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8497"
+    },
+    {
+      "prNumber": 8574,
+      "category": "new",
+      "title": "See who made a playlist and how many climbers saved it, right on its cover",
+      "mergedAt": "2026-12-12T05:24:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8574",
+      "body": "Board art on covers now sits straight and see-through, so the climb stands out\nPlaylist pages open with the art blended into the top of the screen"
+    },
     {
       "prNumber": 8572,
       "category": "improved",

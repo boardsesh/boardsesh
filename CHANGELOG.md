@@ -4,6 +4,19 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-12
+
+### New
+
+- See who made a playlist and how many climbers saved it, right on its cover ([#8574](https://github.com/boardsesh/boardsesh/pull/8574))
+  Board art on covers now sits straight and see-through, so the climb stands out
+  Playlist pages open with the art blended into the top of the screen
+
+### Improved
+
+- See the climb while nearby climbs and beta finish loading. ([#8339](https://github.com/boardsesh/boardsesh/pull/8339))
+- Keep the same logbook when you sign in on two phones at once. ([#8497](https://github.com/boardsesh/boardsesh/pull/8497))
+
 ## 2026-12-11
 
 ### New
