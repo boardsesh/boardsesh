@@ -17,6 +17,7 @@ import { updateConsentState } from '../../lib/consent-state';
 import { reportScreenshotSmokeError } from './screenshot-smoke';
 import { prepareRecordingTransport } from './recording-transport';
 import { prepareIntegrationSession } from './prepare-session';
+import { keepStravaOfferOff } from './capture-prompts';
 
 let preparation: Promise<void> | undefined;
 function prepare(): Promise<void> {
@@ -36,6 +37,7 @@ function prepare(): Promise<void> {
       setSetting('startupScreen', 'home');
       setSetting('qaPromptOnLaunch', false);
       await markOnboardingSeen();
+      await keepStravaOfferOff();
       await Promise.all(
         [
           ONBOARDING_TIP_WORKOUT_KEY,

@@ -59,6 +59,8 @@ describe('resolveStravaPromptEligibility', () => {
     ['when signed out', { isAuthenticated: false }],
     ['for an empty session', { summary: { totalAttempts: 0, totalSends: 0 } }],
     ['with the flag off', { flagEnabled: false }],
+    // Never guess a gated feature on: an unresolved flag reads as off.
+    ['while flags are unresolved', { flagsResolved: false }],
     ['offline', { offline: true }],
     ['when the statuses failed to load', { statuses: { isPending: false, isError: true, strava: undefined } }],
   ] as [string, Partial<StravaPromptEligibilityInput>][])('says no %s', (_label, overrides) => {
@@ -79,7 +81,6 @@ describe('resolveStravaPromptEligibility', () => {
   });
 
   it.each([
-    ['flags are resolving', { flagsResolved: false }],
     ['statuses are loading', { statuses: { isPending: true, isError: false, strava: undefined } }],
     ['the prompt state is loading', { nudgeState: null }],
   ] as [string, Partial<StravaPromptEligibilityInput>][])('waits while %s', (_label, overrides) => {

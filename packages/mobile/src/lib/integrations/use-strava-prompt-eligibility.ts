@@ -3,13 +3,16 @@
 //
 // `'pending'` holds the summary's one prompt slot empty instead of guessing:
 // handing the slot to the offline prompt and then taking it back would flash a
-// card. Every gate that can answer at once (platform, flag off, signed out, not
-// a session the climber just ended) answers `false` at once, so the offline
-// prompt never waits on a Strava question that was never going to be asked.
+// card. Every gate that can answer at once (platform, flag off or not resolved
+// yet, signed out, not a session the climber just ended) answers `false` at
+// once, so the offline prompt never waits on a Strava question that was never
+// going to be asked. Flags resolve within 2 s of launch, long before anyone
+// ends a session, so reading an unresolved flag as off costs nothing real.
 //
-// Screenshot captures never reach the offer: they do not open a summary as a
-// review candidate, and the recorded GetIntegrations answer carries no
-// `available`, which reads as closed. So GetStravaSlots is never sent there.
+// Captures never reach the offer: the integration bootstrap marks it dismissed
+// on the test device (src/dev/integration/capture-prompts.ts), and the recorded
+// GetIntegrations answer carries no `available`, which reads as closed. So
+// GetStravaSlots is never sent there.
 
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
@@ -45,8 +48,7 @@ export function resolveStravaPromptEligibility(input: StravaPromptEligibilityInp
   if (!input.reviewCandidate || !input.summary || !input.isAuthenticated) return false;
   // A session with nothing in it has nothing to put on Strava.
   if (input.summary.totalAttempts < 1 && input.summary.totalSends < 1) return false;
-  if (!input.flagsResolved) return 'pending';
-  if (!input.flagEnabled) return false;
+  if (!input.flagsResolved || !input.flagEnabled) return false;
   if (input.offline) return false;
   if (input.statuses.isError) return false;
   if (input.statuses.isPending) return 'pending';
