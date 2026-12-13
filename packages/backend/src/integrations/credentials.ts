@@ -10,7 +10,7 @@ import { integrationCredentials } from '@boardsesh/db/schema';
 import { encryptStravaCredential, decryptStravaCredential } from '@boardsesh/crypto';
 import { getProvider, type ProviderName } from './registry';
 import { IntegrationHttpError } from './strava';
-import { assertIntegrationAvailable, integrationAthleteCapacity } from './availability';
+import { assertIntegrationAvailable, IntegrationCapacityError, integrationAthleteCapacity } from './availability';
 import type { ProviderTokens } from './types';
 import type { BackgroundJobContext } from '../workers/families/types';
 import { logger } from '../utils/logger';
@@ -23,8 +23,13 @@ function isTokenFresh(row: IntegrationCredentialRow): boolean {
   return !!row.tokenExpiresAt && row.tokenExpiresAt.getTime() >= Date.now() + TOKEN_REFRESH_LEEWAY_MS;
 }
 
-export async function upsertCredential(userId: string, provider: ProviderName, tokens: ProviderTokens): Promise<void> {
-  assertIntegrationAvailable(userId, provider);
+export async function upsertCredential(
+  userId: string,
+  provider: ProviderName,
+  tokens: ProviderTokens,
+  options: { autoSyncOnConnect?: boolean } = {},
+): Promise<void> {
+  assertIntegrationAvailable(provider);
   if (!tokens.externalAccountId) throw new Error('Integration account identity is missing');
   await db.transaction(async (transaction) => {
     // Admission is shared by every backend replica. Counting outside this lock
@@ -55,13 +60,25 @@ export async function upsertCredential(userId: string, provider: ProviderName, t
       )
       .limit(1);
     if (otherAccount) throw new Error('This athlete is already connected to another account');
-    if (!existing || existing.status === 'revoked') {
+    // A new coupling: no row yet, or one left behind by a disconnect.
+    const newConnection = !existing || existing.status === 'revoked';
+    if (newConnection) {
       const [usage] = await transaction
         .select({ total: count() })
         .from(integrationCredentials)
         .where(and(eq(integrationCredentials.provider, provider), ne(integrationCredentials.status, 'revoked')));
-      if (usage.total >= integrationAthleteCapacity()) throw new Error('Integration beta is full');
+      if (usage.total >= integrationAthleteCapacity()) throw new IntegrationCapacityError();
     }
+    // A stuck disconnect (tokens already erased) is a fresh coupling too; it
+    // already holds its slot, so it was not counted above.
+    const freshCoupling = newConnection || (existing.status === 'disconnecting' && !existing.encryptedAccessToken);
+    // Automatic uploads start on for a fresh coupling only when the client
+    // told the climber so before they authorised (autoSyncOnConnect; older
+    // app builds still say uploads start off). Reconnecting an expired or
+    // failed connection keeps their choice.
+    const autoSyncEnabled = freshCoupling
+      ? options.autoSyncOnConnect === true
+      : !!(existing?.autoSyncEnabled && existing.autoSyncEnabledAt);
     const credentials = {
       userId,
       provider,
@@ -75,9 +92,8 @@ export async function upsertCredential(userId: string, provider: ProviderName, t
       status: 'active',
       lastError: null,
       updatedAt: new Date(),
-      // Consent is explicit. A reconnect preserves the user's previous choice.
-      autoSyncEnabled: !!(existing?.autoSyncEnabled && existing.autoSyncEnabledAt),
-      autoSyncEnabledAt: existing?.autoSyncEnabled && existing.autoSyncEnabledAt ? new Date() : null,
+      autoSyncEnabled,
+      autoSyncEnabledAt: autoSyncEnabled ? new Date() : null,
     };
     await transaction
       .insert(integrationCredentials)
@@ -237,7 +253,7 @@ export async function setAutoSync(
   provider: ProviderName,
   enabled: boolean,
 ): Promise<IntegrationCredentialRow | null> {
-  if (enabled) assertIntegrationAvailable(userId, provider);
+  if (enabled) assertIntegrationAvailable(provider);
   const updated = await db
     .update(integrationCredentials)
     .set({ autoSyncEnabled: enabled, autoSyncEnabledAt: enabled ? new Date() : null, updatedAt: new Date() })

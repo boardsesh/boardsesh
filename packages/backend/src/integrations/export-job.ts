@@ -80,7 +80,7 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
   }
 
   try {
-    assertIntegrationWorkerAvailable(row.userId, providerName);
+    assertIntegrationWorkerAvailable(providerName);
     if (!isIntegrationExportEnabled(providerName) || !enabledBatchFamiliesOrNone().has('integration-export')) {
       await settle(context, row, 'cancelled', 'Integration exports are paused');
       return;

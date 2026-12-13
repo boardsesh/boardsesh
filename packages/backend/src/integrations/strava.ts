@@ -25,13 +25,22 @@ export class IntegrationHttpError extends Error {
   readonly statusCode: number;
   readonly retryAfterSeconds?: number;
   readonly credentialRejected: boolean;
+  /** Strava refused a new athlete because the app is at its connected-athlete limit. */
+  readonly athleteLimitReached: boolean;
 
-  constructor(message: string, statusCode: number, retryAfterSeconds?: number, credentialRejected = false) {
+  constructor(
+    message: string,
+    statusCode: number,
+    retryAfterSeconds?: number,
+    credentialRejected = false,
+    athleteLimitReached = false,
+  ) {
     super(message);
     this.name = 'IntegrationHttpError';
     this.statusCode = statusCode;
     this.retryAfterSeconds = retryAfterSeconds;
     this.credentialRejected = credentialRejected;
+    this.athleteLimitReached = athleteLimitReached;
   }
 }
 
@@ -162,11 +171,21 @@ async function requestStravaTokens(params: Record<string, string>, context: stri
           rejected.errors.some(
             (entry: unknown) => isRecord(entry) && entry.resource === 'RefreshToken' && entry.code === 'invalid',
           )));
+    // Strava's own capacity check, when STRAVA_ATHLETE_CAPACITY is set above the
+    // real dashboard allowance: errors[].code "limit of connected athletes exceeded".
+    const athleteLimitReached =
+      isRecord(rejected) &&
+      Array.isArray(rejected.errors) &&
+      rejected.errors.some(
+        (entry: unknown) =>
+          isRecord(entry) && typeof entry.code === 'string' && /limit of connected athletes/i.test(entry.code),
+      );
     throw new IntegrationHttpError(
       `Strava ${context} failed with status ${response.status}`,
       response.status,
       undefined,
       invalidRefresh,
+      athleteLimitReached,
     );
   }
 

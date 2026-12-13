@@ -85,7 +85,6 @@ describe('integration jobs under the maintenance-delivery login', () => {
       STRAVA_CLIENT_SECRET: 'test',
       STRAVA_INTEGRATION_ENABLED: 'true',
       STRAVA_EXPORTS_ENABLED: 'true',
-      STRAVA_ALLOWED_USER_IDS: climberId,
       BATCH_FAMILIES_DISABLED: '',
     }))
       vi.stubEnv(key, setting);

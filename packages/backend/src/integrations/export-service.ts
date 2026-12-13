@@ -117,7 +117,7 @@ export async function syncPartySessionForUser(
   sessionId: string,
   options: { automatic?: boolean } = {},
 ): Promise<IntegrationExportResult> {
-  assertIntegrationAvailable(userId, provider);
+  assertIntegrationAvailable(provider);
   if (!isIntegrationExportEnabled(provider) || !enabledBatchFamiliesOrNone().has('integration-export')) {
     throw new Error('Integration exports are unavailable');
   }

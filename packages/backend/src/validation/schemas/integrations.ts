@@ -9,6 +9,10 @@ export const IntegrationProviderArgsSchema = z.object({
   provider: IntegrationProviderSchema,
 });
 
+export const CreateIntegrationOAuthHandoffSchema = IntegrationProviderArgsSchema.extend({
+  autoSyncOnConnect: z.boolean().nullish(),
+});
+
 export const DisconnectIntegrationSchema = IntegrationProviderArgsSchema;
 
 export const SetIntegrationAutoSyncSchema = z.object({

@@ -10,6 +10,7 @@ export type IntegrationStatus = {
   provider: IntegrationProvider;
   available: boolean;
   unavailableReason?: string | null;
+  remainingSlots?: number | null;
   connected: boolean;
   externalAccountName?: string | null;
   autoSyncEnabled: boolean;

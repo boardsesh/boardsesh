@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   finalize: vi.fn(),
   status: vi.fn(),
   availability: vi.fn(),
+  admission: vi.fn(),
   assertAvailable: vi.fn(),
   disconnect: vi.fn(),
   setAutoSync: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('../integrations/export-service', () => ({
 }));
 vi.mock('../integrations/availability', () => ({
   getIntegrationAvailability: mocks.availability,
+  getIntegrationAdmission: mocks.admission,
   assertIntegrationAvailable: mocks.assertAvailable,
 }));
 vi.mock('../integrations/credentials', () => ({ disconnect: mocks.disconnect, setAutoSync: mocks.setAutoSync }));
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('NEXTAUTH_SECRET', 'test-secret-for-integration-resolvers');
   mocks.availability.mockReturnValue({ available: true, unavailableReason: null });
+  mocks.admission.mockResolvedValue({ available: true, unavailableReason: null, remainingSlots: 4 });
 });
 
 it.each(['integrations', 'sessionIntegrationExport', 'integrationSessionPreview'] as const)(
@@ -128,14 +131,30 @@ it.each([
 describe('connection availability', () => {
   it('returns a purpose-bound handoff only after checking eligibility', async () => {
     const handoff = await integrationMutations.createIntegrationOAuthHandoff(null, args, ctx);
-    expect(mocks.assertAvailable).toHaveBeenCalledWith('user-1', 'strava');
-    expect(verifyIntegrationHandoff(handoff)).toMatchObject({ userId: 'user-1', provider: 'strava' });
+    expect(mocks.admission).toHaveBeenCalledWith('user-1', 'strava');
+    expect(verifyIntegrationHandoff(handoff)).toMatchObject({
+      userId: 'user-1',
+      provider: 'strava',
+      autoSyncOnConnect: false,
+    });
+  });
+  it('signs the auto-upload disclosure into the handoff only when the client sends it', async () => {
+    const handoff = await integrationMutations.createIntegrationOAuthHandoff(
+      null,
+      { provider: 'STRAVA', autoSyncOnConnect: true },
+      ctx,
+    );
+    expect(verifyIntegrationHandoff(handoff)).toMatchObject({ autoSyncOnConnect: true });
   });
   it('refuses a handoff when the backend gate is closed', async () => {
-    mocks.assertAvailable.mockImplementation(() => {
-      throw new Error('Integration is not available');
-    });
+    mocks.admission.mockResolvedValue({ available: false, unavailableReason: 'not_enabled', remainingSlots: null });
     await expect(integrationMutations.createIntegrationOAuthHandoff(null, args, ctx)).rejects.toThrow('not available');
+  });
+  it('refuses a handoff with a code the app can read once every slot is taken', async () => {
+    mocks.admission.mockResolvedValue({ available: false, unavailableReason: 'full', remainingSlots: 0 });
+    await expect(integrationMutations.createIntegrationOAuthHandoff(null, args, ctx)).rejects.toMatchObject({
+      extensions: { code: 'INTEGRATION_FULL' },
+    });
   });
   it('defaults to manual exports when no account has been connected', async () => {
     mocks.select.mockReturnValue({ from: () => ({ where: async () => [] }) });
@@ -144,6 +163,7 @@ describe('connection availability', () => {
         provider: 'STRAVA',
         available: true,
         unavailableReason: null,
+        remainingSlots: 4,
         connected: false,
         externalAccountName: null,
         autoSyncEnabled: false,

@@ -5584,6 +5584,8 @@ export type IntegrationStatus = {
   /** ISO 8601 timestamp of the last successful upload */
   lastSyncAt?: Maybe<Scalars['String']['output']>;
   provider: IntegrationProvider;
+  /** Athlete slots still open for new connections; null when the integration is closed */
+  remainingSlots?: Maybe<Scalars['Int']['output']>;
   /** Credential health: 'active' | 'expired' | 'error' | 'revoked'. Null when not connected. */
   status?: Maybe<Scalars['String']['output']>;
   /** Bounded availability reason; no provider credentials or internal errors */
@@ -5995,7 +5997,9 @@ export type Mutation = {
    * Mint a short-lived, single-use handoff code for starting the provider's
    * browser OAuth flow (GET /integrations/:provider/start?handoff=...). Keeps
    * the session token out of URLs, where it would persist in logs and browser
-   * history. Requires authentication.
+   * history. Requires authentication. Clients that tell the climber new sessions
+   * upload automatically pass autoSyncOnConnect: true; without it a new
+   * connection starts with automatic uploads off.
    */
   createIntegrationOAuthHandoff: Scalars['String']['output'];
   /** Register an app. Returns its client ID and, for a confidential app, a secret shown once. */
@@ -7003,6 +7007,7 @@ export type MutationCreateGymKioskArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationCreateIntegrationOAuthHandoffArgs = {
+  autoSyncOnConnect?: InputMaybe<Scalars['Boolean']['input']>;
   provider: IntegrationProvider;
 };
 
@@ -20291,6 +20296,7 @@ export type IntegrationStatusResolvers<
   lastError?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lastSyncAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   provider?: Resolver<ResolversTypes['IntegrationProvider'], ParentType, ContextType>;
+  remainingSlots?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   status?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   unavailableReason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
