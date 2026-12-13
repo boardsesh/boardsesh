@@ -33,8 +33,22 @@ export const ACTIVE_BOARD_QUERY_KEY = ['activeBoard'] as const;
 let activeBoardWriteGeneration = 0;
 let activeBoardWriteQueue: Promise<void> = Promise.resolve();
 let activeBoardWritesPending = 0;
+const activeBoardSelectionListeners = new Set<() => void>();
+
+function subscribeToActiveBoardSelection(listener: () => void): () => void {
+  activeBoardSelectionListeners.add(listener);
+  return () => {
+    activeBoardSelectionListeners.delete(listener);
+  };
+}
+
+function notifyActiveBoardSelection(): void {
+  for (const listener of activeBoardSelectionListeners) listener();
+}
+
 subscribeToCredentialChanges(() => {
   activeBoardWriteGeneration += 1;
+  notifyActiveBoardSelection();
 });
 
 type ActiveBoardStorageWrite = () => Promise<void>;
@@ -78,6 +92,9 @@ function enqueueActiveBoardWrite(
     })
     .finally(() => {
       activeBoardWritesPending -= 1;
+      // A failed or cancelled write can leave the query data untouched. Publish
+      // the new generation so readers can authorize the still-selected board.
+      if (activeBoardWritesPending === 0) notifyActiveBoardSelection();
     });
 
   // A failed write must not poison the queue for every later board selection.
@@ -130,7 +147,11 @@ export function resetActiveBoardWriteCoordinatorForTests(): void {
 export function useActiveBoard() {
   const queryClient = useQueryClient();
   const isBoardConfigVisible = useIsBoardConfigVisible();
-  useSyncExternalStore(subscribeToCredentialChanges, getCredentialGeneration, getCredentialGeneration);
+  const selectionGeneration = useSyncExternalStore(
+    subscribeToActiveBoardSelection,
+    getActiveBoardWriteGeneration,
+    getActiveBoardWriteGeneration,
+  );
   const query = useQuery({
     queryKey: ACTIVE_BOARD_QUERY_KEY,
     queryFn: () => getStoredActiveBoard(),
@@ -147,7 +168,6 @@ export function useActiveBoard() {
   });
   const board = query.data ? currentActiveBoardProjection(query.data) : query.data;
   const isRolloutBlocked = board != null && !isBoardConfigVisible(board);
-  const selectionGeneration = getActiveBoardWriteGeneration();
   const selectedQueryData = query.data;
   // A rerender while persistence is pending still displays the old board.
   // Bind hardware eligibility to the displayed query value and require

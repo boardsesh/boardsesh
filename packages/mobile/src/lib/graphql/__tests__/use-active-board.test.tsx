@@ -326,6 +326,30 @@ describe('useActiveBoard', () => {
     expect(result.current.selection.isBoardSelectionCurrent()).toBe(true);
   });
 
+  it('renews the displayed selection after a failed write leaves the board cache unchanged', async () => {
+    const { useActiveBoard, useSetActiveBoard } = await import('../use-active-board');
+    const { setStoredActiveBoard } = await import('../../active-board-store');
+    const asyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+    await setStoredActiveBoard(storedBoard);
+    const sharedWrapper = wrapper();
+    const read = renderHook(() => useActiveBoard(), { wrapper: sharedWrapper });
+    const setter = renderHook(() => useSetActiveBoard(), { wrapper: sharedWrapper });
+    await waitFor(() => expect(read.result.current.data?.uuid).toBe(storedBoard.uuid));
+    const previousSelection = read.result.current.isBoardSelectionCurrent;
+    expect(previousSelection()).toBe(true);
+
+    vi.spyOn(asyncStorage, 'setItem').mockRejectedValueOnce(new Error('Board storage is unavailable'));
+    await act(async () => {
+      const failedSwitch = setter.result.current(otherBoard);
+      expect(previousSelection()).toBe(false);
+      await expect(failedSwitch).rejects.toThrow('Board storage is unavailable');
+    });
+
+    expect(read.result.current.data?.uuid).toBe(storedBoard.uuid);
+    expect(previousSelection()).toBe(false);
+    await waitFor(() => expect(read.result.current.isBoardSelectionCurrent()).toBe(true));
+  });
+
   it('does not publish a persisted board after the owning join operation becomes stale', async () => {
     const { ACTIVE_BOARD_QUERY_KEY, useSetActiveBoard } = await import('../use-active-board');
     const asyncStorage = (await import('@react-native-async-storage/async-storage'))
