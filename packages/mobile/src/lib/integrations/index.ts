@@ -20,4 +20,4 @@ export {
   type HealthKitSaveState,
 } from './apple-health';
 
-export { connectStrava, type StravaConnectResult } from './strava';
+export { connectStrava, type StravaConnectResult, type StravaConnectSource } from './strava';

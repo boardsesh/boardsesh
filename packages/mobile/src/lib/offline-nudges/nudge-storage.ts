@@ -75,8 +75,28 @@ export async function saveNudgeState(state: OfflineNudgeState): Promise<void> {
   await setPreference(OFFLINE_NUDGE_STATE_KEY, state);
 }
 
+let updateChain: Promise<unknown> = Promise.resolve();
+
+/**
+ * Apply a transition on top of the latest stored state, one writer at a time.
+ * For hooks that do not keep their own copy (the Strava offer): two quick
+ * writes each build on the previous one instead of both reading the same base.
+ */
+export function updateNudgeState(
+  transition: (current: OfflineNudgeState) => OfflineNudgeState,
+): Promise<OfflineNudgeState> {
+  const next = updateChain.then(async () => {
+    const updated = transition(await loadNudgeState());
+    await saveNudgeState(updated);
+    return updated;
+  });
+  updateChain = next.catch(() => undefined);
+  return next;
+}
+
 /** Test seam. Also the hook for #3621's sign-out wipe once it lands. */
 export function __resetNudgeStateCacheForTests(): void {
   loadPromise = null;
   cachedState = null;
+  updateChain = Promise.resolve();
 }

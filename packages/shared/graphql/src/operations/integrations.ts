@@ -34,14 +34,45 @@ export type GetIntegrationsResponse = {
   integrations: IntegrationStatus[];
 };
 
+/**
+ * The open athlete slots, read only while the session summary is about to offer
+ * Strava. Kept apart from GET_INTEGRATIONS on purpose: the recorded screenshot
+ * fixtures key on that document, and no capture flow reaches this one.
+ */
+export const GET_STRAVA_SLOTS = gql`
+  query GetStravaSlots {
+    integrations {
+      provider
+      available
+      unavailableReason
+      remainingSlots
+    }
+  }
+`;
+
+export type StravaSlotsStatus = Pick<
+  IntegrationStatus,
+  'provider' | 'available' | 'unavailableReason' | 'remainingSlots'
+>;
+
+export type GetStravaSlotsResponse = {
+  integrations: StravaSlotsStatus[];
+};
+
 export const CREATE_INTEGRATION_OAUTH_HANDOFF = gql`
-  mutation CreateIntegrationOAuthHandoff($provider: IntegrationProvider!) {
-    createIntegrationOAuthHandoff(provider: $provider)
+  mutation CreateIntegrationOAuthHandoff($provider: IntegrationProvider!, $autoSyncOnConnect: Boolean) {
+    createIntegrationOAuthHandoff(provider: $provider, autoSyncOnConnect: $autoSyncOnConnect)
   }
 `;
 
 export type CreateIntegrationOAuthHandoffVariables = {
   provider: IntegrationProvider;
+  /**
+   * True only from a client that tells the climber, before the connect tap,
+   * that new sessions upload by themselves. Omitted, a new connection starts
+   * with automatic uploads off.
+   */
+  autoSyncOnConnect?: boolean;
 };
 
 export type CreateIntegrationOAuthHandoffResponse = {

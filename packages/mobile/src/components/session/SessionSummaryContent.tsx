@@ -8,7 +8,9 @@ import { spacing } from '../../theme/tokens';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { SaveToAppleHealthButton } from '../integrations/SaveToAppleHealthButton';
 import { ShareToStravaButton } from '../integrations/ShareToStravaButton';
+import { PostSessionStravaPrompt } from '../integrations/PostSessionStravaPrompt';
 import { PostSessionOfflineNudge } from '../offline/PostSessionOfflineNudge';
+import type { PostSessionPrompt } from '../../lib/offline-nudges/use-post-session-prompt';
 import { AvatarGroup } from '../you/AvatarGroup';
 import { GradeTile } from './session-stat-tiles';
 import { SessionRecapCard } from './SessionRecapCard';
@@ -17,10 +19,13 @@ import { SessionSummaryView } from './SessionSummaryView';
 type SessionSummaryContentProps = Pick<
   ComponentProps<typeof SessionSummaryView>,
   'summary' | 'workout' | 'pendingTicks' | 'offline' | 'initiallyExpandedStageId'
-> & { storeReviewWillPrompt: boolean };
+> & {
+  /** The screen's one prompt decision (see usePostSessionPrompt). */
+  postSessionPrompt: PostSessionPrompt;
+};
 
 /** Production adapter for the recap's persistent and external actions. */
-export function SessionSummaryContent({ summary, storeReviewWillPrompt, ...props }: SessionSummaryContentProps) {
+export function SessionSummaryContent({ summary, postSessionPrompt, ...props }: SessionSummaryContentProps) {
   const { t } = useTranslation('session');
   const { formatGrade } = useGradeFormat();
   const hardest = summary.hardestClimb;
@@ -58,7 +63,19 @@ export function SessionSummaryContent({ summary, storeReviewWillPrompt, ...props
       }
       renderRecap={renderRecap}
       offlineNudge={
-        <PostSessionOfflineNudge storeReviewWillPrompt={storeReviewWillPrompt} style={styles.offlineNudge} />
+        postSessionPrompt === 'strava' ? (
+          <PostSessionStravaPrompt
+            sessionId={summary.sessionId}
+            pendingTicks={props.pendingTicks}
+            offline={props.offline}
+            style={styles.offlineNudge}
+          />
+        ) : (
+          <PostSessionOfflineNudge
+            storeReviewWillPrompt={postSessionPrompt !== 'offline'}
+            style={styles.offlineNudge}
+          />
+        )
       }
       integrationActions={
         <>

@@ -6,7 +6,7 @@ import type { IntegrationStatus } from '@boardsesh/shared-schema';
 
 // --- Hoisted mock state, mutated per-test before render ---
 const mocks = vi.hoisted(() => ({
-  connectStrava: vi.fn<() => Promise<'connected' | 'error' | 'cancelled'>>(),
+  connectStrava: vi.fn<(source: string) => Promise<'connected' | 'error' | 'cancelled' | 'full'>>(),
   showToast: vi.fn(),
   refetch: vi.fn(() => Promise.resolve()),
   autoSyncMutate: vi.fn(),
@@ -210,6 +210,25 @@ describe('StravaCard', () => {
       expect(mocks.refetch).toHaveBeenCalledTimes(1);
     });
     expect(mocks.connectStrava).toHaveBeenCalledTimes(1);
+    expect(mocks.connectStrava).toHaveBeenCalledWith('settings');
     expect(mocks.showToast).toHaveBeenCalledWith('integrations.toast.connected', 'success');
+  });
+
+  it('says the spots are taken instead of "not available yet" when Strava is full', () => {
+    mocks.statuses = [
+      { provider: 'STRAVA', available: false, unavailableReason: 'full', connected: false, autoSyncEnabled: false },
+    ];
+    const { container } = render(<StravaCard />);
+    expect(button(container, 'integrations.strava.connect')).toBeNull();
+    expect(container.textContent).toContain('integrations.strava.full');
+    expect(container.textContent).not.toContain('integrations.strava.unavailable');
+  });
+
+  it('tells the climber the spots filled while they were on Strava', async () => {
+    mocks.statuses = [{ provider: 'STRAVA', available: true, connected: false, autoSyncEnabled: false }];
+    mocks.connectStrava.mockResolvedValue('full');
+    const { container } = render(<StravaCard />);
+    fireEvent.click(button(container, 'integrations.strava.connect')!);
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith('integrations.toast.full', 'info'));
   });
 });

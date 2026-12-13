@@ -184,9 +184,40 @@
       "format": "Format de la carte",
       "formatSquare": "Carré",
       "formatStory": "Story",
-      "attachHelp": "Enregistre cette image dans tes photos. Dans Strava, ouvre ton activité → Modifier l’activité → Ajouter des photos/vidéos. La carte n’est pas jointe automatiquement."
+      "justConnectedTitle": "Tu es connecté en tant que {{name}}",
+      "justConnectedTitleNoName": "Tu es connecté",
+      "thisSession": "Cette session",
+      "statusUploading": "Transfert…",
+      "statusDone": "Sur Strava",
+      "statusFailed": "Pas transférée",
+      "statusWaiting": "En attente de synchro",
+      "statusUncertain": "Vérifie dans Strava",
+      "addHeading": "Ajoute ta carte comme photo de l’activité",
+      "addWhy": "Strava ne laisse pas les apps joindre des photos, alors cette étape est pour toi. Ça prend environ 20 secondes.",
+      "step1": "Enregistre la carte",
+      "step2": "Ouvre cette activité dans Strava et touche Modifier",
+      "step3": "Touche Ajouter des photos et choisis la carte",
+      "statusOff": "Pas de transfert"
     },
-    "stravaAlreadyShared": "Déjà partagé sur Strava"
+    "stravaAlreadyShared": "Déjà partagé sur Strava",
+    "stravaOnboarding": {
+      "title": "Mets cette session sur Strava",
+      "body": "Tes croix, ta croix la plus dure et ton temps sont transférés comme activité d’escalade. Les nouvelles sessions sont transférées toutes seules, et tu peux désactiver ça dans Paramètres.",
+      "spotsLeft_one": "Il reste 1 place. Strava limite pour l’instant le nombre de grimpeurs connectés.",
+      "spotsLeft_other": "Il reste {{count}} places. Strava limite pour l’instant le nombre de grimpeurs connectés.",
+      "notNow": "Pas maintenant",
+      "never": "Ne plus demander",
+      "connectFailed": "Impossible de se connecter à Strava. Réessaie.",
+      "full": "Toutes les places ont été prises pendant ta connexion. Nous en demandons plus à Strava.",
+      "ok": "OK",
+      "connectedLine": "Cette session est en cours de transfert.",
+      "connectedLineWaiting": "Cette session sera transférée dès qu’elle aura fini de s’enregistrer.",
+      "connectedLineDone": "Cette session est sur Strava.",
+      "connectedLineFailed": "Cette session n’a pas été transférée. Réessaie plus bas.",
+      "connectedLineUncertain": "Vérifie dans Strava avant de transférer à nouveau cette session.",
+      "howToAddCard": "Comment ajouter ta carte",
+      "connectedLineOff": "Cette session reste hors de Strava. Utilise Partager sur Strava plus bas pour la transférer."
+    }
   },
   "overview": {
     "goal": "Objectif : {{goal}}"

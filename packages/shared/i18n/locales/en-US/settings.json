@@ -667,22 +667,24 @@
       "connectedAs": "Connected as {{name}}",
       "connected": "Connected",
       "autoSync": "Upload sessions automatically",
-      "autoSyncDescription": "When enabled, your finished recorded sessions upload as rock climbing activities. Your Strava privacy settings decide who can see them.",
+      "autoSyncDescription": "Your finished recorded sessions upload as rock climbing activities. This is on from the moment you connect, and you can turn it off here. Your Strava privacy settings decide who can see them.",
       "disconnect": "Disconnect",
       "disconnectConfirmTitle": "Disconnect Strava?",
       "disconnectConfirmBody": "New sessions will stop uploading to Strava. Activities already uploaded stay on Strava.",
       "reconnect": "Reconnect",
       "expired": "Connection expired. Reconnect to keep uploading.",
-      "connectDescription": "Connect to share your recorded sessions. Automatic uploads start only when you turn them on. Your Strava privacy settings decide who can see them.",
+      "connectDescription": "Connect to share your recorded sessions. New sessions upload by themselves once you connect, and you can turn that off here. Your Strava privacy settings decide who can see them.",
       "unavailable": "Strava linking is not available yet. You can still save a session card.",
-      "loadFailed": "Could not check your Strava connection. Try again."
+      "loadFailed": "Could not check your Strava connection. Try again.",
+      "full": "Every Strava spot is taken for now. We're asking Strava for more. You can still save a session card."
     },
     "toast": {
       "connected": "Strava connected",
       "connectFailed": "Couldn't connect to Strava",
       "disconnected": "Disconnected. Your saved Strava details were removed.",
       "disconnectFailed": "Couldn't disconnect Strava. Try again.",
-      "autoSyncFailed": "Could not change automatic uploads. Try again."
+      "autoSyncFailed": "Could not change automatic uploads. Try again.",
+      "full": "Every Strava spot is taken. We're asking Strava for more."
     },
     "garmin": {
       "title": "Garmin"

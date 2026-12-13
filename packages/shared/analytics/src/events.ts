@@ -1526,8 +1526,21 @@ export const SHARED_EVENTS = {
   BoardAccountLinkFailed: 'Board Account Link Failed',
   // External platform integrations (Apple Health, Strava). Props:
   // { integration: 'apple_health' | 'strava', trigger?: 'auto' | 'manual',
-  //   enabled?: boolean }
+  //   enabled?: boolean, source?: 'settings' | 'session_summary' }
   IntegrationConnected: 'Integration Connected',
+  // A Strava connect that did not land: { integration: 'strava',
+  //   source: 'settings' | 'session_summary', reason: 'cancelled' | 'error' | 'full' }.
+  IntegrationConnectFailed: 'Integration Connect Failed',
+  // The Strava offer on the session summary. Shown: { surface: 'session_summary',
+  //   remainingSlots: number | null, shownCount: number | null (null when the
+  //   count could not be stored) }. Resolved: { surface,
+  //   outcome: 'connected' | 'not_now' | 'never' | 'full' }.
+  StravaPromptShown: 'Strava Prompt Shown',
+  StravaPromptResolved: 'Strava Prompt Resolved',
+  // The session card PNG reached the OS share sheet: { format: 'SQUARE' | 'STORY',
+  //   source: 'just_connected' | 'card_sheet' }. expo-sharing cannot tell a
+  //   share from a cancel, so this counts opens, not shares.
+  SessionCardShareOpened: 'Session Card Share Opened',
   IntegrationDisconnected: 'Integration Disconnected',
   IntegrationAutoSyncToggled: 'Integration Auto Sync Toggled',
   SessionExportedToIntegration: 'Session Exported to Integration',

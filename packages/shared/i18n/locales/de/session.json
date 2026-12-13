@@ -184,9 +184,40 @@
       "format": "Kartenformat",
       "formatSquare": "Quadrat",
       "formatStory": "Story",
-      "attachHelp": "Speichere dieses Bild in deinen Fotos. Öffne in Strava deine Aktivität → Aktivität bearbeiten → Fotos/Videos hinzufügen. Die Karte wird nicht automatisch angehängt."
+      "justConnectedTitle": "Du bist als {{name}} verbunden",
+      "justConnectedTitleNoName": "Du bist verbunden",
+      "thisSession": "Diese Session",
+      "statusUploading": "Wird hochgeladen …",
+      "statusDone": "Auf Strava",
+      "statusFailed": "Nicht hochgeladen",
+      "statusWaiting": "Wartet auf Sync",
+      "statusUncertain": "Auf Strava prüfen",
+      "addHeading": "Füg deine Karte als Aktivitätsfoto hinzu",
+      "addWhy": "Strava lässt Apps keine Fotos anhängen, diesen Teil machst du selbst. Das dauert etwa 20 Sekunden.",
+      "step1": "Karte speichern",
+      "step2": "Öffne diese Aktivität in Strava und tippe auf Bearbeiten",
+      "step3": "Tippe auf Fotos hinzufügen und wähle die Karte",
+      "statusOff": "Wird nicht hochgeladen"
     },
-    "stravaAlreadyShared": "Bereits auf Strava geteilt"
+    "stravaAlreadyShared": "Bereits auf Strava geteilt",
+    "stravaOnboarding": {
+      "title": "Diese Session auf Strava",
+      "body": "Deine Begehungen, deine schwerste Begehung und deine Zeit werden als Kletteraktivität hochgeladen. Neue Sessions werden automatisch hochgeladen; das kannst du in den Einstellungen ausschalten.",
+      "spotsLeft_one": "Noch 1 Platz frei. Strava begrenzt vorerst, wie viele Kletternde sich verbinden können.",
+      "spotsLeft_other": "Noch {{count}} Plätze frei. Strava begrenzt vorerst, wie viele Kletternde sich verbinden können.",
+      "notNow": "Nicht jetzt",
+      "never": "Nicht mehr fragen",
+      "connectFailed": "Verbindung zu Strava fehlgeschlagen. Versuch es noch mal.",
+      "full": "Während du dich angemeldet hast, wurden alle Plätze vergeben. Wir fragen Strava nach mehr.",
+      "ok": "OK",
+      "connectedLine": "Diese Session wird gerade hochgeladen.",
+      "connectedLineWaiting": "Diese Session wird hochgeladen, sobald sie gespeichert ist.",
+      "connectedLineDone": "Diese Session ist auf Strava.",
+      "connectedLineFailed": "Diese Session wurde nicht hochgeladen. Versuch es unten noch mal.",
+      "connectedLineUncertain": "Prüfe auf Strava, bevor du diese Session erneut hochlädst.",
+      "howToAddCard": "So fügst du deine Karte hinzu",
+      "connectedLineOff": "Diese Session bleibt aus Strava raus. Mit Auf Strava teilen weiter unten lädst du sie hoch."
+    }
   },
   "overview": {
     "goal": "Ziel: {{goal}}"

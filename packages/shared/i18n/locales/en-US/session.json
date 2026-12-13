@@ -184,9 +184,40 @@
       "format": "Card shape",
       "formatSquare": "Square",
       "formatStory": "Story",
-      "attachHelp": "Save this image to your photos. In Strava, open your activity → Edit Activity → Add Photos/Videos. The card is not attached automatically."
+      "justConnectedTitle": "You're connected as {{name}}",
+      "justConnectedTitleNoName": "You're connected",
+      "thisSession": "This session",
+      "statusUploading": "Uploading…",
+      "statusDone": "On Strava",
+      "statusFailed": "Didn't upload",
+      "statusWaiting": "Waits for sync",
+      "statusUncertain": "Check Strava",
+      "addHeading": "Add your card as the activity photo",
+      "addWhy": "Strava doesn't let apps attach photos, so this part is yours. It takes about 20 seconds.",
+      "step1": "Save the card",
+      "step2": "Open this activity in Strava and tap Edit",
+      "step3": "Tap Add Photos and pick the card",
+      "statusOff": "Not uploading"
     },
-    "stravaAlreadyShared": "Already shared to Strava"
+    "stravaAlreadyShared": "Already shared to Strava",
+    "stravaOnboarding": {
+      "title": "Put this session on Strava",
+      "body": "Your sends, hardest climb and time go up as a rock climbing activity. New sessions upload by themselves, and you can turn that off in Settings.",
+      "spotsLeft_one": "1 spot left. Strava caps how many climbers can connect for now.",
+      "spotsLeft_other": "{{count}} spots left. Strava caps how many climbers can connect for now.",
+      "notNow": "Not now",
+      "never": "Don't ask again",
+      "connectFailed": "Couldn't connect to Strava. Try again.",
+      "full": "Every spot filled while you were signing in. We're asking Strava for more.",
+      "ok": "OK",
+      "connectedLine": "This session is uploading now.",
+      "connectedLineWaiting": "This session uploads once it finishes saving.",
+      "connectedLineDone": "This session is on Strava.",
+      "connectedLineFailed": "This session didn't upload. Try again below.",
+      "connectedLineUncertain": "Check Strava for this session before uploading it again.",
+      "howToAddCard": "How to add your card",
+      "connectedLineOff": "This session stays off Strava. Use Share to Strava below to upload it."
+    }
   },
   "overview": {
     "goal": "Goal: {{goal}}"

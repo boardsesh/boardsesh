@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import type { OfflineNudgeState as OfflineNudgeStateShape } from '../../../lib/offline-nudges/nudge-policy';
 
 const state = vi.hoisted(() => ({
   activeBoard: null as UserBoard | null,
@@ -57,7 +58,18 @@ vi.mock('../../../settings', () => ({
 vi.mock('../../../lib/analytics', () => ({ track: spies.track }));
 vi.mock('../../../lib/offline-nudges/nudge-storage', async () => {
   const policy = await import('../../../lib/offline-nudges/nudge-policy');
-  return { loadNudgeState: async () => policy.emptyNudgeState(), saveNudgeState: spies.saveNudgeState };
+  return {
+    loadNudgeState: async () => policy.emptyNudgeState(),
+    saveNudgeState: spies.saveNudgeState,
+    updateNudgeState: async (transition: (current: OfflineNudgeStateShape) => OfflineNudgeStateShape) => {
+      const calls = spies.saveNudgeState.mock.calls;
+      const current =
+        calls.length > 0 ? (calls[calls.length - 1][0] as OfflineNudgeStateShape) : policy.emptyNudgeState();
+      const next = transition(current);
+      await spies.saveNudgeState(next);
+      return next;
+    },
+  };
 });
 
 import { SHARED_EVENTS } from '@boardsesh/analytics';

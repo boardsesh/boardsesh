@@ -667,22 +667,24 @@
       "connectedAs": "Conectado como {{name}}",
       "connected": "Conectado",
       "autoSync": "Subir sesiones automáticamente",
-      "autoSyncDescription": "Al activarlo, tus sesiones grabadas terminadas se suben como actividades de escalada. Tu privacidad en Strava decide quién puede verlas.",
+      "autoSyncDescription": "Tus sesiones grabadas terminadas se suben como actividades de escalada. Se activa al conectar y puedes desactivarlo aquí. Tu privacidad en Strava decide quién puede verlas.",
       "disconnect": "Desconectar",
       "disconnectConfirmTitle": "¿Desconectar Strava?",
       "disconnectConfirmBody": "Las nuevas sesiones dejarán de subirse a Strava. Las actividades ya subidas se quedan en Strava.",
       "reconnect": "Reconectar",
       "expired": "La conexión caducó. Reconecta para seguir subiendo.",
-      "connectDescription": "Conecta tu cuenta para compartir tus sesiones grabadas. Las cargas automáticas solo empiezan cuando las activas. Tu privacidad en Strava decide quién puede verlas.",
+      "connectDescription": "Conecta tu cuenta para compartir tus sesiones grabadas. Al conectar, las sesiones nuevas se suben solas y puedes desactivarlo aquí. Tu privacidad en Strava decide quién puede verlas.",
       "unavailable": "La conexión con Strava aún no está disponible. Puedes guardar una tarjeta de tu sesión.",
-      "loadFailed": "No se pudo comprobar tu conexión con Strava. Inténtalo de nuevo."
+      "loadFailed": "No se pudo comprobar tu conexión con Strava. Inténtalo de nuevo.",
+      "full": "Por ahora todas las plazas de Strava están ocupadas. Estamos pidiendo más a Strava. Puedes guardar una tarjeta de tu sesión."
     },
     "toast": {
       "connected": "Strava conectado",
       "connectFailed": "No se pudo conectar con Strava",
       "disconnected": "Desconectado. Se han eliminado tus datos guardados de Strava.",
       "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo.",
-      "autoSyncFailed": "No se pudieron cambiar las cargas automáticas. Inténtalo de nuevo."
+      "autoSyncFailed": "No se pudieron cambiar las cargas automáticas. Inténtalo de nuevo.",
+      "full": "Todas las plazas de Strava están ocupadas. Estamos pidiendo más a Strava."
     },
     "garmin": {
       "title": "Garmin"
