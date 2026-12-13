@@ -32,6 +32,8 @@ export type RateLimitRetryEvent = {
 export type ExecuteOptions = {
   /** Per-attempt wall-clock timeout (ms). Reset on every retry. */
   timeoutMs?: number;
+  /** Resolve from the first error-free data payload for a known single-result operation. */
+  resolveOnNext?: boolean;
   /** Retries on `RATE_LIMITED` before giving up. Set 0 to disable. */
   rateLimitRetries?: number;
   /** Ceiling on a single retry wait, ignoring a larger server hint (ms). */
@@ -48,6 +50,7 @@ function normalizeExecuteOptions(timeoutOrOptions: number | ExecuteOptions | und
   const options = typeof timeoutOrOptions === 'number' ? { timeoutMs: timeoutOrOptions } : (timeoutOrOptions ?? {});
   return {
     timeoutMs: options.timeoutMs ?? MUTATION_TIMEOUT_MS,
+    resolveOnNext: options.resolveOnNext ?? false,
     rateLimitRetries: options.rateLimitRetries ?? RATE_LIMIT_MAX_RETRIES,
     maxRateLimitDelayMs: options.maxRateLimitDelayMs ?? RATE_LIMIT_MAX_WAIT_MS,
     rateLimitJitterMs: options.rateLimitJitterMs ?? RATE_LIMIT_RETRY_JITTER_MS,
@@ -69,7 +72,9 @@ function computeRateLimitWait(retryAfterSeconds: number | null, options: Require
  * graphql-ws models everything as subscriptions: a mutation emits one `next`
  * payload, then `complete`. We resolve with the captured payload on
  * `complete`, reject on `error`, and apply a wall-clock timeout to keep the
- * caller from hanging if the connection is wedged.
+ * caller from hanging if the connection is wedged. Known single-result
+ * operations can resolve directly from `next` so a missing `complete` cannot
+ * discard a result the server already sent.
  *
  * A `RATE_LIMITED` rejection is retried (bounded) after waiting the server's
  * `retryAfterSeconds` (capped, plus jitter). Each attempt gets a FRESH timeout
@@ -117,12 +122,17 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
         { query: operation.query, variables: operation.variables as Record<string, unknown> },
         {
           next: (data) => {
-            if ('data' in data) {
-              result = data.data as TData;
-            }
             if (data.errors) {
               const errors = data.errors;
               settle(() => reject(new GraphQLOperationError(errors)));
+              return;
+            }
+            if ('data' in data) {
+              const payload = data.data as TData | undefined;
+              result = payload;
+              if (options.resolveOnNext && payload !== undefined) {
+                settle(() => resolve(payload));
+              }
             }
           },
           error: (err) => {
@@ -157,6 +167,8 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
           },
         },
       );
+      // The sink can settle before subscribe hands back its cleanup function.
+      if (hasResolved) unsubscribe();
     });
   }
 

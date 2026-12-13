@@ -244,7 +244,8 @@
       "editNotAllowed": "Du kannst diesen Boulder nicht bearbeiten. Das kann nur, wer ihn geschraubt hat.",
       "editWindowExpired": "Dieser Boulder wurde vor mehr als 24 Stunden veröffentlicht und lässt sich nicht mehr bearbeiten.",
       "editNotEditable": "Dieser Boulder lässt sich nicht mehr bearbeiten.",
-      "localRefreshFailed": "Boulder gespeichert. Die heruntergeladene Liste konnte nicht aktualisiert werden. Verbinde dich erneut, um sie zu aktualisieren."
+      "localRefreshFailed": "Boulder gespeichert. Die heruntergeladene Liste konnte nicht aktualisiert werden. Verbinde dich erneut, um sie zu aktualisieren.",
+      "localDraftUpdateFailed": "Boulder in deinem Konto gespeichert. Der Entwurf auf diesem Gerät konnte nicht aktualisiert werden."
     },
     "fields": {
       "description": "Beschreibung (optional)"

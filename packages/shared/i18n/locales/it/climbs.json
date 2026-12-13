@@ -244,7 +244,8 @@
       "editNotAllowed": "Non puoi modificare questo blocco. Solo chi l'ha tracciato può farlo.",
       "editWindowExpired": "Questo blocco è stato pubblicato più di 24 ore fa, quindi ora non si può modificare.",
       "editNotEditable": "Questo blocco non si può più modificare.",
-      "localRefreshFailed": "Blocco salvato, ma non è stato possibile aggiornare la tua lista scaricata. Riconnettiti per aggiornarla."
+      "localRefreshFailed": "Blocco salvato, ma non è stato possibile aggiornare la tua lista scaricata. Riconnettiti per aggiornarla.",
+      "localDraftUpdateFailed": "Blocco salvato nel tuo account. Non è stato possibile aggiornare la bozza su questo dispositivo."
     },
     "fields": {
       "description": "Descrizione (facoltativa)"

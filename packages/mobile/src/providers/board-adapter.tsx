@@ -123,7 +123,20 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
       isAuthenticated,
       isAuthLoading: isLoading,
       executeHttp: (query, variables) => offlineAwareRequest(query, variables),
-      executeWs: ({ query, variables }) => execute(getWsClient, { query, variables }),
+      executeWs: (operation, options) => {
+        if (!options) return execute(getWsClient, operation);
+        const { authEpoch, ...executeOptions } = options;
+        return execute(
+          () => {
+            if (authEpoch !== undefined && !isAuthCredentialGenerationCurrent(authEpoch)) {
+              throw new Error('Account changed while saving climb');
+            }
+            return getWsClient();
+          },
+          operation,
+          executeOptions,
+        );
+      },
       afterClimbWrite: mirrorWrittenClimb,
       saveClimbOffline: !offlineEnabled
         ? undefined
