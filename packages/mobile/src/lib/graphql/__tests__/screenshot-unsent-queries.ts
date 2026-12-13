@@ -129,6 +129,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetSprayWallThumbnail',
   'GetSprayWallTrainingConsent',
   'GetSprayWallWithVersions',
+  // The session summary's Strava offer asks only while it is about to show, and screenshot mode never offers it.
+  'GetStravaSlots',
   'GetUserAscentCaptionMatches',
   'GetUserClimbs',
   'GetUserDataExport',

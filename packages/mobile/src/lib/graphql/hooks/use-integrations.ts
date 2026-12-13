@@ -8,7 +8,9 @@ import {
   SYNC_SESSION_TO_INTEGRATION,
   GET_SESSION_INTEGRATION_EXPORT,
   GET_INTEGRATION_SESSION_PREVIEW,
+  GET_STRAVA_SLOTS,
   type GetIntegrationsResponse,
+  type GetStravaSlotsResponse,
   type DisconnectIntegrationVariables,
   type DisconnectIntegrationResponse,
   type SetIntegrationAutoSyncVariables,
@@ -104,6 +106,28 @@ export function useIntegrationStatuses() {
     select: (response) => response.integrations,
     enabled: isAuthenticated,
     staleTime: 30_000,
+    retry: false,
+  });
+}
+
+/**
+ * Strava's open athlete slots. Only the session summary's offer asks, and only
+ * while it is about to show (`enabled`), so no other screen pays for the count.
+ */
+export function useStravaSlots(enabled: boolean) {
+  const { isAuthenticated, generation } = useIntegrationAccount();
+  return useQuery({
+    queryKey: ['stravaSlots', generation],
+    queryFn: async () => {
+      requireCurrentAccount(generation);
+      const response = await getHttpClient().request<GetStravaSlotsResponse>(GET_STRAVA_SLOTS);
+      requireCurrentAccount(generation);
+      return response;
+    },
+    select: (response) => response.integrations.find((status) => status.provider === 'STRAVA') ?? null,
+    enabled: enabled && isAuthenticated,
+    staleTime: 0,
+    gcTime: 0,
     retry: false,
   });
 }
