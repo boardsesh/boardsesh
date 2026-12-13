@@ -98,6 +98,7 @@ describe('root modal routes and the launch update gate', () => {
     expect(rootModalRoutes.map(({ name }) => name).toSorted()).toEqual([
       'account',
       'boards',
+      'create-climb',
       'join/[sessionId]',
       'moderation',
       'moderation/spray-walls',
@@ -181,10 +182,10 @@ describe('root modal routes and the launch update gate', () => {
 
 // Nested stacks. A modal declared inside a tab's own stack is presented the
 // same way, so it has the same exposure, but only a hand-typed custom-scheme
-// URL reaches these two on a cold start and neither is wrapped today. They are
+// URL reaches this one on a cold start and it is not wrapped today. It is
 // pinned so that a NEW nested modal shows up here and gets a decision, rather
 // than being added unseen.
-const KNOWN_UNHELD_NESTED_MODALS = ['(tabs)/climbs/create', '(tabs)/record/summary'];
+const KNOWN_UNHELD_NESTED_MODALS = ['(tabs)/record/summary'];
 
 /** Every `_layout.tsx` under app/ except the root one, as a path relative to app/. */
 const NESTED_LAYOUTS = readdirSync(fileURLToPath(APP_DIR), { recursive: true, encoding: 'utf8' })

@@ -226,7 +226,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Bozza",
-    "descriptionPlaceholder": "Aggiungi beta o note sul tuo blocco...",
     "dismiss": "Chiudi",
     "cannotOpen": {
       "boardCannotAuthor": "Non puoi ancora tracciare blocchi su questo pannello.",
@@ -246,25 +245,6 @@
       "editNotEditable": "Questo blocco non si può più modificare.",
       "localRefreshFailed": "Blocco salvato, ma non è stato possibile aggiornare la tua lista scaricata. Riconnettiti per aggiornarla.",
       "localDraftUpdateFailed": "Blocco salvato nel tuo account. Non è stato possibile aggiornare la bozza su questo dispositivo."
-    },
-    "fields": {
-      "description": "Descrizione (facoltativa)"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} bozza",
-    "count_other": "{{count}} bozze",
-    "loadError": "Impossibile caricare le tue bozze. Riprova.",
-    "empty": {
-      "title": "Ancora nessuna bozza"
-    },
-    "delete": {
-      "tooltip": "Elimina la bozza",
-      "title": "Eliminare questa bozza?",
-      "description": "Rimuove la bozza salvata. I blocchi pubblicati non vengono toccati.",
-      "confirm": "Elimina",
-      "success": "Bozza eliminata.",
-      "error": "Impossibile eliminare quella bozza. Riprova."
     }
   },
   "mobile": {
@@ -773,17 +753,12 @@
         "foot": "Piede",
         "erase": "Cancella"
       },
-      "counts": {
-        "start": "Partenza: {{count}}/2",
-        "finish": "Arrivo: {{count}}/2"
-      },
       "actions": {
         "clear": "Cancella le prese",
         "setActive": "Illumina il blocco",
         "setActiveHint": "Aggiungi prima una presa di partenza e una di arrivo",
         "undo": "Annulla",
         "redo": "Ripeti",
-        "newClimb": "Inizia un nuovo blocco",
         "close": "Chiudi",
         "closeHint": "La tua bozza resta su questo telefono."
       },
@@ -803,26 +778,16 @@
         "clear": "Cancella"
       },
       "settings": {
-        "draftLabel": "Salva come bozza",
-        "draftDescription": "Le bozze restano private finché non le pubblichi.",
         "draftDescriptionApps": "Le bozze restano non in elenco finché non le pubblichi. Le app collegate da chi ne registra una possono comunque vederla.",
         "noMatchLabel": "Vietato accoppiare",
-        "noMatchDescription": "Non puoi accoppiare le mani sulla stessa presa",
         "noKickboardLabel": "Niente kickboard",
-        "noKickboardDescription": "I piedi non possono usare il kickboard",
         "campusLabel": "Campus (senza piedi)",
-        "campusDescription": "Solo mani: niente piedi",
         "anyFeetLabel": "Piedi liberi",
-        "anyFeetDescription": "I piedi possono usare qualsiasi presa, non solo quelle segnate",
-        "wallDraftDescription": "Chiunque abbia accesso a questa Spraywall può provare le bozze che hai salvato.",
         "wallDraftDescriptionApps": "Chiunque abbia accesso a questa Spraywall può provare le bozze che hai salvato. Anche le app collegate da chi ne registra una possono vederla."
       },
       "drafts": {
         "holds_one": "{{count}} presa",
-        "holds_other": "{{count}} prese",
-        "sectionTitle": "Bozze aperte",
-        "frames_one": "{{count}} frame",
-        "frames_other": "{{count}} frame"
+        "holds_other": "{{count}} prese"
       },
       "unavailable": {
         "title": "Qui non puoi ancora tracciare",
@@ -833,14 +798,10 @@
         "ariaLabel": "Crea un blocco"
       },
       "header": {
-        "newClimb": "Nuovo blocco",
-        "nameRequired": "Dagli un nome per salvarlo"
+        "newClimb": "Nuovo blocco"
       },
       "save": {
-        "idle": "Salva",
         "login": "Accedi per salvare",
-        "saving": "Salvataggio…",
-        "done": "Salvato",
         "draftToast": "Bozza salvata",
         "publishedToast": "Blocco pubblicato",
         "needsHold": "Disegna una presa per salvare",
@@ -856,13 +817,6 @@
         "saveFailed": "Impossibile salvare sul tuo account. Tocca Salva per riprovare.",
         "keptToast": "Bozza tenuta su questo telefono. Riapri l'editor per finirla.",
         "waitingToSync": "Salvato su questo dispositivo · In attesa di sincronizzazione"
-      },
-      "newClimb": {
-        "confirm": {
-          "title": "Ricominciare?",
-          "message": "Questo blocco non è ancora nelle tue bozze. Iniziandone uno nuovo lo perdi.",
-          "action": "Ricomincia"
-        }
       },
       "publish": {
         "blocked": "Aggiungi una presa di partenza e una di arrivo per pubblicare"
@@ -882,6 +836,73 @@
         "missing_one": "{{count}} presa selezionata non è più su questa Spraywall. Il tuo blocco è conservato.",
         "missing_other": "{{count}} prese selezionate non sono più su questa Spraywall. Il tuo blocco è conservato.",
         "removeMissing": "Rimuovi le prese mancanti"
+      },
+      "wizard": {
+        "next": "Avanti",
+        "nextHint": "Aggiungi prima una presa di partenza e una di arrivo",
+        "detailsTitle": "Dettagli",
+        "back": "Torna al pannello",
+        "save": "Salva",
+        "nameRequired": "Dagli un nome prima di renderlo pubblico",
+        "autoName": "Bozza {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "Nome",
+          "placeholder": "Dai un nome al tuo blocco"
+        },
+        "description": {
+          "label": "Descrizione",
+          "placeholder": "Beta o note, facoltativo"
+        },
+        "rules": {
+          "title": "Regole",
+          "noMatch": "Le mani non condividono una presa",
+          "noKickboard": "I piedi stanno lontani dal kickboard",
+          "anyFeet": "I piedi possono usare qualsiasi presa",
+          "campus": "Solo mani, niente piedi"
+        },
+        "footer": "Le bozze si salvano da sole. Con Salva scegli chi lo vede.",
+        "saveSheet": {
+          "title": "Salva blocco",
+          "editableFor_one": "Modificabile ancora per {{count}} ora",
+          "editableFor_other": "Modificabile ancora per {{count}} ore",
+          "public": "Pubblico",
+          "publicDescription": "Chiunque su questo pannello può trovarlo e scalarlo.",
+          "publicWallDescription": "Chiunque veda questa parete può trovarlo e scalarlo.",
+          "feedback": "Chiedi un parere",
+          "feedbackDescription": "Pubblico e ancora modificabile. Gli scalatori lo provano e ti dicono cosa ne pensano.",
+          "soon": "Presto",
+          "draft": "Bozza",
+          "draftDescription": "Lo vedi solo tu. Riprendilo più tardi da I miei blocchi.",
+          "draftWallDescription": "Lo vedono solo gli scalatori di questa parete.",
+          "hide": "Nascondilo di nuovo",
+          "hideDescription": "Torna una bozza. Lo vedi solo tu."
+        },
+        "toasts": {
+          "savedToDrafts": "Salvato nelle tue bozze",
+          "keptOnPhone": "Tenuto su questo telefono",
+          "open": "Apri"
+        },
+        "continueDraft": {
+          "entry": "Continua una bozza · {{count}}",
+          "title": "Continua una bozza",
+          "onPhone": "Su questo telefono",
+          "delete": "Elimina bozza",
+          "keep": "Tieni",
+          "more": "Altro per {{name}}",
+          "deleteConfirmTitle": "Eliminare {{name}}?",
+          "deleteConfirmMessage": "Sparisce per sempre. Non puoi annullare.",
+          "empty": "Ancora nessuna bozza su questo pannello"
+        },
+        "discard": {
+          "menu": "Scarta e ricomincia",
+          "confirmTitle": "Scartare questo blocco?",
+          "confirmMessage": "Le sue prese e i suoi dettagli spariscono, insieme alla bozza. Non puoi annullare.",
+          "confirmMessagePublished": "Le tue modifiche spariscono. Il blocco pubblicato resta com'è.",
+          "confirmAction": "Scarta"
+        }
       }
     },
     "holdFilter": {

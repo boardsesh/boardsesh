@@ -29,7 +29,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+  Text: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
+    createElement('span', { 'data-testid': testID }, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name?: string }) => createElement('span', { 'data-icon': name }) }));
 // One button per row, in the order the header handed them over — enough to fire
@@ -104,7 +105,9 @@ vi.mock('../../SheetTopBar', () => ({
     prominent,
     icon,
     accessibilityHint,
+    kind,
   }: {
+    kind?: string;
     label: string;
     accessibilityLabel?: string;
     onPress: () => void;
@@ -115,7 +118,8 @@ vi.mock('../../SheetTopBar', () => ({
     accessibilityHint?: string;
   }) =>
     createElement('button', {
-      'data-node': 'save',
+      'data-node': 'next',
+      'data-kind': kind,
       'data-label': accessibilityLabel,
       'data-loading': loading ? 'true' : 'false',
       'data-prominent': prominent ? 'true' : 'false',
@@ -131,6 +135,7 @@ vi.mock('../../../providers/theme-provider', () => ({
     variant: themeVariant.current,
     textStyles: { body: { fontSize: 17, lineHeight: 22, fontWeight: '400' } },
     systemColors: { label: '#000', secondaryLabel: '#666', fill: '#EEE' },
+    brandColors: { error: '#C81E1E', warning: '#B45309' },
   }),
 }));
 vi.mock('../../chrome/GlassActionToolbar', () => ({
@@ -147,27 +152,30 @@ vi.mock('../../chrome/GlassActionToolbar', () => ({
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16 } }));
 
 import { CreateDrawerHeader } from '../CreateDrawerHeader';
+import type { DraftStatusView } from '../draft-status-view';
 import type { SaveButtonState } from '../use-create-climb-screen';
 
 function renderHeader(
   overflow: Partial<Parameters<typeof CreateDrawerHeader>[0]['overflow']> = {},
-  { saveState = 'ready', climbReady = true }: { saveState?: SaveButtonState; climbReady?: boolean } = {},
+  {
+    saveState = 'ready',
+    climbReady = true,
+    status = null,
+    title = 'Test climb',
+  }: { saveState?: SaveButtonState; climbReady?: boolean; status?: DraftStatusView | null; title?: string } = {},
 ) {
   const onSelectOverflowAction = vi.fn();
-  const onSave = vi.fn();
+  const onNext = vi.fn();
   const onClose = vi.fn();
   const { container } = render(
     createElement(CreateDrawerHeader, {
-      name: 'Test climb',
-      onChangeName: vi.fn(),
-      startingCount: 0,
-      finishCount: 0,
-      focusSignal: 0,
+      title,
+      status,
       onClose,
       overflow: { supportsMultiFrame: true, routeMode: false, frameCount: 1, holdListVisible: false, ...overflow },
       onSelectOverflowAction,
       saveState,
-      onSave,
+      onNext,
       climbReady,
     }),
   );
@@ -176,9 +184,9 @@ function renderHeader(
   const row = (label: string) =>
     (Array.from(container.querySelectorAll('[data-row]')).find((node) => node.getAttribute('data-row') === label) ??
       null) as HTMLButtonElement | null;
-  const save = container.querySelector('[data-node="save"]') as HTMLButtonElement;
+  const next = container.querySelector('[data-node="next"]') as HTMLButtonElement;
   const close = container.querySelector('[data-node="close"]') as HTMLButtonElement;
-  return { container, onSelectOverflowAction, onSave, onClose, row, save, close };
+  return { container, onSelectOverflowAction, onNext, onClose, row, next, close };
 }
 
 describe('CreateDrawerHeader overflow menu', () => {
@@ -205,7 +213,7 @@ describe('CreateDrawerHeader overflow menu', () => {
 
     expect(row('mobile.create.routeMenu.makeRoute')).toBeNull();
 
-    row('mobile.create.actions.newClimb')?.click();
+    row('mobile.create.wizard.discard.menu')?.click();
     expect(onSelectOverflowAction).toHaveBeenLastCalledWith('newClimb');
   });
 
@@ -236,7 +244,7 @@ describe('CreateDrawerHeader overflow menu', () => {
   it('offers no route rows on a board that can only hold one frame', () => {
     const { row } = renderHeader({ supportsMultiFrame: false });
     expect(row('mobile.create.routeMenu.makeRoute')).toBeNull();
-    expect(row('mobile.create.actions.newClimb')).not.toBeNull();
+    expect(row('mobile.create.wizard.discard.menu')).not.toBeNull();
   });
 
   it('maps the way back from the list through the current menu rows', () => {
@@ -247,23 +255,26 @@ describe('CreateDrawerHeader overflow menu', () => {
   });
 });
 
-// Every extra 44pt in this bar comes out of the name field, which a French or
-// German Save already narrows. The lightbulb moved to the tool row for that.
+// The name is typed on Details now, so this bar holds no text field: the X,
+// the title with its status, the ⋯ in its own glass circle, then Next.
 describe('CreateDrawerHeader contents', () => {
-  it('holds only close, the name, the overflow menu and Save', () => {
+  it('holds only close, the title, the overflow menu and Next', () => {
     const { container } = renderHeader();
     const bar = container.firstElementChild as HTMLElement;
     expect(bar.querySelector('[data-flank="leading"] [data-node="close"]')).not.toBeNull();
-    expect(bar.querySelector('[data-node="name"] input')).not.toBeNull();
+    expect(bar.querySelector('[data-node="name"]')?.textContent).toContain('Test climb');
+    expect(bar.querySelector('input')).toBeNull();
     const group = bar.querySelector('[data-flank="trailing"] [data-group]');
     expect(group?.getAttribute('data-size')).toBe('44');
-    expect(group?.getAttribute('data-count')).toBe('2');
+    expect(group?.getAttribute('data-count')).toBe('1');
     expect(group?.querySelector('[data-node="overflow"]')?.getAttribute('data-appearance')).toBe('plain');
-    expect(group?.querySelector('[data-node="save"]')).not.toBeNull();
+    // Next sits beside the circle, not inside it.
+    expect(group?.querySelector('[data-node="next"]')).toBeNull();
+    expect(bar.querySelector('[data-flank="trailing"] [data-node="next"]')).not.toBeNull();
     expect(container.querySelector('[data-ble]')).toBeNull();
   });
 
-  it('keeps Material menu at 48dp and Save at its natural translated width', () => {
+  it('keeps the Material menu at 48dp with no glass circle', () => {
     themeVariant.current = 'material';
     const { container } = renderHeader();
     expect(container.querySelector('[data-group]')).toBeNull();
@@ -271,6 +282,19 @@ describe('CreateDrawerHeader contents', () => {
     expect(JSON.parse(menu?.getAttribute('data-style') ?? '{}')).toMatchObject({ width: 48, height: 48 });
     expect(menu?.getAttribute('data-appearance')).toBeNull();
     themeVariant.current = 'liquidGlass';
+  });
+
+  it('shows the save status under the title, and nothing when there is none', () => {
+    const quiet = renderHeader();
+    expect(quiet.container.querySelector('[data-testid="create-header-status"]')).toBeNull();
+
+    const saved = renderHeader(
+      {},
+      { status: { text: 'mobile.create.autosave.onDevice', tone: 'muted', announce: false } },
+    );
+    expect(saved.container.querySelector('[data-testid="create-header-status"]')?.textContent).toBe(
+      'mobile.create.autosave.onDevice',
+    );
   });
 });
 
@@ -291,52 +315,38 @@ describe('CreateDrawerHeader X', () => {
   });
 });
 
-describe('CreateDrawerHeader Save', () => {
-  it('puts Save last in the header, prominent, and fires it', () => {
-    const { container, save, onSave } = renderHeader();
-    expect(save).toBeTruthy();
-    expect(save.getAttribute('data-prominent')).toBe('true');
-    expect(save.textContent).toBe('mobile.create.save.idle');
-    // Trailing: nothing follows it in the bar.
+describe('CreateDrawerHeader Next', () => {
+  it('puts Next last in the header as the prominent forward capsule, and fires it', () => {
+    const { container, next, onNext } = renderHeader();
+    expect(next.getAttribute('data-prominent')).toBe('true');
+    expect(next.getAttribute('data-kind')).toBe('forward');
+    expect(next.textContent).toBe('mobile.create.wizard.next');
     const buttons = Array.from(container.querySelectorAll('button, [data-ble]'));
-    expect(buttons[buttons.length - 1]).toBe(save);
-    save.click();
-    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(buttons[buttons.length - 1]).toBe(next);
+    next.click();
+    expect(onNext).toHaveBeenCalledTimes(1);
   });
 
-  it('stays disabled until the climb is ready, with the counts showing what is missing', () => {
+  it('stays disabled until the climb has a start and a finish, and says why', () => {
     const notReady = renderHeader({}, { climbReady: false });
-    expect(notReady.save.disabled).toBe(true);
-    expect(notReady.container.textContent).toContain('mobile.create.counts.start');
-    notReady.save.click();
-    expect(notReady.onSave).not.toHaveBeenCalled();
+    expect(notReady.next.disabled).toBe(true);
+    expect(notReady.next.getAttribute('data-hint')).toBe('mobile.create.wizard.nextHint');
+    notReady.next.click();
+    expect(notReady.onNext).not.toHaveBeenCalled();
 
     const ready = renderHeader({}, { climbReady: true });
-    expect(ready.save.disabled).toBe(false);
-  });
-
-  it('shows the spinner while saving, and refuses a second press', () => {
-    const { save, onSave } = renderHeader({}, { saveState: 'saving' });
-    expect(save.getAttribute('data-loading')).toBe('true');
-    expect(save.getAttribute('data-label')).toBe('mobile.create.save.saving');
-    save.click();
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it('keeps the signed-out Save live, so the tap can go to sign-in', () => {
-    const { save } = renderHeader({}, { saveState: 'login', climbReady: false });
-    expect(save.disabled).toBe(false);
-    expect(save.getAttribute('data-label')).toBe('mobile.create.save.login');
+    expect(ready.next.disabled).toBe(false);
+    expect(ready.next.getAttribute('data-hint')).toBeNull();
   });
 
   it('marks a climb past its edit window with a lock and says why', () => {
-    const { save } = renderHeader({}, { saveState: 'editLocked' });
-    expect(save.disabled).toBe(true);
-    expect(save.getAttribute('data-icon')).toBe('lock');
-    expect(save.getAttribute('data-hint')).toBe('createClimbForm.alerts.editWindowExpired');
+    const { next } = renderHeader({}, { saveState: 'editLocked' });
+    expect(next.disabled).toBe(true);
+    expect(next.getAttribute('data-icon')).toBe('lock');
+    expect(next.getAttribute('data-hint')).toBe('createClimbForm.alerts.editWindowExpired');
 
     // Not ready is plain: no lock, so the two never look alike.
     const notReady = renderHeader({}, { climbReady: false });
-    expect(notReady.save.getAttribute('data-icon')).toBeNull();
+    expect(notReady.next.getAttribute('data-icon')).toBeNull();
   });
 });

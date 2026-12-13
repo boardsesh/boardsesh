@@ -1,7 +1,5 @@
-import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
-import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, type TextInputInstance as NativeTextInput } from 'react-native';
+import { memo, useCallback, useMemo } from 'react';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { AppMenu } from '../AppMenu';
@@ -15,79 +13,56 @@ import {
 import { useTheme } from '../../providers/theme-provider';
 import { topBarFor } from '../../theme/top-bar';
 import { selectByVariant } from '../../theme/variants';
-import { deriveSaveButtonView } from './save-button-view';
+import type { DraftStatusView } from './draft-status-view';
+import { useDraftStatusAnnouncement } from './CreateDraftStatusRow';
+import { useRateLimitedAnnouncer } from './use-rate-limited-announcer';
+import { deriveNextButtonView } from './save-button-view';
 import type { SaveButtonState } from './use-create-climb-screen';
 
-const NAME_MAX = 80;
-
 type CreateDrawerHeaderProps = {
-  name: string;
-  onChangeName: (next: string) => void;
-  startingCount: number;
-  finishCount: number;
-  /** Bumped by the controller to pull focus into the name field (unnamed save). */
-  focusSignal: number;
+  /** The climb's name, or "New climb" while it has none. */
+  title: string;
+  /** The save status under the title: where the work is, or what Next waits for. */
+  status: DraftStatusView | null;
   onClose: () => void;
   /** Editor state the overflow (⋯) menu builds its rows from. */
   overflow: CreateOverflowMenuState;
   onSelectOverflowAction: (action: CreateOverflowAction) => void;
   saveState: SaveButtonState;
-  onSave: () => void;
-  /**
-   * False while the holds can't be saved yet: no holds on a draft, or no start
-   * or finish on a publish (or a remix's lost holds still up). The counts under
-   * the name say what is missing, so a disabled Save is never mute.
-   */
+  onNext: () => void;
+  /** False until the climb has a start and a finish (and no lost holds are up). */
   climbReady: boolean;
 };
 
 /**
- * The New climb top bar, laid out like a SheetTopBar: the X on the left, the
- * always-editable climb name + start/finish counts in the centre, then the
- * overflow menu (the bar's trailing accessory) and the trailing Save. Nothing else: every extra 44pt here
- * comes out of the name field, which a French or German Save already narrows.
- * The lightbulb lives in the tool row for that reason.
- *
- * Uses SheetTopBar's measured chassis with an editable title. The trailing
- * actions share one glass toolbar, and its measured width balances the leading
- * side so the name stays centered (see docs/mobile/mobile-sheets-vs-routes.md).
+ * Step 1's top bar: the X on the left, the climb's name with its save status
+ * under it in the centre, then the overflow menu in its own glass circle and the
+ * brand Next capsule. The name is typed on step 2 (Details), so this bar never
+ * holds a text field.
  */
 export const CreateDrawerHeader = memo(function CreateDrawerHeader({
-  name,
-  onChangeName,
-  startingCount,
-  finishCount,
-  focusSignal,
+  title,
+  status,
   onClose,
   overflow,
   onSelectOverflowAction,
   saveState,
-  onSave,
+  onNext,
   climbReady,
 }: CreateDrawerHeaderProps) {
-  const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('climbs');
-  const { systemColors, variant } = useTheme();
+  const { systemColors, brandColors, variant } = useTheme();
   const actionSize = topBarFor(variant).iconTarget;
-  const groupedActions = selectByVariant(variant, { liquidGlass: true, material: false });
-  const inputRef = useRef<NativeTextInput>(null);
-
-  useEffect(() => {
-    if (focusSignal > 0) inputRef.current?.focus();
-  }, [focusSignal]);
-
-  const counts = `${t('mobile.create.counts.start', { count: startingCount })} · ${t('mobile.create.counts.finish', {
-    count: finishCount,
-  })}`;
+  const glassCircle = selectByVariant(variant, { liquidGlass: true, material: false });
+  // The status line moved here from under the tools; it keeps its own voice so
+  // a change in "is my work safe" is still spoken once.
+  const announce = useRateLimitedAnnouncer();
+  const statusText = useDraftStatusAnnouncement(status, announce);
 
   const overflowRows = useMemo(() => buildCreateOverflowMenu(overflow, t), [overflow, t]);
   // The menu reports a position; the rows carry what that position means, so a
   // state that drops a row (Woods, or a boulder with no frame to delete) can
-  // never shift a tap onto the wrong action.
-  //
-  // Disabled rows are refused here as well as by all three platform menus. Every
-  // action behind one guards itself too, so this is depth rather than a fix —
-  // but the row set is data, and the next action added to it may not.
+  // never shift a tap onto the wrong action. Disabled rows are refused here too.
   const handleSelectOverflowIndex = useCallback(
     (index: number) => {
       const row = overflowRows[index];
@@ -97,29 +72,19 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
     [overflowRows, onSelectOverflowAction],
   );
 
-  const save = deriveSaveButtonView(saveState, t, climbReady);
+  const next = deriveNextButtonView(saveState, t, climbReady);
+  const statusColor =
+    status?.tone === 'error' ? brandColors.error : status?.tone === 'warning' ? brandColors.warning : undefined;
 
-  const trailing = (
-    <>
-      <AppMenu
-        iconName="more"
-        iconAppearance={groupedActions ? 'plain' : undefined}
-        actions={overflowRows}
-        onSelectIndex={handleSelectOverflowIndex}
-        accessibilityLabel={t('mobile.create.routeMenu.open')}
-        style={[styles.overflow, { width: actionSize, height: actionSize }]}
-      />
-      <SheetTopBarTrailingButton
-        label={save.label}
-        accessibilityLabel={save.accessibilityLabel}
-        onPress={onSave}
-        disabled={save.disabled}
-        loading={save.loading}
-        icon={save.icon ?? undefined}
-        accessibilityHint={save.accessibilityHint ?? undefined}
-        prominent
-      />
-    </>
+  const menu = (
+    <AppMenu
+      iconName="more"
+      iconAppearance={glassCircle ? 'plain' : undefined}
+      actions={overflowRows}
+      onSelectIndex={handleSelectOverflowIndex}
+      accessibilityLabel={t('mobile.create.routeMenu.open')}
+      style={[styles.overflow, { width: actionSize, height: actionSize }]}
+    />
   );
 
   return (
@@ -134,58 +99,61 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
       }
       center={
         <>
-          <TextInput
-            ref={inputRef}
-            value={name}
-            onChangeText={onChangeName}
-            placeholder={t('mobile.create.header.newClimb')}
-            placeholderTextColor={systemColors.label}
-            accessibilityLabel={t('mobile.filter.section.name')}
-            maxLength={NAME_MAX}
-            returnKeyType="done"
-            style={[styles.nameInput, { color: systemColors.label }]}
-          />
+          <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={styles.centred}>
+            {title}
+          </Text>
           {/* One line whatever the locale: it shrinks before it wraps, so the
             pinned top bar's height never changes. */}
-          <Text
-            variant="caption1"
-            color={systemColors.secondaryLabel}
-            style={styles.subtitle}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            {counts}
-          </Text>
+          {statusText ? (
+            <Text
+              testID="create-header-status"
+              variant="caption1"
+              color={statusColor ?? systemColors.secondaryLabel}
+              style={[styles.centred, styles.subtitle]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              accessibilityLiveRegion="none"
+            >
+              {statusText}
+            </Text>
+          ) : null}
         </>
       }
       trailing={
-        groupedActions ? (
-          <GlassActionToolbar actionCount={2} actionSize={actionSize}>
-            {trailing}
-          </GlassActionToolbar>
-        ) : (
-          trailing
-        )
+        <>
+          {glassCircle ? (
+            <GlassActionToolbar actionCount={1} actionSize={actionSize}>
+              {menu}
+            </GlassActionToolbar>
+          ) : (
+            menu
+          )}
+          <SheetTopBarTrailingButton
+            label={next.label}
+            accessibilityLabel={next.accessibilityLabel}
+            onPress={onNext}
+            disabled={next.disabled}
+            icon={next.icon ?? undefined}
+            accessibilityHint={next.accessibilityHint ?? undefined}
+            kind="forward"
+            prominent
+          />
+        </>
       }
     />
   );
 });
 
-const createStyles = (textStyles: TypographyScale) =>
-  StyleSheet.create({
-    overflow: {
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    nameInput: {
-      ...textStyles.headline,
-      textAlign: 'center',
-      paddingVertical: 0,
-      alignSelf: 'stretch',
-    },
-    subtitle: {
-      marginTop: 2,
-      textAlign: 'center',
-    },
-  });
+const styles = StyleSheet.create({
+  overflow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centred: {
+    textAlign: 'center',
+  },
+  subtitle: {
+    marginTop: 2,
+  },
+});

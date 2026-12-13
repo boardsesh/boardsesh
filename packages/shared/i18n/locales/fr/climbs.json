@@ -226,7 +226,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Brouillon",
-    "descriptionPlaceholder": "Ajoutez du beta ou des notes sur votre bloc...",
     "dismiss": "Ignorer",
     "cannotOpen": {
       "boardCannotAuthor": "Tu ne peux pas encore ouvrir de blocs sur cette board.",
@@ -246,25 +245,6 @@
       "editNotEditable": "Ce bloc ne peut plus être modifié.",
       "localRefreshFailed": "Voie enregistrée. La liste téléchargée n’a pas été actualisée. Reconnecte-toi pour l’actualiser.",
       "localDraftUpdateFailed": "Bloc enregistré sur ton compte. Le brouillon sur cet appareil n’a pas pu être mis à jour."
-    },
-    "fields": {
-      "description": "Description (optionnelle)"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} brouillon",
-    "count_other": "{{count}} brouillons",
-    "loadError": "Impossible de charger vos brouillons. Réessayez.",
-    "empty": {
-      "title": "Pas encore de brouillons"
-    },
-    "delete": {
-      "tooltip": "Supprimer le brouillon",
-      "title": "Supprimer ce brouillon ?",
-      "description": "Cela supprime le brouillon enregistré. Les blocs publiés restent inchangés.",
-      "confirm": "Supprimer",
-      "success": "Brouillon supprimé.",
-      "error": "Impossible de supprimer ce brouillon. Réessayez."
     }
   },
   "mobile": {
@@ -773,17 +753,12 @@
         "foot": "Pied",
         "erase": "Effacer"
       },
-      "counts": {
-        "start": "Départ : {{count}}/2",
-        "finish": "Fin : {{count}}/2"
-      },
       "actions": {
         "clear": "Effacer les prises",
         "setActive": "Allumer au mur",
         "setActiveHint": "Ajoute d'abord une prise de départ et une d'arrivée",
         "undo": "Annuler",
         "redo": "Rétablir",
-        "newClimb": "Commencer une nouvelle voie",
         "close": "Fermer",
         "closeHint": "Votre brouillon reste sur ce téléphone."
       },
@@ -803,26 +778,16 @@
         "clear": "Effacer"
       },
       "settings": {
-        "draftLabel": "Enregistrer comme brouillon",
-        "draftDescription": "Les brouillons restent privés jusqu’à publication.",
         "draftDescriptionApps": "Les brouillons restent non listés jusqu’à publication. Les apps connectées par les personnes qui en notent un peuvent quand même le voir.",
         "noMatchLabel": "Une main par prise",
-        "noMatchDescription": "Les mains ne peuvent pas se rejoindre sur la même prise",
         "noKickboardLabel": "Sans kickboard",
-        "noKickboardDescription": "Les pieds ne peuvent pas utiliser le kickboard",
         "campusLabel": "Campus (sans pieds)",
-        "campusDescription": "Mains seulement, sans les pieds",
         "anyFeetLabel": "Pieds libres",
-        "anyFeetDescription": "Les pieds peuvent utiliser n’importe quelle prise, pas seulement les prises marquées",
-        "wallDraftDescription": "Toute personne ayant accès à ce Spraywall peut grimper tes brouillons enregistrés.",
         "wallDraftDescriptionApps": "Toute personne ayant accès à ce Spraywall peut grimper tes brouillons enregistrés. Les apps connectées par les personnes qui en notent un peuvent aussi le voir."
       },
       "drafts": {
         "holds_one": "{{count}} prise",
-        "holds_other": "{{count}} prises",
-        "sectionTitle": "Brouillons en cours",
-        "frames_one": "{{count}} image",
-        "frames_other": "{{count}} images"
+        "holds_other": "{{count}} prises"
       },
       "unavailable": {
         "title": "Création indisponible ici",
@@ -833,14 +798,10 @@
         "ariaLabel": "Créer une voie"
       },
       "header": {
-        "newClimb": "Nouvelle voie",
-        "nameRequired": "Donne-lui un nom pour enregistrer"
+        "newClimb": "Nouvelle voie"
       },
       "save": {
-        "idle": "Enregistrer",
         "login": "Connectez-vous pour enregistrer",
-        "saving": "Enregistrement…",
-        "done": "Enregistré",
         "draftToast": "Brouillon enregistré",
         "publishedToast": "Voie publiée",
         "needsHold": "Ajoute une prise pour enregistrer",
@@ -856,13 +817,6 @@
         "saveFailed": "Impossible d'enregistrer sur votre compte. Touchez Enregistrer pour réessayer.",
         "keptToast": "Brouillon gardé sur ce téléphone. Rouvrez l'éditeur pour la terminer.",
         "waitingToSync": "Enregistré sur cet appareil · En attente de synchronisation"
-      },
-      "newClimb": {
-        "confirm": {
-          "title": "Repartir de zéro ?",
-          "message": "Celle-ci n'est pas encore dans vos brouillons. En commencer une autre l'efface.",
-          "action": "Repartir de zéro"
-        }
       },
       "publish": {
         "blocked": "Ajoute une prise de départ et une prise d'arrivée pour publier"
@@ -882,6 +836,73 @@
         "missing_one": "{{count}} prise sélectionnée n’est plus sur ce Spraywall. Ton bloc est conservé.",
         "missing_other": "{{count}} prises sélectionnées ne sont plus sur ce Spraywall. Ton bloc est conservé.",
         "removeMissing": "Retirer les prises manquantes"
+      },
+      "wizard": {
+        "next": "Suivant",
+        "nextHint": "Ajoute d'abord une prise de départ et une d'arrivée",
+        "detailsTitle": "Détails",
+        "back": "Retour à la board",
+        "save": "Enregistrer",
+        "nameRequired": "Donne-lui un nom avant de le rendre public",
+        "autoName": "Brouillon {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "Nom",
+          "placeholder": "Donne un nom à ton bloc"
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Beta ou notes, facultatif"
+        },
+        "rules": {
+          "title": "Règles",
+          "noMatch": "Les mains ne partagent pas une prise",
+          "noKickboard": "Pas de pieds sur le kickboard",
+          "anyFeet": "Les pieds peuvent utiliser n'importe quelle prise",
+          "campus": "Mains seulement, sans pieds"
+        },
+        "footer": "Les brouillons s'enregistrent au fur et à mesure. Enregistrer te laisse choisir qui le voit.",
+        "saveSheet": {
+          "title": "Enregistrer le bloc",
+          "editableFor_one": "Modifiable encore {{count}} heure",
+          "editableFor_other": "Modifiable encore {{count}} heures",
+          "public": "Public",
+          "publicDescription": "Tout le monde sur cette board peut le trouver et le grimper.",
+          "publicWallDescription": "Tous ceux qui voient ce mur peuvent le trouver et le grimper.",
+          "feedback": "Demander des avis",
+          "feedbackDescription": "Public et encore modifiable. Les grimpeurs l'essaient et te disent ce qu'ils en pensent.",
+          "soon": "Bientôt",
+          "draft": "Brouillon",
+          "draftDescription": "Toi seul le vois. Reprends-le plus tard depuis Mes blocs.",
+          "draftWallDescription": "Seuls les grimpeurs de ce mur le voient.",
+          "hide": "Le masquer de nouveau",
+          "hideDescription": "Retour en brouillon. Toi seul le vois."
+        },
+        "toasts": {
+          "savedToDrafts": "Enregistré dans tes brouillons",
+          "keptOnPhone": "Gardé sur ce téléphone",
+          "open": "Ouvrir"
+        },
+        "continueDraft": {
+          "entry": "Reprendre un brouillon · {{count}}",
+          "title": "Reprendre un brouillon",
+          "onPhone": "Sur ce téléphone",
+          "delete": "Supprimer le brouillon",
+          "keep": "Garder",
+          "more": "Plus pour {{name}}",
+          "deleteConfirmTitle": "Supprimer {{name}} ?",
+          "deleteConfirmMessage": "Il disparaît pour de bon. Tu ne peux pas annuler.",
+          "empty": "Pas encore de brouillon sur cette board"
+        },
+        "discard": {
+          "menu": "Abandonner et repartir de zéro",
+          "confirmTitle": "Abandonner ce bloc ?",
+          "confirmMessage": "Ses prises et ses détails partent, son brouillon aussi. Tu ne peux pas annuler.",
+          "confirmMessagePublished": "Tes modifications partent. Le bloc publié reste tel quel.",
+          "confirmAction": "Abandonner"
+        }
       }
     },
     "holdFilter": {

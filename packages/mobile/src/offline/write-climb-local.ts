@@ -165,7 +165,12 @@ export async function updateClimbLocal(
   const scope = { boardType: 'spray', layoutId: existing.layout_id, sizeId: existing.layout_id };
   if (!isOfflineBoardEnabled(scope) || !(await isScopeDownloadComplete(db, offlineBoardKey(scope)))) return null;
   const now = new Date().toISOString();
-  let isDraft = existing.is_draft === 1 && input.isDraft !== false;
+  // An explicit `isDraft` wins both ways: `true` on a published climb is "Hide it
+  // again" (the editor offers it only inside the 24 hours the server allows).
+  // Omitted, the climb keeps its visibility. `published_at` is never cleared: a
+  // climb hidden again still was public once, which is what keeps it in other
+  // climbers' logbooks and out of the draft delete.
+  let isDraft = input.isDraft ?? existing.is_draft === 1;
   let publishedAt = existing.published_at ?? (isDraft ? null : now);
   const operationKey = `climb:update:${randomUUID()}`;
   const wall = getSprayWall(existing.layout_id)!;
@@ -183,11 +188,10 @@ export async function updateClimbLocal(
         "SELECT status FROM pending_mutations WHERE table_name = 'board_climbs' AND entity_key = ? AND operation = 'create' LIMIT 1",
         [climbMutationEntityKey('spray', input.uuid)],
       );
-      isDraft =
-        stagedCreate?.status === 'dead_letter'
-          ? (input.isDraft ?? current.is_draft === 1)
-          : current.is_draft === 1 && input.isDraft !== false;
-      publishedAt = isDraft ? null : (current.published_at ?? now);
+      isDraft = input.isDraft ?? current.is_draft === 1;
+      // A create still waiting to land (or dead-lettered) has no public moment the
+      // server knows of yet, so going back to draft there undoes the publish.
+      publishedAt = stagedCreate && isDraft ? null : (current.published_at ?? (isDraft ? null : now));
       const dependsOnKey = await getLatestClimbMutationKey(transaction, 'spray', input.uuid);
       const updates: string[] = [];
       const binds: (string | number | null)[] = [];

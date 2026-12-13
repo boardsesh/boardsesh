@@ -54,6 +54,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
 vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
@@ -65,7 +66,8 @@ vi.mock('@boardsesh/shared-schema', async (importOriginal) => ({
   withNoMatch: (description: string | null | undefined) => description ?? '',
 }));
 
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,

@@ -27,7 +27,7 @@ function boardParams(board: BoardConfig): Record<string, string> {
 }
 
 /**
- * Navigation to the create-climb route (`/(tabs)/climbs/create`) for remix / edit.
+ * Navigation to the create-climb route (`/create-climb`) for remix / edit.
  *
  * A single accepted action owns the whole handoff: dismiss the custom actions overlay,
  * await any source native sheet, await the `/play` native-stack closing transition, then
@@ -81,7 +81,7 @@ export function useCreateClimbNavigation({
           }
         }
 
-        router.push({ pathname: '/(tabs)/climbs/create', params });
+        router.push({ pathname: '/create-climb', params });
         actionInFlightRef.current = false;
       };
       void completeHandoff().catch((error: unknown) => {
@@ -115,6 +115,7 @@ export function useCreateClimbNavigation({
           // hold it lost used to be. The frames above already name them; only
           // the server knows where they were.
           forkParentUuid: climb.uuid,
+          source: 'remix',
           ...boardParams(resolveClimbRenderBoard(climb, board)?.boardConfig ?? board),
         },
         onActionAccepted,
@@ -127,6 +128,7 @@ export function useCreateClimbNavigation({
       navigateToCreate(
         {
           editClimbUuid: climb.uuid,
+          source: 'edit',
           ...boardParams(resolveClimbRenderBoard(climb, board)?.boardConfig ?? board),
         },
         onActionAccepted,

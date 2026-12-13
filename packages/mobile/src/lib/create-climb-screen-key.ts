@@ -25,14 +25,22 @@ type CreateClimbKeyBoard = {
  * Ordinary spray hold maintenance keeps the same wall and layout, so it must
  * preserve the editing session. A reset clones the wall/layout; a privacy
  * withdrawal changes the in-memory generation. Both still reset this key.
+ *
+ * `openToken` is set when the climber picks a draft in "Continue a draft". A
+ * phone-only draft may sit at another angle, and angle alone keeps the editor
+ * mounted, so without a fresh token the editor would stay on the old (blank)
+ * climb, never restore the picked one, and autosave that blank state over the
+ * picked draft's slot.
  */
 export function createClimbScreenKey(
   editClimbUuid: string | undefined,
   board: CreateClimbKeyBoard,
   forkFrames?: string,
+  openToken?: string,
 ): string {
   const authoringIdentity =
     editClimbUuid && editClimbUuid !== 'new' ? `edit:${editClimbUuid}` : forkFrames ? 'fork' : 'new';
   const spray = sprayAuthoringIdentityToken(board.boardName, board.layoutId);
-  return `${authoringIdentity}:${board.boardName}:${board.layoutId}:${board.sizeId}${spray}:${board.setIds}`;
+  const opened = openToken ? `:open-${openToken}` : '';
+  return `${authoringIdentity}:${board.boardName}:${board.layoutId}:${board.sizeId}${spray}:${board.setIds}${opened}`;
 }

@@ -13,7 +13,7 @@ import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { useTheme } from '../../providers/theme-provider';
 import { CreateAddHoldsRow } from './CreateAddHoldsRow';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
-import { CreateDrawerFormView } from './CreateDrawerFormView';
+import { CreateDetailsStep } from './CreateDetailsStep';
 import { CreateDrawerHeader } from './CreateDrawerHeader';
 import { computeBoardMaxHeight } from './create-drawer-layout';
 import { deriveDraftStatusView, draftStatusWithHoldEditorFailure } from './draft-status-view';
@@ -62,7 +62,7 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const [anyFeet, setAnyFeet] = useState(
     () => !parseFramesToHoldRows('spray', initialFrames).some((hold) => hold.holdState === 'FOOT'),
   );
-  const [isDraft, setIsDraft] = useState(false);
+  const [step, setStep] = useState<'board' | 'details'>('board');
   const [holdEditorState, setHoldEditorState] = useState<HoldEditorState>(
     state === 'loading' ? 'opening' : state === 'error' ? 'failed' : 'idle',
   );
@@ -73,7 +73,7 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const startingCount = paintedHolds.filter((hold) => hold.holdState === 'STARTING').length;
   const finishCount = paintedHolds.filter((hold) => hold.holdState === 'FINISH').length;
   const hasHolds = paintedHolds.length > 0;
-  const climbReady = hasHolds && (isDraft || (startingCount > 0 && finishCount > 0));
+  const climbReady = hasHolds && startingCount > 0 && finishCount > 0;
   const boardMaxHeight = computeBoardMaxHeight({
     windowHeight: host.height,
     insetTop: insets.top,
@@ -89,9 +89,9 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
       hasSavedClimb: saved,
       hasUnsavedEdits: !saved,
       saveFailed: false,
-      publishBlocked: !isDraft && !(startingCount > 0 && finishCount > 0),
+      publishBlocked: hasHolds && !(startingCount > 0 && finishCount > 0),
       noHolds: !hasHolds,
-      isDraft,
+      isDraft: true,
     },
     t,
   );
@@ -139,16 +139,13 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
     >
       <Stack.Screen options={{ headerShown: false, presentation: 'modal', gestureEnabled: true }} />
       <CreateDrawerHeader
-        name={name}
-        onChangeName={setName}
-        startingCount={startingCount}
-        finishCount={finishCount}
-        focusSignal={0}
+        title={name.trim() || t('mobile.create.header.newClimb')}
+        status={draftStatusWithHoldEditorFailure(draftStatus, holdEditorState === 'failed')}
         onClose={handleClose}
         overflow={{ supportsMultiFrame: true, routeMode: false, frameCount: 1, holdListVisible: false }}
         onSelectOverflowAction={handleOverflow}
         saveState={saved ? 'justSaved' : 'ready'}
-        onSave={() => setSaved(true)}
+        onNext={() => setStep('details')}
         climbReady={climbReady}
       />
       <ScrollView
@@ -183,12 +180,12 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
               setCleared(true);
               setRedoAvailable(false);
             }}
+            canClear={hasHolds}
             frameCount={1}
             frameDeletions={0}
             currentFrameIndex={0}
             canSetActive={hasHolds}
             onSetActive={noop}
-            draftStatus={draftStatusWithHoldEditorFailure(draftStatus, holdEditorState === 'failed')}
             onToggleHeatmap={toggleHeatmap}
             heatmapActive={heatmapActive}
           />
@@ -198,27 +195,36 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
           opening={holdEditorState === 'opening'}
           failed={holdEditorState === 'failed'}
         />
-        <View style={{ paddingHorizontal: spacing[4], paddingTop: spacing[4] }}>
-          <CreateDrawerFormView
-            partnerAppsEnabled={false}
-            boardName="spray"
-            sprayWallPublic
-            description={description}
-            onChangeDescription={setDescription}
-            noMatch={noMatch}
-            onChangeNoMatch={setNoMatch}
-            noKickboard={false}
-            onChangeNoKickboard={noop}
-            campus={campus}
-            onChangeCampus={changeCampus}
-            anyFeet={anyFeet}
-            onChangeAnyFeet={changeAnyFeet}
-            anyFeetAvailable
-            isDraft={isDraft}
-            onChangeIsDraft={setIsDraft}
-          />
-        </View>
       </ScrollView>
+      {step === 'details' ? (
+        <CreateDetailsStep
+          board={{ ...fixture.board, boardName: 'spray' }}
+          frames={frames}
+          holdCount={paintedHolds.length}
+          name={name}
+          onChangeName={setName}
+          focusNameSignal={0}
+          nameMissingHint={false}
+          nameMissingTick={0}
+          description={description}
+          onChangeDescription={setDescription}
+          noMatch={noMatch}
+          onChangeNoMatch={setNoMatch}
+          noKickboard={false}
+          onChangeNoKickboard={noop}
+          campus={campus}
+          onChangeCampus={changeCampus}
+          anyFeet={anyFeet}
+          onChangeAnyFeet={changeAnyFeet}
+          anyFeetAvailable
+          onBack={() => setStep('board')}
+          onSave={() => setSaved(true)}
+          saveDisabled={false}
+          saving={false}
+          topInset={topInset}
+          bottomInset={windowInsetBottom}
+        />
+      ) : null}
     </View>
   );
 }

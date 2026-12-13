@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import CreateClimbRoute from '../create';
+import { CreateClimbRoute } from '../../../../src/components/create-climb/CreateClimbRoute';
 import {
   clearSprayWallRegistry,
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
@@ -36,6 +36,8 @@ const devicePickerHostMounts = vi.hoisted(() => ({ count: 0, lastRegisterExterna
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 
 vi.mock('expo-router', () => ({

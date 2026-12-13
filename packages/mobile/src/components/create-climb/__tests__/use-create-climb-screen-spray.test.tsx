@@ -61,8 +61,12 @@ vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,
@@ -215,21 +219,23 @@ describe('spray wall LAN preview', () => {
 });
 
 describe('publishing a wall climb, with no grade (#5971)', () => {
-  it('starts a wall climb on publish, and a catalogue climb on draft', () => {
-    // #5954: a draft is left out of the Climbs list, so a wall climb that saved
-    // as one looked like a climb that was lost.
+  it('starts every climb as a draft, a wall climb included: the Save sheet picks Public', () => {
     const { result: spray } = renderHook(() => useCreateClimbScreen({ board: SPRAY_BOARD }));
     const { result: kilter } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
-    expect(spray.current.isDraft).toBe(false);
+    expect(spray.current.isDraft).toBe(true);
     expect(kilter.current.isDraft).toBe(true);
+    expect(spray.current.visibility).toBe('draft');
+    // Public is one tap on a wall: the first row of the sheet.
+    expect(spray.current.saveSheet.rows.map((row) => row.id)).toEqual(['published', 'feedback', 'draft']);
+    expect(spray.current.saveSheet.rows[2]?.copy).toBe('wall');
   });
 
-  it('says the name is missing on a Save tap with no name, and clears it once typing starts', async () => {
+  it('says the name is missing when Public is picked with no name, and clears it once typing starts', async () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
     expect(result.current.nameMissingHint).toBe(false);
 
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
 
     expect(result.current.focusNameSignal).toBe(1);
@@ -240,14 +246,14 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
     expect(result.current.nameMissingHint).toBe(false);
   });
 
-  it('bumps the hint tick on every blank Save tap, so a repeat tap is announced again', async () => {
+  it('bumps the hint tick on every nameless Public, so a repeat tap is announced again', async () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
     expect(result.current.nameMissingTick).toBe(1);
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
     expect(result.current.nameMissingTick).toBe(2);
     expect(result.current.nameMissingHint).toBe(true);
@@ -256,7 +262,7 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
   it('keeps the hint while the name is only whitespace, matching the Save gate', async () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
     act(() => result.current.setName('   '));
     expect(result.current.nameMissingHint).toBe(true);
@@ -267,7 +273,7 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
   it('drops the hint when a new climb starts, even though the name was already blank', async () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
     expect(result.current.nameMissingHint).toBe(true);
     await act(async () => {
@@ -276,7 +282,19 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
     await waitFor(() => expect(result.current.nameMissingHint).toBe(false));
   });
 
-  it('still disables Save, and names the holds, while a start or finish is missing', () => {
+  it('names a nameless draft "Draft N", one past the climber\'s drafts, and keeps the field empty', async () => {
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD, ownDraftCount: 2 }));
+    await act(async () => {
+      await result.current.handleSave('draft');
+    });
+    const payload = boardActions.saveClimb.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.is_draft).toBe(true);
+    expect(payload.name).toBe('mobile.create.wizard.autoName');
+    expect(result.current.name).toBe('');
+    expect(result.current.nameMissingHint).toBe(false);
+  });
+
+  it('still disables Next, and names the holds, while a start or finish is missing', () => {
     createClimb.canPublish = false;
     try {
       const { result } = renderHook(() => useCreateClimbScreen({ board: SPRAY_BOARD }));
@@ -289,34 +307,24 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
     }
   });
 
-  it('keeps the next climb of a session on publish', async () => {
+  it('starts the next climb of a session as a draft again after a publish', async () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: SPRAY_BOARD }));
 
     act(() => {
       result.current.setName('First of the session');
     });
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
     expect(boardActions.saveClimb.mock.calls[0][0].is_draft).toBe(false);
 
-    await act(async () => {
-      result.current.handleNewClimb();
-    });
-
-    await waitFor(() => expect(result.current.name).toBe(''));
-    expect(result.current.isDraft).toBe(false);
-  });
-
-  it('puts a catalogue board back on draft when a new climb starts', async () => {
-    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
-
-    act(() => result.current.setIsDraft(false));
+    act(() => result.current.handleNewClimb());
     await act(async () => {
       result.current.confirmNewClimb();
     });
 
-    await waitFor(() => expect(result.current.isDraft).toBe(true));
+    await waitFor(() => expect(result.current.name).toBe(''));
+    expect(result.current.isDraft).toBe(true);
   });
 
   it('publishes with no grade, and sends none: the first ascent grades it', async () => {
@@ -327,7 +335,7 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
     expect(result.current.draftStatus?.text).not.toBe('mobile.create.publish.blocked');
 
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
 
     const payload = boardActions.saveClimb.mock.calls[0][0] as Record<string, unknown>;
@@ -340,12 +348,11 @@ describe('publishing a wall climb, with no grade (#5971)', () => {
 
     act(() => {
       result.current.setName('Work in progress');
-      result.current.setIsDraft(true);
     });
     expect(result.current.publishBlocked).toBe(false);
 
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('draft');
     });
 
     const payload = boardActions.saveClimb.mock.calls[0][0] as Record<string, unknown>;
@@ -581,9 +588,9 @@ describe('the queue item after a save', () => {
   });
 });
 
-// `defaultIsDraft` is only where the switch STARTS on a fresh climb. Work that
-// already has an answer keeps it (#5954): a phone copy from before the change
-// was a draft and must restore as one, and an edit takes the row's own state.
+// A fresh climb starts as a draft. Work that already has an answer keeps it
+// (#5954): a phone copy restores with the state it stored, and an edit takes
+// the row's own state.
 describe('the publish default never overrules a climb that already has an answer', () => {
   const storedSlot = (isDraft: boolean) => ({
     holdsJson: '{}',

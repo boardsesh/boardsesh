@@ -188,12 +188,13 @@ describe('useCreateClimbNavigation params', () => {
     result.current.openRemix(climb, board);
 
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         forkFrames: 'p1129r15p1130r12',
         forkName: 'Sloper Traverse',
         forkDescription: 'Start matched on the jug',
         forkParentUuid: climb.uuid,
+        source: 'remix',
         boardName: 'kilter',
         layoutId: '8',
         sizeId: '17',
@@ -226,9 +227,10 @@ describe('useCreateClimbNavigation params', () => {
     result.current.openEdit(climb, board);
 
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         editClimbUuid: 'climb-1',
+        source: 'edit',
         boardName: 'kilter',
         layoutId: '8',
         sizeId: '17',

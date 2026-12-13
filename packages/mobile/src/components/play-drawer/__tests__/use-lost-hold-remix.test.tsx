@@ -43,7 +43,7 @@ describe('useLostHoldRemix', () => {
     await act(async () => {});
 
     expect(router.push).toHaveBeenCalledExactlyOnceWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: expect.objectContaining({ forkParentUuid: 'a', forkFrames: 'p1r12', layoutId: '4200' }),
     });
     expect(track).toHaveBeenCalledExactlyOnceWith(

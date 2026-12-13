@@ -18,6 +18,10 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useMemo, use
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
+import {
+  createClimbRouteAnimation,
+  createClimbUsesModalCard,
+} from './components/create-climb/create-climb-presentation';
 // Navigation theme comes from expo-router's vendored React Navigation. Expo
 // SDK 57's expo-router is not compatible with a separately-installed
 // @react-navigation/* package, so import these from `expo-router` directly.
@@ -731,6 +735,26 @@ function RootLayout() {
                                                                                   gestureEnabled: false,
                                                                                   animation: 'fade',
                                                                                 }}
+                                                                              />
+                                                                              {/* New climb: a focused two-step task (set the holds, then
+                                                      the details). Full screen on iPhone: transparentModal with the
+                                                      opaque backing the editor paints, NOT fullScreenModal, which
+                                                      snapshots the iOS 26 NativeTabs (hard rule 2). iPad at regular
+                                                      width and the Duo's inner display keep the native editing card;
+                                                      Android keeps its M3 full-screen dialog. Decided when the route
+                                                      is pushed (create-climb-presentation.ts). Swipe-down is off:
+                                                      painting and pinching the board are drags (rule 3). */}
+                                                                              <Stack.Screen
+                                                                                name="create-climb"
+                                                                                options={() => ({
+                                                                                  presentation:
+                                                                                    createClimbUsesModalCard()
+                                                                                      ? 'modal'
+                                                                                      : 'transparentModal',
+                                                                                  headerShown: false,
+                                                                                  gestureEnabled: false,
+                                                                                  ...createClimbRouteAnimation(),
+                                                                                })}
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="play"

@@ -53,6 +53,11 @@ export async function removePreference(key: string): Promise<void> {
   await AsyncStorage.removeItem(key);
 }
 
+/** Every stored preference key the predicate accepts. */
+export async function listPreferenceKeys(matchesKey: (key: string) => boolean): Promise<string[]> {
+  return (await AsyncStorage.getAllKeys()).filter(matchesKey);
+}
+
 /** Remove every preference whose key matches the supplied predicate. */
 export async function removePreferencesMatching(matchesKey: (key: string) => boolean): Promise<void> {
   const matchingKeys = (await AsyncStorage.getAllKeys()).filter(matchesKey);

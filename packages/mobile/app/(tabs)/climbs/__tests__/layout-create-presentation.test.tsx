@@ -4,9 +4,11 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // How New climb is presented. A focused, full-height modal task (HIG
-// "Modality"; M3 full-screen dialog on Android), never a drawer over the list
-// and never fullScreenModal (docs/mobile/mobile-sheets-vs-routes.md, rule 2). Swipe to
-// dismiss stays off because painting and pinching the board are drags (rule 3).
+// "Modality"): full screen on iPhone as a root-stack transparentModal, the
+// native editing card on iPad at regular width and the Duo's inner display, an
+// M3 full-screen dialog on Android. Never a fullScreenModal over NativeTabs
+// (docs/mobile/mobile-sheets-vs-routes.md, rule 2). The tab stack's old
+// `create` path only redirects to the root route.
 
 const platform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android', isPad: false }));
 const screens = vi.hoisted(() => new Map<string, Record<string, unknown>>());
@@ -48,6 +50,10 @@ vi.mock('../../../../src/providers/theme-provider', () => ({
 }));
 
 import ClimbsLayout from '../_layout';
+import {
+  createClimbRouteAnimation,
+  resolveCreateClimbPresentation,
+} from '../../../../src/components/create-climb/create-climb-presentation';
 
 function createOptions() {
   render(createElement(ClimbsLayout));
@@ -63,39 +69,35 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('the New climb route', () => {
-  it('is a headerless modal sheet on iOS, with swipe-down off so the board keeps its drags', () => {
+describe('the old New climb path in the climbs tab', () => {
+  it('is a plain, headerless redirect, never a modal over the tab bar', () => {
     const options = createOptions();
-    expect(options.presentation).toBe('modal');
-    expect(options.gestureEnabled).toBe(false);
     expect(options.headerShown).toBe(false);
-    // A pageSheet always slides up on iOS. No `animation` key at all, so
-    // nothing overrides the platform's own.
-    expect(options).not.toHaveProperty('animation');
+    expect(options).not.toHaveProperty('presentation');
+    expect(options.animation).toBe('none');
+  });
+});
+
+describe('the New climb root route presentation', () => {
+  const iPhone = { platformOS: 'ios' as const, isPad: false, width: 402, height: 874, screenShortSide: 402 };
+  const iPad = { platformOS: 'ios' as const, isPad: true, width: 1032, height: 1376, screenShortSide: 1032 };
+
+  it('is full screen on an iPhone', () => {
+    expect(resolveCreateClimbPresentation(iPhone)).toBe('fullScreen');
+    expect(createClimbRouteAnimation('fullScreen')).toEqual({ animation: 'slide_from_bottom' });
   });
 
-  it('lets iOS draw the modal presentation background', () => {
-    expect(createOptions()).not.toHaveProperty('contentStyle');
+  it('keeps the native editing card on an iPad at regular width, with the system animation', () => {
+    expect(resolveCreateClimbPresentation(iPad)).toBe('card');
+    expect(createClimbRouteAnimation('card')).toEqual({});
   });
 
-  it('slides up from the bottom on Android, as an M3 full-screen dialog', () => {
-    platform.OS = 'android';
-    const options = createOptions();
-    expect(options.presentation).toBe('modal');
-    expect(options.animation).toBe('slide_from_bottom');
-    expect(options.contentStyle).toEqual({ backgroundColor: '#221A33' });
+  it('goes full screen on an iPad in a narrow split, by size class rather than device model', () => {
+    expect(resolveCreateClimbPresentation({ ...iPad, width: 375 })).toBe('fullScreen');
   });
 
-  it('uses an iPad editing card, preserving the live native tab sidebar', () => {
-    platform.isPad = true;
-    const options = createOptions();
-    expect(options.presentation).toBe('modal');
-    expect(options.gestureEnabled).toBe(false);
-  });
-
-  it('is never a drawer over the list, nor a full-screen cover over the iPhone tab bar', () => {
-    const { presentation } = createOptions();
-    expect(presentation).not.toBe('transparentModal');
-    expect(presentation).not.toBe('fullScreenModal');
+  it('stays the full-screen dialog on Android, sliding up', () => {
+    expect(resolveCreateClimbPresentation({ ...iPhone, platformOS: 'android' })).toBe('androidDialog');
+    expect(createClimbRouteAnimation('androidDialog')).toEqual({ animation: 'slide_from_bottom' });
   });
 });

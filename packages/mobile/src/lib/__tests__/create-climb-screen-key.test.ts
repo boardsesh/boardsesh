@@ -36,4 +36,12 @@ describe('createClimbScreenKey', () => {
     expect(createClimbScreenKey(undefined, kilter, 'p1r12')).not.toBe(createClimbScreenKey(undefined, kilter));
     expect(createClimbScreenKey(undefined, kilter, 'p1r12')).toBe(createClimbScreenKey(undefined, kilter, 'p1r12'));
   });
+
+  it('remounts for every draft opened from "Continue a draft", even at another angle only', () => {
+    const before = createClimbScreenKey(undefined, kilter);
+    const firstOpen = createClimbScreenKey(undefined, kilter, undefined, 'open-1');
+    expect(firstOpen).not.toBe(before);
+    expect(createClimbScreenKey(undefined, kilter, undefined, 'open-2')).not.toBe(firstOpen);
+    expect(createClimbScreenKey(undefined, kilter, undefined, 'open-1')).toBe(firstOpen);
+  });
 });

@@ -51,21 +51,6 @@ export function defaultAnyFeet(boardName: string): boolean {
 }
 
 /**
- * Where the "Save as draft" switch starts on a fresh climb.
- *
- * Off on a spray wall, so Save publishes (#5954). Drafts are left out of the
- * Climbs list, and on a wall a handful of people share, a climb that is not in
- * the list reads as a climb that was lost. A catalogue board keeps the draft
- * default: publishing there puts the climb in front of everyone on that board.
- *
- * Only the switch's STARTING position. A restored autosave slot and an edit
- * session both carry their own answer and overrule this.
- */
-export function defaultIsDraft(boardName: string): boolean {
-  return !isSprayBoard(boardName);
-}
-
-/**
  * Whether the "No kickboard" rule means anything on this board.
  *
  * A kickboard is the strip of fixed feet under a catalogue board. A spray wall

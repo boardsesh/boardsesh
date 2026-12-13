@@ -9,7 +9,6 @@ import { getDifficultyIdForGradeName } from '../../../lib/grade-label';
 import { getPaintRoles, computeRoleCapacity } from '../brush-roles';
 import {
   defaultAnyFeet,
-  defaultIsDraft,
   editableSprayWallUuidFor,
   hasFootHolds,
   isSprayBoard,
@@ -65,18 +64,6 @@ describe('roles a wall paints', () => {
   it('leaves room while only one start and one finish are placed', () => {
     const oneEach: LitUpHoldsMap = { 1: hold('STARTING'), 2: hold('FINISH') };
     expect(computeRoleCapacity(oneEach, 9, false)).toEqual({ STARTING: false, FINISH: false, FOOT: false });
-  });
-});
-
-describe('where the draft switch starts', () => {
-  it('is off on a spray wall, so Save publishes', () => {
-    expect(defaultIsDraft('spray')).toBe(false);
-  });
-
-  it('stays on for every catalogue board', () => {
-    for (const boardName of ['kilter', 'tension', 'moonboard', 'woods']) {
-      expect(defaultIsDraft(boardName)).toBe(true);
-    }
   });
 });
 

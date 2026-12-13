@@ -83,7 +83,8 @@ vi.mock('@boardsesh/shared-schema', async (importOriginal) => ({
   isNoMatchClimb: () => false,
   withNoMatch: (description: string) => description,
 }));
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,

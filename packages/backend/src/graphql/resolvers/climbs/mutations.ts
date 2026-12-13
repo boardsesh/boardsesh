@@ -642,8 +642,12 @@ export const climbMutations = {
    * `CLIMB_EDIT_NOT_ALLOWED`, an expired window `CLIMB_EDIT_WINDOW_EXPIRED`.
    *
    * A climb can transition from draft → published via `isDraft: false`, which
-   * sets `publishedAt` to now and starts the 24h clock. The reverse transition is
-   * not allowed (can't un-publish).
+   * sets `publishedAt` to now and starts the 24h clock. The reverse transition
+   * ("Hide it again", `isDraft: true` on a published climb) is allowed only
+   * inside that same window, which the guard below already enforces: the climb
+   * leaves search and lists, and other climbers' ticks stay in their logbooks.
+   * `publishedAt` keeps the FIRST publish, so hiding and re-publishing never
+   * restarts the window and never announces the climb a second time.
    *
    * The edit is made in place. No revision is recorded and `revision_number` /
    * `holds_revision_number` do not move, so a holds edit leaves the climb's sends,
@@ -720,7 +724,12 @@ export const climbMutations = {
         : null;
       if (sprayTarget) assertSprayTargetNotArchived(sprayTarget);
 
-      if (!currentlyDraft) {
+      // A climb hidden again after it was public still counts as published here:
+      // others may have logged it, so it stays inside the 24 hour window of its
+      // first publish. Without this a hidden climb could be reworked for ever and
+      // re-published with new holds under the old ticks.
+      const everPublished = !currentlyDraft || existing.publishedAt != null;
+      if (everPublished) {
         // Published: only editable within 24h of the first publish.
         if (!existing.publishedAt) {
           throw new GraphQLError('This climb can no longer be edited', {
@@ -735,24 +744,22 @@ export const climbMutations = {
         }
       }
 
-      // Decide the next draft/publish state. We only honor a transition from
-      // draft → published; a publish → draft attempt is silently ignored.
-      let nextIsDraft: boolean;
-      if (validated.isDraft === undefined) {
-        nextIsDraft = existing.isDraft ?? false;
-      } else if (currentlyDraft && validated.isDraft === false) {
-        nextIsDraft = false;
-      } else {
-        nextIsDraft = existing.isDraft ?? false;
-      }
+      // Decide the next draft/publish state. Draft → published always; published →
+      // draft ("Hide it again") only reaches here inside the 24 hour window, since a
+      // published climb past it was refused above.
+      const nextIsDraft: boolean = validated.isDraft === undefined ? currentlyDraft : validated.isDraft;
 
       // Only ever true for the setter: everyone else is refused above. The
       // `climb.created` event at the bottom leans on that when it names the caller
       // as the actor.
       const transitioningToPublished = currentlyDraft && validated.isDraft === false;
+      // A climb hidden again and then re-published was public before: it keeps its
+      // first publish time (so its edit window does not restart) and is not
+      // announced to followers a second time.
+      const firstPublish = transitioningToPublished && !existing.publishedAt;
 
       const now = new Date().toISOString();
-      const nextPublishedAt = transitioningToPublished ? now : existing.publishedAt;
+      const nextPublishedAt = firstPublish ? now : existing.publishedAt;
 
       // Decide whether this update needs to seed a board_climb_stats row at the
       // climb's resolved angle, and validate the angle up front. Doing this
@@ -1170,7 +1177,7 @@ export const climbMutations = {
       // The actor is the caller, which is right because only the setter can edit,
       // and so publish, a climb.
       afterCommit.push(async () => {
-        if (transitioningToPublished && (!sprayTarget || sprayMayAnnounce)) {
+        if (firstPublish && (!sprayTarget || sprayMayAnnounce)) {
           const { displayName, name, avatarUrl } = await getUserProfile(ctx.userId!);
           const preferredSetter = displayName || name || null;
           await publishSocialEvent({
@@ -1241,6 +1248,7 @@ export const climbMutations = {
           uuid: dbSchema.boardClimbs.uuid,
           userId: dbSchema.boardClimbs.userId,
           isDraft: dbSchema.boardClimbs.isDraft,
+          publishedAt: dbSchema.boardClimbs.publishedAt,
         })
         .from(dbSchema.boardClimbs)
         .where(
@@ -1261,19 +1269,33 @@ export const climbMutations = {
         throw new Error('Published climbs cannot be deleted here');
       }
 
+      // A climb that was ever public (hidden again since) stays: others may have
+      // queued, saved or logged it while it was up.
+      if (existing.publishedAt != null) {
+        throw new GraphQLError('This climb was public, so it stays', {
+          extensions: { code: 'CLIMB_WAS_PUBLISHED' },
+        });
+      }
+
+      // boardsesh_ticks has no FK to board_climbs, so deleting a climb somebody
+      // logged would orphan their ticks. Refused on every board.
+      const [tick] = await tx
+        .select({ uuid: dbSchema.boardseshTicks.uuid })
+        .from(dbSchema.boardseshTicks)
+        .where(
+          and(
+            eq(dbSchema.boardseshTicks.boardType, validatedBoardType),
+            eq(dbSchema.boardseshTicks.climbUuid, validatedUuid),
+          ),
+        )
+        .limit(1);
+      if (tick) {
+        throw new GraphQLError('Somebody has logged this climb, so it stays', {
+          extensions: { code: 'CLIMB_HAS_TICKS' },
+        });
+      }
+
       if (validatedBoardType === 'spray') {
-        const [tick] = await tx
-          .select({ uuid: dbSchema.boardseshTicks.uuid })
-          .from(dbSchema.boardseshTicks)
-          .where(
-            and(eq(dbSchema.boardseshTicks.boardType, 'spray'), eq(dbSchema.boardseshTicks.climbUuid, validatedUuid)),
-          )
-          .limit(1);
-        if (tick) {
-          throw new GraphQLError('Somebody has logged this climb, so it stays', {
-            extensions: { code: 'CLIMB_HAS_TICKS' },
-          });
-        }
         await deleteClimbReferenceRows(tx, validatedBoardType, validatedUuid);
       }
 
