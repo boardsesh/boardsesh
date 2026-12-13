@@ -234,6 +234,19 @@ describe('DeviceCard', () => {
     expect(container.querySelector('[data-icon="boards"]')).not.toBeNull();
   });
 
+  it.each(['QB_020099000004', 'QBB_020099000004'])('shows %s as Quantum while Kilter is selected', (name) => {
+    const { container, getByText } = render(
+      <DeviceCard
+        device={{ deviceId: 'quantum-controller', name, rssi: -50 }}
+        onSelect={vi.fn()}
+        currentBoardConfig={{ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' }}
+      />,
+    );
+
+    expect(getByText('Quantum Board')).not.toBeNull();
+    expect(container.querySelector('[data-board-image="kilter"]')).toBeNull();
+  });
+
   it('drops empty set-ID segments instead of rendering with a bogus set 0', async () => {
     // `Number('')` is 0, so a malformed "1,,20" must parse to [1, 20] — not
     // [1, 0, 20], which would feed a nonexistent set to the board renderer.

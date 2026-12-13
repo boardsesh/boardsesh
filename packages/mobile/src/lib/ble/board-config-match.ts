@@ -1,5 +1,6 @@
 import { normaliseSetIds, toBoardName } from '@boardsesh/board-config';
-import { parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseQuantumDeviceSerial } from '@boardsesh/ble-protocol/quantum';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { DiscoveredDevice } from './types';
 import type { ResolvedBoardEntry } from './resolve-serials';
@@ -17,6 +18,12 @@ export type BleBoardConfig = {
 export type PickerSelectionDecision =
   | { kind: 'forward' }
   | { kind: 'mismatch'; serial: string; config: BleBoardConfig; entry: ResolvedBoardEntry };
+
+/** The advertised family shown in the picker. Quantum verifies the model after connecting. */
+export function advertisedPickerBoardType(name: string | undefined): BoardName | undefined {
+  if (parseQuantumDeviceSerial(name)) return 'quantum';
+  return parseBoardTypeFromDeviceName(name);
+}
 
 export function configFromResolvedEntry(entry: ResolvedBoardEntry): BleBoardConfig | undefined {
   if (entry.kind === 'saved') {

@@ -20,7 +20,8 @@ export const SCAN_TIPS_DELAY_MS = 5_000;
  */
 export type ScanTip = 'power' | 'closer' | 'bluetooth' | 'other_phone' | 'moonboard_other_phone';
 
-const DEFAULT_ORDER: readonly ScanTip[] = ['power', 'closer', 'bluetooth', 'other_phone'];
+const BASIC_TIPS: readonly ScanTip[] = ['power', 'closer', 'bluetooth'];
+const DEFAULT_ORDER: readonly ScanTip[] = [...BASIC_TIPS, 'other_phone'];
 // Another phone holding the box is the second most likely reason a MoonBoard is
 // missing: an older box keeps the first phone (a second phone gets on 19% of
 // the time against 68% elsewhere, 30 days to 2026-10-31).
@@ -28,12 +29,13 @@ const MOONBOARD_ORDER: readonly ScanTip[] = ['power', 'moonboard_other_phone', '
 
 /**
  * The tips in the order to show them: power, distance, Bluetooth, then another
- * phone. For a MoonBoard the other-phone tip moves to second.
+ * phone. MoonBoard moves its connection tip to second. Quantum uses the first three.
  *
  * @param boardName The board the scan is for (the picker's target or active
  *   board); undefined where the scan is for any board.
  */
 export function orderScanTips(boardName: string | undefined): readonly ScanTip[] {
+  if (boardName === 'quantum') return BASIC_TIPS;
   return boardName === 'moonboard' ? MOONBOARD_ORDER : DEFAULT_ORDER;
 }
 
