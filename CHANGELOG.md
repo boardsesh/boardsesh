@@ -6,6 +6,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-13
 
+### New
+
+- Your drafts now live in My climbs, from every board, one tap from the Climbs menu ([#8592](https://github.com/boardsesh/boardsesh/pull/8592))
+  Open a draft straight into the editor on the right board, or delete it from its menu
+
 ### Improved
 
 - See at a glance whether you've sent a climb, its mirror, or both ([#8579](https://github.com/boardsesh/boardsesh/pull/8579))
@@ -14,6 +19,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Retry a board or climb page after a temporary loading error. ([#8589](https://github.com/boardsesh/boardsesh/pull/8589))
+- The end of a Boardsesh playlist shows one New benchmarks list for your angle, plus more Boardsesh picks ([#8575](https://github.com/boardsesh/boardsesh/pull/8575))
+- When your connection drops after a climb edit, retrying the same save now confirms it without publishing twice. ([#8591](https://github.com/boardsesh/boardsesh/pull/8591))
+- Wall history now updates live when someone lights a climb from the Tension app. ([#8588](https://github.com/boardsesh/boardsesh/pull/8588))
 - Get app updates without waiting for the other app store. ([#8586](https://github.com/boardsesh/boardsesh/pull/8586))
 
 ## 2026-12-12

@@ -1,6 +1,42 @@
 {
-  "generatedAt": "2026-12-13T02:02:47.931Z",
+  "generatedAt": "2026-12-13T04:30:38.334Z",
   "entries": [
+    {
+      "prNumber": 8589,
+      "category": "fixed",
+      "title": "Retry a board or climb page after a temporary loading error.",
+      "mergedAt": "2026-12-13T04:09:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8589"
+    },
+    {
+      "prNumber": 8592,
+      "category": "new",
+      "title": "Your drafts now live in My climbs, from every board, one tap from the Climbs menu",
+      "mergedAt": "2026-12-13T04:08:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8592",
+      "body": "Open a draft straight into the editor on the right board, or delete it from its menu"
+    },
+    {
+      "prNumber": 8575,
+      "category": "fixed",
+      "title": "The end of a Boardsesh playlist shows one New benchmarks list for your angle, plus more Boardsesh picks",
+      "mergedAt": "2026-12-13T03:54:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8575"
+    },
+    {
+      "prNumber": 8591,
+      "category": "fixed",
+      "title": "When your connection drops after a climb edit, retrying the same save now confirms it without publishing twice.",
+      "mergedAt": "2026-12-13T03:53:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8591"
+    },
+    {
+      "prNumber": 8588,
+      "category": "fixed",
+      "title": "Wall history now updates live when someone lights a climb from the Tension app.",
+      "mergedAt": "2026-12-13T03:52:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8588"
+    },
     {
       "prNumber": 8579,
       "category": "improved",
