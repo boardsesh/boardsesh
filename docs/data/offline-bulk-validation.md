@@ -43,13 +43,22 @@ and relaunch result on the device entry.
 2. Record byte counts for the main database, WAL, shared memory, snapshot
    directory and photos separately. Use zero for a confirmed absent file and
    `null` for an unreadable count. Include the separate WAL and shared memory
-   files exactly once. The app's lifecycle totals already include them.
+   files exactly once. The app's lifecycle totals already include them. An
+   empty baseline is fine. At settlement, the database or WAL must contain
+   data to support the offline check. Photos alone cannot establish this.
 3. Use a cumulative cellular byte counter attributed to this batch, starting
    with its baseline. A reset or missing reading makes the traffic total
    unknown. Wi-Fi runs can use `null` throughout.
 4. Record `continuous: true` only if the recorder covered the entire window,
    including suspension and any relaunch. Lifecycle events alone cannot prove
    continuity. Keep the original recording private.
+
+If the recording shares a `batchId` with any requests, use the same receiving
+release, trigger and requested scope count. The recording must cover every
+known start, completion and cancellation across all scopes in that batch.
+A cancelled scope contradicts a claim of full completion and keeps the
+decision on HOLD. Independent device runs can use their
+own batch IDs without matching production requests.
 
 Example capture showing the input format for an intentionally incomplete run
 
@@ -70,8 +79,9 @@ The validator sums storage components at each instant, takes the highest
 observed total, and reads retained storage at `settledAt`. It subtracts the
 counter baseline from the final reading. Missing endpoints, a sampling gap,
 unknown storage or incomplete recording keep the decision on HOLD. The report
-contains only aggregate measurements for each batch. The example above must
-stay on HOLD because the two-minute gap could hide the peak.
+contains only aggregate measurements for each batch. Recording timestamps
+and individual readings stay private. The example above must stay on HOLD
+because the two-minute gap could hide the peak.
 
 ## 3. Reproduce production observations
 

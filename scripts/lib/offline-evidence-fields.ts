@@ -1,4 +1,26 @@
 // Strict fields shared by the release manifest and native device captures.
+export const AUTOMATIC_TRIGGERS = ['auto-download-all', 'adopt-auto'] as const;
+export type Trigger = (typeof AUTOMATIC_TRIGGERS)[number] | 'download-all';
+export type BulkValidationRequest = {
+  requestId: string;
+  batchId: string;
+  personKey: string;
+  releaseId: string;
+  scopeKey: string;
+  boardType: string;
+  trigger: Trigger;
+  requestedScopeCount: number;
+  requestedAt: string;
+  startedAt?: string;
+  startedReleaseId?: string;
+  completedAt?: string;
+  completedReleaseId?: string;
+  outcome?: 'completed' | 'already_available' | 'cancelled';
+  cancelledAt?: string;
+  failure?: 'expected' | 'genuine' | 'unknown';
+  restartCount: number;
+};
+
 export function record(input: unknown, location: string, allowedKeys: readonly string[]): Record<string, unknown> {
   if (input === null || typeof input !== 'object' || Array.isArray(input))
     throw new Error(`${location}: expected object`);

@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  AUTOMATIC_TRIGGERS,
+  type BulkValidationRequest,
+  type Trigger,
   array,
   boolean,
   enumeration,
@@ -16,9 +19,10 @@ import {
 } from './lib/offline-evidence-fields';
 import { deviceCosts } from './lib/offline-device-capture';
 
+export type { BulkValidationRequest } from './lib/offline-evidence-fields';
+
 const DAY_MS = 86_400_000;
 const FOLLOW_UP_MS = 7 * DAY_MS;
-const AUTOMATIC_TRIGGERS = ['auto-download-all', 'adopt-auto'] as const;
 const PLATFORMS = ['ios', 'android'] as const;
 const REQUIRED_DEPENDENCIES = [7985, 7986, 7987, 7988, 6689, 6707, 4310, 4394] as const;
 export const OFFLINE_BULK_TARGETS = {
@@ -31,7 +35,6 @@ export const OFFLINE_BULK_TARGETS = {
 } as const;
 
 type Platform = (typeof PLATFORMS)[number];
-type Trigger = (typeof AUTOMATIC_TRIGGERS)[number] | 'download-all';
 type Release = {
   id: string;
   platform: Platform;
@@ -39,25 +42,6 @@ type Release = {
   nativeBuild: string;
   runtimeVersion: string;
   bundle: { kind: 'ota' | 'embedded'; id: string };
-};
-export type BulkValidationRequest = {
-  requestId: string;
-  batchId: string;
-  personKey: string;
-  releaseId: string;
-  scopeKey: string;
-  boardType: string;
-  trigger: Trigger;
-  requestedScopeCount: number;
-  requestedAt: string;
-  startedAt?: string;
-  startedReleaseId?: string;
-  completedAt?: string;
-  completedReleaseId?: string;
-  outcome?: 'completed' | 'already_available' | 'cancelled';
-  cancelledAt?: string;
-  failure?: 'expected' | 'genuine' | 'unknown';
-  restartCount: number;
 };
 type DeviceEvidence = {
   batchId: string;
@@ -99,6 +83,10 @@ export type BulkValidationInput = {
 };
 
 export function parseOfflineBulkValidation(input: unknown): BulkValidationInput {
+  return parseEvidence(input, []);
+}
+
+function parseEvidence(input: unknown, blockers: string[]): BulkValidationInput {
   const root = record(input, 'input', [
     'schemaVersion',
     'evidenceType',
@@ -118,8 +106,8 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
   if (root.schemaVersion !== 1) throw new Error('input.schemaVersion: expected 1');
   const observedThrough = timestamp(root.observedThrough, 'input.observedThrough');
   const triggers = [...AUTOMATIC_TRIGGERS, 'download-all'] as const;
-  return {
-    schemaVersion: 1,
+  const study = {
+    schemaVersion: 1 as const,
     evidenceType: enumeration(root.evidenceType, ['production', 'synthetic'] as const, 'input.evidenceType'),
     studyId: string(root.studyId, 'input.studyId'),
     preregisteredAt: timestamp(root.preregisteredAt, 'input.preregisteredAt'),
@@ -216,6 +204,15 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
         restartCount: integer(request.restartCount, `${location}.restartCount`),
       };
     }),
+  };
+  const batches = new Map<string, BulkValidationRequest[]>();
+  for (const request of study.requests) {
+    const members = batches.get(request.batchId) ?? [];
+    members.push(request);
+    batches.set(request.batchId, members);
+  }
+  return {
+    ...study,
     devices: array(root.devices, 'input.devices', (entry, location) => {
       const device = record(entry, location, [
         'batchId',
@@ -240,8 +237,9 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
         'includesRetries',
         'evidence',
       ]);
+      const batchId = string(device.batchId, `${location}.batchId`);
       return {
-        batchId: string(device.batchId, `${location}.batchId`),
+        batchId,
         releaseId: string(device.releaseId, `${location}.releaseId`),
         trigger: enumeration(device.trigger, triggers, `${location}.trigger`),
         requestedScopeCount: integer(device.requestedScopeCount, `${location}.requestedScopeCount`),
@@ -256,7 +254,7 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
         relaunch: boolean(device.relaunch, `${location}.relaunch`),
         cellular: boolean(device.cellular, `${location}.cellular`),
         freshDownload: boolean(device.freshDownload, `${location}.freshDownload`),
-        ...deviceCosts(device, location, observedThrough),
+        ...deviceCosts(device, location, observedThrough, batches.get(batchId) ?? [], blockers),
         includesRetries: boolean(device.includesRetries, `${location}.includesRetries`),
         evidence: strings(device.evidence, `${location}.evidence`),
       };
@@ -465,8 +463,8 @@ function cohortSummary(
 
 /** Pure evaluation: reads no files or services and never changes runtime defaults. */
 export function evaluateOfflineBulkValidation(rawInput: unknown) {
-  const input = parseOfflineBulkValidation(rawInput);
   const blockers: string[] = [];
+  const input = parseEvidence(rawInput, blockers);
   const start = Date.parse(input.enrollmentStart);
   const end = Date.parse(input.enrollmentEnd);
   const observedThrough = Date.parse(input.observedThrough);
