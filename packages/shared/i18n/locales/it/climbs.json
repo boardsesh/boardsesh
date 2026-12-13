@@ -641,7 +641,8 @@
       "ascentStatus": {
         "flash": "Flash",
         "send": "Chiuso",
-        "attempt": "Provato"
+        "attempt": "Provato",
+        "none": "Non chiuso"
       },
       "noMatch": "Vietato accoppiare",
       "campus": "Campus",
@@ -667,7 +668,8 @@
         "tries_other": "{{count}} tentativi",
         "today": "oggi",
         "daysAgo": "{{count}}g"
-      }
+      },
+      "directionStatusPair": "{{original}}. {{mirror}}."
     },
     "climbRules": {
       "matchingAllowed": "Accoppiare consentito",

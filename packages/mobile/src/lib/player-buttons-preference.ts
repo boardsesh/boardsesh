@@ -28,9 +28,10 @@ import {
 // so the bar is drawn right on its first frame: no jump from today's bar to
 // theirs. Device-local, like the sections below the climb.
 //
-// Three keys: the buttons' order and switches (`playerButtonsV4`, `null` while
+// Four keys: the buttons' order and switches (`playerButtonsV4`, `null` while
 // they match the defaults, so a later release's defaults still reach a climber
-// who never changed them), the Previous and next switch, and the position.
+// who never changed them), the Previous and next switch, the position, and the
+// switch for the mirror's result on the Mirror button (`playerMirrorBadge`).
 // `resetAllSettings` clears them. V3's order, switches and board-control choice
 // are imported once before the first snapshot; older records are kept for rollback.
 
@@ -181,19 +182,25 @@ export type PlayerButtonsPreference = {
   previousNext: boolean;
   position: PlayerButtonsPosition;
   boardControl: PlayerBoardControl;
+  /** Draw the mirror's best result at this angle on the Mirror button. */
+  mirrorBadge: boolean;
 };
+
+export const DEFAULT_PLAYER_MIRROR_BADGE = true;
 
 export function isDefaultPlayerButtons({
   buttons,
   previousNext,
   position,
   boardControl,
+  mirrorBadge,
 }: PlayerButtonsPreference): boolean {
   return (
     isSameSectionLayout(buttons, DEFAULT_PLAYER_BUTTONS) &&
     previousNext === getDefaultPlayerPreviousNext() &&
     position === DEFAULT_PLAYER_BUTTONS_POSITION &&
-    boardControl === DEFAULT_PLAYER_BOARD_CONTROL
+    boardControl === DEFAULT_PLAYER_BOARD_CONTROL &&
+    mirrorBadge === DEFAULT_PLAYER_MIRROR_BADGE
   );
 }
 
@@ -203,6 +210,7 @@ export function restorePlayerButtonDefaults(): void {
   playerButtonsStore.restoreDefaults();
   // Written only when they differ, so a restore doesn't wake every settings reader twice.
   if (hasSetting('playerPreviousNext')) resetSetting('playerPreviousNext');
+  if (getSetting('playerMirrorBadge') !== DEFAULT_PLAYER_MIRROR_BADGE) resetSetting('playerMirrorBadge');
   if (sanitisePlayerButtonsPosition(getSetting('playerButtonsPosition')) !== DEFAULT_PLAYER_BUTTONS_POSITION) {
     setSetting('playerButtonsPosition', DEFAULT_PLAYER_BUTTONS_POSITION);
   }
@@ -217,7 +225,13 @@ function readStoredPreviousNext(): boolean | undefined {
 }
 const serverPreviousNext = (): undefined => undefined;
 
-/** What the player draws from. Re-renders only when one of the four changes. */
+/** The Mirror button's result switch alone, for a bar that needs nothing else from the preference. */
+export function usePlayerMirrorBadge(): boolean {
+  const [stored] = useSetting('playerMirrorBadge');
+  return typeof stored === 'boolean' ? stored : DEFAULT_PLAYER_MIRROR_BADGE;
+}
+
+/** What the player draws from. Re-renders only when one of the five changes. */
 export function usePlayerButtonsPreference(): PlayerButtonsPreference {
   const buttons = useSectionLayout(playerButtonsStore);
   const boardControl = usePlayerBoardControl();
@@ -226,9 +240,10 @@ export function usePlayerButtonsPreference(): PlayerButtonsPreference {
   const automaticPreviousNext = useDefaultPlayerPreviousNext();
   const previousNext = storedPreviousNext ?? automaticPreviousNext;
   const position = sanitisePlayerButtonsPosition(storedPosition);
+  const mirrorBadge = usePlayerMirrorBadge();
   return useMemo(
-    () => ({ buttons, previousNext, position, boardControl }),
-    [buttons, previousNext, position, boardControl],
+    () => ({ buttons, previousNext, position, boardControl, mirrorBadge }),
+    [buttons, previousNext, position, boardControl, mirrorBadge],
   );
 }
 
@@ -237,6 +252,7 @@ export function usePlayerButtonsEditor() {
   const preference = usePlayerButtonsPreference();
   const [, writePreviousNext] = useSetting('playerPreviousNext');
   const [, writePosition] = useSetting('playerButtonsPosition');
+  const [, writeMirrorBadge] = useSetting('playerMirrorBadge');
   const setVisible = useCallback(
     (buttonId: PlayerButtonId, visible: boolean) => playerButtonsStore.setVisible(buttonId, visible),
     [],
@@ -251,6 +267,7 @@ export function usePlayerButtonsEditor() {
     move,
     setPreviousNext: writePreviousNext,
     setPosition: writePosition,
+    setMirrorBadge: writeMirrorBadge,
     setBoardControl: setPlayerBoardControl,
     restoreDefaults: restorePlayerButtonDefaults,
   };

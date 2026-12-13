@@ -140,6 +140,10 @@ export const iconMap = {
   // mirrors the circled check used for `send`, so the climb-row status glyphs
   // (bolt / check / x) read as one matched set.
   'ascent.attempt': { ios: 'xmark.circle', android: 'close-circle-outline' },
+  // Ascent-status "nothing logged" for one direction of a mirror board's row,
+  // drawn only once the other direction has a status. A circled dash, the same
+  // matched set as the check and the X.
+  'ascent.none': { ios: 'minus.circle', android: 'minus-circle-outline' },
   // Remove-one-frame in the create-climb route editor — a circled X, distinct
   // from the trash-can `delete` glyph the Clear-all-holds action already uses.
   // Stable stack glyphs distinguish routes from single-frame boulders.

@@ -17,11 +17,13 @@ export function usePlayerButtonControls() {
     previousNext,
     position,
     boardControl,
+    mirrorBadge,
     setVisible,
     move,
     setPreviousNext,
     setPosition,
     setBoardControl,
+    setMirrorBadge,
     restoreDefaults,
   } = editor;
 
@@ -35,6 +37,8 @@ export function usePlayerButtonControls() {
   const aboveLabel = t('mobile.settings.playerButtons.position.above');
   const previousNextLabel = t('mobile.settings.playerButtons.previousNext');
   const previousNextDescription = t('mobile.settings.playerButtons.previousNextDescription');
+  const mirrorBadgeLabel = t('mobile.settings.playerButtons.mirrorBadge');
+  const mirrorBadgeDescription = t('mobile.settings.playerButtons.mirrorBadgeDescription');
   const restoreDefaultsLabel = t('mobile.settings.climbDrawer.restoreDefaults');
   const boardControlLabel = t('mobile.settings.playerButtons.boardControl.label');
   const boardControlFooter = t('mobile.settings.playerButtons.boardControl.footer');
@@ -123,7 +127,7 @@ export function usePlayerButtonControls() {
     (buttonId: PlayerButtonId, direction: SectionMoveDirection) => move(buttonId, direction),
     [move],
   );
-  const canRestoreDefaults = !isDefaultPlayerButtons({ buttons, previousNext, position, boardControl });
+  const canRestoreDefaults = !isDefaultPlayerButtons({ buttons, previousNext, position, boardControl, mirrorBadge });
   const handleRestoreDefaults = useCallback(() => {
     if (!canRestoreDefaults) return;
     hapticSelection();
@@ -152,6 +156,10 @@ export function usePlayerButtonControls() {
     controls,
     onPositionChange,
     onPreviousNextChange: setPreviousNext,
+    mirrorBadgeLabel,
+    mirrorBadgeDescription,
+    mirrorBadge,
+    onMirrorBadgeChange: setMirrorBadge,
     onVisibleChange,
     onMove,
     canRestoreDefaults,

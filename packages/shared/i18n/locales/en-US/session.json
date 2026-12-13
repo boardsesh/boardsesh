@@ -277,7 +277,17 @@
       "closeFullLogbook": "Close logbook",
       "offlineEarlier": "Your earlier logs on this climb need signal to load.",
       "loadFailedRetry": "Couldn't load your earlier logs. Tap to try again.",
-      "signedOut": "Sign in to see your tries on this climb."
+      "signedOut": "Sign in to see your tries on this climb.",
+      "verdictBothWays": "Sent both ways at {{angle}}°",
+      "verdictWithOther": "{{lead}} · {{tail}}",
+      "otherMirrorNotSent": "mirror not sent yet",
+      "otherOriginalNotSent": "original not sent yet",
+      "shownMirrorNotSent": "Mirror not sent yet",
+      "shownOriginalNotSent": "Original not sent yet",
+      "otherMirrorSent": "mirror sent at {{angle}}° {{when}}",
+      "otherOriginalSent": "original sent at {{angle}}° {{when}}",
+      "otherMirrorFlashed": "mirror flashed at {{angle}}° {{when}}",
+      "otherOriginalFlashed": "original flashed at {{angle}}° {{when}}"
     },
     "climberLogs": {
       "title": "Climber logs",
@@ -1089,7 +1099,10 @@
       "queueUpNextAria_zero": "Queue, nothing up next",
       "queueUpNextAria_one": "Queue, {{count}} climb up next",
       "queueUpNextAria_other": "Queue, {{count}} climbs up next",
-      "changeAngle": "Change angle"
+      "changeAngle": "Change angle",
+      "mirrorBadgeSentAria": "{{label}}. Mirror version sent.",
+      "mirrorBadgeFlashedAria": "{{label}}. Mirror version flashed.",
+      "mirrorBadgeTriedAria": "{{label}}. Mirror version tried, not sent yet."
     },
     "track": {
       "position": "{{position}} of {{total}}",

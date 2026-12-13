@@ -388,6 +388,8 @@ export type AppSettings = {
   miniPlayerButtonsV1: SectionLayoutRecord | null;
   /** The player's ⏮ and ⏭. Off frees their slots for other actions; swiping still moves. */
   playerPreviousNext: boolean;
+  /** The mirror's best result at this angle, drawn on the player's Mirror button. On by default. */
+  playerMirrorBadge: boolean;
   /** Where the player's controls block sits. Read through `sanitisePlayerButtonsPosition`. */
   playerButtonsPosition: PlayerButtonsPosition;
   /**

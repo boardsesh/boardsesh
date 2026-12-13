@@ -641,7 +641,8 @@
       "ascentStatus": {
         "flash": "Flashé",
         "send": "Enchaîné",
-        "attempt": "Essayé"
+        "attempt": "Essayé",
+        "none": "Pas enchaîné"
       },
       "noMatch": "Une main par prise",
       "campus": "Campus",
@@ -667,7 +668,8 @@
         "tries_other": "{{count}} essais",
         "today": "aujourd’hui",
         "daysAgo": "{{count}} j"
-      }
+      },
+      "directionStatusPair": "{{original}}. {{mirror}}."
     },
     "climbRules": {
       "matchingAllowed": "Deux mains par prise autorisées",

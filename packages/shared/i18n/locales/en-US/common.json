@@ -632,7 +632,9 @@
           "wallButton": "Wall button",
           "lightbulb": "Lightbulb",
           "footer": "Both controls connect, light the climb and show who holds the board. Hold while connected for board options. Read the wall button’s label: You are driving the wall means each climb you pick lights up; tap it to stop driving. Your phone stays connected unless Disconnect Bluetooth when driving ends is on. When a drive has a time limit, a clock beside the label and the shrinking frost show when it stops. The lightbulb sits at the top right."
-        }
+        },
+        "mirrorBadge": "Show mirror sends on the button",
+        "mirrorBadgeDescription": "A small mark on Mirror shows your best result on the mirror at this angle."
       },
       "climbView": {
         "title": "Climb view",

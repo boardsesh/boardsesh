@@ -197,6 +197,15 @@ export function PlayDrawerSectionsSheet({
             value={playerButtons.previousNext}
             onValueChange={playerButtons.onPreviousNextChange}
           />
+          {previewBoard.supportsMirroring ? (
+            <SwitchRow
+              label={playerButtons.mirrorBadgeLabel}
+              description={playerButtons.mirrorBadgeDescription}
+              wrapDescription
+              value={playerButtons.mirrorBadge}
+              onValueChange={playerButtons.onMirrorBadgeChange}
+            />
+          ) : null}
         </View>
         <SectionLayoutSheetGroupTitle title={playerButtons.title} />
       </View>
@@ -218,6 +227,11 @@ export function PlayDrawerSectionsSheet({
       playerButtons.previousNextDescription,
       playerButtons.previousNext,
       playerButtons.onPreviousNextChange,
+      previewBoard.supportsMirroring,
+      playerButtons.mirrorBadgeLabel,
+      playerButtons.mirrorBadgeDescription,
+      playerButtons.mirrorBadge,
+      playerButtons.onMirrorBadgeChange,
       playerButtons.title,
     ],
   );

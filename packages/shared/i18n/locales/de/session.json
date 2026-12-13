@@ -277,7 +277,17 @@
       "closeFullLogbook": "Routenbuch schließen",
       "offlineEarlier": "Deine früheren Einträge an diesem Boulder brauchen Netz zum Laden.",
       "loadFailedRetry": "Deine früheren Einträge konnten nicht geladen werden. Tippe für einen neuen Versuch.",
-      "signedOut": "Melde dich an, um deine Versuche an diesem Boulder zu sehen."
+      "signedOut": "Melde dich an, um deine Versuche an diesem Boulder zu sehen.",
+      "verdictBothWays": "In beide Richtungen getoppt bei {{angle}}°",
+      "verdictWithOther": "{{lead}} · {{tail}}",
+      "otherMirrorNotSent": "gespiegelt noch nicht getoppt",
+      "otherOriginalNotSent": "Original noch nicht getoppt",
+      "shownMirrorNotSent": "Gespiegelt noch nicht getoppt",
+      "shownOriginalNotSent": "Original noch nicht getoppt",
+      "otherMirrorSent": "gespiegelt getoppt bei {{angle}}° {{when}}",
+      "otherOriginalSent": "Original getoppt bei {{angle}}° {{when}}",
+      "otherMirrorFlashed": "gespiegelt geflasht bei {{angle}}° {{when}}",
+      "otherOriginalFlashed": "Original geflasht bei {{angle}}° {{when}}"
     },
     "climberLogs": {
       "title": "Einträge von Kletterer*innen",
@@ -1089,7 +1099,10 @@
       "queueUpNextAria_zero": "Warteschlange, nichts als Nächstes",
       "queueUpNextAria_one": "Warteschlange, als Nächstes {{count}} Boulder",
       "queueUpNextAria_other": "Warteschlange, als Nächstes {{count}} Boulder",
-      "changeAngle": "Winkel ändern"
+      "changeAngle": "Winkel ändern",
+      "mirrorBadgeSentAria": "{{label}}. Gespiegelte Version getoppt.",
+      "mirrorBadgeFlashedAria": "{{label}}. Gespiegelte Version geflasht.",
+      "mirrorBadgeTriedAria": "{{label}}. Gespiegelte Version versucht, noch nicht getoppt."
     },
     "track": {
       "position": "{{position}} von {{total}}",

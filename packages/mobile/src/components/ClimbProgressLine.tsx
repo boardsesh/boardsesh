@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { Icon } from './Icon';
 import { ASCENT_STATUS_ICON } from './ascent-status-icon';
 import { ClimbRowReservedLine } from './ClimbRowReservedLine';
+import { DirectionStatusPair, formatDirectionPairLabel } from './DirectionStatusPair';
 import { useTheme } from '../providers/theme-provider';
 import { useClimbProgressStore } from '../lib/climb-progress-context';
 import { useClimbProgress, useBoardClimbProgress } from '../hooks/use-climb-progress';
@@ -66,13 +67,7 @@ export const ClimbProgressView = memo(function ClimbProgressView({
           : progress.outcome.kind === 'flash'
             ? t('mobile.climbRow.progress.flashed')
             : t('mobile.climbRow.progress.sent');
-    const directions =
-      supportsMirroring && showDirectionStatuses
-        ? [
-            { direction: 'original', label: tSession('mobile.logbook.originalTag'), status: progress.originalStatus },
-            { direction: 'mirror', label: tSession('mobile.logbook.mirroredTag'), status: progress.mirrorStatus },
-          ].filter((direction) => direction.status !== null)
-        : [];
+    const showsDirections = supportsMirroring && showDirectionStatuses;
     let recency: string | null = null;
     if (progress.latestClimbedAtMs !== null) {
       // Read only when progress/locale/text size changes: no timer per row.
@@ -84,18 +79,15 @@ export const ClimbProgressView = memo(function ClimbProgressView({
             ? t('mobile.climbRow.progress.daysAgo', { count: bucket.count })
             : new Date(bucket.ms).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
     }
-    const directionLabels = directions.map(({ label, status }) =>
-      t('mobile.climbRow.directionStatus', {
-        direction: label,
-        status: t(`mobile.climbRow.ascentStatus.${status}`),
-      }),
-    );
+    const directionsLabel = showsDirections
+      ? formatDirectionPairLabel(t, tSession, progress.originalStatus, progress.mirrorStatus)
+      : null;
     return {
       outcome,
-      directions,
+      showsDirections,
       recency: climbProgressTokenBudget(fontScale) === 3 ? recency : null,
-      // All directional statuses remain spoken when compact text drops labels.
-      accessibilityLabel: [outcome, ...directionLabels, recency].filter(Boolean).join(' · '),
+      // The glyph pair has no words, so both directions are spoken here.
+      accessibilityLabel: [outcome, directionsLabel, recency].filter(Boolean).join(' · '),
     };
   }, [progress, supportsMirroring, showDirectionStatuses, t, tSession, fontScale, i18n.language]);
 
@@ -123,25 +115,12 @@ export const ClimbProgressView = memo(function ClimbProgressView({
       >
         {wording.outcome}
       </Text>
-      {wording.directions.length ? (
-        <View style={styles.directions}>
-          {wording.directions.map(({ direction, label, status }) =>
-            status ? (
-              <View key={direction} style={styles.direction}>
-                <Icon name={ASCENT_STATUS_ICON[status]} size={12} color={systemColors.secondaryLabel} />
-                <Text
-                  variant="caption2"
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={PROGRESS_MAX_FONT_SCALE}
-                  color={systemColors.secondaryLabel}
-                  style={styles.directionLabel}
-                >
-                  {label}
-                </Text>
-              </View>
-            ) : null,
-          )}
-        </View>
+      {wording.showsDirections ? (
+        <DirectionStatusPair
+          originalStatus={progress.originalStatus}
+          mirrorStatus={progress.mirrorStatus}
+          maxFontSizeMultiplier={PROGRESS_MAX_FONT_SCALE}
+        />
       ) : null}
       {wording.recency ? (
         <Text
@@ -161,8 +140,5 @@ export const ClimbProgressView = memo(function ClimbProgressView({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
   outcome: { flexShrink: 0 },
-  directions: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
-  direction: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, minWidth: 0 },
-  directionLabel: { flexShrink: 1 },
   recency: { flexShrink: 1 },
 });

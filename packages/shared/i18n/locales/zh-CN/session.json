@@ -277,7 +277,17 @@
       "closeFullLogbook": "关闭攀爬日志",
       "offlineEarlier": "此线路更早的记录需要联网加载。",
       "loadFailedRetry": "无法加载更早的记录，点一下重试。",
-      "signedOut": "登录查看你在此线路上的尝试。"
+      "signedOut": "登录查看你在此线路上的尝试。",
+      "verdictBothWays": "在 {{angle}}° 两个方向都已完攀",
+      "verdictWithOther": "{{lead}} · {{tail}}",
+      "otherMirrorNotSent": "镜像尚未完攀",
+      "otherOriginalNotSent": "原版尚未完攀",
+      "shownMirrorNotSent": "镜像尚未完攀",
+      "shownOriginalNotSent": "原版尚未完攀",
+      "otherMirrorSent": "镜像{{when}}在 {{angle}}° 完攀",
+      "otherOriginalSent": "原版{{when}}在 {{angle}}° 完攀",
+      "otherMirrorFlashed": "镜像{{when}}在 {{angle}}° Flash",
+      "otherOriginalFlashed": "原版{{when}}在 {{angle}}° Flash"
     },
     "climberLogs": {
       "title": "攀岩者记录",
@@ -1089,7 +1099,10 @@
       "queueUpNextAria_zero": "队列，接下来没有线路",
       "queueUpNextAria_one": "队列，接下来有 {{count}} 条线路",
       "queueUpNextAria_other": "队列，接下来有 {{count}} 条线路",
-      "changeAngle": "更改角度"
+      "changeAngle": "更改角度",
+      "mirrorBadgeSentAria": "{{label}}。镜像版本已完攀。",
+      "mirrorBadgeFlashedAria": "{{label}}。镜像版本已 Flash。",
+      "mirrorBadgeTriedAria": "{{label}}。镜像版本已尝试，尚未完攀。"
     },
     "track": {
       "position": "{{position}} / {{total}}",

@@ -96,8 +96,12 @@ vi.mock('react-native', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { direction?: string; status?: string; grade?: string }) => {
+    t: (
+      key: string,
+      options?: { direction?: string; status?: string; grade?: string; original?: string; mirror?: string },
+    ) => {
       if (key === 'mobile.climbRow.directionStatus' && options) return `${options.direction}: ${options.status}`;
+      if (key === 'mobile.climbRow.directionStatusPair' && options) return `${options.original}. ${options.mirror}.`;
       if (key === 'mobile.climbRow.communityGradeAria' && options) return `Community grade ${options.grade}`;
       return key;
     },
@@ -1377,10 +1381,15 @@ describe('ClimbListItemContent original and mirror statuses', () => {
     render(
       <ClimbListItemContent climb={baseClimb} boardName="woods" layoutId={1} sizeId={2} setIds="1" angle={angle} />,
     );
+  // The glyph pair is one accessible element; its label names both directions.
   const directionRows = (container: HTMLElement) =>
     [...container.querySelectorAll('[aria-label]')].filter((node) =>
       node.getAttribute('aria-label')?.includes('mobile.logbook.'),
     );
+  const pairIcons = (node: Element) =>
+    [...node.querySelectorAll('[data-icon]')].map((icon) => icon.getAttribute('data-icon'));
+  const pairLabel = (original: string, mirror: string) =>
+    `mobile.logbook.originalTag: mobile.climbRow.ascentStatus.${original}. mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.${mirror}.`;
 
   beforeEach(() => {
     resolveGrade.mockReturnValue({ label: 'V4', color: '#111111', isBoardsesh: false });
@@ -1391,9 +1400,13 @@ describe('ClimbListItemContent original and mirror statuses', () => {
     statusLogbook.current = { logbookByClimbAngle: new Map([['c1:40', [tick({ is_mirror: isMirror })]]]) };
     const rows = directionRows(renderWoods().container);
     expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toBe(isMirror ? 'mobile.logbook.mirroredTag' : 'mobile.logbook.originalTag');
-    expect(rows[0].getAttribute('aria-label')).toContain('ascentStatus.send');
-    expect(rows[0].querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('tick.outline');
+    // Glyphs only: the words are for the screen reader.
+    expect(rows[0].textContent).not.toContain('mobile.logbook.');
+    expect(rows[0].getAttribute('aria-label')).toBe(isMirror ? pairLabel('none', 'send') : pairLabel('send', 'none'));
+    // The direction with nothing logged draws a hollow dash once the other has a status.
+    expect(pairIcons(rows[0])).toEqual(
+      isMirror ? ['ascent.none', 'mirror.fill', 'tick.outline'] : ['tick.outline', 'mirror.fill', 'ascent.none'],
+    );
   });
 
   it.each(['woods', 'tension'] as const)('shows both sends independently on %s layout 1', (boardName) => {
@@ -1402,8 +1415,8 @@ describe('ClimbListItemContent original and mirror statuses', () => {
       <ClimbListItemContent climb={baseClimb} boardName={boardName} layoutId={1} sizeId={2} setIds="1" angle={40} />,
     );
     const rows = directionRows(container);
-    expect(rows.map((node) => node.textContent)).toEqual(['mobile.logbook.originalTag', 'mobile.logbook.mirroredTag']);
-    expect(rows.every((node) => node.getAttribute('aria-label')?.includes('ascentStatus.send'))).toBe(true);
+    expect(rows.map((node) => node.getAttribute('aria-label'))).toEqual([pairLabel('send', 'send')]);
+    expect(pairIcons(rows[0])).toEqual(['tick.outline', 'mirror.fill', 'tick.outline']);
   });
 
   it('hides both Woods direction statuses while retaining normal climb content', () => {
@@ -1417,7 +1430,7 @@ describe('ClimbListItemContent original and mirror statuses', () => {
       ]),
     };
     const { container, rerender } = renderWoods();
-    expect(directionRows(container)).toHaveLength(2);
+    expect(directionRows(container)).toHaveLength(1);
     expect(iconNames(container)).toEqual(expect.arrayContaining(['flash', 'ascent.attempt']));
 
     rerender(
@@ -1454,14 +1467,8 @@ describe('ClimbListItemContent original and mirror statuses', () => {
       ]),
     };
     const rows = directionRows(renderWoods().container);
-    expect(rows.map((node) => node.getAttribute('aria-label'))).toEqual([
-      'mobile.logbook.originalTag: mobile.climbRow.ascentStatus.flash',
-      'mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.attempt',
-    ]);
-    expect(rows.map((node) => node.querySelector('[data-icon]')?.getAttribute('data-icon'))).toEqual([
-      'flash',
-      'ascent.attempt',
-    ]);
+    expect(rows.map((node) => node.getAttribute('aria-label'))).toEqual([pairLabel('flash', 'attempt')]);
+    expect(pairIcons(rows[0])).toEqual(['flash', 'mirror.fill', 'ascent.attempt']);
   });
 
   it('never claims an original send from a mirrored-only attempt', () => {
@@ -1470,7 +1477,7 @@ describe('ClimbListItemContent original and mirror statuses', () => {
     };
     const rows = directionRows(renderWoods().container);
     expect(rows).toHaveLength(1);
-    expect(rows[0].getAttribute('aria-label')).toBe('mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.attempt');
+    expect(rows[0].getAttribute('aria-label')).toBe(pairLabel('none', 'attempt'));
   });
 
   it('shows no status outside the provider or at another angle', () => {
@@ -1488,7 +1495,7 @@ describe('ClimbListItemContent original and mirror statuses', () => {
       statusLogbook.current = { logbookByClimbAngle: new Map([['c1:40', [tick({ is_mirror: true })]]]) };
       statusLogbook.listeners.forEach((listener) => listener());
     });
-    expect(directionRows(container)[0]?.textContent).toBe('mobile.logbook.mirroredTag');
+    expect(directionRows(container)[0]?.getAttribute('aria-label')).toBe(pairLabel('none', 'send'));
     expect(thumbnailRender.mock.calls).toHaveLength(thumbnailCalls);
     expect(container.textContent).toContain(baseClimb.name);
   });

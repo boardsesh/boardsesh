@@ -63,6 +63,15 @@ hold coordinates remain physical. At scales above 1.3, segmented choices become
 scrollable text-sized tabs. Native linear settings sliders commit once on release;
 nonlinear ValueSlider tracks retain their existing mapping.
 
+On a board that mirrors, climb rows draw each direction's status as glyphs only.
+The row exposes one element whose label names both directions, so the glyphs
+never carry meaning alone: "Original: Sent. Mirror: Not sent." The My progress
+line folds the same words into its own label. The player's Mirror button speaks
+its corner badge after its label: "Mirror climb. Mirror version flashed.",
+"…sent." or "…tried, not sent yet." The badge itself is hidden from VoiceOver
+and takes no touch. The Logbook verdict on these boards names both directions
+in its header text ("Sent at 40° yesterday · mirror not sent yet").
+
 Boards announce the rendered hold-role counts. Play boards expose adjustable
 previous/next actions at queue boundaries. Their value names the climb on screen
 by name and grade, and its place in the list ("Yoshi's Island, V5, 5 of 40");

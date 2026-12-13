@@ -48,11 +48,34 @@ export type LedgerTotals = {
   personalGrade: number | null;
 };
 
+/** Which way round the climb is set: as drawn, or flipped left to right. */
+export type ClimbDirection = 'original' | 'mirror';
+
+/**
+ * One direction's best result: flash beats send beats attempt. `climbedAt` is
+ * when that result happened: the flash itself, else the newest send, else the
+ * newest try.
+ */
+export type DirectionResult = { status: LedgerStatus; climbedAt: string };
+
+export type DirectionStatuses = {
+  original: DirectionResult | null;
+  mirror: DirectionResult | null;
+};
+
+/** Both directions at the verdict's angle, and the one the board shows now. */
+export type LedgerDirections = DirectionStatuses & {
+  angle: number;
+  shown: ClimbDirection;
+};
+
 export type ClimbLedger<T> = {
   verdict: ClimbVerdict;
   totals: LedgerTotals;
   /** The board's angle first when it has logs, then the rest steepest first. */
   angles: LedgerAngleSection<T>[];
+  /** Present only when the caller passed `isMirror`: a board that can mirror. */
+  directions?: LedgerDirections;
 };
 
 export type DeriveClimbLedgerOptions<T> = {
@@ -63,7 +86,45 @@ export type DeriveClimbLedgerOptions<T> = {
    * own normaliser so the ledger and the rows under it can never disagree.
    */
   statusOf?: (entry: T) => LedgerStatus;
+  /**
+   * Given on boards that can mirror. The ledger then also says how the climber
+   * stands on each direction at the verdict's angle (`directions`).
+   */
+  isMirror?: (entry: T) => boolean;
+  /** The direction the board shows now. Defaults to `original`. */
+  shownDirection?: ClimbDirection;
 };
+
+const STATUS_RANK: Record<LedgerStatus, number> = { attempt: 0, send: 1, flash: 2 };
+
+function betterResult(current: DirectionResult | null, status: LedgerStatus, climbedAt: string): DirectionResult {
+  if (!current) return { status, climbedAt };
+  const rankDelta = STATUS_RANK[status] - STATUS_RANK[current.status];
+  if (rankDelta > 0) return { status, climbedAt };
+  if (rankDelta < 0) return current;
+  // Same status: a flash keeps the first flash; a send or a try keeps the newest.
+  if (status === 'flash')
+    return tickTimeMs(climbedAt) < tickTimeMs(current.climbedAt) ? { status, climbedAt } : current;
+  return tickTimeMs(climbedAt) > tickTimeMs(current.climbedAt) ? { status, climbedAt } : current;
+}
+
+/**
+ * The best result in each direction over `entries`. Pass entries already
+ * narrowed to one angle. One pass, no sorting.
+ */
+export function deriveDirectionStatuses<T extends Pick<LogbookEntry, 'climbed_at'>>(
+  entries: readonly T[],
+  options: { isMirror: (entry: T) => boolean; statusOf: (entry: T) => LedgerStatus },
+): DirectionStatuses {
+  let original: DirectionResult | null = null;
+  let mirror: DirectionResult | null = null;
+  for (const entry of entries) {
+    const status = options.statusOf(entry);
+    if (options.isMirror(entry)) mirror = betterResult(mirror, status, entry.climbed_at);
+    else original = betterResult(original, status, entry.climbed_at);
+  }
+  return { original, mirror };
+}
 
 function defaultStatusOf(entry: LogbookEntry): LedgerStatus {
   return entry.status ?? 'attempt';
@@ -115,7 +176,7 @@ export function deriveClimbLedger<T extends LogbookEntry>(
   entries: readonly T[],
   options: DeriveClimbLedgerOptions<T>,
 ): ClimbLedger<T> {
-  const { currentAngle, statusOf = defaultStatusOf } = options;
+  const { currentAngle, statusOf = defaultStatusOf, isMirror, shownDirection = 'original' } = options;
 
   const chronological: Resolved<T>[] = entries
     .map((entry) => {
@@ -190,11 +251,18 @@ export function deriveClimbLedger<T extends LogbookEntry>(
           personalGrade: personalGradeOf(chronological),
         };
 
-  return {
-    verdict: deriveVerdict(currentAngle, currentEntries, otherSections, byAngle, chronological),
-    totals,
-    angles,
-  };
+  const verdict = deriveVerdict(currentAngle, currentEntries, otherSections, byAngle, chronological);
+  const ledger: ClimbLedger<T> = { verdict, totals, angles };
+  if (isMirror) {
+    const directionAngle = verdict.kind === 'untried' ? currentAngle : verdict.angle;
+    const angleEntries = (byAngle.get(directionAngle) ?? []).map((resolved) => resolved.entry);
+    ledger.directions = {
+      angle: directionAngle,
+      shown: shownDirection,
+      ...deriveDirectionStatuses(angleEntries, { isMirror, statusOf }),
+    };
+  }
+  return ledger;
 }
 
 // Lead with the angle the board is at: a send there, else the last try there.

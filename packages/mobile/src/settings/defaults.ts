@@ -59,6 +59,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerButtonsV4: null,
   miniPlayerButtonsV1: null,
   playerPreviousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
+  playerMirrorBadge: true,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
   discoverSectionsV1: null,

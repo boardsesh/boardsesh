@@ -641,7 +641,8 @@
       "ascentStatus": {
         "flash": "已 Flash",
         "send": "已完攀",
-        "attempt": "已尝试"
+        "attempt": "已尝试",
+        "none": "未完攀"
       },
       "noMatch": "禁止并手",
       "campus": "无脚攀爬",
@@ -667,7 +668,8 @@
         "tries_other": "{{count}} 次尝试",
         "today": "今天",
         "daysAgo": "{{count}} 天"
-      }
+      },
+      "directionStatusPair": "{{original}}。{{mirror}}。"
     },
     "climbRules": {
       "matchingAllowed": "允许并手",

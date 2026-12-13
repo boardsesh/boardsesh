@@ -41,8 +41,13 @@ export {
 } from './angle-lifetime';
 export {
   deriveClimbLedger,
+  deriveDirectionStatuses,
+  type ClimbDirection,
   type ClimbLedger,
   type ClimbVerdict,
+  type DirectionResult,
+  type DirectionStatuses,
+  type LedgerDirections,
   type DeriveClimbLedgerOptions,
   type LedgerAngleSection,
   type LedgerSession,

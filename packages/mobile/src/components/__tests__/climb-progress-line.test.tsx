@@ -53,7 +53,9 @@ const translate = (key: string, options?: Record<string, unknown>) => {
     'mobile.climbRow.ascentStatus.send': 'Sent',
     'mobile.climbRow.ascentStatus.flash': 'Flashed',
     'mobile.climbRow.ascentStatus.attempt': 'Tried',
+    'mobile.climbRow.ascentStatus.none': 'Not sent',
     'mobile.climbRow.directionStatus': `${String(options?.direction)}: ${String(options?.status)}`,
+    'mobile.climbRow.directionStatusPair': `${String(options?.original)}. ${String(options?.mirror)}.`,
   };
   return words[key] ?? key;
 };
@@ -80,9 +82,26 @@ describe('personal progress line', () => {
     expect(screen.getByText('Sent ×3')).toBeTruthy();
     expect(screen.getAllByTestId('climb-row-personal-line')).toHaveLength(1);
     expect(screen.getByTestId('climb-row-personal-line').getAttribute('aria-label')).toBe(
-      'Sent ×3 · Original: Flashed · Mirror: Tried',
+      'Sent ×3 · Original: Flashed. Mirror: Tried.',
     );
-    expect(container.querySelector('[data-icon="ascent.attempt"]')).toBeTruthy();
+    // Glyphs, no words: original, then the mirror marker and the mirror's status.
+    expect([...container.querySelectorAll('[data-icon]')].map((icon) => icon.getAttribute('data-icon'))).toEqual([
+      'flash',
+      'flash',
+      'mirror.fill',
+      'ascent.attempt',
+    ]);
+    expect(screen.queryByText('Original')).toBeNull();
+    expect(screen.queryByText('Mirror')).toBeNull();
+  });
+  it('draws a hollow dash for the direction with nothing logged and says so', () => {
+    const { container } = render(
+      <ClimbProgressView {...props} progress={{ ...progress, originalStatus: 'send', mirrorStatus: null }} />,
+    );
+    expect(screen.getByTestId('climb-row-personal-line').getAttribute('aria-label')).toBe(
+      'Sent ×3 · Original: Sent. Mirror: Not sent.',
+    );
+    expect(container.querySelector('[data-icon="ascent.none"]')).toBeTruthy();
   });
   it('keeps direction statuses in the spoken label at large text', () => {
     live.fontScale = 1.5;

@@ -113,6 +113,8 @@ export type PlayerSidePanelClimb = {
   boardName: string;
   layoutId: number;
   angle: number;
+  /** The player shows the climb mirrored. */
+  isMirrored: boolean;
   /** Opens the full logbook sheet the player hosts. */
   onOpenFullLogbook: () => void;
 };

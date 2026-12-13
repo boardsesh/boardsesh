@@ -641,7 +641,8 @@
       "ascentStatus": {
         "flash": "Flasheado",
         "send": "Encadenado",
-        "attempt": "Intentado"
+        "attempt": "Intentado",
+        "none": "Sin encadenar"
       },
       "noMatch": "Sin igualar",
       "campus": "Campus",
@@ -667,7 +668,8 @@
         "tries_other": "{{count}} intentos",
         "today": "hoy",
         "daysAgo": "{{count}} d"
-      }
+      },
+      "directionStatusPair": "{{original}}. {{mirror}}."
     },
     "climbRules": {
       "matchingAllowed": "Se puede igualar",
