@@ -506,6 +506,9 @@ export const GET_USER_CLIMBS = gql`
         compatibleSizeIds
         characteristics
         is_no_match
+        is_draft
+        userId
+        updated_at
         renderBoard {
           layoutId
           sizeId

@@ -116,9 +116,9 @@ const BY_TYPE = new Map<SmartPlaylistType, SmartPlaylistPresentation>(
  * screen event keeps `[type]` verbatim, so without this a Liked Climbs open
  * cannot be told from any other smart list, or its entry point named.
  */
-export type SmartPlaylistOpenSource = 'discover' | 'home' | 'other';
+export type SmartPlaylistOpenSource = 'discover' | 'home' | 'climbs_menu' | 'other';
 
-const OPEN_SOURCES: readonly SmartPlaylistOpenSource[] = ['discover', 'home', 'other'];
+const OPEN_SOURCES: readonly SmartPlaylistOpenSource[] = ['discover', 'home', 'climbs_menu', 'other'];
 
 /** A deep link or an old caller carries no source: that reads as `other`. */
 export function parseSmartPlaylistOpenSource(raw: unknown): SmartPlaylistOpenSource {
@@ -128,6 +128,22 @@ export function parseSmartPlaylistOpenSource(raw: unknown): SmartPlaylistOpenSou
 /** The smart-playlist detail route, tagged with the surface that opened it. */
 export function smartPlaylistHref(type: SmartPlaylistType, source: SmartPlaylistOpenSource) {
   return { pathname: '/(tabs)/discover/smart/[type]', params: { type, source } } as const;
+}
+
+/**
+ * My climbs (CREATED_CLIMBS) opened on one side. Route params, for any caller
+ * that links here (the Climbs ⋯ "My drafts" row, the creator's close toast):
+ * - `segment`: `drafts` or `published`. Without it the page opens on Published,
+ *   or on Drafts for a climber who has published nothing.
+ * - `highlight`: a climb uuid whose row the page marks as selected, so a
+ *   just-saved draft is easy to spot (drafts list last edited first, so it is
+ *   the top row anyway).
+ */
+export function myClimbsHref(segment: 'published' | 'drafts', source: SmartPlaylistOpenSource, highlight?: string) {
+  return {
+    pathname: '/(tabs)/discover/smart/[type]',
+    params: { type: 'CREATED_CLIMBS', source, segment, ...(highlight ? { highlight } : {}) },
+  } as const;
 }
 
 /**

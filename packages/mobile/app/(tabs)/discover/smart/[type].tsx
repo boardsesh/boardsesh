@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import {
   smartPlaylistGeometryKey,
   useSmartPlaylist,
+  useMyDraftClimbCount,
+  useSmartPlaylistCounts,
   type SmartPlaylistActiveBoardInput,
 } from '@boardsesh/playlists-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
@@ -18,6 +20,13 @@ import {
 import { Text } from '../../../../src/components/Text';
 import { Button } from '../../../../src/components/Button';
 import { Icon } from '../../../../src/components/Icon';
+import { SegmentedControl } from '../../../../src/components/SegmentedControl';
+import { useMyClimbsDrafts, type DraftOpenSource } from '../../../../src/components/my-climbs/use-my-climbs-drafts';
+import {
+  initialMyClimbsSegment,
+  parseMyClimbsSegment,
+  type MyClimbsSegment,
+} from '../../../../src/lib/my-climbs/my-climbs-drafts';
 import { ClimbListRowSkeleton } from '../../../../src/components/ClimbListRowSkeleton';
 import {
   PlaylistDetailView,
@@ -74,11 +83,16 @@ import { useAuthToken } from '../../../../src/lib/graphql/use-auth-token';
 import { useAuth } from '../../../../src/providers/auth-provider';
 import { useIsSharedSession } from '../../../../src/providers/queue-provider';
 import { useTheme } from '../../../../src/providers/theme-provider';
+import { spacing } from '../../../../src/theme/tokens';
 
 type SmartParams = {
   type: string;
   /** The surface that opened the list (`smartPlaylistHref`); absent on a deep link. */
   source?: string;
+  /** My climbs only: the side to open on, `published` or `drafts` (`myClimbsHref`). */
+  segment?: string;
+  /** My climbs only: a climb uuid whose row is drawn as selected (`myClimbsHref`). */
+  highlight?: string;
 };
 
 /**
@@ -96,7 +110,7 @@ type SettledSmartView = {
 const PLAIN_SMART_VIEW: SettledSmartView = { view: undefined, key: null, selection: null, activeBoardInput: undefined };
 
 export default function SmartPlaylistDetail() {
-  const { type, source } = useLocalSearchParams<SmartParams>();
+  const { type, source, segment, highlight } = useLocalSearchParams<SmartParams>();
   const preset = smartPlaylistByType(type);
   const smartType = (preset?.type ?? type) as SmartPlaylistType;
 
@@ -113,20 +127,35 @@ export default function SmartPlaylistDetail() {
 
   // One body per list: its sort model, remembered sort and filter session belong
   // to that list, so a param change to another list starts them fresh.
-  return <SmartPlaylistBody key={smartType} smartType={smartType} preset={preset} />;
+  return (
+    <SmartPlaylistBody
+      key={smartType}
+      smartType={smartType}
+      preset={preset}
+      requestedSegment={parseMyClimbsSegment(segment)}
+      highlightClimbUuid={typeof highlight === 'string' && highlight.length > 0 ? highlight : null}
+      draftOpenSource={parseSmartPlaylistOpenSource(source) === 'climbs_menu' ? 'climbs_menu' : 'my_climbs'}
+    />
+  );
 }
 
 function SmartPlaylistBody({
   smartType,
   preset,
+  requestedSegment,
+  highlightClimbUuid,
+  draftOpenSource,
 }: {
   smartType: SmartPlaylistType;
   preset: SmartPlaylistPresentation | null;
+  requestedSegment: MyClimbsSegment | null;
+  highlightClimbUuid: string | null;
+  draftOpenSource: DraftOpenSource;
 }) {
   const { t } = useTranslation('playlists');
   const { systemColors } = useTheme();
   const { data: profile } = useProfile();
-  const { isLoading: tokenLoading } = useAuthToken();
+  const { data: token = null, isLoading: tokenLoading } = useAuthToken();
   const { isAuthenticated } = useAuth();
   const { data: activeBoard } = useActiveBoard();
   // "Is anyone else here" — one boolean off a dedicated selector context, so the
@@ -134,6 +163,33 @@ function SmartPlaylistBody({
   const isSharedSession = useIsSharedSession();
 
   const userId = profile?.id ?? '';
+
+  // My climbs: Published | Drafts, from every board. The counts are Discover's
+  // own query, so a visit there has usually warmed them.
+  const isMyClimbs = smartType === 'CREATED_CLIMBS';
+  const { data: smartCounts } = useSmartPlaylistCounts({
+    token,
+    tokenLoading,
+    isAuthenticated: isAuthenticated && isMyClimbs,
+  });
+  const createdCounts = smartCounts?.find((smartCount) => smartCount.type === 'CREATED_CLIMBS');
+  const { data: myDraftCount } = useMyDraftClimbCount({
+    token,
+    tokenLoading,
+    isAuthenticated: isAuthenticated && isMyClimbs,
+  });
+  const [chosenSegment, setChosenSegment] = useState<MyClimbsSegment | null>(null);
+  const myClimbsSegment: MyClimbsSegment =
+    chosenSegment ??
+    initialMyClimbsSegment({ requested: requestedSegment, publishedCount: createdCounts?.count }) ??
+    'published';
+  const showingDrafts = isMyClimbs && myClimbsSegment === 'drafts';
+  const drafts = useMyClimbsDrafts({
+    userId,
+    enabled: isMyClimbs && isAuthenticated && !!userId,
+    source: draftOpenSource,
+    activeBoard,
+  });
   // Sort and filters run on the logbook lists only (#6651). A recommendation is
   // already ranked for the climber and the server rejects a view on one, so it
   // gets no filter bar: every hook below still runs, with the session shut.
@@ -330,13 +386,21 @@ function SmartPlaylistBody({
     [renderBoard],
   );
 
+  // On My climbs › Drafts the header's Play and Play next / Play last walk the
+  // drafts: one activation, fed whichever side is on screen.
   const playlistActivation = usePlaylistActivation({
-    sourceId: listSourceId(`smart:${smartType}:${userId}`, settledView.key),
+    sourceId: showingDrafts
+      ? `smart:${smartType}:${userId}:drafts`
+      : listSourceId(`smart:${smartType}:${userId}`, settledView.key),
     viewOnlyBoard: smartType === 'CREATED_CLIMBS' ? createdPreviewBoard : undefined,
-    allClimbs,
-    fetchPage,
+    allClimbs: showingDrafts ? drafts.climbs : allClimbs,
+    fetchPage: showingDrafts ? drafts.fetchPage : fetchPage,
     // "From Projects · 4 of 23": the same name the list's own header shows.
-    label: preset ? t(preset.titleI18nKey) : meta?.userName,
+    label: showingDrafts
+      ? t('library.smart.createdClimbs.segment.drafts')
+      : preset
+        ? t(preset.titleI18nKey)
+        : meta?.userName,
     // Same rule as the playlist screen above: with a crew present a row tap is a
     // look, not a queue replacement plus a wall grab.
     previewOnly: isSharedSession,
@@ -346,19 +410,26 @@ function SmartPlaylistBody({
     honorPlaylistLoadSetting: true,
   });
 
-  const hero = useMemo(
-    () => ({
+  // My climbs counts its published climbs, then its drafts: "8 climbs · 3 drafts".
+  const publishedCount = createdCounts?.count ?? meta?.climbCount;
+  const draftCount = myDraftCount ?? drafts.totalCount;
+  const hero = useMemo(() => {
+    // Under a filtering view, page 0's meta counts the list before the filters.
+    const climbCount = (isMyClimbs ? publishedCount : meta?.climbCount) ?? allClimbs.length;
+    return {
       name: preset ? t(preset.titleI18nKey) : (meta?.userName ?? ''),
-      // Under a filtering view, page 0's meta counts the list before the filters.
-      climbCount: meta?.climbCount ?? allClimbs.length,
+      climbCount,
+      countLabel:
+        isMyClimbs && draftCount
+          ? `${t('detail.climbCount', { count: climbCount })} · ${t('library.smart.createdClimbs.draftCount', { count: draftCount })}`
+          : undefined,
       color: preset?.color,
       coverId: preset ? smartPlaylistCoverId(preset.type) : undefined,
       icon: preset?.icon,
       subtitle: meta?.userName,
-      description: preset?.type === 'CREATED_CLIMBS' ? t('library.smart.createdClimbs.description') : undefined,
-    }),
-    [preset, meta, allClimbs.length, t],
-  );
+      description: isMyClimbs ? t('library.smart.createdClimbs.description') : undefined,
+    };
+  }, [preset, meta, allClimbs.length, t, isMyClimbs, publishedCount, draftCount]);
 
   // The empty state follows the response on screen. A failed load (a view can
   // be rate limited, and a big Liked list costs more to sort) says so and offers
@@ -426,6 +497,59 @@ function SmartPlaylistBody({
         : null,
     [unfilteredCount, totalCount, clearFilters],
   );
+  // My climbs › Drafts: its own rows, empty state and loading, under the same hero.
+  const draftsQuery = drafts.query;
+  const draftsFailed = draftsQuery.isError && drafts.climbs.length === 0;
+  const draftsEmptyState = useMemo<PlaylistDetailEmptyState>(
+    () =>
+      draftsFailed
+        ? { icon: 'error', title: t('detail.errors.loadTitle'), supporting: t('detail.errors.loadDescription') }
+        : {
+            icon: 'edit',
+            title: t('library.smart.createdClimbs.drafts.empty.title'),
+            supporting: t('library.smart.createdClimbs.drafts.empty.supporting'),
+          },
+    [draftsFailed, t],
+  );
+  const { refetch: retryDrafts } = draftsQuery;
+  const draftsEmptyAction = useMemo(
+    () => (draftsFailed ? { label: t('detail.errors.tryAgain'), onPress: () => void retryDrafts() } : undefined),
+    [draftsFailed, retryDrafts, t],
+  );
+  const segmentOptions = useMemo(
+    () => [
+      {
+        key: 'published' as const,
+        label:
+          publishedCount === undefined
+            ? t('library.smart.createdClimbs.segment.published')
+            : t('library.smart.createdClimbs.segment.publishedCount', { count: publishedCount }),
+      },
+      {
+        key: 'drafts' as const,
+        label:
+          draftCount === undefined
+            ? t('library.smart.createdClimbs.segment.drafts')
+            : t('library.smart.createdClimbs.segment.draftsCount', { count: draftCount }),
+      },
+    ],
+    [publishedCount, draftCount, t],
+  );
+  const segmentBar = useMemo(
+    () =>
+      isMyClimbs ? (
+        <View style={styles.segmentBar}>
+          <SegmentedControl
+            options={segmentOptions}
+            selectedKey={myClimbsSegment}
+            onSelect={setChosenSegment}
+            accessibilityLabel={t('library.smart.createdClimbs.segment.label')}
+          />
+        </View>
+      ) : null,
+    [isMyClimbs, segmentOptions, myClimbsSegment, t],
+  );
+
   const filterBar = useMemo(
     () =>
       showFilterControls ? (
@@ -490,7 +614,9 @@ function SmartPlaylistBody({
     );
   }
 
-  if (query.isLoading && allClimbs.length === 0) {
+  // My climbs keeps its hero and segment up while either side loads: the list
+  // shows its own placeholder rows, so switching sides never blanks the page.
+  if (!isMyClimbs && query.isLoading && allClimbs.length === 0) {
     return (
       <View style={styles.skeletonContainer}>
         <PlaylistStateHeader />
@@ -505,27 +631,53 @@ function SmartPlaylistBody({
 
   return (
     <>
-      <PlaylistDetailView
-        hero={hero}
-        climbs={allClimbs}
-        renderBoard={renderBoard}
-        isLoading={query.isLoading}
-        isFetchingNextPage={query.isFetchingNextPage}
-        hasNextPage={query.hasNextPage ?? false}
-        fetchNextPage={query.fetchNextPage}
-        onActivateClimb={playlistActivation.activate}
-        emptyMessage={emptyMessage}
-        emptyIcon={emptyIcon}
-        emptyState={emptyState}
-        emptyAction={emptyAction}
-        onQueueAll={playlistActivation.addToQueue.queue}
-        pendingQueueAll={playlistActivation.addToQueue.pendingPlacement}
-        addToQueueCount={addToQueueCount}
-        onRefresh={query.refetch}
-        filterBar={filterBar}
-        filterAction={filterAction}
-        scrollResetKey={settledView.key}
-      />
+      {showingDrafts ? (
+        <PlaylistDetailView
+          hero={hero}
+          climbs={drafts.climbs}
+          renderBoard={renderBoard}
+          isLoading={draftsQuery.isLoading}
+          isFetchingNextPage={draftsQuery.isFetchingNextPage}
+          hasNextPage={draftsQuery.hasNextPage ?? false}
+          fetchNextPage={draftsQuery.fetchNextPage}
+          onActivateClimb={playlistActivation.activate}
+          emptyMessage={draftsEmptyState.title}
+          emptyIcon={draftsFailed ? 'error' : 'edit'}
+          emptyState={draftsEmptyState}
+          emptyAction={draftsEmptyAction}
+          onQueueAll={playlistActivation.addToQueue.queue}
+          pendingQueueAll={playlistActivation.addToQueue.pendingPlacement}
+          onRefresh={draftsQuery.refetch}
+          filterBar={segmentBar}
+          scrollResetKey="drafts"
+          onPressClimb={drafts.onPressClimb}
+          renderRowContent={drafts.renderRowContent}
+          highlightClimbUuid={highlightClimbUuid}
+          onDeleteUnrenderableClimb={drafts.onDeleteUnrenderableClimb}
+        />
+      ) : (
+        <PlaylistDetailView
+          hero={hero}
+          climbs={allClimbs}
+          renderBoard={renderBoard}
+          isLoading={query.isLoading}
+          isFetchingNextPage={query.isFetchingNextPage}
+          hasNextPage={query.hasNextPage ?? false}
+          fetchNextPage={query.fetchNextPage}
+          onActivateClimb={playlistActivation.activate}
+          emptyMessage={emptyMessage}
+          emptyIcon={emptyIcon}
+          emptyState={emptyState}
+          emptyAction={emptyAction}
+          onQueueAll={playlistActivation.addToQueue.queue}
+          pendingQueueAll={playlistActivation.addToQueue.pendingPlacement}
+          addToQueueCount={addToQueueCount}
+          onRefresh={query.refetch}
+          filterBar={segmentBar ?? filterBar}
+          filterAction={filterAction}
+          scrollResetKey={settledView.key}
+        />
+      )}
 
       {filterState.sheetProps ? <ClimbFilterSheet key={filterScopeKey} {...filterState.sheetProps} /> : null}
     </>
@@ -551,5 +703,10 @@ const styles = StyleSheet.create({
   },
   stateSubtitle: {
     textAlign: 'center',
+  },
+  segmentBar: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[2],
+    paddingBottom: spacing[3],
   },
 });

@@ -27,6 +27,7 @@ const ctrl = vi.hoisted(() => ({
   onRail: false,
   isTablet: false,
   nativeAccessory: true,
+  myDraftsRow: null as { label: string; count: number; onPress: () => void } | null,
 }));
 
 vi.mock('expo-router', () => ({ useRouter: () => ctrl.router }));
@@ -56,6 +57,7 @@ vi.mock('../../../hooks/use-bottom-accessory', () => ({
   useTabChrome: () => ({ nativeAccessory: ctrl.nativeAccessory }),
 }));
 vi.mock('../LightbulbToolbarAction', () => ({ useToolbarLightbulb: () => ctrl.lightbulb }));
+vi.mock('../use-my-drafts-menu-row', () => ({ useMyDraftsMenuRow: () => ctrl.myDraftsRow }));
 
 import {
   useAccountRailItem,
@@ -79,6 +81,7 @@ beforeEach(() => {
   ctrl.onRail = false;
   ctrl.isTablet = false;
   ctrl.nativeAccessory = true;
+  ctrl.myDraftsRow = null;
 });
 
 describe('useAccountRailItem', () => {
@@ -264,6 +267,24 @@ describe('useClimbListBarItems', () => {
     expect(create).toMatchObject({ label: 'Create a climb', icon: { type: 'sfSymbol', name: 'plus' } });
     if (create?.type === 'action') create.onPress();
     expect(onCreate).toHaveBeenCalledOnce();
+  });
+
+  it('puts My drafts right under Create a climb while the climber has drafts', () => {
+    const onOpenDrafts = vi.fn();
+    ctrl.myDraftsRow = { label: 'My drafts (3)', count: 3, onPress: onOpenDrafts };
+    const { result } = renderHook(() =>
+      useClimbListBarItems({
+        onOpenHistory: vi.fn(),
+        badge: false,
+        createRow: { label: 'Create a climb', onPress: vi.fn() },
+      }),
+    );
+    const menu = result.current.find((item) => item.type === 'menu');
+    if (menu?.type !== 'menu') throw new Error('expected the list menu');
+    const [, drafts] = menu.menu.items;
+    expect(drafts).toMatchObject({ label: 'My drafts (3)', icon: { type: 'sfSymbol', name: 'doc.text' } });
+    if (drafts?.type === 'action') drafts.onPress();
+    expect(onOpenDrafts).toHaveBeenCalledOnce();
   });
 
   it('keeps only the menu without a board', () => {

@@ -18519,10 +18519,16 @@ export type GetMySmartPlaylistCountsQueryVariables = Exact<{ [key: string]: neve
 
 export type GetMySmartPlaylistCountsQuery = {
   __typename?: 'Query';
+  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
+};
+
+export type GetMyDraftClimbCountQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetMyDraftClimbCountQuery = {
+  __typename?: 'Query';
   mySmartPlaylistCounts: Array<{
     __typename?: 'SmartPlaylistCount';
     type: SmartPlaylistType;
-    count: number;
     draftCount?: number | null;
   }>;
 };
@@ -20194,6 +20200,9 @@ export type GetUserClimbsQuery = {
       compatibleSizeIds?: Array<number> | null;
       characteristics?: Array<string> | null;
       is_no_match?: boolean | null;
+      is_draft?: boolean | null;
+      userId?: string | null;
+      updated_at?: string | null;
       renderBoard?: {
         __typename?: 'RenderBoardConfig';
         layoutId: number;
@@ -27741,7 +27750,6 @@ export const GetMySmartPlaylistCountsDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'type' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'count' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'draftCount' } },
               ],
             },
           },
@@ -27750,6 +27758,32 @@ export const GetMySmartPlaylistCountsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetMySmartPlaylistCountsQuery, GetMySmartPlaylistCountsQueryVariables>;
+export const GetMyDraftClimbCountDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyDraftClimbCount' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'draftCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyDraftClimbCountQuery, GetMyDraftClimbCountQueryVariables>;
 export const SavePlaylistDocument = {
   kind: 'Document',
   definitions: [
@@ -32048,6 +32082,9 @@ export const GetUserClimbsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'compatibleSizeIds' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'is_no_match' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'is_draft' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'updated_at' } },
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'renderBoard' },

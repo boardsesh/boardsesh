@@ -37,6 +37,7 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
+vi.mock('../use-my-drafts-menu-row', () => ({ useMyDraftsMenuRow: () => null }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { board?: string; angle?: number }) => {

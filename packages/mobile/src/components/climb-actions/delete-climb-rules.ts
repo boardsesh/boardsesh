@@ -2,12 +2,15 @@ import type { Climb } from '@boardsesh/shared-schema';
 import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
 
 /**
- * "Delete climb" for a setter's own spray climb (#5960).
+ * "Delete climb" for a setter's own spray climb (#5960), and "Delete draft"
+ * for the climber's own draft on any board.
  *
- * The row is offered on the setter's own PUBLISHED spray climb on a live wall.
- * Drafts keep their own delete in the drafts list. Whether anybody has logged
- * the climb is the server's call alone (`CLIMB_HAS_TICKS`): the app never has
- * every tick, offline ones included, so it does not guess.
+ * The climb row is offered on the setter's own PUBLISHED spray climb on a live
+ * wall. Whether anybody has logged the climb is the server's call alone
+ * (`CLIMB_HAS_TICKS`): the app never has every tick, offline ones included, so
+ * it does not guess. A draft is the climber's alone, so its row shows on every
+ * board, archived spray walls included: a draft the creator can no longer open
+ * must still be removable from My climbs.
  */
 export function canDeleteClimb({
   climb,
@@ -20,9 +23,9 @@ export function canDeleteClimb({
   currentUserId: string | null | undefined;
   wallArchived: boolean;
 }): boolean {
-  if (!climb || boardName !== 'spray' || wallArchived) return false;
-  if (!currentUserId || climb.userId !== currentUserId) return false;
-  return climb.is_draft !== true;
+  if (!climb || !currentUserId || climb.userId !== currentUserId) return false;
+  if (climb.is_draft === true) return true;
+  return boardName === 'spray' && !wallArchived;
 }
 
 /** Why the server refused a delete, as far as the climber needs to know. */

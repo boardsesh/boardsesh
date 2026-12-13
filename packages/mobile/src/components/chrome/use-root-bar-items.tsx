@@ -5,6 +5,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactElement, type RefObject } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useMyDraftsMenuRow } from './use-my-drafts-menu-row';
 import { useTheme } from '../../providers/theme-provider';
 import { useUnreadNotificationCount } from '../../lib/graphql/hooks/use-notifications';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
@@ -237,6 +238,8 @@ export function useClimbListBarItems({
   }, [router, aboutBoardUuid]);
   const aboutBoardLabel = tBoards('mobile.boardDetail.about');
   const badgeColor = brandColors.primary;
+  // "My drafts (3)" under Create: opens My climbs › Drafts (every board).
+  const myDraftsRow = useMyDraftsMenuRow();
   return useMemo(() => {
     const items: RootBarItem[] = [];
     if (boardLabel) {
@@ -261,6 +264,9 @@ export function useClimbListBarItems({
         identifier: 'root.climbListMenu',
         rows: [
           ...(createRow ? [{ label: createRow.label, symbol: iconMap.plus.ios, onPress: createRow.onPress }] : []),
+          ...(myDraftsRow
+            ? [{ label: myDraftsRow.label, symbol: 'doc.text' as const, onPress: myDraftsRow.onPress }]
+            : []),
           { label: t('mobile.listOptions.myClimbs'), symbol: 'person.crop.rectangle', onPress: openMyClimbs },
           { label: t('mobile.listOptions.viewOptions'), symbol: iconMap['view.options'].ios, onPress: openViewOptions },
           ...(wallDisplayInMenu
@@ -299,6 +305,7 @@ export function useClimbListBarItems({
     openWallDisplay,
     openBoards,
     createRow,
+    myDraftsRow,
     wallDisplayInMenu,
   ]);
 }

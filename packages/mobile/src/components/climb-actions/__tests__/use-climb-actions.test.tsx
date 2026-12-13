@@ -477,14 +477,27 @@ describe('useClimbActions gating', () => {
       }
     });
 
-    it('offers Delete to nobody else, never on a draft, and never on an archived wall', () => {
+    it('offers Delete to nobody else, and never on a published climb on an archived wall', () => {
       expect(asViewer(publishedHoursAgo(2), 'wall-owner')).not.toContain('delete');
-      expect(asViewer(draftClimb, 'setter-1')).not.toContain('delete');
+      expect(asViewer(draftClimb, 'wall-owner')).not.toContain('delete');
       ctrl.wallArchived = true;
       expect(asViewer(publishedHoursAgo(2), 'setter-1')).not.toContain('delete');
     });
 
-    it('never offers Delete off a spray wall', () => {
+    it('offers the setter Delete on their own draft, archived wall included', () => {
+      expect(asViewer(draftClimb, 'setter-1')).toContain('delete');
+      ctrl.wallArchived = true;
+      expect(asViewer(draftClimb, 'setter-1')).toContain('delete');
+    });
+
+    it('offers Delete on an own draft on any board, and on a published climb only on a spray wall', () => {
+      const asKilterViewer = (viewedClimb: Climb, currentUserId: string) =>
+        ids({ climb: viewedClimb, boardConfig: kilterBoard, isAuthenticated: true, currentUserId });
+      expect(asKilterViewer(draftClimb, 'setter-1')).toContain('delete');
+      expect(asKilterViewer(draftClimb, 'someone-else')).not.toContain('delete');
+    });
+
+    it('never offers Delete on a published climb off a spray wall', () => {
       expect(
         ids({
           climb: publishedHoursAgo(2),

@@ -1005,8 +1005,6 @@ export type GetSmartPlaylistQueryResponse = {
 export type SmartPlaylistCount = {
   type: SmartPlaylistType;
   count: number;
-  /** CREATED_CLIMBS only: the owner's drafts on every board. Absent from an older backend. */
-  draftCount?: number | null;
 };
 
 export type GetMySmartPlaylistCountsQueryResponse = {
@@ -1059,6 +1057,29 @@ export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
     mySmartPlaylistCounts {
       type
       count
+    }
+  }
+`;
+
+export type SmartPlaylistDraftCount = {
+  type: SmartPlaylistType;
+  /** CREATED_CLIMBS only: the owner's drafts on every board. Null on the other rows. */
+  draftCount: number | null;
+};
+
+export type GetMyDraftClimbCountQueryResponse = {
+  mySmartPlaylistCounts: SmartPlaylistDraftCount[];
+};
+
+/**
+ * The signed-in climber's draft count on every board. Its own document, not a
+ * field on GetMySmartPlaylistCounts, so an older backend that lacks
+ * `draftCount` fails only this read and Discover's cards keep their counts.
+ */
+export const GET_MY_DRAFT_CLIMB_COUNT = gql`
+  query GetMyDraftClimbCount {
+    mySmartPlaylistCounts {
+      type
       draftCount
     }
   }

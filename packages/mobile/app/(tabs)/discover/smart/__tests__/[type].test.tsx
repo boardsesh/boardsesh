@@ -58,7 +58,19 @@ const renderBoardMock = vi.hoisted(() => ({
   resolve: vi.fn<(...args: unknown[]) => PlaylistClimbRenderBoardResult | null>(() => null),
 }));
 
-const routeMock = vi.hoisted(() => ({ params: { type: 'liked' } as { type: string; source?: string } }));
+const routeMock = vi.hoisted(() => ({
+  params: { type: 'liked' } as { type: string; source?: string; segment?: string; highlight?: string },
+}));
+// My climbs: the counts card's published count, the drafts count, and the
+// drafts list's rows.
+const myClimbsMock = vi.hoisted(() => ({
+  publishedCount: undefined as number | undefined,
+  draftCount: undefined as number | undefined,
+  draftClimbs: [] as unknown[],
+  draftsOptions: null as Record<string, unknown> | null,
+  draftsFetchPage: vi.fn(async () => ({ climbs: [], hasMore: false })),
+  onPressDraft: vi.fn(),
+}));
 const trackMock = vi.hoisted(() => vi.fn());
 const routerMock = vi.hoisted(() => ({ push: vi.fn() }));
 const authMock = vi.hoisted(() => ({ isAuthenticated: true }));
@@ -72,6 +84,13 @@ vi.mock('@boardsesh/playlists-react', async (importOriginal) => ({
   // The real key rule: the settled view key carries the board through it.
   smartPlaylistGeometryKey: (await importOriginal<typeof import('@boardsesh/playlists-react')>())
     .smartPlaylistGeometryKey,
+  useSmartPlaylistCounts: () => ({
+    data:
+      myClimbsMock.publishedCount === undefined
+        ? undefined
+        : [{ type: 'CREATED_CLIMBS', count: myClimbsMock.publishedCount }],
+  }),
+  useMyDraftClimbCount: () => ({ data: myClimbsMock.draftCount }),
   useSmartPlaylist: (options: Record<string, unknown>) => {
     smartMocks.queryOptions = options;
     const view = options.view as PlaylistClimbViewInput | undefined;
@@ -187,6 +206,50 @@ vi.mock('../../../../../src/components/Button', () => ({
     createElement('button', { onClick: onPress }, title),
 }));
 vi.mock('../../../../../src/components/Icon', () => ({ Icon: () => null }));
+vi.mock('../../../../../src/theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16 } }));
+vi.mock('../../../../../src/components/SegmentedControl', () => ({
+  SegmentedControl: ({
+    options,
+    selectedKey,
+    onSelect,
+  }: {
+    options: { key: string; label: string }[];
+    selectedKey: string;
+    onSelect: (key: string) => void;
+  }) =>
+    createElement(
+      'div',
+      { 'data-segments': selectedKey },
+      options.map((option) =>
+        createElement(
+          'button',
+          { key: option.key, 'data-segment': option.key, onClick: () => onSelect(option.key) },
+          option.label,
+        ),
+      ),
+    ),
+}));
+vi.mock('../../../../../src/components/my-climbs/use-my-climbs-drafts', () => ({
+  useMyClimbsDrafts: (options: Record<string, unknown>) => {
+    myClimbsMock.draftsOptions = options;
+    return {
+      query: {
+        isLoading: false,
+        isError: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+        fetchNextPage: vi.fn(),
+        refetch: vi.fn(),
+      },
+      climbs: myClimbsMock.draftClimbs,
+      totalCount: myClimbsMock.draftClimbs.length,
+      onPressClimb: myClimbsMock.onPressDraft,
+      onDeleteUnrenderableClimb: vi.fn(),
+      renderRowContent: vi.fn(),
+      fetchPage: myClimbsMock.draftsFetchPage,
+    };
+  },
+}));
 vi.mock('../../../../../src/components/ClimbListRowSkeleton', () => ({ ClimbListRowSkeleton: () => null }));
 
 type DetailViewProps = {
@@ -200,7 +263,10 @@ type DetailViewProps = {
   emptyAction?: { label: string; onPress: () => void };
   addToQueueCount?: number;
   scrollResetKey?: string | null;
-  hero?: { name: string; climbCount: number; description?: string };
+  hero?: { name: string; climbCount: number; description?: string; countLabel?: string };
+  climbs?: unknown[];
+  onPressClimb?: unknown;
+  highlightClimbUuid?: string;
 };
 const detailViewProps = vi.hoisted(() => ({ current: null as DetailViewProps | null }));
 vi.mock('../../../../../src/components/playlist', () => ({
@@ -209,10 +275,11 @@ vi.mock('../../../../../src/components/playlist', () => ({
   PlaylistFilterBar: () => null,
   PlaylistDetailView: (props: DetailViewProps) => {
     detailViewProps.current = props;
-    const { onActivateClimb, onQueueAll, pendingQueueAll } = props;
+    const { onActivateClimb, onQueueAll, pendingQueueAll, filterBar } = props;
     return createElement(
       'div',
       null,
+      filterBar,
       createElement('button', {
         'data-activate': 'true',
         onClick: () => onActivateClimb?.({ uuid: 'c-1' } as unknown as Climb),
@@ -757,5 +824,79 @@ describe('SmartPlaylistDetail generated authored climbs', () => {
     expect(detailViewProps.current?.emptyAction?.label).toBe('detail.errors.tryAgain');
     detailViewProps.current?.emptyAction?.onPress();
     expect(smartMocks.refetch).toHaveBeenCalledExactlyOnceWith();
+  });
+});
+
+describe('SmartPlaylistDetail My climbs Published | Drafts', () => {
+  beforeEach(() => {
+    presetMock.known = true;
+    presetMock.type = 'CREATED_CLIMBS';
+    authMock.isAuthenticated = true;
+    routeMock.params = { type: 'CREATED_CLIMBS', source: 'discover' };
+    smartMocks.pageFor = null;
+    smartMocks.activeBoard = { uuid: 'kb', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
+    myClimbsMock.publishedCount = 8;
+    myClimbsMock.draftCount = 3;
+    myClimbsMock.draftClimbs = [{ uuid: 'd-1', name: 'Draft', is_draft: true }];
+    myClimbsMock.draftsOptions = null;
+    detailViewProps.current = null;
+    trackMock.mockClear();
+  });
+
+  afterEach(() => {
+    presetMock.type = 'LIKED_CLIMBS';
+    myClimbsMock.publishedCount = undefined;
+    myClimbsMock.draftCount = undefined;
+    myClimbsMock.draftClimbs = [];
+  });
+
+  it('opens on Published and counts both sides in the hero', () => {
+    const { container } = render(<SmartPlaylistDetail />);
+
+    expect(container.querySelector('[data-segments]')?.getAttribute('data-segments')).toBe('published');
+    expect(detailViewProps.current?.hero).toMatchObject({
+      climbCount: 8,
+      countLabel: 'detail.climbCount · library.smart.createdClimbs.draftCount',
+    });
+    expect(detailViewProps.current?.onPressClimb).toBeUndefined();
+    expect(smartMocks.activationOptions?.sourceId).toBe('smart:CREATED_CLIMBS:u-1');
+  });
+
+  it('opens on Drafts when the route asks, with the drafts rows, tap to edit and the highlight', () => {
+    routeMock.params = { type: 'CREATED_CLIMBS', source: 'climbs_menu', segment: 'drafts', highlight: 'd-1' };
+    const { container } = render(<SmartPlaylistDetail />);
+
+    expect(container.querySelector('[data-segments]')?.getAttribute('data-segments')).toBe('drafts');
+    expect(detailViewProps.current?.climbs).toEqual(myClimbsMock.draftClimbs);
+    expect(detailViewProps.current?.onPressClimb).toBe(myClimbsMock.onPressDraft);
+    expect(detailViewProps.current?.highlightClimbUuid).toBe('d-1');
+    expect(myClimbsMock.draftsOptions).toMatchObject({ userId: 'u-1', enabled: true, source: 'climbs_menu' });
+    expect(smartMocks.activationOptions).toMatchObject({
+      sourceId: 'smart:CREATED_CLIMBS:u-1:drafts',
+      fetchPage: myClimbsMock.draftsFetchPage,
+    });
+  });
+
+  it('opens on Drafts when the climber has published nothing', () => {
+    myClimbsMock.publishedCount = 0;
+    const { container } = render(<SmartPlaylistDetail />);
+
+    expect(container.querySelector('[data-segments]')?.getAttribute('data-segments')).toBe('drafts');
+  });
+
+  it('switches sides when the climber taps a segment', () => {
+    const { container } = render(<SmartPlaylistDetail />);
+
+    fireEvent.click(container.querySelector('[data-segment="drafts"]')!);
+    expect(detailViewProps.current?.climbs).toEqual(myClimbsMock.draftClimbs);
+    fireEvent.click(container.querySelector('[data-segment="published"]')!);
+    expect(detailViewProps.current?.onPressClimb).toBeUndefined();
+  });
+
+  it('shows no drafts count in the hero without drafts', () => {
+    myClimbsMock.draftCount = 0;
+    render(<SmartPlaylistDetail />);
+
+    expect(detailViewProps.current?.hero?.countLabel).toBeUndefined();
   });
 });

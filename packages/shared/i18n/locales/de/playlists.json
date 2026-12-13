@@ -222,10 +222,27 @@
       "empty": "Noch keine Boulder in dieser Smart-Playlist.",
       "createdClimbs": {
         "title": "Meine Boulder",
-        "description": "Deine veröffentlichten Boulder auf allen Boards.",
+        "description": "Deine Boulder und Entwürfe auf allen Boards.",
         "empty": {
           "title": "Noch keine veröffentlichten Boulder",
-          "supporting": "Veröffentliche einen Boulder, um ihn hier zu finden. Deine Entwürfe bleiben im Editor."
+          "supporting": "Veröffentliche einen Boulder, um ihn hier zu finden. Deine Entwürfe warten unter Entwürfe."
+        },
+        "segment": {
+          "label": "Veröffentlicht oder Entwürfe",
+          "published": "Veröffentlicht",
+          "drafts": "Entwürfe",
+          "publishedCount": "Veröffentlicht {{count}}",
+          "draftsCount": "Entwürfe {{count}}"
+        },
+        "draftCount_one": "{{count}} Entwurf",
+        "draftCount_other": "{{count}} Entwürfe",
+        "drafts": {
+          "empty": {
+            "title": "Noch keine Entwürfe",
+            "supporting": "Speichere einen Boulder als Entwurf, dann wartet er hier, egal auf welchem Board."
+          },
+          "holds_one": "{{count}} Griff",
+          "holds_other": "{{count}} Griffe"
         }
       }
     },

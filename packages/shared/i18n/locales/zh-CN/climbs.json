@@ -273,7 +273,8 @@
       "history": "训练板历史，{{board}}",
       "historyTitle": "训练板历史",
       "historyHint": "查看这面墙点亮过哪些线路",
-      "myClimbs": "我的线路"
+      "myClimbs": "我的线路",
+      "myDrafts": "我的草稿（{{count}}）"
     },
     "moderation": {
       "title": "内容审核",
@@ -749,6 +750,16 @@
         "archived": "此 Spraywall 已归档，线路将保持原样。",
         "offline": "你处于离线状态，删除线路需要网络连接。",
         "error": "无法删除线路，请重试。"
+      },
+      "deleteDraft": {
+        "row": "删除草稿",
+        "title": "删除此草稿？",
+        "message": "只有你能看到它，删除后无法恢复。",
+        "confirm": "删除",
+        "cancel": "保留",
+        "success": "草稿已删除。",
+        "error": "无法删除草稿，请重试。",
+        "offline": "你处于离线状态，删除草稿需要网络连接。"
       }
     },
     "create": {

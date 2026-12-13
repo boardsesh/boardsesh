@@ -222,10 +222,27 @@
       "empty": "Ancora nessun blocco in questa playlist smart.",
       "createdClimbs": {
         "title": "I miei blocchi",
-        "description": "I tuoi blocchi pubblicati, su tutti i pannelli.",
+        "description": "I tuoi blocchi e le tue bozze, su tutti i pannelli.",
         "empty": {
           "title": "Nessun blocco pubblicato",
-          "supporting": "Pubblica un blocco per trovarlo qui. Le tue bozze restano nell’editor."
+          "supporting": "Pubblica un blocco per trovarlo qui. Le tue bozze ti aspettano in Bozze."
+        },
+        "segment": {
+          "label": "Pubblicati o bozze",
+          "published": "Pubblicati",
+          "drafts": "Bozze",
+          "publishedCount": "Pubblicati {{count}}",
+          "draftsCount": "Bozze {{count}}"
+        },
+        "draftCount_one": "{{count}} bozza",
+        "draftCount_other": "{{count}} bozze",
+        "drafts": {
+          "empty": {
+            "title": "Ancora nessuna bozza",
+            "supporting": "Salva un blocco come bozza e ti aspetta qui, da tutti i pannelli."
+          },
+          "holds_one": "{{count}} presa",
+          "holds_other": "{{count}} prese"
         }
       }
     },
