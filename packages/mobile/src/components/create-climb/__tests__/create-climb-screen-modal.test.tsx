@@ -43,12 +43,20 @@ const state = vi.hoisted(() => ({
     onAddHolds?: () => Promise<void>;
     onRemoveMissingHolds?: () => void;
     onOpenDraft: (entry: unknown) => void;
+    onSeeAllDrafts: () => void;
+    myClimbs: unknown;
     onLongPressHold: (holdId: number) => void;
     step: 'board' | 'details';
     onChangeStep: (step: 'board' | 'details') => void;
   },
   holdRoleId: null as number | null,
   onStartedNewClimb: null as null | (() => void),
+  savedClimbUuid: undefined as string | undefined,
+  myClimbsArgs: null as null | {
+    signedIn: boolean;
+    currentClimbUuids: readonly (string | null | undefined)[];
+    currentSlotKey: string | null;
+  },
 }));
 
 vi.mock('react-native', () => ({
@@ -72,6 +80,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('expo-router', () => ({
   useIsFocused: () => state.focused,
+  useNavigation: () => ({ getState: () => undefined }),
   useRouter: () => ({
     canGoBack: () => state.canGoBack,
     back: state.back,
@@ -117,6 +126,7 @@ vi.mock('../use-create-climb-screen', () => ({
       litUpHoldsMap: { 1: {}, 2: {} },
       prepareClose: state.prepareClose,
       persistWorkingDraft: state.persist,
+      savedClimb: state.savedClimbUuid ? { uuid: state.savedClimbUuid } : null,
       saveState: state.saveState,
       missingHoldIds: [42],
       removeMissingHolds: state.removeMissingHolds,
@@ -128,15 +138,11 @@ vi.mock('@boardsesh/board-react', () => ({ useBoardActions: () => ({ isAuthentic
 vi.mock('../../../lib/analytics', () => ({ track: state.track }));
 vi.mock('../use-create-climb-drafts', () => ({
   useCreateClimbDrafts: () => ({
-    serverDrafts: [],
     phoneDrafts: [],
-    count: 0,
     ownDraftCount: 2,
     settled: true,
     refreshPhoneDrafts: vi.fn(),
-    deleteServerDraft: vi.fn(),
     deleteServerDraftByUuid: vi.fn(),
-    deletePhoneDraft: vi.fn(),
   }),
 }));
 vi.mock('../../../lib/graphql/hooks/use-hold-heatmap', () => ({
@@ -147,6 +153,12 @@ vi.mock('../../../lib/offline/use-catalog-query-source', () => ({
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
 vi.mock('../../search/heatmap/heatmap-search-input', () => ({ heatmapSearchInput: () => ({}) }));
+vi.mock('../use-creator-my-climbs', () => ({
+  useCreatorMyClimbs: (args: NonNullable<typeof state.myClimbsArgs>) => {
+    state.myClimbsArgs = args;
+    return { visible: args.signedIn, draftCount: null, entries: [], body: { kind: 'empty' }, expanded: false };
+  },
+}));
 vi.mock('../CreateDrawer', () => ({
   CreateDrawer: (props: NonNullable<typeof state.drawer>) => {
     state.drawer = props;
@@ -210,6 +222,8 @@ beforeEach(() => {
   state.holdRoleId = null;
   state.closeSummary = { outcome: 'draft', holdCount: 3, climbUuid: 'climb-1', notice: 'drafts' };
   state.prepareClose.mockImplementation(() => state.closeSummary);
+  state.savedClimbUuid = undefined;
+  state.myClimbsArgs = null;
 });
 afterEach(cleanup);
 
@@ -314,39 +328,36 @@ describe('New climb as a modal route', () => {
     expect(state.backListeners).toHaveLength(0);
   });
 
-  it('opens an account draft by changing params in place, clearing the remix', () => {
+  // What a pick or See all does is pinned in use-creator-draft-switch.test.tsx;
+  // here, only that the shelf's picks reach the route as an in-place swap.
+  it('opens a draft from the shelf in place, clearing the remix, after settling the climb', () => {
     renderScreen();
-    act(() => state.drawer?.onOpenDraft({ kind: 'server', climb: { uuid: 'draft-1' } }));
+    const entry = { kind: 'account', climb: { uuid: 'd', boardType: 'kilter', layoutId: 1, angle: 40 } };
+    act(() => state.drawer?.onOpenDraft(entry));
+    expect(state.prepareClose.mock.invocationCallOrder[0]).toBeLessThan(state.setParams.mock.invocationCallOrder[0]);
     expect(state.setParams).toHaveBeenCalledWith({
       ...BLANK_CLIMB_PARAMS,
-      editClimbUuid: 'draft-1',
+      editClimbUuid: 'd',
       source: 'draft',
       draftOpen: expect.any(String),
     });
     expect(state.replace).not.toHaveBeenCalled();
   });
 
-  it('opens a phone-only draft on the angle it was painted at', () => {
+  it('leaves for My climbs on See all', () => {
     renderScreen();
-    act(() => state.drawer?.onOpenDraft({ kind: 'phone', draft: { boardKey: 'k', angle: 25, draft: {} } }));
-    expect(state.setParams).toHaveBeenCalledWith({
-      ...BLANK_CLIMB_PARAMS,
-      angle: '25',
-      editClimbUuid: undefined,
-      source: 'draft',
-      // A fresh token each open, so the route remounts the editor even when
-      // only the angle changed and the draft restores from its slot.
-      draftOpen: expect.any(String),
-    });
+    act(() => state.drawer?.onSeeAllDrafts());
+    expect(state.back).toHaveBeenCalledOnce();
+    expect(state.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/(tabs)/discover/smart/[type]' }));
   });
 
-  it('gives every draft open its own token', () => {
-    renderScreen();
-    act(() => state.drawer?.onOpenDraft({ kind: 'phone', draft: { boardKey: 'k', angle: 25, draft: {} } }));
-    act(() => state.drawer?.onOpenDraft({ kind: 'phone', draft: { boardKey: 'k', angle: 25, draft: {} } }));
-    const tokens = state.setParams.mock.calls.map((call) => (call[0] as { draftOpen?: string }).draftOpen);
-    expect(tokens).toHaveLength(2);
-    expect(tokens[0]).not.toBe(tokens[1]);
+  it('never offers the climb on screen back to itself', () => {
+    state.savedClimbUuid = 'autosaved-1';
+    render(createElement(CreateClimbScreen, { board: BOARD, editClimbUuid: 'edit-1' }));
+    expect(state.myClimbsArgs?.currentClimbUuids).toEqual(['edit-1', 'autosaved-1']);
+    // An edit writes its own slot, not the board's new-climb one.
+    expect(state.myClimbsArgs?.currentSlotKey).toBeNull();
+    expect(state.myClimbsArgs?.signedIn).toBe(true);
   });
 
   it('starts a new climb by changing params in place, dropping the edit and the remix', () => {

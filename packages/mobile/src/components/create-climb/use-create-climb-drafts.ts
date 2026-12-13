@@ -1,22 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
+import type { ClimbSearchInput } from '@boardsesh/shared-schema';
 import { useSearchClimbs, useDeleteDraftClimb } from '../../lib/graphql/hooks';
-import {
-  clearDraft,
-  createClimbDraftBoardPrefix,
-  createClimbDraftKey,
-  listPhoneOnlyDrafts,
-  type PhoneOnlyDraft,
-} from '../../lib/create-climb-draft-store';
+import { listPhoneOnlyDrafts, type PhoneOnlyDraft } from '../../lib/create-climb-draft-store';
 import type { CreateClimbBoard } from './use-create-climb-screen';
 
 export type CreateClimbDrafts = {
-  /** The climber's drafts in the account for this board and angle, newest first. */
-  serverDrafts: Climb[];
-  /** Working copies only this phone holds for this board, any angle. */
+  /** Working copies only this phone holds, every board and angle: the My climbs shelf lists them. */
   phoneDrafts: PhoneOnlyDraft[];
-  /** Both lists together: the "Continue a draft · N" number. */
-  count: number;
   /**
    * How many drafts the account holds here, or null while unknown (signed out,
    * offline, still loading or failed). For `Create Climb Opened` and "Draft N".
@@ -26,17 +16,15 @@ export type CreateClimbDrafts = {
   settled: boolean;
   /** Re-read the phone's slots (the list is read once on open). */
   refreshPhoneDrafts: () => void;
-  deleteServerDraft: (climb: Climb) => void;
-  /** The same, by uuid: for a draft the editor itself discarded. */
+  /** Delete an account draft by uuid: for a draft the editor itself discarded. */
   deleteServerDraftByUuid: (uuid: string) => void;
-  deletePhoneDraft: (draft: PhoneOnlyDraft) => void;
 };
 
 /**
- * The drafts the editor can pick up: the account's (the same query the old Open
- * drafts table ran, now fetched when the editor opens so step 1 can show a
- * count) and the phone's own, which My climbs cannot list because smart lists
- * read the server.
+ * What the editor knows about the climber's drafts here: how many the account
+ * holds for this board and angle (for `Create Climb Opened` and "Draft N"), and
+ * the phone's own copies, which My climbs cannot list because it reads the
+ * server. The My climbs shelf reads every board's drafts itself.
  */
 export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean): CreateClimbDrafts {
   const deleteDraft = useDeleteDraftClimb();
@@ -57,18 +45,12 @@ export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean)
     [board.boardName, board.layoutId, board.sizeId, board.setIds, board.angle],
   );
   const { data, isSuccess, isError } = useSearchClimbs(searchInput, signedIn);
-  const serverDrafts = useMemo(() => data?.climbs ?? [], [data]);
 
-  const boardPrefix = useMemo(
-    () => createClimbDraftBoardPrefix(createClimbDraftKey(board)),
-    // createClimbDraftKey reads the board fields only.
-    [board],
-  );
   const [phoneDrafts, setPhoneDrafts] = useState<PhoneOnlyDraft[]>([]);
   const [phoneEpoch, setPhoneEpoch] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    listPhoneOnlyDrafts(boardPrefix)
+    listPhoneOnlyDrafts()
       .then((found) => {
         if (!cancelled) setPhoneDrafts(found);
       })
@@ -78,7 +60,7 @@ export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean)
     return () => {
       cancelled = true;
     };
-  }, [boardPrefix, phoneEpoch]);
+  }, [phoneEpoch]);
   const refreshPhoneDrafts = useCallback(() => setPhoneEpoch((epoch) => epoch + 1), []);
 
   const { mutate: mutateDelete } = deleteDraft;
@@ -86,30 +68,15 @@ export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean)
     (uuid: string) => mutateDelete({ uuid, boardType: board.boardName }),
     [mutateDelete, board.boardName],
   );
-  const deleteServerDraft = useCallback(
-    (climb: Climb) => deleteServerDraftByUuid(climb.uuid),
-    [deleteServerDraftByUuid],
-  );
-  const deletePhoneDraft = useCallback((draft: PhoneOnlyDraft) => {
-    setPhoneDrafts((previous) => previous.filter((entry) => entry.boardKey !== draft.boardKey));
-    void clearDraft(draft.boardKey).catch(() => {
-      // The slot is still there: read it back so the row returns.
-      setPhoneEpoch((epoch) => epoch + 1);
-    });
-  }, []);
 
   const settled = !signedIn || isSuccess || isError;
-  const ownDraftCount = signedIn && isSuccess ? serverDrafts.length : null;
+  const ownDraftCount = signedIn && isSuccess ? (data?.climbs ?? []).length : null;
 
   return {
-    serverDrafts,
     phoneDrafts,
-    count: serverDrafts.length + phoneDrafts.length,
     ownDraftCount,
     settled,
     refreshPhoneDrafts,
-    deleteServerDraft,
     deleteServerDraftByUuid,
-    deletePhoneDraft,
   };
 }

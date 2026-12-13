@@ -199,28 +199,29 @@ describe('listPhoneOnlyDrafts', () => {
   const holds = JSON.stringify({ 12: { state: 'STARTING' } });
   const base = { name: '', description: '', isDraft: true };
 
-  it('lists slots at any angle of this board that the account has no copy of, newest first', async () => {
-    const { saveDraft, listPhoneOnlyDrafts, createClimbDraftBoardPrefix } = await import('../create-climb-draft-store');
+  it('lists slots on every board and angle that the account has no copy of, newest first', async () => {
+    const { saveDraft, listPhoneOnlyDrafts } = await import('../create-climb-draft-store');
     const at40 = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 });
     const at30 = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 30 });
     const at20 = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 20 });
-    const otherBoard = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 11, setIds: '1,20', angle: 40 });
+    const otherBoard = createClimbDraftKey({ boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8,9', angle: 35 });
     await saveDraft(at40, { ...base, holdsJson: holds, updatedAtMs: 1 });
     await saveDraft(at30, { ...base, holdsJson: holds, updatedAtMs: 2 });
+    await saveDraft(otherBoard, { ...base, holdsJson: holds, updatedAtMs: 3 });
     // Synced: the account lists it, so this phone does not.
     await saveDraft(at20, {
       ...base,
       holdsJson: holds,
       savedClimbJson: JSON.stringify({ uuid: 'A', delivery: 'sent' }),
     });
-    await saveDraft(otherBoard, { ...base, holdsJson: holds });
 
-    const found = await listPhoneOnlyDrafts(createClimbDraftBoardPrefix(at40));
-    expect(found.map((entry) => entry.angle)).toEqual([30, 40]);
+    const found = await listPhoneOnlyDrafts();
+    expect(found.map((entry) => entry.boardKey)).toEqual([otherBoard, at30, at40]);
+    expect(found[0]?.board).toEqual({ boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8,9', angle: 35 });
   });
 
   it('keeps a save still waiting to upload and skips an empty slot', async () => {
-    const { saveDraft, listPhoneOnlyDrafts, createClimbDraftBoardPrefix } = await import('../create-climb-draft-store');
+    const { saveDraft, listPhoneOnlyDrafts } = await import('../create-climb-draft-store');
     const queued = createClimbDraftKey({ boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8', angle: 40 });
     const empty = createClimbDraftKey({ boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8', angle: 45 });
     await saveDraft(queued, {
@@ -230,7 +231,37 @@ describe('listPhoneOnlyDrafts', () => {
     });
     await saveDraft(empty, { ...base, holdsJson: '{}', name: 'Only a name' });
 
-    const found = await listPhoneOnlyDrafts(createClimbDraftBoardPrefix(queued));
+    const found = await listPhoneOnlyDrafts();
     expect(found.map((entry) => entry.boardKey)).toEqual([queued]);
+  });
+
+  it('leaves out edit and remix slots, and a spray wall this phone cannot reach', async () => {
+    const { saveDraft, listPhoneOnlyDrafts, createClimbEditDraftKey, createClimbForkDraftKey } =
+      await import('../create-climb-draft-store');
+    const kilter = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1', angle: 40 });
+    await saveDraft(createClimbEditDraftKey('kilter', 'climb-1'), { ...base, holdsJson: holds });
+    await saveDraft(createClimbForkDraftKey(kilter), { ...base, holdsJson: holds });
+    // A wall that is not registered here (withdrawn, or reset into a new one).
+    await saveDraft('spray:77:1-swgone-wall:1:0', { ...base, holdsJson: holds });
+
+    await saveDraft('spray:78:1-sw0:1:0', { ...base, holdsJson: holds });
+
+    await expect(listPhoneOnlyDrafts()).resolves.toEqual([]);
+  });
+});
+
+describe('parseCreateClimbDraftKey', () => {
+  it('reads a key back into the board it was built from', async () => {
+    const { parseCreateClimbDraftKey } = await import('../create-climb-draft-store');
+    const board = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27', angle: 45 };
+    expect(parseCreateClimbDraftKey(createClimbDraftKey(board))).toEqual(board);
+  });
+
+  it('refuses edit, remix and malformed keys', async () => {
+    const { parseCreateClimbDraftKey } = await import('../create-climb-draft-store');
+    expect(parseCreateClimbDraftKey('edit:kilter:abc')).toBeNull();
+    expect(parseCreateClimbDraftKey('fork:kilter:1:10:1:40')).toBeNull();
+    expect(parseCreateClimbDraftKey('kilter:x:10:1:40')).toBeNull();
+    expect(parseCreateClimbDraftKey('kilter:1:10::40')).toBeNull();
   });
 });

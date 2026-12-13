@@ -1067,9 +1067,9 @@ export const SHARED_EVENTS = {
   // ClimbDraftOpened: a climber tapped one of their drafts to keep editing it,
   // and the creator is opening on the draft's board. Climbers kept losing
   // their drafts (Discord, Dec 2026), so this counts how often one is picked
-  // back up and from where. Props: { source: 'my_climbs' | 'climbs_menu'
-  // ('my_climbs' = My climbs › Drafts opened from Discover or a link,
-  // 'climbs_menu' = the same list opened from the Climbs list's ⋯ "My drafts"),
+  // back up and from where. Props: { source: 'my_climbs' | 'climbs_menu' |
+  // 'creator_my_climbs' (My climbs › Drafts from Discover or a link; that list
+  // from the Climbs list's ⋯ "My drafts"; the creator's "My climbs" shelf),
   // boardType, draftAgeDays (whole days since the draft's last edit, null if
   // unknown), crossBoard (true when the draft is on a different board type or
   // layout than the active board) }.

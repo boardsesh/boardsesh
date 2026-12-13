@@ -26,7 +26,7 @@ type CreateClimbKeyBoard = {
  * preserve the editing session. A reset clones the wall/layout; a privacy
  * withdrawal changes the in-memory generation. Both still reset this key.
  *
- * `openToken` is set when the climber picks a draft in "Continue a draft". A
+ * `openToken` is set when the climber picks a draft from the My climbs shelf. A
  * phone-only draft may sit at another angle, and angle alone keeps the editor
  * mounted, so without a fresh token the editor would stay on the old (blank)
  * climb, never restore the picked one, and autosave that blank state over the

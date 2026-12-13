@@ -215,21 +215,46 @@ export function clearAllCreateClimbDrafts(_owner?: UserStorageOwner | null): Pro
   return removePreferencesMatching((key) => key.startsWith(KEY_PREFIX));
 }
 
-/** A working copy that only this phone holds: what "Continue a draft" lists beside the account's drafts. */
+/** The board a new-climb slot was painted on, read back from its key. */
+export type PhoneDraftBoard = {
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
+  angle: number;
+};
+
+/** A working copy that only this phone holds: what the creator's My climbs shelf lists beside the account's drafts. */
 export type PhoneOnlyDraft = {
   /** The slot's board key, angle included. */
   boardKey: string;
-  /** The angle the slot was painted at, read from its key. */
-  angle: number;
+  /** The board and angle to reopen it on. */
+  board: PhoneDraftBoard;
   draft: CreateClimbDraft;
 };
 
 /**
- * The prefix every new-climb slot for one board shares, at any angle: the board
- * key without its trailing angle.
+ * Reads a new-climb slot key back into its board, or null for anything else
+ * (an edit or remix slot, a malformed key). A key that does not come out the
+ * same when rebuilt is left out too: a spray wall this phone can no longer
+ * reach, or one reset since, would open an empty editor instead of the draft.
  */
-export function createClimbDraftBoardPrefix(boardKey: string): string {
-  return boardKey.slice(0, boardKey.lastIndexOf(':') + 1);
+export function parseCreateClimbDraftKey(boardKey: string): PhoneDraftBoard | null {
+  const parts = boardKey.split(':');
+  if (parts.length !== 5) return null;
+  const [boardName, layoutText, sizeText, setIds, angleText] = parts;
+  const sizeMatch = /^\d+/.exec(sizeText);
+  if (!boardName || !setIds || !sizeMatch || !/^\d+$/.test(layoutText) || !/^-?\d+$/.test(angleText)) return null;
+  const board: PhoneDraftBoard = {
+    boardName,
+    layoutId: Number(layoutText),
+    sizeId: Number(sizeMatch[0]),
+    setIds,
+    angle: Number(angleText),
+  };
+  // `-sw0` is the token of a spray wall this phone has not loaded: no wall to open it on.
+  if (sizeText.endsWith('-sw0')) return null;
+  return createClimbDraftKey(board) === boardKey ? board : null;
 }
 
 /** True when a slot holds at least one painted hold. */
@@ -261,22 +286,20 @@ export function isPhoneOnlyDraft(draft: CreateClimbDraft): boolean {
 }
 
 /**
- * The new-climb slots for one board (any angle) that only this phone holds,
+ * The new-climb slots on every board and angle that only this phone holds,
  * newest first. Remix and edit slots are left out: a remix needs its parent to
  * reopen, and an edit already has a row in the account.
  */
-export async function listPhoneOnlyDrafts(boardPrefix: string): Promise<PhoneOnlyDraft[]> {
-  const fullPrefix = storageKey(boardPrefix);
-  const keys = await listPreferenceKeys((key) => key.startsWith(fullPrefix));
+export async function listPhoneOnlyDrafts(): Promise<PhoneOnlyDraft[]> {
+  const keys = await listPreferenceKeys((key) => key.startsWith(KEY_PREFIX));
   const found: PhoneOnlyDraft[] = [];
   for (const key of keys) {
     const boardKey = key.slice(KEY_PREFIX.length);
-    const angleText = boardKey.slice(boardKey.lastIndexOf(':') + 1);
-    const angle = Number(angleText);
-    if (angleText === '' || !Number.isFinite(angle)) continue;
+    const board = parseCreateClimbDraftKey(boardKey);
+    if (!board) continue;
     const stored = await getPreference<unknown>(key);
     if (!isCreateClimbDraft(stored) || !isPhoneOnlyDraft(stored)) continue;
-    found.push({ boardKey, angle, draft: stored });
+    found.push({ boardKey, board, draft: stored });
   }
   return found.sort((first, second) => (second.draft.updatedAtMs ?? 0) - (first.draft.updatedAtMs ?? 0));
 }

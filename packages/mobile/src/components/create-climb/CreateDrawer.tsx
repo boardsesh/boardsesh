@@ -36,8 +36,9 @@ import { CreateDrawerHeader } from './CreateDrawerHeader';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
 import { CreateDetailsStep } from './CreateDetailsStep';
 import { CreateSaveSheet } from './CreateSaveSheet';
-import { ContinueDraftSheet, type ContinueDraftEntry } from './ContinueDraftSheet';
-import type { CreateClimbDrafts } from './use-create-climb-drafts';
+import { CreateMyClimbsShelf } from './CreateMyClimbsShelf';
+import { useCreateMyClimbsPlacement } from './use-create-my-climbs-placement';
+import type { CreatorMyClimbs, CreatorMyClimbsEntry } from './use-creator-my-climbs';
 import { CreateRoutePlaybackSlot } from './CreateRoutePlaybackSlot';
 import type { CreateOverflowAction } from './create-overflow-menu';
 import { computeBoardMaxHeight } from './create-drawer-layout';
@@ -77,10 +78,12 @@ type CreateDrawerProps = {
   /** Step 1 (the board) or step 2 (Details). Owned by the screen so Android back can step back. */
   step: CreateClimbStep;
   onChangeStep: (step: CreateClimbStep) => void;
-  /** The drafts "Continue a draft" lists, and how many. */
-  drafts: CreateClimbDrafts;
-  /** Open a picked draft in the editor. */
-  onOpenDraft: (entry: ContinueDraftEntry) => void;
+  /** "My climbs" under the tools: the climber's recent drafts, open or closed. */
+  myClimbs: CreatorMyClimbs;
+  /** Open a draft picked there. */
+  onOpenDraft: (entry: CreatorMyClimbsEntry) => void;
+  /** "See all in My climbs": My climbs on its Drafts side. */
+  onSeeAllDrafts: () => void;
   /** Open the climb that a publish collided with (the duplicate banner link). */
   onViewDuplicate: (uuid: string) => void;
   /** The hold heatmap, following the active brush (omitted → no heatmap button). */
@@ -114,8 +117,9 @@ export function CreateDrawer({
   presentation,
   step,
   onChangeStep,
-  drafts,
+  myClimbs,
   onOpenDraft,
+  onSeeAllDrafts,
   onViewDuplicate,
   heatmap,
   lostHolds,
@@ -213,15 +217,8 @@ export function CreateDrawer({
     resetBoardZoom();
   }, [controller.blankClimbEpoch, resetBoardZoom]);
 
-  const [draftsSheetOpen, setDraftsSheetOpen] = useState(false);
-  const { refreshPhoneDrafts } = drafts;
-  const openDraftsSheet = useCallback(() => {
-    refreshPhoneDrafts();
-    setDraftsSheetOpen(true);
-  }, [refreshPhoneDrafts]);
-  const closeDraftsSheet = useCallback(() => setDraftsSheetOpen(false), []);
   const handleOpenDraft = useCallback(
-    (entry: ContinueDraftEntry) => {
+    (entry: CreatorMyClimbsEntry) => {
       resetBoardZoom();
       onOpenDraft(entry);
     },
@@ -265,14 +262,16 @@ export function CreateDrawer({
   // the header's overflow menu — #4761 charged every climb 52dp for a strip
   // pitching a feature most setters never use. Woods, which can only ever hold
   // one frame, likewise.
-  const boardMaxHeight = computeBoardMaxHeight({
+  const boardBudget = {
     windowHeight: editorHeight,
     insetTop: insets.top,
     insetBottom: windowInsetBottom,
     showRouteTransport: controller.showRouteTransport,
     actionBarHeight,
     missingHoldsHeight: controller.missingHoldCount > 0 ? missingHoldsHeight : 0,
-  });
+  };
+  const myClimbsPlacement = useCreateMyClimbsPlacement(myClimbs, boardBudget, scrollRef);
+  const boardMaxHeight = computeBoardMaxHeight({ ...boardBudget, myClimbsHeight: myClimbsPlacement.myClimbsHeight });
 
   // Fit the board to the measured editing card. Window dimensions seed the
   // first frame; a narrower iPad card then resizes without clipping.
@@ -400,25 +399,6 @@ export function CreateDrawer({
     [handleSave],
   );
   const holdCount = useMemo(() => Object.keys(controller.litUpHoldsMap).length, [controller.litUpHoldsMap]);
-  const boardEmpty = holdCount === 0 && controller.frameCount === 1;
-  // Beside the board, never over it: the line box under the tools offers the
-  // climber's drafts while the board is still empty.
-  const continueDraftLine = useMemo(
-    () =>
-      boardEmpty && drafts.count > 0 ? (
-        <PressableSurface
-          onPress={openDraftsSheet}
-          accessibilityRole="button"
-          testID="create-continue-draft"
-          style={styles.continueDraft}
-        >
-          <Text variant="subheadline" color={systemColors.accent} numberOfLines={1}>
-            {t('mobile.create.wizard.continueDraft.entry', { count: drafts.count })}
-          </Text>
-        </PressableSurface>
-      ) : null,
-    [boardEmpty, drafts.count, openDraftsSheet, systemColors.accent, t],
-  );
   const ghostCount = lostHoldGhosts?.length ?? 0;
   const saveBlockedLine = useMemo(
     () =>
@@ -614,10 +594,24 @@ export function CreateDrawer({
                     heatmapBusy={heatmap?.busy ?? false}
                     heatmapLine={heatmapLine}
                     saveBlockedLine={saveBlockedLine}
-                    line={continueDraftLine}
+                    line={myClimbsPlacement.statusLine}
                   />
                 </View>
               </View>
+
+              {/* Beside the board, never over it: the climber's drafts, one tap
+                  from loading. Signed out there is no My climbs, so no row. */}
+              {myClimbs.visible ? (
+                <CreateMyClimbsShelf
+                  shelf={myClimbs}
+                  editorBoard={board}
+                  onOpenDraft={handleOpenDraft}
+                  onSeeAll={onSeeAllDrafts}
+                  onRowHeight={myClimbsPlacement.onRowHeight}
+                  onToggled={myClimbsPlacement.onToggled}
+                  onLayout={myClimbsPlacement.onLayout}
+                />
+              ) : null}
 
               {/* Secondary wall maintenance stays below painting and never sizes the wall. */}
               {onAddHolds ? (
@@ -676,16 +670,6 @@ export function CreateDrawer({
         onClose={closeSaveSheet}
         onPick={handlePickVisibility}
       />
-      <ContinueDraftSheet
-        visible={draftsSheetOpen}
-        board={board}
-        serverDrafts={drafts.serverDrafts}
-        phoneDrafts={drafts.phoneDrafts}
-        onClose={closeDraftsSheet}
-        onOpen={handleOpenDraft}
-        onDeleteServerDraft={drafts.deleteServerDraft}
-        onDeletePhoneDraft={drafts.deletePhoneDraft}
-      />
     </View>
   );
 }
@@ -709,10 +693,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'flex-start',
     paddingEnd: spacing[3],
-  },
-  continueDraft: {
-    alignSelf: 'flex-start',
-    minHeight: 32,
-    justifyContent: 'center',
   },
 });

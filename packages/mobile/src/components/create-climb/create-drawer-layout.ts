@@ -63,6 +63,22 @@ export const PLAYBACK_TRANSPORT_RESERVE = 116;
  */
 export const MIN_BOARD_HEIGHT = 200;
 
+/**
+ * The closed "My climbs" row under the tools: a 44dp tap target plus the
+ * shelf's 8dp bottom padding. Reserved so step 1 still fits with no scroll; the
+ * open list is not reserved (the page scrolls while it is open). A board that
+ * fills the width before it fills the height (Kilter on a Pro phone) loses
+ * nothing to it.
+ */
+export const MY_CLIMBS_ROW_HEIGHT = 44;
+export const MY_CLIMBS_SHELF_PADDING = 8;
+
+/** What the closed shelf takes from the board: nothing when it is hidden (signed out). */
+export function myClimbsShelfReserve(visible: boolean, measuredRowHeight: number | undefined): number {
+  if (!visible) return 0;
+  return (measuredRowHeight ?? MY_CLIMBS_ROW_HEIGHT) + MY_CLIMBS_SHELF_PADDING;
+}
+
 export type BoardBudget = {
   windowHeight: number;
   /** Top safe-area inset. */
@@ -75,19 +91,36 @@ export type BoardBudget = {
   missingHoldsHeight?: number;
   /** Measured brush, tool and status rows; large text can grow all three. */
   actionBarHeight?: number;
+  /** The closed "My climbs" row (`myClimbsShelfReserve`). */
+  myClimbsHeight?: number;
 };
+
+/** The board's height before the floor: below `MIN_BOARD_HEIGHT` the chrome no longer fits. */
+function unclampedBoardHeight(budget: BoardBudget): number {
+  const routeSlotReserve = budget.showRouteTransport ? PLAYBACK_TRANSPORT_RESERVE : 0;
+  return (
+    budget.windowHeight -
+    budget.insetTop -
+    budget.insetBottom -
+    ABOVE_FOLD_CHROME -
+    ((budget.actionBarHeight ?? CREATE_ACTION_BAR_HEIGHT) - CREATE_ACTION_BAR_HEIGHT) -
+    routeSlotReserve -
+    (budget.missingHoldsHeight ?? 0) -
+    (budget.myClimbsHeight ?? 0)
+  );
+}
 
 /** Height budget left for the board once the drawer's fixed chrome is reserved. */
 export function computeBoardMaxHeight(budget: BoardBudget): number {
-  const routeSlotReserve = budget.showRouteTransport ? PLAYBACK_TRANSPORT_RESERVE : 0;
-  return Math.max(
-    MIN_BOARD_HEIGHT,
-    budget.windowHeight -
-      budget.insetTop -
-      budget.insetBottom -
-      ABOVE_FOLD_CHROME -
-      ((budget.actionBarHeight ?? CREATE_ACTION_BAR_HEIGHT) - CREATE_ACTION_BAR_HEIGHT) -
-      routeSlotReserve -
-      (budget.missingHoldsHeight ?? 0),
-  );
+  return Math.max(MIN_BOARD_HEIGHT, unclampedBoardHeight(budget));
+}
+
+/**
+ * Whether the closed "My climbs" row fits under the tools without pushing the
+ * board onto its floor. When it does not (a route on a small phone), the row
+ * would land below the fold, so the editor reserves nothing for it and offers
+ * "My climbs · N" in the action bar's status line instead.
+ */
+export function myClimbsRowFits(budget: Omit<BoardBudget, 'myClimbsHeight'>, reserve: number): boolean {
+  return reserve === 0 || unclampedBoardHeight({ ...budget, myClimbsHeight: reserve }) >= MIN_BOARD_HEIGHT;
 }

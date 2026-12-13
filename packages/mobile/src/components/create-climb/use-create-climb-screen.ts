@@ -1935,7 +1935,7 @@ export function useCreateClimbScreen({
         // search. Refresh it after creating, editing, or publishing a draft so a
         // recently viewed empty list cannot hide the climb for five minutes.
         // The drafts list and counts in My climbs (and the created-climbs list).
-        invalidateMyDraftQueries(queryClient);
+        invalidateMyDraftQueries(queryClient, { background: silent });
         void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['userClimbs'] })).catch(() => {});
         if (silent) return true;
         // An admin's live heatmap counts the new climb at once; a downloaded board
@@ -2276,7 +2276,7 @@ export function useCreateClimbScreen({
   /**
    * Settle the working copy for a close and say where it went. A draft whose
    * account copy is current gives up its phone slot, so the next New climb opens
-   * blank (the draft is in My climbs and under "Continue a draft"). Newer edits
+   * blank (the draft is in My climbs and on the creator's My climbs shelf). Newer edits
    * still waiting for the background save are sent now, and the phone slot stays
    * as the fallback until the next open.
    */

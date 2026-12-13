@@ -742,6 +742,7 @@
         "cancel": "Keep it",
         "success": "Draft deleted.",
         "error": "Couldn’t delete the draft. Try again.",
+        "wasPublished": "This climb was public once, so it stays. You can keep it hidden.",
         "offline": "You’re offline. Deleting a draft needs a connection."
       }
     },
@@ -883,16 +884,18 @@
           "keptOnPhone": "Kept on this phone",
           "open": "Open"
         },
-        "continueDraft": {
-          "entry": "Continue a draft · {{count}}",
-          "title": "Continue a draft",
+        "myClimbs": {
+          "title": "My climbs",
+          "titleWithDrafts_one": "My climbs · {{count}} draft",
+          "titleWithDrafts_other": "My climbs · {{count}} drafts",
+          "empty": "No drafts yet. Every climb you start waits here.",
+          "loading": "Loading your drafts",
+          "offline": "No signal. Your drafts show up here once you’re back online.",
+          "offlineMode": "Offline mode is on. Turn it off to see your drafts.",
+          "serverDown": "Can’t reach Boardsesh right now. Your drafts are safe.",
+          "loadFailed": "Couldn’t load your drafts. Open it again to retry.",
           "onPhone": "On this phone",
-          "delete": "Delete draft",
-          "keep": "Keep",
-          "more": "More for {{name}}",
-          "deleteConfirmTitle": "Delete {{name}}?",
-          "deleteConfirmMessage": "It's gone for good. You can't undo this.",
-          "empty": "No drafts on this board yet"
+          "seeAll": "See all in My climbs"
         },
         "discard": {
           "menu": "Discard and start over",

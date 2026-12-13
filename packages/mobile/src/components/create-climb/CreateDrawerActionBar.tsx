@@ -59,8 +59,9 @@ type CreateDrawerActionBarProps = {
   heatmapLine?: ReactNode;
   /**
    * What the line box shows when neither of the two above has anything to say:
-   * "Continue a draft · N" on an empty board. The save status itself lives in
-   * the top bar, under the climb's name.
+   * "My climbs · N" when the screen is too short to keep the My climbs row
+   * under the board (a route on a small phone). The save status itself lives
+   * in the top bar, under the climb's name.
    */
   line?: ReactNode;
   /**

@@ -140,7 +140,7 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
 const wizard = vi.hoisted(() => ({
   details: null as null | Record<string, unknown>,
   saveSheet: null as null | Record<string, unknown>,
-  draftsSheet: null as null | { visible: boolean; onOpen: (entry: unknown) => void },
+  myClimbsShelf: null as null | { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void },
 }));
 vi.mock('../CreateDetailsStep', () => ({
   CreateDetailsStep: (props: Record<string, unknown>) => {
@@ -154,31 +154,29 @@ vi.mock('../CreateSaveSheet', () => ({
     return null;
   },
 }));
-vi.mock('../ContinueDraftSheet', () => ({
-  ContinueDraftSheet: (props: { visible: boolean; onOpen: (entry: unknown) => void }) => {
-    wizard.draftsSheet = props;
-    return props.visible
-      ? createElement('button', {
-          'data-load-draft': 'true',
-          onClick: () => props.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }),
-        })
-      : null;
+vi.mock('../CreateMyClimbsShelf', () => ({
+  CreateMyClimbsShelf: (props: { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void }) => {
+    wizard.myClimbsShelf = props;
+    return createElement('button', {
+      'data-node': 'my-climbs',
+      'data-load-draft': 'true',
+      onClick: () => props.onOpenDraft({ kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } }),
+    });
   },
+  CreateMyClimbsStatusLine: ({ draftCount, onPress }: { draftCount: number | null; onPress: () => void }) =>
+    createElement('button', { 'data-node': 'my-climbs-status-line', onClick: onPress }, `my climbs ${draftCount}`),
 }));
 vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
 
 import { CreateDrawer } from '../CreateDrawer';
 
-const drafts = {
-  serverDrafts: [],
-  phoneDrafts: [],
-  count: 0,
-  ownDraftCount: 0,
-  settled: true,
-  refreshPhoneDrafts: vi.fn(),
-  deleteServerDraft: vi.fn(),
-  deleteServerDraftByUuid: vi.fn(),
-  deletePhoneDraft: vi.fn(),
+const myClimbs = {
+  visible: true,
+  draftCount: 2,
+  entries: [],
+  body: { kind: 'empty' as const },
+  expanded: false,
+  toggle: vi.fn(),
 };
 
 const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
@@ -261,8 +259,9 @@ const drawer = (controllerOverrides: Record<string, unknown> = {}) =>
     presentation: 'fullScreen' as const,
     step: 'board' as const,
     onChangeStep: vi.fn(),
-    drafts,
+    myClimbs,
     onOpenDraft,
+    onSeeAllDrafts: vi.fn(),
     onClose: vi.fn(),
     onViewDuplicate: vi.fn(),
   });
@@ -345,12 +344,13 @@ describe('CreateDrawer auto-reset zoom', () => {
     expect(resetZoomSpy).not.toHaveBeenCalled();
   });
 
-  it('drops the zoom when a draft is picked from Continue a draft', () => {
+  it('drops the zoom when a draft is picked on the My climbs shelf', () => {
     render(drawer());
     resetZoomSpy.mockClear();
 
-    act(() => wizard.draftsSheet?.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }));
+    const entry = { kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } };
+    act(() => wizard.myClimbsShelf?.onOpenDraft(entry));
     expect(resetZoomSpy).toHaveBeenCalledTimes(1);
-    expect(onOpenDraft).toHaveBeenCalledWith({ kind: 'server', climb: { uuid: 'draft-1' } });
+    expect(onOpenDraft).toHaveBeenCalledWith(entry);
   });
 });

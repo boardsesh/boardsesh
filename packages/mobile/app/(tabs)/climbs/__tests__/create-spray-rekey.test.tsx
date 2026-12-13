@@ -155,7 +155,7 @@ describe('create route — spray wall re-key', () => {
     screen.rerender(createElement(CreateClimbRoute));
     expect(mounts.count).toBe(1);
 
-    // "Continue a draft" opens a phone-only draft painted at 30°: a fresh editor
+    // The My climbs shelf opens a phone-only draft painted at 30°: a fresh editor
     // that restores that slot, not the old one carrying on at a new angle.
     routeParams.current = { ...routeParams.current, angle: '30', draftOpen: 'open-1' };
     screen.rerender(createElement(CreateClimbRoute));

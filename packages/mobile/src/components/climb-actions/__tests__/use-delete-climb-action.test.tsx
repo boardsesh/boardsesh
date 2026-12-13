@@ -97,6 +97,22 @@ describe('useDeleteClimbAction on a draft', () => {
     expect(ctrl.showToast).toHaveBeenCalledWith('mobile.climbActions.deleteDraft.error', 'error');
     expect(onDeleted).not.toHaveBeenCalled();
   });
+
+  it('says why when the draft was public once, so it stays', async () => {
+    ctrl.deleteDraft.mockRejectedValueOnce(
+      Object.assign(new Error('This climb was public, so it stays'), {
+        response: { errors: [{ message: 'x', extensions: { code: 'CLIMB_WAS_PUBLISHED' } }] },
+      }),
+    );
+    const onDeleted = vi.fn();
+    const { result } = renderHook(() => useDeleteClimbAction());
+
+    await act(() => result.current(draft, 'kilter', onDeleted));
+
+    expect(ctrl.showToast).toHaveBeenCalledWith('mobile.climbActions.deleteDraft.wasPublished', 'error');
+    expect(ctrl.showToast).not.toHaveBeenCalledWith('mobile.climbActions.deleteDraft.error', 'error');
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
 });
 
 describe('useDeleteClimbAction (#5960)', () => {

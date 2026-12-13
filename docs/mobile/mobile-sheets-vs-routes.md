@@ -1120,9 +1120,19 @@ per sheet so an account change resets each draft.
     `router.replace`: a replace drops the modal and presents a new one, so the screen would
     slide away and back. The editor is keyed on those params, so it still remounts cleanly.
 
-  `HoldRoleSheet`, the Save sheet and the Continue a draft sheet present above the route, like
-  the player's sub-sheets, and the BLE device picker is hosted inside the route
-  (`DevicePickerSheetHost registerExternal`).
+  - **Drafts open from step 1 inline, not from a sheet.** A collapsed "My climbs" row sits under
+    the tools (its closed height is in the board's budget, so step 1 still fits without a scroll)
+    and expands in place into the five most recent drafts from every board plus "See all in My
+    climbs". The page scrolls only while it is open. A draft tap settles the climb on screen the
+    way the X does, then swaps the editor with `router.setParams`; "See all" leaves the editor
+    and opens My climbs on its Drafts side (or just goes back, when the creator was opened from
+    My climbs). Where the closed row would push the board onto its 200 pt floor (a route on an
+    iPhone SE), nothing is reserved for it and "My climbs · N" takes the action bar's status line
+    instead; a tap opens the shelf and scrolls to it. The route re-checks an archived spray wall
+    on every swap, so a draft on one is refused as a fresh open would be.
+
+  `HoldRoleSheet` and the Save sheet present above the route, like the player's sub-sheets, and
+  the BLE device picker is hosted inside the route (`DevicePickerSheetHost registerExternal`).
 - **Gym page** (`/gyms/[gym]`) — a destination (notifications and the claim approval open it)
   that hosts its own sheets (claim, report) → pushed route. Registered twice: on the root stack,
   and as a one-line re-export at `app/boards/gym/[gym].tsx` so the board picker pushes it inside

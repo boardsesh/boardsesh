@@ -29,7 +29,9 @@ import { useLostHoldGhosts } from './use-lost-hold-ghosts';
 import { CreateDrawer, type CreateClimbStep } from './CreateDrawer';
 import { useCreateClimbScreen, type CreateClimbBoard, type CreateClimbCloseSummary } from './use-create-climb-screen';
 import { useCreateClimbDrafts } from './use-create-climb-drafts';
-import type { ContinueDraftEntry } from './ContinueDraftSheet';
+import { useCreatorMyClimbs } from './use-creator-my-climbs';
+import { editorParams, useCreatorDraftSwitch } from './use-creator-draft-switch';
+import { createClimbDraftKey } from '../../lib/create-climb-draft-store';
 import type { CreateClimbPresentation } from './create-climb-presentation';
 import { useHoldHeatmap } from '../../lib/graphql/hooks/use-hold-heatmap';
 import { useCatalogQuerySourceState } from '../../lib/offline/use-catalog-query-source';
@@ -53,9 +55,6 @@ type CreateClimbScreenProps = {
 };
 
 const OPEN_SOURCES = ['climbs_menu', 'remix', 'edit', 'draft', 'deep_link'] as const;
-
-/** Makes each "Continue a draft" pick a distinct editor key, even twice in one millisecond. */
-let draftOpenCounter = 0;
 type CreateClimbOpenSource = (typeof OPEN_SOURCES)[number];
 
 /** A route param we did not write (a shared link, an old caller) reads as a deep link. */
@@ -132,19 +131,22 @@ export function CreateClimbScreen({
     },
     [board.boardName],
   );
+  // My climbs, on its Drafts side, optionally with one climb picked out: the
+  // close toast's Open and the shelf's "See all in My climbs".
+  const openMyDrafts = useCallback(
+    (highlight?: string) =>
+      router.push({
+        pathname: '/(tabs)/discover/smart/[type]',
+        params: { type: 'CREATED_CLIMBS', source: 'other', segment: 'drafts', ...(highlight ? { highlight } : {}) },
+      }),
+    [router],
+  );
   const showCloseNotice = useCallback(
     (notice: CreateClimbCloseSummary['notice'], climbUuid: string | null) => {
       if (notice === 'drafts' && climbUuid) {
         showToast(t('mobile.create.wizard.toasts.savedToDrafts'), 'success', undefined, {
           label: t('mobile.create.wizard.toasts.open'),
-          // My climbs, on its Drafts side, with this climb picked out. Until
-          // that screen reads the two params they are ignored and it simply
-          // opens on My climbs.
-          onPress: () =>
-            router.push({
-              pathname: '/(tabs)/discover/smart/[type]',
-              params: { type: 'CREATED_CLIMBS', source: 'other', segment: 'drafts', highlight: climbUuid },
-            }),
+          onPress: () => openMyDrafts(climbUuid),
         });
       } else if (notice === 'phone') {
         showToast(t('mobile.create.wizard.toasts.keptOnPhone'), 'info', undefined, {
@@ -171,6 +173,7 @@ export function CreateClimbScreen({
       showToast,
       t,
       router,
+      openMyDrafts,
       board,
       editClimbUuid,
       forkFrames,
@@ -211,6 +214,22 @@ export function CreateClimbScreen({
     onStartedNewClimb: handleStartedNewClimb,
   });
   holdCountRef.current = Object.keys(controller.litUpHoldsMap).length;
+
+  // "My climbs" under the tools. The climb open here is never offered back to
+  // itself: neither the row it edits or autosaved to, nor the phone slot it writes.
+  const currentSlotKey = useMemo(
+    () => (editClimbUuid || forkFrames ? null : createClimbDraftKey(board)),
+    // The spray token changes the slot key when a wall's generation moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editClimbUuid, forkFrames, board, sprayWallToken],
+  );
+  const myClimbs = useCreatorMyClimbs({
+    signedIn: isAuthenticated,
+    phoneDrafts: drafts.phoneDrafts,
+    refreshPhoneDrafts: drafts.refreshPhoneDrafts,
+    currentClimbUuids: [editClimbUuid, controller.savedClimb?.uuid],
+    currentSlotKey,
+  });
 
   // `Create Climb Opened`, once, when the draft count is known (or will not be:
   // signed out or offline it is null).
@@ -441,32 +460,17 @@ export function CreateClimbScreen({
     setHoldPopoverPoint(null);
   }, []);
 
-  const handleOpenDraft = useCallback(
-    (entry: ContinueDraftEntry) => {
-      // Re-enter the editor on the picked draft so the controller re-seeds
-      // holds/name/description cleanly. The route keys the editor on these
-      // params, so it remounts with a fresh editing session and undo history.
-      // An account draft opens as an edit of its row; a phone-only one opens
-      // the board at the angle it was painted at, whose slot restores it.
-      // `draftOpen` is a fresh token in the editor's key: an angle change alone
-      // keeps the editor mounted (session sync moves the angle), so without it a
-      // phone draft at another angle would never restore, and the blank editor
-      // would autosave over that draft's slot.
-      setStep('board');
-      draftOpenCounter += 1;
-      const draftOpen = `${Date.now().toString(36)}-${draftOpenCounter}`;
-      if (entry.kind === 'server') {
-        router.setParams({ ...editorParams(board, entry.climb.uuid), source: 'draft', draftOpen });
-      } else {
-        router.setParams({
-          ...editorParams({ ...board, angle: entry.draft.angle }, undefined),
-          source: 'draft',
-          draftOpen,
-        });
-      }
-    },
-    [router, board],
-  );
+  const goToBoardStep = useCallback(() => setStep('board'), []);
+  const { handleOpenDraft, handleSeeAllDrafts } = useCreatorDraftSwitch({
+    board,
+    activeBoard,
+    prepareClose,
+    trackClosed,
+    leaveEditor,
+    openMyDrafts,
+    showCloseNotice,
+    onStepToBoard: goToBoardStep,
+  });
 
   const handleViewDuplicate = useCallback(
     (uuid: string) => {
@@ -536,8 +540,9 @@ export function CreateClimbScreen({
         presentation={presentation}
         step={step}
         onChangeStep={setStep}
-        drafts={drafts}
+        myClimbs={myClimbs}
         onOpenDraft={handleOpenDraft}
+        onSeeAllDrafts={handleSeeAllDrafts}
         onViewDuplicate={handleViewDuplicate}
         heatmap={heatmap}
         lostHolds={lostHolds}
@@ -559,27 +564,6 @@ export function CreateClimbScreen({
       />
     </View>
   );
-}
-
-/**
- * The route params for the editor on `board`: an edit of `editClimbUuid`, or a
- * blank climb. Every remix param is cleared, so a remix can't leak into the
- * next climb.
- */
-function editorParams(board: CreateClimbBoard, editClimbUuid?: string) {
-  return {
-    boardName: board.boardName,
-    layoutId: String(board.layoutId),
-    sizeId: String(board.sizeId),
-    setIds: board.setIds,
-    angle: String(board.angle),
-    editClimbUuid,
-    forkFrames: undefined,
-    forkName: undefined,
-    forkDescription: undefined,
-    forkCharacteristics: undefined,
-    forkParentUuid: undefined,
-  };
 }
 
 const styles = StyleSheet.create({

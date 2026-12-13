@@ -478,4 +478,22 @@ describe('CreateClimbRoute on an archived spray wall', () => {
     expect(container.querySelector('[data-editor]')).not.toBeNull();
     expect(showToast).not.toHaveBeenCalled();
   });
+
+  // A draft picked from the creator's My climbs swaps params in place; each pick re-checks the wall.
+  it('opens a picked draft on a live wall, and refuses the next pick once the wall is archived', () => {
+    registerWall(null);
+    activeBoard.current = KILTER_ACTIVE_BOARD;
+    routeParams.current = { boardName: 'kilter', layoutId: '1', sizeId: '10', setIds: '1,2', angle: '40' };
+    const { container, rerender } = render(<CreateClimbRoute />);
+    routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'live-draft', draftOpen: 'pick-1' };
+    rerender(<CreateClimbRoute />);
+    expect(editorBoard.latest).toMatchObject({ boardName: 'spray', layoutId: 4242 });
+    expect(showToast).not.toHaveBeenCalled();
+
+    act(() => registerWall('2026-10-01T09:00:00.000Z'));
+    routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'archived-draft', draftOpen: 'pick-2' };
+    rerender(<CreateClimbRoute />);
+    expect(container.querySelector('[data-editor]')).toBeNull();
+    expect(showToast).toHaveBeenCalledWith('createClimbForm.cannotOpen.wallArchived', 'error');
+  });
 });
