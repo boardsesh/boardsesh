@@ -755,8 +755,6 @@
       },
       "actions": {
         "clear": "Cancella le prese",
-        "setActive": "Illumina il blocco",
-        "setActiveHint": "Aggiungi prima una presa di partenza e una di arrivo",
         "undo": "Annulla",
         "redo": "Ripeti",
         "close": "Chiudi",

@@ -19,19 +19,21 @@
  * - 8  — slack (was the drawer scroll's paddingTop)
  * - 68 — the top bar (12 padding x 2 + a 44dp control, `minHeight: 56` floor)
  * - 8  — `boardSection`'s marginTop, above the board itself
- * - 158 — the action bar: 70 brush row + 56 action row + 32 status line
- * - 12 — a hint of the form below the tools (was the peek's reveal)
+ * - 210 — the action bar: 70 brush row + 52 Put on board row (8 gap + the
+ *   44dp wall button) + 56 tool row + 32 status line
  * - 12 — deliberate slack, absorbing a taller locale or one Dynamic Type step
  *
- * = 290. Six measured terms and one buffer; the buffer is listed so the column
- * adds up to the constant rather than to 278 and reading as an error.
+ * = 330. Five measured terms and one buffer; the buffer is listed so the column
+ * adds up to the constant rather than to 318 and reading as an error. The 12dp
+ * "hint of the form below the tools" went with the form, which moved to the
+ * Details step; Put on board took its place and 40dp more.
  *
- * This was 324 — 46dp of unclaimed slack taken straight off the board on every
- * screen, in every state. Erring high is cheap but it is not free.
+ * Before #5189 this was 324: 46dp of unclaimed slack taken straight off the
+ * board on every screen, in every state. Erring high is cheap but it is not free.
  */
-export const ABOVE_FOLD_CHROME = 290;
+export const ABOVE_FOLD_CHROME = 330;
 /** Initial compact action bar budget; live layout replaces it for translated or larger text. */
-export const CREATE_ACTION_BAR_HEIGHT = 158;
+export const CREATE_ACTION_BAR_HEIGHT = 210;
 
 /**
  * The route transport card, which carries the whole route control set: marginTop

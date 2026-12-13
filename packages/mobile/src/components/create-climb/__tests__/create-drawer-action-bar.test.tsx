@@ -77,38 +77,12 @@ vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
   SIZES: { lg: { dim: 56, icon: 28 }, sm: { dim: 44, icon: 22 } },
   drawerActionBarStyles: { container: {}, rowSecondary: { gap: 8 }, spacer: {} },
 }));
-vi.mock('../../ble/BleLightbulbButton', () => ({
-  BleLightbulbButton: ({
-    isConnected,
-    containerSize,
-    accessibilityLabel,
-  }: {
-    isConnected: boolean;
-    containerSize?: number;
-    accessibilityLabel: string;
-  }) =>
-    createElement('button', {
-      'data-action': 'lightbulb',
-      'data-connected': String(isConnected),
-      'data-size': containerSize,
-      'data-label': accessibilityLabel,
-    }),
-}));
 vi.mock('../brush-roles', () => ({
   brushRoleColor: () => '#00FF00',
   getPaintRoles: () => ['STARTING', 'HAND', 'FINISH', 'FOOT'],
   useBrushRoleLabels: () => ({ STARTING: 'Start', HAND: 'Hand', FINISH: 'Finish', FOOT: 'Foot' }),
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticMedium: vi.fn(), hapticLight: vi.fn() }));
-// The bulb's drive reading; its taps are create-bulb-stops-drive.test.tsx's.
-vi.mock('../../ble/use-board-connection-state', () => ({
-  useBoardConnectionState: () => ({ inAppBoardConnection: 'disconnected', localConnected: false, ledless: false }),
-}));
-vi.mock('../../../lib/analytics-wall-control', () => ({
-  trackDriveModeStarted: vi.fn(),
-  trackDriveModeEnded: vi.fn(),
-  trackWallControlTapped: vi.fn(),
-}));
 vi.mock('../../../lib/hold-color-overrides', () => ({ useHoldColorOverrides: () => ({ overrides: {} }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
@@ -140,8 +114,6 @@ const baseProps = {
   frameCount: 1,
   frameDeletions: 0,
   currentFrameIndex: 0,
-  canSetActive: true,
-  onSetActive: vi.fn(),
 };
 
 function renderBar(frameCount: number, overrides: Partial<Parameters<typeof CreateDrawerActionBar>[0]> = {}) {
@@ -161,50 +133,36 @@ describe('CreateDrawerActionBar', () => {
   it('carries the editing tools and no Save, which is the header confirm', () => {
     // Save moved to the trailing end of the header (top bar everywhere); this
     // row is tools only, spread evenly with no scroller.
-    const { toolRow, container } = renderBar(1, {
-      onToggleHeatmap: vi.fn(),
-      lightbulb: {
-        connected: false,
-        pending: false,
-        onPress: vi.fn(),
-        accessibilityLabel: 'ble.connectBoard',
-        drivingAccessibilityLabel: 'ble.barControl.stopDrivingLabel',
-      },
-    });
+    const { toolRow, container } = renderBar(1, { onToggleHeatmap: vi.fn() });
     const actions = Array.from(toolRow.querySelectorAll('[data-action]')).map((node) =>
       node.getAttribute('data-action'),
     );
-    expect(actions).toEqual(['undo', 'redo', 'delete', 'flame', 'queue', 'lightbulb']);
+    expect(actions).toEqual(['undo', 'redo', 'delete', 'flame']);
     expect(container.textContent).not.toContain('mobile.create.save');
   });
 
-  // #5960: the creator's bulb only starts a Bluetooth connect, and a spray wall
-  // has no lights, so the drawer passes no `lightbulb` there.
-  it('draws the bulb as a 44dp tool beside Set Active on a board with lights', () => {
-    const { toolRow } = renderBar(1, {
-      lightbulb: {
-        connected: true,
-        pending: false,
-        onPress: vi.fn(),
-        accessibilityLabel: 'ble.connectBoard',
-        drivingAccessibilityLabel: 'ble.barControl.stopDrivingLabel',
-      },
-    });
-    const bulb = toolRow.querySelector('[data-action="lightbulb"]');
-    expect(bulb?.getAttribute('data-size')).toBe('44');
-    expect(bulb?.getAttribute('data-connected')).toBe('true');
-    expect(bulb?.previousElementSibling?.getAttribute('data-action')).toBe('queue');
+  // The bulb and the unlabelled "Put it on the wall" queue glyph went into the
+  // full-width Put on board button (CreateWallButton).
+  it('has no bulb and no queue glyph in the tool row', () => {
+    const { toolRow } = renderBar(3, { onToggleHeatmap: vi.fn() });
+    expect(toolRow.querySelector('[data-action="lightbulb"]')).toBeNull();
+    expect(toolRow.querySelector('[data-action="queue"]')).toBeNull();
+    expect(document.querySelector('[data-action="play.circle"]')).toBeNull();
   });
 
-  it('drops the shared 8dp gap so six tools fit 320pt', () => {
-    // 6 x 44 + 32 padding = 296dp; the inherited gap would add 40 and clip the bulb.
+  it('draws Put on board between the brush chips and the tools', () => {
+    const { container, toolRow } = renderBar(1, {
+      wallButton: createElement('div', { 'data-testid': 'wall-button-slot' }),
+    });
+    const slot = container.querySelector('[data-testid="wall-button-slot"]');
+    expect(slot).toBeTruthy();
+    // The tool row follows the button.
+    expect((slot?.compareDocumentPosition(toolRow) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('drops the shared 8dp gap and lets space-between spread the tools', () => {
     const { toolRow } = renderBar(1);
     expect(toolRow.getAttribute('data-gap')).toBe('0');
-  });
-
-  it('leaves the bulb out when the board has nothing to light', () => {
-    const { toolRow } = renderBar(1);
-    expect(toolRow.querySelector('[data-action="lightbulb"]')).toBeNull();
   });
 
   it('holds no frame controls at all — the route slot under the board owns those', () => {
@@ -338,14 +296,6 @@ describe('CreateDrawerActionBar', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('labels Set Active with a queue glyph, not a play glyph', () => {
-    // A play glyph on a button that does not play is half of "the play button
-    // doesn't work"; `flash` is the flashed-ascent glyph elsewhere in the app.
-    const { toolRow } = renderBar(3);
-    expect(toolRow.querySelector('[data-action="queue"]')).toBeTruthy();
-    expect(document.querySelector('[data-action="play.circle"]')).toBeNull();
   });
 
   it('reads the flame as a "Heatmap" toggle, tinted with the brand violet and filled while on', () => {

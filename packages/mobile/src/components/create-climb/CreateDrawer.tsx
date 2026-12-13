@@ -54,7 +54,8 @@ import { Text } from '../Text';
 import { PressableSurface } from '../PressableSurface';
 import type { CreateHeatmap } from './create-heatmap';
 import { BleControlSheetHost } from '../ble/BleControlSheetHost';
-import { useAuthoringWallLightbulb } from './use-authoring-wall-lightbulb';
+import { useAuthoringWallLights } from './use-authoring-wall-lights';
+import { CreateWallButton } from './CreateWallButton';
 
 type Controller = ReturnType<typeof useCreateClimbScreen>;
 
@@ -345,7 +346,40 @@ export function CreateDrawer({
   // lost-hold rings up. Drafts need no button: they save themselves.
   const climbReady = controller.canPublish && !ghostsPending && !(controller.missingHoldCount > 0);
   const { handleSave, saveState } = controller;
-  const lightbulb = useAuthoringWallLightbulb(board, controller.wallControl);
+  const wallControl = controller.wallControl;
+  const wallLights = useAuthoringWallLights(board, wallControl);
+  const wallButtonInput = useMemo(
+    () => ({
+      lights: wallLights,
+      explicitSlots: wallControl.explicitSlots,
+      connected: wallControl.connected,
+      pending: wallControl.pending || controller.putOnWallPending,
+      pressAction: wallControl.pressAction,
+      onWall: controller.handedOff,
+      hasClimb: wallControl.hasClimb,
+    }),
+    [
+      wallLights,
+      wallControl.explicitSlots,
+      wallControl.connected,
+      wallControl.pending,
+      controller.putOnWallPending,
+      wallControl.pressAction,
+      controller.handedOff,
+      wallControl.hasClimb,
+    ],
+  );
+  // Built once per change, so the memoised action bar doesn't redraw on every paint.
+  const wallButton = useMemo(
+    () => (
+      <CreateWallButton
+        input={wallButtonInput}
+        onTap={controller.handleWallTap}
+        onLongPress={wallControl.openControls}
+      />
+    ),
+    [wallButtonInput, controller.handleWallTap, wallControl.openControls],
+  );
   const handleNext = useCallback(() => onChangeStep('details'), [onChangeStep]);
   const handleBack = useCallback(() => onChangeStep('board'), [onChangeStep]);
   const [saveSheetOpen, setSaveSheetOpen] = useState(false);
@@ -573,9 +607,7 @@ export function CreateDrawer({
                     frameCount={controller.frameCount}
                     frameDeletions={controller.frameDeletions}
                     currentFrameIndex={controller.currentFrameIndex}
-                    canSetActive={controller.canSetActive}
-                    onSetActive={controller.handleSetActive}
-                    lightbulb={lightbulb}
+                    wallButton={wallButton}
                     onToggleHeatmap={heatmap?.toggle}
                     heatmapActive={heatmapActive}
                     heatmapBusy={heatmap?.busy ?? false}

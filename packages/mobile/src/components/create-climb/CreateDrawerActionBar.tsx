@@ -1,24 +1,19 @@
 import { PressableSurface } from '../PressableSurface';
-import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { textFontScale } from '../../theme/dynamic-type';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
-import { ActionButton, SIZES, drawerActionBarStyles } from '../drawer-action-bar/DrawerActionBar';
-import { BleLightbulbButton } from '../ble/BleLightbulbButton';
-import { useBoardConnectionState } from '../ble/use-board-connection-state';
-import { useBulbDriveTap } from '../queue-control/bar-bulb-tap';
-import { phoneDrivesTheWall } from '../queue-control/bulb-drive-cue';
+import { ActionButton, drawerActionBarStyles } from '../drawer-action-bar/DrawerActionBar';
 import { useTheme } from '../../providers/theme-provider';
-import { hapticMedium, hapticSelection } from '../../lib/haptics';
+import { hapticSelection } from '../../lib/haptics';
 import { useHoldColorOverrides } from '../../lib/hold-color-overrides';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { brushRoleColor, getPaintRoles, useBrushRoleLabels, type BrushRole } from './brush-roles';
 import { statusRowStyles } from './CreateDraftStatusRow';
 import { useRateLimitedAnnouncer } from './use-rate-limited-announcer';
-import type { AuthoringLightbulb } from './use-authoring-wall-lightbulb';
 
 // Looked up dynamically by role below; mark each resolvable key (one per line,
 // namespace-qualified) so the orphan checker keeps them.
@@ -47,13 +42,12 @@ type CreateDrawerActionBarProps = {
    *  inferring it from the frame count falling — which a reset also does. */
   frameDeletions: number;
   currentFrameIndex: number;
-  canSetActive: boolean;
-  onSetActive: () => void;
   /**
-   * The wall's Bluetooth lightbulb. Omitted on a board with no lights to
-   * connect to (a spray wall, #5960), where it could only ever start a connect.
+   * Put on board (`CreateWallButton`), full width between the brush chips and
+   * the tools. It took the place of the tool row's bulb and its unlabelled
+   * "Put it on the wall" queue glyph.
    */
-  lightbulb?: AuthoringLightbulb;
+  wallButton?: ReactNode;
   /** The hold heatmap toggle; omitted → no button. */
   onToggleHeatmap?: () => void;
   heatmapActive?: boolean;
@@ -79,18 +73,17 @@ type CreateDrawerActionBarProps = {
 
 /**
  * The create-drawer action bar, built on the shared drawer-action-bar grammar.
- * Row 1 (where the Play Drawer's play controls sit) is the brush chips; row 2 is
- * the editing tools (undo, redo, clear, heat, set-active, lightbulb), spread
- * evenly across the row; under both sits the persistent draft-status line.
+ * Row 1 (where the Play Drawer's play controls sit) is the brush chips; under
+ * it the full-width Put on board button (the player's wall button); then the
+ * editing tools (undo, redo, clear, heat), spread evenly across the row; under
+ * all of them sits the persistent draft-status line.
  *
  * Save is not here. It is the sheet's confirm, so it sits at the trailing end of
- * the header (docs/mobile/mobile-sheets-vs-routes.md, "Where actions go"). Without the
- * pill the row holds at most six 44dp icon buttons: 264dp plus 32dp of side
- * padding is 296dp, which fits a 320pt screen because the row drops the shared
- * 8dp gap (5 x 8 more would be 336dp) and lets space-between spread the tools.
- * So the horizontal scroller that used to
- * keep Save on screen went with it. The lightbulb moved here from the header,
- * where it took 44pt from the name field.
+ * the header (docs/mobile/mobile-sheets-vs-routes.md, "Where actions go").
+ *
+ * The wall lives in one labelled button, not two glyphs: the tool row's bulb
+ * and the unlabelled "Put it on the wall" queue glyph both went into Put on
+ * board, which says what a tap does.
  *
  * Frame editing is NOT here. Duplicate and Delete frame moved to the route slot
  * under the board, which labels them in words — an unlabelled `copy` glyph
@@ -110,9 +103,7 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   frameCount,
   frameDeletions,
   currentFrameIndex,
-  canSetActive,
-  onSetActive,
-  lightbulb,
+  wallButton = null,
   onToggleHeatmap,
   heatmapActive = false,
   heatmapBusy = false,
@@ -243,6 +234,8 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
         </PressableSurface>
       </View>
 
+      {wallButton}
+
       <View style={[drawerActionBarStyles.rowSecondary, styles.toolRow]} testID="create-tool-row">
         <ActionButton
           size="sm"
@@ -290,21 +283,6 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
             }
           />
         ) : null}
-        {/* Not a play glyph: this pushes the climb into the queue, which lights
-            it on a connected wall. The transport above the brush row is what
-            plays the route. `flash` is the flashed-ascent glyph elsewhere and
-            `lightbulb` is the header's Bluetooth toggle in this same sheet. */}
-        <ActionButton
-          size="sm"
-          iconName="queue"
-          onPress={onSetActive}
-          disabled={!canSetActive}
-          accessibilityLabel={t('mobile.create.actions.setActive')}
-          accessibilityHint={canSetActive ? undefined : t('mobile.create.actions.setActiveHint')}
-        />
-        {/* Last, beside Set Active: both are about the wall. A stateful toggle
-            climbers reach for often, so a tool here rather than a ••• row. */}
-        {lightbulb ? <CreateBoardLightbulb lightbulb={lightbulb} /> : null}
       </View>
 
       {/* Always rendered, even with nothing to say: the line box keeps its
@@ -326,44 +304,6 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
     </View>
   );
 });
-
-/**
- * The editor's lightbulb. While this phone drives the wall (a timed drive left
- * running, or Always drive the wall's) a tap stops driving and keeps the link,
- * as every bulb does (owner, 2026-11-03; `useBulbDriveTap`), and the bulb says
- * "Stop driving". With no drive it connects or hangs up, as before.
- */
-function CreateBoardLightbulb({ lightbulb }: { lightbulb: AuthoringLightbulb }) {
-  const { t: tSettings } = useTranslation('settings');
-  const { inAppBoardConnection, localConnected, ledless } = useBoardConnectionState();
-  const { driving, takeTap } = useBulbDriveTap({
-    drivesTheWall: phoneDrivesTheWall({ inAppBoardConnection, localConnected, ledless }),
-    linked: localConnected,
-    control: 'create_climb',
-  });
-  const { onPress } = lightbulb;
-  const handlePress = useCallback(() => {
-    // A stop buzzes light on its own; a dropped tap (just after a stop) does nothing.
-    if (takeTap()) return;
-    hapticMedium();
-    onPress();
-  }, [takeTap, onPress]);
-  const accessibilityLabel = driving ? lightbulb.drivingAccessibilityLabel : lightbulb.accessibilityLabel;
-  return (
-    <BleLightbulbButton
-      isConnected={lightbulb.connected}
-      isScanning={lightbulb.pending}
-      onPress={handlePress}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityTapHint={driving ? tSettings('ble.barControl.stopDrivingHint') : undefined}
-      scanningAccessibilityHint={tSettings('ble.scanning')}
-      writingAccessibilityHint={tSettings('ble.writing')}
-      haptic="none"
-      size={SIZES.sm.icon}
-      containerSize={SIZES.sm.dim}
-    />
-  );
-}
 
 const styles = StyleSheet.create({
   brushRow: {
@@ -391,9 +331,8 @@ const styles = StyleSheet.create({
   selectionMark: { position: 'absolute', end: -spacing[1], top: 0 },
   brushLabel: { textAlign: 'center' },
   swatch: { width: spacing[4], height: spacing[4], borderRadius: borderRadius.full },
-  // Up to six tools spread across the width. `gap: 0` overrides rowSecondary's
-  // 8dp: with it, six tools need 336dp and the last one clips at 320pt.
-  // space-between does the spacing instead. The status row carries the bar's
+  // Four tools spread across the width. `gap: 0` overrides rowSecondary's 8dp
+  // and space-between does the spacing instead. The status row carries the bar's
   // bottom padding, so the line sits 4dp under the tools rather than a full gap
   // below them.
   toolRow: {

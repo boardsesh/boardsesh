@@ -10,7 +10,6 @@ import {
 import { useToast } from '../../providers/toast-provider';
 import { trackBoardConnectTapped } from '../../lib/analytics-board-connect';
 import { useBleFrameWriter } from '../../lib/ble/use-ble-frame-writer';
-import { useLightbulbLabels } from '../ble/use-lightbulb-labels';
 import type { PlayDrawerLightbulbPressAction } from '../play-drawer/lightbulb-control';
 
 type AuthoringBoard = { boardName: BoardName; layoutId: number; sizeId: number };
@@ -20,7 +19,6 @@ type AuthoringWallControlOptions = {
   savedClimb: SavedClimbSnapshot | null;
   savedTargetCurrent: boolean;
   saveInFlightRef: { readonly current: boolean };
-  isSaving: boolean;
   isValid: boolean;
   prepareClimb: () => Climb | null;
   commitClimb: (climb: Climb) => void;
@@ -43,7 +41,6 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     savedClimb,
     savedTargetCurrent,
     saveInFlightRef,
-    isSaving,
     isValid,
     prepareClimb,
     commitClimb,
@@ -76,23 +73,30 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   const [controlClimbTarget, setControlClimbTarget] = useState<Climb | null>(null);
 
   const savedRouteReady = Boolean(savedClimb?.controllerRouteUuid && savedTargetCurrent);
-  const ensureCanSetActive = useCallback(() => {
-    if (board.boardName === 'quantum' && (!savedRouteReady || saveInFlightRef.current)) {
-      showToast(tCommon('lightControl.quantum.saveFirst'), 'info');
-      return false;
-    }
-    if (board.boardName === 'spray' && !savedClimb) {
-      showToast(t('mobile.create.save.beforeLogging'), 'info');
-      return false;
-    }
-    return true;
-  }, [board.boardName, savedRouteReady, saveInFlightRef, savedClimb, showToast, tCommon, t]);
+  /** `quiet` skips the toast: a connect that also puts the climb up says nothing about it. */
+  const ensureCanSetActive = useCallback(
+    (quiet = false) => {
+      if (board.boardName === 'quantum' && (!savedRouteReady || saveInFlightRef.current)) {
+        if (!quiet) showToast(tCommon('lightControl.quantum.saveFirst'), 'info');
+        return false;
+      }
+      if (board.boardName === 'spray' && !savedClimb) {
+        if (!quiet) showToast(t('mobile.create.save.beforeLogging'), 'info');
+        return false;
+      }
+      return true;
+    },
+    [board.boardName, savedRouteReady, saveInFlightRef, savedClimb, showToast, tCommon, t],
+  );
 
-  const setActive = useCallback(() => {
-    if (!ensureCanSetActive()) return;
-    const climb = prepareClimb();
-    if (climb) commitClimb(climb);
-  }, [ensureCanSetActive, prepareClimb, commitClimb]);
+  const setActive = useCallback(
+    ({ quiet = false }: { quiet?: boolean } = {}) => {
+      if (!ensureCanSetActive(quiet)) return;
+      const climb = prepareClimb();
+      if (climb) commitClimb(climb);
+    },
+    [ensureCanSetActive, prepareClimb, commitClimb],
+  );
 
   const pressAction: PlayDrawerLightbulbPressAction = explicitSlots
     ? connected
@@ -105,41 +109,46 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
           ? 'releaseWall'
           : 'takeWall'
         : 'connect';
-  const labels = useLightbulbLabels(pressAction);
-  const onPress = useCallback(() => {
-    if (!available || pending) return;
+  /**
+   * The bulb's tap, now the wall button's link half. Returns true only when it
+   * started a connect to a board with lights, so the button can put the climb
+   * up behind it.
+   */
+  const onPress = useCallback((): boolean => {
+    if (!available || pending) return false;
     if (explicitSlots) {
-      if (!quantumActions) return;
+      if (!quantumActions) return false;
       if (!connected) {
         void quantumActions.connect();
-        return;
+        return false;
       }
-      if (!ensureCanSetActive()) return;
+      if (!ensureCanSetActive()) return false;
       const climb = prepareClimb();
-      if (!climb) return;
+      if (!climb) return false;
       commitClimb(climb);
       // The queue ignores same-UUID Set Active. Hold the exact saved editor
       // snapshot beside the sheet so an existing queue entry cannot retarget it.
       setControlClimbTarget(climb);
       setControlsVisible(true);
-      return;
+      return false;
     }
-    if (!bluetooth) return;
+    if (!bluetooth) return false;
     if (!wallMatchesEditor || editSizeMismatch) {
       showToast(t('mobile.create.wallSizeMismatch'), 'info');
-      return;
+      return false;
     }
     if (bluetooth.isConnected) {
       void bluetooth.disconnect();
-      return;
+      return false;
     }
     if (board.boardName === 'spray') {
       if (bluetooth.virtualWallHeld) bluetooth.releaseVirtualWall();
       else bluetooth.takeVirtualWall();
-      return;
+      return false;
     }
     trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });
     void bluetooth.connect(currentFrameBleString());
+    return true;
   }, [
     available,
     pending,
@@ -157,6 +166,11 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     board.boardName,
     currentFrameBleString,
   ]);
+  /** The wall button's hold: the board sheet (Re-light, Turn off all lights, Disconnect). */
+  const openControls = useCallback(() => {
+    setControlClimbTarget(null);
+    setControlsVisible(true);
+  }, []);
   const closeControls = useCallback(() => {
     setControlsVisible(false);
     setControlClimbTarget(null);
@@ -192,12 +206,13 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       connected,
       pending,
       pressAction,
-      ...labels,
+      explicitSlots,
+      hasClimb: isValid,
       onPress,
-      canSetActive: isValid && (board.boardName !== 'quantum' || (savedRouteReady && !isSaving)),
       setActive,
       controlsVisible,
       controlClimbTarget,
+      openControls,
       closeControls,
     }),
     [
@@ -205,16 +220,13 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       connected,
       pending,
       pressAction,
-      labels.accessibilityLabel,
-      labels.drivingAccessibilityLabel,
+      explicitSlots,
       onPress,
       isValid,
-      board.boardName,
-      savedRouteReady,
-      isSaving,
       setActive,
       controlsVisible,
       controlClimbTarget,
+      openControls,
       closeControls,
     ],
   );

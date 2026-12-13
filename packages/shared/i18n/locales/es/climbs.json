@@ -755,8 +755,6 @@
       },
       "actions": {
         "clear": "Borrar presas",
-        "setActive": "Ponerlo en el muro",
-        "setActiveHint": "Marca primero una presa de inicio y una de final",
         "undo": "Deshacer",
         "redo": "Rehacer",
         "close": "Cerrar",

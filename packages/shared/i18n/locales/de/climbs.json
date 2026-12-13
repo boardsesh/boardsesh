@@ -755,8 +755,6 @@
       },
       "actions": {
         "clear": "Griffe entfernen",
-        "setActive": "Am Board beleuchten",
-        "setActiveHint": "Setz zuerst einen Start- und einen Zielgriff",
         "undo": "Rückgängig",
         "redo": "Wiederholen",
         "close": "Schließen",

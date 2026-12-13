@@ -1019,3 +1019,115 @@ describe('create-climb queue hand-off: no version on the queued climb (#6023)', 
     }
   });
 });
+
+describe('Put on board (the wall button) saves the draft and puts it up', () => {
+  it('saves a climb the account has never seen first, then queues the saved climb', async () => {
+    let resolveSave: (value: unknown) => void = () => {};
+    board.saveClimb.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(board.saveClimb).toHaveBeenCalledOnce();
+    expect(board.saveClimb).toHaveBeenCalledWith(expect.objectContaining({ is_draft: true }));
+    // The wall waits for the save, with a spinner, so it never carries a stand-in uuid.
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+    expect(result.current.putOnWallPending).toBe(true);
+
+    await act(async () => {
+      resolveSave({ uuid: 'saved-1', createdAt: null, publishedAt: null, isDraft: true });
+    });
+
+    expect(result.current.putOnWallPending).toBe(false);
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+    // Set Active's own trigger, never the save sync's `climb_saved`.
+    expect(queue.setCurrentClimb.mock.calls[0]?.[1]).toBeUndefined();
+    expect(lastQueuedItem().climb.uuid).toBe('saved-1');
+    expect(lastQueuedItem().climb.is_draft).toBe(true);
+    expect(result.current.handedOff).toBe(true);
+  });
+
+  it('still puts the climb up when that save fails', async () => {
+    board.saveClimb.mockRejectedValue(new Error('offline'));
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+
+    await act(async () => {
+      result.current.handleWallTap('put_on_wall');
+    });
+
+    expect(result.current.putOnWallPending).toBe(false);
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+  });
+
+  it('puts an already-saved climb up at once, under its saved uuid', async () => {
+    board.saveClimb.mockResolvedValue({ uuid: 'saved-2', createdAt: null, publishedAt: null, isDraft: true });
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+    await act(async () => {
+      await result.current.handleSave('draft', { silent: true });
+    });
+    queue.setCurrentClimb.mockClear();
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+    expect(lastQueuedItem().climb.uuid).toBe('saved-2');
+    expect(result.current.putOnWallPending).toBe(false);
+  });
+
+  it('puts the climb up at once when signed out: nothing to save to', () => {
+    board.isAuthenticated = false;
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+
+    expect(board.saveClimb).not.toHaveBeenCalled();
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+  });
+
+  it("runs nothing for a drive stop or a no-op: those are the view's", () => {
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+
+    act(() => result.current.handleWallTap('stop_driving'));
+    act(() => result.current.handleWallTap('noop'));
+
+    expect(board.saveClimb).not.toHaveBeenCalled();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+  });
+
+  it("opens a layered controller's own controls instead of saving first", async () => {
+    quantum.state = { status: 'connected', isAvailable: true };
+    board.saveClimb.mockResolvedValue({
+      uuid: 'saved-quantum',
+      controllerRouteUuid: 'd83da8a9-68d2-48f8-9ac5-605d131e0940',
+      createdAt: null,
+      publishedAt: null,
+      isDraft: true,
+    });
+    const { result } = renderHook(() => useCreateClimbScreen({ board: quantumBoard }));
+    act(() => result.current.setName('Quantum Project'));
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    board.saveClimb.mockClear();
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+
+    expect(board.saveClimb).not.toHaveBeenCalled();
+    expect(result.current.wallControl.controlsVisible).toBe(true);
+  });
+
+  it('opens the board sheet on a hold, aimed at no particular climb', () => {
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+
+    act(() => result.current.wallControl.openControls());
+
+    expect(result.current.wallControl.controlsVisible).toBe(true);
+    expect(result.current.wallControl.controlClimbTarget).toBeNull();
+    act(() => result.current.wallControl.closeControls());
+    expect(result.current.wallControl.controlsVisible).toBe(false);
+  });
+});

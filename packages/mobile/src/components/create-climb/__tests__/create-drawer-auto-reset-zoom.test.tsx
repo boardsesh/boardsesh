@@ -24,6 +24,7 @@ vi.mock('../CreateAddHoldsRow', () => ({
     ),
 }));
 vi.mock('../../ble/BleControlSheetHost', () => ({ BleControlSheetHost: () => null }));
+vi.mock('../CreateWallButton', () => ({ CreateWallButton: () => null }));
 vi.mock('../AccessibleHoldList', () => ({ AccessibleHoldList: () => null }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
@@ -226,7 +227,8 @@ function makeController(overrides: Record<string, unknown> = {}): Controller {
       seek: seekSpy,
       setSpeed: vi.fn(),
     },
-    canSetActive: false,
+    putOnWallPending: false,
+    handleWallTap: vi.fn(),
     handleSetActive: vi.fn(),
     saveState: 'ready',
     handleSave: vi.fn(),

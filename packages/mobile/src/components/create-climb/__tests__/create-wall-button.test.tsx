@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
-// Owner, 2026-11-03: "Yes, every bulb". The create-climb editor's lightbulb
-// connects (lighting the draft) or hangs up; while this phone drives the wall
-// (a timed drive still running, an open-ended one, Always drive the wall's)
-// a tap now stops driving and keeps the link instead, and the bulb says
-// "Stop driving". The real drive store runs; `onToggle` is the editor's own
-// connect/disconnect (`handleToggleBle`), so "no disconnect" is it never called.
+// Put on board in the creator (CreateWallButton): the player's wall button fed
+// from the authoring transport. The real model (`resolveCreateWallControl`) and
+// the real drive store run; the button itself is a stand-in that shows the
+// model and forwards the tap and the hold.
+//
+// Owner, 2026-11-03: "Yes, every bulb". While this phone drives the wall (a
+// timed drive still running, an open-ended one, Always drive the wall's) a tap
+// stops driving and keeps the link, and the button says so. `onTap` is the
+// editor's own handler, so "no disconnect" is it never being called.
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WallControlModel } from '../../play-drawer/wall-control';
 
 const signals = vi.hoisted(() => ({
   board: {
@@ -36,14 +40,9 @@ vi.mock('../../ble/use-board-connection-state', () => ({
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
-  useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
   View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
-  StyleSheet: {
-    flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
-    create: (styles: Record<string, unknown>) => styles,
-    hairlineWidth: 1,
-  },
+  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../lib/haptics', () => ({
@@ -52,56 +51,29 @@ vi.mock('../../../lib/haptics', () => ({
   hapticMedium: signals.hapticMedium,
 }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: signals.announceQueued }));
-vi.mock('../../PressableSurface', () => ({ PressableSurface: () => null }));
-vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../Text', () => ({ Text: () => null }));
-vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
-  ActionButton: () => null,
-  SIZES: { lg: { dim: 56, icon: 28 }, sm: { dim: 44, icon: 22 } },
-  drawerActionBarStyles: { container: {}, rowSecondary: {}, spacer: {} },
-}));
-vi.mock('../../ble/BleLightbulbButton', () => ({
-  BleLightbulbButton: ({
+vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 4: 16 } }));
+vi.mock('../../play-drawer/WallControlButton', () => ({
+  WallControlButton: ({
+    model,
     onPress,
-    accessibilityLabel,
-    accessibilityTapHint,
-    haptic,
+    onLongPress,
   }: {
+    model: WallControlModel;
     onPress: () => void;
-    accessibilityLabel: string;
-    accessibilityTapHint?: string;
-    haptic?: string;
+    onLongPress: () => void;
   }) =>
     createElement('button', {
       type: 'button',
       onClick: onPress,
-      'aria-label': accessibilityLabel,
-      'data-hint': accessibilityTapHint,
-      'data-own-haptic': haptic,
+      onContextMenu: model.longPress === 'sheet' ? onLongPress : undefined,
+      'data-label': model.labelKey,
+      'data-state': model.state,
+      'data-tap': model.tapAction,
+      'data-pending': String(model.pending),
     }),
 }));
-vi.mock('../brush-roles', () => ({
-  brushRoleColor: () => '#00FF00',
-  getPaintRoles: () => [],
-  useBrushRoleLabels: () => ({}),
-}));
-vi.mock('../CreateDraftStatusRow', () => ({ CreateDraftStatusRow: () => null, statusRowStyles: {} }));
-vi.mock('../use-rate-limited-announcer', () => ({ useRateLimitedAnnouncer: () => vi.fn() }));
-vi.mock('../../../lib/hold-color-overrides', () => ({ useHoldColorOverrides: () => ({ overrides: {} }) }));
-vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({
-    selection: { fill: '#EDE5FF', checkmark: '#5B22F2' },
-    radii: { button: 10 },
-    systemColors: { label: '#000' },
-    brandColors: { warning: '#B45309', primary: '#A78BFA' },
-  }),
-}));
-vi.mock('../../../theme/tokens', () => ({
-  spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 },
-  borderRadius: { md: 8 },
-}));
 
-import { CreateDrawerActionBar } from '../CreateDrawerActionBar';
+import { CreateWallButton } from '../CreateWallButton';
 import {
   enterDriveMode,
   exitDriveMode,
@@ -142,43 +114,36 @@ const DRIVES = [
   ],
 ] as const;
 
-const onToggle = vi.fn();
+const onTap = vi.fn();
+const onLongPress = vi.fn();
 
-function barProps(connected: boolean) {
+type ButtonOptions = { onWall?: boolean; hasClimb?: boolean };
+
+function buttonProps(connected: boolean, { onWall = true, hasClimb = true }: ButtonOptions = {}) {
   return {
-    boardName: 'kilter' as const,
-    selectedBrush: 'HAND' as const,
-    onSelectBrush: vi.fn(),
-    canUndo: false,
-    canRedo: false,
-    onUndo: vi.fn(),
-    onRedo: vi.fn(),
-    onClearHolds: vi.fn(),
-    frameCount: 1,
-    frameDeletions: 0,
-    currentFrameIndex: 0,
-    canSetActive: false,
-    onSetActive: vi.fn(),
-    draftStatus: null,
-    lightbulb: {
+    input: {
+      lights: true,
+      explicitSlots: false,
       connected,
       pending: false,
-      onPress: onToggle,
-      accessibilityLabel: connected ? 'lightControl.disconnect' : 'ble.connectBoard',
-      drivingAccessibilityLabel: 'ble.barControl.stopDrivingLabel',
+      pressAction: connected ? ('disconnect' as const) : ('connect' as const),
+      onWall,
+      hasClimb,
     },
+    onTap,
+    onLongPress,
   };
 }
 
-function renderBulb() {
+function renderButton(options: ButtonOptions = {}) {
   const connected = signals.board.localConnected;
-  const view = render(createElement(CreateDrawerActionBar, barProps(connected)));
+  const view = render(createElement(CreateWallButton, buttonProps(connected, options)));
   return {
     ...view,
-    bulb: () => view.getByRole('button'),
+    button: () => view.getByRole('button'),
     linkDrops: () => {
       signals.board = { localConnected: false, ledless: false, inAppBoardConnection: 'disconnected' };
-      view.rerender(createElement(CreateDrawerActionBar, barProps(false)));
+      view.rerender(createElement(CreateWallButton, buttonProps(false, options)));
     },
   };
 }
@@ -189,7 +154,8 @@ beforeEach(() => {
   resetDriveModeForTests();
   signals.board = { localConnected: true, ledless: false, inAppBoardConnection: 'connectedByMe' };
   for (const mock of [
-    onToggle,
+    onTap,
+    onLongPress,
     signals.driveEnded,
     signals.wallControlTapped,
     signals.hapticLight,
@@ -206,15 +172,60 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("the create-climb editor's lightbulb", () => {
+describe("the creator's Put on board button", () => {
+  it('sits under the brushes as the full-width wall button', () => {
+    const view = renderButton({ onWall: false });
+    expect(view.getByTestId('create-wall-button')).toBeTruthy();
+    expect(view.button().getAttribute('data-label')).toBe('putOnBoard');
+  });
+
+  it('connects with no link: the tap is the connect', () => {
+    signals.board = { localConnected: false, ledless: false, inAppBoardConnection: 'disconnected' };
+    const view = renderButton({ onWall: false });
+    expect(view.button().getAttribute('data-state')).toBe('connect');
+    expect(view.button().getAttribute('data-label')).toBe('putOnBoard');
+    fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledWith('connect');
+    expect(signals.hapticMedium).toHaveBeenCalledOnce();
+  });
+
+  it('puts the climb on the wall while linked and painting', () => {
+    const view = renderButton({ onWall: false });
+    fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledWith('put_on_wall');
+  });
+
+  it('says Disconnect board once the climb is on the wall, and the tap disconnects', () => {
+    const view = renderButton();
+    expect(view.button().getAttribute('data-label')).toBe('disconnectBoard');
+    fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledWith('disconnect');
+    expect(signals.hapticMedium).toHaveBeenCalledOnce();
+    expect(signals.wallControlTapped).not.toHaveBeenCalled();
+  });
+
+  it('opens the board sheet on a hold while linked', () => {
+    const view = renderButton();
+    fireEvent.contextMenu(view.button());
+    expect(onLongPress).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing on an empty board, and does not buzz', () => {
+    const view = renderButton({ onWall: false, hasClimb: false });
+    expect(view.button().getAttribute('data-tap')).toBe('noop');
+    fireEvent.click(view.button());
+    expect(onTap).not.toHaveBeenCalled();
+    expect(signals.hapticMedium).not.toHaveBeenCalled();
+  });
+
   it.each(DRIVES)('stops %s on a tap and keeps the link: no disconnect', (_drive, start, action) => {
     start();
-    const view = renderBulb();
-    fireEvent.click(view.bulb());
+    const view = renderButton();
+    fireEvent.click(view.button());
     expect(getDriveMode()).toBeNull();
     expect(getLastDriveModeExitReason()).toBe('stopped');
     expect(isDrivingStoppedForLink()).toBe(true);
-    expect(onToggle).not.toHaveBeenCalled();
+    expect(onTap).not.toHaveBeenCalled();
     expect(signals.driveEnded).toHaveBeenCalledOnce();
     expect(signals.driveEnded).toHaveBeenCalledWith(expect.objectContaining({ reason: 'stopped' }));
     // The stop's light buzz, never the toggle's medium one.
@@ -225,83 +236,64 @@ describe("the create-climb editor's lightbulb", () => {
     expect(signals.wallControlTapped).toHaveBeenCalledWith({ state: 'lit', action, control: 'create_climb' });
   });
 
-  it.each(DRIVES)('says "Stop driving" during %s, and Disconnect board once it is over', (_drive, start) => {
+  it.each(DRIVES)('says You are driving the wall during %s, even mid-paint', (_drive, start) => {
     start();
-    const view = renderBulb();
-    expect(view.bulb().getAttribute('aria-label')).toBe('ble.barControl.stopDrivingLabel');
-    expect(view.bulb().getAttribute('data-hint')).toBe('ble.barControl.stopDrivingHint');
-    fireEvent.click(view.bulb());
-    expect(view.bulb().getAttribute('aria-label')).toBe('lightControl.disconnect');
-    expect(view.bulb().getAttribute('data-hint')).toBeNull();
+    const view = renderButton({ onWall: false });
+    expect(view.button().getAttribute('data-label')).toBe('youAreDriving');
+    expect(view.button().getAttribute('data-tap')).toBe('stop_driving');
+    fireEvent.click(view.button());
+    expect(onTap).not.toHaveBeenCalled();
+    expect(view.button().getAttribute('data-label')).toBe('putOnBoard');
   });
 
-  it('runs its own toggle with no drive, with its medium buzz, as before', () => {
-    const view = renderBulb();
-    expect(view.bulb().getAttribute('aria-label')).toBe('lightControl.disconnect');
-    // The bulb's own buzz is the press handler's now, so a stop buzzes once.
-    expect(view.bulb().getAttribute('data-own-haptic')).toBe('none');
-    fireEvent.click(view.bulb());
-    expect(onToggle).toHaveBeenCalledOnce();
-    expect(signals.hapticMedium).toHaveBeenCalledOnce();
-    expect(signals.wallControlTapped).not.toHaveBeenCalled();
-  });
-
-  it('connects with no link, as before', () => {
-    signals.board = { localConnected: false, ledless: false, inAppBoardConnection: 'disconnected' };
-    const view = renderBulb();
-    expect(view.bulb().getAttribute('aria-label')).toBe('ble.connectBoard');
-    fireEvent.click(view.bulb());
-    expect(onToggle).toHaveBeenCalledOnce();
-  });
-
-  it('runs its toggle while a drive is still arming: nothing drives yet', () => {
+  it('runs its own tap while a drive is still arming: nothing drives yet', () => {
     act(() => {
       enterDriveMode({ startedBy: 'tap', sessionId: null, boardId: 7, windowMs: 45_000 });
     });
-    const view = renderBulb();
-    fireEvent.click(view.bulb());
-    expect(onToggle).toHaveBeenCalledOnce();
+    const view = renderButton();
+    fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledWith('disconnect');
   });
 
   it('drops the second tap of a double tap: one stop, never a hang-up', () => {
     startTapDrive(45_000);
-    const view = renderBulb();
-    fireEvent.click(view.bulb());
+    const view = renderButton();
+    fireEvent.click(view.button());
     act(() => {
       vi.advanceTimersByTime(DISCONNECT_TAP_GUARD_MS - 1);
     });
-    fireEvent.click(view.bulb());
-    expect(onToggle).not.toHaveBeenCalled();
+    fireEvent.click(view.button());
+    expect(onTap).not.toHaveBeenCalled();
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    fireEvent.click(view.bulb());
-    expect(onToggle).toHaveBeenCalledOnce();
+    fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledOnce();
   });
 
   it('drops a tap that lands just after the timed drive ran out: it was aimed at the stop', () => {
     startTapDrive(45_000);
-    const view = renderBulb();
+    const view = renderButton();
     act(() => {
       exitDriveMode('window_ended');
     });
     act(() => {
       vi.advanceTimersByTime(WINDOW_END_TAP_GRACE_MS - 1);
     });
-    fireEvent.click(view.bulb());
-    expect(onToggle).not.toHaveBeenCalled();
+    fireEvent.click(view.button());
+    expect(onTap).not.toHaveBeenCalled();
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    fireEvent.click(view.bulb());
-    expect(onToggle).toHaveBeenCalledOnce();
+    fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledOnce();
   });
 
   it('says Board disconnected once the link drops after a stop, with Disconnect Bluetooth when driving ends on', () => {
     setSetting('disconnectWhenDrivingEnds', true);
     startTapDrive(null);
-    const view = renderBulb();
-    fireEvent.click(view.bulb());
+    const view = renderButton();
+    fireEvent.click(view.button());
     expect(signals.announceQueued).toHaveBeenLastCalledWith('playView.wallControl.stoppedDriving');
     expect(signals.announceQueued).not.toHaveBeenCalledWith('ble.barControl.disconnectedLabel');
     view.linkDrops();
@@ -311,8 +303,8 @@ describe("the create-climb editor's lightbulb", () => {
 
   it('says nothing more when the link drops later with the setting off', () => {
     startTapDrive(null);
-    const view = renderBulb();
-    fireEvent.click(view.bulb());
+    const view = renderButton();
+    fireEvent.click(view.button());
     signals.announceQueued.mockClear();
     view.linkDrops();
     expect(signals.announceQueued).not.toHaveBeenCalled();

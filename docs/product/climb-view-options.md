@@ -246,7 +246,7 @@ flat amber fallback; the label still says what the next press does.
     the iOS 26 accessory and the floating Material / JS bar (`queue-control/bar-bulb-tap.ts`).
   - The toolbar's bulb on Climbs and Discover (`LightbulbToolbarAction`, and the rail's native item through
     `useToolbarLightbulb`), the Android app bar's (`MaterialLightbulbAction`), the Climbs header's You have the board
-    pill (`BoardHeldCapsule`) and the create-climb editor's (`CreateDrawerActionBar`), through `useBulbDriveTap` in the
+    pill (`BoardHeldCapsule`) and the create-climb editor's Put on board button (`CreateWallButton`), through `useBulbDriveTap` in the
     same file.
 
   Every bulb outside the player reads the drive from the store at the press, not from the last render, and drops a tap

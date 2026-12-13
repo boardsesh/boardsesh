@@ -16,18 +16,15 @@ import {
 /** iPhone SE 3 — the smallest phone we support, and the one that binds. */
 const SE = { windowHeight: 667, insetTop: 20, insetBottom: 0 };
 
-/** The board budget as it stood before #4761 added a permanent route strip. */
-const BOULDER_BUDGET_BEFORE_ROUTE_STRIP = 323;
-
 describe('create drawer board budget', () => {
-  it('gives a boulder more board than it had before the route strip landed', () => {
-    // The issue's own acceptance gate. #4761 charged every boulder 52dp for a
-    // strip advertising routes, taking the SE from 323 to 271 — a sixth of the
-    // board, permanently, for a feature most setters never use.
+  it('charges a boulder no route strip, only Put on board', () => {
+    // #4761 charged every boulder 52dp for a strip advertising routes, taking
+    // the SE from 323 to 271. #5189 gave that back (357). Put on board, the
+    // creator's one wall control, now costs its 52dp row less the 12dp form
+    // hint the Details step took away: 667 - 20 - 330.
     const boulder = computeBoardMaxHeight({ ...SE, showRouteTransport: false });
 
-    expect(boulder).toBe(357);
-    expect(boulder).toBeGreaterThanOrEqual(BOULDER_BUDGET_BEFORE_ROUTE_STRIP);
+    expect(boulder).toBe(317);
   });
 
   it('charges a route exactly one transport card and nothing else', () => {
@@ -38,8 +35,8 @@ describe('create drawer board budget', () => {
     // Pinned as a number too, not only as the difference: the difference is
     // computed FROM the reserve, so on its own it stays green no matter what the
     // reserve becomes. This is the assertion that notices the card changing
-    // height. 667 - 20 - 290 - 116.
-    expect(route).toBe(241);
+    // height. 667 - 20 - 330 - 116.
+    expect(route).toBe(201);
   });
 
   it('keeps the smallest phone off the board-height floor in both states', () => {

@@ -71,6 +71,8 @@ import { defaultAnyFeet, hasFootHolds, nextAnyFeetForFeetChange } from './spray-
 import { useCreateClimbAutosave } from './use-create-climb-autosave';
 import { deriveDraftStatusView, type DraftStatusView } from './draft-status-view';
 import { useAuthoringWallControl } from './use-authoring-wall-control';
+import { resolveCreateWallTap } from './create-wall-control';
+import type { WallControlAction } from '../play-drawer/wall-control';
 import { useCreateClimbPlayback } from './use-create-climb-playback';
 import { invalidateMyDraftQueries } from '../../lib/graphql/invalidate-my-draft-queries';
 
@@ -1519,7 +1521,6 @@ export function useCreateClimbScreen({
     savedClimb,
     savedTargetCurrent: savedSignature === payloadSignature,
     saveInFlightRef,
-    isSaving,
     isValid,
     prepareClimb: prepareControlClimb,
     commitClimb: commitControlClimb,
@@ -2050,6 +2051,8 @@ export function useCreateClimbScreen({
    * through `handleSaveRef` when its turn comes). The climber's own Save in
    * flight needs no queueing: it disarms the timer and re-arms it when it settles.
    */
+  // Bumped when a background save settles, so a Put on board waiting on it runs.
+  const [autosaveSettled, setAutosaveSettled] = useState(0);
   const runServerAutosave = useCallback(() => {
     const previous = autosaveInFlightRef.current;
     if (saveInFlightRef.current && !previous) return;
@@ -2061,6 +2064,7 @@ export function useCreateClimbScreen({
       .catch(() => false)
       .finally(() => {
         if (autosaveInFlightRef.current === run) autosaveInFlightRef.current = null;
+        setAutosaveSettled((count) => count + 1);
       });
   }, []);
   useEffect(() => {
@@ -2068,6 +2072,64 @@ export function useCreateClimbScreen({
     const timer = setTimeout(() => runServerAutosave(), SERVER_AUTOSAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [serverAutosaveArmed, payloadSignature, restoreEpoch, runServerAutosave]);
+
+  // ---- Put on board (the wall button under the brushes). ----
+  // A tap puts the climb on the climber's wall: the queue's current climb, lit
+  // on a linked board. It also makes sure the draft is saved. A climb the
+  // account has never seen is saved FIRST, so the queue, the wall and any tick
+  // logged on it carry the real climb rather than a stand-in uuid the account
+  // never gets (and so a spray wall, which needs a saved climb, can go up at
+  // all). A climb already saved keeps its uuid, so it goes up at once and the
+  // newer edits upload behind it.
+  const [putOnWallQueued, setPutOnWallQueued] = useState<{ quiet: boolean } | null>(null);
+  const setActiveOnWall = wallControl.setActive;
+  const putOnWall = useCallback(
+    ({ quiet = false }: { quiet?: boolean } = {}) => {
+      if (!serverAutosaveArmed) {
+        setActiveOnWall({ quiet });
+        return;
+      }
+      runServerAutosave();
+      if (savedClimbRef.current) {
+        setActiveOnWall({ quiet });
+        return;
+      }
+      setPutOnWallQueued({ quiet });
+    },
+    [serverAutosaveArmed, runServerAutosave, setActiveOnWall],
+  );
+  useEffect(() => {
+    if (!putOnWallQueued) return;
+    // Waits for the save to settle, saved or not: a failed save still puts the
+    // climb up where it can (`ensureCanSetActive` says why a spray wall can't).
+    if (saveInFlightRef.current || autosaveInFlightRef.current) return;
+    setPutOnWallQueued(null);
+    setActiveOnWall(putOnWallQueued);
+  }, [putOnWallQueued, autosaveSettled, isSaving, savedClimb, setActiveOnWall]);
+  const connectWall = wallControl.onPress;
+  /** The wall button's tap, by what the model says it does (`resolveCreateWallTap`). */
+  const handleWallTap = useCallback(
+    (action: WallControlAction) => {
+      switch (resolveCreateWallTap(action)) {
+        case 'connect':
+          // The connect lights the climb; putting it up too makes one tap do
+          // what Put on board says. Quietly: a connect needs no "save first".
+          if (connectWall() && canSave) putOnWall({ quiet: true });
+          return;
+        case 'put_on_wall':
+          // A layered controller's tap sets it active and opens its own controls.
+          if (wallControl.explicitSlots) connectWall();
+          else putOnWall();
+          return;
+        case 'toggle':
+          connectWall();
+          return;
+        case null:
+          return;
+      }
+    },
+    [connectWall, canSave, putOnWall, wallControl.explicitSlots],
+  );
 
   const dismissDuplicateError = useCallback(() => setPublishDuplicateError(null), []);
 
@@ -2269,8 +2331,11 @@ export function useCreateClimbScreen({
     saveState,
     handleSave,
     publishBlocked,
-    canSetActive: wallControl.canSetActive,
+    /** Set Active with no save first: the climb as the editor holds it. */
     handleSetActive: wallControl.setActive,
+    /** The wall button: a model input (`resolveCreateWallControl`) and its tap. */
+    putOnWallPending: putOnWallQueued !== null,
+    handleWallTap,
     publishDuplicateError,
     dismissDuplicateError,
     focusNameSignal,

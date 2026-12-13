@@ -24,6 +24,23 @@ vi.mock('../CreateAddHoldsRow', () => ({
     ),
 }));
 vi.mock('../../ble/BleControlSheetHost', () => ({ BleControlSheetHost: () => null }));
+vi.mock('../CreateWallButton', () => ({
+  CreateWallButton: ({
+    input,
+    onTap,
+    onLongPress,
+  }: {
+    input: unknown;
+    onTap: (action: string) => void;
+    onLongPress: () => void;
+  }) =>
+    createElement('button', {
+      'data-node': 'wall-button',
+      'data-input': JSON.stringify(input),
+      onClick: () => onTap('put_on_wall'),
+      onContextMenu: onLongPress,
+    }),
+}));
 vi.mock('../AccessibleHoldList', () => ({
   AccessibleHoldList: ({ roles, onPaint }: { roles: unknown; onPaint: (id: number) => void }) =>
     createElement(
@@ -212,7 +229,8 @@ vi.mock('../CreateDrawerHeader', () => ({
   },
 }));
 vi.mock('../CreateDrawerActionBar', () => ({
-  CreateDrawerActionBar: ({ line }: { line?: ReactNode }) => createElement('div', { 'data-node': 'action-bar' }, line),
+  CreateDrawerActionBar: ({ line, wallButton }: { line?: ReactNode; wallButton?: ReactNode }) =>
+    createElement('div', { 'data-node': 'action-bar' }, wallButton, line),
 }));
 // The lost-hold ring layer draws through react-native-svg and has its own suite.
 vi.mock('../LostHoldGhostLayer', () => ({ LostHoldGhostLayer: () => null }));
@@ -288,7 +306,11 @@ function makeController(overrides: Record<string, unknown>): Controller {
       available: false,
       connected: false,
       pending: false,
+      pressAction: 'connect',
+      explicitSlots: false,
+      hasClimb: false,
       onPress: vi.fn(),
+      openControls: vi.fn(),
       controlsVisible: false,
       closeControls: vi.fn(),
       controlClimbTarget: null,
@@ -318,7 +340,8 @@ function makeController(overrides: Record<string, unknown>): Controller {
       seek: vi.fn(),
       setSpeed: vi.fn(),
     },
-    canSetActive: false,
+    putOnWallPending: false,
+    handleWallTap: vi.fn(),
     handleSetActive: vi.fn(),
     saveState: 'ready',
     handleSave: vi.fn(),
@@ -458,6 +481,44 @@ describe('CreateDrawer as a full-height modal', () => {
 
     const none = renderDrawer({}, vi.fn(), { drafts });
     expect(none.container.querySelector('[data-testid="create-continue-draft"]')).toBeNull();
+  });
+
+  it('draws Put on board under the brushes, fed from the authoring wall control', () => {
+    const handleWallTap = vi.fn();
+    const openControls = vi.fn();
+    const { node } = renderDrawer({
+      handedOff: true,
+      putOnWallPending: true,
+      handleWallTap,
+      wallControl: {
+        available: true,
+        connected: true,
+        pending: false,
+        pressAction: 'disconnect',
+        explicitSlots: false,
+        hasClimb: true,
+        onPress: vi.fn(),
+        openControls,
+        controlsVisible: false,
+        closeControls: vi.fn(),
+        controlClimbTarget: null,
+      },
+    });
+    const button = node('wall-button') as HTMLElement;
+    expect(node('action-bar')?.contains(button)).toBe(true);
+    expect(JSON.parse(button.getAttribute('data-input') ?? '{}')).toEqual({
+      lights: true,
+      explicitSlots: false,
+      connected: true,
+      pending: true,
+      pressAction: 'disconnect',
+      onWall: true,
+      hasClimb: true,
+    });
+    fireEvent.click(button);
+    expect(handleWallTap).toHaveBeenCalledWith('put_on_wall');
+    fireEvent.contextMenu(button);
+    expect(openControls).toHaveBeenCalledOnce();
   });
 
   it('hands the header X the route close, so leaving goes through the screen', () => {

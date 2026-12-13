@@ -15,6 +15,9 @@ import { CreateAddHoldsRow } from './CreateAddHoldsRow';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
 import { CreateDetailsStep } from './CreateDetailsStep';
 import { CreateDrawerHeader } from './CreateDrawerHeader';
+import { WallControlButton } from '../play-drawer/WallControlButton';
+import { resolveCreateWallControl } from './create-wall-control';
+import { spacing as tokenSpacing } from '../../theme/tokens';
 import { computeBoardMaxHeight } from './create-drawer-layout';
 import { deriveDraftStatusView, draftStatusWithHoldEditorFailure } from './draft-status-view';
 import type { BrushRole } from './brush-roles';
@@ -184,8 +187,25 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
             frameCount={1}
             frameDeletions={0}
             currentFrameIndex={0}
-            canSetActive={hasHolds}
-            onSetActive={noop}
+            wallButton={
+              // A spray wall with no lights: the button makes the climb the current one.
+              <View style={styles.wallButton}>
+                <WallControlButton
+                  model={resolveCreateWallControl({
+                    lights: false,
+                    explicitSlots: false,
+                    connected: false,
+                    pending: false,
+                    pressAction: 'connect',
+                    onWall: false,
+                    hasClimb: hasHolds,
+                    driving: false,
+                  })}
+                  onPress={noop}
+                  onLongPress={noop}
+                />
+              </View>
+            }
             onToggleHeatmap={toggleHeatmap}
             heatmapActive={heatmapActive}
           />
@@ -268,4 +288,6 @@ export default {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1 },
+  // The brush row's inset, as `CreateWallButton` draws it.
+  wallButton: { paddingHorizontal: tokenSpacing[4], paddingTop: tokenSpacing[2] },
 });
