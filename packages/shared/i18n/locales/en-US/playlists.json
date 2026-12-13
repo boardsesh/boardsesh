@@ -222,10 +222,27 @@
       "empty": "No climbs in this smart playlist yet.",
       "createdClimbs": {
         "title": "My climbs",
-        "description": "Your published climbs, across all boards.",
+        "description": "Your climbs and drafts, across all boards.",
         "empty": {
           "title": "No published climbs yet",
-          "supporting": "Publish a climb to find it here. Your drafts stay in the editor."
+          "supporting": "Publish a climb to find it here. Your drafts wait under Drafts."
+        },
+        "segment": {
+          "label": "Published or drafts",
+          "published": "Published",
+          "drafts": "Drafts",
+          "publishedCount": "Published {{count}}",
+          "draftsCount": "Drafts {{count}}"
+        },
+        "draftCount_one": "{{count}} draft",
+        "draftCount_other": "{{count}} drafts",
+        "drafts": {
+          "empty": {
+            "title": "No drafts yet",
+            "supporting": "Save a climb as a draft and it waits here, from every board."
+          },
+          "holds_one": "{{count}} hold",
+          "holds_other": "{{count}} holds"
         }
       }
     },

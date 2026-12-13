@@ -19,6 +19,8 @@ async function insertUser(id: string) {
 async function insertClimb(params: {
   uuid: string;
   boardType: string;
+  /** Defaults to layout 1. */
+  layoutId?: number;
   setterUsername: string | null;
   userId?: string | null;
   ascensionistCount: number;
@@ -52,7 +54,7 @@ async function insertClimb(params: {
     VALUES (
       ${params.uuid},
       ${params.boardType},
-      1,
+      ${params.layoutId ?? 1},
       ${params.setterUsername},
       ${params.uuid},
       'p1r1',
@@ -169,6 +171,195 @@ describe('setterFollowQueries.userClimbs', () => {
     );
 
     expect(result.climbs[0]?.characteristics).toEqual(['no_match']);
+  });
+
+  describe('visibility DRAFT', () => {
+    const ownerCtx = { isAuthenticated: true, userId: TEST_USER_ID } as ConnectionContext;
+    const otherCtx = { isAuthenticated: true, userId: 'setter-follows-integration-stranger' } as ConnectionContext;
+    const anonymousCtx = { isAuthenticated: false } as ConnectionContext;
+
+    async function seedDraftsAndPublished() {
+      await db.execute(sql`
+        INSERT INTO "user_board_mappings" ("user_id", "board_type", "board_user_id", "board_username")
+        VALUES (${TEST_USER_ID}, 'kilter', 101, 'shared-setter')
+      `);
+      await insertClimb({
+        uuid: `${CLIMB_PREFIX}published`,
+        boardType: 'kilter',
+        setterUsername: 'local-user',
+        userId: TEST_USER_ID,
+        ascensionistCount: 4,
+      });
+      await insertClimb({
+        uuid: `${CLIMB_PREFIX}draft-kilter`,
+        boardType: 'kilter',
+        setterUsername: 'local-user',
+        userId: TEST_USER_ID,
+        ascensionistCount: 0,
+        isDraft: true,
+        isListed: false,
+      });
+      await insertClimb({
+        uuid: `${CLIMB_PREFIX}draft-tension`,
+        boardType: 'tension',
+        setterUsername: 'local-user',
+        userId: TEST_USER_ID,
+        ascensionistCount: 0,
+        isDraft: true,
+        isListed: false,
+      });
+      // A draft under the owner's linked login with no Boardsesh owner opens
+      // for nobody, so the drafts list leaves it out.
+      await insertClimb({
+        uuid: `${CLIMB_PREFIX}draft-linked-only`,
+        boardType: 'kilter',
+        setterUsername: 'shared-setter',
+        ascensionistCount: 0,
+        isDraft: true,
+        isListed: false,
+      });
+    }
+
+    function userClimbsInput(visibility?: 'PUBLISHED' | 'DRAFT') {
+      return { input: { userId: TEST_USER_ID, sortBy: 'popular', limit: 10, offset: 0, visibility } };
+    }
+
+    it("counts the owner's drafts with the drafts list's own predicate, and refuses a signed-out caller", async () => {
+      await seedDraftsAndPublished();
+
+      const list = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), ownerCtx);
+      await expect(setterFollowQueries.myDraftClimbCount(null, undefined, ownerCtx)).resolves.toBe(list.totalCount);
+      await expect(setterFollowQueries.myDraftClimbCount(null, undefined, otherCtx)).resolves.toBe(0);
+      await expect(setterFollowQueries.myDraftClimbCount(null, undefined, anonymousCtx)).rejects.toThrow();
+    });
+
+    it('gives the owner their own drafts from every board, and no published climbs', async () => {
+      await seedDraftsAndPublished();
+
+      const result = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), ownerCtx);
+
+      expect(result.totalCount).toBe(2);
+      expect(result.climbs.map((climb) => climb.uuid).sort()).toEqual([
+        `${CLIMB_PREFIX}draft-kilter`,
+        `${CLIMB_PREFIX}draft-tension`,
+      ]);
+    });
+
+    it("keeps drafts out of the owner's published list", async () => {
+      await seedDraftsAndPublished();
+
+      const result = await setterFollowQueries.userClimbs(null, userClimbsInput(), ownerCtx);
+
+      expect(result.climbs.map((climb) => climb.uuid)).toEqual([`${CLIMB_PREFIX}published`]);
+    });
+
+    it('never shows drafts to another signed-in climber', async () => {
+      await seedDraftsAndPublished();
+
+      const result = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), otherCtx);
+
+      expect(result).toEqual({ climbs: [], totalCount: 0, hasMore: false });
+    });
+
+    it('never shows drafts to a signed-out caller', async () => {
+      await seedDraftsAndPublished();
+
+      const result = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), anonymousCtx);
+
+      expect(result).toEqual({ climbs: [], totalCount: 0, hasMore: false });
+    });
+
+    it("keeps drafts off the owner's public profile for everyone else", async () => {
+      await seedDraftsAndPublished();
+
+      for (const ctx of [otherCtx, anonymousCtx]) {
+        const result = await setterFollowQueries.userClimbs(null, userClimbsInput(), ctx);
+        expect(result.climbs.map((climb) => climb.uuid)).toEqual([`${CLIMB_PREFIX}published`]);
+      }
+    });
+
+    it('lists the draft edited last first, marked as a draft with its edit time and saved angle', async () => {
+      await seedDraftsAndPublished();
+      // Two statements: the row trigger stamps updated_at on any other change.
+      await db.execute(sql`UPDATE "board_climbs" SET "angle" = 25 WHERE "uuid" = ${`${CLIMB_PREFIX}draft-kilter`}`);
+      await db.execute(sql`
+        UPDATE "board_climbs" SET "updated_at" = '2026-03-01T00:00:00Z'
+        WHERE "uuid" = ${`${CLIMB_PREFIX}draft-kilter`}
+      `);
+      await db.execute(sql`
+        UPDATE "board_climbs" SET "updated_at" = '2026-02-01T00:00:00Z'
+        WHERE "uuid" = ${`${CLIMB_PREFIX}draft-tension`}
+      `);
+      // Drafts have no stats: the angle shown is the one the draft was saved at.
+      await db.execute(sql`DELETE FROM "board_climb_stats" WHERE "climb_uuid" = ${`${CLIMB_PREFIX}draft-kilter`}`);
+
+      const result = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), ownerCtx);
+
+      expect(result.climbs.map((climb) => climb.uuid)).toEqual([
+        `${CLIMB_PREFIX}draft-kilter`,
+        `${CLIMB_PREFIX}draft-tension`,
+      ]);
+      expect(result.climbs[0]).toMatchObject({
+        is_draft: true,
+        userId: TEST_USER_ID,
+        updated_at: '2026-03-01T00:00:00.000Z',
+        angle: 25,
+      });
+    });
+
+    describe('on a spray wall', () => {
+      const CREW_USER_ID = 'setter-follows-integration-crew';
+      const WALL_UUID = 'setter-follows-integration-wall';
+      const WALL_LAYOUT_ID = 990_870;
+
+      beforeEach(async () => {
+        await insertUser(CREW_USER_ID);
+        await db.insert(dbSchema.userBoards).values({
+          uuid: WALL_UUID,
+          slug: WALL_UUID,
+          ownerId: CREW_USER_ID,
+          boardType: 'spray',
+          layoutId: WALL_LAYOUT_ID,
+          sizeId: WALL_LAYOUT_ID,
+          setIds: '1',
+          name: 'Crew wall',
+          isPublic: true,
+        });
+        await db.insert(dbSchema.sprayWalls).values({ boardUuid: WALL_UUID, layoutId: WALL_LAYOUT_ID });
+      });
+
+      afterEach(async () => {
+        await db.delete(dbSchema.sprayWalls).where(eq(dbSchema.sprayWalls.boardUuid, WALL_UUID));
+        await db.delete(dbSchema.userBoards).where(eq(dbSchema.userBoards.uuid, WALL_UUID));
+      });
+
+      it("lists only the caller's own drafts, never the rest of the crew's", async () => {
+        await insertClimb({
+          uuid: `${CLIMB_PREFIX}spray-own-draft`,
+          boardType: 'spray',
+          layoutId: WALL_LAYOUT_ID,
+          setterUsername: null,
+          userId: TEST_USER_ID,
+          ascensionistCount: 0,
+          isDraft: true,
+          isListed: false,
+        });
+        await insertClimb({
+          uuid: `${CLIMB_PREFIX}spray-crew-draft`,
+          boardType: 'spray',
+          layoutId: WALL_LAYOUT_ID,
+          setterUsername: null,
+          userId: CREW_USER_ID,
+          ascensionistCount: 0,
+          isDraft: true,
+          isListed: false,
+        });
+
+        const result = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), ownerCtx);
+
+        expect(result.climbs.map((climb) => climb.uuid)).toEqual([`${CLIMB_PREFIX}spray-own-draft`]);
+      });
+    });
   });
 });
 

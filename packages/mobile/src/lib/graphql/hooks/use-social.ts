@@ -31,6 +31,7 @@ import {
 import { batchVoteSummaryEntityIds, type SocialEntityType } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../client';
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
+import { MY_DRAFT_CLIMBS_QUERY_KEY } from '../../my-climbs/my-climbs-drafts';
 import { useToggleAuthorFollow } from './use-followed-authors';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
 import { updateUserFollowCaches } from './user-follow-cache';
@@ -182,6 +183,44 @@ export function useUserClimbs(userId: string | undefined, enabled = true) {
     getNextPageParam: (lastPage, allPages) =>
       lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
     enabled: enabled && !!userId,
+  });
+}
+
+/** One page of the owner's drafts, offset-paginated. Exported for the drafts list's player. */
+export async function fetchMyDraftClimbsPage(
+  userId: string,
+  offset: number,
+  limit = SOCIAL_PAGE_SIZE,
+  signal?: AbortSignal,
+): Promise<GetUserClimbsQueryResponse['userClimbs']> {
+  const variables: GetUserClimbsQueryVariables = { input: { userId, visibility: 'DRAFT', limit, offset } };
+  const response = await getHttpClient().request<GetUserClimbsQueryResponse, GetUserClimbsQueryVariables>({
+    document: GET_USER_CLIMBS,
+    variables,
+    signal,
+  });
+  return response.userClimbs;
+}
+
+/**
+ * The signed-in climber's own drafts from every board, last edited first (My
+ * climbs › Drafts). The server answers drafts to their owner only, so `userId`
+ * must be the caller's own id.
+ */
+export function useMyDraftClimbs(userId: string | undefined, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...MY_DRAFT_CLIMBS_QUERY_KEY, userId],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      if (!userId) throw new Error('Cannot load drafts without a user id.');
+      return fetchMyDraftClimbsPage(userId, Number(pageParam), SOCIAL_PAGE_SIZE, signal);
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
+    enabled: enabled && !!userId,
+    // Opening My climbs always asks again. Saving or publishing in the creator
+    // does not refresh this key, so a cached page could miss the draft just saved.
+    refetchOnMount: 'always',
   });
 }
 

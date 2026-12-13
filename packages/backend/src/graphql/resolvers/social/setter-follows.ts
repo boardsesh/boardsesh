@@ -1,5 +1,5 @@
 import { requestPrivacyFollow, removePrivacyFollow } from '../privacy';
-import { fetchUserClimbs } from '../shared/user-climbs';
+import { countOwnDraftClimbs, fetchUserClimbs } from '../shared/user-climbs';
 import { userActivityVisibilityCondition } from '../../../services/privacy';
 import { eq, and, count, desc, sql, ilike, inArray, exists, isNotNull } from 'drizzle-orm';
 import { isSizeScopedBoard } from '@boardsesh/board-config';
@@ -768,14 +768,35 @@ export const setterFollowQueries = {
   /**
    * Get all non-draft climbs created by a user.
    * Includes both directly created climbs and Aurora-imported climbs linked via board credentials.
+   * With `visibility: DRAFT`, the caller's own drafts instead; empty for anyone else.
    */
   userClimbs: async (
     _: unknown,
-    { input }: { input: { userId: string; sortBy?: string; limit?: number; offset?: number } },
+    {
+      input,
+    }: {
+      input: {
+        userId: string;
+        sortBy?: string;
+        limit?: number;
+        offset?: number;
+        visibility?: 'PUBLISHED' | 'DRAFT' | null;
+      };
+    },
     ctx: ConnectionContext,
   ): Promise<{ climbs: Climb[]; totalCount: number; hasMore: boolean }> => {
     const validatedInput = validateInput(UserClimbsInputSchema, input, 'input');
     return fetchUserClimbs(validatedInput, ctx);
+  },
+
+  /**
+   * The signed-in climber's drafts on every board. A single count, so the
+   * Climbs menu's "My drafts (N)" row can ask on every visit without running
+   * the library-card fan-out behind mySmartPlaylistCounts.
+   */
+  myDraftClimbCount: async (_: unknown, __: unknown, ctx: ConnectionContext): Promise<number> => {
+    requireAuthenticated(ctx);
+    return countOwnDraftClimbs(ctx.userId!);
   },
 
   /**

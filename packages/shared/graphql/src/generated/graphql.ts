@@ -1703,6 +1703,8 @@ export type Climb = {
   stars: Scalars['Float']['output'];
   /** The angle the grade, ascents and quality on this climb were actually read from. Equals angle normally; differs when the browsed angle had no stats row and the climb own set angle supplied them: in a search that set ClimbSearchInput.crossAngleStats (issue #5405), in a by-name search on Woods, and on the Woods climb detail read (issue #5642). Null when the climb has no stats at any angle, i.e. a genuine project. Display only: show it beside the grade when it differs, never key on it. Deliberately absent from ClimbInput, so a queued climb carries no set-angle marker, because adding a field there means changing four lists at once (see queue-climb-field-contract.test.ts) and the marker is not worth that. */
   statsAngle?: Maybe<Scalars['Int']['output']>;
+  /** ISO timestamp of the climb's last edit. Set on the owner's drafts list (userClimbs with visibility DRAFT); null elsewhere. */
+  updated_at?: Maybe<Scalars['String']['output']>;
   /** Number of times the current user has sent this climb */
   userAscents?: Maybe<Scalars['Int']['output']>;
   /** Number of times the current user has attempted this climb */
@@ -9818,6 +9820,11 @@ export type Query = {
    */
   myDirectoryReportsToReview: Array<DirectoryReport>;
   /**
+   * The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+   * Requires authentication.
+   */
+  myDraftClimbCount: Scalars['Int']['output'];
+  /**
    * Get current user's gyms (owned + optionally followed).
    * Requires authentication.
    */
@@ -15489,6 +15496,12 @@ export type UserClimbPercentile = {
 };
 
 /**
+ * Which of a user's climbs a user-climbs list holds. A third state (asking
+ * for feedback) may join later, which is why this is not a boolean.
+ */
+export type UserClimbVisibility = 'DRAFT' | 'PUBLISHED';
+
+/**
  * Input for fetching all climbs created by a user.
  * Looks up both directly created climbs (by userId) and Aurora-imported climbs (via linked setter usernames).
  */
@@ -15501,6 +15514,14 @@ export type UserClimbsInput = {
   sortBy?: InputMaybe<Scalars['String']['input']>;
   /** The Boardsesh user ID */
   userId: Scalars['ID']['input'];
+  /**
+   * Which of the user's climbs to list. PUBLISHED (the default) is their
+   * public work. DRAFT is their own unpublished drafts from every board,
+   * last edited first; it is honoured only when the caller is that user, and
+   * for anyone else, signed in or not, the result is empty, so a draft never
+   * reaches another climber.
+   */
+  visibility?: InputMaybe<UserClimbVisibility>;
 };
 
 export type UserDataExportDownloadLink = {
@@ -18504,6 +18525,10 @@ export type GetMySmartPlaylistCountsQuery = {
   mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
 };
 
+export type GetMyDraftClimbCountQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetMyDraftClimbCountQuery = { __typename?: 'Query'; myDraftClimbCount: number };
+
 export type SavePlaylistMutationVariables = Exact<{
   input: SavePlaylistInput;
 }>;
@@ -20171,6 +20196,9 @@ export type GetUserClimbsQuery = {
       compatibleSizeIds?: Array<number> | null;
       characteristics?: Array<string> | null;
       is_no_match?: boolean | null;
+      is_draft?: boolean | null;
+      userId?: string | null;
+      updated_at?: string | null;
       renderBoard?: {
         __typename?: 'RenderBoardConfig';
         layoutId: number;
@@ -27726,6 +27754,20 @@ export const GetMySmartPlaylistCountsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetMySmartPlaylistCountsQuery, GetMySmartPlaylistCountsQueryVariables>;
+export const GetMyDraftClimbCountDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyDraftClimbCount' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'myDraftClimbCount' } }],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyDraftClimbCountQuery, GetMyDraftClimbCountQueryVariables>;
 export const SavePlaylistDocument = {
   kind: 'Document',
   definitions: [
@@ -32024,6 +32066,9 @@ export const GetUserClimbsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'compatibleSizeIds' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'is_no_match' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'is_draft' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'updated_at' } },
                       {
                         kind: 'Field',
                         name: { kind: 'Name', value: 'renderBoard' },

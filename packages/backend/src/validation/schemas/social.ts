@@ -97,6 +97,7 @@ export const UserClimbsInputSchema = z.object({
   sortBy: z.enum(['popular', 'new']).optional().default('popular'),
   limit: z.number().int().min(1).max(100).optional().default(20),
   offset: z.number().int().min(0).optional().default(0),
+  visibility: z.enum(['PUBLISHED', 'DRAFT']).optional().default('PUBLISHED'),
 });
 
 /**

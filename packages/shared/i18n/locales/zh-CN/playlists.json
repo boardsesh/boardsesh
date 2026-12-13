@@ -222,10 +222,27 @@
       "empty": "此智能线路清单暂无线路。",
       "createdClimbs": {
         "title": "我的线路",
-        "description": "你在所有训练板上发布的线路。",
+        "description": "你在所有训练板上的线路和草稿。",
         "empty": {
           "title": "还没有已发布线路",
-          "supporting": "发布线路后就会显示在这里。草稿保留在编辑器中。"
+          "supporting": "发布线路后就会显示在这里。草稿在“草稿”中等你。"
+        },
+        "segment": {
+          "label": "已发布或草稿",
+          "published": "已发布",
+          "drafts": "草稿",
+          "publishedCount": "已发布 {{count}}",
+          "draftsCount": "草稿 {{count}}"
+        },
+        "draftCount_one": "{{count}} 份草稿",
+        "draftCount_other": "{{count}} 份草稿",
+        "drafts": {
+          "empty": {
+            "title": "还没有草稿",
+            "supporting": "把线路存为草稿，它会在这里等你，所有训练板都一样。"
+          },
+          "holds_one": "{{count}} 个岩点",
+          "holds_other": "{{count}} 个岩点"
         }
       }
     },

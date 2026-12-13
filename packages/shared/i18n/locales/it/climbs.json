@@ -274,7 +274,8 @@
       "history": "Cronologia del pannello, {{board}}",
       "historyTitle": "Cronologia del pannello",
       "historyHint": "Guarda cosa è stato illuminato su questo pannello",
-      "myClimbs": "I miei blocchi"
+      "myClimbs": "I miei blocchi",
+      "myDrafts": "Le mie bozze ({{count}})"
     },
     "moderation": {
       "title": "Moderazione",
@@ -752,6 +753,16 @@
         "archived": "Questa Spraywall è archiviata, quindi i suoi blocchi restano come sono.",
         "offline": "Sei offline. Per eliminare un blocco serve una connessione.",
         "error": "Impossibile eliminare il blocco. Riprova."
+      },
+      "deleteDraft": {
+        "row": "Elimina la bozza",
+        "title": "Eliminare questa bozza?",
+        "message": "Potevi vederla solo tu e non si può recuperare.",
+        "confirm": "Elimina",
+        "cancel": "Tienila",
+        "success": "Bozza eliminata.",
+        "error": "Impossibile eliminare la bozza. Riprova.",
+        "offline": "Sei offline. Per eliminare una bozza serve una connessione."
       }
     },
     "create": {

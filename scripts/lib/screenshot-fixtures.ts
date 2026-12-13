@@ -1876,6 +1876,16 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
   },
+  // query GetMyDraftClimbCount — packages/shared/graphql/src/operations/playlists.ts.
+  // The Climbs menu's "My drafts (N)" row and My climbs' "· N drafts" read it.
+  // At 0 the row hides and the hero reads
+  // "N climbs", exactly as the screens were recorded. The pinned set predates the
+  // query; record it in the next re-record once the backend that answers it is in
+  // production.
+  GetMyDraftClimbCount: {
+    response: { data: { myDraftClimbCount: 0 } },
+    reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',
+  },
 };
 
 /** This operation's replay default, or `null` when it has none. */

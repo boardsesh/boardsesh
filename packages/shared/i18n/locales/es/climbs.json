@@ -274,7 +274,8 @@
       "history": "Historial del plafón, {{board}}",
       "historyTitle": "Historial del plafón",
       "historyHint": "Mira los bloques que se han iluminado en este muro",
-      "myClimbs": "Mis bloques"
+      "myClimbs": "Mis bloques",
+      "myDrafts": "Mis borradores ({{count}})"
     },
     "moderation": {
       "title": "Moderación",
@@ -752,6 +753,16 @@
         "archived": "Este Spraywall está archivado, así que sus bloques se quedan como están.",
         "offline": "Estás sin conexión. Para eliminar un bloque necesitas conexión.",
         "error": "No se pudo eliminar el bloque. Inténtalo de nuevo."
+      },
+      "deleteDraft": {
+        "row": "Eliminar borrador",
+        "title": "¿Eliminar este borrador?",
+        "message": "Solo tú podías verlo y no se puede recuperar.",
+        "confirm": "Eliminar",
+        "cancel": "Conservarlo",
+        "success": "Borrador eliminado.",
+        "error": "No se pudo eliminar el borrador. Inténtalo de nuevo.",
+        "offline": "Estás sin conexión. Para eliminar un borrador necesitas conexión."
       }
     },
     "create": {

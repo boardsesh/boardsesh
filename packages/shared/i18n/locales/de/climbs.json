@@ -274,7 +274,8 @@
       "history": "Board-Verlauf, {{board}}",
       "historyTitle": "Board-Verlauf",
       "historyHint": "Sieh, welche Boulder an diesem Board beleuchtet wurden",
-      "myClimbs": "Meine Boulder"
+      "myClimbs": "Meine Boulder",
+      "myDrafts": "Meine Entwürfe ({{count}})"
     },
     "moderation": {
       "title": "Moderation",
@@ -752,6 +753,16 @@
         "archived": "Diese Spraywall ist archiviert, ihre Boulder bleiben, wie sie sind.",
         "offline": "Du bist offline. Zum Löschen brauchst du eine Verbindung.",
         "error": "Der Boulder konnte nicht gelöscht werden. Versuch es nochmal."
+      },
+      "deleteDraft": {
+        "row": "Entwurf löschen",
+        "title": "Diesen Entwurf löschen?",
+        "message": "Nur du konntest ihn sehen, und er lässt sich nicht wiederherstellen.",
+        "confirm": "Löschen",
+        "cancel": "Behalten",
+        "success": "Entwurf gelöscht.",
+        "error": "Der Entwurf konnte nicht gelöscht werden. Versuch es nochmal.",
+        "offline": "Du bist offline. Zum Löschen eines Entwurfs brauchst du eine Verbindung."
       }
     },
     "create": {

@@ -222,10 +222,27 @@
       "empty": "Aucune voie dans cette playlist intelligente pour l'instant.",
       "createdClimbs": {
         "title": "Mes blocs",
-        "description": "Tes blocs publiés, sur toutes tes boards.",
+        "description": "Tes blocs et tes brouillons, sur toutes tes boards.",
         "empty": {
           "title": "Aucun bloc publié pour le moment",
-          "supporting": "Publie un bloc pour le retrouver ici. Tes brouillons restent dans l’éditeur."
+          "supporting": "Publie un bloc pour le retrouver ici. Tes brouillons t’attendent dans Brouillons."
+        },
+        "segment": {
+          "label": "Publiés ou brouillons",
+          "published": "Publiés",
+          "drafts": "Brouillons",
+          "publishedCount": "Publiés {{count}}",
+          "draftsCount": "Brouillons {{count}}"
+        },
+        "draftCount_one": "{{count}} brouillon",
+        "draftCount_other": "{{count}} brouillons",
+        "drafts": {
+          "empty": {
+            "title": "Aucun brouillon pour le moment",
+            "supporting": "Enregistre un bloc en brouillon et il t’attend ici, quelle que soit la board."
+          },
+          "holds_one": "{{count}} prise",
+          "holds_other": "{{count}} prises"
         }
       }
     },

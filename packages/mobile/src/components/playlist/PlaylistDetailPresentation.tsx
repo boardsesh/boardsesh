@@ -1,4 +1,5 @@
 import type { Climb, QueueAddPlacement } from '@boardsesh/queue';
+import type { BoardName, Climb as SchemaClimb } from '@boardsesh/shared-schema';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -33,6 +34,7 @@ import { glassSize } from '../../theme/layout';
 import { spacing } from '../../theme/tokens';
 import { selectByVariant } from '../../theme/variants';
 import { ActivityIndicator } from '../ActivityIndicator';
+import type { ClimbListRowRenderContentArgs } from '../ClimbListRow';
 import { Button } from '../Button';
 import { ButtonSurfaceProvider } from '../Button.surface';
 import { MaterialAppbarBackAction } from '../chrome/MaterialAppbarBackAction';
@@ -86,6 +88,8 @@ export type PlaylistDetailEmptyAction = {
 export type PlaylistDetailHero = {
   name: string;
   climbCount: number;
+  /** Already translated: replaces the "14 climbs" count (My climbs: "8 climbs · 3 drafts"). */
+  countLabel?: string;
   /** The saved colour. Never drawn as it is: the cover and the page's wash tame it. */
   color?: string;
   /**
@@ -223,6 +227,32 @@ export type PlaylistDetailViewProps = {
    * climber lands on the top of the new order rather than mid-list.
    */
   scrollResetKey?: string | null;
+  /**
+   * Rows that open something instead of playing (My climbs › Drafts opens the
+   * creator). Set, a row tap calls this with the climb and the board its row is
+   * drawn on, rows show their ⋯ button, and the queue's "last up" highlight
+   * gives way to `highlightClimbUuid`. The header's Play and the swipe to Play
+   * next still play.
+   */
+  onPressClimb?: (climb: SchemaClimb, board: PlaylistRowBoard) => void;
+  /** Custom row body (`ClimbListRow`'s `renderContent`). Must be stable: a new function re-renders every row. */
+  renderRowContent?: (args: ClimbListRowRenderContentArgs) => ReactNode;
+  /** With `onPressClimb`: the row drawn as selected (a just-saved draft). */
+  highlightClimbUuid?: string | null;
+  /**
+   * With `onPressClimb`: a row that cannot be drawn on any board gets a delete
+   * button, so a climb that cannot open is never stuck in the list.
+   */
+  onDeleteUnrenderableClimb?: (climb: Climb) => void;
+};
+
+/** The board a playlist row is drawn on. */
+export type PlaylistRowBoard = {
+  boardName: BoardName;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
+  angle: number;
 };
 
 // FlashList keeps the first visible row in place across data changes by
@@ -594,7 +624,8 @@ export function PlaylistDetailPresentation({
     />
   );
   // "14 climbs · Saved by 12 climbers".
-  const mutedLine = [t('detail.climbCount', { count: hero.climbCount }), hero.savedLabel].filter(Boolean).join(' · ');
+  const countLine = hero.countLabel ?? t('detail.climbCount', { count: hero.climbCount });
+  const mutedLine = [countLine, hero.savedLabel].filter(Boolean).join(' · ');
 
   // ── Material 3 branch ───────────────────────────────────────────────────────
   if (isMaterial) {
@@ -729,10 +760,7 @@ export function PlaylistDetailPresentation({
   // the range, the stamp and the climb, fading into the page. The stamp then
   // carries the creator and the save count, so the lines below drop them.
   const pageStamp = coverGrade ? (hero.stamp ?? null) : null;
-  const glassMutedLine =
-    pageStamp?.saveCount != null && pageStamp.saveCount > 0
-      ? t('detail.climbCount', { count: hero.climbCount })
-      : mutedLine;
+  const glassMutedLine = pageStamp?.saveCount != null && pageStamp.saveCount > 0 ? countLine : mutedLine;
   const glassCreatorSlot = pageStamp?.creatorName ? null : creatorSlot;
 
   const header = (

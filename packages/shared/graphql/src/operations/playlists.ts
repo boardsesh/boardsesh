@@ -1061,6 +1061,20 @@ export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
   }
 `;
 
+export type GetMyDraftClimbCountQueryResponse = {
+  myDraftClimbCount: number;
+};
+
+/**
+ * The signed-in climber's draft count on every board: one indexed count on
+ * the server, cheap enough for the Climbs menu to ask on every visit.
+ */
+export const GET_MY_DRAFT_CLIMB_COUNT = gql`
+  query GetMyDraftClimbCount {
+    myDraftClimbCount
+  }
+`;
+
 // ============================================
 // Save + credit (#8387): save a playlist, list a library by source, and list
 // a climber's public playlists from every board.

@@ -274,7 +274,8 @@
       "history": "Historique de la board, {{board}}",
       "historyTitle": "Historique de la board",
       "historyHint": "Voir les blocs qui ont été allumés sur ce mur",
-      "myClimbs": "Mes blocs"
+      "myClimbs": "Mes blocs",
+      "myDrafts": "Mes brouillons ({{count}})"
     },
     "moderation": {
       "title": "Modération",
@@ -752,6 +753,16 @@
         "archived": "Ce Spraywall est archivé, ses blocs restent tels quels.",
         "offline": "Tu es hors ligne. Supprimer un bloc demande une connexion.",
         "error": "Impossible de supprimer le bloc. Réessaie."
+      },
+      "deleteDraft": {
+        "row": "Supprimer le brouillon",
+        "title": "Supprimer ce brouillon ?",
+        "message": "Toi seul pouvais le voir, et il ne pourra pas être récupéré.",
+        "confirm": "Supprimer",
+        "cancel": "Le garder",
+        "success": "Brouillon supprimé.",
+        "error": "Impossible de supprimer le brouillon. Réessaie.",
+        "offline": "Tu es hors ligne. Supprimer un brouillon demande une connexion."
       }
     },
     "create": {

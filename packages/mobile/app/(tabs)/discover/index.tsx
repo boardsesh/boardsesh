@@ -7,6 +7,7 @@ import {
   useCommunityPlaylists,
   usePlaylistMutations,
   usePlaylistScopeCounts,
+  useMyDraftClimbCount,
   useSmartPlaylistCounts,
   useUserPlaylists,
   type CommunityPlaylistFilters,
@@ -289,6 +290,11 @@ export default function DiscoverLibrary() {
     tokenLoading,
     isAuthenticated: isAuthenticated && smartCountsWanted,
   });
+  const { data: myDraftCount = 0 } = useMyDraftClimbCount({
+    token: smartCountsWanted ? effectiveToken : null,
+    tokenLoading,
+    isAuthenticated: isAuthenticated && smartCountsWanted,
+  });
   const smartCountsLoading = smartCountsWanted && smartCountsQueryLoading;
   const smartCountsError = smartCountsWanted && smartCountsQueryError;
 
@@ -330,9 +336,17 @@ export default function DiscoverLibrary() {
   const ownLoading = showGrid && (ownPlaylistsLoading || (isAuthenticated && activeBoardLoading));
   const savedOtherBoards = savedOtherBoardsCount ?? 0;
 
+  // My climbs holds drafts too (its Drafts side), so a climber with only drafts
+  // still gets its tile.
   const smartCountsByType = useMemo(
-    () => new Map((smartCounts ?? []).map((smartCount) => [smartCount.type, smartCount.count])),
-    [smartCounts],
+    () =>
+      new Map(
+        (smartCounts ?? []).map((smartCount) => [
+          smartCount.type,
+          smartCount.count + (smartCount.type === 'CREATED_CLIMBS' ? myDraftCount : 0),
+        ]),
+      ),
+    [smartCounts, myDraftCount],
   );
 
   const gridTiles = useMemo(() => {

@@ -274,7 +274,8 @@
       "history": "Board history, {{board}}",
       "historyTitle": "Board history",
       "historyHint": "See what has been lit on this wall",
-      "myClimbs": "My climbs"
+      "myClimbs": "My climbs",
+      "myDrafts": "My drafts ({{count}})"
     },
     "moderation": {
       "title": "Moderation",
@@ -752,6 +753,16 @@
         "archived": "This Spraywall is archived, so its climbs stay as they are.",
         "offline": "You're offline. Deleting a climb needs a connection.",
         "error": "Couldn't delete the climb. Try again."
+      },
+      "deleteDraft": {
+        "row": "Delete draft",
+        "title": "Delete this draft?",
+        "message": "Only you could see it, and it can’t be brought back.",
+        "confirm": "Delete",
+        "cancel": "Keep it",
+        "success": "Draft deleted.",
+        "error": "Couldn’t delete the draft. Try again.",
+        "offline": "You’re offline. Deleting a draft needs a connection."
       }
     },
     "create": {

@@ -60,6 +60,9 @@ export type Climb = {
   published_at?: string | null;
   // ISO timestamp of when the climb row was created.
   created_at?: string | null;
+  // ISO timestamp of the climb's last edit. Only the owner's drafts list
+  // (userClimbs with visibility DRAFT) sets it.
+  updated_at?: string | null;
   // Number of animation frames encoded in `frames` (1 for static climbs;
   // >1 for variable-speed routes/circuits synced from Aurora). Null falls
   // back to "single frame" semantics on the playback engine.

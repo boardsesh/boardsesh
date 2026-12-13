@@ -222,10 +222,27 @@
       "empty": "Todavía no hay bloques en esta playlist inteligente.",
       "createdClimbs": {
         "title": "Mis bloques",
-        "description": "Tus bloques publicados, en todos tus plafones.",
+        "description": "Tus bloques y borradores, en todos tus plafones.",
         "empty": {
           "title": "Aún no hay bloques publicados",
-          "supporting": "Publica un bloque para encontrarlo aquí. Tus borradores siguen en el editor."
+          "supporting": "Publica un bloque para encontrarlo aquí. Tus borradores esperan en Borradores."
+        },
+        "segment": {
+          "label": "Publicados o borradores",
+          "published": "Publicados",
+          "drafts": "Borradores",
+          "publishedCount": "Publicados {{count}}",
+          "draftsCount": "Borradores {{count}}"
+        },
+        "draftCount_one": "{{count}} borrador",
+        "draftCount_other": "{{count}} borradores",
+        "drafts": {
+          "empty": {
+            "title": "Aún no hay borradores",
+            "supporting": "Guarda un bloque como borrador y te espera aquí, de todos tus plafones."
+          },
+          "holds_one": "{{count}} presa",
+          "holds_other": "{{count}} presas"
         }
       }
     },

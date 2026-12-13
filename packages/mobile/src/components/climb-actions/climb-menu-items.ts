@@ -161,10 +161,16 @@ export function buildClimbMenuItems(
       accentColor,
     );
   }
-  // The setter's own published spray climb (#5960). Below Report, which the
-  // setter never sees on their own climb, so it is the last row either way.
+  // The setter's own published spray climb (#5960), or the climber's own draft
+  // on any board. Below Report, which the setter never sees on their own climb,
+  // so it is the last row either way.
   if (canDeleteClimb({ climb, boardName, currentUserId, wallArchived })) {
-    push('delete', t('mobile.climbActions.deleteClimb.row'), 'delete', accentColor);
+    push(
+      'delete',
+      isDraft ? t('mobile.climbActions.deleteDraft.row') : t('mobile.climbActions.deleteClimb.row'),
+      'delete',
+      accentColor,
+    );
   }
 
   return items;

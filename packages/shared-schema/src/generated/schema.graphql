@@ -465,6 +465,8 @@ type Climb {
   published_at: String
   "ISO timestamp of when this climb row was created"
   created_at: String
+  "ISO timestamp of the climb's last edit. Set on the owner's drafts list (userClimbs with visibility DRAFT); null elsewhere."
+  updated_at: String
   "Number of animation frames encoded in the frames string. 1 for static climbs; >1 for variable-speed Aurora routes/circuits."
   framesCount: Int
   "Animation pace between frames, in Aurora's native unit (treated as milliseconds). 0 when not set."
@@ -6790,6 +6792,23 @@ input UserClimbsInput {
   limit: Int
   "Number of climbs to skip (for pagination)"
   offset: Int
+  """
+  Which of the user's climbs to list. PUBLISHED (the default) is their
+  public work. DRAFT is their own unpublished drafts from every board,
+  last edited first; it is honoured only when the caller is that user, and
+  for anyone else, signed in or not, the result is empty, so a draft never
+  reaches another climber.
+  """
+  visibility: UserClimbVisibility
+}
+
+"""
+Which of a user's climbs a user-climbs list holds. A third state (asking
+for feedback) may join later, which is why this is not a boolean.
+"""
+enum UserClimbVisibility {
+  PUBLISHED
+  DRAFT
 }
 
 # ============================================
@@ -9986,6 +10005,12 @@ type Query {
   Includes both directly created climbs and Aurora-imported climbs linked via board credentials.
   """
   userClimbs(input: UserClimbsInput!): PlaylistClimbsResult!
+
+  """
+  The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+  Requires authentication.
+  """
+  myDraftClimbCount: Int!
 
   """
   Get activity feed of ascents from followed users.

@@ -52,6 +52,7 @@ const userHook = vi.hoisted(() => ({
   loadMore: vi.fn(),
   refetch: vi.fn(),
 }));
+const draftCountHook = vi.hoisted(() => ({ data: undefined as number | undefined }));
 const smartCountsHook = vi.hoisted(() => ({
   data: undefined as SmartCountItem[] | undefined,
   isLoading: false,
@@ -198,6 +199,7 @@ vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
       return { data: options.enabled ? scopeCountsHook.data : undefined };
     },
     useSmartPlaylistCounts: () => smartCountsHook,
+    useMyDraftClimbCount: () => draftCountHook,
     usePlaylistMutations: () => ({ createPlaylist }),
   };
 });
@@ -791,6 +793,7 @@ beforeEach(() => {
     { type: 'LIKED_CLIMBS', count: 46 },
   ];
   smartCountsHook.isLoading = false;
+  draftCountHook.data = undefined;
   smartCountsHook.isError = false;
   smartCountsHook.refetch.mockClear();
   Object.assign(popularHook, makeShelfHook());
@@ -1083,6 +1086,20 @@ describe('DiscoverLibrary quick grid', () => {
     ]);
     fireEvent.click(getByLabelText('library.quickGrid.seeAll'));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/discover/all', params: { source: 'saved' } });
+  });
+
+  it('counts drafts toward My climbs, so a climber with only drafts keeps its tile up front', () => {
+    activeBoardState.data = { boardType: 'moonboard', layoutId: 3, sizeId: 1, setIds: '1', angle: 40 };
+    smartCountsHook.data = [
+      { type: 'FIVE_STARS', count: 1073 },
+      { type: 'LIKED_CLIMBS', count: 0 },
+      { type: 'CREATED_CLIMBS', count: 0 },
+      { type: 'PROJECTS', count: 0 },
+      { type: 'MOST_REPEATED', count: 0 },
+    ];
+    draftCountHook.data = 2;
+    const { container } = renderHub();
+    expect(tiles(container).slice(0, 2)).toEqual(['smart:FIVE_STARS', 'smart:CREATED_CLIMBS']);
   });
 
   it('opens tiles: a playlist by uuid, a smart list by type', () => {

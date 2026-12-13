@@ -10,11 +10,15 @@ const ctrl = vi.hoisted(() => ({
   confirm: vi.fn(async (_options: unknown) => true),
   showToast: vi.fn(),
   mutateAsync: vi.fn(async (_variables: unknown): Promise<boolean> => true),
+  deleteDraft: vi.fn(async (_variables: unknown): Promise<{ deleted: boolean }> => ({ deleted: true })),
 }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../lib/graphql/hooks/use-delete-climb', () => ({
   useDeleteClimb: () => ({ mutateAsync: ctrl.mutateAsync }),
+}));
+vi.mock('../../../lib/graphql/hooks/use-delete-draft-climb', () => ({
+  useDeleteDraftClimb: () => ({ mutateAsync: ctrl.deleteDraft }),
 }));
 vi.mock('../../../lib/connectivity/connectivity-store', () => ({
   getConnectivitySnapshot: () => ({ effectiveOffline: ctrl.offline }),
@@ -42,6 +46,57 @@ beforeEach(() => {
   ctrl.showToast.mockReset();
   ctrl.mutateAsync.mockReset();
   ctrl.mutateAsync.mockImplementation(async () => true);
+  ctrl.deleteDraft.mockReset();
+  ctrl.deleteDraft.mockImplementation(async () => ({ deleted: true }));
+});
+
+describe('useDeleteClimbAction on a draft', () => {
+  const draft = { uuid: 'draft-1', is_draft: true };
+
+  it('asks in draft words, takes the draft delete and says so', async () => {
+    const onDeleted = vi.fn();
+    const { result } = renderHook(() => useDeleteClimbAction());
+
+    await act(() => result.current(draft, 'kilter', onDeleted));
+
+    expect(ctrl.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'mobile.climbActions.deleteDraft.title', destructive: true }),
+    );
+    expect(ctrl.deleteDraft).toHaveBeenCalledExactlyOnceWith({ uuid: 'draft-1', boardType: 'kilter' });
+    expect(ctrl.mutateAsync).not.toHaveBeenCalled();
+    expect(ctrl.showToast).toHaveBeenCalledWith('mobile.climbActions.deleteDraft.success', 'success');
+    expect(onDeleted).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the draft when the climber cancels', async () => {
+    ctrl.confirmed = false;
+    const { result } = renderHook(() => useDeleteClimbAction());
+
+    await act(() => result.current(draft, 'kilter'));
+
+    expect(ctrl.deleteDraft).not.toHaveBeenCalled();
+  });
+
+  it('refuses offline in draft words', async () => {
+    ctrl.offline = true;
+    const { result } = renderHook(() => useDeleteClimbAction());
+
+    await act(() => result.current(draft, 'kilter'));
+
+    expect(ctrl.showToast).toHaveBeenCalledWith('mobile.climbActions.deleteDraft.offline', 'error');
+    expect(ctrl.confirm).not.toHaveBeenCalled();
+  });
+
+  it('says it failed and keeps the surface open when the delete fails', async () => {
+    ctrl.deleteDraft.mockRejectedValueOnce(new Error('network'));
+    const onDeleted = vi.fn();
+    const { result } = renderHook(() => useDeleteClimbAction());
+
+    await act(() => result.current(draft, 'kilter', onDeleted));
+
+    expect(ctrl.showToast).toHaveBeenCalledWith('mobile.climbActions.deleteDraft.error', 'error');
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
 });
 
 describe('useDeleteClimbAction (#5960)', () => {
