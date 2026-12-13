@@ -41,17 +41,17 @@ describe('feature-flag-overrides', () => {
     const asyncStorage = (await import('@react-native-async-storage/async-storage')).default as unknown as {
       __setRaw: (key: string, value: string) => void;
     };
-    asyncStorage.__setRaw(STORAGE_KEY, JSON.stringify({ 'strava-integration': true }));
+    asyncStorage.__setRaw(STORAGE_KEY, JSON.stringify({ 'kilter-oauth-linking': true }));
 
     const { loadFeatureFlagOverrides } = await import('../feature-flag-overrides');
-    await expect(loadFeatureFlagOverrides()).resolves.toEqual({ 'strava-integration': true });
+    await expect(loadFeatureFlagOverrides()).resolves.toEqual({ 'kilter-oauth-linking': true });
   });
 
   it('ignores a malformed (non-boolean, non-string) persisted payload', async () => {
     const asyncStorage = (await import('@react-native-async-storage/async-storage')).default as unknown as {
       __setRaw: (key: string, value: string) => void;
     };
-    asyncStorage.__setRaw(STORAGE_KEY, JSON.stringify({ 'strava-integration': 42 }));
+    asyncStorage.__setRaw(STORAGE_KEY, JSON.stringify({ 'kilter-oauth-linking': 42 }));
 
     const { loadFeatureFlagOverrides } = await import('../feature-flag-overrides');
     await expect(loadFeatureFlagOverrides()).resolves.toEqual({});
@@ -75,13 +75,13 @@ describe('feature-flag-overrides', () => {
 
   it('sets and persists an override', async () => {
     const { setFeatureFlagOverride, loadFeatureFlagOverrides } = await import('../feature-flag-overrides');
-    setFeatureFlagOverride('strava-integration', false);
-    await expect(loadFeatureFlagOverrides()).resolves.toEqual({ 'strava-integration': false });
+    setFeatureFlagOverride('kilter-oauth-linking', false);
+    await expect(loadFeatureFlagOverrides()).resolves.toEqual({ 'kilter-oauth-linking': false });
 
     const asyncStorage = (await import('@react-native-async-storage/async-storage')).default as unknown as {
       getItem: (key: string) => Promise<string | null>;
     };
-    await expect(asyncStorage.getItem(STORAGE_KEY)).resolves.toBe(JSON.stringify({ 'strava-integration': false }));
+    await expect(asyncStorage.getItem(STORAGE_KEY)).resolves.toBe(JSON.stringify({ 'kilter-oauth-linking': false }));
   });
 
   it('clears a single override, leaving others', async () => {

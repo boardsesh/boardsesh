@@ -15,7 +15,6 @@ import {
   useFinalizeIntegrationSession,
 } from '../../lib/graphql/hooks/use-integrations';
 import { SessionExportNotReadyError } from '../../lib/integrations/session-export-readiness';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { SessionShareCard } from './SessionShareCard';
 import { STRAVA_ORANGE } from './strava-brand';
 import { spacing } from '../../theme/tokens';
@@ -23,8 +22,7 @@ import { spacing } from '../../theme/tokens';
 type ShareToStravaButtonProps = { sessionId: string; pendingTicks?: number; offline?: boolean };
 
 export function ShareToStravaButton(props: ShareToStravaButtonProps) {
-  const stravaEnabled = useFeatureFlag('strava-integration') === true;
-  if (!stravaEnabled || Platform.OS === 'web') return null;
+  if (Platform.OS === 'web') return null;
   return <EnabledShareToStravaButton key={props.sessionId} {...props} />;
 }
 
@@ -44,7 +42,9 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
   const automatic = Boolean(canUpload && strava?.autoSyncEnabled);
   const [timedOut, setTimedOut] = useState(false);
   const finalizing = automatic && ready && readiness.finalizing && !timedOut;
-  const exportQuery = useSessionIntegrationExport(sessionId, visible, finalizing);
+  // Only a connected climber can have an export row; the card preview below
+  // stays for everyone and does not read this query.
+  const exportQuery = useSessionIntegrationExport(sessionId, visible && strava?.connected === true, finalizing);
   const { mutate: syncSession, isPending: sending } = useSyncSessionToIntegration();
   const exported = exportQuery.data;
   const queued = exported?.state === 'QUEUED' || exported?.state === 'UPLOADING';

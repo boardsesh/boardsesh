@@ -5,7 +5,10 @@ import { fireEvent, render } from '@testing-library/react';
 import type { IntegrationExportResult, IntegrationStatus } from '@boardsesh/shared-schema';
 
 const mocks = vi.hoisted(() => ({
-  enabled: true,
+  platform: {
+    OS: 'ios',
+    select: (choices: Record<string, unknown>) => choices.ios ?? choices.default,
+  },
   status: undefined as IntegrationStatus | undefined,
   exported: null as IntegrationExportResult | null,
   ready: true,
@@ -26,7 +29,7 @@ vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('../../../lib/app-visibility', () => ({ useIsAppActive: () => mocks.active }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
-  Platform: { OS: 'ios', select: (choices: Record<string, unknown>) => choices.ios ?? choices.default },
+  Platform: mocks.platform,
   PlatformColor: (name: string) => name,
   StyleSheet: { create: (styles: unknown) => styles },
   Linking: { openURL: mocks.openURL },
@@ -37,7 +40,6 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { secondaryLabel: '#666' } }),
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => mocks.enabled }));
 vi.mock('../../../lib/graphql/hooks/use-integrations', () => ({
   useIntegrationStatuses: () => ({ data: mocks.status ? [mocks.status] : [] }),
   useSessionIntegrationExport: (...args: unknown[]) => {
@@ -76,7 +78,7 @@ function exportResult(state: IntegrationExportResult['state']): IntegrationExpor
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.enabled = true;
+  mocks.platform.OS = 'ios';
   mocks.finalizing = false;
   mocks.active = true;
   mocks.ready = true;
@@ -166,6 +168,18 @@ describe('Strava session actions', () => {
     const screen = render(<ShareToStravaButton sessionId="session-1" />);
     expect(screen.getByText('card').hasAttribute('disabled')).toBe(false);
     expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    // No connection, no export row to read.
+    expect(mocks.statusRead).toHaveBeenLastCalledWith('session-1', false, false);
+  });
+
+  it('holds the card for a climber without Strava until the session has synced', () => {
+    mocks.status = { provider: 'STRAVA', connected: false, available: true, autoSyncEnabled: false, status: null };
+    mocks.ready = false;
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.getByText('card').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('summary.stravaWaitingForSync')).toBeTruthy();
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    expect(mocks.statusRead).toHaveBeenLastCalledWith('session-1', false, false);
   });
 
   it('blocks both upload and card capture while the outbox is pending', () => {
@@ -193,8 +207,8 @@ describe('Strava session actions', () => {
     expect(screen.getByText('summary.stravaCheckStatus')).toBeTruthy();
   });
 
-  it('keeps all Strava actions behind the release flag', () => {
-    mocks.enabled = false;
+  it('renders nothing on the web, where Strava connect is not offered', () => {
+    mocks.platform.OS = 'web';
     const screen = render(<ShareToStravaButton sessionId="session-1" />);
     expect(screen.container.textContent).toBe('');
   });

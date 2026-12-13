@@ -5,14 +5,12 @@ export type IntegrationFinalizationIntent = {
   workout: WorkoutRunRecord | null;
   workoutPrepared: boolean;
   nextAttemptAt: number;
-  awaitingFlag: boolean;
 };
 
 type FinalizerDependencies = {
   read: () => Promise<IntegrationFinalizationIntent[]>;
   write: (intents: IntegrationFinalizationIntent[]) => Promise<void>;
   isCurrent: () => boolean;
-  canDeliver?: () => boolean;
   prepareWorkout: (record: WorkoutRunRecord) => Promise<void>;
   assertReady: (sessionId: string) => Promise<void>;
   finalize: (sessionId: string) => Promise<void>;
@@ -21,6 +19,11 @@ type FinalizerDependencies = {
 };
 
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
+/**
+ * Most intents a device keeps. An intent blocked for good (a dead-letter tick,
+ * say) must not grow the list forever, so the oldest goes first.
+ */
+export const MAX_STORED_INTENTS = 20;
 
 /** Durable, account-scoped delivery with a bounded retry budget per app wake. */
 export function createIntegrationSessionFinalizer(dependencies: FinalizerDependencies) {
@@ -60,7 +63,6 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
   }
 
   async function drain() {
-    if (dependencies.canDeliver?.() === false) return;
     if (!current() || running) {
       rerun = true;
       return;
@@ -71,8 +73,7 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
       await writes;
       const intents = await dependencies.read();
       for (const intent of intents) {
-        if (!current() || dependencies.canDeliver?.() === false) break;
-        if (intent.awaitingFlag) continue;
+        if (!current()) break;
         const count = attempts.get(intent.sessionId) ?? 0;
         if (count >= RETRY_DELAYS_MS.length) continue;
         const due = Math.max(intent.nextAttemptAt, localRetryAt.get(intent.sessionId) ?? 0);
@@ -148,19 +149,11 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
   }
 
   return {
-    async remember(sessionId: string, workout: WorkoutRunRecord | null, awaitingFlag = false) {
+    async remember(sessionId: string, workout: WorkoutRunRecord | null) {
       await update((intents) =>
         intents.some((intent) => intent.sessionId === sessionId)
           ? intents
-          : [...intents, { sessionId, workout, workoutPrepared: false, nextAttemptAt: 0, awaitingFlag }],
-      );
-      wake();
-    },
-    async resolveFlag(enabled: boolean) {
-      await update((intents) =>
-        enabled
-          ? intents.map((intent) => ({ ...intent, awaitingFlag: false }))
-          : intents.filter((intent) => !intent.awaitingFlag),
+          : [...intents, { sessionId, workout, workoutPrepared: false, nextAttemptAt: 0 }].slice(-MAX_STORED_INTENTS),
       );
       wake();
     },

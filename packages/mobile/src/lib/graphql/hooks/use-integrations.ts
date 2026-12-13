@@ -88,11 +88,26 @@ async function purgeIntegrationCachedData(queryClient: QueryClient, generation: 
   queryClient.removeQueries({ queryKey: previewKey });
 }
 
+export function integrationStatusesQueryKey(generation: number) {
+  return [...INTEGRATION_STATUSES_KEY, generation] as const;
+}
+
+/**
+ * Whether the cached status list for this login says Strava is connected.
+ * `undefined` when nothing is cached yet (cold start, offline): the caller
+ * must not read that as "not connected".
+ */
+export function readCachedStravaConnected(queryClient: QueryClient, generation: number): boolean | undefined {
+  const cached = queryClient.getQueryData<GetIntegrationsResponse>(integrationStatusesQueryKey(generation));
+  if (!cached) return undefined;
+  return cached.integrations.some((status) => status.provider === 'STRAVA' && status.connected);
+}
+
 export function useIntegrationStatuses() {
   const queryClient = useQueryClient();
   const { isAuthenticated, generation } = useIntegrationAccount();
   return useQuery({
-    queryKey: [...INTEGRATION_STATUSES_KEY, generation],
+    queryKey: integrationStatusesQueryKey(generation),
     queryFn: async () => {
       requireCurrentAccount(generation);
       const response = await getHttpClient().request<GetIntegrationsResponse>(GET_INTEGRATIONS);

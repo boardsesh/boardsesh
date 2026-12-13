@@ -1,12 +1,15 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorkoutRunRecord } from '../../workout-run-store';
-import { createIntegrationSessionFinalizer, type IntegrationFinalizationIntent } from '../session-finalizer';
+import {
+  createIntegrationSessionFinalizer,
+  MAX_STORED_INTENTS,
+  type IntegrationFinalizationIntent,
+} from '../session-finalizer';
 import { registerIntegrationSessionEndCapture, rememberIntegrationSessionEnd } from '../session-finalization-events';
 
 let stored: IntegrationFinalizationIntent[];
 let current: boolean;
 let ready: boolean;
-let enabled: boolean;
 const finalize = vi.fn();
 const prepareWorkout = vi.fn();
 const acknowledged = vi.fn();
@@ -18,7 +21,6 @@ function worker() {
       stored = structuredClone(intents);
     },
     isCurrent: () => current,
-    canDeliver: () => enabled,
     assertReady: async () => {
       if (!ready) throw new Error('Unsaved changes');
     },
@@ -38,7 +40,6 @@ beforeEach(() => {
   stored = [];
   current = true;
   ready = true;
-  enabled = true;
   finalize.mockReset().mockResolvedValue(undefined);
   prepareWorkout.mockReset().mockResolvedValue(undefined);
   acknowledged.mockReset();
@@ -49,8 +50,7 @@ afterEach(() => {
 });
 
 describe('durable integration finalization', () => {
-  it('persists recovery before flags resolve, then delivers only after resolved true', async () => {
-    enabled = false;
+  it('holds a cold-start end until a capture handler registers, then delivers it', async () => {
     const instance = worker();
     let resolved = false;
     const pending = rememberIntegrationSessionEnd('cold-session').then(() => {
@@ -58,24 +58,12 @@ describe('durable integration finalization', () => {
     });
     await flush();
     expect(resolved).toBe(false);
-    const unregister = registerIntegrationSessionEndCapture((sessionId) => instance.remember(sessionId, null, true));
+    const unregister = registerIntegrationSessionEndCapture((sessionId) => instance.remember(sessionId, null));
     await pending;
-    expect(stored[0]).toMatchObject({ sessionId: 'cold-session', awaitingFlag: true });
-    expect(finalize).not.toHaveBeenCalled();
-    enabled = true;
-    await instance.resolveFlag(true);
     await flush();
     expect(finalize).toHaveBeenCalledExactlyOnceWith('cold-session');
+    expect(stored).toEqual([]);
     unregister();
-  });
-  it('drops only provisional unresolved-flag captures when the resolved gate is false', async () => {
-    enabled = false;
-    const instance = worker();
-    await instance.remember('previously-enabled', null);
-    await instance.remember('never-enabled', null, true);
-    await instance.resolveFlag(false);
-    expect(stored.map((intent) => intent.sessionId)).toEqual(['previously-enabled']);
-    expect(finalize).not.toHaveBeenCalled();
   });
   it('continues after closing the recap and removes only acknowledged work', async () => {
     const gate = Promise.withResolvers<void>();
@@ -173,6 +161,16 @@ describe('durable integration finalization', () => {
     await flush();
     expect(stored).toHaveLength(1);
     expect(acknowledged).not.toHaveBeenCalled();
+  });
+  it('keeps at most the newest intents, dropping the oldest first', async () => {
+    ready = false; // Every intent stays blocked, as a dead-letter tick would.
+    const instance = worker();
+    for (let index = 0; index < MAX_STORED_INTENTS + 3; index++) await instance.remember(`session-${index}`, null);
+    expect(stored).toHaveLength(MAX_STORED_INTENTS);
+    expect(stored[0].sessionId).toBe('session-3');
+    expect(stored.at(-1)?.sessionId).toBe(`session-${MAX_STORED_INTENTS + 2}`);
+    // The on-disk shape stays readable by the previous bundle's parser.
+    expect(Object.keys(stored[0]).sort()).toEqual(['nextAttemptAt', 'sessionId', 'workout', 'workoutPrepared']);
   });
   it('serializes concurrent captured ends without dropping either intent', async () => {
     ready = false;

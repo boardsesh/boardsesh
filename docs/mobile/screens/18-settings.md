@@ -150,9 +150,9 @@ credential to `pending` so the daemon picks it up again).
 - JSON import reads a local file with `expo-document-picker`, previews the
   shared parsed counts, streams import progress from the backend, and surfaces
   partial/unresolved results in the same phase model as web.
-- Strava cards are hidden unless the `strava-integration` feature flag is on;
-  static mobile builds can enable it with
-  `EXPO_PUBLIC_STRAVA_INTEGRATION=true`.
+- The Strava card shows for everyone on iOS and Android. Whether Connect works
+  is the backend's call (`STRAVA_INTEGRATION_ENABLED` and the athlete slot
+  cap); when it says no, the card explains why instead of offering Connect.
 
 ---
 

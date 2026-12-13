@@ -101,6 +101,37 @@ describe('export readiness at the action boundary', () => {
       vi.useRealTimers();
     }
   });
+  it('delivers an intent an older build stored as awaiting the retired Strava flag', async () => {
+    vi.useFakeTimers();
+    // Builds with the strava-integration flag wrote `awaitingFlag: true` for
+    // ends captured before flags loaded. Those must deliver, not sit forever.
+    mocks.preferences.set('boardsesh_integration_finalizations_v1:user-1', [
+      { sessionId: 'legacy-session', workout: null, workoutPrepared: false, nextAttemptAt: 0, awaitingFlag: true },
+    ]);
+    expect(await readIntegrationFinalizationIntents('user-1')).toEqual([
+      { sessionId: 'legacy-session', workout: null, workoutPrepared: false, nextAttemptAt: 0 },
+    ]);
+    const finalize = vi.fn().mockResolvedValue(undefined);
+    const worker = createIntegrationSessionFinalizer({
+      read: () => readIntegrationFinalizationIntents('user-1'),
+      write: (intents) => writeIntegrationFinalizationIntents('user-1', intents),
+      isCurrent: () => true,
+      prepareWorkout: vi.fn(),
+      assertReady: assertSessionExportReady,
+      finalize,
+      onAcknowledged: vi.fn(),
+      reportError: vi.fn(),
+    });
+    try {
+      worker.wake();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(finalize).toHaveBeenCalledExactlyOnceWith('legacy-session');
+      expect(await readIntegrationFinalizationIntents('user-1')).toEqual([]);
+    } finally {
+      worker.stop();
+      vi.useRealTimers();
+    }
+  });
   it('reads captured workout readiness only for the current account', async () => {
     await writeIntegrationFinalizationIntents('user-1', [
       {
@@ -108,7 +139,6 @@ describe('export readiness at the action boundary', () => {
         workout: { sessionId: 'session-1', run: { stages: [] } },
         workoutPrepared: false,
         nextAttemptAt: 0,
-        awaitingFlag: false,
       },
     ]);
     await expect(assertSessionExportReady('session-1')).rejects.toBeInstanceOf(SessionExportNotReadyError);
@@ -123,7 +153,6 @@ describe('export readiness at the action boundary', () => {
         workout: { sessionId: 'different-session', run: { stages: [] } },
         workoutPrepared: false,
         nextAttemptAt: 0,
-        awaitingFlag: false,
       },
     ]);
     await expect(assertSessionExportReady('session-1')).rejects.toThrow('Invalid integration workout snapshot');

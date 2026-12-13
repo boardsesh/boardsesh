@@ -3,10 +3,6 @@ import type { IntegrationStatus } from '@boardsesh/shared-schema';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
-vi.mock('../../../providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => true,
-  useFeatureFlagsResolved: () => true,
-}));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
 vi.mock('../../graphql/hooks/use-integrations', () => ({ useIntegrationStatuses: () => ({}) }));
 vi.mock('../../store-review', () => ({ SESSION_STORE_REVIEW_CANDIDATE_PARAM: '1' }));
@@ -37,8 +33,6 @@ function input(overrides: Partial<StravaPromptEligibilityInput> = {}): StravaPro
     reviewCandidate: true,
     summary: { totalAttempts: 12, totalSends: 4 },
     isAuthenticated: true,
-    flagsResolved: true,
-    flagEnabled: true,
     statuses: { isPending: false, isError: false, strava: openStrava },
     offline: false,
     nudgeState: emptyNudgeState(),
@@ -58,21 +52,17 @@ describe('resolveStravaPromptEligibility', () => {
     ['without a summary', { summary: null }],
     ['when signed out', { isAuthenticated: false }],
     ['for an empty session', { summary: { totalAttempts: 0, totalSends: 0 } }],
-    ['with the flag off', { flagEnabled: false }],
-    // Never guess a gated feature on: an unresolved flag reads as off.
-    ['while flags are unresolved', { flagsResolved: false }],
     ['offline', { offline: true }],
     ['when the statuses failed to load', { statuses: { isPending: false, isError: true, strava: undefined } }],
   ] as [string, Partial<StravaPromptEligibilityInput>][])('says no %s', (_label, overrides) => {
     expect(resolveStravaPromptEligibility(input(overrides))).toBe(false);
   });
 
-  it('answers no at once on web even before flags and statuses resolve', () => {
+  it('answers no at once on web even before statuses resolve', () => {
     expect(
       resolveStravaPromptEligibility(
         input({
           platform: 'web',
-          flagsResolved: false,
           statuses: { isPending: true, isError: false, strava: undefined },
           nudgeState: null,
         }),

@@ -3,11 +3,9 @@
 //
 // `'pending'` holds the summary's one prompt slot empty instead of guessing:
 // handing the slot to the offline prompt and then taking it back would flash a
-// card. Every gate that can answer at once (platform, flag off or not resolved
-// yet, signed out, not a session the climber just ended) answers `false` at
-// once, so the offline prompt never waits on a Strava question that was never
-// going to be asked. Flags resolve within 2 s of launch, long before anyone
-// ends a session, so reading an unresolved flag as off costs nothing real.
+// card. Every gate that can answer at once (platform, signed out, not a
+// session the climber just ended) answers `false` at once, so the offline
+// prompt never waits on a Strava question that was never going to be asked.
 //
 // Captures never reach the offer: the integration bootstrap marks it dismissed
 // on the test device (src/dev/integration/capture-prompts.ts), and the recorded
@@ -18,7 +16,6 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import type { IntegrationStatus, SessionSummary } from '@boardsesh/shared-schema';
 import { useAuth } from '../../providers/auth-provider';
-import { useFeatureFlag, useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useIntegrationStatuses } from '../graphql/hooks/use-integrations';
 import { SESSION_STORE_REVIEW_CANDIDATE_PARAM } from '../store-review';
@@ -33,8 +30,6 @@ export type StravaPromptEligibilityInput = {
   reviewCandidate: boolean;
   summary: Pick<SessionSummary, 'totalAttempts' | 'totalSends'> | null | undefined;
   isAuthenticated: boolean;
-  flagsResolved: boolean;
-  flagEnabled: boolean;
   statuses: { isPending: boolean; isError: boolean; strava: IntegrationStatus | undefined };
   offline: boolean;
   /** Null until the persisted prompt state has loaded. */
@@ -48,7 +43,6 @@ export function resolveStravaPromptEligibility(input: StravaPromptEligibilityInp
   if (!input.reviewCandidate || !input.summary || !input.isAuthenticated) return false;
   // A session with nothing in it has nothing to put on Strava.
   if (input.summary.totalAttempts < 1 && input.summary.totalSends < 1) return false;
-  if (!input.flagsResolved || !input.flagEnabled) return false;
   if (input.offline) return false;
   if (input.statuses.isError) return false;
   if (input.statuses.isPending) return 'pending';
@@ -65,8 +59,6 @@ export function useStravaPromptEligibility(
   reviewCandidateParam: string | undefined,
 ): StravaPromptEligibility {
   const { isAuthenticated } = useAuth();
-  const flagsResolved = useFeatureFlagsResolved();
-  const flagEnabled = useFeatureFlag('strava-integration') === true;
   const offline = useIsOffline();
   const statuses = useIntegrationStatuses();
 
@@ -91,8 +83,6 @@ export function useStravaPromptEligibility(
     reviewCandidate: reviewCandidateParam === SESSION_STORE_REVIEW_CANDIDATE_PARAM,
     summary,
     isAuthenticated,
-    flagsResolved,
-    flagEnabled,
     statuses: {
       isPending: statuses.isPending,
       isError: statuses.isError,

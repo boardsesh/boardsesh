@@ -49,7 +49,7 @@ import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
 import { TabBarHeightProvider } from './providers/tab-bar-height-provider';
 import { BottomChromeMetricsProvider } from './hooks/use-bottom-chrome-metrics';
-import { FeatureFlagsProvider, type FeatureFlags } from './providers/feature-flags-provider';
+import { FeatureFlagsProvider } from './providers/feature-flags-provider';
 import { ConsentProvider } from './providers/consent-provider';
 import { ConsentGate } from './components/onboarding/ConsentGate';
 import { useObserveRuntimeConfig } from './hooks/use-observe-runtime-config';
@@ -164,17 +164,6 @@ const layoutStyles = StyleSheet.create({
   root: { flex: 1 },
 });
 
-function buildStaticFeatureFlags(): FeatureFlags | undefined {
-  const flags: FeatureFlags = {};
-
-  if (process.env.EXPO_PUBLIC_STRAVA_INTEGRATION === 'true') {
-    flags['strava-integration'] = true;
-  }
-
-  return Object.keys(flags).length > 0 ? flags : undefined;
-}
-
-const STATIC_FEATURE_FLAGS = buildStaticFeatureFlags();
 const integrationSmoke = loadIntegrationSmoke();
 const IntegrationSmokeBoundary = integrationSmoke?.IntegrationSmokeBoundary ?? Fragment;
 const IntegrationBoardSetup = integrationSmoke?.IntegrationBoardSetup;
@@ -418,7 +407,7 @@ function RootLayout() {
                       <DialogProvider>
                         {/* The env bag pins a key or two; PostHog still answers for
                         the rest, kill switches included, so it is not final. */}
-                        <FeatureFlagsProvider flags={STATIC_FEATURE_FLAGS} staticFlagsAreFinal={false}>
+                        <FeatureFlagsProvider>
                           {/* First child on purpose: publishes the offline-engine flag to the
                           non-React store before any later sibling's query effects run. */}
                           <OfflineEngineFlagSync />
