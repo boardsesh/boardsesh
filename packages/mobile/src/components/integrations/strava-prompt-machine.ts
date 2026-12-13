@@ -6,6 +6,7 @@
 //   connecting ──error──► error ──tap──► connecting
 //   connecting ──full──► full ──OK──► hidden     (no dismissal recorded)
 //   connecting ──connected──► connected          (accept, upload, open the sheet)
+//   offer/error ──statuses say connected──► connected   (an ambiguous redirect that landed)
 //   offer/error ──Not now / Don't ask again──► hidden
 
 import type { IntegrationExportResult } from '@boardsesh/shared-schema';
@@ -18,7 +19,9 @@ export type StravaPromptEvent =
   | { type: 'connect' }
   | { type: 'result'; result: StravaConnectResult }
   | { type: 'dismiss' }
-  | { type: 'acknowledgeFull' };
+  | { type: 'acknowledgeFull' }
+  /** The refetched statuses show an active connection after a cancel or error. */
+  | { type: 'confirmedConnected' };
 
 export function stravaPromptReducer(phase: StravaPromptPhase, event: StravaPromptEvent): StravaPromptPhase {
   switch (event.type) {
@@ -32,6 +35,8 @@ export function stravaPromptReducer(phase: StravaPromptPhase, event: StravaPromp
       return phase === 'offer' || phase === 'error' ? 'hidden' : phase;
     case 'acknowledgeFull':
       return phase === 'full' ? 'hidden' : phase;
+    case 'confirmedConnected':
+      return phase === 'offer' || phase === 'error' ? 'connected' : phase;
   }
 }
 
@@ -44,20 +49,28 @@ export function shouldShowSpotsLine(remainingSlots: number | null | undefined): 
 
 export type UploadStatusInput = {
   exported: Pick<IntegrationExportResult, 'state'> | null | undefined;
+  /** Reading this session's export failed, so its state is unknown. */
+  exportFailed: boolean;
   /** The manual upload request is in flight. */
   sending: boolean;
   /** The manual upload request itself failed. */
   requestFailed: boolean;
-  /** The session can be exported (nothing unsaved, online). */
-  ready: boolean;
+  /** The climber turned automatic upload off before the request went out. */
+  skipped: boolean;
 };
 
-/** What this session's Strava upload looks like right now. */
+/**
+ * What this session's Strava upload looks like right now. It says uploading
+ * only while the request is out or the server has the export queued or
+ * running; everything before that (unsaved ticks, offline, the connection not
+ * active yet) reads as waiting.
+ */
 export function sessionUploadStatus({
   exported,
+  exportFailed,
   sending,
   requestFailed,
-  ready,
+  skipped,
 }: UploadStatusInput): SessionUploadStatus {
   switch (exported?.state) {
     case 'SUCCEEDED':
@@ -72,7 +85,8 @@ export function sessionUploadStatus({
     default:
       break;
   }
-  if (requestFailed) return 'failed';
   if (sending) return 'uploading';
-  return ready ? 'uploading' : 'waiting';
+  if (exportFailed || requestFailed) return 'failed';
+  if (skipped) return 'off';
+  return 'waiting';
 }

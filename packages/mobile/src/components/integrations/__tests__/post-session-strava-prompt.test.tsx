@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   resolveFull: vi.fn(),
   useStravaPrompt: vi.fn(),
   sync: vi.fn(),
-  refetchStatuses: vi.fn(() => Promise.resolve()),
+  refetchStatuses: vi.fn(),
   slotsEnabled: [] as boolean[],
   slots: {
     data: { provider: 'STRAVA', available: true, unavailableReason: null, remainingSlots: 7 } as Record<
@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   status: { provider: 'STRAVA', available: true, connected: false, autoSyncEnabled: false } as IntegrationStatus,
   exported: null as IntegrationExportResult | null,
   exportPending: false,
+  exportError: false,
   ready: true,
 }));
 
@@ -50,7 +51,11 @@ vi.mock('../../../lib/graphql/hooks/use-integrations', () => ({
   },
   useIntegrationStatuses: () => ({ data: [mocks.status], refetch: mocks.refetchStatuses }),
   useSessionExportReadiness: () => ({ ready: mocks.ready, offline: false }),
-  useSessionIntegrationExport: () => ({ data: mocks.exported, isPending: mocks.exportPending, isError: false }),
+  useSessionIntegrationExport: () => ({
+    data: mocks.exported,
+    isPending: mocks.exportPending,
+    isError: mocks.exportError,
+  }),
   useSyncSessionToIntegration: () => ({ mutate: mocks.sync, isPending: false }),
 }));
 vi.mock('../StravaOnboardingCard', () => ({
@@ -91,6 +96,7 @@ beforeEach(() => {
   mocks.status = { provider: 'STRAVA', available: true, connected: false, autoSyncEnabled: false };
   mocks.exported = null;
   mocks.exportPending = false;
+  mocks.exportError = false;
   mocks.ready = true;
   mocks.useStravaPrompt.mockReturnValue({
     accept: mocks.accept,
@@ -100,9 +106,17 @@ beforeEach(() => {
   mocks.refetchStatuses.mockImplementation(() => {
     // The connect landed: the refetched statuses say so.
     mocks.status = { ...mocks.status, connected: true, status: 'active', autoSyncEnabled: true };
-    return Promise.resolve();
+    return Promise.resolve({ data: [mocks.status] });
   });
 });
+
+/** The refetch after a cancel or error finds no connection. */
+function refetchFindsNothing() {
+  mocks.refetchStatuses.mockImplementation(() => Promise.resolve({ data: [mocks.status] }));
+}
+function upload(container: HTMLElement) {
+  return container.querySelector('[data-upload]')?.getAttribute('data-upload');
+}
 
 describe('PostSessionStravaPrompt', () => {
   it('offers Strava with the spots once the slots answer, and counts that impression', () => {
@@ -198,15 +212,78 @@ describe('PostSessionStravaPrompt', () => {
   });
 
   it('shows the error and lets the climber try again', async () => {
+    refetchFindsNothing();
     mocks.connectStrava.mockResolvedValueOnce('error').mockResolvedValueOnce('connected');
     const { container } = render(<PostSessionStravaPrompt sessionId="session-1" />);
     click(container, 'connect');
     await waitFor(() => expect(phase(container)).toBe('error'));
+    expect(mocks.accept).not.toHaveBeenCalled();
+    mocks.refetchStatuses.mockImplementation(() => {
+      mocks.status = { ...mocks.status, connected: true, status: 'active', autoSyncEnabled: true };
+      return Promise.resolve({ data: [mocks.status] });
+    });
     click(container, 'connect');
     await waitFor(() => expect(phase(container)).toBe('connected'));
   });
 
+  it('carries on as connected when the refetch after an error finds an active connection', async () => {
+    mocks.connectStrava.mockResolvedValue('error');
+    const { container } = render(<PostSessionStravaPrompt sessionId="session-1" />);
+    click(container, 'connect');
+    await waitFor(() => expect(phase(container)).toBe('connected'));
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(container.querySelector('[data-sheet="justConnected"]')?.getAttribute('data-visible')).toBe('true'),
+    );
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
+  });
+
+  it('says failed when this session’s export cannot be read, and does not upload blind', async () => {
+    mocks.connectStrava.mockResolvedValue('connected');
+    mocks.exportError = true;
+    const { container } = render(<PostSessionStravaPrompt sessionId="session-1" />);
+    click(container, 'connect');
+    await waitFor(() => expect(phase(container)).toBe('connected'));
+    expect(upload(container)).toBe('failed');
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('waits, not uploading, while the connection is not active yet', async () => {
+    mocks.connectStrava.mockResolvedValue('connected');
+    mocks.refetchStatuses.mockImplementation(() => {
+      mocks.status = { ...mocks.status, connected: true, status: 'expired', autoSyncEnabled: true };
+      return Promise.resolve({ data: [mocks.status] });
+    });
+    const { container } = render(<PostSessionStravaPrompt sessionId="session-1" />);
+    click(container, 'connect');
+    await waitFor(() => expect(phase(container)).toBe('connected'));
+    expect(upload(container)).toBe('waiting');
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('keeps this session off Strava when the switch goes off before it sends', async () => {
+    mocks.connectStrava.mockResolvedValue('connected');
+    mocks.ready = false;
+    const { container, rerender } = render(<PostSessionStravaPrompt sessionId="session-1" />);
+    click(container, 'connect');
+    await waitFor(() => expect(phase(container)).toBe('connected'));
+    // The sheet's switch writes the statuses cache optimistically.
+    mocks.status = { ...mocks.status, autoSyncEnabled: false };
+    mocks.ready = true;
+    rerender(<PostSessionStravaPrompt sessionId="session-1" />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mocks.sync).not.toHaveBeenCalled();
+    expect(upload(container)).toBe('off');
+    // Back on before leaving: it goes after all.
+    mocks.status = { ...mocks.status, autoSyncEnabled: true };
+    rerender(<PostSessionStravaPrompt sessionId="session-1" />);
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1));
+  });
+
   it('goes back to the offer when the climber cancels the login', async () => {
+    refetchFindsNothing();
     mocks.connectStrava.mockResolvedValue('cancelled');
     const { container } = render(<PostSessionStravaPrompt sessionId="session-1" />);
     click(container, 'connect');

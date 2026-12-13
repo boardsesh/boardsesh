@@ -195,7 +195,8 @@
       "addWhy": "Strava no deja que las apps adjunten fotos, así que esta parte te toca a ti. Son unos 20 segundos.",
       "step1": "Guarda la tarjeta",
       "step2": "Abre esta actividad en Strava y toca Editar",
-      "step3": "Toca Añadir fotos y elige la tarjeta"
+      "step3": "Toca Añadir fotos y elige la tarjeta",
+      "statusOff": "No se sube"
     },
     "stravaAlreadyShared": "Ya se ha compartido en Strava",
     "stravaOnboarding": {
@@ -213,7 +214,8 @@
       "connectedLineDone": "Esta sesión ya está en Strava.",
       "connectedLineFailed": "Esta sesión no se subió. Vuelve a intentarlo abajo.",
       "connectedLineUncertain": "Revisa Strava antes de volver a subir esta sesión.",
-      "howToAddCard": "Cómo añadir tu tarjeta"
+      "howToAddCard": "Cómo añadir tu tarjeta",
+      "connectedLineOff": "Esta sesión no se sube a Strava. Usa Compartir en Strava abajo para subirla."
     }
   },
   "overview": {

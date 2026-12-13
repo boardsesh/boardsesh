@@ -26,7 +26,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing, borderRadius } from '../../theme/tokens';
 
 /** This session's Strava upload, as the sheet and the summary card say it. */
-export type SessionUploadStatus = 'uploading' | 'done' | 'failed' | 'waiting' | 'uncertain';
+// `off`: the climber turned automatic upload off before this session went up.
+export type SessionUploadStatus = 'uploading' | 'done' | 'failed' | 'waiting' | 'uncertain' | 'off';
 
 export type SessionShareCardSheetMode = 'preview' | 'justConnected';
 
@@ -43,6 +44,8 @@ export function sessionUploadStatusLabel(status: SessionUploadStatus, t: TFuncti
       return t('summary.stravaCard.statusWaiting');
     case 'uncertain':
       return t('summary.stravaCard.statusUncertain');
+    case 'off':
+      return t('summary.stravaCard.statusOff');
   }
 }
 

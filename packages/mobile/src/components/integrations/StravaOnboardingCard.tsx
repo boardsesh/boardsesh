@@ -49,6 +49,8 @@ function connectedLine(status: SessionUploadStatus, t: TFunction<'session'>): st
       return t('summary.stravaOnboarding.connectedLineFailed');
     case 'uncertain':
       return t('summary.stravaOnboarding.connectedLineUncertain');
+    case 'off':
+      return t('summary.stravaOnboarding.connectedLineOff');
   }
 }
 

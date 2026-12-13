@@ -64,6 +64,15 @@ export function PostSessionStravaPrompt({
   const exportQuery = useSessionIntegrationExport(sessionId, phase === 'connected');
   const { mutate: syncSession, isPending: sending } = useSyncSessionToIntegration();
 
+  // Not now / Don't ask again wins over a connection that turns up later.
+  const dismissedRef = useRef(false);
+
+  const takeConnected = useCallback(() => {
+    accept();
+    setUploadIntent(true);
+    setSheetOpen(true);
+  }, [accept]);
+
   const connectingRef = useRef(false);
   const handleConnect = useCallback(() => {
     if (connectingRef.current) return;
@@ -74,33 +83,45 @@ export function PostSessionStravaPrompt({
         const result = await connectStrava('session_summary');
         dispatch({ type: 'result', result });
         if (result === 'connected') {
-          accept();
-          setUploadIntent(true);
           // The sheet reads who they connected as and the switch from the statuses.
           await refetchStatuses();
-          setSheetOpen(true);
+          takeConnected();
           return;
         }
-        if (result === 'full') resolveFull();
-        // A connection can land even when the redirect came back ambiguous.
-        void refetchStatuses();
+        if (result === 'full') {
+          resolveFull();
+          return;
+        }
+        // A connection can land even when the redirect came back cancelled or
+        // ambiguous: if the server now says it is active, carry on as connected.
+        const refreshed = await refetchStatuses();
+        const nowStrava = refreshed.data?.find((status) => status.provider === 'STRAVA');
+        if (!dismissedRef.current && nowStrava?.connected && nowStrava.status === 'active') {
+          dispatch({ type: 'confirmedConnected' });
+          takeConnected();
+        }
       } finally {
         connectingRef.current = false;
       }
     })();
-  }, [accept, refetchStatuses, resolveFull]);
+  }, [refetchStatuses, resolveFull, takeConnected]);
 
   // Upload this session once: when the connect landed, the session can be
-  // exported, and the server has no export for it yet.
-  const uploadStartedRef = useRef(false);
+  // exported, the server has no export for it yet, and automatic upload is
+  // still on. Turning the switch off in the sheet before then keeps it off
+  // Strava; turning it back on lets it go.
+  const autoSyncOn = strava?.autoSyncEnabled !== false;
+  const [uploadStarted, setUploadStarted] = useState(false);
   useEffect(() => {
-    if (!uploadIntent || uploadStartedRef.current) return;
+    if (!uploadIntent || uploadStarted || !autoSyncOn) return;
     if (!ready || !canUpload || exportQuery.isPending || exportQuery.isError) return;
-    uploadStartedRef.current = true;
+    setUploadStarted(true);
     if (exportQuery.data) return;
     syncSession({ provider: 'STRAVA', sessionId }, { onError: () => setUploadRequestFailed(true) });
   }, [
     uploadIntent,
+    uploadStarted,
+    autoSyncOn,
     ready,
     canUpload,
     exportQuery.isPending,
@@ -113,9 +134,10 @@ export function PostSessionStravaPrompt({
   const exported = exportQuery.data;
   const uploadStatus = sessionUploadStatus({
     exported,
+    exportFailed: exportQuery.isError,
     sending,
     requestFailed: uploadRequestFailed,
-    ready,
+    skipped: uploadIntent && !uploadStarted && !autoSyncOn,
   });
   const activityId = exported?.state === 'SUCCEEDED' ? exported.externalActivityId : null;
   const handleViewActivity = useCallback(async () => {
@@ -129,10 +151,12 @@ export function PostSessionStravaPrompt({
   const viewActivity = useCallback(() => void handleViewActivity(), [handleViewActivity]);
 
   const handleNotNow = useCallback(() => {
+    dismissedRef.current = true;
     dismiss('once');
     dispatch({ type: 'dismiss' });
   }, [dismiss]);
   const handleNever = useCallback(() => {
+    dismissedRef.current = true;
     dismiss('forever');
     dispatch({ type: 'dismiss' });
   }, [dismiss]);

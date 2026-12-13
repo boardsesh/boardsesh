@@ -195,7 +195,8 @@
       "addWhy": "Strava non permette alle app di allegare foto, quindi questa parte tocca a te. Ci vogliono circa 20 secondi.",
       "step1": "Salva la scheda",
       "step2": "Apri questa attività in Strava e tocca Modifica",
-      "step3": "Tocca Aggiungi foto e scegli la scheda"
+      "step3": "Tocca Aggiungi foto e scegli la scheda",
+      "statusOff": "Non verrà caricata"
     },
     "stravaAlreadyShared": "Già condivisa su Strava",
     "stravaOnboarding": {
@@ -213,7 +214,8 @@
       "connectedLineDone": "Questa session è su Strava.",
       "connectedLineFailed": "Questa session non è stata caricata. Riprova qui sotto.",
       "connectedLineUncertain": "Controlla su Strava prima di caricare di nuovo questa session.",
-      "howToAddCard": "Come aggiungere la scheda"
+      "howToAddCard": "Come aggiungere la scheda",
+      "connectedLineOff": "Questa session resta fuori da Strava. Usa Condividi su Strava qui sotto per caricarla."
     }
   },
   "overview": {

@@ -58,7 +58,7 @@ describe('shouldShowSpotsLine', () => {
 });
 
 describe('sessionUploadStatus', () => {
-  const base = { exported: null, sending: false, requestFailed: false, ready: true };
+  const base = { exported: null, exportFailed: false, sending: false, requestFailed: false, skipped: false };
 
   it('follows the server export first', () => {
     expect(sessionUploadStatus({ ...base, exported: { state: 'SUCCEEDED' } })).toBe('done');
@@ -68,16 +68,21 @@ describe('sessionUploadStatus', () => {
     expect(sessionUploadStatus({ ...base, exported: { state: 'UPLOADING' } })).toBe('uploading');
   });
 
-  it('waits for sync while the session is not ready', () => {
-    expect(sessionUploadStatus({ ...base, ready: false })).toBe('waiting');
+  it('says uploading only while the request is out', () => {
+    expect(sessionUploadStatus({ ...base, sending: true })).toBe('uploading');
   });
 
-  it('reports a failed upload request', () => {
+  it('waits before anything has been sent', () => {
+    expect(sessionUploadStatus(base)).toBe('waiting');
+  });
+
+  it('reports a failed export read or upload request', () => {
+    expect(sessionUploadStatus({ ...base, exportFailed: true })).toBe('failed');
     expect(sessionUploadStatus({ ...base, requestFailed: true })).toBe('failed');
   });
 
-  it('reads as uploading while the request is out or about to go', () => {
-    expect(sessionUploadStatus({ ...base, sending: true })).toBe('uploading');
-    expect(sessionUploadStatus(base)).toBe('uploading');
+  it('says off when automatic upload was turned off before the send', () => {
+    expect(sessionUploadStatus({ ...base, skipped: true })).toBe('off');
+    expect(sessionUploadStatus({ ...base, skipped: true, exported: { state: 'SUCCEEDED' } })).toBe('done');
   });
 });

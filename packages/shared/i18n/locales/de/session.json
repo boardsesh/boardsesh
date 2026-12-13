@@ -195,7 +195,8 @@
       "addWhy": "Strava lässt Apps keine Fotos anhängen, diesen Teil machst du selbst. Das dauert etwa 20 Sekunden.",
       "step1": "Karte speichern",
       "step2": "Öffne diese Aktivität in Strava und tippe auf Bearbeiten",
-      "step3": "Tippe auf Fotos hinzufügen und wähle die Karte"
+      "step3": "Tippe auf Fotos hinzufügen und wähle die Karte",
+      "statusOff": "Wird nicht hochgeladen"
     },
     "stravaAlreadyShared": "Bereits auf Strava geteilt",
     "stravaOnboarding": {
@@ -213,7 +214,8 @@
       "connectedLineDone": "Diese Session ist auf Strava.",
       "connectedLineFailed": "Diese Session wurde nicht hochgeladen. Versuch es unten noch mal.",
       "connectedLineUncertain": "Prüfe auf Strava, bevor du diese Session erneut hochlädst.",
-      "howToAddCard": "So fügst du deine Karte hinzu"
+      "howToAddCard": "So fügst du deine Karte hinzu",
+      "connectedLineOff": "Diese Session bleibt aus Strava raus. Mit Auf Strava teilen weiter unten lädst du sie hoch."
     }
   },
   "overview": {

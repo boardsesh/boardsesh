@@ -196,7 +196,8 @@
       "addWhy": "Strava 不允许应用附加照片，这一步需要你自己完成，大约 20 秒。",
       "step1": "保存卡片",
       "step2": "在 Strava 中打开这次活动并点按“编辑”",
-      "step3": "点按“添加照片”并选择这张卡片"
+      "step3": "点按“添加照片”并选择这张卡片",
+      "statusOff": "不上传"
     },
     "stravaOnboarding": {
       "title": "把本次攀爬活动发布到 Strava",
@@ -213,7 +214,8 @@
       "connectedLineDone": "本次攀爬活动已在 Strava 上。",
       "connectedLineFailed": "本次攀爬活动未上传。请在下方重试。",
       "connectedLineUncertain": "重新上传前，请先在 Strava 中确认本次攀爬活动。",
-      "howToAddCard": "如何添加卡片"
+      "howToAddCard": "如何添加卡片",
+      "connectedLineOff": "本次攀爬活动不会上传到 Strava。可用下方的“分享到 Strava”上传。"
     }
   },
   "overview": {
