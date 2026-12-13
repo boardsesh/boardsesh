@@ -316,6 +316,16 @@ void test('app and OTA builds skip backend changes with only shared tests or QA 
   assert.equal(targets.ota, false);
 });
 
+void test('frozen browser QA changes stage a new source without rebuilding the browser app', () => {
+  for (const filePath of ['packages/web/e2e/expo-web/smoke.spec.ts', 'packages/web/e2e/expo-web/desktop.spec.ts']) {
+    const targets = classifyChangedFiles([filePath]);
+    assert.equal(targets.ota, true, filePath);
+    assert.equal(targets.app, false, filePath);
+  }
+  assert.equal(classifyChangedFiles(['packages/web/e2e/auth.spec.ts']).ota, false);
+  assert.equal(classifyChangedFiles(['packages/shared/queue/src/__tests__/reducer.test.ts']).ota, false);
+});
+
 void test('browser-only app changes export the browser app without staging an OTA', () => {
   for (const filePath of [
     'packages/mobile/src/components/climb-row.web.tsx',

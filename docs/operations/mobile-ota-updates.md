@@ -1353,6 +1353,8 @@ repository variable does not satisfy or bypass the controller's native and navig
 
 Relevant `main` pushes always publish to staging, wait for deployment and backend-schema readiness,
 then promote those exact exported bytes to `pr-beta`. This supplies early-update store QA before cutover.
+Changes under `packages/web/e2e/expo-web/` also stage a fresh source: frozen navigation QA checks out
+the staged commit, so a browser smoke correction must reach that commit before preparation can use it.
 Before `OTA_STABLE_RELEASE_ENABLED=true`, successful deployments additionally keep the existing
 per-merge production promotion. Once enabled, publicly released runtimes receive the daily qualified
 canary. A validated unreleased native line receives immediate per-merge production promotion after

@@ -706,11 +706,12 @@ test.describe('expo-web smoke', () => {
     const fatalErrors = collectFatalConsoleErrors(page);
     await ensureSignedIn(page);
     await tabButton(page, 'Discover').click();
-    await page.waitForURL(/\/app\//, { timeout: 15_000 });
-    const deepPath = new URL(page.url()).pathname;
+    // The entry tab already matches /app/; wait for Discover before reloading.
+    const deepPath = '/app/discover';
+    await expect(page).toHaveURL((url) => url.pathname === deepPath, { timeout: 15_000 });
     await page.reload();
     await expect(tabButton(page, 'Profile')).toBeVisible({ timeout: WARM_TIMEOUT_MS });
-    expect(new URL(page.url()).pathname).toBe(deepPath);
+    await expect(page).toHaveURL((url) => url.pathname === deepPath, { timeout: WARM_TIMEOUT_MS });
     expect(fatalErrors).toEqual([]);
   });
 

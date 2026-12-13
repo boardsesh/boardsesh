@@ -199,11 +199,14 @@ function isWebAffecting(filePath) {
   );
 }
 
-// OTA and browser builds use the same app-input policy. The generated changelog
-// is written by promotion itself, so it must not queue another OTA.
+// Frozen stable QA checks out the staged source commit. Browser smoke changes
+// need a fresh stage so preparation can qualify the corrected tests without
+// waiting for an unrelated native-app change.
+// The generated changelog is written by promotion itself, so it must not queue another OTA.
 function isOtaAffecting(filePath) {
   return (
-    filePath !== 'packages/mobile/src/data/changelog.generated.json' && isNativeAppAffecting(filePath, 'production')
+    filePath.startsWith('packages/web/e2e/expo-web/') ||
+    (filePath !== 'packages/mobile/src/data/changelog.generated.json' && isNativeAppAffecting(filePath, 'production'))
   );
 }
 
