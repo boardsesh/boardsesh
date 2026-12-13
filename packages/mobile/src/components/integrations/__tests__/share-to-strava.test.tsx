@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   ready: true,
   offline: false,
   pending: false,
+  fetching: false,
+  finalizing: false,
+  active: true,
+  statusRead: vi.fn(),
   failed: false,
   sync: vi.fn(),
   refetch: vi.fn(),
@@ -18,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   openURL: vi.fn(),
   showToast: vi.fn(),
 }));
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('../../../lib/app-visibility', () => ({ useIsAppActive: () => mocks.active }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
   Platform: { OS: 'ios', select: (choices: Record<string, unknown>) => choices.ios ?? choices.default },
@@ -34,14 +40,18 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => mocks.enabled }));
 vi.mock('../../../lib/graphql/hooks/use-integrations', () => ({
   useIntegrationStatuses: () => ({ data: mocks.status ? [mocks.status] : [] }),
-  useSessionIntegrationExport: () => ({
-    data: mocks.exported,
-    isPending: mocks.pending,
-    isError: mocks.failed,
-    refetch: mocks.refetch,
-  }),
+  useSessionIntegrationExport: (...args: unknown[]) => {
+    mocks.statusRead(...args);
+    return {
+      data: mocks.exported,
+      isPending: mocks.pending,
+      isFetching: mocks.fetching,
+      isError: mocks.failed,
+      refetch: mocks.refetch,
+    };
+  },
   useSyncSessionToIntegration: () => ({ mutate: mocks.sync, isPending: false }),
-  useSessionExportReadiness: () => ({ ready: mocks.ready, offline: mocks.offline }),
+  useSessionExportReadiness: () => ({ ready: mocks.ready, finalizing: mocks.finalizing, offline: mocks.offline }),
   useFinalizeIntegrationSession: mocks.finalize,
 }));
 vi.mock('../../../lib/integrations/session-export-readiness', () => ({
@@ -67,9 +77,12 @@ function exportResult(state: IntegrationExportResult['state']): IntegrationExpor
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.enabled = true;
+  mocks.finalizing = false;
+  mocks.active = true;
   mocks.ready = true;
   mocks.offline = false;
   mocks.pending = false;
+  mocks.fetching = false;
   mocks.failed = false;
   mocks.exported = null;
   mocks.status = { provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: false, status: 'active' };
@@ -77,6 +90,36 @@ beforeEach(() => {
 });
 
 describe('Strava session actions', () => {
+  it('waits for automatic export without a manual tap and opens the completed activity', () => {
+    mocks.finalizing = true;
+    mocks.status = { ...mocks.status!, autoSyncEnabled: true };
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(mocks.statusRead).toHaveBeenLastCalledWith('session-1', true, true);
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    fireEvent.click(screen.getByText('summary.sharingToStrava'));
+    mocks.active = false;
+    screen.rerender(<ShareToStravaButton sessionId="session-1" />);
+    expect(mocks.statusRead).toHaveBeenLastCalledWith('session-1', false, true);
+    mocks.active = true;
+    mocks.finalizing = false;
+    mocks.fetching = true;
+    screen.rerender(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    mocks.fetching = false;
+    mocks.exported = { ...exportResult('SUCCEEDED'), externalActivityId: '42' };
+    screen.rerender(<ShareToStravaButton sessionId="session-1" />);
+    fireEvent.click(screen.getByText('summary.viewOnStrava'));
+    expect(mocks.openURL).toHaveBeenCalledWith('https://www.strava.com/activities/42');
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('offers an explicit retry for a confirmed failure', () => {
+    mocks.exported = exportResult('FAILED');
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    fireEvent.click(screen.getByText('summary.retryStrava'));
+    expect(mocks.sync).toHaveBeenCalledOnce();
+  });
+
   it('shows the saved server activity immediately after reopening a recap', () => {
     mocks.exported = { ...exportResult('SUCCEEDED'), externalActivityId: '12345' };
     const screen = render(<ShareToStravaButton sessionId="session-1" />);
@@ -93,6 +136,13 @@ describe('Strava session actions', () => {
     expect(mocks.sync).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('summary.stravaCheckStatus'));
     expect(mocks.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a single status check if refreshing a queued export fails', () => {
+    mocks.exported = exportResult('QUEUED');
+    mocks.failed = true;
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.getAllByText('summary.stravaCheckStatus')).toHaveLength(1);
   });
 
   it('keeps a purged success non-actionable and never resends it', () => {

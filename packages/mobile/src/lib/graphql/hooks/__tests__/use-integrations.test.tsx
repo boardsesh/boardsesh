@@ -203,17 +203,33 @@ describe('private durable Strava upload state', () => {
     expect(rendered.result.current.data).toBeUndefined();
     await waitFor(() => expect(rendered.result.current.data?.[0].autoSyncEnabled).toBe(false));
   });
-  it('polls queued uploads for at most two minutes, then waits for an explicit refresh', async () => {
+  it('follows automatic sharing from no row through upload and stops on success', async () => {
+    vi.useFakeTimers();
+    mocks.request
+      .mockResolvedValueOnce({ sessionIntegrationExport: null })
+      .mockResolvedValueOnce({ sessionIntegrationExport: result('QUEUED') })
+      .mockResolvedValue({ sessionIntegrationExport: result('SUCCEEDED') });
+    const { wrapper } = harness();
+    const rendered = renderHook(() => useSessionIntegrationExport('session-1', true, true), { wrapper });
+    await act(async () => vi.advanceTimersByTimeAsync(2_100));
+    expect(rendered.result.current.data?.state).toBe('SUCCEEDED');
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(mocks.request).toHaveBeenCalledTimes(3);
+  });
+  it('polls every second for five seconds then every three seconds up to 30 seconds', async () => {
     vi.useFakeTimers();
     mocks.request.mockResolvedValue({ sessionIntegrationExport: result('UPLOADING') });
     const { wrapper } = harness();
     const rendered = renderHook(() => useSessionIntegrationExport('session-1'), { wrapper });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(180_000);
+      await vi.advanceTimersByTimeAsync(5_500);
+    });
+    expect(mocks.request).toHaveBeenCalledTimes(6);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(25_000);
     });
     const callsAfterBudget = mocks.request.mock.calls.length;
-    expect(callsAfterBudget).toBeGreaterThan(1);
-    expect(callsAfterBudget).toBeLessThanOrEqual(25);
+    expect(callsAfterBudget).toBe(14);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(180_000);
     });

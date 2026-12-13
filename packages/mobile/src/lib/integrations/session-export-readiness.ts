@@ -53,10 +53,13 @@ export async function readSessionExportPendingWrites(sessionId: string) {
   if (!isAuthCredentialGenerationCurrent(generation)) throw new SessionExportNotReadyError();
   // A captured workout whose preparation failed has no outbox row yet. Keep
   // manual uploads and photo previews blocked until that snapshot is queued.
-  const unpreparedWorkout = intents.some(
-    (intent) => intent.sessionId === sessionId && intent.workout !== null && !intent.workoutPrepared,
-  );
-  return { ticks: pending?.ticks ?? 0, workouts: (pending?.workouts ?? 0) + Number(unpreparedWorkout) };
+  const intent = intents.find((entry) => entry.sessionId === sessionId);
+  const unpreparedWorkout = Boolean(intent?.workout && !intent.workoutPrepared);
+  return {
+    finalizing: Boolean(intent),
+    ticks: pending?.ticks ?? 0,
+    workouts: (pending?.workouts ?? 0) + Number(unpreparedWorkout),
+  };
 }
 
 /** Never prepare or inspect another account’s local write queue. */

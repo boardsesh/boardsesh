@@ -27,6 +27,10 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
   let stopped = false;
   let running = false;
   let rerun = false;
+  // Only local readiness waits may be interrupted by a delivery or reconnect.
+  // Keep remote retry deadlines durable, even across app restarts.
+  const localRetryAt = new Map<string, number>();
+  let wakeGeneration = 0;
   let writes = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const attempts = new Map<string, number>();
@@ -71,10 +75,14 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
         if (intent.awaitingFlag) continue;
         const count = attempts.get(intent.sessionId) ?? 0;
         if (count >= RETRY_DELAYS_MS.length) continue;
-        if (intent.nextAttemptAt > Date.now()) {
-          nextWake = Math.min(nextWake, intent.nextAttemptAt);
+        const due = Math.max(intent.nextAttemptAt, localRetryAt.get(intent.sessionId) ?? 0);
+        if (due > Date.now()) {
+          nextWake = Math.min(nextWake, due);
           continue;
         }
+        const startedGeneration = wakeGeneration;
+        let requested = false;
+        localRetryAt.delete(intent.sessionId);
         try {
           // Preparation can enqueue writes, and always precedes the last read.
           if (intent.workout && !intent.workoutPrepared) {
@@ -89,6 +97,7 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
           await dependencies.assertReady(intent.sessionId);
           if (!current()) break;
           attempts.set(intent.sessionId, count + 1);
+          requested = true;
           await dependencies.finalize(intent.sessionId);
           if (!current()) break;
           // Any successful response acknowledges processing, including an
@@ -97,14 +106,21 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
           if (current()) dependencies.onAcknowledged(intent.sessionId);
         } catch (error) {
           if (!current()) break;
+          // A write can finish while assertReady is reading an older snapshot.
+          // The queued rerun must be allowed to recheck immediately.
+          if (!requested && startedGeneration !== wakeGeneration) continue;
           const attempted = attempts.get(intent.sessionId) ?? count;
           // Offline/unsaved writes consume a bounded wake too. Outbox delivery,
           // reconnect or foreground grants a fresh budget; nothing is discarded.
           attempts.set(intent.sessionId, Math.max(attempted, count + 1));
           const nextAttemptAt = Date.now() + RETRY_DELAYS_MS[count];
-          await update((stored) =>
-            stored.map((entry) => (entry.sessionId === intent.sessionId ? { ...entry, nextAttemptAt } : entry)),
-          );
+          if (requested) {
+            await update((stored) =>
+              stored.map((entry) => (entry.sessionId === intent.sessionId ? { ...entry, nextAttemptAt } : entry)),
+            );
+          } else {
+            localRetryAt.set(intent.sessionId, nextAttemptAt);
+          }
           if (count + 1 < RETRY_DELAYS_MS.length) nextWake = Math.min(nextWake, nextAttemptAt);
           dependencies.reportError(error);
         }
@@ -123,7 +139,11 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
 
   function wake(freshBudget = false) {
     if (!current()) return;
-    if (freshBudget) attempts.clear();
+    if (freshBudget) {
+      wakeGeneration++;
+      attempts.clear();
+      localRetryAt.clear();
+    }
     void drain();
   }
 

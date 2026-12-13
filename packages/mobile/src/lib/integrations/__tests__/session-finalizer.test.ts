@@ -105,6 +105,17 @@ describe('durable integration finalization', () => {
     expect(finalize).toHaveBeenCalledExactlyOnceWith('session-1');
     expect(stored).toEqual([]);
   });
+  it('does not let local delivery bypass a remote retry deadline', async () => {
+    finalize.mockRejectedValueOnce(new Error('503'));
+    const instance = worker();
+    await instance.remember('session-1', null);
+    await flush();
+    instance.wake(true);
+    await flush();
+    expect(finalize).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(finalize).toHaveBeenCalledTimes(2);
+  });
   it('retries a transient 503 with bounded backoff and retains exhausted work', async () => {
     finalize.mockRejectedValue(new Error('503'));
     await worker().remember('session-1', null);
@@ -135,8 +146,8 @@ describe('durable integration finalization', () => {
     expect(finalize).not.toHaveBeenCalled();
     ready = true;
     instance.wake(true);
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(finalize).toHaveBeenCalledWith('crew-session');
+    await flush();
+    expect(finalize).toHaveBeenCalledExactlyOnceWith('crew-session');
     unregister();
   });
   it('keeps workout preparation pending while its local database owner is unsettled', async () => {

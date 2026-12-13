@@ -121,6 +121,13 @@ when no connection or opt-in makes it a no-op; transport/server failures retain 
 for retry. This is not a scan or backfill of historical sessions. Manual sharing
 and card preview use the same local-write readiness check.
 
+When the last queued tick or workout lands, mobile rechecks readiness immediately.
+Only local waits can be interrupted this way. Remote failures keep their persisted
+retry deadlines. The visible recap checks Boardsesh for an export every second
+for five seconds, then every three seconds for up to 30 seconds total. It pauses
+when offline, backgrounded or off screen. A saved activity opens through
+**View on Strava**. Checking status never sends a request to Strava.
+
 ## Durable uploads and recovery
 
 `integration_exports` has a unique key on
