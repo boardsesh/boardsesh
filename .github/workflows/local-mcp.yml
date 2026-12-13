@@ -1,49 +1,89 @@
-name: Local MCP
+name: npm packages and Local MCP
 
 on:
   push:
     branches: [main]
     paths:
+      - 'LICENSE'
+      - 'packages/shared/pr-body/src/sections.ts'
+      - 'packages/shared/ble-core/**'
+      - 'packages/shared/*-ble-protocol/**'
+      - 'scripts/lib/pack-ble.ts'
+      - 'scripts/lib/commit-message-transform.ts'
+      - 'scripts/lib/npm-release.ts'
+      - 'scripts/npm-release.ts'
+      - 'scripts/publish-npm.mts'
       - 'packages/mcp/**'
       - 'packages/shared/public-api/**'
+      - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'vite.config.ts'
       - '.github/workflows/local-mcp.yml'
   pull_request:
     paths:
+      - 'LICENSE'
+      - 'packages/shared/pr-body/src/sections.ts'
+      - 'packages/shared/ble-core/**'
+      - 'packages/shared/*-ble-protocol/**'
+      - 'scripts/lib/pack-ble.ts'
+      - 'scripts/lib/commit-message-transform.ts'
+      - 'scripts/lib/npm-release.ts'
+      - 'scripts/npm-release.ts'
+      - 'scripts/publish-npm.mts'
       - 'packages/mcp/**'
       - 'packages/shared/public-api/**'
+      - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'vite.config.ts'
       - '.github/workflows/local-mcp.yml'
   workflow_dispatch:
 
+# Serialize planning too, so the next batch sees the tags pushed by this one.
+# Each run walks from the previous tags, including superseded pending pushes.
+concurrency:
+  group: npm-release-${{ github.event_name == 'push' && 'main' || github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    outputs:
+      release: ${{ steps.pack.outputs.release }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@v1
         with:
           node-version: '22.x'
-          cache: true
+          cache: false
       - run: vp install --frozen-lockfile
       - run: vp run typecheck:mcp
       - run: vp test run --project mcp --reporter=agent
-      - run: vp run package:mcp
-      - run: vp exec node packages/mcp/scripts/smoke.mjs
-      - run: cp packages/mcp/scripts/smoke.mjs packages/mcp/artifacts/smoke.mjs
+      - name: Test all portable Bluetooth packages
+        run: >-
+          vp test run --reporter=agent --project ble-core --project aurora-ble-protocol
+          --project kilter-ble-protocol --project moonboard-ble-protocol --project quantum-ble-protocol
+          --project wled-ble-protocol --project woods-ble-protocol
+      - name: Build and smoke-test standalone archives
+        id: pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp run release:pack
       - uses: actions/upload-artifact@v4
         with:
-          name: local-mcp-package
-          path: packages/mcp/artifacts/
-          retention-days: 7
+          name: npm-packages
+          path: ${{ steps.pack.outputs.directory }}
+          if-no-files-found: error
+          retention-days: 14
 
   desktop-install:
     needs: package
@@ -61,35 +101,17 @@ jobs:
           run-install: false
       - uses: actions/download-artifact@v4
         with:
-          name: local-mcp-package
+          name: npm-packages
           path: ${{ runner.temp }}/mcp-artifact
-      - name: Extract standalone package outside a repository
-        shell: bash
-        run: |
-          node --input-type=module <<'JS'
-          import { mkdirSync, copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-          import { join } from 'node:path';
-          import { execFileSync } from 'node:child_process';
-          const root = join(process.env.RUNNER_TEMP, 'mcp-installed');
-          const artifact = join(process.env.RUNNER_TEMP, 'mcp-artifact');
-          const archives = readdirSync(artifact).filter((filename) => /^boardsesh-mcp-.*\.tgz$/.test(filename));
-          if (archives.length !== 1) throw new Error('Expected exactly one MCP package archive.');
-          mkdirSync(root, { recursive: true });
-          execFileSync('tar', ['-xzf', '-'], {
-            cwd: root,
-            input: readFileSync(join(artifact, archives[0])),
-          });
-          copyFileSync(join(artifact, 'smoke.mjs'), join(root, 'package', 'smoke.mjs'));
-          const manifestPath = join(root, 'package', 'package.json');
-          const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-          manifest.devDependencies = { '@modelcontextprotocol/client': '2.4.0' };
-          writeFileSync(manifestPath, JSON.stringify(manifest));
-          JS
-      - name: Install registry dependencies and exercise native SQLite over stdio
-        working-directory: ${{ runner.temp }}/mcp-installed/package
+      - name: Prepare clean consumer outside the repository
+        working-directory: ${{ runner.temp }}/mcp-artifact
+        run: node prepare-install.mjs ../mcp-installed
+      - name: Exercise installed CLI, native SQLite and stdio
+        working-directory: ${{ runner.temp }}/mcp-installed
         run: |
           vp install --no-frozen-lockfile
-          vp exec node smoke.mjs .
+          vp exec boardsesh-mcp --help
+          vp exec node smoke.mjs node_modules/@boardsesh/mcp
 
   windows-security:
     runs-on: windows-latest
@@ -106,26 +128,31 @@ jobs:
         run: vp test run --config packages/mcp/vite.config.ts src/__tests__/windows-security.test.ts --reporter=agent
 
   release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'boardsesh/boardsesh'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'boardsesh/boardsesh' && vars.NPM_PUBLISH_ENABLED == 'true' &&
+      needs.package.outputs.release == 'true'
     needs: [package, desktop-install, windows-security]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    concurrency:
-      group: local-mcp-release
-      cancel-in-progress: false
+    timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
         with:
-          node-version: '22.x'
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
       - uses: actions/download-artifact@v4
         with:
-          name: local-mcp-package
-          path: ${{ runner.temp }}/mcp-release
-      - name: Publish the tested archive after merge
+          name: npm-packages
+          path: ${{ runner.temp }}/tested-archives
+      - name: Publish verified tarballs, tags and MCP GitHub release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MCP_RELEASE_ARTIFACT_DIR: ${{ runner.temp }}/mcp-release
-        run: node packages/mcp/scripts/release.mjs
+          NPM_PUBLISH_ENABLED: ${{ vars.NPM_PUBLISH_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_DIRECTORY: ${{ runner.temp }}/tested-archives
+        run: node scripts/publish-npm.mts

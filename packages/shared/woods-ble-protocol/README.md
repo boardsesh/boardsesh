@@ -2,6 +2,12 @@
 
 Encode routes and open BLE sessions for compatible Woods Board controllers. This package owns the wire-role constants and physical LED maps for the 8×10 and 12×12 boards. It depends only on `@boardsesh/ble-core`.
 
+## Install
+
+```sh
+npm install @boardsesh/ble-core @boardsesh/woods-ble-protocol
+```
+
 ## Connect and light holds
 
 Supply a `BleConnector` for your BLE library. The connector handles permissions, scanning, selection, and the platform connection deadline. Its characteristic writes must submit exactly one ATT payload; do not wrap a native whole-message writer that chunks internally.

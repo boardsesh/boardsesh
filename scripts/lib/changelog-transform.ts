@@ -11,7 +11,7 @@
  */
 
 import { BARE_URL_LINE, GIT_TRAILER, LIST_MARKER, extractSection } from '@boardsesh/pr-body';
-import { parseConventional } from './commit-message-transform';
+import { isBreakingFooter, parseConventional } from './commit-message-transform';
 
 export type ChangelogCategory = 'new' | 'improved' | 'fixed';
 
@@ -119,7 +119,12 @@ export function extractReleaseNotes(prBody: string | null | undefined): ReleaseN
     .filter((line) => !NO_RELEASE_NOTE_BOX.test(line))
     .map((line) => line.replace(LIST_MARKER, '').trim())
     .filter(
-      (line) => line.length > 0 && !NONE_MARKER.test(line) && !GIT_TRAILER.test(line) && !BARE_URL_LINE.test(line),
+      (line) =>
+        line.length > 0 &&
+        !NONE_MARKER.test(line) &&
+        !GIT_TRAILER.test(line) &&
+        !isBreakingFooter(line) &&
+        !BARE_URL_LINE.test(line),
     );
 
   if (cleaned.length === 0) return null;

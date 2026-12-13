@@ -34,6 +34,7 @@ a production rollout or a physical-device result.
 | [Marketing page loading and performance verification](marketing-page-performance.md) | `marketing-page-performance.md` |
 | [Mobile OTA updates (production: self-hosted expo-open-ota V3)](mobile-ota-updates.md) | `mobile-ota-updates.md` |
 | [Mobile store release runbook](mobile-store-release.md) | `mobile-store-release.md` |
+| [Public npm packages](npm-publishing.md) | `npm-publishing.md` |
 | [Giving the production primary a real TLS certificate](pg-primary-tls-rollout.md) | `pg-primary-tls-rollout.md` |
 | [PostgreSQL 16 collation repair](postgres-16-collation-repair.md) | `postgres-16-collation-repair.md` |
 | [PostgreSQL 16 to 18.6 Migration and Availability Runbook](postgres-18-migration.md) | `postgres-18-migration.md` |

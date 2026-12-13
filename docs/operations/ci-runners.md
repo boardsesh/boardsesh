@@ -106,9 +106,11 @@ and `refresh-content-model` (a Python/torch step) stay on Actions.
 
 ## External contributions
 
-PR titles are free-form. Conventional commit subjects remain advisory in CI;
-local commit hooks still validate them. Changelog entries use the conventional
-PR-title type when present and otherwise appear under **Improved**.
+All PRs, including forks and bots, run the read-only `conventional-pr-title`
+check on a GitHub-hosted runner. Editing a title reruns that check. Individual
+commit checks remain advisory in CI and local hooks validate them. The
+[PR title](../../CONTRIBUTING.md#conventional-commits) drives npm versioning
+and What's New categories. Historical free-form titles still map to **Improved**.
 
 Expo web exports print per-file and total raw/Brotli JavaScript sizes for review,
 but size does not fail CI or production deployment. Missing eager scripts,

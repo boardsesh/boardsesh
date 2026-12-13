@@ -614,7 +614,7 @@ describe('CI contribution gates', () => {
     expect(reportGuard?.run).not.toContain('--changed');
   });
 
-  it('accepts free-form PR titles and keeps commit checks advisory', () => {
+  it('keeps individual commit checks advisory and supports historical titles', () => {
     expect(ci.jobs.guards.steps.some((step) => step.run?.includes('--pr-title'))).toBe(false);
     const advisoryChecks = ci.jobs.guards.steps.filter((step) => step.name?.startsWith('commit-lint'));
     expect(advisoryChecks).toHaveLength(2);
