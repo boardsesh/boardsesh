@@ -144,6 +144,37 @@ describe('offline spray climb writes', () => {
     expect(operations.every((operation) => JSON.parse(operation.payload).isDraft === true)).toBe(true);
   });
 
+  it('hides a published climb again when the editor asks, keeping when it was public', async () => {
+    // "Hide it again" through the outbox: the climb was public (its create landed),
+    // and the Save sheet's Draft row sends isDraft: true.
+    const created = await saveClimbLocal(db, { ...input('Went public'), isDraft: false });
+    await db.runAsync("DELETE FROM pending_mutations WHERE table_name = 'board_climbs'");
+    const before = await db.getFirstAsync<{ published_at: string }>(
+      'SELECT published_at FROM board_climbs WHERE uuid = ?',
+      [created!.uuid],
+    );
+    expect(before?.published_at).toBeTruthy();
+
+    expect(await updateClimbLocal(db, { boardType: 'spray', uuid: created!.uuid, isDraft: true })).toMatchObject({
+      isDraft: true,
+      publishedAt: before!.published_at,
+    });
+    expect(
+      await db.getFirstAsync('SELECT is_draft, is_listed, published_at FROM board_climbs WHERE uuid = ?', [
+        created!.uuid,
+      ]),
+    ).toEqual({ is_draft: 1, is_listed: 0, published_at: before!.published_at });
+    const [update] = await peekPending(db);
+    expect(JSON.parse(update!.payload)).toMatchObject({ isDraft: true });
+
+    // Omitted, the climb keeps its visibility.
+    expect(await updateClimbLocal(db, { boardType: 'spray', uuid: created!.uuid, name: 'Still hidden' })).toMatchObject(
+      {
+        isDraft: true,
+      },
+    );
+  });
+
   it('gives repaired updates fresh identities and moves their waiting ticks atomically', async () => {
     const created = await saveClimbLocal(db, input('Original'));
     await db.runAsync('DELETE FROM pending_mutations');

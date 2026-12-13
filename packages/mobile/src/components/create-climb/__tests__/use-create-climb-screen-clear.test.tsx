@@ -275,6 +275,32 @@ describe('useCreateClimbScreen handleNewClimb', () => {
     expect(onDiscardServerDraft).not.toHaveBeenCalled();
   });
 
+  it('never deletes a climb that was public once and is hidden again', async () => {
+    // Hidden again inside its 24 hours: a draft now, but other climbers may have
+    // logged it while it was public, so the server refuses the delete anyway.
+    board.saveClimb.mockResolvedValue({
+      uuid: 'row-3',
+      createdAt: '2026-12-13T08:00:00.000Z',
+      publishedAt: '2026-12-13T09:00:00.000Z',
+      isDraft: true,
+    });
+    const onDiscardServerDraft = vi.fn();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD, onDiscardServerDraft }));
+    act(() => result.current.setName('Hidden again'));
+    await act(async () => {
+      await result.current.handleSave('draft');
+    });
+
+    act(() => result.current.handleNewClimb());
+    await act(async () => {
+      result.current.confirmNewClimb();
+      await Promise.resolve();
+    });
+    // A fresh climb starts; the hidden one just stays.
+    await waitFor(() => expect(result.current.name).toBe(''));
+    expect(onDiscardServerDraft).not.toHaveBeenCalled();
+  });
+
   it('asks before dropping edits made after the last draft save', async () => {
     board.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
     const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
@@ -389,6 +415,8 @@ describe('useCreateClimbScreen handleNewClimb', () => {
     act(() => {
       pendingSave = result.current.handleSave();
     });
+    // The idempotency uuid lands in the slot first; then the create is on the wire.
+    await waitFor(() => expect(finishSave).toBeDefined());
     act(() => result.current.confirmNewClimb());
 
     expect(draftStore.clearDraft).not.toHaveBeenCalled();

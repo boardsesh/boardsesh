@@ -724,7 +724,12 @@ export const climbMutations = {
         : null;
       if (sprayTarget) assertSprayTargetNotArchived(sprayTarget);
 
-      if (!currentlyDraft) {
+      // A climb hidden again after it was public still counts as published here:
+      // others may have logged it, so it stays inside the 24 hour window of its
+      // first publish. Without this a hidden climb could be reworked for ever and
+      // re-published with new holds under the old ticks.
+      const everPublished = !currentlyDraft || existing.publishedAt != null;
+      if (everPublished) {
         // Published: only editable within 24h of the first publish.
         if (!existing.publishedAt) {
           throw new GraphQLError('This climb can no longer be edited', {
@@ -1243,6 +1248,7 @@ export const climbMutations = {
           uuid: dbSchema.boardClimbs.uuid,
           userId: dbSchema.boardClimbs.userId,
           isDraft: dbSchema.boardClimbs.isDraft,
+          publishedAt: dbSchema.boardClimbs.publishedAt,
         })
         .from(dbSchema.boardClimbs)
         .where(
@@ -1263,19 +1269,33 @@ export const climbMutations = {
         throw new Error('Published climbs cannot be deleted here');
       }
 
+      // A climb that was ever public (hidden again since) stays: others may have
+      // queued, saved or logged it while it was up.
+      if (existing.publishedAt != null) {
+        throw new GraphQLError('This climb was public, so it stays', {
+          extensions: { code: 'CLIMB_WAS_PUBLISHED' },
+        });
+      }
+
+      // boardsesh_ticks has no FK to board_climbs, so deleting a climb somebody
+      // logged would orphan their ticks. Refused on every board.
+      const [tick] = await tx
+        .select({ uuid: dbSchema.boardseshTicks.uuid })
+        .from(dbSchema.boardseshTicks)
+        .where(
+          and(
+            eq(dbSchema.boardseshTicks.boardType, validatedBoardType),
+            eq(dbSchema.boardseshTicks.climbUuid, validatedUuid),
+          ),
+        )
+        .limit(1);
+      if (tick) {
+        throw new GraphQLError('Somebody has logged this climb, so it stays', {
+          extensions: { code: 'CLIMB_HAS_TICKS' },
+        });
+      }
+
       if (validatedBoardType === 'spray') {
-        const [tick] = await tx
-          .select({ uuid: dbSchema.boardseshTicks.uuid })
-          .from(dbSchema.boardseshTicks)
-          .where(
-            and(eq(dbSchema.boardseshTicks.boardType, 'spray'), eq(dbSchema.boardseshTicks.climbUuid, validatedUuid)),
-          )
-          .limit(1);
-        if (tick) {
-          throw new GraphQLError('Somebody has logged this climb, so it stays', {
-            extensions: { code: 'CLIMB_HAS_TICKS' },
-          });
-        }
         await deleteClimbReferenceRows(tx, validatedBoardType, validatedUuid);
       }
 

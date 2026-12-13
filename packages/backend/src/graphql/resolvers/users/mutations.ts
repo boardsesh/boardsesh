@@ -1,4 +1,4 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { randomUUID } from 'node:crypto';
 import * as Sentry from '@sentry/node';
@@ -384,10 +384,22 @@ export const userMutations = {
             // Find this user's draft climbs first — the dependent-row cleanup below
             // needs the (boardType, uuid) pairs, and it must run before the drafts
             // themselves are deleted or the rows it targets would already be gone.
+            // A draft that was public once (hidden again since) is kept, and so is
+            // one another climber logged: boardsesh_ticks has no FK to the climb, so
+            // their ticks would be orphaned. Kept drafts survive with userId set to
+            // null by the users delete below.
+            const deletableDraft = and(
+              eq(dbSchema.boardClimbs.userId, userId),
+              eq(dbSchema.boardClimbs.isDraft, true),
+              isNull(dbSchema.boardClimbs.publishedAt),
+              // Correlated on the climb row being deleted; drizzle's notExists
+              // cannot reference the outer DELETE's table.
+              sql`NOT EXISTS (SELECT 1 FROM ${dbSchema.boardseshTicks} WHERE ${dbSchema.boardseshTicks.boardType} = ${dbSchema.boardClimbs.boardType} AND ${dbSchema.boardseshTicks.climbUuid} = ${dbSchema.boardClimbs.uuid} AND ${dbSchema.boardseshTicks.userId} <> ${userId})`,
+            );
             const draftClimbs = await tx
               .select({ uuid: dbSchema.boardClimbs.uuid, boardType: dbSchema.boardClimbs.boardType })
               .from(dbSchema.boardClimbs)
-              .where(and(eq(dbSchema.boardClimbs.userId, userId), eq(dbSchema.boardClimbs.isDraft, true)));
+              .where(deletableDraft);
 
             // board_climb_stats/_history/board_beta_links have no FK back to
             // board_climbs (stats can legitimately arrive before their climb during
@@ -400,10 +412,8 @@ export const userMutations = {
               await deleteClimbDependentRows(tx, draftBoardType, uuids);
             }
 
-            // Delete draft climbs created by this user
-            await tx
-              .delete(dbSchema.boardClimbs)
-              .where(and(eq(dbSchema.boardClimbs.userId, userId), eq(dbSchema.boardClimbs.isDraft, true)));
+            // Delete the draft climbs picked above, and only those.
+            await tx.delete(dbSchema.boardClimbs).where(deletableDraft);
 
             // Optionally remove setter name from published climbs
             if (input.removeSetterName) {

@@ -1344,6 +1344,24 @@ describe('climb mutations', () => {
       expect(mockPublishSocialEvent).not.toHaveBeenCalled();
     });
 
+    it('keeps a climb hidden again inside the 24 hour window of its first publish', async () => {
+      // Hidden again after it was public: others may have logged it, so it can
+      // not be reworked for ever and re-published under their ticks.
+      scriptPublishedClimb({ isDraft: true, publishedAt: new Date(Date.now() - 25 * HOUR_MS).toISOString() });
+      await expect(rename()).rejects.toMatchObject({ extensions: { code: 'CLIMB_EDIT_WINDOW_EXPIRED' } });
+
+      scriptPublishedClimb({ isDraft: true, publishedAt: new Date(Date.now() - 25 * HOUR_MS).toISOString() });
+      await expect(
+        climbMutations.updateClimb({}, { input: { boardType: 'kilter', uuid: 'climb-1', isDraft: false } }, makeCtx()),
+      ).rejects.toMatchObject({ extensions: { code: 'CLIMB_EDIT_WINDOW_EXPIRED' } });
+      expect(mockDb.update).not.toHaveBeenCalled();
+    });
+
+    it('still lets the setter edit a never-published draft at any age', async () => {
+      scriptPublishedClimb({ isDraft: true, publishedAt: null });
+      await expect(rename()).resolves.toMatchObject({ uuid: 'climb-1' });
+    });
+
     const conflict = { extensions: { code: 'CLIMB_EDIT_CONFLICT' } };
 
     it('refuses an edit when the climb was published or deleted while it was being edited', async () => {
@@ -2203,8 +2221,9 @@ describe('climb mutations', () => {
   });
 
   it('deletes an owned draft climb', async () => {
-    const draftRead = createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true }]);
-    mockDb.select.mockReturnValueOnce(draftRead);
+    const draftRead = createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true, publishedAt: null }]);
+    // The climb row, then the tick check: nobody logged it.
+    mockDb.select.mockReturnValueOnce(draftRead).mockReturnValueOnce(createMockChain([]));
     mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'draft-1' }]));
 
     const result = await climbMutations.deleteDraftClimb(
@@ -2236,6 +2255,32 @@ describe('climb mutations', () => {
       ),
     ).rejects.toThrow('You can only delete your own draft climbs');
 
+    expect(mockDb.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete a climb hidden again after it was public', async () => {
+    mockDb.select.mockReturnValueOnce(
+      createMockChain([
+        { uuid: 'hidden-1', userId: 'user-123', isDraft: true, publishedAt: '2026-07-01T10:00:00.000Z' },
+      ]),
+    );
+    mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'hidden-1' }]));
+
+    await expect(
+      climbMutations.deleteDraftClimb({}, { uuid: 'hidden-1', boardType: 'kilter' }, makeCtx()),
+    ).rejects.toMatchObject({ extensions: { code: 'CLIMB_WAS_PUBLISHED' } });
+    expect(mockDb.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete a catalogue draft somebody logged, so their ticks are not orphaned', async () => {
+    mockDb.select
+      .mockReturnValueOnce(createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true, publishedAt: null }]))
+      .mockReturnValueOnce(createMockChain([{ uuid: 'tick-1' }]));
+    mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'draft-1' }]));
+
+    await expect(
+      climbMutations.deleteDraftClimb({}, { uuid: 'draft-1', boardType: 'kilter' }, makeCtx()),
+    ).rejects.toMatchObject({ extensions: { code: 'CLIMB_HAS_TICKS' } });
     expect(mockDb.delete).not.toHaveBeenCalled();
   });
 

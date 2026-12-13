@@ -71,6 +71,7 @@ import { useCreateClimbAutosave } from './use-create-climb-autosave';
 import { deriveDraftStatusView, type DraftStatusView } from './draft-status-view';
 import { useAuthoringWallControl } from './use-authoring-wall-control';
 import { useCreateClimbPlayback } from './use-create-climb-playback';
+import { invalidateMyDraftQueries } from '../../lib/graphql/invalidate-my-draft-queries';
 
 // The save button's visual state, derived from auth + the saved-climb snapshot +
 // in-flight state. Lives here (the controller computes it) so the UI imports it.
@@ -553,6 +554,9 @@ export function useCreateClimbScreen({
   // started it would see no row yet and create the climb a second time.
   const savedClimbRef = useRef(savedClimb);
   savedClimbRef.current = savedClimb;
+  // The uuid of a climb a silent autosave created and nobody has counted yet.
+  // `Climb Created` waits for the climber's own Save of that climb.
+  const createdByAutosaveRef = useRef<string | null>(null);
   useEffect(() => {
     if (board.boardName !== 'spray' || !savedClimbUuid) return;
     let cancelled = false;
@@ -680,32 +684,21 @@ export function useCreateClimbScreen({
     [],
   );
 
-  // ---- Detach the saved-climb row + queue identity when the working angle
-  // changes. ----
+  // ---- Keep the saved-climb row when the working angle changes. ----
   // The screen key (createClimbScreenKey) deliberately excludes `angle`, so a
-  // working-angle change keeps this hook mounted (and its in-progress paint —
-  // hold geometry is angle-independent). But `savedClimb` was saved *at* the
-  // old angle, and `handleSetActive` / `handleSave` stamp the live `board.angle`
-  // — so leaving the old row attached would pair the old climb's uuid with the
-  // new angle (Set Active shows the wrong angle; a re-Save would updateClimb the
-  // old row to the new angle). Web has no such bug: its angle is a URL segment,
-  // so an angle change remounts the form and resets `savedClimb` to null. This
-  // mirrors that reset without wiping the paint. Skipped in edit mode, whose
-  // identity is `editClimbUuid` (you're editing one row across any angle).
+  // working-angle change (the climber's own, or a session sync) keeps this hook
+  // mounted with its paint. The climb is still the same climb: it stays linked to
+  // the row it was saved as, and the saved copy is marked stale so the next save
+  // (the background autosave for a draft) moves that row to the new angle with
+  // updateClimb. Dropping the link instead made the next autosave create a second
+  // draft of the same climb.
   const lastAngleRef = useRef(board.angle);
   useEffect(() => {
     if (lastAngleRef.current === board.angle) return;
     lastAngleRef.current = board.angle;
-    if (isEditing) return;
-    // Fresh authoring context at the new angle: drop the saved-row link so the
-    // next Save creates a new climb, clear any stale duplicate banner, and mint
-    // a new preview uuid so Set Active pushes an independent queue item.
-    setSavedClimb(null);
-    setSavedSignature(null);
-    setSavedSignatureUnknown(false);
     setPublishDuplicateError(null);
-    previewUuidRef.current = randomUUID();
-  }, [board.angle, isEditing]);
+    if (savedClimbRef.current) setSavedSignatureUnknown(true);
+  }, [board.angle]);
 
   // ---- Edit mode: fetch the climb and seed the editor once. ----
   const editVariables = useMemo(
@@ -1050,8 +1043,10 @@ export function useCreateClimbScreen({
     savedClimb != null && (savedSignatureUnknown || (savedSignature !== null && savedSignature !== payloadSignature));
 
   const savedClimbJson = useMemo(() => (savedClimb ? JSON.stringify(savedClimb) : undefined), [savedClimb]);
-  const pendingClimbUuid =
-    board.boardName === 'spray' ? previewUuidRef.current?.replace(/-/g, '').toUpperCase() : undefined;
+  // The create's idempotency key, on every board: it rides the phone slot, so a
+  // create whose answer was lost is retried with the same uuid and the server
+  // replays it instead of making a second climb.
+  const pendingClimbUuid = previewUuidRef.current?.replace(/-/g, '').toUpperCase();
 
   const autosaveDraft = useMemo<CreateClimbDraft>(
     () => ({
@@ -1302,6 +1297,7 @@ export function useCreateClimbScreen({
       // on this should move.
       setBlankClimbEpoch((epoch) => epoch + 1);
       savedClimbRef.current = null;
+      createdByAutosaveRef.current = null;
       if (isEditing || isForking) onStartedNewClimb?.();
       return true;
     } catch {
@@ -1319,10 +1315,11 @@ export function useCreateClimbScreen({
     if (saveInFlightRef.current || startNewInFlightRef.current || !boardVisibilityRef.current(board)) return;
     startNewInFlightRef.current = true;
     // Discard means the draft too: a climb the account only holds as a draft
-    // goes with it. A published climb is never deleted from here.
+    // goes with it. A climb that was ever public is never deleted from here,
+    // even hidden again: other climbers may have logged it. It just stays.
     const discarded = savedClimbRef.current;
     void resetToBlankClimb().then((started) => {
-      if (!started || !discarded?.isDraft || discarded.delivery === 'queued') return;
+      if (!started || !discarded?.isDraft || discarded.publishedAt != null || discarded.delivery === 'queued') return;
       onDiscardServerDraft?.(discarded.uuid);
     });
   }, [resetToBlankClimb, onDiscardServerDraft, board]);
@@ -1745,17 +1742,29 @@ export function useCreateClimbScreen({
           // An autosave of a draft is not an edit anybody chose to make, so it
           // stays out of the event; only the climber's own Save counts.
           if (!silent) {
-            const publishedFromDraft = currentSaved.isDraft && !nextSavedClimb.isDraft;
-            // Match web's schema (create-climb-form.tsx) so PostHog funnels that
-            // group by these props line up across platforms, plus how a draft
-            // went public. `boardLayout` is the resolved layout NAME.
-            track(SHARED_EVENTS.ClimbUpdated, {
-              boardLayout,
-              isDraft: nextSavedClimb.isDraft,
-              holdCount,
-              publishedFromDraft,
-              draftAgeHours: publishedFromDraft ? draftAgeHours(currentSaved.createdAt) : null,
-            });
+            if (createdByAutosaveRef.current === currentSaved.uuid) {
+              // The first Save the climber chose for a climb autosave created:
+              // this is when it counts as created.
+              createdByAutosaveRef.current = null;
+              track(SHARED_EVENTS.ClimbCreated, {
+                boardLayout,
+                ...boardTypeProperty(board.boardName),
+                isDraft: nextSavedClimb.isDraft,
+                holdCount,
+              });
+            } else {
+              const publishedFromDraft = currentSaved.isDraft && !nextSavedClimb.isDraft;
+              // Match web's schema (create-climb-form.tsx) so PostHog funnels that
+              // group by these props line up across platforms, plus how a draft
+              // went public. `boardLayout` is the resolved layout NAME.
+              track(SHARED_EVENTS.ClimbUpdated, {
+                boardLayout,
+                isDraft: nextSavedClimb.isDraft,
+                holdCount,
+                publishedFromDraft,
+                draftAgeHours: publishedFromDraft ? draftAgeHours(currentSaved.createdAt) : null,
+              });
+            }
             syncSavedToQueue(nextSavedClimb, frames);
           }
         } else {
@@ -1790,14 +1799,19 @@ export function useCreateClimbScreen({
           // Web's schema (create-climb-form.tsx, see ClimbUpdated above) plus
           // `boardType`: `boardLayout` is the empty string for a spray wall, whose
           // layout is not in the static table, so it cannot say which board.
-          // The first autosave counts too: that is when the climb is created.
-          track(SHARED_EVENTS.ClimbCreated, {
-            boardLayout,
-            ...boardTypeProperty(board.boardName),
-            isDraft: targetIsDraft,
-            holdCount,
-          });
-          if (!silent) syncSavedToQueue(nextSavedClimb, frames);
+          // A silent autosave is not a climb anybody chose to create yet: the
+          // event waits for the climber's own Save (Draft or Public).
+          if (silent) {
+            createdByAutosaveRef.current = nextSavedClimb.uuid;
+          } else {
+            track(SHARED_EVENTS.ClimbCreated, {
+              boardLayout,
+              ...boardTypeProperty(board.boardName),
+              isDraft: targetIsDraft,
+              holdCount,
+            });
+            syncSavedToQueue(nextSavedClimb, frames);
+          }
         }
         setIsDraft(nextSavedClimb.isDraft);
         // ---- What happens to the on-device working copy. ----
@@ -1831,10 +1845,8 @@ export function useCreateClimbScreen({
         // The You tab has its own authored-climbs feed, separate from board
         // search. Refresh it after creating, editing, or publishing a draft so a
         // recently viewed empty list cannot hide the climb for five minutes.
-        void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['smartPlaylist', 'CREATED_CLIMBS'] })).catch(
-          () => {},
-        );
-        void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['mySmartPlaylistCounts'] })).catch(() => {});
+        // The drafts list and counts in My climbs (and the created-climbs list).
+        invalidateMyDraftQueries(queryClient);
         void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['userClimbs'] })).catch(() => {});
         if (silent) return true;
         // An admin's live heatmap counts the new climb at once; a downloaded board
@@ -1975,18 +1987,31 @@ export function useCreateClimbScreen({
   });
   const handleSaveRef = useRef(handleSave);
   handleSaveRef.current = handleSave;
-  useEffect(() => {
-    if (!serverAutosaveArmed || !restoredRef.current) return undefined;
-    const timer = setTimeout(() => {
-      if (saveInFlightRef.current || autosaveInFlightRef.current) return;
-      const run = handleSaveRef.current('draft', { silent: true });
-      autosaveInFlightRef.current = run;
-      void run.finally(() => {
+  /**
+   * Run one background save now. When another autosave is still on the wire,
+   * this one queues behind it rather than being dropped, so edits made during
+   * that round trip are sent as soon as it returns (it reads the newest state
+   * through `handleSaveRef` when its turn comes). The climber's own Save in
+   * flight needs no queueing: it disarms the timer and re-arms it when it settles.
+   */
+  const runServerAutosave = useCallback(() => {
+    const previous = autosaveInFlightRef.current;
+    if (saveInFlightRef.current && !previous) return;
+    const run: Promise<boolean> = previous
+      ? previous.catch(() => false).then(() => handleSaveRef.current('draft', { silent: true }))
+      : handleSaveRef.current('draft', { silent: true });
+    autosaveInFlightRef.current = run;
+    void run
+      .catch(() => false)
+      .finally(() => {
         if (autosaveInFlightRef.current === run) autosaveInFlightRef.current = null;
       });
-    }, SERVER_AUTOSAVE_DEBOUNCE_MS);
+  }, []);
+  useEffect(() => {
+    if (!serverAutosaveArmed || !restoredRef.current) return undefined;
+    const timer = setTimeout(() => runServerAutosave(), SERVER_AUTOSAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [serverAutosaveArmed, payloadSignature, restoreEpoch]);
+  }, [serverAutosaveArmed, payloadSignature, restoreEpoch, runServerAutosave]);
 
   const dismissDuplicateError = useCallback(() => setPublishDuplicateError(null), []);
 
@@ -2060,18 +2085,18 @@ export function useCreateClimbScreen({
     const state = closeStateRef.current;
     const outcome = createClimbCloseOutcome({ holdCount: state.holdCount, saved: state.savedClimb });
     let notice: CreateClimbCloseSummary['notice'] = null;
-    if (outcome === 'draft') {
-      if (!state.hasUnsavedEdits) {
-        void discardAutosaveSlot().catch(() => undefined);
-        notice = 'drafts';
-      } else if (state.serverAutosaveArmed) {
-        if (!saveInFlightRef.current) void handleSaveRef.current('draft', { silent: true });
-        notice = 'drafts';
-      } else {
-        // Offline (or the last upload failed): the newest copy is the phone's.
-        notice = state.localPersistenceAvailable ? 'phone' : null;
-      }
-    } else if (outcome === 'local_only') {
+    if (outcome === 'draft' && !state.hasUnsavedEdits) {
+      void discardAutosaveSlot().catch(() => undefined);
+      notice = 'drafts';
+    } else if ((outcome === 'draft' || outcome === 'local_only') && state.serverAutosaveArmed) {
+      // Signed in and online with a save still waiting on its timer, or a climb
+      // not uploaded yet: send it now rather than leaving the account behind.
+      // Queued behind an autosave already on the wire; the phone slot stays as
+      // the fallback until the next open.
+      runServerAutosave();
+      notice = 'drafts';
+    } else if (outcome === 'draft' || outcome === 'local_only') {
+      // Offline, signed out, or the last upload failed: the newest copy is the phone's.
       notice = state.localPersistenceAvailable ? 'phone' : null;
     }
     return {
@@ -2080,7 +2105,7 @@ export function useCreateClimbScreen({
       climbUuid: state.savedClimb?.uuid ?? null,
       notice,
     };
-  }, [discardAutosaveSlot]);
+  }, [discardAutosaveSlot, runServerAutosave]);
 
   const persistWorkingDraft = useCallback(async () => {
     if (saveInFlightRef.current || startNewInFlightRef.current) {

@@ -320,12 +320,16 @@ describe('useCreateClimbScreen autosave flush', () => {
     vi.useFakeTimers();
     boardActions.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
     let finishLinkedWrite: (() => void) | undefined;
-    draftStore.saveDraft.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finishLinkedWrite = resolve;
-        }),
-    );
+    // First write: the create's idempotency uuid, stored before the create goes
+    // out. Second: the link to the row the create made, held open here.
+    draftStore.saveDraft
+      .mockImplementationOnce(() => Promise.resolve())
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishLinkedWrite = resolve;
+          }),
+      );
     const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
     await act(async () => {
       await Promise.resolve();
@@ -337,12 +341,12 @@ describe('useCreateClimbScreen autosave flush', () => {
       pendingSave = result.current.handleSave();
     });
     await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
+      for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
     });
 
-    expect(draftStore.saveDraft).toHaveBeenCalledTimes(1);
-    expect(draftStore.saveDraft.mock.calls[0]?.[1]).toMatchObject({
+    expect(draftStore.saveDraft).toHaveBeenCalledTimes(2);
+    expect(draftStore.saveDraft.mock.calls[0]?.[1]).toMatchObject({ pendingClimbUuid: expect.any(String) });
+    expect(draftStore.saveDraft.mock.calls[1]?.[1]).toMatchObject({
       name: 'Link this working copy',
       savedClimbJson: expect.stringContaining('row-1'),
       savedPayloadSignature: expect.any(String),
@@ -351,7 +355,7 @@ describe('useCreateClimbScreen autosave flush', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(draftStore.saveDraft).toHaveBeenCalledTimes(1);
+    expect(draftStore.saveDraft).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       finishLinkedWrite?.();
@@ -370,6 +374,33 @@ describe('useCreateClimbScreen autosave flush', () => {
     });
     renderHook(() => useCreateClimbScreen({ board: BOARD }));
     await waitFor(() => expect(createClimb.restoreWorkingFrames).toHaveBeenCalledExactlyOnceWith(frames));
+  });
+
+  it('restores a phone draft opened at its own angle and never clears its slot', async () => {
+    // "Continue a draft" remounts the editor on the angle the draft was painted
+    // at. The fresh editor reads that slot first; nothing is written or cleared
+    // before it lands, so the draft cannot be overwritten by a blank editor.
+    vi.useFakeTimers();
+    const frames = [{ 101: { state: 'HAND', color: '', displayColor: '' } }];
+    draftStore.createClimbDraftKey.mockImplementation((config: { angle: number }) => `kilter:1:10:1,2:${config.angle}`);
+    draftStore.loadDraft.mockResolvedValue({
+      framesJson: JSON.stringify(frames),
+      holdsJson: JSON.stringify(frames[0]),
+      name: 'Painted at 30',
+      description: '',
+      isDraft: true,
+    });
+    const { result } = renderHook(() => useCreateClimbScreen({ board: { ...BOARD, angle: 30 } }));
+    await act(async () => {
+      for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
+    });
+    expect(draftStore.loadDraft).toHaveBeenCalledWith('kilter:1:10:1,2:30');
+    expect(result.current.name).toBe('Painted at 30');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(draftStore.clearDraft).not.toHaveBeenCalled();
+    expect(draftStore.saveDraft.mock.calls.every((call) => call[1]?.name === 'Painted at 30')).toBe(true);
   });
 
   it.each([
@@ -568,6 +599,8 @@ describe('useCreateClimbScreen autosave flush', () => {
     act(() => {
       pending = result.current.handleSave();
     });
+    // The idempotency uuid lands in the slot before the create goes out.
+    await waitFor(() => expect(resolvePublish).toBeDefined());
     // ...and the climber keeps typing while the publish is in the air.
     act(() => result.current.setDescription('typed during the round trip'));
     await act(async () => {
@@ -847,7 +880,7 @@ describe('useCreateClimbScreen autosave flush', () => {
     expect(draftStore.saveDraft.mock.calls.every((call) => call[1]?.name !== 'Server name')).toBe(true);
   });
 
-  it('moves to the new angle slot without the saved-row link, leaving the old angle alone', async () => {
+  it('moves to the new angle slot with the saved-row link, leaving the old angle alone', async () => {
     boardActions.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
     draftStore.createClimbDraftKey.mockImplementation((config: { angle: number }) => `kilter:1:10:1,2:${config.angle}`);
 
@@ -866,10 +899,46 @@ describe('useCreateClimbScreen autosave flush', () => {
     act(() => result.current.setDescription('at the new angle'));
     unmount();
 
-    // Each angle owns its own slot, and the row link is dropped with the angle
-    // (the detach effect nulls savedClimb, so the payload can't carry it).
+    // Each angle owns its own slot. The climb is still the same climb, so the
+    // new slot keeps the row link and the next save updates that row instead of
+    // creating a second draft.
     expect(savedKeys()).toEqual(['kilter:1:10:1,2:25']);
-    expect(draftStore.saveDraft.mock.calls[0]?.[1]?.savedClimbJson).toBeUndefined();
+    expect(draftStore.saveDraft.mock.calls[0]?.[1]?.savedClimbJson).toContain('row-1');
+  });
+
+  it('moves an autosaved draft to a synced angle instead of creating a second draft', async () => {
+    vi.useFakeTimers();
+    boardActions.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
+    boardActions.updateClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
+    createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
+    createClimb.frames = [{ 12: { state: 'STARTING' } }];
+    const { result, rerender } = renderHook(
+      (props: { angle: number }) => useCreateClimbScreen({ board: { ...BOARD, angle: props.angle } }),
+      { initialProps: { angle: 40 } },
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => result.current.setName('Angled'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    await act(async () => {
+      for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    });
+    expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
+
+    // The session moves everyone to 25°.
+    rerender({ angle: 25 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    await act(async () => {
+      for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    });
+
+    expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
+    expect(boardActions.updateClimb).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'row-1', angle: 25 }));
   });
 
   it('says where the climb went on close: nowhere, this phone, or the account drafts', async () => {
@@ -880,11 +949,14 @@ describe('useCreateClimbScreen autosave flush', () => {
     // Empty editor: nothing to lose, nothing to say.
     expect(result.current.prepareClose()).toEqual({ outcome: 'empty', holdCount: 0, climbUuid: null, notice: null });
 
-    // Painted but not in the account yet: kept on this phone.
+    // Painted but not in the account yet, and offline: kept on this phone.
     createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
     createClimb.frames = [{ 12: { state: 'STARTING' } }];
+    act(() => onlineManager.setOnline(false));
     act(() => result.current.setName('Unsaved WIP'));
     expect(result.current.prepareClose()).toMatchObject({ outcome: 'local_only', holdCount: 1, notice: 'phone' });
+    expect(boardActions.saveClimb).not.toHaveBeenCalled();
+    act(() => onlineManager.setOnline(true));
 
     // In the account as a draft, nothing newer on the phone: "Saved to your
     // drafts", and the phone slot is let go so the next New climb opens blank.
@@ -901,10 +973,76 @@ describe('useCreateClimbScreen autosave flush', () => {
     await waitFor(() => expect(draftStore.clearDraft).toHaveBeenCalled());
   });
 
+  it('sends a climb not uploaded yet on close when signed in and online', async () => {
+    boardActions.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
+    const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
+    await waitFor(() => expect(draftStore.loadDraft).toHaveBeenCalled());
+    createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
+    createClimb.frames = [{ 12: { state: 'STARTING' } }];
+    act(() => result.current.setName('Close before the timer'));
+
+    let summary: ReturnType<typeof result.current.prepareClose> | undefined;
+    act(() => {
+      summary = result.current.prepareClose();
+    });
+    expect(summary).toMatchObject({ outcome: 'local_only', notice: 'drafts' });
+    await waitFor(() =>
+      expect(boardActions.saveClimb).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Close before the timer', is_draft: true }),
+      ),
+    );
+  });
+
+  it('sends edits made during an in-flight autosave once it returns', async () => {
+    vi.useFakeTimers();
+    let finishFirst: ((value: unknown) => void) | undefined;
+    boardActions.saveClimb.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishFirst = resolve;
+        }),
+    );
+    boardActions.updateClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
+    createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
+    createClimb.frames = [{ 12: { state: 'STARTING' } }];
+    const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => result.current.setName('First'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
+
+    // Typed while the first upload is still on the wire, and its timer fires
+    // before that upload returns.
+    act(() => result.current.setDescription('typed mid-flight'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(boardActions.updateClimb).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishFirst?.({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    });
+    expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
+    expect(boardActions.updateClimb).toHaveBeenCalledWith(
+      expect.objectContaining({ uuid: 'row-1', description: 'typed mid-flight' }),
+    );
+  });
+
   it('says nothing was kept on close when nothing could be stored in the first place', async () => {
     // Signed-out expo-web writes nothing at all, so promising a kept draft would
     // be a lie. The status line already says "Sign in to keep this draft".
     draftStore.isDraftStorageAvailable.mockReturnValue(false);
+    // No account write to fall back on either.
+    onlineManager.setOnline(false);
     createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
     createClimb.frames = [{ 12: { state: 'STARTING' } }];
     const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));

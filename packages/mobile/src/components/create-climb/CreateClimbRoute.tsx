@@ -33,6 +33,8 @@ type CreateClimbParams = {
   editClimbUuid?: string;
   /** Where the editor was opened from, for `Create Climb Opened`. */
   source?: string;
+  /** Set when a draft is picked in "Continue a draft": a fresh editor for it. */
+  draftOpen?: string;
 };
 
 type EditorBoard = {
@@ -246,7 +248,12 @@ export function CreateClimbRoute() {
           holds that don't exist on the new layout/size. Angle is excluded so a
           session-sync angle change doesn't wipe an in-progress paint. */}
       <CreateClimbScreen
-        key={createClimbScreenKey(params.editClimbUuid, resolvedBoard, params.forkFrames)}
+        key={createClimbScreenKey(
+          params.editClimbUuid,
+          resolvedBoard,
+          params.forkFrames,
+          typeof params.draftOpen === 'string' ? params.draftOpen : undefined,
+        )}
         board={resolvedBoard}
         forkFrames={params.forkFrames}
         forkName={params.forkName}

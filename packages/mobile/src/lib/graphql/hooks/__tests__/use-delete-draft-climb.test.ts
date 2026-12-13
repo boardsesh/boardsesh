@@ -51,6 +51,9 @@ describe('downloaded draft deletion', () => {
         2,
       );
     });
+    // My climbs' drafts list and its count go with it (#8592).
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['myDraftClimbs'] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mySmartPlaylistCounts'] });
   });
 
   it.each(['pending', 'dead_letter'])('refuses deletion with a %s climb write', async (status) => {

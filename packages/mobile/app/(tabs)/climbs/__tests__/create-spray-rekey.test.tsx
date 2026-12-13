@@ -144,4 +144,21 @@ describe('create route — spray wall re-key', () => {
     act(() => registerWall(1));
     expect(mounts.count).toBe(1);
   });
+
+  it('keeps the editor through an angle change, but remounts it to open a phone draft', () => {
+    routeParams.current = { boardName: 'kilter', layoutId: '1', sizeId: '10', setIds: '1,2', angle: '40' };
+    const screen = render(createElement(CreateClimbRoute));
+    expect(mounts.count).toBe(1);
+
+    // A session sync moves the angle: the paint stays.
+    routeParams.current = { ...routeParams.current, angle: '25' };
+    screen.rerender(createElement(CreateClimbRoute));
+    expect(mounts.count).toBe(1);
+
+    // "Continue a draft" opens a phone-only draft painted at 30°: a fresh editor
+    // that restores that slot, not the old one carrying on at a new angle.
+    routeParams.current = { ...routeParams.current, angle: '30', draftOpen: 'open-1' };
+    screen.rerender(createElement(CreateClimbRoute));
+    expect(mounts.count).toBe(2);
+  });
 });

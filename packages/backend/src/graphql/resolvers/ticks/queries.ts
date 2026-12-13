@@ -72,6 +72,28 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
   aliases: 'board_climb_aliases',
 });
 import type { z } from 'zod';
+
+/**
+ * Whether a tick row may show its climb: published, the viewer's own draft, or a
+ * climb its setter hid again after it was public, on the viewer's OWN tick. A
+ * climber who logged a climb keeps it in their logbook when the setter hides it;
+ * nobody else sees the hidden climb through somebody else's logbook.
+ */
+function logbookClimbVisibleCondition(viewerUserId: string | null): SQL {
+  const draftVisible = climbDraftVisibilityCondition(
+    {
+      boardType: dbSchema.boardClimbs.boardType,
+      isDraft: dbSchema.boardClimbs.isDraft,
+      userId: dbSchema.boardClimbs.userId,
+    },
+    viewerUserId,
+  );
+  if (!viewerUserId) return draftVisible;
+  return or(
+    draftVisible,
+    and(isNotNull(dbSchema.boardClimbs.publishedAt), eq(dbSchema.boardseshTicks.userId, viewerUserId)),
+  )!;
+}
 import {
   GetTicksInputSchema,
   BoardNameSchema,
@@ -547,15 +569,9 @@ export const tickQueries = {
           and(
             sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
             eq(dbSchema.boardClimbs.boardType, boardType),
-            // A published climb is readable whoever set it; a draft by its owner alone.
-            climbDraftVisibilityCondition(
-              {
-                boardType: dbSchema.boardClimbs.boardType,
-                isDraft: dbSchema.boardClimbs.isDraft,
-                userId: dbSchema.boardClimbs.userId,
-              },
-              viewerUserId,
-            ),
+            // A published climb is readable whoever set it; a draft by its owner alone,
+            // and a climb hidden again by whoever logged it (logbookClimbVisibleCondition).
+            logbookClimbVisibleCondition(viewerUserId),
             sprayClimbVisibilityCondition(
               { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
               viewerUserId,
@@ -1688,15 +1704,9 @@ export const tickQueries = {
               and(
                 sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
                 eq(dbSchema.boardClimbs.boardType, boardType),
-                // A published climb is readable whoever set it; a draft by its owner alone.
-                climbDraftVisibilityCondition(
-                  {
-                    boardType: dbSchema.boardClimbs.boardType,
-                    isDraft: dbSchema.boardClimbs.isDraft,
-                    userId: dbSchema.boardClimbs.userId,
-                  },
-                  viewerUserId,
-                ),
+                // A published climb is readable whoever set it; a draft by its owner alone,
+                // and a climb hidden again by whoever logged it (logbookClimbVisibleCondition).
+                logbookClimbVisibleCondition(viewerUserId),
                 sprayClimbVisibilityCondition(
                   { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
                   viewerUserId,
@@ -1732,15 +1742,9 @@ export const tickQueries = {
               and(
                 sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
                 eq(dbSchema.boardClimbs.boardType, boardType),
-                // A published climb is readable whoever set it; a draft by its owner alone.
-                climbDraftVisibilityCondition(
-                  {
-                    boardType: dbSchema.boardClimbs.boardType,
-                    isDraft: dbSchema.boardClimbs.isDraft,
-                    userId: dbSchema.boardClimbs.userId,
-                  },
-                  viewerUserId,
-                ),
+                // A published climb is readable whoever set it; a draft by its owner alone,
+                // and a climb hidden again by whoever logged it (logbookClimbVisibleCondition).
+                logbookClimbVisibleCondition(viewerUserId),
                 sprayClimbVisibilityCondition(
                   { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
                   viewerUserId,

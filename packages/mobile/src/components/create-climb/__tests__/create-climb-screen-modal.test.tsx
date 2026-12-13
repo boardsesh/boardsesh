@@ -241,9 +241,16 @@ describe('New climb as a modal route', () => {
     const toast = lastToast();
     expect(toast.message).toBe('mobile.create.wizard.toasts.keptOnPhone');
     toast.action?.onPress();
+    // The same session: a remix reopens as that remix, so its phone slot is found.
     expect(state.push).toHaveBeenCalledWith({
       pathname: '/create-climb',
-      params: { ...BLANK_CLIMB_PARAMS, editClimbUuid: undefined, source: 'draft' },
+      params: {
+        ...BLANK_CLIMB_PARAMS,
+        forkFrames: 'p1r12',
+        forkName: 'Remixed',
+        editClimbUuid: undefined,
+        source: 'draft',
+      },
     });
   });
 
@@ -310,7 +317,12 @@ describe('New climb as a modal route', () => {
   it('opens an account draft by changing params in place, clearing the remix', () => {
     renderScreen();
     act(() => state.drawer?.onOpenDraft({ kind: 'server', climb: { uuid: 'draft-1' } }));
-    expect(state.setParams).toHaveBeenCalledWith({ ...BLANK_CLIMB_PARAMS, editClimbUuid: 'draft-1', source: 'draft' });
+    expect(state.setParams).toHaveBeenCalledWith({
+      ...BLANK_CLIMB_PARAMS,
+      editClimbUuid: 'draft-1',
+      source: 'draft',
+      draftOpen: expect.any(String),
+    });
     expect(state.replace).not.toHaveBeenCalled();
   });
 
@@ -322,7 +334,19 @@ describe('New climb as a modal route', () => {
       angle: '25',
       editClimbUuid: undefined,
       source: 'draft',
+      // A fresh token each open, so the route remounts the editor even when
+      // only the angle changed and the draft restores from its slot.
+      draftOpen: expect.any(String),
     });
+  });
+
+  it('gives every draft open its own token', () => {
+    renderScreen();
+    act(() => state.drawer?.onOpenDraft({ kind: 'phone', draft: { boardKey: 'k', angle: 25, draft: {} } }));
+    act(() => state.drawer?.onOpenDraft({ kind: 'phone', draft: { boardKey: 'k', angle: 25, draft: {} } }));
+    const tokens = state.setParams.mock.calls.map((call) => (call[0] as { draftOpen?: string }).draftOpen);
+    expect(tokens).toHaveLength(2);
+    expect(tokens[0]).not.toBe(tokens[1]);
   });
 
   it('starts a new climb by changing params in place, dropping the edit and the remix', () => {

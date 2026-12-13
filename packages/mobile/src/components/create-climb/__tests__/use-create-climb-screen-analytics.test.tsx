@@ -222,6 +222,41 @@ describe('useCreateClimbScreen analytics', () => {
     expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['userClimbs'] });
     expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'CREATED_CLIMBS'] });
     expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mySmartPlaylistCounts'] });
+    // My climbs' drafts list (#8592).
+    expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['myDraftClimbs'] });
+  });
+
+  it('counts a climb as created on the Save the climber chose, not on a silent autosave', async () => {
+    board.saveClimb.mockResolvedValue({ uuid: 'auto-climb', createdAt: null, publishedAt: null, isDraft: true });
+    board.updateClimb.mockResolvedValue({ uuid: 'auto-climb', createdAt: null, publishedAt: null, isDraft: true });
+    const { result } = renderScreen();
+
+    // The background autosave creates the row...
+    await act(async () => {
+      await result.current.handleSave('draft', { silent: true });
+    });
+    expect(board.saveClimb).toHaveBeenCalledTimes(1);
+    expect(analytics.track).not.toHaveBeenCalledWith('Climb Created', expect.anything());
+
+    // ...and the climber's own Draft save is when it counts, once.
+    await act(async () => {
+      await result.current.handleSave('draft');
+    });
+    expect(board.updateClimb).toHaveBeenCalledTimes(1);
+    expect(analytics.track).toHaveBeenCalledWith('Climb Created', {
+      boardLayout: EXPECTED_BOARD_LAYOUT,
+      boardType: 'kilter',
+      isDraft: true,
+      holdCount: 3,
+    });
+    expect(analytics.track).not.toHaveBeenCalledWith('Climb Updated', expect.anything());
+
+    // A later Save is an update again.
+    await act(async () => {
+      await result.current.handleSave('draft');
+    });
+    expect(analytics.track.mock.calls.filter(([event]) => event === 'Climb Created')).toHaveLength(1);
+    expect(analytics.track).toHaveBeenCalledWith('Climb Updated', expect.anything());
   });
 
   it('refreshes created climbs after publishing', async () => {

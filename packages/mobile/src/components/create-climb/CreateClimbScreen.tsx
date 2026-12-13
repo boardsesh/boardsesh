@@ -53,6 +53,9 @@ type CreateClimbScreenProps = {
 };
 
 const OPEN_SOURCES = ['climbs_menu', 'remix', 'edit', 'draft', 'deep_link'] as const;
+
+/** Makes each "Continue a draft" pick a distinct editor key, even twice in one millisecond. */
+let draftOpenCounter = 0;
 type CreateClimbOpenSource = (typeof OPEN_SOURCES)[number];
 
 /** A route param we did not write (a shared link, an old caller) reads as a deep link. */
@@ -146,13 +149,36 @@ export function CreateClimbScreen({
       } else if (notice === 'phone') {
         showToast(t('mobile.create.wizard.toasts.keptOnPhone'), 'info', undefined, {
           label: t('mobile.create.wizard.toasts.open'),
-          // The phone slot restores on a plain open of the editor on this board.
+          // The same session params reopen the same phone slot: an edit's, a
+          // remix's, or the board's new-climb slot.
           onPress: () =>
-            router.push({ pathname: '/create-climb', params: { ...editorParams(board), source: 'draft' } }),
+            router.push({
+              pathname: '/create-climb',
+              params: {
+                ...editorParams(board, editClimbUuid),
+                forkFrames,
+                forkName,
+                forkDescription,
+                forkCharacteristics,
+                forkParentUuid,
+                source: 'draft',
+              },
+            }),
         });
       }
     },
-    [showToast, t, router, board],
+    [
+      showToast,
+      t,
+      router,
+      board,
+      editClimbUuid,
+      forkFrames,
+      forkName,
+      forkDescription,
+      forkCharacteristics,
+      forkParentUuid,
+    ],
   );
 
   const holdCountRef = useRef(0);
@@ -422,11 +448,21 @@ export function CreateClimbScreen({
       // params, so it remounts with a fresh editing session and undo history.
       // An account draft opens as an edit of its row; a phone-only one opens
       // the board at the angle it was painted at, whose slot restores it.
+      // `draftOpen` is a fresh token in the editor's key: an angle change alone
+      // keeps the editor mounted (session sync moves the angle), so without it a
+      // phone draft at another angle would never restore, and the blank editor
+      // would autosave over that draft's slot.
       setStep('board');
+      draftOpenCounter += 1;
+      const draftOpen = `${Date.now().toString(36)}-${draftOpenCounter}`;
       if (entry.kind === 'server') {
-        router.setParams({ ...editorParams(board, entry.climb.uuid), source: 'draft' });
+        router.setParams({ ...editorParams(board, entry.climb.uuid), source: 'draft', draftOpen });
       } else {
-        router.setParams({ ...editorParams({ ...board, angle: entry.draft.angle }, undefined), source: 'draft' });
+        router.setParams({
+          ...editorParams({ ...board, angle: entry.draft.angle }, undefined),
+          source: 'draft',
+          draftOpen,
+        });
       }
     },
     [router, board],
