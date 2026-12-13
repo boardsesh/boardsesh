@@ -2,7 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { getPreference, setPreference, removePreference } from './preference-store';
 
 // Local, on-device feature-flag overrides — the highest-precedence layer in the
-// FeatureFlagsProvider merge (PostHog < static env < this). A tester flips a
+// FeatureFlagsProvider merge (PostHog < static bag < this). A tester flips a
 // flag here from the Feature Flags settings screen and the choice sticks across
 // restarts, so a gated feature can be exercised without a new build or a PostHog
 // rollout change.

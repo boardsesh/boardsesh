@@ -25,11 +25,10 @@ export default function IntegrationsScreen() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   const { scrollBottomPadding } = useBottomChromeMetrics();
-  const stravaEnabled = useFeatureFlag('strava-integration') === true;
   // Pairing a Garmin watch used to be its own row on the Settings root. It is a
   // connected device like the apps below, so it lives here now.
   const garminWatchEnabled = useFeatureFlag('garmin-watch') === true;
-  const integrations = getSupportedIntegrations().filter((integration) => integration.id !== 'strava' || stravaEnabled);
+  const integrations = getSupportedIntegrations();
 
   // Per-id card title. A static switch (not a dynamic `t(integration.titleKey)`)
   // so the i18n checker can see every concrete key — adding an integration adds

@@ -15,7 +15,6 @@ import {
   useFinalizeIntegrationSession,
 } from '../../lib/graphql/hooks/use-integrations';
 import { SessionExportNotReadyError } from '../../lib/integrations/session-export-readiness';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { SessionShareCard } from './SessionShareCard';
 import { STRAVA_ORANGE } from './strava-brand';
 import { spacing } from '../../theme/tokens';
@@ -23,8 +22,7 @@ import { spacing } from '../../theme/tokens';
 type ShareToStravaButtonProps = { sessionId: string; pendingTicks?: number; offline?: boolean };
 
 export function ShareToStravaButton(props: ShareToStravaButtonProps) {
-  const stravaEnabled = useFeatureFlag('strava-integration') === true;
-  if (!stravaEnabled || Platform.OS === 'web') return null;
+  if (Platform.OS === 'web') return null;
   return <EnabledShareToStravaButton key={props.sessionId} {...props} />;
 }
 

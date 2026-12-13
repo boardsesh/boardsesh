@@ -30,7 +30,9 @@ export async function readIntegrationFinalizationIntents(userId: string): Promis
       nextAttemptAt: intent.nextAttemptAt,
       workoutPrepared: intent.workoutPrepared,
       workout,
-      awaitingFlag: intent.awaitingFlag === true,
+      // Builds before the strava-integration flag was removed stored an
+      // `awaitingFlag` marker on ends captured before flags loaded. It is
+      // dropped here, so those intents deliver like any other.
     };
   });
 }

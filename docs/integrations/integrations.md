@@ -40,11 +40,14 @@ session_type` already accommodates inferred solo sessions for later.
 ## Mobile availability and flags
 
 The mobile Connected apps route always shows board account cards for signed-in
-users. Strava is hidden until the `strava-integration` feature flag is enabled;
-static app builds can force it on with `EXPO_PUBLIC_STRAVA_INTEGRATION=true`.
-Connected apps is a root row in Settings with no subtitle. The flag only controls
-presentation; it cannot bypass backend admission. Strava connect is native-only
-until browser OAuth return handling exists. Apple Health remains device-gated by
+users. The Strava card shows for everyone in the native app; the backend's
+`STRAVA_INTEGRATION_ENABLED` switch and the athlete slot cap decide whether
+connecting works. When the backend says no, the card reads "not available yet"
+or "every spot is taken" instead of offering Connect. Connected apps is a root
+row in Settings with no subtitle. Strava connect is native-only until browser
+OAuth return handling exists. Builds from before the in-app flag was removed
+still read the PostHog `strava-integration` flag, so keep it at 100% until those
+binaries age out. Apple Health remains device-gated by
 native availability checks.
 
 ## OAuth connect flow (mobile, cookie-less)

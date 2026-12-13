@@ -68,7 +68,7 @@ describe('buildFeatureFlagRows', () => {
   it('maps the override to the segmented choice', () => {
     const rows = buildFeatureFlagRows(FEATURE_FLAG_DEFINITIONS, { 'garmin-watch': false }, {});
     expect(rows.find((row) => row.key === 'garmin-watch')?.choice).toBe('off');
-    expect(rows.find((row) => row.key === 'strava-integration')?.choice).toBe('default');
+    expect(rows.find((row) => row.key === 'kilter-oauth-linking')?.choice).toBe('default');
   });
 
   it('does not render a policy-controlled override as a forced choice on a store build', () => {
@@ -210,7 +210,7 @@ describe('findStaleFeatureFlagOverrideKeys', () => {
     expect(
       findStaleFeatureFlagOverrideKeys(FEATURE_FLAG_DEFINITIONS, {
         'garmin-watch': true,
-        'strava-integration': false,
+        'kilter-oauth-linking': false,
         'first-connect-cta-arm': 'treatment',
         'observe-sample-rate': '0.25',
       }),

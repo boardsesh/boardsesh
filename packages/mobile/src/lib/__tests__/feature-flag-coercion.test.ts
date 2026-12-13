@@ -48,7 +48,7 @@ describe('readPosthogFeatureFlags', () => {
 
   it('returns an empty bag when analytics is disabled (null client)', () => {
     posthogClientMocks.getPostHogClient.mockReturnValue(null);
-    expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({});
+    expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }])).toEqual({});
   });
 
   it.each([true, false, 'true', 'false', 'control', undefined])(
@@ -72,28 +72,28 @@ describe('readPosthogFeatureFlags', () => {
   describe('a plain boolean flag (no variants)', () => {
     it('keeps a real boolean unchanged', () => {
       getFeatureFlag.mockReturnValue(true);
-      expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({ 'strava-integration': true });
+      expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }])).toEqual({ 'kilter-oauth-linking': true });
 
       getFeatureFlag.mockReturnValue(false);
-      expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({ 'strava-integration': false });
+      expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }])).toEqual({ 'kilter-oauth-linking': false });
     });
 
     it('normalises the SDK string-boolean quirk', () => {
       getFeatureFlag.mockReturnValue('true');
-      expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({ 'strava-integration': true });
+      expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }])).toEqual({ 'kilter-oauth-linking': true });
 
       getFeatureFlag.mockReturnValue('false');
-      expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({ 'strava-integration': false });
+      expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }])).toEqual({ 'kilter-oauth-linking': false });
     });
 
     it('drops an unresolved (undefined) read entirely, rather than a false', () => {
       getFeatureFlag.mockReturnValue(undefined);
-      expect(readPosthogFeatureFlags([{ key: 'strava-integration' }])).toEqual({});
+      expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }])).toEqual({});
     });
   });
 
   describe('a value that is not a boolean', () => {
-    const definition = { key: 'strava-integration' };
+    const definition = { key: 'kilter-oauth-linking' };
 
     it('drops a leftover variant string from when a flag was multivariate', () => {
       // Every flag is a boolean again — the last two multivariate ones were
@@ -137,16 +137,16 @@ describe('readPosthogFeatureFlags', () => {
     it('does not turn a boolean flag multivariate by accident', () => {
       // An empty variants list must keep the plain boolean behaviour.
       getFeatureFlag.mockReturnValue(true);
-      expect(readPosthogFeatureFlags([{ key: 'strava-integration', variants: [] }])).toEqual({
-        'strava-integration': true,
+      expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking', variants: [] }])).toEqual({
+        'kilter-oauth-linking': true,
       });
     });
   });
 
   it('reads each definition independently', () => {
-    getFeatureFlag.mockImplementation((key: string) => (key === 'strava-integration' ? true : undefined));
-    expect(readPosthogFeatureFlags([{ key: 'strava-integration' }, { key: 'garmin-watch' }])).toEqual({
-      'strava-integration': true,
+    getFeatureFlag.mockImplementation((key: string) => (key === 'kilter-oauth-linking' ? true : undefined));
+    expect(readPosthogFeatureFlags([{ key: 'kilter-oauth-linking' }, { key: 'garmin-watch' }])).toEqual({
+      'kilter-oauth-linking': true,
     });
   });
 });

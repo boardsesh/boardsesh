@@ -6,7 +6,6 @@ import {
   type FinalizeIntegrationSessionResponse,
 } from '@boardsesh/graphql/operations/integrations';
 import { useAuth } from '../../providers/auth-provider';
-import { useFeatureFlag, useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
 import {
   getAuthToken,
   captureAuthCredentialGeneration,
@@ -38,10 +37,6 @@ import {
 
 /** App-lifetime owner: neither navigation nor closing the recap cancels delivery. */
 export function IntegrationSessionSync() {
-  const enabled = useFeatureFlag('strava-integration') === true;
-  const flagsResolved = useFeatureFlagsResolved();
-  const flagRef = useRef({ enabled, resolved: flagsResolved });
-  flagRef.current = { enabled, resolved: flagsResolved };
   const { isAuthenticated, isLoading } = useAuth();
   const generation = useSyncExternalStore(
     subscribeAuthCredentialGenerationChanges,
@@ -52,12 +47,6 @@ export function IntegrationSessionSync() {
   const [activation, setActivation] = useState(0);
   const outbox = useOutboxSummary(getDatabaseHandle());
   const finalizerRef = useRef<ReturnType<typeof createIntegrationSessionFinalizer> | null>(null);
-  useEffect(() => {
-    if (flagsResolved)
-      void finalizerRef.current?.resolveFlag(enabled).catch((error: unknown) => {
-        reportHandledError(error, { tags: { source: 'integration', op: 'resolve-finalization-flag' } });
-      });
-  }, [enabled, flagsResolved]);
   useEffect(() => {
     finalizerRef.current?.wake(true);
   }, [outbox?.pendingCount, outbox?.deadLetterCount]);
@@ -81,7 +70,6 @@ export function IntegrationSessionSync() {
         read: () => readIntegrationFinalizationIntents(userId),
         write: (intents) => writeIntegrationFinalizationIntents(userId, intents),
         isCurrent: current,
-        canDeliver: () => flagRef.current.resolved && flagRef.current.enabled,
         prepareWorkout: async (record) => {
           await getSessionExportOwnedDatabase();
           const outcome = await enqueueEndedSessionWorkout(record, { queryClient, ownerUserId: userId });
@@ -100,14 +88,12 @@ export function IntegrationSessionSync() {
         reportError: report,
       });
       finalizerRef.current = finalizer;
-      if (flagRef.current.resolved) await finalizer.resolveFlag(flagRef.current.enabled);
       finalizer.wake();
       return { finalizer, userId };
     })();
     void setup.catch(report);
 
     const unregister = registerIntegrationSessionEndCapture(async (sessionId) => {
-      if (flagRef.current.resolved && !flagRef.current.enabled) return;
       // Capture before remote teardown clears the live run. Recovery awaits this
       // handler before removing the stored session, so a cold run is captured too.
       const live = getWorkoutRunState();
@@ -125,8 +111,7 @@ export function IntegrationSessionSync() {
         if (restored?.sessionId === sessionId) workout = restored;
       }
       if (!current()) throw new Error('Integration account changed');
-      if (flagRef.current.resolved && !flagRef.current.enabled) return;
-      await owner.finalizer.remember(sessionId, workout, !flagRef.current.resolved);
+      await owner.finalizer.remember(sessionId, workout);
       if (!current()) throw new Error('Integration account changed');
     });
     const delivery = subscribeMutationDelivery((event) => {

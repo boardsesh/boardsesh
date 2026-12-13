@@ -107,11 +107,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "Default for 'Use my grades' (More -> Display options): show the grade you gave a climb instead of the crowd's, and filter/sort by it. Only the default — an explicit choice in that setting always wins.",
   },
   {
-    key: 'strava-integration',
-    label: 'Strava integration',
-    description: 'Share sends to Strava and the Strava connect option in Integrations.',
-  },
-  {
     key: 'board-link-onboarding-step',
     label: 'Onboarding board-account link step',
     description:
@@ -346,7 +341,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
   },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
-// The literal key union (e.g. `'strava-integration'`), preserved via the
+// The literal key union (e.g. `'garmin-watch'`), preserved via the
 // `as const` above so a typo in a catalog key is a compile error instead of
 // silently widening to `string`.
 export type FeatureFlagKey = (typeof FEATURE_FLAG_DEFINITIONS)[number]['key'];
@@ -428,10 +423,10 @@ export function FeatureFlagsProvider({
   flags?: FeatureFlags;
   /**
    * Whether a supplied `flags` bag is the whole answer. True for a test, which
-   * hands over every value it cares about. False for the root layout's env
-   * override, which pins one or two keys while PostHog still answers for every
-   * other flag, kill switches included: reading that bag as final would let a
-   * gate act before a switch flipped in PostHog could reach it.
+   * hands over every value it cares about. False for a partial bag that pins one
+   * or two keys while PostHog still answers for every other flag, kill switches
+   * included: reading that bag as final would let a gate act before a switch
+   * flipped in PostHog could reach it.
    */
   staticFlagsAreFinal?: boolean;
   /** Explicit local/test policy; remote policy otherwise shares flag authority. */
@@ -483,8 +478,8 @@ export function FeatureFlagsProvider({
   }, []);
 
   // A statically supplied bag that is the whole answer (every test) is already
-  // final: there is nothing on its way that could change it. A partial one (the
-  // env override) still waits for PostHog like an empty bag does.
+  // final: there is nothing on its way that could change it. A partial one
+  // still waits for PostHog like an empty bag does.
   const hasStaticFlags = flags !== DEFAULT_FEATURE_FLAGS && staticFlagsAreFinal;
 
   const value = useMemo<FeatureFlags>(() => {
@@ -496,7 +491,7 @@ export function FeatureFlagsProvider({
     if (posthogFlags === DEFAULT_FEATURE_FLAGS && flags === DEFAULT_FEATURE_FLAGS && !hasOverrides) {
       return DEFAULT_FEATURE_FLAGS;
     }
-    // Local tester overrides win over the static env override, which wins over
+    // Local tester overrides win over a statically supplied bag, which wins over
     // the live PostHog value.
     const mergedFlags = { ...posthogFlags, ...flags, ...honouredOverrides };
     // A tester may turn GPU rendering off locally, but cannot bypass a fleet
