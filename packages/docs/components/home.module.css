@@ -86,7 +86,9 @@
 }
 .shot img {
   width: 10rem;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
   border-radius: 1rem 1rem 0 0;
   mask-image: linear-gradient(to bottom, #000 75%, transparent);
 }
