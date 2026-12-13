@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initialStableState } from './lib/ota-stable';
+import { initialStableState, recordPlatformHistory, releaseHistory } from './lib/ota-stable';
 import { tickStable, prepareStable, abortStable, parseStableArgs, saveState, readState } from './mobile-ota-stable';
 import type { XpremAdminClient } from './lib/xprem-admin.mts';
 import { activeFixture, candidateFixture } from './__tests__/helpers/ota-stable-fixtures';
@@ -139,9 +139,234 @@ function fixture() {
   return { options, client, live, baselineIds, save, root };
 }
 describe('stable controller execution', () => {
-  it('pauses candidate preparation until BOTH runtimes are publicly released', async () => {
+  it.each(['ios', 'android'] as const)(
+    'prepares, starts, soaks and finishes only public %s, then admits its sibling at the same SHA',
+    async (platform) => {
+      const { options, root, live, client, baselineIds } = fixture();
+      const sibling = platform === 'ios' ? 'android' : 'ios';
+      const originalReceipt = candidateFixture().receipt;
+      const commit = originalReceipt.commitHash;
+      options.state.active = null;
+      live.splice(0);
+      options.liveStoreRuntimes![sibling].runtimeVersion = 'f'.repeat(40);
+      writeFileSync(join(root, 'receipt.json'), JSON.stringify(originalReceipt));
+      mocks.baseline.mockImplementation(async (input: { selectedPlatforms: readonly ('ios' | 'android')[] }) => ({
+        ios: input.selectedPlatforms.includes('ios') ? baselineIds.ios : null,
+        android: input.selectedPlatforms.includes('android') ? baselineIds.android : null,
+      }));
+      mocks.promote.mockImplementation(
+        async (input: Parameters<typeof import('./mobile-ota-promote').promoteArchivedOta>[0]) => {
+          if (input.branch !== 'production') return;
+          const selected = input.selectedPlatforms!;
+          expect(selected).toHaveLength(1);
+          const currentPlatform = selected[0];
+          const id = currentPlatform === 'ios' ? '31' : '32';
+          const record = {
+            updateIds: { [currentPlatform]: id },
+            unchangedPlatforms: {},
+            baselineUpdateIds: { [currentPlatform]: baselineIds[currentPlatform] },
+          };
+          input.rollout!.onRecord!(record);
+          writePromotionRecord(input.rollout!.receiptPath, record);
+          live.push({
+            platform: currentPlatform,
+            updateId: id,
+            percentage: 5,
+            controlUpdateId: currentPlatform === 'ios' ? '1' : '2',
+            createdAt: options.now.toISOString(),
+          });
+        },
+      );
+      const prepared = await prepareStable(options, '101', commit, '102');
+      expect(prepared?.platforms).toEqual([platform]);
+      expect(prepared?.receipt.baselineProductionUpdateIds).toEqual({
+        [platform]: originalReceipt.baselineProductionUpdateIds[platform],
+        [sibling]: null,
+      });
+      expect(mocks.promote).toHaveBeenCalledWith(expect.objectContaining({ branch: 'pr-stable-candidate' }));
+      prepared!.qaPassed = true;
+      await tickStable(options);
+      expect(options.state.active).toMatchObject({ platforms: [platform], phase: 'ramping' });
+      const start = Date.parse(options.state.active!.startedAt);
+      for (const [hours, percentage] of [
+        [4, 10],
+        [8, 25],
+        [12, 50],
+        [20, 100],
+      ]) {
+        options.now = new Date(start + hours * 3600_000);
+        await tickStable(options);
+        expect(client.setUpdateRolloutPercentage).toHaveBeenLastCalledWith(
+          'production',
+          originalReceipt.platforms[platform].runtimeVersion,
+          percentage,
+          platform === 'ios' ? '31' : '32',
+        );
+      }
+      expect(options.state.active).toBeNull();
+      expect(releaseHistory(options.state, platform).lastCompletedCommit).toBe(commit);
+      expect(releaseHistory(options.state, sibling)).toEqual({
+        lastStartedDate: null,
+        lastCompletedCommit: null,
+        rejectedCommit: null,
+      });
+      const productionCaptures = mocks.baseline.mock.calls.filter(([input]) => input.branch === 'production');
+      expect(productionCaptures.length).toBeGreaterThan(0);
+      expect(
+        productionCaptures.every(([input]) => JSON.stringify(input.selectedPlatforms) === JSON.stringify([platform])),
+      ).toBe(true);
+      expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+
+      // A fresh preparation can admit the same commit for the newly public sibling.
+      options.liveStoreRuntimes![sibling].runtimeVersion = originalReceipt.platforms[sibling].runtimeVersion;
+      writeFileSync(join(root, 'receipt.json'), JSON.stringify(originalReceipt));
+      const next = await prepareStable(options, '101', commit, '103');
+      expect(next?.platforms).toEqual([sibling]);
+      next!.qaPassed = true;
+      await tickStable(options);
+      expect(options.state.active).toMatchObject({
+        platforms: [sibling],
+        updateIds: { [sibling]: sibling === 'ios' ? '31' : '32' },
+      });
+      expect(releaseHistory(options.state, platform).lastCompletedCommit).toBe(commit);
+      expect(releaseHistory(options.state, sibling).lastCompletedCommit).toBeNull();
+    },
+  );
+
+  it('narrows a paired frozen candidate at start and keeps the sibling eligible in the same cycle', async () => {
+    const { options, root, live } = fixture();
+    live.splice(0);
+    options.state.active = null;
+    options.state.candidate = candidateFixture();
+    recordPlatformHistory(options.state, ['ios'], { lastStartedDate: '2026-10-08' });
+    options.state.lastStartedDate = '2026-10-08';
+    writeFileSync(join(root, 'candidate.json'), JSON.stringify(options.state.candidate));
+    mocks.promote.mockImplementationOnce(
+      async (input: Parameters<typeof import('./mobile-ota-promote').promoteArchivedOta>[0]) => {
+        expect(input.selectedPlatforms).toEqual(['android']);
+        writePromotionRecord(input.rollout!.receiptPath, { updateIds: { android: '32' }, unchangedPlatforms: {} });
+      },
+    );
+    await tickStable(options);
+    expect(options.state.active).toMatchObject({ platforms: ['android'] });
+    expect(options.state.active).not.toHaveProperty('candidate.platforms');
+    expect(options.state.candidate?.receipt.commitHash).toBe(candidateFixture().receipt.commitHash);
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'does not enlarge active %s scope when its sibling becomes public',
+    async (platform) => {
+      const { options, live, client } = fixture();
+      const sibling = platform === 'ios' ? 'android' : 'ios';
+      options.state.active!.platforms = [platform];
+      delete options.state.active!.updateIds[sibling];
+      live.splice(
+        live.findIndex((entry) => entry.platform === sibling),
+        1,
+      );
+      options.liveStoreRuntimes![sibling].runtimeVersion = 'f'.repeat(40);
+      await tickStable(options);
+      options.liveStoreRuntimes![sibling].runtimeVersion = candidateFixture().receipt.platforms[sibling].runtimeVersion;
+      options.now = new Date('2026-10-09T06:01:00Z');
+      await tickStable(options);
+      expect(options.state.active?.platforms).toEqual([platform]);
+      expect(client.setUpdateRolloutPercentage.mock.calls.map((call) => call[1])).toEqual([
+        candidateFixture().receipt.platforms[platform].runtimeVersion,
+        candidateFixture().receipt.platforms[platform].runtimeVersion,
+      ]);
+      expect(mocks.promote).not.toHaveBeenCalled();
+      expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'recovers and aborts only the selected %s lease without a sibling baseline',
+    async (platform) => {
+      const { options, root, live, client, baselineIds } = fixture();
+      const sibling = platform === 'ios' ? 'android' : 'ios';
+      const id = platform === 'ios' ? '31' : '32';
+      options.state.active!.platforms = [platform];
+      options.state.active!.phase = 'starting';
+      options.state.active!.updateIds = {};
+      live.splice(
+        live.findIndex((entry) => entry.platform === sibling),
+        1,
+      );
+      baselineIds[sibling] = null;
+      writeFileSync(
+        join(root, 'rollout-receipt.json'),
+        JSON.stringify({
+          branch: 'production',
+          commitHash: candidateFixture().receipt.commitHash,
+          updateIds: { [platform]: id },
+          unchangedPlatforms: {},
+          baselineUpdateIds: candidateFixture().receipt.baselineProductionUpdateIds,
+        }),
+      );
+      await abortStable(options);
+      expect(options.state.active).toBeNull();
+      expect(client.revertUpdateRollout.mock.calls.map((call) => call[2])).toEqual([id]);
+      expect(
+        mocks.baseline.mock.calls.every(
+          ([input]) => JSON.stringify(input.selectedPlatforms) === JSON.stringify([platform]),
+        ),
+      ).toBe(true);
+      expect(releaseHistory(options.state, platform).rejectedCommit).toBe(candidateFixture().receipt.commitHash);
+      expect(releaseHistory(options.state, sibling).rejectedCommit).toBeNull();
+    },
+  );
+
+  it('refuses recovered ownership outside the frozen active scope before any release write', async () => {
+    const { options, root, live, client } = fixture();
+    live.splice(0);
+    options.state.active!.platforms = ['ios'];
+    options.state.active!.phase = 'starting';
+    options.state.active!.updateIds = {};
+    writeFileSync(
+      join(root, 'rollout-receipt.json'),
+      JSON.stringify({
+        branch: 'production',
+        commitHash: candidateFixture().receipt.commitHash,
+        updateIds: { android: '32' },
+        unchangedPlatforms: {},
+        baselineUpdateIds: candidateFixture().receipt.baselineProductionUpdateIds,
+      }),
+    );
+    await expect(tickStable(options)).rejects.toThrow('outside the active platform scope');
+    expect(mocks.promote).not.toHaveBeenCalled();
+    expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
+    expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+  });
+
+  it('never expands a frozen single-platform candidate to a different compatible sibling', async () => {
+    const { options, root, live, client } = fixture();
+    live.splice(0);
+    options.state.active = null;
+    options.state.candidate = { ...candidateFixture(), platforms: ['android'] };
+    options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+    options.operation = 'start';
+    writeFileSync(join(root, 'candidate.json'), JSON.stringify(options.state.candidate));
+    await expect(tickStable(options)).rejects.toThrow('production soaking is paused');
+    expect(options.state.active).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
+    expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
+  });
+
+  it('requires frozen scope equality before starting a newly scoped checkpoint', async () => {
+    const { options, root, live } = fixture();
+    live.splice(0);
+    options.state.active = null;
+    options.state.candidate = { ...candidateFixture(), platforms: ['ios'] };
+    writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
+    await expect(tickStable(options)).rejects.toThrow('Frozen artifact differs');
+    expect(options.state.active).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
+  });
+
+  it('pauses candidate preparation when neither runtime is publicly released', async () => {
     const { options, root } = fixture();
     options.state.active = null;
+    options.liveStoreRuntimes!.ios.runtimeVersion = 'f'.repeat(40);
     options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
     writeFileSync(join(root, 'receipt.json'), JSON.stringify(candidateFixture().receipt));
     expect(await prepareStable(options, '101', candidateFixture().receipt.commitHash, '102')).toBeNull();
@@ -176,7 +401,10 @@ describe('stable controller execution', () => {
         options.expectedSha = candidateFixture().receipt.commitHash;
         writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
         if (evidence === 'missing') options.liveStoreRuntimes = null;
-        else options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+        else {
+          options.liveStoreRuntimes!.ios.runtimeVersion = 'f'.repeat(40);
+          options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+        }
         await expect(tickStable(options)).rejects.toThrow('production soaking is paused');
         expect(mocks.promote).not.toHaveBeenCalled();
         expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();

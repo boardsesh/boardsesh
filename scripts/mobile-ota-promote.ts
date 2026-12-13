@@ -75,6 +75,19 @@ export interface StageReceipt {
 const SHA256 = /^[0-9a-f]{64}$/i;
 const BRANCH_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+function selectedPlatforms(input: readonly OtaPlatform[] | undefined): readonly OtaPlatform[] {
+  if (input === undefined) return ['ios', 'android'];
+  if (
+    !Array.isArray(input) ||
+    input.length === 0 ||
+    input.some((platform) => platform !== 'ios' && platform !== 'android') ||
+    new Set(input).size !== input.length
+  ) {
+    throw new Error('Selected platforms must be a nonempty, unique list of ios and android.');
+  }
+  return [...input];
+}
+
 function branchName(input: string): string {
   if (!BRANCH_NAME.test(input)) throw new Error(`Invalid branch name: ${JSON.stringify(input)}.`);
   return input;
@@ -308,17 +321,20 @@ export async function captureProductionBaseline(options: {
   manifestUrl: string;
   appId: string;
   runtimeVersions: Record<OtaPlatform, string>;
+  /** Omitted platforms are not queried and have null baselines in the paired receipt. */
+  selectedPlatforms?: readonly OtaPlatform[];
   /** The branch whose served update is the baseline. Defaults to `production`. */
   branch?: string;
   emptyBranchReader?: EmptyBranchReader;
   fetchImpl?: typeof fetch;
 }): Promise<Record<OtaPlatform, string | null>> {
+  const platforms = selectedPlatforms(options.selectedPlatforms);
   if (!UUID.test(options.appId)) throw new Error('Capture app ID must be a UUID.');
   uploadServerBase(options.manifestUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
   const branch = branchName(options.branch ?? DEFAULT_BRANCH);
-  const baseline = {} as Record<OtaPlatform, string | null>;
-  for (const platform of ['ios', 'android'] as const) {
+  const baseline: Record<OtaPlatform, string | null> = { ios: null, android: null };
+  for (const platform of platforms) {
     const runtimeVersion = options.runtimeVersions[platform];
     if (!/^[0-9a-f]{40}$/i.test(runtimeVersion)) throw new Error(`${platform} capture runtimeVersion is invalid.`);
     baseline[platform] = await productionUpdateId(
@@ -495,6 +511,8 @@ export async function promoteArchivedOta(options: {
   androidExport: string;
   manifestUrl: string;
   token: string;
+  /** Trusted stable-controller participants; scoped writes require a production rollout. */
+  selectedPlatforms?: readonly OtaPlatform[];
   /** Only the trusted staged-unlock waiter supplies this proof; never a rollout. */
   unlockAuthorization?: { receipt: unknown; proof: UnlockProof };
   /** The branch to promote to. Defaults to `production`. */
@@ -517,8 +535,11 @@ export async function promoteArchivedOta(options: {
   fetchImpl?: typeof fetch;
   verificationDelaysMs?: readonly number[];
 }): Promise<void> {
+  const platforms = selectedPlatforms(options.selectedPlatforms);
   if (!options.token) throw new Error('EOO_TOKEN is required.');
   const branch = branchName(options.branch ?? DEFAULT_BRANCH);
+  if (options.selectedPlatforms !== undefined && (branch !== DEFAULT_BRANCH || !options.rollout))
+    throw new Error('Selected platforms are only supported for production rollouts.');
   if (options.unlockAuthorization && (branch !== DEFAULT_BRANCH || options.rollout || options.emptyBranchReader))
     throw new Error('Unlock authorization is only valid for immediate production promotion.');
   const rolloutPercentage = options.rollout?.percentage ?? null;
@@ -564,7 +585,6 @@ export async function promoteArchivedOta(options: {
   const fetchImpl = options.fetchImpl ?? fetch;
   const target: PublishTarget = { base, appId, branch, token: options.token, fetchImpl };
   const verificationDelaysMs = options.verificationDelaysMs ?? [1_000, 2_000, 4_000, 8_000];
-  const rolloutReader = options.rollout ? await options.rollout.connect(appId) : null;
   const publishGroup = randomUUID();
   // null: the server answered 406, so the branch already serves exactly these files.
   // 'rolling': rollout mode found this platform's own rollout already live.
@@ -601,6 +621,15 @@ export async function promoteArchivedOta(options: {
   const rolloutRecord: RolloutRecord = options.rollout
     ? readRolloutReceipt(options.rollout.receiptPath, branch, receipt)
     : { updateIds: {}, baselineUpdateIds: {}, unchangedPlatforms: {} };
+  for (const platform of ['ios', 'android'] as const) {
+    if (
+      !platforms.includes(platform) &&
+      (rolloutRecord.updateIds[platform] !== undefined || rolloutRecord.unchangedPlatforms[platform] !== undefined)
+    ) {
+      throw new Error(`Rollout receipt contains an excluded ${platform} platform.`);
+    }
+  }
+  const rolloutReader = options.rollout ? await options.rollout.connect(appId) : null;
   const saveRolloutRecord = (): void => {
     if (options.rollout) {
       writeFileSync(
@@ -717,7 +746,7 @@ export async function promoteArchivedOta(options: {
   // re-run after a partial failure must not publish the same bytes a second time.
   // Such a platform skips the manifest baseline check below on purpose, and gets
   // assertRolloutReplacedBaseline in its place: see there for why.
-  for (const platform of ['ios', 'android'] as const) {
+  for (const platform of platforms) {
     if (rolloutReader && (await ownRolloutIsLive(rolloutReader, platform, null))) leases[platform] = 'rolling';
     else if (rolloutRecord.unchangedPlatforms[platform]) {
       await verifyServedExport(
@@ -732,14 +761,15 @@ export async function promoteArchivedOta(options: {
     }
   }
 
-  // Both platforms must still match their pre-stage baseline before creating
-  // either production upload lease. A no-update directive is an explicit null;
+  // Every selected platform must still match its pre-stage baseline before creating
+  // any production upload lease. A no-update directive is an explicit null;
   // malformed responses and rollback directives are never treated as null.
-  if (leases.ios !== 'rolling') await assertBaselineUnchanged('ios');
-  if (leases.android !== 'rolling') await assertBaselineUnchanged('android');
+  for (const platform of platforms) {
+    if (leases[platform] !== 'rolling') await assertBaselineUnchanged(platform);
+  }
 
   // Validate both server responses before sending any archived bytes.
-  for (const platform of ['ios', 'android'] as const) {
+  for (const platform of platforms) {
     if (leases[platform] === 'rolling' || rolloutRecord.unchangedPlatforms[platform]) continue;
     // The staged export carries the Hermes map eoas dumped next to the bundle.
     // Without it the promoted update still ships; xprem just cannot symbolicate
@@ -807,7 +837,7 @@ export async function promoteArchivedOta(options: {
     leases[platform] = lease;
   }
 
-  for (const platform of ['ios', 'android'] as const) {
+  for (const platform of platforms) {
     if (rolloutReader || options.unlockAuthorization) {
       // Revalidate every unchanged side before either platform's upload/finalize.
       await verifyUnchangedPlatforms({

@@ -24,13 +24,18 @@ import {
   parseCandidate,
   parseStableState,
   PLATFORMS,
+  activePlatforms,
+  candidatePlatforms,
+  readyCandidatePlatforms,
+  recordPlatformHistory,
+  releaseHistory,
   qualifyCandidate,
   releaseCycleDate,
   refreshAfterOwnFinish,
 } from './lib/ota-stable.ts';
 import type { StableCandidate, StableOperation, StableRelease, StableState } from './lib/ota-stable.ts';
-import { parseLiveStoreRuntimes, stableCandidateMatchesLiveRuntimes } from './lib/mobile-release-policy.ts';
-import type { LiveStoreRuntimes } from './lib/mobile-release-policy.ts';
+import { parseLiveStoreRuntimes, stableCandidateCompatiblePlatforms } from './lib/mobile-release-policy.ts';
+import type { LiveStoreRuntimes, MobilePlatform } from './lib/mobile-release-policy.ts';
 import {
   deploymentFailureReason,
   emptyDeploymentOutbox,
@@ -98,23 +103,40 @@ function recordHold(options: ControllerOptions, reason: string, commit?: string)
     ...(commit ? { commit } : {}),
   });
 }
-function runtimeHoldReason(options: ControllerOptions, receipt: StageReceipt): string | null {
+function compatiblePlatforms(options: ControllerOptions, receipt: StageReceipt): MobilePlatform[] {
+  return options.liveStoreRuntimes
+    ? stableCandidateCompatiblePlatforms(options.liveStoreRuntimes, runtimes(receipt))
+    : [];
+}
+function runtimeHoldReason(
+  options: ControllerOptions,
+  receipt: StageReceipt,
+  platforms: readonly MobilePlatform[],
+): string | null {
   if (!options.liveStoreRuntimes)
     return 'Live App Store and Google Play runtime evidence is unavailable; production soaking is paused.';
-  return stableCandidateMatchesLiveRuntimes(options.liveStoreRuntimes, runtimes(receipt))
+  const compatible = compatiblePlatforms(options, receipt);
+  const mismatched = platforms.filter((platform) => !compatible.includes(platform));
+  return mismatched.length === 0 && platforms.length > 0
     ? null
-    : 'Frozen candidate must match BOTH publicly released store runtimes; production soaking is paused until stores catch up.';
+    : `Frozen candidate does not match the public store runtime for ${mismatched.join(', ') || 'any platform'}; production soaking is paused.`;
 }
 const runtimes = (receipt: StageReceipt) => ({
   ios: receipt.platforms.ios.runtimeVersion,
   android: receipt.platforms.android.runtimeVersion,
 });
-const baseline = (options: ControllerOptions, receipt: StageReceipt, branch = STABLE_BRANCH) =>
+const baseline = (
+  options: ControllerOptions,
+  receipt: StageReceipt,
+  branch = STABLE_BRANCH,
+  selectedPlatforms: readonly MobilePlatform[] = PLATFORMS,
+) =>
   captureProductionBaseline({
     manifestUrl: options.manifestUrl,
     appId: desiredOtaState.appId,
     runtimeVersions: runtimes(receipt),
     branch,
+    selectedPlatforms,
     ...(branch === STABLE_BRANCH ? {} : { emptyBranchReader: options.client }),
   });
 function validateArchive(stagePath: string, receipt: StageReceipt): void {
@@ -130,6 +152,7 @@ function validateFrozenCandidate(options: ControllerOptions, candidate: StableCa
   if (
     archived.sourceRunId !== candidate.sourceRunId ||
     archived.preparationRunId !== candidate.preparationRunId ||
+    candidatePlatforms(archived).join() !== candidatePlatforms(candidate).join() ||
     archived.receipt.commitHash !== candidate.receipt.commitHash ||
     JSON.stringify(archived.receipt.platforms) !== JSON.stringify(candidate.receipt.platforms)
   )
@@ -160,6 +183,7 @@ async function promote(
     manifestUrl: options.manifestUrl,
     token: options.token,
     branch,
+    ...(branch === STABLE_BRANCH ? { selectedPlatforms: activePlatforms(options.state.active!) } : {}),
     ...(branch === STABLE_BRANCH ? {} : { emptyBranchReader: options.client }),
     ...(rolloutReceiptPath
       ? {
@@ -193,17 +217,26 @@ export async function prepareStable(
     JSON.parse(readFileSync(join(options.stagePath, 'receipt.json'), 'utf8')) as unknown,
   );
   if (receipt.commitHash !== sourceSha) throw new Error('Source artifact SHA differs from its trusted deployment run.');
-  const hold = runtimeHoldReason(options, receipt);
+  const compatible = compatiblePlatforms(options, receipt);
+  const hold = runtimeHoldReason(options, receipt, compatible);
   if (hold) {
     recordHold(options, hold, receipt.commitHash);
     return null;
   }
   validateArchive(options.stagePath, receipt);
-  if (options.state.rejectedCommit === sourceSha || options.state.lastCompletedCommit === sourceSha)
-    throw new Error('No new unrejected candidate to prepare.');
+  const platforms = compatible.filter((platform) => {
+    const history = releaseHistory(options.state, platform);
+    return history.rejectedCommit !== sourceSha && history.lastCompletedCommit !== sourceSha;
+  });
+  if (platforms.length === 0) {
+    options.log('No new unrejected platform candidate to prepare.');
+    return null;
+  }
+  options.log(`Prepare stable for ${platforms.join(', ')}; other platforms wait for a compatible store runtime.`);
   // Capture NOW: the source stage may predate a previous controller finish.
   const candidate = parseCandidate({
-    receipt: { ...receipt, baselineProductionUpdateIds: await baseline(options, receipt) },
+    receipt: { ...receipt, baselineProductionUpdateIds: await baseline(options, receipt, STABLE_BRANCH, platforms) },
+    platforms,
     sourceRunId,
     preparationRunId,
     preparedAt: options.now.toISOString(),
@@ -238,7 +271,7 @@ async function ownedHealth(
   includeHealth = true,
 ): Promise<RolloutHealth[]> {
   const health: RolloutHealth[] = [];
-  for (const platform of PLATFORMS) {
+  for (const platform of activePlatforms(active)) {
     const id = active.updateIds[platform];
     if (!id) continue;
     const runtimeVersion = active.candidate.receipt.platforms[platform].runtimeVersion;
@@ -262,7 +295,9 @@ async function ownedHealth(
         throw new Error(`${platform} rollout percentage changed outside this controller.`);
       }
     } else {
-      const current = (await baseline(options, active.candidate.receipt))[platform];
+      const current = (await baseline(options, active.candidate.receipt, STABLE_BRANCH, activePlatforms(active)))[
+        platform
+      ];
       if (
         active.phase !== 'finishing' ||
         current !== details.updateUUID ||
@@ -311,7 +346,7 @@ function assertOwnedOnly(active: StableRelease | null, live: ActiveRollout[]): v
   }
 }
 function recordConfirmedStarts(options: ControllerOptions, active: StableRelease, live: ActiveRollout[]): void {
-  for (const platform of PLATFORMS) {
+  for (const platform of activePlatforms(active)) {
     const runtimeVersion = active.candidate.receipt.platforms[platform].runtimeVersion;
     const id = active.updateIds[platform];
     if (
@@ -333,6 +368,13 @@ function recoverStartingRecord(options: ControllerOptions): void {
   const path = join(options.stagePath, 'rollout-receipt.json');
   if (!active || active.phase !== 'starting' || !existsSync(path)) return;
   const recovered = readRolloutReceipt(path, STABLE_BRANCH, active.candidate.receipt);
+  for (const platform of PLATFORMS) {
+    if (
+      !activePlatforms(active).includes(platform) &&
+      (recovered.updateIds[platform] || recovered.unchangedPlatforms[platform])
+    )
+      throw new Error('Recovered receipt contains ownership outside the active platform scope.');
+  }
   const updateIds = { ...active.updateIds };
   const unchangedPlatforms = { ...active.unchangedPlatforms };
   for (const platform of PLATFORMS) {
@@ -372,13 +414,18 @@ export async function abortStable(options: ControllerOptions, preserveForeignRol
       recordEvent(options, 'aborted', `${options.state.checkpointRunId}:${options.now.toISOString()}:abort`, {
         reason: 'Discarded the pending candidate.',
       });
-    if (options.state.candidate) options.state.rejectedCommit = options.state.candidate.receipt.commitHash;
+    if (options.state.candidate) {
+      recordPlatformHistory(options.state, candidatePlatforms(options.state.candidate), {
+        rejectedCommit: options.state.candidate.receipt.commitHash,
+      });
+      options.state.rejectedCommit = options.state.candidate.receipt.commitHash;
+    }
     options.state.candidate = null;
     options.save();
     return;
   }
-  const current = await baseline(options, active.candidate.receipt);
-  for (const platform of PLATFORMS) {
+  const current = await baseline(options, active.candidate.receipt, STABLE_BRANCH, activePlatforms(active));
+  for (const platform of activePlatforms(active)) {
     if (active.unchangedPlatforms[platform]) continue;
     const id = active.updateIds[platform];
     const stillLive = live.some(
@@ -433,7 +480,11 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
   const forced = operation === 'force-release' || state.active?.forceRelease === true;
   if (forced && state.active?.phase !== 'reverting') {
     if (!selected?.qaPassed) throw new Error('Force release requires successful frozen candidate QA.');
-    if (selected.receipt.commitHash === state.rejectedCommit)
+    if (
+      candidatePlatforms(selected).every(
+        (platform) => releaseHistory(state, platform).rejectedCommit === selected.receipt.commitHash,
+      )
+    )
       throw new Error('The selected candidate was rejected; prepare a new candidate.');
     const age = now.getTime() - Date.parse(selected.preparedAt);
     if (age < 0 || age > 30 * 24 * 3600_000) throw new Error('Candidate receipt is expired or from the future.');
@@ -443,21 +494,33 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
   recoverStartingRecord(options);
   const live = await listActiveRollouts(options.client, STABLE_BRANCH);
   const candidate = state.active?.candidate ?? state.candidate;
+  let startPlatforms: MobilePlatform[] | undefined;
   if (state.active?.phase !== 'reverting' && candidate) {
-    const hold = runtimeHoldReason(options, candidate.receipt);
+    const platforms = state.active
+      ? activePlatforms(state.active)
+      : candidatePlatforms(candidate).filter((platform) =>
+          compatiblePlatforms(options, candidate.receipt).includes(platform),
+        );
+    const hold = runtimeHoldReason(options, candidate.receipt, platforms);
     if (hold) {
       recordHold(options, hold);
-      // Missing evidence never authorizes a write. A confirmed runtime change
-      // retires only our owned rows, even when another publisher has live rows.
+      // Missing evidence never authorizes a write. Store changes retire only
+      // the recorded participants; excluded sibling runtimes cannot abort them.
       if (state.active && options.liveStoreRuntimes && options.apply) await abortStable(options, true);
       if (options.apply && operation !== 'tick') throw new Error(hold);
       return;
     }
+    if (!state.active) startPlatforms = readyCandidatePlatforms(state, candidate, now, operation, platforms);
   }
   if (!preserveForeignRollouts && !state.active?.runtimeChangeAbort) assertOwnedOnly(state.active, live);
   if (state.active?.phase === 'starting') recordConfirmedStarts(options, state.active, live);
   if (state.active && state.active.phase !== 'reverting' && Object.keys(state.active.unchangedPlatforms).length > 0) {
-    const current = await baseline(options, state.active.candidate.receipt);
+    const current = await baseline(
+      options,
+      state.active.candidate.receipt,
+      STABLE_BRANCH,
+      activePlatforms(state.active),
+    );
     if (
       PLATFORMS.some(
         (platform) =>
@@ -475,7 +538,7 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
   }
   if (state.active && state.active.phase !== 'reverting') {
     const active = state.active;
-    const missing = PLATFORMS.filter(
+    const missing = activePlatforms(active).filter(
       (platform) =>
         !active.unchangedPlatforms[platform] &&
         !live.some(
@@ -487,7 +550,7 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
     );
     let interrupted = active.phase === 'ramping' && missing.length > 0;
     if (missing.length > 0 && active.phase !== 'ramping') {
-      const current = await baseline(options, active.candidate.receipt);
+      const current = await baseline(options, active.candidate.receipt, STABLE_BRANCH, activePlatforms(active));
       let externalFinishes = 0;
       for (const platform of missing) {
         if (active.phase === 'starting') {
@@ -508,7 +571,8 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
       }
       if (active.phase === 'finishing')
         interrupted =
-          missing.length === PLATFORMS.filter((platform) => !active.unchangedPlatforms[platform]).length &&
+          missing.length ===
+            activePlatforms(active).filter((platform) => !active.unchangedPlatforms[platform]).length &&
           externalFinishes === missing.length;
     }
     if (interrupted) {
@@ -522,7 +586,7 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
     state.active && state.active.phase !== 'starting' && state.active.phase !== 'reverting'
       ? await ownedHealth(options, state.active, live, !forced)
       : [];
-  const decision = decideStable(state, now, health, operation);
+  const decision = decideStable(state, now, health, operation, startPlatforms);
   options.log(`${options.apply ? 'Apply' : 'Plan'}: ${decision.action}. ${decision.reason}`);
   if (decision.action === 'hold') recordHold(options, decision.reason);
   else if (options.apply && state.notifications) state.notifications.lastHoldReason = null;
@@ -534,12 +598,16 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
     const candidate = state.active?.candidate ?? state.candidate;
     if (!candidate) throw new Error('No recorded candidate.');
     validateFrozenCandidate(options, candidate);
-    if (PLATFORMS.some((platform) => candidate.receipt.baselineProductionUpdateIds[platform] === null)) {
+    const participants = state.active ? activePlatforms(state.active) : startPlatforms!;
+    if (participants.some((platform) => candidate.receipt.baselineProductionUpdateIds[platform] === null)) {
       throw new Error('A native runtime has no stable baseline. Wait for its post-build publication.');
     }
     if (!state.active) {
-      const current = await baseline(options, candidate.receipt);
-      if (PLATFORMS.some((platform) => current[platform] !== candidate.receipt.baselineProductionUpdateIds[platform])) {
+      const current = await baseline(options, candidate.receipt, STABLE_BRANCH, participants);
+      if (
+        participants.some((platform) => current[platform] !== candidate.receipt.baselineProductionUpdateIds[platform])
+      ) {
+        recordPlatformHistory(state, participants, { rejectedCommit: candidate.receipt.commitHash });
         state.rejectedCommit = candidate.receipt.commitHash;
         state.candidate = null;
         options.save();
@@ -549,6 +617,7 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
       }
       state.active = {
         candidate,
+        platforms: [...participants],
         phase: 'starting',
         updateIds: {},
         unchangedPlatforms: {},
@@ -559,7 +628,23 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
         pendingPercentage: null,
         ...(forced ? { forceRelease: true } : {}),
       };
-      state.candidate = null;
+      const remaining = readyCandidatePlatforms(state, candidate, now, 'start').filter(
+        (platform) => !participants.includes(platform),
+      );
+      state.candidate = remaining.length > 0 ? candidate : null;
+      // The retained file can belong to the previous finished release. Replace
+      // it before checkpointing this new start; no old lease may be adopted.
+      writeFileSync(
+        join(options.stagePath, 'rollout-receipt.json'),
+        JSON.stringify({
+          branch: STABLE_BRANCH,
+          commitHash: candidate.receipt.commitHash,
+          updateIds: {},
+          unchangedPlatforms: {},
+          baselineUpdateIds: candidate.receipt.baselineProductionUpdateIds,
+        }),
+      );
+      recordPlatformHistory(state, participants, { lastStartedDate: releaseCycleDate(now) });
       state.lastStartedDate = releaseCycleDate(now);
       options.save();
     }
@@ -607,15 +692,18 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
       }
     }
     await verifyUnchanged(options, active);
-    if (PLATFORMS.every((platform) => active.unchangedPlatforms[platform])) {
+    if (activePlatforms(active).every((platform) => active.unchangedPlatforms[platform])) {
+      recordPlatformHistory(state, activePlatforms(active), {
+        lastCompletedCommit: active.candidate.receipt.commitHash,
+      });
       state.lastCompletedCommit = active.candidate.receipt.commitHash;
       state.active = null;
       options.save();
-      options.log('Both platforms already serve the frozen bytes; candidate handled without rollout writes.');
+      options.log('Selected platforms already serve the frozen bytes; candidate handled without rollout writes.');
       return;
     }
     active.phase = 'ramping';
-    for (const platform of PLATFORMS) {
+    for (const platform of activePlatforms(active)) {
       if (active.updateIds[platform])
         recordEvent(
           options,
@@ -651,13 +739,13 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
     active.pendingPercentage = null;
   }
   options.save(); // Persist intent BEFORE the first platform write.
-  const completedBaseline = await baseline(options, active.candidate.receipt);
-  for (const platform of PLATFORMS) {
+  const completedBaseline = await baseline(options, active.candidate.receipt, STABLE_BRANCH, activePlatforms(active));
+  for (const platform of activePlatforms(active)) {
     if (active.completedPlatforms[platform] && active.completedPlatforms[platform] !== completedBaseline[platform]) {
       throw new Error(`${platform} completed head changed outside this controller; refusing the remaining write.`);
     }
   }
-  for (const platform of PLATFORMS) {
+  for (const platform of activePlatforms(active)) {
     if (active.unchangedPlatforms[platform]) continue;
     if (active.completedPlatforms[platform]) continue;
     if (!recoveryRevert) await verifyUnchanged(options, active);
@@ -672,7 +760,9 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
         runtimeVersion,
         reason: decision.reason,
       });
-      const restored = (await baseline(options, active.candidate.receipt))[platform];
+      const restored = (await baseline(options, active.candidate.receipt, STABLE_BRANCH, activePlatforms(active)))[
+        platform
+      ];
       if (!restored) throw new Error('Reverted update has no native UUID; reconcile manually.');
       active.completedPlatforms[platform] = restored;
     } else {
@@ -681,7 +771,10 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
       if (decision.action === 'finish' && !fresh.updates.some((entry) => sameId(entry.updateId, id))) {
         // Only the same native UUID served to everyone proves a retried finish completed.
         const details = await options.client.getUpdateDetails(STABLE_BRANCH, runtimeVersion, id);
-        if (details.updateUUID !== (await baseline(options, active.candidate.receipt))[platform])
+        if (
+          details.updateUUID !==
+          (await baseline(options, active.candidate.receipt, STABLE_BRANCH, activePlatforms(active)))[platform]
+        )
           throw new Error('Interrupted finish cannot be proven.');
       } else await setRolloutPercentage(options.client, target, percentage);
       recordEvent(
@@ -704,19 +797,23 @@ export async function tickStable(options: ControllerOptions, preserveForeignRoll
     active.stepSince = new Date(Math.max(now.getTime(), (options.clock?.() ?? new Date()).getTime())).toISOString();
   } else {
     if (decision.action === 'finish') {
+      recordPlatformHistory(state, activePlatforms(active), {
+        lastCompletedCommit: active.candidate.receipt.commitHash,
+      });
       state.lastCompletedCommit = active.candidate.receipt.commitHash;
       if (state.candidate) {
         try {
           state.candidate = refreshAfterOwnFinish(state.candidate, active, {
             ...active.unchangedPlatforms,
             ...active.completedPlatforms,
-          } as Record<'ios' | 'android', string>);
+          });
         } catch (error) {
           options.log(`Candidate invalidated: ${error instanceof Error ? error.message : String(error)}`);
           state.candidate = null;
         }
       }
     } else {
+      recordPlatformHistory(state, activePlatforms(active), { rejectedCommit: active.candidate.receipt.commitHash });
       state.rejectedCommit = active.candidate.receipt.commitHash;
       state.candidate = null;
     }
@@ -815,10 +912,11 @@ async function main(): Promise<void> {
       save();
       console.log(`Frozen candidate QA: ${state.candidate.qaPassed ? 'passed' : 'rejected'}`);
       console.log(`Candidate SHA: ${state.candidate.receipt.commitHash}`);
+      console.log(`Stable platforms: ${candidatePlatforms(state.candidate).join(', ')}`);
       if (process.env.GITHUB_STEP_SUMMARY)
         writeFileSync(
           process.env.GITHUB_STEP_SUMMARY,
-          `Frozen candidate QA: ${state.candidate.qaPassed ? 'passed' : 'rejected'}\n\nCandidate SHA: \`${state.candidate.receipt.commitHash}\`\n`,
+          `Frozen candidate QA: ${state.candidate.qaPassed ? 'passed' : 'rejected'}\n\nCandidate SHA: \`${state.candidate.receipt.commitHash}\`\n\nStable platforms: ${candidatePlatforms(state.candidate).join(', ')}\n`,
           { flag: 'a' },
         );
       if (!state.candidate.qaPassed) process.exitCode = 1;

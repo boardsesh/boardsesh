@@ -6,12 +6,69 @@ import {
   qualifyCandidate,
   releaseCycleDate,
   refreshAfterOwnFinish,
+  activePlatforms,
+  candidatePlatforms,
+  parseCandidate,
+  readyCandidatePlatforms,
+  recordPlatformHistory,
+  releaseHistory,
 } from './ota-stable';
 import type { StableRelease } from './ota-stable';
 
 import { candidateFixture, activeFixture, healthFixture, baselineIds } from '../__tests__/helpers/ota-stable-fixtures';
 
 describe('daily release decisions', () => {
+  it('tracks completion, rejection and daily start eligibility separately for each platform', () => {
+    const state = { ...initialStableState(), candidate: candidateFixture() };
+    const now = new Date('2026-10-09T02:00:00Z');
+    const commit = state.candidate.receipt.commitHash;
+    recordPlatformHistory(state, ['ios'], { lastStartedDate: '2026-10-08', lastCompletedCommit: commit });
+    state.lastStartedDate = '2026-10-08';
+    state.lastCompletedCommit = commit;
+    expect(readyCandidatePlatforms(state, state.candidate, now, 'tick')).toEqual(['android']);
+    expect(decideStable(state, now, []).action).toBe('start');
+    recordPlatformHistory(state, ['android'], { rejectedCommit: commit });
+    expect(decideStable(state, now, []).action).toBe('hold');
+    expect(releaseHistory(state, 'ios').rejectedCommit).toBeNull();
+    expect(releaseHistory(state, 'android').lastCompletedCommit).toBeNull();
+  });
+
+  it('limits start admission to the intersection of frozen, allowed and daily-ready platforms', () => {
+    const candidate = { ...candidateFixture(), platforms: ['ios'] as ('ios' | 'android')[] };
+    const state = { ...initialStableState(), candidate };
+    const now = new Date('2026-10-09T02:00:00Z');
+    expect(readyCandidatePlatforms(state, candidate, now, 'tick', ['android'])).toEqual([]);
+    recordPlatformHistory(state, ['ios'], { lastStartedDate: '2026-10-08' });
+    expect(readyCandidatePlatforms(state, candidate, now, 'tick')).toEqual([]);
+    expect(readyCandidatePlatforms(state, candidate, now, 'start')).toEqual(['ios']);
+    recordPlatformHistory(state, ['ios'], { rejectedCommit: candidate.receipt.commitHash });
+    expect(readyCandidatePlatforms(state, candidate, now, 'start')).toEqual([]);
+  });
+
+  it.each(['ios', 'android'] as const)('judges only changed participant %s health', (platform) => {
+    const active: StableRelease = {
+      ...activeFixture(),
+      platforms: [platform],
+      updateIds: { [platform]: platform === 'ios' ? '31' : '32' },
+      percentage: 50,
+      startedAt: '2026-10-08T22:00:00Z',
+      stepSince: '2026-10-09T10:00:00Z',
+    };
+    const state = { ...initialStableState(), active };
+    const now = new Date('2026-10-09T22:00:00Z');
+    const health = healthFixture().filter((entry) => entry.rollout.platform === platform);
+    expect(decideStable(state, now, health).action).toBe('finish');
+    expect(decideStable(state, now, []).action).toBe('hold');
+    expect(decideStable(state, now, healthFixture()).action).toBe('hold');
+    expect(
+      decideStable(
+        state,
+        now,
+        healthFixture('unhealthy').filter((entry) => entry.rollout.platform === platform),
+      ).action,
+    ).toBe('revert');
+  });
+
   it('catches up after qualification at any hour, once per 22:00 UTC release cycle', () => {
     const state = { ...initialStableState(), candidate: candidateFixture() };
     expect(decideStable(state, new Date('2026-10-08T21:59:59Z'), []).action).toBe('start');
@@ -305,6 +362,95 @@ describe('daily release decisions', () => {
   });
 });
 describe('checkpoint validation and baseline refresh', () => {
+  it('preserves legacy both-platform scope and history through the first scoped write', () => {
+    const state = parseStableState({
+      ...initialStableState(),
+      active: activeFixture(),
+      lastStartedDate: '2026-10-07',
+      lastCompletedCommit: 'c'.repeat(40),
+      rejectedCommit: 'd'.repeat(40),
+    });
+    expect(candidatePlatforms(state.active!.candidate)).toEqual(['ios', 'android']);
+    expect(activePlatforms(state.active!)).toEqual(['ios', 'android']);
+    recordPlatformHistory(state, ['ios'], { lastCompletedCommit: 'a'.repeat(40) });
+    expect(releaseHistory(state, 'ios')).toEqual({
+      lastStartedDate: '2026-10-07',
+      lastCompletedCommit: 'a'.repeat(40),
+      rejectedCommit: 'd'.repeat(40),
+    });
+    expect(releaseHistory(state, 'android')).toEqual({
+      lastStartedDate: '2026-10-07',
+      lastCompletedCommit: 'c'.repeat(40),
+      rejectedCommit: 'd'.repeat(40),
+    });
+    expect(parseStableState(state)).toEqual(state);
+    state.platformHistory = {};
+    expect(releaseHistory(parseStableState(state), 'android')).toEqual({
+      lastStartedDate: null,
+      lastCompletedCommit: null,
+      rejectedCommit: null,
+    });
+  });
+
+  it.each([[], ['ios', 'ios'], ['other'], null, 'ios'])(
+    'rejects malformed candidate and active platform scope %j',
+    (platforms) => {
+      expect(() => parseCandidate({ ...candidateFixture(), platforms })).toThrow('nonempty unique subset');
+      expect(() => parseStableState({ ...initialStableState(), active: { ...activeFixture(), platforms } })).toThrow(
+        'nonempty unique subset',
+      );
+    },
+  );
+
+  it('permits active scope to narrow but never enlarge or retain excluded ownership', () => {
+    const active = { ...activeFixture(), platforms: ['ios'], updateIds: { ios: '31' } };
+    expect(parseStableState({ ...initialStableState(), active }).active?.platforms).toEqual(['ios']);
+    expect(() =>
+      parseStableState({
+        ...initialStableState(),
+        active: { ...active, candidate: { ...candidateFixture(), platforms: ['android'] } },
+      }),
+    ).toThrow('exceed the frozen');
+    for (const patch of [
+      { updateIds: { ios: '31', android: '32' } },
+      { completedPlatforms: { android: baselineIds.android } },
+      { unchangedPlatforms: { android: baselineIds.android } },
+    ]) {
+      expect(() => parseStableState({ ...initialStableState(), active: { ...active, ...patch } })).toThrow(
+        'Excluded platform',
+      );
+    }
+  });
+
+  it.each([
+    null,
+    { other: { lastStartedDate: null, lastCompletedCommit: null, rejectedCommit: null } },
+    { ios: {} },
+    { ios: { lastStartedDate: 'yesterday', lastCompletedCommit: null, rejectedCommit: null } },
+    { ios: { lastStartedDate: null, lastCompletedCommit: 'abc', rejectedCommit: null } },
+    { ios: { lastStartedDate: null, lastCompletedCommit: null, rejectedCommit: 12 } },
+  ])('rejects malformed platform history %j', (platformHistory) => {
+    expect(() => parseStableState({ ...initialStableState(), platformHistory })).toThrow();
+  });
+
+  it('refreshes only overlapping participant baselines and preserves unrelated sibling history', () => {
+    const candidate = candidateFixture();
+    const active: StableRelease = { ...activeFixture(), platforms: ['ios'], updateIds: { ios: '31' } };
+    const uuid = '33333333-3333-3333-3333-333333333333';
+    expect(refreshAfterOwnFinish(candidate, active, { ios: uuid }).receipt.baselineProductionUpdateIds).toEqual({
+      ios: uuid,
+      android: baselineIds.android,
+    });
+    expect(() => refreshAfterOwnFinish(candidate, active, {})).toThrow('native UUID');
+    const siblingCandidate = { ...candidate, platforms: ['android'] as ('ios' | 'android')[] };
+    expect(refreshAfterOwnFinish(siblingCandidate, active, {})).toEqual(siblingCandidate);
+    const changed = {
+      ...candidate,
+      receipt: { ...candidate.receipt, baselineProductionUpdateIds: { ...baselineIds, ios: uuid } },
+    };
+    expect(() => refreshAfterOwnFinish(changed, active, { ios: uuid })).toThrow('independent production change');
+  });
+
   it('loads legacy absent maps while strictly refusing malformed or overlapping unchanged ownership', () => {
     const active = activeFixture();
     const { unchangedPlatforms: _ignored, ...legacy } = active;
