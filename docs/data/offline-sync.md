@@ -1507,6 +1507,16 @@ that marker reports `completionSource: cached`; a previous attempt whose commit
 outlived its event reports `recovered`. Legacy enabled scopes have recovered origin
 and unknown request time; they never fabricate an original Requested event.
 
+An interrupted pull can return after the phone is already online and active.
+For example, a suspended transfer can reject after the app returns, or a cold
+launch can temporarily lose the viewer lookup. If a board from that pull is
+still enabled, the scheduler gives it one more cycle after 30 seconds. A normal
+foreground, reconnect or manual cycle replaces that wake. The retry checks the
+current selection, connectivity and account again, then follows the usual
+ownership, checkpoint and snapshot cooldown rules. A second interruption waits
+for a normal trigger. The interrupted cycle clears the spinner without advancing
+`lastSyncedAt` or declaring the board complete.
+
 Existing Started/Completed/Failed events retain their meanings and gain request
 and attempt IDs where captured. Lifecycle terminal records are pruned; byte and
 progress frames are not persisted. Events still pass through product analytics
