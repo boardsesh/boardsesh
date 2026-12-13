@@ -19,6 +19,7 @@ import { SwitchRow } from '../SwitchRow';
 import { TextAction } from '../TextAction';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { ModalSheet } from '../ModalSheet';
+import { LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { SegmentedControl } from '../SegmentedControl';
 import type { SegmentOption } from '../SegmentedControl.types';
 import { SheetTopBar } from '../SheetTopBar';
@@ -119,6 +120,8 @@ function SessionShareCardSheetViewComponent({
       visible={visible}
       onClose={onClose}
       onPresented={onPresented}
+      // Just connected: open large so the switch, the status and the steps all show at once.
+      snapPoints={mode === 'justConnected' ? LARGE_SNAP_POINTS : undefined}
       scrollable
       header={
         <SheetTopBar
@@ -169,34 +172,7 @@ function SessionShareCardSheetViewComponent({
             {t('summary.stravaCard.addWhy')}
           </Text>
         </View>
-        <SegmentedControl
-          options={formatOptions}
-          selectedKey={format}
-          onSelect={onFormatChange}
-          accessibilityLabel={t('summary.stravaCard.format')}
-        />
-        {pending ? <ActivityIndicator /> : null}
-        {image && !disabled ? (
-          <>
-            <Image
-              source={image}
-              style={format === 'STORY' ? styles.storyImage : styles.squareImage}
-              resizeMode="contain"
-              accessibilityLabel={t('summary.stravaCard.imageDescription')}
-              onLoad={onImageLoad}
-            />
-            {imageName ? <Text variant="headline">{imageName}</Text> : null}
-            {imageDescription ? <Text variant="body">{imageDescription}</Text> : null}
-          </>
-        ) : null}
-        {errorMessage ? (
-          <>
-            <Text variant="body">{errorMessage}</Text>
-            {onRetry ? (
-              <Button title={t('summary.retry')} variant="text" onPress={onRetry} disabled={disabled} />
-            ) : null}
-          </>
-        ) : null}
+        {/* The steps lead: they are why this sheet exists, so they sit above the fold. */}
         <View style={styles.steps} accessibilityRole="list">
           {steps.map((step, index) => (
             <View key={step} style={styles.step}>
@@ -211,6 +187,38 @@ function SessionShareCardSheetViewComponent({
             </View>
           ))}
         </View>
+        <SegmentedControl
+          options={formatOptions}
+          selectedKey={format}
+          onSelect={onFormatChange}
+          accessibilityLabel={t('summary.stravaCard.format')}
+        />
+        {pending ? <ActivityIndicator /> : null}
+        {image && !disabled ? (
+          <>
+            {/* The frame sets the size; the image only fills it, so its intrinsic
+                pixel size can never push it past the padded column. */}
+            <View style={format === 'STORY' ? styles.storyFrame : styles.squareFrame}>
+              <Image
+                source={image}
+                style={styles.cardImage}
+                resizeMode="contain"
+                accessibilityLabel={t('summary.stravaCard.imageDescription')}
+                onLoad={onImageLoad}
+              />
+            </View>
+            {imageName ? <Text variant="headline">{imageName}</Text> : null}
+            {imageDescription ? <Text variant="body">{imageDescription}</Text> : null}
+          </>
+        ) : null}
+        {errorMessage ? (
+          <>
+            <Text variant="body">{errorMessage}</Text>
+            {onRetry ? (
+              <Button title={t('summary.retry')} variant="text" onPress={onRetry} disabled={disabled} />
+            ) : null}
+          </>
+        ) : null}
       </View>
     </ModalSheet>
   );
@@ -224,9 +232,16 @@ const styles = StyleSheet.create({
   content: { padding: spacing[4], gap: spacing[3] },
   group: { borderRadius: borderRadius.lg, overflow: 'hidden' },
   explainer: { gap: spacing[1] },
-  squareImage: { width: '100%', aspectRatio: 1, borderRadius: borderRadius.lg },
+  squareFrame: { alignSelf: 'stretch', aspectRatio: 1, borderRadius: borderRadius.lg, overflow: 'hidden' },
   // 1080x1920; narrower so the whole Story fits the sheet without scrolling past it.
-  storyImage: { width: '62%', alignSelf: 'center', aspectRatio: 9 / 16, borderRadius: borderRadius.lg },
+  storyFrame: {
+    width: '62%',
+    alignSelf: 'center',
+    aspectRatio: 9 / 16,
+    borderRadius: borderRadius.lg,
+    overflow: 'hidden',
+  },
+  cardImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   steps: { gap: spacing[2] },
   step: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   stepNumber: {
