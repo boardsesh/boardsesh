@@ -1458,13 +1458,17 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     isBoardAvailable: isBoardConfigVisible,
   });
 
-  const sessionContextRevision = useRef(0);
+  const sessionContextRevisionRef = useRef(0);
+  const [sessionContextRevision, setSessionContextRevision] = useState(0);
   const onSessionContextChanging = useCallback(() => {
-    sessionContextRevision.current += 1;
+    // A solo clear keeps the session ID null. Publish the revision so Bluetooth
+    // can accept a fresh action after the ref invalidates older actions.
+    sessionContextRevisionRef.current += 1;
+    setSessionContextRevision(sessionContextRevisionRef.current);
     resetQueueMutationLane();
   }, [resetQueueMutationLane]);
   const getCurrentSessionId = useCallback(() => sessionIdRef.current, []);
-  const getSessionContextRevision = useCallback(() => sessionContextRevision.current, []);
+  const getSessionContextRevision = useCallback(() => sessionContextRevisionRef.current, []);
   const pendingSessionLeaves = useRef(0);
   const isSessionLeavePending = useCallback(() => pendingSessionLeaves.current > 0, []);
   const beginSessionLeave = useCallback(() => {
@@ -3965,9 +3969,8 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  // SessionId-only selector: identity changes only when a session starts/ends,
-  // so structural readers (tab layout, board adapter, session screen) stop
-  // re-rendering the navigation tree on every queue mutation.
+  // Keep session transitions reactive without notifying the navigation tree
+  // on each queue mutation.
   const sessionIdValue = useMemo<QueueSessionIdContextValue>(
     () => ({
       sessionId,
@@ -3975,6 +3978,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       accountId: authenticatedUserId,
       getCurrentSessionId,
       getSessionContextRevision,
+      sessionContextRevision,
       isSessionLeavePending,
       sessionAuthorityReady,
     }),
@@ -3984,6 +3988,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       authenticatedUserId,
       getCurrentSessionId,
       getSessionContextRevision,
+      sessionContextRevision,
       isSessionLeavePending,
       sessionAuthorityReady,
     ],
