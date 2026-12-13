@@ -260,7 +260,7 @@ function MiniPlayerMirrorButton({
   const { isMirrored, toggle: handlePress } = useMiniPlayerMirrorToggle({ climb, climbBoard, queueItemUuid });
   return (
     <MiniPlayerIconButton
-      iconName="mirror"
+      iconName={isMirrored ? 'mirror.fill' : 'mirror'}
       iconColor={isMirrored ? brandColors.primary : wideLayout ? systemColors.secondaryLabel : undefined}
       iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
       selected={isMirrored}

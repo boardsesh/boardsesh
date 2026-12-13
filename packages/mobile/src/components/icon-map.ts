@@ -117,7 +117,14 @@ export const iconMap = {
   tv: { ios: 'tv', android: 'television' },
 
   // Climb/Board
-  mirror: { ios: 'arrow.triangle.2.circlepath', android: 'sync' },
+  // Mirror a climb: Apple's flip-horizontal glyph (two triangles facing across an
+  // axis), not circular arrows, which read as refresh. Filled while mirrored and
+  // on the small mirrored-log badges, where the outline thins to ~1px at 12pt.
+  mirror: { ios: 'arrow.left.and.right.righttriangle.left.righttriangle.right', android: 'reflect-horizontal' },
+  'mirror.fill': {
+    ios: 'arrow.left.and.right.righttriangle.left.righttriangle.right.fill',
+    android: 'reflect-horizontal',
+  },
   shuffle: { ios: 'shuffle', android: 'shuffle-variant' },
   lightbulb: { ios: 'lightbulb', android: 'lightbulb-on-outline' },
   'lightbulb.fill': { ios: 'lightbulb.fill', android: 'lightbulb-on' },
@@ -138,6 +145,9 @@ export const iconMap = {
   // Stable stack glyphs distinguish routes from single-frame boulders.
   frames: { ios: 'rectangle.stack', android: 'card-multiple-outline' },
   'frame.remove': { ios: 'xmark.circle', android: 'close-circle-outline' },
+  // Spray-wall LED step: hand a hold's LED back to automatic mapping. Not an
+  // arrow, so it never reads as the Undo beside it.
+  'led.automatic': { ios: 'wand.and.stars', android: 'auto-fix' },
   // Intrinsic climb-attribute glyphs shown after the name (web parity:
   // climb-card/climb-icons.tsx © benchmark + ⊘ no-match).
   'no.match': { ios: 'hand.raised.slash', android: 'hand-back-right-off-outline' },
