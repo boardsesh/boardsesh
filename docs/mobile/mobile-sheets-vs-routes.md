@@ -1087,7 +1087,11 @@ per sheet so an account change resets each draft.
   and height and fits the board to whatever it got; it pads for the status bar everywhere
   except inside the iPad card. Five decisions carry it:
   - **Two steps, one route.** Step 1 is the board and its tools under a top bar (X, the name with
-    the save status as its subtitle, ⋯ in its own glass circle, a brand Next capsule). Next
+    the save status as its subtitle, ⋯ in its own glass circle, a brand Next capsule). Under the
+    brush chips sits the player's full-width **Put on board** button (`CreateWallButton`, the
+    model is `resolveCreateWallControl`): a tap connects if needed, saves a climb the account
+    hasn't seen yet, and puts it on the wall; Disconnect board once it is up, a hold for the
+    board sheet. It replaced the tool row's bulb and its unlabelled queue glyph. Next
     opens Details (name, description, rules, one Save) laid over step 1, which stays mounted, so
     Back finds the same board and zoom. Android's back on Details steps back to the board. Save
     opens the content-sized **Save climb** sheet (`ModalSheet`, rows Public / Ask for feedback /

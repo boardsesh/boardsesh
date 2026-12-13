@@ -71,6 +71,8 @@ import { defaultAnyFeet, hasFootHolds, nextAnyFeetForFeetChange } from './spray-
 import { useCreateClimbAutosave } from './use-create-climb-autosave';
 import { deriveDraftStatusView, type DraftStatusView } from './draft-status-view';
 import { useAuthoringWallControl } from './use-authoring-wall-control';
+import { resolveCreateWallTap } from './create-wall-control';
+import type { WallControlAction } from '../play-drawer/wall-control';
 import { useCreateClimbPlayback } from './use-create-climb-playback';
 import { invalidateMyDraftQueries } from '../../lib/graphql/invalidate-my-draft-queries';
 
@@ -93,6 +95,11 @@ export type CreateClimbCloseSummary = {
 
 /** Quiet time after the last change before a draft is written to the account. */
 export const SERVER_AUTOSAVE_DEBOUNCE_MS = 5000;
+/**
+ * How long Put on board waits for its connect to start before it stops
+ * meaning to put the climb up once the link holds.
+ */
+export const PUT_AFTER_CONNECT_START_MS = 3000;
 
 const subscribeToOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
 const readOnline = () => onlineManager.isOnline();
@@ -1131,7 +1138,18 @@ export function useCreateClimbScreen({
   // fully-lit wall is worse than no counter at all. Any edit or transport press
   // takes the wall back.
   const [handedOff, setHandedOff] = useState(false);
-  const reclaimWall = useCallback(() => setHandedOff(false), []);
+  // A Put on board still waiting (on the first save, or on a connect) is the
+  // older ask: an edit or a transport press after it takes the wall back, so
+  // the put is dropped and the live preview keeps the wall. The save itself
+  // still runs (`putOnWall`). `requiresLink`: the put was made to light this
+  // phone's link, so losing the link drops it too.
+  const [putOnWallQueued, setPutOnWallQueued] = useState<{ quiet: boolean; requiresLink: boolean } | null>(null);
+  const [putAfterConnect, setPutAfterConnect] = useState(false);
+  const reclaimWall = useCallback(() => {
+    setHandedOff(false);
+    setPutOnWallQueued(null);
+    setPutAfterConnect(false);
+  }, []);
 
   // ---- Painting + role assignment. ----
   // A tap sets the tapped hold straight to the selected brush — cycling only
@@ -1511,15 +1529,36 @@ export function useCreateClimbScreen({
       playbackPause();
       setHandedOff(true);
       setCurrentClimb(climbToQueueItem(climb, { uuid: climb.uuid }));
+      // A second Put on board after an edit carries the SAME uuid, which the
+      // queue reducer leaves untouched (its same-uuid short-circuit). Without
+      // this this phone's queue, its wall's auto-sender (it dedups on the old
+      // frames), relights, the player and the Live Activity would all keep the
+      // holds from the first press. Same patch as the save sync's.
+      //
+      // Solo only, like the save sync: the refresh is local. In a crew the
+      // server keeps its stored entry for a uuid that is already current, so
+      // crewmates (and a crewmate's phone holding the board) still get the
+      // first press's holds until a queue-item update mutation exists.
+      refreshAuthoredClimb(climb.uuid, {
+        name: climb.name,
+        frames: climb.frames,
+        description: climb.description,
+        is_draft: climb.is_draft,
+        localWritePending: climb.localWritePending === true,
+        published_at: climb.published_at,
+        is_no_match: climb.is_no_match,
+        characteristics: climb.characteristics,
+        framesCount: climb.framesCount,
+        framesPace: climb.framesPace,
+      });
     },
-    [playbackPause, setCurrentClimb],
+    [playbackPause, setCurrentClimb, refreshAuthoredClimb],
   );
   const wallControl = useAuthoringWallControl({
     board,
     savedClimb,
     savedTargetCurrent: savedSignature === payloadSignature,
     saveInFlightRef,
-    isSaving,
     isValid,
     prepareClimb: prepareControlClimb,
     commitClimb: commitControlClimb,
@@ -2050,6 +2089,8 @@ export function useCreateClimbScreen({
    * through `handleSaveRef` when its turn comes). The climber's own Save in
    * flight needs no queueing: it disarms the timer and re-arms it when it settles.
    */
+  // Bumped when a background save settles, so a Put on board waiting on it runs.
+  const [autosaveSettled, setAutosaveSettled] = useState(0);
   const runServerAutosave = useCallback(() => {
     const previous = autosaveInFlightRef.current;
     if (saveInFlightRef.current && !previous) return;
@@ -2061,6 +2102,7 @@ export function useCreateClimbScreen({
       .catch(() => false)
       .finally(() => {
         if (autosaveInFlightRef.current === run) autosaveInFlightRef.current = null;
+        setAutosaveSettled((count) => count + 1);
       });
   }, []);
   useEffect(() => {
@@ -2068,6 +2110,107 @@ export function useCreateClimbScreen({
     const timer = setTimeout(() => runServerAutosave(), SERVER_AUTOSAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [serverAutosaveArmed, payloadSignature, restoreEpoch, runServerAutosave]);
+
+  // ---- Put on board (the wall button under the brushes). ----
+  // A tap puts the climb on the climber's wall: the queue's current climb, lit
+  // on a linked board. It also makes sure the draft is saved. A climb the
+  // account has never seen is saved FIRST, so the queue, the wall and any tick
+  // logged on it carry the real climb rather than a stand-in uuid the account
+  // never gets (and so a spray wall, which needs a saved climb, can go up at
+  // all). A climb already saved keeps its uuid, so it goes up at once and the
+  // newer edits upload behind it.
+  const setActiveOnWall = wallControl.setActive;
+  const wallConnected = wallControl.connected;
+  const putOnWall = useCallback(
+    ({ quiet = false }: { quiet?: boolean } = {}) => {
+      if (!serverAutosaveArmed) {
+        setActiveOnWall({ quiet });
+        return;
+      }
+      runServerAutosave();
+      if (savedClimbRef.current) {
+        setActiveOnWall({ quiet });
+        return;
+      }
+      setPutOnWallQueued({ quiet, requiresLink: wallConnected });
+    },
+    [serverAutosaveArmed, runServerAutosave, setActiveOnWall, wallConnected],
+  );
+  useEffect(() => {
+    if (!putOnWallQueued) return;
+    // The link it was going to light dropped during the save: putting the
+    // climb up now would leave it current with nothing lit.
+    if (putOnWallQueued.requiresLink && !wallConnected) {
+      setPutOnWallQueued(null);
+      return;
+    }
+    // Waits for the save to settle, saved or not: a failed save still puts the
+    // climb up where it can (`ensureCanSetActive` says why a spray wall can't).
+    if (saveInFlightRef.current || autosaveInFlightRef.current) return;
+    setPutOnWallQueued(null);
+    setActiveOnWall({ quiet: putOnWallQueued.quiet });
+  }, [putOnWallQueued, autosaveSettled, isSaving, savedClimb, setActiveOnWall, wallConnected]);
+  const connectWall = wallControl.onPress;
+  // A connect from Put on board puts the climb up too, but only once THIS
+  // phone holds the link. Putting it up at the tap would also set a crewmate's
+  // current climb while their phone still holds the board, and a connect that
+  // fails would leave the climb up with nothing lit.
+  const connectSeenPendingRef = useRef(false);
+  const wallConnectPending = wallControl.pending;
+  // Read through a ref: `putOnWall` changes with every paint (the autosave
+  // arms), which would otherwise restart the connect-start timer below.
+  const putOnWallRef = useRef(putOnWall);
+  putOnWallRef.current = putOnWall;
+  useEffect(() => {
+    if (!putAfterConnect) return undefined;
+    if (wallConnected) {
+      setPutAfterConnect(false);
+      putOnWallRef.current({ quiet: true });
+      return undefined;
+    }
+    if (wallConnectPending) {
+      connectSeenPendingRef.current = true;
+      return undefined;
+    }
+    // The connect ended without a link: failed, cancelled, or a busy board.
+    if (connectSeenPendingRef.current) {
+      setPutAfterConnect(false);
+      return undefined;
+    }
+    // A connect that never got going: give up, so a later link made somewhere
+    // else doesn't put this climb up out of nowhere.
+    const timer = setTimeout(() => setPutAfterConnect(false), PUT_AFTER_CONNECT_START_MS);
+    return () => clearTimeout(timer);
+  }, [putAfterConnect, wallConnected, wallConnectPending]);
+  /** The wall button's tap, by what the model says it does (`resolveCreateWallTap`). */
+  const handleWallTap = useCallback(
+    (action: WallControlAction) => {
+      setPutAfterConnect(false);
+      switch (resolveCreateWallTap(action)) {
+        case 'connect':
+          // The connect lights the climb; putting it up once it links makes
+          // one tap do what Put on board says. Quietly: a connect needs no
+          // "save first" toast.
+          if (connectWall() && canSave) {
+            connectSeenPendingRef.current = false;
+            setPutAfterConnect(true);
+          }
+          return;
+        case 'put_on_wall':
+          // A layered controller's tap sets it active and opens its own controls.
+          if (wallControl.explicitSlots) connectWall();
+          // Already waiting on the first save: that put goes up when it lands.
+          else if (putOnWallQueued === null) putOnWall();
+          return;
+        case 'toggle':
+          connectWall();
+          return;
+        case null:
+          return;
+      }
+    },
+    [connectWall, canSave, putOnWall, putOnWallQueued, wallControl.explicitSlots],
+  );
 
   const dismissDuplicateError = useCallback(() => setPublishDuplicateError(null), []);
 
@@ -2269,8 +2412,11 @@ export function useCreateClimbScreen({
     saveState,
     handleSave,
     publishBlocked,
-    canSetActive: wallControl.canSetActive,
+    /** Set Active with no save first: the climb as the editor holds it. */
     handleSetActive: wallControl.setActive,
+    /** The wall button: a model input (`resolveCreateWallControl`) and its tap. */
+    putOnWallPending: putOnWallQueued !== null,
+    handleWallTap,
     publishDuplicateError,
     dismissDuplicateError,
     focusNameSignal,

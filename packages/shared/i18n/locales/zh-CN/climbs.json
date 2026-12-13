@@ -755,8 +755,6 @@
       },
       "actions": {
         "clear": "清除岩点",
-        "setActive": "放上墙面",
-        "setActiveHint": "请先添加起步点和终点",
         "undo": "撤销",
         "redo": "重做",
         "close": "关闭",

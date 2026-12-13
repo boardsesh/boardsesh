@@ -24,6 +24,7 @@ vi.mock('../CreateAddHoldsRow', () => ({
     ),
 }));
 vi.mock('../../ble/BleControlSheetHost', () => ({ BleControlSheetHost: () => null }));
+vi.mock('../CreateWallButton', () => ({ CreateWallButton: () => null }));
 vi.mock('../AccessibleHoldList', () => ({ AccessibleHoldList: () => null }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');

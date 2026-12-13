@@ -196,6 +196,7 @@ export function wallControlText(model: WallControlModel, t: TFunction, tSettings
   const switchBoard = model.switchBoard;
   const label = model.labelKey ? labelText(t, tSettings, model.labelKey, name, board, switchBoard) : '';
   const spokenValue = model.a11yValueKey ? valueText(t, model.a11yValueKey, name, switchBoard) : null;
+  // i18n-keep settings.ble.writing — `tSettings` is a parameter here, which the orphan scan can't follow.
   const busyHint = model.pending ? tSettings('ble.scanning') : model.writing ? tSettings('ble.writing') : null;
   const accessibilityHint =
     busyHint ?? (model.a11yHintKey ? hintText(t, model.a11yHintKey, name, board, switchBoard) : undefined);

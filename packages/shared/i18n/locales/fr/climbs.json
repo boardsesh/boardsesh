@@ -755,8 +755,6 @@
       },
       "actions": {
         "clear": "Effacer les prises",
-        "setActive": "Allumer au mur",
-        "setActiveHint": "Ajoute d'abord une prise de départ et une d'arrivée",
         "undo": "Annuler",
         "redo": "Rétablir",
         "close": "Fermer",

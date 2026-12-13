@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { QuantumBleControlSheet } from '../QuantumBleControlSheet';
 import type { QuantumBluetoothActions, QuantumBluetoothState } from '../../../providers/quantum-bluetooth-provider';
 import type { QuantumClimbLightTarget } from '../../../lib/ble/quantum-climb-lights';
+import type { Climb } from '@boardsesh/shared-schema';
 
 const mockSetMoonboardLightAdjacentHolds = vi.fn();
 const mockReassertWall = vi.fn();
@@ -57,6 +58,8 @@ const mockQuantum = vi.hoisted(() => ({
   activeBoard: undefined as { boardType: string; layoutId: number; sizeId: number } | undefined,
   queueClimb: null as { uuid: string } | null,
   target: null as QuantumClimbLightTarget | null,
+  /** Every climb the sheet asked to build a Quantum light target for. */
+  targetClimbUuids: [] as string[],
   sheetProps: null as ComponentProps<typeof QuantumBleControlSheet> | null,
   /** Sees every render of the sheet, for tests about what a first render shows. */
   onSheetRender: null as ((props: ComponentProps<typeof QuantumBleControlSheet>) => void) | null,
@@ -74,8 +77,15 @@ vi.mock('../../../providers/quantum-bluetooth-context', () => ({
 }));
 vi.mock('../../../lib/ble/quantum-climb-lights', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/ble/quantum-climb-lights')>()),
-  buildQuantumClimbLightTarget: () =>
-    mockQuantum.target ? { ok: true, target: mockQuantum.target } : { ok: false, reason: 'missing-geometry' },
+  buildQuantumClimbLightTarget: (climb: { uuid: string; controllerRouteUuid?: string }) => {
+    mockQuantum.targetClimbUuids.push(climb.uuid);
+    if (!mockQuantum.target) return { ok: false, reason: 'missing-geometry' };
+    // A climb carrying its own route (the creator's target) is lit as itself.
+    const target = climb.controllerRouteUuid
+      ? { ...mockQuantum.target, climbUuid: climb.uuid, controllerRouteUuid: climb.controllerRouteUuid }
+      : mockQuantum.target;
+    return { ok: true, target };
+  },
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: mockQuantum.activeBoard }) }));
 vi.mock('../../../lib/settings-analytics', () => settingsAnalytics);
@@ -349,6 +359,50 @@ describe('BleControlSheetHost', () => {
     expect(mockReassertWall).toHaveBeenCalledTimes(1);
   });
 
+  // Re-light's reassertWall re-pushes the queue's current climb. The creator's
+  // live preview is not that climb, so it passes its own write.
+  it("re-lights through the caller's write instead of the queue's climb when one is passed", () => {
+    const onRelight = vi.fn(() => true);
+    render(<BleControlSheetHost visible onClose={vi.fn()} targetOnly onRelight={onRelight} />);
+
+    mockBleControlSheet.props?.onReassert();
+
+    expect(onRelight).toHaveBeenCalledOnce();
+    expect(mockReassertWall).not.toHaveBeenCalled();
+    expect(mockBluetooth.armUndoWallChangeToast).not.toHaveBeenCalled();
+  });
+
+  it("keeps a dark wall dark in the store when the caller's Re-light writes nothing", () => {
+    resetWallCleared();
+    let wrote = false;
+    render(
+      createElement(
+        QueueActiveClimbContext.Provider,
+        { value: { activeClimbUuid: 'climb-on-the-wall' } },
+        createElement(BleControlSheetHost, {
+          visible: true,
+          onClose: vi.fn(),
+          targetOnly: true,
+          onRelight: () => wrote,
+        }),
+      ),
+    );
+    const cleared = renderHook(() => useWallClearedClimbUuid());
+    mockBleControlSheet.props?.onClearLights();
+    cleared.rerender();
+    expect(cleared.result.current).toBe('climb-on-the-wall');
+
+    // A wall of another size: nothing written, so the wall is still dark.
+    mockBleControlSheet.props?.onReassert();
+    cleared.rerender();
+    expect(cleared.result.current).toBe('climb-on-the-wall');
+
+    wrote = true;
+    mockBleControlSheet.props?.onReassert();
+    cleared.rerender();
+    expect(cleared.result.current).toBeNull();
+  });
+
   // 2.7: a dark wall is the climber stopping. A drive left running behind a
   // button that reads Put on board would light the next pick.
   it.each([
@@ -535,7 +589,50 @@ describe('BleControlSheetHost on a Quantum wall', () => {
     mockQuantum.activeBoard = undefined;
     mockQuantum.queueClimb = null;
     mockQuantum.target = null;
+    mockQuantum.targetClimbUuids = [];
     mockQuantum.onSheetRender = null;
+  });
+
+  // The creator's sheet (`targetOnly`): the queue holds another route here.
+  it("never lights the queue's route for the creator: no target, no layer rows", async () => {
+    render(<BleControlSheetHost visible onClose={vi.fn()} controlClimbTarget={null} targetOnly />);
+    await act(async () => {});
+
+    expect(mockQuantum.sheetProps?.rows).toEqual([]);
+    expect(mockQuantum.sheetProps?.onDisconnect).toEqual(expect.any(Function));
+    expect(mockQuantum.targetClimbUuids).not.toContain('queue-climb');
+  });
+
+  it("aims the creator's sheet at the editor's route once it is passed in", async () => {
+    const editorRoute = { uuid: 'editor-climb' } as unknown as Climb;
+    render(<BleControlSheetHost visible onClose={vi.fn()} controlClimbTarget={editorRoute} targetOnly />);
+    await act(async () => {});
+
+    expect(mockQuantum.sheetProps?.rows.length).toBeGreaterThan(0);
+    expect(mockQuantum.targetClimbUuids).toContain('editor-climb');
+    expect(mockQuantum.targetClimbUuids).not.toContain('queue-climb');
+  });
+
+  it("lights the editor's route, not the queue's, from a layer row on the creator's sheet", async () => {
+    startDriving.mockResolvedValue(undefined);
+    const editorRoute = {
+      uuid: 'editor-climb',
+      controllerRouteUuid: '40000000-0000-4000-8000-000000000001',
+    } as unknown as Climb;
+    render(<BleControlSheetHost visible onClose={vi.fn()} controlClimbTarget={editorRoute} targetOnly />);
+    await act(async () => {});
+    const row = mockQuantum.sheetProps?.rows[0];
+    expect(row?.canPick).toBe(true);
+
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(row!);
+    });
+
+    expect(startDriving).toHaveBeenCalledOnce();
+    expect(startDriving.mock.calls[0][0]).toMatchObject({
+      climbUuid: 'editor-climb',
+      controllerRouteUuid: '40000000-0000-4000-8000-000000000001',
+    });
   });
 
   const GENERIC = 'lightControl.quantum.actionFailed';

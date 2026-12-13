@@ -10,7 +10,6 @@ import {
 import { useToast } from '../../providers/toast-provider';
 import { trackBoardConnectTapped } from '../../lib/analytics-board-connect';
 import { useBleFrameWriter } from '../../lib/ble/use-ble-frame-writer';
-import { useLightbulbLabels } from '../ble/use-lightbulb-labels';
 import type { PlayDrawerLightbulbPressAction } from '../play-drawer/lightbulb-control';
 
 type AuthoringBoard = { boardName: BoardName; layoutId: number; sizeId: number };
@@ -20,7 +19,6 @@ type AuthoringWallControlOptions = {
   savedClimb: SavedClimbSnapshot | null;
   savedTargetCurrent: boolean;
   saveInFlightRef: { readonly current: boolean };
-  isSaving: boolean;
   isValid: boolean;
   prepareClimb: () => Climb | null;
   commitClimb: (climb: Climb) => void;
@@ -43,7 +41,6 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     savedClimb,
     savedTargetCurrent,
     saveInFlightRef,
-    isSaving,
     isValid,
     prepareClimb,
     commitClimb,
@@ -76,23 +73,39 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   const [controlClimbTarget, setControlClimbTarget] = useState<Climb | null>(null);
 
   const savedRouteReady = Boolean(savedClimb?.controllerRouteUuid && savedTargetCurrent);
-  const ensureCanSetActive = useCallback(() => {
-    if (board.boardName === 'quantum' && (!savedRouteReady || saveInFlightRef.current)) {
-      showToast(tCommon('lightControl.quantum.saveFirst'), 'info');
-      return false;
-    }
-    if (board.boardName === 'spray' && !savedClimb) {
-      showToast(t('mobile.create.save.beforeLogging'), 'info');
-      return false;
-    }
-    return true;
-  }, [board.boardName, savedRouteReady, saveInFlightRef, savedClimb, showToast, tCommon, t]);
+  /** `quiet` skips the toast: a connect that also puts the climb up says nothing about it. */
+  const ensureCanSetActive = useCallback(
+    (quiet = false) => {
+      if (board.boardName === 'quantum' && (!savedRouteReady || saveInFlightRef.current)) {
+        if (!quiet) showToast(tCommon('lightControl.quantum.saveFirst'), 'info');
+        return false;
+      }
+      if (board.boardName === 'spray' && !savedClimb) {
+        if (!quiet) showToast(t('mobile.create.save.beforeLogging'), 'info');
+        return false;
+      }
+      return true;
+    },
+    [board.boardName, savedRouteReady, saveInFlightRef, savedClimb, showToast, tCommon, t],
+  );
 
-  const setActive = useCallback(() => {
-    if (!ensureCanSetActive()) return;
-    const climb = prepareClimb();
-    if (climb) commitClimb(climb);
-  }, [ensureCanSetActive, prepareClimb, commitClimb]);
+  const reassertWall = bluetooth?.reassertWall;
+  const setActive = useCallback(
+    ({ quiet = false }: { quiet?: boolean } = {}) => {
+      if (!ensureCanSetActive(quiet)) return;
+      const climb = prepareClimb();
+      if (!climb) return;
+      commitClimb(climb);
+      // The live preview wrote the wall OUTSIDE the auto-sender (one frame, a
+      // mid-edit paint, a playback step). A press whose climb matches the last
+      // one sent (Undo back to it, paint then unpaint, Play or Seek) would hit
+      // the auto-sender's byte-identical dedup and leave the preview up under
+      // Disconnect board. Force the write; layered controllers light through
+      // their own sheet instead.
+      if (connected && !explicitSlots) reassertWall?.();
+    },
+    [ensureCanSetActive, prepareClimb, commitClimb, connected, explicitSlots, reassertWall],
+  );
 
   const pressAction: PlayDrawerLightbulbPressAction = explicitSlots
     ? connected
@@ -105,41 +118,46 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
           ? 'releaseWall'
           : 'takeWall'
         : 'connect';
-  const labels = useLightbulbLabels(pressAction);
-  const onPress = useCallback(() => {
-    if (!available || pending) return;
+  /**
+   * The bulb's tap, now the wall button's link half. Returns true only when it
+   * started a connect to a board with lights, so the button can put the climb
+   * up behind it.
+   */
+  const onPress = useCallback((): boolean => {
+    if (!available || pending) return false;
     if (explicitSlots) {
-      if (!quantumActions) return;
+      if (!quantumActions) return false;
       if (!connected) {
         void quantumActions.connect();
-        return;
+        return false;
       }
-      if (!ensureCanSetActive()) return;
+      if (!ensureCanSetActive()) return false;
       const climb = prepareClimb();
-      if (!climb) return;
+      if (!climb) return false;
       commitClimb(climb);
       // The queue ignores same-UUID Set Active. Hold the exact saved editor
       // snapshot beside the sheet so an existing queue entry cannot retarget it.
       setControlClimbTarget(climb);
       setControlsVisible(true);
-      return;
+      return false;
     }
-    if (!bluetooth) return;
+    if (!bluetooth) return false;
     if (!wallMatchesEditor || editSizeMismatch) {
       showToast(t('mobile.create.wallSizeMismatch'), 'info');
-      return;
+      return false;
     }
     if (bluetooth.isConnected) {
       void bluetooth.disconnect();
-      return;
+      return false;
     }
     if (board.boardName === 'spray') {
       if (bluetooth.virtualWallHeld) bluetooth.releaseVirtualWall();
       else bluetooth.takeVirtualWall();
-      return;
+      return false;
     }
     trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });
     void bluetooth.connect(currentFrameBleString());
+    return true;
   }, [
     available,
     pending,
@@ -157,6 +175,18 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     board.boardName,
     currentFrameBleString,
   ]);
+  /**
+   * The wall button's hold: the board sheet (Re-light, Turn off all lights,
+   * Disconnect). The creator's sheet never lights the queue's climb
+   * (`targetOnly`), so a layered controller's hold aims at the saved route,
+   * as its tap does, and with no saved route yet offers only its removals and
+   * Disconnect. Unlike the tap it puts nothing up.
+   */
+  const openControls = useCallback(() => {
+    const routeReady = explicitSlots && savedRouteReady && !saveInFlightRef.current;
+    setControlClimbTarget(routeReady ? prepareClimb() : null);
+    setControlsVisible(true);
+  }, [explicitSlots, savedRouteReady, saveInFlightRef, prepareClimb]);
   const closeControls = useCallback(() => {
     setControlsVisible(false);
     setControlClimbTarget(null);
@@ -177,6 +207,43 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     }, 250);
     return () => clearTimeout(handle);
   }, [holdsJson, previewsFrames, playback.isPlaying, currentFrameBleString]);
+  /**
+   * The sheet's Re-light. `reassertWall()` re-pushes the QUEUE's climb, which
+   * is the editor's climb only once Put on board handed it off. While the
+   * editor holds the live preview, Re-light re-sends that preview instead, so
+   * it never paints the queue's route over the climb being edited. Returns
+   * whether it wrote, so the sheet forgets a dark wall only when it relit it.
+   * A wall the editor can't draw on says why, as the wall button does.
+   */
+  const armUndoWallChangeToast = bluetooth?.armUndoWallChangeToast;
+  const relight = useCallback((): boolean => {
+    if (!wallMatchesEditor || editSizeMismatch) {
+      showToast(t('mobile.create.wallSizeMismatch'), 'info');
+      return false;
+    }
+    if (handedOff) {
+      if (!reassertWall) return false;
+      armUndoWallChangeToast?.();
+      reassertWall();
+      return true;
+    }
+    if (!previewsFrames) return false;
+    invalidateWallStateRef.current?.();
+    void sendFramesRef.current?.((playback.isPlaying ? playback.currentFrameString : null) ?? currentFrameBleString());
+    return true;
+  }, [
+    wallMatchesEditor,
+    editSizeMismatch,
+    showToast,
+    t,
+    handedOff,
+    armUndoWallChangeToast,
+    reassertWall,
+    previewsFrames,
+    playback.isPlaying,
+    playback.currentFrameString,
+    currentFrameBleString,
+  ]);
   useBleFrameWriter({
     frame: playback.isPlaying && previewsFrames ? playback.currentFrameString : null,
     send: bluetooth?.sendFramesToBoard,
@@ -192,30 +259,30 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       connected,
       pending,
       pressAction,
-      ...labels,
+      explicitSlots,
+      hasClimb: isValid,
       onPress,
-      canSetActive: isValid && (board.boardName !== 'quantum' || (savedRouteReady && !isSaving)),
       setActive,
       controlsVisible,
       controlClimbTarget,
+      openControls,
       closeControls,
+      relight,
     }),
     [
       available,
       connected,
       pending,
       pressAction,
-      labels.accessibilityLabel,
-      labels.drivingAccessibilityLabel,
+      explicitSlots,
       onPress,
       isValid,
-      board.boardName,
-      savedRouteReady,
-      isSaving,
       setActive,
       controlsVisible,
       controlClimbTarget,
+      openControls,
       closeControls,
+      relight,
     ],
   );
 }

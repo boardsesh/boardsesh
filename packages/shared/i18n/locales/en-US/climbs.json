@@ -755,8 +755,6 @@
       },
       "actions": {
         "clear": "Clear holds",
-        "setActive": "Put it on the wall",
-        "setActiveHint": "Add a start and a finish hold first",
         "undo": "Undo",
         "redo": "Redo",
         "close": "Close",
