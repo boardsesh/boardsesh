@@ -37,6 +37,8 @@ vi.mock('@boardsesh/board-config', async (importOriginal) => {
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 
 vi.mock('expo-router', () => ({
@@ -72,7 +74,7 @@ vi.mock('../../../../src/lib/create-climb-screen-key', () => ({
   createClimbScreenKey: () => 'key',
 }));
 
-const { default: CreateClimbRoute } = await import('../create');
+const { CreateClimbRoute } = await import('../../../../src/components/create-climb/CreateClimbRoute');
 
 const KILTER_ACTIVE_BOARD = {
   boardType: 'kilter',

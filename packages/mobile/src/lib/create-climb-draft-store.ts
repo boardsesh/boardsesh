@@ -7,7 +7,13 @@
 //
 // Backed by AsyncStorage (non-secret UI state) via the shared preference store.
 
-import { getPreference, setPreference, removePreference, removePreferencesMatching } from './preference-store';
+import {
+  getPreference,
+  listPreferenceKeys,
+  setPreference,
+  removePreference,
+  removePreferencesMatching,
+} from './preference-store';
 import { sprayAuthoringToken, sprayVersionToken } from './spray/spray-wall-registry';
 import type { UserStorageOwner } from './user-storage-owner';
 
@@ -207,4 +213,70 @@ export function clearSupersededSprayDrafts(_layoutId: number, _currentVersionTok
 /** Drops every locally saved create-climb draft for the departing account. */
 export function clearAllCreateClimbDrafts(_owner?: UserStorageOwner | null): Promise<void> {
   return removePreferencesMatching((key) => key.startsWith(KEY_PREFIX));
+}
+
+/** A working copy that only this phone holds: what "Continue a draft" lists beside the account's drafts. */
+export type PhoneOnlyDraft = {
+  /** The slot's board key, angle included. */
+  boardKey: string;
+  /** The angle the slot was painted at, read from its key. */
+  angle: number;
+  draft: CreateClimbDraft;
+};
+
+/**
+ * The prefix every new-climb slot for one board shares, at any angle: the board
+ * key without its trailing angle.
+ */
+export function createClimbDraftBoardPrefix(boardKey: string): string {
+  return boardKey.slice(0, boardKey.lastIndexOf(':') + 1);
+}
+
+/** True when a slot holds at least one painted hold. */
+export function draftHasHolds(draft: CreateClimbDraft): boolean {
+  const frames = draft.framesJson ?? `[${draft.holdsJson}]`;
+  try {
+    const parsed: unknown = JSON.parse(frames);
+    if (!Array.isArray(parsed)) return false;
+    return parsed.some((frame) => frame != null && typeof frame === 'object' && Object.keys(frame).length > 0);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when the account has no copy of this slot yet: never saved, or saved
+ * offline and still waiting in the outbox. Those are the drafts only this phone
+ * can list, because My climbs reads the server.
+ */
+export function isPhoneOnlyDraft(draft: CreateClimbDraft): boolean {
+  if (!draftHasHolds(draft)) return false;
+  if (!draft.savedClimbJson) return true;
+  try {
+    const saved = JSON.parse(draft.savedClimbJson) as { delivery?: unknown } | null;
+    return saved?.delivery === 'queued';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The new-climb slots for one board (any angle) that only this phone holds,
+ * newest first. Remix and edit slots are left out: a remix needs its parent to
+ * reopen, and an edit already has a row in the account.
+ */
+export async function listPhoneOnlyDrafts(boardPrefix: string): Promise<PhoneOnlyDraft[]> {
+  const fullPrefix = storageKey(boardPrefix);
+  const keys = await listPreferenceKeys((key) => key.startsWith(fullPrefix));
+  const found: PhoneOnlyDraft[] = [];
+  for (const key of keys) {
+    const boardKey = key.slice(KEY_PREFIX.length);
+    const angleText = boardKey.slice(boardKey.lastIndexOf(':') + 1);
+    const angle = Number(angleText);
+    if (angleText === '' || !Number.isFinite(angle)) continue;
+    const stored = await getPreference<unknown>(key);
+    if (!isCreateClimbDraft(stored) || !isPhoneOnlyDraft(stored)) continue;
+    found.push({ boardKey, angle, draft: stored });
+  }
+  return found.sort((first, second) => (second.draft.updatedAtMs ?? 0) - (first.draft.updatedAtMs ?? 0));
 }

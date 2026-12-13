@@ -1017,7 +1017,7 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
 
     expect(onAfterAction).toHaveBeenCalledTimes(1);
     expect(openers.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         forkFrames: 'p1r12',
         forkName: 'Test Climb',
@@ -1025,6 +1025,7 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
         // No grade: a remix is graded by its own first ascent (#5971).
         // The parent, so the editor can draw the holds it lost.
         forkParentUuid: climb.uuid,
+        source: 'remix',
         boardName: 'kilter',
         layoutId: '1',
         sizeId: '10',
@@ -1044,9 +1045,10 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
     result.current.find((action) => action.id === 'edit')?.run();
 
     expect(openers.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         editClimbUuid: 'climb-1',
+        source: 'edit',
         boardName: 'kilter',
         layoutId: '1',
         sizeId: '10',

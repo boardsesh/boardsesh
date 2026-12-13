@@ -222,7 +222,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Borrador",
-    "descriptionPlaceholder": "Añade beta o notas sobre tu bloque...",
     "dismiss": "Descartar",
     "cannotOpen": {
       "boardCannotAuthor": "Todavía no puedes montar bloques en este plafón.",
@@ -242,25 +241,6 @@
       "editNotEditable": "Este bloque ya no se puede editar.",
       "localRefreshFailed": "Vía guardada. No se pudo actualizar la lista descargada. Reconéctate para actualizarla.",
       "localDraftUpdateFailed": "Bloque guardado en tu cuenta. No se pudo actualizar el borrador de este dispositivo."
-    },
-    "fields": {
-      "description": "Descripción (opcional)"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} borrador",
-    "count_other": "{{count}} borradores",
-    "loadError": "No se pudieron cargar tus borradores. Inténtalo de nuevo.",
-    "empty": {
-      "title": "Aún no hay borradores"
-    },
-    "delete": {
-      "tooltip": "Eliminar borrador",
-      "title": "¿Eliminar este borrador?",
-      "description": "Esto elimina el borrador guardado. Los bloques publicados no se ven afectados.",
-      "confirm": "Eliminar",
-      "success": "Borrador eliminado.",
-      "error": "No se pudo eliminar ese borrador. Inténtalo de nuevo."
     }
   },
   "similarClimbs": {
@@ -773,17 +753,12 @@
         "foot": "Pie",
         "erase": "Borrar"
       },
-      "counts": {
-        "start": "Inicio: {{count}}/2",
-        "finish": "Final: {{count}}/2"
-      },
       "actions": {
         "clear": "Borrar presas",
         "setActive": "Ponerlo en el muro",
         "setActiveHint": "Marca primero una presa de inicio y una de final",
         "undo": "Deshacer",
         "redo": "Rehacer",
-        "newClimb": "Empezar una vía nueva",
         "close": "Cerrar",
         "closeHint": "Tu borrador se queda en este teléfono."
       },
@@ -803,26 +778,16 @@
         "clear": "Borrar"
       },
       "settings": {
-        "draftLabel": "Guardar como borrador",
-        "draftDescription": "Los borradores quedan privados hasta que los publiques.",
         "draftDescriptionApps": "Los borradores quedan sin listar hasta que los publiques. Las apps conectadas por quien registre uno pueden verlo igualmente.",
         "noMatchLabel": "Sin igualar",
-        "noMatchDescription": "No se pueden igualar las manos en la misma presa",
         "noKickboardLabel": "Sin repisa inferior",
-        "noKickboardDescription": "Los pies no pueden apoyarse en la repisa inferior",
         "campusLabel": "Campus (sin pies)",
-        "campusDescription": "Solo manos, sin apoyar los pies",
         "anyFeetLabel": "Pies libres",
-        "anyFeetDescription": "Los pies pueden usar cualquier presa, no solo las marcadas",
-        "wallDraftDescription": "Quienes tengan acceso a este Spraywall pueden escalar tus borradores guardados.",
         "wallDraftDescriptionApps": "Quienes tengan acceso a este Spraywall pueden escalar tus borradores guardados. Las apps conectadas por quien registre uno también pueden verlo."
       },
       "drafts": {
         "holds_one": "{{count}} presa",
-        "holds_other": "{{count}} presas",
-        "sectionTitle": "Borradores abiertos",
-        "frames_one": "{{count}} cuadro",
-        "frames_other": "{{count}} cuadros"
+        "holds_other": "{{count}} presas"
       },
       "unavailable": {
         "title": "Aún no se puede crear aquí",
@@ -833,14 +798,10 @@
         "ariaLabel": "Crear una vía"
       },
       "header": {
-        "newClimb": "Nueva vía",
-        "nameRequired": "Ponle nombre para guardar"
+        "newClimb": "Nueva vía"
       },
       "save": {
-        "idle": "Guardar",
         "login": "Inicia sesión para guardar",
-        "saving": "Guardando…",
-        "done": "Guardado",
         "draftToast": "Borrador guardado",
         "publishedToast": "Vía publicada",
         "needsHold": "Añade una presa para guardar",
@@ -856,13 +817,6 @@
         "saveFailed": "No se pudo guardar en tu cuenta. Toca Guardar para reintentar.",
         "keptToast": "Borrador guardado en este teléfono. Vuelve a abrir el editor para terminarla.",
         "waitingToSync": "Guardado en este dispositivo · Pendiente de sincronizar"
-      },
-      "newClimb": {
-        "confirm": {
-          "title": "¿Empezar de cero?",
-          "message": "Esta todavía no está en tus borradores. Si empiezas otra, se pierde.",
-          "action": "Empezar de cero"
-        }
       },
       "publish": {
         "blocked": "Añade una presa de salida y una de final para publicar"
@@ -882,6 +836,73 @@
         "missing_one": "{{count}} presa seleccionada ya no está en este Spraywall. Tu bloque se conserva.",
         "missing_other": "{{count}} presas seleccionadas ya no están en este Spraywall. Tu bloque se conserva.",
         "removeMissing": "Quitar las presas que faltan"
+      },
+      "wizard": {
+        "next": "Siguiente",
+        "nextHint": "Añade primero una presa de salida y una de final",
+        "detailsTitle": "Detalles",
+        "back": "Volver al plafón",
+        "save": "Guardar",
+        "nameRequired": "Ponle nombre antes de hacerlo público",
+        "autoName": "Borrador {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "Nombre",
+          "placeholder": "Ponle nombre a tu bloque"
+        },
+        "description": {
+          "label": "Descripción",
+          "placeholder": "Beta o notas, opcional"
+        },
+        "rules": {
+          "title": "Reglas",
+          "noMatch": "Las manos no pueden compartir una presa",
+          "noKickboard": "Los pies no usan la repisa inferior",
+          "anyFeet": "Los pies pueden usar cualquier presa",
+          "campus": "Solo manos, sin pies"
+        },
+        "footer": "Los borradores se guardan solos. Guardar te deja elegir quién lo ve.",
+        "saveSheet": {
+          "title": "Guardar bloque",
+          "editableFor_one": "Editable durante {{count}} hora más",
+          "editableFor_other": "Editable durante {{count}} horas más",
+          "public": "Público",
+          "publicDescription": "Todo el mundo en este plafón puede encontrarlo y escalarlo.",
+          "publicWallDescription": "Todos los que ven este muro pueden encontrarlo y escalarlo.",
+          "feedback": "Pedir opiniones",
+          "feedbackDescription": "Público y aún editable. Los escaladores lo prueban y te cuentan qué opinan.",
+          "soon": "Pronto",
+          "draft": "Borrador",
+          "draftDescription": "Solo tú lo ves. Retómalo luego desde Mis bloques.",
+          "draftWallDescription": "Solo lo ven los escaladores de este muro.",
+          "hide": "Volver a ocultarlo",
+          "hideDescription": "Vuelve a ser borrador. Solo tú lo ves."
+        },
+        "toasts": {
+          "savedToDrafts": "Guardado en tus borradores",
+          "keptOnPhone": "Guardado en este teléfono",
+          "open": "Abrir"
+        },
+        "continueDraft": {
+          "entry": "Continuar un borrador · {{count}}",
+          "title": "Continuar un borrador",
+          "onPhone": "En este teléfono",
+          "delete": "Eliminar borrador",
+          "keep": "Conservar",
+          "more": "Más para {{name}}",
+          "deleteConfirmTitle": "¿Eliminar {{name}}?",
+          "deleteConfirmMessage": "Se pierde para siempre. No se puede deshacer.",
+          "empty": "Aún no hay borradores en este plafón"
+        },
+        "discard": {
+          "menu": "Descartar y empezar de cero",
+          "confirmTitle": "¿Descartar este bloque?",
+          "confirmMessage": "Se van sus presas y detalles, y también su borrador. No se puede deshacer.",
+          "confirmMessagePublished": "Se pierden tus cambios. El bloque publicado se queda como está.",
+          "confirmAction": "Descartar"
+        }
       }
     },
     "holdFilter": {

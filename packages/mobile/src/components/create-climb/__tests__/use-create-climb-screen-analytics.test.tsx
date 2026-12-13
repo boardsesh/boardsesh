@@ -68,6 +68,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
 vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
   useQueryClient: () => reactQuery,
 }));
 
@@ -79,7 +80,8 @@ vi.mock('@boardsesh/shared-schema', async (importOriginal) => ({
   withNoMatch: (description: string) => description,
 }));
 
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   // No saved snapshot at save time → the "create" branch runs by default. The
   // update branch is exercised by seeding a savedClimb via edit mode below.
@@ -262,6 +264,38 @@ describe('useCreateClimbScreen analytics', () => {
     expect(result.current.campus).toBe(true);
   });
 
+  it('says a draft went public, and how old the draft was, when the Save sheet publishes it', async () => {
+    const createdAt = new Date(Date.now() - 5 * 60 * 60 * 1000 - 60_000).toISOString();
+    editClimb.data = {
+      uuid: 'draft-climb',
+      name: 'Old draft',
+      description: '',
+      frames: 'p1r12',
+      is_draft: true,
+      created_at: createdAt,
+      published_at: null,
+    };
+    board.updateClimb.mockResolvedValue({
+      uuid: 'draft-climb',
+      createdAt,
+      publishedAt: new Date().toISOString(),
+      isDraft: false,
+    });
+
+    const { result } = renderScreen('draft-climb');
+    await waitFor(() => expect(result.current.saveState).toBe('ready'));
+    await act(async () => {
+      await result.current.handleSave('published');
+    });
+
+    expect(board.updateClimb).toHaveBeenCalledWith(expect.objectContaining({ isDraft: false, name: 'Old draft' }));
+    expect(analytics.track).toHaveBeenCalledWith(
+      'Climb Updated',
+      expect.objectContaining({ isDraft: false, publishedFromDraft: true, draftAgeHours: 5 }),
+    );
+    expect(result.current.visibility).toBe('published');
+  });
+
   it('fires "Climb Updated" when saving an existing climb in edit mode', async () => {
     // Seed edit mode: useClimb resolves a climb, which the hook stores as
     // savedClimb so the save flow takes the update branch.
@@ -293,6 +327,8 @@ describe('useCreateClimbScreen analytics', () => {
       boardLayout: EXPECTED_BOARD_LAYOUT,
       isDraft: false,
       holdCount: 3,
+      publishedFromDraft: false,
+      draftAgeHours: null,
     });
     expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['searchClimbs'] });
     expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['infiniteSearchClimbs'] });

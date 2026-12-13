@@ -142,3 +142,23 @@ export function clearAllCreateClimbDrafts(owner?: UserStorageOwner | null): Prom
   if (!ownerSuffix) return Promise.resolve();
   return removePreferencesMatching((key) => key.startsWith(KEY_PREFIX) && key.endsWith(ownerSuffix));
 }
+
+/** See the native store. */
+export type PhoneOnlyDraft = {
+  boardKey: string;
+  angle: number;
+  draft: CreateClimbDraft;
+};
+
+/** See the native store. */
+export function createClimbDraftBoardPrefix(boardKey: string): string {
+  return boardKey.slice(0, boardKey.lastIndexOf(':') + 1);
+}
+
+/**
+ * The browser lists none: a signed-in browser saves drafts to the account,
+ * and a signed-out one stores nothing at all (see isDraftStorageAvailable).
+ */
+export function listPhoneOnlyDrafts(_boardPrefix: string): Promise<PhoneOnlyDraft[]> {
+  return Promise.resolve([]);
+}

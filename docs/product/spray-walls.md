@@ -4328,7 +4328,7 @@ whose history list reads it; the server no longer enforces it.
 The create-climb editor is board-agnostic once `create-board-holds.ts` knows the
 holds and `getBoardCapabilities` allows authoring, and SW-07 made both true for a
 wall — so `isAuthorableBoard`
-(`packages/mobile/app/(tabs)/climbs/create.tsx`) already accepts `spray` through
+(`packages/mobile/src/components/create-climb/CreateClimbRoute.tsx`) already accepts `spray` through
 the capability, the brush bar already offers all four roles (`STATE_TO_PRIMARY_CODE.spray`),
 and start/finish still cap at two each. What is left is five rules a wall answers
 differently, and they live as pure functions in
@@ -4363,13 +4363,15 @@ differently, and they live as pure functions in
    `user_boards` row. There is no angle control in this editor to hide.
 4. **`sprayWallUuid` rides every write**, from the same registry entry — see rule
    1 of "Climb writes on a wall" above for why it is sent unconditionally.
-5. **Save publishes.** `defaultIsDraft` starts the "Save as draft" switch off on a
-   wall and on everywhere else (#5954). A draft is left out of the Climbs list,
-   and on a wall a handful of people share, a climb missing from the list read as
-   a climb that was lost. It is only the switch's starting position: an edit
-   session takes the row's own value, and a restored autosave slot takes the one
-   it stored, so work in progress from before this change still restores as a
-   draft.
+5. **The Draft row says who can see it.** The create wizard has no draft switch
+   any more (it replaced #5954's publish-by-default switch): every climb is a
+   draft, autosaved to the account, until the setter picks Public in the Save
+   sheet. On a catalogue board a draft is the setter's alone, but on a wall every
+   climber who can see the wall can see its drafts (the `WALL` draft scope), so
+   the sheet's Draft row reads "Only climbers on this wall can see it" there
+   instead of "Only you can see it" (`saveSheetRowCopy`). An edit session still
+   takes the row's own draft state, and a restored autosave slot the one it
+   stored.
 
 A second save of the same climb (a draft published, a rename) refreshes every
 copy already in the queue through the queue reducer's local-only

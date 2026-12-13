@@ -16,9 +16,8 @@ import { hapticMedium, hapticSelection } from '../../lib/haptics';
 import { useHoldColorOverrides } from '../../lib/hold-color-overrides';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { brushRoleColor, getPaintRoles, useBrushRoleLabels, type BrushRole } from './brush-roles';
-import { CreateDraftStatusRow, statusRowStyles } from './CreateDraftStatusRow';
+import { statusRowStyles } from './CreateDraftStatusRow';
 import { useRateLimitedAnnouncer } from './use-rate-limited-announcer';
-import type { DraftStatusView } from './draft-status-view';
 import type { AuthoringLightbulb } from './use-authoring-wall-lightbulb';
 
 // Looked up dynamically by role below; mark each resolvable key (one per line,
@@ -38,6 +37,8 @@ type CreateDrawerActionBarProps = {
   onRedo: () => void;
   /** Empty this frame's holds. Undoable; leaves name/description/storage alone. */
   onClearHolds: () => void;
+  /** False with no hold on this frame: there is nothing to clear. */
+  canClear?: boolean;
   /** Frame count and index are read only to announce a new frame — the buttons
    *  that CHANGE them live in the transport card under the board, and the
    *  destructive ones in the header's overflow menu. */
@@ -53,19 +54,21 @@ type CreateDrawerActionBarProps = {
    * connect to (a spray wall, #5960), where it could only ever start a connect.
    */
   lightbulb?: AuthoringLightbulb;
-  /** The persistent "is my work safe?" line, or null for an empty editor. */
-  draftStatus: DraftStatusView | null;
   /** The hold heatmap toggle; omitted → no button. */
   onToggleHeatmap?: () => void;
   heatmapActive?: boolean;
   heatmapBusy?: boolean;
   /**
    * While the heat is on, the line that explains it (legend, download offer or
-   * error). It takes the autosave note's place — one line box, so the sheet's
-   * measured peek never moves — unless that note is a warning or an error,
-   * which always wins.
+   * error). One line box under the tools, so nothing below it moves.
    */
   heatmapLine?: ReactNode;
+  /**
+   * What the line box shows when neither of the two above has anything to say:
+   * "Continue a draft · N" on an empty board. The save status itself lives in
+   * the top bar, under the climb's name.
+   */
+  line?: ReactNode;
   /**
    * Why the header's Save is held back right now, when something other than the
    * climb's own holds holds it (the remix editor's grey rings). It takes the
@@ -103,18 +106,19 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   onUndo,
   onRedo,
   onClearHolds,
+  canClear = true,
   frameCount,
   frameDeletions,
   currentFrameIndex,
   canSetActive,
   onSetActive,
   lightbulb,
-  draftStatus,
   onToggleHeatmap,
   heatmapActive = false,
   heatmapBusy = false,
   heatmapLine = null,
   saveBlockedLine = null,
+  line = null,
 }: CreateDrawerActionBarProps) {
   const { t } = useTranslation('climbs');
   const { systemColors, brandColors: schemeBrandColors, selection, radii } = useTheme();
@@ -261,6 +265,7 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
           size="sm"
           iconName="delete"
           onPress={onClearHolds}
+          disabled={!canClear}
           accessibilityLabel={t('mobile.create.actions.clear')}
         />
         {/* Where the climbs on this board already go, drawn on the holds not
@@ -302,32 +307,22 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
         {lightbulb ? <CreateBoardLightbulb lightbulb={lightbulb} /> : null}
       </View>
 
-      {/* Always rendered, even with nothing to say — see CreateDraftStatusRow.
-          While the heat is on its line takes the same box, unless the draft has
-          something urgent to say. "What a publish still needs" is not urgent
-          (`yieldsToHeatmap`): it is up for most of an ordinary spray session,
-          and it is still announced from the offscreen row below. */}
-      {saveBlockedLine || (heatmapLine && !statusOutranksHeatmap(draftStatus)) ? (
-        <>
-          <View
-            style={statusRowStyles.row}
-            testID={saveBlockedLine ? 'create-save-blocked-line' : 'create-heatmap-line'}
-          >
-            {saveBlockedLine ?? heatmapLine}
-          </View>
-          {/* Still mounted, out of sight and out of the layout, so autosave
-              transitions keep being announced while the heat line has the slot. */}
-          <View
-            style={styles.offscreenStatus}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <CreateDraftStatusRow status={draftStatus} announce={announce} />
-          </View>
-        </>
-      ) : (
-        <CreateDraftStatusRow status={draftStatus} announce={announce} />
-      )}
+      {/* Always rendered, even with nothing to say: the line box keeps its
+          height so the board above never resizes as lines come and go. */}
+      <View
+        style={statusRowStyles.row}
+        testID={
+          saveBlockedLine
+            ? 'create-save-blocked-line'
+            : heatmapLine
+              ? 'create-heatmap-line'
+              : line
+                ? 'create-editor-line'
+                : 'create-draft-status-row'
+        }
+      >
+        {saveBlockedLine ?? heatmapLine ?? line}
+      </View>
     </View>
   );
 });
@@ -370,13 +365,6 @@ function CreateBoardLightbulb({ lightbulb }: { lightbulb: AuthoringLightbulb }) 
   );
 }
 
-/** A failed save or "nothing is being stored" beats the heat line; a publish hint does not. */
-function statusOutranksHeatmap(status: DraftStatusView | null): boolean {
-  if (status === null) return false;
-  if (status.tone === 'muted') return false;
-  return status.yieldsToHeatmap !== true;
-}
-
 const styles = StyleSheet.create({
   brushRow: {
     flexDirection: 'row',
@@ -412,11 +400,5 @@ const styles = StyleSheet.create({
     gap: 0,
     justifyContent: 'space-between',
     paddingBottom: spacing[1],
-  },
-  offscreenStatus: {
-    position: 'absolute',
-    height: 0,
-    overflow: 'hidden',
-    opacity: 0,
   },
 });

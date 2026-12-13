@@ -642,8 +642,12 @@ export const climbMutations = {
    * `CLIMB_EDIT_NOT_ALLOWED`, an expired window `CLIMB_EDIT_WINDOW_EXPIRED`.
    *
    * A climb can transition from draft → published via `isDraft: false`, which
-   * sets `publishedAt` to now and starts the 24h clock. The reverse transition is
-   * not allowed (can't un-publish).
+   * sets `publishedAt` to now and starts the 24h clock. The reverse transition
+   * ("Hide it again", `isDraft: true` on a published climb) is allowed only
+   * inside that same window, which the guard below already enforces: the climb
+   * leaves search and lists, and other climbers' ticks stay in their logbooks.
+   * `publishedAt` keeps the FIRST publish, so hiding and re-publishing never
+   * restarts the window and never announces the climb a second time.
    *
    * The edit is made in place. No revision is recorded and `revision_number` /
    * `holds_revision_number` do not move, so a holds edit leaves the climb's sends,
@@ -735,24 +739,22 @@ export const climbMutations = {
         }
       }
 
-      // Decide the next draft/publish state. We only honor a transition from
-      // draft → published; a publish → draft attempt is silently ignored.
-      let nextIsDraft: boolean;
-      if (validated.isDraft === undefined) {
-        nextIsDraft = existing.isDraft ?? false;
-      } else if (currentlyDraft && validated.isDraft === false) {
-        nextIsDraft = false;
-      } else {
-        nextIsDraft = existing.isDraft ?? false;
-      }
+      // Decide the next draft/publish state. Draft → published always; published →
+      // draft ("Hide it again") only reaches here inside the 24 hour window, since a
+      // published climb past it was refused above.
+      const nextIsDraft: boolean = validated.isDraft === undefined ? currentlyDraft : validated.isDraft;
 
       // Only ever true for the setter: everyone else is refused above. The
       // `climb.created` event at the bottom leans on that when it names the caller
       // as the actor.
       const transitioningToPublished = currentlyDraft && validated.isDraft === false;
+      // A climb hidden again and then re-published was public before: it keeps its
+      // first publish time (so its edit window does not restart) and is not
+      // announced to followers a second time.
+      const firstPublish = transitioningToPublished && !existing.publishedAt;
 
       const now = new Date().toISOString();
-      const nextPublishedAt = transitioningToPublished ? now : existing.publishedAt;
+      const nextPublishedAt = firstPublish ? now : existing.publishedAt;
 
       // Decide whether this update needs to seed a board_climb_stats row at the
       // climb's resolved angle, and validate the angle up front. Doing this
@@ -1170,7 +1172,7 @@ export const climbMutations = {
       // The actor is the caller, which is right because only the setter can edit,
       // and so publish, a climb.
       afterCommit.push(async () => {
-        if (transitioningToPublished && (!sprayTarget || sprayMayAnnounce)) {
+        if (firstPublish && (!sprayTarget || sprayMayAnnounce)) {
           const { displayName, name, avatarUrl } = await getUserProfile(ctx.userId!);
           const preferredSetter = displayName || name || null;
           await publishSocialEvent({

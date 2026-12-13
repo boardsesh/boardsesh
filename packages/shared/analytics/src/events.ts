@@ -381,8 +381,21 @@ export const SHARED_EVENTS = {
   // layout is not in the static table. Do not classify on that: `boardType`
   // (#6027, one of the nine board types or null) is the classifier.
   ClimbCreated: 'Climb Created',
+  // Props: { boardLayout, isDraft, holdCount, publishedFromDraft, draftAgeHours }.
+  // `publishedFromDraft` is true when this save took a draft public;
+  // `draftAgeHours` is whole hours since the draft was created (null when the
+  // row carries no creation time). Server autosaves of a draft do not fire it.
   ClimbUpdated: 'Climb Updated',
   ClimbCreateFailed: 'Climb Create Failed',
+  // The create-climb editor opened (mobile). Props: { source, boardType,
+  // ownDraftCount }. `source` is the entry point ('climbs_menu', 'remix',
+  // 'edit', 'draft', 'deep_link'); `ownDraftCount` is the climber's own drafts
+  // on this board when the editor opened, null signed out or offline.
+  CreateClimbOpened: 'Create Climb Opened',
+  // The create-climb editor closed (mobile). Props: { outcome, boardType,
+  // holdCount }. `outcome`: 'published' (public), 'draft' (on the server),
+  // 'local_only' (kept only on this phone), 'empty' (nothing painted).
+  CreateClimbClosed: 'Create Climb Closed',
   // Workout / session-queue generator
   WorkoutGeneratorOpened: 'Workout Generator Opened',
   // Props: { workoutType, workoutTypes, boardName, angle, savedCount, failedCount, stageCount, phase }.

@@ -4,7 +4,7 @@ import type { SaveButtonState } from './use-create-climb-screen';
 export type TranslateSave = (key: string) => string;
 
 export type SaveButtonView = {
-  /** What the top-bar confirm says. */
+  /** What the top-bar button says. */
   label: string;
   /** What a screen reader says, when it says more than the label. */
   accessibilityLabel: string;
@@ -14,78 +14,35 @@ export type SaveButtonView = {
   loading: boolean;
   /** A glyph before the label: the lock on a climb past its edit window. */
   icon: 'lock' | null;
-  /** Why Save is the way it is, for a screen reader. */
+  /** Why the button is the way it is, for a screen reader. */
   accessibilityHint: string | null;
 };
 
 /**
- * Map the save state machine to the header's trailing Save. Pure so the five
- * states (ready, saving, justSaved, editLocked, login) can be unit-tested
- * without a renderer.
- *
- * The confirm lives in the top bar now, beside the overflow menu and the
- * lightbulb, so its label stays one short word: "Saving…" becomes the bar's
- * spinner, and the signed-out "Sign in to save" (31 characters in French) keeps
- * "Save" on screen and says the rest to a screen reader, while the status line
- * under the tools shows it. A climb past its edit window gets a lock before the
- * label, so it never reads as merely "not ready yet". Keys are static literals
- * so the i18n orphan checker still sees them.
- *
- * `climbReady` is false while the holds can't be saved yet (no holds on a
- * draft, or no start or finish on a publish). Save is disabled then, and the
- * header's counts and the status line say what is missing. Signed out it stays live,
- * because the tap is the way to sign in.
+ * Step 1's Next: moves on to Details once the holds can go public (a start and
+ * a finish, no lost-hold rings). Never busy: a save never runs from step 1, the
+ * background autosave included (it has no button). Locked past the edit window.
  */
-export function deriveSaveButtonView(state: SaveButtonState, t: TranslateSave, climbReady = true): SaveButtonView {
-  const idle = t('mobile.create.save.idle');
-  switch (state) {
-    case 'login':
-      return {
-        label: idle,
-        accessibilityLabel: t('mobile.create.save.login'),
-        disabled: false,
-        loading: false,
-        icon: null,
-        accessibilityHint: null,
-      };
-    case 'saving':
-      return {
-        label: idle,
-        accessibilityLabel: t('mobile.create.save.saving'),
-        disabled: false,
-        loading: true,
-        icon: null,
-        accessibilityHint: null,
-      };
-    case 'justSaved': {
-      const done = t('mobile.create.save.done');
-      return {
-        label: done,
-        accessibilityLabel: done,
-        disabled: !climbReady,
-        loading: false,
-        icon: null,
-        accessibilityHint: null,
-      };
-    }
-    case 'editLocked':
-      return {
-        label: idle,
-        accessibilityLabel: idle,
-        disabled: true,
-        loading: false,
-        icon: 'lock',
-        accessibilityHint: t('createClimbForm.alerts.editWindowExpired'),
-      };
-    case 'ready':
-    default:
-      return {
-        label: idle,
-        accessibilityLabel: idle,
-        disabled: !climbReady,
-        loading: false,
-        icon: null,
-        accessibilityHint: null,
-      };
+export function deriveNextButtonView(state: SaveButtonState, t: TranslateSave, climbReady = true): SaveButtonView {
+  const label = t('mobile.create.wizard.next');
+  if (state === 'editLocked') {
+    return {
+      label,
+      accessibilityLabel: label,
+      disabled: true,
+      loading: false,
+      icon: 'lock',
+      accessibilityHint: t('createClimbForm.alerts.editWindowExpired'),
+    };
   }
+  return {
+    label,
+    accessibilityLabel: label,
+    disabled: !climbReady,
+    loading: false,
+    icon: null,
+    // A disabled Next is never mute: the status under the title names the
+    // missing start or finish, and a screen reader hears it here.
+    accessibilityHint: climbReady ? null : t('mobile.create.wizard.nextHint'),
+  };
 }

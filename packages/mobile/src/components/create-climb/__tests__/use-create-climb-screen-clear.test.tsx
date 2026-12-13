@@ -58,6 +58,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
 vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
@@ -65,7 +66,8 @@ vi.mock('@tanstack/react-query', () => ({
 // leaked-toggle bug observable in the description sent to saveClimb, and a copy
 // here would drift from them (it did — it predated the trailing form, #5127).
 
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,
@@ -229,25 +231,48 @@ describe('useCreateClimbScreen handleNewClimb', () => {
     expect(draftStore.clearDraft).not.toHaveBeenCalled();
   });
 
-  it('starts a new climb without prompting once the work is in your drafts', async () => {
+  it('asks before discarding a climb that is already a draft, then deletes that draft', async () => {
     board.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
-    const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
+    const onDiscardServerDraft = vi.fn();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD, onDiscardServerDraft }));
     act(() => result.current.setName('Already saved'));
     await act(async () => {
       await result.current.handleSave();
     });
     draftStore.clearDraft.mockClear();
 
+    // "Discard and start over" throws the draft away too, so it always asks.
+    act(() => result.current.handleNewClimb());
+    expect(result.current.pendingNewClimb).toBe(true);
+    expect(onDiscardServerDraft).not.toHaveBeenCalled();
+
     await act(async () => {
-      result.current.handleNewClimb();
+      result.current.confirmNewClimb();
       await Promise.resolve();
     });
-
-    // Nothing is at risk: the row is in Open drafts. Only the new-climb slot goes,
-    // never an `edit:` slot.
-    expect(result.current.pendingNewClimb).toBe(false);
+    await waitFor(() => expect(onDiscardServerDraft).toHaveBeenCalledWith('row-1'));
+    // Only the new-climb slot goes, never an `edit:` slot.
     expect(draftStore.clearDraft).toHaveBeenCalledWith('draft-key', null);
     expect(result.current.name).toBe('');
+    expect(result.current.pendingNewClimb).toBe(false);
+  });
+
+  it('never deletes a published climb when its edit is discarded', async () => {
+    board.saveClimb.mockResolvedValue({ uuid: 'row-2', createdAt: null, publishedAt: null, isDraft: false });
+    const onDiscardServerDraft = vi.fn();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD, onDiscardServerDraft }));
+    act(() => result.current.setName('Published one'));
+    await act(async () => {
+      await result.current.handleSave('published');
+    });
+
+    act(() => result.current.handleNewClimb());
+    await act(async () => {
+      result.current.confirmNewClimb();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.name).toBe(''));
+    expect(onDiscardServerDraft).not.toHaveBeenCalled();
   });
 
   it('asks before dropping edits made after the last draft save', async () => {
@@ -360,7 +385,7 @@ describe('useCreateClimbScreen handleNewClimb', () => {
     act(() => result.current.handleNewClimb());
     expect(result.current.pendingNewClimb).toBe(true);
 
-    let pendingSave: Promise<void> | undefined;
+    let pendingSave: Promise<boolean> | undefined;
     act(() => {
       pendingSave = result.current.handleSave();
     });

@@ -106,7 +106,8 @@ vi.mock('@boardsesh/shared-schema', async (importOriginal) => ({
   isNoMatchClimb: () => false,
   withNoMatch: (description: string) => description,
 }));
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,
@@ -331,7 +332,7 @@ describe('useCreateClimbScreen autosave flush', () => {
     });
 
     act(() => result.current.setName('Link this working copy'));
-    let pendingSave: Promise<void> | undefined;
+    let pendingSave: Promise<boolean> | undefined;
     act(() => {
       pendingSave = result.current.handleSave();
     });
@@ -494,7 +495,7 @@ describe('useCreateClimbScreen autosave flush', () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
     await waitFor(() => expect(draftStore.loadDraft).toHaveBeenCalled());
     act(() => result.current.setName('Saving project'));
-    let pendingSave: Promise<void> | undefined;
+    let pendingSave: Promise<boolean> | undefined;
     act(() => {
       pendingSave = result.current.handleSave();
     });
@@ -529,7 +530,7 @@ describe('useCreateClimbScreen autosave flush', () => {
     );
     const handoff = result.current.persistWorkingDraft();
     const handoffFailure = expect(handoff).rejects.toThrow('started while preserving');
-    let pendingSave: Promise<void> | undefined;
+    let pendingSave: Promise<boolean> | undefined;
     act(() => {
       pendingSave = result.current.handleSave();
     });
@@ -563,7 +564,7 @@ describe('useCreateClimbScreen autosave flush', () => {
       result.current.setIsDraft(false);
     });
 
-    let pending: Promise<void> | undefined;
+    let pending: Promise<boolean> | undefined;
     act(() => {
       pending = result.current.handleSave();
     });
@@ -871,46 +872,46 @@ describe('useCreateClimbScreen autosave flush', () => {
     expect(draftStore.saveDraft.mock.calls[0]?.[1]?.savedClimbJson).toBeUndefined();
   });
 
-  it('tells you the draft was kept only when it is nowhere else to be found', async () => {
-    // The one conditional toast on dismiss. Silent when the work is already a row
-    // in Open drafts (the status line said so), and silent for an empty editor —
-    // a notice on every close is noise, and noise on the most-used gesture on
-    // this surface is how confirms get trained away.
+  it('says where the climb went on close: nowhere, this phone, or the account drafts', async () => {
     boardActions.saveClimb.mockResolvedValue({ uuid: 'row-1', createdAt: null, publishedAt: null, isDraft: true });
     const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
     await waitFor(() => expect(draftStore.loadDraft).toHaveBeenCalled());
 
     // Empty editor: nothing to lose, nothing to say.
-    act(() => result.current.notifyDraftKeptOnDismiss());
-    expect(toast.showToast).not.toHaveBeenCalled();
+    expect(result.current.prepareClose()).toEqual({ outcome: 'empty', holdCount: 0, climbUuid: null, notice: null });
 
-    // Painted but never saved: this is the case a climber could think is gone.
+    // Painted but not in the account yet: kept on this phone.
+    createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
+    createClimb.frames = [{ 12: { state: 'STARTING' } }];
     act(() => result.current.setName('Unsaved WIP'));
-    act(() => result.current.notifyDraftKeptOnDismiss());
-    expect(toast.showToast).toHaveBeenCalledTimes(1);
-    expect(toast.showToast.mock.calls[0]?.[0]).toBe('mobile.create.autosave.keptToast');
+    expect(result.current.prepareClose()).toMatchObject({ outcome: 'local_only', holdCount: 1, notice: 'phone' });
 
-    // Saved to the account: it is in Open drafts, so stay quiet. (Clear after the
-    // save, whose own "Draft saved" toast is a separate, wanted one.)
+    // In the account as a draft, nothing newer on the phone: "Saved to your
+    // drafts", and the phone slot is let go so the next New climb opens blank.
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('draft');
     });
-    toast.showToast.mockClear();
-    act(() => result.current.notifyDraftKeptOnDismiss());
-    expect(toast.showToast).not.toHaveBeenCalled();
+    draftStore.clearDraft.mockClear();
+    expect(result.current.prepareClose()).toEqual({
+      outcome: 'draft',
+      holdCount: 1,
+      climbUuid: 'row-1',
+      notice: 'drafts',
+    });
+    await waitFor(() => expect(draftStore.clearDraft).toHaveBeenCalled());
   });
 
-  it('stays quiet on dismiss when nothing could be stored in the first place', async () => {
+  it('says nothing was kept on close when nothing could be stored in the first place', async () => {
     // Signed-out expo-web writes nothing at all, so promising a kept draft would
     // be a lie. The status line already says "Sign in to keep this draft".
     draftStore.isDraftStorageAvailable.mockReturnValue(false);
+    createClimb.litUpHoldsMap = { 12: { state: 'STARTING' } };
+    createClimb.frames = [{ 12: { state: 'STARTING' } }];
     const { result } = renderHook(() => useCreateClimbScreen({ board: BOARD }));
     await waitFor(() => expect(draftStore.loadDraft).toHaveBeenCalled());
 
     act(() => result.current.setName('Anonymous WIP'));
-    act(() => result.current.notifyDraftKeptOnDismiss());
-
-    expect(toast.showToast).not.toHaveBeenCalled();
+    expect(result.current.prepareClose()).toMatchObject({ outcome: 'local_only', notice: null });
     expect(result.current.draftStatus).toEqual({
       text: 'mobile.create.autosave.notStored',
       tone: 'warning',
@@ -926,10 +927,8 @@ describe('useCreateClimbScreen autosave flush', () => {
     await waitFor(() => expect(draftStore.loadDraft).toHaveBeenCalled());
     act(() => result.current.setName('One blob'));
 
-    // A DRAFT save is unaffected — drafts stay cheap.
-    expect(result.current.publishBlocked).toBe(false);
-
-    act(() => result.current.setIsDraft(false));
+    // Next needs a start and a finish from the first hold on, so the line that
+    // names them is up whatever the climb is now.
     expect(result.current.publishBlocked).toBe(true);
     expect(result.current.draftStatus).toEqual({
       text: 'mobile.create.publish.blocked',
@@ -939,9 +938,15 @@ describe('useCreateClimbScreen autosave flush', () => {
     });
 
     await act(async () => {
-      await result.current.handleSave();
+      await result.current.handleSave('published');
     });
     expect(boardActions.saveClimb).not.toHaveBeenCalled();
+
+    // A draft save is unaffected: drafts stay cheap.
+    await act(async () => {
+      await result.current.handleSave('draft');
+    });
+    expect(boardActions.saveClimb).toHaveBeenCalledWith(expect.objectContaining({ is_draft: true }));
 
     createClimb.canPublish = true;
   });

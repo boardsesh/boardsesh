@@ -46,15 +46,15 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import type { LitUpHoldsMap } from '@boardsesh/shared-schema';
 
 // New climb is a full-height modal route now, not a bottom sheet with a peek.
-// What these cases pin: the top bar (X, name, Save) is pinned ABOVE the scroll,
+// What these cases pin: the top bar (X, title, Next) is pinned ABOVE the scroll,
 // so it never moves with the content or the keyboard; everything else scrolls
-// under it; and the editor pads for the status bar only where the modal draws
-// under it (Android), never inside an iOS pageSheet.
+// under it; Details is laid over the board; and the editor pads for the status
+// bar wherever it runs full screen, never inside an iPad card.
 
 const platform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android', isPad: false }));
 const keyboard = vi.hoisted(() => ({ height: 0 }));
@@ -67,13 +67,19 @@ vi.mock('react-native', () => ({
     onPress,
     disabled,
     accessibilityLabel,
+    testID,
   }: {
     children?: ReactNode;
     onPress?: () => void;
     disabled?: boolean;
     accessibilityLabel?: string;
+    testID?: string;
   }) =>
-    createElement('button', { onClick: disabled ? undefined : onPress, 'aria-label': accessibilityLabel }, children),
+    createElement(
+      'button',
+      { onClick: disabled ? undefined : onPress, 'aria-label': accessibilityLabel, 'data-testid': testID },
+      children,
+    ),
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
   View: ({ children, testID, style }: ViewMockProps) =>
     createElement(
@@ -175,23 +181,26 @@ vi.mock('../InteractiveCreateBoard', () => ({
       createElement('button', { 'data-paint': 'board', onClick: () => onPaint(1) }),
     ),
 }));
-const header = vi.hoisted(() => ({ onClose: null as (() => void) | null }));
+const header = vi.hoisted(() => ({ onClose: null as (() => void) | null, onNext: null as (() => void) | null }));
 vi.mock('../CreateDrawerHeader', () => ({
   CreateDrawerHeader: ({
     onClose,
     overflow,
     onSelectOverflowAction,
-    name,
+    title,
+    onNext,
   }: {
     onClose: () => void;
     overflow: { holdListVisible: boolean };
     onSelectOverflowAction: (action: string) => void;
-    name: string;
+    title: string;
+    onNext: () => void;
   }) => {
     header.onClose = onClose;
+    header.onNext = onNext;
     return createElement(
       'div',
-      { 'data-node': 'header', 'data-name': name },
+      { 'data-node': 'header', 'data-name': title },
       createElement('button', {
         'data-toggle-hold-list': true,
         'aria-label': overflow.holdListVisible
@@ -203,20 +212,15 @@ vi.mock('../CreateDrawerHeader', () => ({
   },
 }));
 vi.mock('../CreateDrawerActionBar', () => ({
-  CreateDrawerActionBar: () => createElement('div', { 'data-node': 'action-bar' }),
+  CreateDrawerActionBar: ({ line }: { line?: ReactNode }) => createElement('div', { 'data-node': 'action-bar' }, line),
 }));
 // The lost-hold ring layer draws through react-native-svg and has its own suite.
 vi.mock('../LostHoldGhostLayer', () => ({ LostHoldGhostLayer: () => null }));
-vi.mock('../CreateDrawerForm', () => ({ CreateDrawerForm: () => createElement('div', { 'data-node': 'form' }) }));
-vi.mock('../OpenDraftsSection', () => ({ OpenDraftsSection: () => createElement('div', { 'data-node': 'drafts' }) }));
 vi.mock('../InlineConfirmBanner', () => ({
   InlineConfirmBanner: () => createElement('div', { 'data-node': 'confirm-banner' }),
 }));
 vi.mock('../DuplicateBanner', () => ({
   DuplicateBanner: () => createElement('div', { 'data-node': 'duplicate-banner' }),
-}));
-vi.mock('../NameRequiredHint', () => ({
-  NameRequiredHint: () => createElement('div', { 'data-node': 'name-required-hint' }),
 }));
 // The real slot mounts PlaybackControls at 2+ frames, which drags Reanimated and
 // a GestureDetector into jsdom. What matters here is only WHERE it sits.
@@ -224,7 +228,49 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
   CreateRoutePlaybackSlot: () => createElement('div', { 'data-node': 'route-slot' }),
 }));
 
+const wizard = vi.hoisted(() => ({
+  details: null as null | Record<string, unknown>,
+  saveSheet: null as null | Record<string, unknown>,
+  draftsSheet: null as null | { visible: boolean; onOpen: (entry: unknown) => void },
+}));
+vi.mock('../CreateDetailsStep', () => ({
+  CreateDetailsStep: (props: Record<string, unknown>) => {
+    wizard.details = props;
+    return createElement('div', { 'data-node': 'details' });
+  },
+}));
+vi.mock('../CreateSaveSheet', () => ({
+  CreateSaveSheet: (props: Record<string, unknown>) => {
+    wizard.saveSheet = props;
+    return null;
+  },
+}));
+vi.mock('../ContinueDraftSheet', () => ({
+  ContinueDraftSheet: (props: { visible: boolean; onOpen: (entry: unknown) => void }) => {
+    wizard.draftsSheet = props;
+    return props.visible
+      ? createElement('button', {
+          'data-load-draft': 'true',
+          onClick: () => props.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }),
+        })
+      : null;
+  },
+}));
+vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
+
 import { CreateDrawer } from '../CreateDrawer';
+
+const drafts = {
+  serverDrafts: [],
+  phoneDrafts: [],
+  count: 0,
+  ownDraftCount: 0,
+  settled: true,
+  refreshPhoneDrafts: vi.fn(),
+  deleteServerDraft: vi.fn(),
+  deleteServerDraftByUuid: vi.fn(),
+  deletePhoneDraft: vi.fn(),
+};
 
 const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const boardHolds = { holdTargets: [], boardWidth: 650, boardHeight: 1000 };
@@ -294,16 +340,27 @@ function makeController(overrides: Record<string, unknown>): Controller {
   } as unknown as Controller;
 }
 
-function renderDrawer(overrides: Record<string, unknown>, onClose: () => void = vi.fn()) {
+type DrawerProps = Parameters<typeof CreateDrawer>[0];
+
+function renderDrawer(
+  overrides: Record<string, unknown>,
+  onClose: () => void = vi.fn(),
+  props: Partial<DrawerProps> = {},
+) {
   const { container } = render(
     createElement(CreateDrawer, {
       board,
       controller: makeController(overrides),
       boardHolds,
       onLongPressHold: vi.fn(),
-      onLoadDraft: vi.fn(),
+      presentation: 'fullScreen',
+      step: 'board',
+      onChangeStep: vi.fn(),
+      drafts,
+      onOpenDraft: vi.fn(),
       onClose,
       onViewDuplicate: vi.fn(),
+      ...props,
     }),
   );
   const scroll = container.querySelector('[data-scroll="true"]');
@@ -340,13 +397,67 @@ describe('CreateDrawer as a full-height modal', () => {
     keyboard.height = 0;
   });
 
-  it('pins the top bar above the scroll, and scrolls the board, tools, form and drafts under it', () => {
+  it('pins the top bar above the scroll, and scrolls the board and tools under it', () => {
     const result = renderDrawer({});
     expect(result.node('header')).toBeTruthy();
     expect(result.scrolls('header')).toBe(false);
-    for (const name of ['board', 'route-slot', 'action-bar', 'form', 'drafts']) {
+    for (const name of ['board', 'route-slot', 'action-bar']) {
       expect(result.scrolls(name), name).toBe(true);
     }
+    // Step 1 is the board and nothing else: no form under it.
+    expect(result.node('details')).toBeNull();
+  });
+
+  it('steps to Details through Next, and lays Details over the board outside its scroll', () => {
+    const onChangeStep = vi.fn();
+    renderDrawer({}, vi.fn(), { onChangeStep });
+    header.onNext?.();
+    expect(onChangeStep).toHaveBeenCalledWith('details');
+
+    const details = renderDrawer({}, vi.fn(), { step: 'details' });
+    expect(details.node('details')).not.toBeNull();
+    expect(details.scrolls('details')).toBe(false);
+    // The board stays mounted under it, so Back finds the same climb.
+    expect(details.node('board')).not.toBeNull();
+    (wizard.details?.onBack as () => void)();
+  });
+
+  it('opens the Save sheet from Details, and sends a pick to the save', () => {
+    const handleSave = vi.fn();
+    renderDrawer({ handleSave }, vi.fn(), { step: 'details' });
+    expect(wizard.saveSheet?.visible).toBe(false);
+    act(() => (wizard.details?.onSave as () => void)());
+    expect(wizard.saveSheet?.visible).toBe(true);
+    act(() => (wizard.saveSheet?.onPick as (target: string) => void)('draft'));
+    expect(handleSave).toHaveBeenCalledWith('draft');
+  });
+
+  it('sends a signed-out Save straight to sign-in, with no sheet', () => {
+    const handleSave = vi.fn();
+    renderDrawer({ handleSave, saveState: 'login' }, vi.fn(), { step: 'details' });
+    act(() => (wizard.details?.onSave as () => void)());
+    expect(wizard.saveSheet?.visible).toBe(false);
+    expect(handleSave).toHaveBeenCalledWith();
+  });
+
+  it('offers Continue a draft only while the board is empty', () => {
+    const withDrafts = { ...drafts, count: 2 };
+    const empty = renderDrawer({}, vi.fn(), { drafts: withDrafts });
+    const entry = empty.container.querySelector('[data-testid="create-continue-draft"]');
+    expect(entry?.textContent).toBe('mobile.create.wizard.continueDraft.entry');
+    expect(translateCalls.find((call) => call.key === 'mobile.create.wizard.continueDraft.entry')?.options).toEqual({
+      count: 2,
+    });
+
+    const painted = renderDrawer(
+      { litUpHoldsMap: { 1: { state: 'HAND', color: '#0f0', displayColor: '#0f0' } } },
+      vi.fn(),
+      { drafts: withDrafts },
+    );
+    expect(painted.container.querySelector('[data-testid="create-continue-draft"]')).toBeNull();
+
+    const none = renderDrawer({}, vi.fn(), { drafts });
+    expect(none.container.querySelector('[data-testid="create-continue-draft"]')).toBeNull();
   });
 
   it('hands the header X the route close, so leaving goes through the screen', () => {
@@ -373,7 +484,11 @@ describe('CreateDrawer as a full-height modal', () => {
         boardHolds,
         controller,
         onLongPressHold: vi.fn(),
-        onLoadDraft: vi.fn(),
+        presentation: 'fullScreen',
+        step: 'board',
+        onChangeStep: vi.fn(),
+        drafts,
+        onOpenDraft: vi.fn(),
         onClose: vi.fn(),
         onViewDuplicate: vi.fn(),
       });
@@ -406,8 +521,6 @@ describe('CreateDrawer as a full-height modal', () => {
       publishDuplicateError: { existingClimbUuid: 'x', existingClimbName: 'Other climb' },
     });
     expect(duplicate.scrolls('duplicate-banner')).toBe(true);
-    const hint = renderDrawer({ nameMissingHint: true });
-    expect(hint.scrolls('name-required-hint')).toBe(true);
   });
 
   it('lets iOS lift the scroll over the keyboard', () => {
@@ -416,7 +529,7 @@ describe('CreateDrawer as a full-height modal', () => {
 
   it('starts inside the iPad editing card below the status bar', () => {
     platform.isPad = true;
-    const { container } = renderDrawer({});
+    const { container } = renderDrawer({}, vi.fn(), { presentation: 'card' });
     expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('0');
   });
 
@@ -432,14 +545,14 @@ describe('CreateDrawer as a full-height modal', () => {
     expect(renderDrawer({}).scroll?.getAttribute('data-padding-bottom')).toBe('64');
   });
 
-  it('adds no status-bar inset inside an iPhone pageSheet, which already starts below it', () => {
+  it('clears the status bar full screen on an iPhone', () => {
     const { container } = renderDrawer({});
-    expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('0');
+    expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('24');
   });
 
   it('clears the status bar on Android, where the full-screen dialog draws under it', () => {
     platform.OS = 'android';
-    const { container } = renderDrawer({});
+    const { container } = renderDrawer({}, vi.fn(), { presentation: 'androidDialog' });
     expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('24');
   });
 
@@ -464,7 +577,7 @@ describe('CreateDrawer as a full-height modal', () => {
     expect(namespaceFor('playView.wallState.onWall')).toBe('session');
     // ...and the keys that DO live in climbs must not drift the other way.
     expect(namespaceFor('createClimbForm.dismiss')).toBe('climbs');
-    expect(namespaceFor('mobile.create.newClimb.confirm.title')).toBe('climbs');
+    expect(namespaceFor('mobile.create.wizard.discard.confirmTitle')).toBe('climbs');
   });
 
   it('renders no wall-state chip while the creator still drives the wall', () => {

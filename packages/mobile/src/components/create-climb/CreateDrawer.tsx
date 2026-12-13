@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { useKeyboardHeight } from '../../hooks/use-keyboard-height';
 import { useSprayWallIsPublic } from '../../lib/spray/use-spray-wall-is-public';
+import type { CreateClimbPresentation } from './create-climb-presentation';
 // The scroll container is RNGH's own `ScrollView`, not React Native's plain one.
 // A plain ScrollView can't be declared a relation with an RNGH gesture, and on
 // Android its classic `onInterceptTouchEvent` can win the touch stream on the
@@ -22,7 +23,7 @@ import { useSprayWallIsPublic } from '../../lib/spray/use-spray-wall-is-public';
 // (issue #5107). With RNGH's ScrollView + `scrollRef`, useZoomPanGesture
 // declares the pinch simultaneous with the scroll and makes a zoomed pan block
 // it, the same relation PlayDrawer uses for its own surrounding scroll.
-import type { BoardName, Climb, HoldStat } from '@boardsesh/shared-schema';
+import type { BoardName, HoldStat } from '@boardsesh/shared-schema';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import type { BoardHoldTarget } from '../../lib/create-board-holds';
@@ -33,18 +34,19 @@ import { draftStatusWithHoldEditorFailure } from './draft-status-view';
 import { CreateAddHoldsRow } from './CreateAddHoldsRow';
 import { CreateDrawerHeader } from './CreateDrawerHeader';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
-import { CreateDrawerForm } from './CreateDrawerForm';
+import { CreateDetailsStep } from './CreateDetailsStep';
+import { CreateSaveSheet } from './CreateSaveSheet';
+import { ContinueDraftSheet, type ContinueDraftEntry } from './ContinueDraftSheet';
+import type { CreateClimbDrafts } from './use-create-climb-drafts';
 import { CreateRoutePlaybackSlot } from './CreateRoutePlaybackSlot';
 import type { CreateOverflowAction } from './create-overflow-menu';
 import { computeBoardMaxHeight } from './create-drawer-layout';
-import { OpenDraftsSection } from './OpenDraftsSection';
 import { DuplicateBanner } from './DuplicateBanner';
 import { InlineConfirmBanner } from './InlineConfirmBanner';
-import { NameRequiredHint } from './NameRequiredHint';
 import { LostHoldGhostLayer } from './LostHoldGhostLayer';
 import type { LostHoldGhostsState } from './use-lost-hold-ghosts';
 import { useTranslation } from 'react-i18next';
-import { useCreateClimbScreen, type CreateClimbBoard } from './use-create-climb-screen';
+import { useCreateClimbScreen, type CreateClimbBoard, type SaveTarget } from './use-create-climb-screen';
 import { HeatmapOverlay, useHeatLayer } from '../board/HeatmapOverlay';
 import { formatHeatmapClimbCount, HeatmapLegend } from '../board/HeatmapLegend';
 import { HeatmapDownloadLine } from '../board/HeatmapDownloadLine';
@@ -67,9 +69,17 @@ type CreateDrawerProps = {
   controller: Controller;
   boardHolds: BoardHolds;
   onLongPressHold: (holdId: number, anchor?: WindowAnchorPoint) => void;
-  onLoadDraft: (climb: Climb) => void;
   /** Leave the editor (the header's X). The draft is kept. */
   onClose: () => void;
+  /** How the editor is shown: full screen pads for the status bar, a card does not. */
+  presentation: CreateClimbPresentation;
+  /** Step 1 (the board) or step 2 (Details). Owned by the screen so Android back can step back. */
+  step: CreateClimbStep;
+  onChangeStep: (step: CreateClimbStep) => void;
+  /** The drafts "Continue a draft" lists, and how many. */
+  drafts: CreateClimbDrafts;
+  /** Open a picked draft in the editor. */
+  onOpenDraft: (entry: ContinueDraftEntry) => void;
   /** Open the climb that a publish collided with (the duplicate banner link). */
   onViewDuplicate: (uuid: string) => void;
   /** The hold heatmap, following the active brush (omitted → no heatmap button). */
@@ -84,20 +94,27 @@ type CreateDrawerProps = {
 
 const NO_STATS: ReadonlyMap<number, HoldStat> = new Map<number, HoldStat>();
 
+export type CreateClimbStep = 'board' | 'details';
+
 /**
- * The create-climb editor: the body of the New climb route, a full-height modal
- * task (a pageSheet on iOS, a full-screen dialog on Android). The top bar (X,
- * editable name + start/finish, the overflow menu and Save) is pinned above the
- * scroll; the board, the tool rows, the form (description, toggles) and the
- * Open Drafts table scroll under it.
+ * The create-climb editor: the body of the New climb route (full screen on a
+ * phone, a card on a regular-width iPad, a full-screen dialog on Android). Two
+ * steps. Step 1, "Set it": the top bar (X, name and save status, the overflow
+ * menu, Next) over the board and its tools, nothing else. Step 2, Details, is
+ * pushed over it (step 1 stays mounted, so ‹ comes back to the same board):
+ * name, description, rules and one Save, which opens the Save sheet.
  */
 export function CreateDrawer({
   board,
   controller,
   boardHolds,
   onLongPressHold,
-  onLoadDraft,
   onClose,
+  presentation,
+  step,
+  onChangeStep,
+  drafts,
+  onOpenDraft,
   onViewDuplicate,
   heatmap,
   lostHolds,
@@ -137,9 +154,9 @@ export function CreateDrawer({
   // whose per-tab provider folds iOS 26 tab chrome the modal covers into
   // insets.bottom (see use-window-bottom-inset).
   const windowInsetBottom = useWindowBottomInset();
-  // Native iOS editing cards start below the status bar; Android's full-screen
-  // dialog needs the status-bar inset.
-  const topInset = Platform.OS === 'ios' ? 0 : insets.top;
+  // An iPad card starts below the status bar; full screen (a phone, Android's
+  // dialog) runs under it, so the bar pads by the status-bar inset.
+  const topInset = presentation === 'card' && Platform.OS === 'ios' ? 0 : insets.top;
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [hostSize, setHostSize] = useState<{ width: number; height: number } | null>(null);
   const measureHost = useCallback((event: LayoutChangeEvent) => {
@@ -195,12 +212,19 @@ export function CreateDrawer({
     resetBoardZoom();
   }, [controller.blankClimbEpoch, resetBoardZoom]);
 
-  const handleLoadDraft = useCallback(
-    (climb: Climb) => {
+  const [draftsSheetOpen, setDraftsSheetOpen] = useState(false);
+  const { refreshPhoneDrafts } = drafts;
+  const openDraftsSheet = useCallback(() => {
+    refreshPhoneDrafts();
+    setDraftsSheetOpen(true);
+  }, [refreshPhoneDrafts]);
+  const closeDraftsSheet = useCallback(() => setDraftsSheetOpen(false), []);
+  const handleOpenDraft = useCallback(
+    (entry: ContinueDraftEntry) => {
       resetBoardZoom();
-      onLoadDraft(climb);
+      onOpenDraft(entry);
     },
-    [resetBoardZoom, onLoadDraft],
+    [resetBoardZoom, onOpenDraft],
   );
 
   const overflowState = useMemo(
@@ -317,18 +341,49 @@ export function CreateDrawer({
     boardRender.height,
   ]);
   const ghostsPending = lostHoldGhosts != null && lostHoldGhosts.length > 0;
-  // Save in the header is live only once the holds can be stored: any hold for
-  // a draft, a start and a finish for a publish, and no lost-hold rings up.
-  // handleSave refuses the same cases, so this only makes the refusal visible.
-  const climbReady =
-    (controller.isDraft ? controller.canSave : controller.canPublish) &&
-    !ghostsPending &&
-    !(controller.missingHoldCount > 0);
-  const { handleSave } = controller;
+  // Next is live once the climb could go public: a start and a finish, and no
+  // lost-hold rings up. Drafts need no button: they save themselves.
+  const climbReady = controller.canPublish && !ghostsPending && !(controller.missingHoldCount > 0);
+  const { handleSave, saveState } = controller;
   const lightbulb = useAuthoringWallLightbulb(board, controller.wallControl);
+  const handleNext = useCallback(() => onChangeStep('details'), [onChangeStep]);
+  const handleBack = useCallback(() => onChangeStep('board'), [onChangeStep]);
+  const [saveSheetOpen, setSaveSheetOpen] = useState(false);
   const handleSavePress = useCallback(() => {
-    void handleSave();
-  }, [handleSave]);
+    // Signed out, Save is the way to sign in: no sheet to pick from first.
+    if (saveState === 'login') {
+      void handleSave();
+      return;
+    }
+    setSaveSheetOpen(true);
+  }, [saveState, handleSave]);
+  const closeSaveSheet = useCallback(() => setSaveSheetOpen(false), []);
+  const handlePickVisibility = useCallback(
+    (target: SaveTarget) => {
+      void handleSave(target);
+    },
+    [handleSave],
+  );
+  const holdCount = useMemo(() => Object.keys(controller.litUpHoldsMap).length, [controller.litUpHoldsMap]);
+  const boardEmpty = holdCount === 0 && controller.frameCount === 1;
+  // Beside the board, never over it: the line box under the tools offers the
+  // climber's drafts while the board is still empty.
+  const continueDraftLine = useMemo(
+    () =>
+      boardEmpty && drafts.count > 0 ? (
+        <PressableSurface
+          onPress={openDraftsSheet}
+          accessibilityRole="button"
+          testID="create-continue-draft"
+          style={styles.continueDraft}
+        >
+          <Text variant="subheadline" color={systemColors.accent} numberOfLines={1}>
+            {t('mobile.create.wizard.continueDraft.entry', { count: drafts.count })}
+          </Text>
+        </PressableSurface>
+      ) : null,
+    [boardEmpty, drafts.count, openDraftsSheet, systemColors.accent, t],
+  );
   const ghostCount = lostHoldGhosts?.length ?? 0;
   const saveBlockedLine = useMemo(
     () =>
@@ -381,190 +436,221 @@ export function CreateDrawer({
       onLayout={measureHost}
       style={[styles.root, { paddingTop: topInset, backgroundColor: systemColors.secondaryBackground }]}
     >
-      {/* Pinned above the scroll, like every modal task's top bar: the X and
+      {/* Step 1 stays mounted under Details, hidden from assistive tech so a
+          screen reader never wanders onto the board behind the page. */}
+      <View
+        style={styles.root}
+        accessibilityElementsHidden={step === 'details'}
+        importantForAccessibility={step === 'details' ? 'no-hide-descendants' : 'auto'}
+      >
+        {/* Pinned above the scroll, like every modal task's top bar: the X and
           Save never move with the content or the keyboard. */}
-      <CreateDrawerHeader
-        name={controller.name}
-        onChangeName={controller.setName}
-        startingCount={controller.startingCount}
-        finishCount={controller.finishCount}
-        focusSignal={controller.focusNameSignal}
-        onClose={onClose}
-        overflow={overflowState}
-        onSelectOverflowAction={handleOverflowAction}
-        saveState={controller.saveState}
-        onSave={handleSavePress}
-        climbReady={climbReady}
-      />
-      <GestureHandlerRootView style={styles.scroll}>
-        {holdListVisible ? (
-          <AccessibleHoldList
-            holds={boardHolds.holdTargets}
-            roles={controller.litUpHoldsMap}
-            onPaint={controller.handlePaint}
-            onChooseRole={onLongPressHold}
-          />
-        ) : (
-          <ScrollView
-            ref={scrollRef}
-            style={styles.scroll}
-            contentContainerStyle={{ paddingBottom: windowInsetBottom + spacing[4] + keyboardPad }}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            automaticallyAdjustKeyboardInsets
-          >
-            {/* Transient banners sit at the top of the scroll, under the pinned
-            top bar, and push the board down rather than covering it. */}
-            {controller.pendingNewClimb ? (
-              <InlineConfirmBanner
-                title={t('mobile.create.newClimb.confirm.title')}
-                message={t('mobile.create.newClimb.confirm.message')}
-                confirmLabel={t('mobile.create.newClimb.confirm.action')}
-                cancelLabel={t('createClimbForm.dismiss')}
-                onConfirm={controller.confirmNewClimb}
-                onCancel={controller.cancelNewClimb}
-              />
-            ) : null}
-
-            {controller.nameMissingHint ? <NameRequiredHint announceKey={controller.nameMissingTick} /> : null}
-
-            {controller.publishDuplicateError ? (
-              <DuplicateBanner
-                name={controller.publishDuplicateError.existingClimbName}
-                onView={
-                  controller.publishDuplicateError.existingClimbUuid
-                    ? () => {
-                        const uuid = controller.publishDuplicateError?.existingClimbUuid;
-                        if (uuid) onViewDuplicate(uuid);
-                      }
-                    : undefined
-                }
-                onDismiss={controller.dismissDuplicateError}
-              />
-            ) : null}
-
-            <View testID="create-drawer-board-block">
-              <View style={styles.boardSection}>
-                <InteractiveCreateBoard
-                  frames={controller.currentFramesString}
-                  boardName={board.boardName as BoardName}
-                  layoutId={board.layoutId}
-                  sizeId={board.sizeId}
-                  setIds={board.setIds}
-                  boardWidth={boardHolds.boardWidth}
-                  boardHeight={boardHolds.boardHeight}
-                  holdTargets={boardHolds.holdTargets}
-                  litUpHoldsMap={controller.litUpHoldsMap}
-                  onPaint={controller.handlePaint}
-                  onLongPressHold={onLongPressHold}
-                  renderWidth={boardRender.width}
-                  renderHeight={boardRender.height}
-                  viewport={boardViewport}
-                  controlRef={boardControlsRef}
-                  scrollRef={scrollGestureRef}
-                  overlay={boardOverlay}
-                  ghostTargets={lostHolds?.ghostTargets}
-                  onGhostPress={lostHolds?.dismissGhost}
-                />
-              </View>
-
-              <View onLayout={measureMissingHolds}>
-                {controller.missingHoldCount > 0 ? (
-                  <View style={styles.holdEntry}>
-                    <Text variant="subheadline" color={systemColors.error} accessibilityLiveRegion="polite">
-                      {t('mobile.create.holds.missing', { count: controller.missingHoldCount })}
-                    </Text>
-                    <PressableSurface
-                      onPress={onRemoveMissingHolds ?? controller.removeMissingHolds}
-                      accessibilityRole="button"
-                      style={styles.holdEntryButton}
-                    >
-                      <Text variant="headline" color={systemColors.accent}>
-                        {t('mobile.create.holds.removeMissing')}
-                      </Text>
-                    </PressableSurface>
-                  </View>
-                ) : null}
-              </View>
-
-              <CreateRoutePlaybackSlot
-                showRouteTransport={controller.showRouteTransport}
-                frameCount={controller.frameCount}
-                frameIndex={controller.currentFrameIndex}
-                playback={controller.playback}
-                wallStateLabel={controller.handedOff ? tSession('playView.wallState.onWall') : null}
-                onAddFrame={controller.duplicateFrame}
-                onDeleteFrame={controller.deleteFrame}
-                onPaceChange={controller.setFramesPace}
-              />
-
-              <View onLayout={measureActionBar}>
-                <CreateDrawerActionBar
-                  boardName={board.boardName}
-                  selectedBrush={controller.selectedBrush}
-                  onSelectBrush={controller.setSelectedBrush}
-                  canUndo={controller.canUndo}
-                  canRedo={controller.canRedo}
-                  onUndo={controller.undo}
-                  onRedo={controller.redo}
-                  onClearHolds={controller.handleClearHolds}
-                  frameCount={controller.frameCount}
-                  frameDeletions={controller.frameDeletions}
-                  currentFrameIndex={controller.currentFrameIndex}
-                  canSetActive={controller.canSetActive}
-                  onSetActive={controller.handleSetActive}
-                  lightbulb={lightbulb}
-                  draftStatus={draftStatusWithHoldEditorFailure(
-                    controller.draftStatus,
-                    Boolean(onAddHolds && holdEditorOpenFailed),
-                  )}
-                  onToggleHeatmap={heatmap?.toggle}
-                  heatmapActive={heatmapActive}
-                  heatmapBusy={heatmap?.busy ?? false}
-                  heatmapLine={heatmapLine}
-                  saveBlockedLine={saveBlockedLine}
-                />
-              </View>
-            </View>
-
-            {/* Secondary wall maintenance stays below painting and never sizes the wall. */}
-            {onAddHolds ? (
-              <CreateAddHoldsRow
-                onPress={handleAddHolds}
-                disabled={controller.saveState === 'saving' || controller.pendingNewClimb}
-                opening={openingHoldEditor}
-                failed={holdEditorOpenFailed}
-              />
-            ) : null}
-
-            <View style={styles.belowFold}>
-              <CreateDrawerForm
-                boardName={board.boardName}
-                sprayWallPublic={sprayWallPublic}
-                description={controller.description}
-                onChangeDescription={controller.setDescription}
-                noMatch={controller.noMatch}
-                onChangeNoMatch={controller.setNoMatch}
-                noKickboard={controller.noKickboard}
-                onChangeNoKickboard={controller.setNoKickboard}
-                campus={controller.campus}
-                onChangeCampus={controller.setCampus}
-                anyFeet={controller.anyFeet}
-                onChangeAnyFeet={controller.setAnyFeet}
-                anyFeetAvailable={controller.anyFeetAvailable}
-                isDraft={controller.isDraft}
-                onChangeIsDraft={controller.setIsDraft}
-              />
-              <OpenDraftsSection board={board} onLoadDraft={handleLoadDraft} />
-            </View>
-          </ScrollView>
-        )}
-        <BleControlSheetHost
-          visible={controller.wallControl.controlsVisible}
-          onClose={controller.wallControl.closeControls}
-          controlClimbTarget={controller.wallControl.controlClimbTarget}
+        <CreateDrawerHeader
+          title={controller.name.trim() || t('mobile.create.header.newClimb')}
+          status={draftStatusWithHoldEditorFailure(controller.draftStatus, Boolean(onAddHolds && holdEditorOpenFailed))}
+          onClose={onClose}
+          overflow={overflowState}
+          onSelectOverflowAction={handleOverflowAction}
+          saveState={controller.saveState}
+          onNext={handleNext}
+          climbReady={climbReady}
         />
-      </GestureHandlerRootView>
+        <GestureHandlerRootView style={styles.scroll}>
+          {holdListVisible ? (
+            <AccessibleHoldList
+              holds={boardHolds.holdTargets}
+              roles={controller.litUpHoldsMap}
+              onPaint={controller.handlePaint}
+              onChooseRole={onLongPressHold}
+            />
+          ) : (
+            <ScrollView
+              ref={scrollRef}
+              style={styles.scroll}
+              contentContainerStyle={{ paddingBottom: windowInsetBottom + spacing[4] + keyboardPad }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              automaticallyAdjustKeyboardInsets
+            >
+              {/* Transient banners sit at the top of the scroll, under the pinned
+            top bar, and push the board down rather than covering it. */}
+              {controller.pendingNewClimb ? (
+                <InlineConfirmBanner
+                  title={t('mobile.create.wizard.discard.confirmTitle')}
+                  message={
+                    controller.visibility === 'published'
+                      ? t('mobile.create.wizard.discard.confirmMessagePublished')
+                      : t('mobile.create.wizard.discard.confirmMessage')
+                  }
+                  confirmLabel={t('mobile.create.wizard.discard.confirmAction')}
+                  cancelLabel={t('createClimbForm.dismiss')}
+                  onConfirm={controller.confirmNewClimb}
+                  onCancel={controller.cancelNewClimb}
+                />
+              ) : null}
+
+              {controller.publishDuplicateError ? (
+                <DuplicateBanner
+                  name={controller.publishDuplicateError.existingClimbName}
+                  onView={
+                    controller.publishDuplicateError.existingClimbUuid
+                      ? () => {
+                          const uuid = controller.publishDuplicateError?.existingClimbUuid;
+                          if (uuid) onViewDuplicate(uuid);
+                        }
+                      : undefined
+                  }
+                  onDismiss={controller.dismissDuplicateError}
+                />
+              ) : null}
+
+              <View testID="create-drawer-board-block">
+                <View style={styles.boardSection}>
+                  <InteractiveCreateBoard
+                    frames={controller.currentFramesString}
+                    boardName={board.boardName as BoardName}
+                    layoutId={board.layoutId}
+                    sizeId={board.sizeId}
+                    setIds={board.setIds}
+                    boardWidth={boardHolds.boardWidth}
+                    boardHeight={boardHolds.boardHeight}
+                    holdTargets={boardHolds.holdTargets}
+                    litUpHoldsMap={controller.litUpHoldsMap}
+                    onPaint={controller.handlePaint}
+                    onLongPressHold={onLongPressHold}
+                    renderWidth={boardRender.width}
+                    renderHeight={boardRender.height}
+                    viewport={boardViewport}
+                    controlRef={boardControlsRef}
+                    scrollRef={scrollGestureRef}
+                    overlay={boardOverlay}
+                    ghostTargets={lostHolds?.ghostTargets}
+                    onGhostPress={lostHolds?.dismissGhost}
+                  />
+                </View>
+
+                <View onLayout={measureMissingHolds}>
+                  {controller.missingHoldCount > 0 ? (
+                    <View style={styles.holdEntry}>
+                      <Text variant="subheadline" color={systemColors.error} accessibilityLiveRegion="polite">
+                        {t('mobile.create.holds.missing', { count: controller.missingHoldCount })}
+                      </Text>
+                      <PressableSurface
+                        onPress={onRemoveMissingHolds ?? controller.removeMissingHolds}
+                        accessibilityRole="button"
+                        style={styles.holdEntryButton}
+                      >
+                        <Text variant="headline" color={systemColors.accent}>
+                          {t('mobile.create.holds.removeMissing')}
+                        </Text>
+                      </PressableSurface>
+                    </View>
+                  ) : null}
+                </View>
+
+                <CreateRoutePlaybackSlot
+                  showRouteTransport={controller.showRouteTransport}
+                  frameCount={controller.frameCount}
+                  frameIndex={controller.currentFrameIndex}
+                  playback={controller.playback}
+                  wallStateLabel={controller.handedOff ? tSession('playView.wallState.onWall') : null}
+                  onAddFrame={controller.duplicateFrame}
+                  onDeleteFrame={controller.deleteFrame}
+                  onPaceChange={controller.setFramesPace}
+                />
+
+                <View onLayout={measureActionBar}>
+                  <CreateDrawerActionBar
+                    boardName={board.boardName}
+                    selectedBrush={controller.selectedBrush}
+                    onSelectBrush={controller.setSelectedBrush}
+                    canUndo={controller.canUndo}
+                    canRedo={controller.canRedo}
+                    onUndo={controller.undo}
+                    onRedo={controller.redo}
+                    onClearHolds={controller.handleClearHolds}
+                    canClear={holdCount > 0}
+                    frameCount={controller.frameCount}
+                    frameDeletions={controller.frameDeletions}
+                    currentFrameIndex={controller.currentFrameIndex}
+                    canSetActive={controller.canSetActive}
+                    onSetActive={controller.handleSetActive}
+                    lightbulb={lightbulb}
+                    onToggleHeatmap={heatmap?.toggle}
+                    heatmapActive={heatmapActive}
+                    heatmapBusy={heatmap?.busy ?? false}
+                    heatmapLine={heatmapLine}
+                    saveBlockedLine={saveBlockedLine}
+                    line={continueDraftLine}
+                  />
+                </View>
+              </View>
+
+              {/* Secondary wall maintenance stays below painting and never sizes the wall. */}
+              {onAddHolds ? (
+                <CreateAddHoldsRow
+                  onPress={handleAddHolds}
+                  disabled={controller.saveState === 'saving' || controller.pendingNewClimb}
+                  opening={openingHoldEditor}
+                  failed={holdEditorOpenFailed}
+                />
+              ) : null}
+            </ScrollView>
+          )}
+          <BleControlSheetHost
+            visible={controller.wallControl.controlsVisible}
+            onClose={controller.wallControl.closeControls}
+            controlClimbTarget={controller.wallControl.controlClimbTarget}
+          />
+        </GestureHandlerRootView>
+      </View>
+      {step === 'details' ? (
+        <CreateDetailsStep
+          board={board}
+          frames={controller.currentFramesString}
+          holdCount={holdCount}
+          name={controller.name}
+          onChangeName={controller.setName}
+          focusNameSignal={controller.focusNameSignal}
+          nameMissingHint={controller.nameMissingHint}
+          nameMissingTick={controller.nameMissingTick}
+          description={controller.description}
+          onChangeDescription={controller.setDescription}
+          noMatch={controller.noMatch}
+          onChangeNoMatch={controller.setNoMatch}
+          noKickboard={controller.noKickboard}
+          onChangeNoKickboard={controller.setNoKickboard}
+          campus={controller.campus}
+          onChangeCampus={controller.setCampus}
+          anyFeet={controller.anyFeet}
+          onChangeAnyFeet={controller.setAnyFeet}
+          anyFeetAvailable={controller.anyFeetAvailable}
+          onBack={handleBack}
+          onSave={handleSavePress}
+          saveDisabled={controller.saveState === 'editLocked'}
+          saving={controller.saveState === 'saving'}
+          topInset={topInset}
+          bottomInset={windowInsetBottom}
+        />
+      ) : null}
+      <CreateSaveSheet
+        visible={saveSheetOpen}
+        model={controller.saveSheet}
+        sprayWall={board.boardName === 'spray'}
+        sprayWallPublic={sprayWallPublic}
+        onClose={closeSaveSheet}
+        onPick={handlePickVisibility}
+      />
+      <ContinueDraftSheet
+        visible={draftsSheetOpen}
+        board={board}
+        serverDrafts={drafts.serverDrafts}
+        phoneDrafts={drafts.phoneDrafts}
+        onClose={closeDraftsSheet}
+        onOpen={handleOpenDraft}
+        onDeleteServerDraft={drafts.deleteServerDraft}
+        onDeletePhoneDraft={drafts.deletePhoneDraft}
+      />
     </View>
   );
 }
@@ -589,9 +675,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingEnd: spacing[3],
   },
-  belowFold: {
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[4],
-    gap: spacing[4],
+  continueDraft: {
+    alignSelf: 'flex-start',
+    minHeight: 32,
+    justifyContent: 'center',
   },
 });

@@ -226,7 +226,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Draft",
-    "descriptionPlaceholder": "Add beta or notes about your climb...",
     "dismiss": "Dismiss",
     "cannotOpen": {
       "boardCannotAuthor": "You can't set climbs on this board yet.",
@@ -246,25 +245,6 @@
       "editNotEditable": "This climb can't be edited any more.",
       "localRefreshFailed": "Climb saved. Your downloaded list couldn't refresh. Reconnect to refresh it.",
       "localDraftUpdateFailed": "Climb saved to your account. This device couldn't update its draft copy."
-    },
-    "fields": {
-      "description": "Description (optional)"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} draft",
-    "count_other": "{{count}} drafts",
-    "loadError": "Couldn't load your drafts. Try again.",
-    "empty": {
-      "title": "No drafts yet"
-    },
-    "delete": {
-      "tooltip": "Delete draft",
-      "title": "Delete this draft?",
-      "description": "This removes the saved draft. Published climbs stay untouched.",
-      "confirm": "Delete",
-      "success": "Draft deleted.",
-      "error": "Couldn't delete that draft. Try again."
     }
   },
   "mobile": {
@@ -773,17 +753,12 @@
         "foot": "Foot",
         "erase": "Erase"
       },
-      "counts": {
-        "start": "Start: {{count}}/2",
-        "finish": "Finish: {{count}}/2"
-      },
       "actions": {
         "clear": "Clear holds",
         "setActive": "Put it on the wall",
         "setActiveHint": "Add a start and a finish hold first",
         "undo": "Undo",
         "redo": "Redo",
-        "newClimb": "Start a new climb",
         "close": "Close",
         "closeHint": "Your draft stays on this phone."
       },
@@ -803,26 +778,16 @@
         "clear": "Clear"
       },
       "settings": {
-        "draftLabel": "Save as draft",
-        "draftDescription": "Drafts stay private until you publish them.",
         "draftDescriptionApps": "Drafts stay unlisted until you publish them. Apps connected by climbers who log one can still see it.",
         "noMatchLabel": "No matching",
-        "noMatchDescription": "Hands can't match on the same hold",
         "noKickboardLabel": "No kickboard",
-        "noKickboardDescription": "Feet can't use the kickboard",
         "campusLabel": "Campus (no feet)",
-        "campusDescription": "Hands only — no feet allowed",
         "anyFeetLabel": "Any feet",
-        "anyFeetDescription": "Feet can use any hold, not just the marked ones",
-        "wallDraftDescription": "Everyone with access to this Spraywall can climb your saved drafts.",
         "wallDraftDescriptionApps": "Everyone with access to this Spraywall can climb your saved drafts. Apps connected by climbers who log one can see it too."
       },
       "drafts": {
         "holds_one": "{{count}} hold",
-        "holds_other": "{{count}} holds",
-        "sectionTitle": "Open drafts",
-        "frames_one": "{{count}} frame",
-        "frames_other": "{{count}} frames"
+        "holds_other": "{{count}} holds"
       },
       "unavailable": {
         "title": "Can't build here yet",
@@ -833,14 +798,10 @@
         "ariaLabel": "Create a climb"
       },
       "header": {
-        "newClimb": "New climb",
-        "nameRequired": "Name it to save"
+        "newClimb": "New climb"
       },
       "save": {
-        "idle": "Save",
         "login": "Sign in to save",
-        "saving": "Saving…",
-        "done": "Saved",
         "draftToast": "Draft saved",
         "publishedToast": "Climb published",
         "needsHold": "Paint a hold to save",
@@ -856,13 +817,6 @@
         "saveFailed": "Couldn't save to your account. Tap Save to retry.",
         "keptToast": "Draft kept on this phone. Reopen the creator to finish it.",
         "waitingToSync": "Saved on this device · Waiting to sync"
-      },
-      "newClimb": {
-        "confirm": {
-          "title": "Start over?",
-          "message": "This one isn't in your drafts yet. Starting a new climb drops it.",
-          "action": "Start over"
-        }
       },
       "publish": {
         "blocked": "Add a start and a finish hold to publish"
@@ -882,6 +836,73 @@
         "missing_one": "{{count}} selected hold is no longer on this wall. Your climb is kept.",
         "missing_other": "{{count}} selected holds are no longer on this wall. Your climb is kept.",
         "removeMissing": "Remove missing holds"
+      },
+      "wizard": {
+        "next": "Next",
+        "nextHint": "Add a start and a finish hold first",
+        "detailsTitle": "Details",
+        "back": "Back to the board",
+        "save": "Save",
+        "nameRequired": "Name it before it goes public",
+        "autoName": "Draft {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "Name",
+          "placeholder": "Name your climb"
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Beta or notes, optional"
+        },
+        "rules": {
+          "title": "Rules",
+          "noMatch": "Hands can't share a hold",
+          "noKickboard": "Feet stay off the kickboard",
+          "anyFeet": "Feet can use any hold",
+          "campus": "Hands only, no feet"
+        },
+        "footer": "Drafts save as you go. Save lets you choose who sees it.",
+        "saveSheet": {
+          "title": "Save climb",
+          "editableFor_one": "Editable for {{count}} more hour",
+          "editableFor_other": "Editable for {{count}} more hours",
+          "public": "Public",
+          "publicDescription": "Everyone on this board can find it and climb it.",
+          "publicWallDescription": "Everyone who can see this wall can find it and climb it.",
+          "feedback": "Ask for feedback",
+          "feedbackDescription": "Public and still editable. Climbers try it and tell you what they think.",
+          "soon": "Soon",
+          "draft": "Draft",
+          "draftDescription": "Only you can see it. Pick it up later from My climbs.",
+          "draftWallDescription": "Only climbers on this wall can see it.",
+          "hide": "Hide it again",
+          "hideDescription": "Back to a draft. Only you can see it."
+        },
+        "toasts": {
+          "savedToDrafts": "Saved to your drafts",
+          "keptOnPhone": "Kept on this phone",
+          "open": "Open"
+        },
+        "continueDraft": {
+          "entry": "Continue a draft · {{count}}",
+          "title": "Continue a draft",
+          "onPhone": "On this phone",
+          "delete": "Delete draft",
+          "keep": "Keep",
+          "more": "More for {{name}}",
+          "deleteConfirmTitle": "Delete {{name}}?",
+          "deleteConfirmMessage": "It's gone for good. You can't undo this.",
+          "empty": "No drafts on this board yet"
+        },
+        "discard": {
+          "menu": "Discard and start over",
+          "confirmTitle": "Discard this climb?",
+          "confirmMessage": "Its holds and details go, and so does its draft. You can't undo this.",
+          "confirmMessagePublished": "Your changes go. The published climb stays as it is.",
+          "confirmAction": "Discard"
+        }
       }
     },
     "holdFilter": {

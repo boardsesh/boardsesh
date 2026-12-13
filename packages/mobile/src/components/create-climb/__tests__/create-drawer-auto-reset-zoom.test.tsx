@@ -39,7 +39,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode, type RefObject } from 'react';
 import type { CreateBoardControls } from '../InteractiveCreateBoard';
 
@@ -121,11 +121,6 @@ vi.mock('../CreateDrawerActionBar', () => ({
 }));
 // The lost-hold ring layer draws through react-native-svg and has its own suite.
 vi.mock('../LostHoldGhostLayer', () => ({ LostHoldGhostLayer: () => null }));
-vi.mock('../CreateDrawerForm', () => ({ CreateDrawerForm: () => createElement('div') }));
-vi.mock('../OpenDraftsSection', () => ({
-  OpenDraftsSection: ({ onLoadDraft }: { onLoadDraft?: (climb: unknown) => void }) =>
-    createElement('button', { 'data-load-draft': 'true', onClick: () => onLoadDraft?.({ uuid: 'draft-1' }) }),
-}));
 vi.mock('../InlineConfirmBanner', () => ({
   InlineConfirmBanner: ({ onConfirm }: { onConfirm?: () => void }) =>
     createElement('button', { 'data-confirm-new': 'true', onClick: onConfirm }),
@@ -141,7 +136,49 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
     createElement('button', { 'data-seek': 'true', onClick: () => playback?.seek(1) }),
 }));
 
+const wizard = vi.hoisted(() => ({
+  details: null as null | Record<string, unknown>,
+  saveSheet: null as null | Record<string, unknown>,
+  draftsSheet: null as null | { visible: boolean; onOpen: (entry: unknown) => void },
+}));
+vi.mock('../CreateDetailsStep', () => ({
+  CreateDetailsStep: (props: Record<string, unknown>) => {
+    wizard.details = props;
+    return createElement('div', { 'data-node': 'details' });
+  },
+}));
+vi.mock('../CreateSaveSheet', () => ({
+  CreateSaveSheet: (props: Record<string, unknown>) => {
+    wizard.saveSheet = props;
+    return null;
+  },
+}));
+vi.mock('../ContinueDraftSheet', () => ({
+  ContinueDraftSheet: (props: { visible: boolean; onOpen: (entry: unknown) => void }) => {
+    wizard.draftsSheet = props;
+    return props.visible
+      ? createElement('button', {
+          'data-load-draft': 'true',
+          onClick: () => props.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }),
+        })
+      : null;
+  },
+}));
+vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
+
 import { CreateDrawer } from '../CreateDrawer';
+
+const drafts = {
+  serverDrafts: [],
+  phoneDrafts: [],
+  count: 0,
+  ownDraftCount: 0,
+  settled: true,
+  refreshPhoneDrafts: vi.fn(),
+  deleteServerDraft: vi.fn(),
+  deleteServerDraftByUuid: vi.fn(),
+  deletePhoneDraft: vi.fn(),
+};
 
 const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const boardHolds = { holdTargets: [], boardWidth: 650, boardHeight: 1000 };
@@ -212,14 +249,18 @@ function makeController(overrides: Record<string, unknown> = {}): Controller {
   } as unknown as Controller;
 }
 
-const onLoadDraft = vi.fn();
+const onOpenDraft = vi.fn();
 const drawer = (controllerOverrides: Record<string, unknown> = {}) =>
   createElement(CreateDrawer, {
     board,
     controller: makeController(controllerOverrides),
     boardHolds,
     onLongPressHold: vi.fn(),
-    onLoadDraft,
+    presentation: 'fullScreen' as const,
+    step: 'board' as const,
+    onChangeStep: vi.fn(),
+    drafts,
+    onOpenDraft,
     onClose: vi.fn(),
     onViewDuplicate: vi.fn(),
   });
@@ -234,7 +275,7 @@ describe('CreateDrawer auto-reset zoom', () => {
   beforeEach(() => {
     resetZoomSpy.mockClear();
     seekSpy.mockClear();
-    onLoadDraft.mockClear();
+    onOpenDraft.mockClear();
   });
 
   it('drops the zoom when the frame changes', () => {
@@ -302,12 +343,12 @@ describe('CreateDrawer auto-reset zoom', () => {
     expect(resetZoomSpy).not.toHaveBeenCalled();
   });
 
-  it('drops the zoom when a draft is loaded', () => {
-    const { container } = render(drawer());
+  it('drops the zoom when a draft is picked from Continue a draft', () => {
+    render(drawer());
     resetZoomSpy.mockClear();
 
-    (container.querySelector('[data-load-draft="true"]') as HTMLButtonElement).click();
+    act(() => wizard.draftsSheet?.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }));
     expect(resetZoomSpy).toHaveBeenCalledTimes(1);
-    expect(onLoadDraft).toHaveBeenCalledTimes(1);
+    expect(onOpenDraft).toHaveBeenCalledWith({ kind: 'server', climb: { uuid: 'draft-1' } });
   });
 });

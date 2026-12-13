@@ -1303,6 +1303,47 @@ describe('climb mutations', () => {
       expect(mockDb.update).not.toHaveBeenCalled();
     });
 
+    /** The `set` of the one UPDATE the resolver ran on board_climbs. */
+    function climbUpdateSet(): Record<string, unknown> {
+      const chain = vi.mocked(mockDb.update).mock.results[0]?.value as { set: ReturnType<typeof vi.fn> };
+      return chain.set.mock.calls[0][0] as Record<string, unknown>;
+    }
+
+    const hide = () =>
+      climbMutations.updateClimb({}, { input: { boardType: 'kilter', uuid: 'climb-1', isDraft: true } }, makeCtx());
+
+    it('hides a published climb again inside the 24 hour window, keeping its first publish time', async () => {
+      const publishedAt = new Date(Date.now() - HOUR_MS).toISOString();
+      scriptPublishedClimb({ publishedAt });
+
+      await expect(hide()).resolves.toMatchObject({ uuid: 'climb-1', isDraft: true, publishedAt });
+
+      // Out of search and lists, the first publish time kept, nobody told.
+      expect(climbUpdateSet()).toMatchObject({ isDraft: true, isListed: false, publishedAt });
+      expect(mockPublishSocialEvent).not.toHaveBeenCalled();
+    });
+
+    it('refuses to hide a published climb once the 24 hour window has passed', async () => {
+      scriptPublishedClimb({ publishedAt: new Date(Date.now() - 25 * HOUR_MS).toISOString() });
+
+      await expect(hide()).rejects.toMatchObject({ extensions: { code: 'CLIMB_EDIT_WINDOW_EXPIRED' } });
+      expect(mockDb.update).not.toHaveBeenCalled();
+    });
+
+    it('re-publishes a climb hidden again without restarting its window or announcing it twice', async () => {
+      const firstPublishedAt = new Date(Date.now() - 2 * HOUR_MS).toISOString();
+      scriptPublishedClimb({ isDraft: true, publishedAt: firstPublishedAt });
+      // The duplicate gate runs on a publish, and finds nothing.
+      mockDb.execute.mockResolvedValueOnce([]);
+
+      await expect(
+        climbMutations.updateClimb({}, { input: { boardType: 'kilter', uuid: 'climb-1', isDraft: false } }, makeCtx()),
+      ).resolves.toMatchObject({ isDraft: false, publishedAt: firstPublishedAt });
+
+      expect(climbUpdateSet()).toMatchObject({ isDraft: false, isListed: true, publishedAt: firstPublishedAt });
+      expect(mockPublishSocialEvent).not.toHaveBeenCalled();
+    });
+
     const conflict = { extensions: { code: 'CLIMB_EDIT_CONFLICT' } };
 
     it('refuses an edit when the climb was published or deleted while it was being edited', async () => {

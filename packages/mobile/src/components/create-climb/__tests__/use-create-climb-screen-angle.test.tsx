@@ -62,6 +62,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: cryptoMock.randomUUID }));
 vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 // Partial: the controller now reads @boardsesh/board-config too, which imports
@@ -71,7 +72,8 @@ vi.mock('@boardsesh/shared-schema', async (importOriginal) => ({
   isNoMatchClimb: () => false,
   withNoMatch: (description: string) => description,
 }));
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,

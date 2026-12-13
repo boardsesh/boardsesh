@@ -57,7 +57,9 @@ vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
     checked,
     activeColor,
     accessibilityValueText,
+    disabled,
   }: {
+    disabled?: boolean;
     iconName?: string;
     accessibilityLabel?: string;
     checked?: boolean;
@@ -70,6 +72,7 @@ vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
       'data-checked': checked == null ? undefined : String(checked),
       'data-active-color': activeColor,
       'data-value': accessibilityValueText,
+      'data-disabled': disabled ? 'true' : undefined,
     }),
   SIZES: { lg: { dim: 56, icon: 28 }, sm: { dim: 44, icon: 22 } },
   drawerActionBarStyles: { container: {}, rowSecondary: { gap: 8 }, spacer: {} },
@@ -124,7 +127,6 @@ vi.mock('../../../theme/tokens', () => ({
 
 import { CreateDrawerActionBar } from '../CreateDrawerActionBar';
 import { ANNOUNCE_MIN_INTERVAL_MS } from '../use-rate-limited-announcer';
-import type { DraftStatusView } from '../draft-status-view';
 
 const baseProps = {
   boardName: 'kilter' as const,
@@ -140,7 +142,6 @@ const baseProps = {
   currentFrameIndex: 0,
   canSetActive: true,
   onSetActive: vi.fn(),
-  draftStatus: null as DraftStatusView | null,
 };
 
 function renderBar(frameCount: number, overrides: Partial<Parameters<typeof CreateDrawerActionBar>[0]> = {}) {
@@ -242,7 +243,7 @@ describe('CreateDrawerActionBar', () => {
   it('renders the reason a remix holds Save back in the status line', () => {
     const { container } = renderBar(1, {
       saveBlockedLine: createElement('span', null, 'mobile.lostHolds.editorHint'),
-      draftStatus: { text: 'mobile.create.publish.blocked', tone: 'warning', announce: true },
+      line: createElement('span', null, 'mobile.create.wizard.continueDraft.entry'),
     });
 
     // A disabled Save (in the header) must never be mute.
@@ -264,16 +265,21 @@ describe('CreateDrawerActionBar', () => {
     expect(statusRow).toBeTruthy();
   });
 
-  it('holds the same status row whether or not there is anything to say', () => {
-    // The chrome height must not depend on content — see above.
+  it('holds one line box whether or not there is anything to say', () => {
+    // The chrome height must not depend on content, see above.
     const empty = renderBar(1);
-    const withStatus = renderBar(1, {
-      draftStatus: { text: 'mobile.create.autosave.onDevice', tone: 'muted', announce: false },
-    });
+    const withLine = renderBar(1, { line: createElement('span', null, 'continue a draft') });
 
     expect(empty.statusRow).toBeTruthy();
-    expect(withStatus.statusRow).toBeTruthy();
-    expect(withStatus.statusRow.textContent).toContain('mobile.create.autosave.onDevice');
+    const editorLine = withLine.container.querySelector('[data-testid="create-editor-line"]');
+    expect(editorLine?.textContent).toBe('continue a draft');
+  });
+
+  it('turns Clear off when there is nothing to clear', () => {
+    const off = renderBar(1, { canClear: false });
+    expect(off.container.querySelector('[data-action="delete"]')?.getAttribute('data-disabled')).toBe('true');
+    const on = renderBar(1, { canClear: true });
+    expect(on.container.querySelector('[data-action="delete"]')?.getAttribute('data-disabled')).toBeNull();
   });
 
   it('speaks the new count when a frame is ADDED, and stays silent on navigation', () => {
@@ -354,62 +360,29 @@ describe('CreateDrawerActionBar', () => {
     expect(flame?.getAttribute('data-value')).toBe('Hand');
   });
 
-  it('puts the heat line where the autosave note sits while heat is on', () => {
+  it('puts the heat line in the line box while heat is on', () => {
     const { container } = render(
       createElement(CreateDrawerActionBar, {
         ...baseProps,
-        draftStatus: { text: 'mobile.create.autosave.onDevice', tone: 'muted', announce: false },
+        line: createElement('span', null, 'continue a draft'),
         heatmapLine: createElement('span', null, 'heat legend'),
       }),
     );
-    const heatLine = container.querySelector('[data-testid="create-heatmap-line"]');
-    expect(heatLine?.textContent).toBe('heat legend');
-    // The autosave row stays mounted (for its announcements), outside the heat line's box.
-    expect(heatLine?.querySelector('[data-testid="create-draft-status-row"]')).toBeNull();
+    expect(container.querySelector('[data-testid="create-heatmap-line"]')?.textContent).toBe('heat legend');
+    expect(container.querySelector('[data-testid="create-editor-line"]')).toBeNull();
   });
 
-  it('keeps the heat line up while the status only says what a publish still needs', () => {
-    // On a spray wall Save publishes by default, so this hint is up from the
-    // first hold until the climb has a start and a finish (#5954 review).
-    for (const text of ['mobile.create.publish.blocked']) {
-      const { container, unmount } = render(
-        createElement(CreateDrawerActionBar, {
-          ...baseProps,
-          draftStatus: { text, tone: 'warning', announce: true, yieldsToHeatmap: true },
-          heatmapLine: createElement('span', null, 'heat legend'),
-        }),
-      );
-      const heatLine = container.querySelector('[data-testid="create-heatmap-line"]');
-      expect(heatLine?.textContent).toBe('heat legend');
-      // Still mounted, outside the heat line's box, so the hint is announced.
-      expect(container.querySelector('[data-testid="create-draft-status-row"]')?.textContent).toContain(text);
-      expect(heatLine?.querySelector('[data-testid="create-draft-status-row"]')).toBeNull();
-      unmount();
-    }
-  });
-
-  it('still lets a warning that is not a publish hint win over the heat line', () => {
+  it('lets the reason Save is held back win over the heat line', () => {
     const { container } = render(
       createElement(CreateDrawerActionBar, {
         ...baseProps,
-        draftStatus: { text: 'mobile.create.autosave.notStored', tone: 'warning', announce: true },
+        saveBlockedLine: createElement('span', null, 'mobile.lostHolds.editorHint'),
         heatmapLine: createElement('span', null, 'heat legend'),
       }),
     );
     expect(container.querySelector('[data-testid="create-heatmap-line"]')).toBeNull();
-  });
-
-  it('lets an urgent draft status win over the heat line', () => {
-    const { container } = render(
-      createElement(CreateDrawerActionBar, {
-        ...baseProps,
-        draftStatus: { text: 'mobile.create.autosave.saveFailed', tone: 'error', announce: true },
-        heatmapLine: createElement('span', null, 'heat legend'),
-      }),
-    );
-    expect(container.querySelector('[data-testid="create-heatmap-line"]')).toBeNull();
-    expect(container.querySelector('[data-testid="create-draft-status-row"]')?.textContent).toContain(
-      'mobile.create.autosave.saveFailed',
+    expect(container.querySelector('[data-testid="create-save-blocked-line"]')?.textContent).toBe(
+      'mobile.lostHolds.editorHint',
     );
   });
 });

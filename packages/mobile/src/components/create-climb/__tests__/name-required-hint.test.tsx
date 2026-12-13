@@ -23,7 +23,7 @@ describe('NameRequiredHint announcement', () => {
   it('announces on mount and again each time the key bumps, but not on an unrelated re-render', () => {
     const { rerender } = render(createElement(NameRequiredHint, { announceKey: 1 }));
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('mobile.create.header.nameRequired');
+    expect(announce).toHaveBeenCalledWith('mobile.create.wizard.nameRequired');
 
     rerender(createElement(NameRequiredHint, { announceKey: 1 }));
     expect(announce).toHaveBeenCalledTimes(1);

@@ -57,9 +57,10 @@ type SnackbarMockProps = {
   children?: ReactNode;
   wrapperStyle?: unknown;
   style?: { backgroundColor?: string };
+  action?: { label: string; onPress: () => void };
 };
 vi.mock('react-native-paper', () => ({
-  Snackbar: ({ visible, duration, onDismiss, children, wrapperStyle, style }: SnackbarMockProps) =>
+  Snackbar: ({ visible, duration, onDismiss, children, wrapperStyle, style, action }: SnackbarMockProps) =>
     createElement(
       'div',
       {
@@ -70,6 +71,36 @@ vi.mock('react-native-paper', () => ({
         'data-bg': style?.backgroundColor ?? '',
         onClick: onDismiss,
       },
+      children,
+      action
+        ? createElement(
+            'button',
+            {
+              'data-paper-action': 'true',
+              onClick: (event: { stopPropagation: () => void }) => {
+                event.stopPropagation();
+                action.onPress();
+              },
+            },
+            action.label,
+          )
+        : null,
+    ),
+}));
+
+vi.mock('../PressableSurface', () => ({
+  PressableSurface: ({
+    children,
+    onPress,
+    accessibilityLabel,
+  }: {
+    children?: ReactNode;
+    onPress?: () => void;
+    accessibilityLabel?: string;
+  }) =>
+    createElement(
+      'button',
+      { 'data-glass-action': 'true', 'aria-label': accessibilityLabel, onClick: onPress },
       children,
     ),
 }));
@@ -318,5 +349,31 @@ describe('Toast', () => {
     vi.advanceTimersByTime(3000);
     expect(onDismiss).toHaveBeenCalledWith('t1');
     vi.useRealTimers();
+  });
+
+  it.each([
+    ['material' as const, '[data-paper-action]'],
+    ['liquidGlass' as const, '[data-glass-action]'],
+  ])('runs the action and closes the toast on %s', (variant, selector) => {
+    ctrl.variant = variant;
+    const onDismiss = vi.fn();
+    const onPress = vi.fn();
+    const { container } = render(
+      <Toast toast={{ ...toast, action: { label: 'Open', onPress } }} onDismiss={onDismiss} />,
+    );
+    const button = container.querySelector(selector) as HTMLElement;
+    expect(button.textContent).toBe('Open');
+    act(() => button.click());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith('t1');
+  });
+
+  it('lets taps through a Material toast with no action', () => {
+    ctrl.variant = 'material';
+    const { container } = render(<Toast toast={toast} onDismiss={() => {}} />);
+    expect(
+      container.querySelector('[data-paper-snackbar]')?.closest('[data-view]')?.getAttribute('data-pointer-events'),
+    ).toBe('none');
+    expect(container.querySelector('[data-paper-action]')).toBeNull();
   });
 });

@@ -413,8 +413,15 @@ function ClimbListInner() {
 
   const handleCreateClimb = useCallback(() => {
     router.push({
-      pathname: '/(tabs)/climbs/create',
-      params: { boardName, layoutId: String(layoutId), sizeId: String(sizeId), setIds, angle: String(angle) },
+      pathname: '/create-climb',
+      params: {
+        boardName,
+        layoutId: String(layoutId),
+        sizeId: String(sizeId),
+        setIds,
+        angle: String(angle),
+        source: 'climbs_menu',
+      },
     });
   }, [router, boardName, layoutId, sizeId, setIds, angle]);
 

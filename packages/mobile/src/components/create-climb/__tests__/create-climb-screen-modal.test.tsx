@@ -2,15 +2,15 @@
 import { createElement, type ReactNode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Climb } from '@boardsesh/shared-schema';
 
-// New climb is a full-height modal route. These pin its ways out and how the
+// New climb is a full-screen modal route. These pin its ways out and how the
 // climb under it changes:
 // - the header X and Android's back both leave through the same close, which
-//   pops the route (the draft is flushed on unmount) and says it was kept;
+//   pops the route and then says where the climb went (a toast with Open);
+// - on Details, Android's back steps back to the board instead;
 // - Android's back is only taken while the editor is the focused screen;
-// - loading a draft or starting a new climb changes the route's params in place
-//   instead of replacing the route, which would drop the sheet and present a
+// - opening a draft or starting a new climb changes the route's params in place
+//   instead of replacing the route, which would drop the screen and present a
 //   new one.
 
 const state = vi.hoisted(() => ({
@@ -26,14 +26,26 @@ const state = vi.hoisted(() => ({
   removeMissingHolds: vi.fn(),
   dismissGhost: vi.fn(),
   ghosts: [] as Array<{ id: number; cx: number; cy: number; r: number }>,
-  notify: vi.fn(),
+  closeSummary: { outcome: 'draft', holdCount: 3, climbUuid: 'climb-1', notice: 'drafts' } as {
+    outcome: string;
+    holdCount: number;
+    climbUuid: string | null;
+    notice: 'drafts' | 'phone' | null;
+  },
+  prepareClose: vi.fn(),
+  showToast: vi.fn(),
+  track: vi.fn(),
+  onPublished: null as null | (() => void),
+  onSavedDraft: null as null | ((saved: { uuid: string; delivery?: string }) => void),
   backListeners: [] as Array<() => boolean>,
   drawer: null as null | {
     onClose: () => void;
     onAddHolds?: () => Promise<void>;
     onRemoveMissingHolds?: () => void;
-    onLoadDraft: (climb: Climb) => void;
+    onOpenDraft: (entry: unknown) => void;
     onLongPressHold: (holdId: number) => void;
+    step: 'board' | 'details';
+    onChangeStep: (step: 'board' | 'details') => void;
   },
   holdRoleId: null as number | null,
   onStartedNewClimb: null as null | (() => void),
@@ -87,18 +99,45 @@ vi.mock('../spray-climb-rules', async (importOriginal) => ({
   editableSprayWallUuidFor: () => state.editableWallUuid,
 }));
 vi.mock('../use-create-climb-screen', () => ({
-  useCreateClimbScreen: ({ onStartedNewClimb }: { onStartedNewClimb: () => void }) => {
+  useCreateClimbScreen: ({
+    onStartedNewClimb,
+    onPublished,
+    onSavedDraft,
+  }: {
+    onStartedNewClimb: () => void;
+    onPublished: () => void;
+    onSavedDraft: (saved: { uuid: string; delivery?: string }) => void;
+  }) => {
     state.onStartedNewClimb = onStartedNewClimb;
+    state.onPublished = onPublished;
+    state.onSavedDraft = onSavedDraft;
     return {
       selectedBrush: 'HAND',
       setSelectedBrush: vi.fn(),
-      notifyDraftKeptOnDismiss: state.notify,
+      litUpHoldsMap: { 1: {}, 2: {} },
+      prepareClose: state.prepareClose,
       persistWorkingDraft: state.persist,
       saveState: state.saveState,
       missingHoldIds: [42],
       removeMissingHolds: state.removeMissingHolds,
     };
   },
+}));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: state.showToast }) }));
+vi.mock('@boardsesh/board-react', () => ({ useBoardActions: () => ({ isAuthenticated: true }) }));
+vi.mock('../../../lib/analytics', () => ({ track: state.track }));
+vi.mock('../use-create-climb-drafts', () => ({
+  useCreateClimbDrafts: () => ({
+    serverDrafts: [],
+    phoneDrafts: [],
+    count: 0,
+    ownDraftCount: 2,
+    settled: true,
+    refreshPhoneDrafts: vi.fn(),
+    deleteServerDraft: vi.fn(),
+    deleteServerDraftByUuid: vi.fn(),
+    deletePhoneDraft: vi.fn(),
+  }),
 }));
 vi.mock('../../../lib/graphql/hooks/use-hold-heatmap', () => ({
   useHoldHeatmap: () => ({ statsByHoldId: new Map() }),
@@ -109,13 +148,7 @@ vi.mock('../../../lib/offline/use-catalog-query-source', () => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
 vi.mock('../../search/heatmap/heatmap-search-input', () => ({ heatmapSearchInput: () => ({}) }));
 vi.mock('../CreateDrawer', () => ({
-  CreateDrawer: (props: {
-    onClose: () => void;
-    onAddHolds?: () => Promise<void>;
-    onRemoveMissingHolds?: () => void;
-    onLoadDraft: (climb: Climb) => void;
-    onLongPressHold: (holdId: number) => void;
-  }) => {
+  CreateDrawer: (props: NonNullable<typeof state.drawer>) => {
     state.drawer = props;
     return null;
   },
@@ -152,8 +185,14 @@ const BLANK_CLIMB_PARAMS = {
   forkParentUuid: undefined,
 };
 
-function renderScreen() {
-  return render(createElement(CreateClimbScreen, { board: BOARD, forkFrames: 'p1r12', forkName: 'Remixed' }));
+function renderScreen(source?: string) {
+  return render(createElement(CreateClimbScreen, { board: BOARD, forkFrames: 'p1r12', forkName: 'Remixed', source }));
+}
+
+type ToastAction = { label: string; onPress: () => void };
+function lastToast() {
+  const call = state.showToast.mock.calls.at(-1) as [string, string, number | undefined, ToastAction | undefined];
+  return { message: call[0], variant: call[1], action: call[3] };
 }
 
 beforeEach(() => {
@@ -169,15 +208,51 @@ beforeEach(() => {
   state.drawer = null;
   state.onStartedNewClimb = null;
   state.holdRoleId = null;
+  state.closeSummary = { outcome: 'draft', holdCount: 3, climbUuid: 'climb-1', notice: 'drafts' };
+  state.prepareClose.mockImplementation(() => state.closeSummary);
 });
 afterEach(cleanup);
 
 describe('New climb as a modal route', () => {
-  it('leaves on the header X, keeping the draft and saying so', () => {
+  it('leaves on the header X, then says the climb is in the drafts, with Open going to My climbs', () => {
+    renderScreen();
+    act(() => state.drawer?.onClose());
+    expect(state.prepareClose).toHaveBeenCalledOnce();
+    expect(state.back).toHaveBeenCalledOnce();
+    expect(state.track).toHaveBeenCalledWith('Create Climb Closed', {
+      outcome: 'draft',
+      boardType: 'kilter',
+      holdCount: 3,
+    });
+    const toast = lastToast();
+    expect(toast.message).toBe('mobile.create.wizard.toasts.savedToDrafts');
+    expect(toast.action?.label).toBe('mobile.create.wizard.toasts.open');
+    toast.action?.onPress();
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/discover/smart/[type]',
+      params: { type: 'CREATED_CLIMBS', source: 'other', segment: 'drafts', highlight: 'climb-1' },
+    });
+  });
+
+  it('says a climb only this phone holds was kept there, with Open back into the editor', () => {
+    state.closeSummary = { outcome: 'local_only', holdCount: 3, climbUuid: null, notice: 'phone' };
+    renderScreen();
+    act(() => state.drawer?.onClose());
+    const toast = lastToast();
+    expect(toast.message).toBe('mobile.create.wizard.toasts.keptOnPhone');
+    toast.action?.onPress();
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: '/create-climb',
+      params: { ...BLANK_CLIMB_PARAMS, editClimbUuid: undefined, source: 'draft' },
+    });
+  });
+
+  it('leaves an empty editor without a toast', () => {
+    state.closeSummary = { outcome: 'empty', holdCount: 0, climbUuid: null, notice: null };
     renderScreen();
     act(() => state.drawer?.onClose());
     expect(state.back).toHaveBeenCalledOnce();
-    expect(state.notify).toHaveBeenCalledOnce();
+    expect(state.showToast).not.toHaveBeenCalled();
   });
 
   it("leaves on Android's back the same way, and takes the press", () => {
@@ -189,7 +264,21 @@ describe('New climb as a modal route', () => {
     });
     expect(handled).toBe(true);
     expect(state.back).toHaveBeenCalledOnce();
-    expect(state.notify).toHaveBeenCalledOnce();
+    expect(state.prepareClose).toHaveBeenCalledOnce();
+  });
+
+  it("steps back from Details to the board on Android's back, without leaving", () => {
+    renderScreen();
+    act(() => state.drawer?.onChangeStep('details'));
+    expect(state.drawer?.step).toBe('details');
+    let handled = false;
+    act(() => {
+      handled = state.backListeners[0]?.() ?? false;
+    });
+    expect(handled).toBe(true);
+    expect(state.drawer?.step).toBe('board');
+    expect(state.back).not.toHaveBeenCalled();
+    expect(state.prepareClose).not.toHaveBeenCalled();
   });
 
   it("closes the hold-role sheet on Android's back, not the editor under it", () => {
@@ -203,7 +292,7 @@ describe('New climb as a modal route', () => {
     expect(handled).toBe(true);
     expect(state.holdRoleId).toBeNull();
     expect(state.back).not.toHaveBeenCalled();
-    expect(state.notify).not.toHaveBeenCalled();
+    expect(state.prepareClose).not.toHaveBeenCalled();
   });
 
   it('leaves the back press alone while another screen is in front', () => {
@@ -218,11 +307,22 @@ describe('New climb as a modal route', () => {
     expect(state.backListeners).toHaveLength(0);
   });
 
-  it('loads a draft by changing params in place, clearing the remix', () => {
+  it('opens an account draft by changing params in place, clearing the remix', () => {
     renderScreen();
-    act(() => state.drawer?.onLoadDraft({ uuid: 'draft-1' } as Climb));
-    expect(state.setParams).toHaveBeenCalledWith({ ...BLANK_CLIMB_PARAMS, editClimbUuid: 'draft-1' });
+    act(() => state.drawer?.onOpenDraft({ kind: 'server', climb: { uuid: 'draft-1' } }));
+    expect(state.setParams).toHaveBeenCalledWith({ ...BLANK_CLIMB_PARAMS, editClimbUuid: 'draft-1', source: 'draft' });
     expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it('opens a phone-only draft on the angle it was painted at', () => {
+    renderScreen();
+    act(() => state.drawer?.onOpenDraft({ kind: 'phone', draft: { boardKey: 'k', angle: 25, draft: {} } }));
+    expect(state.setParams).toHaveBeenCalledWith({
+      ...BLANK_CLIMB_PARAMS,
+      angle: '25',
+      editClimbUuid: undefined,
+      source: 'draft',
+    });
   });
 
   it('starts a new climb by changing params in place, dropping the edit and the remix', () => {
@@ -230,6 +330,46 @@ describe('New climb as a modal route', () => {
     act(() => state.onStartedNewClimb?.());
     expect(state.setParams).toHaveBeenCalledWith({ ...BLANK_CLIMB_PARAMS, editClimbUuid: undefined });
     expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it('reports the open once, with where it came from and how many drafts are waiting', () => {
+    const screen = renderScreen('remix');
+    screen.rerender(createElement(CreateClimbScreen, { board: BOARD, source: 'remix' }));
+    const opened = state.track.mock.calls.filter(([event]) => event === 'Create Climb Opened');
+    expect(opened).toEqual([['Create Climb Opened', { source: 'remix', boardType: 'kilter', ownDraftCount: 2 }]]);
+  });
+
+  it('reads an unknown source as a deep link', () => {
+    renderScreen('somewhere-else');
+    expect(state.track).toHaveBeenCalledWith('Create Climb Opened', {
+      source: 'deep_link',
+      boardType: 'kilter',
+      ownDraftCount: 2,
+    });
+  });
+
+  it('leaves after a publish and reports it', () => {
+    renderScreen();
+    act(() => state.onPublished?.());
+    expect(state.back).toHaveBeenCalledOnce();
+    expect(state.track).toHaveBeenCalledWith('Create Climb Closed', {
+      outcome: 'published',
+      boardType: 'kilter',
+      holdCount: 2,
+    });
+  });
+
+  it('leaves after a Draft pick and points at the drafts, or at the phone while it waits to upload', () => {
+    renderScreen();
+    act(() => state.onSavedDraft?.({ uuid: 'climb-9' }));
+    expect(lastToast().message).toBe('mobile.create.wizard.toasts.savedToDrafts');
+    act(() => state.onSavedDraft?.({ uuid: 'climb-9', delivery: 'queued' }));
+    expect(lastToast().message).toBe('mobile.create.wizard.toasts.keptOnPhone');
+    expect(state.track).toHaveBeenCalledWith('Create Climb Closed', {
+      outcome: 'local_only',
+      boardType: 'kilter',
+      holdCount: 2,
+    });
   });
 });
 

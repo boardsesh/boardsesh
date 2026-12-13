@@ -194,3 +194,43 @@ describe('spray authoring draft migration', () => {
     await expect(loadDraft(createClimbDraftKey(config))).resolves.toBeNull();
   });
 });
+
+describe('listPhoneOnlyDrafts', () => {
+  const holds = JSON.stringify({ 12: { state: 'STARTING' } });
+  const base = { name: '', description: '', isDraft: true };
+
+  it('lists slots at any angle of this board that the account has no copy of, newest first', async () => {
+    const { saveDraft, listPhoneOnlyDrafts, createClimbDraftBoardPrefix } = await import('../create-climb-draft-store');
+    const at40 = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 });
+    const at30 = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 30 });
+    const at20 = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 20 });
+    const otherBoard = createClimbDraftKey({ boardName: 'kilter', layoutId: 1, sizeId: 11, setIds: '1,20', angle: 40 });
+    await saveDraft(at40, { ...base, holdsJson: holds, updatedAtMs: 1 });
+    await saveDraft(at30, { ...base, holdsJson: holds, updatedAtMs: 2 });
+    // Synced: the account lists it, so this phone does not.
+    await saveDraft(at20, {
+      ...base,
+      holdsJson: holds,
+      savedClimbJson: JSON.stringify({ uuid: 'A', delivery: 'sent' }),
+    });
+    await saveDraft(otherBoard, { ...base, holdsJson: holds });
+
+    const found = await listPhoneOnlyDrafts(createClimbDraftBoardPrefix(at40));
+    expect(found.map((entry) => entry.angle)).toEqual([30, 40]);
+  });
+
+  it('keeps a save still waiting to upload and skips an empty slot', async () => {
+    const { saveDraft, listPhoneOnlyDrafts, createClimbDraftBoardPrefix } = await import('../create-climb-draft-store');
+    const queued = createClimbDraftKey({ boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8', angle: 40 });
+    const empty = createClimbDraftKey({ boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8', angle: 45 });
+    await saveDraft(queued, {
+      ...base,
+      holdsJson: holds,
+      savedClimbJson: JSON.stringify({ uuid: 'B', delivery: 'queued' }),
+    });
+    await saveDraft(empty, { ...base, holdsJson: '{}', name: 'Only a name' });
+
+    const found = await listPhoneOnlyDrafts(createClimbDraftBoardPrefix(queued));
+    expect(found.map((entry) => entry.boardKey)).toEqual([queued]);
+  });
+});

@@ -21,6 +21,8 @@ const mounts = vi.hoisted(() => ({ count: 0 }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 
 vi.mock('expo-router', () => ({
@@ -66,7 +68,7 @@ import {
   registerSprayWall,
   settleSprayWallDiscoveryMiss,
 } from '../../../../src/lib/spray/spray-wall-registry';
-import CreateClimbRoute from '../create';
+import { CreateClimbRoute } from '../../../../src/components/create-climb/CreateClimbRoute';
 
 const LAYOUT_ID = 9001;
 

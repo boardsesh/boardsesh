@@ -226,7 +226,6 @@
   },
   "createClimbForm": {
     "draftBadge": "草稿",
-    "descriptionPlaceholder": "添加线路的 Beta 或备注…",
     "dismiss": "忽略",
     "cannotOpen": {
       "boardCannotAuthor": "暂时无法在此训练板上定线。",
@@ -246,25 +245,6 @@
       "editNotEditable": "此线路已无法编辑。",
       "localRefreshFailed": "线路已保存，但无法刷新下载的列表。请联网后刷新。",
       "localDraftUpdateFailed": "线路已保存到你的账号，但未能更新此设备上的草稿。"
-    },
-    "fields": {
-      "description": "描述（选填）"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} 份草稿",
-    "count_other": "{{count}} 份草稿",
-    "loadError": "无法加载你的草稿，请重试。",
-    "empty": {
-      "title": "还没有草稿"
-    },
-    "delete": {
-      "tooltip": "删除草稿",
-      "title": "删除此草稿？",
-      "description": "将移除保存的草稿，已发布线路不受影响。",
-      "confirm": "删除",
-      "success": "草稿已删除。",
-      "error": "无法删除此草稿，请重试。"
     }
   },
   "mobile": {
@@ -773,17 +753,12 @@
         "foot": "脚点",
         "erase": "擦除"
       },
-      "counts": {
-        "start": "起步：{{count}}/2",
-        "finish": "终点：{{count}}/2"
-      },
       "actions": {
         "clear": "清除岩点",
         "setActive": "放上墙面",
         "setActiveHint": "请先添加起步点和终点",
         "undo": "撤销",
         "redo": "重做",
-        "newClimb": "开始新线路",
         "close": "关闭",
         "closeHint": "你的草稿会保留在此手机上。"
       },
@@ -803,26 +778,16 @@
         "clear": "清除"
       },
       "settings": {
-        "draftLabel": "保存为草稿",
-        "draftDescription": "发布前，草稿仅你可见。",
         "draftDescriptionApps": "发布前，草稿不会公开列出。记录过此线路的攀爬者所连接的应用仍可查看。",
         "noMatchLabel": "禁止并手",
-        "noMatchDescription": "双手不能使用同一岩点",
         "noKickboardLabel": "不用踢脚板",
-        "noKickboardDescription": "脚不能使用踢脚板",
         "campusLabel": "无脚攀爬",
-        "campusDescription": "仅用手，禁止用脚",
         "anyFeetLabel": "任意脚点",
-        "anyFeetDescription": "脚可以使用任意岩点，不限于已标记岩点",
-        "wallDraftDescription": "有权访问此 Spraywall 的所有人，都可以攀爬你保存的草稿。",
         "wallDraftDescriptionApps": "有权访问此 Spraywall 的所有人，都可以攀爬你保存的草稿。记录过此线路的攀爬者所连接的应用也可查看。"
       },
       "drafts": {
         "holds_one": "{{count}} 个岩点",
-        "holds_other": "{{count}} 个岩点",
-        "sectionTitle": "打开草稿",
-        "frames_one": "{{count}} 帧",
-        "frames_other": "{{count}} 帧"
+        "holds_other": "{{count}} 个岩点"
       },
       "unavailable": {
         "title": "暂时无法在这里定线",
@@ -833,14 +798,10 @@
         "ariaLabel": "创建线路"
       },
       "header": {
-        "newClimb": "新线路",
-        "nameRequired": "命名后保存"
+        "newClimb": "新线路"
       },
       "save": {
-        "idle": "保存",
         "login": "登录后保存",
-        "saving": "正在保存…",
-        "done": "已保存",
         "draftToast": "草稿已保存",
         "publishedToast": "线路已发布",
         "needsHold": "标记一个岩点后保存",
@@ -856,13 +817,6 @@
         "saveFailed": "无法保存到你的账户。点按保存重试。",
         "keptToast": "草稿已保留在此手机，重新打开定线器即可继续。",
         "waitingToSync": "已保存到此设备 · 等待同步"
-      },
-      "newClimb": {
-        "confirm": {
-          "title": "重新开始？",
-          "message": "此线路尚未存入草稿。开始新线路将丢弃当前内容。",
-          "action": "重新开始"
-        }
       },
       "publish": {
         "blocked": "添加起步点和终点后发布"
@@ -882,6 +836,73 @@
         "missing_one": "{{count}} 个已选岩点已不在这面 Spraywall 上。你的线路仍然保留。",
         "missing_other": "{{count}} 个已选岩点已不在这面 Spraywall 上。你的线路仍然保留。",
         "removeMissing": "移除缺失岩点"
+      },
+      "wizard": {
+        "next": "下一步",
+        "nextHint": "请先添加起步点和终点",
+        "detailsTitle": "详情",
+        "back": "返回训练板",
+        "save": "保存",
+        "nameRequired": "公开前请先命名",
+        "autoName": "草稿 {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "名称",
+          "placeholder": "给你的线路起个名字"
+        },
+        "description": {
+          "label": "描述",
+          "placeholder": "Beta 或备注，选填"
+        },
+        "rules": {
+          "title": "规则",
+          "noMatch": "双手不能共用一个岩点",
+          "noKickboard": "双脚不能踩踢脚板",
+          "anyFeet": "双脚可以用任意岩点",
+          "campus": "只用双手，不用脚"
+        },
+        "footer": "草稿会自动保存。点保存可选择谁能看到。",
+        "saveSheet": {
+          "title": "保存线路",
+          "editableFor_one": "还可编辑 {{count}} 小时",
+          "editableFor_other": "还可编辑 {{count}} 小时",
+          "public": "公开",
+          "publicDescription": "这块训练板上的所有人都能找到并攀爬。",
+          "publicWallDescription": "所有能看到这面岩壁的人都能找到并攀爬。",
+          "feedback": "征求反馈",
+          "feedbackDescription": "公开且仍可编辑。岩友试攀后告诉你他们的想法。",
+          "soon": "即将推出",
+          "draft": "草稿",
+          "draftDescription": "只有你能看到。稍后可从我的线路继续。",
+          "draftWallDescription": "只有这面岩壁上的岩友能看到。",
+          "hide": "再次隐藏",
+          "hideDescription": "变回草稿，只有你能看到。"
+        },
+        "toasts": {
+          "savedToDrafts": "已保存到你的草稿",
+          "keptOnPhone": "已保留在此手机",
+          "open": "打开"
+        },
+        "continueDraft": {
+          "entry": "继续草稿 · {{count}}",
+          "title": "继续草稿",
+          "onPhone": "在此手机上",
+          "delete": "删除草稿",
+          "keep": "保留",
+          "more": "{{name}} 的更多操作",
+          "deleteConfirmTitle": "删除 {{name}}？",
+          "deleteConfirmMessage": "删除后无法恢复。",
+          "empty": "这块训练板上还没有草稿"
+        },
+        "discard": {
+          "menu": "放弃并重新开始",
+          "confirmTitle": "放弃这条线路？",
+          "confirmMessage": "它的岩点和详情都会丢失，草稿也会删除。无法撤销。",
+          "confirmMessagePublished": "你的更改会丢失。已发布的线路保持原样。",
+          "confirmAction": "放弃"
+        }
       }
     },
     "holdFilter": {

@@ -121,16 +121,8 @@ vi.mock('../CreateDrawerActionBar', () => ({
     return createElement('div', { 'data-node': 'action-bar' });
   },
 }));
-const formProps = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }));
 // The lost-hold ring layer draws through react-native-svg and has its own suite.
 vi.mock('../LostHoldGhostLayer', () => ({ LostHoldGhostLayer: () => null }));
-vi.mock('../CreateDrawerForm', () => ({
-  CreateDrawerForm: (props: Record<string, unknown>) => {
-    formProps.last = props;
-    return createElement('div', { 'data-node': 'form' });
-  },
-}));
-vi.mock('../OpenDraftsSection', () => ({ OpenDraftsSection: () => createElement('div', { 'data-node': 'drafts' }) }));
 vi.mock('../InlineConfirmBanner', () => ({
   InlineConfirmBanner: () => createElement('div', { 'data-node': 'banner' }),
 }));
@@ -139,7 +131,50 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
   CreateRoutePlaybackSlot: () => createElement('div', { 'data-node': 'route-slot' }),
 }));
 
+const wizard = vi.hoisted(() => ({
+  details: null as null | Record<string, unknown>,
+  saveSheet: null as null | Record<string, unknown>,
+  draftsSheet: null as null | { visible: boolean; onOpen: (entry: unknown) => void },
+}));
+vi.mock('../CreateDetailsStep', () => ({
+  CreateDetailsStep: (props: Record<string, unknown>) => {
+    wizard.details = props;
+    return createElement('div', { 'data-node': 'details' });
+  },
+}));
+vi.mock('../CreateSaveSheet', () => ({
+  CreateSaveSheet: (props: Record<string, unknown>) => {
+    wizard.saveSheet = props;
+    return null;
+  },
+}));
+vi.mock('../ContinueDraftSheet', () => ({
+  ContinueDraftSheet: (props: { visible: boolean; onOpen: (entry: unknown) => void }) => {
+    wizard.draftsSheet = props;
+    return props.visible
+      ? createElement('button', {
+          'data-load-draft': 'true',
+          onClick: () => props.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }),
+        })
+      : null;
+  },
+}));
+vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
+
 import { CreateDrawer } from '../CreateDrawer';
+
+const drafts = {
+  serverDrafts: [],
+  phoneDrafts: [],
+  count: 0,
+  ownDraftCount: 0,
+  settled: true,
+  refreshPhoneDrafts: vi.fn(),
+  deleteServerDraft: vi.fn(),
+  deleteServerDraftByUuid: vi.fn(),
+  deletePhoneDraft: vi.fn(),
+};
+
 import type { LostHoldGhostsState } from '../use-lost-hold-ghosts';
 
 const board = { boardName: 'spray' as const, layoutId: 9001, sizeId: 9001, setIds: '1', angle: 25 };
@@ -185,7 +220,11 @@ function drawerWith(lostHolds: Omit<LostHoldGhostsState, 'dismissMissingGhosts'>
     controller,
     boardHolds,
     onLongPressHold: vi.fn(),
-    onLoadDraft: vi.fn(),
+    presentation: 'fullScreen' as const,
+    step: 'board' as const,
+    onChangeStep: vi.fn(),
+    drafts,
+    onOpenDraft: vi.fn(),
     onClose: vi.fn(),
     onViewDuplicate: vi.fn(),
     lostHolds: lostHolds ? { ...lostHolds, dismissMissingGhosts: vi.fn() } : undefined,
@@ -228,10 +267,10 @@ describe('visible hold-maintenance controls', () => {
     const element = drawerWith(undefined);
     const props = { ...element.props, controller: { ...controller, draftStatus: saved }, holdEditorOpenFailed: true };
     const view = render(createElement(CreateDrawer, { ...props, onAddHolds: async () => undefined }));
-    expect(captured.actionBar?.draftStatus).toBeNull();
+    expect(captured.header?.status).toBeNull();
     expect(view.getByText('mobile.create.holds.openFailed')).toBeTruthy();
     view.rerender(createElement(CreateDrawer, props));
-    expect(captured.actionBar?.draftStatus).toBe(saved);
+    expect(captured.header?.status).toBe(saved);
     expect(view.queryByText('mobile.create.holds.openFailed')).toBeNull();
   });
 
