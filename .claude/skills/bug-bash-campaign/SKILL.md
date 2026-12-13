@@ -118,9 +118,9 @@ stop resuming it: check `git status`, validate its edits, and land them from the
   another stays draft until its base lands.
 - The body carries the template's `## Release Notes`, `## Test plan` (what a tester taps and sees,
   1–5 steps) and a `## Risk` heading with a **separate** `Risk: N/5 — why` line.
-- Title scope must be an allowed conventional-commit scope. `commit-lint` reads the webhook
-  payload, so a rerun keeps the stale title: fix the title (and amend if needed), then push.
-- Native-fingerprint changes target `release/next` with a `[native-train]` title, not `main`.
+- Use Conventional Commits for every commit and PR title. Editing the title reruns
+  `conventional-pr-title` without a push.
+- Native-fingerprint changes target `release/next`. Place `[native-train]` after the title prefix.
 - Conflicts: rebase and `git push --force-with-lease` without asking. Check with
   `git merge-tree --write-tree origin/main <branch> | grep CONFLICT`, since GitHub's `mergeable`
   often reads `UNKNOWN`. A conflicted PR dispatches no CI at all.

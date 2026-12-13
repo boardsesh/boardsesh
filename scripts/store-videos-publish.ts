@@ -312,17 +312,12 @@ export async function publishVideos(
     inCheckout('checkout', '--detach', 'origin/main');
     writeFileSync(join(checkout, MANIFEST_PATH), `${JSON.stringify(merged, null, 2)}\n`);
     inCheckout('add', MANIFEST_PATH);
+    const title = `chore(store): review search videos for v${version}`;
     if (inCheckout('diff', '--cached', '--name-only')) {
       const known = Object.fromEntries(
         Object.entries(sources).filter((entry): entry is [string, string] => entry[1] !== undefined),
       );
-      inCheckout(
-        'commit',
-        '-m',
-        `chore(store): review search videos for v${version}`,
-        '-m',
-        videoSourceTrailers(known),
-      );
+      inCheckout('commit', '-m', title, '-m', videoSourceTrailers(known));
     }
     gh('auth', 'setup-git', '--hostname', 'github.com');
     inCheckout('push', `--force-with-lease=refs/heads/${branch}:${previous}`, 'origin', `HEAD:refs/heads/${branch}`);
@@ -331,7 +326,7 @@ export async function publishVideos(
     ) as { number: number }[];
     if (pullRequests.length > 1) throw new Error('Multiple review PRs for one release');
     if (pullRequests[0]) {
-      gh('pr', 'edit', String(pullRequests[0].number), '--repo', repository, '--body-file', bodyPath);
+      gh('pr', 'edit', String(pullRequests[0].number), '--repo', repository, '--title', title, '--body-file', bodyPath);
     } else {
       gh(
         'pr',
@@ -344,7 +339,7 @@ export async function publishVideos(
         branch,
         '--draft',
         '--title',
-        `Review App Store search videos for v${version}`,
+        title,
         '--body-file',
         bodyPath,
       );

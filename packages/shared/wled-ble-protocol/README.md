@@ -5,9 +5,14 @@ usermod. This is a custom WLED usermod protocol, not built-in Bluetooth support
 in every WLED installation. See [the protocol specification](./docs/protocol.md)
 and [interoperability vectors](test-vectors.json).
 
+## Install
+
+```sh
+npm install @boardsesh/ble-core @boardsesh/wled-ble-protocol
+```
+
 The package uses `@boardsesh/ble-core` and has no React, Expo, DOM Bluetooth,
-database, or native Bluetooth SDK dependency. Package publication is not enabled
-by this extraction.
+database, or native Bluetooth SDK dependency.
 
 ## Connect and light a wall
 

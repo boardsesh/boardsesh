@@ -2,6 +2,12 @@
 
 Control compatible MoonBoard LED controllers using physical LED addresses and named hold roles. The package has no React, catalog, native SDK, or browser dependency. It uses the transport contracts from `@boardsesh/ble-core`.
 
+## Install
+
+```sh
+npm install @boardsesh/ble-core @boardsesh/moonboard-ble-protocol
+```
+
 ## Connect and light holds
 
 Supply a `BleConnector` implemented for your BLE library. It owns permissions, scanning, device selection, and the platform connection deadline. Its characteristic writer accepts one raw ATT chunk, not a complete-message writer that chunks again.

@@ -1,8 +1,14 @@
 {
   "name": "@boardsesh/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "private": true,
   "description": "Local climbing history and workout tools for MCP clients, using the Boardsesh partner API.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/boardsesh/boardsesh.git",
+    "directory": "packages/mcp"
+  },
   "bin": {
     "boardsesh-mcp": "dist/cli.js"
   },
@@ -13,6 +19,9 @@
     "LICENSE"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "package": "node scripts/package.mjs"

@@ -15,6 +15,13 @@ import {
 } from '../lib/changelog-transform';
 
 describe('extractReleaseNotes', () => {
+  it('keeps developer migration instructions out of What’s New', () => {
+    expect(extractReleaseNotes('## Release Notes\nReconnect faster\n\nBREAKING CHANGE: replace the driver')).toEqual({
+      title: 'Reconnect faster',
+    });
+    expect(extractReleaseNotes('## Release Notes\nBREAKING-CHANGE: remove an export')).toBeNull();
+  });
+
   it('returns the first line as title and the rest as body', () => {
     const body = [
       '## Summary',
@@ -216,6 +223,7 @@ describe('isNoReleaseNoteBoxChecked', () => {
 
 describe('categorize', () => {
   it('maps feat→new, fix→fixed, perf/refactor→improved', () => {
+    expect(categorize('feat(ble-core)!: replace the driver interface')).toBe('new');
     expect(categorize('feat(mobile): add changelog screen')).toBe('new');
     expect(categorize('fix(queue): stop the drift')).toBe('fixed');
     expect(categorize('perf(web): trim the bundle')).toBe('improved');

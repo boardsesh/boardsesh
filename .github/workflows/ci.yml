@@ -890,8 +890,8 @@ jobs:
             node scripts/check-large-files.mjs --all
           fi
 
-      # Commit subjects remain advisory; free-form PR titles are accepted.
-      # The changelog defaults their category to "Improved".
+      # Commit subjects remain advisory. conventional-pr-title.yml separately
+      # checks the PR title on every edit without rerunning the full CI matrix.
       - name: commit-lint (PR commit subjects, advisory)
         if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' && (needs.changes.outputs.anyJs == 'true' || needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.mobile == 'true' || needs.changes.outputs.mobileDeps == 'true') }}
         continue-on-error: true

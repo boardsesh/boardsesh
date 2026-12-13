@@ -2,6 +2,12 @@
 
 Aurora v2/v3 LED encoding and BLE sessions for compatible climbing-board controllers. Pure TypeScript; no React, native BLE library, catalog database, or browser globals. Kilter, Tension, Decoy, Touchstone, Grasshopper, and So iLL controllers use this wire format. The Kilter package supplies its two-LED power profile.
 
+## Install
+
+```sh
+npm install @boardsesh/ble-core @boardsesh/aurora-ble-protocol
+```
+
 ```ts
 import { connectBoard } from '@boardsesh/ble-core';
 import { createAuroraProtocol } from '@boardsesh/aurora-ble-protocol';
@@ -22,6 +28,6 @@ await session.disconnect();
 
 Sessions serialize complete messages and copy inputs before queueing. A failed write closes the session; no reconnect or ambiguous retry is attempted. Standard Aurora profiles start with unacknowledged writes, at most 244 bytes and 5 ms between chunks. Only an explicit `NotSupportedError` enables a 20-byte acknowledged retry. Bare Aurora names without a serial use the Kilter-built controller profile: acknowledged 20-byte writes, 100 ms apart. `writeProfile` can select either profile explicitly. The transport owns MTU negotiation; this package never requests one.
 
-Implement a connector using [the BLE core transport contract](../ble-core/README.md). `write()` must mean one raw ATT payload. A native subsystem that already chunks whole messages must use the codec API instead. Boardsesh retains its existing platform-specific transport policies through compatibility adapters.
+Implement a connector using [the BLE core transport contract](https://www.npmjs.com/package/@boardsesh/ble-core). `write()` must mean one raw ATT payload. A native subsystem that already chunks whole messages must use the codec API instead. Boardsesh retains its existing platform-specific transport policies through compatibility adapters.
 
-The [protocol specification](./docs/AURORA_BLUETOOTH_PROTOCOL_SPEC.md) preserves source evidence and hardware limitations. Compatible-client support does not imply affiliation with or endorsement by any board manufacturer. Apache-2.0; registry publication and compiled distribution artifacts are outside this extraction.
+The [protocol specification](./docs/AURORA_BLUETOOTH_PROTOCOL_SPEC.md) preserves source evidence and hardware limitations. Compatible-client support does not imply affiliation with or endorsement by any board manufacturer. Apache-2.0.

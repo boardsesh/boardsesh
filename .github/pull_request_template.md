@@ -1,3 +1,7 @@
+<!-- Use a Conventional Commit title, e.g. fix(mcp): recover interrupted logbook sync.
+Choose feat for new features, fix for bug fixes, perf for performance.
+Mark breaking changes with ! before the colon. See CONTRIBUTING.md. -->
+
 ## Summary
 
 <!-- What this change does and why. Link the issue it closes (Closes #123). -->

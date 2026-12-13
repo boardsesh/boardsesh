@@ -26,6 +26,12 @@ Keep hand-written source and tests **at most 500 physical lines**, including com
 - Pre-commit checks the formatted index against HEAD. CI compares the merge result to the PR base or the pushed tree to its predecessor. Git-detected renames retain their ceiling. Copies start at 500. The checker excludes generated outputs, vendored bundles, migrations, docs and data.
 - Run `vp run check:file-length` for staged changes, append `-- --base REF` for committed changes against REF or `-- --report` for the HEAD inventory. Track cleanup in [#8603](https://github.com/boardsesh/boardsesh/issues/8603).
 
+## Conventional Commits (mandatory)
+
+- Write every agent-authored commit and PR title as `type(scope): description`, at most 100 characters. Use an allowed scope such as `mobile`, `ble-core`, `kilter-ble-protocol`, `mcp` or `npm`, or omit the scope. See [Contributing](CONTRIBUTING.md#conventional-commits).
+- Choose the PR title for the combined change. It drives npm versioning and What's New. Use `feat` for minor, `fix` or `perf` for patch, and mark breaking changes with `!` (e.g. `feat(ble-core)!: replace the transport interface`). Explain migration in a `BREAKING CHANGE:` footer.
+- Before pushing, run `vp run check:commit-message -- --range "origin/$BASE_BRANCH..HEAD"` and `vp run check:commit-message -- --pr-title "$PR_TITLE"` with the actual base and title, even if hooks are unavailable. Fix your own violations. Every PR title must pass `conventional-pr-title`. Individual commit checks are advisory in CI.
+
 ## PR Lifecycle (mandatory)
 
 We'll always create a PR, never asks if a PR should be created, open as a draft. After every PR is created, **always** subscribe to PR feedback until the PR is merged or closed.

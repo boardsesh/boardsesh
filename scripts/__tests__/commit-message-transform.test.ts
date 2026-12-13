@@ -33,6 +33,20 @@ describe('parseConventional', () => {
     expect(parseConventional('feat add a thing')).toBeNull();
     expect(parseConventional('feat():no space')).toBeNull();
   });
+
+  it('recognizes breaking trailers while skipping comments, examples and empty markers', () => {
+    const title = 'fix(ble-core): change a callback';
+    expect(parseConventional(title, 'Details\r\n\r\nBREAKING CHANGE: use the new callback')?.breaking).toBe(true);
+    expect(parseConventional(title, 'BREAKING-CHANGE: use the new callback')?.breaking).toBe(true);
+    for (const body of [
+      '~~~\nBREAKING CHANGE: example\n~~~',
+      '<!--\nBREAKING CHANGE: write an explanation\n-->',
+      'This sentence mentions BREAKING CHANGE: in passing.',
+      'BREAKING CHANGE:  ',
+    ]) {
+      expect(parseConventional(title, body)?.breaking).toBe(false);
+    }
+  });
 });
 
 describe('isSkippedSubject', () => {
@@ -49,6 +63,33 @@ describe('isSkippedSubject', () => {
 });
 
 describe('validateCommitSubject', () => {
+  it('requires conventional PR titles even when Git-generated commit subjects would be skipped', () => {
+    for (const subject of ['Merge branch main', 'Revert "feat: x"', 'fixup! fix: x', 'squash! feat: x']) {
+      expect(validateCommitSubject(subject, 'PR title').ok).toBe(false);
+    }
+  });
+
+  it('accepts public package and automation scopes', () => {
+    for (const scope of [
+      'ble-core',
+      'aurora-ble-protocol',
+      'kilter-ble-protocol',
+      'moonboard-ble-protocol',
+      'quantum-ble-protocol',
+      'wled-ble-protocol',
+      'woods-ble-protocol',
+      'mcp',
+      'ble',
+      'npm',
+      'release',
+      'changelog',
+      'ota',
+      'deps',
+    ]) {
+      expect(validateCommitSubject(`feat(${scope})!: change the contract`, 'PR title').ok).toBe(true);
+    }
+  });
+
   it('accepts valid types with and without a scope', () => {
     expect(validateCommitSubject('feat(mobile): add screen').ok).toBe(true);
     expect(validateCommitSubject('chore: bump deps').ok).toBe(true);

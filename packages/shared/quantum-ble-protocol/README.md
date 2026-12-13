@@ -2,6 +2,12 @@
 
 Encode Quantum Board controller commands, parse controller rosters, and run confirmed layer transactions over BLE. The package has no React, catalog, native SDK, or browser dependency. It uses the transport contracts from `@boardsesh/ble-core`.
 
+## Install
+
+```sh
+npm install @boardsesh/ble-core @boardsesh/quantum-ble-protocol
+```
+
 ## A shared wall, not a single route
 
 A Quantum controller lights several coloured layers at once, one per player; this package accepts up to four (firmware capacity is unverified). Each layer has an owner (a user UUID), a route UUID, a colour and a set of diode addresses. The session therefore exposes layer operations instead of whole-wall lighting:

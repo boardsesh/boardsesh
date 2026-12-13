@@ -1,6 +1,14 @@
 # Portable board BLE connections
 
-Platform-independent TypeScript contracts and session helpers for climbing board controllers. No React, Expo, browser globals, catalog, or Bluetooth SDK is required. Licensed under Apache-2.0. These workspace packages are being extracted for reuse; publication tooling is separate.
+Platform-independent TypeScript contracts and session helpers for climbing board controllers. No React, Expo, browser globals, catalog, or Bluetooth SDK is required. Licensed under Apache-2.0.
+
+## Install
+
+```sh
+npm install @boardsesh/ble-core @boardsesh/moonboard-ble-protocol
+```
+
+The example uses MoonBoard. Choose the matching protocol below for your controller. Each package ships ES modules and TypeScript declarations.
 
 ## Choose a protocol
 

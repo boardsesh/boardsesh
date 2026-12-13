@@ -75,8 +75,8 @@ Read the diff and the red output yourself before you believe a report.
 - Label every PR `from-sentry` so PRs and issues filter together.
 - `## Risk` must be its own heading with a **separate** `Risk: N/5 — why` line
   (`packages/shared/pr-body/src/risk.ts` regex is `^#{2,3}\s+risk\s*$`). A combined heading fails.
-- Scope must be an allowed conventional-commit scope; `commit-lint` reads the **webhook payload**,
-  so a rerun reuses the stale title — amend and force-push.
+- Use Conventional Commits for every commit and PR title. Editing the title reruns
+  `conventional-pr-title` without a push.
 - **Conflicts: rebase and `--force-with-lease` without asking.** GitHub's `mergeable` is computed
   lazily and reads `UNKNOWN`; test locally instead:
   `git merge-tree --write-tree origin/main <branch> | grep CONFLICT`.
