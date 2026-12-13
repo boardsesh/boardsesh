@@ -6,6 +6,10 @@
 // card. Every gate that can answer at once (platform, flag off, signed out, not
 // a session the climber just ended) answers `false` at once, so the offline
 // prompt never waits on a Strava question that was never going to be asked.
+//
+// Screenshot captures never reach the offer: they do not open a summary as a
+// review candidate, and the recorded GetIntegrations answer carries no
+// `available`, which reads as closed. So GetStravaSlots is never sent there.
 
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
@@ -22,8 +26,6 @@ export type StravaPromptEligibility = boolean | 'pending';
 
 export type StravaPromptEligibilityInput = {
   platform: string;
-  /** App Store / Play capture runs render the app, never our prompts. */
-  screenshotMode: boolean;
   /** The summary was opened by ending a session, not from history. */
   reviewCandidate: boolean;
   summary: Pick<SessionSummary, 'totalAttempts' | 'totalSends'> | null | undefined;
@@ -39,7 +41,7 @@ export type StravaPromptEligibilityInput = {
 
 /** The whole decision as a pure function, so every gate is unit-testable. */
 export function resolveStravaPromptEligibility(input: StravaPromptEligibilityInput): StravaPromptEligibility {
-  if (input.platform === 'web' || input.screenshotMode) return false;
+  if (input.platform === 'web') return false;
   if (!input.reviewCandidate || !input.summary || !input.isAuthenticated) return false;
   // A session with nothing in it has nothing to put on Strava.
   if (input.summary.totalAttempts < 1 && input.summary.totalSends < 1) return false;
@@ -84,7 +86,6 @@ export function useStravaPromptEligibility(
 
   return resolveStravaPromptEligibility({
     platform: Platform.OS,
-    screenshotMode: process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1',
     reviewCandidate: reviewCandidateParam === SESSION_STORE_REVIEW_CANDIDATE_PARAM,
     summary,
     isAuthenticated,

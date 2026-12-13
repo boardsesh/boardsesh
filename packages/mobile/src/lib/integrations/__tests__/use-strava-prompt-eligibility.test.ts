@@ -34,7 +34,6 @@ const openStrava: IntegrationStatus = {
 function input(overrides: Partial<StravaPromptEligibilityInput> = {}): StravaPromptEligibilityInput {
   return {
     platform: 'ios',
-    screenshotMode: false,
     reviewCandidate: true,
     summary: { totalAttempts: 12, totalSends: 4 },
     isAuthenticated: true,
@@ -55,7 +54,6 @@ describe('resolveStravaPromptEligibility', () => {
 
   it.each([
     ['on web', { platform: 'web' }],
-    ['in screenshot captures', { screenshotMode: true }],
     ['from session history', { reviewCandidate: false }],
     ['without a summary', { summary: null }],
     ['when signed out', { isAuthenticated: false }],
