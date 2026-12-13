@@ -101,16 +101,17 @@ const GZIP_FREE_SPACE_SAFETY_MULTIPLIER = 6;
 const EXACT_FREE_SPACE_SLACK_BYTES = 32 * 1024 * 1024;
 
 /**
- * Free disk space for artifacts that can coexist during bootstrap. Exact when
- * the manifest carries decoded sizes: wire + decoded bytes per artifact, with
- * one shared reserve for filesystem rounding and SQLite side files. Older
- * artifacts keep the conservative multiplier, including its implicit headroom.
+ * Budget wire + decoded bytes for each pending download, or a conservative
+ * multiplier on older manifests. A retained layout needs no transfer space.
+ * Use its measured size to estimate growth of the local database on import.
+ * Grades can download during that import. Share one WAL reserve across both.
  */
 function requiredArtifactFreeBytes(
   artifacts: ReadonlyArray<Pick<SnapshotGradesArtifact, 'bytes' | 'uncompressedBytes' | 'contentEncoding'>>,
+  retainedLayoutBytes?: number,
 ): number {
-  let artifactBytes = 0;
-  let needsExactSizeReserve = false;
+  let artifactBytes = retainedLayoutBytes ?? 0;
+  let needsExactSizeReserve = retainedLayoutBytes !== undefined;
   for (const artifact of artifacts) {
     if (typeof artifact.uncompressedBytes === 'number' && artifact.uncompressedBytes > 0) {
       artifactBytes += artifact.uncompressedBytes + artifact.bytes;
@@ -122,6 +123,16 @@ function requiredArtifactFreeBytes(
     }
   }
   return artifactBytes + (needsExactSizeReserve ? EXACT_FREE_SPACE_SLACK_BYTES : 0);
+}
+
+function requireFreeSpace(label: string, requiredBytes: number): void {
+  const availableBytes = Paths.availableDiskSpace;
+  if (availableBytes < requiredBytes) {
+    throw new Error(
+      `snapshot download: insufficient disk space for ${label} ` +
+        `(need ~${requiredBytes} bytes, have ${availableBytes} bytes free)`,
+    );
+  }
 }
 
 const GZIP_MAGIC_BYTE_0 = 0x1f;
@@ -242,7 +253,7 @@ function writeCompleteSidecar(artifact: File, builtAt: string): void {
  * directory owns its own budget. A sweeper that also deletes here would
  * silently reintroduce "backgrounding costs you the whole download".
  */
-function sweepRetainedArtifacts(keep: File): void {
+function sweepRetainedArtifacts(keep: File, gradesUrisInUse: ReadonlySet<string>): void {
   let entries: (File | Directory)[];
   try {
     entries = snapshotDirectory().list();
@@ -257,14 +268,13 @@ function sweepRetainedArtifacts(keep: File): void {
     artifacts.push(entry);
   }
 
-  // Below the free-space floor, retention stops being a kindness — nothing is
-  // kept except the artifact this cycle is about to import.
+  // Below the free-space floor, keep only files this cycle is using.
   const belowFreeSpaceFloor = Paths.availableDiskSpace < RETENTION_FREE_SPACE_FLOOR_BYTES;
 
   const keepPrefix = artifactNamePrefix(keep.uri);
   const survivors: { file: File; size: number; modifiedAt: number }[] = [];
   for (const artifact of artifacts) {
-    if (artifact.uri === keep.uri) continue;
+    if (artifact.uri === keep.uri || gradesUrisInUse.has(artifact.uri)) continue;
     // Same (board, layout), different build stamp → the manifest has moved on.
     const isSuperseded = keepPrefix !== null && artifactNamePrefix(artifact.uri) === keepPrefix;
     if (belowFreeSpaceFloor || isSuperseded) {
@@ -472,14 +482,14 @@ type SnapshotArtifactRequest = {
   boardType?: string;
   layoutId?: number;
   /**
-   * Build stamp for the completeness sidecar. Present only for the
-   * whole-layout artifact: retention (#4310) is sized for its ~100 MB and its
-   * supersede sweep recognises a build by the `<board>-<layout>` filename
+   * Build stamp for the completeness sidecar and grades still to download
+   * on reuse. Only whole layouts support retention (#4310). The sweep
+   * recognises a build by the `<board>-<layout>` filename
    * prefix, which a grades file (named from its manifest key) does not carry.
    * Without it this function writes no sidecar, reuses nothing, and runs no
    * sweep — the engine deletes the file at the end of the cycle instead.
    */
-  retainAs?: { builtAt: string };
+  retainAs?: Pick<SnapshotManifestEntry, 'builtAt' | 'grades'>;
 };
 
 /**
@@ -532,29 +542,24 @@ async function downloadSnapshotFile(
   };
 
   try {
-    // Superseded partials FIRST (issue #4390 asks for stale partials to be
-    // discarded by `builtAt`), because they are counted by the free-space check
-    // on the very next line — a 271 MB leftover could otherwise fail the
-    // precheck for the download that would have replaced it.
+    const directory = snapshotDirectory();
+    const destination = new File(directory, artifact.fileName);
+    // Reclaim superseded builds before measuring free space (#4390).
     if (artifact.retainAs) sweepSupersededArtifacts(artifact.fileName);
 
-    const requiredBytes = artifact.requiredBytes;
-    const availableBytes = Paths.availableDiskSpace;
-    if (availableBytes < requiredBytes) {
-      throw new Error(
-        `snapshot download: insufficient disk space for ${artifact.label} ` +
-          `(need ~${requiredBytes} bytes, have ${availableBytes} bytes free)`,
-      );
+    // Grades are never retained across cycles. An interrupted prefetch can
+    // block the combined space check before the grades downloader gets a
+    // chance to replace it. A sibling size may already own this exact file.
+    const grades = artifact.retainAs?.grades;
+    const gradesUrisInUse = new Set(
+      options?.gradesKeysInUse?.map((key) => new File(directory, gradesFileName(key)).uri),
+    );
+    if (grades?.key.endsWith('-grades.db')) {
+      const gradesFile = new File(directory, gradesFileName(grades.key));
+      if (!gradesUrisInUse.has(gradesFile.uri) && !sidecarFor(gradesFile).exists) {
+        safeDeleteFile(gradesFile);
+      }
     }
-
-    const directory = snapshotDirectory();
-    try {
-      directory.create({ intermediates: true, idempotent: true });
-    } catch (error) {
-      throw new Error(`snapshot download: failed to create cache directory: ${formatError(error)}`, { cause: error });
-    }
-
-    const destination = new File(directory, artifact.fileName);
 
     // A retained artifact from an earlier cycle, complete and for this exact
     // build: hand it straight back, no event (no bytes moved). The engine still
@@ -572,15 +577,24 @@ async function downloadSnapshotFile(
     // cycle and never terminate, and a fresh scope would keep skipping its paged
     // crawl on the short cooldown: no board, by either path, ever.
     if (artifact.retainAs && destination.exists && hasCompleteSidecar(destination, artifact.retainAs.builtAt)) {
-      if (artifact.expectedDecodedBytes === undefined || destination.size === artifact.expectedDecodedBytes) {
+      const retainedBytes = destination.size;
+      if (artifact.expectedDecodedBytes === undefined || retainedBytes === artifact.expectedDecodedBytes) {
+        requireFreeSpace(artifact.label, requiredArtifactFreeBytes(grades ? [grades] : [], retainedBytes));
         return { filePath: toSqlitePath(destination.uri), reused: true };
       }
-      deleteArtifactWithSidecar(destination);
     }
-    // A file with no (or a mismatched) sidecar is a half-written download, not a
-    // shortcut. Clear it so `idempotent: true` below never writes over a body it
-    // cannot verify.
-    if (destination.exists) deleteArtifactWithSidecar(destination);
+
+    // A killed transfer can leave this exact build occupying the space its
+    // replacement needs. Clear only the destination and its stale sidecar,
+    // then measure actual free space in case the best-effort deletion failed.
+    deleteArtifactWithSidecar(destination);
+    requireFreeSpace(artifact.label, artifact.requiredBytes);
+
+    try {
+      directory.create({ intermediates: true, idempotent: true });
+    } catch (error) {
+      throw new Error(`snapshot download: failed to create cache directory: ${formatError(error)}`, { cause: error });
+    }
 
     let downloaded: File;
     try {
@@ -704,7 +718,7 @@ async function downloadSnapshotFile(
     // triggers a sweep.
     if (artifact.retainAs) {
       writeCompleteSidecar(downloaded, artifact.retainAs.builtAt);
-      sweepRetainedArtifacts(downloaded);
+      sweepRetainedArtifacts(downloaded, gradesUrisInUse);
     }
 
     emitTransfer('completed', {
@@ -756,10 +770,16 @@ async function downloadArtifact(
       ...(expectedDecodedBytesFor(entry) !== undefined ? { expectedDecodedBytes: expectedDecodedBytesFor(entry) } : {}),
       boardType: entry.boardType,
       layoutId: entry.layoutId,
-      retainAs: { builtAt: entry.builtAt },
+      retainAs: entry,
     },
     options,
   );
+}
+
+function gradesFileName(key: string): string {
+  const fileName = `${key.replace(/[^a-zA-Z0-9]/g, '-')}.db`;
+  // Even a malformed manifest key must never target a layout's destination.
+  return artifactNamePrefix(fileName) ? `snapshot-grades-${fileName}` : fileName;
 }
 
 /**
@@ -775,7 +795,6 @@ async function downloadGradesArtifact(
   artifact: SnapshotGradesArtifact,
   options?: SnapshotDownloadOptions,
 ): Promise<{ filePath: string } | null> {
-  const safeKey = artifact.key.replace(/[^a-zA-Z0-9]/g, '-');
   return downloadSnapshotFile(
     {
       label: `grades ${artifact.key}`,
@@ -783,7 +802,7 @@ async function downloadGradesArtifact(
       // Prefer the decoded size; older gzip manifests need a coarse estimate.
       requiredBytes: requiredArtifactFreeBytes([artifact]),
       contentEncoding: artifact.contentEncoding,
-      fileName: `${safeKey}.db`,
+      fileName: gradesFileName(artifact.key),
       telemetryExtra: { gradesKey: artifact.key, url: artifact.url },
       kind: 'grades',
       wireBytes: artifact.bytes,

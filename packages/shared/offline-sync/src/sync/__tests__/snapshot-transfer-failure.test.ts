@@ -18,15 +18,28 @@ describe('snapshot transfer failures', () => {
     expect(isNetworkError(cause)).toBe(false);
   });
 
-  it.each(['cannot decode raw data', '无法解码原始数据', 'Decodieren der Rohdaten nicht möglich'])(
-    'recognizes a localized background decode error: %s',
-    (message) => {
-      const cause = new Error('Unable to download a file', { cause: new Error(message) });
-      expect(isSnapshotBackgroundDecodeError(cause)).toBe(true);
-      // The platform must establish that this came from a background session.
-      expect(classifySnapshotTransferFailure(cause)).toBeNull();
-    },
-  );
+  it.each([
+    'cannot decode raw data',
+    '无法解码原始数据',
+    'Decodieren der Rohdaten nicht möglich',
+    'não foi possível decodificar os dados brutos',
+    'Unable to download a file: não foi possível decodificar os dados brutos',
+    'Error: Unable to download a file: não foi possível decodificar os dados brutos',
+  ])('recognizes a localized background decode error: %s', (message) => {
+    const cause = new Error('Unable to download a file', { cause: new Error(message) });
+    expect(isSnapshotBackgroundDecodeError(cause)).toBe(true);
+    // The platform must establish that this came from a background session.
+    expect(classifySnapshotTransferFailure(cause)).toBeNull();
+  });
+
+  it.each([
+    'Unable to download a file: não foi possível decodificar os dados',
+    'Unable to download a file: não foi possível decodificar os dados brutos do manifesto',
+  ])('leaves unrelated Portuguese decoding failures unclassified: %s', (message) => {
+    const cause = new Error(message);
+    expect(isSnapshotBackgroundDecodeError(cause)).toBe(false);
+    expect(classifySnapshotTransferFailure(cause)).toBeNull();
+  });
 
   it('prefers a stable Foundation code when the native exception supplies it', () => {
     expect(isSnapshotBackgroundDecodeError({ domain: 'NSURLErrorDomain', code: -1015 })).toBe(true);

@@ -2042,6 +2042,7 @@ async function runBootstrapPhase(params: {
   // cycle is the cheaper failure.
   const gradesArtifactPaths = new Set<string>();
   type GradesDownloadRecord = {
+    key: string;
     controller: AbortController;
     promise: Promise<{ file: { filePath: string } | null; cause: unknown }>;
     startedInForeground: boolean;
@@ -2068,6 +2069,7 @@ async function runBootstrapPhase(params: {
     if (existing) return existing.aborted ? null : existing;
     if (teardownVerdict(scope.scopeKey)) return null;
     const record: GradesDownloadRecord = {
+      key: artifact.key,
       controller: new AbortController(),
       promise: Promise.resolve({ file: null, cause: null }),
       startedInForeground: !isBackgrounded(),
@@ -2784,6 +2786,7 @@ async function runBootstrapPhase(params: {
               (await source.downloadArtifact(entry, {
                 signal: abortController.signal,
                 downloadRequest: options?.getDownloadRequestContext?.(scope.scopeKey),
+                gradesKeysInUse: Array.from(gradesDownloadByLayout.values(), (record) => record.key),
                 onProgress: ({ bytesWritten, totalBytes }) => {
                   // A byte arrived while nothing is tearing us down: this
                   // transfer demonstrably survived the pocket, so a later

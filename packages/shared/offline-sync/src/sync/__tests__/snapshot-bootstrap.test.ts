@@ -5089,7 +5089,11 @@ describe('pullSync grades bootstrap', () => {
     );
   });
 
-  it('shares one grades transfer between sizes and imports only after each layout', async () => {
+  it.each([false, true])('shares one grades transfer between sizes (first size retrofit %s)', async (retrofit) => {
+    if (retrofit) {
+      await seedScopeClimb('c1');
+      await markBootstrapDone(db, 'kilter:1:5');
+    }
     const climbsPath = join(workDir, 'shared-grade-climbs.db');
     buildArtifact({
       filePath: climbsPath,
@@ -5114,6 +5118,10 @@ describe('pullSync grades bootstrap', () => {
       snapshotSource: source,
     });
     expect(gradesDownloads).toHaveLength(1);
+    expect(source.downloadArtifact).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ gradesKeysInUse: retrofit ? [gradesArtifactBlock().key] : [] }),
+    );
     expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).not.toBeNull();
     expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:6')).not.toBeNull();
     expect(await countRows('board_climb_grades')).toBe(1);

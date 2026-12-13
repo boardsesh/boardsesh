@@ -180,6 +180,8 @@ export type DownloadRequestCorrelation = { requestId: string; batchId: string };
 export type SnapshotDownloadOptions = {
   /** First requesting scope owns a physical transfer shared by several sizes. */
   downloadRequest?: DownloadRequestCorrelation;
+  /** Grades files already owned by this cycle. Preserve them through layout cleanup. */
+  gradesKeysInUse?: readonly string[];
   onProgress?: (progress: SnapshotDownloadProgress) => void;
   /**
    * Aborted when the cycle is torn down mid-transfer (sign-out, local purge, or

@@ -250,7 +250,9 @@ vi.mock('expo-file-system', () => {
     }
 
     delete() {
-      if (!state.files.has(this.uri)) throw new Error(`no such file: ${this.uri}`);
+      const file = state.files.get(this.uri);
+      if (!file) throw new Error(`no such file: ${this.uri}`);
+      state.availableDiskSpace += file.size;
       state.deletedUris.push(this.uri);
       state.files.delete(this.uri);
     }
@@ -1036,23 +1038,52 @@ describe('the exact decoded-size gate', () => {
     );
   });
 
-  it('re-downloads a RETAINED artifact whose file has since been truncated', async () => {
-    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, DECODED_BYTES - 1);
+  it.each([
+    { reason: 'missing sidecar', stamp: null, size: DECODED_BYTES - 1 },
+    { reason: 'wrong build', stamp: '2026-05-01T00:00:00.000Z', size: DECODED_BYTES },
+    { reason: 'truncated body', stamp: ENTRY.builtAt, size: DECODED_BYTES - 1 },
+  ])('reclaims the same build before checking space on restart ($reason)', async ({ stamp, size }) => {
+    seedRetainedArtifact(ARTIFACT_URI, stamp ?? ENTRY.builtAt, size);
+    if (!stamp) state.files.delete(SIDECAR_URI);
+    // Exactly enough for a fresh transfer once the invalid file is gone.
+    state.availableDiskSpace = DECODED_BYTES + ENTRY.bytes + 32 * 1024 * 1024 - size - (stamp?.length ?? 0);
     state.downloadedFileSize = DECODED_BYTES;
 
     const result = await mobileSnapshotSource.downloadArtifact(WITH_DECODED_SIZE);
 
     expect(result?.reused).toBeUndefined();
     expect(state.downloadCalls).toHaveLength(1);
+    expect(state.deletedUris).toContain(ARTIFACT_URI);
+    expect(state.files.get(SIDECAR_URI)?.text).toBe(ENTRY.builtAt);
   });
 
-  it('still reuses a retained artifact whose size matches', async () => {
-    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, DECODED_BYTES);
+  it('refuses if still short after cleanup and leaves other layouts untouched', async () => {
+    const otherLayout = 'file://cache-root/board-snapshots/kilter-9-2026-06-01T00-00-00-000Z.db';
+    seedRetainedArtifact(otherLayout, ENTRY.builtAt);
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, DECODED_BYTES - 1);
+    state.availableDiskSpace = 1;
 
+    await expect(mobileSnapshotSource.downloadArtifact(WITH_DECODED_SIZE)).rejects.toThrow(/insufficient disk space/);
+
+    expect(state.deletedUris).toEqual([SIDECAR_URI, ARTIFACT_URI]);
+    expect(state.files.has(otherLayout)).toBe(true);
+    expect(state.files.has(`${otherLayout}.complete`)).toBe(true);
+    expect(state.downloadCalls).toEqual([]);
+    expect(reportArtifactTransfer).not.toHaveBeenCalled();
+  });
+
+  it('keeps a valid build until there is room for database growth and WAL, then reuses it', async () => {
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, DECODED_BYTES);
+    state.availableDiskSpace = DECODED_BYTES + 32 * 1024 * 1024 - 1;
+    await expect(mobileSnapshotSource.downloadArtifact(WITH_DECODED_SIZE)).rejects.toThrow(/insufficient disk space/);
+    expect(state.deletedUris).toEqual([]);
+
+    state.availableDiskSpace += 1;
     const result = await mobileSnapshotSource.downloadArtifact(WITH_DECODED_SIZE);
 
     expect(result).toEqual({ filePath: ARTIFACT_URI.replace('file://', ''), reused: true });
     expect(state.downloadCalls).toEqual([]);
+    expect(reportArtifactTransfer).not.toHaveBeenCalled();
   });
 });
 
@@ -1071,11 +1102,8 @@ describe('superseded-partial sweep', () => {
   });
 
   it('sweeps the stale build even when the free-space precheck then refuses — the ordering is the point', async () => {
-    // The fake's availableDiskSpace is static, so the precheck still refuses
-    // here — but the stale bytes are already gone, which on a real device is
-    // exactly what lets the retry pass. Sweep BEFORE precheck is the invariant.
     const stalePartial = 'file://cache-root/board-snapshots/kilter-8-2026-05-01T00-00-00-000Z.db';
-    seedRetainedArtifact(stalePartial, '2026-05-01T00:00:00.000Z', 271_000_000);
+    seedRetainedArtifact(stalePartial, '2026-05-01T00:00:00.000Z', ENTRY.bytes);
     state.availableDiskSpace = 1;
 
     await expect(mobileSnapshotSource.downloadArtifact(ENTRY)).rejects.toThrow(/insufficient disk space/);
@@ -1420,6 +1448,77 @@ describe('downloadGradesArtifact', () => {
       /insufficient disk space/,
     );
     expect(state.downloadCalls).toHaveLength(0);
+  });
+
+  const gradesUri =
+    'file://cache-root/board-snapshots/board-snapshots-v1-gzip-kilter-8-2026-06-01T00-00-00-000Z-grades-db.db';
+
+  it('clears a partial grades file before its space check without evicting the layout', async () => {
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt);
+    state.files.set(gradesUri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
+    state.availableDiskSpace = GRADES_ARTIFACT.bytes * 6 - 1_000_000;
+
+    await expect(mobileSnapshotSource.downloadGradesArtifact?.(GRADES_ARTIFACT)).resolves.toBeDefined();
+
+    expect(state.deletedUris).toEqual([gradesUri]);
+    expect(state.files.has(`${gradesUri}.complete`)).toBe(false);
+    expect(state.downloadCalls).toHaveLength(1);
+  });
+
+  it('reclaims an interrupted grades prefetch before checking combined space for a retained layout', async () => {
+    const layoutBytes = 3_000_000;
+    const entry = { ...ENTRY, uncompressedBytes: layoutBytes, grades: GRADES_ARTIFACT };
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, layoutBytes);
+    state.files.set(gradesUri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
+    state.availableDiskSpace = layoutBytes + GRADES_ARTIFACT.bytes * 6 + 32 * 1024 * 1024 - 1_000_000;
+
+    await expect(mobileSnapshotSource.downloadArtifact(entry)).resolves.toMatchObject({ reused: true });
+
+    expect(state.deletedUris).toEqual([gradesUri]);
+    expect(state.downloadCalls).toEqual([]);
+  });
+
+  it('protects this cycle’s grades across sizes and layouts, including the low-space sweep', async () => {
+    const otherKey = GRADES_ARTIFACT.key.replace('kilter/8', 'kilter/9');
+    const otherUri = gradesUri.replace('kilter-8', 'kilter-9');
+    for (const uri of [gradesUri, otherUri]) {
+      state.files.set(uri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
+    }
+    state.availableDiskSpace = (ENTRY.bytes + GRADES_ARTIFACT.bytes) * 6;
+
+    await mobileSnapshotSource.downloadArtifact(
+      { ...ENTRY, grades: GRADES_ARTIFACT },
+      { gradesKeysInUse: [GRADES_ARTIFACT.key, otherKey] },
+    );
+
+    expect(state.deletedUris).toEqual([]);
+    expect(state.downloadCalls).toHaveLength(1);
+  });
+
+  it('never clears the retained layout when a malformed grades key maps to the same filename', async () => {
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt);
+    const grades = { ...GRADES_ARTIFACT, key: 'kilter-8-2026-06-01T00-00-00-000Z' };
+
+    await expect(mobileSnapshotSource.downloadArtifact({ ...ENTRY, grades })).resolves.toMatchObject({ reused: true });
+    await mobileSnapshotSource.downloadGradesArtifact?.(grades);
+
+    expect(state.deletedUris).toEqual([]);
+  });
+
+  it.each([
+    { grades: { ...GRADES_ARTIFACT, uncompressedBytes: 5_000_000 }, gradesBytes: GRADES_ARTIFACT.bytes + 5_000_000 },
+    { grades: GRADES_ARTIFACT, gradesBytes: GRADES_ARTIFACT.bytes * 6 },
+  ])('reserves $gradesBytes bytes for pending grades beside a retained layout', async ({ grades, gradesBytes }) => {
+    const layoutBytes = 3_000_000;
+    const entry = { ...ENTRY, uncompressedBytes: layoutBytes, grades };
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, layoutBytes);
+    state.availableDiskSpace = layoutBytes + gradesBytes + 32 * 1024 * 1024 - 1;
+
+    await expect(mobileSnapshotSource.downloadArtifact(entry)).rejects.toThrow(/insufficient disk space/);
+    state.availableDiskSpace += 1;
+    await expect(mobileSnapshotSource.downloadArtifact(entry)).resolves.toMatchObject({ reused: true });
+    expect(state.downloadCalls).toEqual([]);
+    expect(state.deletedUris).toEqual([]);
   });
 
   it('normalizes localized background decode errors through the same grades transfer boundary', async () => {

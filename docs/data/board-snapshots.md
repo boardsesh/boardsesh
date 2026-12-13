@@ -1062,7 +1062,9 @@ pre-import empty result set.
     drop, HTTP 500 or disk error into a free, cooldown-free 100 MB retry loop.
   - the cause must be **transport-shaped**: either `isNetworkError` (for example
     `NSURLErrorNetworkConnectionLost`, a timeout, or a `SocketException`) or iOS background
-    URLSession's exact `cannot decode raw data` response-decoding interruption. A disk-full or HTTP 500
+    URLSession's raw-data decoding interruption. The background task recognises the native error
+    code and known localized descriptions, including the Portuguese message seen in BOARDSESH-13P.
+    A disk-full or HTTP 500
     is not a pause.
 
   Free pauses are **bounded at three per scope** (`MAX_FREE_BACKGROUND_PAUSES`, persisted as
@@ -1131,10 +1133,16 @@ pre-import empty result set.
   never the layout's. A retained artifact's size is re-verified before its sidecar is trusted, so a
   survivor the OS truncated is re-downloaded rather than ATTACHed.
 
-- **Superseded-partial sweep**: artifacts for an older `builtAt` of the same (board, layout) are deleted
-  at the **top** of `downloadSnapshotFile`, before the free-space precheck, as well as after a successful
-  download. A 271 MB stale partial used to sit in the cache until the next download succeeded — which it
-  might not, because that partial counted against the precheck the new download had to pass.
+- **Storage on restart**. Before checking free space, the downloader removes superseded builds
+  of the requested layout and any unusable copy of the requested file. A process kill can leave
+  a partial download at the same destination without a completion marker. Counting that file
+  against its replacement could block the next attempt. The layout check also accounts for
+  orphaned grades files. The engine identifies grades files in use by this cycle so that another
+  board size can reuse them safely.
+
+  A valid retained layout stays on disk even if storage is too low to import it. Its measured
+  size estimates database growth. The check also reserves space for pending grades and 32 MiB
+  for SQLite side files and filesystem rounding. These estimates cannot guarantee peak capacity.
 
 - **Per-transfer telemetry**: every transfer that moved bytes emits `Offline Artifact Transfer` with
   `strategy`, `wireBytes`, `wallMs`, `firstByteMs`, `wireKbps`, `backgroundedDuringTransfer` and friends

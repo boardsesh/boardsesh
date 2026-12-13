@@ -63,8 +63,12 @@ export function isSnapshotBackgroundDecodeError(cause: unknown): boolean {
       if (fields.domain === 'NSURLErrorDomain' && fields.code === -1015) return true;
     }
     // Expo currently forwards localized Foundation prose without its NSError code.
-    // These are the exact English, Chinese and German signatures observed in #7987.
-    return /cannot decode raw data|无法解码原始数据|Decodieren der Rohdaten nicht möglich/i.test(errorMessage(entry));
+    // Match the observed descriptions from #7987 and BOARDSESH-13P.
+    const message = errorMessage(entry);
+    return (
+      /cannot decode raw data|无法解码原始数据|Decodieren der Rohdaten nicht möglich/i.test(message) ||
+      /^(?:Error: )?(?:Unable to download a file: )?não foi possível decodificar os dados brutos$/i.test(message)
+    );
   });
 }
 
