@@ -30,7 +30,6 @@ import {
   restoreBootstrapRetryBudget,
   shouldSkipPagedPull,
   spendUserRequest,
-  writeBootstrapRetryRows,
   type BootstrapFailureKind,
   type BootstrapRetryState,
 } from '../bootstrap-retry';
@@ -38,19 +37,7 @@ import { SnapshotArtifactTruncatedError, SnapshotBackgroundTransferInterruptedEr
 import { SnapshotTransferError } from '../snapshot-transfer-failure';
 import { runMigrations } from '../../db/migrations';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
-import type { OfflineDatabase } from '../../database';
-import { runPullWrite } from '../pull-write';
-
-/** A retry state committed the way the engine commits one (#5851): rows in their own write transaction. */
-function writeRetryState(
-  database: OfflineDatabase,
-  scopeKey: string,
-  retryState: BootstrapRetryState,
-): Promise<BootstrapRetryState> {
-  return runPullWrite(database, (transaction) => writeBootstrapRetryRows(transaction, scopeKey, retryState), {
-    site: 'test-seed',
-  });
-}
+import { writeRetryState } from './bootstrap-retry-fixtures';
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;

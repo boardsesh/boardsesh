@@ -34,8 +34,6 @@ import {
   pullSync as pullSyncCore,
   setBackgrounded,
   isScopeDownloadComplete,
-  setPullWriteSettledReporter,
-  setWriteContentionReporter,
   getSqliteWriteSite,
   type DrainOptions,
   type OutboxOwnerRefusal,
@@ -62,9 +60,9 @@ import {
   type SyncOptions,
   type SyncProgressSink,
   type AbandonedDownloadInfo,
-  type PullWriteSettledReport,
 } from '@boardsesh/offline-sync';
 import { SHARED_EVENTS, sanitizeErrorForAnalytics } from '@boardsesh/analytics';
+import { startSyncWriteTelemetry } from './sync-write-telemetry';
 import { publishMutationDeliveryEvent } from './mutation-delivery-store';
 export { subscribeMutationDelivery } from './mutation-delivery-store';
 import { getErrorStatus, isNetworkError, isServerUnavailableError } from '@boardsesh/offline-sync/error-classification';
@@ -169,9 +167,7 @@ async function reconcileDownloadRequests(db: OfflineDatabase, getEnabledBoards: 
   }
 }
 
-// Exported so non-drain reporters can record the one dimension that decides
-// whether a failed local write actually lost data: a tick that falls through to
-// the network save is fine online and gone offline (see board-adapter).
+// Report connectivity at fallback. Delivery depends on the server acknowledgement.
 export const isOnline = () => onlineManager.isOnline();
 
 /**
@@ -797,27 +793,6 @@ export function __resetCycleErrorDedupeForTests(): void {
   lastCycleErrorAt = 0;
 }
 
-/**
- * One sync-engine SQLite write lost the lock on its first attempt (#5851). Only
- * contended writes reach here, so the event's count is the contention rate and
- * `elapsedMs` is how long the holder really kept the lock. Never throws: the
- * engine also guards the call, and a broken report must not fail a write.
- */
-function reportSyncWriteRetried(report: PullWriteSettledReport): void {
-  try {
-    track(SHARED_EVENTS.OfflineSyncWriteRetried, {
-      site: report.site,
-      sizing: report.sizing,
-      attempts: report.attempts,
-      outcome: report.outcome,
-      elapsedMs: report.elapsedMs,
-      jsRestartCount: getJsRestartCount(),
-    });
-  } catch (reportError) {
-    if (__DEV__) console.warn('[Sync] sync write report failed:', reportError);
-  }
-}
-
 // Feeds setBackgrounded() (Sentry BOARDSESH-AN), the metered-link flag above and
 // the sync-write telemetry sink; call once for the app's lifetime — see
 // OfflineSyncBridge.
@@ -829,25 +804,11 @@ export function startBackgroundTracking(): () => void {
   const unsubscribeNetInfo = NetInfo.addEventListener((state) => {
     isConnectionMetered = readMetered(state);
   });
-  const unregisterWriteTelemetry = setPullWriteSettledReporter(reportSyncWriteRetried);
-  // These timings describe the in-process queue, not SQLite's native lock.
-  // The engine filters short waits. Keep only bounded operation labels and
-  // timings on the trail attached to the next error, never mutation payloads.
-  const unregisterContention = setWriteContentionReporter(
-    ({ site, priority, ownerSite, ownerHeldMs, waitMs, outcome }) => {
-      addErrorBreadcrumb({
-        category: 'offline-sync.write-queue',
-        message: 'Waited for local writer',
-        level: outcome === 'expired' ? 'warning' : 'info',
-        data: { site, priority, ownerSite, ownerHeldMs, waitMs, outcome },
-      });
-    },
-  );
+  const unregisterWriteTelemetry = startSyncWriteTelemetry();
   return () => {
     subscription.remove();
     unsubscribeNetInfo();
     unregisterWriteTelemetry();
-    unregisterContention();
   };
 }
 

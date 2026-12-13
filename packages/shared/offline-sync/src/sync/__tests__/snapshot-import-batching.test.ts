@@ -45,17 +45,7 @@ import {
   type SnapshotManifest,
   type SnapshotManifestEntry,
 } from '../snapshot-manifest';
-
-const SNAPSHOT_META_DDL = `
-CREATE TABLE IF NOT EXISTS snapshot_meta (
-  table_name TEXT PRIMARY KEY,
-  watermark_updated_at TEXT,
-  watermark_sync_seq TEXT,
-  row_count INTEGER,
-  built_at TEXT,
-  schema_version INTEGER,
-  format_version INTEGER
-);`;
+import { buildArtifact } from './snapshot-artifact-fixtures';
 
 const BUILT_AT = '2026-08-01T00:00:00.000Z';
 const WATERMARK_AT = '2026-07-30T00:00:00.000Z';
@@ -103,64 +93,6 @@ function twoLayoutArtifact(): ArtifactShape {
   return { climbs, stats };
 }
 
-function buildArtifact(filePath: string, shape: ArtifactShape): void {
-  const artifact = new DatabaseSync(filePath);
-  try {
-    for (const migration of MIGRATIONS) for (const statement of migration.statements) artifact.exec(statement);
-    artifact.exec(SNAPSHOT_META_DDL);
-    const insertClimb = artifact.prepare(
-      `INSERT OR REPLACE INTO board_climbs
-        (uuid, board_type, layout_id, name, is_draft, is_listed, compatible_size_ids, updated_at, sync_seq)
-       VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?)`,
-    );
-    for (const climb of shape.climbs) {
-      insertClimb.run(
-        climb.uuid,
-        climb.boardType,
-        climb.layoutId,
-        `name-${climb.uuid}`,
-        climb.compatibleSizeIds === null ? null : JSON.stringify(climb.compatibleSizeIds),
-        WATERMARK_AT,
-        Number(WATERMARK_SEQ),
-      );
-    }
-    const insertStat = artifact.prepare(
-      `INSERT OR REPLACE INTO board_climb_stats
-        (board_type, climb_uuid, angle, display_difficulty, updated_at, sync_seq)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    );
-    for (const stat of shape.stats) {
-      insertStat.run(stat.boardType, stat.climbUuid, stat.angle, 21.5, WATERMARK_AT, Number(WATERMARK_SEQ));
-    }
-    const meta = artifact.prepare(
-      `INSERT OR REPLACE INTO snapshot_meta
-        (table_name, watermark_updated_at, watermark_sync_seq, row_count, built_at, schema_version, format_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    );
-    meta.run(
-      'board_climbs',
-      WATERMARK_AT,
-      WATERMARK_SEQ,
-      shape.climbs.length,
-      BUILT_AT,
-      LATEST_SCHEMA_VERSION,
-      SNAPSHOT_MANIFEST_FORMAT_VERSION,
-    );
-    meta.run(
-      'board_climb_stats',
-      WATERMARK_AT,
-      WATERMARK_SEQ,
-      shape.stats.length,
-      BUILT_AT,
-      LATEST_SCHEMA_VERSION,
-      SNAPSHOT_MANIFEST_FORMAT_VERSION,
-    );
-    meta.run('sync_deletions', WATERMARK_AT, '0', 0, BUILT_AT, LATEST_SCHEMA_VERSION, SNAPSHOT_MANIFEST_FORMAT_VERSION);
-  } finally {
-    artifact.close();
-  }
-}
-
 /** Every sync query answers with one empty tail page: the crawl is not what this suite is about. */
 function emptyPageFetch() {
   const emptyCursor = { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' };
@@ -189,7 +121,17 @@ beforeEach(() => {
   // Deliberately NOT named after a scope: `freshClientDb('kilter-1')` would
   // otherwise land on this exact path and the import would ATTACH its own file.
   artifactPath = join(workDir, 'snapshot-artifact.db');
-  buildArtifact(artifactPath, twoLayoutArtifact());
+  const { climbs, stats } = twoLayoutArtifact();
+  const watermark = { updatedAt: WATERMARK_AT, syncSeq: WATERMARK_SEQ };
+  buildArtifact({
+    filePath: artifactPath,
+    climbs,
+    stats: stats.map((stat) => ({ ...stat, displayDifficulty: 21.5 })),
+    climbsWatermark: watermark,
+    statsWatermark: watermark,
+    builtAt: BUILT_AT,
+    deletionsReplayFrom: WATERMARK_AT,
+  });
   openedDatabases = [];
   __resetDrainerStateForTests();
 });
