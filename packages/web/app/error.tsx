@@ -99,7 +99,15 @@ export function __resetSessionAutoResetCountForTesting() {
   sessionAutoResetCount = 0;
 }
 
-export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function PageError({
+  error,
+  reset,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+  retry?: () => void;
+}) {
   const [locale] = useState<LocaleKey>(detectLocale);
   const [autoResetting, setAutoResetting] = useState(false);
   // Track which error instance has already been routed through this effect so
@@ -154,7 +162,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
       <Typography variant="h6" component="h2">
         {copy.title}
       </Typography>
-      <Button variant="contained" onClick={() => reset()}>
+      <Button variant="contained" onClick={retry ?? reset}>
         {copy.retry}
       </Button>
     </Box>
