@@ -22,6 +22,13 @@ const draftStore = vi.hoisted(() => ({
 const login = vi.hoisted(() => ({ owner: null as { userId: string; authSessionId: string } | null }));
 vi.mock('../../../lib/user-storage-owner', () => ({ getCurrentUserStorageOwner: () => login.owner }));
 
+const authCredentials = vi.hoisted(() => ({ generation: 0 }));
+vi.mock('../../../lib/auth-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/auth-store')>()),
+  captureAuthCredentialGeneration: () => authCredentials.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === authCredentials.generation,
+}));
+
 const appState = vi.hoisted(() => ({
   listeners: [] as Array<(state: string) => void>,
   addEventListener: vi.fn((_event: string, handler: (state: string) => void) => {
@@ -77,7 +84,6 @@ const createClimb = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
@@ -175,6 +181,7 @@ function savedKeys(): string[] {
 
 beforeEach(() => {
   login.owner = null;
+  authCredentials.generation = 0;
   draftStore.saveDraft.mockReset();
   draftStore.saveDraft.mockResolvedValue(undefined);
   draftStore.clearDraft.mockReset();
@@ -1220,6 +1227,168 @@ describe('useCreateClimbScreen autosave flush', () => {
     act(() => result.current.setIsDraft(false));
     expect(result.current.draftStatus?.text).not.toBe('mobile.create.autosave.saveFailed');
   });
+});
+
+describe('retrying an existing climb save', () => {
+  const climbUuid = 'existing-draft';
+
+  async function openDraft(onPublished?: () => void) {
+    graphql.climb = {
+      uuid: climbUuid,
+      name: 'Draft',
+      description: '',
+      frames: 'p1r12',
+      is_draft: true,
+      created_at: '2026-01-01T00:00:00.000Z',
+      published_at: null,
+    };
+    const screen = renderHook(() => useCreateClimbScreen({ board: BOARD, editClimbUuid: climbUuid, onPublished }));
+    await waitFor(() => expect(screen.result.current.name).toBe('Draft'));
+    return screen.result;
+  }
+
+  it.each([
+    { action: 'draft save', isDraft: true },
+    { action: 'publish', isDraft: false },
+  ])('retries an unchanged $action with the same receipt ID', async ({ isDraft }) => {
+    const result = await openDraft();
+    boardActions.updateClimb
+      .mockImplementationOnce(async ({ onlineAttempt }) => {
+        onlineAttempt?.onStart();
+        throw new Error('Update committed but the reply was lost');
+      })
+      .mockResolvedValueOnce({ uuid: climbUuid, isDraft });
+    act(() => {
+      result.current.setName('Edited draft');
+      result.current.setIsDraft(isDraft);
+    });
+
+    await act(() => result.current.handleSave());
+    await act(() => result.current.handleSave());
+
+    expect(boardActions.updateClimb).toHaveBeenCalledTimes(2);
+    const [first, retry] = boardActions.updateClimb.mock.calls.map(([input]) => input);
+    expect(first).toMatchObject({ clientMutationId: expect.any(String), isDraft, onlineAttempt: { retry: false } });
+    expect(retry).toMatchObject({
+      ...first,
+      onlineAttempt: { retry: true, onStart: expect.any(Function) },
+    });
+    expect(result.current.saveState).toBe('justSaved');
+  });
+
+  it('confirms the account edit and retains its receipt when saving the local copy fails', async () => {
+    const result = await openDraft();
+    boardActions.updateClimb.mockImplementation(async ({ onlineAttempt }) => {
+      onlineAttempt?.onStart();
+      return { uuid: climbUuid, isDraft: true };
+    });
+    draftStore.saveDraft.mockRejectedValueOnce(new Error('Failed to store the acknowledged draft'));
+    act(() => result.current.setName('Edited draft'));
+
+    await act(() => result.current.handleSave());
+
+    expect(result.current.saveState).toBe('justSaved');
+    expect(result.current.draftStatus?.text).toBe('mobile.create.autosave.inAccount');
+    expect(toast.showToast).toHaveBeenCalledWith('createClimbForm.alerts.localDraftUpdateFailed', 'warning');
+    expect(toast.showToast).not.toHaveBeenCalledWith('createClimbForm.alerts.saveFailedFallback', 'error');
+
+    await act(() => result.current.handleSave());
+
+    expect(boardActions.saveClimb).not.toHaveBeenCalled();
+    expect(boardActions.updateClimb).toHaveBeenCalledTimes(2);
+    const [first, retry] = boardActions.updateClimb.mock.calls.map(([input]) => input);
+    expect(retry).toMatchObject({ clientMutationId: first.clientMutationId, onlineAttempt: { retry: true } });
+  });
+
+  it('confirms a publish when clearing the obsolete local draft fails', async () => {
+    const onPublished = vi.fn();
+    const result = await openDraft(onPublished);
+    boardActions.updateClimb.mockResolvedValue({ uuid: climbUuid, isDraft: false });
+    draftStore.clearDraft.mockRejectedValueOnce(new Error('Could not clear local storage'));
+    act(() => result.current.setIsDraft(false));
+
+    await act(() => result.current.handleSave());
+
+    expect(result.current.saveState).toBe('justSaved');
+    expect(result.current.draftStatus?.text).toBe('mobile.create.autosave.inAccountPublish');
+    expect(toast.showToast).toHaveBeenCalledWith('createClimbForm.alerts.localDraftUpdateFailed', 'warning');
+    expect(onPublished).toHaveBeenCalledOnce();
+  });
+
+  it('keeps newer edits open if the publish succeeds but local storage rejects them', async () => {
+    const onPublished = vi.fn();
+    const result = await openDraft(onPublished);
+    const published = { uuid: climbUuid, isDraft: false, publishedAt: new Date().toISOString() };
+    let finishPublish: (response: typeof published) => void = () => {};
+    boardActions.updateClimb.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishPublish = resolve;
+        }),
+    );
+    draftStore.saveDraft.mockRejectedValueOnce(new Error('Could not save newer edits locally'));
+
+    act(() => result.current.setIsDraft(false));
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = result.current.handleSave();
+    });
+    act(() => result.current.setDescription('Newer beta'));
+    await act(async () => {
+      finishPublish(published);
+      await pending;
+    });
+
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(result.current.description).toBe('Newer beta');
+    expect(result.current.draftStatus?.text).toBe('mobile.create.autosave.unsyncedEdits');
+
+    draftStore.saveDraft.mockClear();
+    await act(async () => appState.emit('background'));
+    expect(draftStore.saveDraft).toHaveBeenCalledExactlyOnceWith(
+      'edit:kilter:existing-draft',
+      expect.objectContaining({ description: 'Newer beta', savedClimbJson: expect.stringContaining(climbUuid) }),
+      null,
+    );
+    expect(toast.showToast).toHaveBeenCalledWith('createClimbForm.alerts.localDraftUpdateFailed', 'warning');
+
+    boardActions.updateClimb.mockResolvedValueOnce(published);
+    await act(() => result.current.handleSave());
+
+    expect(boardActions.saveClimb).not.toHaveBeenCalled();
+    expect(boardActions.updateClimb).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        uuid: climbUuid,
+        description: 'Newer beta',
+        onlineAttempt: expect.objectContaining({ retry: false }),
+      }),
+    );
+    expect(onPublished).toHaveBeenCalledOnce();
+  });
+
+  it.each(['the payload changes', 'the account changes', 'a save succeeds'] as const)(
+    'uses a fresh receipt ID after %s',
+    async (reason) => {
+      const result = await openDraft();
+      const response = { uuid: climbUuid, isDraft: true };
+      boardActions.updateClimb.mockResolvedValue(response);
+      if (reason !== 'a save succeeds') {
+        boardActions.updateClimb.mockRejectedValueOnce(new Error('Update reply was lost'));
+      }
+      act(() => result.current.setName('Edited draft'));
+      await act(() => result.current.handleSave());
+
+      if (reason === 'the payload changes') act(() => result.current.setDescription('New beta'));
+      if (reason === 'the account changes') authCredentials.generation += 1;
+      await act(() => result.current.handleSave());
+
+      expect(boardActions.updateClimb).toHaveBeenCalledTimes(2);
+      const [first, next] = boardActions.updateClimb.mock.calls.map(([input]) => input);
+      expect(first.clientMutationId).toEqual(expect.any(String));
+      expect(next.clientMutationId).toEqual(expect.any(String));
+      expect(next.clientMutationId).not.toBe(first.clientMutationId);
+    },
+  );
 });
 
 describe('Quantum editor delivery', () => {

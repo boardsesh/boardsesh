@@ -116,7 +116,10 @@ export function useSaveClimb(boardName: BoardName | null) {
  * the climb is still a draft or within 24h of first publish — backend
  * enforces both rules.
  */
-export type UpdateClimbOptions = UpdateClimbInput & { editorBoard?: ClimbAuthoringBoard };
+export type UpdateClimbOptions = UpdateClimbInput & {
+  editorBoard?: ClimbAuthoringBoard;
+  onlineAttempt?: { retry: boolean; onStart: () => void };
+};
 
 export function useUpdateClimb() {
   const {
@@ -131,21 +134,37 @@ export function useUpdateClimb() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ editorBoard, ...input }: UpdateClimbOptions): Promise<UpdateClimbResponse> => {
+    mutationFn: async ({
+      editorBoard,
+      clientMutationId,
+      onlineAttempt,
+      ...input
+    }: UpdateClimbOptions): Promise<UpdateClimbResponse> => {
       if (!isAuthenticated) {
         throw new Error('Authentication required to update climbs');
       }
 
-      const variables: UpdateClimbMutationVariables = {
-        input: editorBoard ? { ...input, boardType: editorBoard.boardName, sizeId: editorBoard.sizeId } : input,
-      };
+      const scopedInput = editorBoard
+        ? { ...input, boardType: editorBoard.boardName, sizeId: editorBoard.sizeId }
+        : input;
       const authEpoch = captureAuthEpoch?.();
-      const queued = await updateClimbOffline?.(variables.input, { queryClient });
-      if (queued) return queued;
-      const result = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>({
-        query: UPDATE_CLIMB_MUTATION,
-        variables,
-      });
+      // The outbox owns its operation IDs. Once this exact edit was sent over
+      // the socket, retry it there so the server can acknowledge its receipt.
+      if (!onlineAttempt?.retry) {
+        const queued = await updateClimbOffline?.(scopedInput, { queryClient });
+        if (queued) return queued;
+      }
+      if (authEpoch !== undefined && isAuthEpochCurrent?.(authEpoch) === false) {
+        throw new Error('Account changed while saving climb');
+      }
+      const variables: UpdateClimbMutationVariables = {
+        input: clientMutationId === undefined ? scopedInput : { ...scopedInput, clientMutationId },
+      };
+      onlineAttempt?.onStart();
+      const result = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>(
+        { query: UPDATE_CLIMB_MUTATION, variables },
+        { resolveOnNext: true, ...(authEpoch !== undefined ? { authEpoch } : {}) },
+      );
       if (authEpoch === undefined || isAuthEpochCurrent?.(authEpoch) !== false) {
         try {
           await afterClimbWrite?.({

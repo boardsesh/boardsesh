@@ -240,7 +240,8 @@
       "editNotAllowed": "No puedes editar este bloque. Solo puede hacerlo quien lo montó.",
       "editWindowExpired": "Este bloque se publicó hace más de 24 horas y ya no se puede editar.",
       "editNotEditable": "Este bloque ya no se puede editar.",
-      "localRefreshFailed": "Vía guardada. No se pudo actualizar la lista descargada. Reconéctate para actualizarla."
+      "localRefreshFailed": "Vía guardada. No se pudo actualizar la lista descargada. Reconéctate para actualizarla.",
+      "localDraftUpdateFailed": "Bloque guardado en tu cuenta. No se pudo actualizar el borrador de este dispositivo."
     },
     "fields": {
       "description": "Descripción (opcional)"

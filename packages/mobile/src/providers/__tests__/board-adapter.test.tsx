@@ -87,9 +87,8 @@ vi.mock('expo-crypto', () => ({
   randomUUID: () => 'uuid-fixed',
 }));
 
-vi.mock('@boardsesh/graphql-client', () => ({
-  execute: vi.fn(),
-}));
+const executeMock = vi.hoisted(() => vi.fn());
+vi.mock('@boardsesh/graphql-client', () => ({ execute: executeMock }));
 
 vi.mock('../auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
@@ -121,9 +120,10 @@ vi.mock('../../lib/graphql/client', () => ({
   getOfflineSyncHttpClient: () => ({ request: offlineSyncRequestMock }),
 }));
 
+const credential = vi.hoisted(() => ({ generation: 7 }));
 vi.mock('../../lib/auth-store', () => ({
-  captureAuthCredentialGeneration: () => 7,
-  isAuthCredentialGenerationCurrent: (generation: number) => generation === 7,
+  captureAuthCredentialGeneration: () => credential.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === credential.generation,
 }));
 
 vi.mock('../../lib/graphql/ws-client', () => ({
@@ -187,10 +187,26 @@ beforeEach(() => {
   // flag live outside it.
   connectivity.reset();
   offlineEnabled = false;
+  credential.generation = 7;
+  executeMock.mockReset();
   capturedAdapter = undefined;
   isOnlineMock.mockReturnValue(true);
   writeTickLocalMock.mockResolvedValue(undefined);
   enqueueTickOutboxOnlyMock.mockResolvedValue(undefined);
+});
+
+it('refuses to obtain another WebSocket for a climb edit after the account changes', async () => {
+  executeMock.mockImplementation(async (getClient: () => unknown) => {
+    getClient();
+    credential.generation += 1;
+    getClient();
+  });
+  render(<BoardAdapterWrapper>{null}</BoardAdapterWrapper>);
+
+  await expect(
+    capturedAdapter?.executeWs({ query: 'mutation UpdateClimb { updateClimb }' }, { authEpoch: 7 }),
+  ).rejects.toThrow('Account changed while saving climb');
+  expect(wsMocks.getClient).toHaveBeenCalledOnce();
 });
 
 describe('BoardAdapterWrapper offline gating', () => {

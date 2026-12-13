@@ -244,7 +244,8 @@
       "editNotAllowed": "你无法编辑此线路，只有定线员可以编辑。",
       "editWindowExpired": "此线路已发布超过 24 小时，无法再编辑。",
       "editNotEditable": "此线路已无法编辑。",
-      "localRefreshFailed": "线路已保存，但无法刷新下载的列表。请联网后刷新。"
+      "localRefreshFailed": "线路已保存，但无法刷新下载的列表。请联网后刷新。",
+      "localDraftUpdateFailed": "线路已保存到你的账号，但未能更新此设备上的草稿。"
     },
     "fields": {
       "description": "描述（选填）"

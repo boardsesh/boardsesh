@@ -244,7 +244,8 @@
       "editNotAllowed": "Tu ne peux pas modifier ce bloc. Seul son ouvreur ou son ouvreuse le peut.",
       "editWindowExpired": "Ce bloc a été publié il y a plus de 24 heures, il ne peut plus être modifié.",
       "editNotEditable": "Ce bloc ne peut plus être modifié.",
-      "localRefreshFailed": "Voie enregistrée. La liste téléchargée n’a pas été actualisée. Reconnecte-toi pour l’actualiser."
+      "localRefreshFailed": "Voie enregistrée. La liste téléchargée n’a pas été actualisée. Reconnecte-toi pour l’actualiser.",
+      "localDraftUpdateFailed": "Bloc enregistré sur ton compte. Le brouillon sur cet appareil n’a pas pu être mis à jour."
     },
     "fields": {
       "description": "Description (optionnelle)"

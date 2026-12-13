@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
-import type { BoardName, Climb } from '@boardsesh/shared-schema';
+import type { BoardName, Climb, UpdateClimbInput } from '@boardsesh/shared-schema';
 import {
   isNoMatchClimb,
   usesAuroraNoMatchDescription,
@@ -32,6 +32,7 @@ import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
 import { useAuth } from '../../providers/auth-provider';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { useProfile, useClimb } from '../../lib/graphql/hooks';
 import { resolveProvisionalSetter } from './provisional-setter';
 import { climbEditRefusal, climbEditRefusalMessage } from './climb-edit-refusal';
@@ -571,6 +572,12 @@ export function useCreateClimbScreen({
   // State updates do not become visible until React renders again. These refs
   // close the same-tick race between Save and Start new (or two quick taps).
   const saveInFlightRef = useRef(false);
+  const pendingUpdateRef = useRef<{
+    payload: string;
+    authGeneration: number;
+    clientMutationId: string;
+    startedOnline: boolean;
+  } | null>(null);
   const startNewInFlightRef = useRef(false);
 
   useEffect(() => {
@@ -647,6 +654,7 @@ export function useCreateClimbScreen({
     // Fresh authoring context at the new angle: drop the saved-row link so the
     // next Save creates a new climb, clear any stale duplicate banner, and mint
     // a new preview uuid so Set Active pushes an independent queue item.
+    pendingUpdateRef.current = null;
     setSavedClimb(null);
     setSavedSignature(null);
     setSavedSignatureUnknown(false);
@@ -1237,6 +1245,7 @@ export function useCreateClimbScreen({
       setRouteMode(false);
       setFramesPaceMs(DEFAULT_PACE_MS);
       setIsDraft(defaultIsDraft(board.boardName));
+      pendingUpdateRef.current = null;
       setSavedClimb(null);
       setPublishDuplicateError(null);
       setSavedSignature(null);
@@ -1563,6 +1572,7 @@ export function useCreateClimbScreen({
     // moves the live signature, and both the slot clear and the "saved" status
     // below check that before acting on a stale result.
     const signatureAtSave = payloadSignatureRef.current;
+    const authGeneration = captureAuthCredentialGeneration();
     const frames = generateFramesString();
     // Encode the no-match marker into the description only at save time, and only
     // on the boards whose wire format uses it. `noMatch` also rides the payload as
@@ -1596,10 +1606,10 @@ export function useCreateClimbScreen({
       }
       if (!boardVisibilityRef.current(board)) return;
       if (canUpdate && savedClimb) {
-        const result = await updateClimb({
+        if (!isAuthCredentialGenerationCurrent(authGeneration)) return;
+        const input: UpdateClimbInput = {
           uuid: savedClimb.uuid,
           boardType: board.boardName,
-          ...(board.boardName === 'quantum' ? { editorBoard: board } : {}),
           name: name.trim(),
           description: fullDescription,
           frames,
@@ -1619,7 +1629,29 @@ export function useCreateClimbScreen({
           noMatch,
           anyFeet,
           sprayWallUuid,
+        };
+        // A lost reply can follow a committed edit. Reuse its receipt ID only
+        // for the same wire input and account, so a retry acknowledges that
+        // edit without overwriting changes or announcing a second publish.
+        const payload = JSON.stringify(input);
+        const previous = pendingUpdateRef.current;
+        const pending =
+          previous?.payload === payload && previous.authGeneration === authGeneration
+            ? previous
+            : { payload, authGeneration, clientMutationId: randomUUID(), startedOnline: false };
+        pendingUpdateRef.current = pending;
+        const result = await updateClimb({
+          ...input,
+          clientMutationId: pending.clientMutationId,
+          onlineAttempt: {
+            retry: pending.startedOnline,
+            onStart: () => {
+              pending.startedOnline = true;
+            },
+          },
+          ...(board.boardName === 'quantum' ? { editorBoard: board } : {}),
         });
+        if (!isAuthCredentialGenerationCurrent(authGeneration)) return;
         nextSavedClimb = {
           uuid: result.uuid,
           controllerRouteUuid: savedClimb.controllerRouteUuid ?? null,
@@ -1685,18 +1717,32 @@ export function useCreateClimbScreen({
       // a PUBLISH retires it — under a compare-and-clear, so anything typed during
       // the round trip survives.
       const payloadChangedDuringSave = payloadSignatureRef.current !== signatureAtSave;
-      if (isDraft || payloadChangedDuringSave) {
-        // The explicit linked write is authoritative. Retire any older debounce
-        // first so it cannot finish later and overwrite the server-row link or
-        // the payload baseline this save just established.
-        await persistAutosaveSlot({
-          ...autosaveDraftRef.current,
-          savedClimbJson: nextSavedClimb ? JSON.stringify(nextSavedClimb) : undefined,
-          savedPayloadSignature: signatureAtSave,
-        });
-      } else {
-        await discardAutosaveSlot();
+      const serverAcknowledgedEdit = canUpdate && savedClimb && nextSavedClimb.delivery !== 'queued';
+      let localDraftUpdateFailed = false;
+      try {
+        if (isDraft || payloadChangedDuringSave) {
+          // The explicit linked write is authoritative. Retire any older debounce
+          // first so it cannot finish later and overwrite the server-row link or
+          // the payload baseline this save just established.
+          await persistAutosaveSlot(
+            {
+              ...autosaveDraftRef.current,
+              savedClimbJson: nextSavedClimb ? JSON.stringify(nextSavedClimb) : undefined,
+              savedPayloadSignature: signatureAtSave,
+            },
+            { retryOnFlush: !!serverAcknowledgedEdit && payloadChangedDuringSave },
+          );
+        } else {
+          await discardAutosaveSlot();
+        }
+      } catch (error) {
+        if (!serverAcknowledgedEdit) throw error;
+        // The account copy is already committed. Keep its receipt available
+        // while the editor still has local work to finish.
+        localDraftUpdateFailed = true;
       }
+      if (canUpdate && savedClimb && !isAuthCredentialGenerationCurrent(authGeneration)) return;
+      if (!localDraftUpdateFailed) pendingUpdateRef.current = null;
       setPendingNewClimb(false);
       setFailedSignature(null);
       setSavedSignature(signatureAtSave);
@@ -1720,20 +1766,27 @@ export function useCreateClimbScreen({
       // catches up when the climb syncs down and the index rebuilds.
       void queryClient.invalidateQueries({ queryKey: ['holdHeatmap'] });
       setJustSaved(true);
-      showToast(
-        nextSavedClimb?.delivery === 'queued'
-          ? t('mobile.create.autosave.waitingToSync')
-          : isDraft
-            ? t('mobile.create.save.draftToast')
-            : t('mobile.create.save.publishedToast'),
-        'success',
-      );
-      // A publish is commit-and-done — dismiss the drawer so the toast shows
-      // over the climbs list (drafts stay open so you can keep editing).
-      if (!isDraft) onPublished?.();
+      if (localDraftUpdateFailed) {
+        showToast(t('createClimbForm.alerts.localDraftUpdateFailed'), 'warning');
+      } else {
+        showToast(
+          nextSavedClimb?.delivery === 'queued'
+            ? t('mobile.create.autosave.waitingToSync')
+            : isDraft
+              ? t('mobile.create.save.draftToast')
+              : t('mobile.create.save.publishedToast'),
+          'success',
+        );
+      }
+      // A failed local checkpoint leaves newer edits on screen so the setter
+      // can keep working. Otherwise, publishing dismisses the drawer.
+      if (!isDraft && (!localDraftUpdateFailed || payloadSignatureRef.current === signatureAtSave)) {
+        onPublished?.();
+      }
       if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
       justSavedTimerRef.current = setTimeout(() => setJustSaved(false), JUST_SAVED_MS);
     } catch (err) {
+      if (canUpdate && savedClimb && !isAuthCredentialGenerationCurrent(authGeneration)) return;
       // Web emits only `{ boardLayout }` for this event (create-climb-form.tsx);
       // match that (resolved layout NAME), plus a mobile-only `error_reason` that
       // doesn't affect any grouping web relies on.
