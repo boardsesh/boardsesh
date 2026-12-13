@@ -12,6 +12,15 @@ Large features also get a tracking issue that lists their sub-issues in the orde
 
 See [ROADMAP.md](./ROADMAP.md) for the full picture.
 
+## Source file length
+
+Keep hand-written source and tests **at most 500 physical lines**, including comments and whitespace. Aim for 200–300 when that fits one responsibility. Larger existing files warn when edited and cannot grow. A focused edit can leave the size unchanged. Every reduction lowers the next ceiling until the file reaches 500.
+
+- Search for an existing home first. Name the responsibility and check dependency direction before extracting it. Keep pure domain logic separate from platform I/O, state with its owner, and tests grouped by behaviour.
+- Preserve public imports, behaviour and performance. Verify with focused tests before and after. Avoid numbered fragments, catch-all utilities, prop plumbing, compressed formatting and removing useful comments to meet the cap.
+- Pre-commit checks the formatted index against HEAD. CI compares the merge result to the PR base or the pushed tree to its predecessor. Git-detected renames retain their ceiling. Copies start at 500. The checker excludes generated outputs, vendored bundles, migrations, docs and data.
+- Run `vp run check:file-length` for staged changes, append `-- --base REF` for committed changes against REF or `-- --report` for the HEAD inventory. Track cleanup in [#8603](https://github.com/boardsesh/boardsesh/issues/8603).
+
 ## Quick start
 
 Run the setup script. It checks prerequisites (Node.js, Docker, jq), installs the `vp` toolchain and dependencies, writes the env files, and pulls the prebuilt dev database with all the Kilter and Tension climbs in it. You do not need to install a package manager yourself — `vp install` downloads the pnpm version pinned in `packageManager`.
