@@ -5992,7 +5992,9 @@ export type Mutation = {
    * Mint a short-lived, single-use handoff code for starting the provider's
    * browser OAuth flow (GET /integrations/:provider/start?handoff=...). Keeps
    * the session token out of URLs, where it would persist in logs and browser
-   * history. Requires authentication.
+   * history. Requires authentication. Clients that tell the climber new sessions
+   * upload automatically pass autoSyncOnConnect: true; without it a new
+   * connection starts with automatic uploads off.
    */
   createIntegrationOAuthHandoff: Scalars['String']['output'];
   /** Register an app. Returns its client ID and, for a confidential app, a secret shown once. */
@@ -7000,6 +7002,7 @@ export type MutationCreateGymKioskArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationCreateIntegrationOAuthHandoffArgs = {
+  autoSyncOnConnect?: InputMaybe<Scalars['Boolean']['input']>;
   provider: IntegrationProvider;
 };
 

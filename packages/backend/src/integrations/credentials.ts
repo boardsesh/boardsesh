@@ -23,7 +23,12 @@ function isTokenFresh(row: IntegrationCredentialRow): boolean {
   return !!row.tokenExpiresAt && row.tokenExpiresAt.getTime() >= Date.now() + TOKEN_REFRESH_LEEWAY_MS;
 }
 
-export async function upsertCredential(userId: string, provider: ProviderName, tokens: ProviderTokens): Promise<void> {
+export async function upsertCredential(
+  userId: string,
+  provider: ProviderName,
+  tokens: ProviderTokens,
+  options: { autoSyncOnConnect?: boolean } = {},
+): Promise<void> {
   assertIntegrationAvailable(provider);
   if (!tokens.externalAccountId) throw new Error('Integration account identity is missing');
   await db.transaction(async (transaction) => {
@@ -64,10 +69,16 @@ export async function upsertCredential(userId: string, provider: ProviderName, t
         .where(and(eq(integrationCredentials.provider, provider), ne(integrationCredentials.status, 'revoked')));
       if (usage.total >= integrationAthleteCapacity()) throw new IntegrationCapacityError();
     }
-    // Automatic uploads are the default for a new coupling: every connect
-    // surface says so before the climber authorises, and the switch sits next
-    // to it. Reconnecting an expired or failed connection keeps their choice.
-    const autoSyncEnabled = newConnection || !!(existing?.autoSyncEnabled && existing.autoSyncEnabledAt);
+    // A stuck disconnect (tokens already erased) is a fresh coupling too; it
+    // already holds its slot, so it was not counted above.
+    const freshCoupling = newConnection || (existing.status === 'disconnecting' && !existing.encryptedAccessToken);
+    // Automatic uploads start on for a fresh coupling only when the client
+    // told the climber so before they authorised (autoSyncOnConnect; older
+    // app builds still say uploads start off). Reconnecting an expired or
+    // failed connection keeps their choice.
+    const autoSyncEnabled = freshCoupling
+      ? options.autoSyncOnConnect === true
+      : !!(existing?.autoSyncEnabled && existing.autoSyncEnabledAt);
     const credentials = {
       userId,
       provider,

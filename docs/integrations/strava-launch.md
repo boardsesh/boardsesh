@@ -95,7 +95,7 @@ and [manual media attachment](https://support.strava.com/en-us/articles/15401859
 ## How to shorten the rollout
 
 1. **Use the ten-athlete self-upgrade.** Verify the real API dashboard first. Set
-   the backend's cap to that number and invite only the pilot. There is no need
+   the backend's cap (`STRAVA_ATHLETE_CAPACITY`) to that number; connect is open to anyone until it fills. There is no need
    to wait for a larger-capacity review to test the full experience.
 2. **Prepare the submission during the pilot.** Record connect/consent, personal
    recap, successful Strava activity, saved card, and disconnect. Include all

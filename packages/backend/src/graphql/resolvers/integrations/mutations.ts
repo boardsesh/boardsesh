@@ -2,8 +2,8 @@ import { GraphQLError } from 'graphql';
 import type { ConnectionContext, IntegrationStatus, IntegrationExportResult } from '@boardsesh/shared-schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import {
+  CreateIntegrationOAuthHandoffSchema,
   DisconnectIntegrationSchema,
-  IntegrationProviderArgsSchema,
   SetIntegrationAutoSyncSchema,
   SyncSessionToIntegrationSchema,
 } from '../../../validation/schemas';
@@ -83,12 +83,12 @@ export const integrationMutations = {
    */
   createIntegrationOAuthHandoff: async (
     _: unknown,
-    args: { provider: IntegrationStatus['provider'] },
+    args: { provider: IntegrationStatus['provider']; autoSyncOnConnect?: boolean | null },
     ctx: ConnectionContext,
   ): Promise<string> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'createIntegrationOAuthHandoff');
-    const { provider } = validateInput(IntegrationProviderArgsSchema, args, 'args');
+    const { provider, autoSyncOnConnect } = validateInput(CreateIntegrationOAuthHandoffSchema, args, 'args');
     const providerName = providerEnumToDb(provider);
     // Check the slots before the climber leaves for Strava: finding out after
     // they authorised would strand a grant we cannot use.
@@ -97,7 +97,11 @@ export const integrationMutations = {
       throw new GraphQLError('Integration beta is full', { extensions: { code: INTEGRATION_FULL_CODE } });
     }
     if (!admission.available) throw new Error('Integration is not available');
-    return signIntegrationHandoff({ userId: ctx.userId!, provider: providerName });
+    return signIntegrationHandoff({
+      userId: ctx.userId!,
+      provider: providerName,
+      autoSyncOnConnect: autoSyncOnConnect === true,
+    });
   },
 
   /**

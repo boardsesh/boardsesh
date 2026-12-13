@@ -58,6 +58,8 @@ type SignedPayload = {
   userId: string;
   provider: ProviderName;
   nonce: string;
+  /** The client showed the auto-upload disclosure; carried handoff → state → callback. */
+  autoSyncOnConnect?: true;
   iat: number;
   exp: number;
 };
@@ -66,13 +68,12 @@ export type VerifiedIntegrationToken = {
   userId: string;
   provider: ProviderName;
   nonce: string;
+  autoSyncOnConnect: boolean;
 };
 
-function signPayload(
-  input: { userId: string; provider: ProviderName },
-  purpose: TokenPurpose,
-  lifetimeSeconds: number,
-): string {
+type SignInput = { userId: string; provider: ProviderName; autoSyncOnConnect?: boolean };
+
+function signPayload(input: SignInput, purpose: TokenPurpose, lifetimeSeconds: number): string {
   const signingKey = getSigningKey();
   if (!signingKey) {
     throw new Error('NEXTAUTH_SECRET is not configured');
@@ -84,6 +85,7 @@ function signPayload(
     userId: input.userId,
     provider: input.provider,
     nonce: crypto.randomBytes(16).toString('base64url'),
+    ...(input.autoSyncOnConnect ? { autoSyncOnConnect: true as const } : {}),
     iat: now,
     exp: now + lifetimeSeconds,
   };
@@ -163,10 +165,15 @@ function verifySignedPayload(
     return null;
   }
 
-  return { userId: payload.userId, provider: payload.provider, nonce: payload.nonce };
+  return {
+    userId: payload.userId,
+    provider: payload.provider,
+    nonce: payload.nonce,
+    autoSyncOnConnect: payload.autoSyncOnConnect === true,
+  };
 }
 
-export function signIntegrationState(input: { userId: string; provider: ProviderName }): string {
+export function signIntegrationState(input: SignInput): string {
   return signPayload(input, 'oauth-state', STATE_LIFETIME_SECONDS);
 }
 
@@ -174,7 +181,7 @@ export function verifyIntegrationState(state: string): VerifiedIntegrationToken 
   return verifySignedPayload(state, 'oauth-state', STATE_LIFETIME_SECONDS);
 }
 
-export function signIntegrationHandoff(input: { userId: string; provider: ProviderName }): string {
+export function signIntegrationHandoff(input: SignInput): string {
   return signPayload(input, 'oauth-handoff', HANDOFF_LIFETIME_SECONDS);
 }
 

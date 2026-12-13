@@ -326,7 +326,7 @@ describe('handleIntegrationOAuthCallback', () => {
       callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
     );
     expectDeepLinkError(res, 'capacity_full');
-    expect(revoke).toHaveBeenCalledWith(VALID_TOKENS.accessToken);
+    expect(revoke).toHaveBeenCalledWith(VALID_TOKENS.refreshToken);
   });
 
   it('persists the credential for the state userId and deep-links connected', async () => {
@@ -341,8 +341,26 @@ describe('handleIntegrationOAuthCallback', () => {
     );
 
     expect(exchangeCode).toHaveBeenCalledWith('abc', 'https://backend.test/integrations/strava/callback');
-    expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS);
+    expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS, { autoSyncOnConnect: false });
     expect(res.statusCode).toBe(302);
     expect(res.headers.Location).toBe('com.boardsesh.app://integrations/strava?status=connected');
+  });
+
+  it('carries the auto-upload disclosure from the handoff through the state to the credential', async () => {
+    const handoff = signIntegrationHandoff({ userId: 'user-42', provider: 'strava', autoSyncOnConnect: true });
+    const startRes = makeRes();
+    getIntegrationAdmission.mockResolvedValueOnce(OPEN_ADMISSION);
+    await handleIntegrationOAuthStart({}, startRes, 'strava', startUrl(`?handoff=${encodeURIComponent(handoff)}`));
+    const state = new URL(startRes.headers.Location).searchParams.get('state');
+    expect(verifyIntegrationState(state)).toMatchObject({ autoSyncOnConnect: true });
+    exchangeCode.mockResolvedValueOnce(VALID_TOKENS);
+    const res = makeRes();
+    await handleIntegrationOAuthCallback(
+      {},
+      res,
+      'strava',
+      callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
+    );
+    expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS, { autoSyncOnConnect: true });
   });
 });

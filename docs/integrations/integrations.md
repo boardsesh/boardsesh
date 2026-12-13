@@ -105,7 +105,7 @@ are invented. `start_date_local` uses the recorded IANA timezone, with UTC fallb
 for older sessions. Image/text copy is currently English with dual grade labels.
 
 Automatic sharing starts **on** for a new link, stamped with the connect time (see
-Admission above). Legacy rows with `auto_sync_enabled` true but no consent timestamp
+Admission below). Legacy rows with `auto_sync_enabled` true but no consent timestamp
 stay off. The consent time must precede session end; enabling it later never
 backfills old sessions. Reconnection after token expiry preserves an explicit
 preference but resets that cutoff. Disconnect clears the preference; the next link
@@ -402,11 +402,14 @@ dashboard, never the size you have asked for. Slots in use, on the read-only rep
 SELECT count(*) FROM integration_credentials WHERE provider = 'strava' AND status <> 'revoked';
 ```
 
-**Automatic uploads are the default.** A new coupling (no row yet, or a row left by
-a disconnect) starts with `autoSyncEnabled = true`; every connect surface says so
-before the climber authorises, and the switch sits beside it. Reconnecting an
-expired or failed connection keeps the climber's choice. The consent cutoff below
-still applies: a session that ended before the connect is never uploaded on its own,
+**Automatic uploads are the default.** A new coupling (no row yet, a row left by a
+disconnect, or a stuck disconnect whose tokens are gone) starts with
+`autoSyncEnabled = true` when the client passed `autoSyncOnConnect: true` to
+`createIntegrationOAuthHandoff`. Only clients that tell the climber before they
+authorise send it; the flag rides the signed handoff and OAuth state to
+`upsertCredential`. Older app builds, whose copy still says uploads start off, get
+off. Reconnecting an expired or failed connection keeps the climber's choice. The
+consent cutoff still applies: a session that ended before the connect is never uploaded on its own,
 so the summary screen offers to share the session on screen by hand.
 
 ## Environment and launch order

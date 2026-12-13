@@ -132,7 +132,19 @@ describe('connection availability', () => {
   it('returns a purpose-bound handoff only after checking eligibility', async () => {
     const handoff = await integrationMutations.createIntegrationOAuthHandoff(null, args, ctx);
     expect(mocks.admission).toHaveBeenCalledWith('user-1', 'strava');
-    expect(verifyIntegrationHandoff(handoff)).toMatchObject({ userId: 'user-1', provider: 'strava' });
+    expect(verifyIntegrationHandoff(handoff)).toMatchObject({
+      userId: 'user-1',
+      provider: 'strava',
+      autoSyncOnConnect: false,
+    });
+  });
+  it('signs the auto-upload disclosure into the handoff only when the client sends it', async () => {
+    const handoff = await integrationMutations.createIntegrationOAuthHandoff(
+      null,
+      { provider: 'STRAVA', autoSyncOnConnect: true },
+      ctx,
+    );
+    expect(verifyIntegrationHandoff(handoff)).toMatchObject({ autoSyncOnConnect: true });
   });
   it('refuses a handoff when the backend gate is closed', async () => {
     mocks.admission.mockResolvedValue({ available: false, unavailableReason: 'not_enabled', remainingSlots: null });

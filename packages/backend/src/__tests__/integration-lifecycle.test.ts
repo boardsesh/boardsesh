@@ -169,8 +169,13 @@ describe('Strava beta admission and consent', () => {
       remainingSlots: null,
     });
   });
-  it('turns automatic uploads on for a new connection and preserves opt-out through reconnection', async () => {
+  it('keeps automatic uploads off for a client that did not disclose them', async () => {
+    // Older app builds still tell the climber uploads start off.
     await upsertCredential(userIds[0], 'strava', tokens);
+    expect(await credential()).toMatchObject({ autoSyncEnabled: false, autoSyncEnabledAt: null });
+  });
+  it('turns automatic uploads on for a disclosed new connection and preserves opt-out through reconnection', async () => {
+    await upsertCredential(userIds[0], 'strava', tokens, { autoSyncOnConnect: true });
     expect(await credential()).toMatchObject({ autoSyncEnabled: true });
     expect((await credential()).autoSyncEnabledAt).toBeInstanceOf(Date);
     await setAutoSync(userIds[0], 'strava', false);
@@ -262,7 +267,12 @@ describe('revocation and reconnect boundaries', () => {
         Date,
       );
       // Connecting again after a disconnect is a new coupling: uploads default on.
-      await upsertCredential(userIds[0], 'strava', { ...tokens, externalAccountId: '999' });
+      await upsertCredential(
+        userIds[0],
+        'strava',
+        { ...tokens, externalAccountId: '999' },
+        { autoSyncOnConnect: true },
+      );
       expect(await credential()).toMatchObject({ externalAccountId: '999', autoSyncEnabled: true });
     },
   );

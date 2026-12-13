@@ -165,7 +165,11 @@ export async function handleIntegrationOAuthStart(
   let authorizeUrl: string;
   try {
     const redirectUri = `${backendPublicUrl}/integrations/${providerName}/callback`;
-    const state = signIntegrationState({ userId: verifiedHandoff.userId, provider: providerName });
+    const state = signIntegrationState({
+      userId: verifiedHandoff.userId,
+      provider: providerName,
+      autoSyncOnConnect: verifiedHandoff.autoSyncOnConnect,
+    });
     authorizeUrl = provider.buildAuthorizeUrl(state, redirectUri);
   } catch (error) {
     logger.error('[Integrations] Failed to build authorize URL:', error);
@@ -261,14 +265,20 @@ export async function handleIntegrationOAuthCallback(
   }
 
   try {
-    await upsertCredential(verifiedState.userId, providerDbName, { ...tokens, scopes: grantedScopes.join(',') });
+    await upsertCredential(
+      verifiedState.userId,
+      providerDbName,
+      { ...tokens, scopes: grantedScopes.join(',') },
+      { autoSyncOnConnect: verifiedState.autoSyncOnConnect },
+    );
   } catch (error) {
     if (error instanceof IntegrationCapacityError) {
       // The last slot went to someone else while this climber was on Strava.
       // Strava counts every authorised athlete against the app's capacity, so
       // hand the unused grant back; best effort, the climber is told either way.
       try {
-        await provider.revoke(tokens.accessToken);
+        // The refresh token names the grant; revoking only an access token may leave it live.
+        await provider.revoke(tokens.refreshToken || tokens.accessToken);
       } catch {
         logger.warn('[Integrations] Could not revoke a grant refused for capacity');
       }
