@@ -1502,8 +1502,19 @@ export const SHARED_EVENTS = {
   BoardAccountLinkFailed: 'Board Account Link Failed',
   // External platform integrations (Apple Health, Strava). Props:
   // { integration: 'apple_health' | 'strava', trigger?: 'auto' | 'manual',
-  //   enabled?: boolean }
+  //   enabled?: boolean, source?: 'settings' | 'session_summary' }
   IntegrationConnected: 'Integration Connected',
+  // A Strava connect that did not land: { integration: 'strava',
+  //   source: 'settings' | 'session_summary', reason: 'cancelled' | 'error' | 'full' }.
+  IntegrationConnectFailed: 'Integration Connect Failed',
+  // The Strava offer on the session summary. Shown: { surface: 'session_summary',
+  //   remainingSlots: number | null, shownCount }. Resolved: { surface,
+  //   outcome: 'connected' | 'not_now' | 'never' | 'full' }.
+  StravaPromptShown: 'Strava Prompt Shown',
+  StravaPromptResolved: 'Strava Prompt Resolved',
+  // The session card PNG went to the OS share sheet: { format: 'SQUARE' | 'STORY',
+  //   source: 'just_connected' | 'card_sheet' }.
+  SessionCardShared: 'Session Card Shared',
   IntegrationDisconnected: 'Integration Disconnected',
   IntegrationAutoSyncToggled: 'Integration Auto Sync Toggled',
   SessionExportedToIntegration: 'Session Exported to Integration',
