@@ -1031,7 +1031,10 @@ describe('Put on board (the wall button) saves the draft and puts it up', () => 
     );
     const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
 
-    act(() => result.current.handleWallTap('put_on_wall'));
+    // The save starts after the idempotency uuid lands in the phone slot.
+    await act(async () => {
+      result.current.handleWallTap('put_on_wall');
+    });
     expect(board.saveClimb).toHaveBeenCalledOnce();
     expect(board.saveClimb).toHaveBeenCalledWith(expect.objectContaining({ is_draft: true }));
     // The wall waits for the save, with a spinner, so it never carries a stand-in uuid.
