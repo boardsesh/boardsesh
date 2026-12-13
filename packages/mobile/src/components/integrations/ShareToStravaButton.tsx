@@ -1,8 +1,10 @@
-import { useCallback } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../Button';
 import { Text } from '../Text';
+import { useIsAppActive } from '../../lib/app-visibility';
 import { useToast } from '../../providers/toast-provider';
 import { useTheme } from '../../providers/theme-provider';
 import {
@@ -35,7 +37,14 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
   const strava = statuses.data?.find((status) => status.provider === 'STRAVA');
   const readiness = useSessionExportReadiness(sessionId);
   const ready = readiness.ready && pendingTicks === 0 && !offline;
-  const exportQuery = useSessionIntegrationExport(sessionId);
+  const focused = useIsFocused();
+  const active = useIsAppActive();
+  const visible = focused && active && !offline && !readiness.offline;
+  const canUpload = strava?.connected && strava.available && strava.status === 'active';
+  const automatic = Boolean(canUpload && strava?.autoSyncEnabled);
+  const [timedOut, setTimedOut] = useState(false);
+  const finalizing = automatic && ready && readiness.finalizing && !timedOut;
+  const exportQuery = useSessionIntegrationExport(sessionId, visible, finalizing);
   const { mutate: syncSession, isPending: sending } = useSyncSessionToIntegration();
   const exported = exportQuery.data;
   const queued = exported?.state === 'QUEUED' || exported?.state === 'UPLOADING';
@@ -43,13 +52,25 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
   const canView = succeeded && Boolean(exported.externalActivityId) && strava?.connected && strava.status !== 'revoked';
   const uncertain = exported?.state === 'UNCERTAIN';
   const needsReconnect = strava?.status === 'expired' || strava?.status === 'revoked';
-  const canUpload = strava?.connected && strava.available && strava.status === 'active';
+  // The local intent is removed just before its acknowledgement refreshes
+  // the server row. Keep the manual action hidden across that handoff.
+  const starting =
+    automatic &&
+    ready &&
+    !timedOut &&
+    !exported &&
+    !exportQuery.isError &&
+    (readiness.finalizing || exportQuery.isPending || exportQuery.isFetching);
+  const sharing = queued || sending || starting;
+  useEffect(() => {
+    if (!starting) return;
+    const timer = setTimeout(() => setTimedOut(true), 30_000);
+    return () => clearTimeout(timer);
+  }, [starting]);
 
   useFinalizeIntegrationSession(
     sessionId,
-    Boolean(
-      ready && canUpload && strava?.autoSyncEnabled && !exportQuery.isPending && !exportQuery.isError && !exported,
-    ),
+    Boolean(ready && automatic && !exportQuery.isPending && !exportQuery.isError && !exported),
     offline || readiness.offline,
   );
 
@@ -60,6 +81,7 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
       !canUpload ||
       exportQuery.isPending ||
       exportQuery.isError ||
+      starting ||
       queued ||
       uncertain ||
       succeeded
@@ -86,6 +108,7 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
     canUpload,
     exportQuery.isError,
     exportQuery.isPending,
+    starting,
     queued,
     ready,
     sending,
@@ -115,7 +138,7 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {t('summary.stravaAlreadyShared')}
         </Text>
-      ) : queued || sending ? (
+      ) : sharing ? (
         <>
           <Button
             title={t('summary.sharingToStrava')}
@@ -123,13 +146,13 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
             tintColor={STRAVA_ORANGE}
             onPress={handlePress}
             disabled
-            loading={sending}
+            loading={sending || starting}
           />
           <Button
             title={t('summary.stravaCheckStatus')}
             variant="text"
             onPress={() => void exportQuery.refetch()}
-            disabled={exportQuery.isFetching}
+            disabled={!visible || exportQuery.isFetching}
           />
         </>
       ) : uncertain ? (
@@ -139,11 +162,11 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
       ) : strava?.connected ? (
         <>
           <Button
-            title={t('summary.shareToStrava')}
+            title={exported?.state === 'FAILED' ? t('summary.retryStrava') : t('summary.shareToStrava')}
             variant="filled"
             tintColor={STRAVA_ORANGE}
             onPress={handlePress}
-            disabled={!ready || !canUpload || exportQuery.isPending || exportQuery.isError}
+            disabled={!visible || !ready || !canUpload || exportQuery.isPending || exportQuery.isError}
           />
           {needsReconnect ? (
             <Text variant="footnote" color={systemColors.secondaryLabel}>
@@ -152,8 +175,13 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
           ) : null}
         </>
       ) : null}
-      {exportQuery.isError ? (
-        <Button title={t('summary.stravaCheckStatus')} variant="text" onPress={() => void exportQuery.refetch()} />
+      {exportQuery.isError && !sharing ? (
+        <Button
+          title={t('summary.stravaCheckStatus')}
+          variant="text"
+          disabled={!visible}
+          onPress={() => void exportQuery.refetch()}
+        />
       ) : null}
       {strava?.connected && !strava.available ? (
         <Text variant="footnote" color={systemColors.secondaryLabel}>

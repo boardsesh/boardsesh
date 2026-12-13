@@ -40,8 +40,7 @@ import { getHttpClient } from '../client';
 
 const INTEGRATION_STATUSES_KEY = ['integrationStatuses'] as const;
 const SESSION_EXPORT_KEY = ['sessionIntegrationExport'] as const;
-export const INTEGRATION_EXPORT_POLL_MS = 5_000;
-export const INTEGRATION_EXPORT_POLL_LIMIT_MS = 2 * 60_000;
+const INTEGRATION_EXPORT_POLL_LIMIT_MS = 30_000;
 
 function requireCurrentAccount(generation: number): void {
   if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Integration account changed');
@@ -197,7 +196,7 @@ export function useSetIntegrationAutoSync() {
 }
 
 /** Durable server state survives navigation, auto-upload and an app restart. */
-export function useSessionIntegrationExport(sessionId: string, enabled = true) {
+export function useSessionIntegrationExport(sessionId: string, enabled = true, finalizing = false) {
   const { generation, isAuthenticated } = useIntegrationAccount();
   const scope = `${generation}:${sessionId}`;
   const pollWindow = useRef<{ scope: string; startedAt: number } | null>(null);
@@ -220,14 +219,14 @@ export function useSessionIntegrationExport(sessionId: string, enabled = true) {
     refetchIntervalInBackground: false,
     refetchInterval: (query) => {
       const state = query.state.data?.sessionIntegrationExport?.state;
-      if (state !== 'QUEUED' && state !== 'UPLOADING') {
+      if (state !== 'QUEUED' && state !== 'UPLOADING' && !(finalizing && !state)) {
         pollWindow.current = null;
         return false;
       }
       if (pollWindow.current?.scope !== scope) pollWindow.current = { scope, startedAt: Date.now() };
-      return Date.now() - pollWindow.current.startedAt < INTEGRATION_EXPORT_POLL_LIMIT_MS
-        ? INTEGRATION_EXPORT_POLL_MS
-        : false;
+      const elapsed = Date.now() - pollWindow.current.startedAt;
+      const interval = elapsed < 5_000 ? 1_000 : 3_000;
+      return elapsed + interval <= INTEGRATION_EXPORT_POLL_LIMIT_MS ? interval : false;
     },
   });
 }
@@ -326,6 +325,7 @@ export function useSessionExportReadiness(sessionId: string) {
     [generation, queryClient, sessionId],
   );
   return {
+    finalizing: pending.data?.finalizing === true,
     ready: !offline && pending.isSuccess && pending.data.ticks === 0 && pending.data.workouts === 0,
     offline,
   };

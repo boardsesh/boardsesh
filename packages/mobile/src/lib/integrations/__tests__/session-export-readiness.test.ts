@@ -79,7 +79,7 @@ describe('export readiness at the action boundary', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(prepare).toHaveBeenCalledTimes(1);
       expect(await database.getAllAsync('SELECT * FROM pending_mutations')).toEqual([]);
-      expect(await readSessionExportPendingWrites('session-1')).toEqual({ ticks: 0, workouts: 1 });
+      expect(await readSessionExportPendingWrites('session-1')).toEqual({ finalizing: true, ticks: 0, workouts: 1 });
       await expect(assertSessionExportReady('session-1')).rejects.toBeInstanceOf(SessionExportNotReadyError);
       await expect(assertSessionExportReady('other-session')).resolves.toBeUndefined();
       expect(changed).toHaveBeenCalled();
@@ -87,12 +87,12 @@ describe('export readiness at the action boundary', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       expect(prepare).toHaveBeenCalledTimes(2);
       expect((await readIntegrationFinalizationIntents('user-1'))[0].workoutPrepared).toBe(true);
-      expect(await readSessionExportPendingWrites('session-1')).toEqual({ ticks: 0, workouts: 1 });
+      expect(await readSessionExportPendingWrites('session-1')).toEqual({ finalizing: true, ticks: 0, workouts: 1 });
       expect(finalize).not.toHaveBeenCalled();
       await database.runAsync('DELETE FROM pending_mutations');
       await expect(assertSessionExportReady('session-1')).resolves.toBeUndefined();
       worker.wake(true);
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(0);
       expect(finalize).toHaveBeenCalledExactlyOnceWith('session-1');
       expect(await readIntegrationFinalizationIntents('user-1')).toEqual([]);
     } finally {
@@ -132,7 +132,7 @@ describe('export readiness at the action boundary', () => {
     await enqueue(database, 'boardsesh_ticks', 'create', { sessionId: 'session-1' }, 'tick-1');
     await enqueue(database, 'session_workouts', 'create', { sessionId: 'session-1' }, 'workout-1');
     await database.runAsync('UPDATE pending_mutations SET status = ?', [status]);
-    expect(await readSessionExportPendingWrites('session-1')).toEqual({ ticks: 1, workouts: 1 });
+    expect(await readSessionExportPendingWrites('session-1')).toEqual({ finalizing: false, ticks: 1, workouts: 1 });
     await expect(assertSessionExportReady('session-1')).rejects.toBeInstanceOf(SessionExportNotReadyError);
     await expect(assertSessionExportReady('session-2')).resolves.toBeUndefined();
   });

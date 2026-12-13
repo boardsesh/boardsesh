@@ -139,6 +139,7 @@
     "minutes": "{{count}}min",
     "hours": "{{count}}h",
     "hoursAndMinutes": "{{hours}}h {{mins}}min",
+    "retryStrava": "Riprova la sincronizzazione con Strava",
     "shareToStrava": "Condividi su Strava",
     "sharingToStrava": "Condivisione su Strava…",
     "shareToStravaFailed": "Impossibile condividere su Strava",

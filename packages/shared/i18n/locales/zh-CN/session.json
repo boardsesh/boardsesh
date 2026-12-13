@@ -139,6 +139,7 @@
     "minutes": "{{count}} 分钟",
     "hours": "{{count}} 小时",
     "hoursAndMinutes": "{{hours}} 小时 {{mins}} 分钟",
+    "retryStrava": "重试同步到 Strava",
     "shareToStrava": "分享到 Strava",
     "sharingToStrava": "正在分享到 Strava…",
     "shareToStravaFailed": "无法分享到 Strava",
