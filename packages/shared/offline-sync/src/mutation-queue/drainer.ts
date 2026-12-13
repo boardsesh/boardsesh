@@ -49,6 +49,12 @@ let _isSigningOut = false;
 // catalog bumps a per-namespace epoch instead (see beginScopePurge) so it stops
 // only the work it can actually invalidate (issue #4370).
 let _globalWipeEpoch = 0;
+// VACUUM interrupts catalogue work too, but preserves the account and its writes.
+let accountWipeEpoch = 0;
+
+export function getAccountWipeEpoch(): number {
+  return accountWipeEpoch;
+}
 
 /**
  * Per-namespace purge generation, keyed by `purgeNamespaceKey(scope)` —
@@ -143,7 +149,10 @@ function notifyTeardown(): void {
 }
 
 export function setSigningOut(value: boolean): void {
-  if (value && !_isSigningOut) _globalWipeEpoch += 1;
+  if (value && !_isSigningOut) {
+    _globalWipeEpoch += 1;
+    accountWipeEpoch += 1;
+  }
   _isSigningOut = value;
   if (value) notifyTeardown();
 }
@@ -251,8 +260,9 @@ function notifyPurgeSettled(namespace: string): void {
  * unset, nothing to leak, and no cleanup a throw could skip. In-flight cycles
  * captured the old value and bail; the next cycle captures the new one.
  */
-export function beginGlobalPurge(): void {
+export function beginGlobalPurge(reason: 'account' | 'compaction' = 'account'): void {
   _globalWipeEpoch += 1;
+  if (reason === 'account') accountWipeEpoch += 1;
   notifyTeardown();
 }
 
@@ -893,6 +903,7 @@ export function __resetDrainerStateForTests(): void {
   // Epoch checks are relative (capture-then-compare), so a residual value is
   // technically harmless — reset anyway so no test inherits another's wipes.
   _globalWipeEpoch = 0;
+  accountWipeEpoch = 0;
   _purgeEpochs.clear();
   // A leaked latch would block that namespace's work for every later test.
   _purgesInFlight.clear();

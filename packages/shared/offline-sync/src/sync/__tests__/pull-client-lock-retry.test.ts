@@ -183,7 +183,9 @@ describe('board_data pull under write-lock contention (#5302)', () => {
     expect(vi.mocked(markScopeDownloadComplete).mock.calls[0][0]).not.toBe(contended.db);
   });
 
-  it('takes the write lock before the transaction runs anything of its own', async () => {
+  it('takes the write lock before the transaction runs anything of its own', async ({ onTestFinished }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     // Why this ordering is the fix and not decoration (#4332, measured against real
     // SQLite): expo opens the wrapper with a DEFERRED `BEGIN`, which picks its lock
     // from whichever statement runs first. The pull's refresh tail starts with a

@@ -49,7 +49,7 @@ vi.mock('@boardsesh/offline-sync', async (importOriginal) => {
     ...actual,
     removeBoardScopeData: (...args: unknown[]) => removeBoardScopeData(...(args as [])),
     beginScopePurge: (namespace: string) => beginScopePurge(namespace),
-    beginGlobalPurge: () => beginGlobalPurge(),
+    beginGlobalPurge: (reason: string) => beginGlobalPurge(reason),
     isSyncInFlight: () => isSyncInFlight(),
     vacuumDatabase: () => vacuumDatabase(),
     hasPendingClimbWritesForScope: () => hasPendingClimbWrites(),
@@ -351,7 +351,10 @@ describe('compactOfflineDatabase', () => {
   it('bumps the global epoch before vacuuming when it does not defer', async () => {
     isSyncInFlight.mockReturnValue(true);
     const callOrder: string[] = [];
-    beginGlobalPurge.mockImplementationOnce(() => callOrder.push('global-purge'));
+    beginGlobalPurge.mockImplementationOnce((reason: string) => {
+      expect(reason).toBe('compaction');
+      callOrder.push('global-purge');
+    });
     vacuumDatabase.mockImplementationOnce(async () => {
       callOrder.push('vacuum');
       return true;

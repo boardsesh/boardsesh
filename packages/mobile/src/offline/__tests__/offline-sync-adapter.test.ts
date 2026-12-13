@@ -96,6 +96,10 @@ const pullWriteTelemetry = vi.hoisted(() => ({
   reporter: null as ((report: Record<string, unknown>) => void) | null,
   unregister: vi.fn(),
 }));
+const contentionTelemetry = vi.hoisted(() => ({
+  reporter: null as ((report: Record<string, unknown>) => void) | null,
+  unregister: vi.fn(),
+}));
 vi.mock('@boardsesh/offline-sync', () => ({
   drainMutationQueue: (...args: unknown[]) => drainMutationQueueCore(...args),
   startSyncScheduler: (...args: unknown[]) => startSyncSchedulerCore(...args),
@@ -106,6 +110,10 @@ vi.mock('@boardsesh/offline-sync', () => ({
   setPullWriteSettledReporter: (reporter: (report: Record<string, unknown>) => void) => {
     pullWriteTelemetry.reporter = reporter;
     return pullWriteTelemetry.unregister;
+  },
+  setWriteContentionReporter: (reporter: (report: Record<string, unknown>) => void) => {
+    contentionTelemetry.reporter = reporter;
+    return contentionTelemetry.unregister;
   },
   getSqliteWriteSite: (error: unknown) =>
     typeof error === 'object' && error !== null && 'sqliteWriteSite' in error
@@ -488,6 +496,28 @@ describe('dead-letter binding', () => {
 });
 
 describe('startBackgroundTracking', () => {
+  it('leaves only writer labels and timing on the error trail and unregisters on stop', () => {
+    const stop = startBackgroundTracking();
+    const report = {
+      site: 'boardsesh_ticks',
+      priority: 'foreground',
+      ownerSite: 'snapshot-import',
+      ownerHeldMs: 2_600,
+      waitMs: 2_500,
+      outcome: 'expired',
+    };
+    contentionTelemetry.reporter?.({ ...report, payload: 'must stay local' });
+    expect(addErrorBreadcrumb).toHaveBeenCalledWith({
+      category: 'offline-sync.write-queue',
+      message: 'Waited for local writer',
+      level: 'warning',
+      data: report,
+    });
+    expect(trackMock).not.toHaveBeenCalled();
+    stop();
+    expect(contentionTelemetry.unregister).toHaveBeenCalledTimes(1);
+  });
+
   it('flips the engine guard on background/active transitions, ignoring the transient inactive state', () => {
     const unsubscribe = startBackgroundTracking();
 

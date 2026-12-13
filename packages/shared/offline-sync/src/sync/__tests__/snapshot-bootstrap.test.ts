@@ -63,6 +63,7 @@ import {
 import { getCheckpoint, setCheckpoint, markScopeDownloadComplete, DELETIONS_CHECKPOINT_KEY } from '../checkpoints';
 import { removeBoardScopeData } from '../scope-teardown';
 import { runMigrations, ARTIFACT_SCHEMA_VERSION, LATEST_SCHEMA_VERSION, MIGRATIONS } from '../../db/migrations';
+import { runCoordinatedWrite } from '../../db/write-coordinator';
 import { ensureMutationQueueTable } from '../../mutation-queue/schema';
 import {
   setSigningOut,
@@ -4728,6 +4729,39 @@ describe('bootstrapScopeGradesFromSnapshot', () => {
     expect(batchCounts).toEqual([1, 2, 3]);
     expect(await countRows('board_climb_grades')).toBe(3);
     expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).not.toBeNull();
+  });
+
+  it('rechecks a purge that lands while the grades checkpoint waits for a foreground writer', async () => {
+    await seedScopeClimb('c1');
+    const gradesPath = join(workDir, 'grades-checkpoint-queued.db');
+    buildGradesArtifact({
+      filePath: gradesPath,
+      grades: [{ climbUuid: 'c1' }],
+      watermark: { updatedAt: '2026-05-01T00:00:00Z', syncSeq: '10' },
+    });
+    let foregroundWrite: Promise<void> | undefined;
+    const importing = bootstrapScopeGradesFromSnapshot({
+      db,
+      scope: SCOPE,
+      scopeKey: 'kilter:1:5',
+      filePath: gradesPath,
+      onBatch: () => {
+        foregroundWrite = runCoordinatedWrite(
+          db,
+          { site: 'test-foreground', priority: 'foreground', deadlineMs: Date.now() + 2500 },
+          async () => {
+            // The file-backed adapter runs SQL synchronously. Let the importer
+            // reach the checkpoint queue before latching the purge.
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            beginScopePurge('kilter:1')();
+          },
+        );
+      },
+    });
+    await expect(importing).rejects.toBeInstanceOf(SnapshotWipedError);
+    await foregroundWrite;
+    expect(await countRows('board_climb_grades')).toBe(1);
+    expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).toBeNull();
   });
 
   it('leaves no grades checkpoint when a purge lands between batches', async () => {

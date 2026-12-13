@@ -3,7 +3,7 @@
 // jitter source are injected — plus the two SQLite helpers, which run against the
 // real client DDL so the legacy dual-write is exercised for real.
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -829,7 +829,11 @@ describe('bootstrap-retry persistence', () => {
     return { db: recorded, mainWrites, transactions };
   }
 
-  it('restores a budget in ONE foreground-sized transaction that also clears the caption (#5851)', async () => {
+  it('restores a budget in ONE foreground-sized transaction that also clears the caption (#5851)', async ({
+    onTestFinished,
+  }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     let current = state();
     for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) current = burn(current, 'structural-device');
     await writeRetryState(db, 'kilter:1:5', current);

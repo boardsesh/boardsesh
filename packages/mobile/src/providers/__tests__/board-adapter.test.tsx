@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { BoardAdapter } from '@boardsesh/board-react';
+import { OFFLINE_LOCAL_WRITE_BUDGET_MS, beginGlobalPurge } from '@boardsesh/offline-sync';
 
 const wsMocks = vi.hoisted(() => ({
   getClient: vi.fn(),
@@ -170,8 +171,9 @@ const syncCollaboratorMocks = vi.hoisted(() => ({
 }));
 vi.mock('../../sync', () => syncCollaboratorMocks);
 
-const writeTickLocalMock = vi.hoisted(() => vi.fn(async () => {}));
-const enqueueTickOutboxOnlyMock = vi.hoisted(() => vi.fn(async () => {}));
+type TickWrites = typeof import('../../hooks/use-offline-mutations');
+const writeTickLocalMock = vi.hoisted(() => vi.fn<TickWrites['writeTickLocal']>());
+const enqueueTickOutboxOnlyMock = vi.hoisted(() => vi.fn<TickWrites['enqueueTickOutboxOnly']>());
 vi.mock('../../hooks/use-offline-mutations', () => ({
   writeTickLocal: writeTickLocalMock,
   enqueueTickOutboxOnly: enqueueTickOutboxOnlyMock,
@@ -445,7 +447,7 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
       expect.anything(),
       expect.objectContaining({ uuid: 'uuid-fixed' }),
       'uuid-fixed',
-      expect.any(Number),
+      expect.objectContaining({ deadlineMs: expect.any(Number) }),
     );
   });
 
@@ -459,6 +461,67 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
     expect(variables.input.uuid).toBe('uuid-fixed');
   });
 
+  it('keeps one deadline and the original uuid through both attempts and online fall-through', async () => {
+    const variables = makeVariables();
+    variables.input.uuid = 'same-tick';
+    writeTickLocalMock.mockRejectedValue(new Error('database is locked'));
+    enqueueTickOutboxOnlyMock.mockRejectedValue(new Error('still locked'));
+    const { savedTick } = await saveTick(variables);
+    expect(savedTick).toBeNull();
+    expect(variables.input.uuid).toBe('same-tick');
+    expect(writeTickLocalMock.mock.calls[0][2]).toBe('same-tick');
+    expect(enqueueTickOutboxOnlyMock.mock.calls[0][2]).toBe('same-tick');
+    expect(enqueueTickOutboxOnlyMock.mock.calls[0][3]).toBe(writeTickLocalMock.mock.calls[0][3]);
+    expect(triggerSyncMock).not.toHaveBeenCalled();
+  });
+
+  it('skips the fallback when the full write used up the deadline', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    try {
+      writeTickLocalMock.mockImplementationOnce(async () => {
+        clock.mockReturnValue(1_000 + OFFLINE_LOCAL_WRITE_BUDGET_MS);
+        throw new Error('database is locked');
+      });
+      const { savedTick } = await saveTick();
+      expect(savedTick).toBeNull();
+      expect(enqueueTickOutboxOnlyMock).not.toHaveBeenCalled();
+      expect(triggerSyncMock).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('stops before the fallback or direct save when the account changes while waiting', async () => {
+    writeTickLocalMock.mockImplementationOnce(async () => {
+      credential.generation += 1;
+      throw new Error('database is locked');
+    });
+    await expect(saveTick()).rejects.toThrow('Account changed');
+    expect(enqueueTickOutboxOnlyMock).not.toHaveBeenCalled();
+    expect(triggerSyncMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves the tick when storage compaction interrupts catalogue work', async () => {
+    writeTickLocalMock.mockImplementationOnce(async () => {
+      beginGlobalPurge('compaction');
+      throw new Error('database is locked');
+    });
+    enqueueTickOutboxOnlyMock.mockResolvedValueOnce(undefined);
+    const { savedTick } = await saveTick();
+    expect(savedTick?.uuid).toBe('uuid-fixed');
+    expect(enqueueTickOutboxOnlyMock).toHaveBeenCalledOnce();
+  });
+
+  it('does not hand off to the network after a wipe during the fallback', async () => {
+    writeTickLocalMock.mockRejectedValue(new Error('database is locked'));
+    enqueueTickOutboxOnlyMock.mockImplementationOnce(async () => {
+      beginGlobalPurge();
+      throw new Error('still locked');
+    });
+    await expect(saveTick()).rejects.toThrow('Account changed');
+    expect(triggerSyncMock).not.toHaveBeenCalled();
+  });
+
   it('degrades to an outbox-only row and reports the tick as queued', async () => {
     writeTickLocalMock.mockRejectedValue(new Error('database is locked'));
     isOnlineMock.mockReturnValue(false);
@@ -469,7 +532,7 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
       expect.anything(),
       expect.objectContaining({ uuid: 'uuid-fixed' }),
       'uuid-fixed',
-      expect.any(Number),
+      expect.objectContaining({ deadlineMs: expect.any(Number) }),
     );
     // Same saved-tick shape as a clean offline save: useSaveTick treats it as
     // `delivery: 'queued'` and the delivery subscription keys on the same uuid.

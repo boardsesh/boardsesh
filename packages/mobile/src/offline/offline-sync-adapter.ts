@@ -35,6 +35,7 @@ import {
   setBackgrounded,
   isScopeDownloadComplete,
   setPullWriteSettledReporter,
+  setWriteContentionReporter,
   getSqliteWriteSite,
   type DrainOptions,
   type OutboxOwnerRefusal,
@@ -829,10 +830,24 @@ export function startBackgroundTracking(): () => void {
     isConnectionMetered = readMetered(state);
   });
   const unregisterWriteTelemetry = setPullWriteSettledReporter(reportSyncWriteRetried);
+  // These timings describe the in-process queue, not SQLite's native lock.
+  // The engine filters short waits. Keep only bounded operation labels and
+  // timings on the trail attached to the next error, never mutation payloads.
+  const unregisterContention = setWriteContentionReporter(
+    ({ site, priority, ownerSite, ownerHeldMs, waitMs, outcome }) => {
+      addErrorBreadcrumb({
+        category: 'offline-sync.write-queue',
+        message: 'Waited for local writer',
+        level: outcome === 'expired' ? 'warning' : 'info',
+        data: { site, priority, ownerSite, ownerHeldMs, waitMs, outcome },
+      });
+    },
+  );
   return () => {
     subscription.remove();
     unsubscribeNetInfo();
     unregisterWriteTelemetry();
+    unregisterContention();
   };
 }
 

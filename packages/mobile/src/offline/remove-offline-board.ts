@@ -240,7 +240,7 @@ export async function compactOfflineDatabase(
   options: { deferWhileSyncing: boolean },
 ): Promise<CompactionOutcome> {
   if (options.deferWhileSyncing && isSyncInFlight()) return 'deferred';
-  beginGlobalPurge();
+  beginGlobalPurge('compaction');
   try {
     // False = the rebuild landed but a reader blocked the WAL truncation, so the file
     // may not have shrunk as far as it should. Same user-facing story as a throw

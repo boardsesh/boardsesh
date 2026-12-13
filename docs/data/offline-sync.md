@@ -1062,8 +1062,8 @@ whether offline storage comes up at all.
 | Writer                                                    | Connection                                                  | Lock window                                                                                                                                    |
 | --------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Startup DDL (`ensureMutationQueueTable`, `runMigrations`) | the app's main connection                                   | milliseconds on a warm install; the full migration set on an upgrade; none at all when the file belongs to a newer bundle (see "Older JS on a newer database") |
-| Snapshot import (`bootstrapScopeFromSnapshot`)            | its own native connection (`withExclusiveTransactionAsync`) | one `BEGIN EXCLUSIVE` covering `reconcileScope` + `importScope` ONLY — the artifact is already downloaded to disk before the transaction opens |
-| Paged crawl (`pull-client`)                               | its own native connection                                   | one short exclusive transaction per page, opened `BEGIN IMMEDIATE` with a 5s `busy_timeout`, so a contender can win in the gaps               |
+| Snapshot import (`bootstrapScopeFromSnapshot`)            | its own native connection (`withExclusiveTransactionAsync`) | separate `BEGIN EXCLUSIVE` transactions for reconciliation, row batches and final checkpoints |
+| Paged crawl (`pull-client`)                               | its own native connection                                   | one `BEGIN IMMEDIATE` per page with up to 5 seconds to acquire the writer |
 | `VACUUM` / teardown deletes                               | the main connection                                         | 5-20s on a 200-400MB file                                                                                                                      |
 
 `OfflineBoardDownloadCompleted.durationMs` is **not** a lock-hold measurement. It is
@@ -1072,6 +1072,36 @@ artifact download as well as the import — mostly network. Sizing a retry windo
 it overstates the real contention by an order of magnitude. The measurement that
 does describe the lock is `Offline SQLite Init Recovered`'s `elapsedMs`: how long a
 launch that lost the lock took to win it back.
+
+### How interactive writes get a turn
+
+The [write coordinator](../../packages/shared/offline-sync/src/db/write-coordinator.ts)
+orders individual transaction attempts on the same published database handle.
+When a page or snapshot batch finishes, a waiting tick, outbox-only tick fallback,
+favorite or follow can go ahead of the next batch. After three consecutive
+foreground admissions past waiting background work, a background writer gets a
+turn. Each priority runs in arrival order.
+
+Queue time consumes the attempt's lock budget. Only the remaining time goes to
+SQLite's `busy_timeout`. An expired waiter leaves the queue without opening a
+transaction. Once admitted, a writer keeps its turn through commit or rollback.
+Never re-enter the coordinator from a transaction. Pass the transaction executor
+to nested helpers and keep network I/O and retry delays outside the turn.
+
+Mobile captures the account generation, account wipe epoch and nine-second
+deadline once for a tick and its outbox-only fallback. Both paths and the direct
+save use the same tick UUID. A sign-out or account wipe invalidates pending
+writes. Compacting storage interrupts sync while preserving these writes.
+Opposite taps on the same favorite, follow or playlist wait in tap order across
+retries. A favorite covers every angle of that climb on that board.
+
+The coordinator tracks one JavaScript runtime and handle. Other connections,
+teardown, maintenance and the mutation drainer can still contend at SQLite.
+For waits of at least 250 ms and expired waits, the mobile adapter adds an
+`offline-sync.write-queue` breadcrumb to the error trail.
+The observed owner is the writer occupying the coordinator when the wait began.
+Its elapsed time includes connection setup and any native lock wait. Only
+measurements taken inside an acquired transaction establish a SQLite lock hold.
 
 **What happens when the pull loses it anyway** (issue #5302)
 
@@ -1086,8 +1116,8 @@ refresh tail — goes through `runPullWrite`, which does two things the raw
   SQLite does not run the busy handler on an upgrade (#4332 measured it failing in
   ~1ms against a 5,000ms `busy_timeout`). `BEGIN IMMEDIATE` makes the wait real.
 - Wraps it in `runLocalWriteWithRetry` at background sizing
-  (`OFFLINE_BACKGROUND_WRITE_*`: 3 attempts, 250ms gap, 20s budget, the full 5s
-  `busy_timeout` on every attempt). Before this, a single lost lock threw out of
+  (`OFFLINE_BACKGROUND_WRITE_*`: 3 attempts, 250ms gap, 20s budget, up to 5s
+  for queue and lock acquisition per attempt). Before this, a single lost lock threw out of
   `upsertDocuments` → `syncTable` → `pullSync` and ended the CYCLE — every later
   table skipped, no checkpoint advanced, no `scope-complete:` marker — so the board
   stayed stale until the next 30s wake met the same contention.

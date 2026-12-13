@@ -161,7 +161,9 @@ describe('upsertDocuments batching (via pullSync)', () => {
     });
   }
 
-  it('sets busy_timeout on the transaction connection before inserting', async () => {
+  it('sets busy_timeout on the transaction connection before inserting', async ({ onTestFinished }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     fetchServingOnly('syncTicks', [{ uuid: 'tick-1', attempt_count: 1 }]);
 
     await pullSync(db, queryClient, graphqlFetch);

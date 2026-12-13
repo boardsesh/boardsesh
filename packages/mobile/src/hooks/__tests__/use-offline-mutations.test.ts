@@ -8,6 +8,9 @@
 // the callback unchanged) and useQueryClient (returns a query client), both
 // mocked so the hook factory can be invoked outside a render tree.
 
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -85,17 +88,27 @@ import {
   type SaveTickInput,
 } from '../use-offline-mutations';
 import {
+  beginGlobalPurge,
   getDeadLetterCount,
+  OFFLINE_LOCAL_WRITE_BUDGET_MS,
   processMutation,
   runMigrations,
   stampLocalUserId,
+  WriteQueueTimeoutError,
   type GraphQLFetch,
   type PendingMutation,
 } from '@boardsesh/offline-sync';
+import { captureLocalWriteWindow } from '../../offline/local-write-window';
+import { getWriteFault, setWriteFault } from '../../offline/dev/write-fault-injection';
 import { readAuthorSnapshot, saveAuthorSnapshot } from '../../db/queries/followed-authors-local';
 import { searchClimbsLocal } from '../../db/queries/search-climbs-local';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
-import { createTestDatabase, __resetDrainerStateForTests, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
+import {
+  createTestDatabase,
+  __resetDrainerStateForTests,
+  runPullWrite,
+  type TestSqliteDb,
+} from '@boardsesh/offline-sync/testing';
 
 type Row = Record<string, unknown>;
 
@@ -160,7 +173,108 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  setWriteFault('off', 0);
+  db.close();
   __resetDrainerStateForTests();
+});
+
+describe('toggle order across retries', () => {
+  const favorite = { boardName: 'kilter', climbUuid: 'target', angle: 40 };
+
+  it('keeps a later cross-angle removal last after the add loses its first writer turn', async () => {
+    vi.useFakeTimers();
+    const hold = Promise.withResolvers<void>();
+    const pull = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const add = addFavoriteLocal(db, favorite);
+    await vi.advanceTimersByTimeAsync(1000);
+    const remove = removeFavoriteLocal(db, { ...favorite, angle: 25 });
+    // At 2550 ms the add has timed out and is in its 150 ms retry sleep.
+    // An independent climb can still write before that retry.
+    await vi.advanceTimersByTimeAsync(1550);
+    hold.resolve();
+    await pull;
+    await addFavoriteLocal(db, { ...favorite, climbUuid: 'other' });
+    await vi.advanceTimersByTimeAsync(100);
+    await Promise.all([add, remove]);
+    expect(await db.getAllAsync<Row>('SELECT climb_uuid FROM user_favorites')).toEqual([{ climb_uuid: 'other' }]);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations ORDER BY id')).toEqual([
+      { idempotency_key: 'add:user_favorites:kilter:other:40' },
+      { idempotency_key: 'del:user_favorites:kilter:target:25' },
+    ]);
+  });
+
+  it.each(['playlist', 'setter', 'user'] as const)('keeps the latest %s intent after a retry', async (kind) => {
+    vi.useFakeTimers();
+    await stampLocalUserId(db, 'viewer');
+    setWriteFault('ios-lock', 1);
+    const add =
+      kind === 'playlist'
+        ? writePlaylistSaveLocal(db, 'viewer', 'target', true)
+        : writeAuthorFollowLocal(db, 'viewer', kind, 'target', true);
+    const remove =
+      kind === 'playlist'
+        ? writePlaylistSaveLocal(db, 'viewer', 'target', false)
+        : kind === 'user'
+          ? useOfflineUnfollowUser(db, parkedGraphqlFetch)('target')
+          : writeAuthorFollowLocal(db, 'viewer', kind, 'target', false);
+    await vi.advanceTimersByTimeAsync(150);
+    await Promise.all([add, remove]);
+    expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'delete' }]);
+  });
+
+  it('keeps a user follow made while a linked setter unfollow retries', async () => {
+    vi.useFakeTimers();
+    await stampLocalUserId(db, 'viewer');
+    await saveAuthorSnapshot(db, 'viewer', {
+      authors: {
+        setterUsernames: ['linked'],
+        users: [{ userId: 'friend', boardAccounts: [{ boardType: 'kilter', username: 'linked' }] }],
+      },
+      incompleteUserIds: [],
+    });
+    setWriteFault('ios-lock', 1);
+    const unfollow = writeAuthorFollowLocal(db, 'viewer', 'setter', 'linked', false);
+    const follow = writeAuthorFollowLocal(db, 'viewer', 'user', 'friend', true);
+    await vi.advanceTimersByTimeAsync(150);
+    await Promise.all([unfollow, follow]);
+    expect(await db.getAllAsync<Row>('SELECT following_id FROM user_follows')).toEqual([{ following_id: 'friend' }]);
+    expect((await readAuthorSnapshot(db, 'viewer'))?.authors.users.map((user) => user.userId)).toEqual(['friend']);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations ORDER BY id')).toEqual([
+      { idempotency_key: 'del:setter_follows:linked' },
+      { idempotency_key: 'add:user_follows:friend' },
+    ]);
+  });
+
+  it('checks the original account after a same-item wait, even if the previous write failed', async () => {
+    vi.useFakeTimers();
+    setWriteFault('ios-lock', 1);
+    const add = expect(addFavoriteLocal(db, favorite)).rejects.toThrow('Account changed');
+    const remove = expect(removeFavoriteLocal(db, favorite)).rejects.toThrow('Account changed');
+    beginGlobalPurge();
+    await vi.advanceTimersByTimeAsync(150);
+    await Promise.all([add, remove]);
+    expect(await db.getAllAsync<Row>('SELECT * FROM pending_mutations')).toEqual([]);
+  });
+
+  it('expires a queued toggle on its original deadline without applying it later', async () => {
+    vi.useFakeTimers();
+    const hold = Promise.withResolvers<void>();
+    const execute = db.execAsync.bind(db);
+    vi.spyOn(db, 'execAsync').mockImplementationOnce(async (sql) => {
+      await execute(sql);
+      await hold.promise;
+    });
+    const add = addFavoriteLocal(db, favorite);
+    const expired = expect(removeFavoriteLocal(db, favorite)).rejects.toBeInstanceOf(WriteQueueTimeoutError);
+    await vi.advanceTimersByTimeAsync(OFFLINE_LOCAL_WRITE_BUDGET_MS);
+    await expired;
+    hold.resolve();
+    await add;
+    expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'create' }]);
+    await removeFavoriteLocal(db, favorite);
+    expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'delete' }]);
+  });
 });
 
 describe('writeAuthorFollowLocal', () => {
@@ -261,6 +375,68 @@ describe('writePlaylistSaveLocal (#8387)', () => {
 });
 
 describe('writeTickLocal', () => {
+  it('writes a waiting tick before a second pull opens its own connection', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'tick-pull-'));
+    const fileDb = createTestDatabase(join(directory, 'boardsesh.db'));
+    try {
+      await runMigrations(fileDb);
+      await stampLocalUserId(fileDb, 'viewer');
+      const transactions = vi.spyOn(fileDb, 'withExclusiveTransactionAsync');
+      const entered = Promise.withResolvers<void>();
+      const hold = Promise.withResolvers<void>();
+      const first = runPullWrite(
+        fileDb,
+        async () => {
+          entered.resolve();
+          await hold.promise;
+        },
+        { site: 'page' },
+      );
+      await entered.promise;
+      const second = runPullWrite(fileDb, (txn) => txn.getAllAsync<Row>('SELECT uuid, user_id FROM boardsesh_ticks'), {
+        site: 'page',
+      });
+      const tick = writeTickLocal(fileDb, makeTickInput({ uuid: 'waiting' }), 'waiting');
+      hold.resolve();
+      const [, seenBySecondPull] = await Promise.all([first, second, tick]);
+      expect(transactions).toHaveBeenCalledTimes(3);
+      expect(seenBySecondPull).toEqual([{ uuid: 'waiting', user_id: 'viewer' }]);
+      expect(await fileDb.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations')).toEqual([
+        { idempotency_key: 'waiting' },
+      ]);
+    } finally {
+      fileDb.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('does not let a queued tick or its fallback survive a global wipe', async () => {
+    const writeWindow = captureLocalWriteWindow();
+    const input = makeTickInput({ uuid: 'stale' });
+    const first = runPullWrite(db, async () => beginGlobalPurge(), { site: 'page' });
+    const tick = writeTickLocal(db, input, 'stale', writeWindow);
+    await expect(tick).rejects.toThrow('Account changed');
+    await first;
+    await expect(enqueueTickOutboxOnly(db, input, 'stale', writeWindow)).rejects.toThrow('Account changed');
+    expect(await db.getAllAsync<Row>('SELECT * FROM boardsesh_ticks')).toEqual([]);
+    expect(await db.getAllAsync<Row>('SELECT * FROM pending_mutations')).toEqual([]);
+    expect(notifyOutboxChangedMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves one queued payload after ambiguous commits and an outbox-only retry', async () => {
+    const input = makeTickInput({ uuid: 'ambiguous' });
+    const writeWindow = captureLocalWriteWindow();
+    setWriteFault('commit-then-throw', 2);
+    await expect(writeTickLocal(db, input, 'ambiguous', writeWindow)).rejects.toThrow(LOCK_MESSAGE);
+    expect(getWriteFault().remaining).toBe(0);
+    await enqueueTickOutboxOnly(db, input, 'ambiguous', writeWindow);
+    expect(await db.getAllAsync<Row>('SELECT uuid FROM boardsesh_ticks')).toEqual([{ uuid: 'ambiguous' }]);
+    expect(await db.getAllAsync<Row>('SELECT idempotency_key, payload FROM pending_mutations')).toEqual([
+      { idempotency_key: 'ambiguous', payload: JSON.stringify(input) },
+    ]);
+    expect(notifyOutboxChangedMock).toHaveBeenCalledTimes(1);
+  });
+
   it('inserts a tick row matching the DDL columns and enqueues the FULL input', async () => {
     const input = makeTickInput({ sessionId: 'session-7' });
 
@@ -462,10 +638,41 @@ describe('writeTickLocal', () => {
 // a queued mutation from its payload, so the local boardsesh_ticks row only ever
 // served LOCAL reads (the "waiting to sync" badge, the offline logbook).
 describe('enqueueTickOutboxOnly', () => {
+  it('deducts the queue wait from the time SQLite can spend waiting on an external writer', async () => {
+    vi.useFakeTimers();
+    const writeWindow = captureLocalWriteWindow();
+    vi.setSystemTime(writeWindow.deadlineMs - 75);
+    const hold = Promise.withResolvers<void>();
+    const first = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const fallback = enqueueTickOutboxOnly(db, makeTickInput(), 'waiting', writeWindow);
+    await vi.advanceTimersByTimeAsync(50);
+    hold.resolve();
+    await Promise.all([first, fallback]);
+    // The in-memory adapter keeps its transaction connection available to inspect.
+    expect(await db.getFirstAsync<Row>('PRAGMA busy_timeout')).toEqual({ timeout: 25 });
+  });
+
+  it('expires a queued fallback without starting a late transaction after the holder releases', async () => {
+    vi.useFakeTimers();
+    const writeWindow = captureLocalWriteWindow();
+    vi.setSystemTime(writeWindow.deadlineMs - 50);
+    const transactions = vi.spyOn(db, 'withExclusiveTransactionAsync');
+    const hold = Promise.withResolvers<void>();
+    const first = runPullWrite(db, () => hold.promise, { site: 'page' });
+    const fallback = enqueueTickOutboxOnly(db, makeTickInput(), 'expired', writeWindow);
+    const expired = expect(fallback).rejects.toBeInstanceOf(WriteQueueTimeoutError);
+    await vi.advanceTimersByTimeAsync(50);
+    hold.resolve();
+    await Promise.all([first, expired]);
+    expect(transactions).toHaveBeenCalledTimes(1);
+    expect(await db.getAllAsync<Row>('SELECT * FROM pending_mutations')).toEqual([]);
+    expect(notifyOutboxChangedMock).not.toHaveBeenCalled();
+  });
+
   it('writes the queue row and NO tick row, with the payload the full write would have queued', async () => {
     const input = makeTickInput({ uuid: 'degraded-1', sessionId: 'session-7' });
 
-    await enqueueTickOutboxOnly(db, input, 'degraded-1', 5000);
+    await enqueueTickOutboxOnly(db, input, 'degraded-1', captureLocalWriteWindow());
 
     const ticks = await db.getAllAsync<Row>('SELECT * FROM boardsesh_ticks');
     expect(ticks).toHaveLength(0);
@@ -480,9 +687,9 @@ describe('enqueueTickOutboxOnly', () => {
 
   it('is a no-throw no-op when the key is already queued', async () => {
     const input = makeTickInput({ uuid: 'degraded-2' });
-    await enqueueTickOutboxOnly(db, input, 'degraded-2', 5000);
+    await enqueueTickOutboxOnly(db, input, 'degraded-2', captureLocalWriteWindow());
 
-    await expect(enqueueTickOutboxOnly(db, input, 'degraded-2', 5000)).resolves.toBeUndefined();
+    await expect(enqueueTickOutboxOnly(db, input, 'degraded-2', captureLocalWriteWindow())).resolves.toBeUndefined();
 
     const queued = await db.getAllAsync<Row>('SELECT * FROM pending_mutations');
     expect(queued).toHaveLength(1);
@@ -491,7 +698,7 @@ describe('enqueueTickOutboxOnly', () => {
   it('retries once on a lock error', async () => {
     const flaky = withFailingTransactions(db, 1, LOCK_MESSAGE);
 
-    await enqueueTickOutboxOnly(flaky, makeTickInput({ uuid: 'degraded-3' }), 'degraded-3', 5000);
+    await enqueueTickOutboxOnly(flaky, makeTickInput({ uuid: 'degraded-3' }), 'degraded-3', captureLocalWriteWindow());
 
     const queued = await db.getAllAsync<Row>('SELECT * FROM pending_mutations');
     expect(queued).toHaveLength(1);

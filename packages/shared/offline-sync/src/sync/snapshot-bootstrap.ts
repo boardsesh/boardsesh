@@ -35,9 +35,11 @@ import {
   snapshotSupplementCheckpoint,
   type SyncCheckpoint,
 } from './checkpoints';
-import { capturePurgeToken, hasPurgeLanded, isSigningOut } from '../mutation-queue/drainer';
+import { capturePurgeToken, hasPurgeLanded, isSigningOut, type PurgeToken } from '../mutation-queue/drainer';
 import { ARTIFACT_SCHEMA_VERSION } from '../db/migrations';
-import { applyBulkImportPragmas, applyBusyTimeout } from '../db/pragmas';
+import { applyBulkImportPragmas, applyBusyTimeout, OFFLINE_DB_BUSY_TIMEOUT_MS } from '../db/pragmas';
+import { runCoordinatedWrite } from '../db/write-coordinator';
+import { OFFLINE_BACKGROUND_WRITE_BUDGET_MS } from '../db/write-retry';
 import { isDatabaseLockedError } from '../db/lock-errors';
 import {
   BOOTSTRAP_ATTEMPTS_PREFIX,
@@ -372,7 +374,7 @@ export type SnapshotBootstrapResult = {
    *
    * HOLD vs WAIT, kept apart on purpose. `importLockMaxMs` starts after
    * `BEGIN EXCLUSIVE` succeeds, so it is a hold and nothing else. The time spent
-   * WAITING to acquire — up to `busy_timeout` per attempt plus the 250/750/2000 ms
+   * WAITING to acquire — writer queue, SQLite lock wait and the 250/750/2000 ms
    * ladder — is accumulated into `importLockWaitMs` and SUBTRACTED from
    * `importReconcileMs` and `importRowsMs`, so those two are work-plus-hold. Left
    * in, a reconcile that executed in 40 ms behind a `removeBoardScopeData` would
@@ -401,9 +403,8 @@ export type SnapshotBootstrapResult = {
   importLockMaxMs: number;
   /**
    * Total time spent waiting for `BEGIN EXCLUSIVE` across every exclusive
-   * transaction of this import: `busy_timeout` blocking plus the retry ladder's
-   * sleeps. Non-zero means the import met real contention, which is what decides
-   * whether `IMPORT_LOCK_RETRY_DELAYS_MS` and the batch size are tuned right.
+   * transaction of this import, including the writer queue, SQLite lock wait
+   * and retry sleeps.
    */
   importLockWaitMs: number;
   /** Exclusive transactions the row import committed: climbs batches + stats batches. */
@@ -961,18 +962,56 @@ function statsKeysetParams(boardType: string, from: StatsKey, upper?: StatsKey):
 }
 
 /**
- * Open one short exclusive transaction, retrying a lost lock race on the ladder
- * above. A `BEGIN EXCLUSIVE` that fails leaves NO transaction open, so retrying
- * it is safe and cannot double-apply anything.
+ * Queue only one transaction at a time on the owning database. The attached
+ * artifact lives on txn, a private connection that stays open between batches.
+ * Only failed acquisitions may retry. A body or COMMIT failure must escape
+ * unchanged, and the lock must be released before a waiting tick starts.
  */
-async function beginExclusiveWithRetry(db: SqlExecutor, sleep: (ms: number) => Promise<void>): Promise<void> {
+async function runSnapshotTransaction(
+  context: {
+    db: OfflineDatabase;
+    txn: SqlExecutor;
+    site: 'snapshot-import' | 'snapshot-grades';
+    startToken: PurgeToken;
+    purgeKey: string;
+    sleep: (ms: number) => Promise<void>;
+  },
+  write: () => Promise<void>,
+): Promise<{ waitMs: number; heldMs: number }> {
+  const { db, txn, site, startToken, purgeKey, sleep } = context;
+  const acquireFrom = Date.now();
+  const deadlineMs = acquireFrom + OFFLINE_BACKGROUND_WRITE_BUDGET_MS;
   for (let attempt = 0; ; attempt += 1) {
+    let acquired = false;
     try {
-      await db.execAsync('BEGIN EXCLUSIVE');
-      return;
+      return await runCoordinatedWrite(
+        db,
+        { site, priority: 'background', deadlineMs, timeoutMs: OFFLINE_DB_BUSY_TIMEOUT_MS },
+        async (remainingMs) => {
+          await applyBusyTimeout(txn, remainingMs);
+          await txn.execAsync('BEGIN EXCLUSIVE');
+          acquired = true;
+          const heldFrom = Date.now();
+          try {
+            // A purge latches before its DELETE takes the lock. Check inside
+            // every transaction so a purge that won cannot be undone by us.
+            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+            await write();
+            await txn.execAsync('COMMIT');
+          } catch (error) {
+            // The outer task restores BEGIN for expo's unconditional ROLLBACK.
+            await txn.execAsync('ROLLBACK').catch(() => {});
+            throw error;
+          }
+          return { waitMs: heldFrom - acquireFrom, heldMs: Date.now() - heldFrom };
+        },
+      );
     } catch (error) {
-      if (attempt >= IMPORT_LOCK_RETRY_DELAYS_MS.length || !isDatabaseLockedError(error)) throw error;
-      await sleep(IMPORT_LOCK_RETRY_DELAYS_MS[attempt]);
+      const delayMs = IMPORT_LOCK_RETRY_DELAYS_MS[attempt];
+      if (acquired || delayMs === undefined || !isDatabaseLockedError(error) || Date.now() + delayMs >= deadlineMs) {
+        throw error;
+      }
+      await sleep(delayMs);
     }
   }
 }
@@ -1390,9 +1429,8 @@ export async function bootstrapScopeFromSnapshot(params: {
     sleep = defaultImportSleep,
   } = params;
 
-  // The whole import + checkpoint stamping is all-or-nothing. A wipe that runs
-  // (or starts AND finishes) across ANY await below — including the ATTACH,
-  // quick_check, and snapshot_meta reads — would otherwise resurrect the
+  // A wipe that starts or finishes during an await below, including ATTACH,
+  // quick_check, and snapshot_meta reads, would otherwise resurrect the
   // artifact's rows into a wiped DB and write checkpoints past the next
   // account's data. Capture the token before the FIRST await so even a wipe
   // cycle that completes during the integrity checks is caught.
@@ -1477,9 +1515,8 @@ export async function bootstrapScopeFromSnapshot(params: {
       }
 
       // From here the task drives its OWN transactions. Every throw must still
-      // leave the wrapper something to ROLLBACK: an open batch transaction if
-      // the throw happened inside one, or a fresh empty BEGIN if it happened
-      // between two. Otherwise expo's unconditional ROLLBACK throws "cannot
+      // leave the wrapper something to ROLLBACK. Restore an empty BEGIN even
+      // after rolling back a failed batch. Otherwise expo throws "cannot
       // rollback - no transaction is active" and MASKS the real error, which
       // the caller dispatches on (SnapshotSchemaStaleError vs SnapshotWipedError
       // vs a counted failure). The `.catch` covers the already-open case.
@@ -1501,38 +1538,13 @@ export async function bootstrapScopeFromSnapshot(params: {
             : { board_climbs: EPOCH_WATERMARK, board_climb_stats: EPOCH_WATERMARK }
           : watermarks;
 
-        /** One short exclusive transaction: take the lock, re-check, write, let go. */
-        const runExclusive = async (body: () => Promise<void>): Promise<void> => {
-          // Acquisition is measured separately from the hold, and the phase
-          // stamps below subtract it. `busy_timeout` blocking plus the ladder's
-          // sleeps can run to seconds behind a `removeBoardScopeData`, and
-          // charging that to "reconcile" or "rows" would repeat, one level down,
-          // exactly the elapsed-vs-hold conflation this split exists to undo.
-          const acquireFrom = Date.now();
-          await beginExclusiveWithRetry(txn, sleep);
-          const heldFrom = Date.now();
-          importLockWaitMs += heldFrom - acquireFrom;
-          try {
-            // INSIDE the lock, deliberately. A purge that wins the lock between
-            // two batches deletes this scope's rows; a batch that then re-ran
-            // its INSERT would resurrect a removed board's catalog, which the
-            // old single transaction prevented structurally. `beginScopePurge`
-            // latches BEFORE its delete transaction takes the lock, so the two
-            // possible orderings are: this batch wins the lock and commits, and
-            // the purge's own DELETE then removes what it wrote; or the purge
-            // wins, and this read sees the latch and bails. Both are consistent.
-            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
-            await body();
-            await txn.execAsync('COMMIT');
-          } finally {
-            // Measured to the throw, not to the wrapper's later ROLLBACK, on a
-            // failing batch. `importLockMaxMs` answers "what is the worst hold a
-            // concurrent write had to survive" on the path that COMMITs; a batch
-            // that threw is a failed import the caller settles, and the ROLLBACK
-            // that follows is teardown rather than work this metric is sizing.
-            const heldMs = Date.now() - heldFrom;
-            if (heldMs > importLockMaxMs) importLockMaxMs = heldMs;
-          }
+        const runExclusive = async (write: () => Promise<void>): Promise<void> => {
+          const { waitMs, heldMs } = await runSnapshotTransaction(
+            { db, txn, site: 'snapshot-import', startToken, purgeKey, sleep },
+            write,
+          );
+          importLockWaitMs += waitMs;
+          importLockMaxMs = Math.max(importLockMaxMs, heldMs);
         };
 
         // Reconcile FIRST and in its own transaction, keeping today's
@@ -1804,15 +1816,11 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
       // still open.
       try {
         const runExclusive = async (write: () => Promise<void>): Promise<void> => {
-          await beginExclusiveWithRetry(txn, sleep);
-          const heldFrom = Date.now();
-          try {
-            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
-            await write();
-            await txn.execAsync('COMMIT');
-          } finally {
-            gradesLockMs = Math.max(gradesLockMs, Date.now() - heldFrom);
-          }
+          const { heldMs } = await runSnapshotTransaction(
+            { db, txn, site: 'snapshot-grades', startToken, purgeKey, sleep },
+            write,
+          );
+          gradesLockMs = Math.max(gradesLockMs, heldMs);
         };
         assertSafeColumns(gradeColumns);
         if (gradeColumns.length === 0)

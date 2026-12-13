@@ -34,6 +34,7 @@ import { ensureMutationQueueTable } from '../../mutation-queue/schema';
 import { beginScopePurge, __resetDrainerStateForTests } from '../../mutation-queue/drainer';
 import { configureMainConnection } from '../../db/pragmas';
 import { isDatabaseLockedError } from '../../db/lock-errors';
+import { runCoordinatedWrite } from '../../db/write-coordinator';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { MIGRATIONS } from '../../db/migrations';
 import { climbsScopeFilter } from '../board-scope-sql';
@@ -222,6 +223,14 @@ async function readClimbs(db: OfflineDatabase): Promise<unknown[]> {
 
 async function readStats(db: OfflineDatabase): Promise<unknown[]> {
   return db.getAllAsync('SELECT * FROM board_climb_stats ORDER BY board_type, climb_uuid, angle');
+}
+
+function writeForegroundProbe(db: OfflineDatabase) {
+  return runCoordinatedWrite(
+    db,
+    { site: 'test-foreground', priority: 'foreground', deadlineMs: Date.now() + 2500 },
+    () => db.runAsync("INSERT INTO sync_meta (key, value) SELECT 'foreground', COUNT(*) FROM board_climbs"),
+  );
 }
 
 describe('SNAPSHOT_IMPORT_BATCH_ROWS', () => {
@@ -470,6 +479,47 @@ describe('batch accounting', () => {
 });
 
 describe('the #4314 regression: the lock is released between batches', () => {
+  it.each(['commit', 'rollback'])('admits a waiting foreground write after the first batch %s', async (outcome) => {
+    const { db } = await freshClientDb('waiting-writer');
+    await db.execAsync('PRAGMA busy_timeout = 0');
+    const adapterPrototype = Object.getPrototypeOf(db) as { execAsync: typeof db.execAsync };
+    const realExecAsync = adapterPrototype.execAsync;
+    const commitFailure = new Error('database is locked');
+    const foregroundWrites: Promise<unknown>[] = [];
+    let transactions = 0;
+    vi.spyOn(adapterPrototype, 'execAsync').mockImplementation(async function (this: unknown, source: string) {
+      if (source === 'BEGIN EXCLUSIVE') transactions += 1;
+      // Reconcile runs first. Request a write while the first row batch
+      // still owns SQLite, so an early handoff would fail immediately.
+      if (source === 'COMMIT' && transactions === 2) {
+        foregroundWrites.push(writeForegroundProbe(db));
+        await Promise.resolve();
+        if (outcome === 'rollback') throw commitFailure;
+      }
+      return realExecAsync.call(this, source);
+    });
+
+    const importing = bootstrapScopeFromSnapshot({
+      db,
+      scope: KILTER_SCOPE,
+      scopeKey: KILTER_SCOPE_KEY,
+      filePath: artifactPath,
+      batchRows: 2,
+    });
+    if (outcome === 'rollback') {
+      await expect(importing).rejects.toBe(commitFailure);
+      expect(transactions).toBe(2);
+      expect(await getCheckpoint(db, 'checkpoint:board_climbs:kilter:1:10')).toBeNull();
+    } else {
+      await expect(importing).resolves.toMatchObject({ climbsImported: 14 });
+    }
+    expect(foregroundWrites).toHaveLength(1);
+    await Promise.all(foregroundWrites);
+    expect(await db.getFirstAsync("SELECT value FROM sync_meta WHERE key = 'foreground'")).toEqual({
+      value: outcome === 'rollback' ? '0' : '2',
+    });
+  });
+
   /**
    * The PRE-CHANGE shape, rebuilt here rather than kept as a production flag:
    * one `BEGIN EXCLUSIVE` around both INSERTs. A `singleTransaction: true`
@@ -834,7 +884,7 @@ describe('a lost lock race is not a bad artifact', () => {
     expect(result.importLockMaxMs).toBeLessThan(result.importLockWaitMs);
   });
 
-  it('retries a batch that loses BEGIN EXCLUSIVE rather than throwing the import away', async () => {
+  it('allows a foreground write during backoff before retrying BEGIN EXCLUSIVE', async () => {
     const { db } = await freshClientDb('lock-ladder');
     const adapterPrototype = Object.getPrototypeOf(db) as { execAsync: typeof db.execAsync };
     const realExecAsync = adapterPrototype.execAsync;
@@ -853,10 +903,13 @@ describe('a lost lock race is not a bad artifact', () => {
       scopeKey: KILTER_SCOPE_KEY,
       filePath: artifactPath,
       batchRows: 4,
-      sleep: async () => {},
+      sleep: async () => {
+        await writeForegroundProbe(db);
+      },
     });
 
     vi.restoreAllMocks();
+    expect(await db.getFirstAsync("SELECT value FROM sync_meta WHERE key = 'foreground'")).toEqual({ value: '4' });
     expect(result.climbsImported).toBe(14);
     expect(await getCheckpoint(db, 'checkpoint:board_climbs:kilter:1:10')).not.toBeNull();
   });
