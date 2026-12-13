@@ -1,17 +1,14 @@
 // The one card every offline-nudge surface renders. Purely presentational: the
 // host owns eligibility, persistence and analytics (see use-offline-nudge).
-//
-// No animation, so it is Reduce-Motion-safe by construction — same reasoning as
-// OnboardingTipBanner, and the post-session screen already has a hero animation
-// running when this appears.
+// The chrome is PromptCardShell, shared with the summary's Strava offer.
 
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '../Text';
-import { Icon } from '../Icon';
 import { Button } from '../Button';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
+import { PromptCardShell } from './PromptCardShell';
 
 export type OfflineNudgeCardProps = {
   /** Already-translated. */
@@ -45,23 +42,10 @@ function OfflineNudgeCardComponent({
   style,
   testID,
 }: OfflineNudgeCardProps) {
-  const { brandColors, systemColors } = useTheme();
+  const { systemColors } = useTheme();
 
   return (
-    <View
-      testID={testID ?? 'offline-nudge-card'}
-      style={[
-        styles.card,
-        { backgroundColor: systemColors.secondaryBackground, borderColor: systemColors.separator },
-        style,
-      ]}
-    >
-      <View style={styles.header}>
-        <Icon name="offline.download" size={22} color={brandColors.primary} />
-        <Text variant="headline" style={styles.title}>
-          {title}
-        </Text>
-      </View>
+    <PromptCardShell icon="offline.download" title={title} style={style} testID={testID ?? 'offline-nudge-card'}>
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {body}
       </Text>
@@ -77,27 +61,13 @@ function OfflineNudgeCardComponent({
           {neverLabel && onNever ? <Button title={neverLabel} variant="text" size="small" onPress={onNever} /> : null}
         </View>
       ) : null}
-    </View>
+    </PromptCardShell>
   );
 }
 
 export const OfflineNudgeCard = memo(OfflineNudgeCardComponent);
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: borderRadius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing[4],
-    gap: spacing[2],
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  title: {
-    flexShrink: 1,
-  },
   // The offers fill the card's width. A content-sized button hugs its label, and
   // a label carrying a board name ("Download Test User's Kilter Homewall 10×12")
   // is wider than the card, so the pill ran off its right edge.
