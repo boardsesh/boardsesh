@@ -16,6 +16,7 @@ describe('portable BLE release manifests', () => {
       name,
       version: versions[name],
       license: 'Apache-2.0',
+      homepage: `https://github.com/boardsesh/boardsesh/blob/main/packages/shared/${directory}/README.md`,
       type: 'module',
       repository: { directory: `packages/shared/${directory}` },
       exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js', default: './dist/index.js' } },
