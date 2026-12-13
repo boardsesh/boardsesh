@@ -16,7 +16,11 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { getProvider, isSupportedProvider, type ProviderName } from '../integrations/registry';
 import { signIntegrationState, verifyIntegrationHandoff, verifyIntegrationState } from '../integrations/state';
 import { upsertCredential } from '../integrations/credentials';
-import { getIntegrationAvailability } from '../integrations/availability';
+import {
+  getIntegrationAdmission,
+  getIntegrationAvailability,
+  IntegrationCapacityError,
+} from '../integrations/availability';
 import { redisClientManager } from '../redis/client';
 import { logger } from '../utils/logger';
 
@@ -43,6 +47,7 @@ type CallbackReason =
   | 'missing_scope'
   | 'exchange_failed'
   | 'persist_failed'
+  | 'capacity_full'
   | 'server_error';
 
 function safeOauthErrorReason(raw: string): string {
@@ -138,7 +143,13 @@ export async function handleIntegrationOAuthStart(
     sendText(res, 401, 'Handoff code already used');
     return;
   }
-  if (!getIntegrationAvailability(verifiedHandoff.userId, providerName).available) {
+  const admission = await getIntegrationAdmission(verifiedHandoff.userId, providerName);
+  if (admission.unavailableReason === 'full') {
+    // Back to the app, not a dead-end page: it can say the spots are taken.
+    redirectError(res, providerName, 'capacity_full' satisfies CallbackReason);
+    return;
+  }
+  if (!admission.available) {
     sendText(res, 403, 'Integration is not available');
     return;
   }
@@ -200,7 +211,7 @@ export async function handleIntegrationOAuthCallback(
     redirectError(res, providerDbName, 'state_invalid' satisfies CallbackReason);
     return;
   }
-  if (!getIntegrationAvailability(verifiedState.userId, providerDbName).available) {
+  if (!getIntegrationAvailability(providerDbName).available) {
     redirectError(res, providerDbName, 'integration_unavailable');
     return;
   }
@@ -245,6 +256,18 @@ export async function handleIntegrationOAuthCallback(
   try {
     await upsertCredential(verifiedState.userId, providerDbName, { ...tokens, scopes: grantedScopes.join(',') });
   } catch (error) {
+    if (error instanceof IntegrationCapacityError) {
+      // The last slot went to someone else while this climber was on Strava.
+      // Strava counts every authorised athlete against the app's capacity, so
+      // hand the unused grant back; best effort, the climber is told either way.
+      try {
+        await provider.revoke(tokens.accessToken);
+      } catch {
+        logger.warn('[Integrations] Could not revoke a grant refused for capacity');
+      }
+      redirectError(res, providerDbName, 'capacity_full' satisfies CallbackReason);
+      return;
+    }
     logger.error('[Integrations] Credential persistence failed:', error);
     redirectError(res, providerDbName, 'persist_failed' satisfies CallbackReason);
     return;

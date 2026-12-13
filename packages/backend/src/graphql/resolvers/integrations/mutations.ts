@@ -1,3 +1,4 @@
+import { GraphQLError } from 'graphql';
 import type { ConnectionContext, IntegrationStatus, IntegrationExportResult } from '@boardsesh/shared-schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import {
@@ -15,7 +16,14 @@ import {
   PersonalSessionExportError,
   requirePersonalSessionExportAccess,
 } from '../../../integrations/personal-session-export';
-import { assertIntegrationAvailable, getIntegrationAvailability } from '../../../integrations/availability';
+import {
+  assertIntegrationAvailable,
+  getIntegrationAdmission,
+  getIntegrationAvailability,
+} from '../../../integrations/availability';
+
+/** `extensions.code` when every athlete slot is taken; the app shows "spots are full". */
+export const INTEGRATION_FULL_CODE = 'INTEGRATION_FULL';
 
 // Domain errors whose exact wording is ours and safe to show the user. Anything
 // else (provider HTTP errors, fetch failures, shape guards) may carry internal
@@ -36,7 +44,7 @@ function sanitizeExportError(error: unknown): string {
 function credentialRowToStatus(provider: ProviderName, row: IntegrationCredentialRow): IntegrationStatus {
   return {
     provider: providerDbToEnum(provider),
-    ...getIntegrationAvailability(row.userId, provider),
+    ...getIntegrationAvailability(provider),
     connected: true,
     externalAccountName: row.externalAccountName,
     autoSyncEnabled: row.autoSyncEnabled,
@@ -81,8 +89,15 @@ export const integrationMutations = {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'createIntegrationOAuthHandoff');
     const { provider } = validateInput(IntegrationProviderArgsSchema, args, 'args');
-    assertIntegrationAvailable(ctx.userId!, providerEnumToDb(provider));
-    return signIntegrationHandoff({ userId: ctx.userId!, provider: providerEnumToDb(provider) });
+    const providerName = providerEnumToDb(provider);
+    // Check the slots before the climber leaves for Strava: finding out after
+    // they authorised would strand a grant we cannot use.
+    const admission = await getIntegrationAdmission(ctx.userId!, providerName);
+    if (admission.unavailableReason === 'full') {
+      throw new GraphQLError('Integration beta is full', { extensions: { code: INTEGRATION_FULL_CODE } });
+    }
+    if (!admission.available) throw new Error('Integration is not available');
+    return signIntegrationHandoff({ userId: ctx.userId!, provider: providerName });
   },
 
   /**
@@ -142,7 +157,7 @@ export const integrationMutations = {
 
     // The personal projection authorizes and rejects unfinished/inferred sessions.
     await requirePersonalSessionExportAccess(sessionId, userId);
-    assertIntegrationAvailable(userId, providerName);
+    assertIntegrationAvailable(providerName);
     try {
       return await syncPartySessionForUser(providerName, userId, sessionId);
     } catch (error) {

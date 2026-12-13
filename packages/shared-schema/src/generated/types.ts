@@ -5582,6 +5582,8 @@ export type IntegrationStatus = {
   /** ISO 8601 timestamp of the last successful upload */
   lastSyncAt?: Maybe<Scalars['String']['output']>;
   provider: IntegrationProvider;
+  /** Athlete slots still open for new connections; null when the integration is closed */
+  remainingSlots?: Maybe<Scalars['Int']['output']>;
   /** Credential health: 'active' | 'expired' | 'error' | 'revoked'. Null when not connected. */
   status?: Maybe<Scalars['String']['output']>;
   /** Bounded availability reason; no provider credentials or internal errors */
@@ -20268,6 +20270,7 @@ export type IntegrationStatusResolvers<
   lastError?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lastSyncAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   provider?: Resolver<ResolversTypes['IntegrationProvider'], ParentType, ContextType>;
+  remainingSlots?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   status?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   unavailableReason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

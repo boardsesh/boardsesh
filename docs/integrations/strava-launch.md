@@ -15,7 +15,8 @@ grade distribution, and their completed workout summary when available.
 Boardsesh creates the climbing record. We do not need Strava activity history,
 GPS tracks, social graphs, or other athletes' data to deliver this experience.
 Connection asks for basic identity and activity creation access. Automatic sharing
-requires an explicit opt-in; manual sharing remains available. In a group session,
+is on by default once the athlete connects, stated on the connect screen with the
+switch beside it; manual sharing remains available. In a group session,
 each climber shares only their own climbing.
 
 The accompanying image makes indoor climbing understandable in a Strava feed:
@@ -121,7 +122,7 @@ self-service pilot and a reviewable working product.
 
 | Area | Implemented behavior | Evidence still required before release |
 | --- | --- | --- |
-| Connect and consent | Official Connect artwork, signed one-use handoff, actual granted scopes checked, server-side pilot/capacity admission, auto-sharing off by default | Real iOS and Android OAuth round trip with the registered app |
+| Connect and consent | Official Connect artwork, signed one-use handoff, actual granted scopes checked, server-side capacity admission, auto-sharing on after connect with the switch shown | Real iOS and Android OAuth round trip with the registered app |
 | Personal activity | Ended-session facts, timezone, own visible ticks, workout, immutable accepted snapshot | Compare one real session's numbers and timezone with Strava |
 | Reliable delivery | Atomic enqueue, bounded retries, persisted progress, no blind retry after ambiguous create, connection-generation fencing | Run real worker with restricted role and exercise failure recovery |
 | Offline participation | Per-user finalization intent, local/remote session-end capture, pending and failed tick/workout writes block export | Close recap, restart offline, reconnect, and verify exactly one activity |

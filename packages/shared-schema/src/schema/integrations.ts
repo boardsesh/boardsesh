@@ -21,6 +21,8 @@ export const integrationsTypeDefs = /* GraphQL */ `
     available: Boolean!
     "Bounded availability reason; no provider credentials or internal errors"
     unavailableReason: String
+    "Athlete slots still open for new connections; null when the integration is closed"
+    remainingSlots: Int
     "Whether the user has linked an account for this provider"
     connected: Boolean!
     "Display name of the linked external account (e.g. Strava athlete name)"

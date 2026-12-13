@@ -104,11 +104,12 @@ Boardsesh" line until Strava answers the attribution question in the
 are invented. `start_date_local` uses the recorded IANA timezone, with UTC fallback
 for older sessions. Image/text copy is currently English with dual grade labels.
 
-Automatic sharing starts **off**, including legacy rows with `auto_sync_enabled`
-true but no consent timestamp. The climber must enable it explicitly. The consent
-time must precede session end; enabling it later never backfills old sessions.
-Reconnection after token expiry preserves an explicit preference but resets that
-cutoff. Disconnect clears the preference; a new link requires a new opt-in. The worker
+Automatic sharing starts **on** for a new link, stamped with the connect time (see
+Admission above). Legacy rows with `auto_sync_enabled` true but no consent timestamp
+stay off. The consent time must precede session end; enabling it later never
+backfills old sessions. Reconnection after token expiry preserves an explicit
+preference but resets that cutoff. Disconnect clears the preference; the next link
+starts on again. The worker
 rechecks connection generation, athlete identity, and consent immediately before
 dispatch, so an old queued job cannot use a replacement connection.
 
@@ -372,6 +373,42 @@ Device-kind integrations (Health Connect) skip all of the server pieces:
 they're an `INTEGRATIONS` entry with `kind: 'device'`, an
 `autoExportOnSessionEnd`, and a native module.
 
+## Admission: open until the slots run out
+
+Anyone signed in may connect Strava while athlete slots are left. A slot is any
+`integration_credentials` row for the provider whose status is not `revoked`, so a
+disconnect hands its slot back. `getIntegrationAdmission` in
+`integrations/availability.ts` reports, per climber:
+
+- `available: true` and `remainingSlots` while slots are open, and always for a
+  climber who already holds one;
+- `available: false`, `unavailableReason: 'full'`, `remainingSlots: 0` for anyone
+  else once they fill. The app hides its connect prompts and says the spots are
+  taken.
+
+The check runs three times: in the `integrations` query (what the app shows), in
+`createIntegrationOAuthHandoff` (refused with `extensions.code = INTEGRATION_FULL`
+before the climber leaves for Strava) and in the OAuth start handler (redirects
+`reason=capacity_full`). `upsertCredential` counts again under the
+`strava-integration-admission` advisory lock, so two callbacks cannot both take the
+last slot. The loser gets `reason=capacity_full`, and its unused Strava grant is
+revoked because Strava counts every authorised athlete against the app.
+
+**Changing the slot count:** set `STRAVA_ATHLETE_CAPACITY` on the Railway backend
+service (only the backend admits). Use the allowance shown on Strava's API
+dashboard, never the size you have asked for. Slots in use, on the read-only replica:
+
+```sql
+SELECT count(*) FROM integration_credentials WHERE provider = 'strava' AND status <> 'revoked';
+```
+
+**Automatic uploads are the default.** A new coupling (no row yet, or a row left by
+a disconnect) starts with `autoSyncEnabled = true`; every connect surface says so
+before the climber authorises, and the switch sits beside it. Reconnecting an
+expired or failed connection keeps the climber's choice. The consent cutoff below
+still applies: a session that ended before the connect is never uploaded on its own,
+so the summary screen offers to share the session on screen by hand.
+
 ## Environment and launch order
 
 | Variable | Purpose / default |
@@ -381,8 +418,7 @@ they're an `INTEGRATIONS` entry with `kind: 'device'`, an
 | `BACKEND_PUBLIC_URL` | Public backend origin; callback domain must match Strava registration; backend only |
 | `NEXTAUTH_SECRET` | Existing OAuth handoff/state signing key source; backend only |
 | `STRAVA_INTEGRATION_ENABLED` | Exactly `true` to allow new connections and exports; default closed |
-| `STRAVA_ALLOWED_USER_IDS` | Comma-separated pilot user IDs; empty denies everyone; `*` only after review |
-| `STRAVA_ATHLETE_CAPACITY` | Actual dashboard capacity; defaults to 1; database-serialized admission |
+| `STRAVA_ATHLETE_CAPACITY` | Athlete slots Strava gives the app; defaults to 10 (the dashboard self-upgrade). Backend only. Raise it after Strava approves more |
 | `STRAVA_EXPORTS_ENABLED` | Exactly `true` to create activities; independent stop switch |
 | `STRAVA_WEBHOOK_VERIFY_TOKEN` | Secret used when creating/verifying the webhook subscription |
 | `STRAVA_WEBHOOK_SUBSCRIPTION_ID` | Registered subscription's numeric ID |
@@ -390,12 +426,12 @@ they're an `INTEGRATIONS` entry with `kind: 'device'`, an
 
 The backend needs every variable above. The `maintenance-delivery` worker needs
 only `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_CREDENTIALS_SECRET`,
-`STRAVA_INTEGRATION_ENABLED`, `STRAVA_ALLOWED_USER_IDS` and `STRAVA_EXPORTS_ENABLED`
+`STRAVA_INTEGRATION_ENABLED` and `STRAVA_EXPORTS_ENABLED`
 (`getIntegrationWorkerAvailability` in `integrations/availability.ts`). It does not
 need `AURORA_CREDENTIALS_SECRET`, `NEXTAUTH_SECRET` or `BACKEND_PUBLIC_URL`: those
 belong to Aurora sync and the OAuth handshake, which run elsewhere.
 `STRAVA_CREDENTIALS_SECRET` must match on backend and worker, or the worker cannot
-read tokens the backend stored. The allowlist and switches should match too. The
+read tokens the backend stored. The switches should match too. The
 webhook verification fields are HTTP-backend-only. Do not copy production
 credentials into clients or this document.
 
@@ -403,10 +439,10 @@ credentials into clients or this document.
    migration role. Keep both Strava enable switches false.
 2. Deploy consumers with `integration-export` and `strava-revocation`, then backend
    producers. Confirm restricted maintenance-role permissions and queue health.
-3. Verify the dashboard's actual capacity, register callback/webhook, configure a
-   pilot allowlist, then enable connection and activity creation for that pilot.
-4. Enable the mobile flag for the same pilot. Exercise real OAuth, an ended session,
-   local offline writes, card saving, and disconnect/revocation before wider access.
+3. Verify the dashboard's actual capacity and set `STRAVA_ATHLETE_CAPACITY` to it,
+   register callback/webhook, then enable connection and activity creation.
+4. Roll the mobile flag out. Exercise real OAuth, an ended session, local offline
+   writes, card saving, and disconnect/revocation.
 5. For a stop, disable `STRAVA_EXPORTS_ENABLED` on backend and worker; in-flight
    requests may already have reached Strava. Keep disconnect/webhook handling alive.
 

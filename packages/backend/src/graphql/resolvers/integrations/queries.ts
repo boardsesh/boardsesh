@@ -10,7 +10,7 @@ import { db } from '../../../db/client';
 import { integrationCredentials, integrationExports } from '@boardsesh/db/schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { SUPPORTED_PROVIDERS, providerDbToEnum, providerEnumToDb } from '../../../integrations/registry';
-import { getIntegrationAvailability } from '../../../integrations/availability';
+import { getIntegrationAdmission } from '../../../integrations/availability';
 import { getSessionIntegrationExport } from '../../../integrations/export-service';
 import {
   loadPersonalSessionExport,
@@ -89,9 +89,12 @@ export const integrationQueries = {
 
     const rowsByProvider = new Map(rows.map((row) => [row.provider, row]));
 
-    return SUPPORTED_PROVIDERS.map((providerName) => {
+    const admissions = await Promise.all(
+      SUPPORTED_PROVIDERS.map((providerName) => getIntegrationAdmission(userId, providerName)),
+    );
+    return SUPPORTED_PROVIDERS.map((providerName, index) => {
       const row = rowsByProvider.get(providerName);
-      const availability = getIntegrationAvailability(userId, providerName);
+      const availability = admissions[index];
       if (!row || !row.encryptedAccessToken) {
         return {
           provider: providerDbToEnum(providerName),

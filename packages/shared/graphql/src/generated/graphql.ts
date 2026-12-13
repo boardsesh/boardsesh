@@ -5579,6 +5579,8 @@ export type IntegrationStatus = {
   /** ISO 8601 timestamp of the last successful upload */
   lastSyncAt?: Maybe<Scalars['String']['output']>;
   provider: IntegrationProvider;
+  /** Athlete slots still open for new connections; null when the integration is closed */
+  remainingSlots?: Maybe<Scalars['Int']['output']>;
   /** Credential health: 'active' | 'expired' | 'error' | 'revoked'. Null when not connected. */
   status?: Maybe<Scalars['String']['output']>;
   /** Bounded availability reason; no provider credentials or internal errors */
