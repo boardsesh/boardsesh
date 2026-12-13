@@ -20,6 +20,7 @@ const ble = vi.hoisted(() => ({
     sendFramesToBoard: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
     disconnect: ReturnType<typeof vi.fn>;
+    reassertWall?: ReturnType<typeof vi.fn>;
   },
 }));
 
@@ -600,5 +601,53 @@ describe('Put on board connects first, then puts the climb up (Fable review)', (
     await act(async () => {});
 
     expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+  });
+});
+
+describe('Put on board forces the wall write (Fable re-review)', () => {
+  function linkedKilter() {
+    ble.context = {
+      boardName: 'kilter',
+      layoutId: 8,
+      sizeId: 17,
+      isConnected: true,
+      loading: false,
+      sendFramesToBoard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      reassertWall: vi.fn(),
+    };
+    return ble.context;
+  }
+
+  // The preview wrote the wall outside the auto-sender. A press whose climb
+  // matches the last one sent (Undo back to it, paint then unpaint, Play or
+  // Seek) would otherwise hit the auto-sender's dedup and leave the preview up.
+  it('re-asserts the wall on every press, identical frames included', async () => {
+    const context = linkedKilter();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+    await act(async () => {
+      await result.current.handleSave('draft', { silent: true });
+    });
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+    expect(context.reassertWall).toHaveBeenCalledOnce();
+
+    // Undo/Play/Seek take the wall back for the preview; the frames don't change.
+    act(() => result.current.undo());
+    expect(result.current.handedOff).toBe(false);
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(context.reassertWall).toHaveBeenCalledTimes(2);
+    expect(result.current.handedOff).toBe(true);
+  });
+
+  it('forces no write with no link: the press only makes the climb current', () => {
+    const context = linkedKilter();
+    context.isConnected = false;
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+    act(() => result.current.handleSetActive());
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+    expect(context.reassertWall).not.toHaveBeenCalled();
   });
 });

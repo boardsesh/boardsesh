@@ -1520,9 +1520,14 @@ export function useCreateClimbScreen({
       setCurrentClimb(climbToQueueItem(climb, { uuid: climb.uuid }));
       // A second Put on board after an edit carries the SAME uuid, which the
       // queue reducer leaves untouched (its same-uuid short-circuit). Without
-      // this the queue, the wall's auto-sender (it dedups on the old frames),
-      // relights, the player and the Live Activity would all keep the holds
-      // from the first press. Same patch as the save sync's.
+      // this this phone's queue, its wall's auto-sender (it dedups on the old
+      // frames), relights, the player and the Live Activity would all keep the
+      // holds from the first press. Same patch as the save sync's.
+      //
+      // Solo only, like the save sync: the refresh is local. In a crew the
+      // server keeps its stored entry for a uuid that is already current, so
+      // crewmates (and a crewmate's phone holding the board) still get the
+      // first press's holds until a queue-item update mutation exists.
       refreshAuthoredClimb(climb.uuid, {
         name: climb.name,
         frames: climb.frames,
@@ -2137,11 +2142,15 @@ export function useCreateClimbScreen({
   const connectSeenPendingRef = useRef(false);
   const wallConnected = wallControl.connected;
   const wallConnectPending = wallControl.pending;
+  // Read through a ref: `putOnWall` changes with every paint (the autosave
+  // arms), which would otherwise restart the connect-start timer below.
+  const putOnWallRef = useRef(putOnWall);
+  putOnWallRef.current = putOnWall;
   useEffect(() => {
     if (!putAfterConnect) return undefined;
     if (wallConnected) {
       setPutAfterConnect(false);
-      putOnWall({ quiet: true });
+      putOnWallRef.current({ quiet: true });
       return undefined;
     }
     if (wallConnectPending) {
@@ -2157,7 +2166,7 @@ export function useCreateClimbScreen({
     // else doesn't put this climb up out of nowhere.
     const timer = setTimeout(() => setPutAfterConnect(false), PUT_AFTER_CONNECT_START_MS);
     return () => clearTimeout(timer);
-  }, [putAfterConnect, wallConnected, wallConnectPending, putOnWall]);
+  }, [putAfterConnect, wallConnected, wallConnectPending]);
   /** The wall button's tap, by what the model says it does (`resolveCreateWallTap`). */
   const handleWallTap = useCallback(
     (action: WallControlAction) => {
@@ -2175,7 +2184,8 @@ export function useCreateClimbScreen({
         case 'put_on_wall':
           // A layered controller's tap sets it active and opens its own controls.
           if (wallControl.explicitSlots) connectWall();
-          else putOnWall();
+          // Already waiting on the first save: that put goes up when it lands.
+          else if (putOnWallQueued === null) putOnWall();
           return;
         case 'toggle':
           connectWall();
@@ -2184,7 +2194,7 @@ export function useCreateClimbScreen({
           return;
       }
     },
-    [connectWall, canSave, putOnWall, wallControl.explicitSlots],
+    [connectWall, canSave, putOnWall, putOnWallQueued, wallControl.explicitSlots],
   );
 
   const dismissDuplicateError = useCallback(() => setPublishDuplicateError(null), []);

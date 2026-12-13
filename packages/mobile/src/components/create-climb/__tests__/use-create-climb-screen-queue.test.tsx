@@ -1040,6 +1040,11 @@ describe('Put on board (the wall button) saves the draft and puts it up', () => 
     // The wall waits for the save, with a spinner, so it never carries a stand-in uuid.
     expect(queue.setCurrentClimb).not.toHaveBeenCalled();
     expect(result.current.putOnWallPending).toBe(true);
+    // A second tap while it waits adds nothing: the first put goes up on the save.
+    await act(async () => {
+      result.current.handleWallTap('put_on_wall');
+    });
+    expect(board.saveClimb).toHaveBeenCalledOnce();
 
     await act(async () => {
       resolveSave({ uuid: 'saved-1', createdAt: null, publishedAt: null, isDraft: true });

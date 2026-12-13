@@ -89,13 +89,22 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     [board.boardName, savedRouteReady, saveInFlightRef, savedClimb, showToast, tCommon, t],
   );
 
+  const reassertWall = bluetooth?.reassertWall;
   const setActive = useCallback(
     ({ quiet = false }: { quiet?: boolean } = {}) => {
       if (!ensureCanSetActive(quiet)) return;
       const climb = prepareClimb();
-      if (climb) commitClimb(climb);
+      if (!climb) return;
+      commitClimb(climb);
+      // The live preview wrote the wall OUTSIDE the auto-sender (one frame, a
+      // mid-edit paint, a playback step). A press whose climb matches the last
+      // one sent (Undo back to it, paint then unpaint, Play or Seek) would hit
+      // the auto-sender's byte-identical dedup and leave the preview up under
+      // Disconnect board. Force the write; layered controllers light through
+      // their own sheet instead.
+      if (connected && !explicitSlots) reassertWall?.();
     },
-    [ensureCanSetActive, prepareClimb, commitClimb],
+    [ensureCanSetActive, prepareClimb, commitClimb, connected, explicitSlots, reassertWall],
   );
 
   const pressAction: PlayDrawerLightbulbPressAction = explicitSlots
