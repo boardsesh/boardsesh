@@ -95,35 +95,55 @@ export type DeriveClimbLedgerOptions<T> = {
   shownDirection?: ClimbDirection;
 };
 
-const STATUS_RANK: Record<LedgerStatus, number> = { attempt: 0, send: 1, flash: 2 };
+type DirectionTally = {
+  sendCount: number;
+  newestSend: DirectionResult | null;
+  newestAttemptAt: string | null;
+};
 
-function betterResult(current: DirectionResult | null, status: LedgerStatus, climbedAt: string): DirectionResult {
-  if (!current) return { status, climbedAt };
-  const rankDelta = STATUS_RANK[status] - STATUS_RANK[current.status];
-  if (rankDelta > 0) return { status, climbedAt };
-  if (rankDelta < 0) return current;
-  // Same status: a flash keeps the first flash; a send or a try keeps the newest.
-  if (status === 'flash')
-    return tickTimeMs(climbedAt) < tickTimeMs(current.climbedAt) ? { status, climbedAt } : current;
-  return tickTimeMs(climbedAt) > tickTimeMs(current.climbedAt) ? { status, climbedAt } : current;
+function emptyTally(): DirectionTally {
+  return { sendCount: 0, newestSend: null, newestAttemptAt: null };
+}
+
+function addToTally(tally: DirectionTally, status: LedgerStatus, climbedAt: string): void {
+  if (status === 'attempt') {
+    if (!tally.newestAttemptAt || tickTimeMs(climbedAt) > tickTimeMs(tally.newestAttemptAt)) {
+      tally.newestAttemptAt = climbedAt;
+    }
+    return;
+  }
+  tally.sendCount += 1;
+  if (!tally.newestSend || tickTimeMs(climbedAt) > tickTimeMs(tally.newestSend.climbedAt)) {
+    tally.newestSend = { status, climbedAt };
+  }
+}
+
+// The same rule as `sendVerdict`: quote the newest send, and call it a flash
+// only when that flash is the direction's one send. A flash in March and a
+// repeat yesterday reads "sent yesterday", as it does on a board without a mirror.
+function tallyResult(tally: DirectionTally): DirectionResult | null {
+  const { newestSend } = tally;
+  if (newestSend) {
+    const status = tally.sendCount === 1 && newestSend.status === 'flash' ? 'flash' : 'send';
+    return { status, climbedAt: newestSend.climbedAt };
+  }
+  return tally.newestAttemptAt ? { status: 'attempt', climbedAt: tally.newestAttemptAt } : null;
 }
 
 /**
- * The best result in each direction over `entries`. Pass entries already
- * narrowed to one angle. One pass, no sorting.
+ * Where each direction stands over `entries`. Pass entries already narrowed to
+ * one angle. One pass, no sorting.
  */
 export function deriveDirectionStatuses<T extends Pick<LogbookEntry, 'climbed_at'>>(
   entries: readonly T[],
   options: { isMirror: (entry: T) => boolean; statusOf: (entry: T) => LedgerStatus },
 ): DirectionStatuses {
-  let original: DirectionResult | null = null;
-  let mirror: DirectionResult | null = null;
+  const original = emptyTally();
+  const mirror = emptyTally();
   for (const entry of entries) {
-    const status = options.statusOf(entry);
-    if (options.isMirror(entry)) mirror = betterResult(mirror, status, entry.climbed_at);
-    else original = betterResult(original, status, entry.climbed_at);
+    addToTally(options.isMirror(entry) ? mirror : original, options.statusOf(entry), entry.climbed_at);
   }
-  return { original, mirror };
+  return { original: tallyResult(original), mirror: tallyResult(mirror) };
 }
 
 function defaultStatusOf(entry: LogbookEntry): LedgerStatus {

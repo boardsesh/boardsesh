@@ -589,7 +589,7 @@ describe('MiniPlayer Mirror: the mirror result badge', () => {
 
   it('wears the mirror send on the wide bar and says it', () => {
     const { container, getByLabelText } = renderButtons(['mirror'], { climbBoard: tension, wideLayout: true });
-    expect(badgeOf(container)?.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('tick.outline');
+    expect(badgeOf(container)?.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('check.small');
     expect(getByLabelText('playView.actionBar.mirrorBadgeSentAria')).toBeTruthy();
     expect(mirrorBadge.targets.at(-1)).toEqual({
       boardName: 'tension',

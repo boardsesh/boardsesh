@@ -323,10 +323,19 @@ describe('deriveDirectionStatuses', () => {
     statusOf: (mirrorEntry: MirrorEntry) => mirrorEntry.status ?? 'attempt',
   };
 
-  it('keeps the first flash over a later repeat', () => {
+  it('quotes the newest send once a flash was repeated, as the plain verdict does', () => {
     const flash = original('2025-06-01 12:00', { status: 'flash' });
     const repeat = original('2026-06-01 12:00', { status: 'send' });
     expect(deriveDirectionStatuses([repeat, flash], options).original).toEqual({
+      status: 'send',
+      climbedAt: repeat.climbed_at,
+    });
+  });
+
+  it('calls a direction flashed when the flash is its one send, even after later tries', () => {
+    const flash = mirrored('2025-06-01 12:00', { status: 'flash' });
+    const laterTry = mirrored('2026-06-01 12:00');
+    expect(deriveDirectionStatuses([laterTry, flash], options).mirror).toEqual({
       status: 'flash',
       climbedAt: flash.climbed_at,
     });

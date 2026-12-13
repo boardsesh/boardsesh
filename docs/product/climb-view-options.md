@@ -31,7 +31,10 @@ this page covers the buttons, the MiniPlayer and what they share.
   the wide bar (iPad, the open Duo), never on the iPhone bar. VoiceOver hears it after the button's label:
   "Mirror climb. Mirror version sent." The Buttons tab switch **Show mirror sends on the button** turns it off;
   View options lists it only on a board that mirrors, Settings › Climb view always. It reads the same indexed
-  climb/angle lookup and holds rule as the row's sent mark (`useMirrorBadgeStatus`).
+  climb/angle lookup and holds rule as the row's sent mark (`useMirrorBadgeStatus`), and subscribes to the
+  logbook only while it can show (`MirrorBadgeStatus`). The disc's glyphs are the row's without their rings
+  (⚡ ✓ ✕), since the disc is the ring. The player's Logbook line reads all of the climb's history, as the
+  ledger below it does, so a send logged before the holds changed can show there and not on the badge.
 - **Restore defaults** on the Buttons tab brings back that bar, with the wall button below the board and Previous
   and next following the startup input default in the browser, or off on iOS and Android.
   The Below the climb tab has its own Restore defaults for the sections.

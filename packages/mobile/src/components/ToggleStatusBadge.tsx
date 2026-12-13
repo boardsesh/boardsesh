@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 import type { TFunction } from 'i18next';
 import { Icon } from './Icon';
-import { ASCENT_STATUS_ICON } from './ascent-status-icon';
+import type { IconName } from './icon-map';
 import { useTheme } from '../providers/theme-provider';
 import type { AscentStatusValue } from '../lib/ascent-status-utils';
 
@@ -34,6 +34,17 @@ export function mirrorToggleLabel(
       return label;
   }
 }
+
+/**
+ * The row glyphs without their rings: the disc is the ring here, and a circled
+ * glyph inside it read as two circles at 9pt. Same shapes, so ⚡ ✓ ✕ still match
+ * the climb rows.
+ */
+const BADGE_STATUS_ICON: Record<AscentStatusValue, IconName> = {
+  flash: 'flash.fill',
+  send: 'check.small',
+  attempt: 'close',
+};
 
 type ToggleStatusBadgeProps = {
   status: AscentStatusValue;
@@ -72,12 +83,7 @@ export const ToggleStatusBadge = memo(function ToggleStatusBadge({
         },
       ]}
     >
-      <Icon
-        maxFontSizeMultiplier={1}
-        name={ASCENT_STATUS_ICON[status]}
-        size={glyph}
-        color={systemColors.secondaryLabel}
-      />
+      <Icon maxFontSizeMultiplier={1} name={BADGE_STATUS_ICON[status]} size={glyph} color={systemColors.label} />
     </View>
   );
 });

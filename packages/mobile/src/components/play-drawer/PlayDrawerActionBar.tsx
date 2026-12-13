@@ -25,7 +25,8 @@ import type { WallControlSurface } from '../../lib/analytics-wall-control';
 import type { DriveStartOutcome } from './use-wall-control';
 import { ActionButton, SIZES, type ButtonSize, drawerActionBarStyles } from '../drawer-action-bar/DrawerActionBar';
 import { ToggleStatusBadge, mirrorToggleLabel } from '../ToggleStatusBadge';
-import { useMirrorBadgeStatus, type MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
+import type { MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
+import { MirrorBadgeStatus } from '../MirrorBadgeStatus';
 import { useTheme } from '../../providers/theme-provider';
 // Static brand fill keeps the count badge legible with its white foreground.
 import { brandColors as staticBrandColors } from '../../theme/colors';
@@ -664,18 +665,21 @@ const MirrorToggleButton = memo(function MirrorToggleButton({
 }: MirrorToggleButtonProps) {
   const { t } = useTranslation('session');
   const { brandColors } = useTheme();
-  const mirrorStatus = useMirrorBadgeStatus(badgeTarget);
   const label = isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria');
   return (
-    <ActionButton
-      size={size}
-      iconName={isMirrored ? 'mirror.fill' : 'mirror'}
-      onPress={onPress}
-      active={isMirrored}
-      activeColor={brandColors.primary}
-      accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}
-      badge={mirrorStatus ? <ToggleStatusBadge status={mirrorStatus} size={size} /> : undefined}
-    />
+    <MirrorBadgeStatus target={badgeTarget}>
+      {(mirrorStatus) => (
+        <ActionButton
+          size={size}
+          iconName={isMirrored ? 'mirror.fill' : 'mirror'}
+          onPress={onPress}
+          active={isMirrored}
+          activeColor={brandColors.primary}
+          accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}
+          badge={mirrorStatus ? <ToggleStatusBadge status={mirrorStatus} size={size} /> : undefined}
+        />
+      )}
+    </MirrorBadgeStatus>
   );
 });
 

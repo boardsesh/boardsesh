@@ -1325,9 +1325,9 @@ describe('PlayDrawerActionBar: the mirror result on the Mirror button', () => {
   });
 
   it.each([
-    ['send', 'tick.outline', 'playView.actionBar.mirrorBadgeSentAria'],
-    ['flash', 'flash', 'playView.actionBar.mirrorBadgeFlashedAria'],
-    ['attempt', 'ascent.attempt', 'playView.actionBar.mirrorBadgeTriedAria'],
+    ['send', 'check.small', 'playView.actionBar.mirrorBadgeSentAria'],
+    ['flash', 'flash.fill', 'playView.actionBar.mirrorBadgeFlashedAria'],
+    ['attempt', 'close', 'playView.actionBar.mirrorBadgeTriedAria'],
   ] as const)('wears a %s and says it, toggle on or off', (status, glyph, label) => {
     mirrorBadge.status = status;
     for (const isMirrored of [false, true]) {

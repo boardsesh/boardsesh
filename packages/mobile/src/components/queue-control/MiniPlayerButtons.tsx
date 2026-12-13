@@ -29,7 +29,8 @@ import { describeMiniPlayerStep } from './mini-player-step-label';
 import { useQueueActions } from '../../providers/queue-provider';
 import { getLastPick, setLastPickMirrored } from '../../lib/last-pick-store';
 import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
-import { useMirrorBadgeStatus, type MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
+import type { MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
+import { MirrorBadgeStatus } from '../MirrorBadgeStatus';
 import { usePlayerMirrorBadge } from '../../lib/player-buttons-preference';
 import { ToggleStatusBadge, mirrorToggleLabel } from '../ToggleStatusBadge';
 
@@ -293,19 +294,22 @@ function MiniPlayerMirrorButton({
         : null,
     [showsBadge, boardName, layoutId, climb.uuid, angle, holdsRevisionNumber],
   );
-  const mirrorStatus = useMirrorBadgeStatus(badgeTarget);
   const label = isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria');
   return (
-    <MiniPlayerIconButton
-      iconName={isMirrored ? 'mirror.fill' : 'mirror'}
-      iconColor={isMirrored ? brandColors.primary : wideLayout ? systemColors.secondaryLabel : undefined}
-      iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
-      selected={isMirrored}
-      accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}
-      onPress={handlePress}
-      size={size}
-      badge={mirrorStatus ? <ToggleStatusBadge status={mirrorStatus} size="sm" /> : undefined}
-    />
+    <MirrorBadgeStatus target={badgeTarget}>
+      {(mirrorStatus) => (
+        <MiniPlayerIconButton
+          iconName={isMirrored ? 'mirror.fill' : 'mirror'}
+          iconColor={isMirrored ? brandColors.primary : wideLayout ? systemColors.secondaryLabel : undefined}
+          iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
+          selected={isMirrored}
+          accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}
+          onPress={handlePress}
+          size={size}
+          badge={mirrorStatus ? <ToggleStatusBadge status={mirrorStatus} size="sm" /> : undefined}
+        />
+      )}
+    </MirrorBadgeStatus>
   );
 }
 
