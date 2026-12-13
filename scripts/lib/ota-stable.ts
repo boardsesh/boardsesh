@@ -18,9 +18,13 @@ export interface StableCandidate {
   preparationRunId: string;
   preparedAt: string;
   qaPassed: boolean;
+  /** Frozen publication scope; absent on legacy candidates means both platforms. */
+  platforms?: OtaPlatform[];
 }
 export interface StableRelease {
   candidate: StableCandidate;
+  /** Selected once before leasing; may narrow, never widen, the frozen scope. */
+  platforms?: OtaPlatform[];
   phase: 'starting' | 'ramping' | 'finishing' | 'reverting';
   updateIds: Partial<Record<OtaPlatform, string>>;
   /** Verified unchanged native heads, separate from owned canaries and completed finishes. */
@@ -35,6 +39,11 @@ export interface StableRelease {
   /** Persisted recovery intent: store advancement retires our rows alongside foreign rollouts. */
   runtimeChangeAbort?: true;
 }
+export interface PlatformReleaseHistory {
+  lastStartedDate: string | null;
+  lastCompletedCommit: string | null;
+  rejectedCommit: string | null;
+}
 export interface StableState {
   version: 1;
   candidate: StableCandidate | null;
@@ -44,6 +53,8 @@ export interface StableState {
   rejectedCommit: string | null;
   /** Identifies the producer of this checkpoint, not the artifact download run. */
   checkpointRunId: string;
+  /** Once present, omitted platform entries are empty, never inferred from legacy globals. */
+  platformHistory?: Partial<Record<OtaPlatform, PlatformReleaseHistory>>;
   /** Optional so existing version-1 checkpoints and callers remain recoverable. */
   notifications?: DeploymentOutbox;
 }
@@ -74,6 +85,59 @@ function nullableSha(input: unknown): string | null {
   if (!SHA.test(parsed)) throw new Error('Checkpoint commit must be a full SHA.');
   return parsed;
 }
+function parsePlatforms(input: unknown): OtaPlatform[] {
+  if (
+    !Array.isArray(input) ||
+    input.length === 0 ||
+    input.length > PLATFORMS.length ||
+    input.some((platform) => !PLATFORMS.includes(platform)) ||
+    new Set(input).size !== input.length
+  )
+    throw new Error('Release platforms must be a nonempty unique subset of ios and android.');
+  return PLATFORMS.filter((platform) => input.includes(platform));
+}
+export const candidatePlatforms = (candidate: StableCandidate): readonly OtaPlatform[] =>
+  candidate.platforms ?? PLATFORMS;
+export const activePlatforms = (active: StableRelease): readonly OtaPlatform[] =>
+  active.platforms ?? candidatePlatforms(active.candidate);
+export function releaseHistory(state: StableState, platform: OtaPlatform): PlatformReleaseHistory {
+  return state.platformHistory === undefined
+    ? {
+        lastStartedDate: state.lastStartedDate,
+        lastCompletedCommit: state.lastCompletedCommit,
+        rejectedCommit: state.rejectedCommit,
+      }
+    : (state.platformHistory[platform] ?? { lastStartedDate: null, lastCompletedCommit: null, rejectedCommit: null });
+}
+export function recordPlatformHistory(
+  state: StableState,
+  platforms: readonly OtaPlatform[],
+  patch: Partial<PlatformReleaseHistory>,
+): void {
+  state.platformHistory ??= Object.fromEntries(
+    PLATFORMS.map((platform) => [platform, releaseHistory(state, platform)]),
+  );
+  for (const platform of platforms) state.platformHistory[platform] = { ...releaseHistory(state, platform), ...patch };
+}
+/** Completed/rejected commits and daily start allowances belong to each platform. */
+export function readyCandidatePlatforms(
+  state: StableState,
+  candidate: StableCandidate,
+  now: Date,
+  operation: StableOperation,
+  allowed: readonly OtaPlatform[] = candidatePlatforms(candidate),
+): OtaPlatform[] {
+  return candidatePlatforms(candidate).filter((platform) => {
+    const history = releaseHistory(state, platform);
+    return (
+      allowed.includes(platform) &&
+      history.lastCompletedCommit !== candidate.receipt.commitHash &&
+      history.rejectedCommit !== candidate.receipt.commitHash &&
+      (operation !== 'tick' || history.lastStartedDate !== releaseCycleDate(now))
+    );
+  });
+}
+
 export function parseCandidate(input: unknown): StableCandidate {
   const parsed = object(input, 'Stable candidate');
   if (typeof parsed.qaPassed !== 'boolean') throw new Error('Candidate QA verdict must be explicit.');
@@ -89,6 +153,7 @@ export function parseCandidate(input: unknown): StableCandidate {
     preparationRunId: runId(parsed.preparationRunId),
     preparedAt: timestamp(parsed.preparedAt),
     qaPassed: parsed.qaPassed,
+    ...(parsed.platforms === undefined ? {} : { platforms: parsePlatforms(parsed.platforms) }),
   };
 }
 export function parseStableState(input: unknown): StableState {
@@ -143,6 +208,7 @@ export function parseStableState(input: unknown): StableState {
     active = {
       candidate: parseCandidate(rawActive.candidate),
       phase: phase as StableRelease['phase'],
+      ...(rawActive.platforms === undefined ? {} : { platforms: parsePlatforms(rawActive.platforms) }),
       updateIds,
       unchangedPlatforms,
       completedPlatforms,
@@ -153,6 +219,16 @@ export function parseStableState(input: unknown): StableState {
       ...(rawActive.forceRelease === undefined ? {} : { forceRelease: rawActive.forceRelease as boolean }),
       ...(rawActive.runtimeChangeAbort === true ? { runtimeChangeAbort: true } : {}),
     };
+    const participants = activePlatforms(active);
+    if (participants.some((platform) => !candidatePlatforms(active!.candidate).includes(platform)))
+      throw new Error('Active platforms exceed the frozen candidate scope.');
+    for (const platform of PLATFORMS) {
+      if (
+        !participants.includes(platform) &&
+        (updateIds[platform] || completedPlatforms[platform] || unchangedPlatforms[platform])
+      )
+        throw new Error('Excluded platform cannot have an owned, completed or unchanged ID.');
+    }
     if (!active.candidate.qaPassed) throw new Error('An active release must have passed QA.');
     if (
       PLATFORMS.some(
@@ -164,14 +240,17 @@ export function parseStableState(input: unknown): StableState {
       throw new Error('Unchanged platform UUID differs from captured baseline.');
     if (
       phase !== 'starting' &&
-      PLATFORMS.some(
+      participants.some(
         (platform) => !updateIds[platform] && !completedPlatforms[platform] && !unchangedPlatforms[platform],
       )
     )
       throw new Error('Active release is missing an owned platform ID.');
     if (['starting', 'ramping'].includes(String(phase)) && Object.keys(completedPlatforms).length > 0)
       throw new Error('A ramping release cannot have completed platforms.');
-    if (['ramping', 'finishing'].includes(String(phase)) && PLATFORMS.every((platform) => unchangedPlatforms[platform]))
+    if (
+      ['ramping', 'finishing'].includes(String(phase)) &&
+      participants.every((platform) => unchangedPlatforms[platform])
+    )
       throw new Error('An entirely unchanged release cannot ramp or finish.');
     if (phase !== 'ramping' && !(phase === 'finishing' && active.forceRelease) && pendingPercentage !== null)
       throw new Error('Only a ramp or forced finish can retain a pending step.');
@@ -183,6 +262,27 @@ export function parseStableState(input: unknown): StableState {
   ) {
     throw new Error('Invalid daily release date.');
   }
+  let platformHistory: StableState['platformHistory'];
+  if (parsed.platformHistory !== undefined) {
+    const histories = object(parsed.platformHistory, 'Platform release history');
+    if (Object.keys(histories).some((platform) => !PLATFORMS.includes(platform as OtaPlatform)))
+      throw new Error('Unknown platform release history.');
+    platformHistory = {};
+    for (const platform of PLATFORMS) {
+      if (histories[platform] === undefined) continue;
+      const history = object(histories[platform], 'Platform release history');
+      if (
+        history.lastStartedDate !== null &&
+        (typeof history.lastStartedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(history.lastStartedDate))
+      )
+        throw new Error('Invalid platform release date.');
+      platformHistory[platform] = {
+        lastStartedDate: history.lastStartedDate as string | null,
+        lastCompletedCommit: nullableSha(history.lastCompletedCommit),
+        rejectedCommit: nullableSha(history.rejectedCommit),
+      };
+    }
+  }
   return {
     version: 1,
     candidate: parsed.candidate === null ? null : parseCandidate(parsed.candidate),
@@ -191,6 +291,7 @@ export function parseStableState(input: unknown): StableState {
     lastCompletedCommit: nullableSha(parsed.lastCompletedCommit),
     rejectedCommit: nullableSha(parsed.rejectedCommit),
     checkpointRunId: runId(parsed.checkpointRunId),
+    ...(platformHistory === undefined ? {} : { platformHistory }),
     ...(parsed.notifications === undefined ? {} : { notifications: parseDeploymentOutbox(parsed.notifications) }),
   };
 }
@@ -269,6 +370,7 @@ export function decideStable(
   now: Date,
   health: RolloutHealth[],
   operation: StableOperation = 'tick',
+  allowedPlatforms?: readonly OtaPlatform[],
 ): StableDecision {
   const active = state.active;
   if (operation === 'start' && active && active.phase !== 'starting')
@@ -276,15 +378,13 @@ export function decideStable(
   if (operation === 'force-release' && active?.phase === 'reverting')
     return { action: 'hold', reason: 'A reverting release must finish recovery before forcing another release.' };
   if (!active) {
-    if (operation === 'tick' && state.lastStartedDate === releaseCycleDate(now))
-      return { action: 'hold', reason: 'Already started a release in this daily cycle.' };
     const candidate = state.candidate;
     if (!candidate?.qaPassed) return { action: 'hold', reason: 'No frozen candidate with successful blocking QA.' };
-    if (
-      candidate.receipt.commitHash === state.lastCompletedCommit ||
-      candidate.receipt.commitHash === state.rejectedCommit
-    ) {
-      return { action: 'hold', reason: 'Candidate was already released or rejected.' };
+    if (readyCandidatePlatforms(state, candidate, now, operation, allowedPlatforms).length === 0) {
+      return {
+        action: 'hold',
+        reason: 'Candidate platforms were already released, rejected, or started in this daily cycle.',
+      };
     }
     const age = now.getTime() - Date.parse(candidate.preparedAt);
     if (age < 0 || age > 30 * 24 * 3600_000)
@@ -300,7 +400,7 @@ export function decideStable(
       reason: 'Explicit forced release: finish the qualified owned candidate without soak or fleet-health gates.',
     };
   // Unchanged heads are byte attestations, never fabricated canary/control cohorts.
-  const participants = PLATFORMS.filter((platform) => !active.unchangedPlatforms[platform]);
+  const participants = activePlatforms(active).filter((platform) => !active.unchangedPlatforms[platform]);
   const hasAll =
     participants.length > 0 &&
     health.length === participants.length &&
@@ -377,11 +477,13 @@ export function decideStable(
 export function refreshAfterOwnFinish(
   candidate: StableCandidate,
   completed: StableRelease,
-  finishedUUIDs: Record<OtaPlatform, string>,
+  finishedUUIDs: Partial<Record<OtaPlatform, string>>,
 ): StableCandidate {
   const baseline = { ...candidate.receipt.baselineProductionUpdateIds };
-  for (const platform of PLATFORMS) {
-    if (!UPDATE_ID.test(finishedUUIDs[platform])) throw new Error('Finished update needs a native UUID.');
+  for (const platform of activePlatforms(completed)) {
+    if (!candidatePlatforms(candidate).includes(platform)) continue;
+    const finishedUUID = finishedUUIDs[platform];
+    if (!finishedUUID || !UPDATE_ID.test(finishedUUID)) throw new Error('Finished update needs a native UUID.');
     if (
       candidate.receipt.platforms[platform].runtimeVersion !==
         completed.candidate.receipt.platforms[platform].runtimeVersion ||
@@ -389,7 +491,7 @@ export function refreshAfterOwnFinish(
     ) {
       throw new Error('Prepared baseline cannot be refreshed across an independent production change.');
     }
-    baseline[platform] = finishedUUIDs[platform];
+    baseline[platform] = finishedUUID;
   }
   return { ...candidate, receipt: { ...candidate.receipt, baselineProductionUpdateIds: baseline } };
 }

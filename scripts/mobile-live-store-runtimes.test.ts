@@ -14,7 +14,7 @@ import {
   LIVE_STORE_MAX_AGE_MS,
   parseLiveStoreRuntimes,
   readMarketingVersion,
-  stableCandidateMatchesLiveRuntimes,
+  stableCandidateCompatiblePlatforms,
 } from './lib/mobile-release-policy';
 
 const NOW = Date.parse('2026-10-19T01:00:00Z');
@@ -44,10 +44,19 @@ describe('public runtime policy', () => {
     expect(() => readMarketingVersion(config('2.6.0') + config('2.6.1'))).toThrow();
   });
 
-  it('soaks only when both candidate platforms match the current public stores', () => {
-    expect(stableCandidateMatchesLiveRuntimes(live(), { ios: IOS_RUNTIME, android: ANDROID_RUNTIME })).toBe(true);
-    expect(stableCandidateMatchesLiveRuntimes(live(), { ios: NEW_RUNTIME, android: ANDROID_RUNTIME })).toBe(false);
-    expect(stableCandidateMatchesLiveRuntimes(live(), { ios: IOS_RUNTIME, android: NEW_RUNTIME })).toBe(false);
+  it('selects only candidate platforms matching their own current public store', () => {
+    expect(stableCandidateCompatiblePlatforms(live(), { ios: IOS_RUNTIME, android: ANDROID_RUNTIME })).toEqual([
+      'ios',
+      'android',
+    ]);
+    expect(stableCandidateCompatiblePlatforms(live(), { ios: NEW_RUNTIME, android: ANDROID_RUNTIME })).toEqual([
+      'android',
+    ]);
+    expect(stableCandidateCompatiblePlatforms(live(), { ios: IOS_RUNTIME, android: NEW_RUNTIME })).toEqual(['ios']);
+    expect(stableCandidateCompatiblePlatforms(live(), { ios: NEW_RUNTIME, android: NEW_RUNTIME })).toEqual([]);
+    expect(stableCandidateCompatiblePlatforms(live(), { ios: 'invalid', android: ANDROID_RUNTIME })).toEqual([
+      'android',
+    ]);
   });
 
   it('validates full hashes, schema, provenance and freshness', () => {

@@ -203,7 +203,7 @@ export const otaReleasePolicy: OtaReleasePolicy = {
   // The earliest automatic finish; the final 50% step must also soak for eight
   // hours. Late controller jobs recheck these clocks without an hour-only gate.
   minimumSoakHours: 20,
-  // One automatic start per cycle, turning over at 22:00 UTC. Qualification can
+  // One automatic start per platform per cycle, turning over at 22:00 UTC. Qualification can
   // trigger a check at any hour; there is still only one active canary at once.
   dailyWindowUtcHour: 22,
   // Every number below is provisional. Nobody has measured the fleet's normal

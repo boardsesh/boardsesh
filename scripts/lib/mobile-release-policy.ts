@@ -93,11 +93,11 @@ export function parseLiveStoreRuntimes(
   return { schemaVersion: 1, checkedAt, ios: platformRecord('ios'), android: platformRecord('android') };
 }
 
-export function stableCandidateMatchesLiveRuntimes(
+export function stableCandidateCompatiblePlatforms(
   live: LiveStoreRuntimes,
   runtimes: Readonly<Record<MobilePlatform, string>>,
-): boolean {
-  return (['ios', 'android'] as const).every(
+): MobilePlatform[] {
+  return (['ios', 'android'] as const).filter(
     (platform) => FULL_FINGERPRINT.test(runtimes[platform]) && live[platform].runtimeVersion === runtimes[platform],
   );
 }

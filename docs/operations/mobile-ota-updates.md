@@ -575,7 +575,7 @@ on that same native line remain eligible; an unstamped native change does not.
 Public-store status and protected native history are read again inside the
 production lock immediately before publication. Missing, malformed or stale
 evidence blocks this route. Existing public runtimes keep the daily stable policy
-and wait until **both** stores offer the candidate runtimes. Early updates and
+and release each platform once its own public store offers the candidate runtime. Early updates and
 native post-upload republishes retain their existing guarded paths. Public store
 submission remains manual, and older runtimes retain their last compatible OTA.
 
@@ -1297,17 +1297,30 @@ unlock blocks the publish. Staging exports do not unlock or replace production.
 
 #### Daily stable runbook
 
-**Only current public runtimes soak.** Preparation and every controller tick
-read the newest live iOS and Android store builds and verify both candidate
-fingerprints. If either differs, a new candidate waits without production
-writes. After a native change lands on main, staging and early updates continue
-while the stores review the new binaries. Eligible unreleased native lines receive
-immediate staged production OTAs through the production-deploy pipeline described
-above; this controller continues to hold those candidates. Production soaks resume once both
-public stores offer the matching runtimes. There are no automatic backports.
-An urgent fix for the older fleet uses the existing explicit backport workflow.
-A public runtime change during a canary stops its progression and reconciles
-only the controller's owned rows, preserving external publications.
+**Only current public runtimes soak, independently by platform.** Preparation reads
+the newest live iOS and Android store builds and freezes the compatible platform
+subset. For example, an iOS candidate matching the App Store can release while its
+Android sibling waits for Google Play. Neither platform receives bytes under a
+different runtime. Missing store evidence still pauses publication.
+
+Both frozen exports still pass the native boot checks and navigation smokes. At
+start, the controller selects eligible platforms from that frozen scope and records
+them before acquiring upload leases. Production baseline reads, uploads, health
+checks, completion and recovery use only those recorded participants. An excluded
+platform is not an unchanged-platform attestation and cannot join a running canary.
+If its store catches up, a new preparation can qualify that platform, including
+when its sibling already released the same commit. Start allowances, completed
+commits and rejected commits are recorded per platform; old checkpoints retain
+their existing two-platform scope and migrate their history on the next write.
+
+The controller still owns one active release at a time. When both platforms are
+eligible together, their existing shared soak and health policy applies. A store
+runtime change on an active participant reconciles the owned release; a change
+on an excluded sibling does not interrupt it. External publications remain protected.
+Staging, early updates and eligible unreleased native publication continue through
+their existing paths. Older store binaries retain their last compatible OTA;
+there are no automatic backports. An urgent older-fleet fix uses the explicit
+backport workflow.
 
 The deployments Discord channel receives frozen-candidate QA results, canary
 starts, rollout percentage changes, completion, rollback, abort and failures.
@@ -1379,11 +1392,11 @@ jobs retain their read scopes.
 | Minute 37 hourly | Recheck health and apply at most one timed step. Delays do not skip soak periods. |
 
 The release cycle runs from 22:00 UTC to the next day's 22:00 UTC. Automatic checks may start
-one candidate anywhere in that cycle; 22:00 is a cycle boundary, not a one-hour start or finish
+one candidate per platform anywhere in that cycle; 22:00 is a cycle boundary, not a one-hour start or finish
 window. A candidate that finishes QA after the scheduled check starts on the post-QA check,
-provided the cycle has no previous start and no canary is active. The hourly check retries a missed
+provided that platform has no previous start in the cycle and no canary is active. The hourly check retries a missed
 or failed post-QA dispatch. An eligible active canary can finish at any hour. When a canary finishes,
-a later check can start a waiting candidate if that cycle has not already started one.
+a later check can start a waiting platform if it has not already started in that cycle.
 
 Each of 5%, 10%, 25% and 50% must soak for at least four hours. Completion additionally needs at
 least 20 hours overall, eight hours at 50%, and healthy evidence on every changed platform.
@@ -1505,7 +1518,8 @@ interrupted start using the same candidate and leases, but cannot replace an act
 its timed steps. When automatic releases are disabled, later automatic progression waits for the
 activation switch; enable automatic checks or explicitly force the qualified release as below.
 Both manual commands require fresh store evidence that the candidate matches the current public
-runtime on each platform. A runtime hold fails the manual command after safely reconciling any owned
+runtime on each selected platform. Neither command can widen an active release to its excluded sibling.
+A runtime hold fails the manual command after safely reconciling any owned
 canaries; `abort` remains available without store evidence.
 
 **Release the qualified candidate to stable immediately.** `force-release` requires that same full
