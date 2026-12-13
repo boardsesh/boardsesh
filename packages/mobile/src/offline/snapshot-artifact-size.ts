@@ -2,43 +2,29 @@ import type { SnapshotGradesArtifact } from '@boardsesh/offline-sync';
 
 type ArtifactSize = Pick<SnapshotGradesArtifact, 'bytes' | 'uncompressedBytes' | 'contentEncoding'>;
 
-// Identity artifacts are already stored as SQLite files, so they only need room
-// for the download plus write overhead. Gzip artifacts may temporarily require
-// the compressed object and the decompressed SQLite file; board_climbs +
-// board_climb_stats are text-heavy, so keep that path deliberately conservative.
-//
-// These are GUESSES, and the gzip one is expensive: 6× a 103 MB artifact demands
-// ~618 MB free to download a file that needs ~374 MB, so a storage-tight phone
-// is refused a download it could have completed. They are now only the fallback
-// for manifest entries built before `uncompressedBytes` shipped (issue #4311) —
-// with that field the requirement is computed exactly in `requiredArtifactFreeBytes`.
-const IDENTITY_FREE_SPACE_SAFETY_MULTIPLIER = 2;
-const GZIP_FREE_SPACE_SAFETY_MULTIPLIER = 6;
-
-// Headroom over the exact figure: SQLite journal/WAL side files during the
-// import, plus filesystem block rounding.
-const EXACT_FREE_SPACE_SLACK_BYTES = 32 * 1024 * 1024;
+// Older gzip manifests omit decoded size. Keep the existing 6× wire estimate
+// across the download and import, then recheck against the actual file.
+const LEGACY_GZIP_MULTIPLIER = 6;
+const SQLITE_RESERVE_BYTES = 32 * 1024 * 1024;
 
 /**
- * Budget wire + decoded bytes for each pending download, or a conservative
- * multiplier on older manifests. A retained layout needs no transfer space.
- * Use its measured size to estimate growth of the local database on import.
- * Grades can download during that import. Share one WAL reserve across both.
+ * A pending artifact occupies its decoded size while SQLite copies rows into
+ * the database. Allow for the larger of the temporary wire file during transfer
+ * and the estimated database growth during import. The two phases do not need
+ * separate copies of the wire file. Already downloaded artifacts only need
+ * room for import. Layout import and grades prefetch can overlap, so sum their
+ * estimates and share one reserve for SQLite side files and block rounding.
  */
-export function requiredArtifactFreeBytes(artifacts: readonly ArtifactSize[], retainedLayoutBytes?: number): number {
-  let artifactBytes = retainedLayoutBytes ?? 0;
-  let needsExactSizeReserve = retainedLayoutBytes !== undefined;
-  for (const artifact of artifacts) {
-    if (typeof artifact.uncompressedBytes === 'number' && artifact.uncompressedBytes > 0) {
-      artifactBytes += artifact.uncompressedBytes + artifact.bytes;
-      needsExactSizeReserve = true;
-    } else {
-      const multiplier =
-        artifact.contentEncoding === 'gzip' ? GZIP_FREE_SPACE_SAFETY_MULTIPLIER : IDENTITY_FREE_SPACE_SAFETY_MULTIPLIER;
-      artifactBytes += artifact.bytes * multiplier;
-    }
+export function requiredArtifactFreeBytes(pending: readonly ArtifactSize[], importBytes = 0): number {
+  let requiredBytes = importBytes + SQLITE_RESERVE_BYTES;
+  for (const artifact of pending) {
+    const decodedBytes = expectedDecodedBytesFor(artifact);
+    requiredBytes +=
+      decodedBytes === undefined
+        ? artifact.bytes * LEGACY_GZIP_MULTIPLIER
+        : decodedBytes + Math.max(decodedBytes, artifact.bytes);
   }
-  return artifactBytes + (needsExactSizeReserve ? EXACT_FREE_SPACE_SLACK_BYTES : 0);
+  return requiredBytes;
 }
 
 /**
