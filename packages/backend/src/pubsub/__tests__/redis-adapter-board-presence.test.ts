@@ -28,7 +28,7 @@ function peerMessage(event: unknown): string {
 }
 
 describe('Redis board-presence fan-in', () => {
-  it('preserves current history, orientation, and privacy provenance fields', () => {
+  it('preserves mixed history, orientation, and privacy provenance fields', () => {
     const { adapter, dispatch } = createHarness();
     const received: BoardPresenceEvent[] = [];
     adapter.onBoardPresenceMessage((_boardId, event) => received.push(event));
@@ -44,14 +44,28 @@ describe('Redis board-presence fan-in', () => {
           sentAt: '2026-08-30T00:00:00.000Z',
           seq: 1,
         },
+        {
+          climbUuid: 'climb-2',
+          source: 'aurora',
+          angle: null,
+          sentByUserId: null,
+          sentAt: '2026-08-30T00:01:00.123456Z',
+          seq: 2,
+        },
+        {
+          climbUuid: 'climb-3',
+          source: 'boardsesh',
+          sentAt: '2026-08-30T00:02:00.000Z',
+          seq: 3,
+        },
       ],
-      seq: 2,
+      seq: 4,
     };
     const clear: BoardPresenceEvent = {
       __typename: 'BoardClimbCleared',
       climbUuid: 'climb-1',
-      clearedAt: '2026-08-30T00:00:00.000Z',
-      seq: 3,
+      clearedAt: '2026-08-30T00:03:00.000Z',
+      seq: 5,
     };
 
     dispatch('boardsesh:board:123', peerMessage(history));
@@ -132,6 +146,36 @@ describe('Redis board-presence fan-in', () => {
           stale: false,
           seq: 1,
         },
+      }),
+    );
+
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('drops a history batch with an unknown climb source', () => {
+    const { adapter, dispatch } = createHarness();
+    const callback = vi.fn();
+    adapter.onBoardPresenceMessage(callback);
+
+    dispatch(
+      'boardsesh:board:123',
+      peerMessage({
+        __typename: 'BoardHistoryUpdated',
+        climbs: [
+          {
+            climbUuid: 'climb-1',
+            source: 'boardsesh',
+            sentAt: '2026-08-30T00:00:00.000Z',
+            seq: 1,
+          },
+          {
+            climbUuid: 'climb-2',
+            source: 'future-provider',
+            sentAt: '2026-08-30T00:01:00.000Z',
+            seq: 2,
+          },
+        ],
+        seq: 3,
       }),
     );
 

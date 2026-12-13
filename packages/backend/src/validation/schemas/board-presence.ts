@@ -105,11 +105,17 @@ export const ReportBoardLayersInputSchema = z.array(ReportBoardLayerInputSchema)
 
 const OptionalNullableTextSchema = z.string().nullable().optional();
 
+const BoardPresenceClimbSourceRedisSchema = z.enum({
+  boardsesh: 'boardsesh',
+  kilter: 'kilter',
+  aurora: 'aurora',
+} satisfies { [Source in NonNullable<BoardPresenceClimb['source']>]: Source });
+
 /** Runtime boundary for board-history entries read back from Redis. */
 export const BoardPresenceClimbRedisSchema: z.ZodType<BoardPresenceClimb> = z.object({
   sessionId: OptionalNullableTextSchema,
   identityPolicyVersion: PositiveGraphQLIntSchema.optional(),
-  source: z.enum(['boardsesh', 'kilter']).nullish(),
+  source: BoardPresenceClimbSourceRedisSchema.nullish(),
   climbUuid: z.string().min(1).max(100),
   queueItemUuid: OptionalNullableTextSchema,
   name: OptionalNullableTextSchema,
