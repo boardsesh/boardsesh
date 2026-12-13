@@ -136,8 +136,9 @@ its latest preview during the current boot; previews start empty after reboot.
 Use a released XL, L, M or S Fitness configuration with hold set 1 and a
 12-digit hexadecimal serial. The standard build advertises `QB_<serial>`
 and accepts writes with response. Build `waveshare-amoled-gym-qbb` to test
-`QBB_<serial>` and writes without response against the same gym. The proof
-build only echoes probe traffic and cannot drive climbs.
+`QBB_<serial>` and writes without response against the same gym. QBB uses a
+different Quantum BLE address so the phone discovers its write characteristic
+without reusing a cached QB characteristic. The proof build echoes probe traffic.
 
 Choose a free colour in Boardsesh. Each independent player can light one
 climb. The AMOLED shows the combined pattern, player count and colour dots.

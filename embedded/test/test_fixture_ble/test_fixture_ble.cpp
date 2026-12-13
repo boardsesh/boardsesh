@@ -45,6 +45,17 @@ std::vector<uint8_t> frame(uint8_t command, std::initializer_list<uint16_t> posi
     bytes.push_back(3);
     return bytes;
 }
+
+std::array<uint8_t, 6> addressFor(const char* identitySuffix) {
+    std::string identity("\x00\x01\x02\x03\x04\x05", 6);
+    identity += identitySuffix;
+    uint8_t digest[32];
+    CHECK(mbedtls_sha256(reinterpret_cast<const uint8_t*>(identity.data()), identity.size(), digest, 0) == 0);
+    digest[5] |= 0xc0;
+    digest[0] = (digest[0] & 0xfe) | 0x02;
+    return {digest[0], digest[1], digest[2], digest[3], digest[4], digest[5]};
+}
+
 int main() {
     Logger.enableSerial(false);
     const uint8_t displayOrderAddress[]{0xc2, 0x12, 0x34, 0x56, 0x78, 0x9a};
@@ -510,11 +521,21 @@ int main() {
     auto* state = quantumService->getCharacteristic("fff4");
     auto* metadata = quantumService->getCharacteristic("fff5");
     CHECK(fixture_ble_host::serviceIds[3] == "fff0");
+    // The same gym and serial retain the original QB identity and receive a
+    // different address in QBB, keeping the two GATT property caches separate.
+    const std::array expectedLegacyAddresses{addressFor("|production-qa-gym|board-kilter|99000999"),
+                                             addressFor("|production-qa-gym|board-tension|99000002"),
+                                             addressFor("|production-qa-gym|board-moon|99000003")};
+    for (size_t index = 0; index < expectedLegacyAddresses.size(); ++index)
+        CHECK(std::memcmp(expectedLegacyAddresses[index].data(), fixture_ble_host::addresses[index].val, 6) == 0);
 #ifdef GYM_FIXTURE_QUANTUM_QBB
     CHECK(fixture_ble_host::names[3] == "QBB_AABBCCDD0001" && commands->properties == NIMBLE_PROPERTY::WRITE_NR);
+    const auto expectedQuantumAddress = addressFor("|production-qa-gym|board-quantum|AABBCCDD0001|qbb");
 #else
     CHECK(fixture_ble_host::names[3] == "QB_AABBCCDD0001" && commands->properties == NIMBLE_PROPERTY::WRITE);
+    const auto expectedQuantumAddress = addressFor("|production-qa-gym|board-quantum|AABBCCDD0001");
 #endif
+    CHECK(std::memcmp(expectedQuantumAddress.data(), fixture_ble_host::addresses[3].val, 6) == 0);
     fixture_ble_host::mtu = 23;
     CHECK(metadata->read(152).empty());
     fixture_ble_host::mtu = 42;

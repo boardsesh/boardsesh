@@ -137,6 +137,12 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             identity += board.uuid.c_str();
             identity += "|";
             identity += board.serial.c_str();
+#ifdef GYM_FIXTURE_QUANTUM_QBB
+            // Switching the Quantum write property requires a fresh central-side
+            // GATT cache. Keep the standard and legacy fixture addresses stable.
+            if (isQuantum)
+                identity += "|qbb";
+#endif
             uint8_t digest[32];
             if (mbedtls_sha256(reinterpret_cast<const uint8_t*>(identity.data()), identity.size(), digest, 0) != 0)
                 return fail(error, "Cannot derive BLE board address");
