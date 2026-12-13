@@ -1508,13 +1508,15 @@ export const SHARED_EVENTS = {
   //   source: 'settings' | 'session_summary', reason: 'cancelled' | 'error' | 'full' }.
   IntegrationConnectFailed: 'Integration Connect Failed',
   // The Strava offer on the session summary. Shown: { surface: 'session_summary',
-  //   remainingSlots: number | null, shownCount }. Resolved: { surface,
+  //   remainingSlots: number | null, shownCount: number | null (null when the
+  //   count could not be stored) }. Resolved: { surface,
   //   outcome: 'connected' | 'not_now' | 'never' | 'full' }.
   StravaPromptShown: 'Strava Prompt Shown',
   StravaPromptResolved: 'Strava Prompt Resolved',
-  // The session card PNG went to the OS share sheet: { format: 'SQUARE' | 'STORY',
-  //   source: 'just_connected' | 'card_sheet' }.
-  SessionCardShared: 'Session Card Shared',
+  // The session card PNG reached the OS share sheet: { format: 'SQUARE' | 'STORY',
+  //   source: 'just_connected' | 'card_sheet' }. expo-sharing cannot tell a
+  //   share from a cancel, so this counts opens, not shares.
+  SessionCardShareOpened: 'Session Card Share Opened',
   IntegrationDisconnected: 'Integration Disconnected',
   IntegrationAutoSyncToggled: 'Integration Auto Sync Toggled',
   SessionExportedToIntegration: 'Session Exported to Integration',

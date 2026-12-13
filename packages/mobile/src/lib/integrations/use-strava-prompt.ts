@@ -35,15 +35,16 @@ export function useStravaPrompt({
   useEffect(() => {
     if (!shown || countedRef.current) return;
     countedRef.current = true;
+    // The climber saw it whether or not the count reached storage, so the
+    // event goes either way; shownCount is null when the write failed.
     void updateNudgeState((current) => withNudgeShown(current, SURFACE, Date.now()))
-      .then((next) => {
-        track(SHARED_EVENTS.StravaPromptShown, {
-          surface: 'session_summary',
-          remainingSlots,
-          shownCount: next.surfaces[SURFACE].shownCount,
-        });
-      })
-      .catch(() => undefined);
+      .then(
+        (next): number | null => next.surfaces[SURFACE].shownCount,
+        () => null,
+      )
+      .then((shownCount) => {
+        track(SHARED_EVENTS.StravaPromptShown, { surface: 'session_summary', remainingSlots, shownCount });
+      });
   }, [shown, remainingSlots]);
 
   const resolve = useCallback((outcome: StravaPromptOutcome) => {

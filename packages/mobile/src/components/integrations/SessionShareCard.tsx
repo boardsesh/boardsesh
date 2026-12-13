@@ -64,7 +64,7 @@ export function SessionShareCardSheet({
         t('summary.stravaCard.save'),
         preview.data.credentialGeneration,
       );
-      track(SHARED_EVENTS.SessionCardShared, { format, source: justConnected ? 'just_connected' : 'card_sheet' });
+      track(SHARED_EVENTS.SessionCardShareOpened, { format, source: justConnected ? 'just_connected' : 'card_sheet' });
     } catch {
       showToast(t('summary.stravaCard.saveFailed'), 'error');
     } finally {
