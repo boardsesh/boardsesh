@@ -49,6 +49,7 @@
     "__tests__/expo-web-preview*.test.ts",
     "offline-bulk-validation.ts",
     "__tests__/offline-bulk-validation.test.ts",
+    "__tests__/offline-device-capture.test.ts",
     "check-homepage-budget.ts",
     "check-homepage-budget.test.ts",
     "warm-marketing-pages.ts",

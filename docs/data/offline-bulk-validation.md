@@ -28,6 +28,51 @@ These are **noncanonical exploratory release-validation measures**, not approved
 
 The `devices` array contains **one consolidated entry per measured batch**, including cumulative retry traffic, complete-storage accounting and evidence paths/links. Record `completedScopeCount` and `offlineAvailableAfterRelaunch`; every requested scope must complete and remain available offline after relaunch. Failed or unknown outcomes remain HOLD. `freshDownload` distinguishes uncached downloads from already-available scopes; each platform needs fresh heavy Kilter bulk coverage and a fresh automatic multi-scope cellular batch with positive measured traffic. Required fields and enums are validated by `parseOfflineBulkValidation` in the [tool](../../scripts/offline-bulk-validation.ts). Do not save captures containing accounts, payloads or tokens in the public repository; save reviewed aggregate receipts and safe evidence links. Keep task scratch output in the task artifact folder rather than shared `/tmp`.
 
+### Import native storage and cellular measurements
+
+You can supply a `capture` on a device batch in place of the six summary fields
+`peakBytes`, `retainedBytes`, `cellularBytes`, `peakCoverage`, `peakSampleIntervalMs`
+and `includesAllStorage`. The existing summary format still works. Keep the
+batch and release IDs, scenario details, `includesRetries`, evidence references
+and relaunch result on the device entry.
+
+1. Start a device-level recording before the first transfer. Keep it running
+   until imports, retries and relaunch checks finish and storage settles.
+   Use UTC timestamps. Choose the maximum sampling interval in advance. Include
+   at least one reading during the run and finish by `observedThrough`.
+2. Record byte counts for the main database, WAL, shared memory, snapshot
+   directory and photos separately. Use zero for a confirmed absent file and
+   `null` for an unreadable count. Include the separate WAL and shared memory
+   files exactly once. The app's lifecycle totals already include them.
+3. Use a cumulative cellular byte counter attributed to this batch, starting
+   with its baseline. A reset or missing reading makes the traffic total
+   unknown. Wi-Fi runs can use `null` throughout.
+4. Record `continuous: true` only if the recorder covered the entire window,
+   including suspension and any relaunch. Lifecycle events alone cannot prove
+   continuity. Keep the original recording private.
+
+Example capture showing the input format for an intentionally incomplete run
+
+```json
+{
+  "baselineAt": "2026-12-01T01:00:00Z",
+  "settledAt": "2026-12-01T01:02:00Z",
+  "maxIntervalMs": 1000,
+  "continuous": false,
+  "samples": [
+    { "at": "2026-12-01T01:00:00Z", "databaseBytes": 1048576, "walBytes": 0, "shmBytes": 0, "artifactBytes": 0, "photoBytes": 0, "cellularCounterBytes": 4096 },
+    { "at": "2026-12-01T01:02:00Z", "databaseBytes": 25165824, "walBytes": 8192, "shmBytes": 32768, "artifactBytes": 0, "photoBytes": 0, "cellularCounterBytes": 6291456 }
+  ]
+}
+```
+
+The validator sums storage components at each instant, takes the highest
+observed total, and reads retained storage at `settledAt`. It subtracts the
+counter baseline from the final reading. Missing endpoints, a sampling gap,
+unknown storage or incomplete recording keep the decision on HOLD. The report
+contains only aggregate measurements for each batch. The example above must
+stay on HOLD because the two-minute gap could hide the peak.
+
 ## 3. Reproduce production observations
 
 Run the following event extract against PostHog project **412845**, substituting the fixed preregistered boundaries. The first query deliberately reaches through the observation cutoff, so a request near enrollment end can receive its full seven days. Export exact query text, the filters object and returned aggregate rows as evidence. Queries and properties must be verified on the instrumented candidate before enrollment. Request-event arrival is not evidence for every unconsented or permanently silent client.

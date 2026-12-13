@@ -3,6 +3,18 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import {
+  array,
+  boolean,
+  enumeration,
+  integer,
+  nullableInteger,
+  record,
+  string,
+  strings,
+  timestamp,
+} from './lib/offline-evidence-fields';
+import { deviceCosts } from './lib/offline-device-capture';
 
 const DAY_MS = 86_400_000;
 const FOLLOW_UP_MS = 7 * DAY_MS;
@@ -86,56 +98,6 @@ export type BulkValidationInput = {
   dependencies: { issue: number; disposition: 'cleared' | 'not-applicable' | 'unresolved'; evidence: string[] }[];
 };
 
-function record(input: unknown, location: string, allowedKeys: readonly string[]): Record<string, unknown> {
-  if (input === null || typeof input !== 'object' || Array.isArray(input))
-    throw new Error(`${location}: expected object`);
-  for (const key of Object.keys(input)) {
-    if (!allowedKeys.includes(key)) throw new Error(`${location}.${key}: unexpected field`);
-  }
-  return input as Record<string, unknown>;
-}
-function string(input: unknown, location: string): string {
-  if (typeof input !== 'string' || input.trim() === '') throw new Error(`${location}: expected nonempty string`);
-  return input;
-}
-function boolean(input: unknown, location: string): boolean {
-  if (typeof input !== 'boolean') throw new Error(`${location}: expected boolean`);
-  return input;
-}
-function integer(input: unknown, location: string): number {
-  if (typeof input !== 'number' || !Number.isSafeInteger(input) || input < 0) {
-    throw new Error(`${location}: expected nonnegative safe integer`);
-  }
-  return input;
-}
-function nullableInteger(input: unknown, location: string): number | null {
-  return input === null ? null : integer(input, location);
-}
-function timestamp(input: unknown, location: string): string {
-  const text = string(input, location);
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(text) || !Number.isFinite(Date.parse(text))) {
-    throw new Error(`${location}: expected UTC ISO timestamp`);
-  }
-  if (new Date(text).toISOString().replace('.000Z', 'Z') !== text.replace('.000Z', 'Z')) {
-    throw new Error(`${location}: invalid calendar timestamp`);
-  }
-  return text;
-}
-function enumeration<const Options extends readonly string[]>(
-  input: unknown,
-  options: Options,
-  location: string,
-): Options[number] {
-  const text = string(input, location);
-  if (!options.includes(text)) throw new Error(`${location}: expected ${options.join(', ')}`);
-  return text;
-}
-function array<T>(input: unknown, location: string, parse: (entry: unknown, location: string) => T): T[] {
-  if (!Array.isArray(input)) throw new Error(`${location}: expected array`);
-  return input.map((entry: unknown, index: number) => parse(entry, `${location}[${index}]`));
-}
-const strings = (input: unknown, location: string): string[] => array(input, location, string);
-
 export function parseOfflineBulkValidation(input: unknown): BulkValidationInput {
   const root = record(input, 'input', [
     'schemaVersion',
@@ -154,6 +116,7 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
     'dependencies',
   ]);
   if (root.schemaVersion !== 1) throw new Error('input.schemaVersion: expected 1');
+  const observedThrough = timestamp(root.observedThrough, 'input.observedThrough');
   const triggers = [...AUTOMATIC_TRIGGERS, 'download-all'] as const;
   return {
     schemaVersion: 1,
@@ -162,7 +125,7 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
     preregisteredAt: timestamp(root.preregisteredAt, 'input.preregisteredAt'),
     enrollmentStart: timestamp(root.enrollmentStart, 'input.enrollmentStart'),
     enrollmentEnd: timestamp(root.enrollmentEnd, 'input.enrollmentEnd'),
-    observedThrough: timestamp(root.observedThrough, 'input.observedThrough'),
+    observedThrough,
     sourceFiltersVerified: boolean(root.sourceFiltersVerified, 'input.sourceFiltersVerified'),
     consentDeliveryCoverageDocumented: boolean(
       root.consentDeliveryCoverageDocumented,
@@ -272,6 +235,7 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
         'peakBytes',
         'peakSampleIntervalMs',
         'peakCoverage',
+        'capture',
         'includesAllStorage',
         'includesRetries',
         'evidence',
@@ -292,16 +256,7 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
         relaunch: boolean(device.relaunch, `${location}.relaunch`),
         cellular: boolean(device.cellular, `${location}.cellular`),
         freshDownload: boolean(device.freshDownload, `${location}.freshDownload`),
-        cellularBytes: nullableInteger(device.cellularBytes, `${location}.cellularBytes`),
-        retainedBytes: nullableInteger(device.retainedBytes, `${location}.retainedBytes`),
-        peakBytes: nullableInteger(device.peakBytes, `${location}.peakBytes`),
-        peakSampleIntervalMs: nullableInteger(device.peakSampleIntervalMs, `${location}.peakSampleIntervalMs`),
-        peakCoverage: enumeration(
-          device.peakCoverage,
-          ['complete', 'incomplete', 'unknown'] as const,
-          `${location}.peakCoverage`,
-        ),
-        includesAllStorage: boolean(device.includesAllStorage, `${location}.includesAllStorage`),
+        ...deviceCosts(device, location, observedThrough),
         includesRetries: boolean(device.includesRetries, `${location}.includesRetries`),
         evidence: strings(device.evidence, `${location}.evidence`),
       };
