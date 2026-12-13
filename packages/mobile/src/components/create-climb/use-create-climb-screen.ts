@@ -1138,7 +1138,18 @@ export function useCreateClimbScreen({
   // fully-lit wall is worse than no counter at all. Any edit or transport press
   // takes the wall back.
   const [handedOff, setHandedOff] = useState(false);
-  const reclaimWall = useCallback(() => setHandedOff(false), []);
+  // A Put on board still waiting (on the first save, or on a connect) is the
+  // older ask: an edit or a transport press after it takes the wall back, so
+  // the put is dropped and the live preview keeps the wall. The save itself
+  // still runs (`putOnWall`). `requiresLink`: the put was made to light this
+  // phone's link, so losing the link drops it too.
+  const [putOnWallQueued, setPutOnWallQueued] = useState<{ quiet: boolean; requiresLink: boolean } | null>(null);
+  const [putAfterConnect, setPutAfterConnect] = useState(false);
+  const reclaimWall = useCallback(() => {
+    setHandedOff(false);
+    setPutOnWallQueued(null);
+    setPutAfterConnect(false);
+  }, []);
 
   // ---- Painting + role assignment. ----
   // A tap sets the tapped hold straight to the selected brush — cycling only
@@ -2108,8 +2119,8 @@ export function useCreateClimbScreen({
   // never gets (and so a spray wall, which needs a saved climb, can go up at
   // all). A climb already saved keeps its uuid, so it goes up at once and the
   // newer edits upload behind it.
-  const [putOnWallQueued, setPutOnWallQueued] = useState<{ quiet: boolean } | null>(null);
   const setActiveOnWall = wallControl.setActive;
+  const wallConnected = wallControl.connected;
   const putOnWall = useCallback(
     ({ quiet = false }: { quiet?: boolean } = {}) => {
       if (!serverAutosaveArmed) {
@@ -2121,26 +2132,30 @@ export function useCreateClimbScreen({
         setActiveOnWall({ quiet });
         return;
       }
-      setPutOnWallQueued({ quiet });
+      setPutOnWallQueued({ quiet, requiresLink: wallConnected });
     },
-    [serverAutosaveArmed, runServerAutosave, setActiveOnWall],
+    [serverAutosaveArmed, runServerAutosave, setActiveOnWall, wallConnected],
   );
   useEffect(() => {
     if (!putOnWallQueued) return;
+    // The link it was going to light dropped during the save: putting the
+    // climb up now would leave it current with nothing lit.
+    if (putOnWallQueued.requiresLink && !wallConnected) {
+      setPutOnWallQueued(null);
+      return;
+    }
     // Waits for the save to settle, saved or not: a failed save still puts the
     // climb up where it can (`ensureCanSetActive` says why a spray wall can't).
     if (saveInFlightRef.current || autosaveInFlightRef.current) return;
     setPutOnWallQueued(null);
-    setActiveOnWall(putOnWallQueued);
-  }, [putOnWallQueued, autosaveSettled, isSaving, savedClimb, setActiveOnWall]);
+    setActiveOnWall({ quiet: putOnWallQueued.quiet });
+  }, [putOnWallQueued, autosaveSettled, isSaving, savedClimb, setActiveOnWall, wallConnected]);
   const connectWall = wallControl.onPress;
   // A connect from Put on board puts the climb up too, but only once THIS
   // phone holds the link. Putting it up at the tap would also set a crewmate's
   // current climb while their phone still holds the board, and a connect that
   // fails would leave the climb up with nothing lit.
-  const [putAfterConnect, setPutAfterConnect] = useState(false);
   const connectSeenPendingRef = useRef(false);
-  const wallConnected = wallControl.connected;
   const wallConnectPending = wallControl.pending;
   // Read through a ref: `putOnWall` changes with every paint (the autosave
   // arms), which would otherwise restart the connect-start timer below.

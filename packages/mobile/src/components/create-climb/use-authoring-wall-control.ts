@@ -175,11 +175,16 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     board.boardName,
     currentFrameBleString,
   ]);
-  /** The wall button's hold: the board sheet (Re-light, Turn off all lights, Disconnect). */
+  /**
+   * The wall button's hold: the board sheet (Re-light, Turn off all lights,
+   * Disconnect). Not for a layered controller: a sheet aimed at no climb lights
+   * the queue's climb, so only its tap, aimed at the saved route, opens it.
+   */
   const openControls = useCallback(() => {
+    if (explicitSlots) return;
     setControlClimbTarget(null);
     setControlsVisible(true);
-  }, []);
+  }, [explicitSlots]);
   const closeControls = useCallback(() => {
     setControlsVisible(false);
     setControlClimbTarget(null);

@@ -1128,6 +1128,35 @@ describe('Put on board (the wall button) saves the draft and puts it up', () => 
     expect(result.current.wallControl.controlsVisible).toBe(true);
   });
 
+  it("never opens a layered controller's sheet aimed at the queue's route (review 4902582550)", async () => {
+    // The sheet lights `controlClimbTarget ?? the queue's climb`. The queue
+    // holds another route here, so a hold's null target would light that one.
+    quantum.state = { status: 'connected', isAvailable: true };
+    const editorRoute = 'd83da8a9-68d2-48f8-9ac5-605d131e0940';
+    board.saveClimb.mockResolvedValue({
+      uuid: 'saved-quantum',
+      controllerRouteUuid: editorRoute,
+      createdAt: null,
+      publishedAt: null,
+      isDraft: true,
+    });
+    const { result } = renderHook(() => useCreateClimbScreen({ board: quantumBoard }));
+    act(() => result.current.setName('Quantum Project'));
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    act(() => result.current.wallControl.openControls());
+    expect(result.current.wallControl.controlsVisible).toBe(false);
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(result.current.wallControl.controlsVisible).toBe(true);
+    expect(result.current.wallControl.controlClimbTarget).toMatchObject({
+      uuid: 'saved-quantum',
+      controllerRouteUuid: editorRoute,
+    });
+  });
+
   it('opens the board sheet on a hold, aimed at no particular climb', () => {
     const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
 

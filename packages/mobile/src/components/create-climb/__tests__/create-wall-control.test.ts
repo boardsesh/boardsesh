@@ -161,6 +161,13 @@ describe('resolveCreateWallControl', () => {
     expect(resolveCreateWallControl({ ...UNLINKED, explicitSlots: true }).state).toBe('connect');
   });
 
+  it("gives a layered controller no hold, so its sheet only opens aimed at the editor's route", () => {
+    expect(resolveCreateWallControl(LINKED).longPress).toBe('sheet');
+    const linked = resolveCreateWallControl({ ...LINKED, explicitSlots: true, pressAction: 'openControls' });
+    expect(linked.longPress).toBeNull();
+    expect(resolveCreateWallControl({ ...LINKED, explicitSlots: true, onWall: true }).longPress).toBeNull();
+  });
+
   it('never offers the swipe to drive or keep-lighting in the editor', () => {
     for (const input of [UNLINKED, LINKED, { ...LINKED, onWall: true }]) {
       const model = resolveCreateWallControl(input);
