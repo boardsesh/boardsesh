@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { QuantumBleControlSheet } from '../QuantumBleControlSheet';
 import type { QuantumBluetoothActions, QuantumBluetoothState } from '../../../providers/quantum-bluetooth-provider';
 import type { QuantumClimbLightTarget } from '../../../lib/ble/quantum-climb-lights';
+import type { Climb } from '@boardsesh/shared-schema';
 
 const mockSetMoonboardLightAdjacentHolds = vi.fn();
 const mockReassertWall = vi.fn();
@@ -57,6 +58,8 @@ const mockQuantum = vi.hoisted(() => ({
   activeBoard: undefined as { boardType: string; layoutId: number; sizeId: number } | undefined,
   queueClimb: null as { uuid: string } | null,
   target: null as QuantumClimbLightTarget | null,
+  /** Every climb the sheet asked to build a Quantum light target for. */
+  targetClimbUuids: [] as string[],
   sheetProps: null as ComponentProps<typeof QuantumBleControlSheet> | null,
   /** Sees every render of the sheet, for tests about what a first render shows. */
   onSheetRender: null as ((props: ComponentProps<typeof QuantumBleControlSheet>) => void) | null,
@@ -74,8 +77,10 @@ vi.mock('../../../providers/quantum-bluetooth-context', () => ({
 }));
 vi.mock('../../../lib/ble/quantum-climb-lights', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/ble/quantum-climb-lights')>()),
-  buildQuantumClimbLightTarget: () =>
-    mockQuantum.target ? { ok: true, target: mockQuantum.target } : { ok: false, reason: 'missing-geometry' },
+  buildQuantumClimbLightTarget: (climb: { uuid: string }) => {
+    mockQuantum.targetClimbUuids.push(climb.uuid);
+    return mockQuantum.target ? { ok: true, target: mockQuantum.target } : { ok: false, reason: 'missing-geometry' };
+  },
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: mockQuantum.activeBoard }) }));
 vi.mock('../../../lib/settings-analytics', () => settingsAnalytics);
@@ -535,7 +540,28 @@ describe('BleControlSheetHost on a Quantum wall', () => {
     mockQuantum.activeBoard = undefined;
     mockQuantum.queueClimb = null;
     mockQuantum.target = null;
+    mockQuantum.targetClimbUuids = [];
     mockQuantum.onSheetRender = null;
+  });
+
+  // The creator's sheet (`targetOnly`): the queue holds another route here.
+  it("never lights the queue's route for the creator: no target, no layer rows", async () => {
+    render(<BleControlSheetHost visible onClose={vi.fn()} controlClimbTarget={null} targetOnly />);
+    await act(async () => {});
+
+    expect(mockQuantum.sheetProps?.rows).toEqual([]);
+    expect(mockQuantum.sheetProps?.onDisconnect).toEqual(expect.any(Function));
+    expect(mockQuantum.targetClimbUuids).not.toContain('queue-climb');
+  });
+
+  it("aims the creator's sheet at the editor's route once it is passed in", async () => {
+    const editorRoute = { uuid: 'editor-climb' } as unknown as Climb;
+    render(<BleControlSheetHost visible onClose={vi.fn()} controlClimbTarget={editorRoute} targetOnly />);
+    await act(async () => {});
+
+    expect(mockQuantum.sheetProps?.rows.length).toBeGreaterThan(0);
+    expect(mockQuantum.targetClimbUuids).toContain('editor-climb');
+    expect(mockQuantum.targetClimbUuids).not.toContain('queue-climb');
   });
 
   const GENERIC = 'lightControl.quantum.actionFailed';

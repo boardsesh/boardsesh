@@ -699,6 +699,38 @@ describe('a Put on board waiting on the first save (review)', () => {
     expect(result.current.putOnWallPending).toBe(false);
   });
 
+  it('stays dropped when the link comes back before the save lands', async () => {
+    const context = linkedKilter();
+    const finishSave = deferSave();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    context.isConnected = false;
+    rerender();
+    context.isConnected = true;
+    rerender();
+    await finishSave();
+
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+    expect(result.current.putOnWallPending).toBe(false);
+  });
+
+  it('puts the climb up for a second tap after a reclaim, once the first save lands', async () => {
+    const context = linkedKilter();
+    const finishSave = deferSave();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    act(() => result.current.handlePaint(2));
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(result.current.putOnWallPending).toBe(true);
+    await finishSave();
+
+    await waitFor(() => expect(queue.setCurrentClimb).toHaveBeenCalledOnce());
+    expect(context.reassertWall).toHaveBeenCalledOnce();
+    expect(result.current.handedOff).toBe(true);
+  });
+
   it('still makes the climb current after the save with no wall in reach', async () => {
     const finishSave = deferSave();
     const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));

@@ -177,14 +177,16 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   ]);
   /**
    * The wall button's hold: the board sheet (Re-light, Turn off all lights,
-   * Disconnect). Not for a layered controller: a sheet aimed at no climb lights
-   * the queue's climb, so only its tap, aimed at the saved route, opens it.
+   * Disconnect). The creator's sheet never lights the queue's climb
+   * (`targetOnly`), so a layered controller's hold aims at the saved route,
+   * as its tap does, and with no saved route yet offers only its removals and
+   * Disconnect. Unlike the tap it puts nothing up.
    */
   const openControls = useCallback(() => {
-    if (explicitSlots) return;
-    setControlClimbTarget(null);
+    const routeReady = explicitSlots && savedRouteReady && !saveInFlightRef.current;
+    setControlClimbTarget(routeReady ? prepareClimb() : null);
     setControlsVisible(true);
-  }, [explicitSlots]);
+  }, [explicitSlots, savedRouteReady, saveInFlightRef, prepareClimb]);
   const closeControls = useCallback(() => {
     setControlsVisible(false);
     setControlClimbTarget(null);

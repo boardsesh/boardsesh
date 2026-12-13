@@ -89,16 +89,8 @@ export function resolveCreateWallControl(input: CreateWallControlInput): WallCon
     driveMode: driving ? 'live' : 'off',
   });
   // No swipe to drive and no keep-lighting here: the editor's own preview owns
-  // the wall while painting. A layered controller has no hold: its tap already
-  // opens the sheet aimed at the editor's saved route, and a hold's sheet,
-  // aimed at no climb, would light the queue's climb instead.
-  const editorModel: WallControlModel = {
-    ...model,
-    swipeAction: null,
-    tapDrive: null,
-    tapKeepLighting: null,
-    longPress: explicitSlots ? null : model.longPress,
-  };
+  // the wall while painting.
+  const editorModel: WallControlModel = { ...model, swipeAction: null, tapDrive: null, tapKeepLighting: null };
   if (!hasClimb && !explicitSlots) {
     // With no wall in reach an empty board has nothing to make current. The
     // layered controller keeps its tap, which says why ("save first") itself.

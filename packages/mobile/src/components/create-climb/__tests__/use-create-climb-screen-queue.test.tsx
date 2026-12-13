@@ -1128,9 +1128,9 @@ describe('Put on board (the wall button) saves the draft and puts it up', () => 
     expect(result.current.wallControl.controlsVisible).toBe(true);
   });
 
-  it("never opens a layered controller's sheet aimed at the queue's route (review 4902582550)", async () => {
-    // The sheet lights `controlClimbTarget ?? the queue's climb`. The queue
-    // holds another route here, so a hold's null target would light that one.
+  // The creator's sheet is `targetOnly`: a null target lights nothing, never
+  // the queue's route (BleControlSheetHost tests cover that half).
+  it("aims a layered controller's hold at nothing until the route is saved, then at the editor's route", async () => {
     quantum.state = { status: 'connected', isAvailable: true };
     const editorRoute = 'd83da8a9-68d2-48f8-9ac5-605d131e0940';
     board.saveClimb.mockResolvedValue({
@@ -1142,12 +1142,27 @@ describe('Put on board (the wall button) saves the draft and puts it up', () => 
     });
     const { result } = renderHook(() => useCreateClimbScreen({ board: quantumBoard }));
     act(() => result.current.setName('Quantum Project'));
+
+    // Unsaved: the sheet opens for Disconnect and removals, aimed at no climb.
+    act(() => result.current.wallControl.openControls());
+    expect(result.current.wallControl.controlsVisible).toBe(true);
+    expect(result.current.wallControl.controlClimbTarget).toBeNull();
+    act(() => result.current.wallControl.closeControls());
+
     await act(async () => {
       await result.current.handleSave();
     });
 
+    // Saved: the hold aims at the editor's route, and puts nothing up.
+    const queuedBeforeHold = queue.setCurrentClimb.mock.calls.length;
     act(() => result.current.wallControl.openControls());
-    expect(result.current.wallControl.controlsVisible).toBe(false);
+    expect(result.current.wallControl.controlsVisible).toBe(true);
+    expect(result.current.wallControl.controlClimbTarget).toMatchObject({
+      uuid: 'saved-quantum',
+      controllerRouteUuid: editorRoute,
+    });
+    expect(queue.setCurrentClimb).toHaveBeenCalledTimes(queuedBeforeHold);
+    act(() => result.current.wallControl.closeControls());
 
     act(() => result.current.handleWallTap('put_on_wall'));
     expect(result.current.wallControl.controlsVisible).toBe(true);

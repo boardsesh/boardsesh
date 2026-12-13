@@ -161,11 +161,11 @@ describe('resolveCreateWallControl', () => {
     expect(resolveCreateWallControl({ ...UNLINKED, explicitSlots: true }).state).toBe('connect');
   });
 
-  it("gives a layered controller no hold, so its sheet only opens aimed at the editor's route", () => {
+  it('keeps the hold for the board sheet on a linked layered controller, saved or not', () => {
     expect(resolveCreateWallControl(LINKED).longPress).toBe('sheet');
     const linked = resolveCreateWallControl({ ...LINKED, explicitSlots: true, pressAction: 'openControls' });
-    expect(linked.longPress).toBeNull();
-    expect(resolveCreateWallControl({ ...LINKED, explicitSlots: true, onWall: true }).longPress).toBeNull();
+    expect(linked.longPress).toBe('sheet');
+    expect(resolveCreateWallControl({ ...UNLINKED, explicitSlots: true }).longPress).toBeNull();
   });
 
   it('never offers the swipe to drive or keep-lighting in the editor', () => {

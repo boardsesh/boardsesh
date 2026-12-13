@@ -81,6 +81,13 @@ type BleControlSheetHostProps = {
   /** Exact editor snapshot when the sheet opens from create-climb. The queue
    * reducer may retain an older same-uuid WIP, so that path must not read it. */
   controlClimbTarget?: Climb | null;
+  /**
+   * `controlClimbTarget` is the only climb this sheet may light: it never
+   * falls back to the queue's climb. With no target, a layered (Quantum)
+   * controller's sheet shows no layer rows, only its removals and Disconnect.
+   * The creator passes it: the queue's climb is not the route being edited.
+   */
+  targetOnly?: boolean;
 };
 
 /**
@@ -94,6 +101,7 @@ type BleControlSheetHostProps = {
  */
 export function BleControlSheetHost({
   controlClimbTarget,
+  targetOnly = false,
   visible,
   onClose,
   showLightingSwitches = true,
@@ -174,7 +182,7 @@ export function BleControlSheetHost({
     }
   }, [visible]);
 
-  const lightClimb = controlClimbTarget ?? currentClimbQueueItem?.climb;
+  const lightClimb = targetOnly ? controlClimbTarget : (controlClimbTarget ?? currentClimbQueueItem?.climb);
   const quantumTargetResult = useMemo(() => {
     if (!quantumActive || !lightClimb || !activeBoard || activeBoard.boardType !== 'quantum') return null;
     return buildQuantumClimbLightTarget(
@@ -206,8 +214,10 @@ export function BleControlSheetHost({
   const actionError = quantumSheetErrorMessage(failure, lightSubject, t);
   const quantumPlayer = quantumState?.player;
   const quantumPlayers = quantumState?.roster?.players;
+  const noRouteToLight = targetOnly && !lightClimb;
   const quantumRows = useMemo<QuantumLayerControlRow[]>(() => {
-    if (!quantumPlayer || !quantumPlayers) return [];
+    // No route to light (an unsaved editor route): no layer rows at all.
+    if (!quantumPlayer || !quantumPlayers || noRouteToLight) return [];
     return BOARD_LAYER_COLORS.map((color, slot) => {
       const action = deriveQuantumLayerAction(quantumPlayer.controllerUserUuid, color, quantumPlayers, quantumTarget);
       return {
@@ -218,7 +228,7 @@ export function BleControlSheetHost({
         canPick: canPickQuantumLayer(action, quantumTarget !== null),
       };
     });
-  }, [quantumPlayer, quantumPlayers, quantumTarget]);
+  }, [quantumPlayer, quantumPlayers, quantumTarget, noRouteToLight]);
   const quantumRemovals = useMemo<QuantumLayerRemovalRow[]>(() => {
     if (!quantumPlayer || !quantumPlayers) return [];
     return quantumPlayers.flatMap((player) => {
