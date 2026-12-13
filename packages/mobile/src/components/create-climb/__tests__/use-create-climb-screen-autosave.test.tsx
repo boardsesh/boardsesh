@@ -1472,7 +1472,7 @@ describe('retrying an existing climb save', () => {
     draftStore.saveDraft.mockRejectedValueOnce(new Error('Could not save newer edits locally'));
 
     act(() => result.current.setIsDraft(false));
-    let pending: Promise<void> | undefined;
+    let pending: Promise<boolean> | undefined;
     act(() => {
       pending = result.current.handleSave();
     });
