@@ -8,7 +8,7 @@ import {
   type OfflineDatabase,
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
-import { localWriteRetryOptions } from './local-write-telemetry';
+import { localWriteRetryOptions, reportLocalWriteFailure } from './local-write-telemetry';
 import { captureLocalWriteWindow, type LocalWriteWindow } from './local-write-window';
 import { takeInjectedWriteFault } from './dev/write-fault-injection';
 
@@ -94,9 +94,18 @@ export async function runOrderedToggle(
   operation: 'create' | 'delete',
   task: (txn: SqlExecutor) => Promise<void>,
 ): Promise<void> {
+  const tappedAt = Date.now();
   const writeWindow = captureLocalWriteWindow();
+  // Both expiry paths happen before the retry ladder can report a failure.
+  const reportExpiry = () => {
+    const error = new WriteQueueTimeoutError();
+    reportLocalWriteFailure(table, operation, { error, elapsedMs: Date.now() - tappedAt });
+    return error;
+  };
   // Unfollowing a setter also removes a linked user discovered inside the
   // transaction. Order all follows together so a retry cannot undo a later follow.
+  // Each tap's nine-second budget starts at the tap. Waiting behind earlier
+  // authors can exhaust it before even an unrelated follow gets an attempt.
   const key = table === 'setter_follows' || table === 'user_follows' ? 'authors' : `${table}:${identifier}`;
   let active = toggleWaiters.get(db);
   if (!active) {
@@ -108,26 +117,27 @@ export async function runOrderedToggle(
   if (!waiting) {
     active.set(key, queue);
   } else {
-    await new Promise<void>((resolve, reject) => {
+    const admitted = await new Promise<boolean>((resolve) => {
       const grant = () => {
         clearTimeout(timer);
-        resolve();
+        resolve(true);
       };
       const timer = setTimeout(
         () => {
           const index = queue.indexOf(grant);
           if (index < 0) return;
           queue.splice(index, 1);
-          reject(new WriteQueueTimeoutError());
+          resolve(false);
         },
         Math.max(0, writeWindow.deadlineMs - Date.now()),
       );
       queue.push(grant);
     });
+    if (!admitted) throw reportExpiry();
   }
   try {
     // Timers may be late after resuming the app.
-    if (Date.now() >= writeWindow.deadlineMs) throw new WriteQueueTimeoutError();
+    if (Date.now() >= writeWindow.deadlineMs) throw reportExpiry();
     await runLocalWrite(db, table, operation, task, { writeWindow });
   } finally {
     const next = queue.shift();

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OfflineDatabase } from '../../database';
 import { classifySqliteLockError, WriteQueueTimeoutError } from '../lock-errors';
-import { runCoordinatedWrite, setWriteContentionReporter } from '../write-coordinator';
+import { runCoordinatedWrite, setWriteContentionReporter, type WriteContentionReport } from '../write-coordinator';
 
 function options(site: string, priority: 'foreground' | 'background' = 'background') {
   return { site, priority, deadlineMs: Date.now() + 9000 };
@@ -115,6 +115,7 @@ describe('offline write coordinator', () => {
       ownerHeldMs: 150,
       waitMs: 400,
       outcome: 'acquired',
+      firstSlowOwnerTimeout: false,
     });
   });
 
@@ -139,15 +140,59 @@ describe('offline write coordinator', () => {
     expect(task).not.toHaveBeenCalled();
   });
 
+  it('flags one expiry per live writer from 30 seconds onward without interrupting it', async () => {
+    const reporter = vi.fn((report: WriteContentionReport) => {
+      if (report.firstSlowOwnerTimeout) throw new Error('telemetry unavailable');
+    });
+    setWriteContentionReporter(reporter);
+    const task = vi.fn(async () => {});
+    const wait = (timeoutMs: number) => {
+      const tick = runCoordinatedWrite(db, { ...options('tick', 'foreground'), timeoutMs }, task);
+      return expect(tick).rejects.toBeInstanceOf(WriteQueueTimeoutError);
+    };
+
+    const owner = holdWriter(db);
+    vi.advanceTimersByTime(29_000);
+    const waiters = [wait(999), wait(1000), wait(1000)];
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all(waiters);
+    expect(reporter.mock.calls.map(([report]) => report)).toEqual([
+      expect.objectContaining({ ownerHeldMs: 29_999, firstSlowOwnerTimeout: false }),
+      expect.objectContaining({ ownerHeldMs: 30_000, firstSlowOwnerTimeout: true }),
+      expect.objectContaining({ ownerHeldMs: 30_000, firstSlowOwnerTimeout: false }),
+    ]);
+    const retry = wait(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    await retry;
+    expect(reporter).toHaveBeenLastCalledWith(expect.objectContaining({ firstSlowOwnerTimeout: false }));
+    owner.finish();
+    await owner.done;
+
+    const nextOwner = holdWriter(db);
+    vi.advanceTimersByTime(30_000);
+    const nextWaiter = wait(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    await nextWaiter;
+    expect(reporter).toHaveBeenLastCalledWith(expect.objectContaining({ firstSlowOwnerTimeout: true }));
+    expect(task).not.toHaveBeenCalled();
+    nextOwner.finish();
+    await nextOwner.done;
+  });
+
   it('rechecks the deadline on handoff even when the timeout callback has not fired', async () => {
+    const reporter = vi.fn();
+    setWriteContentionReporter(reporter);
     const owner = holdWriter(db);
     const task = vi.fn(async () => {});
     const tick = runCoordinatedWrite(db, { ...options('tick', 'foreground'), timeoutMs: 1000 }, task);
-    vi.setSystemTime(Date.now() + 1000);
+    vi.setSystemTime(Date.now() + 31_000);
     const page = runCoordinatedWrite(db, options('page'), async () => 'committed');
     owner.finish();
     await owner.done;
     await expect(tick).rejects.toBeInstanceOf(WriteQueueTimeoutError);
+    expect(reporter).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'expired', ownerHeldMs: 31_000, firstSlowOwnerTimeout: false }),
+    );
     await expect(page).resolves.toBe('committed');
     expect(task).not.toHaveBeenCalled();
   });

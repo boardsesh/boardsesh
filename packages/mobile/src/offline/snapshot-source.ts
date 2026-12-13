@@ -506,14 +506,14 @@ async function downloadSnapshotFile(
     // Reclaim superseded builds before measuring free space (#4390).
     if (artifact.retainAs) sweepSupersededArtifacts(artifact.fileName);
 
-    // Grades are never retained across cycles. An interrupted prefetch can
-    // block the combined space check before the grades downloader gets a
-    // chance to replace it. A sibling size may already own this exact file.
+    // Reclaim interrupted grades prefetches before the combined space check.
+    // Use the downloader's destination for any key. A sibling size may
+    // already own this exact file.
     const grades = artifact.retainAs?.grades;
     const gradesUrisInUse = new Set(
       options?.gradesKeysInUse?.map((key) => new File(directory, gradesFileName(key)).uri),
     );
-    if (grades?.key.endsWith('-grades.db')) {
+    if (grades) {
       const gradesFile = new File(directory, gradesFileName(grades.key));
       if (!gradesUrisInUse.has(gradesFile.uri) && !sidecarFor(gradesFile).exists) {
         safeDeleteFile(gradesFile);

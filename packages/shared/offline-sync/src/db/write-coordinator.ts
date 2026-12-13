@@ -23,6 +23,8 @@ export type WriteContentionReport = {
   ownerSite: string;
   /** Time in the coordinator through release or expiry, including connection setup. */
   ownerHeldMs: number;
+  /** One expired waiter per writer still holding its turn after 30 seconds. */
+  firstSlowOwnerTimeout: boolean;
 };
 
 let reporter: ((report: WriteContentionReport) => void) | null = null;
@@ -34,7 +36,7 @@ export function setWriteContentionReporter(listener: (report: WriteContentionRep
   };
 }
 
-type Owner = { site: string; startedAt: number; releasedAt?: number };
+type Owner = { site: string; startedAt: number; releasedAt?: number; slowTimeoutReported?: boolean };
 type WriteQueue = {
   owner: Owner | null;
   foreground: Array<() => void>;
@@ -46,6 +48,7 @@ const queues = new WeakMap<OfflineDatabase, WriteQueue>();
 // A waiting sync page gets a turn even under sustained interactive traffic.
 const MAX_FOREGROUND_BYPASSES = 3;
 const REPORT_WAIT_MS = 250;
+const SLOW_OWNER_MS = 30_000;
 
 function release(queue: WriteQueue): void {
   const waitingBackground = queue.background.length > 0;
@@ -102,15 +105,22 @@ export async function runCoordinatedWrite<T>(
     const now = Date.now();
     const waitMs = Math.max(0, now - arrivedAt);
     const expired = !acquired || waitMs >= budgetMs;
-    if (expired || waitMs >= REPORT_WAIT_MS) {
+    if (reporter && (expired || waitMs >= REPORT_WAIT_MS)) {
+      const ownerHeldMs = Math.max(0, (initialOwner.releasedAt ?? now) - initialOwner.startedAt);
+      // A delayed handoff may expire after a long hold has already ended.
+      // Only flag the same live writer, once across all waiters and retries.
+      const firstSlowOwnerTimeout =
+        expired && queue.owner === initialOwner && ownerHeldMs >= SLOW_OWNER_MS && !initialOwner.slowTimeoutReported;
+      if (firstSlowOwnerTimeout) initialOwner.slowTimeoutReported = true;
       try {
-        reporter?.({
+        reporter({
           site,
           priority,
           waitMs,
           outcome: expired ? 'expired' : 'acquired',
           ownerSite: initialOwner.site,
-          ownerHeldMs: Math.max(0, (initialOwner.releasedAt ?? now) - initialOwner.startedAt),
+          ownerHeldMs,
+          firstSlowOwnerTimeout,
         });
       } catch {
         // A diagnostic failure must never fail a write or stall the handoff.

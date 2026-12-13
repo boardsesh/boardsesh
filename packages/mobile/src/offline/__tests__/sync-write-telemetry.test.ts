@@ -25,8 +25,10 @@ vi.mock('@boardsesh/offline-sync', () => ({
 }));
 
 const addErrorBreadcrumb = vi.fn();
+const reportError = vi.fn();
 vi.mock('../../lib/error-reporting', () => ({
   addErrorBreadcrumb: (...args: unknown[]) => addErrorBreadcrumb(...args),
+  reportError: (...args: unknown[]) => reportError(...args),
 }));
 const trackMock = vi.fn();
 vi.mock('../../lib/analytics', () => ({ track: (...args: unknown[]) => trackMock(...args) }));
@@ -48,16 +50,41 @@ describe('startSyncWriteTelemetry', () => {
       waitMs: 2_500,
       outcome: 'expired',
     };
-    contentionTelemetry.reporter?.({ ...report, payload: 'must stay local' });
+    contentionTelemetry.reporter?.({ ...report, firstSlowOwnerTimeout: false, payload: 'must stay local' });
     expect(addErrorBreadcrumb).toHaveBeenCalledWith({
       category: 'offline-sync.write-queue',
       message: 'Waited for local writer',
       level: 'warning',
       data: report,
     });
+    expect(reportError).not.toHaveBeenCalled();
     expect(trackMock).not.toHaveBeenCalled();
     stop();
     expect(contentionTelemetry.unregister).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a slow writer independently once and keeps leaving sanitized breadcrumbs', () => {
+    const stop = startSyncWriteTelemetry();
+    const timings = {
+      site: 'boardsesh_ticks',
+      priority: 'foreground',
+      ownerSite: 'snapshot-import',
+      ownerHeldMs: 30_000,
+      waitMs: 2_500,
+      outcome: 'expired',
+    };
+    contentionTelemetry.reporter?.({ ...timings, firstSlowOwnerTimeout: true, payload: 'must stay local' });
+    contentionTelemetry.reporter?.({ ...timings, firstSlowOwnerTimeout: false });
+    expect(reportError).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      level: 'warning',
+      tags: { source: 'offline-sync', kind: 'slow-write-owner' },
+      extra: timings,
+    });
+    expect(addErrorBreadcrumb).toHaveBeenCalledTimes(2);
+    expect(addErrorBreadcrumb).toHaveBeenNthCalledWith(1, expect.objectContaining({ data: timings }));
+    expect(trackMock).not.toHaveBeenCalled();
+    stop();
   });
 
   it('reports a contended sync write as one PostHog event and unregisters on stop (#5851)', () => {

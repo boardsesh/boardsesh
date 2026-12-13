@@ -1093,15 +1093,26 @@ deadline once for a tick and its outbox-only fallback. Both paths and the direct
 save use the same tick UUID. A sign-out or account wipe invalidates pending
 writes. Compacting storage interrupts sync while preserving these writes.
 Opposite taps on the same favorite, follow or playlist wait in tap order across
-retries. A favorite covers every angle of that climb on that board.
+retries. A favorite covers every angle of that climb on that board. Unfollowing
+a setter can also remove a linked user follow, so all follows wait in one queue.
+Each tap has nine seconds starting at the tap. If that time runs out before the
+retry loop starts, PostHog records `Offline Local Write Attempt Failed` with
+`attempts: 0`, `outcome: exhausted` and the elapsed time since the tap.
 
 The coordinator tracks one JavaScript runtime and handle. Other connections,
-teardown, maintenance and the mutation drainer can still contend at SQLite.
+board removal, maintenance, local climb writes, workout outbox writes and the
+mutation drainer can still contend at SQLite. The coordinated deletions are
+pages of remote changes applied during a pull.
 For waits of at least 250 ms and expired waits, the mobile adapter adds an
 `offline-sync.write-queue` breadcrumb to the error trail.
 The observed owner is the writer occupying the coordinator when the wait began.
 Its elapsed time includes connection setup and any native lock wait. Only
 measurements taken inside an acquired transaction establish a SQLite lock hold.
+
+When a waiter expires and the same writer still owns its turn after at least
+30 seconds, mobile sends one Sentry warning (`kind: slow-write-owner`) for that
+turn. Later timeouts still leave breadcrumbs. A long wait can include time
+the app spent suspended. The warning never releases the writer early.
 
 **What happens when the pull loses it anyway** (issue #5302)
 
@@ -1122,9 +1133,9 @@ refresh tail — goes through `runPullWrite`, which does two things the raw
   table skipped, no checkpoint advanced, no `scope-complete:` marker — so the board
   stayed stale until the next 30s wake met the same contention.
 
-A recovered lock reports nothing to Sentry. One the ladder cannot win still surfaces
-as a failed cycle through `warnCycleError`, so a genuinely wedged database stays
-visible. Since #5851 every `runPullWrite` whose first attempt lost the lock also
+The retry loop itself stays silent in Sentry after recovery. An exhausted retry
+still surfaces as a failed cycle through `warnCycleError`. Since #5851 every
+`runPullWrite` whose first attempt lost the lock also
 reaches PostHog as `Offline Sync Write Retried` (`site`, `sizing`, `attempts`,
 `outcome`, `elapsedMs`), whatever its later attempts did: `committed`, `refused` by
 its teardown guard, `aborted` by its own sentinel, or `exhausted`. An exhausted one

@@ -5,7 +5,7 @@ import {
 } from '@boardsesh/offline-sync';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
-import { addErrorBreadcrumb } from '../lib/error-reporting';
+import { addErrorBreadcrumb, reportError } from '../lib/error-reporting';
 import { getJsRestartCount } from '../lib/launch-reload-window';
 
 /**
@@ -31,16 +31,23 @@ function reportSyncWriteRetried(report: PullWriteSettledReport): void {
 export function startSyncWriteTelemetry(): () => void {
   const unregisterWriteTelemetry = setPullWriteSettledReporter(reportSyncWriteRetried);
   // These timings describe the in-process queue, not SQLite's native lock.
-  // The engine filters short waits. Keep only bounded operation labels and
-  // timings on the trail attached to the next error, never mutation payloads.
+  // Keep only bounded operation labels and timings, never mutation payloads.
   const unregisterContention = setWriteContentionReporter(
-    ({ site, priority, ownerSite, ownerHeldMs, waitMs, outcome }) => {
+    ({ site, priority, ownerSite, ownerHeldMs, waitMs, outcome, firstSlowOwnerTimeout }) => {
+      const timings = { site, priority, ownerSite, ownerHeldMs, waitMs, outcome };
       addErrorBreadcrumb({
         category: 'offline-sync.write-queue',
         message: 'Waited for local writer',
         level: outcome === 'expired' ? 'warning' : 'info',
-        data: { site, priority, ownerSite, ownerHeldMs, waitMs, outcome },
+        data: timings,
       });
+      if (firstSlowOwnerTimeout) {
+        reportError(new Error('Local write timed out behind a long-running writer'), {
+          level: 'warning',
+          tags: { source: 'offline-sync', kind: 'slow-write-owner' },
+          extra: timings,
+        });
+      }
     },
   );
   return () => {

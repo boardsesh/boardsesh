@@ -64,6 +64,9 @@ export function isSnapshotBackgroundDecodeError(cause: unknown): boolean {
     }
     // Expo currently forwards localized Foundation prose without its NSError code.
     // Match the observed descriptions from #7987 and BOARDSESH-13P.
+    // Anchor the Portuguese description to the whole message, allowing only
+    // the known wrappers. A longer manifest decode error can contain the same
+    // phrase and must not count as a background transfer interruption.
     const message = errorMessage(entry);
     return (
       /cannot decode raw data|无法解码原始数据|Decodieren der Rohdaten nicht möglich/i.test(message) ||

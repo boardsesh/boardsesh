@@ -54,6 +54,18 @@ const ENTRY: SnapshotManifestEntry = {
   },
 };
 
+const GRADES_ARTIFACT = {
+  key: 'board-snapshots/v1-gzip/kilter/8/2026-06-01T00-00-00-000Z-grades.db',
+  url: 'https://example.test/artifacts/kilter-8-grades.db',
+  bytes: 2_000_000,
+  contentEncoding: 'gzip' as const,
+  builtAt: '2026-06-01T00:00:00.000Z',
+  schemaVersion: 1,
+  tables: {
+    board_climb_grades: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 900 },
+  },
+};
+
 const GZIP_BYTES = new Uint8Array([0x1f, 0x8b, 0x08, 0x00]);
 const PLAIN_SQLITE_BYTES = new Uint8Array([0x53, 0x51, 0x4c, 0x69]); // "SQLi" — not gzip magic
 
@@ -808,17 +820,7 @@ describe('superseded-partial sweep', () => {
     const layoutArtifact = 'file://cache-root/board-snapshots/kilter-8-2026-05-01T00-00-00-000Z.db';
     seedRetainedArtifact(layoutArtifact, '2026-05-01T00:00:00.000Z');
 
-    await mobileSnapshotSource.downloadGradesArtifact?.({
-      key: 'board-snapshots/v1-gzip/kilter/8/2026-06-01-grades.db',
-      url: 'https://example.test/artifacts/kilter-8-grades.db',
-      bytes: 2_000_000,
-      contentEncoding: 'gzip',
-      builtAt: '2026-06-01T00:00:00.000Z',
-      schemaVersion: 1,
-      tables: {
-        board_climb_grades: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 900 },
-      },
-    });
+    await mobileSnapshotSource.downloadGradesArtifact?.(GRADES_ARTIFACT);
 
     expect(state.files.has(layoutArtifact)).toBe(true);
   });
@@ -922,17 +924,7 @@ describe('Offline Artifact Transfer telemetry', () => {
   });
 
   it('reports a shape-1 grades transfer without the dimensions its manifest block does not carry', async () => {
-    await mobileSnapshotSource.downloadGradesArtifact?.({
-      key: 'board-snapshots/v1-gzip/kilter/8/2026-06-01-grades.db',
-      url: 'https://example.test/artifacts/kilter-8-grades.db',
-      bytes: 2_000_000,
-      contentEncoding: 'gzip',
-      builtAt: '2026-06-01T00:00:00.000Z',
-      schemaVersion: 1,
-      tables: {
-        board_climb_grades: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 900 },
-      },
-    });
+    await mobileSnapshotSource.downloadGradesArtifact?.(GRADES_ARTIFACT);
 
     const report = reportArtifactTransfer.mock.calls[0][0] as Record<string, unknown>;
     expect(report).toMatchObject({ artifact: 'grades', outcome: 'completed', wireBytes: 2_000_000 });
@@ -1097,18 +1089,6 @@ describe('retention and reuse', () => {
 // the ~100 MB climbs file, but it removes hundreds of serial authenticated
 // GraphQL pages from every Kilter and Tension download.
 describe('downloadGradesArtifact', () => {
-  const GRADES_ARTIFACT = {
-    key: 'board-snapshots/v1-gzip/kilter/8/2026-06-01T00-00-00-000Z-grades.db',
-    url: 'https://example.test/artifacts/kilter-8-grades.db',
-    bytes: 2_000_000,
-    contentEncoding: 'gzip' as const,
-    builtAt: '2026-06-01T00:00:00.000Z',
-    schemaVersion: 1,
-    tables: {
-      board_climb_grades: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 900 },
-    },
-  };
-
   it('downloads to a key-derived filename and returns a plain filesystem path', async () => {
     const result = await mobileSnapshotSource.downloadGradesArtifact?.(GRADES_ARTIFACT);
 
@@ -1148,16 +1128,19 @@ describe('downloadGradesArtifact', () => {
     expect(state.downloadCalls).toHaveLength(1);
   });
 
-  it('reclaims an interrupted grades prefetch before checking combined space for a retained layout', async () => {
+  it.each([
+    { key: GRADES_ARTIFACT.key, uri: gradesUri },
+    { key: 'v2/catalog/grades/8.sqlite', uri: 'file://cache-root/board-snapshots/v2-catalog-grades-8-sqlite.db' },
+  ])('reclaims an interrupted prefetch for $key before checking combined space', async ({ key, uri }) => {
     const layoutBytes = 3_000_000;
-    const entry = { ...ENTRY, uncompressedBytes: layoutBytes, grades: GRADES_ARTIFACT };
+    const entry = { ...ENTRY, uncompressedBytes: layoutBytes, grades: { ...GRADES_ARTIFACT, key } };
     seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt, layoutBytes);
-    state.files.set(gradesUri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
+    state.files.set(uri, { bytes: PLAIN_SQLITE_BYTES, text: null, size: 1_000_000, lastModified: 1 });
     state.availableDiskSpace = layoutBytes + GRADES_ARTIFACT.bytes * 6 + 32 * 1024 * 1024 - 1_000_000;
 
     await expect(mobileSnapshotSource.downloadArtifact(entry)).resolves.toMatchObject({ reused: true });
 
-    expect(state.deletedUris).toEqual([gradesUri]);
+    expect(state.deletedUris).toEqual([uri]);
     expect(state.downloadCalls).toEqual([]);
   });
 
@@ -1184,6 +1167,16 @@ describe('downloadGradesArtifact', () => {
 
     await expect(mobileSnapshotSource.downloadArtifact({ ...ENTRY, grades })).resolves.toMatchObject({ reused: true });
     await mobileSnapshotSource.downloadGradesArtifact?.(grades);
+
+    expect(state.deletedUris).toEqual([]);
+  });
+
+  it('leaves a file with a completion marker alone when a grades key aliases its path', async () => {
+    seedRetainedArtifact(ARTIFACT_URI, ENTRY.builtAt);
+    seedRetainedArtifact(gradesUri, ENTRY.builtAt);
+    const grades = { ...GRADES_ARTIFACT, key: GRADES_ARTIFACT.key.replace('.db', '-db') };
+
+    await expect(mobileSnapshotSource.downloadArtifact({ ...ENTRY, grades })).resolves.toMatchObject({ reused: true });
 
     expect(state.deletedUris).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   db,
   DISK_MESSAGE,
@@ -27,11 +27,18 @@ import {
   WriteQueueTimeoutError,
 } from '@boardsesh/offline-sync';
 import { runPullWrite } from '@boardsesh/offline-sync/testing';
+import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { track } from '../../lib/analytics';
 import { setWriteFault } from '../../offline/dev/write-fault-injection';
+import { runOrderedToggle } from '../../offline/interactive-write';
 import { readAuthorSnapshot, saveAuthorSnapshot } from '../../db/queries/followed-authors-local';
 
 describe('toggle order across retries', () => {
   const favorite = { boardName: 'kilter', climbUuid: 'target', angle: 40 };
+
+  beforeEach(() => {
+    vi.mocked(track).mockClear();
+  });
 
   it('keeps a later cross-angle removal last after the add loses its first writer turn', async () => {
     vi.useFakeTimers();
@@ -48,6 +55,10 @@ describe('toggle order across retries', () => {
     await addFavoriteLocal(db, { ...favorite, climbUuid: 'other' });
     await vi.advanceTimersByTimeAsync(100);
     await Promise.all([add, remove]);
+    expect(track).toHaveBeenCalledExactlyOnceWith(
+      SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
+      expect.objectContaining({ tableName: 'user_favorites', operation: 'create', attempts: 2, outcome: 'recovered' }),
+    );
     expect(await db.getAllAsync<Row>('SELECT climb_uuid FROM user_favorites')).toEqual([{ climb_uuid: 'other' }]);
     expect(await db.getAllAsync<Row>('SELECT idempotency_key FROM pending_mutations ORDER BY id')).toEqual([
       { idempotency_key: 'add:user_favorites:kilter:other:40' },
@@ -125,6 +136,49 @@ describe('toggle order across retries', () => {
     expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'create' }]);
     await removeFavoriteLocal(db, favorite);
     expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'delete' }]);
+    expect(track).toHaveBeenCalledExactlyOnceWith(
+      SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
+      expect.objectContaining({
+        tableName: 'user_favorites',
+        operation: 'delete',
+        attempts: 0,
+        elapsedMs: OFFLINE_LOCAL_WRITE_BUDGET_MS,
+        outcome: 'exhausted',
+        isLockError: true,
+      }),
+    );
+  });
+
+  it('reports a follow expired behind another author when the app resumes before timers run', async () => {
+    vi.useFakeTimers();
+    await stampLocalUserId(db, 'viewer');
+    const started = Promise.withResolvers<void>();
+    const hold = Promise.withResolvers<void>();
+    const setter = runOrderedToggle(db, 'setter_follows', 'setter', 'create', () => {
+      started.resolve();
+      return hold.promise;
+    });
+    await started.promise;
+    const expired = expect(writeAuthorFollowLocal(db, 'viewer', 'user', 'friend', true)).rejects.toBeInstanceOf(
+      WriteQueueTimeoutError,
+    );
+    const elapsedMs = OFFLINE_LOCAL_WRITE_BUDGET_MS + 500;
+    vi.setSystemTime(Date.now() + elapsedMs);
+    const next = writeAuthorFollowLocal(db, 'viewer', 'user', 'next', true);
+    hold.resolve();
+    await Promise.all([setter, expired, next]);
+    expect(await db.getAllAsync<Row>('SELECT following_id FROM user_follows')).toEqual([{ following_id: 'next' }]);
+    expect(track).toHaveBeenCalledExactlyOnceWith(
+      SHARED_EVENTS.OfflineLocalWriteAttemptFailed,
+      expect.objectContaining({
+        tableName: 'user_follows',
+        operation: 'create',
+        attempts: 0,
+        elapsedMs,
+        outcome: 'exhausted',
+        isLockError: true,
+      }),
+    );
   });
 });
 
