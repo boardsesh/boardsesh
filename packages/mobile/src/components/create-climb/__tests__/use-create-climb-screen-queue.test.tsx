@@ -1131,3 +1131,44 @@ describe('Put on board (the wall button) saves the draft and puts it up', () => 
     expect(result.current.wallControl.controlsVisible).toBe(false);
   });
 });
+
+describe('a second Put on board after an edit lights the new holds (Fable review)', () => {
+  it('refreshes the queued climb, which keeps its uuid, with the edited frames', () => {
+    let queueState: QueueState = initialState({});
+    let correlationCounter = 0;
+    queue.setCurrentClimb.mockImplementation((item: ClimbQueueItem) => {
+      queueState = queueReducer(queueState, {
+        type: 'DELTA_UPDATE_CURRENT_CLIMB',
+        payload: {
+          item,
+          shouldAddToQueue: true,
+          insertAfterCurrent: true,
+          isServerEvent: false,
+          correlationId: `corr-${++correlationCounter}`,
+        },
+      });
+    });
+    queue.refreshAuthoredClimb.mockImplementation((climbUuid: string, patch: ClimbAuthoredPatch) => {
+      queueState = queueReducer(queueState, { type: 'REFRESH_AUTHORED_CLIMB', payload: { climbUuid, patch } });
+    });
+    // Signed out: no save first, so both presses queue the same stand-in uuid.
+    board.isAuthenticated = false;
+    const { result } = renderHook(() => useCreateClimbScreen({ board: kilterBoard }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    const firstUuid = queueState.currentClimbQueueItem?.climb.uuid;
+    expect(queueState.currentClimbQueueItem?.climb.frames).toBe('p1r12p2r13p3r14');
+
+    createClimb.generateFramesString.mockReturnValue('p1r12p2r13p3r14p4r15');
+    act(() => result.current.handleWallTap('put_on_wall'));
+
+    expect(queueState.currentClimbQueueItem?.climb.uuid).toBe(firstUuid);
+    // The queue item the auto-sender, relights, the player and the Live
+    // Activity read now carries the edited holds, so the wall writes them.
+    expect(queueState.currentClimbQueueItem?.climb.frames).toBe('p1r12p2r13p3r14p4r15');
+    expect(queue.refreshAuthoredClimb).toHaveBeenLastCalledWith(
+      firstUuid,
+      expect.objectContaining({ frames: 'p1r12p2r13p3r14p4r15', framesCount: 1 }),
+    );
+  });
+});

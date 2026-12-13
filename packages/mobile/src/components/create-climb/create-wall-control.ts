@@ -30,8 +30,13 @@ export type CreateWallControlInput = {
   explicitSlots: boolean;
   /** This phone holds the wall (`useAuthoringWallControl().connected`). */
   connected: boolean;
-  /** A connect in flight, or a Put on board waiting for the first save. */
+  /** A connect in flight: a spinner, "Scanning", and taps wait. */
   pending: boolean;
+  /**
+   * A Put on board waiting for the climb's first save: a spinner and "Lighting
+   * the board", never the connect's "Scanning".
+   */
+  puttingUp: boolean;
   /** What the old bulb's tap did (`useAuthoringWallControl().pressAction`). */
   pressAction: PlayDrawerLightbulbPressAction;
   /** Put on board handed the climb to the queue, and no edit has taken it back. */
@@ -44,17 +49,23 @@ export type CreateWallControlInput = {
 
 /** The one rule for the creator's wall button. */
 export function resolveCreateWallControl(input: CreateWallControlInput): WallControlModel {
-  const { lights, explicitSlots, connected, onWall } = input;
+  const { lights, explicitSlots, connected, onWall, hasClimb } = input;
   const driving = input.driving && lights && connected && !explicitSlots;
-  // A layered controller's tap is always Put on board: its sheet lights and clears.
-  const putsUp = !lights || (connected && (explicitSlots || (!onWall && !driving)));
+  // A layered controller's tap is always Put on board: its sheet lights and
+  // clears. On an empty board there is nothing to put up, so a link offers its
+  // own action instead (Disconnect board, Release the wall).
+  const putsUp = !lights || (connected && (explicitSlots || (!onWall && !driving && hasClimb)));
+  // Linked to a wall the editor can't draw on (another spray wall or Woods
+  // size): not this editor's link, so the tap is a connect, which says why
+  // it can't (`wallSizeMismatch`) instead of the button vanishing.
+  const linkAction = !connected && input.pressAction === 'disconnect' ? ('connect' as const) : input.pressAction;
   const pressAction: PlayDrawerLightbulbPressAction = !lights
     ? 'connect'
     : explicitSlots
       ? connected
         ? 'openControls'
         : 'connect'
-      : input.pressAction;
+      : linkAction;
   const virtualWallHeld = pressAction === 'releaseWall';
   const model = resolveWallControl({
     commitButton: putsUp ? 'putOnWall' : null,
@@ -73,17 +84,20 @@ export function resolveCreateWallControl(input: CreateWallControlInput): WallCon
     confirmArmed: false,
     commitLabel: lights ? 'putOnWall' : 'setActive',
     otherClimbLit: false,
-    writing: false,
+    writing: input.puttingUp,
     navigationCommits: false,
     driveMode: driving ? 'live' : 'off',
   });
   // No swipe to drive and no keep-lighting here: the editor's own preview owns
   // the wall while painting.
   const editorModel: WallControlModel = { ...model, swipeAction: null, tapDrive: null, tapKeepLighting: null };
-  // An empty board has nothing to put up. The layered controller keeps its tap,
-  // which says why ("save first") itself.
-  if (editorModel.tapAction === 'put_on_wall' && !input.hasClimb && !explicitSlots) {
-    return { ...editorModel, tapAction: 'noop', a11yHintKey: null };
+  if (!hasClimb && !explicitSlots) {
+    // With no wall in reach an empty board has nothing to make current. The
+    // layered controller keeps its tap, which says why ("save first") itself.
+    if (editorModel.tapAction === 'put_on_wall') return { ...editorModel, tapAction: 'noop', a11yHintKey: null };
+    // Linked with nothing painted: the board is this phone's, but no climb is lit.
+    if (editorModel.state === 'lit' && !driving)
+      return { ...editorModel, selected: false, a11yValueKey: 'youHaveBoard' };
   }
   return editorModel;
 }

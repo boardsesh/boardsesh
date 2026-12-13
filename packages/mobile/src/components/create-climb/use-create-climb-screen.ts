@@ -95,6 +95,11 @@ export type CreateClimbCloseSummary = {
 
 /** Quiet time after the last change before a draft is written to the account. */
 export const SERVER_AUTOSAVE_DEBOUNCE_MS = 5000;
+/**
+ * How long Put on board waits for its connect to start before it stops
+ * meaning to put the climb up once the link holds.
+ */
+export const PUT_AFTER_CONNECT_START_MS = 3000;
 
 const subscribeToOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
 const readOnline = () => onlineManager.isOnline();
@@ -1513,8 +1518,25 @@ export function useCreateClimbScreen({
       playbackPause();
       setHandedOff(true);
       setCurrentClimb(climbToQueueItem(climb, { uuid: climb.uuid }));
+      // A second Put on board after an edit carries the SAME uuid, which the
+      // queue reducer leaves untouched (its same-uuid short-circuit). Without
+      // this the queue, the wall's auto-sender (it dedups on the old frames),
+      // relights, the player and the Live Activity would all keep the holds
+      // from the first press. Same patch as the save sync's.
+      refreshAuthoredClimb(climb.uuid, {
+        name: climb.name,
+        frames: climb.frames,
+        description: climb.description,
+        is_draft: climb.is_draft,
+        localWritePending: climb.localWritePending === true,
+        published_at: climb.published_at,
+        is_no_match: climb.is_no_match,
+        characteristics: climb.characteristics,
+        framesCount: climb.framesCount,
+        framesPace: climb.framesPace,
+      });
     },
-    [playbackPause, setCurrentClimb],
+    [playbackPause, setCurrentClimb, refreshAuthoredClimb],
   );
   const wallControl = useAuthoringWallControl({
     board,
@@ -2107,14 +2129,48 @@ export function useCreateClimbScreen({
     setActiveOnWall(putOnWallQueued);
   }, [putOnWallQueued, autosaveSettled, isSaving, savedClimb, setActiveOnWall]);
   const connectWall = wallControl.onPress;
+  // A connect from Put on board puts the climb up too, but only once THIS
+  // phone holds the link. Putting it up at the tap would also set a crewmate's
+  // current climb while their phone still holds the board, and a connect that
+  // fails would leave the climb up with nothing lit.
+  const [putAfterConnect, setPutAfterConnect] = useState(false);
+  const connectSeenPendingRef = useRef(false);
+  const wallConnected = wallControl.connected;
+  const wallConnectPending = wallControl.pending;
+  useEffect(() => {
+    if (!putAfterConnect) return undefined;
+    if (wallConnected) {
+      setPutAfterConnect(false);
+      putOnWall({ quiet: true });
+      return undefined;
+    }
+    if (wallConnectPending) {
+      connectSeenPendingRef.current = true;
+      return undefined;
+    }
+    // The connect ended without a link: failed, cancelled, or a busy board.
+    if (connectSeenPendingRef.current) {
+      setPutAfterConnect(false);
+      return undefined;
+    }
+    // A connect that never got going: give up, so a later link made somewhere
+    // else doesn't put this climb up out of nowhere.
+    const timer = setTimeout(() => setPutAfterConnect(false), PUT_AFTER_CONNECT_START_MS);
+    return () => clearTimeout(timer);
+  }, [putAfterConnect, wallConnected, wallConnectPending, putOnWall]);
   /** The wall button's tap, by what the model says it does (`resolveCreateWallTap`). */
   const handleWallTap = useCallback(
     (action: WallControlAction) => {
+      setPutAfterConnect(false);
       switch (resolveCreateWallTap(action)) {
         case 'connect':
-          // The connect lights the climb; putting it up too makes one tap do
-          // what Put on board says. Quietly: a connect needs no "save first".
-          if (connectWall() && canSave) putOnWall({ quiet: true });
+          // The connect lights the climb; putting it up once it links makes
+          // one tap do what Put on board says. Quietly: a connect needs no
+          // "save first" toast.
+          if (connectWall() && canSave) {
+            connectSeenPendingRef.current = false;
+            setPutAfterConnect(true);
+          }
           return;
         case 'put_on_wall':
           // A layered controller's tap sets it active and opens its own controls.

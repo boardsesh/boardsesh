@@ -6,6 +6,7 @@ const LINKED: CreateWallControlInput = {
   explicitSlots: false,
   connected: true,
   pending: false,
+  puttingUp: false,
   pressAction: 'disconnect',
   onWall: false,
   hasClimb: true,
@@ -91,13 +92,45 @@ describe('resolveCreateWallControl', () => {
     });
   });
 
-  it('does nothing on an empty board, with no hint promising a light', () => {
-    for (const input of [LINKED, { ...UNLINKED, lights: false }]) {
-      const model = resolveCreateWallControl({ ...input, hasClimb: false });
-      expect(model.tapAction).toBe('noop');
-      expect(model.a11yHintKey).toBeNull();
-      expect(resolveCreateWallTap(model.tapAction)).toBeNull();
+  it('does nothing on an empty board with no wall in reach, with no hint promising a light', () => {
+    const model = resolveCreateWallControl({ ...UNLINKED, lights: false, hasClimb: false });
+    expect(model).toMatchObject({ labelKey: 'setActive', tapAction: 'noop', a11yHintKey: null });
+    expect(resolveCreateWallTap(model.tapAction)).toBeNull();
+  });
+
+  // Fable review: an empty board used to leave a linked button that did nothing.
+  it('falls back to Disconnect board on an empty board while linked', () => {
+    const model = resolveCreateWallControl({ ...LINKED, hasClimb: false });
+    expect(model).toMatchObject({
+      state: 'lit',
+      labelKey: 'disconnectBoard',
+      tapAction: 'disconnect',
+      longPress: 'sheet',
+      // Nothing is lit: the board is this phone's, that is all.
+      selected: false,
+      a11yValueKey: 'youHaveBoard',
+    });
+    expect(resolveCreateWallTap(model.tapAction)).toBe('toggle');
+  });
+
+  it('falls back to Release the wall on an empty board while a spray wall is held', () => {
+    for (const connected of [true, false]) {
+      const model = resolveCreateWallControl({ ...LINKED, connected, pressAction: 'releaseWall', hasClimb: false });
+      expect(model).toMatchObject({ state: 'release_wall', labelKey: 'releaseWall', tapAction: 'release_wall' });
+      expect(resolveCreateWallTap(model.tapAction)).toBe('toggle');
     }
+  });
+
+  // Fable review: linked to a wall this editor can't draw on, the button vanished.
+  it("offers a connect when the phone's link is to another wall, so the tap says why", () => {
+    const model = resolveCreateWallControl({ ...UNLINKED, pressAction: 'disconnect' });
+    expect(model).toMatchObject({ state: 'connect', labelKey: 'putOnBoard', tapAction: 'connect' });
+    expect(resolveCreateWallTap(model.tapAction)).toBe('connect');
+  });
+
+  it('says it is lighting the board, not scanning, while Put on board waits for the first save', () => {
+    const model = resolveCreateWallControl({ ...LINKED, puttingUp: true });
+    expect(model).toMatchObject({ writing: true, pending: false, tapAction: 'put_on_wall' });
   });
 
   it('still connects on an empty board: painting previews on the wall', () => {

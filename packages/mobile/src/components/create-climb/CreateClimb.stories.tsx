@@ -196,6 +196,7 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
                     explicitSlots: false,
                     connected: false,
                     pending: false,
+                    puttingUp: false,
                     pressAction: 'connect',
                     onWall: false,
                     hasClimb: hasHolds,

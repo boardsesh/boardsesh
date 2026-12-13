@@ -126,6 +126,7 @@ function buttonProps(connected: boolean, { onWall = true, hasClimb = true }: But
       explicitSlots: false,
       connected,
       pending: false,
+      puttingUp: false,
       pressAction: connected ? ('disconnect' as const) : ('connect' as const),
       onWall,
       hasClimb,
@@ -210,10 +211,23 @@ describe("the creator's Put on board button", () => {
     expect(onLongPress).toHaveBeenCalledOnce();
   });
 
-  it('does nothing on an empty board, and does not buzz', () => {
+  it('still disconnects on an empty board while linked', () => {
     const view = renderButton({ onWall: false, hasClimb: false });
-    expect(view.button().getAttribute('data-tap')).toBe('noop');
+    expect(view.button().getAttribute('data-label')).toBe('disconnectBoard');
     fireEvent.click(view.button());
+    expect(onTap).toHaveBeenCalledWith('disconnect');
+  });
+
+  it('does nothing on a no-op tap, and does not buzz', () => {
+    const view = render(
+      createElement(CreateWallButton, {
+        input: { ...buttonProps(false).input, lights: false, hasClimb: false },
+        onTap,
+        onLongPress,
+      }),
+    );
+    expect(view.getByRole('button').getAttribute('data-tap')).toBe('noop');
+    fireEvent.click(view.getByRole('button'));
     expect(onTap).not.toHaveBeenCalled();
     expect(signals.hapticMedium).not.toHaveBeenCalled();
   });

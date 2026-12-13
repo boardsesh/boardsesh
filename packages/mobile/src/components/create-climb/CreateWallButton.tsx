@@ -31,11 +31,21 @@ export const CreateWallButton = memo(function CreateWallButton({ input, onTap, o
     linked: localConnected,
     control: 'create_climb',
   });
-  const { lights, explicitSlots, connected, pending, pressAction, onWall, hasClimb } = input;
+  const { lights, explicitSlots, connected, pending, puttingUp, pressAction, onWall, hasClimb } = input;
   const model = useMemo(
     () =>
-      resolveCreateWallControl({ lights, explicitSlots, connected, pending, pressAction, onWall, hasClimb, driving }),
-    [lights, explicitSlots, connected, pending, pressAction, onWall, hasClimb, driving],
+      resolveCreateWallControl({
+        lights,
+        explicitSlots,
+        connected,
+        pending,
+        puttingUp,
+        pressAction,
+        onWall,
+        hasClimb,
+        driving,
+      }),
+    [lights, explicitSlots, connected, pending, puttingUp, pressAction, onWall, hasClimb, driving],
   );
   const { tapAction } = model;
   const handlePress = useCallback(() => {

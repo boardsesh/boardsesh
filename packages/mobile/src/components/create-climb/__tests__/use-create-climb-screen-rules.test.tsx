@@ -548,3 +548,57 @@ describe('Woods preview wall size', () => {
     }
   });
 });
+
+describe('Put on board connects first, then puts the climb up (Fable review)', () => {
+  function unlinkedKilter() {
+    ble.context = {
+      boardName: 'kilter',
+      layoutId: 8,
+      sizeId: 17,
+      isConnected: false,
+      loading: false,
+      sendFramesToBoard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    return ble.context;
+  }
+
+  // A crewmate may still hold the board while this phone's connect runs:
+  // putting the climb up at the tap would set the crew's current climb too.
+  it('puts nothing up at the tap, only once this phone holds the link', async () => {
+    const context = unlinkedKilter();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('connect'));
+    expect(context.connect).toHaveBeenCalledOnce();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+
+    context.loading = true;
+    rerender();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+
+    context.loading = false;
+    context.isConnected = true;
+    rerender();
+    await waitFor(() => expect(queue.setCurrentClimb).toHaveBeenCalledOnce());
+    // Saved as a draft first, so the queue carries the real climb.
+    expect(boardActions.saveClimb).toHaveBeenCalledOnce();
+  });
+
+  it('puts nothing up when the connect ends without a link, nor after a later link elsewhere', async () => {
+    const context = unlinkedKilter();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('connect'));
+    context.loading = true;
+    rerender();
+    context.loading = false;
+    rerender();
+    context.isConnected = true;
+    rerender();
+    await act(async () => {});
+
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+  });
+});
