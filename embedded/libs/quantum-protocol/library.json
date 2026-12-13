@@ -1,0 +1,6 @@
+{
+  "name": "quantum-protocol",
+  "version": "1.0.0",
+  "description": "Binary Quantum Board controller for the gym fixture",
+  "platforms": ["native", "espressif32"]
+}

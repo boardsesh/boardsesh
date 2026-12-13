@@ -3,10 +3,14 @@ import { memo, useCallback, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
-import { parseBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseSerialNumber } from '@boardsesh/ble-protocol';
 import type { DiscoveredDevice } from '../../lib/ble/types';
 import type { ResolvedBoardEntry } from '../../lib/ble/resolve-serials';
-import { configFromResolvedEntry, type BleBoardConfig } from '../../lib/ble/board-config-match';
+import {
+  advertisedPickerBoardType,
+  configFromResolvedEntry,
+  type BleBoardConfig,
+} from '../../lib/ble/board-config-match';
 import { getBoardRenderData } from '../../lib/board-details';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
@@ -171,7 +175,7 @@ export const DeviceCard = memo(function DeviceCard({
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   const serialNumber = parseSerialNumber(device.name);
-  const inferredBoardType = parseBoardTypeFromDeviceName(device.name);
+  const inferredBoardType = advertisedPickerBoardType(device.name);
 
   const handlePress = useCallback(() => {
     hapticLight();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, waitFor } from '@testing-library/react';
-import { createElement, useEffect } from 'react';
+import { createElement, Fragment, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem } from '@boardsesh/queue';
@@ -66,7 +66,7 @@ const queueMutations = vi.hoisted(() => ({
 }));
 
 const sessionStore = vi.hoisted(() => ({
-  getStoredSessionId: vi.fn(async () => 'session-1'),
+  getStoredSessionId: vi.fn(async (): Promise<string | null> => 'session-1'),
   setStoredSessionId: vi.fn(async () => {}),
   clearStoredSessionId: vi.fn(async () => {}),
   // Device provenance for the leave-vs-end emphasis (#3502).
@@ -132,6 +132,7 @@ vi.mock('../queue/use-reachable-board-keys', () => ({
 }));
 
 import { QueueProvider, useQueue, useQueueSessionId } from '../queue-provider';
+import { useQuantumBluetoothSelection } from '../use-quantum-bluetooth-selection';
 
 type Snapshot = {
   sessionId: string | null;
@@ -153,6 +154,22 @@ function Probe({ onSnapshot }: { onSnapshot: (snapshot: Snapshot) => void }) {
       endSession: queue.endSession,
     });
   }, [sessionId, queue.clearSession, queue.joinSession, queue.addToQueue, queue.endSession, onSnapshot]);
+  return null;
+}
+
+const isBoardSelectionCurrent = () => true;
+
+type QuantumSelectionSnapshot = { isCurrent: () => boolean; ready: boolean; revision: number | undefined };
+
+function QuantumSelectionProbe({ onSelection }: { onSelection: (snapshot: QuantumSelectionSnapshot) => void }) {
+  const { sessionContextRevision } = useQueueSessionId();
+  const { isSelectionIntentCurrent, sessionContextReady } = useQuantumBluetoothSelection(
+    activeBoard.stored,
+    isBoardSelectionCurrent,
+  );
+  useEffect(() => {
+    onSelection({ isCurrent: isSelectionIntentCurrent, ready: sessionContextReady, revision: sessionContextRevision });
+  }, [isSelectionIntentCurrent, onSelection, sessionContextReady, sessionContextRevision]);
   return null;
 }
 
@@ -218,6 +235,39 @@ describe('QueueProvider clearSession notifyServer', () => {
       },
       leaveSession: true,
     });
+  });
+
+  it('retires a prior Quantum action and allows a fresh action after clearing a solo session', async () => {
+    sessionStore.getStoredSessionId.mockResolvedValue(null);
+    const snapshots: Snapshot[] = [];
+    const selections: QuantumSelectionSnapshot[] = [];
+    render(
+      createElement(
+        QueueProvider,
+        null,
+        createElement(
+          Fragment,
+          null,
+          createElement(Probe, { onSnapshot: (snapshot) => snapshots.push(snapshot) }),
+          createElement(QuantumSelectionProbe, { onSelection: (snapshot) => selections.push(snapshot) }),
+        ),
+      ),
+    );
+
+    await waitFor(() => expect(selections.at(-1)?.ready).toBe(true));
+    const priorSelection = selections.at(-1);
+    expect(priorSelection?.isCurrent()).toBe(true);
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
+    await act(async () => {
+      const clearing = snapshots.at(-1)?.clearSession();
+      expect(priorSelection?.isCurrent()).toBe(false);
+      await clearing;
+    });
+
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
+    expect(priorSelection?.isCurrent()).toBe(false);
+    expect(selections.at(-1)?.revision).toBe((priorSelection?.revision ?? 0) + 1);
+    expect(selections.at(-1)?.isCurrent()).toBe(true);
   });
 
   it('emits LEAVE_SESSION when clearSession is called with notifyServer:true (session switch)', async () => {

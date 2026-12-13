@@ -238,7 +238,7 @@ class FixtureCache {
         const String record = manifestPath(slot);
         if (LittleFS.exists(record) && !LittleFS.remove(record))
             return fail(error, "Cannot clear inactive manifest");
-        for (size_t board = 0; board < 3; ++board) {
+        for (size_t board = 0; board < 4; ++board) {
             for (bool image : {true, false}) {
                 String path = assetPath(slot, board, image);
                 if (LittleFS.exists(path) && !LittleFS.remove(path))
@@ -311,7 +311,7 @@ class FixtureCache {
     static bool validateManifest(JsonVariantConst manifest, const String& endpoint, String& error) {
         String origin = secureOrigin(endpoint, true);
         JsonArrayConst boards = manifest["boards"].as<JsonArrayConst>();
-        if (origin.length() == 0 || boards.isNull() || boards.size() == 0 || boards.size() > 3)
+        if (origin.length() == 0 || boards.isNull() || boards.size() == 0 || boards.size() > 4)
             return fail(error, "Invalid fixture manifest or HTTPS endpoint");
         for (JsonVariantConst board : boards) {
             JsonVariantConst preview = board["preview"];

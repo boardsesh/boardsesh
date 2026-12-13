@@ -12,6 +12,7 @@ import type { BoardSerialConfig } from '@boardsesh/graphql/operations';
 
 const KILTER_CONFIG: BleBoardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
 const TENSION_CONFIG: BleBoardConfig = { boardName: 'tension', layoutId: 10, sizeId: 6, setIds: '12,13' };
+const QUANTUM_CONFIG: BleBoardConfig = { boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' };
 
 function savedEntry(boardType = 'kilter'): ResolvedBoardEntry {
   return {
@@ -32,6 +33,17 @@ function device(deviceId: string, name?: string): DiscoveredDevice {
 }
 
 describe('summarizePickerResolution', () => {
+  it.each(['QB_020099000004', 'QBB_020099000004'])('matches the Quantum family from %s', (name) => {
+    const devices = [device('quantum-controller', name)];
+    expect(noListedBoardMatchesSelectedType(devices, new Map(), QUANTUM_CONFIG)).toBe(false);
+    expect(summarizePickerResolution(devices, new Map(), QUANTUM_CONFIG)).toMatchObject({
+      matchedSelectedType: 1,
+      noneMatchedSelectedType: false,
+      fallbackPreview: 1,
+    });
+    expect(noListedBoardMatchesSelectedType(devices, new Map(), KILTER_CONFIG)).toBe(true);
+  });
+
   it('tallies each resolution kind for a mixed device list', () => {
     const devices = [
       device('d1', 'Kilter Board#SN-1@3'), // saved

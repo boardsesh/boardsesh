@@ -559,6 +559,7 @@ async function joinGradesToRankedPage(
       userId: rankedPage.userId,
       name: rankedPage.name,
       frames: rankedPage.frames,
+      controller_route_uuid: rankedPage.controller_route_uuid,
       is_draft: rankedPage.is_draft,
       is_hidden: rankedPage.is_hidden,
       angle: rankedPage.angle,
@@ -579,7 +580,6 @@ async function joinGradesToRankedPage(
       missing_hold_count: rankedPage.missing_hold_count,
       revision_number: rankedPage.revision_number,
       holds_revision_number: rankedPage.holds_revision_number,
-      // Boardsesh grade at the searched angle, for the page's rows only.
       boardsesh_difficulty: sql<
         number | null
       >`COALESCE(${boardClimbGrades.universalGrade}, ${boardClimbGrades.localGrade})`,

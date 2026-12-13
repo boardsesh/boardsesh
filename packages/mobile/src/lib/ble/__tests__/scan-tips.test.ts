@@ -11,6 +11,10 @@ describe('orderScanTips', () => {
   it('moves another phone to second on a MoonBoard, in its MoonBoard wording', () => {
     expect(orderScanTips('moonboard')).toEqual(['power', 'moonboard_other_phone', 'closer', 'bluetooth']);
   });
+
+  it('leaves out the single-phone tip for Quantum', () => {
+    expect(orderScanTips('quantum')).toEqual(['power', 'closer', 'bluetooth']);
+  });
 });
 
 describe('useScanTipsDue', () => {

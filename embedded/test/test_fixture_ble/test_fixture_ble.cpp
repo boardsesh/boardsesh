@@ -45,6 +45,17 @@ std::vector<uint8_t> frame(uint8_t command, std::initializer_list<uint16_t> posi
     bytes.push_back(3);
     return bytes;
 }
+
+std::array<uint8_t, 6> addressFor(const char* identitySuffix) {
+    std::string identity("\x00\x01\x02\x03\x04\x05", 6);
+    identity += identitySuffix;
+    uint8_t digest[32];
+    CHECK(mbedtls_sha256(reinterpret_cast<const uint8_t*>(identity.data()), identity.size(), digest, 0) == 0);
+    digest[5] |= 0xc0;
+    digest[0] = (digest[0] & 0xfe) | 0x02;
+    return {digest[0], digest[1], digest[2], digest[3], digest[4], digest[5]};
+}
+
 int main() {
     Logger.enableSerial(false);
     const uint8_t displayOrderAddress[]{0xc2, 0x12, 0x34, 0x56, 0x78, 0x9a};
@@ -63,7 +74,8 @@ int main() {
     for (size_t index = 0; index < 3; index++)
         CHECK(fixture.isAdvertising(index));
     auto addresses = fixture_ble_host::addresses;
-    for (auto address : addresses) {
+    for (size_t index = 0; index < 3; ++index) {
+        auto address = addresses[index];
         CHECK((address.val[5] & 0xc0) == 0xc0);
         CHECK((address.val[0] & 0x03) == 0x02);
     }
@@ -254,10 +266,9 @@ int main() {
     CHECK(!fixture.endQa("wrong-owner", error));
     CHECK(!fixture.dropQa("wrong-owner", "board-kilter", error));
 
-    // Coordinator-only saturation coverage: a takeover reuses the old slot,
+    // Coordinator-only takeover coverage: a takeover reuses the old slot,
     // evicts only its own board, and invalidates the old pending update. The
-    // real radio has three connection slots and cannot admit a fourth central
-    // at saturation; the two-phone suite stays below that limit. Synchronous
+    // real radio now has four connection slots. Synchronous
     // mock disconnects expose calls into NimBLE under the coordinator mutex.
     NimBLEDevice::server.connect(0, 61);
     NimBLEDevice::server.connect(1, 62);
@@ -488,6 +499,122 @@ int main() {
     CHECK(fixture.authDropQa("tension-auth", "board-tension", 120, tensionIdentity.generation, authDrop, error));
     CHECK(authDrop.completed && fixture_ble_host::terminateCommands.size() == 3 &&
           fixture_ble_host::terminateCommands.back().reason == 0x05);
+    fixture.stop();
+    // Four identities, multiple Quantum subscribers, one physical GATT database.
+    auto quantumBoard = makeBoard("quantum", "board-quantum", "AABBCCDD0001", 9101);
+    quantumBoard.object["advertisedName"] = "QB_AABBCCDD0001";
+    quantumBoard.object["sizeId"] = 9202;
+    manifest.object["boards"].array.push_back(quantumBoard);
+    CHECK(!fixture.begin(JsonVariantConst(&manifest), error));
+    CHECK(fixture.begin(JsonVariantConst(&manifest), error, {{}, {}, {}, {1, 258}}));
+    CHECK(fixture.isAdvertising(3));
+    CHECK(fixture.startQa("color", error));
+    NimBLEDevice::server.connect(0, 151);
+    NimBLEDevice::server.connect(3, 152);
+    NimBLEDevice::server.connect(3, 153);
+    NimBLEDevice::server.connect(3, 154);
+    CHECK(fixture.connectionCount() == 4);
+    CHECK(fixture.snapshotQa("color", snapshot, error) && !snapshot.boards[3].lastConnectionWins);
+    auto* quantumService = NimBLEDevice::server.getServiceByUUID("fff0");
+    auto* notify = quantumService->getCharacteristic("fff1");
+    auto* commands = quantumService->getCharacteristic("fff2");
+    auto* state = quantumService->getCharacteristic("fff4");
+    auto* metadata = quantumService->getCharacteristic("fff5");
+    CHECK(fixture_ble_host::serviceIds[3] == "fff0");
+    // The same gym and serial retain the original QB identity and receive a
+    // different address in QBB, keeping the two GATT property caches separate.
+    const std::array expectedLegacyAddresses{addressFor("|production-qa-gym|board-kilter|99000999"),
+                                             addressFor("|production-qa-gym|board-tension|99000002"),
+                                             addressFor("|production-qa-gym|board-moon|99000003")};
+    for (size_t index = 0; index < expectedLegacyAddresses.size(); ++index)
+        CHECK(std::memcmp(expectedLegacyAddresses[index].data(), fixture_ble_host::addresses[index].val, 6) == 0);
+#ifdef GYM_FIXTURE_QUANTUM_QBB
+    CHECK(fixture_ble_host::names[3] == "QBB_AABBCCDD0001" && commands->properties == NIMBLE_PROPERTY::WRITE_NR);
+    const auto expectedQuantumAddress = addressFor("|production-qa-gym|board-quantum|AABBCCDD0001|qbb");
+#else
+    CHECK(fixture_ble_host::names[3] == "QB_AABBCCDD0001" && commands->properties == NIMBLE_PROPERTY::WRITE);
+    const auto expectedQuantumAddress = addressFor("|production-qa-gym|board-quantum|AABBCCDD0001");
+#endif
+    CHECK(std::memcmp(expectedQuantumAddress.data(), fixture_ble_host::addresses[3].val, 6) == 0);
+    fixture_ble_host::mtu = 23;
+    CHECK(metadata->read(152).empty());
+    fixture_ble_host::mtu = 42;
+    CHECK(metadata->read(152).empty());
+    fixture_ble_host::mtu = 247;
+    const auto description = metadata->read(152);
+    CHECK(description.size() == 41 && description[34] == 4 && description[36] == 15 && description[38] == 12);
+    CHECK(metadata->read(151).empty());
+    notify->subscribe(151);
+    notify->subscribe(152);
+    notify->subscribe(153);
+    const quantum::Bytes green{0x01, 0x41, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99,
+                               0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0xff, 0xee, 0xdd, 0xcc, 0xbb, 0xaa,
+                               0x99, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00, 0x00, 0xff,
+                               0x00, 0x00, 0x3c, 0x80, 0x04, 0x00, 0x01, 0x01, 0x02, 0x6e, 0xea};
+    commands->write(151, green);
+    write(152, frame('T', {45}));
+    CHECK(!fixture.takeUpdate(update) && notify->notifications.empty());
+    commands->write(152, green);
+    CHECK(fixture.takeUpdate(update) && update.boardIndex == 3 && update.connectionHandle == 152 &&
+          update.layerColors == std::vector<uint32_t>{0xff00} && update.layerDiodes[0][1] == 258 &&
+          update.commands.size() == 2 && update.commands[1].g == 255 && update.commands[1].position == 258);
+    CHECK(notify->notifications.size() == 2 && notify->notifications.at(152) == notify->notifications.at(153));
+    commands->write(153, {1, 0x47, 0, 0xf0, 0x13});
+    CHECK(state->read(153).size() == 41 && state->read(153) == notify->notifications.at(153).back());
+    CHECK(state->read(151).empty());
+    commands->write(153, green);
+    CHECK(!fixture.takeUpdate(update) && notify->notifications.at(152).size() == 1 &&
+          notify->notifications.at(153).size() == 3 && notify->notifications.at(153).back()[2] == 8);
+    fixture_ble_host::mtu = 64;
+    CHECK(metadata->read(153).empty());
+    commands->write(153, {1, 0x45, 0, 1, 0, 0, 0xc5, 0x9d});
+    CHECK(!fixture.takeUpdate(update) && notify->notifications.at(153).back()[2] == 1);
+    fixture_ble_host::mtu = 247;
+    CHECK(state->read(153).size() == 41);
+    NimBLEDevice::server.disconnect(152);
+    NimBLEDevice::server.connect(3, 152);
+    CHECK(state->read(152).size() == 41);
+    fixtureBleTestMillis += 60000;
+    fixture.loop();
+    fixture_ble_host::runEvents();
+    CHECK(fixture.takeUpdate(update) && update.commands.empty() && update.layerColors.empty() &&
+          update.connectionHandle == BLE_HS_CONN_HANDLE_NONE);
+    CHECK(notify->notifications.at(152).size() == 1 && notify->notifications.at(153).back().size() == 4);
+    CHECK(state->read(153).size() == 4);
+    // Removing by user or route frees the colour immediately on both phones.
+    notify->subscribe(152);
+    const quantum::Bytes removeUser{1,    0x43, 0xff, 0xee, 0xdd, 0xcc, 0xbb, 0xaa, 0x99, 0x88,
+                                    0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0,    0x6b, 8};
+    const quantum::Bytes removeRoute{1,    0x42, 0,    0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+                                     0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x8b, 0x19};
+    for (const auto& removal : {removeUser, removeRoute}) {
+        commands->write(152, green);
+        CHECK(fixture.takeUpdate(update) && update.layerColors.size() == 1);
+        notify->notifications.clear();
+        commands->write(152, removal);
+        CHECK(fixture.takeUpdate(update) && update.layerColors.empty());
+        CHECK(notify->notifications.size() == 2 && notify->notifications.at(152) == notify->notifications.at(153));
+        const auto& frames = notify->notifications.at(153);
+        CHECK(frames.size() == 2 && frames[0][1] == 0x43);
+        CHECK((frames[1] == quantum::Bytes{1, 0x47, 0, 0}));
+    }
+    // A committed roster survives either fault before the display drains it.
+    NimBLEDevice::server.disconnect(151);
+    NimBLEDevice::server.disconnect(152);
+    NimBLEDevice::server.disconnect(153);
+    NimBLEDevice::server.disconnect(154);
+    CHECK(fixture.startQa("color-drop", error));
+    NimBLEDevice::server.connect(3, 155);
+    CHECK(fixture.snapshotQa("color-drop", snapshot, error));
+    commands->write(155, green);
+    CHECK(fixture.authDropQa("color-drop", "board-quantum", 155, snapshot.boards[3].activeConnections[0].generation,
+                             authDrop, error));
+    CHECK(fixture.takeUpdate(update) && update.commands.size() == 2);
+    NimBLEDevice::server.disconnect(155);
+    NimBLEDevice::server.connect(3, 156);
+    commands->write(156, {1, 0x45, 0, 1, 0, 0, 0xc5, 0x9d});
+    CHECK(fixture.dropQa("color-drop", "board-quantum", error));
+    CHECK(fixture.takeUpdate(update) && update.commands.empty());
     fixture.stop();
     std::printf("Fixture BLE: %u checks passed\n", checks);
 }

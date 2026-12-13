@@ -6,7 +6,7 @@
 
 namespace gym_fixture {
 
-// Three boards of at most 1024 decoded commands fit below this bound. Refuse
+// Four boards of at most 1024 decoded commands fit below this bound. Refuse
 // incomplete/oversized frames before emitting even the tag.
 constexpr size_t MAX_QA_LINE_BYTES = 192 * 1024;
 constexpr char QA_LINE_PREFIX[] = "BOARDSESH_QA ";

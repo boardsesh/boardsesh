@@ -313,9 +313,9 @@ type QueueSessionControlContextValue = Pick<
 export const QueueSessionControlContext = createContext<QueueSessionControlContextValue | null>(null);
 
 /**
- * SessionId-only selector context. Its identity changes ONLY when the active
- * session id changes (session start / end / join — rare), never on queue
- * mutations or the ≤1/2s party pushes. Consumed by high-fanout *structural*
+ * Session identity and transition state. It updates on session transitions,
+ * including a solo clear, and stays stable across normal queue mutations
+ * and party pushes. Consumed by high-fanout *structural*
  * readers — the tab layout (which renders every tab inline), the board adapter,
  * and the session screen — so a queue change can't cascade a re-render through
  * the whole navigation tree. Narrower than QueueSessionControlContext, which
@@ -326,6 +326,8 @@ type QueueSessionIdContextValue = {
   /** Includes explicit session transitions before their render commits. */
   getCurrentSessionId?: () => string | null;
   getSessionContextRevision?: () => number;
+  /** Committed revision for consumers that start new operations. */
+  sessionContextRevision?: number;
   isSessionLeavePending?: () => boolean;
   /** A saved crew was verified, removed, or confirmed absent. */
   sessionAuthorityReady?: boolean;

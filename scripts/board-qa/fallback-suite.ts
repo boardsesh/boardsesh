@@ -4,7 +4,7 @@ import type { Board, CatalogClimb, QaConfig, Role } from './config';
 import { record } from './config';
 import type { Backend } from './backend';
 import type { Driver } from './drivers';
-import type { Fixture, FixtureBoard, FixtureStatus } from './fixture';
+import { fixtureStayedIdle, otherFixtureBoards, type Fixture, type FixtureBoard, type FixtureStatus } from './fixture';
 import { canonical, Evidence, QaFailure, until } from './evidence';
 import { requirePhysicalDelivery, requireSessionIdentity } from './confirmation';
 
@@ -50,7 +50,7 @@ export class SimulatorPeerSuite {
     if (!user) throw new QaFailure('Expected signed-in QA account is absent', 'blocked');
     return user;
   }
-  private device(snapshot: FixtureStatus, board: Board): FixtureBoard {
+  private device(snapshot: FixtureStatus, board: Pick<Board, 'uuid'>): FixtureBoard {
     const actual = snapshot.boards.find((candidate) => candidate.uuid === board.uuid);
     if (!actual) throw new QaFailure('Configured saved wall is absent from the physical fixture', 'blocked');
     return actual;
@@ -115,10 +115,9 @@ export class SimulatorPeerSuite {
     movingFrom?: string,
     released = true,
   ): void {
-    for (const configured of this.boards.filter((candidate) => candidate.uuid !== board.uuid)) {
-      const initial = this.device(before, configured),
-        latest = this.device(after, configured);
-      if (configured.uuid === movingFrom) {
+    for (const initial of otherFixtureBoards(before, this.boards, board)) {
+      const latest = this.device(after, initial);
+      if (initial.uuid === movingFrom) {
         if (
           (released && latest.connections !== 0) ||
           latest.rejected !== initial.rejected ||
@@ -127,8 +126,7 @@ export class SimulatorPeerSuite {
           (latest.writes > initial.writes && (latest.updates !== initial.updates + 1 || latest.commands.length !== 0))
         )
           throw new QaFailure('Moving boards did not safely release the old physical link');
-      } else if (latest.writes !== initial.writes || latest.updates !== initial.updates)
-        throw new QaFailure('A send reached an unrelated board');
+      } else if (!fixtureStayedIdle(initial, latest)) throw new QaFailure('A send reached an unrelated board');
     }
   }
   private async unchanged(board: Board, action: () => Promise<void>): Promise<void> {
@@ -141,7 +139,7 @@ export class SimulatorPeerSuite {
         const after = await this.fixture.request('status');
         for (const previous of before.boards) {
           const actual = after.boards.find((candidate) => candidate.uuid === previous.uuid);
-          if (!actual || actual.writes !== previous.writes || actual.updates !== previous.updates)
+          if (!actual || !fixtureStayedIdle(previous, actual))
             throw new QaFailure('Private preview unexpectedly wrote to the physical fixture');
         }
         return Date.now();

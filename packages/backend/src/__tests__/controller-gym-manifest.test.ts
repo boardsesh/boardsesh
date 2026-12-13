@@ -39,6 +39,16 @@ const board = {
   setIds: '26,27,28,29',
   angle: 40,
 };
+const quantum = {
+  ...board,
+  uuid: 'quantum',
+  name: 'QA Quantum',
+  boardType: 'quantum',
+  serialNumber: 'aabbccdd0001',
+  layoutId: 9101,
+  sizeId: 9201,
+  setIds: '1',
+};
 const context = {
   connectionId: 'controller-connection',
   isAuthenticated: false,
@@ -129,7 +139,7 @@ describe('controller gym manifest', () => {
     expect(mocked.preview).not.toHaveBeenCalled();
   });
 
-  it('sorts deterministically and preserves the MoonBoard prefix with an optional fixture serial', () => {
+  it('serves all four board families with distinct discoverable names in deterministic order', async () => {
     const moonboard = {
       ...board,
       uuid: 'moon',
@@ -139,15 +149,39 @@ describe('controller gym manifest', () => {
       sizeId: 1,
       setIds: '5,6,7,8,9,10',
     };
-    expect(validateControllerGymBoards([moonboard, board]).map((entry) => entry.advertisedName)).toEqual([
+    const tension = {
+      ...board,
+      uuid: 'tension',
+      boardType: 'tension',
+      serialNumber: 'QA-TENSION-01',
+      layoutId: 10,
+      sizeId: 6,
+      setIds: '12,13',
+    };
+    rows([{ userId: 'maintainer-user' }], [tension, quantum, moonboard, board]);
+    const result = await controllerGymQueries.controllerGymManifest(null, { gymRef: gym.slug }, context);
+    expect(result.boards.map((entry) => entry.advertisedName)).toEqual([
       'Kilter Board#QA-KILTER-01@3',
       'MoonBoard A#QA-MOON-01',
+      'QB_AABBCCDD0001',
+      'Tension Board#QA-TENSION-01@3',
     ]);
+    expect(result.boards[2]).toMatchObject({ serialNumber: 'AABBCCDD0001', layoutId: 9101, sizeId: 9201 });
+  });
+
+  it('rejects a Quantum serial that phones cannot discover before building previews', async () => {
+    rows([{ userId: 'maintainer-user' }], [board, { ...quantum, serialNumber: 'QA-QUANTUM-XL' }]);
+    await expect(controllerGymQueries.controllerGymManifest(null, { gymRef: gym.slug }, context)).rejects.toMatchObject(
+      {
+        extensions: { code: 'BAD_USER_INPUT' },
+      },
+    );
+    expect(mocked.preview).not.toHaveBeenCalled();
   });
 
   it('rejects oversized, missing, duplicate, and unsupported manifests as a whole', () => {
     expect(() => validateControllerGymBoards([])).toThrow();
-    expect(() => validateControllerGymBoards(Array.from({ length: 4 }, () => board))).toThrow();
+    expect(() => validateControllerGymBoards(Array.from({ length: 5 }, () => board))).toThrow('one to four');
     expect(() => validateControllerGymBoards([{ ...board, serialNumber: null }])).toThrow();
     expect(() =>
       validateControllerGymBoards([board, { ...board, uuid: 'other', serialNumber: 'QA-OTHER-01' }]),

@@ -21,7 +21,7 @@ export function useQuantumBluetoothSelection(
       : null;
 
   const readSessionRevision = session?.getSessionContextRevision;
-  const sessionRevision = readSessionRevision?.();
+  const sessionRevision = session?.sessionContextRevision ?? readSessionRevision?.();
   const isSessionLeavePending = session?.isSessionLeavePending;
   const isSelectionIntentCurrent = useCallback(
     () =>

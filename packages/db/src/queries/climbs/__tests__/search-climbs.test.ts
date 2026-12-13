@@ -952,7 +952,7 @@ void describe('popular sort: board_climb_popularity walk', () => {
       assert.equal(result.hasMore, true);
       assert.equal(queries.length, 1, 'a full walk page needs no fallback');
       assert.equal(queries[0].table, 'board_climb_popularity');
-      // Bare DESC on both keys: the index's own order, so no Sort node.
+      assert.ok(queries[0].selectKeys.includes('controller_route_uuid'), 'ranked rows keep the Quantum lighting ID');
       assert.deepEqual(queries[0].subquery?.orderBy, [
         '"board_climb_popularity"."total_ascensionist_count" desc',
         '"board_climb_popularity"."climb_uuid" desc',

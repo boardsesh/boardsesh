@@ -50,6 +50,7 @@ function compileSuite(name, sources, includeFlags, extraFlags = [], unity = true
   run(compilerCpp, [...sanitizerFlags, ...objects, '-o', executable]);
   console.log(`[fixture-tests] ${name}`);
   run(executable, []);
+  return executable;
 }
 
 // Read the real gym logging flags, including inherited defaults and unflags.
@@ -92,22 +93,35 @@ try {
     '-std=c11', '-O1', '-g', ...warningFlags, ...sanitizerFlags,
     '-I', unityRoot, '-c', join(unityRoot, 'unity.c'), '-o', join(buildDirectory, 'unity.o'),
   ]);
+  const quantumRoot = join(repositoryRoot, 'embedded/libs/quantum-protocol/src');
+  const quantumSource = join(quantumRoot, 'quantum_protocol.cpp');
+  const quantumTest = compileSuite('quantum', [
+    join(testRoot, 'test_fixture_quantum/test_fixture_quantum.cpp'),
+    quantumSource,
+  ], ['-I', quantumRoot, '-I', unityRoot]);
+  run('node', ['--import', 'tsx', join(testRoot, 'test_fixture_quantum/roundtrip.mjs'), quantumTest]);
   const bleMocks = join(testRoot, 'test_fixture_ble/mocks');
-  compileSuite('ble', [
+  const bleSources = [
     join(testRoot, 'test_fixture_ble/test_fixture_ble.cpp'),
+    quantumSource,
     join(repositoryRoot, 'embedded/libs/aurora-protocol/src/aurora_protocol.cpp'),
     join(repositoryRoot, 'embedded/libs/moonboard-protocol/src/moonboard_protocol.cpp'),
     join(repositoryRoot, 'embedded/libs/log-buffer/src/log_buffer.cpp'),
     join(genericMocks, 'Arduino.cpp'),
-  ], [
+  ];
+  const bleIncludes = [
     '-I', bleMocks,
+    '-I', quantumRoot,
     '-I', join(repositoryRoot, 'embedded/projects/board-controller/src/gym'),
     '-I', join(repositoryRoot, 'embedded/libs/aurora-protocol/src'),
     '-I', join(repositoryRoot, 'embedded/libs/moonboard-protocol/src'),
     '-I', join(repositoryRoot, 'embedded/libs/led-controller/src'),
     '-I', join(repositoryRoot, 'embedded/libs/log-buffer/src'),
     '-isystem', genericMocks,
-  ], ['-include', join(bleMocks, 'Arduino.h')], false);
+  ];
+  const bleFlags = ['-include', join(bleMocks, 'Arduino.h')];
+  compileSuite('ble', bleSources, bleIncludes, bleFlags, false);
+  compileSuite('ble-qbb', bleSources, bleIncludes, [...bleFlags, '-DGYM_FIXTURE_QUANTUM_QBB=1'], false);
   compileSuite('buttons', [join(testRoot, 'test_fixture_buttons/test_fixture_buttons.cpp')], [
     '-I', join(testRoot, 'test_fixture_buttons/mocks'), '-I', unityRoot,
   ]);
@@ -120,7 +134,7 @@ try {
     '-I', join(testRoot, 'test_fixture_qa_logging/mocks'),
   ], ['-D', 'CONFIG_BT_NIMBLE_LOG_LEVEL=5', ...gymLoggingFlags()], false);
   compileSuite('qa-output', [join(testRoot, 'test_fixture_qa_output/test_fixture_qa_output.cpp')], [], [], false);
-  console.log(`[fixture-tests] All seven suites passed${sanitize ? ' with address/undefined sanitizers' : ''}.`);
+  console.log(`[fixture-tests] All nine suites passed${sanitize ? ' with address/undefined sanitizers' : ''}.`);
 } finally {
   rmSync(buildDirectory, { recursive: true, force: true });
 }

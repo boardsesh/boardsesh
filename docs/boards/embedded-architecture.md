@@ -57,13 +57,14 @@ The project uses PlatformIO with multiple build environments defined in `embedde
 | `waveshare-7inch`  | Waveshare 7" Touch LCD  | 480x800 RGB | Yes       | Yes         |
 | `waveshare-amoled-216` | Waveshare 2.16" AMOLED | 480x480 AMOLED | Yes | Yes |
 | `waveshare-amoled-gym` | Waveshare 2.16" AMOLED (QA gym fixture) | 480x480 AMOLED | No | Yes |
+| `waveshare-amoled-gym-qbb` | Same gym, Quantum writes without response | 480x480 AMOLED | No | Yes |
 | `waveshare-amoled-gym-proof` | Same as `waveshare-amoled-gym`, with synthetic radio identities | 480x480 AMOLED | No | Yes |
 | `esp32dev`         | Original ESP32 (legacy) | No          | No        | No          |
 | `gledopto-c015`    | GLEDOPTO GL-C-015WL-D (classic ESP32) | No | No | No |
 
 Feature flags are controlled via build defines: `ENABLE_BLE_PROXY`, `ENABLE_DISPLAY`, `ENABLE_WAVESHARE_DISPLAY`, `ENABLE_WAVESHARE_AMOLED_DISPLAY`, `ENABLE_BOARD_IMAGE`, `ENABLE_GYM_FIXTURE`, `GYM_FIXTURE_BLE_PROOF`.
 
-The two gym targets build only `gym_fixture.cpp` and their own library set, so the controller and proxy sources stay out of them. [`embedded/README.md`](../../embedded/README.md) covers the gym fixture and the GLEDOPTO wiring.
+The three gym targets build only `gym_fixture.cpp` and their own library set, so the controller and proxy sources stay out of them. [`embedded/README.md`](../../embedded/README.md) covers the gym fixture and the GLEDOPTO wiring.
 
 The AMOLED environment's current platform requires pioarduino Core 6.2 or newer.
 System PlatformIO 6.1.19 rejects it with `IncompatiblePlatform`.
@@ -237,7 +238,9 @@ pio test -e native
 
 ## Code Generation
 
-The prebuild script (`scripts/prebuild.py`) runs before each firmware build:
+Gym builds disable automatic generation. Run `vp run controller:codegen:board-data` once before compiling the gym display on a clean checkout. The radio proof only needs NimBLE.
 
-1. **GraphQL types**: Converts `packages/shared-schema/src/schema.ts` into `libs/graphql-types/src/graphql_types.h`
+For the other board-controller targets, `embedded/scripts/prebuild.py` generates these files when their inputs change.
+
+1. **GraphQL types**: Converts `packages/shared-schema/src/schema/controller.ts` into `libs/graphql-types/src/graphql_types.h`
 2. **Board data** (if `ENABLE_BOARD_IMAGE`): Generates board images and hold position mappings from the web package's database into `libs/board-data/src/board_hold_data.h`
