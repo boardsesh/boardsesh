@@ -1,5 +1,5 @@
 import { requestPrivacyFollow, removePrivacyFollow } from '../privacy';
-import { fetchUserClimbs } from '../shared/user-climbs';
+import { countOwnDraftClimbs, fetchUserClimbs } from '../shared/user-climbs';
 import { userActivityVisibilityCondition } from '../../../services/privacy';
 import { eq, and, count, desc, sql, ilike, inArray, exists, isNotNull } from 'drizzle-orm';
 import { isSizeScopedBoard } from '@boardsesh/board-config';
@@ -787,6 +787,16 @@ export const setterFollowQueries = {
   ): Promise<{ climbs: Climb[]; totalCount: number; hasMore: boolean }> => {
     const validatedInput = validateInput(UserClimbsInputSchema, input, 'input');
     return fetchUserClimbs(validatedInput, ctx);
+  },
+
+  /**
+   * The signed-in climber's drafts on every board. A single count, so the
+   * Climbs menu's "My drafts (N)" row can ask on every visit without running
+   * the library-card fan-out behind mySmartPlaylistCounts.
+   */
+  myDraftClimbCount: async (_: unknown, __: unknown, ctx: ConnectionContext): Promise<number> => {
+    requireAuthenticated(ctx);
+    return countOwnDraftClimbs(ctx.userId!);
   },
 
   /**

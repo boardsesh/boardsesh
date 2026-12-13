@@ -218,6 +218,9 @@ export function useMyDraftClimbs(userId: string | undefined, enabled = true) {
     getNextPageParam: (lastPage, allPages) =>
       lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
     enabled: enabled && !!userId,
+    // Opening My climbs always asks again. Saving or publishing in the creator
+    // does not refresh this key, so a cached page could miss the draft just saved.
+    refetchOnMount: 'always',
   });
 }
 

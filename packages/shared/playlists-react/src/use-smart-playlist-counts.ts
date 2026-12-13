@@ -75,7 +75,7 @@ export function useMyDraftClimbCount({
         GET_MY_DRAFT_CLIMB_COUNT,
         {},
       );
-      return res.mySmartPlaylistCounts.find((row) => row.type === 'CREATED_CLIMBS')?.draftCount ?? 0;
+      return res.myDraftClimbCount;
     },
     enabled: !tokenLoading && isAuthenticated && !!token,
     staleTime: 5 * 60 * 1000,

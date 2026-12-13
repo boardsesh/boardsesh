@@ -224,6 +224,15 @@ describe('setterFollowQueries.userClimbs', () => {
       return { input: { userId: TEST_USER_ID, sortBy: 'popular', limit: 10, offset: 0, visibility } };
     }
 
+    it("counts the owner's drafts with the drafts list's own predicate, and refuses a signed-out caller", async () => {
+      await seedDraftsAndPublished();
+
+      const list = await setterFollowQueries.userClimbs(null, userClimbsInput('DRAFT'), ownerCtx);
+      await expect(setterFollowQueries.myDraftClimbCount(null, undefined, ownerCtx)).resolves.toBe(list.totalCount);
+      await expect(setterFollowQueries.myDraftClimbCount(null, undefined, otherCtx)).resolves.toBe(0);
+      await expect(setterFollowQueries.myDraftClimbCount(null, undefined, anonymousCtx)).rejects.toThrow();
+    });
+
     it('gives the owner their own drafts from every board, and no published climbs', async () => {
       await seedDraftsAndPublished();
 

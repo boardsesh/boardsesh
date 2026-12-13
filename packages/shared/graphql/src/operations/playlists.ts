@@ -1061,27 +1061,17 @@ export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
   }
 `;
 
-export type SmartPlaylistDraftCount = {
-  type: SmartPlaylistType;
-  /** CREATED_CLIMBS only: the owner's drafts on every board. Null on the other rows. */
-  draftCount: number | null;
-};
-
 export type GetMyDraftClimbCountQueryResponse = {
-  mySmartPlaylistCounts: SmartPlaylistDraftCount[];
+  myDraftClimbCount: number;
 };
 
 /**
- * The signed-in climber's draft count on every board. Its own document, not a
- * field on GetMySmartPlaylistCounts, so an older backend that lacks
- * `draftCount` fails only this read and Discover's cards keep their counts.
+ * The signed-in climber's draft count on every board: one indexed count on
+ * the server, cheap enough for the Climbs menu to ask on every visit.
  */
 export const GET_MY_DRAFT_CLIMB_COUNT = gql`
   query GetMyDraftClimbCount {
-    mySmartPlaylistCounts {
-      type
-      draftCount
-    }
+    myDraftClimbCount
   }
 `;
 

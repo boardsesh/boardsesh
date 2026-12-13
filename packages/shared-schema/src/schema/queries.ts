@@ -512,6 +512,12 @@ export const queriesTypeDefs = /* GraphQL */ `
     userClimbs(input: UserClimbsInput!): PlaylistClimbsResult!
 
     """
+    The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+    Requires authentication.
+    """
+    myDraftClimbCount: Int!
+
+    """
     Get activity feed of ascents from followed users.
     Requires authentication.
     Deprecated: Use activityFeed instead.

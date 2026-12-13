@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, count, eq, or, sql } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import type { ConnectionContext, Climb, BoardName } from '@boardsesh/shared-schema';
 import { resolveRenderBoard } from '@boardsesh/board-config';
@@ -36,6 +36,28 @@ export async function readUserClimbMappings(userId: string, executor: SerialPlan
   return mappings.filter(
     (mapping): mapping is UserClimbMapping => mapping.boardUsername !== null && mapping.boardUsername.length > 0,
   );
+}
+
+/**
+ * The owner's drafts on every board: the count behind "My drafts (3)" and
+ * "8 climbs · 3 drafts". One indexed count with the drafts list's own
+ * predicate, so the number always matches the Drafts list. Owner-only by
+ * construction: the caller passes the signed-in user's id.
+ */
+export async function countOwnDraftClimbs(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(dbSchema.boardClimbs)
+    .where(
+      userClimbsWhereCondition({
+        userId,
+        viewerUserId: userId,
+        isSelf: true,
+        linkedMappings: [],
+        visibility: 'DRAFT',
+      }),
+    );
+  return Number(row?.count ?? 0);
 }
 
 /**

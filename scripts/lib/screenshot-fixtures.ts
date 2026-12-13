@@ -1878,12 +1878,12 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
   },
   // query GetMyDraftClimbCount — packages/shared/graphql/src/operations/playlists.ts.
   // The Climbs menu's "My drafts (N)" row and My climbs' "· N drafts" read it.
-  // With no CREATED_CLIMBS row the count is 0: the row hides and the hero reads
+  // At 0 the row hides and the hero reads
   // "N climbs", exactly as the screens were recorded. The pinned set predates the
   // query; record it in the next re-record once the backend that answers it is in
   // production.
   GetMyDraftClimbCount: {
-    response: { data: { mySmartPlaylistCounts: [] } },
+    response: { data: { myDraftClimbCount: 0 } },
     reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',
   },
 };

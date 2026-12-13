@@ -3727,8 +3727,6 @@ type SmartPlaylistCount {
   type: SmartPlaylistType!
   "Number of climbs the smart playlist would contain"
   count: Int!
-  "CREATED_CLIMBS only: the owner's drafts on every board, the Drafts side of My climbs. Null on every other type."
-  draftCount: Int
 }
 
 input ObservedBoardSerialInput {
@@ -10007,6 +10005,12 @@ type Query {
   Includes both directly created climbs and Aurora-imported climbs linked via board credentials.
   """
   userClimbs(input: UserClimbsInput!): PlaylistClimbsResult!
+
+  """
+  The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+  Requires authentication.
+  """
+  myDraftClimbCount: Int!
 
   """
   Get activity feed of ascents from followed users.

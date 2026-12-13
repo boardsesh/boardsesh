@@ -9823,6 +9823,11 @@ export type Query = {
    */
   myDirectoryReportsToReview: Array<DirectoryReport>;
   /**
+   * The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+   * Requires authentication.
+   */
+  myDraftClimbCount: Scalars['Int']['output'];
+  /**
    * Get current user's gyms (owned + optionally followed).
    * Requires authentication.
    */
@@ -13547,8 +13552,6 @@ export type SmartPlaylistCount = {
   __typename?: 'SmartPlaylistCount';
   /** Number of climbs the smart playlist would contain */
   count: Scalars['Int']['output'];
-  /** CREATED_CLIMBS only: the owner's drafts on every board, the Drafts side of My climbs. Null on every other type. */
-  draftCount?: Maybe<Scalars['Int']['output']>;
   /** Smart playlist type */
   type: SmartPlaylistType;
 };
@@ -23019,6 +23022,7 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryMyDirectoryReportsToReviewArgs>
   >;
+  myDraftClimbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   myGyms?: Resolver<ResolversTypes['GymConnection'], ParentType, ContextType, Partial<QueryMyGymsArgs>>;
   myNewClimbSubscriptions?: Resolver<Array<ResolversTypes['NewClimbSubscription']>, ParentType, ContextType>;
   myOAuthClients?: Resolver<Array<ResolversTypes['OAuthClient']>, ParentType, ContextType>;
@@ -24555,7 +24559,6 @@ export type SmartPlaylistCountResolvers<
   ParentType extends ResolversParentTypes['SmartPlaylistCount'] = ResolversParentTypes['SmartPlaylistCount'],
 > = ResolversObject<{
   count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  draftCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   type?: Resolver<ResolversTypes['SmartPlaylistType'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;

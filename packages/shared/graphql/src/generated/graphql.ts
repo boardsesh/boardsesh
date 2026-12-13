@@ -9820,6 +9820,11 @@ export type Query = {
    */
   myDirectoryReportsToReview: Array<DirectoryReport>;
   /**
+   * The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+   * Requires authentication.
+   */
+  myDraftClimbCount: Scalars['Int']['output'];
+  /**
    * Get current user's gyms (owned + optionally followed).
    * Requires authentication.
    */
@@ -13544,8 +13549,6 @@ export type SmartPlaylistCount = {
   __typename?: 'SmartPlaylistCount';
   /** Number of climbs the smart playlist would contain */
   count: Scalars['Int']['output'];
-  /** CREATED_CLIMBS only: the owner's drafts on every board, the Drafts side of My climbs. Null on every other type. */
-  draftCount?: Maybe<Scalars['Int']['output']>;
   /** Smart playlist type */
   type: SmartPlaylistType;
 };
@@ -18524,14 +18527,7 @@ export type GetMySmartPlaylistCountsQuery = {
 
 export type GetMyDraftClimbCountQueryVariables = Exact<{ [key: string]: never }>;
 
-export type GetMyDraftClimbCountQuery = {
-  __typename?: 'Query';
-  mySmartPlaylistCounts: Array<{
-    __typename?: 'SmartPlaylistCount';
-    type: SmartPlaylistType;
-    draftCount?: number | null;
-  }>;
-};
+export type GetMyDraftClimbCountQuery = { __typename?: 'Query'; myDraftClimbCount: number };
 
 export type SavePlaylistMutationVariables = Exact<{
   input: SavePlaylistInput;
@@ -27767,19 +27763,7 @@ export const GetMyDraftClimbCountDocument = {
       name: { kind: 'Name', value: 'GetMyDraftClimbCount' },
       selectionSet: {
         kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'draftCount' } },
-              ],
-            },
-          },
-        ],
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'myDraftClimbCount' } }],
       },
     },
   ],
