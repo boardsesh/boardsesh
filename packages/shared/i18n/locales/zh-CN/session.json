@@ -184,7 +184,19 @@
       "format": "卡片形状",
       "formatSquare": "方形",
       "formatStory": "快拍",
-      "attachHelp": "将这张图片保存到照片中。在 Strava 中打开活动 → 编辑活动 → 添加照片/视频。卡片不会自动附加。"
+      "justConnectedTitle": "你已作为 {{name}} 连接",
+      "justConnectedTitleNoName": "你已连接",
+      "thisSession": "本次攀爬活动",
+      "statusUploading": "正在上传…",
+      "statusDone": "已在 Strava 上",
+      "statusFailed": "未上传",
+      "statusWaiting": "等待同步",
+      "statusUncertain": "请在 Strava 中确认",
+      "addHeading": "将卡片添加为活动照片",
+      "addWhy": "Strava 不允许应用附加照片，这一步需要你自己完成，大约 20 秒。",
+      "step1": "保存卡片",
+      "step2": "在 Strava 中打开这次活动并点按“编辑”",
+      "step3": "点按“添加照片”并选择这张卡片"
     }
   },
   "overview": {

@@ -183,7 +183,19 @@
       "format": "Formato de la tarjeta",
       "formatSquare": "Cuadrada",
       "formatStory": "Historia",
-      "attachHelp": "Guarda esta imagen en tus fotos. En Strava, abre tu actividad → Editar actividad → Añadir fotos/vídeos. La tarjeta no se adjunta automáticamente."
+      "justConnectedTitle": "Te has conectado como {{name}}",
+      "justConnectedTitleNoName": "Te has conectado",
+      "thisSession": "Esta sesión",
+      "statusUploading": "Subiendo…",
+      "statusDone": "En Strava",
+      "statusFailed": "No se subió",
+      "statusWaiting": "Espera a sincronizar",
+      "statusUncertain": "Revisa Strava",
+      "addHeading": "Añade tu tarjeta como foto de la actividad",
+      "addWhy": "Strava no deja que las apps adjunten fotos, así que esta parte te toca a ti. Son unos 20 segundos.",
+      "step1": "Guarda la tarjeta",
+      "step2": "Abre esta actividad en Strava y toca Editar",
+      "step3": "Toca Añadir fotos y elige la tarjeta"
     },
     "stravaAlreadyShared": "Ya se ha compartido en Strava"
   },

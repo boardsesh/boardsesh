@@ -183,7 +183,19 @@
       "format": "Card shape",
       "formatSquare": "Square",
       "formatStory": "Story",
-      "attachHelp": "Save this image to your photos. In Strava, open your activity → Edit Activity → Add Photos/Videos. The card is not attached automatically."
+      "justConnectedTitle": "You're connected as {{name}}",
+      "justConnectedTitleNoName": "You're connected",
+      "thisSession": "This session",
+      "statusUploading": "Uploading…",
+      "statusDone": "On Strava",
+      "statusFailed": "Didn't upload",
+      "statusWaiting": "Waits for sync",
+      "statusUncertain": "Check Strava",
+      "addHeading": "Add your card as the activity photo",
+      "addWhy": "Strava doesn't let apps attach photos, so this part is yours. It takes about 20 seconds.",
+      "step1": "Save the card",
+      "step2": "Open this activity in Strava and tap Edit",
+      "step3": "Tap Add Photos and pick the card"
     },
     "stravaAlreadyShared": "Already shared to Strava"
   },

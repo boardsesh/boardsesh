@@ -183,7 +183,19 @@
       "format": "Format de la carte",
       "formatSquare": "Carré",
       "formatStory": "Story",
-      "attachHelp": "Enregistre cette image dans tes photos. Dans Strava, ouvre ton activité → Modifier l’activité → Ajouter des photos/vidéos. La carte n’est pas jointe automatiquement."
+      "justConnectedTitle": "Tu es connecté en tant que {{name}}",
+      "justConnectedTitleNoName": "Tu es connecté",
+      "thisSession": "Cette session",
+      "statusUploading": "Transfert…",
+      "statusDone": "Sur Strava",
+      "statusFailed": "Pas transférée",
+      "statusWaiting": "En attente de synchro",
+      "statusUncertain": "Vérifie dans Strava",
+      "addHeading": "Ajoute ta carte comme photo de l’activité",
+      "addWhy": "Strava ne laisse pas les apps joindre des photos, alors cette étape est pour toi. Ça prend environ 20 secondes.",
+      "step1": "Enregistre la carte",
+      "step2": "Ouvre cette activité dans Strava et touche Modifier",
+      "step3": "Touche Ajouter des photos et choisis la carte"
     },
     "stravaAlreadyShared": "Déjà partagé sur Strava"
   },

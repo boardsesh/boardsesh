@@ -183,7 +183,19 @@
       "format": "Formato della scheda",
       "formatSquare": "Quadrato",
       "formatStory": "Storia",
-      "attachHelp": "Salva questa immagine nelle tue foto. In Strava, apri l’attività → Modifica attività → Aggiungi foto/video. La scheda non viene allegata automaticamente."
+      "justConnectedTitle": "Sei collegato come {{name}}",
+      "justConnectedTitleNoName": "Sei collegato",
+      "thisSession": "Questa session",
+      "statusUploading": "Caricamento…",
+      "statusDone": "Su Strava",
+      "statusFailed": "Non caricata",
+      "statusWaiting": "In attesa di sincronizzazione",
+      "statusUncertain": "Controlla su Strava",
+      "addHeading": "Aggiungi la scheda come foto dell’attività",
+      "addWhy": "Strava non permette alle app di allegare foto, quindi questa parte tocca a te. Ci vogliono circa 20 secondi.",
+      "step1": "Salva la scheda",
+      "step2": "Apri questa attività in Strava e tocca Modifica",
+      "step3": "Tocca Aggiungi foto e scegli la scheda"
     },
     "stravaAlreadyShared": "Già condivisa su Strava"
   },
