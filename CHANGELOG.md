@@ -6,6 +6,12 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-13
 
+### Improved
+
+- See at a glance whether you've sent a climb, its mirror, or both ([#8579](https://github.com/boardsesh/boardsesh/pull/8579))
+  The Mirror button shows how you did on the mirror, and the logbook line says which way round you sent it
+- The mirror button now shows a flip, so it no longer looks like refresh ([#8576](https://github.com/boardsesh/boardsesh/pull/8576))
+
 ### Fixed
 
 - Get app updates without waiting for the other app store. ([#8586](https://github.com/boardsesh/boardsesh/pull/8586))
