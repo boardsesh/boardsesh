@@ -937,5 +937,7 @@ export const playlistsTypeDefs = /* GraphQL */ `
     type: SmartPlaylistType!
     "Number of climbs the smart playlist would contain"
     count: Int!
+    "CREATED_CLIMBS only: the owner's drafts on every board, the Drafts side of My climbs. Null on every other type."
+    draftCount: Int
   }
 `;

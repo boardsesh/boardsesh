@@ -765,6 +765,9 @@ export const smartPlaylist = async (
  * no longer inflates the card. Exported for the EXPLAIN gate in
  * playlist-climbs-view-explain.test.ts.
  */
+/** The counts row that carries CREATED_CLIMBS' draft count; never a list type of its own. */
+export const CREATED_DRAFTS_ROW = 'CREATED_CLIMBS_DRAFTS';
+
 export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly UserClimbMapping[] = []): SQL {
   const ticks = dbSchema.boardseshTicks;
   const baseTicksSql = new QueryBuilder()
@@ -785,6 +788,15 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
     viewerUserId: userId,
     isSelf: true,
     linkedMappings,
+  });
+  // The same predicate the owner's drafts list reads (userClimbs, visibility
+  // DRAFT), so the My climbs card and its Drafts segment agree.
+  const createdDraftsWhere = userClimbsWhereCondition({
+    userId,
+    viewerUserId: userId,
+    isSelf: true,
+    linkedMappings,
+    visibility: 'DRAFT',
   });
 
   return sql`
@@ -829,6 +841,11 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
       SELECT COUNT(*)::int AS count
       FROM ${dbSchema.boardClimbs}
       WHERE ${createdClimbsWhere}
+    ),
+    created_drafts AS (
+      SELECT COUNT(*)::int AS count
+      FROM ${dbSchema.boardClimbs}
+      WHERE ${createdDraftsWhere}
     )
     SELECT 'FIVE_STARS'::text AS type, count FROM five_stars
     UNION ALL
@@ -839,6 +856,8 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
     SELECT 'LIKED_CLIMBS'::text, count FROM liked_climbs
     UNION ALL
     SELECT 'CREATED_CLIMBS'::text, count FROM created_climbs
+    UNION ALL
+    SELECT ${CREATED_DRAFTS_ROW}::text, count FROM created_drafts
   `;
 }
 
@@ -851,7 +870,7 @@ export const mySmartPlaylistCounts = async (
   _: unknown,
   __: unknown,
   ctx: ConnectionContext,
-): Promise<Array<{ type: SmartPlaylistType; count: number }>> => {
+): Promise<Array<{ type: SmartPlaylistType; count: number; draftCount?: number }>> => {
   requireAuthenticated(ctx);
   const userId = ctx.userId!;
 
@@ -873,17 +892,21 @@ export const mySmartPlaylistCounts = async (
       | undefined;
     if (!rows) return [];
 
-    const byType = new Map<SmartPlaylistType, number>();
+    const byType = new Map<string, number>();
     for (const row of rows) {
       byType.set(row.type, Number(row.count ?? 0));
     }
 
-    const counts: Array<{ type: SmartPlaylistType; count: number }> = [
+    const counts: Array<{ type: SmartPlaylistType; count: number; draftCount?: number }> = [
       { type: 'FIVE_STARS', count: byType.get('FIVE_STARS') ?? 0 },
       { type: 'MOST_REPEATED', count: byType.get('MOST_REPEATED') ?? 0 },
       { type: 'PROJECTS', count: byType.get('PROJECTS') ?? 0 },
       { type: 'LIKED_CLIMBS', count: byType.get('LIKED_CLIMBS') ?? 0 },
-      { type: 'CREATED_CLIMBS', count: byType.get('CREATED_CLIMBS') ?? 0 },
+      {
+        type: 'CREATED_CLIMBS',
+        count: byType.get('CREATED_CLIMBS') ?? 0,
+        draftCount: byType.get(CREATED_DRAFTS_ROW) ?? 0,
+      },
     ];
 
     // Recommendation cards: scoped to the user's resolved board, and left out

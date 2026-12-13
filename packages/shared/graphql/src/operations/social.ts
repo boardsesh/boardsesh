@@ -524,6 +524,8 @@ export type GetUserClimbsQueryVariables = {
     sortBy?: string;
     limit?: number;
     offset?: number;
+    /** DRAFT: the caller's own drafts instead of published climbs; empty for anyone else. */
+    visibility?: 'PUBLISHED' | 'DRAFT';
   };
 };
 

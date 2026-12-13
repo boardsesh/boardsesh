@@ -156,6 +156,18 @@ describe('Created climbs generated playlist (real Postgres)', () => {
     expect(counts.find((entry) => entry.type === 'CREATED_CLIMBS')?.count).toBe(created.totalCount);
   });
 
+  it("counts the card's drafts with the drafts list's own predicate", async () => {
+    const drafts = await setterFollowQueries.userClimbs(
+      null,
+      { input: { userId: OWNER, visibility: 'DRAFT', limit: 100 } },
+      context(),
+    );
+    const counts = await playlistQueries.mySmartPlaylistCounts(null, undefined, context());
+    expect(drafts.climbs.map((climb) => climb.uuid)).toEqual([PREFIX + 'draft']);
+    expect(counts.find((entry) => entry.type === 'CREATED_CLIMBS')?.draftCount).toBe(1);
+    expect(counts.find((entry) => entry.type === 'LIKED_CLIMBS')?.draftCount).toBeUndefined();
+  });
+
   it.each([null, STRANGER])('returns uniform empty metadata before any DB access for viewer %s', async (viewerId) => {
     const select = vi.spyOn(db, 'select');
     const execute = vi.spyOn(db, 'execute');

@@ -1703,6 +1703,8 @@ export type Climb = {
   stars: Scalars['Float']['output'];
   /** The angle the grade, ascents and quality on this climb were actually read from. Equals angle normally; differs when the browsed angle had no stats row and the climb own set angle supplied them: in a search that set ClimbSearchInput.crossAngleStats (issue #5405), in a by-name search on Woods, and on the Woods climb detail read (issue #5642). Null when the climb has no stats at any angle, i.e. a genuine project. Display only: show it beside the grade when it differs, never key on it. Deliberately absent from ClimbInput, so a queued climb carries no set-angle marker, because adding a field there means changing four lists at once (see queue-climb-field-contract.test.ts) and the marker is not worth that. */
   statsAngle?: Maybe<Scalars['Int']['output']>;
+  /** ISO timestamp of the climb's last edit. Set on the owner's drafts list (userClimbs with visibility DRAFT); null elsewhere. */
+  updated_at?: Maybe<Scalars['String']['output']>;
   /** Number of times the current user has sent this climb */
   userAscents?: Maybe<Scalars['Int']['output']>;
   /** Number of times the current user has attempted this climb */
@@ -13542,6 +13544,8 @@ export type SmartPlaylistCount = {
   __typename?: 'SmartPlaylistCount';
   /** Number of climbs the smart playlist would contain */
   count: Scalars['Int']['output'];
+  /** CREATED_CLIMBS only: the owner's drafts on every board, the Drafts side of My climbs. Null on every other type. */
+  draftCount?: Maybe<Scalars['Int']['output']>;
   /** Smart playlist type */
   type: SmartPlaylistType;
 };
@@ -15489,6 +15493,12 @@ export type UserClimbPercentile = {
 };
 
 /**
+ * Which of a user's climbs a user-climbs list holds. A third state (asking
+ * for feedback) may join later, which is why this is not a boolean.
+ */
+export type UserClimbVisibility = 'DRAFT' | 'PUBLISHED';
+
+/**
  * Input for fetching all climbs created by a user.
  * Looks up both directly created climbs (by userId) and Aurora-imported climbs (via linked setter usernames).
  */
@@ -15501,6 +15511,14 @@ export type UserClimbsInput = {
   sortBy?: InputMaybe<Scalars['String']['input']>;
   /** The Boardsesh user ID */
   userId: Scalars['ID']['input'];
+  /**
+   * Which of the user's climbs to list. PUBLISHED (the default) is their
+   * public work. DRAFT is their own unpublished drafts from every board,
+   * last edited first; it is honoured only when the caller is that user, and
+   * for anyone else, signed in or not, the result is empty, so a draft never
+   * reaches another climber.
+   */
+  visibility?: InputMaybe<UserClimbVisibility>;
 };
 
 export type UserDataExportDownloadLink = {
@@ -18501,7 +18519,12 @@ export type GetMySmartPlaylistCountsQueryVariables = Exact<{ [key: string]: neve
 
 export type GetMySmartPlaylistCountsQuery = {
   __typename?: 'Query';
-  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
+  mySmartPlaylistCounts: Array<{
+    __typename?: 'SmartPlaylistCount';
+    type: SmartPlaylistType;
+    count: number;
+    draftCount?: number | null;
+  }>;
 };
 
 export type SavePlaylistMutationVariables = Exact<{
@@ -27718,6 +27741,7 @@ export const GetMySmartPlaylistCountsDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'type' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'draftCount' } },
               ],
             },
           },

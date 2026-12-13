@@ -768,10 +768,21 @@ export const setterFollowQueries = {
   /**
    * Get all non-draft climbs created by a user.
    * Includes both directly created climbs and Aurora-imported climbs linked via board credentials.
+   * With `visibility: DRAFT`, the caller's own drafts instead; empty for anyone else.
    */
   userClimbs: async (
     _: unknown,
-    { input }: { input: { userId: string; sortBy?: string; limit?: number; offset?: number } },
+    {
+      input,
+    }: {
+      input: {
+        userId: string;
+        sortBy?: string;
+        limit?: number;
+        offset?: number;
+        visibility?: 'PUBLISHED' | 'DRAFT' | null;
+      };
+    },
     ctx: ConnectionContext,
   ): Promise<{ climbs: Climb[]; totalCount: number; hasMore: boolean }> => {
     const validatedInput = validateInput(UserClimbsInputSchema, input, 'input');

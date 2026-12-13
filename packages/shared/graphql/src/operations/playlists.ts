@@ -1005,6 +1005,8 @@ export type GetSmartPlaylistQueryResponse = {
 export type SmartPlaylistCount = {
   type: SmartPlaylistType;
   count: number;
+  /** CREATED_CLIMBS only: the owner's drafts on every board. Absent from an older backend. */
+  draftCount?: number | null;
 };
 
 export type GetMySmartPlaylistCountsQueryResponse = {
@@ -1057,6 +1059,7 @@ export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
     mySmartPlaylistCounts {
       type
       count
+      draftCount
     }
   }
 `;
