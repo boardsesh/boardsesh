@@ -1106,14 +1106,6 @@ export default defineConfig({
       'typecheck:mcp': {
         command: 'vp exec tsc --noEmit -p packages/mcp/tsconfig.json',
       },
-      'release:plan': {
-        command: 'node --import tsx scripts/npm-release.ts',
-        cache: false,
-      },
-      'release:pack': {
-        command: 'node --import tsx scripts/npm-release.ts --pack',
-        cache: false,
-      },
       'package:mcp': {
         command: 'node packages/mcp/scripts/package.mjs',
         cache: false,
