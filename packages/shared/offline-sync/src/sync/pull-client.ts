@@ -48,12 +48,12 @@ import {
   SnapshotSchemaStaleError,
   SnapshotPermanentMissError,
   type SnapshotSource,
-  type SnapshotArtifactHandle,
   type SnapshotBootstrapErrorReport,
   type SnapshotBootstrapErrorReporter,
   type DownloadRequestCorrelation,
 } from './snapshot-bootstrap';
 import { classifySnapshotBootstrapFailure, type SnapshotBootstrapFailureReason } from './bootstrap-failure-reason';
+import type { GradesDownloadRecord, LayoutDownloadRecord } from './snapshot-download-records';
 import { classifySnapshotTransferFailure } from './snapshot-transfer-failure';
 import { createDownloadFunnelGuard } from './download-funnel-guard';
 import {
@@ -2012,20 +2012,6 @@ async function runBootstrapPhase(params: {
   const skipPagedPull = new Set<string>();
   let cycleInterrupted = false;
   const manifestCache: ManifestResolutionCache = {};
-  type LayoutDownloadRecord = {
-    file: SnapshotArtifactHandle | null;
-    cause: unknown;
-    permanentMiss: boolean;
-    downloadMs: number;
-    /** Set when THIS phase cancelled the transfer, so a cleared flag can't relabel it a failure. */
-    abortedReason: SnapshotBootstrapFailureReason | null;
-    /**
-     * Telemetry only (issue #4390): the app went to the background at some
-     * point during this transfer. Deliberately NOT part of the pause/failure
-     * decision — see `suspensionWindowOpen` below for the narrow test that is.
-     */
-    backgroundedDuringTransfer: boolean;
-  };
   // Absent = not yet attempted; `file: null` = download failed (with its cause).
   const downloadByLayout = new Map<string, LayoutDownloadRecord>();
   // filePath → whether any scope managed to import it. An artifact the phase
@@ -2041,16 +2027,6 @@ async function runBootstrapPhase(params: {
   // these are deleted outright in the finally below. Re-fetching a few MB next
   // cycle is the cheaper failure.
   const gradesArtifactPaths = new Set<string>();
-  type GradesDownloadRecord = {
-    controller: AbortController;
-    promise: Promise<{ file: { filePath: string } | null; cause: unknown }>;
-    startedInForeground: boolean;
-    aborted: boolean;
-    abortedReason: SnapshotBootstrapFailureReason | null;
-    suspensionWindowOpen: boolean;
-    progressScopeKey: string | null;
-    fraction: number | null;
-  };
   const gradesDownloadByLayout = new Map<string, GradesDownloadRecord>();
   const allGradesDownloads = new Set<GradesDownloadRecord>();
 
@@ -2068,6 +2044,7 @@ async function runBootstrapPhase(params: {
     if (existing) return existing.aborted ? null : existing;
     if (teardownVerdict(scope.scopeKey)) return null;
     const record: GradesDownloadRecord = {
+      key: artifact.key,
       controller: new AbortController(),
       promise: Promise.resolve({ file: null, cause: null }),
       startedInForeground: !isBackgrounded(),
@@ -2784,6 +2761,7 @@ async function runBootstrapPhase(params: {
               (await source.downloadArtifact(entry, {
                 signal: abortController.signal,
                 downloadRequest: options?.getDownloadRequestContext?.(scope.scopeKey),
+                gradesKeysInUse: Array.from(gradesDownloadByLayout.values(), (record) => record.key),
                 onProgress: ({ bytesWritten, totalBytes }) => {
                   // A byte arrived while nothing is tearing us down: this
                   // transfer demonstrably survived the pocket, so a later

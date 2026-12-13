@@ -8,12 +8,12 @@
 
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import {
-  beginImmediateWrite,
   OFFLINE_DB_BUSY_TIMEOUT_MS,
   OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS,
   OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS,
 } from '../db/pragmas';
 import { isDatabaseLockedError } from '../db/lock-errors';
+import { runCoordinatedImmediateWrite } from '../db/write-coordinator';
 import {
   runLocalWriteWithRetry,
   OFFLINE_BACKGROUND_WRITE_BUDGET_MS,
@@ -133,6 +133,7 @@ export async function runPullWrite<T = void>(
 ): Promise<T> {
   const sizing = options.sizing ?? 'background';
   const ladder = PULL_WRITE_LADDERS[sizing];
+  const deadlineMs = Date.now() + ladder.budgetMs;
   let result: T | undefined;
   // Decided by attempt 1, not by the last error: a write that lost attempt 1 to a
   // teardown and then hit its own guard or abort sentinel is exactly the case the
@@ -142,10 +143,15 @@ export async function runPullWrite<T = void>(
     await runLocalWriteWithRetry(
       async (attempt) => {
         try {
-          await db.withExclusiveTransactionAsync(async (transaction) => {
-            await beginImmediateWrite(transaction, ladder.busyTimeoutMs(attempt));
-            result = await task(transaction);
-          });
+          // Release between attempts. A waiting tick can take the next turn
+          // before another page opens, including during retry backoff.
+          await runCoordinatedImmediateWrite(
+            db,
+            { site: options.site, priority: sizing, deadlineMs, timeoutMs: ladder.busyTimeoutMs(attempt) },
+            async (transaction) => {
+              result = await task(transaction);
+            },
+          );
         } catch (error) {
           if (attempt === 1) firstAttemptLostLock = isDatabaseLockedError(error);
           throw error;

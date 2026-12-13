@@ -928,6 +928,12 @@ removes what it wrote), or the purge wins and the batch reads the latch and bail
 `SnapshotWipedError` — possibly leaving committed rows, never a checkpoint — and the pull-client treats it
 as a bail-out, not a counted failure.
 
+The importer keeps its private attachment open across batches. It takes a
+[writer turn](offline-sync.md#how-interactive-writes-get-a-turn) on the published database handle
+for each exclusive transaction, including grades. A tick can therefore commit between
+batches. Retry sleeps leave the writer available. A failed batch must roll back before
+the next writer proceeds, and only acquisition failures retry within the batch.
+
 **A lost lock race is not a bad artifact.** Batching turns one lock acquisition into ~143 against writers
 that genuinely exist, so a batch that loses `BEGIN EXCLUSIVE` outright retries on a short ladder
 (250/750/2000 ms), and a lock-shaped import failure is classified `database-locked` — its **own** budget,
@@ -959,7 +965,7 @@ tonight's export cannot win a lock race either.
   refresh marker commit only after every batch. A failed batch leaves a safely replayable row prefix.
 
 `importLockMaxMs` is stamped from after `BEGIN EXCLUSIVE` succeeds, so it is a hold and never a wait; the
-wait (busy_timeout blocking plus the retry ladder's sleeps) is reported separately as `importLockWaitMs` and
+wait (writer queue, SQLite busy timeout and retry sleeps) is reported separately as `importLockWaitMs` and
 subtracted out of `importReconcileMs`/`importRowsMs`. One cost does stay inside the holds: SQLite attempts a
 WAL autocheckpoint at COMMIT and the engine leaves the 1000-page default in place, so where the single
 pre-#4310 transaction paid that once at the end, a minority of batches now pay a passive checkpoint inside
@@ -1056,7 +1062,9 @@ pre-import empty result set.
     drop, HTTP 500 or disk error into a free, cooldown-free 100 MB retry loop.
   - the cause must be **transport-shaped**: either `isNetworkError` (for example
     `NSURLErrorNetworkConnectionLost`, a timeout, or a `SocketException`) or iOS background
-    URLSession's exact `cannot decode raw data` response-decoding interruption. A disk-full or HTTP 500
+    URLSession's raw-data decoding interruption. The background task recognises the native error
+    code and known localized descriptions, including the Portuguese message seen in BOARDSESH-13P.
+    A disk-full or HTTP 500
     is not a pause.
 
   Free pauses are **bounded at three per scope** (`MAX_FREE_BACKGROUND_PAUSES`, persisted as
@@ -1125,10 +1133,16 @@ pre-import empty result set.
   never the layout's. A retained artifact's size is re-verified before its sidecar is trusted, so a
   survivor the OS truncated is re-downloaded rather than ATTACHed.
 
-- **Superseded-partial sweep**: artifacts for an older `builtAt` of the same (board, layout) are deleted
-  at the **top** of `downloadSnapshotFile`, before the free-space precheck, as well as after a successful
-  download. A 271 MB stale partial used to sit in the cache until the next download succeeded — which it
-  might not, because that partial counted against the precheck the new download had to pass.
+- **Storage on restart**. Before checking free space, the downloader removes superseded builds
+  of the requested layout and any unusable copy of the requested file. A process kill can leave
+  a partial download at the same destination without a completion marker. Counting that file
+  against its replacement could block the next attempt. The layout check also accounts for
+  orphaned grades files. The engine identifies grades files in use by this cycle so that another
+  board size can reuse them safely.
+
+  A valid retained layout stays on disk even if storage is too low to import it. Its measured
+  size estimates database growth. The check also reserves space for pending grades and 32 MiB
+  for SQLite side files and filesystem rounding. These estimates cannot guarantee peak capacity.
 
 - **Per-transfer telemetry**: every transfer that moved bytes emits `Offline Artifact Transfer` with
   `strategy`, `wireBytes`, `wallMs`, `firstByteMs`, `wireKbps`, `backgroundedDuringTransfer` and friends

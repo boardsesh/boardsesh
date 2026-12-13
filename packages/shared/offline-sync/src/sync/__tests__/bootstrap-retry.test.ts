@@ -3,7 +3,7 @@
 // jitter source are injected — plus the two SQLite helpers, which run against the
 // real client DDL so the legacy dual-write is exercised for real.
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +30,6 @@ import {
   restoreBootstrapRetryBudget,
   shouldSkipPagedPull,
   spendUserRequest,
-  writeBootstrapRetryRows,
   type BootstrapFailureKind,
   type BootstrapRetryState,
 } from '../bootstrap-retry';
@@ -38,19 +37,7 @@ import { SnapshotArtifactTruncatedError, SnapshotBackgroundTransferInterruptedEr
 import { SnapshotTransferError } from '../snapshot-transfer-failure';
 import { runMigrations } from '../../db/migrations';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
-import type { OfflineDatabase } from '../../database';
-import { runPullWrite } from '../pull-write';
-
-/** A retry state committed the way the engine commits one (#5851): rows in their own write transaction. */
-function writeRetryState(
-  database: OfflineDatabase,
-  scopeKey: string,
-  retryState: BootstrapRetryState,
-): Promise<BootstrapRetryState> {
-  return runPullWrite(database, (transaction) => writeBootstrapRetryRows(transaction, scopeKey, retryState), {
-    site: 'test-seed',
-  });
-}
+import { writeRetryState } from './bootstrap-retry-fixtures';
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -829,7 +816,11 @@ describe('bootstrap-retry persistence', () => {
     return { db: recorded, mainWrites, transactions };
   }
 
-  it('restores a budget in ONE foreground-sized transaction that also clears the caption (#5851)', async () => {
+  it('restores a budget in ONE foreground-sized transaction that also clears the caption (#5851)', async ({
+    onTestFinished,
+  }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     let current = state();
     for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) current = burn(current, 'structural-device');
     await writeRetryState(db, 'kilter:1:5', current);

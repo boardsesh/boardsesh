@@ -69,6 +69,7 @@ export {
   setSigningOut,
   isSigningOut,
   getWipeEpoch,
+  getAccountWipeEpoch,
   capturePurgeToken,
   hasPurgeLanded,
   beginScopePurge,
@@ -384,6 +385,11 @@ export {
   OFFLINE_BACKGROUND_WRITE_BUDGET_MS,
 } from './db/write-retry';
 export type { LocalWriteRetryOptions, LocalWriteRetryOutcome } from './db/write-retry';
+export {
+  runCoordinatedImmediateWrite,
+  setWriteContentionReporter,
+  type WriteContentionReport,
+} from './db/write-coordinator';
 // The background ladder's telemetry (issue #5851): the platform registers one
 // sink for contended background writes, and reads the losing write's site off a
 // lock error that escaped a sync cycle.
@@ -393,7 +399,7 @@ export type { PullWriteOutcome, PullWriteSettledReport, PullWriteSizing } from '
 // the sqlite-init retry loop (#4314) can never disagree about which failures
 // count. `classifySqliteLockError` is the same verdict plus the SQLite result
 // code, for callers that tag telemetry with it.
-export { isDatabaseLockedError, classifySqliteLockError } from './db/lock-errors';
+export { isDatabaseLockedError, classifySqliteLockError, WriteQueueTimeoutError } from './db/lock-errors';
 export type { SqliteLockClassification } from './db/lock-errors';
 
 // The other way a SQLite call fails: the native handle behind it is gone, not

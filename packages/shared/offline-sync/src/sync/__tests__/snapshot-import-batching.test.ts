@@ -34,6 +34,7 @@ import { ensureMutationQueueTable } from '../../mutation-queue/schema';
 import { beginScopePurge, __resetDrainerStateForTests } from '../../mutation-queue/drainer';
 import { configureMainConnection } from '../../db/pragmas';
 import { isDatabaseLockedError } from '../../db/lock-errors';
+import { runCoordinatedWrite } from '../../db/write-coordinator';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { MIGRATIONS } from '../../db/migrations';
 import { climbsScopeFilter } from '../board-scope-sql';
@@ -44,17 +45,7 @@ import {
   type SnapshotManifest,
   type SnapshotManifestEntry,
 } from '../snapshot-manifest';
-
-const SNAPSHOT_META_DDL = `
-CREATE TABLE IF NOT EXISTS snapshot_meta (
-  table_name TEXT PRIMARY KEY,
-  watermark_updated_at TEXT,
-  watermark_sync_seq TEXT,
-  row_count INTEGER,
-  built_at TEXT,
-  schema_version INTEGER,
-  format_version INTEGER
-);`;
+import { buildArtifact } from './snapshot-artifact-fixtures';
 
 const BUILT_AT = '2026-08-01T00:00:00.000Z';
 const WATERMARK_AT = '2026-07-30T00:00:00.000Z';
@@ -102,64 +93,6 @@ function twoLayoutArtifact(): ArtifactShape {
   return { climbs, stats };
 }
 
-function buildArtifact(filePath: string, shape: ArtifactShape): void {
-  const artifact = new DatabaseSync(filePath);
-  try {
-    for (const migration of MIGRATIONS) for (const statement of migration.statements) artifact.exec(statement);
-    artifact.exec(SNAPSHOT_META_DDL);
-    const insertClimb = artifact.prepare(
-      `INSERT OR REPLACE INTO board_climbs
-        (uuid, board_type, layout_id, name, is_draft, is_listed, compatible_size_ids, updated_at, sync_seq)
-       VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?)`,
-    );
-    for (const climb of shape.climbs) {
-      insertClimb.run(
-        climb.uuid,
-        climb.boardType,
-        climb.layoutId,
-        `name-${climb.uuid}`,
-        climb.compatibleSizeIds === null ? null : JSON.stringify(climb.compatibleSizeIds),
-        WATERMARK_AT,
-        Number(WATERMARK_SEQ),
-      );
-    }
-    const insertStat = artifact.prepare(
-      `INSERT OR REPLACE INTO board_climb_stats
-        (board_type, climb_uuid, angle, display_difficulty, updated_at, sync_seq)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    );
-    for (const stat of shape.stats) {
-      insertStat.run(stat.boardType, stat.climbUuid, stat.angle, 21.5, WATERMARK_AT, Number(WATERMARK_SEQ));
-    }
-    const meta = artifact.prepare(
-      `INSERT OR REPLACE INTO snapshot_meta
-        (table_name, watermark_updated_at, watermark_sync_seq, row_count, built_at, schema_version, format_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    );
-    meta.run(
-      'board_climbs',
-      WATERMARK_AT,
-      WATERMARK_SEQ,
-      shape.climbs.length,
-      BUILT_AT,
-      LATEST_SCHEMA_VERSION,
-      SNAPSHOT_MANIFEST_FORMAT_VERSION,
-    );
-    meta.run(
-      'board_climb_stats',
-      WATERMARK_AT,
-      WATERMARK_SEQ,
-      shape.stats.length,
-      BUILT_AT,
-      LATEST_SCHEMA_VERSION,
-      SNAPSHOT_MANIFEST_FORMAT_VERSION,
-    );
-    meta.run('sync_deletions', WATERMARK_AT, '0', 0, BUILT_AT, LATEST_SCHEMA_VERSION, SNAPSHOT_MANIFEST_FORMAT_VERSION);
-  } finally {
-    artifact.close();
-  }
-}
-
 /** Every sync query answers with one empty tail page: the crawl is not what this suite is about. */
 function emptyPageFetch() {
   const emptyCursor = { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' };
@@ -188,7 +121,17 @@ beforeEach(() => {
   // Deliberately NOT named after a scope: `freshClientDb('kilter-1')` would
   // otherwise land on this exact path and the import would ATTACH its own file.
   artifactPath = join(workDir, 'snapshot-artifact.db');
-  buildArtifact(artifactPath, twoLayoutArtifact());
+  const { climbs, stats } = twoLayoutArtifact();
+  const watermark = { updatedAt: WATERMARK_AT, syncSeq: WATERMARK_SEQ };
+  buildArtifact({
+    filePath: artifactPath,
+    climbs,
+    stats: stats.map((stat) => ({ ...stat, displayDifficulty: 21.5 })),
+    climbsWatermark: watermark,
+    statsWatermark: watermark,
+    builtAt: BUILT_AT,
+    deletionsReplayFrom: WATERMARK_AT,
+  });
   openedDatabases = [];
   __resetDrainerStateForTests();
 });
@@ -222,6 +165,14 @@ async function readClimbs(db: OfflineDatabase): Promise<unknown[]> {
 
 async function readStats(db: OfflineDatabase): Promise<unknown[]> {
   return db.getAllAsync('SELECT * FROM board_climb_stats ORDER BY board_type, climb_uuid, angle');
+}
+
+function writeForegroundProbe(db: OfflineDatabase) {
+  return runCoordinatedWrite(
+    db,
+    { site: 'test-foreground', priority: 'foreground', deadlineMs: Date.now() + 2500 },
+    () => db.runAsync("INSERT INTO sync_meta (key, value) SELECT 'foreground', COUNT(*) FROM board_climbs"),
+  );
 }
 
 describe('SNAPSHOT_IMPORT_BATCH_ROWS', () => {
@@ -470,6 +421,47 @@ describe('batch accounting', () => {
 });
 
 describe('the #4314 regression: the lock is released between batches', () => {
+  it.each(['commit', 'rollback'])('admits a waiting foreground write after the first batch %s', async (outcome) => {
+    const { db } = await freshClientDb('waiting-writer');
+    await db.execAsync('PRAGMA busy_timeout = 0');
+    const adapterPrototype = Object.getPrototypeOf(db) as { execAsync: typeof db.execAsync };
+    const realExecAsync = adapterPrototype.execAsync;
+    const commitFailure = new Error('database is locked');
+    const foregroundWrites: Promise<unknown>[] = [];
+    let transactions = 0;
+    vi.spyOn(adapterPrototype, 'execAsync').mockImplementation(async function (this: unknown, source: string) {
+      if (source === 'BEGIN EXCLUSIVE') transactions += 1;
+      // Reconcile runs first. Request a write while the first row batch
+      // still owns SQLite, so an early handoff would fail immediately.
+      if (source === 'COMMIT' && transactions === 2) {
+        foregroundWrites.push(writeForegroundProbe(db));
+        await Promise.resolve();
+        if (outcome === 'rollback') throw commitFailure;
+      }
+      return realExecAsync.call(this, source);
+    });
+
+    const importing = bootstrapScopeFromSnapshot({
+      db,
+      scope: KILTER_SCOPE,
+      scopeKey: KILTER_SCOPE_KEY,
+      filePath: artifactPath,
+      batchRows: 2,
+    });
+    if (outcome === 'rollback') {
+      await expect(importing).rejects.toBe(commitFailure);
+      expect(transactions).toBe(2);
+      expect(await getCheckpoint(db, 'checkpoint:board_climbs:kilter:1:10')).toBeNull();
+    } else {
+      await expect(importing).resolves.toMatchObject({ climbsImported: 14 });
+    }
+    expect(foregroundWrites).toHaveLength(1);
+    await Promise.all(foregroundWrites);
+    expect(await db.getFirstAsync("SELECT value FROM sync_meta WHERE key = 'foreground'")).toEqual({
+      value: outcome === 'rollback' ? '0' : '2',
+    });
+  });
+
   /**
    * The PRE-CHANGE shape, rebuilt here rather than kept as a production flag:
    * one `BEGIN EXCLUSIVE` around both INSERTs. A `singleTransaction: true`
@@ -834,7 +826,7 @@ describe('a lost lock race is not a bad artifact', () => {
     expect(result.importLockMaxMs).toBeLessThan(result.importLockWaitMs);
   });
 
-  it('retries a batch that loses BEGIN EXCLUSIVE rather than throwing the import away', async () => {
+  it('allows a foreground write during backoff before retrying BEGIN EXCLUSIVE', async () => {
     const { db } = await freshClientDb('lock-ladder');
     const adapterPrototype = Object.getPrototypeOf(db) as { execAsync: typeof db.execAsync };
     const realExecAsync = adapterPrototype.execAsync;
@@ -853,10 +845,13 @@ describe('a lost lock race is not a bad artifact', () => {
       scopeKey: KILTER_SCOPE_KEY,
       filePath: artifactPath,
       batchRows: 4,
-      sleep: async () => {},
+      sleep: async () => {
+        await writeForegroundProbe(db);
+      },
     });
 
     vi.restoreAllMocks();
+    expect(await db.getFirstAsync("SELECT value FROM sync_meta WHERE key = 'foreground'")).toEqual({ value: '4' });
     expect(result.climbsImported).toBe(14);
     expect(await getCheckpoint(db, 'checkpoint:board_climbs:kilter:1:10')).not.toBeNull();
   });

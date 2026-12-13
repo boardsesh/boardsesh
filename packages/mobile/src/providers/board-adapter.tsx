@@ -33,12 +33,8 @@ import { useSnapshotSource } from '../offline/use-snapshot-source';
 import { getSetting } from '../settings';
 import { notifyBootstrapMetadataChanged, notifyScopeDownloadComplete, setSyncProgress } from '../sync';
 import { enqueueTickOutboxOnly, writeTickLocal } from '../hooks/use-offline-mutations';
-import {
-  getLocalUserId,
-  isDatabaseLockedError,
-  OFFLINE_LOCAL_WRITE_BUDGET_MS,
-  type GraphQLFetch,
-} from '@boardsesh/offline-sync';
+import { captureLocalWriteWindow } from '../offline/local-write-window';
+import { getLocalUserId, isDatabaseLockedError, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { readTickRevisionsLocal } from '../db/queries/climb-revisions-local';
 import { SHARED_EVENTS, sanitizeErrorForAnalytics } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
@@ -225,7 +221,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               });
             };
 
-            const tickUuid = randomUUID();
+            const tickUuid = variables.input.uuid ?? randomUUID();
             // Stamp the id EVERY delivery path will carry, before the first
             // write. The server's saveTick dedupes on SaveTickInput.uuid and
             // returns the existing row for a repeat, so the local write, the
@@ -234,12 +230,14 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
             // row and still threw (a SQLITE_BUSY surfacing at COMMIT) would
             // queue the send AND post a second, differently-identified one.
             variables.input.uuid = tickUuid;
-            // One deadline for both ladders, so the retry and the fallback
-            // together can never block the log-ascent sheet past the budget.
-            const deadline = Date.now() + OFFLINE_LOCAL_WRITE_BUDGET_MS;
+            // The fallback shares the original deadline and account. In
+            // particular, returning null after sign-out would let useSaveTick
+            // post this tick with the replacement account's credentials.
+            const writeWindow = captureLocalWriteWindow();
             try {
-              await writeTickLocal(db, variables.input, tickUuid, OFFLINE_LOCAL_WRITE_BUDGET_MS);
+              await writeTickLocal(db, variables.input, tickUuid, writeWindow);
             } catch (error) {
+              writeWindow.assertCurrent();
               // The retry ladder is spent. Try the strictly smaller write: the
               // outbox row alone. A queued mutation replays from its payload, so
               // that row is enough for the send to reach the server — the local
@@ -255,19 +253,22 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               const isLockError = isDatabaseLockedError(error);
               let queued = false;
               let fallbackError: unknown = null;
-              try {
-                await enqueueTickOutboxOnly(db, variables.input, tickUuid, Math.max(0, deadline - Date.now()));
-                queued = true;
-              } catch (caught) {
-                fallbackError = caught;
-                if (__DEV__) {
-                  console.warn('[BoardAdapter] outbox-only tick fallback failed:', caught);
+              if (Date.now() < writeWindow.deadlineMs) {
+                try {
+                  await enqueueTickOutboxOnly(db, variables.input, tickUuid, writeWindow);
+                  queued = true;
+                } catch (caught) {
+                  fallbackError = caught;
+                  if (__DEV__) {
+                    console.warn('[BoardAdapter] outbox-only tick fallback failed:', caught);
+                  }
                 }
               }
+              writeWindow.assertCurrent();
 
-              // `wasOffline` splits "fell through and landed" from "fell through
-              // and the tick is gone" — the only version that actually loses
-              // data. `isLockError` says whether it was write-lock contention
+              // A fall-through records a routing decision. It cannot tell us
+              // whether a commit or the later network save succeeded.
+              // `isLockError` says whether it was write-lock contention
               // (#4314) or a genuinely broken database, which need completely
               // different fixes. The reported error object and the `kind` tag are
               // the ORIGINAL ones on purpose, so the existing 90-day Sentry trend
@@ -298,8 +299,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 outcome: queued ? 'queued' : 'fell_through',
               });
 
-              // Nothing queued: fall through to the direct network save, which
-              // now carries the stamped uuid so it cannot double-deliver.
+              // Queueing unconfirmed: the direct save carries the same uuid.
               if (!queued) return null;
 
               // Deliberately NO invalidateQueries(['localTicks', …]) here: with no
@@ -308,6 +308,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               startSyncCycle();
               return toSavedTickShape(variables.input, tickUuid);
             }
+            writeWindow.assertCurrent();
             // Wake the "waiting to sync" badge immediately: its query caches with
             // staleTime Infinity and the drainer (its usual invalidator) no-ops
             // while offline — without this, an offline tick looks lost.

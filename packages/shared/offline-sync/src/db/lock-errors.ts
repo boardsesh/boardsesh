@@ -36,6 +36,14 @@
 
 import { causeChain, messageOf } from './error-cause-walk';
 
+/** Retry like a lost writer lock, without claiming a native SQLite result code. */
+export class WriteQueueTimeoutError extends Error {
+  constructor() {
+    super('Offline write deadline expired before acquiring the writer');
+    this.name = 'WriteQueueTimeoutError';
+  }
+}
+
 /** The stable, locale-independent identifiers for write-lock contention. */
 const LOCK_MARKERS = /database is locked|database table is locked|sqlite_busy|sqlite_locked/i;
 
@@ -51,6 +59,7 @@ const BUSY_CONTROL_BYTE = String.fromCharCode(5);
 const BUSY_RESULT_CODE = new RegExp(`error code\\s*(?:${BUSY_CONTROL_BYTE}|5)\\s*:`, 'i');
 
 function isLockedLink(error: unknown): boolean {
+  if (error instanceof WriteQueueTimeoutError) return true;
   const message = messageOf(error);
   if (message !== null) {
     if (LOCK_MARKERS.test(message)) return true;

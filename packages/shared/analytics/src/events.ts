@@ -1886,15 +1886,13 @@ export const SHARED_EVENTS = {
   // operation }. Its rate should roughly track how often those writes used to
   // dead-letter.
   OfflineMutationRevived: 'Offline Mutation Revived',
-  // Offline sync — the FIRST attempt of a local SQLite write (tick, favorite,
-  // follow) threw, so the retry ladder ran. Silent on a clean write, so its raw
-  // count is the contention rate. `outcome: 'recovered'` means a later attempt
-  // landed and the user lost nothing; 'exhausted' means the ladder gave up and
-  // the caller saw the throw. `attempts: 1` + 'exhausted' means the error was not
-  // lock contention (disk full, corruption) and was therefore never retried.
-  // `elapsedMs` is the contention-duration measurement — its distribution is what
-  // should size the ladder, which today rests on an estimate. This is the ONLY
-  // signal for a lost favorite/follow; those paths have no Sentry report at all.
+  // Offline sync — a local write failed on its first attempt or a toggle timed
+  // out waiting for an earlier tap. Clean first attempts stay silent.
+  // `attempts: 0` means the toggle expired before the retry loop started.
+  // Then `elapsedMs` measures the wait since the tap. Otherwise it measures
+  // time from the first attempt until the loop finished. 'recovered' means
+  // a retry succeeded. 'exhausted' means the caller received an error and
+  // may still have a fallback, as for ticks.
   // Props: { tableName, operation, attempts, outcome: 'recovered' | 'exhausted',
   // isLockError, wasOffline, elapsedMs, jsRestartCount }. `jsRestartCount` is how
   // many times expo-updates restarted the JS runtime in this process (null where
