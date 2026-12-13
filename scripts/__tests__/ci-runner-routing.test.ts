@@ -121,6 +121,7 @@ const MEMORY_BOUND_JOBS = ['lint', 'typecheck'] as const;
  */
 const GUARD_STEPS = [
   'large-files',
+  'file-length',
   'release-notes',
   'changelog-owned',
   'board-render-version',

@@ -853,6 +853,25 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.ciReports == 'true' || needs.changes.outputs.rootCi == 'true') }}
         run: vp test run --project scripts scripts/__tests__/ci-fork-workflow.test.ts --reporter=agent
 
+      - name: file-length (500 lines or no growth)
+        id: file-length
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --test scripts/check-file-length.test.mjs
+          # Checkout is the synthetic merge on PRs. Compare its tree with the
+          # exact base, even if the branch moved while this job was queued.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            BASE_SHA=$(git rev-parse --verify HEAD^)
+          fi
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "::error::Missing comparison commit for file length"
+            exit 1
+          fi
+          git cat-file -e "$BASE_SHA^{commit}" || git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node scripts/check-file-length.mjs --base "$BASE_SHA"
+
       # Guards against committed binary churn (screenshots, build outputs,
       # vendored binaries) re-bloating the pack after the 2026 history cleanup.
       # Runs on every run regardless of which file types changed (a binary-only

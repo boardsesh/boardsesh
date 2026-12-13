@@ -6,6 +6,8 @@
     "test": "vp test",
     "test:run": "vp test run",
     "check": "vp check",
+    "check:file-length": "node scripts/check-file-length.mjs",
+    "test:file-length": "node --test scripts/check-file-length.test.mjs",
     "format": "vp fmt",
     "test:layout-screenshots": "pnpm --filter @boardsesh/web exec playwright test --project=layout-screenshots --config=playwright.config.ts",
     "backend:start": "pnpm --filter boardsesh-backend run start",

@@ -88,6 +88,15 @@ Boardsesh is a monorepo. Next.js 16 web app + React Native (Expo) mobile app for
 - **Final public iOS App Review submission is always the release owner's click in App Store Connect.** Agents may prepare native builds, tester delivery, store drafts, and read-only submission plans, then hand off the exact version, build number, source SHA, and readiness results. Never submit the app version through an API, CLI, or workflow, or enable `STORE_AUTO_SUBMIT`. Instructions such as "ship", "release it as a patch", or full autonomy do not change this boundary. `workflow_dispatch` is an API trigger an agent can invoke, not proof of human approval. Automatic TestFlight beta review remains allowed.
 - **Bluetooth changes require a Fable or Astra review.** Any change touching Bluetooth/BLE code — `packages/shared/ble-protocol/`, the portable protocol packages (`packages/shared/ble-core/` and `packages/shared/*-ble-protocol/`), `packages/mobile/src/lib/ble/`, `packages/mobile/modules/live-activity/ios/`, or the web Bluetooth LED control in `packages/web` — must be reviewed by Fable or Astra before merge.
 
+## Source file length
+
+Keep hand-written source and tests **at most 500 physical lines**, including comments and whitespace. Aim for 200–300 when that fits one responsibility. Larger existing files warn when edited and cannot grow. A focused edit can leave the size unchanged. Every reduction lowers the next ceiling until the file reaches 500.
+
+- Search for an existing home first. Name the responsibility and check dependency direction before extracting it. Keep pure domain logic separate from platform I/O, state with its owner, and tests grouped by behaviour.
+- Preserve public imports, behaviour and performance. Verify with focused tests before and after. Avoid numbered fragments, catch-all utilities, prop plumbing, compressed formatting and removing useful comments to meet the cap.
+- Pre-commit checks the formatted index against HEAD. CI compares the merge result to the PR base or the pushed tree to its predecessor. Git-detected renames retain their ceiling. Copies start at 500. The checker excludes generated outputs, vendored bundles, migrations, docs and data.
+- Run `vp run check:file-length` for staged changes, append `-- --base REF` for committed changes against REF or `-- --report` for the HEAD inventory. Track cleanup in [#8603](https://github.com/boardsesh/boardsesh/issues/8603).
+
 ## PR Lifecycle (mandatory)
 
 We'll always create a PR, never asks if a PR should be created, open as a draft. After every PR is created, **always** subscribe to PR feedback until the PR is merged or closed.
