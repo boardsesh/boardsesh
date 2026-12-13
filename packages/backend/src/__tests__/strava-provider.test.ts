@@ -104,6 +104,25 @@ describe('stravaProvider', () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(textOkResponse('<html>nope</html>')));
       await expect(stravaProvider.exchangeCode('code', 'https://backend.test/cb')).rejects.toThrow(/not valid JSON/);
     });
+
+    it("flags Strava's connected-athlete limit so the app can say the spots are full", async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(
+          jsonResponse(
+            {
+              message: 'Forbidden',
+              errors: [{ resource: 'Athlete', field: '', code: 'limit of connected athletes exceeded' }],
+            },
+            403,
+          ),
+        ),
+      );
+      await expect(stravaProvider.exchangeCode('code', 'https://backend.test/cb')).rejects.toMatchObject({
+        statusCode: 403,
+        athleteLimitReached: true,
+      });
+    });
   });
 
   describe('refreshTokens', () => {

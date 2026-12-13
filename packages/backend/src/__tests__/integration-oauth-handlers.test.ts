@@ -298,6 +298,21 @@ describe('handleIntegrationOAuthCallback', () => {
     expectDeepLinkError(res, 'persist_failed');
   });
 
+  it('redirects capacity_full when Strava itself is at its athlete limit', async () => {
+    const { IntegrationHttpError } = await import('../integrations/strava');
+    const state = signIntegrationState({ userId: 'user-1', provider: 'strava' });
+    exchangeCode.mockRejectedValueOnce(new IntegrationHttpError('limit', 403, undefined, false, true));
+    const res = makeRes();
+    await handleIntegrationOAuthCallback(
+      {},
+      res,
+      'strava',
+      callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
+    );
+    expectDeepLinkError(res, 'capacity_full');
+    expect(upsertCredential).not.toHaveBeenCalled();
+  });
+
   it('redirects capacity_full and hands the grant back when the last slot was taken mid-flow', async () => {
     const { IntegrationCapacityError } = await import('../integrations/availability');
     const state = signIntegrationState({ userId: 'user-1', provider: 'strava' });

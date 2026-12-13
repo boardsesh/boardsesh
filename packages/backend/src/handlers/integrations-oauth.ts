@@ -16,6 +16,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { getProvider, isSupportedProvider, type ProviderName } from '../integrations/registry';
 import { signIntegrationState, verifyIntegrationHandoff, verifyIntegrationState } from '../integrations/state';
 import { upsertCredential } from '../integrations/credentials';
+import { IntegrationHttpError } from '../integrations/strava';
 import {
   getIntegrationAdmission,
   getIntegrationAvailability,
@@ -248,6 +249,12 @@ export async function handleIntegrationOAuthCallback(
   try {
     tokens = await provider.exchangeCode(code, redirectUri);
   } catch (error) {
+    if (error instanceof IntegrationHttpError && error.athleteLimitReached) {
+      // STRAVA_ATHLETE_CAPACITY is above the real allowance; Strava said no.
+      logger.error('[Integrations] Strava refused a new athlete: lower STRAVA_ATHLETE_CAPACITY to the dashboard value');
+      redirectError(res, providerDbName, 'capacity_full' satisfies CallbackReason);
+      return;
+    }
     logger.error('[Integrations] Code exchange failed:', error);
     redirectError(res, providerDbName, 'exchange_failed' satisfies CallbackReason);
     return;
