@@ -26,6 +26,7 @@ export const FIXTURE_BOARDS = [
     setIds: '5,6,7,8,9,10',
     angle: 40,
   },
+  { name: 'Boardsesh QA Quantum XL', boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1', angle: 40 },
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GYM_FIELDS = 'uuid slug ownerId name description isPublic isListed latitude longitude';
@@ -244,8 +245,8 @@ async function allocateSerials(request, existing) {
     return serials.map((serial) => {
       const matches = result.observedBoardSerialMatches?.filter((match) => match.observedSerialNumber === serial);
       if (
-        matches?.length !== 3 ||
-        new Set(matches.map((match) => match.boardType)).size !== 3 ||
+        matches?.length !== FIXTURE_BOARDS.length ||
+        !FIXTURE_BOARDS.every(({ boardType }) => matches.some((match) => match.boardType === boardType)) ||
         matches.some((match) => !Array.isArray(match.candidates))
       )
         throw new ProvisionError('Incomplete serial collision lookup; refusing to guess');
@@ -260,34 +261,39 @@ async function allocateSerials(request, existing) {
         'An existing fixture serial is missing or shared with another board; refusing to change it',
       );
   }
-  const occupied = new Set(existing.filter(Boolean).map((board) => board.serialNumber));
-  const free = new Set();
-  const required = existing.filter((board) => !board).length;
-  if (required === 0) return existing.map((board) => board.serialNumber);
-  for (let start = 1; start <= 99 && free.size < required + 3; start += 6) {
-    const serials = Array.from({ length: Math.min(6, 100 - start) }, (_, index) => String(99000000 + start + index));
-    const matches = await lookup(serials);
-    serials.forEach((serial, index) => {
-      if (matches[index].length > 0) occupied.add(serial);
-      else free.add(serial);
-    });
-  }
-  const chosen = existing.map((board, index) => {
-    if (board) return board.serialNumber;
-    const preferred = String(99000001 + index);
-    if (free.has(preferred) && !occupied.has(preferred)) {
-      occupied.add(preferred);
-      return preferred;
+  // The resolver accepts at most 20 observations. Check every family for
+  // each proposed serial, including collisions with private boards.
+  const batchSize = Math.floor(20 / FIXTURE_BOARDS.length);
+  const chosen = existing.map((board) => board?.serialNumber ?? null);
+  for (const prefix of ['', '0200']) {
+    const missing = FIXTURE_BOARDS.flatMap(({ boardType }, index) =>
+      !chosen[index] && (boardType === 'quantum') === Boolean(prefix) ? [index] : [],
+    );
+    if (!missing.length) continue;
+    const free = new Set();
+    for (let start = 1; start <= 99 && free.size < missing.length; start += batchSize) {
+      const serials = Array.from({ length: Math.min(batchSize, 100 - start) }, (_, index) =>
+        prefix + String(99000000 + start + index),
+      );
+      const matches = await lookup(serials);
+      serials.forEach((serial, index) => {
+        if (!matches[index].length) free.add(serial);
+      });
+      for (const index of missing) {
+        const preferred = prefix + String(99000001 + index);
+        if (free.delete(preferred)) chosen[index] = preferred;
+      }
+      if (missing.every((index) => chosen[index])) break;
     }
-    return null;
-  });
-  return chosen.map((serial) => {
-    if (serial) return serial;
-    const available = [...free].find((candidate) => !occupied.has(candidate));
-    if (!available) throw new ProvisionError('No unused serial remains in the 990000xx fixture range');
-    occupied.add(available);
-    return available;
-  });
+    for (const index of missing) {
+      if (chosen[index]) continue;
+      const available = free.values().next().value;
+      if (!available) throw new ProvisionError('No unused serial remains in the fixture range');
+      free.delete(available);
+      chosen[index] = available;
+    }
+  }
+  return chosen;
 }
 
 export async function provisionQaGym({
@@ -364,8 +370,8 @@ export async function provisionQaGym({
       board &&
       (!sameConfig(board, expected) ||
         !board.description?.includes(FIXTURE_MARKER) ||
-        !/^990000\d{2}$/.test(board.serialNumber ?? '') ||
-        board.serialNumber === '99000000' ||
+        !(expected.boardType === 'quantum' ? /^0200990000[0-9]{2}$/ : /^990000[0-9]{2}$/).test(board.serialNumber ?? '') ||
+        board.serialNumber.endsWith('00') ||
         (board.gymUuid && board.gymUuid !== gym?.uuid) ||
         !board.isPublic ||
         board.isUnlisted)

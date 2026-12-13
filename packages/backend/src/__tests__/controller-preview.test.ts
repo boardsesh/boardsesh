@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import sharp from 'sharp';
 import { getLedPlacements } from '@boardsesh/board-constants/led-placements';
+import { QUANTUM_MODELS, QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
 import { getMoonboardSerialPosition } from '@boardsesh/ble-protocol/moonboard';
 import { getMoonBoardGeometryByLayoutId } from '@boardsesh/board-config';
 import {
@@ -20,6 +21,10 @@ const configs = [
   { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29' },
   { boardName: 'tension', layoutId: 10, sizeId: 6, setIds: '12,13' },
   { boardName: 'moonboard', layoutId: 3, sizeId: 1, setIds: '5,6,7,8,9,10' },
+  ...QUANTUM_RELEASED_MODELS.map((model) => {
+    const { layoutId, sizeId } = QUANTUM_MODELS[model];
+    return { boardName: 'quantum', layoutId, sizeId, setIds: '1' };
+  }),
 ];
 
 function requestAsset(query: string, method = 'GET', headers: Record<string, string> = {}) {
@@ -47,43 +52,54 @@ function requestAsset(query: string, method = 'GET', headers: Record<string, str
 }
 
 describe('controller catalog previews', () => {
-  it.each(configs)('keeps $boardName photos and wire geometry in one bounded coordinate system', async (input) => {
-    const config = normalizeControllerPreviewConfig(input);
-    const preview = await getControllerPreview(config);
-    const metadata = await sharp(preview.image).metadata();
-    expect(metadata).toMatchObject({ format: 'jpeg', width: preview.width, height: preview.height });
-    expect(Math.max(preview.width, preview.height)).toBe(330);
-    expect(preview.image.length).toBeLessThanOrEqual(65536);
-    expect(preview.geometry.subarray(0, 4).toString()).toBe('BSGM');
-    expect(preview.geometry.readUInt16LE(4)).toBe(1);
-    expect(preview.geometry.readUInt16LE(6)).toBe(preview.positionCount);
-    expect(preview.geometry.readUInt16LE(8)).toBe(preview.width);
-    expect(preview.geometry.readUInt16LE(10)).toBe(preview.height);
-    expect(preview.geometry.length).toBe(12 + preview.positionCount * 8);
-    expect(preview.imageSha256).toBe(createHash('sha256').update(preview.image).digest('hex'));
-    expect(preview.geometrySha256).toBe(createHash('sha256').update(preview.geometry).digest('hex'));
+  it.each(configs)(
+    'keeps $boardName $sizeId photos and wire geometry in one bounded coordinate system',
+    async (input) => {
+      const config = normalizeControllerPreviewConfig(input);
+      const preview = await getControllerPreview(config);
+      const metadata = await sharp(preview.image).metadata();
+      expect(metadata).toMatchObject({ format: 'jpeg', width: preview.width, height: preview.height });
+      expect(Math.max(preview.width, preview.height)).toBe(330);
+      expect(preview.image.length).toBeLessThanOrEqual(65536);
+      expect(preview.geometry.subarray(0, 4).toString()).toBe('BSGM');
+      expect(preview.geometry.readUInt16LE(4)).toBe(1);
+      expect(preview.geometry.readUInt16LE(6)).toBe(preview.positionCount);
+      expect(preview.geometry.readUInt16LE(8)).toBe(preview.width);
+      expect(preview.geometry.readUInt16LE(10)).toBe(preview.height);
+      expect(preview.geometry.length).toBe(12 + preview.positionCount * 8);
+      expect(preview.imageSha256).toBe(createHash('sha256').update(preview.image).digest('hex'));
+      expect(preview.geometrySha256).toBe(createHash('sha256').update(preview.geometry).digest('hex'));
 
-    const { details, positions } = controllerPreviewGeometry(config);
-    const byPosition = new Map(positions.map((position) => [position.wirePosition, position]));
-    const ledPlacements =
-      config.boardName === 'moonboard' ? null : getLedPlacements(config.boardName, config.layoutId, config.sizeId);
-    for (const hold of details.holdsData) {
-      const wirePosition =
-        config.boardName === 'moonboard'
-          ? getMoonboardSerialPosition(hold.id, getMoonBoardGeometryByLayoutId(config.layoutId).numRows)
-          : ledPlacements?.[hold.id];
-      if (wirePosition === undefined) continue;
-      const actual = byPosition.get(wirePosition);
-      expect(actual).toBeDefined();
-      expect(Math.abs(actual!.x / preview.width - hold.cx / details.boardWidth)).toBeLessThanOrEqual(1 / preview.width);
-      expect(Math.abs(actual!.y / preview.height - hold.cy / details.boardHeight)).toBeLessThanOrEqual(
-        1 / preview.height,
-      );
-    }
-    const descriptor = controllerPreviewDescriptor(config, preview);
-    expect(new URL(descriptor.imageUrl).searchParams.get('v')).toBe(preview.imageSha256);
-    expect(new URL(descriptor.geometryUrl).searchParams.get('v')).toBe(preview.geometrySha256);
-  });
+      const { details, positions } = controllerPreviewGeometry(config);
+      const byPosition = new Map(positions.map((position) => [position.wirePosition, position]));
+      const ledPlacements =
+        config.boardName === 'moonboard' ? null : getLedPlacements(config.boardName, config.layoutId, config.sizeId);
+      if (config.boardName === 'quantum') {
+        expect(preview.positionCount).toBe(details.holdsData.length);
+        expect([...byPosition.keys()].sort((left, right) => left - right)).toEqual(
+          Object.values(ledPlacements!).sort((left, right) => left - right),
+        );
+      }
+      for (const hold of details.holdsData) {
+        const wirePosition =
+          config.boardName === 'moonboard'
+            ? getMoonboardSerialPosition(hold.id, getMoonBoardGeometryByLayoutId(config.layoutId).numRows)
+            : ledPlacements?.[hold.id];
+        if (wirePosition === undefined) continue;
+        const actual = byPosition.get(wirePosition);
+        expect(actual).toBeDefined();
+        expect(Math.abs(actual!.x / preview.width - hold.cx / details.boardWidth)).toBeLessThanOrEqual(
+          1 / preview.width,
+        );
+        expect(Math.abs(actual!.y / preview.height - hold.cy / details.boardHeight)).toBeLessThanOrEqual(
+          1 / preview.height,
+        );
+      }
+      const descriptor = controllerPreviewDescriptor(config, preview);
+      expect(new URL(descriptor.imageUrl).searchParams.get('v')).toBe(preview.imageSha256);
+      expect(new URL(descriptor.geometryUrl).searchParams.get('v')).toBe(preview.geometrySha256);
+    },
+  );
 
   it('uses Mini MoonBoard twelve-row serpentine positions', () => {
     const mini = controllerPreviewGeometry(
@@ -120,6 +136,9 @@ describe('controller catalog previews', () => {
     { ...configs[0], setIds: '999999' },
     { ...configs[2], sizeId: 2 },
     { ...configs[2], layoutId: 999 },
+    { boardName: 'quantum', layoutId: 9105, sizeId: 9205, setIds: '1' },
+    { boardName: 'quantum', layoutId: 9101, sizeId: 9204, setIds: '1' },
+    { boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1,2' },
   ])('rejects noncatalog or unsupported configuration %#', (config) => {
     expect(() => normalizeControllerPreviewConfig(config)).toThrow();
   });

@@ -91,7 +91,7 @@ function harness() {
       if (otherIndex !== index) {
         other.connections = 0;
         other.handles = [];
-        snapshots[otherIndex].holder = null;
+        if (other.boardType !== 'quantum') snapshots[otherIndex].holder = null;
       }
     const actual = status.boards[index];
     actual.connections = 1;
@@ -250,6 +250,30 @@ describe('independent physical case boundaries', () => {
     expect(current.phones.ios.restart).toHaveBeenCalledOnce();
     expect(current.phones.android.restart).not.toHaveBeenCalled();
   });
+  it('allows an idle Quantum fourth board without driving it or tolerating another connection', async () => {
+    const current = harness();
+    const extra = {
+      ...current.status.boards[0],
+      uuid: '00000000-0000-4000-8000-000000000003',
+      boardType: 'quantum' as const,
+      policy: 'concurrent' as const,
+      layers: [],
+    };
+    current.status.boards.push(extra);
+    await current.suite.mixedBoards();
+    expect(current.evidence.results).toHaveLength(6);
+    expect(extra.writes).toBe(0);
+    extra.connections = 1;
+    await expect(current.suite.mixedBoards()).rejects.toMatchObject({ kind: 'blocked' });
+  });
+
+  it('rejects an unknown fourth board', async () => {
+    const current = harness();
+    current.status.boards.push({ ...current.status.boards[0], uuid: '00000000-0000-4000-8000-000000000003' });
+    await expect(current.suite.mixedBoards()).rejects.toMatchObject({ kind: 'blocked' });
+    expect(current.phones.ios.restart).not.toHaveBeenCalled();
+  });
+
   it('blocks a missing configured fixture board before any restart', async () => {
     const current = harness();
     current.status.boards.pop();

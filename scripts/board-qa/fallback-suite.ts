@@ -4,7 +4,7 @@ import type { Board, CatalogClimb, QaConfig, Role } from './config';
 import { record } from './config';
 import type { Backend } from './backend';
 import type { Driver } from './drivers';
-import type { Fixture, FixtureBoard, FixtureStatus } from './fixture';
+import { otherFixtureBoards, type Fixture, type FixtureBoard, type FixtureStatus } from './fixture';
 import { canonical, Evidence, QaFailure, until } from './evidence';
 import { requirePhysicalDelivery, requireSessionIdentity } from './confirmation';
 
@@ -50,7 +50,7 @@ export class SimulatorPeerSuite {
     if (!user) throw new QaFailure('Expected signed-in QA account is absent', 'blocked');
     return user;
   }
-  private device(snapshot: FixtureStatus, board: Board): FixtureBoard {
+  private device(snapshot: FixtureStatus, board: Pick<Board, 'uuid'>): FixtureBoard {
     const actual = snapshot.boards.find((candidate) => candidate.uuid === board.uuid);
     if (!actual) throw new QaFailure('Configured saved wall is absent from the physical fixture', 'blocked');
     return actual;
@@ -115,10 +115,9 @@ export class SimulatorPeerSuite {
     movingFrom?: string,
     released = true,
   ): void {
-    for (const configured of this.boards.filter((candidate) => candidate.uuid !== board.uuid)) {
-      const initial = this.device(before, configured),
-        latest = this.device(after, configured);
-      if (configured.uuid === movingFrom) {
+    for (const initial of otherFixtureBoards(before, this.boards, board)) {
+      const latest = this.device(after, initial);
+      if (initial.uuid === movingFrom) {
         if (
           (released && latest.connections !== 0) ||
           latest.rejected !== initial.rejected ||

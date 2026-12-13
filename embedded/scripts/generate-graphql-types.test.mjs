@@ -237,7 +237,7 @@ describe('C++ Struct Generation', () => {
 
 describe('Integration: Parse and Generate', () => {
   it('should parse real schema and generate valid C++ for LedCommand', () => {
-    const schemaPath = path.join(__dirname, '../../packages/shared-schema/src/schema.ts');
+    const schemaPath = path.join(__dirname, '../../packages/shared-schema/src/schema/controller.ts');
 
     if (!fs.existsSync(schemaPath)) {
       console.log('Skipping integration test: schema file not found');
@@ -250,6 +250,7 @@ describe('Integration: Parse and Generate', () => {
     // Verify we found the expected types
     assert.ok(types.has('LedCommand'), 'Should have LedCommand');
     assert.ok(types.has('LedUpdate'), 'Should have LedUpdate');
+    assert.doesNotMatch(generateCppStruct(types.get('LedUpdate')), /QueueNavigationContext/);
     assert.ok(types.has('ControllerPing'), 'Should have ControllerPing');
     assert.ok(types.has('ControllerEvent'), 'Should have ControllerEvent');
 

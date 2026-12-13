@@ -4,14 +4,14 @@
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 
-// NimBLE-Arduino allocates the S3 controller for one advertiser. Reserve three
-// connectable sets plus three established connections in this executable only.
+// NimBLE-Arduino allocates the S3 controller for one advertiser. Reserve four
+// connectable sets plus four established connections in this executable only.
 extern "C" esp_err_t __real_esp_bt_controller_init(esp_bt_controller_config_t* configuration);
 extern "C" esp_err_t __wrap_esp_bt_controller_init(esp_bt_controller_config_t* configuration) {
     if (!configuration)
         return ESP_ERR_INVALID_ARG;
     esp_bt_controller_config_t fixtureConfiguration = *configuration;
-    fixtureConfiguration.ble_max_act = 9;
+    fixtureConfiguration.ble_max_act = BT_CTRL_BLE_MAX_ACT_LIMIT;
     return __real_esp_bt_controller_init(&fixtureConfiguration);
 }
 
@@ -51,6 +51,7 @@ struct BoardRuntime {
     std::vector<HoldMapEntry> holds;
     BoardConfig render{};
     std::vector<LedCommand> commands;
+    std::vector<uint32_t> layerColors;
     bool payloadSeen = false;
     unsigned long receivedAt = 0;
     int angle = 0;
@@ -62,7 +63,7 @@ gym_fixture::FixtureCache cache;
 gym_fixture::FixtureClient client;
 JsonDocument activeManifest;
 JsonDocument stagedManifest;
-std::array<BoardRuntime, 3> runtimeBoards;
+std::array<BoardRuntime, 4> runtimeBoards;
 String gymRef, endpoint, apiKey, cacheScope;
 String statusMessage, stagingError, activeSignature, cacheError, authoritySignature;
 std::atomic<int> stagingState{0};  // 0 idle, 1 running, 2 committed, -1 failed
@@ -105,8 +106,11 @@ String boardConfigurationSignature(JsonVariantConst board) {
 
 String radioSignature(JsonVariantConst manifest) {
     String signature = manifest["gymUuid"] | "";
-    for (JsonVariantConst board : manifest["boards"].as<JsonArrayConst>())
+    for (JsonVariantConst board : manifest["boards"].as<JsonArrayConst>()) {
         signature += boardConfigurationSignature(board);
+        if (board["boardType"] == "quantum")
+            signature += board["preview"]["geometrySha256"].as<String>();
+    }
     return signature;
 }
 
@@ -162,9 +166,14 @@ void status(JsonDocument& document) {
     JsonArrayConst configuredBoards = activeManifest["boards"].as<JsonArrayConst>();
     for (size_t index = 0; index < configuredBoards.size(); ++index) {
         JsonObject board = index < boards.size() ? boards[index].as<JsonObject>() : boards.add<JsonObject>();
+        board["advertisedName"].set(board["name"]);
         board["name"] = configuredBoards[index]["name"];
         board["serialNumber"] = configuredBoards[index]["serialNumber"];
-        board["advertisedName"] = configuredBoards[index]["advertisedName"];
+        if (configuredBoards[index]["boardType"] == "quantum") {
+            JsonArray colors = board["layerColors"].to<JsonArray>();
+            for (uint32_t color : runtimeBoards[index].layerColors)
+                colors.add(color);
+        }
         board["payloadSeen"] = runtimeBoards[index].payloadSeen;
         board["ledCount"] = runtimeBoards[index].commands.size();
         board["receivedAgeMs"] =
@@ -299,9 +308,21 @@ bool serialQa(const String& encoded) {
         response["policy"] = snapshot.runId.isEmpty() ? "concurrent" : "last-connection-wins";
         response["leaseRemainingMs"] = snapshot.leaseRemainingMs;
         JsonArray boards = response["boards"].to<JsonArray>();
-        for (gym_fixture::QaBoardSnapshot& board : snapshot.boards) {
+        for (size_t boardIndex = 0; boardIndex < snapshot.boards.size(); ++boardIndex) {
+            auto& board = snapshot.boards[boardIndex];
             JsonObject target = boards.add<JsonObject>();
             target["uuid"] = board.uuid;
+            if (activeManifest["boards"][boardIndex]["boardType"] == "quantum") {
+                target["boardType"] = "quantum";
+                JsonArray layers = target["layers"].to<JsonArray>();
+                for (size_t index = 0; index < board.latest.layerColors.size(); ++index) {
+                    JsonObject layer = layers.add<JsonObject>();
+                    layer["color"] = board.latest.layerColors[index];
+                    JsonArray diodes = layer["diodes"].to<JsonArray>();
+                    for (uint16_t diode : board.latest.layerDiodes[index])
+                        diodes.add(diode);
+                }
+            }
             target["policy"] = board.lastConnectionWins ? "last-connection-wins" : "concurrent";
             target["connections"] = board.handles.size();
             JsonArray handles = target["handles"].to<JsonArray>();
@@ -360,8 +381,11 @@ bool serialQa(const String& encoded) {
 bool activate(JsonVariantConst manifest, String& error) {
     if (!gym_fixture::validateManifest(manifest, error))
         return false;
-    std::array<BoardRuntime, 3> proposed;
+    std::array<BoardRuntime, 4> proposed;
+    const bool radioChanged =
+        !active || radioSignature(activeManifest.as<JsonVariantConst>()) != radioSignature(manifest);
     const JsonArrayConst boards = manifest["boards"].as<JsonArrayConst>();
+    std::vector<std::vector<uint16_t>> diodesByBoard(boards.size());
     for (size_t index = 0; index < boards.size(); ++index) {
         BoardRuntime& board = proposed[index];
         std::vector<uint8_t> geometry;
@@ -376,16 +400,22 @@ bool activate(JsonVariantConst manifest, String& error) {
                                    gym_fixture::cache_validation::little16(entry + 4),
                                    static_cast<uint8_t>(gym_fixture::cache_validation::little16(entry + 6))});
         }
+        const bool quantum = boards[index]["boardType"] == "quantum";
+        if (quantum && radioChanged) {
+            for (const auto& hold : board.holds)
+                diodesByBoard[index].push_back(hold.ledPosition);
+        }
         board.render.imageWidth = boards[index]["preview"]["width"];
         board.render.imageHeight = boards[index]["preview"]["height"];
         board.angle = boards[index]["angle"];
         // Retain only this boot's state for exactly unchanged boards. Preview
         // payloads are never written to, or restored from, flash.
-        if (active) {
+        if (active && !(quantum && radioChanged)) {
             for (size_t previous = 0; previous < activeManifest["boards"].size(); ++previous) {
                 if (boardConfigurationSignature(activeManifest["boards"][previous]) ==
                     boardConfigurationSignature(boards[index])) {
                     board.commands = runtimeBoards[previous].commands;
+                    board.layerColors = runtimeBoards[previous].layerColors;
                     board.payloadSeen = runtimeBoards[previous].payloadSeen;
                     board.receivedAt = runtimeBoards[previous].receivedAt;
                     board.angle = runtimeBoards[previous].angle;
@@ -394,9 +424,7 @@ bool activate(JsonVariantConst manifest, String& error) {
         }
     }
     // Load every preview before replacing any radio identity.
-    const bool radioChanged =
-        !active || radioSignature(activeManifest.as<JsonVariantConst>()) != radioSignature(manifest);
-    if (radioChanged && !fixtureBle.begin(manifest, error)) {
+    if (radioChanged && !fixtureBle.begin(manifest, error, diodesByBoard)) {
         stopFixture(error);
         return false;
     }
@@ -433,7 +461,8 @@ void render() {
     const bool offline = stale || !WiFiMgr.isConnected();
     Display.showGymPreview(configuration["name"] | "Gym board", configuration["boardType"] | "", board.angle,
                            configuration["serialNumber"] | "", selectedBoard, activeManifest["boards"].size(),
-                           board.payloadSeen, commands.size(), offline ? "Saved gym / offline" : "Gym refreshed");
+                           board.payloadSeen, commands.size(), offline ? "Saved gym / offline" : "Gym refreshed",
+                           board.layerColors.data(), board.layerColors.size());
     renderPending = false;
     lastRenderedAt = millis();
 }
@@ -639,6 +668,7 @@ void loop() {
         if (active && update.boardIndex < activeManifest["boards"].size()) {
             BoardRuntime& board = runtimeBoards[update.boardIndex];
             board.commands = std::move(update.commands);
+            board.layerColors = std::move(update.layerColors);
             board.payloadSeen = true;
             board.receivedAt = millis();
             board.angle = update.angle;

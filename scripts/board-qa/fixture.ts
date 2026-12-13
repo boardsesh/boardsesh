@@ -2,7 +2,8 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import type { Led } from './config';
+import { QUANTUM_MAX_DIODE_IDS, QUANTUM_MAX_PLAYERS } from '../../packages/shared/quantum-ble-protocol/src/constants';
+import type { Board, Family, Led } from './config';
 import { record } from './config';
 import { Evidence, QaFailure, requireRunning, runFailure } from './evidence';
 
@@ -18,6 +19,8 @@ export type AuthDropResult = {
 };
 export type FixtureBoard = {
   uuid: string;
+  boardType?: Family | 'quantum';
+  layers?: { color: number; diodes: number[] }[];
   /** Absent on firmware built before each board reported its own policy. */
   policy?: ConnectionPolicy;
   connections: number;
@@ -47,6 +50,18 @@ export type FixtureStatus = {
   boards: FixtureBoard[];
   authDrop?: AuthDropResult;
 };
+// Account for the optional Quantum radio when checking unrelated writes. A
+// missing configured board must still fail instead of disappearing from QA.
+export function otherFixtureBoards(before: FixtureStatus, configured: Board[], target: Board): FixtureBoard[] {
+  if (
+    configured.some(
+      (board) => !before.boards.some((actual) => actual.uuid === board.uuid && actual.boardType !== 'quantum'),
+    )
+  )
+    throw new QaFailure('Fixture is missing a configured QA board', 'blocked');
+  return before.boards.filter((actual) => actual.uuid !== target.uuid);
+}
+
 type Action = 'start' | 'status' | 'drop' | 'end';
 export type FixtureRequest =
   | { action: Action; requestId: string; runId?: string; boardUuid?: string }
@@ -64,6 +79,7 @@ export interface FixtureTransport {
   close(): Promise<void>;
 }
 type ExpectedReply = { request: FixtureRequest; bootId?: string; previous?: FixtureStatus };
+const MAX_RADIO_HANDLES = 4;
 const RUN_ID = /^[a-zA-Z0-9_-]{1,80}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -103,9 +119,9 @@ function parseBoard(candidate: unknown): FixtureBoard {
   const board = object(candidate, 'board');
   const uuid = textField(board.uuid, 'board UUID', 36);
   if (!UUID.test(uuid)) malformed('board UUID');
-  if (!Array.isArray(board.handles) || board.handles.length > 3) malformed('connection handles');
+  if (!Array.isArray(board.handles) || board.handles.length > MAX_RADIO_HANDLES) malformed('connection handles');
   const handles = board.handles.map((handle: unknown) => integer(handle, 'connection handle', 65534));
-  const connections = integer(board.connections, 'connection count', 3);
+  const connections = integer(board.connections, 'connection count', MAX_RADIO_HANDLES);
   if (handles.length !== connections || new Set(handles).size !== handles.length)
     malformed('connection/handle mismatch');
   if (!Array.isArray(board.commands) || board.commands.length > 1024) malformed('decoded command count');
@@ -123,6 +139,32 @@ function parseBoard(candidate: unknown): FixtureBoard {
     commands: board.commands.map(decodedCommand),
   };
   if (board.policy !== undefined) parsed.policy = connectionPolicy(board.policy, 'board connection policy');
+  if (board.boardType !== undefined) {
+    if (
+      board.boardType !== 'kilter' &&
+      board.boardType !== 'tension' &&
+      board.boardType !== 'moonboard' &&
+      board.boardType !== 'quantum'
+    )
+      malformed('board type');
+    parsed.boardType = board.boardType;
+  }
+  if (parsed.boardType === 'quantum') {
+    if (parsed.policy !== 'concurrent' || !Array.isArray(board.layers) || board.layers.length > QUANTUM_MAX_PLAYERS)
+      malformed('Quantum policy or roster');
+    const colors = new Set<number>();
+    parsed.layers = board.layers.map((candidate: unknown) => {
+      const layer = object(candidate, 'Quantum layer');
+      const color = integer(layer.color, 'Quantum color', 0xffffff);
+      if (colors.has(color)) malformed('duplicate Quantum color');
+      colors.add(color);
+      if (!Array.isArray(layer.diodes) || !layer.diodes.length || layer.diodes.length > QUANTUM_MAX_DIODE_IDS)
+        malformed('Quantum diode count');
+      const diodes = layer.diodes.map((diode: unknown) => integer(diode, 'Quantum diode', 65535));
+      if (new Set(diodes).size !== diodes.length) malformed('duplicate Quantum diode');
+      return { color, diodes };
+    });
+  }
   if (board.activeConnections !== undefined) {
     if (!Array.isArray(board.activeConnections) || board.activeConnections.length !== handles.length)
       malformed('active connection count');
@@ -140,20 +182,37 @@ function parseBoard(candidate: unknown): FixtureBoard {
       malformed('active connection/handle mismatch');
     parsed.activeConnections = activeConnections;
   }
+  // Quantum timers can expire a layer without a phone issuing a command.
+  const timerUpdate =
+    parsed.boardType === 'quantum' && parsed.connectionGeneration === 0 && parsed.connectionHandle === 65535;
   if (parsed.updates === 0) {
     if (
       parsed.sequence !== 0 ||
       parsed.connectionGeneration !== 0 ||
       parsed.connectionHandle !== 65535 ||
-      parsed.commands.length
+      parsed.commands.length ||
+      parsed.layers?.length
     )
       malformed('payload without a completed update');
   } else if (
     parsed.sequence < parsed.updates ||
-    parsed.connectionGeneration === 0 ||
-    parsed.connectionHandle === 65535
+    (!timerUpdate && (parsed.connectionGeneration === 0 || parsed.connectionHandle === 65535))
   ) {
     malformed('missing completed-writer evidence');
+  }
+  if (parsed.layers?.length) {
+    const remaining = new Map<number, number>();
+    for (const { color, diodes } of parsed.layers) {
+      for (const diode of diodes) {
+        if (remaining.has(diode)) malformed('overlapping Quantum layers');
+        remaining.set(diode, color);
+      }
+    }
+    for (const { position, r, g, b } of parsed.commands) {
+      if (remaining.get(position) !== ((r << 16) | (g << 8) | b)) malformed('Quantum layer color mismatch');
+      remaining.delete(position);
+    }
+    if (remaining.size) malformed('missing Quantum layer LEDs');
   }
   return parsed;
 }
@@ -185,25 +244,28 @@ export function parseStatus(candidate: unknown, expected: ExpectedReply): Fixtur
     throw new QaFailure('Fixture QA ownership changed or expired', 'infrastructure');
   }
   if (!reply.ready && request.action !== 'end') throw new QaFailure('Fixture radio is not ready', 'blocked');
-  if (!Array.isArray(reply.boards) || reply.boards.length < 1 || reply.boards.length > 3) malformed('board inventory');
+  if (!Array.isArray(reply.boards) || reply.boards.length < 1 || reply.boards.length > 4) malformed('board inventory');
   const boards = reply.boards.map(parseBoard);
-  if (runId && boards.some((board) => board.policy === 'concurrent')) malformed('concurrent board during a QA run');
+  if (runId && boards.some((board) => board.boardType !== 'quantum' && board.policy === 'concurrent'))
+    malformed('concurrent board during a QA run');
   if (new Set(boards.map((board) => board.uuid)).size !== boards.length) malformed('duplicate board UUID');
   const handles = boards.flatMap((board) => board.handles);
-  if (new Set(handles).size !== handles.length || handles.length > 3) malformed('shared or excessive radio handles');
+  if (new Set(handles).size !== handles.length || handles.length > MAX_RADIO_HANDLES)
+    malformed('shared or excessive radio handles');
   if (expected.previous) {
     const previous = expected.previous;
     if (previous.firmwareBuild !== firmwareBuild) malformed('firmware build changed without a new boot ID');
     if (boards.length !== previous.boards.length) malformed('board inventory changed');
     for (const board of boards) {
       const earlier = previous.boards.find((entry) => entry.uuid === board.uuid);
-      if (!earlier) malformed('board inventory changed');
+      if (!earlier || earlier.boardType !== board.boardType) malformed('board inventory changed');
+      // Concurrent Quantum phones can alternate writes in either connection order.
       if (
         board.writes < earlier.writes ||
         board.updates < earlier.updates ||
         board.rejected < earlier.rejected ||
         board.sequence < earlier.sequence ||
-        board.connectionGeneration < earlier.connectionGeneration
+        (board.boardType !== 'quantum' && board.connectionGeneration < earlier.connectionGeneration)
       )
         malformed('counter or writer generation went backwards');
       if (
@@ -211,7 +273,8 @@ export function parseStatus(candidate: unknown, expected: ExpectedReply): Fixtur
         (board.sequence !== earlier.sequence ||
           board.connectionGeneration !== earlier.connectionGeneration ||
           board.connectionHandle !== earlier.connectionHandle ||
-          JSON.stringify(board.commands) !== JSON.stringify(earlier.commands))
+          JSON.stringify(board.commands) !== JSON.stringify(earlier.commands) ||
+          JSON.stringify(board.layers) !== JSON.stringify(earlier.layers))
       )
         malformed('completed payload changed without a completed-update increment');
       if (board.updates > earlier.updates && board.sequence <= earlier.sequence)

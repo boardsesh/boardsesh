@@ -24,7 +24,7 @@ except NameError:
     # Fallback: derive from the env's project directory
     SCRIPT_DIR = Path(env.subst("$PROJECT_DIR")).parent.parent / "scripts"
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
-SCHEMA_PATH = PROJECT_ROOT / "packages" / "shared-schema" / "src" / "schema.ts"
+SCHEMA_PATH = PROJECT_ROOT / "packages" / "shared-schema" / "src" / "schema" / "controller.ts"
 TYPES_PATH = PROJECT_ROOT / "packages" / "shared-schema" / "src" / "types.ts"
 OUTPUT_PATH = SCRIPT_DIR.parent / "libs" / "graphql-types" / "src" / "graphql_types.h"
 HASH_FILE = SCRIPT_DIR.parent / "libs" / "graphql-types" / ".schema_hash"
@@ -36,7 +36,7 @@ BOARD_DATA_SOURCES = [
     PROJECT_ROOT / "packages" / "board-constants" / "src" / "generated" / "led-placements-data.ts",
     PROJECT_ROOT / "packages" / "board-constants" / "src" / "generated" / "hole-placements" / "kilter.cjs",
     PROJECT_ROOT / "packages" / "board-constants" / "src" / "generated" / "hole-placements" / "tension.cjs",
-    PROJECT_ROOT / "packages" / "shared" / "board-config" / "src" / "board-data.ts",
+    PROJECT_ROOT / "packages" / "shared" / "board-config" / "src" / "board-image-dimensions.ts",
     SCRIPT_DIR / "generate-board-data.mjs",
 ]
 BOARD_DATA_OUTPUT = SCRIPT_DIR.parent / "libs" / "board-data" / "src" / "board_hold_data.h"

@@ -42,7 +42,7 @@ inline String normalizeGymRef(String reference) {
 inline bool validateManifest(JsonVariantConst manifest, String& error) {
     JsonArrayConst boards = manifest["boards"].as<JsonArrayConst>();
     if (manifest["version"].as<int>() != 1 || !manifest["gymUuid"].is<const char*>() || boards.size() < 1 ||
-        boards.size() > 3) {
+        boards.size() > 4) {
         error = "Unsupported gym manifest";
         return false;
     }
@@ -52,11 +52,12 @@ inline bool validateManifest(JsonVariantConst manifest, String& error) {
         String uuid = board["uuid"] | "";
         String serial = board["serialNumber"] | "";
         String advertisedName = board["advertisedName"] | "";
-        String expectedName = type == "moonboard" ? "MoonBoard A#" + serial
-                              : type == "kilter"  ? "Kilter Board#" + serial + "@3"
-                                                  : "Tension Board#" + serial + "@3";
-        if ((type != "kilter" && type != "tension" && type != "moonboard") || uuid.length() != 36 ||
-            serial.length() < 4 || serial.length() > 32 || advertisedName != expectedName ||
+        String expectedName = type == "quantum"     ? "QB_" + serial
+                              : type == "moonboard" ? "MoonBoard A#" + serial
+                              : type == "kilter"    ? "Kilter Board#" + serial + "@3"
+                                                    : "Tension Board#" + serial + "@3";
+        if ((type != "kilter" && type != "tension" && type != "moonboard" && type != "quantum") ||
+            uuid.length() != 36 || serial.length() < 4 || serial.length() > 32 || advertisedName != expectedName ||
             advertisedName.length() > 29 || board["layoutId"].as<int>() <= 0 || board["sizeId"].as<int>() <= 0 ||
             !board["setIds"].is<const char*>() || !board["angle"].is<int>() || board["angle"].as<int>() < 0 ||
             board["angle"].as<int>() > 90) {

@@ -226,6 +226,73 @@ describe('physical fixture evidence validation', () => {
     ).toBe('last-connection-wins');
   });
 
+  it('keeps four identities and permits concurrent Quantum writers to alternate during a lease', () => {
+    const candidate = status();
+    const original = candidate.boards[0];
+    for (const suffix of ['1', '2']) candidate.boards.push({ ...original, uuid: BOARD_UUID.slice(0, -1) + suffix });
+    const quantum: FixtureBoard = {
+      ...original,
+      uuid: BOARD_UUID.slice(0, -1) + '3',
+      boardType: 'quantum',
+      policy: 'concurrent',
+      handles: [1, 2, 3, 4],
+      connections: 4,
+      updates: 1,
+      writes: 1,
+      sequence: 1,
+      connectionHandle: 2,
+      connectionGeneration: 2,
+      commands: [{ position: 456, r: 0, g: 0, b: 255 }],
+      layers: [{ color: 255, diodes: [456] }],
+    };
+    candidate.boards.push(quantum);
+    const previous = parseStatus(candidate, { request });
+    expect(previous.boards[3].layers).toEqual(quantum.layers);
+    quantum.layers?.push({ color: 0xff0000, diodes: [123] });
+    expect(() => parseStatus(candidate, { request, previous })).toThrow('missing Quantum layer LEDs');
+    quantum.commands.push({ position: 123, r: 255, g: 0, b: 0 });
+    expect(() => parseStatus(candidate, { request, previous })).toThrow('without a completed-update');
+    quantum.layers?.push({ color: 0x00ff00, diodes: [123] });
+    expect(() => parseStatus(candidate, { request })).toThrow('overlapping Quantum layers');
+    quantum.layers?.pop();
+    quantum.commands[1].g = 1;
+    expect(() => parseStatus(candidate, { request })).toThrow('Quantum layer color mismatch');
+    quantum.commands[1].g = 0;
+    Object.assign(quantum, { writes: 2, updates: 2, sequence: 2, connectionHandle: 1, connectionGeneration: 1 });
+    expect(parseStatus(candidate, { request, previous }).boards[3].layers).toEqual(quantum.layers);
+    const active = parseStatus(candidate, { request, previous });
+    Object.assign(quantum, {
+      updates: 3,
+      sequence: 3,
+      connectionHandle: 65535,
+      connectionGeneration: 0,
+      commands: [],
+      layers: [],
+    });
+    expect(parseStatus(candidate, { request, previous: active }).boards[3].commands).toEqual([]);
+    Object.assign(original, { handles: [5], connections: 1 });
+    expect(() => parseStatus(candidate, { request })).toThrow('excessive');
+    candidate.boards.push(original);
+    expect(() => parseStatus(candidate, { request })).toThrow('inventory');
+  });
+
+  it('rejects incomplete or contradictory Quantum telemetry', () => {
+    const candidate = status();
+    const board = candidate.boards[0];
+    Object.assign(board, { boardType: 'quantum', policy: 'concurrent' });
+    expect(() => parseStatus(candidate, { request })).toThrow('Quantum policy or roster');
+    const layer = { color: 0x010203, diodes: [1] };
+    board.layers = [layer, layer];
+    expect(() => parseStatus(candidate, { request })).toThrow('duplicate Quantum color');
+    board.layers = [{ ...layer, diodes: [65536] }];
+    expect(() => parseStatus(candidate, { request })).toThrow('Quantum diode');
+    board.layers = [layer];
+    expect(() => parseStatus(candidate, { request })).toThrow('without a completed update');
+    board.layers = [];
+    board.policy = 'last-connection-wins';
+    expect(() => parseStatus(candidate, { request })).toThrow('Quantum policy or roster');
+  });
+
   it('rejects duplicate identities and handles shared across boards', () => {
     const candidate = status();
     expect(() =>

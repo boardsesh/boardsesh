@@ -3,7 +3,7 @@ import type { Board, CatalogClimb, QaConfig, Role } from './config';
 import { record, string } from './config';
 import { Backend, type Snapshot } from './backend';
 import type { Driver } from './drivers';
-import { Fixture, type FixtureBoard, type FixtureStatus } from './fixture';
+import { Fixture, otherFixtureBoards, type FixtureBoard, type FixtureStatus } from './fixture';
 import { canonical, Evidence, QaFailure, until } from './evidence';
 import { notificationPrevious } from './notifications';
 import { requirePhysicalDelivery, requireSessionIdentity, requireTakeoverBaseline } from './confirmation';
@@ -69,7 +69,7 @@ export class Suite {
   private url(role: Role, path: string): string {
     return `${this.phones[role].phone.scheme}://${path.replace(/^\//, '')}`;
   }
-  private device(snapshot: FixtureStatus, board: Board): FixtureBoard {
+  private device(snapshot: FixtureStatus, board: Pick<Board, 'uuid'>): FixtureBoard {
     const device = snapshot.boards.find((candidate) => candidate.uuid === board.uuid);
     if (!device) throw new QaFailure('Fixture is missing the configured QA board', 'blocked');
     return device;
@@ -118,9 +118,8 @@ export class Suite {
     );
     const actual = this.device(after, board);
     requirePhysicalDelivery(previous, actual, current, false, false);
-    for (const untouched of this.boards.filter((candidate) => candidate.uuid !== board.uuid)) {
-      const initial = this.device(before, untouched),
-        latest = this.device(after, untouched);
+    for (const initial of otherFixtureBoards(before, this.boards, board)) {
+      const latest = this.device(after, initial);
       if (latest.writes !== initial.writes || latest.updates !== initial.updates)
         throw new QaFailure('Drive setup reached an unrelated board');
     }
@@ -252,9 +251,11 @@ export class Suite {
   }
   private async requireZeroLinks(): Promise<void> {
     const snapshot = await this.fixture.request('status');
+    // The legacy driving matrix leaves Quantum idle but still checks its links and writes.
+    const drivenBoards = snapshot.boards.filter((board) => board.boardType !== 'quantum');
     if (
-      snapshot.boards.length !== this.boards.length ||
-      this.boards.some((board) => !snapshot.boards.some((actual) => actual.uuid === board.uuid)) ||
+      drivenBoards.length !== this.boards.length ||
+      this.boards.some((board) => !drivenBoards.some((actual) => actual.uuid === board.uuid)) ||
       snapshot.boards.some((board) => board.connections !== 0)
     )
       throw new QaFailure('Independent case boundary requires the exact fixture boards with zero links', 'blocked');
@@ -359,10 +360,9 @@ export class Suite {
     );
     const actual = this.device(after, board);
     requirePhysicalDelivery(prior, actual, climb, Boolean(options.picker), Boolean(options.multiChunk));
-    for (const untouched of this.boards.filter((candidate) => candidate.uuid !== board.uuid)) {
-      const initial = this.device(before, untouched),
-        current = this.device(after, untouched);
-      if (untouched.uuid === options.movingFrom) {
+    for (const initial of otherFixtureBoards(before, this.boards, board)) {
+      const current = this.device(after, initial);
+      if (initial.uuid === options.movingFrom) {
         if (
           current.connections !== 0 ||
           current.updates - initial.updates > 1 ||
@@ -652,9 +652,8 @@ export class Suite {
               false,
               false,
             );
-            for (const untouched of this.boards.filter((candidate) => candidate.uuid !== board.uuid)) {
-              const initial = this.device(beforeClearStatus, untouched),
-                after = this.device(afterClearStatus, untouched);
+            for (const initial of otherFixtureBoards(beforeClearStatus, this.boards, board)) {
+              const after = this.device(afterClearStatus, initial);
               if (initial.writes !== after.writes || initial.updates !== after.updates)
                 throw new QaFailure('Clear reached an unrelated board');
             }

@@ -360,6 +360,8 @@ vp run controller:fixture:test --sanitize  # what CI runs (ASan + UBSan)
 
 The script needs Unity from the native PlatformIO environment; `test/test_fixture_ble/README.md` has the install command. The BLE suite itself does not link Unity.
 
+`test_fixture_quantum` checks binary controller commands, rejected writes and layer expiry. Its round-trip test encodes the four colour choices with the app's TypeScript codec, runs them through the C++ controller, then decodes each response in TypeScript and checks that removing one player preserves the other three.
+
 `test_fixture_ble` pins the fixture's connection policy, which copies stock controllers. A second phone on a Kilter or Tension board drops the first phone, and the board keeps advertising. A MoonBoard keeps several phones connected, as current Moon boxes do. A QA run makes the MoonBoard last-connection-wins too.
 
 Each board in the USB QA status reports this as `policy` (`last-connection-wins` or `concurrent`). A fixture whose boards report no `policy` was built before last-connection-wins and keeps a second phone connected to a Kilter or Tension board beside the first. Reflash `waveshare-amoled-gym` to fix it (`docs/qa/local-board-qa.md`, step 3 of "Prepare once": back up the flash first and never erase it).

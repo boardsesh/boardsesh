@@ -1,5 +1,4 @@
 #pragma once
-#include "gym/cache.h"
 #include "nimble/nimble/host/src/ble_hs_hci_priv.h"
 
 #include <Arduino.h>
@@ -15,22 +14,25 @@ constexpr const char* NUS_UUID = "6E400001-B5A3-F393-E0A9-E50E24DCCA9E";
 constexpr const char* RX_UUID = "6E400002-B5A3-F393-E0A9-E50E24DCCA9E";
 constexpr const char* TX_UUID = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E";
 constexpr const char* AURORA_UUID = "4488B571-7806-4DF6-BCFF-A2897E4953FF";
-constexpr const char* NAMES[] = {"Kilter Board#99000001@3", "Tension Board#99000002@3", "MoonBoard A#99000003"};
-constexpr const char* ADDRESSES[] = {"C6:CB:8F:D7:56:91", "C6:CB:8F:D7:56:92", "C6:CB:8F:D7:56:93"};
+constexpr const char* NAMES[] = {"Kilter Board#99000001@3", "Tension Board#99000002@3", "MoonBoard A#99000003",
+                                 "QB_020099000004"};
+constexpr const char* ADDRESSES[] = {"C6:CB:8F:D7:56:91", "C6:CB:8F:D7:56:92", "C6:CB:8F:D7:56:93",
+                                     "C6:CB:8F:D7:56:94"};
+constexpr int BOARD_COUNT = sizeof(NAMES) / sizeof(NAMES[0]);
 struct Connection {
     uint16_t handle = BLE_HS_CONN_HANDLE_NONE;
     int board = -1;
 };
-Connection connections[3];
-std::atomic<unsigned> writes[3];
+Connection connections[BOARD_COUNT];
+std::atomic<unsigned> writes[BOARD_COUNT];
 std::atomic<unsigned> connectedCount{0};
 NimBLECharacteristic* tx = nullptr;
 NimBLEExtAdvertising* advertising = nullptr;
 bool ready = false;
-bool configuredSteps[3][3] = {};
+bool configuredSteps[BOARD_COUNT][3] = {};
 int supportedSets = -1;
 int supportedSetsRc = -1;
-int startErrors[3] = {};
+int startErrors[BOARD_COUNT] = {};
 
 int boardForConnection(uint16_t handle) {
     for (const auto& connection : connections) {
@@ -46,7 +48,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
         int board = -1;
         if (ble_gap_conn_find(connection.getConnHandle(), &descriptor) == 0) {
             const NimBLEAddress localAddress(descriptor.our_ota_addr);
-            for (int index = 0; index < 3; ++index) {
+            for (int index = 0; index < BOARD_COUNT; ++index) {
                 if (localAddress == NimBLEAddress(ADDRESSES[index], BLE_ADDR_RANDOM))
                     board = index;
             }
@@ -99,7 +101,7 @@ void printStatus() {
     Serial.printf("{\"mode\":\"ble-feasibility\",\"ready\":%s,\"supportedSets\":%d,\"supportedSetsRc\":%d,"
                   "\"connections\":%u,\"boards\":[",
                   ready ? "true" : "false", supportedSets, supportedSetsRc, connectedCount.load());
-    for (int board = 0; board < 3; ++board) {
+    for (int board = 0; board < BOARD_COUNT; ++board) {
         Serial.printf("%s{\"name\":\"%s\",\"address\":\"%s\",\"advertising\":%s,\"writes\":%u,\"steps\":[%d,%d,%d],"
                       "\"startError\":%d}",
                       board ? "," : "", NAMES[board], ADDRESSES[board],
@@ -127,18 +129,17 @@ void setup() {
     tx = service->createCharacteristic(TX_UUID, NIMBLE_PROPERTY::NOTIFY);
     auto* rx = service->createCharacteristic(RX_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
     rx->setCallbacks(&receiveCallbacks);
-    service->start();
     server->start();
     advertising = NimBLEDevice::getAdvertising();
     ready = true;
-    for (int board = 0; board < 3; ++board) {
+    for (int board = 0; board < BOARD_COUNT; ++board) {
         NimBLEExtAdvertisement advertisement;
         advertisement.setLegacyAdvertising(true);
         advertisement.setConnectable(true);
         advertisement.setScannable(true);
         advertisement.setAddress(NimBLEAddress(ADDRESSES[board], BLE_ADDR_RANDOM));
         advertisement.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
-        advertisement.addServiceUUID(board == 2 ? NUS_UUID : AURORA_UUID);
+        advertisement.addServiceUUID(board == 3 ? "fff0" : board == 2 ? NUS_UUID : AURORA_UUID);
         NimBLEExtAdvertisement scanResponse;
         scanResponse.setName(NAMES[board]);
         configuredSteps[board][0] = advertising->setInstanceData(board, advertisement);
@@ -168,7 +169,7 @@ void loop() {
     static unsigned long lastEnsureAt = 0;
     if (ready && millis() - lastEnsureAt >= 1000) {
         lastEnsureAt = millis();
-        for (int board = 0; board < 3; ++board) {
+        for (int board = 0; board < BOARD_COUNT; ++board) {
             if (!advertising->isActive(board))
                 advertising->start(board);
         }

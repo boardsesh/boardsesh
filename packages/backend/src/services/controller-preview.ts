@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getLedPlacements } from '@boardsesh/board-constants/led-placements';
 import { getSetsForLayoutAndSize } from '@boardsesh/board-constants/product-sizes';
+import { isReleasedQuantumConfig } from '@boardsesh/board-constants/quantum';
 import { getMoonboardSerialPosition } from '@boardsesh/ble-protocol/moonboard';
 import {
   getMoonBoardGeometryByLayoutId,
@@ -20,7 +21,7 @@ export const CONTROLLER_PREVIEW_MAX_POSITIONS = 1024;
 const MAX_DIMENSION = 330;
 const PREVIEW_PATH = '/render/controller-preview';
 export type ControllerPreviewConfig = {
-  boardName: 'kilter' | 'tension' | 'moonboard';
+  boardName: 'kilter' | 'tension' | 'moonboard' | 'quantum';
   layoutId: number;
   sizeId: number;
   setIds: string;
@@ -53,7 +54,8 @@ export function normalizeControllerPreviewConfig(input: {
 }): ControllerPreviewConfig {
   const { boardName, layoutId, sizeId, setIds } = input;
   if (
-    !['kilter', 'tension', 'moonboard'].includes(boardName) ||
+    !['kilter', 'tension', 'moonboard', 'quantum'].includes(boardName) ||
+    (boardName === 'quantum' && !isReleasedQuantumConfig(layoutId, sizeId)) ||
     !Number.isSafeInteger(layoutId) ||
     layoutId <= 0 ||
     !Number.isSafeInteger(sizeId) ||

@@ -120,9 +120,9 @@ of the panel itself.
 
 #### Production QA gym fixture
 
-`waveshare-amoled-gym` is a separate firmware target for a gym with one to three
+`waveshare-amoled-gym` is a separate firmware target for a gym with one to four
 simulated boards. It fetches the gym's current serials, layouts, JPEGs and exact
-LED-position maps at startup. Kilter, Tension and MoonBoard advertise independent
+LED-position maps at startup. Kilter, Tension, MoonBoard and Quantum advertise independent
 connectable identities concurrently; each connection has its own protocol parser.
 The legacy controller and proxy targets keep their existing BLE configuration.
 
@@ -130,6 +130,34 @@ The latest complete Bluetooth send selects its board automatically. Short presse
 of GPIO18/KEY advance through the boards; a short PWR press selects the previous
 board. Long PWR behavior and the reset button are preserved. Each board retains
 its latest preview during the current boot; previews start empty after reboot.
+
+#### Quantum colour layers
+
+Use a released XL, L, M or S Fitness configuration with hold set 1 and a
+12-digit hexadecimal serial. The standard build advertises `QB_<serial>`
+and accepts writes with response. Build `waveshare-amoled-gym-qbb` to test
+`QBB_<serial>` and writes without response against the same gym. The proof
+build only echoes probe traffic and cannot drive climbs.
+
+Choose a free colour in Boardsesh. Each independent player can light one
+climb. The AMOLED shows the combined pattern, player count and colour dots.
+The fixture rejects an occupied colour, overlapping diodes, duplicate users
+or routes, and unknown addresses. It follows the app limits of four players
+and 92 distinct diodes per activation. Negotiate an MTU of at least 155
+before setup so every connected player can confirm a full roster. Below 155,
+reads return empty and writes are refused. Each command must fit one GATT
+write. The largest activation needs MTU 230 for an unacknowledged write.
+Acknowledged long writes (iOS `QB_`) may carry the complete activation in
+a single GATT operation at smaller MTUs.
+
+A disconnected phone's layer remains until removal, expiry or radio restart.
+The fixture treats the default duration as untimed. Reconnecting does not
+resume driving. Use the app's layer controls to clear a climb. The USB
+`fixture-qa` status includes Quantum `layers` with numeric RGB `color` and
+`diodes`, without player identifiers. Timer updates have handle 65535 and
+generation zero. Physical QA steps are in the [gym runbook](../docs/qa/prod-qa-gym.md).
+
+#### Configuration and diagnostics
 
 Use the existing local settings page to choose a gym link, slug or UUID and enter
 the registered controller key. Keys are write-only in the fixture configuration
@@ -144,6 +172,7 @@ factory storage, and commits complete asset generations atomically. Back up the
 connected device before changing firmware or its partition table.
 
 ```sh
+vp run controller:codegen:board-data
 vp run controller:build -e waveshare-amoled-gym
 vp run controller:upload -e waveshare-amoled-gym --upload-port /dev/cu.usbmodem2101
 vp run controller:screenshot --port /dev/cu.usbmodem2101 --output /tmp/gym-preview.png
@@ -181,21 +210,22 @@ are included. Request IDs contain 1–80 letters, digits, dots, hyphens or under
 run IDs use the same bounds without dots.
 
 Starting requires an active fixture with zero existing Bluetooth connections.
-During QA, a newer central evicts older centrals only for that simulated board;
+During QA, Kilter, Tension and MoonBoard each keep only their newest phone.
+Quantum always accepts concurrent players. On the single-writer boards,
 old handles lose write permission before disconnection. `drop` targets one board
 and is owner-only. A matching status request renews the 30-second lease. Status
 without a run ID is read-only and does not renew a lease; another run cannot
 renew, end or drop it. Ending, lease expiry, reset or firmware reconfiguration
 restores the normal concurrent connection policy without changing persisted
 configuration or cached gym data. End/expiry do not disconnect the current links.
-The radio still has three total connection slots; this two-phone mode does not
-establish stock-controller takeover behavior or a fourth-connection guarantee.
+The firmware requests four total radio slots. A full radio has no spare slot
+for a takeover. Verify capacity on hardware before provisioning.
 
 Keep DTR asserted and RTS released before opening USB to avoid resetting the
 device. Keep one serial owner; screenshot capture must share that owner's port
 or wait until the QA run releases it.
 
-`waveshare-amoled-gym-proof` is an explicit hardware feasibility build with three
+`waveshare-amoled-gym-proof` is an explicit hardware feasibility build with four
 synthetic identities and connection-specific echo probes. It does not fetch or
 represent production gym data. Complete its discovery, simultaneous connection
 and routing checks before production provisioning. See
