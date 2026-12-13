@@ -479,32 +479,21 @@ describe('CreateClimbRoute on an archived spray wall', () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  // My climbs on the creator's first step swaps the route's params in place.
-  // A draft on an archived wall is refused as a fresh open of it would be,
-  // even though an editor was already open under this route.
-  it('refuses a draft on an archived wall picked from the creator, after another editor opened', () => {
-    registerWall('2026-10-01T09:00:00.000Z');
-    activeBoard.current = KILTER_ACTIVE_BOARD;
-    routeParams.current = { boardName: 'kilter', layoutId: '1', sizeId: '10', setIds: '1,2', angle: '40' };
-    const { container, rerender } = render(<CreateClimbRoute />);
-    expect(container.querySelector('[data-editor]')).not.toBeNull();
-
-    routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'archived-draft', draftOpen: 'pick-1' };
-    rerender(<CreateClimbRoute />);
-    expect(container.querySelector('[data-editor]')).toBeNull();
-    expect(showToast).toHaveBeenCalledWith('createClimbForm.cannotOpen.wallArchived', 'error');
-  });
-
-  it('opens a draft on a live wall picked from the creator', () => {
+  // A draft picked from the creator's My climbs swaps params in place; each pick re-checks the wall.
+  it('opens a picked draft on a live wall, and refuses the next pick once the wall is archived', () => {
     registerWall(null);
     activeBoard.current = KILTER_ACTIVE_BOARD;
     routeParams.current = { boardName: 'kilter', layoutId: '1', sizeId: '10', setIds: '1,2', angle: '40' };
     const { container, rerender } = render(<CreateClimbRoute />);
-
     routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'live-draft', draftOpen: 'pick-1' };
     rerender(<CreateClimbRoute />);
-    expect(container.querySelector('[data-editor]')).not.toBeNull();
     expect(editorBoard.latest).toMatchObject({ boardName: 'spray', layoutId: 4242 });
     expect(showToast).not.toHaveBeenCalled();
+
+    act(() => registerWall('2026-10-01T09:00:00.000Z'));
+    routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'archived-draft', draftOpen: 'pick-2' };
+    rerender(<CreateClimbRoute />);
+    expect(container.querySelector('[data-editor]')).toBeNull();
+    expect(showToast).toHaveBeenCalledWith('createClimbForm.cannotOpen.wallArchived', 'error');
   });
 });

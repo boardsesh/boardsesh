@@ -68,7 +68,7 @@ vi.mock('../../PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import type { LitUpHoldsMap } from '@boardsesh/shared-schema';
@@ -80,7 +80,6 @@ import type { LitUpHoldsMap } from '@boardsesh/shared-schema';
 // bar wherever it runs full screen, never inside an iPad card.
 
 const platform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android', isPad: false }));
-const windowSize = vi.hoisted(() => ({ width: 405, height: 900 }));
 const keyboard = vi.hoisted(() => ({ height: 0 }));
 type ViewMockProps = { children?: ReactNode; testID?: string; style?: unknown };
 const flatten = (style: unknown): Record<string, unknown> =>
@@ -116,7 +115,7 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
     hairlineWidth: 1,
   },
-  useWindowDimensions: () => windowSize,
+  useWindowDimensions: () => ({ width: 405, height: 900 }),
   Platform: {
     get OS() {
       return platform.OS;
@@ -470,17 +469,12 @@ describe('CreateDrawer as a full-height modal', () => {
     expect(handleSave).toHaveBeenCalledWith();
   });
 
-  it('shows My climbs in the scroll under the tools, painted board or not', () => {
-    const empty = renderDrawer({});
-    expect(empty.scrolls('my-climbs')).toBe(true);
-
-    const painted = renderDrawer({ litUpHoldsMap: { 1: { state: 'HAND', color: '#0f0', displayColor: '#0f0' } } });
-    expect(painted.node('my-climbs')).toBeTruthy();
-  });
-
-  it('hides My climbs signed out, and hands the board the row back', () => {
-    const shown = renderDrawer({});
-    const hidden = renderDrawer({}, vi.fn(), { myClimbs: { ...myClimbs, visible: false } });
+  // A small phone's placement and a pick's zoom reset have their own suites (placement hook, auto-reset-zoom).
+  it('shows My climbs under the tools on a painted board, and hands the board the row back signed out', () => {
+    const painted = { litUpHoldsMap: { 1: { state: 'HAND', color: '#0f0', displayColor: '#0f0' } } };
+    const shown = renderDrawer(painted);
+    expect(shown.scrolls('my-climbs')).toBe(true);
+    const hidden = renderDrawer(painted, vi.fn(), { myClimbs: { ...myClimbs, visible: false } });
     expect(hidden.node('my-climbs')).toBeNull();
     const shownHeight = Number(shown.node('board')?.getAttribute('data-render-height'));
     const hiddenHeight = Number(hidden.node('board')?.getAttribute('data-render-height'));
@@ -488,67 +482,9 @@ describe('CreateDrawer as a full-height modal', () => {
     expect(hiddenHeight - shownHeight).toBe(52);
   });
 
-  it('keeps the closed row under the tools on a route where it fits, with no status-line copy', () => {
-    const { node } = renderDrawer({ showRouteTransport: true, frameCount: 2 });
-    expect(node('my-climbs')).toBeTruthy();
-    expect(node('my-climbs-status-line')).toBeNull();
-  });
-
-  describe('on a route on the smallest phone', () => {
-    beforeEach(() => {
-      windowSize.width = 375;
-      windowSize.height = 667;
-    });
-    afterEach(() => {
-      windowSize.width = 405;
-      windowSize.height = 900;
-    });
-
-    it('moves "My climbs · N" into the status line and hands the board the row back', () => {
-      const route = renderDrawer({ showRouteTransport: true, frameCount: 2 });
-      const signedOut = renderDrawer({ showRouteTransport: true, frameCount: 2 }, vi.fn(), {
-        myClimbs: { ...myClimbs, visible: false },
-      });
-      expect(route.node('my-climbs-status-line')?.textContent).toBe('my climbs 2');
-      expect(route.node('action-bar')?.contains(route.node('my-climbs-status-line'))).toBe(true);
-      // The row waits below the fold; the board reserves nothing for it.
-      expect(route.node('my-climbs')).toBeTruthy();
-      expect(route.node('board')?.getAttribute('data-render-height')).toBe(
-        signedOut.node('board')?.getAttribute('data-render-height'),
-      );
-    });
-
-    it('opens the shelf from the status line', () => {
-      const toggle = vi.fn();
-      const { node } = renderDrawer({ showRouteTransport: true, frameCount: 2 }, vi.fn(), {
-        myClimbs: { ...myClimbs, toggle },
-      });
-      act(() => (node('my-climbs-status-line') as HTMLButtonElement).click());
-      expect(toggle).toHaveBeenCalledTimes(1);
-    });
-
-    it('scrolls to an open shelf from the status line without closing it', () => {
-      const toggle = vi.fn();
-      const { node } = renderDrawer({ showRouteTransport: true, frameCount: 2 }, vi.fn(), {
-        myClimbs: { ...myClimbs, expanded: true, toggle },
-      });
-      act(() => (node('my-climbs-status-line') as HTMLButtonElement).click());
-      expect(toggle).not.toHaveBeenCalled();
-    });
-
-    it('keeps the row under the tools on a boulder', () => {
-      const { node } = renderDrawer({});
-      expect(node('my-climbs-status-line')).toBeNull();
-    });
-  });
-
-  it('passes My climbs picks and See all through, dropping the zoom on a pick', () => {
-    const onOpenDraft = vi.fn();
+  it('passes "See all in My climbs" through', () => {
     const onSeeAllDrafts = vi.fn();
-    renderDrawer({}, vi.fn(), { onOpenDraft, onSeeAllDrafts });
-    const entry = { kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } };
-    act(() => wizard.myClimbsShelf?.onOpenDraft(entry));
-    expect(onOpenDraft).toHaveBeenCalledWith(entry);
+    renderDrawer({}, vi.fn(), { onSeeAllDrafts });
     act(() => wizard.myClimbsShelf?.onSeeAll());
     expect(onSeeAllDrafts).toHaveBeenCalledTimes(1);
   });

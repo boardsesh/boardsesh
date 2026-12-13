@@ -36,11 +36,12 @@ import { CreateDrawerHeader } from './CreateDrawerHeader';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
 import { CreateDetailsStep } from './CreateDetailsStep';
 import { CreateSaveSheet } from './CreateSaveSheet';
-import { CreateMyClimbsShelf, CreateMyClimbsStatusLine } from './CreateMyClimbsShelf';
+import { CreateMyClimbsShelf } from './CreateMyClimbsShelf';
+import { useCreateMyClimbsPlacement } from './use-create-my-climbs-placement';
 import type { CreatorMyClimbs, CreatorMyClimbsEntry } from './use-creator-my-climbs';
 import { CreateRoutePlaybackSlot } from './CreateRoutePlaybackSlot';
 import type { CreateOverflowAction } from './create-overflow-menu';
-import { computeBoardMaxHeight, myClimbsRowFits, myClimbsShelfReserve } from './create-drawer-layout';
+import { computeBoardMaxHeight } from './create-drawer-layout';
 import { DuplicateBanner } from './DuplicateBanner';
 import { InlineConfirmBanner } from './InlineConfirmBanner';
 import { LostHoldGhostLayer } from './LostHoldGhostLayer';
@@ -224,26 +225,6 @@ export function CreateDrawer({
     [resetBoardZoom, onOpenDraft],
   );
 
-  // "My climbs": the closed row is in the board's budget, so step 1 still fits
-  // without a scroll. Opening it grows the page, which then scrolls, and a tap
-  // that opens it brings the list into view (never a persisted open on mount:
-  // that would scroll the board away the moment the editor appears).
-  const [myClimbsRowHeight, setMyClimbsRowHeight] = useState<number | undefined>(undefined);
-  const measureMyClimbsRow = useCallback((height: number) => {
-    setMyClimbsRowHeight((previous) => (previous === height ? previous : height));
-  }, []);
-  const revealMyClimbsRef = useRef(false);
-  const handleMyClimbsToggled = useCallback((expanded: boolean) => {
-    revealMyClimbsRef.current = expanded;
-  }, []);
-  const myClimbsLoading = myClimbs.body.kind === 'loading';
-  const handleMyClimbsLayout = useCallback(() => {
-    if (!revealMyClimbsRef.current) return;
-    // Keep following while the list is still arriving: its rows grow the shelf.
-    if (!myClimbsLoading) revealMyClimbsRef.current = false;
-    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
-  }, [myClimbsLoading]);
-
   const overflowState = useMemo(
     () => ({
       supportsMultiFrame: controller.supportsMultiFrame,
@@ -289,33 +270,8 @@ export function CreateDrawer({
     actionBarHeight,
     missingHoldsHeight: controller.missingHoldCount > 0 ? missingHoldsHeight : 0,
   };
-  // The closed My climbs row is reserved under the tools only where it fits
-  // without pushing the board onto its floor. Where it does not (a route on a
-  // small phone), "My climbs · N" moves into the action bar's status line,
-  // which is on screen already, and the row itself waits below the fold.
-  const myClimbsReserve = myClimbsShelfReserve(myClimbs.visible, myClimbsRowHeight);
-  const myClimbsRowInline = myClimbsRowFits(boardBudget, myClimbsReserve);
-  const boardMaxHeight = computeBoardMaxHeight({
-    ...boardBudget,
-    myClimbsHeight: myClimbsRowInline ? myClimbsReserve : 0,
-  });
-  const { expanded: myClimbsExpanded, toggle: toggleMyClimbs } = myClimbs;
-  const revealMyClimbs = useCallback(() => {
-    if (myClimbsExpanded) {
-      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
-      return;
-    }
-    // The open grows the shelf, and its layout scrolls it into view.
-    revealMyClimbsRef.current = true;
-    toggleMyClimbs();
-  }, [myClimbsExpanded, toggleMyClimbs]);
-  const myClimbsLine = useMemo(
-    () =>
-      myClimbs.visible && !myClimbsRowInline ? (
-        <CreateMyClimbsStatusLine draftCount={myClimbs.draftCount} onPress={revealMyClimbs} />
-      ) : null,
-    [myClimbs.visible, myClimbs.draftCount, myClimbsRowInline, revealMyClimbs],
-  );
+  const myClimbsPlacement = useCreateMyClimbsPlacement(myClimbs, boardBudget, scrollRef);
+  const boardMaxHeight = computeBoardMaxHeight({ ...boardBudget, myClimbsHeight: myClimbsPlacement.myClimbsHeight });
 
   // Fit the board to the measured editing card. Window dimensions seed the
   // first frame; a narrower iPad card then resizes without clipping.
@@ -638,7 +594,7 @@ export function CreateDrawer({
                     heatmapBusy={heatmap?.busy ?? false}
                     heatmapLine={heatmapLine}
                     saveBlockedLine={saveBlockedLine}
-                    line={myClimbsLine}
+                    line={myClimbsPlacement.statusLine}
                   />
                 </View>
               </View>
@@ -651,9 +607,9 @@ export function CreateDrawer({
                   editorBoard={board}
                   onOpenDraft={handleOpenDraft}
                   onSeeAll={onSeeAllDrafts}
-                  onRowHeight={measureMyClimbsRow}
-                  onToggled={handleMyClimbsToggled}
-                  onLayout={handleMyClimbsLayout}
+                  onRowHeight={myClimbsPlacement.onRowHeight}
+                  onToggled={myClimbsPlacement.onToggled}
+                  onLayout={myClimbsPlacement.onLayout}
                 />
               ) : null}
 
