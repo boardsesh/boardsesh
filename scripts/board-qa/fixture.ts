@@ -50,6 +50,37 @@ export type FixtureStatus = {
   boards: FixtureBoard[];
   authDrop?: AuthDropResult;
 };
+/** A disconnected Quantum player can time out while another board is under test. */
+export function fixtureStayedIdle(before: FixtureBoard, after: FixtureBoard): boolean {
+  if (before.writes !== after.writes) return false;
+  if (before.updates === after.updates) return true;
+  if (
+    before.boardType !== 'quantum' ||
+    after.boardType !== 'quantum' ||
+    after.connectionHandle !== 65535 ||
+    after.connectionGeneration !== 0 ||
+    !before.layers ||
+    !after.layers ||
+    after.updates < before.updates
+  )
+    return false;
+  const updates = after.updates - before.updates;
+  // A timed light-all has no player layers and expires to a dark wall.
+  if (!before.layers.length)
+    return updates === 1 && before.commands.length > 0 && !after.commands.length && !after.layers.length;
+  if (updates > before.layers.length - after.layers.length) return false;
+  if (!after.layers.length) return after.commands.length === 0;
+  // parseBoard has already verified the exact RGB/diode map of every live layer.
+  return after.layers.every((layer) =>
+    before.layers?.some(
+      (previous) =>
+        previous.color === layer.color &&
+        previous.diodes.length === layer.diodes.length &&
+        previous.diodes.every((diode, index) => diode === layer.diodes[index]),
+    ),
+  );
+}
+
 // Account for the optional Quantum radio when checking unrelated writes. A
 // missing configured board must still fail instead of disappearing from QA.
 export function otherFixtureBoards(before: FixtureStatus, configured: Board[], target: Board): FixtureBoard[] {

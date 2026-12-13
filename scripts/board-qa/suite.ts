@@ -3,7 +3,7 @@ import type { Board, CatalogClimb, QaConfig, Role } from './config';
 import { record, string } from './config';
 import { Backend, type Snapshot } from './backend';
 import type { Driver } from './drivers';
-import { Fixture, otherFixtureBoards, type FixtureBoard, type FixtureStatus } from './fixture';
+import { Fixture, fixtureStayedIdle, otherFixtureBoards, type FixtureBoard, type FixtureStatus } from './fixture';
 import { canonical, Evidence, QaFailure, until } from './evidence';
 import { notificationPrevious } from './notifications';
 import { requirePhysicalDelivery, requireSessionIdentity, requireTakeoverBaseline } from './confirmation';
@@ -120,8 +120,7 @@ export class Suite {
     requirePhysicalDelivery(previous, actual, current, false, false);
     for (const initial of otherFixtureBoards(before, this.boards, board)) {
       const latest = this.device(after, initial);
-      if (latest.writes !== initial.writes || latest.updates !== initial.updates)
-        throw new QaFailure('Drive setup reached an unrelated board');
+      if (!fixtureStayedIdle(initial, latest)) throw new QaFailure('Drive setup reached an unrelated board');
     }
     // A same-climb reassert can be history-deduplicated for ten seconds.
     // This proves physical setup; the following Next requires the full chain.
@@ -373,8 +372,7 @@ export class Suite {
           throw new QaFailure('Previous board did not release safely during the move');
         continue;
       }
-      if (current.writes !== initial.writes || current.updates !== initial.updates)
-        throw new QaFailure('A send reached an unrelated board');
+      if (!fixtureStayedIdle(initial, current)) throw new QaFailure('A send reached an unrelated board');
     }
     const eligible = (entry: {
       seq: number;
@@ -453,7 +451,7 @@ export class Suite {
         const after = await this.fixture.request('status');
         for (const fixtureBoard of before.boards) {
           const current = after.boards.find((entry) => entry.uuid === fixtureBoard.uuid);
-          if (!current || current.writes !== fixtureBoard.writes || current.updates !== fixtureBoard.updates)
+          if (!current || !fixtureStayedIdle(fixtureBoard, current))
             throw new QaFailure('Private preview unexpectedly wrote to a board');
         }
         return Date.now();
@@ -654,8 +652,7 @@ export class Suite {
             );
             for (const initial of otherFixtureBoards(beforeClearStatus, this.boards, board)) {
               const after = this.device(afterClearStatus, initial);
-              if (initial.writes !== after.writes || initial.updates !== after.updates)
-                throw new QaFailure('Clear reached an unrelated board');
+              if (!fixtureStayedIdle(initial, after)) throw new QaFailure('Clear reached an unrelated board');
             }
             await until(
               async () => this.backend.events.slice(clearEventIndex),

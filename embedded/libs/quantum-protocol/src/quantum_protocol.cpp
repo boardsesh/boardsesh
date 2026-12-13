@@ -182,7 +182,7 @@ Reply Controller::write(const uint8_t* bytes, size_t size, uint32_t nowMs) {
                 removed.insert(removed.end(), layer->user.begin(), layer->user.end());
                 removed.resize(21);
                 _layers.erase(layer);
-                return {std::move(removed), true};
+                return {std::move(removed), true, false, roster(nowMs)};
             }
             return {roster(nowMs)};
         }

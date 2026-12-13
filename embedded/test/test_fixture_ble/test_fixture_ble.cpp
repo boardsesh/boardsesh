@@ -560,6 +560,23 @@ int main() {
           update.connectionHandle == BLE_HS_CONN_HANDLE_NONE);
     CHECK(notify->notifications.at(152).size() == 1 && notify->notifications.at(153).back().size() == 4);
     CHECK(state->read(153).size() == 4);
+    // Removing by user or route frees the colour immediately on both phones.
+    notify->subscribe(152);
+    const quantum::Bytes removeUser{1,    0x43, 0xff, 0xee, 0xdd, 0xcc, 0xbb, 0xaa, 0x99, 0x88,
+                                    0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0,    0x6b, 8};
+    const quantum::Bytes removeRoute{1,    0x42, 0,    0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+                                     0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x8b, 0x19};
+    for (const auto& removal : {removeUser, removeRoute}) {
+        commands->write(152, green);
+        CHECK(fixture.takeUpdate(update) && update.layerColors.size() == 1);
+        notify->notifications.clear();
+        commands->write(152, removal);
+        CHECK(fixture.takeUpdate(update) && update.layerColors.empty());
+        CHECK(notify->notifications.size() == 2 && notify->notifications.at(152) == notify->notifications.at(153));
+        const auto& frames = notify->notifications.at(153);
+        CHECK(frames.size() == 2 && frames[0][1] == 0x43);
+        CHECK((frames[1] == quantum::Bytes{1, 0x47, 0, 0}));
+    }
     // A committed roster survives either fault before the display drains it.
     NimBLEDevice::server.disconnect(151);
     NimBLEDevice::server.disconnect(152);

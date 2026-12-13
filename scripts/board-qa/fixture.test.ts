@@ -6,6 +6,7 @@ import { Evidence, QaFailure } from './evidence';
 import * as evidenceModule from './evidence';
 import {
   Fixture,
+  fixtureStayedIdle,
   parseStatus,
   type FixtureBoard,
   type FixtureRequest,
@@ -274,6 +275,41 @@ describe('physical fixture evidence validation', () => {
     expect(() => parseStatus(candidate, { request })).toThrow('excessive');
     candidate.boards.push(original);
     expect(() => parseStatus(candidate, { request })).toThrow('inventory');
+  });
+
+  it('accepts only timer-driven removal of unchanged layers or a timed light-all', () => {
+    const green = { color: 0x00ff00, diodes: [12] };
+    const blue = { color: 0x0000ff, diodes: [13] };
+    const before: FixtureBoard = {
+      ...status().boards[0],
+      boardType: 'quantum',
+      layers: [green, blue],
+      commands: [
+        { position: 12, r: 0, g: 255, b: 0 },
+        { position: 13, r: 0, g: 0, b: 255 },
+      ],
+      writes: 2,
+      updates: 2,
+      sequence: 2,
+      connectionGeneration: 2,
+      connectionHandle: 10,
+    };
+    const after = {
+      ...before,
+      layers: [blue],
+      commands: before.commands.slice(1),
+      updates: 3,
+      sequence: 3,
+      connectionGeneration: 0,
+      connectionHandle: 65535,
+    };
+    expect(fixtureStayedIdle(before, after)).toBe(true);
+    expect(fixtureStayedIdle(before, { ...after, connectionGeneration: 1 })).toBe(false);
+    expect(fixtureStayedIdle(before, { ...after, layers: [{ ...blue, diodes: [14] }] })).toBe(false);
+    expect(fixtureStayedIdle(before, { ...after, updates: 4 })).toBe(false);
+    const dark = { ...after, layers: [], commands: [] };
+    expect(fixtureStayedIdle({ ...before, layers: [] }, dark)).toBe(true);
+    expect(fixtureStayedIdle({ ...before, layers: [], commands: [] }, dark)).toBe(false);
   });
 
   it('rejects incomplete or contradictory Quantum telemetry', () => {

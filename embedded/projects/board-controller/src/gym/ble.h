@@ -953,6 +953,7 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
 
     struct Delivery {
         std::vector<uint8_t> bytes;
+        quantum::Bytes roster;
         std::vector<uint16_t> handles;
     };
 
@@ -964,6 +965,9 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
         Delivery delivery;
         if (!reply.bytes.empty()) {
             delivery.bytes = std::move(reply.bytes);
+            // The app publishes roster frames, not individual removal events.
+            // Preserve the event and release the colour on all subscribed phones.
+            delivery.roster = std::move(reply.followupRoster);
             for (const auto& peer : _connections) {
                 if (peer.boardIndex == index && peer.subscribed && !peer.authDropAccepted &&
                     (reply.changed || sender == &peer))
@@ -978,6 +982,8 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
         for (const uint16_t handle : delivery.handles) {
             if (delivery.bytes.size() + 3 <= ble_att_mtu(handle))
                 _notify->notify(delivery.bytes.data(), delivery.bytes.size(), handle);
+            if (!delivery.roster.empty() && delivery.roster.size() + 3 <= ble_att_mtu(handle))
+                _notify->notify(delivery.roster.data(), delivery.roster.size(), handle);
         }
     }
 

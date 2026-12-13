@@ -25,6 +25,7 @@ struct Reply {
     Bytes bytes;
     bool changed = false;
     bool rejected = false;
+    Bytes followupRoster{};
 };
 
 // One instance per advertised Quantum board. Caller serializes access and polls

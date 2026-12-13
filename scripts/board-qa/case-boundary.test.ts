@@ -267,6 +267,42 @@ describe('independent physical case boundaries', () => {
     await expect(current.suite.mixedBoards()).rejects.toMatchObject({ kind: 'blocked' });
   });
 
+  it.each([false, true])('distinguishes Quantum expiry during a drive from an extra write (%s)', async (write) => {
+    const current = harness();
+    const quantum = {
+      ...current.status.boards[0],
+      uuid: '00000000-0000-4000-8000-000000000003',
+      boardType: 'quantum' as const,
+      policy: 'concurrent' as const,
+      writes: 1,
+      updates: 1,
+      sequence: 1,
+      connectionHandle: 9,
+      connectionGeneration: 1,
+      layers: [{ color: 255, diodes: [12] }],
+      commands: [{ position: 12, r: 0, g: 0, b: 255 }],
+    };
+    current.status.boards.push(quantum);
+    const request = current.fixture.request.getMockImplementation()!;
+    current.fixture.request.mockImplementation(async (...args) => {
+      if (quantum.layers.length && current.status.boards[0].writes) {
+        Object.assign(quantum, {
+          updates: 2,
+          sequence: 2,
+          connectionHandle: 65535,
+          connectionGeneration: 0,
+          commands: [],
+          layers: [],
+        });
+        if (write) quantum.writes++;
+      }
+      return request(...args);
+    });
+    if (write) await expect(current.suite.mixedBoards()).rejects.toThrow('unrelated board');
+    else await current.suite.mixedBoards();
+    expect(quantum.layers).toEqual([]);
+  });
+
   it('rejects an unknown fourth board', async () => {
     const current = harness();
     current.status.boards.push({ ...current.status.boards[0], uuid: '00000000-0000-4000-8000-000000000003' });
