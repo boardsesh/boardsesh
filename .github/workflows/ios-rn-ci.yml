@@ -260,6 +260,7 @@ jobs:
           check 'ExpoModulesCore Exception.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-modules-core/ios/Core/Exceptions/Exception\.swift'
           check 'ExpoImage ImageView.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-image/ios/ImageView\.swift'
           check 'ExpoSQLite SQLiteModule.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-sqlite/ios/SQLiteModule\.swift'
+          check 'ExpoFileSystem FileSystemDownloadTask.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-file-system/ios/FileSystemDownloadTask\.swift'
           exit $status
 
       # #5293: source builds must compile the patched delegate lifetime guard.

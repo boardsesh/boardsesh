@@ -1053,8 +1053,9 @@ pre-import empty result set.
   the artifact is for are being deleted, so its bytes are worthless — but a backgrounding does not. On
   Android the process stays alive, so simply not cancelling is the whole fix there.
 
-  Whether a dead transfer counts as a free **pause** or a real transport failure is a deliberately
-  narrow test, and both halves matter:
+  A failed transfer that leaves no file while the app is still in the background counts as a
+  **pause**, regardless of cause. Once the app returns to the foreground, two conditions must
+  hold for a transfer interrupted by suspension to count as a pause.
   - the **suspension window** must still be open. It opens when the app backgrounds mid-transfer and
     **closes on the first byte delivered in the foreground** — after that the transfer demonstrably
     survived the pocket, so a later failure belongs to the network or the device. Without the closing
@@ -1065,7 +1066,8 @@ pre-import empty result set.
     URLSession's raw-data decoding interruption. The `expo-file-system` patch (#7987) preserves
     `NSURLErrorDomain` code `-1015` as `error.code = 'NSURLErrorCannotDecodeRawData'` on background
     downloads. Older binaries still use known localized descriptions, including Portuguese
-    (BOARDSESH-13P). Disk-full and HTTP 500 errors never count as pauses.
+    (BOARDSESH-13P). Disk-full and HTTP 500 errors reported after returning to the foreground
+    consume the ordinary failure budget.
 
   Free pauses are **bounded at three per scope** (`MAX_FREE_BACKGROUND_PAUSES`, persisted as
   `BootstrapRetryState.backgroundPauses`). The fourth is charged to the **transport** budget on its
