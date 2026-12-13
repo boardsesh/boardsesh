@@ -8,6 +8,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Pick up any draft right from the new-climb screen: open My climbs under the tools and tap one. ([#8601](https://github.com/boardsesh/boardsesh/pull/8601))
+  Drafts from another board open on that board, at their angle.
 - Setting a climb is now two steps: paint the holds, then name it and pick who sees it ([#8594](https://github.com/boardsesh/boardsesh/pull/8594))
   Your climb saves itself as a draft while you set, so closing never loses it
   Pick up any draft from "Continue a draft" when you open a blank board
@@ -17,6 +19,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Improved
 
+- Share your sessions to Strava: it's now open to every climber in the app. ([#8665](https://github.com/boardsesh/boardsesh/pull/8665))
 - Anyone can now connect Strava while spots last ([#8598](https://github.com/boardsesh/boardsesh/pull/8598))
 - Open your Strava activity straight from your recap once it’s ready. With automatic uploads on, you can skip tapping Share. ([#8602](https://github.com/boardsesh/boardsesh/pull/8602))
 - See at a glance whether you've sent a climb, its mirror, or both ([#8579](https://github.com/boardsesh/boardsesh/pull/8579))
@@ -25,6 +28,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Help card screenshots keep their phone proportions. ([#8666](https://github.com/boardsesh/boardsesh/pull/8666))
 - Retry a board or climb page after a temporary loading error. ([#8589](https://github.com/boardsesh/boardsesh/pull/8589))
 - The end of a Boardsesh playlist shows one New benchmarks list for your angle, plus more Boardsesh picks ([#8575](https://github.com/boardsesh/boardsesh/pull/8575))
 - When your connection drops after a climb edit, retrying the same save now confirms it without publishing twice. ([#8591](https://github.com/boardsesh/boardsesh/pull/8591))

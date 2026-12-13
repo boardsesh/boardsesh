@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-13T07:02:36.616Z",
+  "generatedAt": "2026-12-13T09:54:57.490Z",
   "entries": [
+    {
+      "prNumber": 8666,
+      "category": "fixed",
+      "title": "Help card screenshots keep their phone proportions.",
+      "mergedAt": "2026-12-13T09:47:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8666"
+    },
+    {
+      "prNumber": 8601,
+      "category": "new",
+      "title": "Pick up any draft right from the new-climb screen: open My climbs under the tools and tap one.",
+      "mergedAt": "2026-12-13T09:36:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8601",
+      "body": "Drafts from another board open on that board, at their angle."
+    },
+    {
+      "prNumber": 8665,
+      "category": "improved",
+      "title": "Share your sessions to Strava: it's now open to every climber in the app.",
+      "mergedAt": "2026-12-13T09:35:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8665"
+    },
     {
       "prNumber": 8598,
       "category": "improved",
