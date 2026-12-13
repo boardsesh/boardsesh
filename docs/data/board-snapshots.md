@@ -1062,10 +1062,10 @@ pre-import empty result set.
     drop, HTTP 500 or disk error into a free, cooldown-free 100 MB retry loop.
   - the cause must be **transport-shaped**: either `isNetworkError` (for example
     `NSURLErrorNetworkConnectionLost`, a timeout, or a `SocketException`) or iOS background
-    URLSession's raw-data decoding interruption. The background task recognises the native error
-    code and known localized descriptions, including the Portuguese message seen in BOARDSESH-13P.
-    A disk-full or HTTP 500
-    is not a pause.
+    URLSession's raw-data decoding interruption. The `expo-file-system` patch (#7987) preserves
+    `NSURLErrorDomain` code `-1015` as `error.code = 'NSURLErrorCannotDecodeRawData'` on background
+    downloads. Older binaries still use known localized descriptions, including Portuguese
+    (BOARDSESH-13P). Disk-full and HTTP 500 errors never count as pauses.
 
   Free pauses are **bounded at three per scope** (`MAX_FREE_BACKGROUND_PAUSES`, persisted as
   `BootstrapRetryState.backgroundPauses`). The fourth is charged to the **transport** budget on its

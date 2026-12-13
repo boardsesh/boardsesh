@@ -74,7 +74,7 @@ export function isSnapshotBackgroundDecodeError(cause: unknown): boolean {
         return true;
       }
     }
-    // Expo currently forwards localized Foundation prose without its NSError code.
+    // Binaries predating the expo-file-system patch forward only localized Foundation prose.
     // Match the observed descriptions from #7987 and BOARDSESH-13P.
     // Anchor the Portuguese description to the whole message, allowing only
     // the known wrappers. A longer manifest decode error can contain the same
