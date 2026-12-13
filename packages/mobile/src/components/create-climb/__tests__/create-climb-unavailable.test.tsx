@@ -58,17 +58,23 @@ vi.mock('@boardsesh/board-react', () => ({ useBoardActions: () => ({ isAuthentic
 vi.mock('../../../lib/analytics', () => ({ track: state.track }));
 vi.mock('../use-create-climb-drafts', () => ({
   useCreateClimbDrafts: () => ({
-    serverDrafts: [],
     phoneDrafts: [],
-    count: 0,
     ownDraftCount: 2,
     settled: true,
     refreshPhoneDrafts: vi.fn(),
-    deleteServerDraft: vi.fn(),
     deleteServerDraftByUuid: vi.fn(),
-    deletePhoneDraft: vi.fn(),
   }),
 }));
+vi.mock('../use-creator-my-climbs', () => ({
+  useCreatorMyClimbs: () => ({
+    visible: true,
+    draftCount: null,
+    entries: [],
+    body: { kind: 'empty' },
+    expanded: false,
+  }),
+}));
+vi.mock('../creator-draft-board', () => ({ creatorDraftEditBoard: (_climb: unknown, board: unknown) => board }));
 vi.mock('../../../lib/graphql/hooks/use-hold-heatmap', () => ({
   useHoldHeatmap: () => ({ statsByHoldId: new Map() }),
 }));

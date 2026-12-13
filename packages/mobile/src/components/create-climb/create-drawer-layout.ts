@@ -63,6 +63,22 @@ export const PLAYBACK_TRANSPORT_RESERVE = 116;
  */
 export const MIN_BOARD_HEIGHT = 200;
 
+/**
+ * The closed "My climbs" row under the tools: a 44dp tap target plus the
+ * shelf's 8dp bottom padding. Reserved so step 1 still fits with no scroll; the
+ * open list is not reserved (the page scrolls while it is open). A board that
+ * fills the width before it fills the height (Kilter on a Pro phone) loses
+ * nothing to it.
+ */
+export const MY_CLIMBS_ROW_HEIGHT = 44;
+export const MY_CLIMBS_SHELF_PADDING = 8;
+
+/** What the closed shelf takes from the board: nothing when it is hidden (signed out). */
+export function myClimbsShelfReserve(visible: boolean, measuredRowHeight: number | undefined): number {
+  if (!visible) return 0;
+  return (measuredRowHeight ?? MY_CLIMBS_ROW_HEIGHT) + MY_CLIMBS_SHELF_PADDING;
+}
+
 export type BoardBudget = {
   windowHeight: number;
   /** Top safe-area inset. */
@@ -75,6 +91,8 @@ export type BoardBudget = {
   missingHoldsHeight?: number;
   /** Measured brush, tool and status rows; large text can grow all three. */
   actionBarHeight?: number;
+  /** The closed "My climbs" row (`myClimbsShelfReserve`). */
+  myClimbsHeight?: number;
 };
 
 /** Height budget left for the board once the drawer's fixed chrome is reserved. */
@@ -88,6 +106,7 @@ export function computeBoardMaxHeight(budget: BoardBudget): number {
       ABOVE_FOLD_CHROME -
       ((budget.actionBarHeight ?? CREATE_ACTION_BAR_HEIGHT) - CREATE_ACTION_BAR_HEIGHT) -
       routeSlotReserve -
-      (budget.missingHoldsHeight ?? 0),
+      (budget.missingHoldsHeight ?? 0) -
+      (budget.myClimbsHeight ?? 0),
   );
 }

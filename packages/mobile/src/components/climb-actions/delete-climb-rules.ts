@@ -42,16 +42,32 @@ const REFUSAL_BY_CODE: Record<string, DeleteClimbRefusal> = {
   SPRAY_WALL_ARCHIVED: 'archived',
 };
 
-/** The refusal a failed delete was, or null for anything else (a dropped connection, a server error). */
-export function deleteClimbRefusal(error: unknown): DeleteClimbRefusal | null {
+/** A failed delete's `extensions.code`, lifted onto the error or still in the raw GraphQL response. */
+function deleteErrorCode(error: unknown): string | null {
   if (!error || typeof error !== 'object') return null;
   const lifted = (error as { extensions?: { code?: unknown } | null }).extensions?.code;
-  const code = typeof lifted === 'string' ? lifted : extractGraphqlCode(error);
+  return typeof lifted === 'string' ? lifted : extractGraphqlCode(error);
+}
+
+/** The refusal a failed delete was, or null for anything else (a dropped connection, a server error). */
+export function deleteClimbRefusal(error: unknown): DeleteClimbRefusal | null {
+  const code = deleteErrorCode(error);
   if (!code || !Object.hasOwn(REFUSAL_BY_CODE, code)) return null;
   return REFUSAL_BY_CODE[code];
 }
 
 type Translate = (key: string) => string;
+
+/**
+ * The toast for a failed draft delete. A draft that was public once and hidden
+ * again stays (`CLIMB_WAS_PUBLISHED`): other climbers may have saved or logged
+ * it while it was up. Anything else is the generic failure.
+ */
+export function deleteDraftErrorMessage(error: unknown, t: Translate): string {
+  return deleteErrorCode(error) === 'CLIMB_WAS_PUBLISHED'
+    ? t('mobile.climbActions.deleteDraft.wasPublished')
+    : t('mobile.climbActions.deleteDraft.error');
+}
 
 /** The toast for a failed delete. Literal keys, so the i18n orphan check can find each one. */
 export function deleteClimbErrorMessage(refusal: DeleteClimbRefusal | null, t: Translate): string {

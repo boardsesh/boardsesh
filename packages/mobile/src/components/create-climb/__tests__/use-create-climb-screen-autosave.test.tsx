@@ -377,7 +377,7 @@ describe('useCreateClimbScreen autosave flush', () => {
   });
 
   it('restores a phone draft opened at its own angle and never clears its slot', async () => {
-    // "Continue a draft" remounts the editor on the angle the draft was painted
+    // Picking a draft on the My climbs shelf remounts the editor on the angle the draft was painted
     // at. The fresh editor reads that slot first; nothing is written or cleared
     // before it lands, so the draft cannot be overwritten by a blank editor.
     vi.useFakeTimers();

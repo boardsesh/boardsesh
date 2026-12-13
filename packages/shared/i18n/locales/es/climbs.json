@@ -742,6 +742,7 @@
         "cancel": "Conservarlo",
         "success": "Borrador eliminado.",
         "error": "No se pudo eliminar el borrador. Inténtalo de nuevo.",
+        "wasPublished": "Este bloque fue público, así que se queda. Puedes mantenerlo oculto.",
         "offline": "Estás sin conexión. Para eliminar un borrador necesitas conexión."
       }
     },
@@ -883,16 +884,18 @@
           "keptOnPhone": "Guardado en este teléfono",
           "open": "Abrir"
         },
-        "continueDraft": {
-          "entry": "Continuar un borrador · {{count}}",
-          "title": "Continuar un borrador",
+        "myClimbs": {
+          "title": "Mis bloques",
+          "titleWithDrafts_one": "Mis bloques · {{count}} borrador",
+          "titleWithDrafts_other": "Mis bloques · {{count}} borradores",
+          "empty": "Aún no hay borradores. Cada bloque que empiezas te espera aquí.",
+          "loading": "Cargando tus borradores",
+          "offline": "Sin conexión. Tus borradores aparecerán aquí cuando vuelvas a tener conexión.",
+          "offlineMode": "El modo sin conexión está activado. Desactívalo para ver tus borradores.",
+          "serverDown": "Ahora mismo no podemos conectar con Boardsesh. Tus borradores están a salvo.",
+          "loadFailed": "No hemos podido cargar tus borradores. Vuelve a abrir la lista.",
           "onPhone": "En este teléfono",
-          "delete": "Eliminar borrador",
-          "keep": "Conservar",
-          "more": "Más para {{name}}",
-          "deleteConfirmTitle": "¿Eliminar {{name}}?",
-          "deleteConfirmMessage": "Se pierde para siempre. No se puede deshacer.",
-          "empty": "Aún no hay borradores en este plafón"
+          "seeAll": "Ver todos en Mis bloques"
         },
         "discard": {
           "menu": "Descartar y empezar de cero",

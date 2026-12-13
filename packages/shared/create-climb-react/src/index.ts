@@ -33,3 +33,12 @@ export {
   type SaveSheetInput,
   type CreateClimbCloseOutcome,
 } from './visibility';
+export {
+  MY_CLIMBS_SHELF_LIMIT,
+  deriveMyClimbsShelf,
+  type MyClimbsShelf,
+  type MyClimbsShelfBody,
+  type MyClimbsShelfBlockedReason,
+  type MyClimbsShelfEntry,
+  type MyClimbsShelfInput,
+} from './my-climbs-shelf';

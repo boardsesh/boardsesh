@@ -201,7 +201,7 @@ describe('CreateDrawerActionBar', () => {
   it('renders the reason a remix holds Save back in the status line', () => {
     const { container } = renderBar(1, {
       saveBlockedLine: createElement('span', null, 'mobile.lostHolds.editorHint'),
-      line: createElement('span', null, 'mobile.create.wizard.continueDraft.entry'),
+      heatmapLine: createElement('span', null, 'heat legend'),
     });
 
     // A disabled Save (in the header) must never be mute.
@@ -226,11 +226,11 @@ describe('CreateDrawerActionBar', () => {
   it('holds one line box whether or not there is anything to say', () => {
     // The chrome height must not depend on content, see above.
     const empty = renderBar(1);
-    const withLine = renderBar(1, { line: createElement('span', null, 'continue a draft') });
+    const withLine = renderBar(1, { heatmapLine: createElement('span', null, 'heat legend') });
 
     expect(empty.statusRow).toBeTruthy();
-    const editorLine = withLine.container.querySelector('[data-testid="create-editor-line"]');
-    expect(editorLine?.textContent).toBe('continue a draft');
+    const heatLine = withLine.container.querySelector('[data-testid="create-heatmap-line"]');
+    expect(heatLine?.textContent).toBe('heat legend');
   });
 
   it('turns Clear off when there is nothing to clear', () => {
@@ -314,12 +314,11 @@ describe('CreateDrawerActionBar', () => {
     const { container } = render(
       createElement(CreateDrawerActionBar, {
         ...baseProps,
-        line: createElement('span', null, 'continue a draft'),
         heatmapLine: createElement('span', null, 'heat legend'),
       }),
     );
     expect(container.querySelector('[data-testid="create-heatmap-line"]')?.textContent).toBe('heat legend');
-    expect(container.querySelector('[data-testid="create-editor-line"]')).toBeNull();
+    expect(container.querySelector('[data-testid="create-draft-status-row"]')).toBeNull();
   });
 
   it('lets the reason Save is held back win over the heat line', () => {

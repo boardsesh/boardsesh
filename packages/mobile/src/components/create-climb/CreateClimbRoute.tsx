@@ -33,7 +33,7 @@ type CreateClimbParams = {
   editClimbUuid?: string;
   /** Where the editor was opened from, for `Create Climb Opened`. */
   source?: string;
-  /** Set when a draft is picked in "Continue a draft": a fresh editor for it. */
+  /** Set when a draft is picked from the creator's My climbs shelf: a fresh editor for it. */
   draftOpen?: string;
 };
 

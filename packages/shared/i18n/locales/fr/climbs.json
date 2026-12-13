@@ -742,6 +742,7 @@
         "cancel": "Le garder",
         "success": "Brouillon supprimé.",
         "error": "Impossible de supprimer le brouillon. Réessaie.",
+        "wasPublished": "Ce bloc a déjà été public, il reste donc. Tu peux le garder masqué.",
         "offline": "Tu es hors ligne. Supprimer un brouillon demande une connexion."
       }
     },
@@ -883,16 +884,18 @@
           "keptOnPhone": "Gardé sur ce téléphone",
           "open": "Ouvrir"
         },
-        "continueDraft": {
-          "entry": "Reprendre un brouillon · {{count}}",
-          "title": "Reprendre un brouillon",
+        "myClimbs": {
+          "title": "Mes blocs",
+          "titleWithDrafts_one": "Mes blocs · {{count}} brouillon",
+          "titleWithDrafts_other": "Mes blocs · {{count}} brouillons",
+          "empty": "Pas encore de brouillon. Chaque bloc que tu commences t’attend ici.",
+          "loading": "Chargement de tes brouillons",
+          "offline": "Pas de réseau. Tes brouillons s’afficheront ici dès que tu seras de nouveau en ligne.",
+          "offlineMode": "Le mode hors ligne est activé. Désactive-le pour voir tes brouillons.",
+          "serverDown": "Impossible de joindre Boardsesh pour l’instant. Tes brouillons sont à l’abri.",
+          "loadFailed": "Impossible de charger tes brouillons. Rouvre la liste pour réessayer.",
           "onPhone": "Sur ce téléphone",
-          "delete": "Supprimer le brouillon",
-          "keep": "Garder",
-          "more": "Plus pour {{name}}",
-          "deleteConfirmTitle": "Supprimer {{name}} ?",
-          "deleteConfirmMessage": "Il disparaît pour de bon. Tu ne peux pas annuler.",
-          "empty": "Pas encore de brouillon sur cette board"
+          "seeAll": "Tout voir dans Mes blocs"
         },
         "discard": {
           "menu": "Abandonner et repartir de zéro",

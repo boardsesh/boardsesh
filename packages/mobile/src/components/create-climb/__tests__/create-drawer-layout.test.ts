@@ -4,7 +4,10 @@ import {
   CREATE_ACTION_BAR_HEIGHT,
   MIN_BOARD_HEIGHT,
   PLAYBACK_TRANSPORT_RESERVE,
+  MY_CLIMBS_ROW_HEIGHT,
+  MY_CLIMBS_SHELF_PADDING,
   computeBoardMaxHeight,
+  myClimbsShelfReserve,
 } from '../create-drawer-layout';
 
 // The board is the surface: every dp reserved by the drawer's chrome is a dp of
@@ -78,5 +81,30 @@ describe('primary editor controls', () => {
     const budget = { windowHeight: 900, insetTop: 24, insetBottom: 34, showRouteTransport: false };
     expect(computeBoardMaxHeight({ ...budget, missingHoldsHeight: 92 })).toBe(computeBoardMaxHeight(budget) - 92);
     expect(computeBoardMaxHeight({ ...budget, missingHoldsHeight: 180 })).toBe(computeBoardMaxHeight(budget) - 180);
+  });
+});
+
+describe('the closed My climbs row', () => {
+  it('reserves the row and its padding while it shows, and nothing signed out', () => {
+    expect(myClimbsShelfReserve(true, undefined)).toBe(MY_CLIMBS_ROW_HEIGHT + MY_CLIMBS_SHELF_PADDING);
+    expect(myClimbsShelfReserve(true, 60)).toBe(60 + MY_CLIMBS_SHELF_PADDING);
+    expect(myClimbsShelfReserve(false, 60)).toBe(0);
+  });
+
+  it('keeps step 1 whole on an iPhone 17 Pro: the board gives up exactly the closed row', () => {
+    const budget = { windowHeight: 874, insetTop: 62, insetBottom: 34, showRouteTransport: false };
+    const withRow = computeBoardMaxHeight({ ...budget, myClimbsHeight: myClimbsShelfReserve(true, undefined) });
+    // 874 - 62 - 34 - 330 - 52.
+    expect(withRow).toBe(396);
+    expect(computeBoardMaxHeight(budget) - withRow).toBe(52);
+  });
+
+  it('keeps a boulder on the smallest phone off the floor with the row closed', () => {
+    // 667 - 20 - 330 - 52.
+    expect(computeBoardMaxHeight({ ...SE, showRouteTransport: false, myClimbsHeight: 52 })).toBe(265);
+  });
+
+  it('yields to the board floor on a route on the smallest phone, where the row scrolls instead', () => {
+    expect(computeBoardMaxHeight({ ...SE, showRouteTransport: true, myClimbsHeight: 52 })).toBe(MIN_BOARD_HEIGHT);
   });
 });

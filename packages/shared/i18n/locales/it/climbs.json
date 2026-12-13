@@ -742,6 +742,7 @@
         "cancel": "Tienila",
         "success": "Bozza eliminata.",
         "error": "Impossibile eliminare la bozza. Riprova.",
+        "wasPublished": "Questo blocco è stato pubblico, quindi resta. Puoi tenerlo nascosto.",
         "offline": "Sei offline. Per eliminare una bozza serve una connessione."
       }
     },
@@ -883,16 +884,18 @@
           "keptOnPhone": "Tenuto su questo telefono",
           "open": "Apri"
         },
-        "continueDraft": {
-          "entry": "Continua una bozza · {{count}}",
-          "title": "Continua una bozza",
+        "myClimbs": {
+          "title": "I miei blocchi",
+          "titleWithDrafts_one": "I miei blocchi · {{count}} bozza",
+          "titleWithDrafts_other": "I miei blocchi · {{count}} bozze",
+          "empty": "Ancora nessuna bozza. Ogni blocco che inizi ti aspetta qui.",
+          "loading": "Caricamento delle tue bozze",
+          "offline": "Nessun segnale. Le tue bozze compaiono qui appena torni online.",
+          "offlineMode": "La modalità offline è attiva. Disattivala per vedere le tue bozze.",
+          "serverDown": "Boardsesh non è raggiungibile in questo momento. Le tue bozze sono al sicuro.",
+          "loadFailed": "Impossibile caricare le tue bozze. Riapri l’elenco per riprovare.",
           "onPhone": "Su questo telefono",
-          "delete": "Elimina bozza",
-          "keep": "Tieni",
-          "more": "Altro per {{name}}",
-          "deleteConfirmTitle": "Eliminare {{name}}?",
-          "deleteConfirmMessage": "Sparisce per sempre. Non puoi annullare.",
-          "empty": "Ancora nessuna bozza su questo pannello"
+          "seeAll": "Tutte le bozze in I miei blocchi"
         },
         "discard": {
           "menu": "Scarta e ricomincia",

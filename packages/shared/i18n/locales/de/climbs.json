@@ -742,6 +742,7 @@
         "cancel": "Behalten",
         "success": "Entwurf gelöscht.",
         "error": "Der Entwurf konnte nicht gelöscht werden. Versuch es nochmal.",
+        "wasPublished": "Dieser Boulder war schon mal öffentlich, deshalb bleibt er. Du kannst ihn verborgen lassen.",
         "offline": "Du bist offline. Zum Löschen eines Entwurfs brauchst du eine Verbindung."
       }
     },
@@ -883,16 +884,18 @@
           "keptOnPhone": "Auf diesem Handy behalten",
           "open": "Öffnen"
         },
-        "continueDraft": {
-          "entry": "Entwurf fortsetzen · {{count}}",
-          "title": "Entwurf fortsetzen",
+        "myClimbs": {
+          "title": "Meine Boulder",
+          "titleWithDrafts_one": "Meine Boulder · {{count}} Entwurf",
+          "titleWithDrafts_other": "Meine Boulder · {{count}} Entwürfe",
+          "empty": "Noch keine Entwürfe. Jeder Boulder, den du anfängst, wartet hier.",
+          "loading": "Deine Entwürfe werden geladen",
+          "offline": "Kein Empfang. Deine Entwürfe erscheinen hier, sobald du wieder online bist.",
+          "offlineMode": "Der Offline-Modus ist an. Schalte ihn aus, um deine Entwürfe zu sehen.",
+          "serverDown": "Boardsesh ist gerade nicht erreichbar. Deine Entwürfe sind sicher.",
+          "loadFailed": "Deine Entwürfe konnten nicht geladen werden. Öffne die Liste nochmal.",
           "onPhone": "Auf diesem Handy",
-          "delete": "Entwurf löschen",
-          "keep": "Behalten",
-          "more": "Mehr für {{name}}",
-          "deleteConfirmTitle": "{{name}} löschen?",
-          "deleteConfirmMessage": "Er ist für immer weg. Das lässt sich nicht rückgängig machen.",
-          "empty": "Noch keine Entwürfe auf diesem Board"
+          "seeAll": "Alle in Meine Boulder ansehen"
         },
         "discard": {
           "menu": "Verwerfen und neu anfangen",

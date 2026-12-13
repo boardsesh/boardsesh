@@ -7,7 +7,7 @@ import { getConnectivitySnapshot } from '../../lib/connectivity/connectivity-sto
 import { useConfirm } from '../../providers/dialog-provider';
 import { useToast } from '../../providers/toast-provider';
 import { hasQueuedTickForClimb } from '../../offline/pending-tick';
-import { deleteClimbErrorMessage, deleteClimbRefusal } from './delete-climb-rules';
+import { deleteClimbErrorMessage, deleteClimbRefusal, deleteDraftErrorMessage } from './delete-climb-rules';
 
 export type RequestDeleteClimb = (
   climb: Pick<Climb, 'uuid'> & Partial<Pick<Climb, 'is_draft'>>,
@@ -68,8 +68,8 @@ export function useDeleteClimbAction(): RequestDeleteClimb {
           if (!confirmedDraft) return;
           try {
             await deleteDraft({ uuid: climb.uuid, boardType: boardName });
-          } catch {
-            showToast(t('mobile.climbActions.deleteDraft.error'), 'error');
+          } catch (error) {
+            showToast(deleteDraftErrorMessage(error, t), 'error');
             return;
           }
           showToast(t('mobile.climbActions.deleteDraft.success'), 'success');

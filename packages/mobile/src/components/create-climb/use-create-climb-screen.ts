@@ -2276,7 +2276,7 @@ export function useCreateClimbScreen({
   /**
    * Settle the working copy for a close and say where it went. A draft whose
    * account copy is current gives up its phone slot, so the next New climb opens
-   * blank (the draft is in My climbs and under "Continue a draft"). Newer edits
+   * blank (the draft is in My climbs and on the creator's My climbs shelf). Newer edits
    * still waiting for the background save are sent now, and the phone slot stays
    * as the fallback until the next open.
    */

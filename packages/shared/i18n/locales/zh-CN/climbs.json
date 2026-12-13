@@ -742,6 +742,7 @@
         "cancel": "保留",
         "success": "草稿已删除。",
         "error": "无法删除草稿，请重试。",
+        "wasPublished": "这条线路曾经公开过，所以会保留。你可以继续隐藏它。",
         "offline": "你处于离线状态，删除草稿需要网络连接。"
       }
     },
@@ -883,16 +884,18 @@
           "keptOnPhone": "已保留在此手机",
           "open": "打开"
         },
-        "continueDraft": {
-          "entry": "继续草稿 · {{count}}",
-          "title": "继续草稿",
+        "myClimbs": {
+          "title": "我的线路",
+          "titleWithDrafts_one": "我的线路 · {{count}} 份草稿",
+          "titleWithDrafts_other": "我的线路 · {{count}} 份草稿",
+          "empty": "还没有草稿。你开始设置的每条线路都会在这里等你。",
+          "loading": "正在加载你的草稿",
+          "offline": "无信号。恢复联网后，你的草稿会显示在这里。",
+          "offlineMode": "已开启离线模式。关闭后即可查看你的草稿。",
+          "serverDown": "目前无法连接 Boardsesh。你的草稿很安全。",
+          "loadFailed": "无法加载你的草稿。重新展开即可重试。",
           "onPhone": "在此手机上",
-          "delete": "删除草稿",
-          "keep": "保留",
-          "more": "{{name}} 的更多操作",
-          "deleteConfirmTitle": "删除 {{name}}？",
-          "deleteConfirmMessage": "删除后无法恢复。",
-          "empty": "这块训练板上还没有草稿"
+          "seeAll": "在“我的线路”中查看全部"
         },
         "discard": {
           "menu": "放弃并重新开始",

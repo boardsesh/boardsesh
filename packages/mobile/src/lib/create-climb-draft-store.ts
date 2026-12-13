@@ -215,7 +215,7 @@ export function clearAllCreateClimbDrafts(_owner?: UserStorageOwner | null): Pro
   return removePreferencesMatching((key) => key.startsWith(KEY_PREFIX));
 }
 
-/** A working copy that only this phone holds: what "Continue a draft" lists beside the account's drafts. */
+/** A working copy that only this phone holds: what the creator's My climbs shelf lists beside the account's drafts. */
 export type PhoneOnlyDraft = {
   /** The slot's board key, angle included. */
   boardKey: string;

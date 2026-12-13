@@ -135,7 +135,7 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
 const wizard = vi.hoisted(() => ({
   details: null as null | Record<string, unknown>,
   saveSheet: null as null | Record<string, unknown>,
-  draftsSheet: null as null | { visible: boolean; onOpen: (entry: unknown) => void },
+  myClimbsShelf: null as null | { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void },
 }));
 vi.mock('../CreateDetailsStep', () => ({
   CreateDetailsStep: (props: Record<string, unknown>) => {
@@ -149,31 +149,27 @@ vi.mock('../CreateSaveSheet', () => ({
     return null;
   },
 }));
-vi.mock('../ContinueDraftSheet', () => ({
-  ContinueDraftSheet: (props: { visible: boolean; onOpen: (entry: unknown) => void }) => {
-    wizard.draftsSheet = props;
-    return props.visible
-      ? createElement('button', {
-          'data-load-draft': 'true',
-          onClick: () => props.onOpen({ kind: 'server', climb: { uuid: 'draft-1' } }),
-        })
-      : null;
+vi.mock('../CreateMyClimbsShelf', () => ({
+  CreateMyClimbsShelf: (props: { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void }) => {
+    wizard.myClimbsShelf = props;
+    return createElement('button', {
+      'data-node': 'my-climbs',
+      'data-load-draft': 'true',
+      onClick: () => props.onOpenDraft({ kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } }),
+    });
   },
 }));
 vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
 
 import { CreateDrawer } from '../CreateDrawer';
 
-const drafts = {
-  serverDrafts: [],
-  phoneDrafts: [],
-  count: 0,
-  ownDraftCount: 0,
-  settled: true,
-  refreshPhoneDrafts: vi.fn(),
-  deleteServerDraft: vi.fn(),
-  deleteServerDraftByUuid: vi.fn(),
-  deletePhoneDraft: vi.fn(),
+const myClimbs = {
+  visible: true,
+  draftCount: 2,
+  entries: [],
+  body: { kind: 'empty' as const },
+  expanded: false,
+  toggle: vi.fn(),
 };
 
 import type { LostHoldGhostsState } from '../use-lost-hold-ghosts';
@@ -224,8 +220,9 @@ function drawerWith(lostHolds: Omit<LostHoldGhostsState, 'dismissMissingGhosts'>
     presentation: 'fullScreen' as const,
     step: 'board' as const,
     onChangeStep: vi.fn(),
-    drafts,
+    myClimbs,
     onOpenDraft: vi.fn(),
+    onSeeAllDrafts: vi.fn(),
     onClose: vi.fn(),
     onViewDuplicate: vi.fn(),
     lostHolds: lostHolds ? { ...lostHolds, dismissMissingGhosts: vi.fn() } : undefined,
