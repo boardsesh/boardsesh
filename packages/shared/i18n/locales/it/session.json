@@ -197,7 +197,24 @@
       "step2": "Apri questa attività in Strava e tocca Modifica",
       "step3": "Tocca Aggiungi foto e scegli la scheda"
     },
-    "stravaAlreadyShared": "Già condivisa su Strava"
+    "stravaAlreadyShared": "Già condivisa su Strava",
+    "stravaOnboarding": {
+      "title": "Metti questa session su Strava",
+      "body": "Le tue ripetizioni, il blocco più duro chiuso e il tempo vengono caricati come attività di arrampicata. Le nuove session si caricano da sole, e puoi disattivarlo nelle Impostazioni.",
+      "spotsLeft_one": "Resta 1 posto. Per ora Strava limita quanti arrampicatori possono collegarsi.",
+      "spotsLeft_other": "Restano {{count}} posti. Per ora Strava limita quanti arrampicatori possono collegarsi.",
+      "notNow": "Non ora",
+      "never": "Non chiedere più",
+      "connectFailed": "Impossibile collegarsi a Strava. Riprova.",
+      "full": "Tutti i posti si sono riempiti mentre accedevi. Stiamo chiedendo a Strava di aggiungerne altri.",
+      "ok": "OK",
+      "connectedLine": "Questa session è in caricamento.",
+      "connectedLineWaiting": "Questa session si caricherà appena finisce di salvarsi.",
+      "connectedLineDone": "Questa session è su Strava.",
+      "connectedLineFailed": "Questa session non è stata caricata. Riprova qui sotto.",
+      "connectedLineUncertain": "Controlla su Strava prima di caricare di nuovo questa session.",
+      "howToAddCard": "Come aggiungere la scheda"
+    }
   },
   "overview": {
     "goal": "Obiettivo: {{goal}}"

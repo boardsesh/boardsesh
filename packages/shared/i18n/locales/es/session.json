@@ -197,7 +197,24 @@
       "step2": "Abre esta actividad en Strava y toca Editar",
       "step3": "Toca Añadir fotos y elige la tarjeta"
     },
-    "stravaAlreadyShared": "Ya se ha compartido en Strava"
+    "stravaAlreadyShared": "Ya se ha compartido en Strava",
+    "stravaOnboarding": {
+      "title": "Sube esta sesión a Strava",
+      "body": "Tus encadenes, tu bloque más difícil y tu tiempo se suben como actividad de escalada. Las sesiones nuevas se suben solas y puedes desactivarlo en Ajustes.",
+      "spotsLeft_one": "Queda 1 plaza. Por ahora Strava limita cuántos escaladores pueden conectarse.",
+      "spotsLeft_other": "Quedan {{count}} plazas. Por ahora Strava limita cuántos escaladores pueden conectarse.",
+      "notNow": "Ahora no",
+      "never": "No volver a preguntar",
+      "connectFailed": "No se pudo conectar con Strava. Inténtalo de nuevo.",
+      "full": "Todas las plazas se ocuparon mientras iniciabas sesión. Estamos pidiendo más a Strava.",
+      "ok": "Vale",
+      "connectedLine": "Esta sesión se está subiendo ahora.",
+      "connectedLineWaiting": "Esta sesión se subirá cuando termine de guardarse.",
+      "connectedLineDone": "Esta sesión ya está en Strava.",
+      "connectedLineFailed": "Esta sesión no se subió. Vuelve a intentarlo abajo.",
+      "connectedLineUncertain": "Revisa Strava antes de volver a subir esta sesión.",
+      "howToAddCard": "Cómo añadir tu tarjeta"
+    }
   },
   "overview": {
     "goal": "Objetivo: {{goal}}"

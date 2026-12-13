@@ -197,7 +197,24 @@
       "step2": "Öffne diese Aktivität in Strava und tippe auf Bearbeiten",
       "step3": "Tippe auf Fotos hinzufügen und wähle die Karte"
     },
-    "stravaAlreadyShared": "Bereits auf Strava geteilt"
+    "stravaAlreadyShared": "Bereits auf Strava geteilt",
+    "stravaOnboarding": {
+      "title": "Diese Session auf Strava",
+      "body": "Deine Begehungen, deine schwerste Begehung und deine Zeit werden als Kletteraktivität hochgeladen. Neue Sessions werden automatisch hochgeladen; das kannst du in den Einstellungen ausschalten.",
+      "spotsLeft_one": "Noch 1 Platz frei. Strava begrenzt vorerst, wie viele Kletternde sich verbinden können.",
+      "spotsLeft_other": "Noch {{count}} Plätze frei. Strava begrenzt vorerst, wie viele Kletternde sich verbinden können.",
+      "notNow": "Nicht jetzt",
+      "never": "Nicht mehr fragen",
+      "connectFailed": "Verbindung zu Strava fehlgeschlagen. Versuch es noch mal.",
+      "full": "Während du dich angemeldet hast, wurden alle Plätze vergeben. Wir fragen Strava nach mehr.",
+      "ok": "OK",
+      "connectedLine": "Diese Session wird gerade hochgeladen.",
+      "connectedLineWaiting": "Diese Session wird hochgeladen, sobald sie gespeichert ist.",
+      "connectedLineDone": "Diese Session ist auf Strava.",
+      "connectedLineFailed": "Diese Session wurde nicht hochgeladen. Versuch es unten noch mal.",
+      "connectedLineUncertain": "Prüfe auf Strava, bevor du diese Session erneut hochlädst.",
+      "howToAddCard": "So fügst du deine Karte hinzu"
+    }
   },
   "overview": {
     "goal": "Ziel: {{goal}}"

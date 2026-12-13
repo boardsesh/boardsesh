@@ -197,6 +197,23 @@
       "step1": "保存卡片",
       "step2": "在 Strava 中打开这次活动并点按“编辑”",
       "step3": "点按“添加照片”并选择这张卡片"
+    },
+    "stravaOnboarding": {
+      "title": "把本次攀爬活动发布到 Strava",
+      "body": "你的完攀、最难线路和用时会作为攀岩活动上传。新的攀爬活动会自动上传，你可以在设置中关闭。",
+      "spotsLeft_one": "还剩 1 个名额。Strava 目前限制可连接的攀岩者人数。",
+      "spotsLeft_other": "还剩 {{count}} 个名额。Strava 目前限制可连接的攀岩者人数。",
+      "notNow": "以后再说",
+      "never": "不再询问",
+      "connectFailed": "无法连接 Strava，请重试。",
+      "full": "你登录期间名额已满。我们正在向 Strava 申请更多名额。",
+      "ok": "好",
+      "connectedLine": "本次攀爬活动正在上传。",
+      "connectedLineWaiting": "本次攀爬活动保存完成后会上传。",
+      "connectedLineDone": "本次攀爬活动已在 Strava 上。",
+      "connectedLineFailed": "本次攀爬活动未上传。请在下方重试。",
+      "connectedLineUncertain": "重新上传前，请先在 Strava 中确认本次攀爬活动。",
+      "howToAddCard": "如何添加卡片"
     }
   },
   "overview": {

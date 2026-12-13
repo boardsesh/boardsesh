@@ -197,7 +197,24 @@
       "step2": "Open this activity in Strava and tap Edit",
       "step3": "Tap Add Photos and pick the card"
     },
-    "stravaAlreadyShared": "Already shared to Strava"
+    "stravaAlreadyShared": "Already shared to Strava",
+    "stravaOnboarding": {
+      "title": "Put this session on Strava",
+      "body": "Your sends, hardest climb and time go up as a rock climbing activity. New sessions upload by themselves, and you can turn that off in Settings.",
+      "spotsLeft_one": "1 spot left. Strava caps how many climbers can connect for now.",
+      "spotsLeft_other": "{{count}} spots left. Strava caps how many climbers can connect for now.",
+      "notNow": "Not now",
+      "never": "Don't ask again",
+      "connectFailed": "Couldn't connect to Strava. Try again.",
+      "full": "Every spot filled while you were signing in. We're asking Strava for more.",
+      "ok": "OK",
+      "connectedLine": "This session is uploading now.",
+      "connectedLineWaiting": "This session uploads once it finishes saving.",
+      "connectedLineDone": "This session is on Strava.",
+      "connectedLineFailed": "This session didn't upload. Try again below.",
+      "connectedLineUncertain": "Check Strava for this session before uploading it again.",
+      "howToAddCard": "How to add your card"
+    }
   },
   "overview": {
     "goal": "Goal: {{goal}}"
