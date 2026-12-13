@@ -41,14 +41,16 @@ export function bleManifest(manifest: WorkspaceManifest, versions: Record<string
     return [subpath, { types: `./dist/${entry}.d.ts`, import: js, default: js }];
   });
   const dependencies = Object.keys(manifest.dependencies ?? {}).map((name) => [name, `^${versionFor(name, versions)}`]);
+  const directory = `packages/shared/${manifest.name.split('/')[1]}`;
   return {
     name: manifest.name,
+    homepage: `https://github.com/boardsesh/boardsesh/blob/main/${directory}/README.md`,
     version: versionFor(manifest.name, versions),
     license: manifest.license,
     repository: {
       type: 'git',
       url: 'git+https://github.com/boardsesh/boardsesh.git',
-      directory: `packages/shared/${manifest.name.split('/')[1]}`,
+      directory,
     },
     type: 'module',
     main: './dist/index.js',

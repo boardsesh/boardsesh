@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "Local climbing history and workout tools for MCP clients, using the Boardsesh partner API.",
+  "homepage": "https://github.com/boardsesh/boardsesh/blob/main/packages/mcp/README.md",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

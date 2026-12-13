@@ -11,6 +11,7 @@ const manifest = JSON.parse(await readFile(path.join(packageRoot, 'package.json'
 assert.equal(manifest.name, '@boardsesh/mcp');
 assert.equal(manifest.bin['boardsesh-mcp'], 'dist/cli.js');
 if (process.argv[2]) {
+  assert.equal(manifest.homepage, 'https://github.com/boardsesh/boardsesh/blob/main/packages/mcp/README.md');
   assert.ok(!manifest.private);
   assert.ok(!manifest.devDependencies);
   assert.ok(!JSON.stringify(manifest).includes('workspace:'));
