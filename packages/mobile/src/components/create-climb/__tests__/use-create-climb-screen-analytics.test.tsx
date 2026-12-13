@@ -237,11 +237,17 @@ describe('useCreateClimbScreen analytics', () => {
     });
     expect(board.saveClimb).toHaveBeenCalledTimes(1);
     expect(analytics.track).not.toHaveBeenCalledWith('Climb Created', expect.anything());
+    // The autosave marks the drafts list stale without reloading it: the
+    // creator's shelf keeps that query mounted, and asks again when opened.
+    expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['myDraftClimbs'], refetchType: 'none' });
+    expect(reactQuery.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['myDraftClimbs'] });
+    reactQuery.invalidateQueries.mockClear();
 
     // ...and the climber's own Draft save is when it counts, once.
     await act(async () => {
       await result.current.handleSave('draft');
     });
+    expect(reactQuery.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['myDraftClimbs'] });
     expect(board.updateClimb).toHaveBeenCalledTimes(1);
     expect(analytics.track).toHaveBeenCalledWith('Climb Created', {
       boardLayout: EXPECTED_BOARD_LAYOUT,

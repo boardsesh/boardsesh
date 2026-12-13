@@ -2,7 +2,7 @@ import type { WindowAnchorPoint } from '../navigation/AnchoredPopover.types';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BackHandler, View, StyleSheet, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { useBoardActions } from '@boardsesh/board-react';
@@ -31,6 +31,7 @@ import { useCreateClimbScreen, type CreateClimbBoard, type CreateClimbCloseSumma
 import { useCreateClimbDrafts } from './use-create-climb-drafts';
 import { useCreatorMyClimbs, type CreatorMyClimbsEntry } from './use-creator-my-climbs';
 import { creatorDraftEditBoard } from './creator-draft-board';
+import { routeBelowIsMyClimbs } from './route-below-is-my-climbs';
 import { createClimbDraftKey } from '../../lib/create-climb-draft-store';
 import { draftAgeDays, isCrossBoardDraft } from '../../lib/my-climbs/my-climbs-drafts';
 import { nowMs } from '../../lib/clock';
@@ -90,6 +91,7 @@ export function CreateClimbScreen({
   const { t: tCommon } = useTranslation('common');
   const { systemColors } = useTheme();
   const router = useRouter();
+  const navigation = useNavigation();
   const { openPlayDrawer } = useDrawerHost();
   const { showToast } = useToast();
   const { isAuthenticated } = useBoardActions();
@@ -470,14 +472,15 @@ export function CreateClimbScreen({
     (entry: CreatorMyClimbsEntry) => {
       // Settle the climb on screen first, exactly as a close does: a background
       // save still waiting on its timer goes now, and the phone slot is written
-      // as the editor unmounts. Nothing is lost by switching.
-      prepareClose();
+      // as the editor unmounts. Nothing is lost by switching. The climb being
+      // left closes the way the X closes it, outcome and all.
+      trackClosed(prepareClose());
       // Re-enter the editor on the picked draft so the controller re-seeds
       // holds/name/description cleanly. The route keys the editor on these
       // params, so it remounts with a fresh editing session and undo history.
       // An account draft opens as an edit of its row, on its own board and
-      // angle the way My climbs › Drafts opens it; a phone-only one opens this
-      // board at the angle it was painted at, whose slot restores it.
+      // angle the way My climbs › Drafts opens it; a phone-only one opens the
+      // board and angle it was painted at, whose slot restores it.
       // `draftOpen` is a fresh token in the editor's key: an angle change alone
       // keeps the editor mounted (session sync moves the angle), so without it a
       // phone draft at another angle would never restore, and the blank editor
@@ -499,34 +502,41 @@ export function CreateClimbScreen({
           draftOpen,
         });
       } else {
-        const editedAt = entry.draft.draft.updatedAtMs;
+        const { board: draftBoard, draft } = entry.draft;
+        const editedAt = draft.updatedAtMs;
         track(SHARED_EVENTS.ClimbDraftOpened, {
           source: 'creator_my_climbs',
-          boardType: board.boardName,
+          boardType: draftBoard.boardName,
           draftAgeDays: draftAgeDays(editedAt ? new Date(editedAt).toISOString() : null, nowMs()),
-          crossBoard: false,
+          crossBoard: isCrossBoardDraft(
+            { boardType: draftBoard.boardName, layoutId: draftBoard.layoutId },
+            activeBoard,
+          ),
         });
         router.setParams({
-          ...editorParams({ ...board, angle: entry.draft.angle }, undefined),
+          ...editorParams(draftBoard, undefined),
           source: 'draft',
           draftOpen,
         });
       }
     },
-    [prepareClose, router, board, activeBoard],
+    [prepareClose, trackClosed, router, board, activeBoard],
   );
 
   // "See all in My climbs" leaves the editor the way the X does (the climb is
   // settled and kept), then opens My climbs on Drafts. The "saved to your
   // drafts" toast would only point at the page that is opening, so it is left
   // out; a climb kept on this phone still says so, since My climbs can't list it.
+  // Opened from My climbs itself, leaving is the whole trip: a second copy of
+  // the page would stack on the first.
   const handleSeeAllDrafts = useCallback(() => {
+    const backToMyClimbs = routeBelowIsMyClimbs(navigation.getState());
     const summary = prepareClose();
     trackClosed(summary);
     leaveEditor();
-    openMyDrafts();
+    if (!backToMyClimbs) openMyDrafts();
     if (summary.notice === 'phone') showCloseNotice('phone', summary.climbUuid);
-  }, [prepareClose, trackClosed, leaveEditor, openMyDrafts, showCloseNotice]);
+  }, [navigation, prepareClose, trackClosed, leaveEditor, openMyDrafts, showCloseNotice]);
 
   const handleViewDuplicate = useCallback(
     (uuid: string) => {

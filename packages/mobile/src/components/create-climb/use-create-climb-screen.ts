@@ -1935,7 +1935,7 @@ export function useCreateClimbScreen({
         // search. Refresh it after creating, editing, or publishing a draft so a
         // recently viewed empty list cannot hide the climb for five minutes.
         // The drafts list and counts in My climbs (and the created-climbs list).
-        invalidateMyDraftQueries(queryClient);
+        invalidateMyDraftQueries(queryClient, { background: silent });
         void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['userClimbs'] })).catch(() => {});
         if (silent) return true;
         // An admin's live heatmap counts the new climb at once; a downloaded board

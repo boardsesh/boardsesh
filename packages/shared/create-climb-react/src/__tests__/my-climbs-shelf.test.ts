@@ -98,14 +98,27 @@ describe('deriveMyClimbsShelf', () => {
     expect(result.entries).toHaveLength(2);
   });
 
-  it("still lists this phone's copies when the account can't be reached", () => {
+  it("lists this phone's copies, then says why, when the account can't be reached", () => {
     const result = shelf({
       accountDrafts: undefined,
       accountTotal: undefined,
       phoneDrafts: [{ boardKey: 'kilter:1:10:1,2:25' }],
       blockedReason: 'backend_unreachable',
     });
-    expect(result.body).toEqual({ kind: 'rows' });
-    expect(result.draftCount).toBe(1);
+    expect(result.entries.map((entry) => entry.key)).toEqual(['phone:kilter:1:10:1,2:25']);
+    expect(result.body).toEqual({ kind: 'blocked', reason: 'backend_unreachable' });
+    // A count of this phone's copies alone would read as the whole of My climbs.
+    expect(result.draftCount).toBeNull();
+  });
+
+  it("keeps the spinner under this phone's copies until the account answers", () => {
+    const result = shelf({
+      accountDrafts: undefined,
+      accountTotal: undefined,
+      phoneDrafts: [{ boardKey: 'kilter:1:10:1,2:25' }],
+    });
+    expect(result.entries).toHaveLength(1);
+    expect(result.body).toEqual({ kind: 'loading' });
+    expect(result.draftCount).toBeNull();
   });
 });

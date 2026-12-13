@@ -135,6 +135,18 @@ function createExitReason(
   return 'noUsableBoard';
 }
 
+/**
+ * Which editor the route is showing, for the archived-wall guard: the board's
+ * hold-identity tuple and the My climbs shelf's `draftOpen` token. A swap to
+ * another board or another picked draft is a new editor; a save, an angle
+ * change or "start a new climb" on the same wall is not.
+ */
+function editorSwapIdentity(params: CreateClimbParams, board: EditorBoard | null): string | null {
+  if (!board) return null;
+  const draftOpen = typeof params.draftOpen === 'string' ? params.draftOpen : '';
+  return `${board.boardName}:${board.layoutId}:${board.sizeId}:${board.setIds}|${draftOpen}`;
+}
+
 /** The route's presentation for the live window (see create-climb-presentation.ts). */
 function useCreateClimbPresentation(): CreateClimbPresentation {
   const { width, height } = useWindowDimensions();
@@ -183,9 +195,14 @@ export function CreateClimbRoute() {
   // Once the editor is open, an archive learned later (a save refused as
   // archived re-reads the wall) is the save's to explain, in one message. The
   // route must not also leave with a second one.
+  // That holds for the editor that opened, not for whatever replaces it in
+  // place: picking a draft from the creator's My climbs shelf swaps the params
+  // under this route, and a draft on an archived wall is refused exactly as a
+  // fresh open of it would be.
   // A ref, not state: noting it must not cost the route a second render.
-  const editorOpenedRef = useRef(false);
-  const refuseArchivedWall = wallArchived && !editorOpenedRef.current;
+  const swapIdentity = editorSwapIdentity(params, resolvedBoard);
+  const openedIdentityRef = useRef<string | null>(null);
+  const refuseArchivedWall = wallArchived && openedIdentityRef.current !== swapIdentity;
 
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const boardUnavailable = resolvedBoard != null && !isBoardConfigVisible(resolvedBoard);
@@ -216,8 +233,8 @@ export function CreateClimbRoute() {
 
   const showEditor = exitReason == null && resolvedBoard != null && wallArchiveSettled;
   useEffect(() => {
-    if (showEditor) editorOpenedRef.current = true;
-  }, [showEditor]);
+    if (showEditor) openedIdentityRef.current = swapIdentity;
+  }, [showEditor, swapIdentity]);
 
   // Leave the climb list visible under the transparent modal while it dismisses.
   // Still claim the picker while dismissing: dropping the claim here would let

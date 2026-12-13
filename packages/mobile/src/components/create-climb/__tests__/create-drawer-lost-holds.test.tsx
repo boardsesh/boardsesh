@@ -158,6 +158,8 @@ vi.mock('../CreateMyClimbsShelf', () => ({
       onClick: () => props.onOpenDraft({ kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } }),
     });
   },
+  CreateMyClimbsStatusLine: ({ draftCount, onPress }: { draftCount: number | null; onPress: () => void }) =>
+    createElement('button', { 'data-node': 'my-climbs-status-line', onClick: onPress }, `my climbs ${draftCount}`),
 }));
 vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
 

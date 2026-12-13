@@ -36,11 +36,11 @@ import { CreateDrawerHeader } from './CreateDrawerHeader';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
 import { CreateDetailsStep } from './CreateDetailsStep';
 import { CreateSaveSheet } from './CreateSaveSheet';
-import { CreateMyClimbsShelf } from './CreateMyClimbsShelf';
+import { CreateMyClimbsShelf, CreateMyClimbsStatusLine } from './CreateMyClimbsShelf';
 import type { CreatorMyClimbs, CreatorMyClimbsEntry } from './use-creator-my-climbs';
 import { CreateRoutePlaybackSlot } from './CreateRoutePlaybackSlot';
 import type { CreateOverflowAction } from './create-overflow-menu';
-import { computeBoardMaxHeight, myClimbsShelfReserve } from './create-drawer-layout';
+import { computeBoardMaxHeight, myClimbsRowFits, myClimbsShelfReserve } from './create-drawer-layout';
 import { DuplicateBanner } from './DuplicateBanner';
 import { InlineConfirmBanner } from './InlineConfirmBanner';
 import { LostHoldGhostLayer } from './LostHoldGhostLayer';
@@ -281,15 +281,41 @@ export function CreateDrawer({
   // the header's overflow menu — #4761 charged every climb 52dp for a strip
   // pitching a feature most setters never use. Woods, which can only ever hold
   // one frame, likewise.
-  const boardMaxHeight = computeBoardMaxHeight({
+  const boardBudget = {
     windowHeight: editorHeight,
     insetTop: insets.top,
     insetBottom: windowInsetBottom,
     showRouteTransport: controller.showRouteTransport,
     actionBarHeight,
     missingHoldsHeight: controller.missingHoldCount > 0 ? missingHoldsHeight : 0,
-    myClimbsHeight: myClimbsShelfReserve(myClimbs.visible, myClimbsRowHeight),
+  };
+  // The closed My climbs row is reserved under the tools only where it fits
+  // without pushing the board onto its floor. Where it does not (a route on a
+  // small phone), "My climbs · N" moves into the action bar's status line,
+  // which is on screen already, and the row itself waits below the fold.
+  const myClimbsReserve = myClimbsShelfReserve(myClimbs.visible, myClimbsRowHeight);
+  const myClimbsRowInline = myClimbsRowFits(boardBudget, myClimbsReserve);
+  const boardMaxHeight = computeBoardMaxHeight({
+    ...boardBudget,
+    myClimbsHeight: myClimbsRowInline ? myClimbsReserve : 0,
   });
+  const { expanded: myClimbsExpanded, toggle: toggleMyClimbs } = myClimbs;
+  const revealMyClimbs = useCallback(() => {
+    if (myClimbsExpanded) {
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+      return;
+    }
+    // The open grows the shelf, and its layout scrolls it into view.
+    revealMyClimbsRef.current = true;
+    toggleMyClimbs();
+  }, [myClimbsExpanded, toggleMyClimbs]);
+  const myClimbsLine = useMemo(
+    () =>
+      myClimbs.visible && !myClimbsRowInline ? (
+        <CreateMyClimbsStatusLine draftCount={myClimbs.draftCount} onPress={revealMyClimbs} />
+      ) : null,
+    [myClimbs.visible, myClimbs.draftCount, myClimbsRowInline, revealMyClimbs],
+  );
 
   // Fit the board to the measured editing card. Window dimensions seed the
   // first frame; a narrower iPad card then resizes without clipping.
@@ -612,6 +638,7 @@ export function CreateDrawer({
                     heatmapBusy={heatmap?.busy ?? false}
                     heatmapLine={heatmapLine}
                     saveBlockedLine={saveBlockedLine}
+                    line={myClimbsLine}
                   />
                 </View>
               </View>

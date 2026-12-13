@@ -8,7 +8,23 @@ const ctrl = vi.hoisted(() => ({
   refetch: vi.fn(async () => undefined),
   pages: undefined as undefined | Array<{ climbs: Array<{ uuid: string }>; totalCount: number }>,
   offline: { isOffline: false, isBlocked: false, reason: null as null | 'offline' },
+  focus: null as null | (() => void),
 }));
+
+// The editor coming back into focus: the first focus runs as it mounts, a
+// later one when the test calls `ctrl.focus`.
+vi.mock('expo-router', async () => {
+  const React = await import('react');
+  return {
+    useFocusEffect: (effect: () => void) => {
+      ctrl.focus = effect;
+      React.useEffect(() => {
+        effect();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+    },
+  };
+});
 
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
@@ -61,6 +77,7 @@ beforeEach(() => {
   ctrl.pages = undefined;
   ctrl.offline = { isOffline: false, isBlocked: false, reason: null };
   ctrl.refetch.mockClear();
+  ctrl.focus = null;
   refreshPhoneDrafts.mockClear();
   resetSectionExpandStoreForTests();
 });
@@ -125,5 +142,54 @@ describe('useCreatorMyClimbs', () => {
     act(() => result.current.toggle());
     expect(ctrl.refetch).not.toHaveBeenCalled();
     expect(result.current.body).toEqual({ kind: 'blocked', reason: 'offline' });
+  });
+
+  it('catches up when the editor comes back into focus, not on its first focus', () => {
+    renderShelf();
+    expect(ctrl.refetch).not.toHaveBeenCalled();
+    expect(refreshPhoneDrafts).not.toHaveBeenCalled();
+
+    act(() => ctrl.focus?.());
+    expect(ctrl.refetch).toHaveBeenCalledTimes(1);
+    expect(refreshPhoneDrafts).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads this phone's copies on focus while offline, without asking the server", () => {
+    ctrl.offline = { isOffline: true, isBlocked: true, reason: 'offline' };
+    renderShelf();
+    act(() => ctrl.focus?.());
+    expect(ctrl.refetch).not.toHaveBeenCalled();
+    expect(refreshPhoneDrafts).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands an unchanged draft the same row object, so its memoised row skips a render', () => {
+    ctrl.pages = [{ climbs: [{ uuid: 'a' }, { uuid: 'b' }], totalCount: 2 }];
+    const phone = (updatedAtMs: number) => ({
+      boardKey: 'kilter:1:10:1:40',
+      board: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1', angle: 40 },
+      draft: { holdsJson: '{}', name: '', description: '', isDraft: true, updatedAtMs },
+    });
+    const { result, rerender } = renderHook(
+      ({ phoneDrafts }) =>
+        useCreatorMyClimbs({
+          signedIn: true,
+          phoneDrafts,
+          refreshPhoneDrafts,
+          currentClimbUuids: [],
+          currentSlotKey: null,
+        }),
+      { initialProps: { phoneDrafts: [phone(1)] } },
+    );
+    const [firstPhone, firstAccount] = result.current.entries;
+
+    // The phone's slots are re-read: same draft, new objects.
+    rerender({ phoneDrafts: [phone(1)] });
+    expect(result.current.entries[0]).toBe(firstPhone);
+    expect(result.current.entries[1]).toBe(firstAccount);
+
+    // An edit to the phone copy is a new row; the account's rows hold.
+    rerender({ phoneDrafts: [phone(2)] });
+    expect(result.current.entries[0]).not.toBe(firstPhone);
+    expect(result.current.entries[1]).toBe(firstAccount);
   });
 });

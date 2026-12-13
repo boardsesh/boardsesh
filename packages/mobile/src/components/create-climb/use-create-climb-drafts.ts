@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
 import { useSearchClimbs, useDeleteDraftClimb } from '../../lib/graphql/hooks';
-import {
-  createClimbDraftBoardPrefix,
-  createClimbDraftKey,
-  listPhoneOnlyDrafts,
-  type PhoneOnlyDraft,
-} from '../../lib/create-climb-draft-store';
+import { listPhoneOnlyDrafts, type PhoneOnlyDraft } from '../../lib/create-climb-draft-store';
 import type { CreateClimbBoard } from './use-create-climb-screen';
 
 export type CreateClimbDrafts = {
-  /** Working copies only this phone holds for this board, any angle: the My climbs shelf lists them. */
+  /** Working copies only this phone holds, every board and angle: the My climbs shelf lists them. */
   phoneDrafts: PhoneOnlyDraft[];
   /**
    * How many drafts the account holds here, or null while unknown (signed out,
@@ -51,16 +46,11 @@ export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean)
   );
   const { data, isSuccess, isError } = useSearchClimbs(searchInput, signedIn);
 
-  const boardPrefix = useMemo(
-    () => createClimbDraftBoardPrefix(createClimbDraftKey(board)),
-    // createClimbDraftKey reads the board fields only.
-    [board],
-  );
   const [phoneDrafts, setPhoneDrafts] = useState<PhoneOnlyDraft[]>([]);
   const [phoneEpoch, setPhoneEpoch] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    listPhoneOnlyDrafts(boardPrefix)
+    listPhoneOnlyDrafts()
       .then((found) => {
         if (!cancelled) setPhoneDrafts(found);
       })
@@ -70,7 +60,7 @@ export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean)
     return () => {
       cancelled = true;
     };
-  }, [boardPrefix, phoneEpoch]);
+  }, [phoneEpoch]);
   const refreshPhoneDrafts = useCallback(() => setPhoneEpoch((epoch) => epoch + 1), []);
 
   const { mutate: mutateDelete } = deleteDraft;

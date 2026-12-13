@@ -1125,7 +1125,11 @@ per sheet so an account change resets each draft.
     and expands in place into the five most recent drafts from every board plus "See all in My
     climbs". The page scrolls only while it is open. A draft tap settles the climb on screen the
     way the X does, then swaps the editor with `router.setParams`; "See all" leaves the editor
-    and opens My climbs on its Drafts side.
+    and opens My climbs on its Drafts side (or just goes back, when the creator was opened from
+    My climbs). Where the closed row would push the board onto its 200 pt floor (a route on an
+    iPhone SE), nothing is reserved for it and "My climbs · N" takes the action bar's status line
+    instead; a tap opens the shelf and scrolls to it. The route re-checks an archived spray wall
+    on every swap, so a draft on one is refused as a fresh open would be.
 
   `HoldRoleSheet` and the Save sheet present above the route, like the player's sub-sheets, and
   the BLE device picker is hosted inside the route (`DevicePickerSheetHost registerExternal`).

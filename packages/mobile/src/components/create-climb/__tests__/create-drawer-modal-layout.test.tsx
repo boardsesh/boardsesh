@@ -68,7 +68,7 @@ vi.mock('../../PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import type { LitUpHoldsMap } from '@boardsesh/shared-schema';
@@ -80,6 +80,7 @@ import type { LitUpHoldsMap } from '@boardsesh/shared-schema';
 // bar wherever it runs full screen, never inside an iPad card.
 
 const platform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android', isPad: false }));
+const windowSize = vi.hoisted(() => ({ width: 405, height: 900 }));
 const keyboard = vi.hoisted(() => ({ height: 0 }));
 type ViewMockProps = { children?: ReactNode; testID?: string; style?: unknown };
 const flatten = (style: unknown): Record<string, unknown> =>
@@ -115,7 +116,7 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
     hairlineWidth: 1,
   },
-  useWindowDimensions: () => ({ width: 405, height: 900 }),
+  useWindowDimensions: () => windowSize,
   Platform: {
     get OS() {
       return platform.OS;
@@ -278,6 +279,8 @@ vi.mock('../CreateMyClimbsShelf', () => ({
       onClick: () => props.onOpenDraft({ kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } }),
     });
   },
+  CreateMyClimbsStatusLine: ({ draftCount, onPress }: { draftCount: number | null; onPress: () => void }) =>
+    createElement('button', { 'data-node': 'my-climbs-status-line', onClick: onPress }, `my climbs ${draftCount}`),
 }));
 vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
 
@@ -483,6 +486,60 @@ describe('CreateDrawer as a full-height modal', () => {
     const hiddenHeight = Number(hidden.node('board')?.getAttribute('data-render-height'));
     // The closed row's 44 plus its 8 of padding, whenever the board is height-bound.
     expect(hiddenHeight - shownHeight).toBe(52);
+  });
+
+  it('keeps the closed row under the tools on a route where it fits, with no status-line copy', () => {
+    const { node } = renderDrawer({ showRouteTransport: true, frameCount: 2 });
+    expect(node('my-climbs')).toBeTruthy();
+    expect(node('my-climbs-status-line')).toBeNull();
+  });
+
+  describe('on a route on the smallest phone', () => {
+    beforeEach(() => {
+      windowSize.width = 375;
+      windowSize.height = 667;
+    });
+    afterEach(() => {
+      windowSize.width = 405;
+      windowSize.height = 900;
+    });
+
+    it('moves "My climbs · N" into the status line and hands the board the row back', () => {
+      const route = renderDrawer({ showRouteTransport: true, frameCount: 2 });
+      const signedOut = renderDrawer({ showRouteTransport: true, frameCount: 2 }, vi.fn(), {
+        myClimbs: { ...myClimbs, visible: false },
+      });
+      expect(route.node('my-climbs-status-line')?.textContent).toBe('my climbs 2');
+      expect(route.node('action-bar')?.contains(route.node('my-climbs-status-line'))).toBe(true);
+      // The row waits below the fold; the board reserves nothing for it.
+      expect(route.node('my-climbs')).toBeTruthy();
+      expect(route.node('board')?.getAttribute('data-render-height')).toBe(
+        signedOut.node('board')?.getAttribute('data-render-height'),
+      );
+    });
+
+    it('opens the shelf from the status line', () => {
+      const toggle = vi.fn();
+      const { node } = renderDrawer({ showRouteTransport: true, frameCount: 2 }, vi.fn(), {
+        myClimbs: { ...myClimbs, toggle },
+      });
+      act(() => (node('my-climbs-status-line') as HTMLButtonElement).click());
+      expect(toggle).toHaveBeenCalledTimes(1);
+    });
+
+    it('scrolls to an open shelf from the status line without closing it', () => {
+      const toggle = vi.fn();
+      const { node } = renderDrawer({ showRouteTransport: true, frameCount: 2 }, vi.fn(), {
+        myClimbs: { ...myClimbs, expanded: true, toggle },
+      });
+      act(() => (node('my-climbs-status-line') as HTMLButtonElement).click());
+      expect(toggle).not.toHaveBeenCalled();
+    });
+
+    it('keeps the row under the tools on a boulder', () => {
+      const { node } = renderDrawer({});
+      expect(node('my-climbs-status-line')).toBeNull();
+    });
   });
 
   it('passes My climbs picks and See all through, dropping the zoom on a pick', () => {

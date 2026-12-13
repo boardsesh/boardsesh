@@ -13,7 +13,7 @@ import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { useTheme } from '../../providers/theme-provider';
-import { spacing } from '../../theme/tokens';
+import { borderRadius, spacing } from '../../theme/tokens';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { creatorDraftRowBoard } from './creator-draft-board';
@@ -51,10 +51,7 @@ export function CreateMyClimbsShelf({
   const { t } = useTranslation('climbs');
   const { systemColors } = useTheme();
   const { expanded, toggle, draftCount } = shelf;
-  const title =
-    draftCount === null
-      ? t('mobile.create.wizard.myClimbs.title')
-      : t('mobile.create.wizard.myClimbs.titleWithDrafts', { count: draftCount });
+  const title = useMyClimbsTitle(draftCount);
 
   const handleToggle = useCallback(() => {
     toggle();
@@ -87,11 +84,10 @@ export function CreateMyClimbsShelf({
       {expanded ? (
         <View style={styles.body}>
           <InsetGroupedList separatorInset="compact" testID="create-my-climbs-list">
-            {shelf.body.kind === 'rows'
-              ? shelf.entries.map((entry) => (
-                  <ShelfDraftRow key={entry.key} entry={entry} editorBoard={editorBoard} onOpen={onOpenDraft} />
-                ))
-              : [<ShelfBodyLine key="body" body={shelf.body} />]}
+            {shelf.entries.map((entry) => (
+              <ShelfDraftRow key={entry.key} entry={entry} editorBoard={editorBoard} onOpen={onOpenDraft} />
+            ))}
+            {shelf.body.kind === 'rows' ? null : <ShelfBodyLine key="body" body={shelf.body} />}
             <PressableSurface
               key="see-all"
               onPress={onSeeAll}
@@ -112,7 +108,50 @@ export function CreateMyClimbsShelf({
   );
 }
 
-/** The shelf's one line when it has no rows: loading, nothing yet, or why it can't load. */
+/** "My climbs", or "My climbs · 3 drafts" once the count is known. */
+function useMyClimbsTitle(draftCount: number | null): string {
+  const { t } = useTranslation('climbs');
+  return draftCount === null
+    ? t('mobile.create.wizard.myClimbs.title')
+    : t('mobile.create.wizard.myClimbs.titleWithDrafts', { count: draftCount });
+}
+
+/**
+ * "My climbs · 3 drafts" in the action bar's status line, for a screen too
+ * short to keep the closed row under the board (a route on a small phone). A
+ * tap opens the shelf below and scrolls to it.
+ */
+export const CreateMyClimbsStatusLine = memo(function CreateMyClimbsStatusLine({
+  draftCount,
+  onPress,
+}: {
+  draftCount: number | null;
+  onPress: () => void;
+}) {
+  const { systemColors } = useTheme();
+  const title = useMyClimbsTitle(draftCount);
+  return (
+    <PressableSurface
+      onPress={onPress}
+      accessibilityRole="button"
+      feedback="opacity"
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={styles.statusLine}
+      testID="create-my-climbs-status-line"
+    >
+      <Text variant="subheadline" color={systemColors.accent} numberOfLines={1} style={styles.statusLineText}>
+        {title}
+      </Text>
+      <Icon name="chevron.down" size={12} color={systemColors.accent} />
+    </PressableSurface>
+  );
+});
+
+/**
+ * The line under the rows when they don't say it all: still loading, nothing
+ * yet, or why the account's drafts can't load (this phone's own copies still
+ * list above it).
+ */
 const ShelfBodyLine = memo(function ShelfBodyLine({ body }: { body: MyClimbsShelfBody }) {
   const { t } = useTranslation('climbs');
   let line: string | null = null;
@@ -203,7 +242,8 @@ const ShelfDraftRow = memo(function ShelfDraftRow({
           .join(' · ')
       : [
           t('mobile.create.wizard.myClimbs.onPhone'),
-          t('mobile.create.wizard.subtitle.angle', { angle: entry.draft.angle }),
+          formatBoardDisplayName(entry.draft.board.boardName),
+          t('mobile.create.wizard.subtitle.angle', { angle: entry.draft.board.angle }),
         ].join(' · ');
 
   return (
@@ -236,13 +276,24 @@ const styles = StyleSheet.create({
   body: {
     paddingTop: spacing[1],
   },
+  statusLine: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    minHeight: 32,
+    maxWidth: '100%',
+  },
+  statusLineText: {
+    flexShrink: 1,
+  },
   centredLine: {
     justifyContent: 'center',
   },
   phoneArt: {
     width: ART_SLOTS.compact.width,
     height: ART_SLOTS.compact.height,
-    borderRadius: 6,
+    borderRadius: borderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

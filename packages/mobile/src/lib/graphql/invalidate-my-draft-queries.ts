@@ -16,8 +16,18 @@ const MY_DRAFT_QUERY_KEYS: ReadonlyArray<readonly string[]> = [
   ['smartPlaylist', 'CREATED_CLIMBS'],
 ];
 
-export function invalidateMyDraftQueries(queryClient: QueryClient): void {
+/**
+ * `background` is the creator's silent autosave, which runs every few seconds
+ * while a climber paints. The drafts list is then only marked stale, not
+ * fetched again: the creator's own My climbs shelf keeps that query mounted, so
+ * a refetch on every autosave would reload a list nobody is looking at. The
+ * shelf asks again when it opens or the editor regains focus, and My climbs ›
+ * Drafts asks again on every focus.
+ */
+export function invalidateMyDraftQueries(queryClient: QueryClient, { background = false } = {}): void {
   for (const queryKey of MY_DRAFT_QUERY_KEYS) {
-    void Promise.resolve(queryClient.invalidateQueries({ queryKey })).catch(() => {});
+    const filters =
+      background && queryKey === MY_DRAFT_CLIMBS_QUERY_KEY ? { queryKey, refetchType: 'none' as const } : { queryKey };
+    void Promise.resolve(queryClient.invalidateQueries(filters)).catch(() => {});
   }
 }

@@ -81,7 +81,7 @@ vi.mock('../creator-draft-board', () => ({
 }));
 vi.mock('../../../lib/format-relative-time', () => ({ formatRelativeTime: () => '3 days ago' }));
 
-import { CreateMyClimbsShelf } from '../CreateMyClimbsShelf';
+import { CreateMyClimbsShelf, CreateMyClimbsStatusLine } from '../CreateMyClimbsShelf';
 import type { CreatorMyClimbs } from '../use-creator-my-climbs';
 
 const editorBoard = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
@@ -148,7 +148,11 @@ describe('CreateMyClimbsShelf', () => {
     const phoneEntry = {
       kind: 'phone' as const,
       key: 'phone:kilter:1:10:1,2:25',
-      draft: { boardKey: 'kilter:1:10:1,2:25', angle: 25, draft: { name: '' } },
+      draft: {
+        boardKey: 'kilter:1:10:1,2:25',
+        board: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 25 },
+        draft: { name: '' },
+      },
     };
     const onOpenDraft = vi.fn();
     const { getByTestId } = renderShelf(
@@ -162,7 +166,9 @@ describe('CreateMyClimbsShelf', () => {
     const accountRow = getByTestId('create-my-climbs-row-account:draft-1');
     expect(accountRow.textContent).toBe('Crimp line | Kilter · 3 days ago');
     const phoneRow = getByTestId('create-my-climbs-row-phone:kilter:1:10:1,2:25');
-    expect(phoneRow.textContent).toBe('createClimbForm.draftBadge | mobile.create.wizard.myClimbs.onPhone · 25°');
+    expect(phoneRow.textContent).toBe(
+      'createClimbForm.draftBadge | mobile.create.wizard.myClimbs.onPhone · Kilter · 25°',
+    );
 
     fireEvent.click(accountRow);
     expect(onOpenDraft).toHaveBeenCalledWith(accountEntry);
@@ -186,5 +192,39 @@ describe('CreateMyClimbsShelf', () => {
   it('says why offline when nothing is cached', () => {
     const { getByTestId } = renderShelf(shelf({ expanded: true, body: { kind: 'blocked', reason: 'offline' } }));
     expect(getByTestId('create-my-climbs-line-blocked').textContent).toBe('mobile.create.wizard.myClimbs.offline');
+  });
+
+  it("lists this phone's copies, then says why the account's drafts are missing", () => {
+    const phoneEntry = {
+      kind: 'phone' as const,
+      key: 'phone:kilter:1:10:1,2:25',
+      draft: {
+        boardKey: 'kilter:1:10:1,2:25',
+        board: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 25 },
+        draft: { name: 'Pinches' },
+      },
+    };
+    const { getByTestId } = renderShelf(
+      shelf({
+        expanded: true,
+        draftCount: null,
+        entries: [phoneEntry] as CreatorMyClimbs['entries'],
+        body: { kind: 'blocked', reason: 'backend_unreachable' },
+      }),
+    );
+    expect(getByTestId('create-my-climbs-row-phone:kilter:1:10:1,2:25')).toBeTruthy();
+    expect(getByTestId('create-my-climbs-line-blocked').textContent).toBe('mobile.create.wizard.myClimbs.serverDown');
+    expect(getByTestId('create-my-climbs-toggle').textContent).toBe('mobile.create.wizard.myClimbs.title');
+  });
+});
+
+describe('CreateMyClimbsStatusLine', () => {
+  it('reads "My climbs · N" and opens the shelf on a tap', () => {
+    const onPress = vi.fn();
+    const { getByTestId } = render(createElement(CreateMyClimbsStatusLine, { draftCount: 4, onPress }));
+    const line = getByTestId('create-my-climbs-status-line');
+    expect(line.textContent).toBe('mobile.create.wizard.myClimbs.titleWithDrafts:4');
+    fireEvent.click(line);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

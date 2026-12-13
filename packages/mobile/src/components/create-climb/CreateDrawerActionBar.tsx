@@ -58,6 +58,13 @@ type CreateDrawerActionBarProps = {
    */
   heatmapLine?: ReactNode;
   /**
+   * What the line box shows when neither of the two above has anything to say:
+   * "My climbs · N" when the screen is too short to keep the My climbs row
+   * under the board (a route on a small phone). The save status itself lives
+   * in the top bar, under the climb's name.
+   */
+  line?: ReactNode;
+  /**
    * Why the header's Save is held back right now, when something other than the
    * climb's own holds holds it (the remix editor's grey rings). It takes the
    * status line ahead of everything else, so a disabled Save is never mute.
@@ -103,6 +110,7 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   heatmapBusy = false,
   heatmapLine = null,
   saveBlockedLine = null,
+  line = null,
 }: CreateDrawerActionBarProps) {
   const { t } = useTranslation('climbs');
   const { systemColors, brandColors: schemeBrandColors, selection, radii } = useTheme();
@@ -283,10 +291,16 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
       <View
         style={statusRowStyles.row}
         testID={
-          saveBlockedLine ? 'create-save-blocked-line' : heatmapLine ? 'create-heatmap-line' : 'create-draft-status-row'
+          saveBlockedLine
+            ? 'create-save-blocked-line'
+            : heatmapLine
+              ? 'create-heatmap-line'
+              : line
+                ? 'create-editor-line'
+                : 'create-draft-status-row'
         }
       >
-        {saveBlockedLine ?? heatmapLine}
+        {saveBlockedLine ?? heatmapLine ?? line}
       </View>
     </View>
   );

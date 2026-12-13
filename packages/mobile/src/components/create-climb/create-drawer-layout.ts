@@ -95,18 +95,32 @@ export type BoardBudget = {
   myClimbsHeight?: number;
 };
 
+/** The board's height before the floor: below `MIN_BOARD_HEIGHT` the chrome no longer fits. */
+function unclampedBoardHeight(budget: BoardBudget): number {
+  const routeSlotReserve = budget.showRouteTransport ? PLAYBACK_TRANSPORT_RESERVE : 0;
+  return (
+    budget.windowHeight -
+    budget.insetTop -
+    budget.insetBottom -
+    ABOVE_FOLD_CHROME -
+    ((budget.actionBarHeight ?? CREATE_ACTION_BAR_HEIGHT) - CREATE_ACTION_BAR_HEIGHT) -
+    routeSlotReserve -
+    (budget.missingHoldsHeight ?? 0) -
+    (budget.myClimbsHeight ?? 0)
+  );
+}
+
 /** Height budget left for the board once the drawer's fixed chrome is reserved. */
 export function computeBoardMaxHeight(budget: BoardBudget): number {
-  const routeSlotReserve = budget.showRouteTransport ? PLAYBACK_TRANSPORT_RESERVE : 0;
-  return Math.max(
-    MIN_BOARD_HEIGHT,
-    budget.windowHeight -
-      budget.insetTop -
-      budget.insetBottom -
-      ABOVE_FOLD_CHROME -
-      ((budget.actionBarHeight ?? CREATE_ACTION_BAR_HEIGHT) - CREATE_ACTION_BAR_HEIGHT) -
-      routeSlotReserve -
-      (budget.missingHoldsHeight ?? 0) -
-      (budget.myClimbsHeight ?? 0),
-  );
+  return Math.max(MIN_BOARD_HEIGHT, unclampedBoardHeight(budget));
+}
+
+/**
+ * Whether the closed "My climbs" row fits under the tools without pushing the
+ * board onto its floor. When it does not (a route on a small phone), the row
+ * would land below the fold, so the editor reserves nothing for it and offers
+ * "My climbs · N" in the action bar's status line instead.
+ */
+export function myClimbsRowFits(budget: Omit<BoardBudget, 'myClimbsHeight'>, reserve: number): boolean {
+  return reserve === 0 || unclampedBoardHeight({ ...budget, myClimbsHeight: reserve }) >= MIN_BOARD_HEIGHT;
 }

@@ -16,7 +16,11 @@ export type MyClimbsShelfEntry<AccountDraft, PhoneDraft> =
   | { kind: 'account'; key: string; climb: AccountDraft }
   | { kind: 'phone'; key: string; draft: PhoneDraft };
 
-/** What the expanded shelf shows above "See all in My climbs". */
+/**
+ * The line the expanded shelf shows under its rows, above "See all in My
+ * climbs". `rows` means the rows say it all; `loading` and `blocked` can sit
+ * under this phone's own copies, which are readable without the account.
+ */
 export type MyClimbsShelfBody =
   | { kind: 'rows' }
   | { kind: 'loading' }
@@ -29,7 +33,7 @@ export type MyClimbsShelfInput<AccountDraft extends { uuid: string }, PhoneDraft
   accountDrafts: readonly AccountDraft[] | undefined;
   /** Every draft the account holds, from the same answer. */
   accountTotal: number | undefined;
-  /** This board's working copies the account has not got yet, newest first. */
+  /** Working copies on this phone the account has not got yet, every board, newest first. */
   phoneDrafts: readonly PhoneDraft[];
   /** The climb open in the editor: its uuid (an edit, or the row autosave made). Never listed. */
   currentClimbUuids: readonly (string | null | undefined)[];
@@ -44,7 +48,9 @@ export type MyClimbsShelf<AccountDraft, PhoneDraft> = {
   visible: boolean;
   /**
    * The number in "My climbs · 3 drafts", or null for the plain "My climbs"
-   * (none yet, or not known).
+   * (none yet, or not known). Until the account answers the number is not
+   * known, even when this phone holds copies: a count of just those would
+   * read as the whole of My climbs.
    */
   draftCount: number | null;
   /** At most `MY_CLIMBS_SHELF_LIMIT` rows: this phone's first, then the account's. */
@@ -76,15 +82,13 @@ export function deriveMyClimbsShelf<AccountDraft extends { uuid: string }, Phone
     input.accountTotal === undefined
       ? null
       : Math.max(0, input.accountTotal - (accountDrafts.length - otherAccountDrafts.length));
-  const total = (accountCount ?? 0) + otherPhoneDrafts.length;
+  const total = accountCount === null ? 0 : accountCount + otherPhoneDrafts.length;
   const draftCount = total > 0 ? total : null;
 
   let body: MyClimbsShelfBody;
-  if (entries.length > 0) body = { kind: 'rows' };
-  else if (input.accountDrafts === undefined && input.blockedReason) {
-    body = { kind: 'blocked', reason: input.blockedReason };
-  } else if (input.accountDrafts === undefined) body = { kind: 'loading' };
-  else body = { kind: 'empty' };
+  if (input.accountDrafts === undefined) {
+    body = input.blockedReason ? { kind: 'blocked', reason: input.blockedReason } : { kind: 'loading' };
+  } else body = entries.length > 0 ? { kind: 'rows' } : { kind: 'empty' };
 
   return { visible: true, draftCount, entries, body };
 }

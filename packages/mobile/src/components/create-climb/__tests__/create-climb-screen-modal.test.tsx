@@ -52,6 +52,7 @@ const state = vi.hoisted(() => ({
   holdRoleId: null as number | null,
   onStartedNewClimb: null as null | (() => void),
   savedClimbUuid: undefined as string | undefined,
+  navState: undefined as unknown,
   myClimbsArgs: null as null | {
     signedIn: boolean;
     currentClimbUuids: readonly (string | null | undefined)[];
@@ -80,6 +81,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('expo-router', () => ({
   useIsFocused: () => state.focused,
+  useNavigation: () => ({ getState: () => state.navState }),
   useRouter: () => ({
     canGoBack: () => state.canGoBack,
     back: state.back,
@@ -227,6 +229,7 @@ beforeEach(() => {
   state.closeSummary = { outcome: 'draft', holdCount: 3, climbUuid: 'climb-1', notice: 'drafts' };
   state.prepareClose.mockImplementation(() => state.closeSummary);
   state.savedClimbUuid = undefined;
+  state.navState = undefined;
   state.myClimbsArgs = null;
 });
 afterEach(cleanup);
@@ -356,6 +359,19 @@ describe('New climb as a modal route', () => {
     });
   });
 
+  it('closes the climb being left with its outcome before switching drafts', () => {
+    renderScreen();
+    const entry = { kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1', boardType: 'kilter' } };
+    act(() => state.drawer?.onOpenDraft(entry));
+    expect(state.track).toHaveBeenCalledWith('Create Climb Closed', {
+      outcome: 'draft',
+      boardType: 'kilter',
+      holdCount: 3,
+    });
+    const events = state.track.mock.calls.map(([event]) => event);
+    expect(events.indexOf('Create Climb Closed')).toBeLessThan(events.indexOf('Climb Draft Opened'));
+  });
+
   it('opens a draft from another board on that board and angle', () => {
     renderScreen();
     const opensOn = { boardName: 'tension', layoutId: 9, sizeId: 3, setIds: '8,9', angle: 25 };
@@ -382,7 +398,11 @@ describe('New climb as a modal route', () => {
   it('opens a phone-only draft on the angle it was painted at', () => {
     renderScreen();
     act(() =>
-      state.drawer?.onOpenDraft({ kind: 'phone', key: 'phone:k', draft: { boardKey: 'k', angle: 25, draft: {} } }),
+      state.drawer?.onOpenDraft({
+        kind: 'phone',
+        key: 'phone:k',
+        draft: { boardKey: 'k', board: { ...BOARD, angle: 25 }, draft: {} },
+      }),
     );
     expect(state.prepareClose).toHaveBeenCalledOnce();
     expect(state.setParams).toHaveBeenCalledWith({
@@ -396,9 +416,36 @@ describe('New climb as a modal route', () => {
     });
   });
 
+  it('opens a phone-only draft left on another board on that board', () => {
+    renderScreen();
+    const board = { boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '8', angle: 35 };
+    act(() => state.drawer?.onOpenDraft({ kind: 'phone', key: 'phone:t', draft: { boardKey: 't', board, draft: {} } }));
+    expect(state.setParams).toHaveBeenCalledWith({
+      ...BLANK_CLIMB_PARAMS,
+      boardName: 'tension',
+      layoutId: '9',
+      sizeId: '1',
+      setIds: '8',
+      angle: '35',
+      editClimbUuid: undefined,
+      source: 'draft',
+      draftOpen: expect.any(String),
+    });
+    expect(state.track).toHaveBeenCalledWith('Climb Draft Opened', {
+      source: 'creator_my_climbs',
+      boardType: 'tension',
+      draftAgeDays: null,
+      crossBoard: true,
+    });
+  });
+
   it('gives every draft open its own token', () => {
     renderScreen();
-    const entry = { kind: 'phone', key: 'phone:k', draft: { boardKey: 'k', angle: 25, draft: {} } };
+    const entry = {
+      kind: 'phone',
+      key: 'phone:k',
+      draft: { boardKey: 'k', board: { ...BOARD, angle: 25 }, draft: {} },
+    };
     act(() => state.drawer?.onOpenDraft(entry));
     act(() => state.drawer?.onOpenDraft(entry));
     const tokens = state.setParams.mock.calls.map((call) => (call[0] as { draftOpen?: string }).draftOpen);
@@ -430,6 +477,35 @@ describe('New climb as a modal route', () => {
       params: { type: 'CREATED_CLIMBS', source: 'other', segment: 'drafts' },
     });
     expect(state.showToast).not.toHaveBeenCalled();
+  });
+
+  it('See all goes back to My climbs when the creator was opened from it, instead of stacking another', () => {
+    state.navState = {
+      index: 1,
+      routes: [
+        {
+          name: '(tabs)',
+          state: {
+            index: 0,
+            routes: [
+              {
+                name: 'discover',
+                state: {
+                  index: 1,
+                  routes: [{ name: 'index' }, { name: 'smart/[type]', params: { type: 'CREATED_CLIMBS' } }],
+                },
+              },
+            ],
+          },
+        },
+        { name: 'create-climb' },
+      ],
+    };
+    renderScreen();
+    act(() => state.drawer?.onSeeAllDrafts());
+    expect(state.back).toHaveBeenCalledOnce();
+    expect(state.push).not.toHaveBeenCalled();
+    expect(state.track).toHaveBeenCalledWith('Create Climb Closed', expect.anything());
   });
 
   it('See all still says a climb was kept on this phone, which My climbs cannot list', () => {

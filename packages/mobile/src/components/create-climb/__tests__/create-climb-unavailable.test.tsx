@@ -25,6 +25,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('expo-router', () => ({
   useIsFocused: () => true,
+  useNavigation: () => ({ getState: () => undefined }),
   useRouter: () => ({ canGoBack: () => state.canGoBack, back: state.back, replace: state.replace }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

@@ -144,21 +144,25 @@ export function clearAllCreateClimbDrafts(owner?: UserStorageOwner | null): Prom
 }
 
 /** See the native store. */
-export type PhoneOnlyDraft = {
-  boardKey: string;
+export type PhoneDraftBoard = {
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
   angle: number;
-  draft: CreateClimbDraft;
 };
 
 /** See the native store. */
-export function createClimbDraftBoardPrefix(boardKey: string): string {
-  return boardKey.slice(0, boardKey.lastIndexOf(':') + 1);
-}
+export type PhoneOnlyDraft = {
+  boardKey: string;
+  board: PhoneDraftBoard;
+  draft: CreateClimbDraft;
+};
 
 /**
  * The browser lists none: a signed-in browser saves drafts to the account,
  * and a signed-out one stores nothing at all (see isDraftStorageAvailable).
  */
-export function listPhoneOnlyDrafts(_boardPrefix: string): Promise<PhoneOnlyDraft[]> {
+export function listPhoneOnlyDrafts(): Promise<PhoneOnlyDraft[]> {
   return Promise.resolve([]);
 }
