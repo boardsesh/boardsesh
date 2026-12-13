@@ -23,7 +23,13 @@ vi.mock('../CreateAddHoldsRow', () => ({
       failed ? createElement('span', null, 'mobile.create.holds.openFailed') : null,
     ),
 }));
-vi.mock('../../ble/BleControlSheetHost', () => ({ BleControlSheetHost: () => null }));
+const sheetHost = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
+vi.mock('../../ble/BleControlSheetHost', () => ({
+  BleControlSheetHost: (props: Record<string, unknown>) => {
+    sheetHost.props = props;
+    return null;
+  },
+}));
 vi.mock('../CreateWallButton', () => ({
   CreateWallButton: ({
     input,
@@ -487,6 +493,7 @@ describe('CreateDrawer as a full-height modal', () => {
   it('draws Put on board under the brushes, fed from the authoring wall control', () => {
     const handleWallTap = vi.fn();
     const openControls = vi.fn();
+    const relight = vi.fn();
     const { node } = renderDrawer({
       handedOff: true,
       putOnWallPending: true,
@@ -503,9 +510,11 @@ describe('CreateDrawer as a full-height modal', () => {
         controlsVisible: false,
         closeControls: vi.fn(),
         controlClimbTarget: null,
-        relight: vi.fn(),
+        relight,
       },
     });
+    // The board sheet lights only the editor's target, and Re-light is the editor's.
+    expect(sheetHost.props).toMatchObject({ targetOnly: true, onRelight: relight });
     const button = node('wall-button') as HTMLElement;
     expect(node('action-bar')?.contains(button)).toBe(true);
     expect(JSON.parse(button.getAttribute('data-input') ?? '{}')).toEqual({

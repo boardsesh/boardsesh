@@ -362,13 +362,45 @@ describe('BleControlSheetHost', () => {
   // Re-light's reassertWall re-pushes the queue's current climb. The creator's
   // live preview is not that climb, so it passes its own write.
   it("re-lights through the caller's write instead of the queue's climb when one is passed", () => {
-    const onRelight = vi.fn();
+    const onRelight = vi.fn(() => true);
     render(<BleControlSheetHost visible onClose={vi.fn()} targetOnly onRelight={onRelight} />);
 
     mockBleControlSheet.props?.onReassert();
 
     expect(onRelight).toHaveBeenCalledOnce();
     expect(mockReassertWall).not.toHaveBeenCalled();
+    expect(mockBluetooth.armUndoWallChangeToast).not.toHaveBeenCalled();
+  });
+
+  it("keeps a dark wall dark in the store when the caller's Re-light writes nothing", () => {
+    resetWallCleared();
+    let wrote = false;
+    render(
+      createElement(
+        QueueActiveClimbContext.Provider,
+        { value: { activeClimbUuid: 'climb-on-the-wall' } },
+        createElement(BleControlSheetHost, {
+          visible: true,
+          onClose: vi.fn(),
+          targetOnly: true,
+          onRelight: () => wrote,
+        }),
+      ),
+    );
+    const cleared = renderHook(() => useWallClearedClimbUuid());
+    mockBleControlSheet.props?.onClearLights();
+    cleared.rerender();
+    expect(cleared.result.current).toBe('climb-on-the-wall');
+
+    // A wall of another size: nothing written, so the wall is still dark.
+    mockBleControlSheet.props?.onReassert();
+    cleared.rerender();
+    expect(cleared.result.current).toBe('climb-on-the-wall');
+
+    wrote = true;
+    mockBleControlSheet.props?.onReassert();
+    cleared.rerender();
+    expect(cleared.result.current).toBeNull();
   });
 
   // 2.7: a dark wall is the climber stopping. A drive left running behind a

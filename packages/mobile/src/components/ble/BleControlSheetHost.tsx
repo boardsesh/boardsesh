@@ -90,10 +90,11 @@ type BleControlSheetHostProps = {
   targetOnly?: boolean;
   /**
    * Re-light's write when the wall shows something other than the queue's
-   * climb (the creator's live preview). Without it Re-light re-pushes the
+   * climb (the creator's live preview). Returns whether it wrote: a dark wall
+   * is forgotten only once it is relit. Without it Re-light re-pushes the
    * queue's current climb (`reassertWall`).
    */
-  onRelight?: () => void;
+  onRelight?: () => boolean;
 };
 
 /**
@@ -329,11 +330,11 @@ export function BleControlSheetHost({
   }, [quantumActions]);
 
   const handleReassert = useCallback(() => {
-    resetWallCleared();
     if (onRelight) {
-      onRelight();
+      if (onRelight()) resetWallCleared();
       return;
     }
+    resetWallCleared();
     bluetooth?.armUndoWallChangeToast();
     bluetooth?.reassertWall();
   }, [bluetooth, onRelight]);

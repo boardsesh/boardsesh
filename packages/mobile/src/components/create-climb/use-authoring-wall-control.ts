@@ -211,17 +211,39 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
    * The sheet's Re-light. `reassertWall()` re-pushes the QUEUE's climb, which
    * is the editor's climb only once Put on board handed it off. While the
    * editor holds the live preview, Re-light re-sends that preview instead, so
-   * it never paints the queue's route over the climb being edited.
+   * it never paints the queue's route over the climb being edited. Returns
+   * whether it wrote, so the sheet forgets a dark wall only when it relit it.
+   * A wall the editor can't draw on says why, as the wall button does.
    */
-  const relight = useCallback(() => {
-    if (handedOff) {
-      reassertWall?.();
-      return;
+  const armUndoWallChangeToast = bluetooth?.armUndoWallChangeToast;
+  const relight = useCallback((): boolean => {
+    if (!wallMatchesEditor || editSizeMismatch) {
+      showToast(t('mobile.create.wallSizeMismatch'), 'info');
+      return false;
     }
-    if (!previewsFrames) return;
+    if (handedOff) {
+      if (!reassertWall) return false;
+      armUndoWallChangeToast?.();
+      reassertWall();
+      return true;
+    }
+    if (!previewsFrames) return false;
     invalidateWallStateRef.current?.();
     void sendFramesRef.current?.((playback.isPlaying ? playback.currentFrameString : null) ?? currentFrameBleString());
-  }, [handedOff, reassertWall, previewsFrames, playback.isPlaying, playback.currentFrameString, currentFrameBleString]);
+    return true;
+  }, [
+    wallMatchesEditor,
+    editSizeMismatch,
+    showToast,
+    t,
+    handedOff,
+    armUndoWallChangeToast,
+    reassertWall,
+    previewsFrames,
+    playback.isPlaying,
+    playback.currentFrameString,
+    currentFrameBleString,
+  ]);
   useBleFrameWriter({
     frame: playback.isPlaying && previewsFrames ? playback.currentFrameString : null,
     send: bluetooth?.sendFramesToBoard,

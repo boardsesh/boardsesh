@@ -21,6 +21,7 @@ const ble = vi.hoisted(() => ({
     connect: ReturnType<typeof vi.fn>;
     disconnect: ReturnType<typeof vi.fn>;
     reassertWall?: ReturnType<typeof vi.fn>;
+    armUndoWallChangeToast?: ReturnType<typeof vi.fn>;
   },
 }));
 
@@ -539,6 +540,13 @@ describe('Woods preview wall size', () => {
       if (sizeId === 2) expect(sendFramesToBoard).toHaveBeenCalled();
       else {
         expect(sendFramesToBoard).not.toHaveBeenCalled();
+        // Re-light writes nothing to a wall of another size, and says it didn't.
+        let relit = true;
+        act(() => {
+          relit = result.current.wallControl.relight();
+        });
+        expect(relit).toBe(false);
+        expect(sendFramesToBoard).not.toHaveBeenCalled();
         ble.context.isConnected = false;
         act(() => result.current.wallControl.onPress());
         expect(connect).not.toHaveBeenCalled();
@@ -653,17 +661,28 @@ describe('Put on board forces the wall write (Fable re-review)', () => {
       await result.current.handleSave('draft', { silent: true });
     });
 
+    context.armUndoWallChangeToast = vi.fn();
     context.sendFramesToBoard.mockClear();
-    act(() => result.current.wallControl.relight());
+    let relit = false;
+    act(() => {
+      relit = result.current.wallControl.relight();
+    });
+    expect(relit).toBe(true);
     expect(context.sendFramesToBoard).toHaveBeenCalledExactlyOnceWith('p1r4p2r2p3r3');
     expect(context.reassertWall).not.toHaveBeenCalled();
+    expect(context.armUndoWallChangeToast).not.toHaveBeenCalled();
 
     act(() => result.current.handleWallTap('put_on_wall'));
     expect(result.current.handedOff).toBe(true);
     context.reassertWall?.mockClear();
     context.sendFramesToBoard.mockClear();
-    act(() => result.current.wallControl.relight());
+    act(() => {
+      relit = result.current.wallControl.relight();
+    });
+    expect(relit).toBe(true);
     expect(context.reassertWall).toHaveBeenCalledOnce();
+    // The queue's write, so its undo toast, as the app-wide sheet arms it.
+    expect(context.armUndoWallChangeToast).toHaveBeenCalledOnce();
     expect(context.sendFramesToBoard).not.toHaveBeenCalled();
   });
 
