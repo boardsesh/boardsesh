@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-13T04:30:38.334Z",
+  "generatedAt": "2026-12-13T07:02:36.616Z",
   "entries": [
+    {
+      "prNumber": 8598,
+      "category": "improved",
+      "title": "Anyone can now connect Strava while spots last",
+      "mergedAt": "2026-12-13T06:40:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8598"
+    },
+    {
+      "prNumber": 8602,
+      "category": "improved",
+      "title": "Open your Strava activity straight from your recap once it’s ready. With automatic uploads on, you can skip tapping Share.",
+      "mergedAt": "2026-12-13T06:40:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8602"
+    },
+    {
+      "prNumber": 8594,
+      "category": "new",
+      "title": "Setting a climb is now two steps: paint the holds, then name it and pick who sees it",
+      "mergedAt": "2026-12-13T06:27:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8594",
+      "body": "Your climb saves itself as a draft while you set, so closing never loses it\nPick up any draft from \"Continue a draft\" when you open a blank board\nChanged your mind? Hide a climb again within 24 hours of publishing"
+    },
     {
       "prNumber": 8589,
       "category": "fixed",

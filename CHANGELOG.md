@@ -8,11 +8,17 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Setting a climb is now two steps: paint the holds, then name it and pick who sees it ([#8594](https://github.com/boardsesh/boardsesh/pull/8594))
+  Your climb saves itself as a draft while you set, so closing never loses it
+  Pick up any draft from "Continue a draft" when you open a blank board
+  Changed your mind? Hide a climb again within 24 hours of publishing
 - Your drafts now live in My climbs, from every board, one tap from the Climbs menu ([#8592](https://github.com/boardsesh/boardsesh/pull/8592))
   Open a draft straight into the editor on the right board, or delete it from its menu
 
 ### Improved
 
+- Anyone can now connect Strava while spots last ([#8598](https://github.com/boardsesh/boardsesh/pull/8598))
+- Open your Strava activity straight from your recap once it’s ready. With automatic uploads on, you can skip tapping Share. ([#8602](https://github.com/boardsesh/boardsesh/pull/8602))
 - See at a glance whether you've sent a climb, its mirror, or both ([#8579](https://github.com/boardsesh/boardsesh/pull/8579))
   The Mirror button shows how you did on the mirror, and the logbook line says which way round you sent it
 - The mirror button now shows a flip, so it no longer looks like refresh ([#8576](https://github.com/boardsesh/boardsesh/pull/8576))
