@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
+import { createRequire } from 'node:module';
 import { v4 as uuidv4 } from 'uuid';
 import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import type * as GraphQLModule from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
+import { schema } from '../graphql/index';
 import { socialGymQueries } from '../graphql/resolvers/social/gyms';
 import { socialBoardQueries } from '../graphql/resolvers/social/boards';
 import { socialGymKioskQueries } from '../graphql/resolvers/social/gym-kiosks';
@@ -33,6 +36,14 @@ const OWNER = 'anonmask-owner';
 const EDITOR = 'anonmask-editor';
 const STRANGER = 'anonmask-stranger';
 const ALL_USERS = [OWNER, EDITOR, STRANGER, SYSTEM_BOARD_OWNER_ID];
+// Use the same CommonJS GraphQL instance as the executable backend schema.
+const { graphql } = createRequire(import.meta.url)('graphql') as typeof GraphQLModule;
+
+// The fields requested by the public web's board-slug-utils.ts.
+const WEB_BOARD_FIELDS = `
+  uuid slug ownerId boardType layoutId sizeId setIds name description locationName
+  isPublic isUnlisted gymIsListed isOwned angle isAngleAdjustable
+`;
 
 let connectionCounter = 0;
 const authCtx = (userId: string): ConnectionContext =>
@@ -294,6 +305,71 @@ describe('board(boardUuid) anonymous masking', () => {
 // ============================================================================
 
 describe('boardBySlug anonymous masking', () => {
+  it('serves the web route selection without reading ascent counts or owner profile details', async () => {
+    await db.execute(sql`
+      INSERT INTO resource_privacy (kind, resource_id, owner_id, audience, location_audience)
+      VALUES ('board', ${publicBoard.uuid}, ${OWNER}, 'public', 'only_me')
+    `);
+    await db.execute(sql`UPDATE user_boards SET location_name = 'Private address' WHERE uuid = ${publicBoard.uuid}`);
+    await db.execute(sql`INSERT INTO user_profiles (user_id, is_private) VALUES (${OWNER}, true)`);
+    const select = vi.spyOn(db, 'select');
+    try {
+      const result = await graphql({
+        schema,
+        source: `
+          query BoardBySlug($slug: String!, $privateSlug: String!, $missingSlug: String!) {
+            boardBySlug(slug: $slug) { ${WEB_BOARD_FIELDS} }
+            hidden: boardBySlug(slug: $privateSlug) { uuid }
+            missing: boardBySlug(slug: $missingSlug) { uuid }
+          }
+        `,
+        contextValue: anonCtx(),
+        variableValues: { slug: publicBoard.slug, privateSlug: privateBoard.slug, missingSlug: uuidv4() },
+      });
+      expect(result.errors).toBeUndefined();
+      expect(result.data).toMatchObject({
+        boardBySlug: {
+          uuid: publicBoard.uuid,
+          name: 'Public Wall',
+          ownerId: null,
+          locationName: 'Public Gym',
+          gymIsListed: true,
+        },
+        hidden: null,
+        missing: null,
+      });
+      const projections = select.mock.calls.flatMap(([projection]) => (projection ? Object.keys(projection) : []));
+      expect(projections).not.toContain('totalAscents');
+      expect(projections).not.toContain('avatarUrl');
+    } finally {
+      select.mockRestore();
+      await db.execute(sql`DELETE FROM user_profiles WHERE user_id = ${OWNER}`);
+    }
+  });
+
+  it('keeps the full projection for an extra field requested through an aliased fragment', async () => {
+    const select = vi.spyOn(db, 'select');
+    try {
+      const result = await graphql({
+        schema,
+        source: `
+          query BoardBySlug($slug: String!) {
+            boardBySlug(slug: $slug) { ${WEB_BOARD_FIELDS} ...BoardStats }
+          }
+          fragment BoardStats on UserBoard { ascents: totalAscents }
+        `,
+        contextValue: anonCtx(),
+        variableValues: { slug: publicBoard.slug },
+      });
+      expect(result.errors).toBeUndefined();
+      expect(result.data).toMatchObject({ boardBySlug: { uuid: publicBoard.uuid, ascents: 0 } });
+      const projections = select.mock.calls.flatMap(([projection]) => (projection ? Object.keys(projection) : []));
+      expect(projections).toContain('totalAscents');
+    } finally {
+      select.mockRestore();
+    }
+  });
+
   it('masks a PRIVATE board identically to a board that does not exist', async () => {
     const missing = await socialBoardQueries.boardBySlug(null, { slug: uuidv4() }, anonCtx());
     const privateResult = await socialBoardQueries.boardBySlug(null, { slug: privateBoard.slug }, anonCtx());

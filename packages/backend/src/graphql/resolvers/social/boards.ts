@@ -26,6 +26,7 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { resolveBoardLinkBySlug } from '../shared/board-lookup';
+import { logSlowRead } from '../shared/slow-read-log';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import {
   CreateBoardInputSchema,
@@ -51,6 +52,7 @@ import {
   loadProjectionGym,
   loadProjectionGyms,
   projectBoardLocation,
+  type ProjectionGym,
 } from '../../../services/board-location-projection';
 import { findBlockingDuplicate, type BoardLocation } from './board-duplicates';
 import { assertNoExistingWalls, collectWallScope, type WallScope } from './existing-wall-check';
@@ -617,6 +619,62 @@ async function resolveBoardFollowingMerges(
   return (await followBoardMergeChain(boardRow.mergedIntoBoardUuid)) ?? null;
 }
 
+type BoardRow = typeof dbSchema.userBoards.$inferSelect;
+
+function boardRouteFields(board: BoardRow, gym: ProjectionGym | null, showOwner: boolean, locationName: string | null) {
+  return {
+    uuid: board.uuid,
+    slug: board.slug,
+    ownerId: showOwner ? board.ownerId : null,
+    boardType: board.boardType,
+    layoutId: Number(board.layoutId),
+    sizeId: Number(board.sizeId),
+    setIds: board.setIds,
+    name: board.name,
+    description: board.description,
+    locationName,
+    isPublic: board.isPublic,
+    isUnlisted: board.isUnlisted,
+    gymIsListed: gym?.isListed ?? null,
+    isOwned: board.isOwned,
+    angle: Number(board.angle),
+    isAngleAdjustable: board.isAngleAdjustable,
+  };
+}
+
+// Keep richer or unfamiliar selections on full enrichment. GraphQL's resolve
+// info supplies schema field names through aliases and fragments.
+const BOARD_ROUTE_FIELDS = new Set<string>([
+  'uuid',
+  'slug',
+  'ownerId',
+  'boardType',
+  'layoutId',
+  'sizeId',
+  'setIds',
+  'name',
+  'description',
+  'locationName',
+  'isPublic',
+  'isUnlisted',
+  'gymIsListed',
+  'isOwned',
+  'angle',
+  'isAngleAdjustable',
+  '__typename',
+] satisfies Array<keyof ReturnType<typeof boardRouteFields> | '__typename'>);
+
+async function projectBoardRoute(board: BoardRow, viewerId: string | undefined, selected: ReadonlySet<string>) {
+  const wantsLocation = selected.has('locationName');
+  const [gym, showLocation, showOwner] = await Promise.all([
+    wantsLocation || selected.has('gymIsListed') ? loadProjectionGym(board.gymId) : null,
+    wantsLocation && canViewResourceLocation(board.uuid, viewerId),
+    selected.has('ownerId') && canViewActivityIdentity(board.ownerId, viewerId),
+  ]);
+  const locationName = wantsLocation ? projectBoardLocation(board, gym, showLocation).locationName : null;
+  return boardRouteFields(board, gym, showOwner, locationName);
+}
+
 /**
  * Enrich a board row with computed fields (counts, names, follow status). The
  * caller has already checked the viewer may read the board.
@@ -759,26 +817,12 @@ export async function enrichBoard(
 
   return {
     sprayImport,
-    uuid: board.uuid,
-    slug: board.slug,
-    ownerId: showOwner ? board.ownerId : null,
+    ...boardRouteFields(board, gymInfoResult, showOwner, location.locationName),
     ownerDisplayName: showOwner ? ownerInfo?.displayName || ownerInfo?.name || undefined : undefined,
     ownerAvatarUrl: showOwner ? ownerInfo?.avatarUrl || ownerInfo?.image || undefined : undefined,
-    boardType: board.boardType,
-    layoutId: Number(board.layoutId),
-    sizeId: Number(board.sizeId),
-    setIds: board.setIds,
-    name: board.name,
-    description: board.description,
-    locationName: location.locationName,
     latitude: location.latitude,
     longitude: location.longitude,
-    isPublic: board.isPublic,
-    isUnlisted: board.isUnlisted,
     hideLocation: board.hideLocation,
-    isOwned: board.isOwned,
-    angle: Number(board.angle),
-    isAngleAdjustable: board.isAngleAdjustable,
     hasLeds: board.hasLeds,
     litByWallDevice: board.litByWallDevice,
     createdAt: board.createdAt.toISOString(),
@@ -797,7 +841,6 @@ export async function enrichBoard(
     boardId: boardPresenceChannelId(board, true, canEdit),
     gymUuid: location.gymUuid,
     gymName: location.gymName,
-    gymIsListed: gymInfoResult?.isListed ?? null,
     // A distance is measured from the board's own coordinates, so it goes only
     // where those may.
     distanceMeters: location.source === 'own' ? (distanceMeters ?? null) : null,
@@ -1338,6 +1381,79 @@ async function searchBoardPage(
   };
 }
 
+async function canReadBoardBySlug(
+  board: BoardRow,
+  slugIsLink: boolean,
+  wallUuid: string | null | undefined,
+  viewerId: string | undefined,
+): Promise<boolean> {
+  if (!isSprayBoardType(board.boardType)) {
+    return canAccessBoard(board.uuid, viewerId, slugIsLink ? board.uuid : null);
+  }
+  if (wallUuid === board.uuid) {
+    return (
+      (await sprayBoardRowIsReadable(board, viewerId, 'capability')) && canAccessResource('board', board.uuid, viewerId)
+    );
+  }
+  // The spray wall's slug alone takes the wall's enumerable rule and the
+  // no-link reading, behind the legacy anonymous mask.
+  if (!viewerId && !isRowAnonReadable(board)) return false;
+  return (
+    (await sprayBoardRowIsReadable(board, viewerId, 'enumerable')) &&
+    canAccessResourceWithoutLink('board', board.uuid, viewerId)
+  );
+}
+
+type BoardSlugArgs = { slug: string; wallUuid?: string | null };
+type EnrichedBoard = Awaited<ReturnType<typeof enrichBoard>>;
+
+// Direct callers omit resolve info and get the full enrichment.
+function boardBySlug(parent: unknown, args: BoardSlugArgs, ctx: ConnectionContext): Promise<EnrichedBoard | null>;
+function boardBySlug(
+  parent: unknown,
+  args: BoardSlugArgs,
+  ctx: ConnectionContext,
+  info: GraphQLResolveInfo,
+): Promise<EnrichedBoard | ReturnType<typeof boardRouteFields> | null>;
+async function boardBySlug(
+  _: unknown,
+  { slug, wallUuid }: BoardSlugArgs,
+  ctx: ConnectionContext,
+  info?: GraphQLResolveInfo,
+) {
+  const startedAt = performance.now();
+  const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
+  const selected = selectedFieldNames(info);
+  const routeOnly = selected !== null && [...selected].every((field) => BOARD_ROUTE_FIELDS.has(field));
+  let accessStartedAt: number | undefined;
+  let projectionStartedAt: number | undefined;
+  let failed = false;
+  try {
+    const resolved = await resolveBoardLinkBySlug(slug);
+    if (!resolved) return null;
+
+    accessStartedAt = performance.now();
+    const { board, slugIsLink } = resolved;
+    if (!(await canReadBoardBySlug(board, slugIsLink, wallUuid, viewerId))) return null;
+
+    projectionStartedAt = performance.now();
+    return await (routeOnly ? projectBoardRoute(board, viewerId, selected) : enrichBoard(board, viewerId));
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    const finishedAt = performance.now();
+    logSlowRead('boardBySlug', startedAt, {
+      projection: routeOnly ? 'route' : 'full',
+      lookupMs: Math.round((accessStartedAt ?? finishedAt) - startedAt),
+      accessMs:
+        accessStartedAt === undefined ? undefined : Math.round((projectionStartedAt ?? finishedAt) - accessStartedAt),
+      projectionMs: projectionStartedAt === undefined ? undefined : Math.round(finishedAt - projectionStartedAt),
+      failed,
+    });
+  }
+}
+
 export const socialBoardQueries = {
   /**
    * Get a board by UUID.
@@ -1400,32 +1516,7 @@ export const socialBoardQueries = {
    * wrong uuid is ignored rather than refused, so the answer is the same as a
    * request without one and says nothing about which slugs are unlisted walls.
    */
-  boardBySlug: async (
-    _: unknown,
-    { slug, wallUuid }: { slug: string; wallUuid?: string | null },
-    ctx: ConnectionContext,
-  ) => {
-    const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
-    const resolved = await resolveBoardLinkBySlug(slug);
-    if (!resolved) return null;
-    const { board: canonical, slugIsLink } = resolved;
-    if (isSprayBoardType(canonical.boardType)) {
-      if (typeof wallUuid === 'string' && wallUuid === canonical.uuid) {
-        if (!(await sprayBoardRowIsReadable(canonical, viewerId, 'capability'))) return null;
-        if (!(await canAccessResource('board', canonical.uuid, viewerId))) return null;
-        return enrichBoard(canonical, viewerId);
-      }
-      // A spray wall's slug is derived from the wall's NAME and, unlike a home
-      // board's, was never its link: the wall's enumerable rule and the no-link
-      // reading, behind the legacy anonymous mask.
-      if (!viewerId && !isRowAnonReadable(canonical)) return null;
-      if (!(await sprayBoardRowIsReadable(canonical, viewerId, 'enumerable'))) return null;
-      if (!(await canAccessResourceWithoutLink('board', canonical.uuid, viewerId))) return null;
-      return enrichBoard(canonical, viewerId);
-    }
-    if (!(await canAccessBoard(canonical.uuid, viewerId, slugIsLink ? canonical.uuid : null))) return null;
-    return enrichBoard(canonical, viewerId);
-  },
+  boardBySlug,
 
   /**
    * A gym's linked, non-deleted boards, viewer-scoped. Editors of the gym (owner,

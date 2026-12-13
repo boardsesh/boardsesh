@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { createRequire } from 'node:module';
 import { v4 as uuidv4 } from 'uuid';
 import { and, eq, sql } from 'drizzle-orm';
+import type * as GraphQLModule from 'graphql';
 import {
   boardModerationEvents,
   boardClimbs,
@@ -607,14 +609,29 @@ describe('who can see and who can edit a wall', () => {
   it("opens an UNLISTED wall through boardBySlug only when the request carries that wall's uuid", async () => {
     // The web share link is `/b/{slug}/...?wall=<uuid>`. The slug is the guess,
     // the uuid is the capability, and www forwards it as `wallUuid`.
+    // Use the executable schema so the routing selection reaches the resolver.
+    const { schema } = await import('../graphql/index');
+    const { graphql } = createRequire(import.meta.url)('graphql') as typeof GraphQLModule;
     const slugOf = async (wallUuid: string) => {
       const [row] = (await db.execute(sql`SELECT slug FROM user_boards WHERE uuid = ${wallUuid}`)) as unknown as Array<{
         slug: string;
       }>;
       return row.slug;
     };
-    const readBySlug = async (slug: string, wallUuid: string | undefined, viewer: string | null) =>
-      (await socialBoardQueries.boardBySlug({}, { slug, wallUuid }, ctxFor(viewer))) as { uuid: string } | null;
+    const readBySlug = async (slug: string, wallUuid: string | undefined, viewer: string | null) => {
+      const result = await graphql({
+        schema,
+        source: `
+          query BoardBySlugWithWall($slug: String!, $wallUuid: ID) {
+            boardBySlug(slug: $slug, wallUuid: $wallUuid) { uuid }
+          }
+        `,
+        contextValue: ctxFor(viewer),
+        variableValues: { slug, wallUuid },
+      });
+      expect(result.errors).toBeUndefined();
+      return result.data?.boardBySlug as { uuid: string } | null;
+    };
 
     const unlisted = await createPublishedWall(OWNER, { isUnlisted: true });
     const unlistedSlug = await slugOf(unlisted.wall.uuid);

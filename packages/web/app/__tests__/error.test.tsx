@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, cleanup, act } from '@testing-library/react';
+import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vite-plus/test';
 
 const { captureException } = vi.hoisted(() => ({
@@ -63,6 +63,18 @@ describe('PageError visible fallback', () => {
     expect(captureException).toHaveBeenCalledWith(error);
     expect(reset).not.toHaveBeenCalled();
   });
+
+  it('refreshes route data when the visitor retries a failed render', () => {
+    const reset = vi.fn();
+    const retry = vi.fn();
+    const { getByRole } = render(<PageError error={new Error('upstream timeout')} reset={reset} retry={retry} />);
+
+    expect(retry).not.toHaveBeenCalled();
+    fireEvent.click(getByRole('button', { name: 'Try again' }));
+
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(reset).not.toHaveBeenCalled();
+  });
 });
 
 describe('PageError translator-DOM auto-recovery', () => {
@@ -76,12 +88,14 @@ describe('PageError translator-DOM auto-recovery', () => {
       "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
     );
     const reset = vi.fn();
-    render(<PageError error={error} reset={reset} />);
+    const retry = vi.fn();
+    render(<PageError error={error} reset={reset} retry={retry} />);
     expect(captureException).toHaveBeenCalledWith(error, { tags: { autoRecovered: 'translator-dom' } });
     act(() => {
       vi.runAllTimers();
     });
     expect(reset).toHaveBeenCalledTimes(1);
+    expect(retry).not.toHaveBeenCalled();
   });
 
   it('auto-resets once on NotFoundError + insertBefore', () => {
