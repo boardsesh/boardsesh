@@ -667,22 +667,24 @@
       "connectedAs": "Verbunden als {{name}}",
       "connected": "Verbunden",
       "autoSync": "Sessions automatisch hochladen",
-      "autoSyncDescription": "Wenn aktiviert, werden deine abgeschlossenen, aufgezeichneten Sessions als Kletteraktivitäten hochgeladen. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
+      "autoSyncDescription": "Deine abgeschlossenen, aufgezeichneten Sessions werden als Kletteraktivitäten hochgeladen. Das ist ab dem Verbinden an, und du kannst es hier ausschalten. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
       "disconnect": "Trennen",
       "disconnectConfirmTitle": "Strava trennen?",
       "disconnectConfirmBody": "Neue Sessions gehen nicht mehr zu Strava. Was schon hochgeladen ist, bleibt dort.",
       "reconnect": "Neu verbinden",
       "expired": "Die Verbindung ist abgelaufen. Verbinde neu, damit weiter hochgeladen wird.",
-      "connectDescription": "Verbinde dein Konto, um deine aufgezeichneten Sessions zu teilen. Automatische Uploads starten erst, wenn du sie aktivierst. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
+      "connectDescription": "Verbinde dein Konto, um deine aufgezeichneten Sessions zu teilen. Nach dem Verbinden werden neue Sessions automatisch hochgeladen; das kannst du hier ausschalten. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
       "unavailable": "Die Verbindung mit Strava ist noch nicht verfügbar. Du kannst trotzdem eine Session-Karte speichern.",
-      "loadFailed": "Deine Strava-Verbindung konnte nicht geprüft werden. Versuche es erneut."
+      "loadFailed": "Deine Strava-Verbindung konnte nicht geprüft werden. Versuche es erneut.",
+      "full": "Alle Strava-Plätze sind gerade vergeben. Wir fragen Strava nach mehr. Du kannst trotzdem eine Session-Karte speichern."
     },
     "toast": {
       "connected": "Strava verbunden",
       "connectFailed": "Verbindung zu Strava fehlgeschlagen",
       "disconnected": "Verbindung getrennt. Deine gespeicherten Strava-Daten wurden entfernt.",
       "disconnectFailed": "Strava ließ sich nicht trennen. Versuch es nochmal.",
-      "autoSyncFailed": "Automatische Uploads konnten nicht geändert werden. Versuche es erneut."
+      "autoSyncFailed": "Automatische Uploads konnten nicht geändert werden. Versuche es erneut.",
+      "full": "Alle Strava-Plätze sind vergeben. Wir fragen Strava nach mehr."
     },
     "garmin": {
       "title": "Garmin"

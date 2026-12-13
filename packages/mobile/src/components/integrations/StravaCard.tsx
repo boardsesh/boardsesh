@@ -44,7 +44,7 @@ export function StravaCard() {
     setConnecting(true);
     void (async () => {
       try {
-        const result = await connectStrava();
+        const result = await connectStrava('settings');
         // Refresh status regardless of outcome so the card reflects a
         // connection that landed even if the result came back ambiguous.
         await refetch();
@@ -52,6 +52,8 @@ export function StravaCard() {
           showToast(t('integrations.toast.connected'), 'success');
         } else if (result === 'error') {
           showToast(t('integrations.toast.connectFailed'), 'error');
+        } else if (result === 'full') {
+          showToast(t('integrations.toast.full'), 'info');
         }
         // 'cancelled' is a deliberate user choice — no toast.
       } finally {
@@ -132,7 +134,11 @@ export function StravaCard() {
             </View>
           ) : (
             <Text variant="body">
-              {isError ? t('integrations.strava.loadFailed') : t('integrations.strava.unavailable')}
+              {isError
+                ? t('integrations.strava.loadFailed')
+                : strava?.unavailableReason === 'full'
+                  ? t('integrations.strava.full')
+                  : t('integrations.strava.unavailable')}
             </Text>
           )}
           {isError ? <Button title={tCommon('actions.retry')} variant="text" onPress={() => void refetch()} /> : null}

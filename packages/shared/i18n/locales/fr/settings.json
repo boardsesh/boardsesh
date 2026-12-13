@@ -667,22 +667,24 @@
       "connectedAs": "Connecté en tant que {{name}}",
       "connected": "Connecté",
       "autoSync": "Téléverser les séances automatiquement",
-      "autoSyncDescription": "Une fois activé, tes sessions enregistrées et terminées sont transférées comme activités d’escalade. Tes réglages de confidentialité Strava déterminent qui peut les voir.",
+      "autoSyncDescription": "Tes sessions enregistrées et terminées sont transférées comme activités d’escalade. C’est activé dès la connexion, et tu peux le désactiver ici. Tes réglages de confidentialité Strava déterminent qui peut les voir.",
       "disconnect": "Déconnecter",
       "disconnectConfirmTitle": "Déconnecter Strava ?",
       "disconnectConfirmBody": "Les nouvelles séances ne seront plus envoyées à Strava. Les activités déjà envoyées restent sur Strava.",
       "reconnect": "Reconnecter",
       "expired": "Connexion expirée. Reconnectez-vous pour continuer à téléverser.",
-      "connectDescription": "Connecte ton compte pour partager tes sessions enregistrées. Les transferts automatiques commencent seulement quand tu les actives. Tes réglages de confidentialité Strava déterminent qui peut les voir.",
+      "connectDescription": "Connecte ton compte pour partager tes sessions enregistrées. Une fois connecté, les nouvelles sessions sont transférées toutes seules, et tu peux désactiver ça ici. Tes réglages de confidentialité Strava déterminent qui peut les voir.",
       "unavailable": "La connexion à Strava n’est pas encore disponible. Tu peux quand même enregistrer une carte de ta session.",
-      "loadFailed": "Impossible de vérifier ta connexion à Strava. Réessaie."
+      "loadFailed": "Impossible de vérifier ta connexion à Strava. Réessaie.",
+      "full": "Toutes les places Strava sont prises pour l’instant. Nous en demandons plus à Strava. Tu peux quand même enregistrer une carte de ta session."
     },
     "toast": {
       "connected": "Strava connecté",
       "connectFailed": "Impossible de se connecter à Strava",
       "disconnected": "Déconnecté. Tes informations Strava enregistrées ont été supprimées.",
       "disconnectFailed": "Impossible de déconnecter Strava. Réessayez.",
-      "autoSyncFailed": "Impossible de modifier les transferts automatiques. Réessaie."
+      "autoSyncFailed": "Impossible de modifier les transferts automatiques. Réessaie.",
+      "full": "Toutes les places Strava sont prises. Nous en demandons plus à Strava."
     },
     "garmin": {
       "title": "Garmin"
