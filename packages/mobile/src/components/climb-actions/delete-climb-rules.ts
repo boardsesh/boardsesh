@@ -10,7 +10,9 @@ import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
  * (`CLIMB_HAS_TICKS`): the app never has every tick, offline ones included, so
  * it does not guess. A draft is the climber's alone, so its row shows on every
  * board, archived spray walls included: a draft the creator can no longer open
- * must still be removable from My climbs.
+ * must still be removable from My climbs. A climb hidden again after it was
+ * public is not offered: other climbers may have logged it while it was public,
+ * and the server refuses that delete (`CLIMB_WAS_PUBLISHED`).
  */
 export function canDeleteClimb({
   climb,
@@ -18,13 +20,13 @@ export function canDeleteClimb({
   currentUserId,
   wallArchived,
 }: {
-  climb: Pick<Climb, 'userId' | 'is_draft'> | null | undefined;
+  climb: Pick<Climb, 'userId' | 'is_draft' | 'published_at'> | null | undefined;
   boardName: string;
   currentUserId: string | null | undefined;
   wallArchived: boolean;
 }): boolean {
   if (!climb || !currentUserId || climb.userId !== currentUserId) return false;
-  if (climb.is_draft === true) return true;
+  if (climb.is_draft === true) return climb.published_at == null;
   return boardName === 'spray' && !wallArchived;
 }
 
