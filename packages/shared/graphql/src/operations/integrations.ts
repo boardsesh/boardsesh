@@ -60,13 +60,19 @@ export type GetStravaSlotsResponse = {
 };
 
 export const CREATE_INTEGRATION_OAUTH_HANDOFF = gql`
-  mutation CreateIntegrationOAuthHandoff($provider: IntegrationProvider!) {
-    createIntegrationOAuthHandoff(provider: $provider)
+  mutation CreateIntegrationOAuthHandoff($provider: IntegrationProvider!, $autoSyncOnConnect: Boolean) {
+    createIntegrationOAuthHandoff(provider: $provider, autoSyncOnConnect: $autoSyncOnConnect)
   }
 `;
 
 export type CreateIntegrationOAuthHandoffVariables = {
   provider: IntegrationProvider;
+  /**
+   * True only from a client that tells the climber, before the connect tap,
+   * that new sessions upload by themselves. Omitted, a new connection starts
+   * with automatic uploads off.
+   */
+  autoSyncOnConnect?: boolean;
 };
 
 export type CreateIntegrationOAuthHandoffResponse = {

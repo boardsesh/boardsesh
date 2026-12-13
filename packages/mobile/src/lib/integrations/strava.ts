@@ -4,6 +4,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   CREATE_INTEGRATION_OAUTH_HANDOFF,
   type CreateIntegrationOAuthHandoffResponse,
+  type CreateIntegrationOAuthHandoffVariables,
 } from '@boardsesh/graphql/operations/integrations';
 import { track } from '../analytics';
 import { reportHandledError } from '../error-reporting';
@@ -67,7 +68,8 @@ function finish(result: StravaConnectResult, source: StravaConnectSource): Strav
  * - reason=capacity_full → 'full'; any other redirect → 'error'.
  *
  * Every connect surface states that new sessions upload by themselves before
- * this runs, which is the consent the automatic uploads rest on.
+ * this runs, which is the consent the automatic uploads rest on; the handoff
+ * carries `autoSyncOnConnect: true` to say so.
  *
  * Never throws: every failure maps to a result the caller can render.
  */
@@ -75,9 +77,12 @@ export async function connectStrava(source: StravaConnectSource): Promise<Strava
   if (Platform.OS === 'web') return 'error';
   let handoff: string;
   try {
+    // Every connect surface discloses the automatic uploads before the tap, so
+    // this client may ask for them to start on (old clients omit it: off).
+    const variables: CreateIntegrationOAuthHandoffVariables = { provider: 'STRAVA', autoSyncOnConnect: true };
     const response = await getHttpClient().request<CreateIntegrationOAuthHandoffResponse>(
       CREATE_INTEGRATION_OAUTH_HANDOFF,
-      { provider: 'STRAVA' },
+      variables,
     );
     handoff = response.createIntegrationOAuthHandoff;
   } catch (error) {
