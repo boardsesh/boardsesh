@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-12T22:56:11.201Z",
+  "generatedAt": "2026-12-13T01:11:32.363Z",
   "entries": [
+    {
+      "prNumber": 8586,
+      "category": "fixed",
+      "title": "Get app updates without waiting for the other app store.",
+      "mergedAt": "2026-12-13T01:07:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8586"
+    },
     {
       "prNumber": 8339,
       "category": "improved",
