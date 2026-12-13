@@ -19,6 +19,11 @@ type FinalizerDependencies = {
 };
 
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
+/**
+ * Most intents a device keeps. An intent blocked for good (a dead-letter tick,
+ * say) must not grow the list forever, so the oldest goes first.
+ */
+export const MAX_STORED_INTENTS = 20;
 
 /** Durable, account-scoped delivery with a bounded retry budget per app wake. */
 export function createIntegrationSessionFinalizer(dependencies: FinalizerDependencies) {
@@ -148,7 +153,7 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
       await update((intents) =>
         intents.some((intent) => intent.sessionId === sessionId)
           ? intents
-          : [...intents, { sessionId, workout, workoutPrepared: false, nextAttemptAt: 0 }],
+          : [...intents, { sessionId, workout, workoutPrepared: false, nextAttemptAt: 0 }].slice(-MAX_STORED_INTENTS),
       );
       wake();
     },

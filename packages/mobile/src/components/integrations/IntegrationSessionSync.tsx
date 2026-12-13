@@ -14,7 +14,7 @@ import {
 } from '../../lib/auth-store';
 import { userIdFromJwt } from '../../lib/jwt-user-id';
 import { getHttpClient } from '../../lib/graphql/client';
-import { integrationExportQueryKey } from '../../lib/graphql/hooks/use-integrations';
+import { integrationExportQueryKey, readCachedStravaConnected } from '../../lib/graphql/hooks/use-integrations';
 import { getWorkoutRunState, hydrateWorkoutRun } from '../../lib/workout-run-store';
 import { getEndedWorkout, hydrateEndedWorkouts } from '../../lib/ended-workout-store';
 import { enqueueEndedSessionWorkout } from '../../offline/session-workout-outbox';
@@ -94,6 +94,11 @@ export function IntegrationSessionSync() {
     void setup.catch(report);
 
     const unregister = registerIntegrationSessionEndCapture(async (sessionId) => {
+      // End session awaits this handler, so a climber we KNOW has no Strava
+      // connection must never be held in the session by it. Nothing cached
+      // (cold start, offline) still captures: a connected climber never loses
+      // an upload to a missing status read.
+      if (readCachedStravaConnected(queryClient, generation) === false) return;
       // Capture before remote teardown clears the live run. Recovery awaits this
       // handler before removing the stored session, so a cold run is captured too.
       const live = getWorkoutRunState();

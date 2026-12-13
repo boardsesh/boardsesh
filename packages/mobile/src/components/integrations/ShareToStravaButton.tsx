@@ -42,7 +42,9 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
   const automatic = Boolean(canUpload && strava?.autoSyncEnabled);
   const [timedOut, setTimedOut] = useState(false);
   const finalizing = automatic && ready && readiness.finalizing && !timedOut;
-  const exportQuery = useSessionIntegrationExport(sessionId, visible, finalizing);
+  // Only a connected climber can have an export row; the card preview below
+  // stays for everyone and does not read this query.
+  const exportQuery = useSessionIntegrationExport(sessionId, visible && strava?.connected === true, finalizing);
   const { mutate: syncSession, isPending: sending } = useSyncSessionToIntegration();
   const exported = exportQuery.data;
   const queued = exported?.state === 'QUEUED' || exported?.state === 'UPLOADING';

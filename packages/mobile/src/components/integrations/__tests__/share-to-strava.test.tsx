@@ -168,6 +168,18 @@ describe('Strava session actions', () => {
     const screen = render(<ShareToStravaButton sessionId="session-1" />);
     expect(screen.getByText('card').hasAttribute('disabled')).toBe(false);
     expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    // No connection, no export row to read.
+    expect(mocks.statusRead).toHaveBeenLastCalledWith('session-1', false, false);
+  });
+
+  it('holds the card for a climber without Strava until the session has synced', () => {
+    mocks.status = { provider: 'STRAVA', connected: false, available: true, autoSyncEnabled: false, status: null };
+    mocks.ready = false;
+    const screen = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(screen.getByText('card').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('summary.stravaWaitingForSync')).toBeTruthy();
+    expect(screen.queryByText('summary.shareToStrava')).toBeNull();
+    expect(mocks.statusRead).toHaveBeenLastCalledWith('session-1', false, false);
   });
 
   it('blocks both upload and card capture while the outbox is pending', () => {
