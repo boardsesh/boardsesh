@@ -28,6 +28,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Log a tick while your board downloads with fewer interruptions. ([#8668](https://github.com/boardsesh/boardsesh/pull/8668))
+  Interrupted downloads can recover on phones running low on space.
 - Help card screenshots keep their phone proportions. ([#8666](https://github.com/boardsesh/boardsesh/pull/8666))
 - Retry a board or climb page after a temporary loading error. ([#8589](https://github.com/boardsesh/boardsesh/pull/8589))
 - The end of a Boardsesh playlist shows one New benchmarks list for your angle, plus more Boardsesh picks ([#8575](https://github.com/boardsesh/boardsesh/pull/8575))
