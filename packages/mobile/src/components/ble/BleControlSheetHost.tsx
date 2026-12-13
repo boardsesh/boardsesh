@@ -88,6 +88,12 @@ type BleControlSheetHostProps = {
    * The creator passes it: the queue's climb is not the route being edited.
    */
   targetOnly?: boolean;
+  /**
+   * Re-light's write when the wall shows something other than the queue's
+   * climb (the creator's live preview). Without it Re-light re-pushes the
+   * queue's current climb (`reassertWall`).
+   */
+  onRelight?: () => void;
 };
 
 /**
@@ -102,6 +108,7 @@ type BleControlSheetHostProps = {
 export function BleControlSheetHost({
   controlClimbTarget,
   targetOnly = false,
+  onRelight,
   visible,
   onClose,
   showLightingSwitches = true,
@@ -323,9 +330,13 @@ export function BleControlSheetHost({
 
   const handleReassert = useCallback(() => {
     resetWallCleared();
+    if (onRelight) {
+      onRelight();
+      return;
+    }
     bluetooth?.armUndoWallChangeToast();
     bluetooth?.reassertWall();
-  }, [bluetooth]);
+  }, [bluetooth, onRelight]);
 
   // This phone's wall button reads the local store (#6939); every other viewer
   // hears it through board presence (#7015). A dark wall is the climber

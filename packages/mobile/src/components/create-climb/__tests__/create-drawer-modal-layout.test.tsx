@@ -314,6 +314,7 @@ function makeController(overrides: Record<string, unknown>): Controller {
       controlsVisible: false,
       closeControls: vi.fn(),
       controlClimbTarget: null,
+      relight: vi.fn(),
     },
     litUpHoldsMap: {},
     handlePaint: vi.fn(),
@@ -502,6 +503,7 @@ describe('CreateDrawer as a full-height modal', () => {
         controlsVisible: false,
         closeControls: vi.fn(),
         controlClimbTarget: null,
+        relight: vi.fn(),
       },
     });
     const button = node('wall-button') as HTMLElement;

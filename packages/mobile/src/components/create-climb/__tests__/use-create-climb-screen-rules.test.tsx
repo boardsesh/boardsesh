@@ -642,6 +642,31 @@ describe('Put on board forces the wall write (Fable re-review)', () => {
     expect(result.current.handedOff).toBe(true);
   });
 
+  // reassertWall re-pushes the QUEUE's current climb: the auto-sender is not
+  // paused for the editor's preview. So the sheet's Re-light re-sends the
+  // preview while the editor holds the wall, and re-asserts only once the
+  // climb was handed off (then the queue's climb is the editor's).
+  it("re-lights the editor's preview, not the queue's climb, until Put on board hands it off", async () => {
+    const context = linkedKilter();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+    await act(async () => {
+      await result.current.handleSave('draft', { silent: true });
+    });
+
+    context.sendFramesToBoard.mockClear();
+    act(() => result.current.wallControl.relight());
+    expect(context.sendFramesToBoard).toHaveBeenCalledExactlyOnceWith('p1r4p2r2p3r3');
+    expect(context.reassertWall).not.toHaveBeenCalled();
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(result.current.handedOff).toBe(true);
+    context.reassertWall?.mockClear();
+    context.sendFramesToBoard.mockClear();
+    act(() => result.current.wallControl.relight());
+    expect(context.reassertWall).toHaveBeenCalledOnce();
+    expect(context.sendFramesToBoard).not.toHaveBeenCalled();
+  });
+
   it('forces no write with no link: the press only makes the climb current', () => {
     const context = linkedKilter();
     context.isConnected = false;

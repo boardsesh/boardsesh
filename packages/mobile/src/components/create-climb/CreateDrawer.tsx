@@ -635,6 +635,7 @@ export function CreateDrawer({
             onClose={controller.wallControl.closeControls}
             controlClimbTarget={controller.wallControl.controlClimbTarget}
             targetOnly
+            onRelight={controller.wallControl.relight}
           />
         </GestureHandlerRootView>
       </View>

@@ -207,6 +207,21 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     }, 250);
     return () => clearTimeout(handle);
   }, [holdsJson, previewsFrames, playback.isPlaying, currentFrameBleString]);
+  /**
+   * The sheet's Re-light. `reassertWall()` re-pushes the QUEUE's climb, which
+   * is the editor's climb only once Put on board handed it off. While the
+   * editor holds the live preview, Re-light re-sends that preview instead, so
+   * it never paints the queue's route over the climb being edited.
+   */
+  const relight = useCallback(() => {
+    if (handedOff) {
+      reassertWall?.();
+      return;
+    }
+    if (!previewsFrames) return;
+    invalidateWallStateRef.current?.();
+    void sendFramesRef.current?.((playback.isPlaying ? playback.currentFrameString : null) ?? currentFrameBleString());
+  }, [handedOff, reassertWall, previewsFrames, playback.isPlaying, playback.currentFrameString, currentFrameBleString]);
   useBleFrameWriter({
     frame: playback.isPlaying && previewsFrames ? playback.currentFrameString : null,
     send: bluetooth?.sendFramesToBoard,
@@ -230,6 +245,7 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       controlClimbTarget,
       openControls,
       closeControls,
+      relight,
     }),
     [
       available,
@@ -244,6 +260,7 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       controlClimbTarget,
       openControls,
       closeControls,
+      relight,
     ],
   );
 }

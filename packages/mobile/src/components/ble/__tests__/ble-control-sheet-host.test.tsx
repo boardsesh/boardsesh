@@ -77,9 +77,14 @@ vi.mock('../../../providers/quantum-bluetooth-context', () => ({
 }));
 vi.mock('../../../lib/ble/quantum-climb-lights', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/ble/quantum-climb-lights')>()),
-  buildQuantumClimbLightTarget: (climb: { uuid: string }) => {
+  buildQuantumClimbLightTarget: (climb: { uuid: string; controllerRouteUuid?: string }) => {
     mockQuantum.targetClimbUuids.push(climb.uuid);
-    return mockQuantum.target ? { ok: true, target: mockQuantum.target } : { ok: false, reason: 'missing-geometry' };
+    if (!mockQuantum.target) return { ok: false, reason: 'missing-geometry' };
+    // A climb carrying its own route (the creator's target) is lit as itself.
+    const target = climb.controllerRouteUuid
+      ? { ...mockQuantum.target, climbUuid: climb.uuid, controllerRouteUuid: climb.controllerRouteUuid }
+      : mockQuantum.target;
+    return { ok: true, target };
   },
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: mockQuantum.activeBoard }) }));
@@ -354,6 +359,18 @@ describe('BleControlSheetHost', () => {
     expect(mockReassertWall).toHaveBeenCalledTimes(1);
   });
 
+  // Re-light's reassertWall re-pushes the queue's current climb. The creator's
+  // live preview is not that climb, so it passes its own write.
+  it("re-lights through the caller's write instead of the queue's climb when one is passed", () => {
+    const onRelight = vi.fn();
+    render(<BleControlSheetHost visible onClose={vi.fn()} targetOnly onRelight={onRelight} />);
+
+    mockBleControlSheet.props?.onReassert();
+
+    expect(onRelight).toHaveBeenCalledOnce();
+    expect(mockReassertWall).not.toHaveBeenCalled();
+  });
+
   // 2.7: a dark wall is the climber stopping. A drive left running behind a
   // button that reads Put on board would light the next pick.
   it.each([
@@ -562,6 +579,28 @@ describe('BleControlSheetHost on a Quantum wall', () => {
     expect(mockQuantum.sheetProps?.rows.length).toBeGreaterThan(0);
     expect(mockQuantum.targetClimbUuids).toContain('editor-climb');
     expect(mockQuantum.targetClimbUuids).not.toContain('queue-climb');
+  });
+
+  it("lights the editor's route, not the queue's, from a layer row on the creator's sheet", async () => {
+    startDriving.mockResolvedValue(undefined);
+    const editorRoute = {
+      uuid: 'editor-climb',
+      controllerRouteUuid: '40000000-0000-4000-8000-000000000001',
+    } as unknown as Climb;
+    render(<BleControlSheetHost visible onClose={vi.fn()} controlClimbTarget={editorRoute} targetOnly />);
+    await act(async () => {});
+    const row = mockQuantum.sheetProps?.rows[0];
+    expect(row?.canPick).toBe(true);
+
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(row!);
+    });
+
+    expect(startDriving).toHaveBeenCalledOnce();
+    expect(startDriving.mock.calls[0][0]).toMatchObject({
+      climbUuid: 'editor-climb',
+      controllerRouteUuid: '40000000-0000-4000-8000-000000000001',
+    });
   });
 
   const GENERIC = 'lightControl.quantum.actionFailed';
