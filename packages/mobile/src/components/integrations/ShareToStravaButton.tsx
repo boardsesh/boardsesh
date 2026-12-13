@@ -155,9 +155,13 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
       {exportQuery.isError ? (
         <Button title={t('summary.stravaCheckStatus')} variant="text" onPress={() => void exportQuery.refetch()} />
       ) : null}
+      {/* Only where the Strava block already speaks: never a standing line for
+          climbers who are not connected (the summary's offer covers them). */}
       {strava?.connected && !strava.available ? (
         <Text variant="footnote" color={systemColors.secondaryLabel}>
-          {tSettings('integrations.strava.unavailable')}
+          {strava.unavailableReason === 'full'
+            ? tSettings('integrations.strava.full')
+            : tSettings('integrations.strava.unavailable')}
         </Text>
       ) : null}
       {!ready ? (

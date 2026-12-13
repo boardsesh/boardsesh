@@ -148,4 +148,20 @@ describe('Strava session actions', () => {
     const screen = render(<ShareToStravaButton sessionId="session-1" />);
     expect(screen.container.textContent).toBe('');
   });
+
+  it('says the spots are full only where the Strava block already speaks', () => {
+    mocks.status = { ...mocks.status!, available: false, unavailableReason: 'full' };
+    const connected = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(connected.getByText('integrations.strava.full')).toBeTruthy();
+    connected.unmount();
+    mocks.status = {
+      provider: 'STRAVA',
+      connected: false,
+      available: false,
+      unavailableReason: 'full',
+      autoSyncEnabled: false,
+    };
+    const notConnected = render(<ShareToStravaButton sessionId="session-1" />);
+    expect(notConnected.queryByText('integrations.strava.full')).toBeNull();
+  });
 });
