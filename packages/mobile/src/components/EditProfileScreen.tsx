@@ -190,6 +190,7 @@ export function EditProfileScreen() {
         <View style={[styles.card, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
           <AuthTextInput
             label={t('profile.displayName.label')}
+            profileDiagnosticField="display-name"
             value={displayName}
             onChangeText={handleChangeName}
             placeholder={t('profile.displayName.placeholder')}
@@ -202,6 +203,7 @@ export function EditProfileScreen() {
 
           <AuthTextInput
             label={t('profile.email.label')}
+            profileDiagnosticField="read-only-email"
             value={profile?.email ?? ''}
             onChangeText={() => undefined}
             editable={false}

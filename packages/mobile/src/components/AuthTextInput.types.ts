@@ -9,6 +9,8 @@
 
 import type { TextInputProps as RNTextInputProps } from 'react-native';
 
+export type ProfileDiagnosticField = 'display-name' | 'read-only-email';
+
 export type AuthTextInputProps = {
   label: string;
   value: string;
@@ -56,6 +58,8 @@ export type AuthTextInputProps = {
   /** Native test identifier (used by Maestro screenshot flows). Applied via the
    *  iOS `accessibilityIdentifier` / Android `testID` modifier on the field. */
   testID?: string;
+  /** Fixed field label for the iOS 18 Edit Profile selection diagnostics. */
+  profileDiagnosticField?: ProfileDiagnosticField;
 };
 
 /**
