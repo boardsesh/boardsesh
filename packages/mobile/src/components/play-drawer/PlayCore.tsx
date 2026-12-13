@@ -158,6 +158,7 @@ import {
 import { visiblePlayDrawerSections, withoutPanelSections } from './play-drawer-sections';
 import { PlaybackFrameContext } from './playback-frame-context';
 import { usePlayerButtonsPreference } from '../../lib/player-buttons-preference';
+import type { MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
 import { resolveWallLit } from './wall-lit';
 import { resetWallCleared, useWallClearedClimbUuid } from '../ble/wall-cleared-store';
 import { nowMs } from '../../lib/clock';
@@ -1752,6 +1753,20 @@ export function PlayCore({
   const wallControlState: WallControlState = wallControl.state;
   const displayedClimbIsDraft = displayedClimb?.is_draft === true;
   const supportsMirroring = boardSupportsMirroring(boardName, layoutId);
+  const displayedHoldsRevision = displayedClimb?.holdsRevisionNumber ?? null;
+  // The climb whose mirror result the Mirror button wears (null: none drawn).
+  const mirrorBadgeTarget = useMemo<MirrorBadgeTarget | null>(
+    () =>
+      playerButtons.mirrorBadge && supportsMirroring && displayedClimbUuid
+        ? {
+            boardName: boardName as BoardName,
+            climbUuid: displayedClimbUuid,
+            angle,
+            holdsRevisionNumber: displayedHoldsRevision,
+          }
+        : null,
+    [playerButtons.mirrorBadge, supportsMirroring, displayedClimbUuid, boardName, angle, displayedHoldsRevision],
+  );
   // The same layout the action bar resolves from the same inputs, read here for
   // the buttons it has put away (⋯ carries a row for each) and for the opening
   // layout's key (a second row that comes or goes moves the board).
@@ -3347,9 +3362,9 @@ export function PlayCore({
   const sidePanelClimb = useMemo(
     () =>
       displayedClimb
-        ? { climb: displayedClimb, boardName, layoutId, angle, onOpenFullLogbook: handleOpenFullLogbook }
+        ? { climb: displayedClimb, boardName, layoutId, angle, isMirrored, onOpenFullLogbook: handleOpenFullLogbook }
         : null,
-    [displayedClimb, boardName, layoutId, angle, handleOpenFullLogbook],
+    [displayedClimb, boardName, layoutId, angle, isMirrored, handleOpenFullLogbook],
   );
 
   // The controls region sits under the board, or between the header and the
@@ -3382,6 +3397,7 @@ export function PlayCore({
       canSwipeNext={canPressNext}
       isMirrored={isMirrored}
       supportsMirroring={supportsMirroring}
+      mirrorBadgeTarget={mirrorBadgeTarget}
       isFavorited={isFavorited}
       remainingQueueCount={navigationState.remainingCount}
       upNextBadgeCount={listWalkUpNextCount}
@@ -3814,6 +3830,7 @@ export function PlayCore({
                               sizeId={sizeId}
                               setIds={setIds}
                               angle={angle}
+                              isMirrored={isMirrored}
                               enabled={isSheetOpen}
                               contentEnabled={belowFoldContentRequested}
                               sections={sections}

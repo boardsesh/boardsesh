@@ -293,11 +293,15 @@ describe('climbRowLayout: the estimated height', () => {
     expect(layoutOf({ supportsMirroring: true }).estimatedHeight).toBe(112);
   });
 
-  it('grows past the thumbnail when a loaded row’s lines do: tags and both directions on a board that mirrors', () => {
+  it('keeps a loaded row with tags and both directions on a board that mirrors to the thumbnail until the text grows', () => {
     const everything = { ...DEFAULT_CLIMB_ROW_DISPLAY, playlistTags: true };
 
-    // 22 + 18 + two stacked 13pt statuses and their 1pt gap + the 24pt tags line, three 2pt gaps: 97pt of text.
-    expect(layoutOf({ display: everything, supportsMirroring: true }).estimatedHeight).toBe(113);
+    // 22 + 18 + the 13pt glyph pair line + the 24pt tags line, three 2pt gaps: 83pt of text, under the 112 thumbnail.
+    expect(layoutOf({ display: everything, supportsMirroring: true }).estimatedHeight).toBe(112);
+    // Large text takes it past the thumbnail.
+    expect(layoutOf({ display: everything, supportsMirroring: true, fontScale: 1.5 }).estimatedHeight).toBeGreaterThan(
+      112,
+    );
   });
 
   it('grows with the system text size: lines scale, gaps and padding do not', () => {
@@ -500,25 +504,25 @@ describe('uniform reorder geometry', () => {
       }),
     ).toBe(fontScale === 1 ? 76 : 105);
   });
-  it('uses actual theme typography for mirror labels above the thumbnail floor', () => {
+  it('uses actual theme typography for the mirror line above the thumbnail floor', () => {
     const rows = [{ supportsMirroring: false }, { supportsMirroring: true }];
     expect(
       climbRowReorderHeight({
         display: DEFAULT_CLIMB_ROW_DISPLAY,
         surface: DEFAULT_CLIMB_ROW_SURFACE,
         rows,
-        fontScale: 1.5,
+        fontScale: 2,
       }),
-    ).toBe(120);
+    ).toBe(126);
     const materialHeight = climbRowReorderHeight({
       display: DEFAULT_CLIMB_ROW_DISPLAY,
       surface: DEFAULT_CLIMB_ROW_SURFACE,
       rows,
-      fontScale: 1.5,
+      fontScale: 2,
       typeScale: materialTextStyles,
     });
     expect(materialHeight).toBeGreaterThanOrEqual(112);
-    expect(materialHeight).not.toBe(120);
+    expect(materialHeight).not.toBe(126);
   });
 });
 

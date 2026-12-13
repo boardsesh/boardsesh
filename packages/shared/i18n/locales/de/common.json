@@ -632,7 +632,9 @@
           "wallButton": "Wand-Button",
           "lightbulb": "Glühbirne",
           "footer": "Beide Bedienelemente verbinden, beleuchten den Boulder und zeigen, wer das Board hält. Halten öffnet bei bestehender Verbindung die Optionen. Lies die Beschriftung des Wand-Buttons: Du steuerst das Board bedeutet, dass jeder gewählte Boulder beleuchtet wird; tippe darauf, um das Steuern zu beenden. Dein Handy bleibt verbunden, außer Bluetooth trennen, wenn das Steuern endet ist an. Hat das Steuern ein Zeitlimit, zeigen eine Uhr neben der Beschriftung und die schrumpfende Mattierung, wann es endet. Die Glühbirne sitzt oben rechts."
-        }
+        },
+        "mirrorBadge": "Gespiegelte Begehungen am Button zeigen",
+        "mirrorBadgeDescription": "Ein kleines Zeichen an Spiegeln zeigt dein bestes Ergebnis gespiegelt bei diesem Winkel."
       },
       "climbView": {
         "title": "Boulder-Ansicht",

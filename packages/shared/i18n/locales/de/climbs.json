@@ -641,7 +641,8 @@
       "ascentStatus": {
         "flash": "Geflasht",
         "send": "Getoppt",
-        "attempt": "Versucht"
+        "attempt": "Versucht",
+        "none": "Nicht getoppt"
       },
       "noMatch": "Kein Matchen",
       "campus": "Campus",
@@ -667,7 +668,8 @@
         "tries_other": "{{count}} Versuche",
         "today": "heute",
         "daysAgo": "{{count}} Tg."
-      }
+      },
+      "directionStatusPair": "{{original}}. {{mirror}}."
     },
     "climbRules": {
       "matchingAllowed": "Matchen erlaubt",

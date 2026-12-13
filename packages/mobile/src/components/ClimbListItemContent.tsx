@@ -28,6 +28,7 @@ import {
   type ClimbRowPlaylistChipsLeafProps,
 } from './ClimbPlaylistChips';
 import { ClimbRowReservedLine } from './ClimbRowReservedLine';
+import { DirectionStatusPair, formatDirectionPairLabel } from './DirectionStatusPair';
 import {
   CLIMB_ROW_DIRECTION_STATUS,
   CLIMB_ROW_LINE_GAP,
@@ -196,7 +197,6 @@ export type ClimbRowAscentStatusLeafProps = {
    * thumbnail, for the reason given at `reserveSetAngleLine`.
    */
   reserveLine: boolean;
-  allowLabelWrapping?: boolean;
 };
 
 export type ClimbRowFavoriteLeafProps = { climbUuid: string };
@@ -414,7 +414,6 @@ const AscentStatusGlyph = React.memo(function AscentStatusGlyph({
   holdsRevisionNumber,
   knownStatus = null,
   reserveLine,
-  allowLabelWrapping,
 }: ClimbRowAscentStatusLeafProps) {
   // Unconditional hooks keep capability changes safe. The nonmirrorable board
   // keeps its existing aggregate glyph; each mirrorable direction is independent.
@@ -435,7 +434,6 @@ const AscentStatusGlyph = React.memo(function AscentStatusGlyph({
       ascentStatus={shownStatus}
       mirrorStatus={mirrorStatus}
       reserveLine={reserveLine}
-      allowLabelWrapping={allowLabelWrapping}
     />
   );
 });
@@ -448,12 +446,11 @@ export type ClimbAscentStatusViewProps = {
   mirrorStatus: AscentStatusValue | null;
   /** See `ClimbRowAscentStatusLeafProps.reserveLine`. Changes nothing on a board that cannot mirror. */
   reserveLine: boolean;
-  allowLabelWrapping?: boolean;
 };
 
 /**
- * What `AscentStatusGlyph` draws: one glyph beside the grade, or a labelled
- * status per direction on a board that mirrors. Nothing when there is no
+ * What `AscentStatusGlyph` draws: one glyph beside the grade, or a glyph pair
+ * (original, then mirror) on a board that mirrors. Nothing when there is no
  * status, unless the line is reserved: then one line, filled or empty.
  */
 export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
@@ -461,77 +458,39 @@ export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
   ascentStatus,
   mirrorStatus,
   reserveLine,
-  allowLabelWrapping = true,
 }: ClimbAscentStatusViewProps) {
   const { t } = useTranslation('climbs');
   const { t: tSession } = useTranslation('session');
   const { systemColors } = useTheme();
-  const statusLabels = useMemo(
-    () => ({
-      flash: t('mobile.climbRow.ascentStatus.flash'),
-      send: t('mobile.climbRow.ascentStatus.send'),
-      attempt: t('mobile.climbRow.ascentStatus.attempt'),
-    }),
-    [t],
-  );
 
   if (!supportsMirroring) {
     if (!ascentStatus) return null;
     return (
-      <View accessibilityRole="image" accessibilityLabel={statusLabels[ascentStatus]}>
+      <View accessibilityRole="image" accessibilityLabel={t(`mobile.climbRow.ascentStatus.${ascentStatus}`)}>
         <Icon name={ASCENT_STATUS_ICON[ascentStatus]} size={16} color={systemColors.secondaryLabel} />
       </View>
     );
   }
 
-  const hasStatus = !!ascentStatus || !!mirrorStatus;
-  if (!hasStatus && !reserveLine) return null;
-  const directions = [
-    { direction: 'original', status: ascentStatus, label: tSession('mobile.logbook.originalTag') },
-    { direction: 'mirror', status: mirrorStatus, label: tSession('mobile.logbook.mirroredTag') },
-  ];
-  const singleLineLabels = reserveLine || !allowLabelWrapping;
-  const directionStatuses = directions.map(({ direction, status, label }) =>
-    status ? (
-      <View
-        key={direction}
-        accessible
-        accessibilityRole="text"
-        accessibilityLabel={t('mobile.climbRow.directionStatus', {
-          direction: label,
-          status: statusLabels[status],
-        })}
-        style={singleLineLabels ? styles.directionStatusInline : styles.directionStatus}
-      >
-        <Icon
-          name={ASCENT_STATUS_ICON[status]}
-          size={CLIMB_ROW_DIRECTION_STATUS.iconSize}
-          color={systemColors.secondaryLabel}
-          textVariant="caption2"
-        />
-        <Text
-          variant="caption2"
-          color={systemColors.secondaryLabel}
-          // One line can only hold its height if neither label wraps.
-          numberOfLines={singleLineLabels ? 1 : undefined}
-          style={singleLineLabels ? styles.directionLabelInline : undefined}
-        >
-          {label}
-        </Text>
-      </View>
-    ) : null,
-  );
-
-  // One line, there from the row's first paint. Empty, it is as tall as a
-  // status: the same caption, and never shorter than the glyph.
-  if (reserveLine) {
-    return (
+  if (!ascentStatus && !mirrorStatus) {
+    // One line, there from the row's first paint, as tall as a filled one.
+    return reserveLine ? (
       <View style={styles.directionStatusLine} testID="climb-row-personal-line">
-        {hasStatus ? directionStatuses : <ClimbRowReservedLine variant="caption2" />}
+        <ClimbRowReservedLine variant="caption2" />
       </View>
-    );
+    ) : null;
   }
-  return <View style={styles.directionStatuses}>{directionStatuses}</View>;
+  return (
+    <View
+      style={styles.directionStatusLine}
+      testID={reserveLine ? 'climb-row-personal-line' : undefined}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={formatDirectionPairLabel(t, tSession, ascentStatus, mirrorStatus)}
+    >
+      <DirectionStatusPair originalStatus={ascentStatus} mirrorStatus={mirrorStatus} />
+    </View>
+  );
 });
 
 /**
@@ -1153,7 +1112,6 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         holdsRevisionNumber={climb.holdsRevisionNumber ?? null}
         knownStatus={knownAscentStatus}
         reserveLine={layout.reservesLateLines}
-        allowLabelWrapping={allowNameWrapping}
       />
     );
 
@@ -1280,34 +1238,11 @@ const styles = StyleSheet.create({
     marginStart: 6,
     flexShrink: 0,
   },
-  // Under the subtitle so explicit direction labels never widen the grade rail.
-  directionStatuses: {
-    gap: CLIMB_ROW_DIRECTION_STATUS.stackedGap,
-  },
-  directionStatus: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 3,
-  },
-  // The same two statuses on one line, for a row with no thumbnail. The floor is
-  // the glyph's size, so the line is one height with a status in it or without.
+  // A mirror board's glyph pair, on one line whether the row has a thumbnail or not.
   directionStatusLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: CLIMB_ROW_DIRECTION_STATUS.inlineGap,
     minHeight: CLIMB_ROW_DIRECTION_STATUS.iconSize,
-    overflow: 'hidden',
-  },
-  directionStatusInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  directionLabelInline: {
-    flexShrink: 1,
   },
   rightSection: {
     flexShrink: 0,

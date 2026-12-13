@@ -418,6 +418,36 @@ describe('player buttons preference', () => {
     expect(isDefaultPlayerButtons(result.current)).toBe(true);
   });
 
+  describe('the mirror result on the Mirror button', () => {
+    it('is on with nothing stored', async () => {
+      const { usePlayerButtonsPreference, usePlayerMirrorBadge } = await launchWith();
+      expect(renderHook(() => usePlayerButtonsPreference()).result.current.mirrorBadge).toBe(true);
+      expect(renderHook(() => usePlayerMirrorBadge()).result.current).toBe(true);
+    });
+
+    it('stores off under its own key, and Restore defaults turns it back on', async () => {
+      const { usePlayerButtonsEditor, isDefaultPlayerButtons } = await launchWith();
+      const { result } = renderHook(() => usePlayerButtonsEditor());
+      act(() => result.current.setMirrorBadge(false));
+      expect(stored('playerMirrorBadge')).toBe(false);
+      expect(result.current.mirrorBadge).toBe(false);
+      expect(isDefaultPlayerButtons(result.current)).toBe(false);
+
+      act(() => result.current.restoreDefaults());
+      expect(stored('playerMirrorBadge')).toBeUndefined();
+      expect(result.current.mirrorBadge).toBe(true);
+      expect(isDefaultPlayerButtons(result.current)).toBe(true);
+    });
+
+    it('reads a stored off on the first read, and resetAllSettings clears it', async () => {
+      const { usePlayerMirrorBadge, resetAllSettings } = await launchWith({ playerMirrorBadge: false });
+      const { result } = renderHook(() => usePlayerMirrorBadge());
+      expect(result.current).toBe(false);
+      act(() => resetAllSettings());
+      expect(result.current).toBe(true);
+    });
+  });
+
   it('leaves the two switches unwritten when Restore defaults finds them at their defaults', async () => {
     const { restorePlayerButtonDefaults, playerButtonsStore } = await launchWith();
     playerButtonsStore.setVisible('favorite', false);

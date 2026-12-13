@@ -48,11 +48,34 @@ export type LedgerTotals = {
   personalGrade: number | null;
 };
 
+/** Which way round the climb is set: as drawn, or flipped left to right. */
+export type ClimbDirection = 'original' | 'mirror';
+
+/**
+ * One direction's best result: flash beats send beats attempt. `climbedAt` is
+ * when that result happened: the flash itself, else the newest send, else the
+ * newest try.
+ */
+export type DirectionResult = { status: LedgerStatus; climbedAt: string };
+
+export type DirectionStatuses = {
+  original: DirectionResult | null;
+  mirror: DirectionResult | null;
+};
+
+/** Both directions at the verdict's angle, and the one the board shows now. */
+export type LedgerDirections = DirectionStatuses & {
+  angle: number;
+  shown: ClimbDirection;
+};
+
 export type ClimbLedger<T> = {
   verdict: ClimbVerdict;
   totals: LedgerTotals;
   /** The board's angle first when it has logs, then the rest steepest first. */
   angles: LedgerAngleSection<T>[];
+  /** Present only when the caller passed `isMirror`: a board that can mirror. */
+  directions?: LedgerDirections;
 };
 
 export type DeriveClimbLedgerOptions<T> = {
@@ -63,7 +86,65 @@ export type DeriveClimbLedgerOptions<T> = {
    * own normaliser so the ledger and the rows under it can never disagree.
    */
   statusOf?: (entry: T) => LedgerStatus;
+  /**
+   * Given on boards that can mirror. The ledger then also says how the climber
+   * stands on each direction at the verdict's angle (`directions`).
+   */
+  isMirror?: (entry: T) => boolean;
+  /** The direction the board shows now. Defaults to `original`. */
+  shownDirection?: ClimbDirection;
 };
+
+type DirectionTally = {
+  sendCount: number;
+  newestSend: DirectionResult | null;
+  newestAttemptAt: string | null;
+};
+
+function emptyTally(): DirectionTally {
+  return { sendCount: 0, newestSend: null, newestAttemptAt: null };
+}
+
+function addToTally(tally: DirectionTally, status: LedgerStatus, climbedAt: string): void {
+  if (status === 'attempt') {
+    if (!tally.newestAttemptAt || tickTimeMs(climbedAt) > tickTimeMs(tally.newestAttemptAt)) {
+      tally.newestAttemptAt = climbedAt;
+    }
+    return;
+  }
+  tally.sendCount += 1;
+  if (!tally.newestSend || tickTimeMs(climbedAt) > tickTimeMs(tally.newestSend.climbedAt)) {
+    tally.newestSend = { status, climbedAt };
+  }
+}
+
+// The same rule as `sendVerdict`: quote the newest send, and call it a flash
+// only when that flash is the direction's one send. A flash in March and a
+// repeat yesterday reads "sent yesterday", as it does on a board without a mirror.
+function tallyResult(tally: DirectionTally): DirectionResult | null {
+  const { newestSend } = tally;
+  if (newestSend) {
+    const status = tally.sendCount === 1 && newestSend.status === 'flash' ? 'flash' : 'send';
+    return { status, climbedAt: newestSend.climbedAt };
+  }
+  return tally.newestAttemptAt ? { status: 'attempt', climbedAt: tally.newestAttemptAt } : null;
+}
+
+/**
+ * Where each direction stands over `entries`. Pass entries already narrowed to
+ * one angle. One pass, no sorting.
+ */
+export function deriveDirectionStatuses<T extends Pick<LogbookEntry, 'climbed_at'>>(
+  entries: readonly T[],
+  options: { isMirror: (entry: T) => boolean; statusOf: (entry: T) => LedgerStatus },
+): DirectionStatuses {
+  const original = emptyTally();
+  const mirror = emptyTally();
+  for (const entry of entries) {
+    addToTally(options.isMirror(entry) ? mirror : original, options.statusOf(entry), entry.climbed_at);
+  }
+  return { original: tallyResult(original), mirror: tallyResult(mirror) };
+}
 
 function defaultStatusOf(entry: LogbookEntry): LedgerStatus {
   return entry.status ?? 'attempt';
@@ -115,7 +196,7 @@ export function deriveClimbLedger<T extends LogbookEntry>(
   entries: readonly T[],
   options: DeriveClimbLedgerOptions<T>,
 ): ClimbLedger<T> {
-  const { currentAngle, statusOf = defaultStatusOf } = options;
+  const { currentAngle, statusOf = defaultStatusOf, isMirror, shownDirection = 'original' } = options;
 
   const chronological: Resolved<T>[] = entries
     .map((entry) => {
@@ -190,11 +271,18 @@ export function deriveClimbLedger<T extends LogbookEntry>(
           personalGrade: personalGradeOf(chronological),
         };
 
-  return {
-    verdict: deriveVerdict(currentAngle, currentEntries, otherSections, byAngle, chronological),
-    totals,
-    angles,
-  };
+  const verdict = deriveVerdict(currentAngle, currentEntries, otherSections, byAngle, chronological);
+  const ledger: ClimbLedger<T> = { verdict, totals, angles };
+  if (isMirror) {
+    const directionAngle = verdict.kind === 'untried' ? currentAngle : verdict.angle;
+    const angleEntries = (byAngle.get(directionAngle) ?? []).map((resolved) => resolved.entry);
+    ledger.directions = {
+      angle: directionAngle,
+      shown: shownDirection,
+      ...deriveDirectionStatuses(angleEntries, { isMirror, statusOf }),
+    };
+  }
+  return ledger;
 }
 
 // Lead with the angle the board is at: a send there, else the last try there.

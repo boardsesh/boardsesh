@@ -29,6 +29,10 @@ function makeInput(
       previousNextDescription: 'Swiping still works',
       previousNext: true,
       onPreviousNextChange: vi.fn(),
+      mirrorBadgeLabel: 'Show mirror sends on the button',
+      mirrorBadgeDescription: 'A small mark on Mirror',
+      mirrorBadge: true,
+      onMirrorBadgeChange: vi.fn(),
       controls: [
         { id: 'queue', label: 'Queue', visible: true, movable: true },
         { id: 'mirror', label: 'Mirror', description: 'Only on boards that mirror', visible: false, movable: true },
@@ -101,10 +105,11 @@ describe('buildClimbViewModel', () => {
   });
 
   // Switches only: the order changes in View options, so the rows simply follow it.
-  it('lists Previous and next, the wall status line, then a switch per button in the saved order, then Restore defaults', () => {
+  it('lists Previous and next, the mirror badge switch, then a switch per button in the saved order, then Restore defaults', () => {
     const rows = buildClimbViewModel(makeInput()).sections[1].rows;
     expect(rows.map((row) => row.key)).toEqual([
       'previousNext',
+      'mirrorBadge',
       'button.queue',
       'button.mirror',
       'button.favorite',
@@ -121,6 +126,16 @@ describe('buildClimbViewModel', () => {
     expect(mirror.subtitle).toBe('Only on boards that mirror');
     mirror.onValueChange(true);
     expect(onVisibleChange).toHaveBeenCalledWith('mirror', true);
+  });
+
+  it('carries the mirror badge switch and flips it', () => {
+    const onMirrorBadgeChange = vi.fn();
+    const badge = findRow(makeInput({ mirrorBadge: true, onMirrorBadgeChange }), 'mirrorBadge');
+    if (badge.kind !== 'toggle') throw new Error('not a toggle');
+    expect(badge.value).toBe(true);
+    expect(badge.label).toBe('Show mirror sends on the button');
+    badge.onValueChange(false);
+    expect(onMirrorBadgeChange).toHaveBeenCalledWith(false);
   });
 
   it('greys out Restore defaults while nothing differs', () => {

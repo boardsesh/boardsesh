@@ -91,6 +91,13 @@ export function ClimbViewSettingsScreen() {
               hapticSelection();
               playerButtons.onPreviousNextChange(enabled);
             },
+            mirrorBadgeLabel: playerButtons.mirrorBadgeLabel,
+            mirrorBadgeDescription: playerButtons.mirrorBadgeDescription,
+            mirrorBadge: playerButtons.mirrorBadge,
+            onMirrorBadgeChange: (enabled) => {
+              hapticSelection();
+              playerButtons.onMirrorBadgeChange(enabled);
+            },
             controls: playerButtons.controls,
             onVisibleChange: (buttonId, visible) => {
               hapticSelection();

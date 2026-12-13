@@ -90,6 +90,7 @@ const displayed: PlayerSidePanelClimb = {
   boardName: 'kilter',
   layoutId: 1,
   angle: 40,
+  isMirrored: false,
   onOpenFullLogbook: vi.fn(),
 };
 

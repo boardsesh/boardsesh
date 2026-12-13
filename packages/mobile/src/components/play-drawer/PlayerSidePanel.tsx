@@ -134,6 +134,7 @@ export const PlayerSidePanel = memo(
                 boardName={displayed.boardName as BoardName}
                 layoutId={displayed.layoutId}
                 angle={displayed.angle}
+                isMirrored={displayed.isMirrored}
                 userAscents={displayed.climb.userAscents}
                 userAttempts={displayed.climb.userAttempts}
                 onOpenFullLogbook={displayed.onOpenFullLogbook}

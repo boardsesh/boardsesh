@@ -632,7 +632,9 @@
           "wallButton": "Pulsante parete",
           "lightbulb": "Lampadina",
           "footer": "Entrambi i controlli connettono, illuminano il blocco e mostrano chi tiene il pannello. Quando sei connesso, tieni premuto per le opzioni. Leggi l’etichetta del pulsante parete: Guidi tu il pannello significa che ogni blocco scelto si illumina; toccala per smettere di guidare. Il telefono resta connesso, a meno che Disconnetti il Bluetooth quando smetti di guidare sia attivo. Quando la guida ha un limite di tempo, un cronometro accanto all’etichetta e lo smerigliato che si restringe mostrano quando finisce. La lampadina è in alto a destra."
-        }
+        },
+        "mirrorBadge": "Mostra le ripetizioni a specchio sul pulsante",
+        "mirrorBadgeDescription": "Un piccolo segno su Specchia mostra il tuo risultato migliore a specchio a questa inclinazione."
       },
       "climbView": {
         "title": "Vista del blocco",

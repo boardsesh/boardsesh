@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
-import type { LedgerAngleSection, LedgerSession } from '@boardsesh/profile-stats';
+import type { ClimbDirection, LedgerAngleSection, LedgerSession } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -26,6 +26,8 @@ type LogbookSectionProps = {
   layoutId: number;
   /** The angle the board is set to. Its section leads and the line under the verdict covers it. */
   angle: number;
+  /** The player shows the climb mirrored. Picks which direction the verdict leads with. */
+  isMirrored?: boolean;
   userAscents: number | null | undefined;
   userAttempts: number | null | undefined;
   /** Opens the virtualised full-history sheet. Offered only when the card hides something. */
@@ -74,6 +76,7 @@ export const LogbookSection = memo(function LogbookSection({
   boardName,
   layoutId,
   angle,
+  isMirrored = false,
   userAscents,
   userAttempts,
   onOpenFullLogbook,
@@ -81,7 +84,15 @@ export const LogbookSection = memo(function LogbookSection({
   const { t } = useTranslation('session');
   const { isAuthenticated } = useAuth();
   const { brandColors, systemColors } = useTheme();
-  const { ledger, hasEntries, fetched, error, offline, retry } = useClimbLedger(boardName, climbUuid, angle);
+  const showMirrorTag = boardSupportsMirroring(boardName, layoutId);
+  let shownDirection: ClimbDirection | undefined;
+  if (showMirrorTag) shownDirection = isMirrored ? 'mirror' : 'original';
+  const { ledger, hasEntries, fetched, error, offline, retry } = useClimbLedger(
+    boardName,
+    climbUuid,
+    angle,
+    shownDirection,
+  );
   const { data: pendingTicks = 0 } = useLocalPendingTicks(climbUuid, boardName);
 
   // A reader with no account has no logbook, so every string below would be a
@@ -156,7 +167,6 @@ export const LogbookSection = memo(function LogbookSection({
       todayLabel: t('mobile.logbook.dayToday'),
       yesterdayLabel: t('mobile.logbook.dayYesterday'),
     };
-    const showMirrorTag = boardSupportsMirroring(boardName, layoutId);
     const { inline, hiddenSessions, hasHiddenEntries } = takeInlineSessions(ledger.angles);
     const somethingHidden = hiddenSessions > 0 || hasHiddenEntries;
     const seeFullLabel =
@@ -173,7 +183,12 @@ export const LogbookSection = memo(function LogbookSection({
       <View style={styles.container}>
         {pendingRow}
         <View style={styles.summary}>
-          <LogbookVerdict verdict={ledger.verdict} todayKey={dayKeys.todayKey} yesterdayKey={dayKeys.yesterdayKey} />
+          <LogbookVerdict
+            verdict={ledger.verdict}
+            directions={ledger.directions}
+            todayKey={dayKeys.todayKey}
+            yesterdayKey={dayKeys.yesterdayKey}
+          />
           <LogbookStatLine totals={ledger.totals} section={statSection} boardName={boardName} />
         </View>
         {/* What is on the phone (an optimistic or cached tick, or the synced

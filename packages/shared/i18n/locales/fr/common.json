@@ -632,7 +632,9 @@
           "wallButton": "Bouton du mur",
           "lightbulb": "Ampoule",
           "footer": "Les deux commandes connectent, allument le bloc et montrent qui tient la board. Quand la board est connectée, maintiens pour les options. Lis le libellé du bouton du mur : Tu pilotes la board signifie que chaque bloc choisi s’allume ; touche-le pour arrêter de piloter. Ton téléphone reste connecté, sauf si Déconnecter le Bluetooth quand le pilotage s’arrête est activé. Quand le pilotage a une durée limite, un chrono à côté du libellé et le givre qui rétrécit montrent quand il s’arrête. L’ampoule est en haut à droite."
-        }
+        },
+        "mirrorBadge": "Afficher les croix en miroir sur le bouton",
+        "mirrorBadgeDescription": "Une petite marque sur Miroir montre ton meilleur résultat en miroir à cet angle."
       },
       "climbView": {
         "title": "Vue du bloc",

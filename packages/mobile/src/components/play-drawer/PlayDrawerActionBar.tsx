@@ -24,6 +24,9 @@ import {
 import type { WallControlSurface } from '../../lib/analytics-wall-control';
 import type { DriveStartOutcome } from './use-wall-control';
 import { ActionButton, SIZES, type ButtonSize, drawerActionBarStyles } from '../drawer-action-bar/DrawerActionBar';
+import { ToggleStatusBadge, mirrorToggleLabel } from '../ToggleStatusBadge';
+import type { MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
+import { MirrorBadgeStatus } from '../MirrorBadgeStatus';
 import { useTheme } from '../../providers/theme-provider';
 // Static brand fill keeps the count badge legible with its white foreground.
 import { brandColors as staticBrandColors } from '../../theme/colors';
@@ -49,6 +52,12 @@ type PlayDrawerActionBarProps = {
   canSwipeNext: boolean;
   isMirrored: boolean;
   supportsMirroring: boolean;
+  /**
+   * The climb whose mirror result the Mirror button wears, on or off. `null`
+   * (the default) draws no badge: the climber switched it off, or the board
+   * cannot mirror.
+   */
+  mirrorBadgeTarget?: MirrorBadgeTarget | null;
   isFavorited: boolean;
   remainingQueueCount: number;
   /**
@@ -191,6 +200,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   canSwipeNext,
   isMirrored,
   supportsMirroring,
+  mirrorBadgeTarget = null,
   isFavorited,
   remainingQueueCount,
   upNextBadgeCount = null,
@@ -316,13 +326,11 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     switch (buttonId) {
       case 'mirror':
         return (
-          <ActionButton
+          <MirrorToggleButton
             size="lg"
-            iconName={isMirrored ? 'mirror.fill' : 'mirror'}
+            isMirrored={isMirrored}
             onPress={handleMirror}
-            active={isMirrored}
-            activeColor={theme.brandColors.primary}
-            accessibilityLabel={isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria')}
+            badgeTarget={mirrorBadgeTarget}
           />
         );
       case 'favorite':
@@ -594,16 +602,12 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
                 // The bulb's row (#7000): the climber's other buttons, small, either side.
                 case 'mirror':
                   return (
-                    <ActionButton
+                    <MirrorToggleButton
                       key={item}
                       size="sm"
-                      iconName={isMirrored ? 'mirror.fill' : 'mirror'}
+                      isMirrored={isMirrored}
                       onPress={handleMirror}
-                      active={isMirrored}
-                      activeColor={theme.brandColors.primary}
-                      accessibilityLabel={
-                        isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria')
-                      }
+                      badgeTarget={mirrorBadgeTarget}
                     />
                   );
                 case 'favorite':
@@ -638,6 +642,44 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         </View>
       ) : null}
     </View>
+  );
+});
+
+type MirrorToggleButtonProps = {
+  size: ButtonSize;
+  isMirrored: boolean;
+  onPress: () => void;
+  badgeTarget: MirrorBadgeTarget | null;
+};
+
+/**
+ * Mirror, wearing the mirror's best result at this angle on its corner whether
+ * the toggle is on or off. Its own memo boundary: only this button reads the
+ * logbook, so a tick landing does not re-render the bar.
+ */
+const MirrorToggleButton = memo(function MirrorToggleButton({
+  size,
+  isMirrored,
+  onPress,
+  badgeTarget,
+}: MirrorToggleButtonProps) {
+  const { t } = useTranslation('session');
+  const { brandColors } = useTheme();
+  const label = isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria');
+  return (
+    <MirrorBadgeStatus target={badgeTarget}>
+      {(mirrorStatus) => (
+        <ActionButton
+          size={size}
+          iconName={isMirrored ? 'mirror.fill' : 'mirror'}
+          onPress={onPress}
+          active={isMirrored}
+          activeColor={brandColors.primary}
+          accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}
+          badge={mirrorStatus ? <ToggleStatusBadge status={mirrorStatus} size={size} /> : undefined}
+        />
+      )}
+    </MirrorBadgeStatus>
   );
 });
 

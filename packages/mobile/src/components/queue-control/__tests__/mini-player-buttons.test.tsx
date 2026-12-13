@@ -94,6 +94,18 @@ vi.mock('../../../providers/theme-provider', () => ({
   }),
 }));
 vi.mock('../../../theme/tokens', () => ({ opacity: { disabled: 0.4 } }));
+const mirrorBadge = vi.hoisted(() => ({
+  enabled: true,
+  status: null as 'flash' | 'send' | 'attempt' | null,
+  targets: [] as unknown[],
+}));
+vi.mock('../../../hooks/use-mirror-badge-status', () => ({
+  useMirrorBadgeStatus: (target: unknown) => {
+    mirrorBadge.targets.push(target);
+    return target ? mirrorBadge.status : null;
+  },
+}));
+vi.mock('../../../lib/player-buttons-preference', () => ({ usePlayerMirrorBadge: () => mirrorBadge.enabled }));
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlag: (key: string) => key === 'quantum-board' && favorite.quantumEnabled,
 }));
@@ -561,5 +573,44 @@ describe('MiniPlayerLeadingButtons', () => {
       const { container } = renderButtons(['mirror'], { climbBoard: null });
       expect(container.querySelector('button')).toBeNull();
     });
+  });
+});
+
+describe('MiniPlayer Mirror: the mirror result badge', () => {
+  const tension: BoardConfig = { boardName: 'tension', layoutId: 10, sizeId: 1, setIds: '1,2', angle: 40 };
+  const badgeOf = (container: HTMLElement) =>
+    container.querySelector('[data-testid="mini-player-slot-mirror"] [data-testid="toggle-status-badge"]');
+
+  beforeEach(() => {
+    mirrorBadge.enabled = true;
+    mirrorBadge.status = 'send';
+    mirrorBadge.targets = [];
+  });
+
+  it('wears the mirror send on the wide bar and says it', () => {
+    const { container, getByLabelText } = renderButtons(['mirror'], { climbBoard: tension, wideLayout: true });
+    expect(badgeOf(container)?.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('check.small');
+    expect(getByLabelText('playView.actionBar.mirrorBadgeSentAria')).toBeTruthy();
+    expect(mirrorBadge.targets.at(-1)).toEqual({
+      boardName: 'tension',
+      climbUuid: 'climb-a',
+      angle: 40,
+      holdsRevisionNumber: null,
+    });
+  });
+
+  it('never draws it on the iPhone bar', () => {
+    const { container, getByLabelText } = renderButtons(['mirror'], { climbBoard: tension, wideLayout: false });
+    expect(badgeOf(container)).toBeNull();
+    expect(getByLabelText('playView.actionBar.mirrorAria')).toBeTruthy();
+    expect(mirrorBadge.targets.every((target) => target === null)).toBe(true);
+  });
+
+  it('draws nothing with the switch off, or on a board that cannot mirror', () => {
+    mirrorBadge.enabled = false;
+    expect(badgeOf(renderButtons(['mirror'], { climbBoard: tension, wideLayout: true }).container)).toBeNull();
+    mirrorBadge.enabled = true;
+    const layout11: BoardConfig = { ...tension, layoutId: 11 };
+    expect(badgeOf(renderButtons(['mirror'], { climbBoard: layout11, wideLayout: true }).container)).toBeNull();
   });
 });

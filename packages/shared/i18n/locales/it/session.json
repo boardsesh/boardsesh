@@ -277,7 +277,17 @@
       "closeFullLogbook": "Chiudi il diario",
       "offlineEarlier": "Per caricare le tue registrazioni precedenti su questo blocco serve il segnale.",
       "loadFailedRetry": "Impossibile caricare le tue registrazioni precedenti. Tocca per riprovare.",
-      "signedOut": "Accedi per vedere i tuoi tentativi su questo blocco."
+      "signedOut": "Accedi per vedere i tuoi tentativi su questo blocco.",
+      "verdictBothWays": "Chiuso in entrambi i versi a {{angle}}°",
+      "verdictWithOther": "{{lead}} · {{tail}}",
+      "otherMirrorNotSent": "specchio non ancora chiuso",
+      "otherOriginalNotSent": "originale non ancora chiuso",
+      "shownMirrorNotSent": "Specchio non ancora chiuso",
+      "shownOriginalNotSent": "Originale non ancora chiuso",
+      "otherMirrorSent": "specchio chiuso a {{angle}}° {{when}}",
+      "otherOriginalSent": "originale chiuso a {{angle}}° {{when}}",
+      "otherMirrorFlashed": "specchio chiuso in flash a {{angle}}° {{when}}",
+      "otherOriginalFlashed": "originale chiuso in flash a {{angle}}° {{when}}"
     },
     "climberLogs": {
       "title": "Registrazioni dei climber",
@@ -1089,7 +1099,10 @@
       "queueUpNextAria_zero": "Coda, niente in arrivo",
       "queueUpNextAria_one": "Coda, {{count}} blocco in arrivo",
       "queueUpNextAria_other": "Coda, {{count}} blocchi in arrivo",
-      "changeAngle": "Cambia inclinazione"
+      "changeAngle": "Cambia inclinazione",
+      "mirrorBadgeSentAria": "{{label}}. Versione a specchio chiusa.",
+      "mirrorBadgeFlashedAria": "{{label}}. Versione a specchio chiusa in flash.",
+      "mirrorBadgeTriedAria": "{{label}}. Versione a specchio provata, non ancora chiusa."
     },
     "track": {
       "position": "{{position}} di {{total}}",

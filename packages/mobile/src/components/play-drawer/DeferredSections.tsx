@@ -56,6 +56,8 @@ type DeferredSectionsProps = {
   sizeId: number;
   setIds: string;
   angle: number;
+  /** The player shows the climb mirrored: the Logbook verdict leads with that direction. */
+  isMirrored?: boolean;
   enabled: boolean;
   contentEnabled: boolean;
   sections?: PlayDrawerSectionsVisibility;
@@ -174,6 +176,7 @@ export const DeferredSections = memo(function DeferredSections({
   sizeId,
   setIds,
   angle,
+  isMirrored = false,
   enabled,
   contentEnabled,
   sections = DEFAULT_PLAY_DRAWER_SECTIONS,
@@ -484,6 +487,7 @@ export const DeferredSections = memo(function DeferredSections({
                 boardName={boardName}
                 layoutId={layoutId}
                 angle={angle}
+                isMirrored={isMirrored}
                 userAscents={climb.userAscents}
                 userAttempts={climb.userAttempts}
                 onOpenFullLogbook={onOpenFullLogbook}

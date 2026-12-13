@@ -23,6 +23,18 @@ this page covers the buttons, the MiniPlayer and what they share.
   visible but disabled on the active climb; on another climb it moves or adds that climb to the front of Up next.
   Queue still opens the queue. With navigation on, Previous and Next sit immediately beside Log, and the other
   actions share the two ends of the row. Actions outside the row remain in ⋯.
+- **Mirror sends on the button**: on a board that mirrors, the Mirror button carries a small disc on its
+  bottom-trailing corner with the mirror direction's best result at the board's angle (flash, send or attempt
+  glyph), whether the toggle is on or off. Nothing shows while the mirror is untried. The disc is 14 pt with a
+  9 pt glyph on the 48 pt button and 11 pt with a 7 pt glyph on the 44 pt one, in the bar's colour with a 1 pt
+  separator outline, inside the button's box so it never sits over the board. The MiniPlayer draws it only on
+  the wide bar (iPad, the open Duo), never on the iPhone bar. VoiceOver hears it after the button's label:
+  "Mirror climb. Mirror version sent." The Buttons tab switch **Show mirror sends on the button** turns it off;
+  View options lists it only on a board that mirrors, Settings › Climb view always. It reads the same indexed
+  climb/angle lookup and holds rule as the row's sent mark (`useMirrorBadgeStatus`), and subscribes to the
+  logbook only while it can show (`MirrorBadgeStatus`). The disc's glyphs are the row's without their rings
+  (⚡ ✓ ✕), since the disc is the ring. The player's Logbook line reads all of the climb's history, as the
+  ledger below it does, so a send logged before the holds changed can show there and not on the badge.
 - **Restore defaults** on the Buttons tab brings back that bar, with the wall button below the board and Previous
   and next following the startup input default in the browser, or off on iOS and Android.
   The Below the climb tab has its own Restore defaults for the sections.
@@ -779,6 +791,7 @@ bar: no jump from today's bar to theirs.
 | `playerButtonsV3`       | Legacy layout record          | `null`    | Imported once when V4 is physically absent, then left untouched for rollback. |
 | `playerButtonsV2`       | Legacy layout record          | `null`    | Used when both V4 and V3 are physically absent; left untouched for rollback. |
 | `playerPreviousNext`    | `boolean`                     | `false`   | Stored booleans survive; missing or malformed values use the new default. |
+| `playerMirrorBadge`     | `boolean`                     | `true`    | The mirror result on the Mirror button. Read through `usePlayerMirrorBadge`; anything but a boolean reads as `true`. Restore defaults clears it. |
 | `playerButtonsPosition` | `'below' \| 'above'`          | `'below'` | Anything else reads as `'below'`. |
 
 - `null` means the defaults, so a later release's default order reaches a climber who never changed it. Restore

@@ -277,7 +277,17 @@
       "closeFullLogbook": "Cerrar el registro",
       "offlineEarlier": "Tus registros anteriores de este bloque necesitan conexión para cargarse.",
       "loadFailedRetry": "No se pudieron cargar tus registros anteriores. Toca para reintentar.",
-      "signedOut": "Inicia sesión para ver tus intentos en este bloque."
+      "signedOut": "Inicia sesión para ver tus intentos en este bloque.",
+      "verdictBothWays": "Encadenado en los dos sentidos a {{angle}}°",
+      "verdictWithOther": "{{lead}} · {{tail}}",
+      "otherMirrorNotSent": "espejo aún sin encadenar",
+      "otherOriginalNotSent": "original aún sin encadenar",
+      "shownMirrorNotSent": "Espejo aún sin encadenar",
+      "shownOriginalNotSent": "Original aún sin encadenar",
+      "otherMirrorSent": "espejo encadenado a {{angle}}° {{when}}",
+      "otherOriginalSent": "original encadenado a {{angle}}° {{when}}",
+      "otherMirrorFlashed": "espejo al flash a {{angle}}° {{when}}",
+      "otherOriginalFlashed": "original al flash a {{angle}}° {{when}}"
     },
     "climberLogs": {
       "title": "Registros de escaladores",
@@ -1089,7 +1099,10 @@
       "queueUpNextAria_zero": "Cola, nada a continuación",
       "queueUpNextAria_one": "Cola, {{count}} bloque a continuación",
       "queueUpNextAria_other": "Cola, {{count}} bloques a continuación",
-      "changeAngle": "Cambiar ángulo"
+      "changeAngle": "Cambiar ángulo",
+      "mirrorBadgeSentAria": "{{label}}. Versión espejo encadenada.",
+      "mirrorBadgeFlashedAria": "{{label}}. Versión espejo al flash.",
+      "mirrorBadgeTriedAria": "{{label}}. Versión espejo intentada, aún sin encadenar."
     },
     "track": {
       "position": "{{position}} de {{total}}",

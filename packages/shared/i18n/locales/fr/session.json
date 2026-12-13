@@ -277,7 +277,17 @@
       "closeFullLogbook": "Fermer le carnet",
       "offlineEarlier": "Tes entrées précédentes sur ce bloc ont besoin de réseau pour se charger.",
       "loadFailedRetry": "Impossible de charger tes entrées précédentes. Touche pour réessayer.",
-      "signedOut": "Connecte-toi pour voir tes essais sur ce bloc."
+      "signedOut": "Connecte-toi pour voir tes essais sur ce bloc.",
+      "verdictBothWays": "Enchaîné dans les deux sens à {{angle}}°",
+      "verdictWithOther": "{{lead}} · {{tail}}",
+      "otherMirrorNotSent": "miroir pas encore enchaîné",
+      "otherOriginalNotSent": "original pas encore enchaîné",
+      "shownMirrorNotSent": "Miroir pas encore enchaîné",
+      "shownOriginalNotSent": "Original pas encore enchaîné",
+      "otherMirrorSent": "miroir enchaîné à {{angle}}° {{when}}",
+      "otherOriginalSent": "original enchaîné à {{angle}}° {{when}}",
+      "otherMirrorFlashed": "miroir flashé à {{angle}}° {{when}}",
+      "otherOriginalFlashed": "original flashé à {{angle}}° {{when}}"
     },
     "climberLogs": {
       "title": "Entrées des grimpeurs",
@@ -1089,7 +1099,10 @@
       "queueUpNextAria_zero": "File d'attente, rien à suivre",
       "queueUpNextAria_one": "File, {{count}} bloc à suivre",
       "queueUpNextAria_other": "File, {{count}} blocs à suivre",
-      "changeAngle": "Changer l’inclinaison"
+      "changeAngle": "Changer l’inclinaison",
+      "mirrorBadgeSentAria": "{{label}}. Version miroir enchaînée.",
+      "mirrorBadgeFlashedAria": "{{label}}. Version miroir flashée.",
+      "mirrorBadgeTriedAria": "{{label}}. Version miroir essayée, pas encore enchaînée."
     },
     "track": {
       "position": "{{position}} sur {{total}}",

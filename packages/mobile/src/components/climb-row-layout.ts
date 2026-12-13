@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { climbListThumbnailSize, type ClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
 import { spacing } from '../theme/tokens';
+import { CLIMB_ROW_DIRECTION_STATUS } from './climb-row-direction-metrics';
 import { textStyles } from '../theme/typography';
 import { textFontScale } from '../theme/dynamic-type';
 import { PROGRESS_MAX_FONT_SCALE } from '../lib/climb-progress';
@@ -61,14 +62,8 @@ export const CLIMB_ROW_TAGS_LINE = {
   maxFontScale: 1.3,
 } as const;
 
-/** A mirror board's direction statuses as the row draws them: a 12pt glyph and a caption per direction. */
-export const CLIMB_ROW_DIRECTION_STATUS = {
-  iconSize: 12,
-  /** Between the two directions when they stack (thumbnail on). */
-  stackedGap: 1,
-  /** Between the two directions when they share one line (thumbnail off). */
-  inlineGap: spacing[2],
-} as const;
+// The glyph pair's numbers live beside it, so the pair needs no layout import.
+export { CLIMB_ROW_DIRECTION_STATUS };
 
 /** The one-column cell: what every host outside a two-column Climbs list draws. */
 const ONE_COLUMN_THUMBNAIL = climbListThumbnailSize(1);
@@ -207,11 +202,8 @@ function estimateClimbRowHeight(
   if (layout.hasPersonalLine) {
     if (layout.hasProgressLine) lines.push(Math.max(13, lineHeight('footnote', PROGRESS_MAX_FONT_SCALE)));
     else {
-      const directionHeight = Math.max(CLIMB_ROW_DIRECTION_STATUS.iconSize, lineHeight('caption2'));
-      // One line for both directions where the line is reserved; one each where it is not.
-      lines.push(
-        layout.reservesLateLines ? directionHeight : 2 * directionHeight + CLIMB_ROW_DIRECTION_STATUS.stackedGap,
-      );
+      // Both directions share one line, reserved or not.
+      lines.push(Math.max(CLIMB_ROW_DIRECTION_STATUS.iconSize, lineHeight('caption2')));
     }
   }
   if (layout.hasTagsLine) {

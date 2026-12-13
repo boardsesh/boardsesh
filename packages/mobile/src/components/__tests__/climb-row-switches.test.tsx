@@ -133,9 +133,13 @@ vi.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { formattedCount?: string; direction?: string; status?: string }) => {
+    t: (
+      key: string,
+      options?: { formattedCount?: string; direction?: string; status?: string; original?: string; mirror?: string },
+    ) => {
       if (key === 'sends' && options?.formattedCount) return `${options.formattedCount} sends`;
       if (key === 'mobile.climbRow.directionStatus' && options) return `${options.direction}: ${options.status}`;
+      if (key === 'mobile.climbRow.directionStatusPair' && options) return `${options.original}. ${options.mirror}.`;
       return key;
     },
   }),
@@ -614,10 +618,11 @@ describe('the sent mark switch', () => {
       'footnote:12 sends',
       'footnote:4.5★',
       'footnote:setterx',
+      // The glyph pair: a silent caption2 strut holds the line, then original, mirror marker, mirror.
+      `caption2:\u00A0`,
       'icon:tick.outline',
-      'caption2:mobile.logbook.originalTag',
+      'icon:mirror.fill',
       'icon:tick.outline',
-      'caption2:mobile.logbook.mirroredTag',
       'title3:V4',
     ]);
 
@@ -1020,20 +1025,19 @@ describe('a row without a thumbnail', () => {
 
       expect(linesOf(container)).toEqual(before);
       const filled = container.querySelector('[data-testid="climb-row-personal-line"]');
-      // Both directions, side by side on the one line, each still spoken in full.
+      // Both directions as one glyph pair on the one line, spoken in full as one element.
       expect(styleOf(filled)).toMatchObject({ flexDirection: 'row', alignItems: 'center', minHeight: 12 });
       expect(styleOf(filled)).toEqual(styleOf(personalLine));
-      expect(filled?.children).toHaveLength(2);
-      expect([...(filled?.children ?? [])].map((status) => status.getAttribute('aria-label'))).toEqual([
-        'mobile.logbook.originalTag: mobile.climbRow.ascentStatus.send',
-        'mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.send',
-      ]);
-      // Neither label may wrap, or the line would grow.
+      expect(filled?.getAttribute('aria-label')).toBe(
+        'mobile.logbook.originalTag: mobile.climbRow.ascentStatus.send. mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.send.',
+      );
       expect(
-        [...(filled?.querySelectorAll('[data-variant="caption2"]') ?? [])].map((label) =>
-          label.getAttribute('data-lines'),
-        ),
-      ).toEqual(['1', '1']);
+        [...(filled?.querySelectorAll('[data-icon]') ?? [])].map((icon) => icon.getAttribute('data-icon')),
+      ).toEqual(['tick.outline', 'mirror.fill', 'tick.outline']);
+      // No words drawn; the only caption2 is the silent one-line strut, so the line cannot grow.
+      expect(
+        [...(filled?.querySelectorAll('[data-variant="caption2"]') ?? [])].map((label) => label.textContent),
+      ).toEqual([BLANK]);
     });
 
     it('holds the same line with only one direction climbed', () => {
@@ -1057,7 +1061,7 @@ describe('a row without a thumbnail', () => {
       expect(suppressed.container.querySelector('[data-testid="climb-row-personal-line"]')).toBeNull();
     });
 
-    it('stacks a mirror board’s directions beside a thumbnail, as before, and holds nothing', () => {
+    it('draws a mirror board’s glyph pair beside a thumbnail, and holds nothing', () => {
       const { container } = render(<ClimbListItemContent climb={climb} {...tension} />);
       expect(container.querySelector('[data-testid="climb-row-personal-line"]')).toBeNull();
       expect(linesOf(container)).toEqual(['name', 'footnote:12 sends · 4.5★ · setterx']);

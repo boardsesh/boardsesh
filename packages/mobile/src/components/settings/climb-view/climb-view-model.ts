@@ -24,6 +24,10 @@ export type ClimbViewModelInput = {
     previousNextDescription: string;
     previousNext: boolean;
     onPreviousNextChange: (enabled: boolean) => void;
+    mirrorBadgeLabel: string;
+    mirrorBadgeDescription: string;
+    mirrorBadge: boolean;
+    onMirrorBadgeChange: (enabled: boolean) => void;
     controls: readonly PlayerButtonControl[];
     onVisibleChange: (buttonId: PlayerButtonId, visible: boolean) => void;
     restoreDefaultsLabel: string;
@@ -61,6 +65,15 @@ export function buildClimbViewModel({ buttons, miniPlayer, belowTheClimb }: Clim
       subtitle: buttons.previousNextDescription,
       value: buttons.previousNext,
       onValueChange: buttons.onPreviousNextChange,
+    },
+    // Settings does not know the board, so the switch shows whatever it is.
+    {
+      kind: 'toggle',
+      key: 'mirrorBadge',
+      label: buttons.mirrorBadgeLabel,
+      subtitle: buttons.mirrorBadgeDescription,
+      value: buttons.mirrorBadge,
+      onValueChange: buttons.onMirrorBadgeChange,
     },
     ...buttons.controls.map((control): MoreRow => ({
       kind: 'toggle',

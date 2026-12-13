@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { useLogbook, type LogbookEntry } from '@boardsesh/board-react';
-import { deriveClimbLedger, type ClimbLedger, type LedgerStatus } from '@boardsesh/profile-stats';
+import { deriveClimbLedger, type ClimbDirection, type ClimbLedger, type LedgerStatus } from '@boardsesh/profile-stats';
 import { normalizeAscentStatus } from '../../../lib/ascent-status-utils';
 import { useConnectivityField } from '../../../lib/connectivity/use-connectivity';
 import type { ConnectivitySnapshot } from '../../../lib/connectivity/connectivity-store';
@@ -12,6 +12,10 @@ import { useLocalClimbTicks } from '../../../hooks/use-local-climb-ticks';
 // `status`.
 function statusOf(entry: LogbookEntry): LedgerStatus {
   return normalizeAscentStatus({ status: entry.status, isAscent: entry.is_ascent, tries: entry.tries });
+}
+
+function isMirrorEntry(entry: LogbookEntry): boolean {
+  return entry.is_mirror === true;
 }
 
 // Hoisted: `useConnectivityField` memoizes its reader on the selector identity.
@@ -35,11 +39,16 @@ const NO_CLIMBS: string[] = [];
  * already synced to the phone (`useLocalClimbTicks`), so a slow server does not
  * hold the history back. Those rows are a placeholder for display: `fetched`
  * stays false until the server answers, and its rows then replace them.
+ *
+ * `shownDirection` is passed only on a board that can mirror (see
+ * `boardSupportsMirroring`): the ledger then also reports each direction at the
+ * verdict's angle, led by the one on the board now.
  */
 export function useClimbLedger(
   boardName: BoardName,
   climbUuid: string | null,
   angle: number,
+  shownDirection?: ClimbDirection,
 ): {
   ledger: ClimbLedger<LogbookEntry>;
   hasEntries: boolean;
@@ -69,8 +78,13 @@ export function useClimbLedger(
       const cachedUuids = new Set(cachedEntries.map((entry) => entry.uuid));
       entries = [...cachedEntries, ...localEntries.filter((entry) => !cachedUuids.has(entry.uuid))];
     }
-    return deriveClimbLedger(entries, { currentAngle: angle, statusOf });
-  }, [logbook, localEntries, awaitingServer, climbUuid, angle]);
+    return deriveClimbLedger(
+      entries,
+      shownDirection
+        ? { currentAngle: angle, statusOf, isMirror: isMirrorEntry, shownDirection }
+        : { currentAngle: angle, statusOf },
+    );
+  }, [logbook, localEntries, awaitingServer, climbUuid, angle, shownDirection]);
 
   return {
     ledger,

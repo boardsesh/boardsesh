@@ -1,8 +1,10 @@
-import { memo, useCallback, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View, type ColorValue } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { Climb } from '@boardsesh/queue';
+import { boardSupportsMirroring } from '@boardsesh/board-config';
+import type { BoardName } from '@boardsesh/shared-schema';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
 import { useFavoriteStatus, useToggleFavorite } from '../../lib/graphql/hooks';
 import { track } from '../../lib/analytics';
@@ -27,6 +29,10 @@ import { describeMiniPlayerStep } from './mini-player-step-label';
 import { useQueueActions } from '../../providers/queue-provider';
 import { getLastPick, setLastPickMirrored } from '../../lib/last-pick-store';
 import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
+import type { MirrorBadgeTarget } from '../../hooks/use-mirror-badge-status';
+import { MirrorBadgeStatus } from '../MirrorBadgeStatus';
+import { usePlayerMirrorBadge } from '../../lib/player-buttons-preference';
+import { ToggleStatusBadge, mirrorToggleLabel } from '../ToggleStatusBadge';
 
 type MiniPlayerIconButtonProps = {
   iconName: IconName;
@@ -39,6 +45,8 @@ type MiniPlayerIconButtonProps = {
   iconColor?: ColorValue;
   /** The glyph's point size. The iPhone bar draws every control at 22pt. */
   iconSize?: number;
+  /** Drawn on the button's corner, inside its box. Visual only: say it in the label. */
+  badge?: ReactNode;
 };
 
 /**
@@ -49,6 +57,8 @@ type MiniPlayerIconButtonProps = {
 export const WIDE_TRANSPORT_GLYPH_SIZE = 24;
 export const WIDE_SECONDARY_GLYPH_SIZE = 19;
 const PHONE_GLYPH_SIZE = 22;
+/** How far past the glyph's box a corner badge's anchor reaches. */
+const BADGE_ANCHOR_OUTSET = 6;
 
 /** A borderless platter control, drawn like the tick beside it: UIKit supplies the glass. */
 function MiniPlayerIconButton({
@@ -60,6 +70,7 @@ function MiniPlayerIconButton({
   size,
   iconColor,
   iconSize = PHONE_GLYPH_SIZE,
+  badge,
 }: MiniPlayerIconButtonProps) {
   const { systemColors } = useTheme();
   return (
@@ -74,6 +85,19 @@ function MiniPlayerIconButton({
       style={[styles.action, { width: size, height: size }, disabled ? styles.disabled : null]}
     >
       <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor ?? systemColors.label} />
+      {badge ? (
+        // Centred over the glyph and a touch larger, so the mark sits on the
+        // glyph's corner rather than the far corner of a wide slot.
+        <View
+          pointerEvents="none"
+          style={[
+            styles.badgeAnchor,
+            { width: iconSize + BADGE_ANCHOR_OUTSET, height: iconSize + BADGE_ANCHOR_OUTSET },
+          ]}
+        >
+          {badge}
+        </View>
+      ) : null}
     </PressableSurface>
   );
 }
@@ -258,16 +282,34 @@ function MiniPlayerMirrorButton({
   const { t } = useTranslation('session');
   const { brandColors, systemColors } = useTheme();
   const { isMirrored, toggle: handlePress } = useMiniPlayerMirrorToggle({ climb, climbBoard, queueItemUuid });
+  // The mirror's result rides the wide bar only (iPad, the open Duo): the
+  // iPhone bar has no room for a corner mark at its glyph size.
+  const showsBadge = usePlayerMirrorBadge() && wideLayout;
+  const { boardName, layoutId, angle } = climbBoard;
+  const holdsRevisionNumber = climb.holdsRevisionNumber ?? null;
+  const badgeTarget = useMemo<MirrorBadgeTarget | null>(
+    () =>
+      showsBadge && boardSupportsMirroring(boardName, layoutId)
+        ? { boardName: boardName as BoardName, climbUuid: climb.uuid, angle, holdsRevisionNumber }
+        : null,
+    [showsBadge, boardName, layoutId, climb.uuid, angle, holdsRevisionNumber],
+  );
+  const label = isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria');
   return (
-    <MiniPlayerIconButton
-      iconName={isMirrored ? 'mirror.fill' : 'mirror'}
-      iconColor={isMirrored ? brandColors.primary : wideLayout ? systemColors.secondaryLabel : undefined}
-      iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
-      selected={isMirrored}
-      accessibilityLabel={isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria')}
-      onPress={handlePress}
-      size={size}
-    />
+    <MirrorBadgeStatus target={badgeTarget}>
+      {(mirrorStatus) => (
+        <MiniPlayerIconButton
+          iconName={isMirrored ? 'mirror.fill' : 'mirror'}
+          iconColor={isMirrored ? brandColors.primary : wideLayout ? systemColors.secondaryLabel : undefined}
+          iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
+          selected={isMirrored}
+          accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}
+          onPress={handlePress}
+          size={size}
+          badge={mirrorStatus ? <ToggleStatusBadge status={mirrorStatus} size="sm" /> : undefined}
+        />
+      )}
+    </MirrorBadgeStatus>
   );
 }
 
@@ -514,5 +556,8 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: opacity.disabled,
+  },
+  badgeAnchor: {
+    position: 'absolute',
   },
 });

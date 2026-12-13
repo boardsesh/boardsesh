@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { deriveClimbLedger, type LedgerAngleSection } from '../climb-ledger';
+import { deriveClimbLedger, deriveDirectionStatuses, type LedgerAngleSection } from '../climb-ledger';
 import type { LogbookEntry } from '../types';
 
 dayjs.extend(utc);
@@ -235,5 +235,118 @@ describe('deriveClimbLedger: verdict', () => {
       angle: 40,
       climbedAt: repeat.climbed_at,
     });
+  });
+});
+
+type MirrorEntry = LogbookEntry & { is_mirror?: boolean };
+const isMirror = (mirrorEntry: MirrorEntry) => mirrorEntry.is_mirror === true;
+const original = (localWallClock: string, overrides: Partial<MirrorEntry> = {}): MirrorEntry =>
+  at(localWallClock, overrides);
+const mirrored = (localWallClock: string, overrides: Partial<MirrorEntry> = {}): MirrorEntry => ({
+  ...at(localWallClock, overrides),
+  is_mirror: true,
+});
+
+describe('deriveClimbLedger: directions', () => {
+  it('leaves the ledger as it was without isMirror', () => {
+    const entries = [original('2026-06-01 12:00', { status: 'send' }), mirrored('2026-06-02 12:00')];
+    const ledger = deriveClimbLedger(entries, { currentAngle: 40 });
+    expect(Object.keys(ledger)).toEqual(['verdict', 'totals', 'angles']);
+  });
+
+  it('reports the original only', () => {
+    const send = original('2026-06-01 12:00', { status: 'send', tries: 2 });
+    const { directions } = deriveClimbLedger([send], { currentAngle: 40, isMirror });
+    expect(directions).toEqual({
+      angle: 40,
+      shown: 'original',
+      original: { status: 'send', climbedAt: send.climbed_at },
+      mirror: null,
+    });
+  });
+
+  it('reports the mirror only, and the shown direction', () => {
+    const flash = mirrored('2026-06-01 12:00', { status: 'flash' });
+    const { directions } = deriveClimbLedger([flash], { currentAngle: 40, isMirror, shownDirection: 'mirror' });
+    expect(directions).toEqual({
+      angle: 40,
+      shown: 'mirror',
+      original: null,
+      mirror: { status: 'flash', climbedAt: flash.climbed_at },
+    });
+  });
+
+  it('reports both directions sent', () => {
+    const originalSend = original('2026-06-01 12:00', { status: 'send' });
+    const mirrorSend = mirrored('2026-06-03 12:00', { status: 'send' });
+    const { directions } = deriveClimbLedger([originalSend, mirrorSend], { currentAngle: 40, isMirror });
+    expect(directions?.original).toEqual({ status: 'send', climbedAt: originalSend.climbed_at });
+    expect(directions?.mirror).toEqual({ status: 'send', climbedAt: mirrorSend.climbed_at });
+  });
+
+  it('reports a mirror that was only tried', () => {
+    const olderTry = mirrored('2026-06-01 12:00');
+    const newerTry = mirrored('2026-06-04 12:00');
+    const originalSend = original('2026-06-02 12:00', { status: 'send' });
+    const { directions } = deriveClimbLedger([newerTry, originalSend, olderTry], { currentAngle: 40, isMirror });
+    expect(directions?.mirror).toEqual({ status: 'attempt', climbedAt: newerTry.climbed_at });
+    expect(directions?.original?.status).toBe('send');
+  });
+
+  it('covers only the verdict’s angle', () => {
+    const elsewhere = mirrored('2026-06-01 12:00', { status: 'send', angle: 25 });
+    const here = original('2026-06-02 12:00', { status: 'send' });
+    const { directions } = deriveClimbLedger([elsewhere, here], { currentAngle: 40, isMirror });
+    expect(directions).toMatchObject({ angle: 40, mirror: null, original: { status: 'send' } });
+  });
+
+  it('follows the verdict to another angle when the board’s angle has no logs', () => {
+    const elsewhere = mirrored('2026-06-01 12:00', { status: 'send', angle: 25 });
+    const { verdict, directions } = deriveClimbLedger([elsewhere], { currentAngle: 40, isMirror });
+    expect(verdict).toMatchObject({ kind: 'send', angle: 25 });
+    expect(directions).toMatchObject({ angle: 25, original: null, mirror: { status: 'send' } });
+  });
+
+  it('gives an untried climb no result in either direction', () => {
+    expect(deriveClimbLedger([], { currentAngle: 40, isMirror }).directions).toEqual({
+      angle: 40,
+      shown: 'original',
+      original: null,
+      mirror: null,
+    });
+  });
+});
+
+describe('deriveDirectionStatuses', () => {
+  const options = {
+    isMirror,
+    statusOf: (mirrorEntry: MirrorEntry) => mirrorEntry.status ?? 'attempt',
+  };
+
+  it('quotes the newest send once a flash was repeated, as the plain verdict does', () => {
+    const flash = original('2025-06-01 12:00', { status: 'flash' });
+    const repeat = original('2026-06-01 12:00', { status: 'send' });
+    expect(deriveDirectionStatuses([repeat, flash], options).original).toEqual({
+      status: 'send',
+      climbedAt: repeat.climbed_at,
+    });
+  });
+
+  it('calls a direction flashed when the flash is its one send, even after later tries', () => {
+    const flash = mirrored('2025-06-01 12:00', { status: 'flash' });
+    const laterTry = mirrored('2026-06-01 12:00');
+    expect(deriveDirectionStatuses([laterTry, flash], options).mirror).toEqual({
+      status: 'flash',
+      climbedAt: flash.climbed_at,
+    });
+  });
+
+  it('keeps the newest send and splits by direction', () => {
+    const older = original('2025-06-01 12:00', { status: 'send' });
+    const newer = original('2026-06-01 12:00', { status: 'send' });
+    const mirrorTry = mirrored('2026-06-02 12:00');
+    const result = deriveDirectionStatuses([newer, mirrorTry, older], options);
+    expect(result.original?.climbedAt).toBe(newer.climbed_at);
+    expect(result.mirror).toEqual({ status: 'attempt', climbedAt: mirrorTry.climbed_at });
   });
 });

@@ -238,6 +238,17 @@ vi.mock('../../../theme/ios-colors', () => ({
 vi.mock('../../../theme/layout', () => ({ glassSize: { mini: 32, hero: 56 } }));
 const haptics = vi.hoisted(() => ({ hapticMedium: vi.fn(), hapticSelection: vi.fn() }));
 vi.mock('../../../lib/haptics', () => haptics);
+// The Mirror button's badge reads one indexed logbook lookup; here only what it is handed and what it draws.
+const mirrorBadge = vi.hoisted(() => ({
+  status: null as 'flash' | 'send' | 'attempt' | null,
+  targets: [] as unknown[],
+}));
+vi.mock('../../../hooks/use-mirror-badge-status', () => ({
+  useMirrorBadgeStatus: (target: unknown) => {
+    mirrorBadge.targets.push(target);
+    return target ? mirrorBadge.status : null;
+  },
+}));
 
 import { PlayDrawerActionBar } from '../PlayDrawerActionBar';
 import { DEFAULT_PLAYER_BUTTONS } from '../../../lib/player-buttons';
@@ -1295,5 +1306,53 @@ describe('PlayDrawerActionBar: where the wall button spans its row', () => {
       createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: favoriteAndShare, onShare: undefined }),
     );
     expect(spansRow(nothingToShare.container)).toBe('true');
+  });
+});
+
+describe('PlayDrawerActionBar: the mirror result on the Mirror button', () => {
+  const target = { boardName: 'tension' as const, climbUuid: 'c1', angle: 40, holdsRevisionNumber: null };
+  const mirrorButton = (container: HTMLElement) => container.querySelector('[data-action^="mirror"]');
+
+  beforeEach(() => {
+    mirrorBadge.status = null;
+    mirrorBadge.targets = [];
+  });
+
+  it('draws nothing while the mirror is untried, and keeps the plain label', () => {
+    const { container } = render(<PlayDrawerActionBar {...baseProps} mirrorBadgeTarget={target} />);
+    expect(mirrorButton(container)?.querySelector('[data-testid="toggle-status-badge"]')).toBeNull();
+    expect(mirrorButton(container)?.getAttribute('data-label')).toBe('playView.actionBar.mirrorAria');
+  });
+
+  it.each([
+    ['send', 'check.small', 'playView.actionBar.mirrorBadgeSentAria'],
+    ['flash', 'flash.fill', 'playView.actionBar.mirrorBadgeFlashedAria'],
+    ['attempt', 'close', 'playView.actionBar.mirrorBadgeTriedAria'],
+  ] as const)('wears a %s and says it, toggle on or off', (status, glyph, label) => {
+    mirrorBadge.status = status;
+    for (const isMirrored of [false, true]) {
+      const { container, unmount } = render(
+        <PlayDrawerActionBar {...baseProps} isMirrored={isMirrored} mirrorBadgeTarget={target} />,
+      );
+      const badge = mirrorButton(container)?.querySelector('[data-testid="toggle-status-badge"]');
+      expect(badge?.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe(glyph);
+      expect(mirrorButton(container)?.getAttribute('data-label')).toBe(label);
+      unmount();
+    }
+  });
+
+  it('draws the 9pt glyph on the large first-row button', () => {
+    mirrorBadge.status = 'send';
+    const large = render(<PlayDrawerActionBar {...baseProps} mirrorBadgeTarget={target} />);
+    expect(mirrorButton(large.container)?.getAttribute('data-size')).toBe('lg');
+    const badge = mirrorButton(large.container)?.querySelector('[data-testid="toggle-status-badge"]');
+    expect(badge?.querySelector('[data-icon]')?.getAttribute('data-icon-size')).toBe('9');
+  });
+
+  it('asks for nothing without a target: the switch is off or the board cannot mirror', () => {
+    mirrorBadge.status = 'send';
+    const { container } = render(<PlayDrawerActionBar {...baseProps} />);
+    expect(mirrorButton(container)?.querySelector('[data-testid="toggle-status-badge"]')).toBeNull();
+    expect(mirrorBadge.targets.every((handed) => handed === null)).toBe(true);
   });
 });
