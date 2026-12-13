@@ -34,6 +34,7 @@ import {
   onTeardown,
   SnapshotArtifactTruncatedError,
   SnapshotBackgroundTransferInterruptedError,
+  SnapshotPostTransferError,
   SnapshotTransferError,
   SnapshotPermanentMissError,
   type SnapshotArtifactHandle,
@@ -47,6 +48,7 @@ import {
 } from '@boardsesh/offline-sync';
 import { SNAPSHOT_BASE_URL } from '../lib/env';
 import { expectedDecodedBytesFor } from './snapshot-artifact-size';
+import { holdSnapshot, unholdSnapshot } from './snapshot-paths';
 import {
   deleteArtifact,
   prepareSnapshotStorage,
@@ -305,6 +307,7 @@ async function downloadSnapshotFile(
     });
   };
 
+  let transferring: string | undefined;
   try {
     const storage = prepareSnapshotStorage(artifact, artifact.label, options?.gradesKeysInUse);
     const { directory, destination } = storage;
@@ -312,6 +315,8 @@ async function downloadSnapshotFile(
       return { filePath: toSqlitePath(destination.uri), reused: true };
     }
 
+    transferring = destination.uri;
+    holdSnapshot(transferring);
     try {
       directory.create({ intermediates: true, idempotent: true });
     } catch (error) {
@@ -443,9 +448,18 @@ async function downloadSnapshotFile(
       bytesOnDisk,
       ...(expectedDecodedBytes !== undefined ? { sizeMismatch: false } : {}),
     });
-    storage.finishDownload(downloaded, bytesOnDisk);
+    try {
+      storage.finishDownload(downloaded, bytesOnDisk);
+    } catch (error) {
+      throw new SnapshotPostTransferError(error);
+    }
+    // The engine now owns the completed file until release or deletion.
+    transferring = undefined;
     return { filePath: toSqlitePath(downloaded.uri) };
   } finally {
+    if (transferring) {
+      unholdSnapshot(transferring);
+    }
     unsubscribeTeardown();
   }
 }

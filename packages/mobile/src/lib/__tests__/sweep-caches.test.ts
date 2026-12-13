@@ -16,6 +16,7 @@ const clearDiskCache = vi.hoisted(() => vi.fn<() => Promise<boolean>>());
 vi.mock('expo-image', () => ({ Image: { clearDiskCache } }));
 
 import { clearCachedImages, measureCachedImageBytes, sweepSnapshotLeftovers } from '../sweep-caches';
+import { holdSnapshot, unholdSnapshot } from '../../offline/snapshot-paths';
 import { invalidateCacheMeasurement } from '../cache-size-meter';
 import { cacheRenderedOverlay, _renderedOverlaysForTests, _resetOverlayIndexForTests } from '../overlay-index';
 
@@ -108,6 +109,34 @@ describe('measureCachedImageBytes', () => {
 });
 
 describe('sweepSnapshotLeftovers', () => {
+  it.each(['launch', 'clear'])('protects a reused snapshot and its marker during %s', async (trigger) => {
+    const active = 'kilter-8-2026-06-01T00-00-00-000Z.db';
+    const uri = `file:///cache/board-snapshots/${active}`;
+    const old = { size: 20_000, lastModified: NOW - 2 * DAY_MS };
+    __seedFileSystem({
+      'cache/board-snapshots': {
+        [active]: old,
+        [`${active}.complete`]: { ...old, size: 24 },
+        'orphan.db': old,
+        'orphan.db.complete': { ...old, size: 24 },
+      },
+    });
+    holdSnapshot(uri);
+    try {
+      const freed = trigger === 'launch' ? await sweepSnapshotLeftovers() : (await clearCachedImages()).freedBytes;
+      expect(freed).toBe(20_024);
+      expect(
+        new Directory('cache/board-snapshots')
+          .list()
+          .map((file) => file.name)
+          .sort(),
+      ).toEqual([active, `${active}.complete`]);
+    } finally {
+      unholdSnapshot(uri);
+    }
+    expect(await sweepSnapshotLeftovers()).toBe(20_024);
+  });
+
   it('reaps an artifact leaked by a kill and leaves a recent one for the retry', async () => {
     __seedFileSystem({
       'cache/board-snapshots': {

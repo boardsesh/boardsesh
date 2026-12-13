@@ -17,14 +17,17 @@ for SQLite side files and filesystem rounding. Skip grades that the engine canno
 their schema is too old. For a 103 MB download that expands to 271 MB, the layout alone needs
 about 576 MB free to start and about 305 MB free once downloaded.
 
-After a layout download, cache cleanup runs before the final space check. A retry using a
-verified layout also checks for reclaimable space if the import would otherwise be blocked.
-Both paths measure actual free space again after cleanup and protect files still in use.
+Before downloading a layout or importing a new or retained copy, the app checks whether
+inactive files could cover a shortfall. If so, it removes the oldest eligible files first
+and measures actual free space after each removal. If the operation still could not fit
+even with all eligible files removed, the app keeps them available for other boards.
+The usual retention limit still applies after a successful download.
 
-A completed transfer still counts in transfer telemetry if the second check refuses the import.
+Both transfer and failure reports count the completed transfer if the second check refuses the import.
 The verified layout keeps its completion marker for a later attempt. The downloader cleans up a
 new grades file if it cannot hand it to the engine. During a sync cycle, the downloader excludes
-layout files still held by the engine from cache eviction so another size can use them.
+files in use from eviction so another size can use them. Startup cleanup and Clear cached
+images also skip active transfers, verified files in use and their completion markers.
 
 These checks estimate database growth from a decoded snapshot. The actual import depends on the
 board size, existing rows, indexes and SQLite journaling. A check cannot reserve disk space against

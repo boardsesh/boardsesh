@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { state } from './snapshot-source-file-system';
+import { Paths } from 'expo-file-system';
 import {
   ARTIFACT_SCHEMA_VERSION,
   type SnapshotGradesArtifact,
   type SnapshotManifestEntry,
 } from '@boardsesh/offline-sync';
 import { prepareSnapshotStorage, releaseArtifact } from '../snapshot-storage';
+import { isSnapshotInUse } from '../snapshot-paths';
 
 const RESERVE = 32 * 1024 * 1024;
 const stats = { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 100 };
@@ -43,7 +45,9 @@ function storeFile(uri: string, size: number) {
 }
 
 beforeEach(async () => {
-  for (const uri of state.files.keys()) await releaseArtifact(uri, { imported: false });
+  for (const uri of state.files.keys()) {
+    await releaseArtifact(uri, { imported: false });
+  }
   state.files.clear();
   state.deletedUris = [];
   state.availableDiskSpace = 10_000_000_000;
@@ -93,8 +97,11 @@ describe('combined layout and grades space before transfer', () => {
   ])('$label', ({ entry, required }) => {
     it.each([-1, 0, 1])('checks the combined requirement at offset %i bytes', (offset) => {
       state.availableDiskSpace = required + RESERVE + offset;
-      if (offset < 0) expect(() => prepare(entry)).toThrow(/insufficient disk space/);
-      else expect(prepare(entry).reused).toBe(false);
+      if (offset < 0) {
+        expect(() => prepare(entry)).toThrow(/insufficient disk space/);
+      } else {
+        expect(prepare(entry).reused).toBe(false);
+      }
     });
   });
 
@@ -121,20 +128,84 @@ describe('combined layout and grades space before transfer', () => {
 
 function finish(entry: SnapshotManifestEntry, size = 4_000_000) {
   const storage = prepare(entry);
-  if (storage.reused) throw new Error('Expected a fresh download');
+  if (storage.reused) {
+    throw new Error('Expected a fresh download');
+  }
   storeFile(storage.destination.uri, size);
   storage.finishDownload(storage.destination, size);
   return storage.destination.uri;
 }
 
 describe('active layout files', () => {
+  const largeLayout = { ...layout, bytes: 103_000_000, uncompressedBytes: 271_000_000 };
+
+  it('frees only the oldest inactive file needed to start a fresh layout', async () => {
+    const active = finish({ ...layout, layoutId: 9 });
+    const oldest = finish({ ...layout, layoutId: 10 }, 120_000_000);
+    const newer = finish({ ...layout, layoutId: 11 }, 90_000_000);
+    await releaseArtifact(oldest, { imported: false });
+    await releaseArtifact(newer, { imported: false });
+    const newerFile = state.files.get(newer);
+    if (newerFile) {
+      newerFile.lastModified = 2;
+    }
+    state.availableDiskSpace = 500_000_000;
+
+    expect(prepare(largeLayout).reused).toBe(false);
+    expect(state.deletedUris).toEqual([`${oldest}.complete`, oldest]);
+    expect(state.files.has(active)).toBe(true);
+    expect(state.files.has(newer)).toBe(true);
+  });
+
+  it('stops evicting if the first deletion frees less space than expected', async () => {
+    const oldest = finish({ ...layout, layoutId: 10 }, 120_000_000);
+    const smaller = finish({ ...layout, layoutId: 11 }, 60_000_000);
+    await releaseArtifact(oldest, { imported: false });
+    await releaseArtifact(smaller, { imported: false });
+    // Another writer takes the freed space. The remaining 60 MB cannot cover the deficit.
+    const disk = vi.spyOn(Paths, 'availableDiskSpace', 'get').mockReturnValue(500_000_000);
+    try {
+      expect(() => prepare(largeLayout)).toThrow(/insufficient disk space/);
+      expect(state.deletedUris).toEqual([`${oldest}.complete`, oldest]);
+      expect(state.files.has(smaller)).toBe(true);
+    } finally {
+      disk.mockRestore();
+    }
+  });
+
+  it.each(['retained', 'just downloaded'])('keeps a smaller layout if a %s import cannot fit', async (mode) => {
+    const small = { ...layout, layoutId: 9, uncompressedBytes: 60_000_000 };
+    const other = finish(small, small.uncompressedBytes);
+    await releaseArtifact(other, { imported: false });
+    const storage = prepare(largeLayout);
+    if (storage.reused) {
+      throw new Error('Expected a fresh download');
+    }
+    const { destination } = storage;
+    storeFile(destination.uri, largeLayout.uncompressedBytes);
+    const complete = () => storage.finishDownload(destination, largeLayout.uncompressedBytes);
+    if (mode === 'retained') {
+      complete();
+      await releaseArtifact(destination.uri, { imported: false });
+    }
+    state.availableDiskSpace = 100_000_000;
+    expect(mode === 'retained' ? () => prepare(largeLayout) : complete).toThrow(/insufficient disk space/);
+    expect(state.deletedUris).toEqual([]);
+    expect(prepare(small).reused).toBe(true);
+    expect(isSnapshotInUse(other)).toBe(true);
+    expect(isSnapshotInUse(`${other}.complete`)).toBe(true);
+    expect(isSnapshotInUse(destination.uri)).toBe(false);
+  });
+
   it.each(['fresh', 'retained'])('reclaims only inactive files to make room for a %s import', async (mode) => {
     const entry = { ...layout, bytes: 103_000_000, uncompressedBytes: 271_000_000 };
     const active = finish({ ...layout, layoutId: 9 });
     const inactive = finish({ ...layout, layoutId: 10 }, 120_000_000);
     await releaseArtifact(inactive, { imported: false });
     const storage = prepare(entry);
-    if (storage.reused) throw new Error('Expected a fresh download');
+    if (storage.reused) {
+      throw new Error('Expected a fresh download');
+    }
     const { destination } = storage;
     storeFile(destination.uri, entry.uncompressedBytes);
     if (mode === 'retained') {
@@ -144,8 +215,11 @@ describe('active layout files', () => {
 
     // The import needs ~305 MB. Only evicting the inactive layout makes it fit.
     state.availableDiskSpace = 250_000_000;
-    if (mode === 'retained') expect(prepare(entry).reused).toBe(true);
-    else storage.finishDownload(destination, entry.uncompressedBytes);
+    if (mode === 'retained') {
+      expect(prepare(entry).reused).toBe(true);
+    } else {
+      storage.finishDownload(destination, entry.uncompressedBytes);
+    }
 
     expect(state.deletedUris).toEqual([`${inactive}.complete`, inactive]);
     expect(state.files.has(active)).toBe(true);

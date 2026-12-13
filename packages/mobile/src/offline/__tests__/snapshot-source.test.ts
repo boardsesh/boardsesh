@@ -111,7 +111,9 @@ async function withFreshSnapshotSource<T>(run: (source: typeof mobileSnapshotSou
 }
 
 beforeEach(async () => {
-  for (const uri of state.files.keys()) await mobileSnapshotSource.releaseArtifact?.(uri, { imported: false });
+  for (const uri of state.files.keys()) {
+    await mobileSnapshotSource.releaseArtifact?.(uri, { imported: false });
+  }
   vi.clearAllMocks();
   setBackgrounded(false);
   // Retained handles and their pending 30-second timers are module state; a
@@ -783,7 +785,7 @@ describe('the exact decoded-size gate', () => {
           state.availableDiskSpace = importBytes - 1;
         },
       }),
-    ).rejects.toThrow(/insufficient disk space/);
+    ).rejects.toMatchObject({ name: 'SnapshotPostTransferError', cause: expect.any(Error) });
 
     expect(state.files.get(SIDECAR_URI)?.text).toBe(ENTRY.builtAt);
     state.availableDiskSpace = importBytes;
@@ -1335,7 +1337,7 @@ describe('downloadGradesArtifact', () => {
             state.availableDiskSpace = DECODED_BYTES + 32 * 1024 * 1024 - 1;
           },
         }),
-      ).rejects.toThrow(/insufficient disk space/);
+      ).rejects.toMatchObject({ name: 'SnapshotPostTransferError', cause: expect.any(Error) });
       expect(state.deletedUris).toEqual([gradesUri]);
     });
 

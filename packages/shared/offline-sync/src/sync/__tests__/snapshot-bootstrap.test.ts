@@ -33,7 +33,7 @@ import {
   type ScopeDownloadPhaseBreakdown,
 } from '../pull-client';
 import type { SnapshotBootstrapProgress } from '../snapshot-progress';
-import { SnapshotTransferError } from '../snapshot-transfer-failure';
+import { SnapshotPostTransferError, SnapshotTransferError } from '../snapshot-transfer-failure';
 import {
   bootstrapScopeFromSnapshot,
   bootstrapScopeGradesFromSnapshot,
@@ -1600,7 +1600,9 @@ describe('pullSync snapshot bootstrap', () => {
     expect(
       await db.getFirstAsync('SELECT key FROM sync_meta WHERE key = ?', ['bootstrap-paged-fallback:kilter:1:5']),
     ).not.toBeNull();
-    expect(onSnapshotBootstrapError).toHaveBeenCalledWith(expect.objectContaining({ stage: 'download', attempt: 1 }));
+    expect(onSnapshotBootstrapError).toHaveBeenCalledWith(
+      expect.objectContaining({ stage: 'download', attempt: 1, reason: 'permanent-miss', transferCompleted: true }),
+    );
   });
 
   it('keeps a global manifest failure out of per-scope budgets and schedules a short wake', async () => {
@@ -4106,26 +4108,23 @@ describe('artifact release and reuse', () => {
     expect(state.backgroundPauses).toBe(0);
   });
 
-  it('a non-network failure that arrives after a foreground byte still burns, even though the app backgrounded', async () => {
-    // A disk-full is not a suspension kill. Once a byte has arrived in the
-    // foreground the window is shut, so `isNetworkError` never even gets asked —
-    // this settles on the structural-device ladder like any other on-device fault.
-    const source = {
-      fetchManifest: vi.fn(async () => makeManifest([makeEntry()])),
-      downloadArtifact: vi.fn(
-        async (
-          _entry: SnapshotManifestEntry,
-          options?: { onProgress?: (progress: { bytesWritten: number; totalBytes: number | null }) => void },
-        ) => {
-          setBackgrounded(true);
-          setBackgrounded(false);
-          options?.onProgress?.({ bytesWritten: 4096, totalBytes: null });
-          throw new Error('snapshot download: insufficient disk space for kilter:1');
-        },
-      ),
-      deleteArtifact: vi.fn(async () => {}),
-      releaseArtifact: vi.fn(async () => {}),
-    } as unknown as SnapshotSource;
+  it.each(['preflight', 'partial', 'completed'])('charges a disk failure to the device at %s', async (phase) => {
+    const transferCompleted = phase === 'completed';
+    const diskFull = new Error('snapshot download: insufficient disk space for kilter:1');
+    const cause = transferCompleted ? new SnapshotPostTransferError(diskFull) : diskFull;
+    const source: SnapshotSource = {
+      ...makeSnapshotSource({ manifest: makeManifest([makeEntry()]) }),
+      downloadArtifact: async (_entry, options) => {
+        if (phase === 'preflight') {
+          throw cause;
+        }
+        // A foreground byte closes the suspension window even if the disk fills next.
+        setBackgrounded(true);
+        setBackgrounded(false);
+        options?.onProgress?.({ bytesWritten: 4096, totalBytes: null });
+        throw cause;
+      },
+    };
     const onSnapshotBootstrapError = vi.fn();
 
     await pullSync(db, noopQueryClient(), makeGraphqlFetch().fetch, {
@@ -4135,8 +4134,11 @@ describe('artifact release and reuse', () => {
     });
 
     expect(onSnapshotBootstrapError).toHaveBeenCalledWith(
-      expect.objectContaining({ stage: 'download', aborted: false, attempt: 1 }),
+      expect.objectContaining({ stage: 'download', aborted: false, attempt: 1, reason: 'unknown', transferCompleted }),
     );
+    if (transferCompleted) {
+      expect(cause.cause).toBe(diskFull);
+    }
     const { state } = await readBootstrapRetryState(db, 'kilter:1:5', { now: BASE_NOW, random: () => 0 }, false);
     expect(state.structuralFailures).toBe(1);
     expect(state.backgroundPauses).toBe(0);
@@ -4907,25 +4909,25 @@ describe('pullSync grades bootstrap', () => {
   });
 
   it.each([
-    ['HTTP failure', new Error('HTTP 500'), false],
-    ['disk failure', new Error('No space left on device'), false],
-    ['programming failure', new TypeError('invalid download state'), false],
-    ['network after foreground bytes', new Error('The network connection was lost.'), true],
-  ])('charges grades retry after a background transition: %s', async (_label, cause, foregroundBytes) => {
+    ['HTTP failure', new Error('HTTP 500'), 'none'],
+    ['disk failure', new Error('No space left on device'), 'none'],
+    ['import space', new SnapshotPostTransferError(new Error('No space left on device')), 'completed'],
+    ['programming failure', new TypeError('invalid download state'), 'none'],
+    ['network after foreground bytes', new Error('The network connection was lost.'), 'partial'],
+  ])('charges grades retry after a background transition: %s', async (_label, cause, progress) => {
+    const transferCompleted = progress === 'completed';
     await seedScopeClimb('c1');
     await markBootstrapDone(db, 'kilter:1:5');
     const source: SnapshotSource = {
-      fetchManifest: async () => makeManifest([makeEntry({ grades: gradesArtifactBlock() })]),
-      downloadArtifact: async () => null,
+      ...makeSnapshotSource({ manifest: makeManifest([makeEntry({ grades: gradesArtifactBlock() })]) }),
       downloadGradesArtifact: async (_artifact, options) => {
         setBackgrounded(true);
         setBackgrounded(false);
-        if (foregroundBytes) {
-          options?.onProgress?.({ bytesWritten: 100, totalBytes: 1000 });
+        if (progress !== 'none') {
+          options?.onProgress?.({ bytesWritten: transferCompleted ? 100 : 10, totalBytes: 100 });
         }
         throw cause;
       },
-      deleteArtifact: async () => {},
     };
     const onSnapshotBootstrapError = vi.fn();
     await pullSync(db, noopQueryClient(), makeGraphqlFetch().fetch, {
@@ -4935,7 +4937,7 @@ describe('pullSync grades bootstrap', () => {
     });
     expect(await getGradesBootstrapAttempts(db, 'kilter:1:5')).toBe(1);
     expect(onSnapshotBootstrapError).toHaveBeenCalledWith(
-      expect.objectContaining({ stage: 'grades-download', attempt: 1, cause, aborted: false }),
+      expect.objectContaining({ stage: 'grades-download', attempt: 1, cause, aborted: false, transferCompleted }),
     );
   });
 
