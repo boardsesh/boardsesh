@@ -268,9 +268,9 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         warn(
           `   ⚠️  Skipping problem ${problem.id} ("${problem.name}"): its holds match climb ${resolved.uuid}, but the ` +
             `problem also owns climb rows (${hijackedUuids.join(', ')}) that are not that climb and do not ` +
-            `already redirect to it. Merging would repoint those rows — and their ticks — at ${resolved.uuid}. ` +
-            `An unlisted one is usually a merged duplicate whose redirect is missing. Reconcile them by hand, then ` +
-            `re-run this import.`,
+            `already redirect to it. Merging would move those rows' resolution — and their ticks' — to ${resolved.uuid}. ` +
+            `An unlisted one may be a merged duplicate missing its redirect (see the moonboard_dedup_alias_repair ` +
+            `migration). Reconcile them by hand, then re-run this import.`,
         );
         continue;
       }

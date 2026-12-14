@@ -106,9 +106,10 @@ already imported — the import cannot tell that apart from a parser regression,
 it refuses. Diff the capture's `moves` against the previous one before doing
 anything else. `skippedAmbiguous` above zero on a migrated database means a
 cross-problem duplicate group needing manual dedup. A `skippedHijacked` problem
-whose owned row is unlisted is usually a merged duplicate that never got its
-redirect; the `moonboard_dedup_alias_repair` migration restores those, after
-which the next import run picks the problem up.
+whose owned row is unlisted may be a merged duplicate that never got its
+redirect. The `moonboard_dedup_alias_repair` migration restores the unambiguous
+ones, after which the next import run picks the problem up; any left after that
+need reconciling by hand.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with
