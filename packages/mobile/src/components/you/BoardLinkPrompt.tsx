@@ -13,6 +13,8 @@ import { reportError } from '../../lib/error-reporting';
 import { dismissLinkEmptyPrompt, hasSeenTip } from '../../lib/onboarding/onboarding-storage';
 import { hasNoLinkedBoardAccount, isLinkableBoard } from '../../lib/integrations/board-link-eligibility';
 import { useBoardAccountCredentials } from '../../lib/integrations/use-board-account-credentials';
+import { boardLinkPromptHref } from '../../lib/logbook-import/logbook-import-entry';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { borderRadius, spacing } from '../../theme/tokens';
 
 type BoardLinkPromptProps = {
@@ -32,6 +34,7 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
 
   const { data: credentials } = useBoardAccountCredentials(eligible);
   const { data: activeBoard } = useActiveBoard();
+  const logbookImportEnabled = useLogbookImportOnboardingEnabled();
 
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => {
@@ -58,9 +61,10 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
     });
   }, []);
 
+  const activeBoardType = activeBoard?.boardType;
   const openConnectedApps = useCallback(() => {
-    router.push('/settings/integrations');
-  }, []);
+    router.push(boardLinkPromptHref(logbookImportEnabled, activeBoardType));
+  }, [activeBoardType, logbookImportEnabled]);
 
   const unlinked = hasNoLinkedBoardAccount(credentials);
   // `undefined` on either read means "not known yet". Rendering optimistically
@@ -69,7 +73,7 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
     return null;
   }
 
-  const boardType = activeBoard?.boardType;
+  const boardType = activeBoardType;
   const isMoonBoard = boardType === 'moonboard';
   const linkable = isLinkableBoard(boardType);
   if (boardType && !isMoonBoard && !linkable) {

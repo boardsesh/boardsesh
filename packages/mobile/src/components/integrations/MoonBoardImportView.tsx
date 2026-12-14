@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { AuthFieldset } from '../AuthFieldset';
-import { Button } from '../Button';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { InlineSheetError } from '../InlineSheetError';
@@ -21,6 +20,13 @@ import {
   type MoonBoardImportProgress,
   type MoonBoardImportStep,
 } from '../../lib/moonboard-import/moonboard-import-flow';
+import { moonBoardImportLeading, moonBoardImportTrailing } from './moonboard-import-top-bar';
+import {
+  MoonBoardImportCopiedList,
+  MoonBoardImportDoneHero,
+  MoonBoardImportUnlinkGroup,
+  type MoonBoardImportPlace,
+} from './MoonBoardImportDoneSections';
 
 /** Where the screen was opened from: the once-only invite, or the MoonBoard card in Connected apps. */
 export type MoonBoardImportSource = 'invite' | 'settings';
@@ -39,12 +45,14 @@ export type MoonBoardImportViewProps = {
   onChangePassword: (value: string) => void;
   busy: MoonBoardImportAction | null;
   canConnect: boolean;
-  /** The last call's failure, shown above the step's main button. */
+  /** The last call's failure, shown under the step's text. */
   failure: MoonBoardImportFailure | null;
   onConnect: () => void;
   onRequest: () => void;
   onUnlink: () => void;
   onRetryLoad: () => void;
+  /** Done: open where the copy landed (logbook, favorites, playlists). */
+  onOpenCopied: (place: MoonBoardImportPlace) => void;
   onClose: () => void;
 };
 
@@ -145,7 +153,7 @@ const Point = memo(function Point({ icon, text }: { icon: IconName; text: string
   return (
     <View style={styles.point}>
       <View style={styles.pointIcon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Icon name={icon} size={22} color={systemColors.accent} textVariant="subheadline" />
+        <Icon name={icon} size={20} color={systemColors.accent} textVariant="subheadline" />
       </View>
       <Text variant="subheadline" color={systemColors.label} style={styles.pointText}>
         {text}
@@ -179,6 +187,7 @@ export function MoonBoardImportView({
   onRequest,
   onUnlink,
   onRetryLoad,
+  onOpenCopied,
   onClose,
 }: MoonBoardImportViewProps) {
   const { t } = useTranslation('settings');
@@ -196,44 +205,20 @@ export function MoonBoardImportView({
       onConnect={onConnect}
     />
   );
-  const resolveUnlinkButton = () => {
-    if (
-      step === 'ready' ||
-      step === 'in-progress' ||
-      step === 'done' ||
-      (linked && (step === 'closed' || step === 'relink'))
-    ) {
-      return (
-        <Button
-          testID="moonboard-import-unlink"
-          title={t('aurora.moonboard.logbookImport.unlink')}
-          variant="text"
-          role="destructive"
-          size="medium"
-          disabled={busy !== null}
-          loading={busy === 'unlink'}
-          onPress={onUnlink}
-        />
-      );
-    }
-    return null;
-  };
-  const unlinkButton = resolveUnlinkButton();
+  const offersUnlink =
+    step === 'ready' ||
+    step === 'in-progress' ||
+    step === 'done' ||
+    (linked && (step === 'closed' || step === 'relink'));
+  const leading = moonBoardImportLeading(t, source, step, onClose);
+  const trailing = moonBoardImportTrailing(t, step, { busy, canConnect, onConnect, onRequest, onRetryLoad, onClose });
 
   return (
     <View
       testID="moonboard-import-screen"
       style={[styles.root, { backgroundColor: systemColors.groupedBackground, paddingTop: insets.top }]}
     >
-      <SheetTopBar
-        title=""
-        leading={
-          // The invite's way out is a decline ("Not now"); from Settings it is a plain close.
-          source === 'invite' && step === 'connect'
-            ? { kind: 'cancel', label: t('aurora.moonboard.logbookImport.notNow'), onPress: onClose }
-            : { kind: 'close', onPress: onClose, accessibilityLabel: t('aurora.moonboard.logbookImport.close') }
-        }
-      />
+      <SheetTopBar title="" leading={leading} trailing={trailing} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing[4]) + spacing[4] }]}
         keyboardShouldPersistTaps="handled"
@@ -254,13 +239,6 @@ export function MoonBoardImportView({
             <Text variant="body" color={systemColors.secondaryLabel}>
               {errorMessage ?? t('aurora.moonboard.logbookImport.loadFailed')}
             </Text>
-            <Button
-              testID="moonboard-import-retry"
-              title={t('aurora.moonboard.logbookImport.retry')}
-              variant="filled"
-              size="large"
-              onPress={onRetryLoad}
-            />
           </>
         ) : null}
 
@@ -275,14 +253,6 @@ export function MoonBoardImportView({
             <Text testID="moonboard-import-closed" variant="headline" color={systemColors.label}>
               {t('aurora.moonboard.logbookImport.errors.notOpen')}
             </Text>
-            <Button
-              testID="moonboard-import-close"
-              title={t('aurora.moonboard.logbookImport.close')}
-              variant="filled"
-              size="large"
-              onPress={onClose}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
@@ -296,27 +266,19 @@ export function MoonBoardImportView({
             </Text>
             {loginForm}
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-relink"
-              title={t('aurora.moonboard.logbookImport.relink.submit')}
-              variant="filled"
-              size="large"
-              disabled={!canConnect}
-              loading={busy === 'link' || busy === 'request'}
-              onPress={onConnect}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
         {step === 'connect' ? (
           <>
-            <Text variant="title1" accessibilityRole="header">
-              {t('aurora.moonboard.logbookImport.title')}
-            </Text>
-            <Text variant="body" color={systemColors.secondaryLabel}>
-              {t('aurora.moonboard.logbookImport.intro')}
-            </Text>
+            <View style={styles.intro}>
+              <Text variant="title1" accessibilityRole="header">
+                {t('aurora.moonboard.logbookImport.title')}
+              </Text>
+              <Text variant="body" color={systemColors.secondaryLabel}>
+                {t('aurora.moonboard.logbookImport.intro')}
+              </Text>
+            </View>
             <View style={styles.points}>
               <Point icon="lock" text={t('aurora.moonboard.logbookImport.points.login')} />
               <Point icon="clock" text={t('aurora.moonboard.logbookImport.points.once')} />
@@ -324,15 +286,6 @@ export function MoonBoardImportView({
             </View>
             {loginForm}
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-connect"
-              title={t('aurora.moonboard.logbookImport.connect')}
-              variant="filled"
-              size="large"
-              disabled={!canConnect}
-              loading={busy === 'link'}
-              onPress={onConnect}
-            />
             <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.disclaimer}>
               {t('aurora.moonboard.logbookImport.disclaimer')}
             </Text>
@@ -353,16 +306,6 @@ export function MoonBoardImportView({
                 : t('aurora.moonboard.logbookImport.ready.body')}
             </Text>
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-request"
-              title={t('aurora.moonboard.logbookImport.ready.request')}
-              variant="filled"
-              size="large"
-              disabled={busy !== null}
-              loading={busy === 'request'}
-              onPress={onRequest}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
@@ -383,41 +326,18 @@ export function MoonBoardImportView({
               {t('aurora.moonboard.logbookImport.inProgress.body')}
             </Text>
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-close"
-              title={t('aurora.moonboard.logbookImport.done.close')}
-              variant="filled"
-              size="large"
-              onPress={onClose}
-            />
-            {unlinkButton}
           </>
         ) : null}
 
         {step === 'done' ? (
           <>
-            <View style={styles.statusIcon}>
-              <Icon name="checkmark.circle.fill" size={44} color={brandColors.success} />
-            </View>
-            <Text variant="title1" accessibilityRole="header">
-              {t('aurora.moonboard.logbookImport.done.title')}
-            </Text>
-            <Text variant="body" color={systemColors.secondaryLabel}>
-              {moonBoardImportDoneLogin(linked) === 'deleted'
-                ? t('aurora.moonboard.logbookImport.done.loginDeleted')
-                : t('aurora.moonboard.logbookImport.done.body')}
-            </Text>
+            <MoonBoardImportDoneHero loginDeleted={moonBoardImportDoneLogin(linked) === 'deleted'} />
+            <MoonBoardImportCopiedList onOpen={onOpenCopied} />
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
-            <Button
-              testID="moonboard-import-close"
-              title={t('aurora.moonboard.logbookImport.done.close')}
-              variant="filled"
-              size="large"
-              onPress={onClose}
-            />
-            {unlinkButton}
           </>
         ) : null}
+
+        {offersUnlink ? <MoonBoardImportUnlinkGroup busy={busy} onUnlink={onUnlink} /> : null}
       </ScrollView>
     </View>
   );
@@ -429,8 +349,12 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing[5],
-    paddingTop: spacing[2],
+    paddingTop: spacing[4],
     gap: spacing[4],
+  },
+  intro: {
+    gap: spacing[3],
+    paddingTop: spacing[2],
   },
   centered: {
     paddingVertical: spacing[16],
@@ -438,7 +362,7 @@ const styles = StyleSheet.create({
   },
   points: {
     gap: spacing[4],
-    marginVertical: spacing[2],
+    paddingVertical: spacing[2],
   },
   point: {
     flexDirection: 'row',
@@ -446,7 +370,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   pointIcon: {
-    width: 28,
+    width: 24,
     alignItems: 'center',
     paddingTop: 1,
   },

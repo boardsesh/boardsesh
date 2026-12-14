@@ -1,16 +1,16 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { Button } from '../Button';
-import type { ButtonProps } from '../Button.types';
-import { makeButtonPressHandler } from '../Button.logic';
-import { opacity } from '../../theme/tokens';
+import { Button } from './Button';
+import type { ButtonProps } from './Button.types';
+import { makeButtonPressHandler } from './Button.logic';
+import { opacity } from '../theme/tokens';
 
 const ignoreNativePress = () => {};
 
 /** Keep a sheet's text input and terminal actions in the same RN touch tree.
  * SwiftUI still draws the control, but its nested hosting controller does not
  * compete with the focused note field for the footer tap. */
-export function TickActionButton(props: ButtonProps) {
+export function BottomActionButton(props: ButtonProps) {
   const { style, title, accessibilityLabel, disabled = false, loading = false, testID } = props;
   const handlePress = makeButtonPressHandler(props);
   // SwiftUI paints a disabled prominent button black in this sheet host. Its

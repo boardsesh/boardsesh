@@ -46,4 +46,5 @@ export * from './cnc-packs';
 export * from './offline-write-delivery';
 export * from './directory-reports';
 export * from './new-benchmarks';
+export * from './logbook-import';
 export * from './profile-summary';

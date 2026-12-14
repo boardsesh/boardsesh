@@ -20,6 +20,7 @@ import { useToast } from '../../providers/toast-provider';
 import { hapticSelection } from '../haptics';
 import { markOnboardingSeen, setBoardRevealTipPending } from '../onboarding/onboarding-storage';
 import { useOnboardingLinkOffer } from '../onboarding/use-onboarding-link-offer';
+import { useFirstBoardLogbookOffer } from '../logbook-import/use-first-board-logbook-offer';
 import { reportError } from '../error-reporting';
 import { track } from '../analytics';
 import type { BoardReturnTo } from './board-return-to';
@@ -176,6 +177,7 @@ export function useActivateBoard({
   const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: source !== 'onboarding' });
   const willFollowFoundBoard = useWillFollowFoundBoard();
   const shouldShowLink = useOnboardingLinkOffer(source === 'onboarding');
+  const offerLogbook = useFirstBoardLogbookOffer(source === 'onboarding');
 
   return useCallback(
     async (board: UserBoard, pick?: ActivateBoardPick) => {
@@ -251,7 +253,11 @@ export function useActivateBoard({
       // written for, and raising it would undo submit state over a board that
       // really did land.
       try {
-        if (source === 'onboarding' && shouldShowLink(board.boardType)) {
+        // "Bring your logbook" takes the link step's place behind its flag; off,
+        // `offerLogbook` is null and nothing waits.
+        if (source === 'onboarding' && offerLogbook !== null && (await offerLogbook(board.boardType))) {
+          router.replace({ pathname: '/onboarding', params: { step: 'logbook', source: 'onboarding' } });
+        } else if (source === 'onboarding' && shouldShowLink(board.boardType)) {
           router.replace({ pathname: '/onboarding', params: { step: 'link', boardType: board.boardType } });
         } else if (navigate) {
           navigate();
@@ -279,6 +285,7 @@ export function useActivateBoard({
       returnTo,
       navigate,
       shouldShowLink,
+      offerLogbook,
       showToast,
       t,
       source,

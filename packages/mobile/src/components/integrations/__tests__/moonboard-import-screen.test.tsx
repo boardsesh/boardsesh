@@ -14,7 +14,13 @@ const api = vi.hoisted(() => ({
 const ctrl = vi.hoisted(() => ({ enabled: true, authenticated: true }));
 const confirmMock = vi.hoisted(() => vi.fn());
 const showToastMock = vi.hoisted(() => vi.fn());
-const routerMock = vi.hoisted(() => ({ back: vi.fn(), replace: vi.fn(), canGoBack: vi.fn(() => true) }));
+const routerMock = vi.hoisted(() => ({
+  back: vi.fn(),
+  replace: vi.fn(),
+  dismiss: vi.fn(),
+  navigate: vi.fn(),
+  canGoBack: vi.fn(() => true),
+}));
 // The auth credential generation: a sign-out and a sign-in each move it on.
 const auth = vi.hoisted(() => ({ generation: 1 }));
 
@@ -256,6 +262,28 @@ describe('MoonBoardImportScreen', () => {
     expect(props().linked).toBe(false);
     expect(api.link).not.toHaveBeenCalled();
     expect(api.request).not.toHaveBeenCalled();
+  });
+
+  it('closes itself, then opens where each copied thing landed', async () => {
+    renderScreen();
+    await waitFor(() => expect(props().step).toBe('connect'));
+    routerMock.dismiss.mockClear();
+    routerMock.navigate.mockClear();
+    props().onOpenCopied('logbook');
+    props().onOpenCopied('favorites');
+    props().onOpenCopied('playlists');
+    expect(routerMock.dismiss).toHaveBeenCalledTimes(3);
+    expect(routerMock.navigate.mock.calls.map(([href]) => href)).toEqual([
+      { pathname: '/(tabs)/profile', params: { tab: 'logbook' } },
+      { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'LIKED_CLIMBS', source: 'other' } },
+      { pathname: '/(tabs)/discover/all', params: { source: 'owned' } },
+    ]);
+    // Anchored, so Back from a Discover page reaches Discover's main page.
+    expect(routerMock.navigate.mock.calls.map(([, options]) => options)).toEqual([
+      { withAnchor: true },
+      { withAnchor: true },
+      { withAnchor: true },
+    ]);
   });
 
   it('unlinks only after the climber confirms', async () => {

@@ -24,6 +24,7 @@ import { createElement, useEffect, type ReactElement, type ReactNode } from 'rea
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawGroupedBar } from '@boardsesh/profile-stats';
+import { CHART_LABEL_LINE_HEIGHT, estimateLabelWidth } from '../../../lib/chart/label-metrics';
 
 const CARD_WIDTH = 320;
 // GroupedBarChart's own default `height` prop, and the room it always reserves
@@ -63,6 +64,7 @@ type CapturedChartProps = {
   data?: BarItem[];
   barWidth?: number;
   height?: number;
+  maxValue?: number;
   topLabelContainerStyle?: { width?: number; left?: number };
 };
 
@@ -142,6 +144,12 @@ const singleDigitBars: RawGroupedBar[] = reportedBars.map((bar) => ({
   values: bar.values.map((value) => ({ ...value, value: 4 })),
 }));
 
+/** Pixels between the tallest bar's top and the top of the plot. */
+function roomAboveTallestBar(props: CapturedChartProps, tallestValue: number): number {
+  const plotHeight = props.height ?? 0;
+  return plotHeight - (plotHeight * tallestValue) / (props.maxValue ?? Number.POSITIVE_INFINITY);
+}
+
 function labelStyles(props: CapturedChartProps): Record<string, unknown>[] {
   const element = props.data?.[0]?.topLabelComponent?.();
   if (!element) {
@@ -183,8 +191,8 @@ describe('GroupedBarChart top-label sizing (#3779)', () => {
 
     const rotation = labelStyles(props).find((style) => 'transform' in style);
     expect(rotation).toEqual({ transform: [{ rotate: '-90deg' }], marginBottom: expect.any(Number) });
-    // Plot height shrinks so the standing label still fits inside the card.
-    expect(props.height).toBeLessThan(CHART_HEIGHT - X_AXIS_RESERVE);
+    // The range stretches so the standing "128" still fits above its bar.
+    expect(roomAboveTallestBar(props, 128)).toBeGreaterThanOrEqual(estimateLabelWidth('128'));
   });
 
   it('leaves single-digit counts horizontal and the plot at full height', () => {
@@ -198,5 +206,24 @@ describe('GroupedBarChart top-label sizing (#3779)', () => {
     expect(labelStyles(props).some((style) => 'transform' in style)).toBe(false);
     expect(props.height).toBe(CHART_HEIGHT - X_AXIS_RESERVE);
     expect(props.topLabelContainerStyle?.width).toBe(props.barWidth);
+  });
+
+  it('lets a handful of sends reach near the top of the plot, count still in view', () => {
+    // The few-sends story: the tallest bar is 3. Left to gifted-charts the range
+    // rounded up to 10 and the bars sat in the bottom third of the card.
+    const fewSendBars = singleDigitBars.slice(0, 3).map((bar, index) => ({
+      ...bar,
+      values: bar.values.map((value, valueIndex) => ({ ...value, value: valueIndex === 0 ? index + 1 : 1 })),
+    }));
+    render(<GroupedBarChart bars={fewSendBars} />);
+    const props = chartProps;
+    expect(props).not.toBeNull();
+    if (!props) {
+      return;
+    }
+
+    const plotHeight = props.height ?? 0;
+    expect(plotHeight - roomAboveTallestBar(props, 3)).toBeGreaterThan(plotHeight * 0.8);
+    expect(roomAboveTallestBar(props, 3)).toBeGreaterThanOrEqual(CHART_LABEL_LINE_HEIGHT);
   });
 });

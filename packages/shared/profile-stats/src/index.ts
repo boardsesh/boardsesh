@@ -16,6 +16,7 @@ export {
   getComparisonWindows,
   buildPeriodComparison,
 } from './chart-builders';
+export { buildCountAxisScale, DEFAULT_MAX_COUNT_AXIS_SECTIONS, type CountAxisScale } from './count-axis';
 export { difficultyMapping, getDifficultyMapping, sortGrades } from './grade-mapping';
 export {
   BOARD_TYPES,
@@ -25,7 +26,14 @@ export {
   getLayoutDisplayName,
   parseLayoutKey,
   sortLayoutKeys,
+  mainBoardTypeOf,
 } from './layouts';
+export {
+  buildGradeDotStrip,
+  GRADE_DOT_STRIP_SEND_LIMIT,
+  type RawGradeDotColumn,
+  type RawGradeDotStrip,
+} from './grade-dot-strip';
 export {
   parseTickTime,
   tickTimeMs,

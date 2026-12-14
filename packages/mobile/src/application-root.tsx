@@ -14,7 +14,7 @@ import { LogbookDeleteProvider } from './providers/logbook-delete-provider';
 import { markStartup } from './lib/profiling/startup-profile';
 import { initializeUserDataExportDownloads } from './lib/user-data-export-download';
 import { startHoldShapeSystemDefaultSync } from './lib/hold-shape-system-default';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
@@ -59,8 +59,7 @@ import { PartyProfileProvider } from './providers/party-profile-provider';
 import { DatabaseProvider } from './providers/database-provider';
 import { LaunchReadyProvider } from './providers/launch-ready-context';
 import { ConnectionSettingsProvider } from './providers/connection-settings-provider';
-import { FavoritesProvider } from './providers/favorites-provider';
-import { PlaylistsProvider } from './providers/playlists-provider';
+import { ClimbActionsDataWrapper } from './providers/climb-actions-data-provider';
 import { BoardAdapterWrapper } from './providers/board-adapter';
 import { PlaylistsAdapterWrapper } from './providers/playlists-adapter';
 import { BoardProvider } from '@boardsesh/board-react';
@@ -72,7 +71,6 @@ import { OfflineSyncBridge, OfflineEngineFlagSync } from './components/offline-s
 import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awake';
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
-import { useMobileClimbActionsData } from './lib/graphql/hooks';
 import { useActiveBoard } from './lib/graphql/use-active-board';
 import { useActiveBoardSelfHeal } from './lib/boards/use-active-board-self-heal';
 import { useActiveBoardFollowHeal } from './lib/boards/use-active-board-follow-heal';
@@ -117,7 +115,7 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
-import { MoonBoardImportInviteGate } from './components/integrations/MoonBoardImportInviteGate';
+import { ImportInviteGates } from './components/integrations/ImportInviteGates';
 import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
 import { BottomChromeDebugOverlay } from './components/BottomChromeDebugOverlay';
@@ -127,8 +125,8 @@ import { LiveActivityIntentDiagnostics } from './components/LiveActivityIntentDi
 import { LaunchUpdateGatePlaceholder } from './components/launch-update/LaunchUpdatePlaceholder';
 import { useLaunchUpdateGate } from './components/launch-update/use-launch-update-gate';
 import { notifyLaunchUpdateAuthReady } from './lib/launch-update-gate-store';
-import { isSurfingBuildForThisLaunch, runChannelOverrideCleanupOnce } from './lib/ota-channel-override-cleanup-run';
-import { setOtaBranchSurfingState } from './lib/ota-branch-surfing-state';
+import { runChannelOverrideCleanupOnce } from './lib/ota-channel-override-cleanup-run';
+import { OtaBranchSurfingInitializer } from './lib/ota-branch-surfing-initializer';
 // Side-effect import: instantiates the Android-only MemoryTrim native module
 // (expo-modules-core creates modules lazily on first JS access), whose Kotlin
 // OnCreate registers the Glide trim-on-UI_HIDDEN callback. No-op on iOS.
@@ -169,51 +167,6 @@ const IntegrationSmokeBoundary = integrationSmoke?.IntegrationSmokeBoundary ?? F
 const IntegrationBoardSetup = integrationSmoke?.IntegrationBoardSetup;
 const RuntimeConsentProvider = integrationSmoke?.IntegrationConsentBoundary ?? ConsentProvider;
 
-function OtaBranchSurfingInitializer() {
-  // Fingerprint-bound required headers distinguish Branch Surfing-capable
-  // binaries from EAS previews. Updates.channel cannot do that: a legacy
-  // persisted override changes the value exposed for this launch.
-  const branchSurfingBuild = useMemo(() => isSurfingBuildForThisLaunch(), []);
-  const [cleanupSettled, setCleanupSettled] = useState(!branchSurfingBuild);
-
-  useEffect(() => {
-    if (!branchSurfingBuild) {
-      return;
-    }
-
-    let cancelled = false;
-    // Shared with the launch update gate, which needs the same answer to know
-    // whether the launch-time manifest request went out under a stale override.
-    void runChannelOverrideCleanupOnce()
-      .then((cleanupRun) => {
-        // The cleanup no longer reloads (#6006). When it cleared an override
-        // that really was in effect, Updates.channel still names the retired
-        // channel for this JS runtime and xprem reads it when resolving a
-        // preview action. Stay not-ready for this runtime: the gate's reload,
-        // or the next launch, starts one whose channel is the baked one.
-        if (!cancelled && !cleanupRun.staleOverrideActive) {
-          setCleanupSettled(true);
-        }
-      })
-      .catch((error: unknown) => {
-        reportHandledError(error, { tags: { source: 'ota', op: 'clear-legacy-channel-override' } });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [branchSurfingBuild]);
-
-  // Publish what we resolved so surfaces outside this subtree (the QA launch
-  // gate, the user drawer) can read it without redoing the work. Written in an
-  // effect, not during render, so a subscriber is never notified mid-render.
-  useEffect(() => {
-    setOtaBranchSurfingState({ surfingBuild: branchSurfingBuild, ready: cleanupSettled });
-  }, [branchSurfingBuild, cleanupSettled]);
-
-  return null;
-}
-
 // Router 58 anchors external modal links over index so Back has a home route.
 export const unstable_settings = { anchor: 'index' };
 
@@ -230,18 +183,6 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       {SmokeError ? <SmokeError error={error} /> : null}
       <CrashScreen error={error} retry={retry} />
     </>
-  );
-}
-
-// Wires real React Query data into FavoritesProvider and PlaylistsProvider.
-// Has to live below AuthProvider (uses auth state) and QueryProvider (uses
-// useQuery), and above the two providers it feeds.
-function ClimbActionsDataWrapper({ children }: { children: ReactNode }) {
-  const { favoritesProviderProps, playlistsProviderProps } = useMobileClimbActionsData();
-  return (
-    <FavoritesProvider {...favoritesProviderProps}>
-      <PlaylistsProvider {...playlistsProviderProps}>{children}</PlaylistsProvider>
-    </FavoritesProvider>
   );
 }
 
@@ -689,11 +630,28 @@ function RootLayout() {
                                                                                   headerShown: false,
                                                                                 }}
                                                                               />
+                                                                              {/* "Bring your logbook": one list of boards to copy a logbook over from. */}
+                                                                              <Stack.Screen
+                                                                                name="import-logbook"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
                                                                               {/* "Bring your MoonBoard logbook, favorites and lists over": the once-only
                                                                               invite and the MoonBoard card in Connected apps both
                                                                               open it. A plain modal with its own top bar. */}
                                                                               <Stack.Screen
                                                                                 name="moonboard-import"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
+                                                                              {/* The one-time replay of a logbook that just arrived, opened from its push
+                                                      and the Home card. A plain modal with its own top bar. */}
+                                                                              <Stack.Screen
+                                                                                name="logbook-arrival"
                                                                                 options={{
                                                                                   presentation: 'modal',
                                                                                   headerShown: false,
@@ -857,10 +815,10 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
-                                                                          {/* Once-only MoonBoard logbook invite, behind the
-                                                                          moonboard-logbook-import flag. Stands down on the QA
-                                                                          and recovery prompts' routes, and they on its. */}
-                                                                          <MoonBoardImportInviteGate />
+                                                                          {/* The once-only MoonBoard invite and "bring your logbook"
+                                                                          page, each behind its flag. They stand down on the QA
+                                                                          and recovery prompts' routes, and those on theirs. */}
+                                                                          <ImportInviteGates />
                                                                           {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}

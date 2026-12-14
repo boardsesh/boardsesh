@@ -27,6 +27,7 @@
     "commentOnBoard": "{{actor}} 评论了你的训练板",
     "boardAccessRequested": "{{actor}} 想在你的训练板上攀爬",
     "boardAccessApproved": "{{actor}} 同意了：你现在可以在 TA 的训练板上攀爬",
+    "logbookImportArrived": "你的攀爬记录已导入",
     "commentOnSprayWallWithBody": "{{actor}} 评论了你的 Spraywall：“{{body}}”",
     "commentOnSprayWall": "{{actor}} 评论了你的 Spraywall",
     "commentOnGymWithBody": "{{actor}} 评论了你的岩馆：“{{body}}”",
@@ -132,7 +133,10 @@
     "requestTitle": "请求",
     "requestAnonymous": "有人",
     "followRequestBody": "{{name}} 想关注你",
-    "boardAccessRequestBody": "{{name}} 想在你的训练板上攀爬"
+    "boardAccessRequestBody": "{{name}} 想在你的训练板上攀爬",
+    "logbookArrivedTitle": "你的 {{brand}} 攀爬记录已导入",
+    "logbookArrivedBody_one": "已导入 {{count}} 次完攀。",
+    "logbookArrivedBody_other": "已导入 {{count}} 次完攀。"
   },
   "setupChange": {
     "now": "现在为 {{setup}}",
