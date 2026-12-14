@@ -52,10 +52,11 @@ export const LogbookPreviewCard = memo(function LogbookPreviewCard({ entries, on
     send: brandColors.success,
     attempt: systemColors.secondaryLabel,
   };
+  // The Logbook's own status words, so a status reads the same here as on its row there.
   const statusLabel: Record<LogbookPreviewStatus, string> = {
-    flash: t('mobile.profileSummary.logbook.status.flash'),
-    send: t('mobile.profileSummary.logbook.status.send'),
-    attempt: t('mobile.profileSummary.logbook.status.attempt'),
+    flash: t('mobile.logbook.status.flash'),
+    send: t('mobile.logbook.status.send'),
+    attempt: t('mobile.logbook.status.attempt'),
   };
   return (
     <View>
@@ -80,7 +81,7 @@ export const LogbookPreviewCard = memo(function LogbookPreviewCard({ entries, on
                 key={entry.key}
                 style={insetGroupedRowStyles.row}
                 accessible
-                accessibilityLabel={`${statusLabel[entry.status]}, ${name}, ${gradeLabel ?? ''}, ${meta}`}
+                accessibilityLabel={[statusLabel[entry.status], name, gradeLabel, meta].filter(Boolean).join(', ')}
               >
                 <View style={insetGroupedRowStyles.leading}>
                   <Icon name={STATUS_ICON[entry.status]} size={22} color={statusColor[entry.status]} />

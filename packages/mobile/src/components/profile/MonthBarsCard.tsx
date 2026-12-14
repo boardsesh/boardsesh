@@ -6,6 +6,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import { barShare } from './bar-scale';
+import { monthSlots, type MonthSlot } from './month-slots';
 import { ProfileCard } from './ProfileCard';
 import { useProfileFormat } from './use-profile-format';
 
@@ -23,57 +24,67 @@ const BAR_WIDTH = 22;
 const BAR_MIN_SHARE = 0.06;
 const STUB_HEIGHT = 3;
 
-type ColumnProps = { entry: ProfileMonthEntry; max: number; selected: boolean };
+/** A slot with its words resolved once by the card, so a column reads no hooks but the theme. */
+type MonthColumnItem = MonthSlot & { label: string; accessibilityLabel: string };
 
-const MonthColumn = memo(function MonthColumn({ entry, max, selected }: ColumnProps) {
+type ColumnProps = { item: MonthColumnItem; max: number; selected: boolean };
+
+const MonthColumn = memo(function MonthColumn({ item, max, selected }: ColumnProps) {
   const { systemColors } = useTheme();
-  const { t, monthShort, monthName } = useProfileFormat();
-  const share = barShare(entry.sends, max, BAR_MIN_SHARE);
+  const share = barShare(item.sends ?? 0, max, BAR_MIN_SHARE);
   let fill = share > 0 ? systemColors.secondaryLabel : systemColors.tertiaryLabel;
   if (selected) {
     fill = systemColors.accent;
   }
   return (
-    <View
-      style={styles.column}
-      accessible
-      accessibilityLabel={t('mobile.profileSummary.months.barA11y', {
-        month: monthName(entry.month),
-        sends: entry.sends,
-      })}
-    >
+    <View style={styles.column} accessible accessibilityLabel={item.accessibilityLabel}>
       <View style={styles.plot}>
-        <Text variant="caption1" emphasized={selected} numeric tone={selected ? 'primary' : 'secondary'}>
-          {entry.sends}
-        </Text>
+        {item.sends === null ? null : (
+          <Text variant="caption1" emphasized={selected} numeric tone={selected ? 'primary' : 'secondary'}>
+            {item.sends}
+          </Text>
+        )}
         <View
           style={[
             styles.bar,
-            {
-              height: share > 0 ? Math.round(share * PLOT_HEIGHT) : STUB_HEIGHT,
-              backgroundColor: fill,
-            },
+            { height: share > 0 ? Math.round(share * PLOT_HEIGHT) : STUB_HEIGHT, backgroundColor: fill },
           ]}
         />
       </View>
       <Text variant="caption1" emphasized={selected} tone={selected ? 'primary' : 'secondary'} numberOfLines={1}>
-        {monthShort(entry.month)}
+        {item.label}
       </Text>
     </View>
   );
 });
 
 const Gap = () => <View style={styles.gap} />;
-const keyOf = (entry: ProfileMonthEntry) => entry.month;
+const keyOf = (item: MonthColumnItem) => item.month;
 
 /**
- * Sends per month, a bar each, with the count above it and the month name below. A month with no
- * tick has no column, never a zero. The selected month is the accent bar; the strip opens on the
- * newest month, which is the selected one for a month scope.
+ * Sends per month, a bar each, with the count above it and the month name below. A month with
+ * nothing logged between two that have ticks is an empty slot with no count, so a gap reads as a
+ * gap. The selected month is the accent bar; the strip opens on it.
  */
 export const MonthBarsCard = memo(function MonthBarsCard({ months, selectedMonth }: MonthBarsCardProps) {
-  const { t, monthName, count } = useProfileFormat();
+  const { t, monthName, monthShort, count } = useProfileFormat();
+  const items = useMemo(
+    () =>
+      monthSlots(months, selectedMonth).map((slot): MonthColumnItem => ({
+        ...slot,
+        label: monthShort(slot.month),
+        accessibilityLabel:
+          slot.sends === null
+            ? t('mobile.profileSummary.months.emptyA11y', { month: monthName(slot.month) })
+            : t('mobile.profileSummary.months.barA11y', {
+                month: monthName(slot.month),
+                sends: count('sends', slot.sends),
+              }),
+      })),
+    [months, selectedMonth, monthShort, monthName, count, t],
+  );
   const max = useMemo(() => months.reduce((best, entry) => Math.max(best, entry.sends), 0), [months]);
+  // Ties go to the later month: the more recent of two equal months is the one the climber remembers.
   const busiest = useMemo(
     () =>
       months.reduce<ProfileMonthEntry | null>(
@@ -82,13 +93,14 @@ export const MonthBarsCard = memo(function MonthBarsCard({ months, selectedMonth
       ),
     [months],
   );
-  const renderItem = useCallback<ListRenderItem<ProfileMonthEntry>>(
-    ({ item }) => <MonthColumn entry={item} max={max} selected={item.month === selectedMonth} />,
+  const renderItem = useCallback<ListRenderItem<MonthColumnItem>>(
+    ({ item }) => <MonthColumn item={item} max={max} selected={item.month === selectedMonth} />,
     [max, selectedMonth],
   );
   if (!busiest || max === 0) {
     return null;
   }
+  const selectedIndex = items.findIndex((item) => item.month === selectedMonth);
   return (
     <ProfileCard
       title={t('mobile.profileSummary.months.title')}
@@ -101,12 +113,12 @@ export const MonthBarsCard = memo(function MonthBarsCard({ months, selectedMonth
       <View style={styles.list}>
         <FlashList
           horizontal
-          data={months}
+          data={items}
           renderItem={renderItem}
           keyExtractor={keyOf}
           extraData={selectedMonth}
           ItemSeparatorComponent={Gap}
-          initialScrollIndex={months.length - 1}
+          initialScrollIndex={selectedIndex >= 0 ? selectedIndex : items.length - 1}
           showsHorizontalScrollIndicator={false}
         />
       </View>

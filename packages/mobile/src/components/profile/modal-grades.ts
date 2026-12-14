@@ -7,24 +7,30 @@ export const SECOND_GRADE_MIN_SHARE = 0.5;
 export type ModalGrades = {
   /** One or two rows, easier grade first ("V4 and V5"). */
   rows: GradeBar[];
-  /** The hardest row in scope (the pyramid's top). */
+  /** The hardest row in scope (the pyramid's top, the first row). */
   hardest: GradeBar;
 };
 
 /**
  * Where a climber's volume sits: the grade with the most sends and, when a second grade holds at
- * least half as many, that one too. Ties on count go to the harder grade. Null when there is no
- * graded send (an ungraded-only scope has no pyramid rows).
+ * least half as many, that one too. `rows` come hardest first (as `mergeGradeRows` keeps them), and
+ * that order, not the difficulty id, decides "harder": MoonBoard reads one id a grade below the
+ * other boards, so ids from two boards do not compare. Ties on count go to the harder grade. Null
+ * when there is no graded send (an ungraded-only scope has no pyramid rows).
  */
 export function modalGrades(rows: readonly GradeBar[]): ModalGrades | null {
   if (rows.length === 0) {
     return null;
   }
-  const ranked = [...rows].sort((left, right) => right.sends - left.sends || right.difficulty - left.difficulty);
-  const hardest = rows.reduce((best, row) => (row.difficulty > best.difficulty ? row : best));
+  const ranked = rows
+    .map((row, position) => ({ row, position }))
+    .sort((left, right) => right.row.sends - left.row.sends || left.position - right.position);
   const [first, second] = ranked;
-  const picked = second && second.sends >= first.sends * SECOND_GRADE_MIN_SHARE ? [first, second] : [first];
-  return { rows: picked.sort((left, right) => left.difficulty - right.difficulty), hardest };
+  const picked = second && second.row.sends >= first.row.sends * SECOND_GRADE_MIN_SHARE ? [first, second] : [first];
+  return {
+    rows: picked.sort((left, right) => right.position - left.position).map(({ row }) => row),
+    hardest: rows[0],
+  };
 }
 
 /**
