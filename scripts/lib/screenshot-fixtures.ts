@@ -289,31 +289,9 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
 }
 
 /**
- * Pinned recordings that predate a change to the current selection.
- * Adapt those responses in memory; never rewrite their bytes or hashes. A
- * nullable field may replay as null; a non-null one only as a value the same
- * set recorded. An exact selection match keeps every other document/schema
- * change detectable.
- *
- * - GetBoard / GetMyBoards: the spray-only `sprayImport`, null on every
- *   manufacturer board.
- * - DiscoverPlaylists: each playlist's `gradeSummary`, and its
- *   `primaryLayoutId` (`replayDiscoverPlaylistsWithoutPrimaryLayout`), which
- *   composes with the grade adapter.
- * - GetSmartPlaylist: the list's `unfilteredCount`.
- * - SessionUpdates: the crew rest clock's union member, which the recorded
- *   roster frame never is.
- * - GetSession: the non-null `isPermanent`, taken from what the set recorded
- *   (`replayGetSessionWithPermanence`), never defaulted.
- * - SessionStatus: the active board geometry, from a same-session GetSession
- *   recording with a positional board path.
- * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
- *   tick's `characteristics`.
- * - GetUserTicks drops two unused grade fields and keeps effectiveDifficulty.
- * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher compose the board adapters
- *   with `sprayImport`. Replay `litByWallDevice`, `canDelete`, `canRemoveFromGym`
- *   as false and nullable `openReportCount`, `viewerHasOpenReport` as null.
- * - GetSessionWorkoutHeadlines: each headline's `mainTargetBoardType`.
+ * Adapt only documented selection changes in memory. Pinned bytes and
+ * hashes stay intact. A nullable field can replay as null. Other fields
+ * need evidence from the recorded set. See docs/qa/mobile-screenshot-fixtures.md.
  */
 export function replayCompatibleFixtureResponse(
   requestQuery: string,
@@ -327,6 +305,21 @@ export function replayCompatibleFixtureResponse(
   const controllerRouteAdaptation = replayWithoutControllerRoute(requestQuery, fixture, evidence);
   if (controllerRouteAdaptation) {
     return controllerRouteAdaptation;
+  }
+  if (operationName === 'GetTicks') {
+    // These logbooks predate current opinions. Preserve each tick's own snapshot.
+    const selection =
+      'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
+    const response = fixture.response;
+    if (!matchesWithoutSelection(requestQuery, selection, fixture) || !isRecord(response) || !isRecord(response.data)) {
+      return null;
+    }
+    const { ticks } = response.data;
+    if (!Array.isArray(ticks) || !ticks.every(isRecord) || ticks.some((tick) => 'currentOpinion' in tick)) {
+      return null;
+    }
+    const rows = ticks.map((tick) => ({ ...tick, currentOpinion: null }));
+    return { response: { ...response, data: { ...response.data, ticks: rows } } };
   }
   if (operationName === 'GetIntegrations') {
     return replayUnreleasedStravaAvailability(requestQuery, fixture);
