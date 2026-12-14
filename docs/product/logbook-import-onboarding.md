@@ -140,7 +140,7 @@ Signing in from the import list already sends `Board Account Link Started`, `Boa
 | --- | --- | --- |
 | `Logbook Import Opened` | `entry`: `offer`, `progress_card`, `profile_card`, `connected_apps`, `link_prompt` or `other`; `boardType` (the board it opened on, or null) | Once per visit to `/import-logbook`. Each door passes `?entry=`; a link without one reads `other`. |
 | `Logbook Import Card Action` | `card`: `progress` or `home`; `action`: `shown`, `tapped` or `hidden`; `boardType`; `state`: `copying`, `done` or null | `shown` once per card, state and board per app launch; `tapped` on each tap; `hidden` is the Progress card's ✕. The Profile's copy of the card sends `Import Hint` instead. |
-| `Logbook Replay Closed` | `boardType`; `source`: `home_card`, `push`, `import_list` or `other`; `pageCount`; `pagesSeen`; `finished` | Once, when the replay closes. `pageCount` 0 means it closed before it loaded; `finished` is Done on the last page. |
+| `Logbook Replay Closed` | `boardType`; `source`: `home_card`, `push`, `import_list` or `other`; `pageCount`; `pagesSeen`; `finished` | Once, when the replay unmounts: Done, the close button, a swipe down or Android Back. `pageCount` 0 means it closed before it loaded; `finished` is Done on the last page. |
 | `Logbook File Import` | `boardType`; `outcome`: `started`, `succeeded` or `failed`; `stage`: `file` or `import` on `failed`; `partial` on `succeeded` | `started` on Import. Each start ends in one `succeeded` or `failed`, unless the app is closed mid-import. A file refused before Import is `failed` with stage `file`. |
 
 No event carries a name, an account id, a climb or a count of ticks. `boardType` is the closed list in `boardTypeProperty`.

@@ -31,7 +31,7 @@ export const LOGBOOK_IMPORT_EVENTS = {
   // `logbookImport`). `state` is the Home card's 'copying' | 'done', null for
   // the Progress card.
   CardAction: 'Logbook Import Card Action',
-  // The arrival replay (`/logbook-arrival`) closed, by Done, the close button
+  // The arrival replay (`/logbook-arrival`) closed, by Done, Android Back, the close button
   // or a swipe down. Props: { boardType, source, pageCount, pagesSeen,
   // finished }. `pageCount` 0 means it closed before anything loaded.
   // `finished` is Done on the last page.
