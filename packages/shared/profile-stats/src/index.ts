@@ -16,6 +16,7 @@ export {
   getComparisonWindows,
   buildPeriodComparison,
 } from './chart-builders';
+export { buildCountAxisScale, DEFAULT_MAX_COUNT_AXIS_SECTIONS, type CountAxisScale } from './count-axis';
 export { difficultyMapping, getDifficultyMapping, sortGrades } from './grade-mapping';
 export {
   BOARD_TYPES,
