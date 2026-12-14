@@ -224,6 +224,39 @@ vi.mock('../../providers/theme-provider', () => ({
 vi.mock('../../lib/haptics', () => ({ hapticMedium: vi.fn(), hapticSelection: vi.fn() }));
 vi.mock('../../theme/tokens', () => ({ spacing: new Proxy({}, { get: () => 0 }) }));
 
+// The bottom action bar, stubbed to the actions LogAscentSheet wires: the last
+// action is Save, an earlier one is Attempt. data-config pins the tick look.
+vi.mock('../BottomActionBar', () => ({
+  BottomActionBar: (props: import('../BottomActionBar').BottomActionBarProps) => {
+    const { actions, error, note, placement, layout, emphasis, reserveErrorSlot } = props;
+    const primary = actions[actions.length - 1];
+    const secondary = actions.length > 1 ? actions[0] : undefined;
+    const config = [placement, layout, emphasis, String(reserveErrorSlot)].join(' ');
+    return createElement(
+      'div',
+      { 'data-testid': 'tick-action-bar', 'data-error': error ?? '', 'data-config': config },
+      note,
+      createElement('button', {
+        'data-testid': 'simulate-save-success',
+        'data-label': primary.accessibilityLabel,
+        'data-title': primary.title,
+        'data-disabled': String(primary.disabled ?? false),
+        'data-loading': String(primary.loading ?? false),
+        onClick: primary.onPress,
+      }),
+      secondary
+        ? createElement('button', {
+            'data-testid': 'tick-attempt',
+            'data-label': secondary.accessibilityLabel,
+            'data-title': secondary.title,
+            'data-disabled': String(secondary.disabled ?? false),
+            onClick: secondary.onPress,
+          })
+        : null,
+    );
+  },
+}));
+
 // The tick chrome, stubbed down to the props LogAscentSheet is responsible for
 // wiring. The metrics module is the REAL one, so the detent assertions below
 // run against the shipped CREATE_TICK_SNAP_POINTS rather than a copy.
@@ -291,39 +324,6 @@ vi.mock('../tick', async () => {
         'data-grade-color': gradeColor ?? '',
         onClick: onClose,
       }),
-    TickActionBar: ({
-      primary,
-      secondary,
-      error,
-      note,
-    }: {
-      primary: { title: string; onPress: () => void; accessibilityLabel?: string; disabled?: boolean };
-      secondary?: { title: string; onPress: () => void; accessibilityLabel?: string };
-      error?: string | null;
-      note?: ReactNode;
-    }) =>
-      createElement(
-        'div',
-        { 'data-testid': 'tick-action-bar', 'data-error': error ?? '' },
-        note,
-        createElement('button', {
-          key: 'primary',
-          'data-testid': 'simulate-save-success',
-          'data-label': primary.accessibilityLabel,
-          'data-title': primary.title,
-          'data-disabled': String(primary.disabled ?? false),
-          onClick: primary.onPress,
-        }),
-        secondary
-          ? createElement('button', {
-              key: 'secondary',
-              'data-testid': 'tick-attempt',
-              'data-label': secondary.accessibilityLabel,
-              'data-title': secondary.title,
-              onClick: secondary.onPress,
-            })
-          : null,
-      ),
     TickNoteField: ({
       value,
       onChangeText,
@@ -455,7 +455,7 @@ function columnStyle(container: HTMLElement): Record<string, number> {
   }
   return flattenStyle(JSON.parse(column.getAttribute('data-style') ?? 'null'));
 }
-// The pinned footer bar ModalSheet wraps around the stubbed TickActionBar.
+// The pinned footer bar ModalSheet wraps around the stubbed BottomActionBar.
 function footerPaddingBottom(container: HTMLElement): number | undefined {
   const bar = container.querySelector('[data-testid="tick-action-bar"]');
   return flattenStyle(JSON.parse(bar?.parentElement?.getAttribute('data-style') ?? 'null')).paddingBottom;
@@ -811,7 +811,7 @@ describe('LogAscentSheet detent bound', () => {
     const body = getByTestId('sheet-body');
     expect(body.querySelector('[data-testid="tick-primary-fields"]')).toBeTruthy();
     expect(body.querySelector('[data-testid="tick-action-bar"]')).toBeNull();
-    expect(getByTestId('tick-action-bar')).toBeTruthy();
+    expect(getByTestId('tick-action-bar').getAttribute('data-config')).toBe('sheet row last true');
   });
 });
 

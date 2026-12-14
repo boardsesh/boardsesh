@@ -31,6 +31,12 @@ export const BOTTOM_ACTION_SCREEN_MAX_WIDTH = 520;
  * The buttons' height at a given OS text scale. Never below
  * BOTTOM_ACTION_HEIGHT, and never above its height at
  * BOTTOM_ACTION_MAX_FONT_SCALE, where the labels stop growing.
+ *
+ * The pin has to hold at every text scale: a button that only sometimes
+ * carries a height would flip `Host`'s `matchContents` mid-life, and the axis
+ * it stops measuring is the axis nothing else sizes. An iOS `body` line and a
+ * Compose `bodyLarge` line differ by about 2pt per full step of scale; the
+ * slack is padding, never a clipped label.
  */
 export function bottomActionHeight(fontScale: number): number {
   const labelScale = Math.min(Math.max(1, fontScale), BOTTOM_ACTION_MAX_FONT_SCALE);
