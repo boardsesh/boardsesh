@@ -9,26 +9,8 @@ import { onlineManager } from '@tanstack/react-query';
 import { useAuth } from '../../providers/auth-provider';
 import { isLogbookImportBrand } from './logbook-import-model';
 import { useLogbookImportOnboardingEnabled } from './logbook-import-flag';
+import { FIRST_BOARD_OFFER_TIMEOUT_MS, withOfferDeadline } from './logbook-offer-deadline';
 import { noteLogbookOfferOpened } from './logbook-offer-session';
-
-/** How long the first-board path waits for the offer before going on to Climbs. */
-const FIRST_BOARD_OFFER_TIMEOUT_MS = 4000;
-
-function withTimeout<Value>(promise: Promise<Value>, timeoutMs: number, fallback: Value): Promise<Value> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallback);
-      },
-    );
-  });
-}
 
 /**
  * Whether to open the offer page instead of today's link step. Null with the
@@ -49,7 +31,7 @@ export function useFirstBoardLogbookOffer(fromOnboarding: boolean): ((boardType:
       const { loadLogbookImportOffer } = await import('./use-logbook-offer');
       return loadLogbookImportOffer(boardType);
     };
-    const loaded = await withTimeout(load(), FIRST_BOARD_OFFER_TIMEOUT_MS, null);
+    const loaded = await withOfferDeadline(load(), FIRST_BOARD_OFFER_TIMEOUT_MS, null);
     if (loaded === null || !isLogbookImportBrand(loaded.boardType)) {
       return false;
     }

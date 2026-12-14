@@ -105,6 +105,12 @@ describe('the 7-day quiet after a null answer', () => {
     expect(isLogbookOfferReadSnoozed(stamp, 'user-1', NOW + 7 * DAY)).toBe(false);
   });
 
+  it('ignores a stamp written while the clock ran ahead', () => {
+    // Stamped on a clock a month fast, read once the clock is put right: the read runs again.
+    const stamp = stampAfterLogbookOfferRead('none', 'user-1', NOW + 30 * DAY, null);
+    expect(isLogbookOfferReadSnoozed(stamp, 'user-1', NOW)).toBe(false);
+  });
+
   it('never quiets the read for another account', () => {
     const stamp = stampAfterLogbookOfferRead('none', 'user-1', NOW, null);
     expect(isLogbookOfferReadSnoozed(stamp, 'user-2', NOW)).toBe(false);

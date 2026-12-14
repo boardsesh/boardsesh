@@ -115,9 +115,17 @@ export type LogbookOfferNoneStamp = { userId: string; until: number };
 /** What the last read came back with. */
 export type LogbookOfferReadOutcome = 'offer' | 'none' | 'failed';
 
-/** Whether the read is skipped for this account now. Another account's stamp never counts. */
+/**
+ * Whether the read is skipped for this account now. Another account's stamp
+ * never counts, and neither does one ending more than a week from now: it was
+ * written while the phone's clock ran ahead, and trusting it would quiet the
+ * read until the clock caught up again.
+ */
 export function isLogbookOfferReadSnoozed(stamp: LogbookOfferNoneStamp | null, userId: string, now: number): boolean {
-  return stamp !== null && stamp.userId === userId && Number.isFinite(stamp.until) && now < stamp.until;
+  if (stamp === null || stamp.userId !== userId || !Number.isFinite(stamp.until)) {
+    return false;
+  }
+  return now < stamp.until && stamp.until - now <= LOGBOOK_OFFER_NONE_SNOOZE_MS;
 }
 
 /** The stamp to keep after a read. */

@@ -6,6 +6,11 @@ vi.mock('../../../lib/schedule-idle-task', () => ({
   },
 }));
 vi.mock('../../../lib/consent-hooks', () => ({ useConsentSettled: () => true }));
+// A short launch deadline, so a read that never answers settles inside a test.
+vi.mock('../../../lib/logbook-import/logbook-offer-deadline', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/logbook-import/logbook-offer-deadline')>()),
+  LAUNCH_OFFER_TIMEOUT_MS: 20,
+}));
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
@@ -23,6 +28,7 @@ const ctrl = vi.hoisted(() => ({
   authenticated: true,
   userId: 'user-1' as string | undefined,
   boardType: 'kilter',
+  activeBoardFailed: false,
 }));
 
 vi.mock('react-native-mmkv', () => {
@@ -42,7 +48,10 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: ctrl.userId === undefined ? undefined : { id: ctrl.userId } }),
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: { boardType: ctrl.boardType } }),
+  useActiveBoard: () =>
+    ctrl.activeBoardFailed
+      ? { data: undefined, isError: true }
+      : { data: { boardType: ctrl.boardType }, isError: false },
 }));
 vi.mock('../../../hooks/use-active-board-is-moonboard', () => ({
   useActiveBoardIsMoonboard: () => ctrl.boardType === 'moonboard',
@@ -104,7 +113,14 @@ beforeEach(() => {
   getInitialURLMock.mockReset().mockResolvedValue(null);
   requestMock.mockReset().mockResolvedValue(offer('kilter'));
   segmentsCtrl.segments = ['(tabs)', 'climbs'];
-  Object.assign(ctrl, { logbook: true, moonInvite: true, authenticated: true, userId: 'user-1', boardType: 'kilter' });
+  Object.assign(ctrl, {
+    logbook: true,
+    moonInvite: true,
+    authenticated: true,
+    userId: 'user-1',
+    boardType: 'kilter',
+    activeBoardFailed: false,
+  });
 });
 
 describe('LogbookImportOfferGate', () => {
@@ -175,6 +191,32 @@ describe('LogbookImportOfferGate', () => {
     renderGates();
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith(MOON_INVITE));
     expect(pushMock).not.toHaveBeenCalledWith(OFFER_PAGE);
+  });
+
+  it('lets the MoonBoard invite run when the read never answers', async () => {
+    ctrl.boardType = 'moonboard';
+    requestMock.mockImplementation(() => new Promise(() => undefined));
+    renderGates();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(MOON_INVITE));
+    expect(pushMock).not.toHaveBeenCalledWith(OFFER_PAGE);
+    // A slow read is not an answer: no week of quiet.
+    expect(getSetting('logbookOfferNoneUntilV1')).toBeNull();
+  });
+
+  it('lets the MoonBoard invite run when the stored board cannot be read', async () => {
+    Object.assign(ctrl, { boardType: 'moonboard', activeBoardFailed: true });
+    requestMock.mockResolvedValue({ logbookImportOffer: null });
+    renderGates();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(MOON_INVITE));
+  });
+
+  it('never reads the offer on a launch through a link', async () => {
+    getInitialURLMock.mockResolvedValue('com.boardsesh.app://climb/abc');
+    renderGates();
+    await settle();
+    await settle();
+    expect(requestMock).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it('quiets the read for a week after a null answer, but not after a failed one', async () => {

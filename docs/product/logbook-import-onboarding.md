@@ -42,12 +42,12 @@ The app asks at every launch, so the reads go cheapest first and stop at the fir
 
 The once-only offer page is `/onboarding?step=logbook` (`packages/mobile/src/components/logbook-import/LogbookOfferRoute.tsx`). Two openers ask for the offer:
 
-- **At launch**, `LogbookImportOfferGate` joins the launch prompts after consent, the first-board picker and the MoonBoard invite. It asks only on the tabs, online, with no deep link and nothing else shown this launch. A failed read skips the launch. For a MoonBoard climber the page replaces the MoonBoard invite and marks it seen; for anyone else the invite waits for the next launch. The rule is `decideLogbookOffer` in `packages/mobile/src/lib/logbook-import/logbook-offer-gate.ts`.
-- **After a new account's first board pick**, the page takes the old link step's place (`useActivateBoard`). The link step never shows while the flag is on.
+- **At launch**, `LogbookImportOfferGate` joins the launch prompts after consent, the first-board picker and the MoonBoard invite. It asks only on the tabs, online, with no deep link and nothing else shown this launch, and it checks the deep link and the walkthrough before it reads the offer. A failed read, or one with no answer after 8 seconds, skips the launch, so the invite that waits on the verdict never hangs. For a MoonBoard climber the page replaces the MoonBoard invite and marks it seen; for anyone else the invite waits for the next launch. The rule is `decideLogbookOffer` in `packages/mobile/src/lib/logbook-import/logbook-offer-gate.ts`.
+- **After a new account's first board pick**, the page takes the old link step's place (`useActivateBoard`). The pick waits at most 4 seconds for the offer, then goes on to Climbs. The link step never shows while the flag is on.
 
-A null answer quiets the launch read for that account for 7 days (`logbookOfferNoneUntilV1` in the settings store), because the read can cost a scan of the climber's ticks. A failed read does not start the quiet. Sign-out and an account switch drop it.
+A null answer quiets the launch read for that account for 7 days (`logbookOfferNoneUntilV1` in the settings store), because the read can cost a scan of the climber's ticks. A failed read does not start the quiet. Sign-out and an account switch drop it, and a stamp ending more than 7 days ahead (written while the phone's clock ran fast) is ignored.
 
-The page sends `SHOWN` on its first paint, `STARTED` from "Bring my {Brand} logbook" or "Different board?", and `DECLINED` from "Not now" or Android Back.
+The page sends `SHOWN` on its first paint, `STARTED` from "Bring my {Brand} logbook" or "Different board?", and `DECLINED` from "Not now" or Android Back. Back before the offer has painted records nothing.
 
 ## Import status per brand
 

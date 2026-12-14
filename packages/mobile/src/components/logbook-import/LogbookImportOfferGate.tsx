@@ -22,6 +22,7 @@ import {
   wasLogbookOfferOpenedThisLaunch,
 } from '../../lib/logbook-import/logbook-offer-session';
 import { loadLogbookImportOffer } from '../../lib/logbook-import/use-logbook-offer';
+import { LAUNCH_OFFER_TIMEOUT_MS, withOfferDeadline } from '../../lib/logbook-import/logbook-offer-deadline';
 import {
   isLogbookOfferSnoozedFor,
   noteLogbookOfferRead,
@@ -76,9 +77,10 @@ function LogbookImportOfferDecider() {
   const ready = launchReady && flagsResolved && consentSettled;
   const { data: profile } = useProfile();
   const userId = profile?.id;
-  const { data: activeBoard } = useActiveBoard();
+  const { data: activeBoard, isError: activeBoardFailed } = useActiveBoard();
   // `undefined` while the stored board loads; a climber with no ticks is offered the board they are on.
-  const activeBoardLoaded = activeBoard !== undefined;
+  // A failed local read counts as no board, so the verdict (and the invite behind it) never stalls.
+  const activeBoardLoaded = activeBoard !== undefined || activeBoardFailed;
   const activeBoardType = activeBoard?.boardType ?? null;
   const segments = useSegments();
   const topSegment: string | undefined = segments[0];
@@ -155,14 +157,36 @@ function LogbookImportOfferDecider() {
           launchUrl = null;
         }
         const onboardingSeen = await hasSeenOnboarding();
-        let offer: LogbookImportOffer | null;
-        try {
-          offer = await loadLogbookImportOffer(activeBoardType);
-          noteLogbookOfferRead(offer && isLogbookImportBrand(offer.boardType) ? 'offer' : 'none', userId);
-        } catch {
-          // No signal or an older server: skip silently, the next launch asks again.
-          offer = null;
+        if (cancelled) {
+          return;
+        }
+        // The cheap answers first: a launch through a link, or before the
+        // walkthrough, never shows the page, so it never costs the server a read.
+        const beforeRead = decideLogbookOffer({
+          ...sharedInput,
+          ...launchInput(),
+          launchedByDeepLink: launchUrl !== null,
+          onboardingSeen,
+          offer: { boardType: 'kilter' },
+        });
+        if (beforeRead !== 'show') {
+          if (beforeRead === 'none') {
+            settle('none');
+          }
+          return;
+        }
+        // Bounded, so the MoonBoard invite waiting on this verdict never hangs.
+        // A failed or slow read skips silently and the next launch asks again.
+        const answer = await withOfferDeadline<LogbookImportOffer | null | 'failed'>(
+          loadLogbookImportOffer(activeBoardType),
+          LAUNCH_OFFER_TIMEOUT_MS,
+          'failed',
+        );
+        const offer = answer === 'failed' ? null : answer;
+        if (answer === 'failed') {
           noteLogbookOfferRead('failed', userId);
+        } else {
+          noteLogbookOfferRead(offer && isLogbookImportBrand(offer.boardType) ? 'offer' : 'none', userId);
         }
         if (cancelled || !getConsentSnapshot().settled) {
           return;
