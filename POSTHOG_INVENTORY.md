@@ -798,6 +798,16 @@ text, a grade, a date or a setter name.
 or only `preset` (Sort Changed). The sheet applies live, so each tap in it is its own event; there is no
 Apply to batch them.
 
+## Profile sub-tabs and charts (mobile)
+
+Two events shipped ahead of the Profile redesign, so there is a "before" to compare against.
+Types live in `packages/shared/analytics/src/profile-events.ts`. Neither carries user content.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Profile Tab Switched` | `tab` (`progress` / `sessions` / `logbook` / `climbs` / `social`; `climbs` is labelled "Created"), `own` (their own profile, not another climber's) | The climber changes sub-tab. Not on mount, not when the current tab is tapped again. A public profile has no `social` tab |
+| `Profile Chart Interacted` | `chart` (`calendar` / `weekly_activity` / `grade_distribution` / `flash_redpoint` / `v_points`), `action` (`tap` / `zoom`), `own` | First tap (bar tooltip or calendar day) and first pinch-zoom on a Progress chart, once per chart per action per mount. Under 12 sends Progress draws grades as a dot strip with nothing to tap, so `grade_distribution` comes only from the full chart. The session detail charts carry no chart id and track nothing |
+
 ## Climbs Filters sheet (mobile, 2026-10-26)
 
 The Climbs list lost its search field: the climb-name search is the first row of the Filters

@@ -12,6 +12,7 @@ import { LogbookImportCard } from './LogbookImportCard';
 import { ProfileBetaShelf } from './ProfileBetaShelf';
 import { ProfilePlaylistsShelf } from './ProfilePlaylistsShelf';
 import { ProgressView } from './ProgressView';
+import { ChartOwnerContext } from './use-chart-interaction-tracking';
 
 type ProgressTabProps = {
   data: ReturnType<typeof useYouProfileData>;
@@ -55,29 +56,31 @@ export const ProgressTab = memo(function ProgressTab({
     void markTipSeen(ONBOARDING_TIP_RECORD_KEY);
   }, []);
   return (
-    <ProgressView
-      {...props}
-      data={data}
-      isOwnProfile={isOwnProfile}
-      scrollEdge={scrollEdge}
-      nativeRootHeader={nativeRootHeader}
-      listTopOffset={listTopOffset}
-      onScroll={onScroll}
-      bottomInset={scrollBottomPadding}
-      recordTipVisible={recordTipVisible}
-      onDismissRecordTip={dismissRecordTip}
-      betaShelf={userId ? <ProfileBetaShelf userId={userId} /> : undefined}
-      playlistsShelf={userId ? <ProfilePlaylistsShelf userId={userId} /> : undefined}
-      boardLinkPrompt={
-        <BoardLinkPrompt key={userId} viewerIsOwner={isOwnProfile} hasNoSends={!data.hasActiveFilters} />
-      }
-      logbookImportCard={
-        <LogbookImportCard
-          key={userId}
-          viewerIsOwner={isOwnProfile}
-          layouts={data.statisticsSummary.layoutPercentages}
-        />
-      }
-    />
+    <ChartOwnerContext.Provider value={isOwnProfile}>
+      <ProgressView
+        {...props}
+        data={data}
+        isOwnProfile={isOwnProfile}
+        scrollEdge={scrollEdge}
+        nativeRootHeader={nativeRootHeader}
+        listTopOffset={listTopOffset}
+        onScroll={onScroll}
+        bottomInset={scrollBottomPadding}
+        recordTipVisible={recordTipVisible}
+        onDismissRecordTip={dismissRecordTip}
+        betaShelf={userId ? <ProfileBetaShelf userId={userId} /> : undefined}
+        playlistsShelf={userId ? <ProfilePlaylistsShelf userId={userId} /> : undefined}
+        boardLinkPrompt={
+          <BoardLinkPrompt key={userId} viewerIsOwner={isOwnProfile} hasNoSends={!data.hasActiveFilters} />
+        }
+        logbookImportCard={
+          <LogbookImportCard
+            key={userId}
+            viewerIsOwner={isOwnProfile}
+            layouts={data.statisticsSummary.layoutPercentages}
+          />
+        }
+      />
+    </ChartOwnerContext.Provider>
   );
 });

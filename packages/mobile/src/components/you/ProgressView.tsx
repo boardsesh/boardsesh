@@ -22,10 +22,10 @@ import { Text } from '../Text';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { PeriodComparisonCard } from './PeriodComparisonCard';
 import { GradeDistributionSection } from './GradeDistributionSection';
-import { flashRedpointColor } from './profile-chart-colors';
 import { ProfileBoardOverview, ProfileBoardRow } from './ProfileBoardOverview';
 import { StatsSummaryCard } from './StatsSummaryCard';
-import { GroupedBarChart, StackedBarChart, TotalAreaChart, type ChartLegendItem } from './YouCharts';
+import { useFlashRedpointLegend } from './use-flash-redpoint-legend';
+import { GroupedBarChart, StackedBarChart, TotalAreaChart } from './YouCharts';
 
 /** Display state shared by the connected tab and its isolated stories. */
 export type ProgressViewData = Pick<
@@ -143,14 +143,7 @@ export const ProgressView = memo(function ProgressView({
     setBoardsExpanded(!boardsExpanded);
   }, [boardsExpanded, listTopOffset]);
 
-  const flashRedpointLegend = useMemo<ChartLegendItem[] | undefined>(
-    () =>
-      data.aggregatedFlashRedpointBars?.[0]?.values.map((entry) => ({
-        label: entry.label,
-        color: flashRedpointColor(entry.key, colorScheme),
-      })),
-    [data.aggregatedFlashRedpointBars, colorScheme],
-  );
+  const flashRedpointLegend = useFlashRedpointLegend(data.aggregatedFlashRedpointBars, colorScheme);
 
   const boardLabel =
     data.selectedBoard === 'all' ? tYou('mobile.filter.allBoards') : formatBoardDisplayName(data.selectedBoard);
@@ -362,7 +355,7 @@ export const ProgressView = memo(function ProgressView({
             <>
               <SectionHeader title={t('stats.calendar')} />
               <Card style={styles.chartCard}>
-                <ActivityHeatmap heatmap={data.activityHeatmap} />
+                <ActivityHeatmap heatmap={data.activityHeatmap} trackAs="calendar" />
               </Card>
             </>
           ) : null;
@@ -377,6 +370,7 @@ export const ProgressView = memo(function ProgressView({
                 <StackedBarChart
                   bars={data.weeklyBars}
                   colorBy="grade"
+                  trackAs="weekly_activity"
                   emptyLabel={noAscentData}
                   maxXLabels={6}
                   showYAxisScale
@@ -394,6 +388,7 @@ export const ProgressView = memo(function ProgressView({
               <Card style={styles.chartCard} accessibilityLabel={t('stats.flashRedpointAria')}>
                 <GroupedBarChart
                   bars={data.aggregatedFlashRedpointBars}
+                  trackAs="flash_redpoint"
                   emptyLabel={noAscentData}
                   legend={flashRedpointLegend}
                 />
@@ -410,7 +405,12 @@ export const ProgressView = memo(function ProgressView({
                     value: getCachedNumberFormat(i18n.language).format(data.vPointsTimeline.totalPoints),
                   })}
                 </Text>
-                <TotalAreaChart timeline={data.vPointsTimeline} color={brandColors.primary} emptyLabel={noAscentData} />
+                <TotalAreaChart
+                  timeline={data.vPointsTimeline}
+                  color={brandColors.primary}
+                  emptyLabel={noAscentData}
+                  trackAs="v_points"
+                />
               </Card>
             </>
           ) : null;
