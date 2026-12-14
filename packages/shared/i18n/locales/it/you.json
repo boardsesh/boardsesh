@@ -474,14 +474,6 @@
         "title": "Session",
         "metaHardest": "{{sends}} · più dura {{grade}}"
       },
-      "import": {
-        "title": "Porta qui il tuo diario {{board}}",
-        "titleGeneric": "Porta qui il tuo diario",
-        "body": "Registri già su {{board}}? Porta qui le tue ripetizioni, così contano tutte.",
-        "bodyGeneric": "Registravi blocchi prima di Boardsesh? Portali qui, così ogni ripetizione conta.",
-        "action": "Porta il mio diario",
-        "dismiss": "Nascondi questa scheda"
-      },
       "edit": {
         "sections": "Modifica sezioni",
         "description": "Scegli cosa mostra il tuo profilo e in che ordine."

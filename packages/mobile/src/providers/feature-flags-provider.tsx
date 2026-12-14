@@ -214,14 +214,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'logbook-import-onboarding',
     label: 'Bring your logbook',
     description:
-      'The "Bring your logbook" offer, the import list it opens, the Home card while an import copies and after it lands, and the four-page replay of the logbook that arrived. The same PostHog flag gates the backend. A POSITIVE rollout flag: unresolved or off is today\'s app.',
-    defaultEnabled: false,
-  },
-  {
-    key: 'logbook-import-onboarding',
-    label: 'Bring your logbook',
-    description:
-      'The "Bring your logbook" onboarding: the import list, the launch invite, the Home progress card, the arrival replay and the "Sent on {Brand} before Boardsesh?" card on Progress. The grade dot strip under 12 sends ships without it. A POSITIVE rollout flag: unresolved or off is today\'s app.',
+      'The "Bring your logbook" onboarding: the once-only offer, the import list it opens, the Home card while an import copies and after it lands, the four-page replay of the logbook that arrived, and the "Sent on {Brand} before Boardsesh?" card on Progress and the one-scroll Profile. The same PostHog flag gates the backend. The grade dot strip under 12 sends ships without it. A POSITIVE rollout flag: unresolved or off is today\'s app.',
     defaultEnabled: false,
   },
   {

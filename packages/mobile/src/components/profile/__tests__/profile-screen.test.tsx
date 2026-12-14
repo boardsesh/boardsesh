@@ -13,6 +13,7 @@ import type { ProfileScreenBody } from '../ProfileScreenView';
 import type { UseProfileScopeMenuInput } from '../use-profile-scope-menu';
 
 const net = vi.hoisted(() => ({ offline: false }));
+const flags = vi.hoisted(() => ({ logbookImport: true }));
 const server = vi.hoisted(() => ({
   calls: [] as string[],
   failSummary: null as Error | null,
@@ -131,9 +132,16 @@ vi.mock('../../../lib/routing/scoped-navigation', () => ({
   useScopedRouter: () => ({ push: (href: unknown) => screen.pushed.push(href) }),
 }));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useMoonBoardLogbookImportEnabled: () => false }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useFeatureFlag: (key: string) => key === 'logbook-import-onboarding' && flags.logbookImport,
+}));
 vi.mock('../../../lib/moonboard-import/use-moonboard-import-status', () => ({
-  useMoonBoardImportStatus: () => ({ data: undefined }),
+  useMoonBoardImportStatus: () => ({ data: { linked: false, import: null, importOpen: true } }),
+}));
+vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
+vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
+  hasSeenTip: async () => false,
+  dismissLogbookImportCard: async () => undefined,
 }));
 vi.mock('../../you/ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
 vi.mock('../../you/ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
@@ -176,7 +184,6 @@ import {
   type ProfileDetailRouteParams,
 } from '../../../lib/profile-summary/detail-route';
 import { ProfileDetailScreen } from '../detail/ProfileDetailScreen';
-import { setSetting } from '../../../settings';
 import { ProfileScreen } from '../ProfileScreen';
 
 const lastBody = () => screen.bodies.at(-1) as ProfileScreenBody;
@@ -215,7 +222,7 @@ beforeEach(() => {
   resetProfileScopes();
   clearProfileSummaryCache();
   profileSectionsStore.restoreDefaults();
-  setSetting('profileImportHintDismissedBy', []);
+  flags.logbookImport = true;
 });
 
 afterEach(() => {
@@ -315,6 +322,19 @@ describe('ProfileScreen', () => {
 
     await waitFor(() => expect(screen.auroraAsked).toBe(1));
     await waitFor(() => expect(screen.tracked).toContainEqual(['Import Hint', { action: 'shown' }]));
+    expect(readyContent().importHint).toMatchObject({ boardType: 'kilter' });
+  });
+
+  it('shows no import card, and asks for no linked accounts, with Bring your logbook off', async () => {
+    server.imported = false;
+    flags.logbookImport = false;
+    renderScreen();
+
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    await waitFor(() => expect(server.calls).toHaveLength(4));
+    expect(readyContent().importHint).toBeNull();
+    expect(screen.auroraAsked).toBe(0);
+    expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
   });
 
   it('fades the scope before while the picked one loads, and only that scope', async () => {

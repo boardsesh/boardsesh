@@ -12,6 +12,9 @@ import type { StoryModule } from '../../dev/stories/types';
 import { GradePyramidCard } from './GradePyramidCard';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
+// The same climber once the card is closed anywhere, or with `logbook-import-onboarding` off.
+const TYPICAL_WITHOUT_CARD = { ...TYPICAL, importHint: false };
+
 // A scope picked online, then lost with the signal: nothing kept for it, so the placard shows.
 const OFFLINE_ON_A_YEAR: ProfileStoryBody = {
   kind: 'blocked',
@@ -51,11 +54,18 @@ const stories: StoryModule = {
       render: (controls) => <ProfileSummaryStory fixture={ESTABLISHED} {...controls} />,
     },
     typical: {
-      name: 'Typical: nothing in December, 8 sends all time, import hint',
+      name: 'Typical: nothing in December, 8 sends all time, import card',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <ProfileSummaryStory fixture={TYPICAL} {...controls} />,
+    },
+    typicalNoImportCard: {
+      name: 'Typical, no import card: closed on Progress or Profile, or Bring your logbook off',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <ProfileSummaryStory fixture={TYPICAL_WITHOUT_CARD} {...controls} />,
     },
     empty: {
       name: 'Empty: no ticks yet',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasLogbookImportPath,
   logbookImportCardBoard,
+  logbookImportCardMayShow,
   type LogbookImportCardInput,
 } from '../logbook-import-card-eligibility';
 
@@ -59,6 +60,44 @@ describe('logbookImportCardBoard', () => {
 
   it.each(['woods', 'spray', null, undefined])('stays hidden for a main board with no import path: %s', (board) => {
     expect(logbookImportCardBoard({ ...READY, mainBoardType: board })).toBeNull();
+  });
+
+  it('stays hidden once something was imported, and while that answer loads', () => {
+    expect(logbookImportCardBoard({ ...READY, hasImportedTicks: true })).toBeNull();
+    expect(logbookImportCardBoard({ ...READY, hasImportedTicks: null })).toBeNull();
+  });
+
+  it('gives the Profile (nothing imported) the same answer as Progress (no such read), whatever else is true', () => {
+    const variations: Partial<LogbookImportCardInput>[] = [
+      {},
+      { flagOn: false },
+      { viewerIsOwner: false },
+      { dismissed: true },
+      { dismissed: undefined },
+      { credentials: [{ boardType: 'kilter' }] },
+      { credentials: undefined },
+      { moonBoard: { linked: true, import: null, importOpen: true } },
+      { moonBoard: undefined },
+      { mainBoardType: 'moonboard', moonBoard: { linked: false, import: null, importOpen: false } },
+      { mainBoardType: 'tension' },
+      { mainBoardType: 'woods' },
+    ];
+    for (const variation of variations) {
+      const progress = { ...READY, ...variation };
+      expect(logbookImportCardBoard({ ...progress, hasImportedTicks: false })).toBe(logbookImportCardBoard(progress));
+    }
+  });
+});
+
+describe('logbookImportCardMayShow', () => {
+  it('asks for nothing with the flag off, on someone else’s profile, or with ticks imported or loading', () => {
+    const ready = { flagOn: true, viewerIsOwner: true };
+    expect(logbookImportCardMayShow(ready)).toBe(true);
+    expect(logbookImportCardMayShow({ ...ready, hasImportedTicks: false })).toBe(true);
+    expect(logbookImportCardMayShow({ ...ready, flagOn: false })).toBe(false);
+    expect(logbookImportCardMayShow({ ...ready, viewerIsOwner: false })).toBe(false);
+    expect(logbookImportCardMayShow({ ...ready, hasImportedTicks: true })).toBe(false);
+    expect(logbookImportCardMayShow({ ...ready, hasImportedTicks: null })).toBe(false);
   });
 });
 

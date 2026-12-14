@@ -3,11 +3,13 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View, type ScrollViewProps } from 'react-native';
 import type { ScrollEdgeListProps } from '../../hooks/use-scroll-edge-backdrop';
 import type { ProfileSectionId } from '../../lib/profile-sections';
+import { spacing } from '../../theme/tokens';
+import { BoardThumbnail, type BoardThumbnailBoard } from '../boards/BoardThumbnail';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
+import { LogbookImportCardView } from '../you/LogbookImportCardView';
 import { ClimbingDaysCard } from './ClimbingDaysCard';
 import { EditSectionsRow } from './EditSectionsRow';
 import { GradePyramidCard } from './GradePyramidCard';
-import { ImportHintCard } from './ImportHintCard';
 import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCard';
 import { MonthBarsCard } from './MonthBarsCard';
 import { ProfileHeroView, type HeroIdentity } from './ProfileHeroView';
@@ -33,6 +35,9 @@ export type ProfileSummaryActions = {
   onDismissImportHint: () => void;
   onEditSections: () => void;
 };
+
+/** Progress's "Sent on {Brand} before Boardsesh?" card: the board it offers and, when it is the active one, its art. */
+export type ProfileImportHint = { boardType: string; board: BoardThumbnailBoard | null };
 
 /** Sections drawn by a connected shelf the screen supplies: they load their own data and hide when empty. */
 export type ProfileSummaryShelves = Partial<Record<'playlists' | 'betaVideos', ReactNode>>;
@@ -62,8 +67,8 @@ export type ProfileSummaryContentProps = {
   topSends: readonly TopSendCardItem[];
   logbook: readonly LogbookPreviewEntry[];
   sessions: readonly SessionPreviewEntry[];
-  /** Show the import invitation; the board brand when known. Own profile only. */
-  importHint: { boardType: string | null } | null;
+  /** Show the import card. Own profile only. */
+  importHint: ProfileImportHint | null;
   shelves?: ProfileSummaryShelves;
   actions: ProfileSummaryActions;
   topInset: number;
@@ -204,10 +209,12 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         key: 'importHint',
         rhythm: 'card',
         node: (
-          <ImportHintCard
+          <LogbookImportCardView
             boardType={importHint.boardType}
-            onAction={actions.onImport}
+            thumbnail={importHint.board ? <BoardThumbnail board={importHint.board} size="regular" /> : undefined}
+            onOpen={actions.onImport}
             onDismiss={actions.onDismissImportHint}
+            style={styles.importCard}
           />
         ),
       });
@@ -285,4 +292,6 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
 
 const styles = StyleSheet.create({
   footer: { marginTop: SHELF_SECTION_GAP },
+  // The list's card rhythm puts the gap above it; the sides match every Profile card.
+  importCard: { marginHorizontal: spacing[4] },
 });

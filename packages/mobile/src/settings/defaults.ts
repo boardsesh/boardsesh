@@ -64,7 +64,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeSectionsV1: null,
   homeLogbookImportCardShown: true,
   profileSectionsV1: null,
-  profileImportHintDismissedBy: [],
   discoverSectionsV1: null,
   discoverScopesV1: null,
   playlistSearchRecentsV1: null,

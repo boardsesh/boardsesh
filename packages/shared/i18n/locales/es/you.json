@@ -474,14 +474,6 @@
         "title": "Sesiones",
         "metaHardest": "{{sends}} · más duro {{grade}}"
       },
-      "import": {
-        "title": "Trae tu historial de {{board}}",
-        "titleGeneric": "Trae tu historial",
-        "body": "¿Ya registras en {{board}}? Trae tus encadenes para que cuenten todos.",
-        "bodyGeneric": "¿Registraste bloques antes de Boardsesh? Tráelos para que cada encadene cuente.",
-        "action": "Traer mi historial",
-        "dismiss": "Ocultar esta tarjeta"
-      },
       "edit": {
         "sections": "Editar secciones",
         "description": "Elige qué muestra tu perfil y en qué orden."

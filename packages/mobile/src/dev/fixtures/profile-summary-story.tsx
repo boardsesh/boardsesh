@@ -209,7 +209,7 @@ export function ProfileSummaryStory({
         topSends: fixture.topSends,
         logbook: fixture.logbook,
         sessions: fixture.sessions,
-        importHint: hintVisible ? { boardType: 'kilter' } : null,
+        importHint: hintVisible ? { boardType: 'kilter', board: null } : null,
         actions,
         Thumbnail,
       },

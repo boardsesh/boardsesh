@@ -120,6 +120,12 @@ Code: `packages/mobile/src/lib/logbook-import/` (rules, tested) and `packages/mo
 - **Replay**, `/logbook-arrival?board=`: the count (900 ms count-up, none under Reduce Motion), the hardest send drawn on the board with its grade beside it, a grade pyramid of at most 8 bars (the easiest V-grades merge into one), then the go-to climb, or the flash count when no climb was sent 3 times. A page with nothing to say is left out. Closing it from any page, or swiping it down, calls `markLogbookArrivalSeen` and updates both cached reads at once.
 - **Push.** `logbook_import_arrived` opens the replay for its `boardType`.
 
+## The "Sent on {Brand} before Boardsesh?" card (app)
+
+Progress shows it under the records card, and the one-scroll Profile (`profile-summary`) at its top. Both decide through one rule, `logbookImportCardBoard` (`packages/mobile/src/lib/integrations/logbook-import-card-eligibility.ts`), and one hook, `useLogbookImportCard`: flag on, your own profile, not closed on this phone, no linked board account, no MoonBoard link or import, and a main board with an import path. The Profile adds one input Progress has no read for: the summary's account-wide `hasImportedTicks`, so a logbook that came over from a file hides it there too. A tap opens `/import-logbook` on that board.
+
+The ✕ is one device-wide record (`dismissLogbookImportCard`), cleared at the sign-in boundary like the logbook's link card, so closing the card on either surface closes it on both, including a page already open underneath. Only the Profile sends events (`Import Hint`, POSTHOG_INVENTORY.md).
+
 ## Storage
 
 Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, `user_logbook_import_offers` (one row per climber: `shown_at`, `outcome`) and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`). Migration `0370_logbook_first_imported_at` adds the nullable `user_logbook_imports.first_imported_at`, with no default, so Postgres records it in the catalog without rewriting the table. The offer is not stored on `user_profiles` because the credential writer pins that table's shape (`packages/db/src/credential-writer-acl.ts`).

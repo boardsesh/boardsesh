@@ -30,6 +30,7 @@ export {
 } from './layouts';
 export {
   buildGradeDotStrip,
+  gradeDotStripOf,
   GRADE_DOT_STRIP_SEND_LIMIT,
   type RawGradeDotColumn,
   type RawGradeDotStrip,

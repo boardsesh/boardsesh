@@ -1,64 +1,55 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { hasNoLinkedBoardAccount } from '../../lib/integrations/board-link-eligibility';
-import { useBoardAccountCredentials } from '../../lib/integrations/use-board-account-credentials';
-import { useMoonBoardImportStatus } from '../../lib/moonboard-import/use-moonboard-import-status';
-import {
-  dismissProfileImportHint,
-  shouldShowImportHint,
-  useProfileImportHintDismissed,
-} from '../../lib/profile-summary/import-hint';
-import { trackImportHint } from '../../lib/profile-summary/profile-summary-analytics';
+import { mainBoardTypeOf, type ProfileBoardCount } from '@boardsesh/profile-stats';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useLogbookImportCard } from '../../lib/logbook-import/use-logbook-import-card';
 import type { ProfileScopeMode } from '../../lib/profile-scope-store';
-import { useScopedRouter } from '../../lib/routing/scoped-navigation';
-import { useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-provider';
+import { trackImportHint } from '../../lib/profile-summary/profile-summary-analytics';
+import type { ProfileImportHint } from './ProfileSummaryContent';
 
 export type ProfileImportHintInput = {
   mode: ProfileScopeMode;
-  userId: string | undefined;
   /** The account's answer from the summary; null while nothing has loaded. */
   hasImportedTicks: boolean | null;
-  /** The board the card names, when one stands out. */
-  boardType: string | null;
+  /** The scope's boards; the one with the most ticks names the card. */
+  boards: readonly ProfileBoardCount[];
 };
 
 /**
- * The import hint's inputs, wiring and events. Linked accounts are only asked
- * for once the summary says nothing was imported, so a climber who imported
- * costs no extra request. `shown` goes out once per mount.
+ * Progress's "Sent on {Brand} before Boardsesh?" card on the Profile: the same
+ * rule, ✕ and import route (`useLogbookImportCard`), plus the summary's
+ * account-wide imported-tick answer, so a climber who imported costs no
+ * linked-account read. `Import Hint` `shown` goes out once per mount.
  */
-export function useProfileImportHint({ mode, userId, hasImportedTicks, boardType }: ProfileImportHintInput) {
-  const router = useScopedRouter();
-  const dismissed = useProfileImportHintDismissed(userId);
-  const askForLinks = mode === 'self' && hasImportedTicks === false && !dismissed;
-  const credentials = useBoardAccountCredentials(askForLinks);
-  const moonBoardImportEnabled = useMoonBoardLogbookImportEnabled();
-  const moonBoard = useMoonBoardImportStatus({ enabled: askForLinks && moonBoardImportEnabled });
-
-  const noAuroraAccount = askForLinks ? hasNoLinkedBoardAccount(credentials.data) : undefined;
-  // With MoonBoard import off there is no MoonBoard account to ask about.
-  const moonBoardLinked = moonBoardImportEnabled ? moonBoard.data?.linked : false;
-  const hasLinkedBoardAccount =
-    noAuroraAccount === undefined || moonBoardLinked === undefined ? undefined : !noAuroraAccount || moonBoardLinked;
-  const show = shouldShowImportHint({ mode, hasImportedTicks, hasLinkedBoardAccount, dismissed });
+export function useProfileImportHint({ mode, hasImportedTicks, boards }: ProfileImportHintInput) {
+  const mainBoardType = useMemo(
+    () => mainBoardTypeOf(boards.map(({ boardType, ticks }) => ({ boardType, count: ticks }))),
+    [boards],
+  );
+  const { boardType, board, open, dismiss } = useLogbookImportCard({
+    viewerIsOwner: mode === 'self',
+    mainBoardType,
+    hasImportedTicks,
+  });
 
   const shownOnce = useRef(false);
   useEffect(() => {
-    if (show && !shownOnce.current) {
+    if (boardType && !shownOnce.current) {
       shownOnce.current = true;
       trackImportHint('shown');
     }
-  }, [show]);
+  }, [boardType]);
 
   const onImport = useCallback(() => {
     trackImportHint('opened');
-    router.push('/settings/integrations');
-  }, [router]);
+    open();
+  }, [open]);
   const onDismiss = useCallback(() => {
-    if (userId) {
-      dismissProfileImportHint(userId);
-    }
+    dismiss();
     trackImportHint('dismissed');
-  }, [userId]);
+  }, [dismiss]);
 
-  return { importHint: show ? { boardType } : null, onImport, onDismiss };
+  const importHint = useMemo<ProfileImportHint | null>(
+    () => (boardType ? { boardType, board } : null),
+    [boardType, board],
+  );
+  return { importHint, onImport, onDismiss };
 }

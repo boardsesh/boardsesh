@@ -474,14 +474,6 @@
         "title": "Sessions",
         "metaHardest": "{{sends}} · la plus dure {{grade}}"
       },
-      "import": {
-        "title": "Importe ton carnet {{board}}",
-        "titleGeneric": "Importe ton carnet",
-        "body": "Tu notes déjà sur {{board}} ? Importe tes croix pour que chacune compte.",
-        "bodyGeneric": "Tu notais des blocs avant Boardsesh ? Importe-les pour que chaque croix compte.",
-        "action": "Importer mon carnet",
-        "dismiss": "Masquer cette carte"
-      },
       "edit": {
         "sections": "Modifier les sections",
         "description": "Choisis ce qu'affiche ton profil, et dans quel ordre."

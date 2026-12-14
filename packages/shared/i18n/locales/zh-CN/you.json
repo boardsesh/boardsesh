@@ -474,14 +474,6 @@
         "title": "攀爬活动",
         "metaHardest": "{{sends}} · 最高 {{grade}}"
       },
-      "import": {
-        "title": "导入你的 {{board}} 攀爬记录",
-        "titleGeneric": "导入你的攀爬记录",
-        "body": "已经在 {{board}} 上记录了？把完攀带过来，每一条都算数。",
-        "bodyGeneric": "在 Boardsesh 之前记录过线路？带过来，让每次完攀都算数。",
-        "action": "导入我的记录",
-        "dismiss": "隐藏此卡片"
-      },
       "edit": {
         "sections": "编辑板块",
         "description": "选择个人主页显示的内容及顺序。"

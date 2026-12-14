@@ -306,8 +306,9 @@ diagnostic) applies on native. The whole surface lives in three files:
   `profile-summary` is a POSITIVE flag (read through `useProfileSummaryEnabled`,
   `=== true`, unresolved or off = off, default off) for the one-scroll Profile
   tab (#8682): on, the climber's own Profile tab shows one scroll driven by the
-  `profileSummary` query, with the scope pop-up, editable sections and the
-  import hint; off, the five sub-tabs render exactly as before and none of the
+  `profileSummary` query, with the scope pop-up and editable sections (the
+  import card at its top is Progress's, so it also needs
+  `logbook-import-onboarding`); off, the five sub-tabs render exactly as before and none of the
   new queries run. Other climbers' profiles are unchanged either way. A cold
   open that lands on Profile before flags resolve shows the old tabs for that
   first frame.

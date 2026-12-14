@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
 import { buildAggregatedStackedBars } from '../chart-builders';
-import { buildGradeDotStrip, GRADE_DOT_STRIP_SEND_LIMIT } from '../grade-dot-strip';
+import { buildGradeDotStrip, GRADE_DOT_STRIP_SEND_LIMIT, gradeDotStripOf } from '../grade-dot-strip';
 import type { LogbookEntry, RawStackedBars } from '../types';
 
 // Real grade taxonomy, no mocks: difficulty 16 → V3, 18 → V4, 20 → V5, 22 → V6.
@@ -99,5 +99,30 @@ describe('buildGradeDotStrip', () => {
   it('counts a climb sent twice once, like the bar chart', () => {
     const twice = sends(2, 16, 'repeat').map((entry) => ({ ...entry, climbUuid: 'same-climb' }));
     expect(stripFor({ kilter: twice })?.totalSends).toBe(1);
+  });
+});
+
+describe('gradeDotStripOf', () => {
+  it('takes counted columns, easiest first, and drops empty grades', () => {
+    expect(
+      gradeDotStripOf([
+        { grade: 'V3', count: 2 },
+        { grade: 'V4', count: 0 },
+        { grade: 'V6', count: 1 },
+      ]),
+    ).toEqual({
+      columns: [
+        { grade: 'V3', count: 2 },
+        { grade: 'V6', count: 1 },
+      ],
+      totalSends: 3,
+      hardestGrade: 'V6',
+    });
+  });
+
+  it('draws nothing with no sends, or with enough for the regular chart', () => {
+    expect(gradeDotStripOf([])).toBeNull();
+    expect(gradeDotStripOf([{ grade: 'V3', count: 0 }])).toBeNull();
+    expect(gradeDotStripOf([{ grade: 'V3', count: GRADE_DOT_STRIP_SEND_LIMIT }])).toBeNull();
   });
 });

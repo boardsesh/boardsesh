@@ -474,14 +474,6 @@
         "title": "Sessions",
         "metaHardest": "{{sends}} · hardest {{grade}}"
       },
-      "import": {
-        "title": "Bring your {{board}} logbook",
-        "titleGeneric": "Bring your logbook",
-        "body": "Already logging on {{board}}? Bring your sends across so every one counts.",
-        "bodyGeneric": "Logged climbs before Boardsesh? Bring them across so every send counts.",
-        "action": "Bring my logbook",
-        "dismiss": "Hide this card"
-      },
       "edit": {
         "sections": "Edit sections",
         "description": "Choose what your profile shows, and in what order."

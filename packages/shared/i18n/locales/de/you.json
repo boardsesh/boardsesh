@@ -474,14 +474,6 @@
         "title": "Sessions",
         "metaHardest": "{{sends}} · schwerste {{grade}}"
       },
-      "import": {
-        "title": "Hol dein {{board}}-Routenbuch rüber",
-        "titleGeneric": "Hol dein Routenbuch rüber",
-        "body": "Schon auf {{board}} eingetragen? Hol deine Begehungen rüber, damit jede zählt.",
-        "bodyGeneric": "Vor Boardsesh schon Boulder eingetragen? Hol sie rüber, damit jede Begehung zählt.",
-        "action": "Mein Routenbuch holen",
-        "dismiss": "Karte ausblenden"
-      },
       "edit": {
         "sections": "Bereiche bearbeiten",
         "description": "Wähle, was dein Profil zeigt und in welcher Reihenfolge."
