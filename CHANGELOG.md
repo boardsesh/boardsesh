@@ -17,6 +17,8 @@ A new version shipped to the Play Store.
 
 ### Fixed
 
+- Done, Cancel and Connect buttons now sit in the top bar on the MoonBoard import, crew join and other sheets, where iOS puts them. ([#8685](https://github.com/boardsesh/boardsesh/pull/8685))
+  The analytics question on first launch keeps Allow and No thanks together at the bottom of the screen.
 - Warm-ups now stay below where your workout starts, so a ladder or pyramid gets a real warm-up ([#8675](https://github.com/boardsesh/boardsesh/pull/8675))
   Warm-up climbs never come out harder than planned, even on boards with few climbs
 

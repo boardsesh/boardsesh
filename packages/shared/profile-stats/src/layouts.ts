@@ -1,6 +1,7 @@
 import { MOONBOARD_LAYOUTS, formatBoardDisplayName, SUPPORTED_BOARDS as PICKER_BOARDS } from '@boardsesh/board-config';
 import { getLayout, ORPHANED_KILTER_LAYOUT_DEFAULTS } from '@boardsesh/board-constants/product-sizes';
 import { SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
+import type { RawLayoutPercentage } from './types';
 
 /**
  * Board types charted on the profile — the SCHEMA list, every board that can
@@ -154,4 +155,26 @@ export const sortLayoutKeys = (layoutKeys: string[]): string[] => {
     }
     return a.localeCompare(b);
   });
+};
+
+/**
+ * The board type the climber has the most climbs on, summed over its layouts.
+ * A tie keeps the board listed first. `null` when nothing has a climb.
+ */
+export const mainBoardTypeOf = (
+  layouts: readonly Pick<RawLayoutPercentage, 'boardType' | 'count'>[],
+): string | null => {
+  const countByBoard = new Map<string, number>();
+  for (const { boardType, count } of layouts) {
+    countByBoard.set(boardType, (countByBoard.get(boardType) ?? 0) + count);
+  }
+  let main: string | null = null;
+  let mainCount = 0;
+  for (const [boardType, count] of countByBoard) {
+    if (count > mainCount) {
+      main = boardType;
+      mainCount = count;
+    }
+  }
+  return main;
 };

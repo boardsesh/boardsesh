@@ -370,10 +370,10 @@
       },
       "logbookImport": {
         "title": "Bring your MoonBoard logbook, favorites and lists over",
-        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Your favorites stay favorites, and your lists become playlists.",
+        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Favorites stay favorites, and lists become playlists.",
         "points": {
-          "login": "Sign in with your MoonBoard login so we can copy your logbook, favorites and lists. We keep it encrypted, use it for nothing else, and delete your password once everything is copied.",
-          "once": "We copy them once. It can take a while, and everything shows up in Boardsesh when it's done.",
+          "login": "We keep your login encrypted, use it for nothing else, and delete the password once everything is copied.",
+          "once": "We copy once. It can take a few hours, and everything shows up by itself when it's done.",
           "unlink": "Unlink any time in Settings › Connected apps. Anything already copied stays."
         },
         "fields": {
@@ -382,7 +382,7 @@
           "showPassword": "Show password",
           "hidePassword": "Hide password"
         },
-        "connect": "Connect MoonBoard",
+        "connect": "Connect",
         "notNow": "Not now",
         "close": "Close",
         "disclaimer": "Works with MoonBoard. Boardsesh isn't made or endorsed by Moon Climbing.",
@@ -411,9 +411,18 @@
           "title": "Your MoonBoard climbs are in",
           "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
           "loginDeleted": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
-          "close": "Done"
+          "close": "Done",
+          "copied": {
+            "logbook": "Logbook",
+            "logbookDetail": "Your sends, grades and notes",
+            "favorites": "Favorites",
+            "favoritesDetail": "Still favorites",
+            "lists": "Lists",
+            "listsDetail": "Now playlists"
+          }
         },
         "unlink": "Unlink MoonBoard",
+        "unlinkFootnote": "Climbs already copied stay in your logbook.",
         "unlinkConfirm": {
           "title": "Unlink MoonBoard?",
           "message": "We delete your MoonBoard login and stop a copy that hasn't finished. Anything already copied stays in Boardsesh.",
@@ -906,5 +915,135 @@
     "pending": "Waiting to post…",
     "failed": "This reply hasn’t reached the bug tracker yet.",
     "retrySend": "Try sending again"
+  },
+  "importLogbook": {
+    "title": "Bring your logbook",
+    "close": "Close",
+    "intro": {
+      "fresh": "Bring the sends you logged before Boardsesh. Pick the board you logged on.",
+      "underWay": "Most copies land in a few minutes. MoonBoard copies wait in line and can take a few hours. We'll tell you when they land.",
+      "done": "Tap a board that's in to see what came over."
+    },
+    "footer": "Works with Kilter, MoonBoard and Tension. Boardsesh isn't made or endorsed by Aurora Climbing, Moon Climbing or Tension Climbing.",
+    "rows": {
+      "keepsComing": "Sign in · new sends keep coming",
+      "linkedKeepsComing": "Linked · new sends keep coming",
+      "copiedOnce": "Sign in · copied once",
+      "other": "Other Aurora boards",
+      "otherBrands": "Decoy, Touchstone, Grasshopper, Soill",
+      "signInOrFile": "Sign in or use a file"
+    },
+    "status": {
+      "queued": "Waiting in line",
+      "copying": "Copying",
+      "doneCount_one": "In · {{count}} tick",
+      "doneCount_other": "In · {{count}} ticks",
+      "done": "In",
+      "signInAgain": "Sign in again"
+    },
+    "other": {
+      "title": "Other Aurora boards",
+      "body": "Pick the board you logged on."
+    },
+    "kilterFork": {
+      "heading": "How do you sign in to Kilter?",
+      "body": "Kilter has two apps. Pick the one you logged your climbs in.",
+      "email": "With my email",
+      "emailDetail": "The Kilter app · new sends keep coming",
+      "username": "With a username",
+      "usernameDetail": "The old Kilter app · bring a file over once",
+      "footer": "Not sure? Open Kilter and look at the sign-in screen. If it asks for your email, it's the new app."
+    },
+    "signIn": {
+      "copy": "Copy",
+      "heading": "Sign in to {{boardName}}",
+      "bodyKeepsComing": "Your sends and attempts come over, then new ones follow by themselves.",
+      "bodyMoonBoard": "Your logbook, favorites and lists come over once.",
+      "email": "{{boardName}} email",
+      "username": "{{boardName}} username",
+      "emailOrUsername": "{{boardName}} email or username",
+      "password": "{{boardName}} password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "trust": {
+        "kilter": "We swap your password for a sign-in key and don't keep the password.",
+        "aurora": "We keep your password encrypted so new sends keep coming. Unlink and it's gone.",
+        "moonboard": "We keep your password encrypted until the copy finishes, then delete it."
+      },
+      "worksWith": {
+        "kilter": "Works with Kilter. Boardsesh isn't made or endorsed by Aurora Climbing or Kilter.",
+        "tension": "Works with Tension. Boardsesh isn't made or endorsed by Aurora Climbing or Tension Climbing.",
+        "moonboard": "Works with MoonBoard. Boardsesh isn't made or endorsed by Moon Climbing.",
+        "aurora": "Works with {{boardName}}. Boardsesh isn't made or endorsed by Aurora Climbing or the board's maker."
+      },
+      "useFile": "Use a file instead",
+      "useFileDetail": "Import the export file {{boardName}} emails you",
+      "errors": {
+        "wrongLogin": "{{boardName}} didn't take that login. Check it and try again.",
+        "wrongLoginUsername": "{{boardName}} didn't take that. It wants your username, not your email.",
+        "rateLimited": "Too many tries. Try again in {{time}}.",
+        "unreachable": "{{boardName}} isn't answering. Try again in {{time}}.",
+        "notOpen": "MoonBoard copying isn't switched on yet. Your login wasn't sent anywhere.",
+        "kilterNotAllowed": "Kilter sign-in isn't open for you yet. Bring your file over instead.",
+        "alreadyLinked": "That {{boardName}} account is linked to another Boardsesh account.",
+        "signedOut": "Sign in to Boardsesh again, then try once more.",
+        "network": "No answer came back. Check your signal and try again.",
+        "failed": "That didn't go through. Try again."
+      }
+    },
+    "file": {
+      "heading": "Bring your {{boardName}} file",
+      "body": "Aurora emails you a file with your logbook. Ask for it, then open it here.",
+      "bodyNoRequest": "Got a logbook file from {{boardName}}? Open it here.",
+      "ask": "Ask Aurora for your file",
+      "askDetail": "Opens an email that's ready to send",
+      "open": "Got the email? Open the file here",
+      "pickAnother": "Open a different file",
+      "openDetail": "The .json file from the email",
+      "sends_one": "{{count}} send",
+      "sends_other": "{{count}} sends",
+      "attempts_one": "{{count}} attempt",
+      "attempts_other": "{{count}} attempts",
+      "circuits_one": "{{count}} circuit",
+      "circuits_other": "{{count}} circuits",
+      "draftClimbs_one": "{{count}} draft climb",
+      "draftClimbs_other": "{{count}} draft climbs",
+      "import": "Import",
+      "keepOpen": "Keep this screen open until it finishes. Running it again never doubles anything.",
+      "starting": "Getting started",
+      "completeTitle": "Your {{boardName}} climbs are in",
+      "completeBody_one": "{{count}} item came over.",
+      "completeBody_other": "{{count}} items came over.",
+      "partial": "Some of it came over. Run the same file again to bring the rest; nothing doubles."
+    },
+    "onTheirWay": {
+      "heading": "Your {{boardName}} climbs are on their way",
+      "body": "Most arrive in a few minutes. Keep climbing, they fill in by themselves.",
+      "bodyMoonBoard": "MoonBoard copies wait in line, so yours could take a few hours. We'll tell you when they land.",
+      "startedNow": "Started just now",
+      "notify": "Tell me when it's in",
+      "notifyDetail": "One notification when your climbs land",
+      "addAnother": "Add another board",
+      "addAnotherDetail": "Kilter, MoonBoard, Tension and other Aurora boards",
+      "done": "Done"
+    },
+    "settingsRow": {
+      "title": "Bring your logbook",
+      "detail": "Kilter, MoonBoard, Tension and other Aurora boards"
+    },
+    "offer": {
+      "titleNewAccount": "Got a {{boardName}} logbook already?",
+      "titleFewSends_one": "{{count}} send here. Bring the rest.",
+      "titleFewSends_other": "{{count}} sends here. Bring the rest.",
+      "titleSendsSince_one": "{{count}} send since {{since}}. What about before?",
+      "titleSendsSince_other": "{{count}} sends since {{since}}. What about before?",
+      "titleClimbingSince": "Climbing here since {{since}}. What about before?",
+      "body": "Your sends, attempts and circuits come with you, so your pyramid starts where you really are.",
+      "bodyMoonBoard": "Your logbook, favorites and lists come with you, so your pyramid starts where you really are.",
+      "differentBoard": "Different board?",
+      "differentBoardDetail": "See every board we can copy from",
+      "bring": "Bring my {{boardName}} logbook",
+      "notNow": "Not now"
+    }
   }
 }

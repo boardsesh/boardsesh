@@ -41,6 +41,8 @@ vi.mock('../../OfflineStateView', () => ({ OfflineStateView: () => createElement
 vi.mock('../ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
 vi.mock('../ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../BoardLinkPrompt', () => ({ BoardLinkPrompt: () => null }));
+vi.mock('../LogbookImportCard', () => ({ LogbookImportCard: () => null }));
+vi.mock('../GradeDistributionSection', () => ({ GradeDistributionSection: () => null }));
 vi.mock('../ProfileBoardOverview', () => ({ ProfileBoardOverview: () => null, ProfileBoardRow: () => null }));
 vi.mock('../StatsSummaryCard', () => ({ StatsSummaryCard: () => null }));
 vi.mock('../PeriodComparisonCard', () => ({ PeriodComparisonCard: () => null }));

@@ -5,6 +5,7 @@
 // fresh install — show it once.
 
 import {
+  LOGBOOK_IMPORT_CARD_DISMISSED_KEY,
   ONBOARDING_BOARD_TIP_KEY,
   ONBOARDING_LINK_EMPTY_DISMISSED_KEY,
   ONBOARDING_SEEN_KEY,
@@ -30,7 +31,7 @@ export function resumeLinkEmptyDismissalWrites(): void {
   linkEmptyDismissalWritesEnabled = true;
 }
 
-export function dismissLinkEmptyPrompt(): Promise<void> {
+function persistProfileCardDismissal(key: string): Promise<void> {
   if (!linkEmptyDismissalWritesEnabled) {
     return Promise.resolve();
   }
@@ -38,13 +39,25 @@ export function dismissLinkEmptyPrompt(): Promise<void> {
     if (!linkEmptyDismissalWritesEnabled) {
       return;
     }
-    await secureStorePreferences.set(ONBOARDING_LINK_EMPTY_DISMISSED_KEY, true);
+    await secureStorePreferences.set(key, true);
   });
 }
 
-/** Remove the device-global dismissal at the authenticated account boundary. */
+export function dismissLinkEmptyPrompt(): Promise<void> {
+  return persistProfileCardDismissal(ONBOARDING_LINK_EMPTY_DISMISSED_KEY);
+}
+
+/** The ✕ on Progress's "Sent on {Brand} before Boardsesh?" card. Same account fence as the link card. */
+export function dismissLogbookImportCard(): Promise<void> {
+  return persistProfileCardDismissal(LOGBOOK_IMPORT_CARD_DISMISSED_KEY);
+}
+
+/** Remove the device-global dismissals of both profile cards at the authenticated account boundary. */
 export function clearLinkEmptyPromptDismissal(): Promise<void> {
-  return enqueueLinkEmptyDismissalOperation(() => secureStorePreferences.remove(ONBOARDING_LINK_EMPTY_DISMISSED_KEY));
+  return enqueueLinkEmptyDismissalOperation(async () => {
+    await secureStorePreferences.remove(ONBOARDING_LINK_EMPTY_DISMISSED_KEY);
+    await secureStorePreferences.remove(LOGBOOK_IMPORT_CARD_DISMISSED_KEY);
+  });
 }
 
 /**

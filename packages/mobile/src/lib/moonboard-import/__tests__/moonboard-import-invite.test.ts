@@ -34,6 +34,7 @@ const eligible: Input = {
   firstBoardPickerShown: false,
   onboardingSeen: true,
   status: { linked: false, importOpen: true, import: null },
+  logbookOffer: 'off',
 };
 
 beforeEach(() => {
@@ -42,6 +43,18 @@ beforeEach(() => {
 });
 
 describe('decideMoonBoardImportInvite', () => {
+  it('waits for the "bring your logbook" verdict while that flag is on', () => {
+    expect(decideMoonBoardImportInvite({ ...eligible, logbookOffer: 'pending' })).toBe('wait');
+  });
+
+  it('stands aside for the launch when the logbook page opened instead', () => {
+    expect(decideMoonBoardImportInvite({ ...eligible, logbookOffer: 'shown' })).toBe('none');
+  });
+
+  it('runs as before once the logbook page passes on this launch', () => {
+    expect(decideMoonBoardImportInvite({ ...eligible, logbookOffer: 'none' })).toBe('show');
+  });
+
   it('shows the invite to a signed-in climber on a MoonBoard with the flag on who has not seen it', () => {
     expect(decideMoonBoardImportInvite(eligible)).toBe('show');
   });

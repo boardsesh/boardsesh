@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { Button } from '../Button';
+import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
+import { InsetGroupedList } from '../InsetGroupedList';
+import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { useProfile } from '../../lib/graphql/hooks';
 import { useUserDrawer } from '../user-drawer/UserDrawerProvider';
@@ -114,6 +116,11 @@ export function QaBriefScreen() {
   if (runningPrNumber === null) {
     return (
       <View style={containerStyle}>
+        <SheetTopBar
+          title=""
+          leading={{ kind: 'close', onPress: () => router.back() }}
+          trailing={{ kind: 'forward', label: t('userDrawer.qa.pick'), onPress: () => router.replace('/qa/pick') }}
+        />
         <ScrollView contentContainerStyle={styles.content}>
           <Text variant="title3" style={styles.title}>
             {t('qa.brief.onProductionTitle')}
@@ -121,13 +128,6 @@ export function QaBriefScreen() {
           <Text variant="body" color={systemColors.secondaryLabel}>
             {t('qa.brief.onProductionBody')}
           </Text>
-          <Button
-            title={t('userDrawer.qa.pick')}
-            onPress={() => router.replace('/qa/pick')}
-            variant="filled"
-            size="large"
-          />
-          <Button title={t('actions.close')} onPress={() => router.back()} variant="text" />
         </ScrollView>
       </View>
     );
@@ -189,6 +189,12 @@ export function QaBriefScreen() {
   };
   return (
     <View style={containerStyle}>
+      {/* Close leading, Start testing trailing; the other actions are rows at the end. */}
+      <SheetTopBar
+        title=""
+        leading={{ kind: 'close', onPress: () => router.back() }}
+        trailing={{ kind: 'forward', prominent: true, label: t('qa.brief.startLabel'), onPress: () => router.back() }}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {`${t('qa.brief.screenTitle')} · #${runningPrNumber}`}
@@ -236,23 +242,23 @@ export function QaBriefScreen() {
         ) : null}
 
         <View style={styles.actions}>
-          <Button title={t('qa.brief.startLabel')} onPress={() => router.back()} variant="filled" size="large" />
-          <Button title={t('qa.brief.finishLabel')} onPress={handleFinishTesting} variant="tonal" />
-          {preview?.url ? (
-            <Button
-              title={t('qa.brief.githubLabel')}
-              onPress={() => void openExternalUrl(preview.url, 'qa-brief')}
-              variant="outlined"
-              icon="open.external"
+          <InsetGroupedList separatorInset="gutter">
+            <InsetGroupedActionRow key="finish" label={t('qa.brief.finishLabel')} onPress={handleFinishTesting} />
+            {preview?.url ? (
+              <InsetGroupedActionRow
+                key="github"
+                label={t('qa.brief.githubLabel')}
+                onPress={() => void openExternalUrl(preview.url, 'qa-brief')}
+              />
+            ) : null}
+            <InsetGroupedActionRow
+              key="leave"
+              label={t('qa.brief.leaveLabel')}
+              onPress={handleLeavePreview}
+              disabled={!surfingAvailable}
+              loading={leaving}
             />
-          ) : null}
-          <Button
-            title={t('qa.brief.leaveLabel')}
-            onPress={handleLeavePreview}
-            variant="text"
-            disabled={!surfingAvailable}
-            loading={leaving}
-          />
+          </InsetGroupedList>
         </View>
       </ScrollView>
     </View>
@@ -307,7 +313,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   actions: {
-    gap: spacing[2],
     marginTop: spacing[2],
   },
 });

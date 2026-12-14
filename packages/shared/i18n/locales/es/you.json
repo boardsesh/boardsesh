@@ -270,9 +270,63 @@
       "moonboardCta": "Importar mi historial de MoonBoard",
       "dismiss": "Ahora no"
     },
+    "logbookImport": {
+      "title": "¿Encadenabas en {{boardName}} antes de Boardsesh?",
+      "body": "Trae tu logbook y estas gráficas se llenan desde tu primer encadene.",
+      "dismiss": "Ocultar"
+    },
     "loadError": {
       "sessions": "No se pudieron cargar tus sesiones",
       "progress": "No se pudo cargar tu progreso"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "Copiando tu logbook de {{brand}}",
+        "copyingStarted": "Empezó {{ago}}. Sigue escalando, se llena solo.",
+        "copyingNoTime": "Sigue escalando, se llena solo.",
+        "stillQueued": "Sigue en la cola. No tienes que hacer nada.",
+        "progressLabel": "Copiando tu logbook",
+        "landedSends_one": "{{count}} encadene recibido",
+        "landedSends_other": "{{count}} encadenes recibidos",
+        "landedTicks_one": "{{count}} registro recibido",
+        "landedTicks_other": "{{count}} registros recibidos",
+        "landedSince": "{{brand}} · desde {{date}}",
+        "openHint": "Repasa el logbook que has traído"
+      },
+      "replay": {
+        "pageOf": "Página {{current}} de {{total}}",
+        "next": "Siguiente",
+        "done": "Listo",
+        "retry": "Reintentar",
+        "loadFailed": "No pudimos cargar tu logbook. Revisa la conexión y vuelve a intentarlo.",
+        "nothingYet": "Aún no ha llegado nada de {{brand}}. Te avisaremos cuando llegue.",
+        "countSends_one": "encadene acaba de llegar",
+        "countSends_other": "encadenes acaban de llegar",
+        "countTicks_one": "registro acaba de llegar",
+        "countTicks_other": "registros acaban de llegar",
+        "sinceSends": "Cada encadene en {{brand}} desde el {{date}}.",
+        "sinceTicks": "Cada registro en {{brand}} desde el {{date}}.",
+        "allSends": "Cada encadene que registraste en {{brand}}.",
+        "allTicks": "Cada registro que hiciste en {{brand}}.",
+        "years_one": "{{count}} año en el plafón.",
+        "years_other": "{{count}} años en el plafón.",
+        "hardestTitle": "Tu encadene más duro",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "Tu pirámide",
+        "pyramidSubtitle_one": "{{count}} encadene por grado",
+        "pyramidSubtitle_other": "{{count}} encadenes por grado",
+        "peakOne": "La mayoría de tus encadenes están en {{grade}}.",
+        "peakTwo": "La mayoría de tus encadenes están en {{easier}} y {{harder}}.",
+        "goToTitle": "Tu bloque de siempre",
+        "goToSent_one": "Encadenado {{count}} vez",
+        "goToSent_other": "Encadenado {{count}} veces",
+        "lastSent": "Último encadene: {{date}} · {{angle}}°",
+        "flashesTitle": "Tus flashes",
+        "flashes_one": "flash",
+        "flashes_other": "flashes",
+        "flashesBody_one": "Encadenados al primer intento, de {{count}} encadene.",
+        "flashesBody_other": "Encadenados al primer intento, de {{count}} encadenes."
+      }
     }
   }
 }

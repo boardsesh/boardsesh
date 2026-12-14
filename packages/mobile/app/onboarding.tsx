@@ -6,6 +6,7 @@ import { useTheme as usePaperTheme } from 'react-native-paper';
 import { OnboardingPrompt } from '../src/components/onboarding/OnboardingPrompt';
 import { OnboardingBoardRoute } from '../src/components/onboarding/OnboardingBoardRoute';
 import { OnboardingLinkRoute } from '../src/components/onboarding/OnboardingLinkRoute';
+import { LogbookOfferRoute } from '../src/components/logbook-import/LogbookOfferRoute';
 import { BoardLookStep } from '../src/components/board-look/BoardLookStep';
 import { useTheme } from '../src/providers/theme-provider';
 import { useVariantValue } from '../src/theme/variants';
@@ -24,6 +25,8 @@ import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until
  *   `/onboarding`                  the framing card — why a named board matters
  *   `/onboarding?step=board`       pick one, and take it offline while you're here
  *   `/onboarding?step=link`        optionally link that board account; Back declines
+ *   `/onboarding?step=logbook`     once only: bring your logbook over (replaces `link`
+ *                                  behind `logbook-import-onboarding`, and opens at launch)
  *   `/onboarding?step=board-look`  the 2.4 "which drawing?" question
  *
  * They live behind one route so the app keeps a single launch-time interruption
@@ -79,6 +82,8 @@ function OnboardingScreen() {
   let stepContent: ReactNode;
   if (step === 'board-look') {
     stepContent = <BoardLookRoute bodyColor={bodyColor} backgroundColor={backgroundColor} />;
+  } else if (step === 'logbook') {
+    stepContent = <LogbookOfferRoute backgroundColor={backgroundColor} />;
   } else if (step === 'link') {
     stepContent = <OnboardingLinkRoute iconColor={iconColor} bodyColor={bodyColor} backgroundColor={backgroundColor} />;
   } else if (step === 'board') {

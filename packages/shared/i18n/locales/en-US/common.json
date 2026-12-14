@@ -512,7 +512,8 @@
           "playlists": "At your level",
           "climbingNow": "Climbing now",
           "beta": "Fresh beta",
-          "feed": "Feed"
+          "feed": "Feed",
+          "logbookImport": "Your logbook import"
         },
         "descriptions": {
           "week": "Sessions, sends and weeks running",
@@ -523,7 +524,8 @@
           "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",
           "beta": "New beta videos for your board",
-          "feed": "Sessions and new climbs from your crew. Always last."
+          "feed": "Sessions and new climbs from your crew. Always last.",
+          "logbookImport": "While a logbook copies, and once it lands"
         },
         "presets": {
           "default": "Default",
@@ -710,8 +712,7 @@
       "title_one": "1 send is on its way",
       "title_other": "{{count}} sends are on their way",
       "body_one": "You logged it, but it never reached us. We found it and put it back in the queue. It goes up as soon as you're online, so there's no need to log it again.",
-      "body_other": "You logged them, but they never reached us. We found them and put them back in the queue. They go up as soon as you're online, so there's no need to log them again.",
-      "dismiss": "Got it"
+      "body_other": "You logged them, but they never reached us. We found them and put them back in the queue. They go up as soon as you're online, so there's no need to log them again."
     },
     "about": {
       "title": "About",
