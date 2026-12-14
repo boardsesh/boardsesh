@@ -4,9 +4,13 @@ import {
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,
+  recapPlayed,
+  recapShared,
   type ImportHintAction,
   type ProfileSummaryEventPayload,
   type ProfileSummaryTapSection,
+  type RecapKindProperty,
+  type RecapShareOutcome,
 } from '@boardsesh/analytics';
 import { track } from '../analytics';
 import type { ProfileSectionsEdit } from '../profile-sections';
@@ -37,4 +41,12 @@ export function trackProfileSectionsEdited(edit: ProfileSectionsEdit): void {
 
 export function trackProfileSectionTapped(section: ProfileSummaryTapSection, mode: ProfileScopeMode): void {
   send(profileSectionTapped({ section, own: mode === 'self' }));
+}
+
+export function trackRecapPlayed(kind: RecapKindProperty, pagesViewed: number, completed: boolean): void {
+  send(recapPlayed({ kind, pagesViewed, completed }));
+}
+
+export function trackRecapShared(kind: RecapKindProperty, outcome: RecapShareOutcome): void {
+  send(recapShared({ kind, outcome }));
 }

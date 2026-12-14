@@ -1,0 +1,116 @@
+import {
+  CREATE_PROFILE_RECAP_SHARE_LINK,
+  type CreateProfileRecapShareLinkMutationResponse,
+  type CreateProfileRecapShareLinkVariables,
+} from '@boardsesh/graphql/operations';
+import { hasGraphqlErrorCode, isNetworkError } from '@boardsesh/offline-sync/error-classification';
+import type { RecapKind } from '@boardsesh/profile-stats';
+import { useCallback, useRef, useState } from 'react';
+import { captureAuthCredentialGeneration } from '../auth-store';
+import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
+import { reportHandledError } from '../error-reporting';
+import { getHttpClient } from '../graphql/client';
+import { isGraphqlRateLimitedError } from '../graphql/extract-error-message';
+import { hapticError } from '../haptics';
+import { trackRecapShared } from './profile-summary-analytics';
+import { shareRecapImage } from './recap-share-image';
+import { profileSummaryTimeZone } from './use-profile-summary';
+
+/** Why a share did not open. `unavailable`: the server cannot sign links; Share hides until relaunch. */
+export type RecapShareError = 'offline' | 'rateLimited' | 'unavailable' | 'failed';
+
+export type RecapShareInput = {
+  /** The recap's month, `YYYY-MM`. */
+  month: string;
+  /** The board filter on screen; null for every board. */
+  boardType: string | null;
+  kind: RecapKind;
+  /** The share sheet's title on Android. */
+  title: string;
+};
+
+export type RecapShare = {
+  /** False once the server said it cannot sign share links. */
+  available: boolean;
+  sharing: boolean;
+  error: RecapShareError | null;
+  share: () => void;
+};
+
+// A server without a signing secret says so on every try, so Share stays hidden for the launch.
+let unavailableThisLaunch = false;
+
+/** For tests: forget a SERVICE_UNAVAILABLE answer. */
+export function resetRecapShareAvailability(): void {
+  unavailableThisLaunch = false;
+}
+
+function errorOf(error: unknown): RecapShareError {
+  if (hasGraphqlErrorCode(error, 'SERVICE_UNAVAILABLE')) {
+    return 'unavailable';
+  }
+  if (isGraphqlRateLimitedError(error)) {
+    return 'rateLimited';
+  }
+  if (isNetworkError(error) || getConnectivitySnapshot().effectiveOffline) {
+    return 'offline';
+  }
+  return 'failed';
+}
+
+/**
+ * Share the recap as an image: ask the server for a signed card link for this month, zone and
+ * board, download the card and open the share sheet with it. One share at a time. Every attempt
+ * sends one `Recap Shared`.
+ */
+export function useRecapShare({ month, boardType, kind, title }: RecapShareInput): RecapShare {
+  const [available, setAvailable] = useState(!unavailableThisLaunch);
+  const [sharing, setSharing] = useState(false);
+  const [error, setError] = useState<RecapShareError | null>(null);
+  const inFlight = useRef(false);
+
+  const share = useCallback(() => {
+    if (inFlight.current || unavailableThisLaunch) {
+      return;
+    }
+    inFlight.current = true;
+    setSharing(true);
+    setError(null);
+    const run = async () => {
+      // `errorOf` reads the same snapshot, so this lands as `offline`.
+      if (getConnectivitySnapshot().effectiveOffline) {
+        throw new Error('Offline');
+      }
+      const generation = captureAuthCredentialGeneration();
+      const response = await getHttpClient().request<
+        CreateProfileRecapShareLinkMutationResponse,
+        CreateProfileRecapShareLinkVariables
+      >(CREATE_PROFILE_RECAP_SHARE_LINK, {
+        input: { month, timeZone: profileSummaryTimeZone(), ...(boardType === null ? {} : { boardType }) },
+      });
+      return shareRecapImage({ url: response.createProfileRecapShareLink.url, title, generation });
+    };
+    run()
+      .then((outcome) => trackRecapShared(kind, outcome))
+      .catch((caught: unknown) => {
+        const reason = errorOf(caught);
+        if (reason === 'unavailable') {
+          unavailableThisLaunch = true;
+          setAvailable(false);
+        }
+        if (reason === 'failed') {
+          reportHandledError(caught, { tags: { source: 'profile-recap', op: 'share' } });
+        }
+        // An inline error, not a toast: a toast draws behind this full-screen route.
+        hapticError();
+        setError(reason);
+        trackRecapShared(kind, 'failed');
+      })
+      .finally(() => {
+        inFlight.current = false;
+        setSharing(false);
+      });
+  }, [month, boardType, kind, title]);
+
+  return { available, sharing, error, share };
+}
