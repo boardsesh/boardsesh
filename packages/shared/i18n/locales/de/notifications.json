@@ -55,6 +55,7 @@
     "default": "Du hast eine neue Benachrichtigung",
     "sprayWallReady": "{{wall}} ist bereit zur Prüfung.",
     "sprayWallReadyGeneric": "Das Foto deiner Spraywall ist bereit zur Prüfung.",
+    "logbookImportArrived": "Dein Routenbuch ist da. Tippe, um zu sehen, was angekommen ist.",
     "bugReportReply": "Boardsesh hat auf deine Fehlermeldung geantwortet",
     "boardReportedWrongSetup": "Jemand meldet: Dein Board {{board}} ist falsch eingerichtet",
     "boardReportedDuplicate": "Jemand meldet: Dein Board {{board}} ist doppelt gelistet",

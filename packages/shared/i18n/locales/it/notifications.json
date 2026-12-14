@@ -55,6 +55,7 @@
     "default": "Hai una nuova notifica",
     "sprayWallReady": "{{wall}} è pronta da controllare.",
     "sprayWallReadyGeneric": "La foto della tua Spraywall è pronta da controllare.",
+    "logbookImportArrived": "Il tuo diario è arrivato. Tocca per vedere cosa contiene.",
     "bugReportReply": "Boardsesh ha risposto alla tua segnalazione di bug",
     "boardReportedWrongSetup": "Un climber dice che il tuo pannello {{board}} è configurato male",
     "boardReportedDuplicate": "Un climber dice che il tuo pannello {{board}} è elencato due volte",

@@ -37,16 +37,15 @@ function makeNotification(overrides: Partial<GroupedNotification> = {}): Grouped
 
 /**
  * Every member of the schema's `NotificationType` enum, read off the SDL the
- * backend actually serves rather than retyped here. A hand-written list can only
- * ever agree with itself: the previous version of this file asserted one literal
- * array equalled another, so a type added to the union sailed past both.
+ * backend serves (skipping comments and "…" value descriptions) rather than
+ * retyped: a hand-written list only agrees with itself, so a new type slips by.
  */
 const NOTIFICATION_TYPE_SDL = typeDefs.find((document) => document.includes('enum NotificationType')) ?? '';
 
 const ALL_TYPES = (/enum NotificationType \{([^}]*)\}/.exec(NOTIFICATION_TYPE_SDL)?.[1] ?? '')
   .split('\n')
   .map((line) => line.trim())
-  .filter((line) => line.length > 0 && !line.startsWith('#')) as NotificationType[];
+  .filter((line) => line.length > 0 && !line.startsWith('#') && !line.startsWith('"')) as NotificationType[];
 
 describe('notificationCopy', () => {
   // Bare branches — no commentBody, no setterUsername, no gymName. Keys are the
@@ -76,6 +75,7 @@ describe('notificationCopy', () => {
     ['new_climbs_synced', 'items.newClimbsSynced'],
     ['gym_claim_approved', 'items.gymClaimApprovedGeneric'],
     ['spray_wall_detection_completed', 'items.sprayWallReadyGeneric'],
+    ['logbook_import_arrived', 'items.logbookImportArrived'],
     // Bare = no proposalType and no climbName, so the setter row lands on the
     // climb-free key rather than a string with an empty {{climb}} hole in it.
     ['proposal_on_your_climb', 'items.proposalOnYourClimbGeneric'],

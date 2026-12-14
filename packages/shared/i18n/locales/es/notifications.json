@@ -55,6 +55,7 @@
     "default": "Tienes una nueva notificación",
     "sprayWallReady": "{{wall}} está listo para revisar.",
     "sprayWallReadyGeneric": "La foto de tu Spraywall está lista para revisar.",
+    "logbookImportArrived": "Tu logbook ya está aquí. Toca para ver lo que ha llegado.",
     "bugReportReply": "Boardsesh ha respondido a tu informe de error",
     "boardReportedWrongSetup": "Un escalador dice que tu plafón {{board}} está mal configurado",
     "boardReportedDuplicate": "Un escalador dice que tu plafón {{board}} aparece duplicado",

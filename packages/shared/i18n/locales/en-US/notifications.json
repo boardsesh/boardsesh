@@ -55,6 +55,7 @@
     "default": "You have a new notification",
     "sprayWallReady": "{{wall}} is ready to review.",
     "sprayWallReadyGeneric": "Your Spraywall photo is ready to review.",
+    "logbookImportArrived": "Your logbook is in. Tap to see what landed.",
     "bugReportReply": "Boardsesh replied to your bug report",
     "boardReportedWrongSetup": "A climber says your board {{board}} is set up wrong",
     "boardReportedDuplicate": "A climber says your board {{board}} is listed twice",

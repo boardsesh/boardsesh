@@ -55,6 +55,7 @@
     "default": "Tu as une nouvelle notification",
     "sprayWallReady": "{{wall}} est prêt à vérifier.",
     "sprayWallReadyGeneric": "La photo de ton Spraywall est prête à vérifier.",
+    "logbookImportArrived": "Ton carnet est arrivé. Touche pour voir ce qu’il contient.",
     "bugReportReply": "Boardsesh a répondu à ton signalement de bug",
     "boardReportedWrongSetup": "Un grimpeur dit que ta board {{board}} est mal configurée",
     "boardReportedDuplicate": "Un grimpeur dit que ta board {{board}} est listée en double",
