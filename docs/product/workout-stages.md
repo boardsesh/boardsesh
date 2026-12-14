@@ -10,22 +10,26 @@ Issue [#5379](https://github.com/boardsesh/boardsesh/issues/5379), part of epic
 ## The model
 
 A workout is an ordered list of **blocks**, and every part of it is one, the warm-up
-included. A block (`WorkoutBlockSpec`) is either a warm-up of one length (standard or
-extended) or one run of the generator (volume, pyramid, ladder, grade focus, or one of
+included. A block (`WorkoutBlockSpec`) is a warm-up of one length (standard or
+extended), a Set angle block (below), or one run of the generator (volume, pyramid, ladder, grade focus, or one of
 the timed types: on the minute, 4x4, limit bouldering) at one target grade, plus its own
 climb filters (`WorkoutStageFilters`: climb bias, min ascents, min rating, tall only,
-wide only). Each block becomes one **stage**. The code lives in
+wide only). Each block but Set angle becomes one **stage**. The code lives in
 `packages/shared/playlist-generator/src/stages.ts`, pure TS and JSON-serialisable.
 
 - `WorkoutPlan` is what the climber asked for: `planFromBlocks(blocks, makeId)` turns
   the blocks into stages, one per block, in the order given. A warm-up can sit anywhere
-  and more than once. A workout block's own `warmUp` option is ignored. A block's
+  and more than once. A **Set angle** block (`{ kind: 'setAngle', angle }`) plans no
+  climbs and makes no stage: every stage after it gets its `angle`, until the next Set
+  angle block, and the stages before the first one carry none (the session's own angle). A workout block's own `warmUp` option is ignored. A block's
   `filters` pass to its stage; on a workout stage they win over the copies its
   `options` carry. The generator plans grades only, so filters never change a slot.
 - `generateStagedPlan(plan, grades)` fills every stage with grade slots. Each slot names
-  its stage id. A warm-up ramps to the grade of the first workout stage after it,
-  skipping any warm-ups in between (partner warm-ups carry their own `targetGrade` and
-  use that instead). With no workout stage after it, it is a **cool-down**: the climbs
+  its stage id. A warm-up ramps up to the grade the first workout stage after it
+  opens on (`openingGrade`: a ladder's first step, a pyramid's base, a descending
+  ladder's top, Volume's target), skipping any warm-ups in between, so every warm-up
+  climb sits below where that stage starts. A partner warm-up carries its own
+  `targetGrade` and ramps there instead. With no workout stage after it, it is a **cool-down**: the climbs
   the same warm-up would plan up to the grade the nearest workout stage before it ends
   on, hardest first, in the `coolDown` section. That stage ends on its last planned
   climb, capped at its target grade (a volume spread can end above it), so the first
@@ -37,8 +41,8 @@ wide only). Each block becomes one **stage**. The code lives in
 - `WorkoutRun` is what actually got queued: per stage, the queue-item uuids that belong
   to it (`buildWorkoutRun`). A stage with no climbs is left out. A workout stage also
   keeps its `targetGrade`, and every stage keeps its `filters`, so a block added later
-  can start from them. A warm-up planned as a cool-down keeps `coolDown: true`. All
-  three are optional: a run stored before they existed still loads under the same
+  can start from them. A warm-up planned as a cool-down keeps `coolDown: true`, and a
+  stage after a Set angle block keeps its `angle`. All of these are optional: a run stored before they existed still loads under the same
   storage key. A stage whose stored `filters` this bundle cannot read (a malformed
   field, or a climb bias it does not know) loses just that field; the stage and the run
   load, so the next mid-session block cannot overwrite the stages queued at Start.
@@ -814,6 +818,32 @@ stage's grade (`defaultMidSessionBlock`).
   "Pacing" › Arming).
 - **Analytics.** `SessionQueueGenerated.savedCount` counts the climbs queued, one per 4x4
   set. `failedCount` counts the planned slots with no climb, and is never negative.
+
+### Set angle blocks
+
+A Set angle block holds one board angle, picked from the board's own angles
+(`useBoardAngleOptions`: 25° and 40° on a MoonBoard). It is offered only on a board whose
+angle the climber can change (`canAdjustBoardAngle`), never in the mid-session "Add a
+block" sheet, and it has no climb filters, since it fetches no climbs. The use it was built
+for: warm up on a MoonBoard at 25°, then a Set angle 40° block, then the session.
+
+In the preview every slot after it carries its stage's `angle`, its pool key gains `@angle`
+(`poolKeyForSlot` in `slot-fetch.ts`; a slot with no angle keeps the key it always had), and
+its search runs on the board at that angle (`slotFetchContext`), so its climbs and grades are
+the ones at that angle. The row key of a stage includes its angle (`rowKeysByStageId`), so
+changing a Set angle block never keeps rows picked at the old angle.
+
+In session the angle is per phone, not per session: it is the active board's. Each run stage
+keeps its `angle`, and `locateInRun` reports it. `WorkoutAngleSync` (rendered by
+`WorkoutRunSessionSync`) watches the climb on the wall: when its stage's angle differs from
+the board's and the board can move, it asks once per stage, "Set your board to 40°?", with
+Switch and Not now (`workoutAngleOffer`, `claimWorkoutAngleOffer`). Switch goes through
+`useSetBoardAngle`, the same path as the angle picker, which regrades the upcoming queue and
+logs later ticks at the new angle. Not now leaves the board alone; the climber can still
+change it from the picker. A session that starts on a Set angle block asks at once. Until the
+switch, the queue shows the later blocks' climbs regraded at the current angle, like any
+queued climb. The angle stays on the phone: the server copy of the workout
+(`session-workout-plan.ts`) does not send it.
 
 ### Borrowing from nearby grades
 
