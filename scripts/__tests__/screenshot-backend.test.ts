@@ -1875,22 +1875,25 @@ describe('screenshot backend', () => {
     const tick = { climbUuid: 'climb-a', quality: 4, effectiveQuality: 4 };
     await start({ mode: 'record', fresh: true });
     upstream.nextGraphqlResponse = { status: 200, body: { data: { ticks: [tick] } } };
-    await request(legacy, ['climb-a', 'climb-b']);
+    await request(legacy, ['climb-b', 'climb-a']);
+    const newer = { ...tick, climbUuid: 'climb-b', currentOpinion: { quality: 5 } };
+    upstream.nextGraphqlResponse = { status: 200, body: { data: { ticks: [newer] } } };
+    await request(current, ['climb-c', 'climb-b']);
     await stop();
     await start({ mode: 'replay' });
     expect(await (await request(current, ['climb-a'])).json()).toEqual({
       data: { ticks: [{ ...tick, currentOpinion: null }] },
     });
+    expect(await (await request(current, ['climb-b'])).json()).toEqual({ data: { ticks: [newer] } });
     expect(await (await request(legacy, ['climb-a'])).json()).toEqual({ data: { ticks: [tick] } });
     const drift = await request(current.replace('climbUuid', 'climbUuid comment'), ['climb-a']);
     expect(await drift.json()).toMatchObject({ errors: [{ extensions: { code: 'SCREENSHOT_FIXTURE_MISS' } }] });
   });
 
   describe('batched replay', () => {
-    const CLIMB_STATS_QUERY =
-      'query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {\n' +
-      '  climbStatsForClimbs(boardName: $boardName, climbUuids: $climbUuids) {\n' +
-      '    climbUuid\n    angle\n  }\n}';
+    const CLIMB_STATS_QUERY = `query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {
+      climbStatsForClimbs(boardName: $boardName, climbUuids: $climbUuids) { climbUuid angle }
+    }`;
 
     type StatsRow = { climbUuid: string; angle: number };
     const statsRow = (climbUuid: string, angle: number): StatsRow => ({ climbUuid, angle });
@@ -1996,9 +1999,8 @@ describe('screenshot backend', () => {
     });
 
     it('composes a response list of bare ids, for an operation whose items are the ids themselves', async () => {
-      const favoritesQuery =
-        'query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n' +
-        '  favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n}';
+      const favoritesQuery = `query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {
+        favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle) }`;
       const favorites = (climbUuids: string[]): Promise<Response> =>
         postGraphql({
           operationName: 'Favorites',
@@ -2027,8 +2029,6 @@ describe('screenshot backend', () => {
     });
   });
 
-  // An operation the recorded set holds nothing for may carry a declared
-  // answer — see REPLAY_DEFAULT_RESPONSES in scripts/lib/screenshot-fixtures.ts.
   describe('replay defaults', () => {
     const ADMIN_FLAG_QUERY = 'query ProfileAdminFlag {\n  profile {\n    id\n    isAdmin\n  }\n}';
     const adminFlag = (): Promise<Response> =>
