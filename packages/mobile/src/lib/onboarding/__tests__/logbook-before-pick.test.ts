@@ -12,8 +12,7 @@ import {
   rowForBoardParam,
 } from '../logbook-before-pick';
 
-const OFFER = { audience: 'NEW_ACCOUNT', boardType: null };
-const READY = { enabled: true, signedIn: true, offline: false, offer: OFFER };
+const READY = { enabled: true, signedIn: true, offline: false, offered: true };
 
 function board(uuid: string, boardType: string): UserBoard {
   return { uuid, boardType } as unknown as UserBoard;
@@ -29,7 +28,7 @@ describe('decideFirstRunEntry', () => {
     ['the flag is off', { enabled: false }],
     ['signed out', { signedIn: false }],
     ['offline', { offline: true }],
-    ['no offer, a failed read or a timeout', { offer: null }],
+    ['no offer, a failed read or a timeout', { offered: false }],
   ])('opens the picker when %s', (_label, change) => {
     expect(decideFirstRunEntry({ ...READY, ...change })).toBe('picker');
   });

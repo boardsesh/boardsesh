@@ -78,7 +78,8 @@ type Documents = {
   '\n  query BoardLiveSessions($boardId: Int!, $boardUuid: ID) {\n    boardLiveSessions(boardId: $boardId, boardUuid: $boardUuid) {\n      ...LiveSessionFields\n    }\n  }\n  \n': typeof types.BoardLiveSessionsDocument;
   '\n  query FrozenLocationSyncEntities($input: FrozenLocationSyncEntitiesInput!) {\n    frozenLocationSyncEntities(input: $input) {\n      entities {\n        entityType\n        entityUuid\n        slug\n        name\n        boardType\n        isSystemOwned\n        ownerProtected\n        isDeleted\n        deletedAt\n        syncFrozenAt\n        sourceKeys\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.FrozenLocationSyncEntitiesDocument;
   '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n': typeof types.ClearLocationSyncFreezeDocument;
-  '\n  query GetLogbookImportOffer($activeBoardType: String, $beforeFirstBoard: Boolean) {\n    logbookImportOffer(activeBoardType: $activeBoardType, beforeFirstBoard: $beforeFirstBoard) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n': typeof types.GetLogbookImportOfferDocument;
+  '\n  query GetLogbookImportOffer($activeBoardType: String) {\n    logbookImportOffer(activeBoardType: $activeBoardType) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n': typeof types.GetLogbookImportOfferDocument;
+  '\n  query GetLogbookImportOfferBeforeFirstBoard {\n    logbookImportOfferBeforeFirstBoard\n  }\n': typeof types.GetLogbookImportOfferBeforeFirstBoardDocument;
   '\n  mutation RecordLogbookImportOffer($event: LogbookImportOfferEvent!) {\n    recordLogbookImportOffer(event: $event)\n  }\n': typeof types.RecordLogbookImportOfferDocument;
   '\n  query GetLogbookImports {\n    logbookImports {\n      boardType\n      state\n      ticksAdded\n      startedAt\n      finishedAt\n      arrivalSeenAt\n    }\n  }\n': typeof types.GetLogbookImportsDocument;
   '\n  query GetLogbookArrival($boardType: String!) {\n    logbookArrival(boardType: $boardType) {\n      boardType\n      tickCount\n      sendCount\n      flashCount\n      firstClimbedAt\n      hardestSend {\n        ...ArrivalClimbFields\n      }\n      goToClimb {\n        ...ArrivalClimbFields\n      }\n      goToSendCount\n      gradeCounts {\n        difficulty\n        count\n      }\n      seenAt\n    }\n  }\n\n  fragment ArrivalClimbFields on ArrivalClimb {\n    climbUuid\n    name\n    angle\n    isMirror\n    difficulty\n    frames\n    layoutId\n    renderBoard {\n      layoutId\n      sizeId\n      setIds\n    }\n    climbedAt\n  }\n': typeof types.GetLogbookArrivalDocument;
@@ -364,8 +365,10 @@ const documents: Documents = {
     types.FrozenLocationSyncEntitiesDocument,
   '\n  mutation ClearLocationSyncFreeze($input: ClearLocationSyncFreezeInput!) {\n    clearLocationSyncFreeze(input: $input) {\n      status\n      entityType\n      entityUuid\n      previousSyncFrozenAt\n    }\n  }\n':
     types.ClearLocationSyncFreezeDocument,
-  '\n  query GetLogbookImportOffer($activeBoardType: String, $beforeFirstBoard: Boolean) {\n    logbookImportOffer(activeBoardType: $activeBoardType, beforeFirstBoard: $beforeFirstBoard) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n':
+  '\n  query GetLogbookImportOffer($activeBoardType: String) {\n    logbookImportOffer(activeBoardType: $activeBoardType) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n':
     types.GetLogbookImportOfferDocument,
+  '\n  query GetLogbookImportOfferBeforeFirstBoard {\n    logbookImportOfferBeforeFirstBoard\n  }\n':
+    types.GetLogbookImportOfferBeforeFirstBoardDocument,
   '\n  mutation RecordLogbookImportOffer($event: LogbookImportOfferEvent!) {\n    recordLogbookImportOffer(event: $event)\n  }\n':
     types.RecordLogbookImportOfferDocument,
   '\n  query GetLogbookImports {\n    logbookImports {\n      boardType\n      state\n      ticksAdded\n      startedAt\n      finishedAt\n      arrivalSeenAt\n    }\n  }\n':
@@ -1081,8 +1084,14 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query GetLogbookImportOffer($activeBoardType: String, $beforeFirstBoard: Boolean) {\n    logbookImportOffer(activeBoardType: $activeBoardType, beforeFirstBoard: $beforeFirstBoard) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n',
-): (typeof documents)['\n  query GetLogbookImportOffer($activeBoardType: String, $beforeFirstBoard: Boolean) {\n    logbookImportOffer(activeBoardType: $activeBoardType, beforeFirstBoard: $beforeFirstBoard) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n'];
+  source: '\n  query GetLogbookImportOffer($activeBoardType: String) {\n    logbookImportOffer(activeBoardType: $activeBoardType) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n',
+): (typeof documents)['\n  query GetLogbookImportOffer($activeBoardType: String) {\n    logbookImportOffer(activeBoardType: $activeBoardType) {\n      audience\n      boardType\n      tickCount\n      sendCount\n      firstClimbedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetLogbookImportOfferBeforeFirstBoard {\n    logbookImportOfferBeforeFirstBoard\n  }\n',
+): (typeof documents)['\n  query GetLogbookImportOfferBeforeFirstBoard {\n    logbookImportOfferBeforeFirstBoard\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

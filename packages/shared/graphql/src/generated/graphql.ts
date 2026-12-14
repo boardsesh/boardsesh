@@ -5860,12 +5860,10 @@ export type LogbookImportOffer = {
   audience: LogbookImportAudience;
   /**
    * The board brand to offer: the one with the most ticks, else the board type
-   * the app passed as activeBoardType. One Boardsesh can import from (kilter,
-   * tension, decoy, touchstone, grasshopper, soill or moonboard). Null only when
-   * the app asked with beforeFirstBoard and the climber has neither ticks nor a
-   * board yet: the app then asks which app they logged on.
+   * the app passed as activeBoardType. Always one Boardsesh can import from
+   * (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
    */
-  boardType?: Maybe<Scalars['String']['output']>;
+  boardType: Scalars['String']['output'];
   /** ISO 8601. When the first of those ticks was climbed. Null with no ticks. */
   firstClimbedAt?: Maybe<Scalars['String']['output']>;
   /** Flashes and sends among those ticks. */
@@ -9938,11 +9936,17 @@ export type Query = {
    * anything already imported, any board account linked or MoonBoard import
    * requested, the offer already shown once, no rule matching, or a main board
    * Boardsesh cannot import from. activeBoardType is the app's current board
-   * type, used only when the climber has no ticks. beforeFirstBoard is set by
-   * a new account that has not picked a board: with no ticks and no
-   * activeBoardType it gets the offer with a null boardType instead of none.
+   * type, used only when the climber has no ticks.
    */
   logbookImportOffer?: Maybe<LogbookImportOffer>;
+  /**
+   * The same once-only offer for a new account that has not picked a board yet,
+   * asked before its first pick. No board means no brand, so it returns only the
+   * audience, and the app asks which app the climber logged on. Null on the same
+   * guards and rules as logbookImportOffer, or when the climber's main board is
+   * one Boardsesh cannot import from.
+   */
+  logbookImportOfferBeforeFirstBoard?: Maybe<LogbookImportAudience>;
   /** One row per brand the climber linked, asked to import or imported into. Empty when signed out or none. */
   logbookImports: Array<LogbookImportStatus>;
   /** Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete. */
@@ -11057,7 +11061,6 @@ export type QueryLogbookArrivalArgs = {
 /** Root query type for all read operations. */
 export type QueryLogbookImportOfferArgs = {
   activeBoardType?: InputMaybe<Scalars['String']['input']>;
-  beforeFirstBoard?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -17741,7 +17744,6 @@ export type ClearLocationSyncFreezeMutation = {
 
 export type GetLogbookImportOfferQueryVariables = Exact<{
   activeBoardType?: InputMaybe<Scalars['String']['input']>;
-  beforeFirstBoard?: InputMaybe<Scalars['Boolean']['input']>;
 }>;
 
 export type GetLogbookImportOfferQuery = {
@@ -17749,11 +17751,18 @@ export type GetLogbookImportOfferQuery = {
   logbookImportOffer?: {
     __typename?: 'LogbookImportOffer';
     audience: LogbookImportAudience;
-    boardType?: string | null;
+    boardType: string;
     tickCount: number;
     sendCount: number;
     firstClimbedAt?: string | null;
   } | null;
+};
+
+export type GetLogbookImportOfferBeforeFirstBoardQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetLogbookImportOfferBeforeFirstBoardQuery = {
+  __typename?: 'Query';
+  logbookImportOfferBeforeFirstBoard?: LogbookImportAudience | null;
 };
 
 export type RecordLogbookImportOfferMutationVariables = Exact<{
@@ -25518,11 +25527,6 @@ export const GetLogbookImportOfferDocument = {
           variable: { kind: 'Variable', name: { kind: 'Name', value: 'activeBoardType' } },
           type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
         },
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'beforeFirstBoard' } },
-          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Boolean' } },
-        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -25535,11 +25539,6 @@ export const GetLogbookImportOfferDocument = {
                 kind: 'Argument',
                 name: { kind: 'Name', value: 'activeBoardType' },
                 value: { kind: 'Variable', name: { kind: 'Name', value: 'activeBoardType' } },
-              },
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'beforeFirstBoard' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'beforeFirstBoard' } },
               },
             ],
             selectionSet: {
@@ -25558,6 +25557,23 @@ export const GetLogbookImportOfferDocument = {
     },
   ],
 } as unknown as DocumentNode<GetLogbookImportOfferQuery, GetLogbookImportOfferQueryVariables>;
+export const GetLogbookImportOfferBeforeFirstBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookImportOfferBeforeFirstBoard' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'logbookImportOfferBeforeFirstBoard' } }],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  GetLogbookImportOfferBeforeFirstBoardQuery,
+  GetLogbookImportOfferBeforeFirstBoardQueryVariables
+>;
 export const RecordLogbookImportOfferDocument = {
   kind: 'Document',
   definitions: [

@@ -3,19 +3,17 @@ import { BackHandler, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { LogbookImportOfferEvent } from '@boardsesh/graphql/operations';
-import { useProfile } from '../../lib/graphql/hooks';
 import { hapticSelection } from '../../lib/haptics';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import type { ListRowKey } from '../../lib/logbook-import/logbook-import-model';
-import { logbookOfferReplacesMoonBoardInvite } from '../../lib/logbook-import/logbook-offer-gate';
 import {
   claimLogbookOfferShownRecord,
+  hasStashedFirstBoardLogbookOffer,
   noteLogbookOfferOpened,
+  stashFirstBoardLogbookOffer,
   stashLogbookOffer,
-  stashedLogbookOffer,
 } from '../../lib/logbook-import/logbook-offer-session';
 import { LOGBOOK_IMPORT_OFFER_QUERY_KEY, recordLogbookImportOffer } from '../../lib/logbook-import/use-logbook-offer';
-import { markMoonBoardImportInviteSeen } from '../../lib/moonboard-import/moonboard-import-invite';
 import { boardPickHref, importHref, type LogbookBeforePickMode } from '../../lib/onboarding/logbook-before-pick';
 import { LogbookPickPage } from './LogbookPickPage';
 
@@ -24,7 +22,7 @@ import { LogbookPickPage } from './LogbookPickPage';
  * log on?". Every way out leads on to the board pick, never straight to Climbs.
  *
  * - `first-run` (`source=first-board`): a new account's real once-only offer.
- *   The launch gate read it and stashed it; this page records SHOWN on first
+ *   The launch gate asked and stashed the answer; this page records SHOWN on first
  *   paint and STARTED or DECLINED on the answer, exactly as the branded page
  *   does. Nothing stashed (a link, a reload) or the flag off: on to the picker.
  * - `replay` (`replay=1`): Settings' walkthrough replay, a preview. It reads
@@ -35,12 +33,10 @@ export function LogbookPickRoute({ mode, backgroundColor }: { mode: LogbookBefor
   const enabled = useLogbookImportOnboardingEnabled();
   const queryClient = useQueryClient();
   const isFocused = useIsFocused();
-  const { data: profile } = useProfile({ enabled: mode === 'first-run' });
-  const userId = profile?.id;
   const recording = mode === 'first-run';
   // Read once: the answer empties the stash on its way out.
-  const [offer] = useState(() => (recording ? stashedLogbookOffer() : null));
-  const showable = enabled && (!recording || offer !== null);
+  const [offered] = useState(() => recording && hasStashedFirstBoardLogbookOffer());
+  const showable = enabled && (!recording || offered);
   const [leaving, setLeaving] = useState(false);
   const answeredRef = useRef(false);
 
@@ -56,17 +52,16 @@ export function LogbookPickRoute({ mode, backgroundColor }: { mode: LogbookBefor
     }
   }, [showable, mode, go]);
 
-  // SHOWN once per launch, on the first paint. A preview never records.
+  // SHOWN once per launch, on the first paint. A preview never records. With
+  // no brand this page never stands in for the MoonBoard invite, so it leaves
+  // the invite's seen flag alone.
   useEffect(() => {
     if (!recording || !showable || !claimLogbookOfferShownRecord()) {
       return;
     }
     noteLogbookOfferOpened();
     recordLogbookImportOffer('SHOWN');
-    if (userId !== undefined && offer && logbookOfferReplacesMoonBoardInvite(offer)) {
-      markMoonBoardImportInviteSeen(userId);
-    }
-  }, [recording, showable, offer, userId]);
+  }, [recording, showable]);
 
   /** False when this page already answered. Records only in `first-run`. */
   const answer = useCallback(
@@ -78,7 +73,8 @@ export function LogbookPickRoute({ mode, backgroundColor }: { mode: LogbookBefor
       hapticSelection();
       if (recording) {
         recordLogbookImportOffer(event);
-        // Gone for this launch too, whatever reads the cache next.
+        // Gone for this launch too, whatever reads the stash or the cache next.
+        stashFirstBoardLogbookOffer(false);
         stashLogbookOffer(null);
         queryClient.setQueryData(LOGBOOK_IMPORT_OFFER_QUERY_KEY, null);
       }

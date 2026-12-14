@@ -40,12 +40,10 @@ export const logbookImportTypeDefs = /* GraphQL */ `
     audience: LogbookImportAudience!
     """
     The board brand to offer: the one with the most ticks, else the board type
-    the app passed as activeBoardType. One Boardsesh can import from (kilter,
-    tension, decoy, touchstone, grasshopper, soill or moonboard). Null only when
-    the app asked with beforeFirstBoard and the climber has neither ticks nor a
-    board yet: the app then asks which app they logged on.
+    the app passed as activeBoardType. Always one Boardsesh can import from
+    (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
     """
-    boardType: String
+    boardType: String!
     "Every tick the climber has logged, attempts included. All native: the offer never exists once anything was imported."
     tickCount: Int!
     "Flashes and sends among those ticks."
@@ -130,11 +128,17 @@ export const logbookImportTypeDefs = /* GraphQL */ `
     anything already imported, any board account linked or MoonBoard import
     requested, the offer already shown once, no rule matching, or a main board
     Boardsesh cannot import from. activeBoardType is the app's current board
-    type, used only when the climber has no ticks. beforeFirstBoard is set by
-    a new account that has not picked a board: with no ticks and no
-    activeBoardType it gets the offer with a null boardType instead of none.
+    type, used only when the climber has no ticks.
     """
-    logbookImportOffer(activeBoardType: String, beforeFirstBoard: Boolean): LogbookImportOffer
+    logbookImportOffer(activeBoardType: String): LogbookImportOffer
+    """
+    The same once-only offer for a new account that has not picked a board yet,
+    asked before its first pick. No board means no brand, so it returns only the
+    audience, and the app asks which app the climber logged on. Null on the same
+    guards and rules as logbookImportOffer, or when the climber's main board is
+    one Boardsesh cannot import from.
+    """
+    logbookImportOfferBeforeFirstBoard: LogbookImportAudience
     "One row per brand the climber linked, asked to import or imported into. Empty when signed out or none."
     logbookImports: [LogbookImportStatus!]!
     "The imported part of one brand's logbook. Null when signed out or nothing was imported for it."

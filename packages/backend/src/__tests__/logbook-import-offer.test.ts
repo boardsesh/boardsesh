@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
 import { userLogbookImportOffers } from '@boardsesh/db/schema';
 import { db } from '../db/client';
-import { getLogbookImportOffer, recordLogbookImportOfferEvent } from '../services/logbook-import/offer';
+import {
+  decideLogbookImportOfferBeforeFirstBoard,
+  getLogbookImportOffer,
+  getLogbookImportOfferBeforeFirstBoard,
+  recordLogbookImportOfferEvent,
+  type LogbookImportOfferFacts,
+} from '../services/logbook-import/offer';
 import {
   DAY_MS,
   NOW,
@@ -146,19 +152,41 @@ describe('NEW_ACCOUNT', () => {
       firstClimbedAt: null,
     });
   });
+});
 
-  it('offers a brandless page before the first board pick', async () => {
+// Asked before a new account's first pick, with no board to name a brand by.
+// The ordinary read with no board, as every shipped app sends it, still answers null.
+describe('before the first board pick', () => {
+  it('offers the audience to a new account with no ticks and no board', async () => {
     const userId = await createClimber('no-board', { accountCreatedAt: daysBefore(1), tickCount: 0 });
-    expect(await getLogbookImportOffer(userId, null, NOW, { beforeFirstBoard: true })).toMatchObject({
-      audience: 'NEW_ACCOUNT',
-      boardType: null,
-      tickCount: 0,
-    });
+    expect(await getLogbookImportOfferBeforeFirstBoard(userId, NOW)).toBe('NEW_ACCOUNT');
+    expect(await getLogbookImportOffer(userId, null, NOW)).toBeNull();
   });
 
-  it('offers nothing with no board unless the app says it is before the first pick', async () => {
-    const userId = await createClimber('no-board-old-app', { accountCreatedAt: daysBefore(1), tickCount: 0 });
-    expect(await getLogbookImportOffer(userId, null, NOW)).toBeNull();
+  it('still offers the branded read to an app that sends a board', async () => {
+    const userId = await createClimber('no-board-with-type', { accountCreatedAt: daysBefore(1), tickCount: 0 });
+    expect(await getLogbookImportOffer(userId, 'kilter', NOW)).toMatchObject({ boardType: 'kilter' });
+  });
+
+  it('keeps the guards: nothing once the offer was shown', async () => {
+    const userId = await createClimber('no-board-shown', { accountCreatedAt: daysBefore(1), tickCount: 0 });
+    await recordLogbookImportOfferEvent(userId, 'SHOWN', daysBefore(1));
+    expect(await getLogbookImportOfferBeforeFirstBoard(userId, NOW)).toBeNull();
+  });
+
+  it('offers nothing when the main board has no import path', () => {
+    const facts: LogbookImportOfferFacts = {
+      accountCreatedAt: daysBefore(1),
+      tickCount: 3,
+      sendCount: 1,
+      climbingDays: 1,
+      firstLoggedAt: null,
+      firstClimbedAt: null,
+      mainBoardType: 'spray',
+    };
+    expect(decideLogbookImportOfferBeforeFirstBoard(facts, NOW)).toBeNull();
+    expect(decideLogbookImportOfferBeforeFirstBoard({ ...facts, mainBoardType: 'tension' }, NOW)).toBe('NEW_ACCOUNT');
+    expect(decideLogbookImportOfferBeforeFirstBoard({ ...facts, mainBoardType: null }, NOW)).toBe('NEW_ACCOUNT');
   });
 });
 

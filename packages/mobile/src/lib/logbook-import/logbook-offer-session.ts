@@ -18,6 +18,7 @@ export type LogbookOfferLaunchVerdict = 'off' | 'pending' | 'shown' | 'none';
 
 let pageOpenedThisLaunch = false;
 let stashedOffer: LogbookImportOffer | null = null;
+let firstBoardOfferStashed = false;
 let shownRecordedThisLaunch = false;
 let verdict: { userId: string; settled: 'shown' | 'none' } | null = null;
 const listeners = new Set<() => void>();
@@ -47,6 +48,19 @@ export function stashLogbookOffer(offer: LogbookImportOffer | null): void {
 
 export function stashedLogbookOffer(): LogbookImportOffer | null {
   return stashedOffer;
+}
+
+/**
+ * Before a new account's first pick there is no brand, so no offer object:
+ * only that the server has one. The launch gate keeps it for the "Which app
+ * did you log on?" page, which clears it when the climber answers.
+ */
+export function stashFirstBoardLogbookOffer(offered: boolean): void {
+  firstBoardOfferStashed = offered;
+}
+
+export function hasStashedFirstBoardLogbookOffer(): boolean {
+  return firstBoardOfferStashed;
 }
 
 /** True the first time only: the page sends SHOWN once per launch, however often it re-renders or remounts. */
@@ -94,6 +108,7 @@ export function useLogbookOfferVerdict(userId: string | undefined, enabled: bool
 export function resetLogbookOfferSessionForTests(): void {
   pageOpenedThisLaunch = false;
   stashedOffer = null;
+  firstBoardOfferStashed = false;
   shownRecordedThisLaunch = false;
   verdict = null;
   listeners.clear();

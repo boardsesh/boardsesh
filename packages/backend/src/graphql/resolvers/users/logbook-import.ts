@@ -2,12 +2,17 @@ import { z } from 'zod';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type {
   LogbookArrival,
+  LogbookImportAudience,
   LogbookImportOffer,
   LogbookImportOfferEvent,
   LogbookImportStatus,
 } from '@boardsesh/shared-schema/generated';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { getLogbookImportOffer, recordLogbookImportOfferEvent } from '../../../services/logbook-import/offer';
+import {
+  getLogbookImportOffer,
+  getLogbookImportOfferBeforeFirstBoard,
+  recordLogbookImportOfferEvent,
+} from '../../../services/logbook-import/offer';
 import { getLogbookImports, markLogbookArrivalSeen } from '../../../services/logbook-import/status';
 import { getLogbookArrival } from '../../../services/logbook-import/arrival';
 
@@ -29,7 +34,7 @@ const WRITE_RATE_LIMIT = 30;
 export const logbookImportQueries = {
   logbookImportOffer: async (
     _: unknown,
-    { activeBoardType, beforeFirstBoard }: { activeBoardType?: string | null; beforeFirstBoard?: boolean | null },
+    { activeBoardType }: { activeBoardType?: string | null },
     ctx: ConnectionContext,
   ): Promise<LogbookImportOffer | null> => {
     if (!ctx.isAuthenticated || !ctx.userId) {
@@ -38,7 +43,20 @@ export const logbookImportQueries = {
     await applyRateLimit(ctx, OFFER_READ_RATE_LIMIT, 'logbookImportOffer');
     const boardType =
       activeBoardType == null ? null : validateInput(BoardTypeSchema, activeBoardType, 'activeBoardType');
-    return getLogbookImportOffer(ctx.userId, boardType, new Date(), { beforeFirstBoard: beforeFirstBoard === true });
+    return getLogbookImportOffer(ctx.userId, boardType);
+  },
+
+  // Shares the offer read's limit: an app asks one or the other at a launch.
+  logbookImportOfferBeforeFirstBoard: async (
+    _: unknown,
+    __: unknown,
+    ctx: ConnectionContext,
+  ): Promise<LogbookImportAudience | null> => {
+    if (!ctx.isAuthenticated || !ctx.userId) {
+      return null;
+    }
+    await applyRateLimit(ctx, OFFER_READ_RATE_LIMIT, 'logbookImportOffer');
+    return getLogbookImportOfferBeforeFirstBoard(ctx.userId);
   },
 
   logbookImports: async (_: unknown, __: unknown, ctx: ConnectionContext): Promise<LogbookImportStatus[]> => {

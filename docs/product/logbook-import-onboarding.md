@@ -12,7 +12,7 @@ The backend reads the flag in one place: the arrival push. It asks PostHog per c
 
 ## Who is offered the import
 
-`logbookImportOffer(activeBoardType, beforeFirstBoard)` returns the offer, or null for "don't show". It is null when the climber:
+`logbookImportOffer(activeBoardType)` returns the offer, or null for "don't show". It is null when the climber:
 
 - is signed out or unknown;
 - holds any tick that is not `native` (anything imported or synced);
@@ -20,7 +20,7 @@ The backend reads the flag in one place: the arrival push. It asks PostHog per c
 - was already shown the offer (`user_logbook_import_offers.shown_at`);
 - climbs a board with no import path. The board is the one with the most ticks, else the `activeBoardType` the app sends; spray walls and Woods have none.
 
-The one exception to the last rule: an app asking before a new account's first board pick sends `beforeFirstBoard: true`. With no ticks and no `activeBoardType` it then gets the offer with a null `boardType`, and the app asks which app the climber logged on. Without the argument (every app before this one) the answer is unchanged, and `boardType` is never null.
+Before a new account's first board pick there is no board to name a brand by, so the app asks `logbookImportOfferBeforeFirstBoard` instead. It runs the same guards, reads and rules and returns only the audience, or null: null too when the climber's main board has no import path. A climber with no ticks gets the audience, and the app asks which app they logged on. `logbookImportOffer` is unchanged for every app that already ships it.
 
 Otherwise the first rule that matches picks the audience:
 
@@ -45,7 +45,7 @@ The app asks at every launch, so the reads go cheapest first and stop at the fir
 The once-only offer is `/onboarding?step=logbook`. A climber with a board sees the branded page (`packages/mobile/src/components/logbook-import/LogbookOfferRoute.tsx`); a new account before its first pick sees "Which app did you log on?" (`LogbookPickRoute.tsx`), one row per brand. Two openers ask for the offer:
 
 - **At launch**, `LogbookImportOfferGate` joins the launch prompts after consent, the first-board picker and the MoonBoard invite. It asks only on the tabs, online, with no deep link and nothing else shown this launch, and it checks the deep link and the walkthrough before it reads the offer. A failed read, or one with no answer after 8 seconds, skips the launch, so the invite that waits on the verdict never hangs. For a MoonBoard climber the page replaces the MoonBoard invite and marks it seen; for anyone else the invite waits for the next launch. The rule is `decideLogbookOffer` in `packages/mobile/src/lib/logbook-import/logbook-offer-gate.ts`.
-- **Before a new account's first board pick.** The launch gate asks with `beforeFirstBoard` (`use-open-first-board.ts`) when the account is signed in and online, and waits at most 4 seconds. With an offer the order is logbook step, then `/boards?firstBoard=1`, then Climbs. No offer, offline, a timeout or an error opens the picker straight away, so the pick is never blocked. A brand row opens `/import-logbook?board=…&onboarding=first-run&entry=offer`; closing the import (Done, the close button, Android Back) goes on to the picker, and the swipe down is off. Nothing opens after the pick, and the link step never shows while the flag is on.
+- **Before a new account's first board pick.** The launch gate asks `logbookImportOfferBeforeFirstBoard` (`use-open-first-board.ts`) when the account is signed in and online, and waits at most 4 seconds. With an offer the order is logbook step, then `/boards?firstBoard=1`, then Climbs. No offer, offline, a timeout or an error opens the picker straight away, so the pick is never blocked. A brand row opens `/import-logbook?board=…&onboarding=first-run&entry=offer`; closing the import (Done, the close button, Android Back) goes on to the picker, and the swipe down is off. Nothing opens after the pick, and the link step never shows while the flag is on.
 
 Settings' "Replay walkthrough" (`/onboarding?replay=1`) shows the same brand page between the framing card and the board step, as a preview: it reads no offer and records nothing, so the climber's real offer is untouched. Its brand rows open the real import, which returns to the board step with that brand's boards first. The decisions are pure functions in `packages/mobile/src/lib/onboarding/logbook-before-pick.ts`.
 

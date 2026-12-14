@@ -1,5 +1,5 @@
 // How the launch gate opens a new account's first run. With "Bring your
-// logbook" on it asks the server for a brandless offer first, and opens the
+// logbook" on it asks the server whether it has the offer first, and opens the
 // logbook step when there is one; the step continues to the board picker.
 // Without an offer, offline, on a timeout or an error, the picker opens as it
 // always has: the pick is never blocked on this read.
@@ -34,14 +34,14 @@ export function useOpenFirstBoard(): () => Promise<void> {
     // Only read when the answer could matter: flag off, signed out or offline
     // goes straight to the picker without a request.
     const load = async () => {
-      const { loadLogbookImportOffer } = await import('../logbook-import/use-logbook-offer');
-      return loadLogbookImportOffer(null, { beforeFirstBoard: true });
+      const { loadFirstBoardLogbookOffer } = await import('../logbook-import/use-logbook-offer');
+      return loadFirstBoardLogbookOffer();
     };
-    const offer =
-      flagOn && signedIn && !offline ? await withOfferDeadline(load(), FIRST_BOARD_OFFER_TIMEOUT_MS, null) : null;
+    const offered =
+      flagOn && signedIn && !offline ? await withOfferDeadline(load(), FIRST_BOARD_OFFER_TIMEOUT_MS, false) : false;
     try {
-      if (decideFirstRunEntry({ enabled: flagOn, signedIn, offline, offer }) === 'logbook') {
-        // The page reads the stashed offer and records SHOWN on its first paint.
+      if (decideFirstRunEntry({ enabled: flagOn, signedIn, offline, offered }) === 'logbook') {
+        // The page reads the stashed answer and records SHOWN on its first paint.
         noteLogbookOfferOpened();
         router.push(FIRST_RUN_LOGBOOK_HREF);
         return;

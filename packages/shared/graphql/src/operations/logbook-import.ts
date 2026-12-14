@@ -1,6 +1,7 @@
 import { gql } from 'graphql-request';
 import type {
   LogbookArrival,
+  LogbookImportAudience,
   LogbookImportOffer,
   LogbookImportOfferEvent,
   LogbookImportStatus,
@@ -18,8 +19,8 @@ export type {
 
 /** The once-only "bring your logbook" offer, or null when there is none to show. */
 export const GET_LOGBOOK_IMPORT_OFFER = gql`
-  query GetLogbookImportOffer($activeBoardType: String, $beforeFirstBoard: Boolean) {
-    logbookImportOffer(activeBoardType: $activeBoardType, beforeFirstBoard: $beforeFirstBoard) {
+  query GetLogbookImportOffer($activeBoardType: String) {
+    logbookImportOffer(activeBoardType: $activeBoardType) {
       audience
       boardType
       tickCount
@@ -29,8 +30,19 @@ export const GET_LOGBOOK_IMPORT_OFFER = gql`
   }
 `;
 
-export type GetLogbookImportOfferQueryVariables = { activeBoardType: string | null; beforeFirstBoard?: boolean };
+export type GetLogbookImportOfferQueryVariables = { activeBoardType: string | null };
 export type GetLogbookImportOfferQueryResponse = { logbookImportOffer: LogbookImportOffer | null };
+
+/** The offer before a new account's first board pick: its audience, or null for none. */
+export const GET_LOGBOOK_IMPORT_OFFER_BEFORE_FIRST_BOARD = gql`
+  query GetLogbookImportOfferBeforeFirstBoard {
+    logbookImportOfferBeforeFirstBoard
+  }
+`;
+
+export type GetLogbookImportOfferBeforeFirstBoardQueryResponse = {
+  logbookImportOfferBeforeFirstBoard: LogbookImportAudience | null;
+};
 
 /** What the climber did with the offer: shown, taken or put off. The server keeps the first SHOWN. */
 export const RECORD_LOGBOOK_IMPORT_OFFER = gql`

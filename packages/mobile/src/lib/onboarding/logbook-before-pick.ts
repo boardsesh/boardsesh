@@ -58,8 +58,8 @@ export type FirstRunEntryInput = {
   enabled: boolean;
   signedIn: boolean;
   offline: boolean;
-  /** The server's answer: null for none, a failed read or a timeout. */
-  offer: object | null;
+  /** The server has the offer: false for none, a failed read or a timeout. */
+  offered: boolean;
 };
 
 /**
@@ -68,7 +68,7 @@ export type FirstRunEntryInput = {
  * is the picker, so the pick is never blocked.
  */
 export function decideFirstRunEntry(input: FirstRunEntryInput): 'logbook' | 'picker' {
-  if (!input.enabled || !input.signedIn || input.offline || input.offer === null) {
+  if (!input.enabled || !input.signedIn || input.offline || !input.offered) {
     return 'picker';
   }
   return 'logbook';

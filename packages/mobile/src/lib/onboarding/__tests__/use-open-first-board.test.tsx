@@ -18,6 +18,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 
 import { FIRST_BOARD_OFFER_TIMEOUT_MS } from '../../logbook-import/logbook-offer-deadline';
 import {
+  hasStashedFirstBoardLogbookOffer,
   resetLogbookOfferSessionForTests,
   stashedLogbookOffer,
   wasLogbookOfferOpenedThisLaunch,
@@ -26,7 +27,6 @@ import { useOpenFirstBoard } from '../use-open-first-board';
 
 const PICKER = { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } };
 const LOGBOOK = { pathname: '/onboarding', params: { step: 'logbook', source: 'first-board' } };
-const OFFER = { audience: 'NEW_ACCOUNT', boardType: null, tickCount: 0, sendCount: 0, firstClimbedAt: null };
 
 function opener() {
   return renderHook(() => useOpenFirstBoard()).result.current;
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetLogbookOfferSessionForTests();
   Object.assign(ctrl, { flag: true, signedIn: true, online: true });
-  requestMock.mockResolvedValue({ logbookImportOffer: OFFER });
+  requestMock.mockResolvedValue({ logbookImportOfferBeforeFirstBoard: 'NEW_ACCOUNT' });
 });
 
 afterEach(() => {
@@ -44,20 +44,23 @@ afterEach(() => {
 });
 
 describe('useOpenFirstBoard', () => {
-  it('asks for a brandless offer and opens the logbook step when there is one', async () => {
+  it('asks the first-board read and opens the logbook step when there is an offer', async () => {
     await opener()();
 
-    expect(requestMock).toHaveBeenCalledWith(expect.anything(), { activeBoardType: null, beforeFirstBoard: true });
+    expect(String(requestMock.mock.calls[0]?.[0])).toContain('logbookImportOfferBeforeFirstBoard');
     expect(pushMock).toHaveBeenCalledExactlyOnceWith(LOGBOOK);
-    // The page starts from this read and knows it opened this launch.
-    expect(stashedLogbookOffer()).toEqual(OFFER);
+    // The page starts from this read and knows it opened this launch; the
+    // branded page's stash is left alone.
+    expect(hasStashedFirstBoardLogbookOffer()).toBe(true);
+    expect(stashedLogbookOffer()).toBeNull();
     expect(wasLogbookOfferOpenedThisLaunch()).toBe(true);
   });
 
   it('opens the picker when the server has no offer', async () => {
-    requestMock.mockResolvedValue({ logbookImportOffer: null });
+    requestMock.mockResolvedValue({ logbookImportOfferBeforeFirstBoard: null });
     await opener()();
     expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+    expect(hasStashedFirstBoardLogbookOffer()).toBe(false);
     expect(wasLogbookOfferOpenedThisLaunch()).toBe(false);
   });
 

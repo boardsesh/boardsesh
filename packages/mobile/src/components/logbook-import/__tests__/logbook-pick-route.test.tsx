@@ -46,13 +46,21 @@ vi.mock('../LogbookPickPage', () => ({
 
 import { getSetting, resetAllSettings } from '../../../settings';
 import {
+  hasStashedFirstBoardLogbookOffer,
   resetLogbookOfferSessionForTests,
+  stashFirstBoardLogbookOffer,
   stashLogbookOffer,
   stashedLogbookOffer,
 } from '../../../lib/logbook-import/logbook-offer-session';
 import { LogbookPickRoute } from '../LogbookPickRoute';
 
-const OFFER = { audience: 'NEW_ACCOUNT' as const, boardType: null, tickCount: 0, sendCount: 0, firstClimbedAt: null };
+const OFFER = {
+  audience: 'NEW_ACCOUNT' as const,
+  boardType: 'kilter',
+  tickCount: 0,
+  sendCount: 0,
+  firstClimbedAt: null,
+};
 const PICKER = { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } };
 const BOARD_STEP = { pathname: '/onboarding', params: { step: 'board' } };
 const CACHED = { audience: 'FEW_TICKS', boardType: 'kilter' };
@@ -86,7 +94,7 @@ beforeEach(() => {
 });
 
 describe('LogbookPickRoute, first run', () => {
-  beforeEach(() => stashLogbookOffer(OFFER));
+  beforeEach(() => stashFirstBoardLogbookOffer(true));
 
   it('sends SHOWN once on first paint', async () => {
     renderRoute('first-run');
@@ -103,7 +111,7 @@ describe('LogbookPickRoute, first run', () => {
       pathname: '/import-logbook',
       params: { board: 'tension', onboarding: 'first-run', entry: 'offer' },
     });
-    expect(stashedLogbookOffer()).toBeNull();
+    expect(hasStashedFirstBoardLogbookOffer()).toBe(false);
     expect(queryClient.getQueryData(['logbookImportOffer'])).toBeNull();
   });
 
@@ -128,11 +136,11 @@ describe('LogbookPickRoute, first run', () => {
   });
 
   it('goes straight to the picker, recording nothing, with nothing stashed or the flag off', async () => {
-    stashLogbookOffer(null);
+    stashFirstBoardLogbookOffer(false);
     renderRoute('first-run');
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith(PICKER));
 
-    stashLogbookOffer(OFFER);
+    stashFirstBoardLogbookOffer(true);
     ctrl.logbook = false;
     renderRoute('first-run');
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledTimes(2));
@@ -145,6 +153,7 @@ describe('LogbookPickRoute, first run', () => {
 describe('LogbookPickRoute, replay', () => {
   it('shows the page without a single request: no SHOWN, STARTED or DECLINED', async () => {
     stashLogbookOffer(OFFER);
+    stashFirstBoardLogbookOffer(true);
     const queryClient = renderRoute('replay');
     await waitFor(() => expect(pageProps.current).not.toBeNull());
     act(() => pageProps.current?.onPressRow('moonboard'));
@@ -154,8 +163,9 @@ describe('LogbookPickRoute, replay', () => {
       pathname: '/import-logbook',
       params: { board: 'moonboard', onboarding: 'replay' },
     });
-    // Neither the stash, the cache nor the MoonBoard invite is touched.
+    // Neither stash, the cache nor the MoonBoard invite is touched.
     expect(stashedLogbookOffer()).toEqual(OFFER);
+    expect(hasStashedFirstBoardLogbookOffer()).toBe(true);
     expect(queryClient.getQueryData(['logbookImportOffer'])).toEqual(CACHED);
     expect(getSetting('moonboardImportInviteSeenBy')).toEqual([]);
   });

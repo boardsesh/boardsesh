@@ -45,14 +45,21 @@ export type LogbookImportOfferFacts = {
   mainBoardType: string | null;
 };
 
-export type LogbookImportOfferOptions = {
-  /**
-   * A new account asking before its first board pick. With no main board and
-   * no active board the offer comes back brandless (a null boardType) rather
-   * than not at all, and the app asks which app the climber logged on.
-   */
-  beforeFirstBoard?: boolean;
-};
+/** Which audience the facts fall in: the first rule that matches wins. Null for none. */
+function audienceFor(facts: LogbookImportOfferFacts, now: Date): LogbookImportAudience | null {
+  const firstLoggedMs = facts.firstLoggedAt ? Date.parse(facts.firstLoggedAt) : Number.NaN;
+  if (
+    !Number.isNaN(firstLoggedMs) &&
+    now.getTime() - firstLoggedMs >= LOGBOOK_IMPORT_STARTED_FROM_ZERO_DAYS * DAY_MS &&
+    facts.climbingDays >= LOGBOOK_IMPORT_STARTED_FROM_ZERO_CLIMBING_DAYS
+  ) {
+    return 'STARTED_FROM_ZERO';
+  }
+  if (now.getTime() - facts.accountCreatedAt.getTime() <= LOGBOOK_IMPORT_NEW_ACCOUNT_DAYS * DAY_MS) {
+    return 'NEW_ACCOUNT';
+  }
+  return facts.tickCount <= LOGBOOK_IMPORT_FEW_TICKS_MAX ? 'FEW_TICKS' : null;
+}
 
 /**
  * The offer rules, once the guards (signed in, nothing imported, nothing
@@ -62,26 +69,12 @@ export function decideLogbookImportOffer(
   facts: LogbookImportOfferFacts,
   activeBoardType: string | null | undefined,
   now: Date,
-  { beforeFirstBoard = false }: LogbookImportOfferOptions = {},
 ): LogbookImportOffer | null {
   const boardType = facts.mainBoardType ?? activeBoardType ?? null;
-  const brandless = beforeFirstBoard && boardType === null;
-  if (!brandless && !isImportableBoardType(boardType)) {
+  if (!isImportableBoardType(boardType)) {
     return null;
   }
-  const firstLoggedMs = facts.firstLoggedAt ? Date.parse(facts.firstLoggedAt) : Number.NaN;
-  let audience: LogbookImportAudience | null = null;
-  if (
-    !Number.isNaN(firstLoggedMs) &&
-    now.getTime() - firstLoggedMs >= LOGBOOK_IMPORT_STARTED_FROM_ZERO_DAYS * DAY_MS &&
-    facts.climbingDays >= LOGBOOK_IMPORT_STARTED_FROM_ZERO_CLIMBING_DAYS
-  ) {
-    audience = 'STARTED_FROM_ZERO';
-  } else if (now.getTime() - facts.accountCreatedAt.getTime() <= LOGBOOK_IMPORT_NEW_ACCOUNT_DAYS * DAY_MS) {
-    audience = 'NEW_ACCOUNT';
-  } else if (facts.tickCount <= LOGBOOK_IMPORT_FEW_TICKS_MAX) {
-    audience = 'FEW_TICKS';
-  }
+  const audience = audienceFor(facts, now);
   if (!audience) {
     return null;
   }
@@ -92,6 +85,22 @@ export function decideLogbookImportOffer(
     sendCount: facts.sendCount,
     firstClimbedAt: facts.firstClimbedAt,
   };
+}
+
+/**
+ * The same rules before a new account's first board pick, when there is no
+ * board to name a brand by. A climber with no ticks has no brand either and is
+ * asked which app they logged on; one whose ticks are mostly on a board with
+ * no import path gets nothing, as from `decideLogbookImportOffer`.
+ */
+export function decideLogbookImportOfferBeforeFirstBoard(
+  facts: LogbookImportOfferFacts,
+  now: Date,
+): LogbookImportAudience | null {
+  if (facts.mainBoardType !== null && !isImportableBoardType(facts.mainBoardType)) {
+    return null;
+  }
+  return audienceFor(facts, now);
 }
 
 /**
@@ -173,7 +182,8 @@ async function mayOfferToLongLogbook(userId: string, accountCreatedAt: Date, old
 }
 
 /**
- * The offer for a signed-in climber, or null when there is none to show.
+ * What the rules read about a signed-in climber, or null once a guard or a
+ * bounded read already proves there is no offer.
  *
  * Cheapest test first, and every tick read is bounded until an offer is
  * likely: the guards row, then the oldest page of ticks (an imported tick in
@@ -181,12 +191,7 @@ async function mayOfferToLongLogbook(userId: string, accountCreatedAt: Date, old
  * probes for climbing days, the first log and the board types, and only then
  * the full aggregate the offer's numbers come from.
  */
-export async function getLogbookImportOffer(
-  userId: string,
-  activeBoardType: string | null | undefined,
-  now: Date = new Date(),
-  options: LogbookImportOfferOptions = {},
-): Promise<LogbookImportOffer | null> {
+async function readOfferFacts(userId: string, now: Date): Promise<LogbookImportOfferFacts | null> {
   const guard = await readOfferGuards(userId);
   if (!guard || guard.closed) {
     return null;
@@ -196,7 +201,7 @@ export async function getLogbookImportOffer(
     return null;
   }
   if (oldest.length < OFFER_TICK_PAGE) {
-    return decideLogbookImportOffer(factsFromRows(oldest, guard.accountCreatedAt), activeBoardType, now, options);
+    return factsFromRows(oldest, guard.accountCreatedAt);
   }
   if (!(await mayOfferToLongLogbook(userId, guard.accountCreatedAt, oldest, now))) {
     return null;
@@ -205,20 +210,34 @@ export async function getLogbookImportOffer(
   if (!ticks || ticks.hasImportedTick) {
     return null;
   }
-  return decideLogbookImportOffer(
-    {
-      accountCreatedAt: guard.accountCreatedAt,
-      tickCount: Number(ticks.tickCount ?? 0),
-      sendCount: Number(ticks.sendCount ?? 0),
-      climbingDays: Number(ticks.climbingDays ?? 0),
-      firstLoggedAt: parsePostgresUtcTimestamp(ticks.firstLoggedAt),
-      firstClimbedAt: parsePostgresUtcTimestamp(ticks.firstClimbedAt),
-      mainBoardType: ticks.mainBoardType ?? null,
-    },
-    activeBoardType,
-    now,
-    options,
-  );
+  return {
+    accountCreatedAt: guard.accountCreatedAt,
+    tickCount: Number(ticks.tickCount ?? 0),
+    sendCount: Number(ticks.sendCount ?? 0),
+    climbingDays: Number(ticks.climbingDays ?? 0),
+    firstLoggedAt: parsePostgresUtcTimestamp(ticks.firstLoggedAt),
+    firstClimbedAt: parsePostgresUtcTimestamp(ticks.firstClimbedAt),
+    mainBoardType: ticks.mainBoardType ?? null,
+  };
+}
+
+/** The offer for a signed-in climber, or null when there is none to show. */
+export async function getLogbookImportOffer(
+  userId: string,
+  activeBoardType: string | null | undefined,
+  now: Date = new Date(),
+): Promise<LogbookImportOffer | null> {
+  const facts = await readOfferFacts(userId, now);
+  return facts ? decideLogbookImportOffer(facts, activeBoardType, now) : null;
+}
+
+/** The offer's audience for a new account before its first board pick, or null for none. */
+export async function getLogbookImportOfferBeforeFirstBoard(
+  userId: string,
+  now: Date = new Date(),
+): Promise<LogbookImportAudience | null> {
+  const facts = await readOfferFacts(userId, now);
+  return facts ? decideLogbookImportOfferBeforeFirstBoard(facts, now) : null;
 }
 
 /**
