@@ -8,7 +8,7 @@ import { ProfileSummaryInputSchema } from '../../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { featuredSends } from './featured-sends';
 import { toProfileSummaryResponse } from './response';
-import { selectProfileTickFacts } from './tick-facts';
+import { hasImportedTicks, selectProfileTickFacts } from './tick-facts';
 import { loadTopSendArt } from './top-send-art';
 
 /**
@@ -60,6 +60,8 @@ export const profileSummaryQueries = {
     const featured = featuredSends(summary, facts, hiddenClimbKeys);
     const shown = featured.recapTopSend ? [...featured.topSends, featured.recapTopSend] : featured.topSends;
     const art = await loadTopSendArt(userId, shown, rows);
-    return toProfileSummaryResponse(summary, { isOwner, featured, art });
+    // The owner's alone, and about the whole account: never the scope's own totals.
+    const imported = isOwner ? await hasImportedTicks(userId) : null;
+    return toProfileSummaryResponse(summary, { isOwner, hasImportedTicks: imported, featured, art });
   },
 };

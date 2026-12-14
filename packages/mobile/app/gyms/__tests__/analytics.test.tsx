@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@
 import { GYM_REPORTING_RECEIPT_MS, gymReportingQueryKey } from '@boardsesh/graphql';
 import type {
   GymAngleUsageRow,
-  GymBusyTimes,
   GymGradeCollectionPage,
   GymGradeComparison,
   GymReachOverview,
@@ -161,6 +160,7 @@ vi.mock('../../../src/components/AccessibleBottomSheetTextInput', () => ({
       'aria-label': accessibilityLabel,
     }),
 }));
+vi.mock('../../../src/components/SheetTopBar', () => import('../../../test/sheet-top-bar-stub'));
 vi.mock('../../../src/components/sheet-presentation', () => ({
   BottomSheetFlatList: ({
     data,
@@ -252,33 +252,7 @@ vi.mock('../../../src/components/gym-directory/GymReportingSettings', () => ({
 }));
 
 import GymAnalyticsScreen from '../analytics';
-
-const busyWeekdays = Array.from({ length: 7 }, (_, index) => ({
-  dayOfWeek: index + 1,
-  eligibleDates: index === 2 ? 0 : 12,
-  recordedClimbers: index === 0 ? 36 : 0,
-}));
-const busyTimes: GymBusyTimes = {
-  status: 'ready',
-  startDate: '2026-08-09',
-  endDate: '2026-11-06',
-  firstCoveredDate: '2026-08-10',
-  coveredDates: 72,
-  instantDisplays: 4,
-  instantTicks: 3,
-  dateOnlyRecords: 0,
-  unplacedDateOnlyRecords: 0,
-  unknownTimeRecords: 0,
-  hasUnboundedUnknownTime: false,
-  weekdays: busyWeekdays,
-  hours: busyWeekdays.flatMap((entry) =>
-    Array.from({ length: 24 }, (_, hour) => ({
-      ...entry,
-      hour,
-      recordedClimbers: entry.dayOfWeek === 1 && hour === 0 ? 36 : 0,
-    })),
-  ),
-};
+import { busyTimes } from '../../../test/gym-busy-times-fixture';
 
 const activeWindow = {
   startAt: '2026-11-01T00:00:00Z',

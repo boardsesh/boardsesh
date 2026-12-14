@@ -270,9 +270,63 @@
       "moonboardCta": "Import my MoonBoard logbook",
       "dismiss": "Not now"
     },
+    "logbookImport": {
+      "title": "Sent on {{boardName}} before Boardsesh?",
+      "body": "Bring your logbook over and these charts fill in from your first send.",
+      "dismiss": "Hide"
+    },
     "loadError": {
       "sessions": "Couldn't load your sessions",
       "progress": "Couldn't load your progress"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "Copying your {{brand}} logbook",
+        "copyingStarted": "Started {{ago}}. Keep climbing, it fills in by itself.",
+        "copyingNoTime": "Keep climbing, it fills in by itself.",
+        "stillQueued": "Still in the queue. Nothing to do on your side.",
+        "progressLabel": "Copying your logbook",
+        "landedSends_one": "{{count}} send landed",
+        "landedSends_other": "{{count}} sends landed",
+        "landedTicks_one": "{{count}} tick landed",
+        "landedTicks_other": "{{count}} ticks landed",
+        "landedSince": "{{brand}} · since {{date}}",
+        "openHint": "Plays back the logbook you brought over"
+      },
+      "replay": {
+        "pageOf": "Page {{current}} of {{total}}",
+        "next": "Next",
+        "done": "Done",
+        "retry": "Try again",
+        "loadFailed": "We couldn't load your logbook. Check your signal and try again.",
+        "nothingYet": "Nothing has landed from {{brand}} yet. We'll tell you when it does.",
+        "countSends_one": "send just landed",
+        "countSends_other": "sends just landed",
+        "countTicks_one": "tick just landed",
+        "countTicks_other": "ticks just landed",
+        "sinceSends": "Every {{brand}} send since {{date}}.",
+        "sinceTicks": "Every {{brand}} tick since {{date}}.",
+        "allSends": "Every {{brand}} send you logged there.",
+        "allTicks": "Every {{brand}} tick you logged there.",
+        "years_one": "{{count}} year on the board.",
+        "years_other": "{{count}} years on the board.",
+        "hardestTitle": "Your hardest send",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "Your pyramid",
+        "pyramidSubtitle_one": "{{count}} send by grade",
+        "pyramidSubtitle_other": "{{count}} sends by grade",
+        "peakOne": "Most of your sends sit at {{grade}}.",
+        "peakTwo": "Most of your sends sit at {{easier}} and {{harder}}.",
+        "goToTitle": "Your go-to climb",
+        "goToSent_one": "Sent {{count}} time",
+        "goToSent_other": "Sent {{count}} times",
+        "lastSent": "Last sent {{date}} · {{angle}}°",
+        "flashesTitle": "Your flashes",
+        "flashes_one": "flash",
+        "flashes_other": "flashes",
+        "flashesBody_one": "Sent on your first go, out of {{count}} send.",
+        "flashesBody_other": "Sent on your first go, out of {{count}} sends."
+      }
     },
     "profileSummary": {
       "seeAll": "See all",

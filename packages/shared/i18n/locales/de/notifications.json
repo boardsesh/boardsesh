@@ -27,6 +27,7 @@
     "commentOnBoard": "{{actor}} hat dein Board kommentiert",
     "boardAccessRequested": "{{actor}} möchte an deinem Board klettern",
     "boardAccessApproved": "{{actor}} hat Ja gesagt: Du kannst jetzt an dem Board klettern",
+    "logbookImportArrived": "Dein Routenbuch ist da",
     "commentOnSprayWallWithBody": "{{actor}} hat deine Spraywall kommentiert: „{{body}}“",
     "commentOnSprayWall": "{{actor}} hat deine Spraywall kommentiert",
     "commentOnGymWithBody": "{{actor}} hat deine Halle kommentiert: „{{body}}“",
@@ -132,7 +133,10 @@
     "requestTitle": "Anfragen",
     "requestAnonymous": "Jemand",
     "followRequestBody": "{{name}} möchte dir folgen",
-    "boardAccessRequestBody": "{{name}} möchte an deinem Board klettern"
+    "boardAccessRequestBody": "{{name}} möchte an deinem Board klettern",
+    "logbookArrivedTitle": "Dein {{brand}}-Routenbuch ist da",
+    "logbookArrivedBody_one": "{{count}} Begehung ist angekommen.",
+    "logbookArrivedBody_other": "{{count}} Begehungen sind angekommen."
   },
   "setupChange": {
     "now": "Jetzt {{setup}}",

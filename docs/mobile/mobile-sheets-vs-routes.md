@@ -645,11 +645,35 @@ Is it a secondary surface OVER the current screen, or its own full surface?
 
 ## Where actions go
 
-Sheet and screen actions sit at the top, Apple HIG style: leading Cancel / close / back, a
-centred title, and a trailing confirm when the task needs one. A top bar never moves with the
-keyboard, the bottom inset or error text, so this removes the bottom-button yank (buttons jumping
-after a sheet opens, or when the keyboard opens or closes). `no-bottom-footers.test.ts` fails if a
-new sheet footer appears.
+The app supports two places for a sheet's or screen's actions, and only two.
+
+1. **The top bar: the default for every sheet, modal route and flow step.** The way out (Close,
+   Cancel, Not now, Back) goes in the leading slot, the one primary action (Done, Save, Connect,
+   Join, Try again) in the trailing slot, `prominent` when it commits. A sheet passes `SheetTopBar`
+   through its `header`; a `headerShown: false` modal route renders `SheetTopBar` at the top of its
+   body; a route with a native header calls `useHeaderActions`. Nothing that dismisses or commits
+   sits in the body, where a short text leaves it floating halfway down a tall sheet. Secondary and
+   destructive actions (Unlink, Leave preview) become rows in an `InsetGroupedList` at the end of
+   the content (`InsetGroupedActionRow`). Apple's [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
+   page puts Cancel on the leading edge and Done on the trailing edge, and
+   [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) asks for one
+   primary action on the trailing side. A top bar never moves with the keyboard, the bottom inset or
+   error text, so this also removes the bottom-button yank (buttons jumping after a sheet opens, or
+   when the keyboard opens or closes).
+2. **A bottom action bar: `BottomActionBar`.** Large buttons pinned in thumb reach, for two kinds of
+   surface only. A **decision screen** is a full-screen question with two (at most three) answers
+   of equal standing and nothing to edit, like the analytics consent: equal weight, stacked,
+   `placement="screen"`, above the home indicator. A **quick repeated commit** that must stay under
+   the thumb, like logging an ascent: the last action emphasised, side by side, `placement="sheet"`
+   in the sheet's `footer`. The bar is safe-area aware, keyboard-aware as an option, and takes the
+   platform's button look (Liquid Glass on iOS 26, Material 3 on Android and in the browser app).
+
+Two guards hold this. `no-bottom-footers.test.ts` fails on a new sheet `footer=` and on any file
+outside its allowlist that uses `BottomActionBar`, so each new bottom bar is a reviewed choice.
+`sheet-actions-in-top-bar.test.ts` fails on a body `Button` labelled Done, Cancel, Close, Save,
+Continue, Connect, Not now, Got it or Try again in a file that renders a sheet or a modal route; its
+shrink-only allowlist names each exception (an inline retry under a load error, a card on a
+scrolling page) and why.
 
 **Climb filters apply live.** `ClimbFilterSheet` commits filter selections as controls change,
 including Reset and returned setter, hold and zone selections. Its pinned header is X / Filters /
@@ -838,10 +862,13 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
 - **Errors** go in a slot that is already there: `SheetTopBar`'s `error` with `reserveErrorSlot`,
   or a reserved line under the field. Showing an error never moves a control.
 - **What stays at the bottom.** Composers (`CommentSheet`'s input and Send, Messages style), bottom
-  tool palettes (`SprayEditorBottomBar`) and FABs. They are tools, not form actions. Buttons that
-  belong to a form's body and are not pinned (auth screens, Delete account) stay inline.
-- **The one form-footer exception** is `LogAscentSheet`. Its `TickActionBar` (Attempt / Save) stays at
-  the bottom for thumb reach while logging an ascent.
+  tool palettes (`SprayEditorBottomBar`) and FABs. They are tools, not form actions. The sign-in
+  screens keep their submit under the fields for now (to be decided separately). Delete account's
+  confirm is the header's trailing action, in red.
+- **The bottom action bar's users** are the analytics consent (a decision screen) and
+  `LogAscentSheet`, whose Attempt / Save stay at the bottom for thumb reach while logging an
+  ascent. In a sheet the bar's buttons are `BottomActionButton`: on iOS React Native owns the
+  touch, so the focused note field in the same sheet never takes the tap.
 
 ## A map inside a sheet
 

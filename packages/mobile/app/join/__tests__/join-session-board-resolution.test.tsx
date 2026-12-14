@@ -79,10 +79,7 @@ vi.mock('expo-router', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 
-vi.mock('../../../src/components/Button', () => ({
-  Button: ({ title, onPress }: { title?: string; onPress?: () => void }) =>
-    createElement('button', { 'aria-label': title, onClick: onPress }, title),
-}));
+vi.mock('../../../src/components/SheetTopBar', () => import('../../../test/sheet-top-bar-stub'));
 vi.mock('../../../src/components/Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));

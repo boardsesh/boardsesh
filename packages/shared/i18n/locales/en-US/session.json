@@ -1233,6 +1233,7 @@
     "switchTitle": "Leave your current session?",
     "switchBody": "You'll leave your active session to join this one.",
     "signInToJoin": "Sign in to join",
+    "signIn": "Sign in",
     "joinError": "Couldn't join the session",
     "offlineError": "You're offline — reconnect to join this session",
     "hostFallback": "a climber"

@@ -26,7 +26,7 @@ vi.mock('../use-story-bottom-inset', () => ({ useStoryBottomInset: () => 0, useS
 vi.mock('../story-board-fixture', () => ({
   useStoryBoardFixture: () => ({ board: { boardName: 'kilter' }, label: 'Kilter', climbs: [{ uuid: 'one' }] }),
 }));
-vi.mock('../../fixtures/profile', () => ({ profileStoryData: () => ({}) }));
+vi.mock('../../fixtures/profile', () => ({ profileStoryData: () => ({}), profileFewSendsStoryData: () => ({}) }));
 vi.mock('../../../components/climb-actions/climb-menu-items', () => ({ buildClimbMenuItems: () => [] }));
 vi.mock('../../../components/play-drawer/play-drawer-menu-rows', () => ({ buildPlayDrawerMenuRows: () => [] }));
 vi.mock('../../../components/ClimbListRow', () => ({ ClimbListRowView: () => null }));
@@ -58,6 +58,7 @@ vi.mock('../../../components/user-drawer/UserAvatarToolbarActionView', () => ({
 }));
 vi.mock('../../../components/you/ProfileTopChromeView', () => ({ ProfileTopChromeView: () => null }));
 vi.mock('../../../components/you/ProgressView', () => ({ ProgressView: () => <div data-testid="progress-content" /> }));
+vi.mock('../../../components/you/LogbookImportCardView', () => ({ LogbookImportCardView: () => null }));
 vi.mock('../../../components/playlist/PublicPlaylistsShelf', () => ({ PublicPlaylistsShelf: () => null }));
 vi.mock('../../../components/climbs/ClimbsView', async () => {
   const { flattenStyle } = await import('../../../../test/flatten-style');
