@@ -812,6 +812,24 @@ Two events from `packages/mobile/app/(tabs)/climbs/index.tsx`. Neither carries t
 `activeFilterCount` leaves the name out, like `Climb Search Performed`; `hasName` covers it. Expect
 the `hasQuery` share of `Climb Search Performed` to move from this build on: name search now starts
 inside Filters instead of a field on the page.
+
+## One-scroll Profile (mobile, #8682)
+
+Five events from the one-scroll Profile, built in `packages/shared/analytics/src/profile-summary-events.ts`
+and sent through `packages/mobile/src/lib/profile-summary/profile-summary-analytics.ts`. They fire only
+while the `profile-summary` flag is on. None carries a climb, a name, a month, a year or a board type.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
+| `Logbook Opened` | `source` (`profile_card`) | See all on the Logbook card |
+| `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | `shown` once per Profile mount while the hint is up; `opened` on its button; `dismissed` on its close |
+| `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
+| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social`), `own` | A top send, a session row or See all on Sessions, or the followers line |
+
+Reading them: `Import Hint` `opened` over `shown` is the hint's click-through. The Logbook card has
+no `Profile Section Tapped`; count it with `Logbook Opened`.
+
 ## Support page clicks (www)
 
 One www-only event from `/support`, built by `supportCtaClicked` in
