@@ -357,7 +357,9 @@
         "sends_one": "{{count}} send",
         "sends_other": "{{count}} sends",
         "days_one": "{{count}} day",
-        "days_other": "{{count}} days"
+        "days_other": "{{count}} days",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flashes"
       },
       "stats": {
         "sessions": "Sessions",
@@ -426,25 +428,41 @@
         "subline": "{{counts}}. Hardest {{hardest}}.",
         "sublineFlat": "{{counts}}.",
         "rowA11y_one": "{{grade}}, {{count}} send",
-        "rowA11y_other": "{{grade}}, {{count}} sends"
+        "rowA11y_other": "{{grade}}, {{count}} sends",
+        "rowA11yFlashes": "{{grade}}, {{sends}}, {{flashes}}",
+        "legend": "Outlined part of a bar: flashes",
+        "anglesTitle": "Angles",
+        "anglesHeadline": "Sends by wall angle",
+        "angleRowA11y": "{{angle}} degrees, {{sends}}"
       },
       "months": {
         "title": "Month by month",
         "headline": "Busiest month: {{month}}, {{sends}}",
         "subline": "Sends per month",
         "barA11y": "{{month}}: {{sends}}",
-        "emptyA11y": "{{month}}: nothing logged"
+        "emptyA11y": "{{month}}: nothing logged",
+        "rowA11y": "{{month}}: {{sends}}, {{days}}",
+        "emptyRow": "Nothing logged",
+        "detailSubline": "Sends and climbing days per month"
       },
       "days": {
         "title": "Climbing days",
         "headline": "{{days}} on the wall in {{month}}",
-        "gridA11y": "{{month}}. Climbed on: {{days}}."
+        "gridA11y": "{{month}}. Climbed on: {{days}}.",
+        "weeksTitle": "Last 12 weeks",
+        "monthHeadline": "{{days}} on the wall",
+        "scopeLine": "{{days}} on the wall · {{scope}}",
+        "weekReadout": "Week of {{date}}: {{sends}}, {{days}}"
       },
       "topSends": {
         "title": "Top sends",
         "meta": "{{angle}}° · {{date}}",
         "untitled": "Unnamed climb",
-        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}",
+        "detailHeadline_one": "Your top send",
+        "detailHeadline_other": "Your {{count}} top sends",
+        "detailHeadlineOther_one": "{{name}}'s top send",
+        "detailHeadlineOther_other": "{{name}}'s {{count}} top sends"
       },
       "logbook": {
         "title": "Logbook",
@@ -467,6 +485,10 @@
       "edit": {
         "sections": "Edit sections",
         "description": "Choose what your profile shows, and in what order."
+      },
+      "detail": {
+        "emptyTitle": "Nothing here yet",
+        "emptyBody": "No sends in this range. Pick another range on the profile."
       }
     }
   }

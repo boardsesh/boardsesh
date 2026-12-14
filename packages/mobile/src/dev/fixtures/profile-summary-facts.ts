@@ -166,6 +166,30 @@ export function longAgoFacts(): ProfileTickFact[] {
   ].flatMap(sessionFacts);
 }
 
+/**
+ * The established climber plus a Tension logbook: every third tick of the Kilter one, copied to a
+ * Tension layout, so the Grades screen has two boards to break down.
+ */
+export function multiBoardFacts(): ProfileTickFact[] {
+  const kilter = establishedFacts();
+  const tension = kilter
+    .filter((_fact, index) => index % 3 === 0)
+    .map((fact) => ({
+      ...fact,
+      uuid: `${fact.uuid}-tension`,
+      climbUuid: `${fact.climbUuid}-tension`,
+      boardType: 'tension',
+      layoutId: 9,
+      sessionId: `${fact.sessionId}-tension`,
+    }));
+  return [...kilter, ...tension];
+}
+
+/** Two sessions in spring 2025 and two in November 2026: months between them with nothing logged. */
+export function gappedFacts(): ProfileTickFact[] {
+  return [...longAgoFacts(), ...typicalFacts()];
+}
+
 export function emptyFacts(): ProfileTickFact[] {
   return [];
 }

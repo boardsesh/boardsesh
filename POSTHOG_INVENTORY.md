@@ -839,10 +839,10 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | Event | Properties | When |
 | --- | --- | --- |
 | `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
-| `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card |
+| `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card, or a month row on Month by month (own profile) |
 | `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | `shown` once per Profile mount while the hint is up; `opened` on its button; `dismissed` on its close |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
-| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social`), `own` | A top send, a session row or See all on Sessions, or the followers line |
+| `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social` / `grades` / `climbingDays` / `months`), `own` | A top send, a session row, the followers line, or See all on Sessions, Top sends, Grades, Climbing days or Month by month (the four that open a detail screen) |
 | `Recap Played` | `kind` (`full` / `soFar`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when the monthly recap story closes: close button, swipe down or Android back. Own profile only |
 | `Recap Shared` | `kind` (`full` / `soFar`), `outcome` (`opened` / `shared` / `dismissed` / `failed`) | Once per tap on Share in the recap. The native image share sheet cannot say whether anything was sent, so the app sends `opened` when it came up; the browser app's Web Share sends `shared` or `dismissed`. `failed`: the link, the download or the sheet failed |
 

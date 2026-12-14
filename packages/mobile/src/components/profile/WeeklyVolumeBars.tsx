@@ -5,7 +5,8 @@ import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import type { ProfileConsistency, ProfileWeekEntry } from '@boardsesh/profile-stats';
 import { useProfileFormat } from './use-profile-format';
-import { buildWeekBars, consistencyLine, type WeekBar } from './weekly-bars';
+import { useWeeksCaption } from './use-weeks-caption';
+import { buildWeekBars, type WeekBar } from './weekly-bars';
 
 export type WeeklyVolumeBarsProps = {
   /** The trailing 12 weeks, oldest first; the last one is the current week. */
@@ -32,23 +33,7 @@ export const WeeklyVolumeBars = memo(function WeeklyVolumeBars({ weeks, consiste
   const { systemColors } = useTheme();
   const { t, count, monthShort } = useProfileFormat();
   const { bars, max } = useMemo(() => buildWeekBars(weeks), [weeks]);
-  const line = consistencyLine(consistency, weeks);
-
-  const caption = (() => {
-    switch (line) {
-      case 'none':
-        return t('mobile.profileSummary.weeks.consistencyNone', { total: consistency.totalWeeks });
-      case 'thisWeek':
-        return t('mobile.profileSummary.weeks.consistencyThisWeek');
-      case 'one':
-        return t('mobile.profileSummary.weeks.consistencyOne');
-      case 'many':
-        return t('mobile.profileSummary.weeks.consistency', {
-          active: consistency.activeWeeks,
-          total: consistency.totalWeeks,
-        });
-    }
-  })();
+  const caption = useWeeksCaption(consistency, weeks);
   const currentSends = bars.length > 0 ? bars[bars.length - 1].sends : 0;
   const summary = t('mobile.profileSummary.weeks.a11y', {
     count: bars.length,

@@ -1,6 +1,7 @@
 import {
   buildProfileSummary,
   type ProfileSummary,
+  type ProfileSummaryScopeInput,
   type ProfileTickFact,
   type ProfileTopSend,
 } from '@boardsesh/profile-stats';
@@ -12,7 +13,9 @@ import {
   PROFILE_STORY_NOW,
   emptyFacts,
   establishedFacts,
+  gappedFacts,
   longAgoFacts,
+  multiBoardFacts,
   thisWeekOnlyFacts,
   typicalFacts,
 } from './profile-summary-facts';
@@ -42,10 +45,11 @@ function buildFixture(
   facts: ProfileTickFact[],
   perspective: 'self' | 'other',
   extras: Pick<ProfileStoryFixture, 'followers' | 'following' | 'importHint' | 'identityName'>,
+  scope: ProfileSummaryScopeInput = { period: 'month' },
 ): ProfileStoryFixture {
   const summary = buildProfileSummary({
     facts,
-    scope: { period: 'month' },
+    scope,
     timeZone: 'UTC',
     now: PROFILE_STORY_NOW,
     perspective,
@@ -112,3 +116,9 @@ export const PUBLIC_CLIMBER = buildFixture(establishedFacts(), 'other', {
   importHint: false,
   identityName: 'Priya Raman',
 });
+
+// The detail screens' scopes (#8682): a year, all time on two boards, and a logbook with a long gap.
+const QUIET = { followers: 0, following: 0, importHint: false } as const;
+export const ESTABLISHED_YEAR = buildFixture(establishedFacts(), 'self', QUIET, { period: 'year', year: 2026 });
+export const MULTI_BOARD = buildFixture(multiBoardFacts(), 'self', QUIET, { period: 'allTime' });
+export const GAPPED = buildFixture(gappedFacts(), 'self', QUIET, { period: 'allTime' });

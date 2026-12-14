@@ -357,7 +357,9 @@
         "sends_one": "{{count}} ripetizione",
         "sends_other": "{{count}} ripetizioni",
         "days_one": "{{count}} giorno",
-        "days_other": "{{count}} giorni"
+        "days_other": "{{count}} giorni",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flash"
       },
       "stats": {
         "sessions": "Session",
@@ -426,25 +428,41 @@
         "subline": "{{counts}}. Più dura: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
         "rowA11y_one": "{{grade}}, {{count}} ripetizione",
-        "rowA11y_other": "{{grade}}, {{count}} ripetizioni"
+        "rowA11y_other": "{{grade}}, {{count}} ripetizioni",
+        "rowA11yFlashes": "{{grade}}, {{sends}}, {{flashes}}",
+        "legend": "La parte con il bordo di ogni barra: flash",
+        "anglesTitle": "Inclinazioni",
+        "anglesHeadline": "Ripetizioni per inclinazione del pannello",
+        "angleRowA11y": "{{angle}} gradi, {{sends}}"
       },
       "months": {
         "title": "Mese per mese",
         "headline": "Mese più pieno: {{month}}, {{sends}}",
         "subline": "Ripetizioni al mese",
         "barA11y": "{{month}}: {{sends}}",
-        "emptyA11y": "{{month}}: niente registrato"
+        "emptyA11y": "{{month}}: niente registrato",
+        "rowA11y": "{{month}}: {{sends}}, {{days}}",
+        "emptyRow": "Niente registrato",
+        "detailSubline": "Ripetizioni e giorni di arrampicata al mese"
       },
       "days": {
         "title": "Giorni di arrampicata",
         "headline": "{{days}} sul pannello a {{month}}",
-        "gridA11y": "{{month}}. Giorni di arrampicata: {{days}}."
+        "gridA11y": "{{month}}. Giorni di arrampicata: {{days}}.",
+        "weeksTitle": "Ultime 12 settimane",
+        "monthHeadline": "{{days}} sul pannello",
+        "scopeLine": "{{days}} sul pannello · {{scope}}",
+        "weekReadout": "Settimana del {{date}}: {{sends}}, {{days}}"
       },
       "topSends": {
         "title": "Migliori ripetizioni",
         "meta": "{{angle}}° · {{date}}",
         "untitled": "Blocco senza nome",
-        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}",
+        "detailHeadline_one": "La tua migliore ripetizione",
+        "detailHeadline_other": "Le tue {{count}} migliori ripetizioni",
+        "detailHeadlineOther_one": "La migliore ripetizione di {{name}}",
+        "detailHeadlineOther_other": "Le {{count}} migliori ripetizioni di {{name}}"
       },
       "logbook": {
         "title": "Diario",
@@ -467,6 +485,10 @@
       "edit": {
         "sections": "Modifica sezioni",
         "description": "Scegli cosa mostra il tuo profilo e in che ordine."
+      },
+      "detail": {
+        "emptyTitle": "Ancora niente",
+        "emptyBody": "Nessuna ripetizione in questo periodo. Scegli un altro periodo dal profilo."
       }
     }
   }
