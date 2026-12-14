@@ -50,15 +50,22 @@ export async function loadTopSendArt(
     return art;
   }
 
+  // Only the shown sends' rows need their time parsed: a heavy logbook has
+  // thousands of rows for at most 13 sends, and parsing is the costly part.
+  const shownClimbAngles = new Set(sends.map((send) => climbAngleKeyOf(send)));
   const visibleClimbs = new Set<string>();
   const boardIdBySend = new Map<string, number>();
   for (const { fact, boardId, climbVisible } of rows) {
     if (climbVisible) {
       visibleClimbs.add(climbKeyOf(fact));
     }
-    const climbedAtIso = boardId === null ? null : isoOf(fact.climbedAt);
-    if (boardId !== null && climbedAtIso !== null) {
-      boardIdBySend.set(sendKey(climbAngleKeyOf(fact), climbedAtIso), boardId);
+    if (boardId === null) {
+      continue;
+    }
+    const climbAngleKey = climbAngleKeyOf(fact);
+    const climbedAtIso = shownClimbAngles.has(climbAngleKey) ? isoOf(fact.climbedAt) : null;
+    if (climbedAtIso !== null) {
+      boardIdBySend.set(sendKey(climbAngleKey, climbedAtIso), boardId);
     }
   }
 
