@@ -149,14 +149,10 @@ export function matchExistingTicks(
       return left;
     };
     // Each pass runs over the whole group before the next, so a looser pair
-    // never takes a tick a stricter pair elsewhere in the group needed. Every
-    // agreeing tick counts the same, so pending entries claim first and a
-    // placeholder holds an agreeing tick only if one is left. From the
-    // same-status pass on, placeholders take part in source-id order, as their
-    // entries would in a run with every entry, so a retry adds the same counts.
-    const pendingLeft = take(pending, agrees, 'claim');
-    const placeholdersLeft = take(placeholders, agrees, 'claim');
-    let unmatched = take([...pendingLeft, ...placeholdersLeft], sameStatus, 'link');
+    // never takes a tick a stricter pair elsewhere in the group needed.
+    // Placeholders take part in every pass in source-id order, as their entries
+    // would in a run with every entry, so a retry adds the same counts.
+    let unmatched = take(take([...pending, ...placeholders], agrees, 'claim'), sameStatus, 'link');
     // A flash and a send stand for each other only when the day has a single
     // entry, counting receipted ones and any waiting entry that may join it; in
     // a repeat group that would lose the flash or a send, in whichever run.

@@ -259,6 +259,28 @@ for (const aliasFirst of [true, false]) {
     assert.equal((await importRecording(entries)).result.inserted, 0);
   });
 
+  dbTest(`a waiting exact match takes its tick in source order, alias first: ${aliasFirst}`, async () => {
+    await native('native-5', { status: 'attempt', attempts: 5 });
+    await native('native-3', { status: 'attempt', attempts: 3 });
+    // Problem 999 is not catalogued yet; it is later found to be problem 42.
+    const entries = [
+      sourceRow(1, { itemId: 999, tries: 'Project', attempts: 5, userRating: 0 }),
+      sourceRow(2, { tries: 'Project', attempts: 1, userRating: 0 }),
+      sourceRow(3, { tries: 'Project', attempts: 5, userRating: 0 }),
+    ];
+    const alias = () =>
+      sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
+    if (!aliasFirst) {
+      // The lower-id waiting ×5 holds the native ×5, so entry 3 gets its own tick.
+      assert.deepEqual((await importRecording(entries)).result.inserted, 1);
+    }
+    await alias();
+    await importRecording(entries);
+    // Entry 1 claims ×5, entry 2 links to ×3, entry 3 is a new ×5: thirteen attempts.
+    assert.deepEqual(await attemptTotals(), [3, 5, 5]);
+    assert.equal((await importRecording(entries)).result.inserted, 0);
+  });
+
   dbTest(`a gap on another layout never splits a send from its flash, catalogued first: ${aliasFirst}`, async () => {
     await native('native', { status: 'flash', attempts: 1 });
     // Setup 15 is layout 4, so the Project can never share problem 42's day.
