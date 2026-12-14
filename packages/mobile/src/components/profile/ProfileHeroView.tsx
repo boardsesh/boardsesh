@@ -17,8 +17,8 @@ import { Avatar } from '../Avatar';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
-import { heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
-import { headlineTemplate } from './hero-headline-text';
+import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
+import { headlineCaption, headlineTemplate } from './hero-headline-text';
 import { ProfileGradePill } from './ProfileGradePill';
 import { PROFILE_STALE_OPACITY } from './ProfileSummaryView';
 import { useProfileFormat } from './use-profile-format';
@@ -86,11 +86,15 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   const hardestLabel = grade(totals.hardest);
   const gradeColor = (hardestLabel ? getGradeColor(hardestLabel) : undefined) ?? DEFAULT_GRADE_COLOR;
 
-  const runs = useMemo(() => {
+  const { runs, caption } = useMemo(() => {
     const values = heroTemplateValues(hero, { count, month: monthName });
     // The key is a literal per template so the catalog scan sees every one.
     const template = headlineTemplate(heroTemplateKey(hero.key), t, values);
-    return splitEmphasis(template);
+    const captionKey = heroCaptionKey(hero.key);
+    return {
+      runs: splitEmphasis(template),
+      caption: captionKey ? headlineCaption(captionKey, t, values) : null,
+    };
   }, [hero, count, monthName, t]);
 
   const social = followers === 0 && following === 0 ? 'invite' : 'counts';
@@ -143,7 +147,18 @@ export const ProfileHeroView = memo(function ProfileHeroView({
         />
       </View>
       <View style={stale ? styles.stale : null} accessibilityState={stale ? { busy: true } : undefined}>
-        <Text variant={HEADLINE_VARIANT} emphasized accessibilityRole="header" style={styles.headline}>
+        {/* A fallen-back page: what the period asked for lacked, small, before the all-time line. */}
+        {caption ? (
+          <Text variant="subheadline" tone="secondary" style={styles.caption}>
+            {caption}
+          </Text>
+        ) : null}
+        <Text
+          variant={HEADLINE_VARIANT}
+          emphasized
+          accessibilityRole="header"
+          style={caption ? styles.headlineUnderCaption : styles.headline}
+        >
           {runs.map((run, index) => (
             <Text
               key={`${index}-${run.text}`}
@@ -220,6 +235,9 @@ const styles = StyleSheet.create({
   identityText: { flex: 1, minWidth: 0 },
   scopeRow: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   headline: { marginTop: spacing[2] },
+  // Directly under the capsule, so it reads as what the capsule's period was missing.
+  caption: { marginTop: spacing[1] },
+  headlineUnderCaption: { marginTop: spacing[1] },
   stale: { opacity: PROFILE_STALE_OPACITY },
   recapRow: { alignItems: 'flex-start', marginTop: spacing[1] },
   stats: { flexDirection: 'row', marginTop: spacing[4] },

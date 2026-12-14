@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import i18next, { type Resource } from 'i18next';
 import { SUPPORTED_LOCALES } from '@boardsesh/i18n';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { headlineTemplate } from '../hero-headline-text';
-import { heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
+import { headlineCaption, headlineTemplate } from '../hero-headline-text';
+import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
 import type { HeroSentence, HeroSentenceKey } from '@boardsesh/profile-stats';
 
 const LOCALES_DIR = join(__dirname, '..', '..', '..', '..', '..', 'shared', 'i18n', 'locales');
@@ -61,6 +61,22 @@ describe.each([...SUPPORTED_LOCALES])('hero sentence in %s', (locale) => {
       expect(text).toContain('5');
     }
   });
+
+  it.each(KEYS.filter((key) => heroCaptionKey(key) !== null))(
+    '%s puts the empty period in a plain caption and drops "so far" from the sentence',
+    (key) => {
+      const t = i18next.getFixedT(locale, 'you');
+      const format = { count: (_kind: 'sends' | 'days', count: number) => String(count), month: () => 'MONTH' };
+      const values = heroTemplateValues({ ...SENTENCE, key }, format);
+      const captionKey = heroCaptionKey(key);
+      const caption = captionKey ? headlineCaption(captionKey, t, values) : '';
+      expect(caption).toContain('MONTH');
+      expect(caption).not.toMatch(/{{|}}|mobile\.profileSummary|[<>]/);
+      // The sentence is exactly the all-time line: the capsule already says All time.
+      const allTime = key.startsWith('hero.self.') ? 'hero.self.allTime' : 'hero.other.allTime';
+      expect(headlineTemplate(heroTemplateKey(key), t, values)).toBe(headlineTemplate(allTime, t, values));
+    },
+  );
 
   it.each([0, 1, 2, 5, 21])('reads %i in every count form', (count) => {
     const t = i18next.getFixedT(locale, 'you');

@@ -288,14 +288,14 @@
           "month": "{{sends}} in {{days}} a {{month}}",
           "year": "{{sends}} in {{days}} nel {{year}}",
           "allTime": "{{sends}} in {{days}}",
-          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
+          "emptyPeriod": "Per {{period}} ancora nessun blocco chiuso",
           "none": "Ancora nessuna ripetizione. La prima apparirà qui."
         },
         "other": {
           "month": "{{sends}} in {{days}} a {{month}}",
           "year": "{{sends}} in {{days}} nel {{year}}",
           "allTime": "{{sends}} in {{days}}",
-          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
+          "emptyPeriod": "Per {{period}} ancora nessun blocco chiuso",
           "none": "Ancora nessuna ripetizione registrata."
         }
       },

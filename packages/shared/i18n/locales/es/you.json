@@ -288,14 +288,14 @@
           "month": "{{sends}} en {{days}} de {{month}}",
           "year": "{{sends}} en {{days}} de {{year}}",
           "allTime": "{{sends}} en {{days}}",
-          "soFar": "Nada encadenado en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
+          "emptyPeriod": "Nada encadenado en {{period}} todavía",
           "none": "Aún no hay encadenes. El primero aparecerá aquí."
         },
         "other": {
           "month": "{{sends}} en {{days}} de {{month}}",
           "year": "{{sends}} en {{days}} de {{year}}",
           "allTime": "{{sends}} en {{days}}",
-          "soFar": "Sin encadenes en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
+          "emptyPeriod": "Sin encadenes en {{period}} todavía",
           "none": "Aún no hay encadenes registrados."
         }
       },

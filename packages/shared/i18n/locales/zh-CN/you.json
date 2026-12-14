@@ -288,14 +288,14 @@
           "month": "{{month}}共 {{sends}}，分布在 {{days}}",
           "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
           "allTime": "共 {{sends}}，分布在 {{days}}",
-          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，分布在 {{days}}",
+          "emptyPeriod": "{{period}}还没有完攀",
           "none": "还没有完攀。第一条会出现在这里。"
         },
         "other": {
           "month": "{{month}}共 {{sends}}，分布在 {{days}}",
           "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
           "allTime": "共 {{sends}}，分布在 {{days}}",
-          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，分布在 {{days}}",
+          "emptyPeriod": "{{period}}还没有完攀",
           "none": "还没有完攀记录。"
         }
       },
