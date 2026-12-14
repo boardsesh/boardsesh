@@ -1,9 +1,8 @@
-import type { ResolvedProfileScope } from '@boardsesh/profile-stats';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
-import { monthStartUtc, periodLabel } from './scope-label';
+import { monthStartUtc } from './scope-label';
 
 export type CountKind = 'sends' | 'days';
 
@@ -61,14 +60,8 @@ export function useProfileFormat() {
       ref ? formatGradeByDifficultyId(ref.difficulty, ref.boardType) : null,
     [formatGradeByDifficultyId],
   );
-  const scopeText = useCallback(
-    (scope: Pick<ResolvedProfileScope, 'period' | 'month' | 'year'>) =>
-      periodLabel(scope, { monthWithYear, allTime: t('mobile.profileSummary.scope.allTime') }),
-    [monthWithYear, t],
-  );
-
   return useMemo(
-    () => ({ t, language, count, monthName, monthShort, monthWithYear, shortDate, grade, scopeText }),
-    [t, language, count, monthName, monthShort, monthWithYear, shortDate, grade, scopeText],
+    () => ({ t, language, count, monthName, monthShort, monthWithYear, shortDate, grade }),
+    [t, language, count, monthName, monthShort, monthWithYear, shortDate, grade],
   );
 }

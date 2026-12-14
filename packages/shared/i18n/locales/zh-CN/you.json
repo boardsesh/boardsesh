@@ -278,6 +278,8 @@
       "seeAll": "查看全部",
       "scope": {
         "allTime": "全部时间",
+        "thisMonth": "本月",
+        "thisYear": "今年",
         "a11y": "时间范围和训练板：{{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -372,7 +374,8 @@
         "dismiss": "隐藏此卡片"
       },
       "edit": {
-        "sections": "编辑板块"
+        "sections": "编辑板块",
+        "description": "选择个人主页显示的内容及顺序。"
       }
     }
   }

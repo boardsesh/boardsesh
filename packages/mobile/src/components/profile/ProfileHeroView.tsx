@@ -1,4 +1,3 @@
-import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import type {
   HeroSentence,
@@ -6,16 +5,15 @@ import type {
   ProfileTotals,
   ProfileWeekEntry,
   RecapKind,
-  ResolvedProfileScope,
 } from '@boardsesh/profile-stats';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
+import { AppMenu } from '../AppMenu';
 import { Avatar } from '../Avatar';
-import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
@@ -23,13 +21,13 @@ import { heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headl
 import { headlineTemplate } from './hero-headline-text';
 import { ProfileGradePill } from './ProfileGradePill';
 import { useProfileFormat } from './use-profile-format';
+import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 /** Another climber's profile only: the own profile's avatar is already in the bar. */
 export type HeroIdentity = { name: string; avatarUri?: string | null; action?: ReactNode };
 
 export type ProfileHeroViewProps = {
-  scope: ResolvedProfileScope;
   hero: HeroSentence;
   /** The scope's numbers. The hero shows sessions, flashes and the hardest grade. */
   totals: Pick<ProfileTotals, 'sessions' | 'flashes' | 'hardest'>;
@@ -40,7 +38,8 @@ export type ProfileHeroViewProps = {
   following: number;
   /** Opens the followers and following list. */
   onSocialPress: () => void;
-  onScopePress: () => void;
+  /** The scope capsule: what the page shows, opening the one scope pop-up. */
+  scopeMenu: ProfileScopeMenuModel;
   /** Another climber's profile: avatar, name and Follow above the sentence. */
   identity?: HeroIdentity;
   /**
@@ -58,10 +57,12 @@ const WASH_TOP_ALPHA = 0.28;
 const WASH_MID_ALPHA = 0.1;
 const AVATAR_SIZE = 64;
 const HEADLINE_VARIANT = 'title1';
-const SCOPE_ICON_SIZE = 12;
+// Room for "September 2026 · Tension" at the default text size.
+const SCOPE_MENU_MAX_WIDTH = 300;
+/** The wash runs up behind the status bar, the bar and the large title. */
+export const PROFILE_HERO_TOP_BLEED = 260;
 
 export const ProfileHeroView = memo(function ProfileHeroView({
-  scope,
   hero,
   totals,
   weekSeries,
@@ -69,24 +70,17 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   followers,
   following,
   onSocialPress,
-  onScopePress,
+  scopeMenu,
   identity,
   recap,
   onPlayRecap,
   topBleed = 0,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
-  const { t, count, monthName, scopeText, grade } = useProfileFormat();
+  const { t, count, monthName, grade } = useProfileFormat();
   const isEmpty = hero.key.endsWith('.none');
   const hardestLabel = grade(totals.hardest);
   const gradeColor = (hardestLabel ? getGradeColor(hardestLabel) : undefined) ?? DEFAULT_GRADE_COLOR;
-
-  const scopeLabel = useMemo(() => {
-    const period = scopeText(scope);
-    return scope.boardType === null
-      ? period
-      : t('mobile.profileSummary.scope.withBoard', { period, board: boardTypeLabel(scope.boardType) });
-  }, [scope, scopeText, t]);
 
   const runs = useMemo(() => {
     const values = heroTemplateValues(hero, { count, month: monthName });
@@ -135,24 +129,15 @@ export const ProfileHeroView = memo(function ProfileHeroView({
           {identity.action}
         </View>
       ) : null}
-      <PressableSurface
-        onPress={onScopePress}
-        feedback="opacity"
-        accessibilityLabel={t('mobile.profileSummary.scope.a11y', { label: scopeLabel })}
-        style={styles.scopeTarget}
-      >
-        <View style={[styles.scope, { backgroundColor: systemColors.fill, borderColor: systemColors.separator }]}>
-          <Text variant="subheadline" emphasized>
-            {scopeLabel}
-          </Text>
-          <Icon
-            name="chevron.up.down"
-            size={SCOPE_ICON_SIZE}
-            color={systemColors.secondaryLabel}
-            textVariant="subheadline"
-          />
-        </View>
-      </PressableSurface>
+      <View style={styles.scopeRow}>
+        <AppMenu
+          label={scopeMenu.label}
+          accessibilityLabel={scopeMenu.accessibilityLabel}
+          actions={scopeMenu.actions}
+          onSelectIndex={scopeMenu.onSelectIndex}
+          maxWidth={SCOPE_MENU_MAX_WIDTH}
+        />
+      </View>
       <Text variant={HEADLINE_VARIANT} emphasized accessibilityRole="header" style={styles.headline}>
         {runs.map((run, index) => (
           <Text
@@ -227,16 +212,7 @@ const styles = StyleSheet.create({
   wash: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginBottom: spacing[4] },
   identityText: { flex: 1, minWidth: 0 },
-  scopeTarget: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  scope: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1] + 2,
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  scopeRow: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   headline: { marginTop: spacing[2] },
   recapRow: { alignItems: 'flex-start', marginTop: spacing[1] },
   stats: { flexDirection: 'row', marginTop: spacing[4] },

@@ -6,11 +6,19 @@ import {
   THIS_WEEK_ONLY,
   TYPICAL,
 } from '../../dev/fixtures/profile-summary-data';
-import { ProfileSummaryStory } from '../../dev/fixtures/profile-summary-story';
+import { ProfileSummaryStory, type ProfileStoryBody } from '../../dev/fixtures/profile-summary-story';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
 import type { StoryModule } from '../../dev/stories/types';
 import { GradePyramidCard } from './GradePyramidCard';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
+
+// A scope picked online, then lost with the signal: nothing kept for it, so the placard shows.
+const OFFLINE_ON_A_YEAR: ProfileStoryBody = {
+  kind: 'blocked',
+  reason: 'offline',
+  effectiveOffline: true,
+  scope: { period: 'year', month: null, year: 2025, boardType: null },
+};
 
 /** The two chart cards on their own, at the extremes of the data. */
 function ChartSizes() {
@@ -62,6 +70,53 @@ const stories: StoryModule = {
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <ProfileSummaryStory fixture={PUBLIC_CLIMBER} {...controls} />,
+    },
+    loading: {
+      name: 'First open: still placeholder while the summary loads',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <ProfileSummaryStory fixture={ESTABLISHED} body={{ kind: 'loading' }} {...controls} />,
+    },
+    offlineCached: {
+      name: 'No signal: the kept default scope still shows',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <ProfileSummaryStory fixture={ESTABLISHED} {...controls} />,
+    },
+    offlineScope: {
+      name: 'No signal on 2025: placard under the scope capsule',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <ProfileSummaryStory fixture={ESTABLISHED} body={OFFLINE_ON_A_YEAR} {...controls} />,
+    },
+    error: {
+      name: 'First open failed: retry placard',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <ProfileSummaryStory
+          fixture={ESTABLISHED}
+          body={{ kind: 'blocked', reason: 'error', effectiveOffline: false }}
+          {...controls}
+        />
+      ),
+    },
+    sectionsHidden: {
+      name: 'Edited: top sends, months and the shelves hidden',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <ProfileSummaryStory
+          fixture={ESTABLISHED}
+          body={{ kind: 'ready', sections: ['grades', 'climbingDays', 'logbook', 'sessions'] }}
+          {...controls}
+        />
+      ),
     },
     charts: {
       name: 'Grade pyramid and weekly bars at the extremes',

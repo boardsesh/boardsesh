@@ -278,6 +278,8 @@
       "seeAll": "Alle anzeigen",
       "scope": {
         "allTime": "Gesamt",
+        "thisMonth": "Diesen Monat",
+        "thisYear": "Dieses Jahr",
         "a11y": "Zeitraum und Board: {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -372,7 +374,8 @@
         "dismiss": "Karte ausblenden"
       },
       "edit": {
-        "sections": "Bereiche bearbeiten"
+        "sections": "Bereiche bearbeiten",
+        "description": "Wähle, was dein Profil zeigt und in welcher Reihenfolge."
       }
     }
   }

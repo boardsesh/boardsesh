@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { StyleSheet, View, type ColorValue } from 'react-native';
+import { LOGBOOK_PREVIEW_ROWS } from '../../lib/profile-summary/previews';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
@@ -28,10 +29,9 @@ export type LogbookPreviewEntry = {
 export type LogbookPreviewCardProps = {
   /** Newest first. The card shows the first three. */
   entries: readonly LogbookPreviewEntry[];
-  onSeeAll: () => void;
+  /** Leave out to drop See all. */
+  onSeeAll?: () => void;
 };
-
-export const LOGBOOK_PREVIEW_ROWS = 3;
 
 // Shape first, as the Logbook does: bolt, tick, open ring.
 const STATUS_ICON: Record<LogbookPreviewStatus, IconName> = {
@@ -62,7 +62,7 @@ export const LogbookPreviewCard = memo(function LogbookPreviewCard({ entries, on
     <View>
       <ShelfHeader
         title={t('mobile.profileSummary.logbook.title')}
-        action={{ label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll }}
+        action={onSeeAll ? { label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll } : undefined}
       />
       <View style={styles.list}>
         <InsetGroupedList separatorInset="regular">

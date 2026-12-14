@@ -278,6 +278,8 @@
       "seeAll": "Ver todo",
       "scope": {
         "allTime": "Todo el tiempo",
+        "thisMonth": "Este mes",
+        "thisYear": "Este año",
         "a11y": "Periodo y plafón: {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -372,7 +374,8 @@
         "dismiss": "Ocultar esta tarjeta"
       },
       "edit": {
-        "sections": "Editar secciones"
+        "sections": "Editar secciones",
+        "description": "Elige qué muestra tu perfil y en qué orden."
       }
     }
   }
