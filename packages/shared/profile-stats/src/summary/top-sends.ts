@@ -1,4 +1,5 @@
-import { climbAngleKeyOf, isSendStatus } from './facts';
+import { climbAngleKeyOf, compareCodePoints, isSendStatus } from './facts';
+import { compareGradesHardestFirst, gradeOf } from './grade-scale';
 import type { PreparedTick } from './prepared-tick';
 
 export const TOP_SENDS_LIMIT = 12;
@@ -26,40 +27,42 @@ export type ProfileTopSend = {
   date: string;
 };
 
-type Candidate = { best: PreparedTick; difficulty: number; flashed: boolean; key: string };
+type Candidate = { best: PreparedTick; difficulty: number; boardType: string; flashed: boolean; key: string };
 
 /**
  * The hardest graded sends in scope, one entry per climb and angle (each angle
- * is its own board render and its own grade), hardest first and the most
- * recent first on a tie. Ungraded sends cannot be ranked and are left out.
+ * is its own board render and its own grade), hardest first
+ * (`compareGradesHardestFirst`) and the most recent first on a tie. Ungraded
+ * sends cannot be ranked and are left out.
  */
 export function buildTopSends(ticks: readonly PreparedTick[], limit: number = TOP_SENDS_LIMIT): ProfileTopSend[] {
   const candidates = new Map<string, Candidate>();
   // Ticks arrive oldest first, so `>=` keeps the latest send at the top grade.
   for (const tick of ticks) {
     const { fact } = tick;
-    if (fact.difficulty === null || !isSendStatus(fact.status)) {
+    const difficulty = gradeOf(fact);
+    if (difficulty === null || !isSendStatus(fact.status)) {
       continue;
     }
     const key = climbAngleKeyOf(fact);
     const candidate = candidates.get(key);
     const flashed = fact.status === 'flash';
     if (!candidate) {
-      candidates.set(key, { best: tick, difficulty: fact.difficulty, flashed, key });
+      candidates.set(key, { best: tick, difficulty, boardType: fact.boardType, flashed, key });
       continue;
     }
     candidate.flashed ||= flashed;
-    if (fact.difficulty >= candidate.difficulty) {
+    if (difficulty >= candidate.difficulty) {
       candidate.best = tick;
-      candidate.difficulty = fact.difficulty;
+      candidate.difficulty = difficulty;
     }
   }
   return [...candidates.values()]
     .sort(
       (left, right) =>
-        right.difficulty - left.difficulty ||
+        compareGradesHardestFirst(left, right) ||
         right.best.climbedMs - left.best.climbedMs ||
-        left.key.localeCompare(right.key),
+        compareCodePoints(left.key, right.key),
     )
     .slice(0, Math.max(0, limit))
     .map(({ best, difficulty, flashed }) => ({

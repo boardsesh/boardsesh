@@ -1,5 +1,6 @@
 import { climbKeyOf, isSendStatus } from './facts';
 import { buildGradePyramid, type GradePyramidRow } from './grade-pyramid';
+import { gradeOf } from './grade-scale';
 import type { PreparedTick } from './prepared-tick';
 import { buildTopSends, type ProfileTopSend } from './top-sends';
 import { buildTotals, type ProfileTotals } from './totals';
@@ -68,14 +69,15 @@ function placeTiles(ticks: readonly PreparedTick[]): PlacedTile[] {
       continue;
     }
     const key = climbKeyOf(fact);
+    const difficulty = gradeOf(fact);
     const placed = byClimb.get(key);
     if (!placed) {
-      byClimb.set(key, { first: tick, difficulty: fact.difficulty, flashed: fact.status === 'flash' });
+      byClimb.set(key, { first: tick, difficulty, flashed: fact.status === 'flash' });
       continue;
     }
     placed.flashed ||= fact.status === 'flash';
-    if (fact.difficulty !== null && (placed.difficulty === null || fact.difficulty > placed.difficulty)) {
-      placed.difficulty = fact.difficulty;
+    if (difficulty !== null && (placed.difficulty === null || difficulty > placed.difficulty)) {
+      placed.difficulty = difficulty;
     }
   }
   return [...byClimb.values()].map(({ first, difficulty, flashed }) => ({

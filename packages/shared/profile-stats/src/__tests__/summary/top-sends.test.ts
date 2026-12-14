@@ -63,6 +63,26 @@ describe('buildTopSends', () => {
     expect(buildTopSends(prepare(facts)).map((send) => send.climbUuid)).toEqual(['sent']);
   });
 
+  it('puts a Kilter 6a (V3) above a later MoonBoard 6A (V2), and leaves out a NaN grade', () => {
+    const facts = [
+      fact({ climbUuid: 'kilter-6a', difficulty: 16, climbedAt: at(1) }),
+      fact({ boardType: 'moonboard', climbUuid: 'moon-6a', difficulty: 16, climbedAt: at(2) }),
+      fact({ climbUuid: 'broken', difficulty: Number.NaN, climbedAt: at(3) }),
+    ];
+    expect(buildTopSends(prepare(facts)).map((send) => send.climbUuid)).toEqual(['kilter-6a', 'moon-6a']);
+  });
+
+  it('breaks a full tie by key, whatever the input order', () => {
+    // Same grade, same instant, uuids that differ only in case.
+    const facts = [
+      fact({ uuid: 't-2', climbUuid: 'ABC', difficulty: 20, climbedAt: at(1) }),
+      fact({ uuid: 't-1', climbUuid: 'abc', difficulty: 20, climbedAt: at(1) }),
+    ];
+    const order = buildTopSends(prepare(facts)).map((send) => send.climbUuid);
+    expect(order).toEqual(['ABC', 'abc']);
+    expect(buildTopSends(prepare([...facts].reverse())).map((send) => send.climbUuid)).toEqual(order);
+  });
+
   it('carries what a board thumbnail is keyed on, with an ISO instant', () => {
     const facts = [
       fact({

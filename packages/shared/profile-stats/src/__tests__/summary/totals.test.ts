@@ -78,12 +78,34 @@ describe('buildTotals', () => {
 describe('hardestSendOf', () => {
   it('takes the latest hardest send, and its board for the label', () => {
     const facts = [
-      fact({ boardType: 'kilter', difficulty: 16, climbedAt: at(1) }),
-      fact({ boardType: 'moonboard', climbUuid: 'mb', difficulty: 16, climbedAt: at(2) }),
+      fact({ boardType: 'kilter', difficulty: 18, climbedAt: at(1) }),
+      fact({ boardType: 'tension', climbUuid: 'tb', difficulty: 18, climbedAt: at(2) }),
       fact({ boardType: 'kilter', climbUuid: 'easier', difficulty: 14, climbedAt: at(3) }),
       fact({ boardType: 'kilter', climbUuid: 'tried', difficulty: 30, status: 'attempt', climbedAt: at(4) }),
     ];
-    expect(hardestSendOf(prepare(facts))).toEqual({ difficulty: 16, boardType: 'moonboard' });
+    expect(hardestSendOf(prepare(facts))).toEqual({ difficulty: 18, boardType: 'tension' });
+  });
+
+  it('ranks a Kilter 6a (V3) above a later MoonBoard 6A (V2) at the same id', () => {
+    const facts = [
+      fact({ boardType: 'kilter', difficulty: 16, climbedAt: at(1) }),
+      fact({ boardType: 'moonboard', climbUuid: 'mb', difficulty: 16, climbedAt: at(2) }),
+    ];
+    expect(hardestSendOf(prepare(facts))).toEqual({ difficulty: 16, boardType: 'kilter' });
+    // A harder id still wins on MoonBoard: its 6A+ (17) is above the Kilter 6a.
+    const harder = [...facts, fact({ boardType: 'moonboard', climbUuid: 'mb2', difficulty: 17, climbedAt: at(0) })];
+    expect(hardestSendOf(prepare(harder))).toEqual({ difficulty: 17, boardType: 'moonboard' });
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])('reads a %s grade as ungraded', (difficulty) => {
+    const facts = [
+      fact({ climbUuid: 'broken', difficulty, climbedAt: at(1) }),
+      fact({ climbUuid: 'graded', difficulty: 22, climbedAt: at(2) }),
+      fact({ climbUuid: 'broken-later', difficulty, climbedAt: at(3) }),
+    ];
+    const ticks = prepare(facts);
+    expect(hardestSendOf(ticks)).toEqual({ difficulty: 22, boardType: 'kilter' });
+    expect(buildTotals(ticks)).toMatchObject({ sends: 3, hardest: { difficulty: 22 } });
   });
 });
 

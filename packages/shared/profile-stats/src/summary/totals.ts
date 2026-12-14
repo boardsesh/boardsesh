@@ -1,5 +1,6 @@
 import { getLayoutKey, sortLayoutKeys } from '../layouts';
 import { climbKeyOf, isSendStatus, type ProfileGradeRef } from './facts';
+import { compareGradesHardestFirst, gradeOf } from './grade-scale';
 import type { PreparedTick } from './prepared-tick';
 
 // Headline numbers for a scope. A "send" is a DISTINCT climb sent (flash or
@@ -19,7 +20,7 @@ export type ProfileTotals = {
   sessions: number;
   /** Distinct local days with any tick. */
   climbingDays: number;
-  /** The hardest graded send, the latest one on a tie. */
+  /** The hardest graded send (`hardestSendOf`), the latest one on a tie. */
   hardest: ProfileGradeRef | null;
   /** Some tick in scope was imported (Aurora, Kilter, JSON or MoonBoard) rather than logged here. */
   hasImportedTicks: boolean;
@@ -39,15 +40,20 @@ export type ProfileAngleCount = {
   ticks: number;
 };
 
-/** The hardest graded send, the latest one on a tie (ticks arrive oldest first). */
+/**
+ * The hardest graded send (`compareGradesHardestFirst`: a shared-scale 6A/V3
+ * beats a MoonBoard 6A/V2), the latest one on a tie (ticks arrive oldest first).
+ */
 export function hardestSendOf(ticks: readonly PreparedTick[]): ProfileGradeRef | null {
   let hardest: ProfileGradeRef | null = null;
   for (const { fact } of ticks) {
-    if (fact.difficulty === null || !isSendStatus(fact.status)) {
+    const difficulty = gradeOf(fact);
+    if (difficulty === null || !isSendStatus(fact.status)) {
       continue;
     }
-    if (hardest === null || fact.difficulty >= hardest.difficulty) {
-      hardest = { difficulty: fact.difficulty, boardType: fact.boardType };
+    const candidate = { difficulty, boardType: fact.boardType };
+    if (hardest === null || compareGradesHardestFirst(candidate, hardest) <= 0) {
+      hardest = candidate;
     }
   }
   return hardest;

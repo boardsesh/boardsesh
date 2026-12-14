@@ -50,6 +50,38 @@ describe('buildRecapPages', () => {
     expect(pages[5]).toEqual({ kind: 'share', hero, boardType: 'kilter', layoutId: 1 });
   });
 
+  it('counts every board’s sends that read as the hardest grade, and no others', () => {
+    const tenEasy = Array.from({ length: 10 }, (_, index) =>
+      fact({ climbUuid: `easy-${index}`, difficulty: 14, climbedAt: utc(2026, 12, 2, 7, index) }),
+    );
+    const moonBoard = { boardType: 'moonboard', layoutId: 2 };
+    const pageOf = (facts: readonly ProfileTickFact[]) =>
+      buildRecapPages(recapOf([...tenEasy, ...facts]), summary).find((page) => page.kind === 'hardest');
+
+    // A Kilter 6a is V3; two MoonBoard 6As are V2, so they are not "at" the hardest grade.
+    expect(
+      pageOf([
+        fact({ climbUuid: 'kilter-6a', difficulty: 16, climbedAt: utc(2026, 12, 3, 7) }),
+        fact({ ...moonBoard, climbUuid: 'moon-1', difficulty: 16, status: 'flash', climbedAt: utc(2026, 12, 3, 8) }),
+        fact({ ...moonBoard, climbUuid: 'moon-2', difficulty: 16, climbedAt: utc(2026, 12, 3, 9) }),
+      ]),
+    ).toEqual({
+      kind: 'hardest',
+      hardest: { difficulty: 16, boardType: 'kilter' },
+      sendsAtGrade: 1,
+      flashesAtGrade: 0,
+    });
+
+    // A 7A reads 7A/V6 on every board, so a MoonBoard and a Tension 7A count with a Kilter one.
+    expect(
+      pageOf([
+        fact({ climbUuid: 'kilter-7a', difficulty: 22, climbedAt: utc(2026, 12, 3, 7) }),
+        fact({ ...moonBoard, climbUuid: 'moon-7a', difficulty: 22, status: 'flash', climbedAt: utc(2026, 12, 3, 8) }),
+        fact({ boardType: 'tension', climbUuid: 'tension-7a', difficulty: 22, climbedAt: utc(2026, 12, 3, 9) }),
+      ]),
+    ).toMatchObject({ kind: 'hardest', hardest: { difficulty: 22 }, sendsAtGrade: 3, flashesAtGrade: 1 });
+  });
+
   it('drops the pages an ungraded recap has nothing for', () => {
     const facts = [fact({ difficulty: null, climbedAt: utc(2026, 12, 3, 7) })];
     const pages = buildRecapPages(recapOf(facts), summary);
