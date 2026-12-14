@@ -885,7 +885,7 @@
       "preGeneratorMoveBlockUp": "Move up",
       "preGeneratorMoveBlockDown": "Move down",
       "preGeneratorRemoveBlock": "Remove",
-      "preGeneratorWarmUpTarget": "Ramps up to {{grade}}, block {{position}}'s grade",
+      "preGeneratorWarmUpTarget": "Ramps up to {{grade}}, where block {{position}} starts",
       "preGeneratorWarmUpNoTarget": "Nothing to warm up for yet. Add a block after this warm-up.",
       "preGeneratorBlockSummaryClimbs_one": "{{count}} climb",
       "preGeneratorBlockSummaryClimbs_other": "{{count}} climbs",

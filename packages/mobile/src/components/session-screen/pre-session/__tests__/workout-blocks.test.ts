@@ -345,12 +345,20 @@ describe('warm-ups in the plan', () => {
     );
 
   it("ramps a warm-up at position 2 to block 3's grade", () => {
-    expect(warmUpTarget(blocks, 1)).toEqual({ targetGrade: 20, blockNumber: 3 });
+    expect(warmUpTarget(blocks, 1)).toEqual({ targetGrade: 20, blockNumber: 3, openingGrade: 20 });
     expect(
       plannedSlots()
         .filter((slot) => slot.stageId === 'middle')
         .map((slot) => slot.grade),
     ).toEqual([16, 17, 18, 19]);
+  });
+
+  it('ramps a warm-up to where a ladder starts, not its top grade', () => {
+    const ladderBlocks = [warmUp('warm'), workout('ladder', { ...DEFAULT_LADDER_OPTIONS, targetGrade: 20 })];
+
+    expect(warmUpTarget(ladderBlocks, 0, GRADES)).toEqual({ targetGrade: 20, blockNumber: 2, openingGrade: 16 });
+    // Without a grade scale the label falls back to the block's target.
+    expect(warmUpTarget(ladderBlocks, 0)?.openingGrade).toBe(20);
   });
 
   it('eases a warm-up with no workout block after it off from the block before it', () => {

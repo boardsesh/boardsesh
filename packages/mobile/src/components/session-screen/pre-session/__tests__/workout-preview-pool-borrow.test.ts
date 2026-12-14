@@ -15,11 +15,8 @@ vi.mock('expo-crypto', () => ({ randomUUID: cryptoMock.randomUUID }));
 
 import { DEFAULT_WORKOUT_FILTERS } from '../workout-blocks';
 import {
-  BORROW_GRADE_STEPS,
   MAX_BORROW_SEARCHES_PER_BUILD,
   borrowForShortSlots,
-  borrowScaleFor,
-  borrowedGrade,
   buildPoolsReusing,
   poolKeyForSlot,
   refreshSlotInState,
@@ -34,6 +31,7 @@ import {
   type PreviewSlot,
   type WorkoutPreviewData,
 } from '../workout-preview-pool';
+import { BORROW_GRADE_STEPS, borrowScaleFor, borrowedGrade } from '../workout-borrow-grades';
 import { mulberry32 } from '../../../../lib/seeded-random';
 
 const makeClimb = (uuid: string): Climb => ({ uuid, name: uuid }) as Climb;

@@ -27,7 +27,8 @@ describe('summarizePlanFill', () => {
       filled: 9,
       missing: 0,
       substituted: 0,
-      lowestGrade: 16,
+      // The pyramid's base is 18, so the warm-up runs 14 to 17.
+      lowestGrade: 14,
       highestGrade: 20,
       sections: [
         { section: 'warmUp', count: 4 },

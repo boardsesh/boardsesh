@@ -2,7 +2,8 @@
 // queue items belong to which stage once the plan has been filled with climbs.
 // Pure TS and JSON-serialisable: plans and runs are persisted by the apps.
 
-import { generateWarmUp, generateWorkoutPlan } from './generate';
+import { generateWorkoutPlan } from './generate';
+import { coolDownSourcePosition, isRunnableMainStage, warmUpStageSlots } from './warm-up-stages';
 import { pacingForOptions, type WorkoutStagePacing } from './pacing';
 import type { GeneratorGradeScale, GeneratorOptions, PlannedClimbSlot, WarmUpType, WorkoutType } from './types';
 
@@ -96,11 +97,6 @@ export type StageIdFactory = (stagePosition: number) => string;
 
 export const isWarmUpStage = (stage: WorkoutStage): stage is WarmUpStage => stage.kind === 'warmUp';
 
-// Persisted data can drift from the types; a workout stage only counts when its
-// kind still names the generator its options are for.
-const isRunnableMainStage = (stage: WorkoutStage | undefined): stage is WorkoutMainStage =>
-  stage !== undefined && !isWarmUpStage(stage) && stage.kind === stage.options.type;
-
 const toMainStage = (options: GeneratorOptions, id: string): WorkoutMainStage => {
   switch (options.type) {
     case 'volume':
@@ -154,87 +150,42 @@ export const planFromBlocks = (blocks: readonly WorkoutBlockSpec[], makeId: Stag
   return { stages };
 };
 
-/** The grade a warm-up ramps up to: its own `targetGrade`, else the first runnable workout stage after it. */
-const warmUpRampTarget = (stages: readonly WorkoutStage[], stage: WarmUpStage, stagePosition: number) =>
-  stage.targetGrade ?? stages.slice(stagePosition + 1).find(isRunnableMainStage)?.options.targetGrade;
-
-/**
- * Where the warm-up at `stagePosition` takes a cool-down from: the position of
- * the nearest runnable workout stage before it, skipping warm-ups. -1 when it
- * ramps up instead (`warmUpRampTarget`) or no runnable workout stage comes
- * before it.
- */
-const coolDownSourcePosition = (stages: readonly WorkoutStage[], stage: WarmUpStage, stagePosition: number): number => {
-  if (warmUpRampTarget(stages, stage, stagePosition) !== undefined) return -1;
-  for (let before = stagePosition - 1; before >= 0; before--) {
-    if (isRunnableMainStage(stages[before])) return before;
-  }
-  return -1;
-};
-
-/**
- * A warm-up stage's slots. It ramps up to `warmUpRampTarget`. With nothing to
- * ramp to, it is a cool-down after the nearest workout stage before it: the
- * climbs the same warm-up would plan for the grade that stage ends on, hardest
- * first, in the `coolDown` section. That stage ends on its last planned climb,
- * capped at its target grade (a volume block's spread can end above it), so the
- * cool-down always starts below the climb before it: after a pyramid it carries
- * on down from the last step. A warm-up with no workout on either side plans
- * nothing. `slotsByStagePosition` holds what the stages before it planned.
- */
-const warmUpStageSlots = (
-  stages: readonly WorkoutStage[],
-  stagePosition: number,
-  stage: WarmUpStage,
-  slotsByStagePosition: readonly (readonly PlannedClimbSlot[])[],
-  grades: GeneratorGradeScale,
-): PlannedClimbSlot[] => {
-  const rampTarget = warmUpRampTarget(stages, stage, stagePosition);
-  if (rampTarget !== undefined) return generateWarmUp(rampTarget, stage.warmUpType, grades);
-
-  const sourcePosition = coolDownSourcePosition(stages, stage, stagePosition);
-  const source = stages[sourcePosition];
-  if (!isRunnableMainStage(source)) return [];
-  const sourceSlots = slotsByStagePosition[sourcePosition] ?? [];
-  const lastSourceSlot = sourceSlots[sourceSlots.length - 1];
-  const easeOffFrom = lastSourceSlot
-    ? Math.min(source.options.targetGrade, lastSourceSlot.grade)
-    : source.options.targetGrade;
-  return generateWarmUp(easeOffFrom, stage.warmUpType, grades)
-    .reverse()
-    .map((slot, index): PlannedClimbSlot => ({ ...slot, section: 'coolDown', index }));
-};
-
 /**
  * Generates every stage's slots in plan order. `index` runs across the whole
  * plan, so a warm-up plus one workout yields exactly what `generateWorkoutPlan`
  * yields for the same options. A warm-up stage ramps to its own `targetGrade`,
- * else to the first workout stage after it, skipping any warm-ups in between;
+ * else to the grade the first workout stage after it opens on (`openingGrade`),
+ * skipping any warm-ups in between;
  * after the last workout stage it steps back down from where the nearest one
  * before it ends (a cool-down), and with no workout stage at all it generates
  * nothing. A workout stage whose `kind` no longer matches `options.type`
  * generates nothing rather than throwing on persisted data.
  */
 export const generateStagedPlan = (plan: WorkoutPlan, grades: GeneratorGradeScale): StagedSlot[] => {
-  const stagedSlots: StagedSlot[] = [];
-  // Each stage's own slots, so a cool-down reads what the stage before it
-  // actually planned: a volume block's spread is random.
-  const slotsByStagePosition: PlannedClimbSlot[][] = [];
-
+  // Workout stages first, each one's own slots by position, so a warm-up reads
+  // what the stage after it opens on and a cool-down what the stage before it
+  // ends on: a volume block's spread is random. Warm-ups plan no randomness, so
+  // planning them second leaves every random draw where it was.
+  const slotsByStagePosition: PlannedClimbSlot[][] = plan.stages.map((stage) =>
+    // Force `warmUp: 'none'` in case persisted data carries an older value.
+    isRunnableMainStage(stage) ? generateWorkoutPlan({ ...stage.options, warmUp: 'none' }, grades) : [],
+  );
   plan.stages.forEach((stage, stagePosition) => {
-    let stageSlots: PlannedClimbSlot[];
     if (isWarmUpStage(stage)) {
-      stageSlots = warmUpStageSlots(plan.stages, stagePosition, stage, slotsByStagePosition, grades);
-    } else if (!isRunnableMainStage(stage)) {
-      stageSlots = [];
-    } else {
-      // Force `warmUp: 'none'` in case persisted data carries an older value.
-      stageSlots = generateWorkoutPlan({ ...stage.options, warmUp: 'none' }, grades);
+      slotsByStagePosition[stagePosition] = warmUpStageSlots(
+        plan.stages,
+        stagePosition,
+        stage,
+        slotsByStagePosition,
+        grades,
+      );
     }
-    slotsByStagePosition.push(stageSlots);
+  });
 
+  const stagedSlots: StagedSlot[] = [];
+  plan.stages.forEach((stage, stagePosition) => {
     const indexOffset = stagedSlots.length;
-    for (const slot of stageSlots) {
+    for (const slot of slotsByStagePosition[stagePosition]) {
       const stagedSlot: StagedSlot = { ...slot, index: indexOffset + slot.index, stageId: stage.id };
       // A repeat names its twin within the stage; across the plan it sits at the same offset.
       if (slot.repeatOfIndex !== undefined) stagedSlot.repeatOfIndex = indexOffset + slot.repeatOfIndex;

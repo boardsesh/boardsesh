@@ -67,6 +67,10 @@ export function WorkoutBlockListView({
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
   const railGrades = useMemo(() => toRailGrades(boardName), [boardName]);
+  const generatorGrades = useMemo(
+    () => railGrades.map((grade) => ({ difficulty_id: grade.difficultyId })),
+    [railGrades],
+  );
   // An initially supplied plan opens its first block.
   const [expandedBlockId, setExpandedBlockId] = useState<string | null>(() => selection.blocks[0]?.id ?? null);
   // The card to scroll into view on its next layout, once it has opened.
@@ -144,7 +148,7 @@ export function WorkoutBlockListView({
         </Card>
       ) : (
         blocks.map((block, position) => {
-          const target = block.kind === 'warmUp' ? warmUpTarget(blocks, position) : null;
+          const target = block.kind === 'warmUp' ? warmUpTarget(blocks, position, generatorGrades) : null;
           const coolDownFrom = block.kind === 'warmUp' ? coolDownSource(blocks, position) : null;
           return (
             <WorkoutBlockCardView
@@ -155,7 +159,7 @@ export function WorkoutBlockListView({
               canMoveUp={position > 0}
               canMoveDown={position < blocks.length - 1}
               expanded={block.id === expandedBlockId}
-              warmUpTargetGrade={target?.targetGrade ?? null}
+              warmUpTargetGrade={target?.openingGrade ?? null}
               warmUpTargetBlockNumber={target?.blockNumber ?? null}
               coolDownFromGrade={coolDownFrom?.targetGrade ?? null}
               coolDownFromBlockNumber={coolDownFrom?.blockNumber ?? null}

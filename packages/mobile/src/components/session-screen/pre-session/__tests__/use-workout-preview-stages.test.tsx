@@ -354,7 +354,7 @@ describe('useWorkoutPreview stages', () => {
     expect(result.current.toStagedQueueItems().items.length).toBeGreaterThan(0);
   });
 
-  it("ramps a warm-up at position 2 to block 3's grade and eases a trailing warm-up off from it", async () => {
+  it('ramps a warm-up at position 2 up to where block 3 starts and eases a trailing warm-up off from it', async () => {
     const selection = selectionOf([
       workoutBlock('focus', { ...DEFAULT_VOLUME_OPTIONS, targetGrade: 12, mainSetClimbs: 2 }),
       warmUpBlock('middle'),
@@ -368,7 +368,8 @@ describe('useWorkoutPreview stages', () => {
 
     const gradesIn = (section: string) =>
       result.current.items.filter((preview) => preview.slot.section === section).map((preview) => preview.slot.grade);
-    expect(gradesIn('warmUp')).toEqual([18, 19, 20, 21]);
+    // The 3-step pyramid opens on 21, so the warm-up tops out at 20.
+    expect(gradesIn('warmUp')).toEqual([17, 18, 19, 20]);
     // The 3-step pyramid ends on 21; the trailing warm-up carries on down from there, hardest first.
     expect(gradesIn('coolDown')).toEqual([20, 19, 18, 17]);
     expect(result.current.plannedStages.map((stage) => stage.kind)).toEqual(['volume', 'warmUp', 'pyramid', 'warmUp']);

@@ -885,7 +885,7 @@
       "preGeneratorMoveBlockUp": "Sposta su",
       "preGeneratorMoveBlockDown": "Sposta giù",
       "preGeneratorRemoveBlock": "Rimuovi",
-      "preGeneratorWarmUpTarget": "Sale fino a {{grade}}, il grado della fase {{position}}",
+      "preGeneratorWarmUpTarget": "Sale fino a {{grade}}, dove inizia la fase {{position}}",
       "preGeneratorWarmUpNoTarget": "Ancora niente per cui scaldarsi. Aggiungi una fase dopo questo riscaldamento.",
       "preGeneratorBlockSummaryClimbs_one": "{{count}} blocco",
       "preGeneratorBlockSummaryClimbs_other": "{{count}} blocchi",
