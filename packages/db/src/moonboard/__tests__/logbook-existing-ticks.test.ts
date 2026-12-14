@@ -7,7 +7,7 @@ import { canonical, notesWith, sourceRow, useLogbookDatabase } from './logbook-d
 // provenance; no tick stands for two entries, and a real repeat, or a send next
 // to an attempt, becomes a tick of its own.
 
-const { sql, dbTest, native, importRecording, tickRows, receipts } = useLogbookDatabase();
+const { sql, dbTest, native, catalogue, importRecording, tickRows, receipts } = useLogbookDatabase();
 const links = async () => (await receipts()).map(({ entry_id, tick_uuid }) => [entry_id, tick_uuid]);
 /** What the climber wrote on a tick: everything but provenance and the sync stamp. */
 const climberFields = async () =>
@@ -198,6 +198,30 @@ dbTest('a flash that arrives before its waiting send never stands in for the Boa
     ['2', 'send-a'],
   );
   assert.equal((await tickRows()).length, 2);
+  assert.equal((await importRecording(entries)).result.inserted, 0);
+});
+
+dbTest('a waiting entry on another climb leaves the Boardsesh send unclaimed: the known trade-off', async () => {
+  await native('send-a', { status: 'send', attempts: 2 });
+  // Problem 999 is not catalogued yet; it is later found to be a climb of its own.
+  const entries = [sourceRow(1), sourceRow(2, { itemId: 999, tries: '2nd try' })];
+  const first = await importRecording(entries);
+  // 999 might be problem 42, so the flash is not decided as a single entry.
+  assert.deepEqual([first.result.inserted, first.result.claimed, first.result.unresolvedProblemIds], [1, 0, [999]]);
+  await catalogue(999);
+  const retry = await importRecording(entries);
+  assert.deepEqual([retry.result.inserted, retry.result.claimed, retry.result.unresolvedProblemIds], [1, 0, []]);
+  // A single run would link the flash to the Boardsesh send (two ticks). The
+  // flash is already receipted, so the retry never revisits it: the send stays
+  // a native tick of its own, a stray tick the climber can delete, where the
+  // other order would have hidden the flash for good.
+  assert.deepEqual(
+    (await tickRows()).filter(({ uuid }) => uuid === 'send-a').map(({ origin }) => origin),
+    ['native'],
+  );
+  const ownFlash = (await links()).find(([entry]) => entry === '1')?.[1];
+  assert.equal((await tickRows()).find(({ uuid }) => uuid === ownFlash)?.status, 'flash');
+  assert.equal((await tickRows()).length, 3);
   assert.equal((await importRecording(entries)).result.inserted, 0);
 });
 

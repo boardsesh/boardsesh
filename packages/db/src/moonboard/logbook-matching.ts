@@ -109,6 +109,9 @@ export function matchExistingTicks(
     // A flash and a send stand for each other only when the day has a single
     // entry, counting receipted ones and any waiting entry that may join it; in
     // a repeat group that would lose the flash or a send, in whichever run.
+    // If the waiting entry later lands on another climb, the entry here keeps
+    // its own tick and a tick it could have linked to stays native: a stray
+    // tick, never a lost flash.
     const { row: first } = resolved[entryIndexes[0]];
     const mayGrow = waitingGroups.has(key) || waitingDays.has(dayKey(first.angle, first.climbedAt.slice(0, 10)));
     if (knownIds.get(key)?.size === 1 && !mayGrow) {
