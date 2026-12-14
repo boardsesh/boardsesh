@@ -91,8 +91,9 @@ export function sessionFacts({ date, sends, flashes = [], attempts = 0 }: Sessio
     const flashed = flashes.includes(index);
     push(flashed ? 'flash' : 'send', difficulty, 18 + Math.floor(index / 4), flashed ? 1 : 2 + (index % 4));
   });
+  // Attempts sit in the grades the climber sends, so the logbook preview reads like a real session.
   for (let attempt = 0; attempt < attempts; attempt++) {
-    push('attempt', GRADE_IDS[(attempt + 5) % GRADE_IDS.length], 20, 3);
+    push('attempt', GRADE_IDS[2 + (attempt % 3)], 20, 3);
   }
   return facts;
 }
@@ -147,6 +148,21 @@ export function typicalFacts(): ProfileTickFact[] {
   return [
     { date: '2026-11-08', sends: [GRADE_IDS[0], GRADE_IDS[1], GRADE_IDS[0], GRADE_IDS[1]] },
     { date: '2026-11-22', sends: [GRADE_IDS[1], GRADE_IDS[2], GRADE_IDS[1], GRADE_IDS[2]], flashes: [1] },
+  ].flatMap(sessionFacts);
+}
+
+/** One session, this week: the weekly bars with a single active week, the current one. */
+export function thisWeekOnlyFacts(): ProfileTickFact[] {
+  climbCounter = 600;
+  return sessionFacts({ date: '2026-12-12', sends: [GRADE_IDS[1], GRADE_IDS[2], GRADE_IDS[2]], flashes: [0] });
+}
+
+/** Two sessions in spring 2025: sends in the climber's history, none in the last 12 weeks. */
+export function longAgoFacts(): ProfileTickFact[] {
+  climbCounter = 700;
+  return [
+    { date: '2025-04-06', sends: [GRADE_IDS[2], GRADE_IDS[3]] },
+    { date: '2025-04-13', sends: [GRADE_IDS[3]] },
   ].flatMap(sessionFacts);
 }
 

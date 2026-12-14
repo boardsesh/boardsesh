@@ -32,7 +32,6 @@ const ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   onScopePress: noop,
   onSocialPress: noop,
   onPlayRecap: noop,
-  onShareRecap: noop,
   onSeeAllTopSends: noop,
   onOpenTopSend: noop,
   onSeeAllGrades: noop,
@@ -105,12 +104,13 @@ export function ProfileSummaryStory({
 }: { fixture: ProfileStoryFixture } & StoryRenderControls) {
   const { variant, systemColors } = useTheme();
   const { t } = useTranslation('you');
+  const { t: tCommon } = useTranslation('common');
   const insets = useSafeAreaInsets();
   const bottomInset = useStoryBottomInset();
   const nativeRootHeader = useNativeRootHeader();
   const isPublic = fixture.perspective === 'other';
-  const shareLabel = t('mobile.profileSummary.recap.share');
-  const backLabel = t('mobile.cancel');
+  const shareLabel = tCommon('ariaLabels.shareProfile');
+  const backLabel = tCommon('ariaLabels.back');
   const { nativeBarItems, shareItems, backItems } = useStoryBarItems(isPublic, shareLabel, backLabel);
   const [topInset, setTopInset] = useState(insets.top + 96);
   const [hintVisible, setHintVisible] = useState(fixture.importHint);

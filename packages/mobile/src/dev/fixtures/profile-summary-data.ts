@@ -3,7 +3,14 @@ import type { LogbookPreviewEntry } from '../../components/profile/LogbookPrevie
 import type { SessionPreviewEntry } from '../../components/profile/SessionsPreviewCard';
 import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
-import { PROFILE_STORY_NOW, emptyFacts, establishedFacts, typicalFacts } from './profile-summary-facts';
+import {
+  PROFILE_STORY_NOW,
+  emptyFacts,
+  establishedFacts,
+  longAgoFacts,
+  thisWeekOnlyFacts,
+  typicalFacts,
+} from './profile-summary-facts';
 
 // Climbs with a handful of holds read best at card size.
 const ART_CLIMBS = [0, 1, 4, 2, 3].map((index) => STORY_CLIMBS[index]);
@@ -83,6 +90,13 @@ export const ESTABLISHED = buildFixture(establishedFacts(), 'self', {
 });
 export const TYPICAL = buildFixture(typicalFacts(), 'self', { followers: 0, following: 0, importHint: true });
 export const EMPTY = buildFixture(emptyFacts(), 'self', { followers: 0, following: 0, importHint: true });
+/** Weekly-bars extremes for the chart story: one active week (this one), and none in twelve. */
+export const THIS_WEEK_ONLY = buildFixture(thisWeekOnlyFacts(), 'self', {
+  followers: 0,
+  following: 0,
+  importHint: false,
+});
+export const LONG_AGO = buildFixture(longAgoFacts(), 'self', { followers: 0, following: 0, importHint: false });
 export const PUBLIC_CLIMBER = buildFixture(establishedFacts(), 'other', {
   followers: 38,
   following: 12,

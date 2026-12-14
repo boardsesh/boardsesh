@@ -9,6 +9,7 @@ import {
 } from '../calendar-grid';
 import { heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
 import { mergeGradeRows, modalGrades } from '../modal-grades';
+import { MAX_MONTH_SLOTS, monthSlots } from '../month-slots';
 import type { HeroSentence } from '@boardsesh/profile-stats';
 import { monthStartUtc, periodLabel } from '../scope-label';
 import { buildWeekBars, consistencyLine } from '../weekly-bars';
@@ -24,7 +25,8 @@ describe('splitEmphasis', () => {
         [' in December', 'quiet'],
       ],
     ],
-    ['No sends yet.', [['No sends yet.', 'quiet']]],
+    // No count to stress: the whole sentence reads strong rather than all grey.
+    ['No sends yet.', [['No sends yet.', 'strong']]],
     ['<strong>8 sends</strong>', [['8 sends', 'strong']]],
     ['', []],
   ])('%s', (text, expected) => {
@@ -52,7 +54,6 @@ describe('hero templates', () => {
     expect(heroTemplateValues(sentence('hero.self.month', {}), format)).toEqual({
       sends: '<strong>14 sends</strong>',
       days: '<strong>5 days</strong>',
-      sessions: '<strong>4 sessions</strong>',
       month: 'M2026-12',
       year: '',
       period: 'M2026-12',
@@ -103,6 +104,16 @@ describe('week bars', () => {
     expect(bars.map((bar) => bar.share)).toEqual([0, 1]);
   });
 
+  it('prints the current week and the latest busiest week, nothing else', () => {
+    const { bars } = buildWeekBars([week('a', 6), week('b', 2), week('c', 6), week('d', 0), week('e', 3)]);
+    expect(bars.map((bar) => bar.labelled)).toEqual([false, false, true, false, true]);
+  });
+
+  it('prints one number when the current week is the busiest, none when it is empty and all are', () => {
+    expect(buildWeekBars([week('a', 2), week('b', 5)]).bars.map((bar) => bar.labelled)).toEqual([false, true]);
+    expect(buildWeekBars([week('a', 0), week('b', 0)]).bars.map((bar) => bar.labelled)).toEqual([false, false]);
+  });
+
   it('never lets one send vanish next to a busy week', () => {
     const { bars } = buildWeekBars([week('2026-11-30', 1), week('2026-12-07', 40)]);
     expect(bars[0].share).toBeGreaterThanOrEqual(0.12);
@@ -110,7 +121,7 @@ describe('week bars', () => {
 
   it.each([
     [0, [week('a', 0)], 'none'],
-    [1, [week('a', 3), week('b', 2)], 'back'],
+    [1, [week('a', 3), week('b', 2)], 'thisWeek'],
     [1, [week('a', 3), week('b', 0)], 'one'],
     [2, [week('a', 3), week('b', 0)], 'many'],
     [7, [week('a', 3), week('b', 2)], 'many'],
@@ -132,6 +143,35 @@ describe('calendar grid', () => {
     expect(firstWeekdayOfLanguage('de')).toBe(1);
     expect(firstWeekdayOfLanguage('en-US')).toBe(0);
     expect(weekdayOrder(1)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+  });
+
+  // 2026: Feb 1 is a Sunday, Jun 1 a Monday, Sep 1 a Tuesday, Apr 1 a Wednesday, Jan 1 a Thursday,
+  // May 1 a Friday, Aug 1 a Saturday.
+  it.each([
+    [1, 0],
+    [5, 1],
+    [8, 2],
+    [3, 3],
+    [0, 4],
+    [4, 5],
+    [7, 6],
+  ])('puts the 1st of month %i in the right column for both week starts', (monthIndex, weekday) => {
+    for (const firstWeekday of [0, 1]) {
+      const weeks = monthWeeks(2026, monthIndex, firstWeekday);
+      const cells = weeks.flat();
+      expect(cells.findIndex((cell) => cell.day === 1)).toBe((weekday - firstWeekday + 7) % 7);
+      expect(cells.filter((cell) => cell.day !== null)).toHaveLength(
+        new Date(Date.UTC(2026, monthIndex + 1, 0)).getUTCDate(),
+      );
+      expect(cells.length % 7).toBe(0);
+      expect(weeks.at(-1)?.some((cell) => cell.day !== null)).toBe(true);
+      expect(new Set(cells.map((cell) => cell.key)).size).toBe(cells.length);
+    }
+  });
+
+  it('gives May 2026 (31 days from a Friday) six rows Sunday-first and five Monday-first', () => {
+    expect(monthWeeks(2026, 4, 0)).toHaveLength(6);
+    expect(monthWeeks(2026, 4, 1)).toHaveLength(5);
   });
 
   it('handles a leap February that starts on the first column', () => {
@@ -192,8 +232,62 @@ describe('modalGrades', () => {
     expect(result?.hardest).toEqual(row(20, 4));
   });
 
+  it('reads "harder" from the pyramid order, not from ids two boards read differently', () => {
+    // Merged rows across boards: the V4 bar holds a MoonBoard id higher than the V5 bar's.
+    const bars = [
+      { label: 'V5', difficulty: 20, sends: 4, flashes: 0 },
+      { label: 'V4', difficulty: 21, sends: 4, flashes: 0 },
+    ];
+    const result = modalGrades(bars);
+    expect(result?.hardest.label).toBe('V5');
+    expect(result?.rows.map((entry) => entry.label)).toEqual(['V4', 'V5']);
+  });
+
   it('has nothing to say when every send is ungraded', () => {
     expect(modalGrades([])).toBeNull();
+  });
+});
+
+describe('monthSlots', () => {
+  const entry = (month: string, sends: number) => ({
+    month,
+    sends,
+    flashes: 0,
+    ticks: sends,
+    hardest: null,
+    climbingDays: [],
+  });
+
+  it('puts the months with nothing logged back as empty slots', () => {
+    expect(monthSlots([entry('2026-06', 4), entry('2026-09', 2)], '2026-09')).toEqual([
+      { month: '2026-06', sends: 4 },
+      { month: '2026-07', sends: null },
+      { month: '2026-08', sends: null },
+      { month: '2026-09', sends: 2 },
+    ]);
+  });
+
+  it('reaches the selected month on either side, across a year end', () => {
+    expect(monthSlots([entry('2026-11', 8)], '2027-01').map((slot) => slot.month)).toEqual([
+      '2026-11',
+      '2026-12',
+      '2027-01',
+    ]);
+    expect(monthSlots([entry('2026-02', 1)], '2025-12').map((slot) => slot.sends)).toEqual([null, null, 1]);
+  });
+
+  it('keeps an attempts-only month as a zero, not a gap', () => {
+    expect(monthSlots([entry('2026-05', 0), entry('2026-06', 3)], null)).toEqual([
+      { month: '2026-05', sends: 0 },
+      { month: '2026-06', sends: 3 },
+    ]);
+  });
+
+  it('has no slots without months, and keeps the newest end of a very long strip', () => {
+    expect(monthSlots([], '2026-12')).toEqual([]);
+    const slots = monthSlots([entry('1990-01', 1), entry('2026-12', 1)], null);
+    expect(slots).toHaveLength(MAX_MONTH_SLOTS);
+    expect(slots.at(-1)).toEqual({ month: '2026-12', sends: 1 });
   });
 });
 
