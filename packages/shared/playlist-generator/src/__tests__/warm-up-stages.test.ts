@@ -10,6 +10,7 @@ import {
   type WorkoutPlan,
   type WorkoutStage,
   generateStagedPlan,
+  planFromBlocks,
 } from '../index';
 
 const DENSE_GRADES: GeneratorGradeScale = Array.from({ length: 33 }, (_, i) => ({ difficulty_id: i + 1 }));
@@ -56,6 +57,41 @@ describe('generateStagedPlan warm-up ramps', () => {
 
     expect(staged.map((slot) => slot.grade)).toEqual([14, 15, 16, 17, 18, 19, 20, 19, 18]);
     expect(staged.map((slot) => slot.index)).toEqual(staged.map((_, position) => position));
+  });
+});
+
+describe('a warm-up block with a picked grade', () => {
+  const ladder = {
+    kind: 'workout' as const,
+    options: { ...DEFAULT_LADDER_OPTIONS, warmUp: 'none' as const, targetGrade: 20 },
+  };
+  const warmUpGrades = (blocks: Parameters<typeof planFromBlocks>[0]) =>
+    generateStagedPlan(
+      planFromBlocks(blocks, (position) => `stage-${position}`),
+      DENSE_GRADES,
+    )
+      .filter((slot) => slot.stageId === 'stage-0')
+      .map((slot) => slot.grade);
+
+  it('ramps up to the picked grade instead of where the next block starts', () => {
+    expect(warmUpGrades([{ kind: 'warmUp', warmUpType: 'standard' }, ladder])).toEqual([12, 13, 14, 15]);
+    expect(warmUpGrades([{ kind: 'warmUp', warmUpType: 'standard', targetGrade: 14 }, ladder])).toEqual([
+      10, 11, 12, 13,
+    ]);
+  });
+
+  it('ignores the picked grade once no workout block follows, and eases off instead', () => {
+    const plan = planFromBlocks(
+      [ladder, { kind: 'warmUp', warmUpType: 'standard', targetGrade: 14 }],
+      (position) => `stage-${position}`,
+    );
+
+    expect(plan.stages[1]).not.toHaveProperty('targetGrade');
+    expect(
+      generateStagedPlan(plan, DENSE_GRADES)
+        .filter((slot) => slot.stageId === 'stage-1')
+        .map((slot) => slot.grade),
+    ).toEqual([19, 18, 17, 16]);
   });
 });
 

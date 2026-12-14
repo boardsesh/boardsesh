@@ -49,6 +49,15 @@ describe('planFromBlocks with Set angle blocks', () => {
 
     expect(withAngle.map((slot) => slot.grade)).toEqual(without.map((slot) => slot.grade));
   });
+
+  it('keeps a picked warm-up grade when a Set angle block sits between it and the workout', () => {
+    const plan = planFromBlocks(
+      [{ kind: 'warmUp', warmUpType: 'standard', targetGrade: 14 }, { kind: 'setAngle', angle: 40 }, ladder],
+      stageIds,
+    );
+
+    expect(plan.stages[0]).toMatchObject({ kind: 'warmUp', targetGrade: 14 });
+  });
 });
 
 describe('the run with Set angle stages', () => {

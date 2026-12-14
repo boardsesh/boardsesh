@@ -162,6 +162,8 @@ export function WorkoutBlockListView({
       ) : (
         blocks.map((block, position) => {
           const target = block.kind === 'warmUp' ? warmUpTarget(blocks, position, generatorGrades) : null;
+          // A warm-up ramps to the grade the climber picked, else to where the next block starts.
+          const pickedGrade = block.kind === 'warmUp' ? block.targetGrade : undefined;
           const coolDownFrom = block.kind === 'warmUp' ? coolDownSource(blocks, position) : null;
           return (
             <WorkoutBlockCardView
@@ -172,7 +174,8 @@ export function WorkoutBlockListView({
               canMoveUp={position > 0}
               canMoveDown={position < blocks.length - 1}
               expanded={block.id === expandedBlockId}
-              warmUpTargetGrade={target?.openingGrade ?? null}
+              warmUpTargetGrade={target ? (pickedGrade ?? target.openingGrade) : null}
+              warmUpAutomaticGrade={target?.openingGrade ?? null}
               warmUpTargetBlockNumber={target?.blockNumber ?? null}
               coolDownFromGrade={coolDownFrom?.targetGrade ?? null}
               coolDownFromBlockNumber={coolDownFrom?.blockNumber ?? null}

@@ -886,6 +886,8 @@
       "preGeneratorMoveBlockDown": "Descendre",
       "preGeneratorRemoveBlock": "Retirer",
       "preGeneratorWarmUpTarget": "Monte jusqu'à {{grade}}, où commence la phase {{position}}",
+      "preGeneratorWarmUpAutomatic": "Automatique",
+      "preGeneratorWarmUpPickedTarget": "Monte jusqu'à {{grade}}, la cotation que tu as choisie",
       "preGeneratorSetAngle": "Changer l'angle",
       "preGeneratorSetAngleOption": "{{angle}}°",
       "preGeneratorSetAngleSummary": "Board à {{angle}}°",

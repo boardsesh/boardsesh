@@ -96,7 +96,7 @@ export function keptRowsFor(
 // own `filters` are the ones its climbs are fetched with.
 function getBlockSlotSettingsKey(block: WorkoutBlockSpec): string {
   if (block.kind === 'setAngle') return `setAngle:${block.angle}`;
-  if (block.kind === 'warmUp') return `warmUp:${block.warmUpType}`;
+  if (block.kind === 'warmUp') return `warmUp:${block.warmUpType}${block.targetGrade ? `:${block.targetGrade}` : ''}`;
   const { options } = block;
   const commonKey = `${options.type}:${options.targetGrade}`;
 

@@ -886,6 +886,8 @@
       "preGeneratorMoveBlockDown": "下移",
       "preGeneratorRemoveBlock": "移除",
       "preGeneratorWarmUpTarget": "逐步升至第 {{position}} 阶段的起始难度 {{grade}}",
+      "preGeneratorWarmUpAutomatic": "自动",
+      "preGeneratorWarmUpPickedTarget": "逐步升至你选择的难度 {{grade}}",
       "preGeneratorSetAngle": "调整角度",
       "preGeneratorSetAngleOption": "{{angle}}°",
       "preGeneratorSetAngleSummary": "训练板 {{angle}}°",
