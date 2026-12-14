@@ -7,7 +7,7 @@ import { lockUserTicksForImport } from '../queries/ticks/first-imported-tick.js'
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
 import { HOLDSETUP_TO_LAYOUT } from './identity.js';
 import { moonBoardGradeToDifficultyId } from './identity.js';
-import { MoonBoardLogbookNeedsAttention } from './errors.js';
+import { MoonBoardLogbookCatalogueGap, MoonBoardLogbookNeedsAttention } from './errors.js';
 import { applyMoonBoardLists, normalizeMoonBoardLists } from './lists.js';
 import { keepAttemptRatings } from './logbook-attempt-ratings.js';
 import { resolveCatalogueClimbs } from './logbook-catalogue.js';
@@ -29,7 +29,7 @@ export type {
   MoonBoardLogbookImportResult,
   MoonLogRow,
 } from './types.js';
-export { MoonBoardLogbookNeedsAttention } from './errors.js';
+export { MoonBoardLogbookCatalogueGap, MoonBoardLogbookNeedsAttention } from './errors.js';
 export { MOONBOARD_LOGBOOK_IMPORT_NOTES } from './types.js';
 
 // When an explicit attempt count disagrees with its label, the label wins. The
@@ -237,6 +237,9 @@ export async function applyMoonBoardLogbook(
       const resolution = await resolveCatalogueClimbs(connection, pending, byAlias);
       const { resolved } = resolution;
       unresolvedProblemIds = resolution.unresolvedProblemIds;
+      if (unresolvedProblemIds.length && !options.acceptsPartialImport) {
+        throw new MoonBoardLogbookCatalogueGap();
+      }
       notes.catalogue_gap = pending.length - resolved.length;
       // Adjustments count once, in the run that writes the entry.
       notes.attempt_count_from_label = resolved.filter(({ row }) => labelCounts.has(row.entryId)).length;

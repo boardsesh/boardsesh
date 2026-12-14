@@ -38,8 +38,30 @@ dbTest('a rating the climber already has on that climb and angle is left alone',
   assert.deepEqual(await ratings(), before);
 });
 
+for (const [kind, row] of [
+  ['an Aurora row', ['aurora', '2025-06-01 09:00:00']],
+  ['a newer row with no ids', [null, '2026-03-01 12:00:00']],
+] as const) {
+  dbTest(`${kind} on that climb and angle is left alone too`, async () => {
+    const [auroraId, createdAt] = row;
+    await sql!`INSERT INTO board_climb_ratings(board_type,climb_uuid,angle,user_id,rating,aurora_id,created_at,updated_at)
+      VALUES ('moonboard',${canonical},40,'user',2,${auroraId},${createdAt},${createdAt})`;
+    const before = await ratings();
+    const { result } = await importRecording([project(1, 4)]);
+    assert.deepEqual(result.notes, notesWith({ attempt_rating_already_rated: 1 }));
+    assert.deepEqual(await ratings(), before);
+  });
+}
+
+for (const order of ['in order', 'reversed']) {
+  dbTest(`in one run the newest date wins, then the higher source id (${order})`, async () => {
+    const rows = [project(1, 2, '03'), project(2, 5, '05'), project(3, 1, '05')];
+    await importRecording(order === 'in order' ? rows : rows.reverse());
+    assert.deepEqual(await ratings(), [ratingOf(1, '05')]);
+  });
+}
+
 dbTest('among the import’s own rows the newest climbed date wins, in a run and across runs', async () => {
-  // In one run: the 5th beats the 3rd, whichever comes first.
   const first = await importRecording([project(2, 5, '05'), project(1, 2, '03')]);
   assert.deepEqual(
     first.result.notes,

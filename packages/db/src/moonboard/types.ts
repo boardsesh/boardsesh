@@ -48,9 +48,17 @@ export type MoonBoardLogbookImportOutcome = {
 export type MoonBoardLogbookImportOptions = {
   dryRun?: boolean;
   /**
+   * Import the entries the catalogue can place when others cannot be placed
+   * yet. Without it such a snapshot throws `MoonBoardLogbookCatalogueGap` and
+   * writes nothing. A caller that sets it must keep its job open while
+   * `beforeCommit`'s `unresolvedProblemIds` is non-empty.
+   */
+  acceptsPartialImport?: boolean;
+  /**
    * Fence the explicit request and settle its job inside this same transaction.
-   * A non-empty `unresolvedProblemIds` means some entries are still waiting for
-   * the catalogue, so the caller can keep the job open instead of finishing it.
+   * With `acceptsPartialImport`, a non-empty `unresolvedProblemIds` means some
+   * entries are still waiting for the catalogue: keep the job open instead of
+   * finishing it. Without it the list is always empty.
    */
   beforeCommit?: (tx: postgres.TransactionSql, outcome: MoonBoardLogbookImportOutcome) => Promise<void>;
 };
@@ -98,7 +106,8 @@ export type MoonBoardLogbookImportResult = {
   /**
    * MoonBoard problem ids, unique and ascending, of entries left without a
    * receipt because the catalogue has no climb for them on that board setup and
-   * angle yet. Empty means the snapshot imported fully. A retry of the same
+   * angle yet; only possible with `acceptsPartialImport`. Empty means the
+   * snapshot imported fully. A retry of the same
    * snapshot imports only entries without a receipt, so it picks these up once
    * the catalogue has them.
    */

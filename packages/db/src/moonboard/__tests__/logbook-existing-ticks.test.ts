@@ -110,6 +110,51 @@ for (const order of [
   });
 }
 
+for (const order of [
+  [1, 2],
+  [2, 1],
+]) {
+  dbTest(`a send and a project on two native attempts keep the send, in order ${order.join(',')}`, async () => {
+    await native('attempt-a', { status: 'attempt', attempts: 1 });
+    await native('attempt-b', { status: 'attempt', attempts: 1 });
+    const rows = {
+      1: sourceRow(1, { tries: '2nd try' }),
+      2: sourceRow(2, { tries: 'Project', attempts: 3, userRating: 0 }),
+    };
+    const entries = order.map((id) => rows[id as 1 | 2]);
+    const { result } = await importRecording(entries);
+    // The project pairs with an attempt; the send never hides behind one.
+    assert.deepEqual(result.notes, notesWith({ existing_tick_disagrees: 1, existing_tick_other_kind: 1 }));
+    assert.deepEqual(
+      (await links()).find(([entry]) => entry === '2'),
+      ['2', 'attempt-a'],
+    );
+    const ownSend = (await links()).find(([entry]) => entry === '1')?.[1];
+    assert.equal((await tickRows()).find(({ uuid }) => uuid === ownSend)?.status, 'send');
+    assert.equal((await importRecording(entries)).result.inserted, 0);
+    assert.equal((await tickRows()).length, 3);
+  });
+
+  dbTest(`a flash and a send on three native sends keep the flash, in order ${order.join(',')}`, async () => {
+    for (const uuid of ['send-a', 'send-b', 'send-c']) {
+      await native(uuid, { status: 'send', attempts: 1 });
+    }
+    const rows = { 1: sourceRow(1), 2: sourceRow(2, { tries: '2nd try' }) };
+    const entries = order.map((id) => rows[id as 1 | 2]);
+    const { result } = await importRecording(entries);
+    // The two sends pair despite their attempts; the flash becomes its own tick.
+    assert.deepEqual(result.notes, notesWith({ existing_tick_disagrees: 1, repeated_entry_new_tick: 1 }));
+    assert.deepEqual(
+      (await links()).find(([entry]) => entry === '2'),
+      ['2', 'send-a'],
+    );
+    const ownFlash = (await links()).find(([entry]) => entry === '1')?.[1];
+    assert.equal((await tickRows()).find(({ uuid }) => uuid === ownFlash)?.status, 'flash');
+    assert.equal((await importRecording(entries)).result.inserted, 0);
+    assert.equal((await tickRows()).length, 4);
+  });
+}
+
 dbTest('several disagreeing ticks: the entry links to the lowest uuid and the rest stay', async () => {
   await native('b-native', { status: 'send', attempts: 2 });
   await native('a-native', { status: 'send', attempts: 3 });

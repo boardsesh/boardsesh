@@ -13,10 +13,11 @@ export type ExistingTick = {
 
 /**
  * - `claim`: the tick agrees on status and attempts.
- * - `link`: the tick is the same kind (both sends, or both attempts) but
- *   disagrees on status or attempts; the climber's version is kept.
+ * - `link`: the tick disagrees on attempts (same status), or, on a day with a
+ *   single entry, is a flash for a send or a send for a flash; the climber's
+ *   version is kept.
  * - `insert`: the entry gets a new tick. `reason` says why no tick stood for it:
- *   `none` (no tick that day), `repeat` (every tick taken by other entries) or
+ *   `none` (no tick that day), `repeat` (no free tick it may pair with) or
  *   `other_kind` (only ticks of the other kind were free, so a send is never
  *   hidden behind an attempt, nor an attempt behind a send).
  */
@@ -28,6 +29,7 @@ export type TickMatch =
 const groupKey = (canonical: string, angle: number, date: string) => JSON.stringify([canonical, angle, date]);
 const agrees = (tick: ExistingTick, { row }: ResolvedLogRow) =>
   tick.status === row.status && tick.attempt_count === row.attemptCount;
+const sameStatus = (tick: ExistingTick, { row }: ResolvedLogRow) => tick.status === row.status;
 const sameKind = (tick: ExistingTick, { row }: ResolvedLogRow) =>
   (tick.status === 'attempt') === (row.status === 'attempt');
 
@@ -35,9 +37,11 @@ const sameKind = (tick: ExistingTick, { row }: ResolvedLogRow) =>
  * Pair source entries with existing ticks on the same canonical climb, angle and
  * calendar day. Each group is decided as a whole, independent of input order:
  * entries in ascending source id, ticks in ascending uuid. Every tick takes at
- * most one entry, so no ascent is counted twice. An entry first takes a free
- * tick that agrees with it, then the lowest free tick of the same kind; with
- * none left it gets a tick of its own, so a repeat is never merged or dropped.
+ * most one entry, so no ascent is counted twice. Entries first take free ticks
+ * that agree on status and attempts, then free ticks with the same status
+ * (flash, send or attempt), each pass in source-id order over the whole group.
+ * A day with a single entry may also pair a flash with a send. Any entry left
+ * gets a tick of its own, so a repeat is never merged or dropped.
  * Returns one match per resolved entry, in the same order.
  */
 export function matchExistingTicks(
@@ -69,25 +73,35 @@ export function matchExistingTicks(
       (left, right) => Number(resolved[left].row.entryId) - Number(resolved[right].row.entryId),
     );
     const taken = new Set<string>();
-    const unmatched: number[] = [];
-    for (const index of sourceOrder) {
-      const tick = groupTicks.find((candidate) => !taken.has(candidate.uuid) && agrees(candidate, resolved[index]));
-      if (tick) {
-        taken.add(tick.uuid);
-        matches[index] = { action: 'claim', tick };
-      } else {
-        unmatched.push(index);
+    // Each pass runs over the whole group before the next, so a looser pair
+    // never takes a tick a stricter pair elsewhere in the group needed.
+    const passes: [(tick: ExistingTick, entry: ResolvedLogRow) => boolean, 'claim' | 'link'][] = [
+      [agrees, 'claim'],
+      [sameStatus, 'link'],
+    ];
+    // A flash and a send stand for each other only when the day has a single
+    // entry; in a repeat group that would lose the flash or a send.
+    if (sourceOrder.length === 1) {
+      passes.push([sameKind, 'link']);
+    }
+    let unmatched = sourceOrder;
+    for (const [fits, action] of passes) {
+      const stillUnmatched: number[] = [];
+      for (const index of unmatched) {
+        const tick = groupTicks.find((candidate) => !taken.has(candidate.uuid) && fits(candidate, resolved[index]));
+        if (tick) {
+          taken.add(tick.uuid);
+          matches[index] = { action, tick };
+        } else {
+          stillUnmatched.push(index);
+        }
       }
+      unmatched = stillUnmatched;
     }
     for (const index of unmatched) {
       const free = groupTicks.filter((candidate) => !taken.has(candidate.uuid));
-      const tick = free.find((candidate) => sameKind(candidate, resolved[index]));
-      if (tick) {
-        taken.add(tick.uuid);
-        matches[index] = { action: 'link', tick };
-      } else {
-        matches[index] = { action: 'insert', reason: free.length ? 'other_kind' : 'repeat' };
-      }
+      const otherKindOnly = free.length > 0 && !free.some((candidate) => sameKind(candidate, resolved[index]));
+      matches[index] = { action: 'insert', reason: otherKindOnly ? 'other_kind' : 'repeat' };
     }
   }
   return matches;

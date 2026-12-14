@@ -114,14 +114,21 @@ export function useLogbookDatabase() {
       VALUES (${uuid},${overrides.userId ?? 'user'},'moonboard',${canonical},40,${overrides.status ?? 'flash'},${overrides.attempts ?? 1},'my edits',22,5,'2026-01-02 18:00:00')`;
   }
 
-  /** Import as `userId`, recording each outcome `beforeCommit` was handed before it completed the job. */
+  /**
+   * Import as a gap-aware caller would: accept a partial import, record each
+   * outcome `beforeCommit` was handed, and complete the job only when nothing
+   * is left waiting for the catalogue.
+   */
   async function importRecording(rows: unknown[], options: MoonBoardLogbookImportOptions = {}, userId = 'user') {
     const outcomes: number[][] = [];
     const result = await applyMoonBoardLogbook(sql!, userId, 'account', snapshot(rows), {
+      acceptsPartialImport: true,
       ...options,
       beforeCommit: async (tx, outcome) => {
         outcomes.push(outcome.unresolvedProblemIds);
-        await tx`INSERT INTO completion VALUES (true)`;
+        if (!outcome.unresolvedProblemIds.length) {
+          await tx`INSERT INTO completion VALUES (true)`;
+        }
       },
     });
     return { result, outcomes };

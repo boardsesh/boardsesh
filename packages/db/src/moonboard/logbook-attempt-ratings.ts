@@ -24,7 +24,8 @@ export type AttemptRating = {
  * to the higher source id. An existing rating is never overwritten unless it is
  * one this import wrote for an older entry: `created_at` holds the entry's
  * date, so the newest climbed date wins across runs as well, and a replay with
- * the same date changes nothing. Until this table records who wrote a row, a
+ * the same date changes nothing. A later run's entry from the same day as the
+ * stored one therefore leaves it alone, whatever its source id. Until this table records who wrote a row, a
  * MoonBoard row without Kilter or Aurora ids is this import's; it is the only
  * MoonBoard writer today.
  *
