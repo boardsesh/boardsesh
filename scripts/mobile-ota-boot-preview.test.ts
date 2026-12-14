@@ -139,7 +139,9 @@ function fakeGithub(
       });
     }
     const answerKey = Object.hasOwn(answers, `${path}${url.search}`) ? `${path}${url.search}` : path;
-    if (!(answerKey in answers)) throw new Error(`Unexpected request ${answerKey}`);
+    if (!(answerKey in answers)) {
+      throw new Error(`Unexpected request ${answerKey}`);
+    }
     return Response.json(answers[answerKey]);
   });
   return { token: 'private-github-token', fetchImpl, nowMs: () => NOW };

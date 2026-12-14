@@ -37,7 +37,9 @@ export function fixture(): BulkValidationInput {
   );
   for (const platform of ['ios', 'android']) {
     const first = requests.find((request) => request.requestId === `${platform}-automatic-0`);
-    if (!first) throw new Error('Fixture missing first request');
+    if (!first) {
+      throw new Error('Fixture missing first request');
+    }
     first.requestedScopeCount = 2;
     requests.push({
       ...first,

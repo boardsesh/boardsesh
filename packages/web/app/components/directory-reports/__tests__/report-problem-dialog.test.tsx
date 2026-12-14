@@ -43,12 +43,16 @@ import { REPORT_BOARD, REPORT_GYM } from '@boardsesh/graphql/operations';
 const kilterLayout = getBoardLayouts('kilter').find(
   (layout) => getBoardSizesForLayoutId('kilter', layout.id).length >= 2,
 );
-if (!kilterLayout) throw new Error('Expected a Kilter layout with two sizes');
+if (!kilterLayout) {
+  throw new Error('Expected a Kilter layout with two sizes');
+}
 const [kilterSize, otherKilterSize] = getBoardSizesForLayoutId('kilter', kilterLayout.id);
 const otherKilterLayout = getBoardLayouts('kilter').find(
   (layout) => layout.id !== kilterLayout.id && getDefaultBoardSizeForLayout('kilter', layout.id) != null,
 );
-if (!otherKilterLayout) throw new Error('Expected a second Kilter layout');
+if (!otherKilterLayout) {
+  throw new Error('Expected a second Kilter layout');
+}
 const setIdsOf = (layoutId: number, sizeId: number) =>
   getBoardSetsForLayoutAndSize('kilter', layoutId, sizeId).map((set) => set.id);
 
@@ -292,7 +296,9 @@ describe('ReportProblemDialog, setup fields', () => {
     const defaultSize = getBoardSizesForLayoutId('kilter', otherKilterLayout.id).find(
       (size) => size.id === defaultSizeId,
     );
-    if (!defaultSize) throw new Error('Expected the default size');
+    if (!defaultSize) {
+      throw new Error('Expected the default size');
+    }
     expect(comboboxText('Size')).toBe(setupSizeLabel(defaultSize));
     const sets = getBoardSetsForLayoutAndSize('kilter', otherKilterLayout.id, defaultSize.id);
     expect(comboboxText('Holds')).toBe(sets.map((set) => set.name).join(', '));
@@ -326,7 +332,9 @@ describe('ReportProblemDialog, setup fields', () => {
       },
     });
     const listed = getBoardSetsForLayoutAndSize('kilter', kilterLayout.id, kilterSize.id);
-    if (listed.length < 2) throw new Error('Expected a Kilter size with two sets');
+    if (listed.length < 2) {
+      throw new Error('Expected a Kilter size with two sets');
+    }
     renderDialog(
       {
         ...unclaimedTarget,

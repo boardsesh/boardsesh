@@ -106,7 +106,9 @@ const temporaryDirectories: string[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('genuine CPP grade-count provenance', () => {
@@ -119,7 +121,7 @@ describe('genuine CPP grade-count provenance', () => {
       coverage.boardNames[variant.id] = variant.selector;
       coverage.boardIds![variant.id] ??= boardId;
     }
-    for (const scene of ['logbook', 'led', 'queue', 'workout', 'status', 'island'])
+    for (const scene of ['logbook', 'led', 'queue', 'workout', 'status', 'island']) {
       coverage.scenes[scene] = {
         boardId,
         readyText: 'Actual climb',
@@ -127,6 +129,7 @@ describe('genuine CPP grade-count provenance', () => {
         climbId: 'D0E5387D5B974D38B4E93FC4DFD61EF6',
         sessionId: sample().manifest.capture!.sharedSessionId,
       };
+    }
     for (const locale of ['en-US', 'es', 'fr', 'de'] as const) {
       for (const device of IOS_SCREENSHOT_DEVICES) {
         const legacy = renderCppMaestroFlow('kilter', device, coverage, locale);
@@ -332,13 +335,26 @@ describe('actual recording transport', () => {
       const origin = 'http://127.0.0.1:19999';
       manifest.upstream = origin;
       manifest.graphql = [];
-      if (phase === 'ordinary-fetch-error') manifest.flow = 'app-store';
+      if (phase === 'ordinary-fetch-error') {
+        manifest.flow = 'app-store';
+      }
       writeFileSync(join(directory, 'manifest.json'), JSON.stringify(manifest));
       const realFetch = globalThis.fetch;
       const error = Object.assign(new Error('secret-password-and-url'), { code: 'ECONNRESET' });
       vi.stubGlobal('fetch', async (url: string | URL | Request, options?: RequestInit) => {
-        if ((typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).startsWith(origin)) {
-          if (phase !== 'body-error') throw error;
+        const resolveRequestUrl = () => {
+          if (typeof url === 'string') {
+            return url;
+          }
+          if (url instanceof URL) {
+            return url.href;
+          }
+          return url.url;
+        };
+        if (resolveRequestUrl().startsWith(origin)) {
+          if (phase !== 'body-error') {
+            throw error;
+          }
           const response = new Response('', { status: 200 });
           response.text = async () => {
             throw error;
@@ -366,8 +382,9 @@ describe('actual recording transport', () => {
         expect(response.status).toBe(500);
         await response.text();
         const diagnostics = logs.filter((line) => line.includes('CPP-UPSTREAM'));
-        if (phase === 'ordinary-fetch-error') expect(diagnostics).toEqual([]);
-        else {
+        if (phase === 'ordinary-fetch-error') {
+          expect(diagnostics).toEqual([]);
+        } else {
           expect(diagnostics).toHaveLength(1);
           expect(diagnostics[0]).toContain(`phase=${phase}`);
           expect(diagnostics[0]).toContain('codes=ECONNRESET');
@@ -399,7 +416,16 @@ describe('actual recording transport', () => {
     });
     let upstreamCalls = 0;
     vi.stubGlobal('fetch', async (url: string | URL | Request, options?: RequestInit) => {
-      if ((typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).startsWith(origin)) {
+      const resolveRecordedRequestUrl = () => {
+        if (typeof url === 'string') {
+          return url;
+        }
+        if (url instanceof URL) {
+          return url.href;
+        }
+        return url.url;
+      };
+      if (resolveRecordedRequestUrl().startsWith(origin)) {
         upstreamCalls += 1;
         entered!();
         await pending;
@@ -454,7 +480,9 @@ describe('actual recording transport', () => {
     });
     await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
     const address = upstream.address();
-    if (!address || typeof address === 'string') throw new Error('No local upstream');
+    if (!address || typeof address === 'string') {
+      throw new Error('No local upstream');
+    }
     const origin = `http://127.0.0.1:${address.port}`;
     const directory = mkdtempSync(join(tmpdir(), 'cpp-count-'));
     temporaryDirectories.push(directory);

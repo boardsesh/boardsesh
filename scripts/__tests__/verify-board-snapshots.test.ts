@@ -83,11 +83,14 @@ async function sqliteFixture(kind: 'main' | 'grades' | 'catalog', artifactShape:
         SEQUENCE,
       );
   }
-  if (kind === 'main')
+  if (kind === 'main') {
     database
       .prepare('INSERT INTO snapshot_meta VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run('sync_deletions', 0, BUILD_TIME, ARTIFACT_SCHEMA_VERSION, 2, WATERMARK_TIME, '0');
-  if (artifactShape === 2 && kind !== 'catalog') database.exec('VACUUM');
+  }
+  if (artifactShape === 2 && kind !== 'catalog') {
+    database.exec('VACUUM');
+  }
   database.close();
   return readFile(filePath);
 }
@@ -167,7 +170,9 @@ async function fixture(artifactShape: 1 | 2 = 1) {
   const publicGet = vi.fn(async (url: string, _origin?: string): Promise<Response> => {
     const key = new URL(url).pathname.slice(1);
     const object = objects.get(key);
-    if (!object) return new Response(null, { status: 404 });
+    if (!object) {
+      return new Response(null, { status: 404 });
+    }
     return new Response(
       new Uint8Array(object.contentEncoding === 'gzip' ? gunzipSync(object.contents) : object.contents),
       {
@@ -186,7 +191,9 @@ async function fixture(artifactShape: 1 | 2 = 1) {
   const dependencies: VerificationDependencies = {
     async readObject(key) {
       const object = objects.get(key);
-      if (!object) throw new Error(`Missing S3 object: ${key}`);
+      if (!object) {
+        throw new Error(`Missing S3 object: ${key}`);
+      }
       return {
         body: Readable.from([object.contents]),
         contentLength: object.contents.length,

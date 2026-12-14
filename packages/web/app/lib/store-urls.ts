@@ -17,12 +17,16 @@ export type Platform = 'ios' | 'android' | 'web';
 
 /** URL that opens the store page in a browser (shareable, web-fallback-safe). */
 export function storeHttpsUrlForPlatform(platform: Platform): string {
-  if (platform === 'android') return ANDROID_PLAY_STORE_URL;
+  if (platform === 'android') {
+    return ANDROID_PLAY_STORE_URL;
+  }
   return IOS_APP_STORE_URL;
 }
 
 /** URL that opens the native store app directly on device. Use inside a native app. */
 export function storeSchemeUrlForPlatform(platform: Platform): string {
-  if (platform === 'android') return ANDROID_PLAY_STORE_SCHEME_URL;
+  if (platform === 'android') {
+    return ANDROID_PLAY_STORE_SCHEME_URL;
+  }
   return IOS_APP_STORE_SCHEME_URL;
 }

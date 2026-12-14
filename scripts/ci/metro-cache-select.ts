@@ -87,25 +87,45 @@ export interface SelectOptions {
 export type Verdict = { ok: true } | { ok: false; reason: string };
 
 export function judgeRun(run: RunRecord, currentRunId?: number): Verdict {
-  if (run.id === currentRunId) return { ok: false, reason: 'this run' };
-  if (run.status !== 'completed' || run.conclusion !== 'success') return { ok: false, reason: 'did not succeed' };
-  if (!run.event || !TRUSTED_EVENTS.has(run.event)) return { ok: false, reason: `event ${run.event}` };
+  if (run.id === currentRunId) {
+    return { ok: false, reason: 'this run' };
+  }
+  if (run.status !== 'completed' || run.conclusion !== 'success') {
+    return { ok: false, reason: 'did not succeed' };
+  }
+  if (!run.event || !TRUSTED_EVENTS.has(run.event)) {
+    return { ok: false, reason: `event ${run.event}` };
+  }
   const repositoryId = run.repository?.id;
   if (typeof repositoryId !== 'number' || run.head_repository?.id !== repositoryId) {
     return { ok: false, reason: 'from another repository' };
   }
   const trusted = TRUSTED_SOURCES.some((source) => source.path === run.path && source.branch === run.head_branch);
-  if (!trusted) return { ok: false, reason: `${run.path} on ${run.head_branch}` };
+  if (!trusted) {
+    return { ok: false, reason: `${run.path} on ${run.head_branch}` };
+  }
   return { ok: true };
 }
 
 export function judgeArtifact(artifact: ArtifactRecord, run: RunRecord, options: SelectOptions): Verdict {
-  if (artifact.name !== options.expectedName) return { ok: false, reason: 'named for another cache key' };
-  if (artifact.expired) return { ok: false, reason: 'expired' };
-  if (!(artifact.size_in_bytes > 0)) return { ok: false, reason: 'empty' };
-  if (artifact.size_in_bytes > options.maxBytes) return { ok: false, reason: 'over the size budget' };
-  if (artifact.workflow_run?.id !== run.id) return { ok: false, reason: 'not made by this run' };
-  if (artifact.workflow_run?.head_branch !== run.head_branch) return { ok: false, reason: 'branch disagrees' };
+  if (artifact.name !== options.expectedName) {
+    return { ok: false, reason: 'named for another cache key' };
+  }
+  if (artifact.expired) {
+    return { ok: false, reason: 'expired' };
+  }
+  if (!(artifact.size_in_bytes > 0)) {
+    return { ok: false, reason: 'empty' };
+  }
+  if (artifact.size_in_bytes > options.maxBytes) {
+    return { ok: false, reason: 'over the size budget' };
+  }
+  if (artifact.workflow_run?.id !== run.id) {
+    return { ok: false, reason: 'not made by this run' };
+  }
+  if (artifact.workflow_run?.head_branch !== run.head_branch) {
+    return { ok: false, reason: 'branch disagrees' };
+  }
   return { ok: true };
 }
 
@@ -121,8 +141,11 @@ export async function selectStore(
   for (const source of TRUSTED_SOURCES) {
     for (const run of await listRuns(source)) {
       const verdict = judgeRun(run, options.currentRunId);
-      if (verdict.ok) runsById.set(run.id, run);
-      else log(`skip run ${run.id}: ${verdict.reason}`);
+      if (verdict.ok) {
+        runsById.set(run.id, run);
+      } else {
+        log(`skip run ${run.id}: ${verdict.reason}`);
+      }
     }
   }
   const runs = [...runsById.values()]
@@ -134,7 +157,9 @@ export async function selectStore(
     );
     for (const artifact of artifacts) {
       const verdict = judgeArtifact(artifact, run, options);
-      if (verdict.ok) return { artifact, run };
+      if (verdict.ok) {
+        return { artifact, run };
+      }
       log(`skip artifact ${artifact.id} from run ${run.id}: ${verdict.reason}`);
     }
   }
@@ -149,7 +174,9 @@ async function getJson(url: string, token: string): Promise<unknown> {
       'X-GitHub-Api-Version': '2022-11-28',
     },
   });
-  if (!response.ok) throw new Error(`GET ${url} answered ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`GET ${url} answered ${response.status}`);
+  }
   return response.json();
 }
 

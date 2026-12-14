@@ -81,16 +81,20 @@ if (options.has('--android-project')) {
     ),
   };
   save(join(runtime, 'receipt.json'), runtimeReceipt);
-} else runtimeReceipt = load(join(runtime, 'receipt.json'));
+} else {
+  runtimeReceipt = load(join(runtime, 'receipt.json'));
+}
 for (const path of [
   join(kotlin, 'OverlayShader.kt'),
   join(kotlin, 'OverlayPacketLayout.kt'),
   join(runtime, 'after.vert'),
   join(runtime, 'after.frag'),
-])
+]) {
   check(runtimeReceipt.files[path]?.sha256 === fileSha256(path), `Runtime/source binding failed: ${path}`);
-for (const extension of ['vert', 'frag'])
+}
+for (const extension of ['vert', 'frag']) {
   copyFileSync(join(runtime, `after.${extension}`), join(work, `inputs/new.${extension}`));
+}
 const generated = join(work, 'gles-contract');
 newDirectory(generated);
 run(contractCli, [generated]);

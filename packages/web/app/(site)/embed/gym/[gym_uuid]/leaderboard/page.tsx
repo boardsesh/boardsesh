@@ -50,7 +50,9 @@ type PublicGymResult = { status: 'error' } | { status: 'ok'; gym: Gym | null };
  */
 async function fetchPublicGym(gymUuid: string): Promise<PublicGymResult> {
   const fetchResult = await fetchGymForEmbed(gymUuid);
-  if (fetchResult.status === 'error') return { status: 'error' };
+  if (fetchResult.status === 'error') {
+    return { status: 'error' };
+  }
   return { status: 'ok', gym: resolveEmbedBrandGym(fetchResult.entity) };
 }
 

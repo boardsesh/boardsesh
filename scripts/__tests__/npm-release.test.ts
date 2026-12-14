@@ -131,7 +131,9 @@ describe('publisher', () => {
       publishMissing(
         artifacts,
         async (artifact) => {
-          if (artifact.name === mcpName) throw new Error('checksum mismatch');
+          if (artifact.name === mcpName) {
+            throw new Error('checksum mismatch');
+          }
           return false;
         },
         publish,

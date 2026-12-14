@@ -6,7 +6,9 @@ export function createClimbStreamingRelay(upstream = 'http://127.0.0.1:8080') {
   let observation = { armed: false, startedAt: null, releasedAt: null };
   const server = createServer(async (incoming, outgoing) => {
     if (incoming.url === '/__streaming') {
-      if (incoming.method === 'POST') observation = { armed: true, startedAt: null, releasedAt: null };
+      if (incoming.method === 'POST') {
+        observation = { armed: true, startedAt: null, releasedAt: null };
+      }
       outgoing.writeHead(200, { 'Content-Type': 'application/json' });
       outgoing.end(JSON.stringify(observation));
       return;
@@ -58,7 +60,9 @@ export function createClimbStreamingRelay(upstream = 'http://127.0.0.1:8080') {
       },
     );
     forwarded.on('error', () => {
-      if (!outgoing.headersSent) outgoing.writeHead(502);
+      if (!outgoing.headersSent) {
+        outgoing.writeHead(502);
+      }
       outgoing.end();
     });
     incoming.on('aborted', () => forwarded.destroy());

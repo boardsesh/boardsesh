@@ -38,7 +38,9 @@ const live = vi.hoisted(() => ({
 vi.mock('../climb-query', () => ({
   buildAllTier2UrlRows: async () => {
     live.buildCalls += 1;
-    if (live.buildThrows) throw new Error('tier-2 scan exploded');
+    if (live.buildThrows) {
+      throw new Error('tier-2 scan exploded');
+    }
     return live.urlRows;
   },
   fetchTier2Summary: async () => {
@@ -141,10 +143,14 @@ type SelectState = { fields: string[]; table: unknown; whereCondition: unknown; 
 
 function resolveRootSelect(state: SelectState): unknown[] {
   if (state.table === schema.sitemapShardRefreshes) {
-    if (store.readThrows) throw new Error('relation "sitemap_shard_refreshes" does not exist');
+    if (store.readThrows) {
+      throw new Error('relation "sitemap_shard_refreshes" does not exist');
+    }
     return store.row ? [store.row] : [];
   }
-  if (store.readThrows) throw new Error('relation "sitemap_climb_urls" does not exist');
+  if (store.readThrows) {
+    throw new Error('relation "sitemap_climb_urls" does not exist');
+  }
   if (state.fields.includes('present')) {
     return store.urlRows.length > 0 ? [{ present: 1 }] : [];
   }

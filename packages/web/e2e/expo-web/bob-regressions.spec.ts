@@ -92,7 +92,9 @@ async function prepareBrowser(page: Page): Promise<{ gymSearches: Array<Record<s
   });
   const gymSearches: Array<Record<string, unknown>> = [];
   await page.route('**/graphql', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().method() !== 'POST') {
+      return route.fallback();
+    }
     const { query = '', variables } = route.request().postDataJSON() as GraphQLRequest;
     let response: Record<string, unknown>;
     if (/\bquery\s+SearchPlaces\b/.test(query)) {
@@ -120,7 +122,9 @@ async function prepareBrowser(page: Page): Promise<{ gymSearches: Array<Record<s
       };
     } else if (/\bquery\s+GetConsentRegion\b/.test(query)) {
       response = { consentRegion: { countryCode: 'US', promptRequired: false, globalPrivacyControl: false } };
-    } else return route.fallback();
+    } else {
+      return route.fallback();
+    }
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -208,9 +212,13 @@ test('climb grades and overflow buttons stay at the trailing edge at every brows
   ];
   let fixture: Climb[] = [];
   await page.route('**/graphql', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
+    if (route.request().method() !== 'POST') {
+      return route.fallback();
+    }
     const { query = '' } = route.request().postDataJSON() as GraphQLRequest;
-    if (!/\bquery\s+SearchClimbs\b/.test(query)) return route.fallback();
+    if (!/\bquery\s+SearchClimbs\b/.test(query)) {
+      return route.fallback();
+    }
     if (fixture.length === 0) {
       const response = await route.fetch();
       const { data } = (await response.json()) as { data: { searchClimbs: { climbs: Climb[] } } };
@@ -252,7 +260,9 @@ test('climb grades and overflow buttons stay at the trailing edge at every brows
             grade.boundingBox(),
             moreButton.boundingBox(),
           ]);
-          if (!cellBox || !gradeBox || !moreBox) throw new Error(`Missing row geometry for ${climbName}`);
+          if (!cellBox || !gradeBox || !moreBox) {
+            throw new Error(`Missing row geometry for ${climbName}`);
+          }
           const cellRight = cellBox.x + cellBox.width;
           const gradeRight = gradeBox.x + gradeBox.width;
           const moreRight = moreBox.x + moreBox.width;
@@ -279,7 +289,9 @@ test('climb grades and overflow buttons stay at the trailing edge at every brows
       page.getByTestId('menu-view').boundingBox(),
     ]);
     const viewport = page.viewportSize();
-    if (!buttonBox || !menuBox || !viewport) throw new Error('Missing overflow menu geometry');
+    if (!buttonBox || !menuBox || !viewport) {
+      throw new Error('Missing overflow menu geometry');
+    }
     expect(menuBox.x, 'menu stays inside the left edge').toBeGreaterThanOrEqual(8);
     expect(menuBox.x + menuBox.width, 'menu stays inside the right edge').toBeLessThanOrEqual(viewport.width - 8);
     const anchorDistance = Math.min(

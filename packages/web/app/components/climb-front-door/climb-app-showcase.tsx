@@ -152,7 +152,9 @@ function BetaTile() {
  */
 function InstantBetaVisual({ climbBeta }: { climbBeta: readonly BetaLink[] }) {
   const fanLinks = dedupeBetaLinks(climbBeta.filter((link) => Boolean(link.thumbnail))).slice(0, MAX_FAN_CARDS);
-  if (fanLinks.length === 0) return <BetaTile />;
+  if (fanLinks.length === 0) {
+    return <BetaTile />;
+  }
 
   return (
     <Box aria-hidden className={styles.fan} data-count={fanLinks.length}>

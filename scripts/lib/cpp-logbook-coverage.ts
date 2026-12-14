@@ -60,8 +60,9 @@ function request(manifest: ScreenshotFixtureManifest, attempts: boolean): CppLog
       limit: 20,
       offset: 0,
     })
-  )
+  ) {
     fail();
+  }
   const expected = {
     operationName: 'GetUserGroupedAscentsFeed',
     query: GET_USER_GROUPED_ASCENTS_FEED,
@@ -72,7 +73,9 @@ function request(manifest: ScreenshotFixtureManifest, attempts: boolean): CppLog
 
 function groups(fixture: GraphqlFixtureFile): Record<string, unknown>[] {
   const response = fixture.response;
-  if (!object(response) || response.errors !== undefined || !object(response.data)) return fail();
+  if (!object(response) || response.errors !== undefined || !object(response.data)) {
+    return fail();
+  }
   const feed = response.data.userGroupedAscentsFeed;
   if (
     !object(feed) ||
@@ -82,8 +85,9 @@ function groups(fixture: GraphqlFixtureFile): Record<string, unknown>[] {
     Number(feed.totalCount) < feed.groups.length ||
     typeof feed.hasMore !== 'boolean' ||
     feed.hasMore !== Number(feed.totalCount) > feed.groups.length
-  )
+  ) {
     return fail();
+  }
   const seen = new Set<string>();
   for (const group of feed.groups) {
     if (
@@ -95,16 +99,21 @@ function groups(fixture: GraphqlFixtureFile): Record<string, unknown>[] {
       !Array.isArray(group.items) ||
       !group.items.length ||
       group.items.some((item) => !object(item))
-    )
+    ) {
       return fail();
+    }
     seen.add(group.key);
   }
   return feed.groups as Record<string, unknown>[];
 }
 
 function containsCredential(contents: unknown): boolean {
-  if (findSensitiveVariableKeys(contents).length) return true;
-  if (Array.isArray(contents)) return contents.some(containsCredential);
+  if (findSensitiveVariableKeys(contents).length) {
+    return true;
+  }
+  if (Array.isArray(contents)) {
+    return contents.some(containsCredential);
+  }
   return (
     object(contents) &&
     Object.entries(contents).some(
@@ -146,8 +155,9 @@ function assertRequest(
     entries.length !== 1 ||
     entries[0].documentHash !== key.documentHash ||
     entries[0].file !== `graphql/${key.operationName}/${key.variablesHash.slice(0, 16)}.json`
-  )
+  ) {
     fail();
+  }
 }
 
 function primary(manifest: ScreenshotFixtureManifest, fixture: GraphqlFixtureFile): Record<string, unknown> {
@@ -161,12 +171,15 @@ function primary(manifest: ScreenshotFixtureManifest, fixture: GraphqlFixtureFil
     !scene ||
     !isCppAscentId(scene.ascentId) ||
     scene.boardId !== coverage.boardIds?.[board.id]
-  )
+  ) {
     return fail();
+  }
   const items = groups(fixture).flatMap((group) => group.items as Record<string, unknown>[]);
   const seen = new Set<string>();
   for (const item of items) {
-    if (!isCppAscentId(item.uuid) || seen.has(item.uuid) || item.boardType !== 'moonboard') return fail();
+    if (!isCppAscentId(item.uuid) || seen.has(item.uuid) || item.boardType !== 'moonboard') {
+      return fail();
+    }
     seen.add(item.uuid);
   }
   const matches = items.filter((item) => item.uuid === scene.ascentId);
@@ -186,8 +199,9 @@ function primary(manifest: ScreenshotFixtureManifest, fixture: GraphqlFixtureFil
     !ascent.frames ||
     typeof ascent.climbedAt !== 'string' ||
     !Number.isFinite(Date.parse(ascent.climbedAt))
-  )
+  ) {
     return fail();
+  }
   return ascent;
 }
 
@@ -196,12 +210,16 @@ export function resolveCppLogbookRead(
   manifest: ScreenshotFixtureManifest,
   fixtures: readonly GraphqlFixtureFile[],
 ): CppLogbookRead | undefined {
-  if (manifest.capture?.cpp?.target !== 'moonboard') return undefined;
+  if (manifest.capture?.cpp?.target !== 'moonboard') {
+    return undefined;
+  }
   const original = request(manifest, false);
   const matches = fixtures.filter(
     (fixture) => fixture.operationName === original.operationName && fixture.variablesHash === original.variablesHash,
   );
-  if (matches.length !== 1) return fail();
+  if (matches.length !== 1) {
+    return fail();
+  }
   assertRequest(manifest, matches[0], original);
   primary(manifest, matches[0]);
   return request(manifest, true);
@@ -211,7 +229,9 @@ export function resolveCppLogbookRead(
 function captureDayKey(climbedAt: string): string {
   const timestamp = climbedAt.replace(' ', 'T');
   const instant = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp) ? timestamp : `${timestamp}Z`);
-  if (!Number.isFinite(instant.getTime())) return fail();
+  if (!Number.isFinite(instant.getTime())) {
+    return fail();
+  }
   return instant.toISOString().slice(0, 10);
 }
 
@@ -222,7 +242,9 @@ export function assertCppLogbookResponse(
   fixture: GraphqlFixtureFile,
 ): CppLogbookAttemptsProof {
   const expected = resolveCppLogbookRead(manifest, fixtures);
-  if (!expected) return fail();
+  if (!expected) {
+    return fail();
+  }
   assertRequest(manifest, fixture, expected);
   const original = request(manifest, false);
   const originalFixture = fixtures.find(
@@ -230,7 +252,9 @@ export function assertCppLogbookResponse(
   )!;
   const originalPrimary = primary(manifest, originalFixture);
   const filteredPrimary = primary(manifest, fixture);
-  if (canonicalJson(originalPrimary) !== canonicalJson(filteredPrimary)) return fail();
+  if (canonicalJson(originalPrimary) !== canonicalJson(filteredPrimary)) {
+    return fail();
+  }
   const filteredGroups = groups(fixture);
   for (const group of filteredGroups) {
     const items = group.items as Record<string, unknown>[];
@@ -253,8 +277,9 @@ export function assertCppLogbookResponse(
       group.flashCount !== 0 ||
       group.sendCount !== 0 ||
       group.attemptCount !== items.length
-    )
+    ) {
       return fail();
+    }
   }
   // The native list flattens every server group before grouping by local day,
   // climb, angle and mirror. Captures use UTC, even when preparation runs elsewhere.
@@ -275,7 +300,9 @@ export function assertCppLogbookResponse(
       attemptCount: Number(item.attemptCount),
       difficulty: item.difficulty as number | null,
     }));
-  if (pickBestGroupEntry(bucket).uuid !== originalPrimary.uuid) return fail();
+  if (pickBestGroupEntry(bucket).uuid !== originalPrimary.uuid) {
+    return fail();
+  }
   return {
     target: 'moonboard',
     ascentId: String(originalPrimary.uuid),
@@ -290,10 +317,14 @@ export function assertCppLogbookAttemptsReady(
   fixtures: readonly GraphqlFixtureFile[],
 ): CppLogbookAttemptsProof | undefined {
   const expected = resolveCppLogbookRead(manifest, fixtures);
-  if (!expected) return undefined;
+  if (!expected) {
+    return undefined;
+  }
   const matches = fixtures.filter(
     (fixture) => fixture.operationName === expected.operationName && fixture.variablesHash === expected.variablesHash,
   );
-  if (matches.length !== 1) return fail();
+  if (matches.length !== 1) {
+    return fail();
+  }
   return assertCppLogbookResponse(manifest, fixtures, matches[0]);
 }

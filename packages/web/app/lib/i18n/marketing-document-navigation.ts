@@ -5,13 +5,16 @@ import { getSessionInboundCampaign } from '../inbound-campaign';
 export function documentForPath(path: string): 'marketing' | 'public-entity' | 'application' {
   const pathname = new URL(path, 'https://www.boardsesh.com').pathname;
   const { strippedPath } = detectLocale(pathname);
-  if (strippedPath === '/' || isAppGuidePath(strippedPath)) return 'marketing';
+  if (strippedPath === '/' || isAppGuidePath(strippedPath)) {
+    return 'marketing';
+  }
   if (
     /^\/gym\/[^/]+\/?$/.test(strippedPath) ||
     /^\/b\/[^/]+\/[^/]+\/view\/[^/]+\/?$/.test(strippedPath) ||
     /^\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/view\/[^/]+\/?$/.test(strippedPath)
-  )
+  ) {
     return 'public-entity';
+  }
   return 'application';
 }
 
@@ -25,13 +28,17 @@ export function withMarketingNavigationCampaign(destination: URL): URL {
   const target = new URL(destination);
   const campaign = getSessionInboundCampaign();
   for (const [name, label] of Object.entries(campaign ?? {})) {
-    if (name.startsWith('utm_') && !target.searchParams.has(name)) target.searchParams.set(name, label);
+    if (name.startsWith('utm_') && !target.searchParams.has(name)) {
+      target.searchParams.set(name, label);
+    }
   }
   return target;
 }
 
 export function navigateAcrossMarketingDocument(destination: string, replace = false, sourcePath?: string): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') {
+    return false;
+  }
   const target = new URL(destination, window.location.href);
   if (
     target.origin !== window.location.origin ||
@@ -40,7 +47,10 @@ export function navigateAcrossMarketingDocument(destination: string, replace = f
     return false;
   }
   const attributedTarget = withMarketingNavigationCampaign(target);
-  if (replace) window.location.replace(attributedTarget);
-  else window.location.assign(attributedTarget);
+  if (replace) {
+    window.location.replace(attributedTarget);
+  } else {
+    window.location.assign(attributedTarget);
+  }
   return true;
 }

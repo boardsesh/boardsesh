@@ -91,7 +91,9 @@ describe('native device captures for automatic offline downloads', () => {
     const recording = capture(20, 60);
     const result = report(recording, matchedBatch);
     expect(result.decision).toBe('GO');
-    for (const sample of recording.samples) expect(JSON.stringify(result)).not.toContain(sample.at);
+    for (const sample of recording.samples) {
+      expect(JSON.stringify(result)).not.toContain(sample.at);
+    }
   });
 
   it.each([
@@ -103,7 +105,9 @@ describe('native device captures for automatic offline downloads', () => {
     expect(result.decision).toBe('HOLD');
     expect(result.devices[0]).toMatchObject({ peakCoverage: 'incomplete', cellularBytes: null, retainedBytes: null });
     expect(result.blockers).toContainEqual(expect.stringContaining('capture misses'));
-    for (const sample of recording.samples) expect(JSON.stringify(result)).not.toContain(sample.at);
+    for (const sample of recording.samples) {
+      expect(JSON.stringify(result)).not.toContain(sample.at);
+    }
   });
 
   it('checks cancellation on the second scope even if the first scope completed during recording', () => {
@@ -124,8 +128,11 @@ describe('native device captures for automatic offline downloads', () => {
       const [first] = input.requests.filter((request) => request.batchId === matchedBatch.batchId);
       delete first.completedAt;
       delete first.completedReleaseId;
-      if (outcome === 'missing') delete first.outcome;
-      else first.outcome = 'cancelled';
+      if (outcome === 'missing') {
+        delete first.outcome;
+      } else {
+        first.outcome = 'cancelled';
+      }
       first.cancelledAt = '2027-01-02T00:01:30Z';
       const result = report(capture(20, 60), matchedBatch, input);
       expect(result.decision).toBe('HOLD');
@@ -162,15 +169,27 @@ describe('native device captures for automatic offline downloads', () => {
     'holds when the %s reading or coverage is missing',
     (reason) => {
       const recording = capture();
-      if (reason === 'baseline') recording.samples.shift();
-      if (reason === 'gap') recording.samples.splice(1, 1);
-      if (reason === 'settled') recording.samples.pop();
-      if (reason === 'suspension') recording.continuous = false;
-      if (reason === 'empty') recording.samples = [];
+      if (reason === 'baseline') {
+        recording.samples.shift();
+      }
+      if (reason === 'gap') {
+        recording.samples.splice(1, 1);
+      }
+      if (reason === 'settled') {
+        recording.samples.pop();
+      }
+      if (reason === 'suspension') {
+        recording.continuous = false;
+      }
+      if (reason === 'empty') {
+        recording.samples = [];
+      }
       const result = report(recording);
       expect(result.decision).toBe('HOLD');
       expect(result.devices[0].peakCoverage).toBe('incomplete');
-      if (reason === 'settled') expect(result.devices[0].retainedBytes).toBeNull();
+      if (reason === 'settled') {
+        expect(result.devices[0].retainedBytes).toBeNull();
+      }
     },
   );
 

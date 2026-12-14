@@ -64,7 +64,9 @@ function startFakePrimary(
       // 'stall' answers the SSLRequest exactly like a healthy primary and then
       // never starts negotiating, which is the shape the handshake timeout guards.
       socket.write(answer === 'stall' ? 'S' : answer);
-      if (answer !== 'S') return;
+      if (answer !== 'S') {
+        return;
+      }
       const secured = new TLSSocket(socket, { isServer: true, secureContext: context });
       secured.on('error', () => secured.destroy());
     });
@@ -72,12 +74,16 @@ function startFakePrimary(
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('no port');
+      if (!address || typeof address === 'string') {
+        throw new Error('no port');
+      }
       resolve({
         port: address.port,
         close: () =>
           new Promise<void>((done) => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             server.close(() => done());
           }),
       });

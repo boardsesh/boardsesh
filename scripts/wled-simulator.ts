@@ -47,7 +47,9 @@ async function readBody(request: IncomingMessage): Promise<string> {
   for await (const chunk of request) {
     size += (chunk as Buffer).length;
     // WLED's own JSON buffer is far smaller; refuse anything absurd.
-    if (size > 64 * 1024) throw new Error('Request body too large');
+    if (size > 64 * 1024) {
+      throw new Error('Request body too large');
+    }
     chunks.push(chunk as Buffer);
   }
   return Buffer.concat(chunks).toString('utf8');
@@ -66,7 +68,9 @@ function describe(changes: string[]) {
     .join(' · ');
   const shown = lit.length > 40 ? `${lit.slice(0, 40).join(', ')} … +${lit.length - 40}` : lit.join(', ');
   console.log(`\n[${new Date().toLocaleTimeString()}] ${summary}`);
-  if (lit.length) console.log(`lit: ${shown}`);
+  if (lit.length) {
+    console.log(`lit: ${shown}`);
+  }
   // `vp run` pipes our output, so isTTY is unreliable; honour NO_COLOR instead.
   console.log(renderStrip(state, perRow, !process.env.NO_COLOR));
 }
@@ -80,11 +84,15 @@ const server = createServer((request, response) => {
           path === '/json/info' ? wledInfo(state) : { state: wledState(state, Date.now()), info: wledInfo(state) };
         return send(response, 200, body);
       }
-      if (request.method === 'GET' && path === '/json/state') return send(response, 200, wledState(state, Date.now()));
+      if (request.method === 'GET' && path === '/json/state') {
+        return send(response, 200, wledState(state, Date.now()));
+      }
       if (request.method === 'POST' && (path === '/json/state' || path === '/json')) {
         const raw = await readBody(request);
         const command: unknown = JSON.parse(raw);
-        if (values.verbose) console.log(`POST ${path} ${raw}`);
+        if (values.verbose) {
+          console.log(`POST ${path} ${raw}`);
+        }
         const changes = applyWledCommand(state, command);
         send(response, 200, { success: true });
         return describe(changes);
@@ -98,7 +106,9 @@ const server = createServer((request, response) => {
 });
 
 setInterval(() => {
-  if (tickNightlight(state, Date.now())) describe(['auto-off timer ran out']);
+  if (tickNightlight(state, Date.now())) {
+    describe(['auto-off timer ran out']);
+  }
 }, 100);
 
 server.listen(port, '0.0.0.0', () => {

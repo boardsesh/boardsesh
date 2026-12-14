@@ -28,9 +28,15 @@ const increments = ['patch', 'minor', 'major'] as const;
 
 function incrementFor({ title, body }: Change) {
   const parsed = parseConventional(title, body);
-  if (parsed?.breaking) return 'major';
-  if (parsed?.type === 'feat') return 'minor';
-  if (['fix', 'perf', 'revert'].includes(parsed?.type ?? '') || title.startsWith('Revert "')) return 'patch';
+  if (parsed?.breaking) {
+    return 'major';
+  }
+  if (parsed?.type === 'feat') {
+    return 'minor';
+  }
+  if (['fix', 'perf', 'revert'].includes(parsed?.type ?? '') || title.startsWith('Revert "')) {
+    return 'patch';
+  }
   return null;
 }
 
@@ -47,15 +53,21 @@ export function planReleases(
   const releases: Release[] = [];
   const visiting = new Set<string>();
   function visit(name: string) {
-    if (versions[name]) return;
+    if (versions[name]) {
+      return;
+    }
     const spec = packages.find((candidate) => candidate.name === name);
-    if (!spec || visiting.has(name)) throw new Error(`Unknown or circular public dependency: ${name}`);
+    if (!spec || visiting.has(name)) {
+      throw new Error(`Unknown or circular public dependency: ${name}`);
+    }
     visiting.add(name);
     const notes = new Set<string>();
     let level = -1;
     for (const change of changes[name] ?? []) {
       const increment = incrementFor(change);
-      if (!increment) continue;
+      if (!increment) {
+        continue;
+      }
       level = Math.max(level, increments.indexOf(increment));
       const reference = change.number ? ` (#${change.number})` : '';
       notes.add(`${increment === 'major' ? 'Breaking — ' : ''}${change.title}${reference}`);
@@ -74,7 +86,9 @@ export function planReleases(
       return;
     }
     const version = base ? inc(base, increments[level]) : spec.initial;
-    if (!version) throw new Error(`Invalid base version for ${name}`);
+    if (!version) {
+      throw new Error(`Invalid base version for ${name}`);
+    }
     versions[name] = version;
     releases.push({
       name,
@@ -83,7 +97,9 @@ export function planReleases(
       notes: base ? [...notes] : ['Initial npm release'],
     });
   }
-  for (const spec of packages) visit(spec.name);
+  for (const spec of packages) {
+    visit(spec.name);
+  }
   return { commit, versions, releases };
 }
 
@@ -123,8 +139,12 @@ type AssociatedPull = Change & {
 export function mergedChange(sha: string, pulls: AssociatedPull[], fallback: Change): Change {
   const merged = pulls.filter((pull) => pull.mergedAt && pull.baseRefName === 'main');
   const match = merged.find((pull) => pull.mergeCommit?.oid === sha) ?? merged[0];
-  if (!match?.mergedAt) return fallback;
-  if (match.timelineItems.pageInfo.hasNextPage) throw new Error('Incomplete PR title history for ' + sha);
+  if (!match?.mergedAt) {
+    return fallback;
+  }
+  if (match.timelineItems.pageInfo.hasNextPage) {
+    throw new Error('Incomplete PR title history for ' + sha);
+  }
   // The first rename after merge carries the title in effect at merge time.
   // Ignore later edits to the PR description, using immutable commit trailers.
   const mergedAt = match.mergedAt;

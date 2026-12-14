@@ -157,7 +157,9 @@ describe('BoardseshBetaList grid layout', () => {
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
     render(<BoardseshBetaList links={[betaLink]} isLoading={false} source="drawer" layout="grid" />);
     const thumbnail = screen.getByRole('link').querySelector('img');
-    if (!thumbnail) throw new Error('the card rendered no thumbnail');
+    if (!thumbnail) {
+      throw new Error('the card rendered no thumbnail');
+    }
     fireEvent.error(thumbnail);
     expect(screen.getByRole('link').querySelector('img')).toBeNull();
     expect(screen.getByRole('link').querySelector('[data-testid="PlayArrowRoundedIcon"]')).not.toBeNull();

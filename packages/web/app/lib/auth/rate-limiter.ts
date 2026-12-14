@@ -67,7 +67,9 @@ export function checkRateLimit(
  */
 export function releaseRateLimitAttempt(identifier: string): void {
   const entry = memoryStore.get(identifier);
-  if (entry && entry.count > 0 && Date.now() <= entry.resetAt) entry.count--;
+  if (entry && entry.count > 0 && Date.now() <= entry.resetAt) {
+    entry.count--;
+  }
 }
 
 /**

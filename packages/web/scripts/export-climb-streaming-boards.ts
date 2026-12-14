@@ -12,8 +12,12 @@ import {
 
 async function main() {
   const output = process.argv[2];
-  if (!output) throw new Error('Pass the output JSON path');
-  if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to the isolated fixture');
+  if (!output) {
+    throw new Error('Pass the output JSON path');
+  }
+  if (!process.env.DATABASE_URL) {
+    throw new Error('Set DATABASE_URL to the isolated fixture');
+  }
   for (const variable of ['DATABASE_URL', 'WEB_DATABASE_URL', 'READ_REPLICA_URL']) {
     const configured = process.env[variable];
     if (configured && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(configured).hostname)) {
@@ -27,14 +31,18 @@ async function main() {
       const containers = JSON.parse(
         execFileSync('docker', ['inspect', expected.containerId], { encoding: 'utf8' }),
       ) as FixtureContainer[];
-      if (containers.length !== 1) throw new Error('Expected one harness database container');
+      if (containers.length !== 1) {
+        throw new Error('Expected one harness database container');
+      }
       assertFixtureContainer(containers[0], expected);
       const [owner] = await database
         .select({ id: users.id })
         .from(users)
         .where(eq(users.email, 'test@boardsesh.com'))
         .limit(1);
-      if (!owner) throw new Error('Missing existing seeded test user for public-climb fixture');
+      if (!owner) {
+        throw new Error('Missing existing seeded test user for public-climb fixture');
+      }
       const slug = 'ci-climb-streaming-8335';
       await database
         .insert(userBoards)
@@ -89,7 +97,9 @@ async function main() {
       )
       .orderBy(asc(userBoards.slug))
       .limit(12);
-    if (boards.length === 0) throw new Error('Missing seeded public Kilter 12x12 named board for streaming guard');
+    if (boards.length === 0) {
+      throw new Error('Missing seeded public Kilter 12x12 named board for streaming guard');
+    }
     await writeFile(output, JSON.stringify(boards.map(({ slug }) => `/b/${encodeURIComponent(slug)}/40/list`)));
   } finally {
     await closePool();

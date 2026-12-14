@@ -337,7 +337,9 @@ describe('Android restart navigation readiness', () => {
       releaseReady = () => resolveReady('ready');
     });
     const run = vi.fn(async (executable: string, args: string[]) => {
-      if (executable !== 'maestro') return '';
+      if (executable !== 'maestro') {
+        return '';
+      }
       expect(args.slice(0, 2)).toEqual(['--device', 'owned-android']);
       const commands = readFlow(args.at(-1)!, { APP_ID: 'com.boardsesh.app.dev' });
       expect(commands).toEqual([
@@ -383,7 +385,9 @@ describe('Android restart navigation readiness', () => {
   it('fails a blank or timed-out app without sending the next account route or replaying restart', async () => {
     const root = directory();
     const run = vi.fn(async (executable: string) => {
-      if (executable === 'maestro') throw new Error('Normal app navigation timed out');
+      if (executable === 'maestro') {
+        throw new Error('Normal app navigation timed out');
+      }
       return '';
     });
     const driver = new AndroidDriver(
@@ -408,11 +412,13 @@ describe('selected physical iPhone runner', () => {
     const fetch = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
       const method = options?.method ?? 'GET';
-      if (options?.body && typeof options.body !== 'string') throw new Error('Expected serialized JSON body');
+      if (options?.body && typeof options.body !== 'string') {
+        throw new Error('Expected serialized JSON body');
+      }
       const body = typeof options?.body === 'string' ? (JSON.parse(options.body) as Record<string, unknown>) : {};
       calls.push({ method, path: url.pathname, body });
       const success = (value: unknown) => Response.json({ value });
-      if (method === 'GET' && url.pathname === '/status')
+      if (method === 'GET' && url.pathname === '/status') {
         return success({
           ready: true,
           ios: {},
@@ -422,6 +428,7 @@ describe('selected physical iPhone runner', () => {
             profileRunnerPid: 42,
           },
         });
+      }
       if (method === 'POST' && url.pathname === '/session') {
         expect(body.capabilities).toEqual({
           alwaysMatch: {
@@ -438,23 +445,27 @@ describe('selected physical iPhone runner', () => {
         expect(body).toEqual({ url: 'com.boardsesh.app://account', bundleId: variables.APP_ID });
         return success(null);
       }
-      if (method === 'POST' && url.pathname === '/session/owned-session/elements')
+      if (method === 'POST' && url.pathname === '/session/owned-session/elements') {
         return success(
           String(body.value).includes('missing-control')
             ? []
             : [{ 'element-6066-11e4-a52e-4f735466cecf': 'owned-element' }],
         );
-      if (method === 'GET' && url.pathname === '/session/owned-session/element/owned-element/rect')
+      }
+      if (method === 'GET' && url.pathname === '/session/owned-session/element/owned-element/rect') {
         return success({ x: 10, y: 20, width: 100, height: 40 });
-      if (method === 'GET' && url.pathname === '/session/owned-session/window/size')
+      }
+      if (method === 'GET' && url.pathname === '/session/owned-session/window/size') {
         return success({ width: 400, height: 800 });
+      }
       if (method === 'GET' && url.pathname === '/session/owned-session/source') {
         expect(url.searchParams.get('format')).toBe('xml');
         expect(url.searchParams.get('excluded_attributes')).toBe('visible,accessible,customActions');
         return success('<App name="account-user-fixture"/>');
       }
-      if (method === 'GET' && url.pathname === '/session/owned-session/screenshot')
+      if (method === 'GET' && url.pathname === '/session/owned-session/screenshot') {
         return success(Buffer.from('fixture-screen-bytes').toString('base64'));
+      }
       const commands = [
         'POST /session/owned-session/element/owned-element/click',
         'POST /session/owned-session/actions',
@@ -464,7 +475,9 @@ describe('selected physical iPhone runner', () => {
         'POST /wda/homescreen',
         'DELETE /session/owned-session',
       ];
-      if (commands.includes(`${method} ${url.pathname}`)) return success(null);
+      if (commands.includes(`${method} ${url.pathname}`)) {
+        return success(null);
+      }
       return Response.json({ value: { error: 'unknown command' } }, { status: 404 });
     });
     vi.stubGlobal('fetch', fetch);

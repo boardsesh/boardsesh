@@ -32,7 +32,9 @@ function hasUnroutableCharacter(text: string): boolean {
     const isControl = codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f);
     const isInvisibleSpace =
       INVISIBLE_SPACES.has(codePoint) || (codePoint >= SPACE_BLOCK_START && codePoint <= ZERO_WIDTH_SPACE);
-    if (isControl || isInvisibleSpace) return true;
+    if (isControl || isInvisibleSpace) {
+      return true;
+    }
   }
   return false;
 }

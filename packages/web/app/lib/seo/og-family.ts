@@ -28,7 +28,9 @@ export function buildOgFamilyImageUrl(
   version: string,
 ): string | null {
   const origin = getPublicBackendHttpUrl();
-  if (!origin) return null;
+  if (!origin) {
+    return null;
+  }
   const query = new URLSearchParams(params);
   query.set('v', buildOgFamilyVersion(version));
   return `${origin}/og/${surface}?${query}`;

@@ -55,7 +55,9 @@ import {
 const kilterLayout = getBoardLayouts('kilter').find(
   (layout) => getBoardSizesForLayoutId('kilter', layout.id).length >= 2,
 );
-if (!kilterLayout) throw new Error('Expected a Kilter layout with two sizes');
+if (!kilterLayout) {
+  throw new Error('Expected a Kilter layout with two sizes');
+}
 const [kilterSize, otherKilterSize] = getBoardSizesForLayoutId('kilter', kilterLayout.id);
 
 const before = { layoutId: kilterLayout.id, sizeId: kilterSize.id, setIds: '1', angle: null };
@@ -93,7 +95,9 @@ function serve(pages: BoardSetupChange[][], undo: { ok: true } | { ok: false; er
       reads += 1;
       return { adminBoardSetupChanges: { changes: page, nextCursor: null } };
     }
-    if (undo.ok) return { undoBoardSetupChange: { uuid: 'board-1' } };
+    if (undo.ok) {
+      return { undoBoardSetupChange: { uuid: 'board-1' } };
+    }
     throw undo.error;
   });
 }
@@ -225,7 +229,9 @@ describe('BoardSetupChangesPanel', () => {
   it('reads the first page again after an undo, even with more pages loaded', async () => {
     let reads = 0;
     mockRequest.mockImplementation(async (document: string, variables: { after?: string }) => {
-      if (document !== GET_ADMIN_BOARD_SETUP_CHANGES) return { undoBoardSetupChange: { uuid: 'board-1' } };
+      if (document !== GET_ADMIN_BOARD_SETUP_CHANGES) {
+        return { undoBoardSetupChange: { uuid: 'board-1' } };
+      }
       reads += 1;
       if (variables.after === 'cursor-1') {
         return {

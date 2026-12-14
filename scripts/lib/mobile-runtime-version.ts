@@ -20,7 +20,9 @@ export function parseResolverOutput(stdout: string): RuntimeVersionResult {
   const trimmed = stdout.trim();
   try {
     const parsed = JSON.parse(trimmed) as unknown;
-    if (isRuntimeVersionResult(parsed)) return parsed;
+    if (isRuntimeVersionResult(parsed)) {
+      return parsed;
+    }
   } catch {
     // Resolver wrappers may print diagnostics before or after the JSON payload.
   }
@@ -68,10 +70,15 @@ export function parseResolverOutput(stdout: string): RuntimeVersionResult {
     }
 
     if (pendingKey) {
-      if (/\s/.test(character)) continue;
+      if (/\s/.test(character)) {
+        continue;
+      }
       if (character === ':' && objectCandidates.at(-1) === pendingKey.candidate) {
-        if (pendingKey.name === 'runtimeVersion') pendingKey.candidate.hasRuntimeVersionKey = true;
-        else pendingKey.candidate.hasFingerprintSourcesKey = true;
+        if (pendingKey.name === 'runtimeVersion') {
+          pendingKey.candidate.hasRuntimeVersionKey = true;
+        } else {
+          pendingKey.candidate.hasFingerprintSourcesKey = true;
+        }
       }
       pendingKey = undefined;
     }
@@ -90,10 +97,16 @@ export function parseResolverOutput(stdout: string): RuntimeVersionResult {
       });
       continue;
     }
-    if (character !== '}') continue;
+    if (character !== '}') {
+      continue;
+    }
     const completedCandidate = objectCandidates.pop();
-    if (!completedCandidate) continue;
-    if (!completedCandidate.hasRuntimeVersionKey || !completedCandidate.hasFingerprintSourcesKey) continue;
+    if (!completedCandidate) {
+      continue;
+    }
+    if (!completedCandidate.hasRuntimeVersionKey || !completedCandidate.hasFingerprintSourcesKey) {
+      continue;
+    }
 
     const candidate = trimmed.slice(completedCandidate.start, index + 1);
     remainingParseBudget -= candidate.length;
@@ -102,17 +115,23 @@ export function parseResolverOutput(stdout: string): RuntimeVersionResult {
     }
     try {
       const parsed = JSON.parse(candidate) as unknown;
-      if (!isRuntimeVersionResult(parsed)) continue;
+      if (!isRuntimeVersionResult(parsed)) {
+        continue;
+      }
       if (matchedResult !== null) {
         throw new Error('Multiple runtimeVersion resolver JSON objects found in stdout');
       }
       matchedResult = parsed;
     } catch (error) {
-      if (error instanceof Error && error.message.startsWith('Multiple runtimeVersion')) throw error;
+      if (error instanceof Error && error.message.startsWith('Multiple runtimeVersion')) {
+        throw error;
+      }
       // Keep scanning: a diagnostic may contain braces before the payload.
     }
   }
 
-  if (matchedResult !== null) return matchedResult;
+  if (matchedResult !== null) {
+    return matchedResult;
+  }
   throw new Error('Could not find a runtimeVersion resolver JSON object in stdout');
 }

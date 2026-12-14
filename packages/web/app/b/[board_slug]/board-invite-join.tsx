@@ -42,7 +42,9 @@ export default function BoardInviteJoin({
   const [joining, setJoining] = useState(false);
   const [failed, setFailed] = useState(false);
   const handleJoin = async () => {
-    if (joining) return;
+    if (joining) {
+      return;
+    }
     setJoining(true);
     setFailed(false);
     try {
@@ -50,7 +52,9 @@ export default function BoardInviteJoin({
       await joinBoardInvite(inviteToken);
     } catch (error) {
       // Joined: keep Join disabled while the board page loads.
-      if (isNextNavigation(error)) return;
+      if (isNextNavigation(error)) {
+        return;
+      }
       // Anything else is a failure; server-action errors must not report the token argument.
     }
     setFailed(true);

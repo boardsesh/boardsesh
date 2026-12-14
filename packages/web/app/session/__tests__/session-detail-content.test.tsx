@@ -127,7 +127,9 @@ vi.mock('@/app/hooks/use-grade-format', () => ({
 
 vi.mock('@/app/lib/session-utils', () => ({
   generateSessionName: (firstTickAt: string | null, boardTypes: string[]) => {
-    if (!firstTickAt) return 'Session';
+    if (!firstTickAt) {
+      return 'Session';
+    }
     const day = new Date(firstTickAt).toLocaleDateString('en-US', { weekday: 'long' });
     const board = boardTypes[0] ? boardTypes[0].charAt(0).toUpperCase() + boardTypes[0].slice(1) : '';
     return `${day} ${board} Session`;

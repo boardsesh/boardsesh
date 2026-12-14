@@ -5,7 +5,9 @@ const transport = vi.hoisted(() => ({ request: vi.fn(), clientThrows: false }));
 vi.mock('@/app/lib/graphql/client', () => ({
   createGraphQLHttpClient: () => {
     // getGraphQLHttpUrl throws on an unknown host when NEXT_PUBLIC_WS_URL is unset.
-    if (transport.clientThrows) throw new Error('Unknown host');
+    if (transport.clientThrows) {
+      throw new Error('Unknown host');
+    }
     return { request: transport.request };
   },
 }));
@@ -68,7 +70,9 @@ describe('web lookUpConsentRegion', () => {
     ['the Sec-GPC header the backend saw', true, undefined],
     ['navigator.globalPrivacyControl', false, true],
   ])('reports Global Privacy Control from %s', async (_source, headerGpc, navigatorGpc) => {
-    if (navigatorGpc !== undefined) vi.stubGlobal('navigator', { globalPrivacyControl: navigatorGpc });
+    if (navigatorGpc !== undefined) {
+      vi.stubGlobal('navigator', { globalPrivacyControl: navigatorGpc });
+    }
     transport.request.mockResolvedValue({
       consentRegion: { countryCode: 'US', promptRequired: false, globalPrivacyControl: headerGpc },
     });

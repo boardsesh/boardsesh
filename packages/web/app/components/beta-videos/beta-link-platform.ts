@@ -9,6 +9,8 @@ export type BetaLinkPlatform = {
 
 /** Where a beta video lives, for the card's label and its click event. */
 export function betaLinkPlatform(url: string): BetaLinkPlatform {
-  if (isTikTokUrl(url)) return { displayPlatform: 'TikTok', analyticsPlatform: 'TikTok' };
+  if (isTikTokUrl(url)) {
+    return { displayPlatform: 'TikTok', analyticsPlatform: 'TikTok' };
+  }
   return { displayPlatform: 'Instagram', analyticsPlatform: isInstagramUrl(url) ? 'Instagram' : 'Unknown' };
 }

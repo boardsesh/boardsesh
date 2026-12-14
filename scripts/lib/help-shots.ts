@@ -112,7 +112,9 @@ export function helpCaptureName(filename: string): string {
 
 /** Guards against uploading a truncated or half-written Maestro capture. */
 export function assertPngBytes(filename: string, bytes: Buffer): void {
-  if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) throw new Error(`Not a PNG help capture: ${filename}`);
+  if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) {
+    throw new Error(`Not a PNG help capture: ${filename}`);
+  }
 }
 
 export function helpShotAsset(capture: string): string | undefined {
@@ -158,24 +160,37 @@ export function parseHelpShotArgs(argv: readonly string[]): HelpShotArgs {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     // `vp run <task> -- --flag` forwards the separator itself; drop it.
-    if (argument === '--') continue;
-    if (argument === '--help' || argument === '-h') return { inputDir, dryRun, help: true };
-    if (argument === '--dry-run') dryRun = true;
-    else if (argument === '--input') {
+    if (argument === '--') {
+      continue;
+    }
+    if (argument === '--help' || argument === '-h') {
+      return { inputDir, dryRun, help: true };
+    }
+    if (argument === '--dry-run') {
+      dryRun = true;
+    } else if (argument === '--input') {
       const value = argv[index + 1];
-      if (!value || value.startsWith('-')) throw new Error('--input needs a directory');
+      if (!value || value.startsWith('-')) {
+        throw new Error('--input needs a directory');
+      }
       inputDir = resolve(value);
       index += 1;
-    } else if (argument.startsWith('-')) throw new Error(`Unknown option: ${argument}`);
+    } else if (argument.startsWith('-')) {
+      throw new Error(`Unknown option: ${argument}`);
+    }
     // A bare positional is the capture directory, so the common override stays
     // `vp run help:convert-shots -- some/dir` with no flag to remember.
-    else inputDir = resolve(argument);
+    else {
+      inputDir = resolve(argument);
+    }
   }
   return { inputDir, dryRun, help: false };
 }
 
 function readLinks(): Record<string, HelpShotLink> {
-  if (!existsSync(HELP_SHOT_MANIFEST_PATH)) return {};
+  if (!existsSync(HELP_SHOT_MANIFEST_PATH)) {
+    return {};
+  }
   const parsed: unknown = JSON.parse(readFileSync(HELP_SHOT_MANIFEST_PATH, 'utf8'));
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid help screenshot manifest');

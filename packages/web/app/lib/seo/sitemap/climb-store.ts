@@ -82,7 +82,9 @@ function reportStoreFallback(reason: string, detail: string): void {
 
   const now = Date.now();
   const previous = lastFallbackReportAt.get(reason);
-  if (previous !== undefined && now - previous < FALLBACK_REPORT_FLOOR_MS) return;
+  if (previous !== undefined && now - previous < FALLBACK_REPORT_FLOOR_MS) {
+    return;
+  }
   lastFallbackReportAt.set(reason, now);
   Sentry.captureMessage(message, 'error');
 }

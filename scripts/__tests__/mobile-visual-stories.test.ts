@@ -41,7 +41,9 @@ describe('visual capture inventory', () => {
   });
   it('dispatches visual captures before the live runner and never executes inventory commands', () => {
     const source = readFileSync(resolve(import.meta.dirname, '../mobile-screenshots.ts'), 'utf8');
-    expect(source).toContain("if (options.flow !== 'smoke') return runVisualStories(options, platform)");
+    expect(source).toMatch(
+      /if \(options\.flow !== 'smoke'\)\s*\{\s*return runVisualStories\(options, platform\);\s*\}/,
+    );
     const runner = source.slice(source.indexOf('function runVisualStories('), source.indexOf('function runPlatform('));
     expect(runner).toContain('readVisualStoryCaptures(');
     expect(runner).toContain('settleAfterStory(');

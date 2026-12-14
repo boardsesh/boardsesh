@@ -12,8 +12,9 @@ describe('installed PostHog withdrawal contract', () => {
       defaultOptIn: true,
     });
     await client.optOut();
-    for (const key of ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue'])
+    for (const key of ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue']) {
       client.setPersistedProperty(key as PersistedKey, [{ message: { event: 'pending' } }]);
+    }
     client.reset([]);
     await Promise.resolve();
     expect(client.optedOut).toBe(false);

@@ -50,7 +50,9 @@ function createArchiveFixture(bundleNames: readonly string[] = ['Boardsesh.app.d
   const archivePath = join(fixtureRoot, 'Boardsesh.xcarchive');
   const dsymsDir = join(archivePath, 'dSYMs');
   mkdirSync(dsymsDir, { recursive: true });
-  for (const bundleName of bundleNames) addDsymBundle(dsymsDir, bundleName);
+  for (const bundleName of bundleNames) {
+    addDsymBundle(dsymsDir, bundleName);
+  }
   const mobileDir = join(fixtureRoot, 'mobile');
   mkdirSync(mobileDir);
   writeFileSync(join(mobileDir, 'package.json'), '{"name":"fixture"}\n');
@@ -71,7 +73,9 @@ function readRepositoryFile(relativePath: string): string {
 afterEach(() => {
   while (createdDirectories.length > 0) {
     const directoryPath = createdDirectories.pop();
-    if (directoryPath) rmSync(directoryPath, { recursive: true, force: true });
+    if (directoryPath) {
+      rmSync(directoryPath, { recursive: true, force: true });
+    }
   }
 });
 

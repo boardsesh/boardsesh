@@ -74,7 +74,9 @@ function fail(message: string): never {
 
 function parsePositiveInt(flag: string, raw: string | undefined): number {
   const parsed = Number.parseInt(raw ?? '', 10);
-  if (!Number.isInteger(parsed) || parsed <= 0) fail(`${flag} needs a positive integer, got "${raw ?? ''}"`);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    fail(`${flag} needs a positive integer, got "${raw ?? ''}"`);
+  }
   return parsed;
 }
 
@@ -95,12 +97,16 @@ function parseArgs(argv: string[]): Options {
         index += 1;
         break;
       case '--repo':
-        if (!next || !/^[\w.-]+\/[\w.-]+$/.test(next)) fail(`--repo needs owner/name, got "${next ?? ''}"`);
+        if (!next || !/^[\w.-]+\/[\w.-]+$/.test(next)) {
+          fail(`--repo needs owner/name, got "${next ?? ''}"`);
+        }
         options.repo = next;
         index += 1;
         break;
       case '--workflows':
-        if (!next) fail('--workflows needs a comma-separated list of workflow files');
+        if (!next) {
+          fail('--workflows needs a comma-separated list of workflow files');
+        }
         options.workflows = next
           .split(',')
           .map((file) => file.trim())
@@ -144,7 +150,9 @@ function ensureGh(): void {
 
 function ghApi(path: string, jq?: string, extraArgs: string[] = []): string {
   const args = ['api', path, ...extraArgs];
-  if (jq) args.push('--jq', jq);
+  if (jq) {
+    args.push('--jq', jq);
+  }
   try {
     return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
@@ -163,10 +171,14 @@ function stringField(record: Record<string, unknown>, field: string): string | n
 }
 
 function minutesBetween(start: string | null, end: string | null): number | null {
-  if (!start || !end) return null;
+  if (!start || !end) {
+    return null;
+  }
   const startMs = Date.parse(start);
   const endMs = Date.parse(end);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    return null;
+  }
   return Math.max(0, (endMs - startMs) / 60000);
 }
 
@@ -189,10 +201,14 @@ export function collectWorkflow(options: Options, workflow: string, sinceDate: s
     const pages: unknown = JSON.parse(
       ghApi(`repos/${options.repo}/actions/runs/${runId}/jobs?per_page=100`, undefined, ['--paginate', '--slurp']),
     );
-    if (!Array.isArray(pages)) continue;
+    if (!Array.isArray(pages)) {
+      continue;
+    }
     const jobs = pages.flatMap((page) => (isRecord(page) && Array.isArray(page.jobs) ? page.jobs : []));
     for (const job of jobs) {
-      if (!isRecord(job)) continue;
+      if (!isRecord(job)) {
+        continue;
+      }
       const name = stringField(job, 'name') ?? '(unnamed)';
       const conclusion = stringField(job, 'conclusion');
       const labels = Array.isArray(job.labels)
@@ -202,13 +218,17 @@ export function collectWorkflow(options: Options, workflow: string, sinceDate: s
         samples.push({ workflow, name, labels, skipped: true, queueMinutes: 0, durationMinutes: 0 });
         continue;
       }
-      if (!conclusion || !RAN_CONCLUSIONS.has(conclusion)) continue;
+      if (!conclusion || !RAN_CONCLUSIONS.has(conclusion)) {
+        continue;
+      }
       const createdAt = stringField(job, 'created_at');
       const startedAt = stringField(job, 'started_at');
       const completedAt = stringField(job, 'completed_at');
       const queueMinutes = minutesBetween(createdAt, startedAt);
       const durationMinutes = minutesBetween(startedAt, completedAt);
-      if (queueMinutes === null || durationMinutes === null) continue;
+      if (queueMinutes === null || durationMinutes === null) {
+        continue;
+      }
       samples.push({ workflow, name, labels, skipped: false, queueMinutes, durationMinutes });
     }
   }
@@ -216,7 +236,9 @@ export function collectWorkflow(options: Options, workflow: string, sinceDate: s
 }
 
 function percentile(sorted: number[], fraction: number): number {
-  if (sorted.length === 0) return 0;
+  if (sorted.length === 0) {
+    return 0;
+  }
   const position = (sorted.length - 1) * fraction;
   const lower = Math.floor(position);
   const upper = Math.ceil(position);
@@ -246,8 +268,11 @@ function groupRows(samples: JobSample[], keyOf: (sample: JobSample) => string): 
   for (const sample of samples) {
     const key = keyOf(sample);
     const group = groups.get(key);
-    if (group) group.push(sample);
-    else groups.set(key, [sample]);
+    if (group) {
+      group.push(sample);
+    } else {
+      groups.set(key, [sample]);
+    }
   }
   return [...groups.entries()]
     .map(([key, group]) => summarise(key, group))
@@ -273,8 +298,12 @@ function renderTable(title: string, keyHeader: string, rows: StatsRow[], showLeg
       .map((cell, column) => (column === 0 ? cell.padEnd(widths[column]) : cell.padStart(widths[column])))
       .join('  ');
   const lines = [`## ${title}`, format(header), widths.map((width) => '-'.repeat(width)).join('  ')];
-  if (body.length === 0) lines.push('(no completed jobs in window)');
-  for (const line of body) lines.push(format(line));
+  if (body.length === 0) {
+    lines.push('(no completed jobs in window)');
+  }
+  for (const line of body) {
+    lines.push(format(line));
+  }
   return lines.join('\n');
 }
 

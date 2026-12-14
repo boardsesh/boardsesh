@@ -31,7 +31,9 @@ export function ensureAndroidRoot(
   const deadline = nowMs() + 30_000;
   const remainingMs = () => {
     const remaining = deadline - nowMs();
-    if (remaining <= 0) throw new Error('adb root handshake exceeded 30 seconds.');
+    if (remaining <= 0) {
+      throw new Error('adb root handshake exceeded 30 seconds.');
+    }
     return remaining;
   };
   const transportRestart = (error: unknown) =>
@@ -44,20 +46,29 @@ export function ensureAndroidRoot(
     let restarting = false;
     try {
       const output = adb(['root'], remainingMs());
-      if (/adbd cannot run as root|root access is disabled/i.test(output))
+      if (/adbd cannot run as root|root access is disabled/i.test(output)) {
         throw new Error('The emulator refuses adb root; private app evidence requires UID0.');
+      }
       restarting = /restarting adbd as root/i.test(output);
     } catch (error) {
-      if (!transportRestart(error)) throw error;
+      if (!transportRestart(error)) {
+        throw error;
+      }
       restarting = true;
     }
     try {
       adb(['wait-for-device'], remainingMs());
       lastUid = adb(['shell', 'id', '-u'], remainingMs()).trim();
-      if (lastUid === '0') return;
-      if (!restarting) throw new Error(`adb root is unverified (UID ${lastUid}); private app evidence requires UID0.`);
+      if (lastUid === '0') {
+        return;
+      }
+      if (!restarting) {
+        throw new Error(`adb root is unverified (UID ${lastUid}); private app evidence requires UID0.`);
+      }
     } catch (error) {
-      if (!transportRestart(error)) throw error;
+      if (!transportRestart(error)) {
+        throw error;
+      }
     }
   }
   throw new Error(
@@ -106,12 +117,16 @@ function record(input: unknown, label: string): Record<string, unknown> {
 }
 
 function text(input: unknown, label: string): string {
-  if (typeof input !== 'string' || input === '') throw new Error(`${label} must be a non-empty string.`);
+  if (typeof input !== 'string' || input === '') {
+    throw new Error(`${label} must be a non-empty string.`);
+  }
   return input;
 }
 
 export function assertBranchName(branch: string): string {
-  if (!BRANCH_NAME.test(branch)) throw new Error(`Branch name is not valid: ${JSON.stringify(branch)}.`);
+  if (!BRANCH_NAME.test(branch)) {
+    throw new Error(`Branch name is not valid: ${JSON.stringify(branch)}.`);
+  }
   return branch;
 }
 
@@ -158,7 +173,9 @@ export function expectationFromReceipt(
   expectCommit: string,
 ): BootExpectation {
   const commit = expectCommit.toLowerCase();
-  if (!COMMIT_SHA.test(commit)) throw new Error('--expect-commit must be a 40-character commit SHA.');
+  if (!COMMIT_SHA.test(commit)) {
+    throw new Error('--expect-commit must be a 40-character commit SHA.');
+  }
   const receipt = record(receiptInput, 'Receipt');
   const receiptCommit = text(receipt.commitHash, 'Receipt commitHash').toLowerCase();
   if (receiptCommit !== commit) {
@@ -338,22 +355,31 @@ export const BOOT_FIXTURE_COMMIT_TIME_MS = 946_684_800_000;
 export function stampEmbeddedFixtureManifest(manifestJson: string): string {
   const manifest = record(JSON.parse(manifestJson) as unknown, 'Embedded fixture app.manifest');
   const embedded = readEmbeddedManifest(manifestJson);
-  if (!UPDATE_ID.test(embedded.embeddedUpdateId))
+  if (!UPDATE_ID.test(embedded.embeddedUpdateId)) {
     throw new Error('The embedded fixture app.manifest has no valid UUID.');
-  if (!Array.isArray(manifest.assets)) throw new Error('The embedded fixture app.manifest has no assets array.');
+  }
+  if (!Array.isArray(manifest.assets)) {
+    throw new Error('The embedded fixture app.manifest has no assets array.');
+  }
   return `${JSON.stringify({ ...manifest, commitTime: BOOT_FIXTURE_COMMIT_TIME_MS })}\n`;
 }
 
 export function requireEmbeddedFixture(manifestJson: string): void {
-  if (readEmbeddedManifest(manifestJson).embeddedCommitTimeMs !== BOOT_FIXTURE_COMMIT_TIME_MS)
+  if (readEmbeddedManifest(manifestJson).embeddedCommitTimeMs !== BOOT_FIXTURE_COMMIT_TIME_MS) {
     throw new Error('The prepared binary does not carry the historical boot fixture timestamp.');
+  }
 }
 
 /** Reads the embedded bundle's identity out of the `app.manifest` a release build carries. */
 export function readEmbeddedManifest(manifestJson: string): { embeddedUpdateId: string; embeddedCommitTimeMs: number } {
   const manifest = record(JSON.parse(manifestJson) as unknown, 'Embedded app.manifest');
-  if (typeof manifest.commitTime !== 'number' || !Number.isSafeInteger(manifest.commitTime) || manifest.commitTime <= 0)
+  if (
+    typeof manifest.commitTime !== 'number' ||
+    !Number.isSafeInteger(manifest.commitTime) ||
+    manifest.commitTime <= 0
+  ) {
     throw new Error('The embedded app.manifest has no valid commitTime.');
+  }
   return {
     embeddedUpdateId: text(manifest.id, 'Embedded app.manifest id').toLowerCase(),
     embeddedCommitTimeMs: manifest.commitTime,
@@ -378,7 +404,9 @@ export function checkBinary(binary: BinaryDescription, expectation: BootExpectat
     );
   }
   const publishedAtMs = Date.parse(head.createdAt);
-  if (!Number.isFinite(publishedAtMs)) return `The update's createdAt is not a date: ${head.createdAt}.`;
+  if (!Number.isFinite(publishedAtMs)) {
+    return `The update's createdAt is not a date: ${head.createdAt}.`;
+  }
   if (binary.embeddedCommitTimeMs >= publishedAtMs) {
     return (
       `The binary's embedded bundle is dated ${new Date(binary.embeddedCommitTimeMs).toISOString()}, which is not before ` +
@@ -422,26 +450,36 @@ export interface UpdateRow {
 const STATUS_READY = 1;
 
 function hexToUuid(hex: string): string {
-  if (!/^[0-9a-f]{32}$/.test(hex)) throw new Error(`Update id is not 16 bytes of hex: ${JSON.stringify(hex)}.`);
+  if (!/^[0-9a-f]{32}$/.test(hex)) {
+    throw new Error(`Update id is not 16 bytes of hex: ${JSON.stringify(hex)}.`);
+  }
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function count(input: unknown, label: string): number {
-  if (typeof input !== 'number' || !Number.isFinite(input)) throw new Error(`${label} must be a number.`);
+  if (typeof input !== 'number' || !Number.isFinite(input)) {
+    throw new Error(`${label} must be a number.`);
+  }
   return input;
 }
 
 function stampedHeaders(input: unknown): Record<string, string> | null {
-  if (typeof input !== 'string' || input === '') return null;
+  if (typeof input !== 'string' || input === '') {
+    return null;
+  }
   const parsed = record(JSON.parse(input) as unknown, 'Update headers');
   return Object.fromEntries(Object.entries(parsed).map(([key, value]) => [key, String(value)]));
 }
 
 /** Parses `sqlite3 -json` output for `UPDATES_QUERY`. An empty table prints nothing. */
 export function parseUpdateRows(sqliteJson: string): UpdateRow[] {
-  if (sqliteJson.trim() === '') return [];
+  if (sqliteJson.trim() === '') {
+    return [];
+  }
   const rows: unknown = JSON.parse(sqliteJson);
-  if (!Array.isArray(rows)) throw new Error('The updates query did not return a list of rows.');
+  if (!Array.isArray(rows)) {
+    throw new Error('The updates query did not return a list of rows.');
+  }
   return rows.map((rowInput: unknown) => {
     const row = record(rowInput, 'Update row');
     return {
@@ -472,14 +510,18 @@ export function parseUpdatesLog(contents: string): UpdatesLogLine[] {
   for (const line of contents.split(/\r?\n/)) {
     // Each line is a level marker (an emoji), a space, then the JSON entry.
     const start = line.indexOf('{');
-    if (start === -1) continue;
+    if (start === -1) {
+      continue;
+    }
     let parsed: Record<string, unknown>;
     try {
       parsed = record(JSON.parse(line.slice(start)) as unknown, 'Log line');
     } catch {
       continue;
     }
-    if (typeof parsed.timestamp !== 'number' || typeof parsed.message !== 'string') continue;
+    if (typeof parsed.timestamp !== 'number' || typeof parsed.message !== 'string') {
+      continue;
+    }
     lines.push({
       timestamp: parsed.timestamp,
       level: typeof parsed.level === 'string' ? parsed.level : 'info',
@@ -518,9 +560,13 @@ export function findFatalLogLines(platform: BootPlatform, deviceLog: string, lim
   const patterns = FATAL_LOG_PATTERNS[platform];
   const matches: string[] = [];
   for (const line of deviceLog.split(/\r?\n/)) {
-    if (!patterns.some((pattern) => pattern.test(line))) continue;
+    if (!patterns.some((pattern) => pattern.test(line))) {
+      continue;
+    }
     matches.push(line.trim().slice(0, 400));
-    if (matches.length === limit) break;
+    if (matches.length === limit) {
+      break;
+    }
   }
   return matches;
 }
@@ -634,7 +680,9 @@ function launchedRow(rows: readonly UpdateRow[], launchStartedAtMs: number): Upd
   // One second of slack: the launch time is read from the device just before
   // the launch command, and SQLite stores the stamp in whole milliseconds.
   const launched = rows.filter((row) => row.lastAccessed >= launchStartedAtMs - 1_000);
-  if (launched.length === 0) return null;
+  if (launched.length === 0) {
+    return null;
+  }
   return launched.reduce((latest, row) => (row.lastAccessed > latest.lastAccessed ? row : latest));
 }
 
@@ -735,16 +783,24 @@ export function formatVerdict(
     `  crash log lines   ${verdict.fatalLogLines.length}`,
   ];
   // A JS error is one crash line per stack frame; the first few say what threw.
-  for (const line of verdict.fatalLogLines.slice(0, 4)) lines.push(`    ${line.slice(0, 240)}`);
+  for (const line of verdict.fatalLogLines.slice(0, 4)) {
+    lines.push(`    ${line.slice(0, 240)}`);
+  }
   lines.push('  updates on the device after the second launch:');
-  if (evidence.afterSecondLaunch.length === 0) lines.push('    none');
-  for (const row of evidence.afterSecondLaunch) lines.push(`    ${describeRow(row, evidence.embeddedUpdateId)}`);
+  if (evidence.afterSecondLaunch.length === 0) {
+    lines.push('    none');
+  }
+  for (const row of evidence.afterSecondLaunch) {
+    lines.push(`    ${describeRow(row, evidence.embeddedUpdateId)}`);
+  }
   if (evidence.updatesLogErrors.length > 0) {
     lines.push('  expo-updates errors during the second launch:');
     for (const entry of evidence.updatesLogErrors.slice(0, 10)) {
       lines.push(`    [${entry.level}/${entry.code}] ${entry.message.replaceAll(/\s+/g, ' ').slice(0, 300)}`);
     }
   }
-  for (const failure of verdict.failures) lines.push(`  why: ${failure}`);
+  for (const failure of verdict.failures) {
+    lines.push(`  why: ${failure}`);
+  }
   return lines.join('\n');
 }

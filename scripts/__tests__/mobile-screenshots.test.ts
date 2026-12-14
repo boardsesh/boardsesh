@@ -368,7 +368,9 @@ describe('help wall-control capture', () => {
   it('captures the lit player and its real controls before a stopped preview', () => {
     const flow = readFileSync('packages/mobile/.maestro/help.yaml', 'utf8');
     const documents = parseAllDocuments(flow);
-    for (const document of documents) expect(document.errors).toEqual([]);
+    for (const document of documents) {
+      expect(document.errors).toEqual([]);
+    }
     const commands = documents[1].toJS() as Array<{
       openLink?: string;
       takeScreenshot?: string;
@@ -520,7 +522,9 @@ describe('iOS campaign capture', () => {
         const flowPath = renderedFlowFileForIosDevice(options, screenshotDevice, captureDir, locale);
         const rendered = readFileSync(flowPath, 'utf8');
         const documents = parseAllDocuments(rendered);
-        for (const document of documents) expect(document.errors).toEqual([]);
+        for (const document of documents) {
+          expect(document.errors).toEqual([]);
+        }
         expect(documents).toHaveLength(2);
         expect(rendered).toContain("id: '^cpp-climb-painted-.+$'");
         expect(rendered).not.toContain('- runFlow: app-store.yaml');
@@ -598,22 +602,32 @@ describe('iOS campaign capture', () => {
     const legacy = readFileSync('packages/mobile/.maestro/app-store.yaml', 'utf8');
     const campaign = readFileSync('packages/mobile/.maestro/app-store-campaign.yaml', 'utf8');
     const documents = parseAllDocuments(campaign);
-    for (const document of documents) expect(document.errors).toEqual([]);
+    for (const document of documents) {
+      expect(document.errors).toEqual([]);
+    }
     const names = [...`${legacy}\n${campaign}`.matchAll(/takeScreenshot: ([^\n]+)/g)].map((match) => `${match[1]}.png`);
     expect([...new Set(names)].sort()).toEqual([...IOS_CAMPAIGN_CAPTURE_NAMES].sort());
     expect(names).not.toContain('17-dynamic-island.png');
     expect(campaign).not.toContain("visible: 'Next climb'");
     function assertUnconditionalCaptures(node: unknown, conditional = false): void {
       if (Array.isArray(node)) {
-        for (const child of node) assertUnconditionalCaptures(child, conditional);
+        for (const child of node) {
+          assertUnconditionalCaptures(child, conditional);
+        }
       } else if (node && typeof node === 'object') {
         const command = node as Record<string, unknown>;
         const guarded = conditional || 'when' in command || command.optional === true;
-        if ('takeScreenshot' in command) expect(guarded).toBe(false);
-        for (const child of Object.values(command)) assertUnconditionalCaptures(child, guarded);
+        if ('takeScreenshot' in command) {
+          expect(guarded).toBe(false);
+        }
+        for (const child of Object.values(command)) {
+          assertUnconditionalCaptures(child, guarded);
+        }
       }
     }
-    for (const document of documents) assertUnconditionalCaptures(document.toJS() as unknown);
+    for (const document of documents) {
+      assertUnconditionalCaptures(document.toJS() as unknown);
+    }
     expect(campaign).not.toContain('launchApp');
     expect(campaign).toContain("visible: '.*Lightest Pair of Shorts.*'");
   });
@@ -632,7 +646,9 @@ describe('iOS store capture content readiness', () => {
 
   function prerequisitesFor(flow: string, screenshot: string): CaptureCommand[] {
     const documents = parseAllDocuments(readFileSync(`packages/mobile/.maestro/${flow}.yaml`, 'utf8'));
-    for (const document of documents) expect(document.errors).toEqual([]);
+    for (const document of documents) {
+      expect(document.errors).toEqual([]);
+    }
     const commands = documents[1].toJS() as CaptureCommand[];
     const screenshotIndex = commands.findIndex((command) => command.takeScreenshot === screenshot);
     expect(screenshotIndex).toBeGreaterThanOrEqual(0);
@@ -645,9 +661,13 @@ describe('iOS store capture content readiness', () => {
   function canCapture(commands: CaptureCommand[], visibleIds: string[]): boolean {
     return commands.every((command) => {
       const wait = command.extendedWaitUntil;
-      if (!wait || wait.optional) return true;
+      if (!wait || wait.optional) {
+        return true;
+      }
       const selector = wait.visible?.id ?? wait.notVisible?.id;
-      if (!selector) return true;
+      if (!selector) {
+        return true;
+      }
       const found = visibleIds.some((id) => new RegExp(`^(?:${selector})$`).test(id));
       return wait.visible ? found : !found;
     });
@@ -776,7 +796,9 @@ describe('Android app-store scenario flow', () => {
   function screenshotNames(sharedSessionId: string, boardCount: number, profileSessionId = ''): string[] {
     const names: string[] = [];
     for (const command of commands) {
-      if (command.takeScreenshot) names.push(command.takeScreenshot);
+      if (command.takeScreenshot) {
+        names.push(command.takeScreenshot);
+      }
       if (command.runFlow) {
         const expression = command.runFlow.when.true;
         const enabled: unknown = runInNewContext(
@@ -790,7 +812,9 @@ describe('Android app-store scenario flow', () => {
         );
         if (enabled === true) {
           for (const nested of command.runFlow.commands) {
-            if (nested.takeScreenshot) names.push(nested.takeScreenshot);
+            if (nested.takeScreenshot) {
+              names.push(nested.takeScreenshot);
+            }
           }
         }
       }
@@ -800,7 +824,9 @@ describe('Android app-store scenario flow', () => {
 
   it('parses the Maestro documents without YAML errors', () => {
     expect(documents).toHaveLength(2);
-    for (const document of documents) expect(document.errors).toEqual([]);
+    for (const document of documents) {
+      expect(document.errors).toEqual([]);
+    }
   });
 
   it('keeps legacy runs at eight captures even with extra board selectors', () => {
@@ -1043,10 +1069,14 @@ describe('writeCapturedScreenshots', () => {
         join(screenshots, 'fr-FR', 'iphone-16-pro-max'),
         join(screenshots, 'zh-Hans', 'ipad-pro-13-inch-m5'),
       ];
-      for (const directory of [capture, chinesePhone, ...preservedShards]) mkdirSync(directory, { recursive: true });
+      for (const directory of [capture, chinesePhone, ...preservedShards]) {
+        mkdirSync(directory, { recursive: true });
+      }
       writeFileSync(join(capture, '00-climbs.png'), 'new Chinese capture');
       writeFileSync(join(chinesePhone, 'old.png'), 'old Chinese capture');
-      for (const directory of preservedShards) writeFileSync(join(directory, 'previous.png'), directory);
+      for (const directory of preservedShards) {
+        writeFileSync(join(directory, 'previous.png'), directory);
+      }
 
       const [target] = resolveAppStoreLocaleTargets(parseArgs(['--locales', 'zh-CN']).appLocales);
       const saved = collectScreenshots(capture, 'ios', 'iPhone 16 Pro Max', target.appStoreLocales, false, storeRoot);
@@ -1087,7 +1117,9 @@ describe('writeCapturedScreenshots', () => {
       const shard = join(...(locales ?? []), deviceSlug(device));
       const rawDir = join(store, 'raw-screenshots', shard);
       const framedDir = join(store, 'screenshots', shard);
-      for (const directory of [captureDir, rawDir, framedDir]) mkdirSync(directory, { recursive: true });
+      for (const directory of [captureDir, rawDir, framedDir]) {
+        mkdirSync(directory, { recursive: true });
+      }
       writeFileSync(join(rawDir, 'previous.png'), 'previous raw capture');
       writeFileSync(join(framedDir, 'previous.png'), 'previous store image');
 
@@ -1192,7 +1224,9 @@ describe('validateIosAppLauncherUrl', () => {
   }
 
   it('accepts an iOS app path baked for the active Metro port', () => {
-    if (!hasPlutil()) return;
+    if (!hasPlutil()) {
+      return;
+    }
     const tempDir = mkdtempSync(join(tmpdir(), 'boardsesh-test-app-'));
     const appPath = join(tempDir, 'Boardsesh.app');
     mkdirSync(appPath);
@@ -1205,7 +1239,9 @@ describe('validateIosAppLauncherUrl', () => {
   });
 
   it('rejects an iOS app path baked for a different Metro port', () => {
-    if (!hasPlutil()) return;
+    if (!hasPlutil()) {
+      return;
+    }
     const tempDir = mkdtempSync(join(tmpdir(), 'boardsesh-test-app-'));
     const appPath = join(tempDir, 'Boardsesh.app');
     mkdirSync(appPath);
@@ -1223,7 +1259,9 @@ describe('validateIosAppLauncherUrl', () => {
   // screen", the dev-client having silently attached to whatever Metro owned the
   // baked port. Pin the wiring, not just the function.
   it('is wired into the iOS --app-path resolver, not only the Android one', () => {
-    if (!hasPlutil()) return;
+    if (!hasPlutil()) {
+      return;
+    }
     const tempDir = mkdtempSync(join(tmpdir(), 'boardsesh-test-app-'));
     const appPath = join(tempDir, 'Boardsesh.app');
     mkdirSync(appPath);
@@ -1270,7 +1308,9 @@ describe('renderMaestroFlowForIosDevice', () => {
   it('drives the native iPad sidebar by localized labels and proves selection', () => {
     const ipadFlow = readFileSync('packages/mobile/.maestro/app-store-ipad.yaml', 'utf8');
     const documents = parseAllDocuments(ipadFlow);
-    for (const document of documents) expect(document.errors).toEqual([]);
+    for (const document of documents) {
+      expect(document.errors).toEqual([]);
+    }
     const commands = documents[1].toJS() as Array<{
       retry?: {
         commands: Array<{
@@ -1334,8 +1374,9 @@ describe('renderMaestroFlowForIosDevice', () => {
           const selected = nested.extendedWaitUntil?.visible;
           return typeof selected === 'object' && selected.selected === true;
         })
-      )
+      ) {
         selectedDestination = true;
+      }
       if (command.tapOn === '${SCREENSHOT_SIDEBAR_HIDE_LABEL}') {
         expect(selectedDestination).toBe(true);
         collapseRequested = true;
@@ -1344,7 +1385,9 @@ describe('renderMaestroFlowForIosDevice', () => {
         expect(collapseRequested).toBe(true);
         collapsedControlVisible = true;
       }
-      if (command.assertNotVisible === '${SCREENSHOT_SIDEBAR_HIDE_LABEL}') sidebarAbsent = true;
+      if (command.assertNotVisible === '${SCREENSHOT_SIDEBAR_HIDE_LABEL}') {
+        sidebarAbsent = true;
+      }
       if (command.takeScreenshot) {
         expect([selectedDestination, collapseRequested, collapsedControlVisible, sidebarAbsent]).toEqual([
           true,
@@ -1389,7 +1432,9 @@ describe('renderMaestroFlowForIosDevice', () => {
     const label = env.find((entry) => entry.startsWith('SCREENSHOT_SIDEBAR_RECORD_LABEL='))!.split('=')[1];
     const pattern = env.find((entry) => entry.startsWith('SCREENSHOT_SIDEBAR_RECORD_TAB_SELECTOR='))!.split('=')[1];
     const selector = new RegExp(pattern);
-    for (const accepted of [label, `${label},  `]) expect(selector.test(accepted), accepted).toBe(true);
+    for (const accepted of [label, `${label},  `]) {
+      expect(selector.test(accepted), accepted).toBe(true);
+    }
     for (const rejected of [
       `Other ${label}`,
       `${label} extra`,
@@ -1397,8 +1442,9 @@ describe('renderMaestroFlowForIosDevice', () => {
       `${label},`,
       `${label}, 1`,
       `${label}, other`,
-    ])
+    ]) {
       expect(selector.test(rejected), rejected).toBe(false);
+    }
   });
 
   it('escapes every literal regex character in the native Record catalog label', () => {
@@ -1501,7 +1547,9 @@ describe('iPad Wall display capture navigation', () => {
     const taps: string[] = [];
     const visible = (selector: Selector) =>
       elements.some((element) => {
-        if (typeof selector === 'string') return element.text === selector;
+        if (typeof selector === 'string') {
+          return element.text === selector;
+        }
         return (
           (!selector.id || new RegExp(selector.id).test(element.id ?? '')) &&
           (!selector.text || selector.text === element.text) &&
@@ -1515,18 +1563,30 @@ describe('iPad Wall display capture navigation', () => {
           if (
             (!flow.when.visible || visible(flow.when.visible)) &&
             (!flow.when.notVisible || !visible(flow.when.notVisible))
-          )
+          ) {
             run(flow.commands);
+          }
         }
-        if (command.retry) run(command.retry.commands);
+        if (command.retry) {
+          run(command.retry.commands);
+        }
         const wait = command.extendedWaitUntil;
-        if (wait?.visible && !visible(wait.visible)) throw new Error(`Missing ${JSON.stringify(wait.visible)}`);
-        if (wait?.notVisible && visible(wait.notVisible))
+        if (wait?.visible && !visible(wait.visible)) {
+          throw new Error(`Missing ${JSON.stringify(wait.visible)}`);
+        }
+        if (wait?.notVisible && visible(wait.notVisible)) {
           throw new Error(`Still visible ${JSON.stringify(wait.notVisible)}`);
-        if (command.assertNotVisible && visible(command.assertNotVisible)) throw new Error('Unexpected control');
+        }
+        if (command.assertNotVisible && visible(command.assertNotVisible)) {
+          throw new Error('Unexpected control');
+        }
         const selector = command.tapOn;
-        if (!selector) continue;
-        if (!visible(selector)) throw new Error(`Cannot tap ${JSON.stringify(selector)}`);
+        if (!selector) {
+          continue;
+        }
+        if (!visible(selector)) {
+          throw new Error(`Cannot tap ${JSON.stringify(selector)}`);
+        }
         const label = typeof selector === 'string' ? selector : selector.text!;
         taps.push(label);
         if (label === row) {
@@ -2081,8 +2141,11 @@ describe('startScreenshotBackend', () => {
   const originalPortEnv = process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT;
 
   afterEach(() => {
-    if (originalPortEnv === undefined) delete process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT;
-    else process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT = originalPortEnv;
+    if (originalPortEnv === undefined) {
+      delete process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT;
+    } else {
+      process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT = originalPortEnv;
+    }
   });
 
   it('rejects BOARDSESH_SCREENSHOT_BACKEND_PORT=0 before doing anything else', () => {

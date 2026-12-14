@@ -103,8 +103,14 @@ describe('required native QA fixture import', () => {
     const result = importMobileSmokeQaFixtures(options);
     const candidate = applyFixtureOverlay(base, options.reference.sha256, result.compressed, result.reference.overlay);
     expect(candidate.size).toBe(base.size + 2);
-    for (const [path, bytes] of base) if (path !== 'manifest.json') expect(candidate.get(path)).toEqual(bytes);
-    for (const path of [layerPath, tickPath]) expect(candidate.get(path)).toEqual(recordedFiles.get(path));
+    for (const [path, bytes] of base) {
+      if (path !== 'manifest.json') {
+        expect(candidate.get(path)).toEqual(bytes);
+      }
+    }
+    for (const path of [layerPath, tickPath]) {
+      expect(candidate.get(path)).toEqual(recordedFiles.get(path));
+    }
     const next = JSON.parse(candidate.get('manifest.json')!.toString()) as ScreenshotFixtureManifest;
     expect(next.flow).toBe('help');
     expect(next.recordedAt).toBe('2026-11-28T01:02:03.500Z');
@@ -179,7 +185,11 @@ describe('required native QA fixture import', () => {
       overlayBytes,
     });
     const candidate = applyFixtureOverlay(base, options.reference.sha256, result.compressed, result.reference.overlay);
-    for (const [path, bytes] of previous) if (path !== 'manifest.json') expect(candidate.get(path)).toEqual(bytes);
+    for (const [path, bytes] of previous) {
+      if (path !== 'manifest.json') {
+        expect(candidate.get(path)).toEqual(bytes);
+      }
+    }
     expect(candidate.size).toBe(previous.size + 2);
     expect(result.proof.previousOverlaySha256).toBe(sha256);
   });

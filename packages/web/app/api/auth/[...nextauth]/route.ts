@@ -77,7 +77,9 @@ async function readOAuthForm(request: NextRequest): Promise<FormData | null> {
 
 function stateFromAuthorizationRedirect(response: Response): string | null {
   const location = response.headers.get('Location');
-  if (!location) return null;
+  if (!location) {
+    return null;
+  }
   try {
     return new URL(location, 'https://provider.invalid').searchParams.get('state');
   } catch {
@@ -87,7 +89,9 @@ function stateFromAuthorizationRedirect(response: Response): string | null {
 
 function responseContainsOAuthError(response: Response): boolean {
   const location = response.headers.get('Location');
-  if (!location) return false;
+  if (!location) {
+    return false;
+  }
   try {
     return new URL(location, 'https://auth.invalid').searchParams.has('error');
   } catch {
@@ -105,23 +109,33 @@ async function handleExpoOAuthPost(
   if (signInProvider) {
     const form = await readOAuthForm(request);
     const returnUrl = validatedExpoReturnUrl(form?.get('callbackUrl') ?? null, signInProvider, request.nextUrl.origin);
-    if (!returnUrl) return null;
+    if (!returnUrl) {
+      return null;
+    }
 
     const response = clearLegacyCookieIfSessionWritten(await handler(request, context));
     const state = stateFromAuthorizationRedirect(response);
-    if (state) return bindExpoReturnToState(response, request, state, signInProvider, returnUrl);
+    if (state) {
+      return bindExpoReturnToState(response, request, state, signInProvider, returnUrl);
+    }
     return responseContainsOAuthError(response)
       ? redirectExpoOAuthResponse(response, request, null, returnUrl)
       : response;
   }
 
   const callbackProvider = oauthProviderForPath(pathname, 'callback');
-  if (!callbackProvider) return null;
+  if (!callbackProvider) {
+    return null;
+  }
   const form = await readOAuthForm(request);
   const state = form?.get('state');
-  if (typeof state !== 'string' || !state) return null;
+  if (typeof state !== 'string' || !state) {
+    return null;
+  }
   const descriptor = readExpoReturnForState(request, state, callbackProvider);
-  if (!descriptor) return null;
+  if (!descriptor) {
+    return null;
+  }
   const response = clearLegacyCookieIfSessionWritten(await handler(request, context));
   return redirectExpoOAuthResponse(response, request, state, descriptor.returnUrl);
 }
@@ -142,7 +156,9 @@ async function readExpectedSignOutIdentity(
 
   const expectedUserId = form.get('expectedUserId');
   const expectedAuthSessionId = form.get('expectedAuthSessionId');
-  if (expectedUserId === null && expectedAuthSessionId === null) return null;
+  if (expectedUserId === null && expectedAuthSessionId === null) {
+    return null;
+  }
   if (
     typeof expectedUserId !== 'string' ||
     !expectedUserId.trim() ||
@@ -190,7 +206,9 @@ async function postAuth(
     : request.nextUrl.pathname;
   if (action === 'callback' && provider === 'credentials') {
     const admission = admitPasswordLogin(request);
-    if (admission.limitedResponse) return admission.limitedResponse;
+    if (admission.limitedResponse) {
+      return admission.limitedResponse;
+    }
     const commandRequest = createPasswordCommandAuthRequest(
       options,
       undefined,
@@ -201,14 +219,18 @@ async function postAuth(
     const commandHandler = NextAuth(commandRequest.options) as NextAuthHandler;
     const response = await commandHandler(request, context);
     const retryAfterSeconds = commandRequest.limited();
-    if (retryAfterSeconds !== undefined) return unavailablePasswordAuthResponse(request.url, retryAfterSeconds);
+    if (retryAfterSeconds !== undefined) {
+      return unavailablePasswordAuthResponse(request.url, retryAfterSeconds);
+    }
     return commandRequest.unavailable()
       ? unavailablePasswordAuthResponse(request.url)
       : clearLegacyCookieIfSessionWritten(response);
   }
   if (action !== 'signout') {
     const expoOAuthResponse = await handleExpoOAuthPost(request, context, pathname, handler);
-    if (expoOAuthResponse) return expoOAuthResponse;
+    if (expoOAuthResponse) {
+      return expoOAuthResponse;
+    }
     return clearLegacyCookieIfSessionWritten(await handler(request, context));
   }
 
@@ -216,9 +238,15 @@ async function postAuth(
   // A standard NextAuth signOut() has no way to bind the request to the
   // session shown in its initiating tab. Requiring identity fields prevents an
   // old tab from deleting a cookie written by a newer login.
-  if (expectedIdentity === 'unavailable') return guardedSignOutResponse(503, 'signout_identity_unreadable');
-  if (expectedIdentity === null) return guardedSignOutResponse(400, 'signout_identity_required');
-  if (expectedIdentity === 'invalid') return guardedSignOutResponse(400, 'invalid_signout_identity');
+  if (expectedIdentity === 'unavailable') {
+    return guardedSignOutResponse(503, 'signout_identity_unreadable');
+  }
+  if (expectedIdentity === null) {
+    return guardedSignOutResponse(400, 'signout_identity_required');
+  }
+  if (expectedIdentity === 'invalid') {
+    return guardedSignOutResponse(400, 'invalid_signout_identity');
+  }
 
   // Both cookie names, preferred first — the same read the WebSocket handshake
   // does. If the identity guard only looked at the name isSecureCookieContext()
@@ -272,11 +300,15 @@ async function postAuth(
   const clearedSession = responseClearsNextAuthSession(response);
   // A CSRF refusal must not be transformed into cookie clearing or a denial,
   // including when the legacy sign-out writer is selected.
-  if (!clearedSession) return response;
+  if (!clearedSession) {
+    return response;
+  }
   try {
     if (requiresWebSignOutForwarding(process.env)) {
       const presented = await capturePresentedWebCredential(request);
-      if (!presented) return guardedSignOutResponse(503, 'signout_identity_unavailable');
+      if (!presented) {
+        return guardedSignOutResponse(503, 'signout_identity_unavailable');
+      }
       await forwardWebSignOut(presented.credential);
       completeSignOut(response, presented.credential);
     }
@@ -352,8 +384,9 @@ async function routeAuth(request: NextRequest, context: NextAuthRouteContext): P
   // AUTH_BROWSER_SESSION_MODE unset, empty or `legacy`: the route as it was. The
   // only difference: a login or sign-out reply also clears a first-party cookie
   // the request carried, which no browser holds before the first cutover.
-  if (browserSessionMode.kind === 'legacy')
+  if (browserSessionMode.kind === 'legacy') {
     return withLegacyModeFirstPartyClears(request, nextauth[0] ?? '', await legacyRoute());
+  }
   // The guarded sign-out keeps this route's form fields and answers.
   return routeBrowserSessionAuth(request, context, browserSessionMode, {
     legacyRoute,
@@ -372,8 +405,9 @@ async function composedAuth(
   if (
     isProviderOAuthRequest(new URL(request.url).pathname, (await context.params).nextauth) &&
     !isAcceptableProviderOAuthCookieHeader(request.headers.get('cookie'))
-  )
+  ) {
     return unavailableCredentialResponse();
+  }
   return withPartnerSignInFailureReturn(request, await routeAuth(request, context), startCallbackUrl);
 }
 

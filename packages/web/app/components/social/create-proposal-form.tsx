@@ -66,7 +66,9 @@ export default function CreateProposalForm({
 
   const handleTypeChange = useCallback(
     (_: React.MouseEvent, val: ProposalType | null) => {
-      if (!val) return;
+      if (!val) {
+        return;
+      }
       setType(val);
       // Reset proposed value when changing type
       if (val === 'grade' || val === 'benchmark') {
@@ -151,7 +153,9 @@ export default function CreateProposalForm({
     t,
   ]);
 
-  if (isFrozen) return null;
+  if (isFrozen) {
+    return null;
+  }
 
   const gradeBackground = type === 'grade' && proposedValue ? getGradeTintColor(proposedValue, 'light') : undefined;
 

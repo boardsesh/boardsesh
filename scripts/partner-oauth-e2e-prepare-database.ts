@@ -6,8 +6,9 @@ import { inheritedEnvironment } from '../packages/web/partner-oauth-e2e/server-e
 
 async function prepare(): Promise<void> {
   const project = process.argv[2] ?? '';
-  if (!/^partner-grant-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(project))
+  if (!/^partner-grant-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(project)) {
     throw new Error('Expected the disposable grant fixture’s Compose project name.');
+  }
   const root = resolve(__dirname, '..');
   const environment = inheritedEnvironment(process.env) as NodeJS.ProcessEnv;
   const compose = ['--context', 'default', 'compose', '--project-name', project, '-f', 'docker-compose.yml'];
@@ -17,7 +18,9 @@ async function prepare(): Promise<void> {
     encoding: 'utf8',
   });
   const port = /^127\.0\.0\.1:(\d+)$/.exec(published.trim())?.[1];
-  if (!port) throw new Error('The grant database must belong to this project and be bound to loopback.');
+  if (!port) {
+    throw new Error('The grant database must belong to this project and be bound to loopback.');
+  }
   // The seeded image contains loginless synthetic social accounts from before
   // normalized email was required. Prepare them only inside this new volume.
   execFileSync(

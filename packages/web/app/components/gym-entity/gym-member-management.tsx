@@ -59,8 +59,12 @@ type GymMemberManagementProps = {
 
 // Static-literal lookup: the i18n linter forbids t(variable).
 function roleLabel(t: (key: string) => string, role: GymMemberRole): string {
-  if (role === 'admin') return t('gymMemberManagement.roles.admin');
-  if (role === 'editor') return t('gymMemberManagement.roles.editor');
+  if (role === 'admin') {
+    return t('gymMemberManagement.roles.admin');
+  }
+  if (role === 'editor') {
+    return t('gymMemberManagement.roles.editor');
+  }
   return t('gymMemberManagement.roles.member');
 }
 
@@ -89,7 +93,9 @@ export default function GymMemberManagement({
 
   const fetchMembers = useCallback(
     async (offset = 0) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setLoading(true);
       try {
         const client = createGraphQLHttpClient(token);
@@ -149,7 +155,9 @@ export default function GymMemberManagement({
   }, []);
 
   const handleGrant = useCallback(async () => {
-    if (!token || !selectedUser) return;
+    if (!token || !selectedUser) {
+      return;
+    }
     setGranting(true);
     try {
       const client = createGraphQLHttpClient(token);
@@ -170,7 +178,9 @@ export default function GymMemberManagement({
 
   const handleRevokeEditor = useCallback(
     async (userId: string) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       try {
         const client = createGraphQLHttpClient(token);
         await client.request<RevokeGymWriteAccessMutationResponse, RevokeGymWriteAccessMutationVariables>(
@@ -190,8 +200,12 @@ export default function GymMemberManagement({
 
   const handleRemove = useCallback(
     async (userId: string) => {
-      if (!token) return;
-      if (!window.confirm(t('gymMemberManagement.removeConfirm'))) return;
+      if (!token) {
+        return;
+      }
+      if (!window.confirm(t('gymMemberManagement.removeConfirm'))) {
+        return;
+      }
       try {
         const client = createGraphQLHttpClient(token);
         await client.request<RemoveGymMemberMutationResponse, RemoveGymMemberMutationVariables>(REMOVE_GYM_MEMBER, {

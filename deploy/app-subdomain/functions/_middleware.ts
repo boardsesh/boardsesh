@@ -52,7 +52,9 @@ export async function onRequest(context: AssetMiddlewareContext): Promise<Respon
 
   // Not an asset path — `_routes.json` should not have routed it here at all,
   // so this is just the honest passthrough for a widened include list.
-  if (!hasAssetPrefix(pathname, ASSET_PREFIXES)) return context.next();
+  if (!hasAssetPrefix(pathname, ASSET_PREFIXES)) {
+    return context.next();
+  }
 
   const response = await context.next();
 

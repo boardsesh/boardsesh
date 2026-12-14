@@ -151,7 +151,9 @@ export default function ResetPasswordContent() {
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
-                        if (passwordError) setPasswordError(null);
+                        if (passwordError) {
+                          setPasswordError(null);
+                        }
                       }}
                       fullWidth
                       error={Boolean(field.error)}
@@ -178,7 +180,9 @@ export default function ResetPasswordContent() {
                       value={confirmPassword}
                       onChange={(e) => {
                         setConfirmPassword(e.target.value);
-                        if (confirmPasswordError) setConfirmPasswordError(null);
+                        if (confirmPasswordError) {
+                          setConfirmPasswordError(null);
+                        }
                       }}
                       fullWidth
                       error={Boolean(field.error)}

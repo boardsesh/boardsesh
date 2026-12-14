@@ -18,7 +18,9 @@ const checksum = (contents: Uint8Array) => createHash('sha256').update(contents)
 
 afterEach(async () => {
   vi.useRealTimers();
-  for (const client of clients.splice(0)) client.destroy();
+  for (const client of clients.splice(0)) {
+    client.destroy();
+  }
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
@@ -76,7 +78,9 @@ async function fixture(files: Record<string, string> = { 'chunks/a.js': 'window.
     { step: 'initialize', priority: 'low', name: 'inMemoryStorage' },
   );
   const fetchImpl = vi.fn<typeof fetch>(async (input) => {
-    if (faults.publicStatus) return new Response(null, { status: faults.publicStatus });
+    if (faults.publicStatus) {
+      return new Response(null, { status: faults.publicStatus });
+    }
     const url = new URL(input instanceof Request ? input.url : input);
     expect(url.origin).toBe('https://assets.boardsesh.com');
     const contents = objects.get(decodeURIComponent(url.pathname.slice(1)))!;
@@ -134,8 +138,11 @@ describe('existing Next asset publisher benchmark', () => {
     'refuses the whole set before any PUT when a later asset is %s',
     async (fault) => {
       const remote = await fixture({ 'chunks/a.js': 'first', 'chunks/z.js': 'second' });
-      if (fault === 'missing') remote.objects.delete('_next/static/chunks/z.js');
-      else remote.objects.set('_next/static/chunks/z.js', new TextEncoder().encode('broken'));
+      if (fault === 'missing') {
+        remote.objects.delete('_next/static/chunks/z.js');
+      } else {
+        remote.objects.set('_next/static/chunks/z.js', new TextEncoder().encode('broken'));
+      }
 
       const report = await benchmarkNextStaticAssets(remote.options);
 

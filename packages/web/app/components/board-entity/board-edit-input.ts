@@ -65,34 +65,67 @@ export function buildBoardUpdateInput(
   const slug = fields.slug?.trim();
   const description = fields.description.trim() || null;
   const locationName = fields.locationName.trim() || null;
-  if (name !== board.name.trim()) input.name = name;
-  if (slug && slug !== board.slug) input.slug = slug;
-  if (description !== (board.description?.trim() || null)) input.description = description;
-  if (locationName !== (board.locationName?.trim() || null)) input.locationName = locationName;
-  if ((fields.latitude ?? null) !== (board.latitude ?? null)) input.latitude = fields.latitude ?? null;
-  if ((fields.longitude ?? null) !== (board.longitude ?? null)) input.longitude = fields.longitude ?? null;
-  if (fields.isOwned !== board.isOwned) input.isOwned = fields.isOwned;
+  if (name !== board.name.trim()) {
+    input.name = name;
+  }
+  if (slug && slug !== board.slug) {
+    input.slug = slug;
+  }
+  if (description !== (board.description?.trim() || null)) {
+    input.description = description;
+  }
+  if (locationName !== (board.locationName?.trim() || null)) {
+    input.locationName = locationName;
+  }
+  if ((fields.latitude ?? null) !== (board.latitude ?? null)) {
+    input.latitude = fields.latitude ?? null;
+  }
+  if ((fields.longitude ?? null) !== (board.longitude ?? null)) {
+    input.longitude = fields.longitude ?? null;
+  }
+  if (fields.isOwned !== board.isOwned) {
+    input.isOwned = fields.isOwned;
+  }
 
   if (permissions.privacy) {
-    if (fields.isPublic !== board.isPublic) input.isPublic = fields.isPublic;
-    if (fields.isUnlisted !== board.isUnlisted) input.isUnlisted = fields.isUnlisted;
-    if (fields.hideLocation !== board.hideLocation) input.hideLocation = fields.hideLocation;
+    if (fields.isPublic !== board.isPublic) {
+      input.isPublic = fields.isPublic;
+    }
+    if (fields.isUnlisted !== board.isUnlisted) {
+      input.isUnlisted = fields.isUnlisted;
+    }
+    if (fields.hideLocation !== board.hideLocation) {
+      input.hideLocation = fields.hideLocation;
+    }
   }
   if (permissions.credentials) {
     const serialNumber = fields.serialNumber?.trim() || null;
-    if (serialNumber !== (board.serialNumber?.trim() || null)) input.serialNumber = serialNumber;
+    if (serialNumber !== (board.serialNumber?.trim() || null)) {
+      input.serialNumber = serialNumber;
+    }
   }
-  if (permissions.angle && fields.angle !== undefined && fields.angle !== board.angle) input.angle = fields.angle;
+  if (permissions.angle && fields.angle !== undefined && fields.angle !== board.angle) {
+    input.angle = fields.angle;
+  }
   if (permissions.setup) {
-    if (fields.hasLeds !== undefined && fields.hasLeds !== (board.hasLeds ?? true)) input.hasLeds = fields.hasLeds;
-    if (fields.litByWallDevice !== undefined && fields.litByWallDevice !== (board.litByWallDevice ?? false))
+    if (fields.hasLeds !== undefined && fields.hasLeds !== (board.hasLeds ?? true)) {
+      input.hasLeds = fields.hasLeds;
+    }
+    if (fields.litByWallDevice !== undefined && fields.litByWallDevice !== (board.litByWallDevice ?? false)) {
       input.litByWallDevice = fields.litByWallDevice;
-    if (fields.isAngleAdjustable !== undefined && fields.isAngleAdjustable !== board.isAngleAdjustable)
+    }
+    if (fields.isAngleAdjustable !== undefined && fields.isAngleAdjustable !== board.isAngleAdjustable) {
       input.isAngleAdjustable = fields.isAngleAdjustable;
-    if (fields.layoutId !== undefined && fields.layoutId !== board.layoutId) input.layoutId = fields.layoutId;
-    if (fields.sizeId !== undefined && fields.sizeId !== board.sizeId) input.sizeId = fields.sizeId;
-    if (fields.setIds !== undefined && normalizedSets(fields.setIds) !== normalizedSets(board.setIds))
+    }
+    if (fields.layoutId !== undefined && fields.layoutId !== board.layoutId) {
+      input.layoutId = fields.layoutId;
+    }
+    if (fields.sizeId !== undefined && fields.sizeId !== board.sizeId) {
+      input.sizeId = fields.sizeId;
+    }
+    if (fields.setIds !== undefined && normalizedSets(fields.setIds) !== normalizedSets(board.setIds)) {
       input.setIds = fields.setIds;
+    }
   }
   return input;
 }

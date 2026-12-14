@@ -33,7 +33,9 @@ function selectedRelease(internal: unknown, beta: unknown, versionCode: number) 
     throw new Error('Beta edit contains a newer versionCode; refusing a downgrade');
   }
   const matches = betaReleases.filter((entry) => releaseVersionCodes(entry).includes(String(versionCode)));
-  if (matches.length > 1) throw new Error('Beta edit contains ambiguous releases for ANDROID_VERSION_CODE');
+  if (matches.length > 1) {
+    throw new Error('Beta edit contains ambiguous releases for ANDROID_VERSION_CODE');
+  }
   return { release, alreadyCompleted: matches.length === 1 && matches[0]!['status'] === 'completed' };
 }
 
@@ -83,14 +85,20 @@ export async function promoteAndroidBeta(options: { accessToken: string; version
 async function main() {
   try {
     const args = process.argv.slice(2);
-    if (args.some((argument) => argument !== '--apply')) throw new Error('Only --apply is supported');
+    if (args.some((argument) => argument !== '--apply')) {
+      throw new Error('Only --apply is supported');
+    }
     const versionCode = parseExpectedVersionCode(process.env['ANDROID_VERSION_CODE'] ?? '');
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    if (!secret) {
+      throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    }
     const accessToken = await createAuditAccessToken(secret);
     const report = await promoteAndroidBeta({ accessToken, versionCode, apply: args.includes('--apply') });
     const output = `${JSON.stringify(report, null, 2)}\n`;
-    if (process.env['STORE_BETA_OUTPUT']) writeFileSync(process.env['STORE_BETA_OUTPUT'], output);
+    if (process.env['STORE_BETA_OUTPUT']) {
+      writeFileSync(process.env['STORE_BETA_OUTPUT'], output);
+    }
     console.log(output);
     return 0;
   } catch (error) {

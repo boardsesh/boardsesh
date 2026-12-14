@@ -63,7 +63,9 @@ export type ServerRequestFacts = { readonly method?: string };
 
 /** A read may bridge without a cookie; a write (or a server action, which Next marks with `Next-Action`) may not. */
 function bridgesFor(incoming: Headers, facts: ServerRequestFacts): boolean {
-  if (facts.method !== undefined) return facts.method === 'GET' || facts.method === 'HEAD';
+  if (facts.method !== undefined) {
+    return facts.method === 'GET' || facts.method === 'HEAD';
+  }
   return !incoming.has('next-action');
 }
 
@@ -77,15 +79,25 @@ function renderRequest(incoming: Headers): NextRequest {
 
 async function resolveOnce(incoming: Headers, bridges: boolean): Promise<ServerBrowserSession | undefined> {
   const mode = browserSessionRouteMode();
-  if (mode.kind === 'legacy') return undefined;
-  if (mode.kind === 'unavailable') throw new CredentialAuthorityUnavailable();
+  if (mode.kind === 'legacy') {
+    return undefined;
+  }
+  if (mode.kind === 'unavailable') {
+    throw new CredentialAuthorityUnavailable();
+  }
   const resolution = await resolveBrowserSession(renderRequest(incoming), mode.cookies, {
     bridges,
     bucket: 'server-render',
   });
-  if (resolution.kind === 'unavailable') throw new CredentialAuthorityUnavailable();
-  if (resolution.kind === 'legacy-answer') return { kind: 'legacy' };
-  if (resolution.kind === 'signed-out') return { kind: 'signed-out' };
+  if (resolution.kind === 'unavailable') {
+    throw new CredentialAuthorityUnavailable();
+  }
+  if (resolution.kind === 'legacy-answer') {
+    return { kind: 'legacy' };
+  }
+  if (resolution.kind === 'signed-out') {
+    return { kind: 'signed-out' };
+  }
   let access: Awaited<ReturnType<ReturnType<typeof createWebSessionCommandClient>['access']>>;
   try {
     access = await createWebSessionCommandClient().access({ kind: 'canonical-token', token: resolution.token });
@@ -93,12 +105,17 @@ async function resolveOnce(incoming: Headers, bridges: boolean): Promise<ServerB
     throw new CredentialAuthorityUnavailable();
   }
   // The session ended between the two reads: the request is signed out.
-  if (access.status === 'no-session') return { kind: 'signed-out' };
-  if (access.status === 'bridge-required') throw new CredentialAuthorityUnavailable();
+  if (access.status === 'no-session') {
+    return { kind: 'signed-out' };
+  }
+  if (access.status === 'bridge-required') {
+    throw new CredentialAuthorityUnavailable();
+  }
   const { grant } = access;
   // A token for any other session than the one resolved is never used: that is an outage, not a login.
-  if (grant.userId !== resolution.session.userId || grant.authSessionId !== resolution.session.authSessionId)
+  if (grant.userId !== resolution.session.userId || grant.authSessionId !== resolution.session.authSessionId) {
     throw new CredentialAuthorityUnavailable();
+  }
   return {
     kind: 'active',
     session: resolution.session,

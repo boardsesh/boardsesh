@@ -193,7 +193,9 @@ describe('the setter page queries', () => {
       // Boards sharing an angle list share a branch, so the array follows the
       // last name in the group rather than this one.
       let arrayStart = nameIndex + 1;
-      while (typeof climbs.params[arrayStart] === 'string') arrayStart += 1;
+      while (typeof climbs.params[arrayStart] === 'string') {
+        arrayStart += 1;
+      }
 
       expect(
         climbs.params.slice(arrayStart, arrayStart + routable.length),
@@ -204,14 +206,18 @@ describe('the setter page queries', () => {
     // The invariant the CASE exists for, stated directly.
     const grasshopperIndex = climbs.params.indexOf('grasshopper');
     let grasshopperArray = grasshopperIndex + 1;
-    while (typeof climbs.params[grasshopperArray] === 'string') grasshopperArray += 1;
+    while (typeof climbs.params[grasshopperArray] === 'string') {
+      grasshopperArray += 1;
+    }
     expect(
       climbs.params.slice(grasshopperArray, grasshopperArray + getRoutableBoardAngles('grasshopper').length),
     ).toContain(-5);
 
     const kilterIndex = climbs.params.indexOf('kilter');
     let kilterArray = kilterIndex + 1;
-    while (typeof climbs.params[kilterArray] === 'string') kilterArray += 1;
+    while (typeof climbs.params[kilterArray] === 'string') {
+      kilterArray += 1;
+    }
     expect(climbs.params.slice(kilterArray, kilterArray + getRoutableBoardAngles('kilter').length)).not.toContain(-5);
   });
 

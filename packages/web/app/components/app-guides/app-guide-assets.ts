@@ -24,14 +24,18 @@ function resolved(image: GuideImage): GuideImage {
 
 /** A real Boardsesh capture. iPhone by default; the Android set for the platform comparison. */
 export function guideShot(shot: GuideShot, platform: 'ios' | 'android' = 'ios'): GuideImage {
-  if (shot === 'logbook' || shot === 'live-sessions' || shot === 'spray-photo') return resolved(HELP_CAPTURES[shot]);
+  if (shot === 'logbook' || shot === 'live-sessions' || shot === 'spray-photo') {
+    return resolved(HELP_CAPTURES[shot]);
+  }
   return resolved(marketingScreenshot(platform, DEFAULT_LOCALE, shot));
 }
 
 /** The board as Boardsesh draws it: the first layout in the board gallery. */
 export function boardDrawing(boardType: Exclude<BoardName, 'spray'>): GuideImage & { caption: string } {
   const layout = getBoardGalleryLayouts(boardType)[0];
-  if (!layout) throw new Error(`Missing board gallery art for ${boardType}`);
+  if (!layout) {
+    throw new Error(`Missing board gallery art for ${boardType}`);
+  }
   return {
     src: resolveStaticAssetUrl(layout.src),
     width: layout.width,

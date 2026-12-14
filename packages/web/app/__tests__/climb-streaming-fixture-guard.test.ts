@@ -38,7 +38,8 @@ describe('isolated streaming fixture write gate', () => {
       { ...container, Config: { Image: 'postgres:latest' } },
       { ...container, NetworkSettings: { Ports: { '5432/tcp': [{ HostIp: '0.0.0.0', HostPort: '54321' }] } } },
       { ...container, NetworkSettings: { Ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '54322' }] } } },
-    ])
+    ]) {
       expect(() => assertFixtureContainer(modified, expected)).toThrow();
+    }
   });
 });

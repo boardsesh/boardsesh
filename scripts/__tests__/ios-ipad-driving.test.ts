@@ -14,7 +14,9 @@ const driveId = '${SCREENSHOT_PRIMARY_DRIVING_ID}';
 const kioskId = '${SCREENSHOT_PRIMARY_KIOSK_DRIVING_ID}';
 function commands(): Command[] {
   const documents = parseAllDocuments(readFileSync('packages/mobile/.maestro/app-store-ipad.yaml', 'utf8'));
-  for (const document of documents) expect(document.errors).toEqual([]);
+  for (const document of documents) {
+    expect(document.errors).toEqual([]);
+  }
   return documents[1].toJS() as Command[];
 }
 
@@ -53,8 +55,9 @@ describe('real iPad driving capture', () => {
           requiresDrive &&
           gate?.commands.some((command) => command.extendedWaitUntil?.visible?.id === expectedId) &&
           !live
-        )
+        ) {
           throw new Error('No current real drive');
+        }
         return shot;
       };
       expect(() => capture(true, false)).toThrow('No current real drive');
@@ -72,8 +75,9 @@ describe('real iPad driving capture', () => {
       "visible: '.*${SCREENSHOT_PRIMARY_CLIMB_TITLE}.*'",
       "id: '^wall-display-controls-faded$'",
       'tapOn: ${SCREENSHOT_WALL_DISPLAY_EXIT_LABEL}',
-    ])
+    ]) {
       expect(source).toContain(gate);
+    }
     expect(source).not.toMatch(/^\s*- openLink:/m);
   });
 });

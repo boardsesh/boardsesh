@@ -98,7 +98,9 @@ export function findContentOffenders(
     }
 
     const baselineSize = baselineSizeByPath.get(relativePath);
-    if (baselineSize === undefined) continue;
+    if (baselineSize === undefined) {
+      continue;
+    }
 
     const minRelativeBytes = baselineSize * options.minRatio;
     if (size < minRelativeBytes) {
@@ -117,7 +119,9 @@ export function findContentOffenders(
 
 /** Every `*.png` under `root`, as `{relativePath, size}` relative to it. Missing root = []. */
 export function readPngSizesRecursively(root: string): CandidateFile[] {
-  if (!existsSync(root) || !statSync(root).isDirectory()) return [];
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    return [];
+  }
   const found: CandidateFile[] = [];
   const walk = (directory: string): void => {
     const presentation = existsSync(join(directory, PRESENTATION_MANIFEST))
@@ -144,7 +148,9 @@ export function readPngSizesRecursively(root: string): CandidateFile[] {
 /** `relativePath -> size` for every baseline PNG. `null`/missing root = an empty map (floor-only checks). */
 export function readBaselineSizeMap(baselineDir: string | null): Map<string, number> {
   const sizes = new Map<string, number>();
-  if (!baselineDir) return sizes;
+  if (!baselineDir) {
+    return sizes;
+  }
   for (const { relativePath, size } of readPngSizesRecursively(baselineDir)) {
     sizes.set(relativePath, size);
   }
@@ -159,7 +165,9 @@ interface CliOptions {
 }
 
 function parseNumberFlag(flag: string, raw: string | undefined, fallback: number): number {
-  if (raw === undefined) return fallback;
+  if (raw === undefined) {
+    return fallback;
+  }
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) {
     throw new Error(`${flag} must be a non-negative number (got "${raw}")`);
@@ -173,19 +181,27 @@ export function parseContentArguments(argv: readonly string[]): CliOptions {
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
     const value = args[index + 1];
-    if (!flag.startsWith('--')) throw new Error(`Unknown argument: ${flag}`);
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+    if (!flag.startsWith('--')) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
+    if (value === undefined || value.startsWith('--')) {
+      throw new Error(`${flag} requires a value`);
+    }
     values.set(flag, value);
     index++;
   }
 
   const known = ['--dir', '--baseline-dir', '--min-bytes', '--min-ratio'];
   for (const flag of values.keys()) {
-    if (!known.includes(flag)) throw new Error(`Unknown argument: ${flag}`);
+    if (!known.includes(flag)) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
   }
 
   const dir = values.get('--dir');
-  if (!dir) throw new Error('--dir is required');
+  if (!dir) {
+    throw new Error('--dir is required');
+  }
 
   return {
     dir,

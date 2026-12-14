@@ -48,7 +48,9 @@ function readCurrentTranslate(el: HTMLElement, horizontal: boolean): number {
   }
   const inline = el.style.transform;
   const pair = inline.match(/translate(?:3d)?\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/);
-  if (pair) return parseFloat(horizontal ? pair[1] : pair[2]);
+  if (pair) {
+    return parseFloat(horizontal ? pair[1] : pair[2]);
+  }
   const single = inline.match(/translate([XY])\(\s*(-?[\d.]+)px/);
   if (single && ((horizontal && single[1] === 'X') || (!horizontal && single[1] === 'Y'))) {
     return parseFloat(single[2]);
@@ -195,7 +197,9 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
       </Box>
     );
 
-    if (!handleInHeader) return titleContent;
+    if (!handleInHeader) {
+      return titleContent;
+    }
 
     if (placement === 'bottom') {
       return (
@@ -215,7 +219,9 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
   }, [userTitle, extra, placement, handleInHeader, horizontalDragHandle, userStyles?.header]);
 
   const closeButton = useMemo(() => {
-    if (showCloseButton === false) return null;
+    if (showCloseButton === false) {
+      return null;
+    }
 
     const positionMap: Record<Placement, Record<string, number | string>> = {
       bottom: { top: 8, left: 8 },
@@ -249,14 +255,22 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
   // the drag handle and the Paper, which would block swipe-to-close gestures.
   // Left/right vertical handles use position:absolute and stay inside.
   const topDragHandle = useMemo(() => {
-    if (handleInHeader || !showDragHandle) return null;
-    if (placement === 'bottom') return horizontalDragHandle;
+    if (handleInHeader || !showDragHandle) {
+      return null;
+    }
+    if (placement === 'bottom') {
+      return horizontalDragHandle;
+    }
     return null;
   }, [handleInHeader, showDragHandle, placement, horizontalDragHandle]);
 
   const bottomDragHandle = useMemo(() => {
-    if (handleInHeader || !showDragHandle || hasExternalBottomHandle) return null;
-    if (placement === 'top') return horizontalDragHandle;
+    if (handleInHeader || !showDragHandle || hasExternalBottomHandle) {
+      return null;
+    }
+    if (placement === 'top') {
+      return horizontalDragHandle;
+    }
     return null;
   }, [handleInHeader, showDragHandle, hasExternalBottomHandle, placement, horizontalDragHandle]);
 
@@ -384,7 +398,9 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
   // or inside a zone marked with data-swipe-blocked (e.g. zoomed board).
   const allowSwipeInChildren = useCallback(
     (e: TouchEvent, _swipeArea: HTMLDivElement, paper: HTMLDivElement) => {
-      if (!effectiveSwipeEnabled) return false;
+      if (!effectiveSwipeEnabled) {
+        return false;
+      }
 
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -452,7 +468,9 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
   // clears the leftover transform).
   useIsomorphicLayoutEffect(() => {
     const paper = lastPaperRef.current;
-    if (!paper) return;
+    if (!paper) {
+      return;
+    }
     if (!(open ?? false) && gesturePrePositioned) {
       paper.style.opacity = '0';
     } else if (open ?? false) {
@@ -506,7 +524,9 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
   //    block swipe-to-close from map/zoom/drag-handle zones.
   const handleNestedTouchStart = useCallback(
     (e: React.TouchEvent) => {
-      if (!(open ?? false)) return;
+      if (!(open ?? false)) {
+        return;
+      }
       const nativeEvent = e.nativeEvent as unknown as Record<string, unknown>;
       if (disablePortal) {
         nativeEvent.defaultMuiPrevented = true;
@@ -525,9 +545,13 @@ const SwipeableDrawer: React.FC<SwipeableDrawerProps> = ({
     (node: HTMLDivElement | null) => {
       // The wrapper Box's parentElement is the MUI Paper element
       const paper = node?.parentElement as HTMLDivElement | null;
-      if (paper === lastPaperRef.current) return;
+      if (paper === lastPaperRef.current) {
+        return;
+      }
       lastPaperRef.current = paper;
-      if (!paperRef) return;
+      if (!paperRef) {
+        return;
+      }
       if (typeof paperRef === 'function') {
         paperRef(paper);
       } else {

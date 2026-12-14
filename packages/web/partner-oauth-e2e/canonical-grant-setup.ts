@@ -32,7 +32,9 @@ export default async function setup(config: FullConfig) {
     );
   function port(service: string, containerPort: string): string {
     const mapping = /^127\.0\.0\.1:(\d+)$/.exec(compose('port', service, containerPort).trim());
-    if (!mapping) throw new Error(`The disposable ${service} port must be bound to loopback.`);
+    if (!mapping) {
+      throw new Error(`The disposable ${service} port must be bound to loopback.`);
+    }
     return mapping[1];
   }
 

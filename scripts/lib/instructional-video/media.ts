@@ -24,7 +24,9 @@ export async function probeTutorialMedia(
     streams?: { codec_type?: string; width?: number; height?: number; r_frame_rate?: string }[];
   };
   const seconds = Number(parsed.format?.duration);
-  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`Empty or unreadable media: ${path}`);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new Error(`Empty or unreadable media: ${path}`);
+  }
   const video = parsed.streams?.find((stream) => stream.codec_type === 'video');
   const rate = video?.r_frame_rate?.split('/').map(Number);
   return {
@@ -38,14 +40,16 @@ export async function probeTutorialMedia(
 
 export async function tutorialVoice(path: string): Promise<TutorialVoice> {
   const media = await probeTutorialMedia(path);
-  if (!media.hasAudio) throw new Error(`Recording contains no audio: ${path}`);
+  if (!media.hasAudio) {
+    throw new Error(`Recording contains no audio: ${path}`);
+  }
   return { path, seconds: media.seconds, sha256: tutorialContentHash(readFileSync(path)) };
 }
 
 /** Argument vectors only: filenames are never passed through a shell. */
 export function tutorialMixArgs(cut: TutorialCut, musicPath: string | null, output: string, draft: boolean): string[] {
   const duration = cut.totalFrames / TUTORIAL_FPS;
-  if (draft)
+  if (draft) {
     return [
       '-hide_banner',
       '-loglevel',
@@ -63,11 +67,13 @@ export function tutorialMixArgs(cut: TutorialCut, musicPath: string | null, outp
       '192k',
       output,
     ];
+  }
   const missing = cut.beats.filter((beat) => !beat.voice).map((beat) => beat.id);
-  if (missing.length || !musicPath)
+  if (missing.length || !musicPath) {
     throw new Error(
       `Final audio needs ${missing.length ? `recordings: ${missing.join(', ')}` : 'the supplied music file'}.`,
     );
+  }
   const inputs = cut.beats.flatMap((beat) => ['-i', beat.voice!.path]);
   inputs.push('-stream_loop', '-1', '-i', musicPath);
   const filters = cut.beats.flatMap((beat, index) => {

@@ -12,9 +12,13 @@ function signedSearch(extra: Record<string, string> = {}): URLSearchParams {
     state: 'app-state',
     exp: '1700000600',
   });
-  for (const name of [...parameters.keys(), 'ba_param'].sort()) parameters.append('ba_param', name);
+  for (const name of [...parameters.keys(), 'ba_param'].sort()) {
+    parameters.append('ba_param', name);
+  }
   parameters.set('sig', 'signature-value');
-  for (const [name, value] of Object.entries(extra)) parameters.set(name, value);
+  for (const [name, value] of Object.entries(extra)) {
+    parameters.set(name, value);
+  }
   return parameters;
 }
 
@@ -44,7 +48,9 @@ describe('decidePartnerSignIn', () => {
 
   it('asks a signed-out climber to sign in, returning here with the marker', () => {
     const view = decidePartnerSignIn({ mode: 'allowlist', search: signedSearch(), session: null, nowMs: NOW_MS });
-    if (view.kind !== 'sign-in') throw new Error('expected the form');
+    if (view.kind !== 'sign-in') {
+      throw new Error('expected the form');
+    }
     expect(view.reason).toBe('signed-out');
     expect(view.account).toBeNull();
     const returnQuery = new URLSearchParams(view.returnPath.split('?')[1]);
@@ -64,7 +70,9 @@ describe('decidePartnerSignIn', () => {
       session: FRESH_SESSION,
       nowMs: NOW_MS,
     });
-    if (decision.kind !== 'forward') throw new Error('expected a forward');
+    if (decision.kind !== 'forward') {
+      throw new Error('expected a forward');
+    }
     const url = new URL(decision.url);
     expect(url.origin + url.pathname).toBe('https://api.boardsesh.com/api/auth/oauth2/authorize');
     expect(url.searchParams.has('boardsesh_signed_in')).toBe(false);
@@ -89,7 +97,9 @@ describe('decidePartnerSignIn', () => {
       session: FRESH_SESSION,
       nowMs: NOW_MS,
     });
-    if (view.kind !== 'sign-in') throw new Error('expected the form');
+    if (view.kind !== 'sign-in') {
+      throw new Error('expected the form');
+    }
     expect(view.reason).toBe('just-signed-in');
     expect(view.account).toBe('climber@example.com');
   });
@@ -108,7 +118,9 @@ describe('decidePartnerSignIn', () => {
       session: { ...FRESH_SESSION, ...overrides },
       nowMs: NOW_MS,
     });
-    if (view.kind !== 'sign-in') throw new Error('expected the form');
+    if (view.kind !== 'sign-in') {
+      throw new Error('expected the form');
+    }
     expect(view.reason).toBe('stale');
   });
 
@@ -144,7 +156,9 @@ describe('decidePartnerConsent', () => {
 
   it('sends a climber with no session back through sign-in for the same request', () => {
     const view = decidePartnerConsent({ mode: 'allowlist', search: signedSearch(), session: null, nowMs: NOW_MS });
-    if (view.kind !== 'sign-in-again') throw new Error('expected sign-in-again');
+    if (view.kind !== 'sign-in-again') {
+      throw new Error('expected sign-in-again');
+    }
     expect(view.signInPath.startsWith('/oauth/sign-in?')).toBe(true);
     expect(new URLSearchParams(view.signInPath.split('?')[1]).get('client_id')).toBe('bsk_sequence');
   });
@@ -156,7 +170,9 @@ describe('decidePartnerConsent', () => {
       session: { ...FRESH_SESSION, recentGuardedSignIn: false },
       nowMs: NOW_MS,
     });
-    if (view.kind !== 'consent') throw new Error('expected consent');
+    if (view.kind !== 'consent') {
+      throw new Error('expected consent');
+    }
     expect(view.account).toBe('climber@example.com');
     expect(new URLSearchParams(view.signedQuery).has('stray')).toBe(false);
     expect(new URLSearchParams(view.signedQuery).get('sig')).toBe('signature-value');

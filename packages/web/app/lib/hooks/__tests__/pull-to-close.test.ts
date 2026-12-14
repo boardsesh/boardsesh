@@ -21,7 +21,9 @@ describe('findScrollContainer', () => {
     parent.appendChild(child);
 
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
-      if (el === parent) return { overflowY: 'auto' } as CSSStyleDeclaration;
+      if (el === parent) {
+        return { overflowY: 'auto' } as CSSStyleDeclaration;
+      }
       return { overflowY: 'visible' } as CSSStyleDeclaration;
     });
 
@@ -34,7 +36,9 @@ describe('findScrollContainer', () => {
     parent.appendChild(child);
 
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
-      if (el === parent) return { overflowY: 'scroll' } as CSSStyleDeclaration;
+      if (el === parent) {
+        return { overflowY: 'scroll' } as CSSStyleDeclaration;
+      }
       return { overflowY: 'visible' } as CSSStyleDeclaration;
     });
 
@@ -58,7 +62,9 @@ describe('findScrollContainer', () => {
     parent.appendChild(child);
 
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
-      if (el === grandparent) return { overflowY: 'auto' } as CSSStyleDeclaration;
+      if (el === grandparent) {
+        return { overflowY: 'auto' } as CSSStyleDeclaration;
+      }
       return { overflowY: 'visible' } as CSSStyleDeclaration;
     });
 

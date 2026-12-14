@@ -66,7 +66,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -104,15 +106,18 @@ beforeAll(async () => {
   patchNextRequestIo();
   // Point NextAuth's Apple provider at the stand-in (its user options win over the defaults).
   const provider = authOptions.providers.find((configured) => configured.id === 'apple');
-  if (!provider || provider.type !== 'oauth' || !provider.options) throw new Error('No Apple provider configured');
+  if (!provider || provider.type !== 'oauth' || !provider.options) {
+    throw new Error('No Apple provider configured');
+  }
   Object.assign(provider.options, { wellKnown: apple.discoveryUrl });
 });
 beforeEach(() => {
   resolveSessionRequests = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (url.endsWith(RESOLVE_PATH) && typeof init?.body === 'string')
+    if (url.endsWith(RESOLVE_PATH) && typeof init?.body === 'string') {
       resolveSessionRequests.push((JSON.parse(init.body) as { webSession?: unknown }).webSession);
+    }
     return realFetch(input, init);
   });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -172,7 +177,9 @@ async function legacyTwinOf(response: Response) {
   const written = setCookies(response).find(
     (header) => header.startsWith(`${LEGACY}=`) && !header.startsWith(`${LEGACY}=;`) && /Domain=/i.test(header),
   );
-  if (!written) return undefined;
+  if (!written) {
+    return undefined;
+  }
   return decode({ token: written.split(';', 1)[0].slice(LEGACY.length + 1), secret });
 }
 
@@ -183,7 +190,9 @@ async function expectPublishedLogin(response: Response, jar: CookieJar) {
   ).toBe(true);
   const twin = await legacyTwinOf(response);
   const read = await readFirstPartySession(environment.database, { kind: 'canonical-token', token: loginToken(jar) });
-  if (read.status !== 'admitted') throw new Error('The new login cookie does not read as live');
+  if (read.status !== 'admitted') {
+    throw new Error('The new login cookie does not read as live');
+  }
   expect(twin?.authSessionId).toBe(read.session.authSessionId);
   expectViewerMarkerFor(response, read.session.authSessionId);
   return { twin, session: read.session };
@@ -195,7 +204,9 @@ describe('Apple sign-in with the mode unset, empty or legacy (as on main)', () =
     async (mode) => {
       stubBetterAuthEnvironment(backend.origin);
       vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode ?? '');
-      if (mode === undefined) delete process.env.AUTH_BROWSER_SESSION_MODE;
+      if (mode === undefined) {
+        delete process.env.AUTH_BROWSER_SESSION_MODE;
+      }
       const jar = new CookieJar();
       const { posted, resumed } = await appleSignIn(jar, newAppleIdentity(true));
       expect(posted.status).toBe(303);
@@ -221,7 +232,9 @@ describe('Apple sign-in under better-auth', () => {
 
     // The cross-site POST carried the flow's SameSite=None cookies and nothing Lax.
     expect(crossSiteCookie).not.toBe('');
-    for (const name of [LOGIN, BRIDGED, LEGACY, MARKER]) expect(crossSiteCookie).not.toContain(`${name}=`);
+    for (const name of [LOGIN, BRIDGED, LEGACY, MARKER]) {
+      expect(crossSiteCookie).not.toContain(`${name}=`);
+    }
     // Held: 303 to the resume GET, a continuation cookie, and no session cookie at all.
     expect(posted.status).toBe(303);
     expect(resumeAt.pathname).toBe(CALLBACK_PATH);

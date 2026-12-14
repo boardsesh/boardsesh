@@ -25,12 +25,16 @@ const workflow = parse(readFileSync('.github/workflows/mobile-store-creatives.ym
 const steps = workflow.jobs.creatives.steps;
 function step(name: string): WorkflowStep {
   const result = steps.find((entry) => entry.name === name);
-  if (!result?.run) throw new Error(`Missing workflow step: ${name}`);
+  if (!result?.run) {
+    throw new Error(`Missing workflow step: ${name}`);
+  }
   return result;
 }
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function directory() {
   const root = mkdtempSync(join(tmpdir(), 'creative-workflow-'));
@@ -339,8 +343,9 @@ describe('merged store video upload workflow', () => {
   it('summarizes only the shipped variants, or says nothing shipped', () => {
     const root = directory();
     manifestFixture(root);
-    for (const action of ['promotion', 'fetch'])
+    for (const action of ['promotion', 'fetch']) {
       writeFileSync(join(root, `creative-${action}-report.json`), JSON.stringify({ objects: 12, changed: 12 }));
+    }
     expect(summarize(root, 'kilter')).toContain('| Promoted or already approved | 4 |');
     expect(summarize(root, '')).toContain('No search video entries changed in this push');
     expect(summarize(root, '', 'failure')).toContain('Search video validation did not pass');
@@ -362,10 +367,12 @@ describe('merged store video upload workflow', () => {
       fileName: `video-${index}.mp4`,
     }));
     report.push(report[1]);
-    for (const action of ['upload', 'place'])
+    for (const action of ['upload', 'place']) {
       writeFileSync(join(root, `creative-assets-${action}-report.json`), JSON.stringify(report));
-    for (const action of ['promotion', 'fetch'])
+    }
+    for (const action of ['promotion', 'fetch']) {
       writeFileSync(join(root, `creative-${action}-report.json`), JSON.stringify({ objects: 60, changed: 60 }));
+    }
     const content = summarize(root);
     expect(content.match(/\| 20 \|/g)).toHaveLength(4);
     expect(content).not.toContain('| 60 |');
@@ -386,8 +393,9 @@ describe('merged store video upload workflow', () => {
       mkdirSync(join(root, 'app-stores/apple'), { recursive: true });
       writeFileSync(join(root, 'app-stores/apple/creative-assets.json'), contents);
     }
-    for (const action of ['promotion', 'fetch'])
+    for (const action of ['promotion', 'fetch']) {
       writeFileSync(join(root, `creative-${action}-report.json`), JSON.stringify({ objects: 60, changed: 60 }));
+    }
     const content = summarize(root);
     expect(content).toContain('| Promoted or already approved | 0 |');
     expect(content).toContain('| Downloaded and SHA256 verified | 0 |');
@@ -407,8 +415,9 @@ describe('merged store video upload workflow', () => {
   ])('does not claim storage completion for an invalid or incomplete report (%j)', (report) => {
     const root = directory();
     manifestFixture(root);
-    for (const action of ['promotion', 'fetch'])
+    for (const action of ['promotion', 'fetch']) {
       writeFileSync(join(root, `creative-${action}-report.json`), JSON.stringify(report));
+    }
     const content = summarize(root);
     expect(content).toContain('| Promoted or already approved | 0 |');
     expect(content).toContain('| Downloaded and SHA256 verified | 0 |');
@@ -425,11 +434,12 @@ describe('merged store video upload workflow', () => {
   it.each([null, true, {}, '{'])('handles non-array or malformed ASC reports (%j)', (report) => {
     const root = directory();
     manifestFixture(root);
-    for (const action of ['upload', 'place'])
+    for (const action of ['upload', 'place']) {
       writeFileSync(
         join(root, `creative-assets-${action}-report.json`),
         report === '{' ? report : JSON.stringify(report),
       );
+    }
     const content = summarize(root);
     expect(content).toContain('| Uploaded or already in Asset Library | 0 |');
     expect(content).toContain('| Placed or already assigned | 0 |');
@@ -448,8 +458,9 @@ describe('merged store video upload workflow', () => {
       { placement: 'header', fileName: 'header.png' },
       { placement: 'search-results', fileName: 'video.mp4' },
     ];
-    for (const action of ['upload', 'place'])
+    for (const action of ['upload', 'place']) {
       writeFileSync(join(root, `creative-assets-${action}-report.json`), JSON.stringify(entries));
+    }
     const content = summarize(root);
     expect(content).toContain('| Uploaded or already in Asset Library | 1 |');
     expect(content).toContain('| Placed or already assigned | 1 |');
@@ -457,8 +468,9 @@ describe('merged store video upload workflow', () => {
   it('rejects missing inventory fields and conflicting destination hashes', () => {
     const root = directory();
     const manifest = manifestFixture(root);
-    for (const action of ['promotion', 'fetch'])
+    for (const action of ['promotion', 'fetch']) {
       writeFileSync(join(root, `creative-${action}-report.json`), JSON.stringify({ objects: 60, changed: 60 }));
+    }
     manifest.variants.kilter.assets[0].provenanceSha256 = '';
     writeFileSync(join(root, 'app-stores/apple/creative-assets.json'), JSON.stringify(manifest));
     expect(summarize(root)).toContain('| Promoted or already approved | 0 |');

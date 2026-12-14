@@ -8,11 +8,15 @@ export function waitForIosCaptureReady({
   relaunch: (attempt: number) => void;
   beforeRetry: (attempt: number) => void;
 }): boolean {
-  if (waitReady()) return true;
+  if (waitReady()) {
+    return true;
+  }
   for (let attempt = 1; attempt <= 3; attempt++) {
     beforeRetry(attempt);
     relaunch(attempt);
-    if (waitReady()) return true;
+    if (waitReady()) {
+      return true;
+    }
   }
   return false;
 }
@@ -34,13 +38,21 @@ export function launchIosCaptureReady<Baseline>({
 }): boolean {
   for (let attempt = 0; attempt <= 3; attempt++) {
     if (attempt > 0) {
-      if (giveUp()) return false;
+      if (giveUp()) {
+        return false;
+      }
       beforeRetry(attempt);
-      if (!terminate()) return false;
+      if (!terminate()) {
+        return false;
+      }
     }
     const baseline = snapshot();
-    if (!launch()) return false;
-    if (waitReady(baseline)) return true;
+    if (!launch()) {
+      return false;
+    }
+    if (waitReady(baseline)) {
+      return true;
+    }
   }
   return false;
 }

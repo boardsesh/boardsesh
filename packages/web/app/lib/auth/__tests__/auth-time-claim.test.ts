@@ -32,7 +32,9 @@ vi.mock('@auth/drizzle-adapter', () => ({ DrizzleAdapter: vi.fn(() => ({})) }));
 vi.mock('@/app/lib/db/db', () => {
   function readRows(table: unknown): unknown[] {
     const rows = databaseRows.get(table);
-    if (rows instanceof Error) throw rows;
+    if (rows instanceof Error) {
+      throw rows;
+    }
     return rows ?? [];
   }
   function query(table: unknown, joinedTables: unknown[]) {
@@ -53,7 +55,9 @@ vi.mock('@/app/lib/db/db', () => {
       values: (row: { identifier: string; token: string }) => ({
         onConflictDoNothing: () => ({
           returning: async () => {
-            if (insertedMarkers.has(row.identifier)) return [];
+            if (insertedMarkers.has(row.identifier)) {
+              return [];
+            }
             insertedMarkers.add(row.identifier);
             return [{ token: row.token }];
           },
@@ -76,7 +80,9 @@ vi.mock('@/app/lib/auth/credential-admission.server', async (importOriginal) => 
   ...(await importOriginal<typeof import('@/app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const claims = await decode({ token: credential, secret: sessionSecret });
-    if (!claims?.sub) return null;
+    if (!claims?.sub) {
+      return null;
+    }
     const generation = claims.gen ?? 0;
     transferAdmission.generations.push(generation);
     const rows = databaseRows.get(schema.authSubjectCutoffs);
@@ -160,7 +166,9 @@ type JwtParameters = Parameters<NonNullable<NonNullable<typeof authOptions.callb
 
 function runJwtCallback(parameters: Partial<JwtParameters>) {
   const callback = authOptions.callbacks?.jwt;
-  if (!callback) throw new Error('jwt callback not defined');
+  if (!callback) {
+    throw new Error('jwt callback not defined');
+  }
   return callback(parameters as JwtParameters);
 }
 
@@ -297,7 +305,9 @@ describe('auth_time on the backend-staged sign-in paths', () => {
     vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://127.0.0.1:54321');
     vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'dedicated-rpc-test-server-secret-at-least-32');
     const backend = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      if (typeof init?.body !== 'string') throw new Error('Expected a serialized command');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected a serialized command');
+      }
       const { requestId } = JSON.parse(init.body) as { requestId: string };
       return Response.json({
         protocolVersion: 2,
@@ -340,7 +350,9 @@ describe('auth_time on the backend-staged sign-in paths', () => {
       () => ({ intent: vi.fn(), resolve: vi.fn(async () => resolved) }),
     );
     const { callbacks, jwt } = options;
-    if (!callbacks?.signIn || !callbacks.jwt || !jwt?.encode) throw new Error('wrapper is missing a callback');
+    if (!callbacks?.signIn || !callbacks.jwt || !jwt?.encode) {
+      throw new Error('wrapper is missing a callback');
+    }
 
     databaseRows.set(schema.authSubjectCutoffs, [{ generation: 2 }]);
 
@@ -659,7 +671,9 @@ describe('buffered SID sign-out writer through the real public NextAuth handler'
     enableWriter();
     const calls: unknown[] = [];
     vi.stubGlobal('fetch', async (_destination: unknown, init: RequestInit) => {
-      if (typeof init.body !== 'string') throw new Error('Expected private JSON command');
+      if (typeof init.body !== 'string') {
+        throw new Error('Expected private JSON command');
+      }
       const command = JSON.parse(init.body) as { requestId: string; payload: { credential: string } };
       calls.push(command.payload.credential);
       return Response.json({

@@ -101,7 +101,9 @@ export function isBreakingFooter(line: string): boolean {
  */
 export function parseConventional(subject: string, body?: string | null): ParsedConventional | null {
   const match = CONVENTIONAL_PATTERN.exec(subject.trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, type, scope, breaking, description] = match;
   return {
     type,

@@ -40,7 +40,9 @@ it.each(['idle', 'timed', 'open-ended'] as const)(
       vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
         const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
         if (url.pathname.endsWith('/elements')) {
-          if (typeof init?.body !== 'string') throw new Error('Expected selector JSON');
+          if (typeof init?.body !== 'string') {
+            throw new Error('Expected selector JSON');
+          }
           const predicate = (JSON.parse(init.body) as { value: string }).value;
           const selectors = new Map([
             [selectorPredicate({ id: 'busy-wall-question' }), { present: false, element: 'busy' }],
@@ -61,7 +63,9 @@ it.each(['idle', 'timed', 'open-ended'] as const)(
             ],
           ]);
           const selector = selectors.get(predicate);
-          if (!selector) throw new Error('Unexpected selector');
+          if (!selector) {
+            throw new Error('Unexpected selector');
+          }
           expect(predicate).toContain('visible == 1');
           return Response.json({ value: selector.present ? [{ ELEMENT: selector.element }] : [] });
         }
@@ -71,8 +75,9 @@ it.each(['idle', 'timed', 'open-ended'] as const)(
           actions.push('stop-visible-drive');
           return Response.json({ value: null });
         }
-        if (url.pathname.endsWith('/element/wall/rect'))
+        if (url.pathname.endsWith('/element/wall/rect')) {
           return Response.json({ value: { x: 16, y: 722, width: 358, height: 45 } });
+        }
         if (url.pathname.endsWith('/actions')) {
           expect(visibleState).toBe('idle');
           sheetVisible = true;
@@ -107,7 +112,9 @@ it('takes one actual board swipe when the optional Next button is absent', async
     vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
       if (url.pathname.endsWith('/elements')) {
-        if (typeof init?.body !== 'string') throw new Error('Expected selector JSON');
+        if (typeof init?.body !== 'string') {
+          throw new Error('Expected selector JSON');
+        }
         const predicate = (JSON.parse(init.body) as { value: string }).value;
         expect([
           selectorPredicate({ id: 'play-drawer-board-accessibility' }),
@@ -115,9 +122,13 @@ it('takes one actual board swipe when the optional Next button is absent', async
         ]).toContain(predicate);
         return Response.json({ value: [{ ELEMENT: 'visible-current-player' }] });
       }
-      if (url.pathname.endsWith('/window/size')) return Response.json({ value: { width: 400, height: 900 } });
+      if (url.pathname.endsWith('/window/size')) {
+        return Response.json({ value: { width: 400, height: 900 } });
+      }
       if (url.pathname.endsWith('/actions')) {
-        if (typeof init?.body !== 'string') throw new Error('Expected gesture JSON');
+        if (typeof init?.body !== 'string') {
+          throw new Error('Expected gesture JSON');
+        }
         actions.push(JSON.parse(init.body));
         return Response.json({ value: null });
       }

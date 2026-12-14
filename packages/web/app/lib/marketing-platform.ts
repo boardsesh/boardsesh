@@ -15,8 +15,12 @@ export function classifyMarketingBrowser(userAgent: string, maxTouchPoints = 0):
   const appleMobile =
     /iPhone|iPad|iPod/i.test(userAgent) ||
     (/Macintosh/i.test(userAgent) && (/Mobile/i.test(userAgent) || maxTouchPoints > 1));
-  if (appleMobile) return { platform: 'ios', desktop: false, installPlatform: 'other-web' };
-  if (/Mobile/i.test(userAgent)) return { platform: 'android', desktop: false, installPlatform: 'android-web' };
+  if (appleMobile) {
+    return { platform: 'ios', desktop: false, installPlatform: 'other-web' };
+  }
+  if (/Mobile/i.test(userAgent)) {
+    return { platform: 'android', desktop: false, installPlatform: 'android-web' };
+  }
   return {
     platform: /Macintosh|Mac OS X/i.test(userAgent) ? 'ios' : 'android',
     desktop: true,

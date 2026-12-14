@@ -97,7 +97,9 @@ const BoardImageLayers = React.memo(function BoardImageLayers({
   );
 
   let imgStyle = useContain ? layerContainStyle : layerStyle;
-  if (darkArt) imgStyle = useContain ? pairedLayerContainStyle : pairedLayerStyle;
+  if (darkArt) {
+    imgStyle = useContain ? pairedLayerContainStyle : pairedLayerStyle;
+  }
 
   let renderContext: RenderContext = 'card';
   if (thumbnail) {

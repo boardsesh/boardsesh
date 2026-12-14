@@ -12,17 +12,21 @@ export function assertIsolatedFixtureEnvironment(environment: FixtureEnvironment
     throw new Error('Fixture writes require CI and the explicit isolated public-climb fixture gate');
   }
   const containerId = environment.PUBLIC_CLIMB_FIXTURE_CONTAINER;
-  if (!containerId || !/^[0-9a-f]{64}$/.test(containerId))
+  if (!containerId || !/^[0-9a-f]{64}$/.test(containerId)) {
     throw new Error('Pass the harness-owned database container ID');
+  }
   const configured = environment.DATABASE_URL;
-  if (!configured) throw new Error('Missing isolated DATABASE_URL');
+  if (!configured) {
+    throw new Error('Missing isolated DATABASE_URL');
+  }
   const databaseUrl = new URL(configured);
   if (databaseUrl.hostname !== '127.0.0.1' || !databaseUrl.port || databaseUrl.pathname !== '/main') {
     throw new Error('Fixture writes require the harness loopback database and explicit port');
   }
   for (const key of ['ADMIN_DATABASE_URL', 'WEB_DATABASE_URL', 'READ_REPLICA_URL']) {
-    if (environment[key] && environment[key] !== configured)
+    if (environment[key] && environment[key] !== configured) {
       throw new Error(`${key} must be unset or match the isolated database`);
+    }
   }
   return { containerId, port: databaseUrl.port };
 }

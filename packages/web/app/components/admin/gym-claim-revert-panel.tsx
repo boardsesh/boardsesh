@@ -81,7 +81,9 @@ export default function GymClaimRevertPanel({ revertClaimId = null }: { revertCl
 
   const fetchClaims = useCallback(async (offset = 0) => {
     const currentToken = tokenRef.current;
-    if (!currentToken) return;
+    if (!currentToken) {
+      return;
+    }
     setLoading(true);
     setLoadError(null);
     try {
@@ -104,7 +106,9 @@ export default function GymClaimRevertPanel({ revertClaimId = null }: { revertCl
 
   // The first page, once there is a token: again only after a sign-in, never on a refresh.
   useEffect(() => {
-    if (hasToken) void fetchClaims();
+    if (hasToken) {
+      void fetchClaims();
+    }
   }, [hasToken, fetchClaims]);
 
   const openConfirm = useCallback((claim: GymClaim) => {
@@ -119,9 +123,13 @@ export default function GymClaimRevertPanel({ revertClaimId = null }: { revertCl
   // again; a finished one never does.
   const handledRevertId = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasToken || !revertClaimId || handledRevertId.current === revertClaimId) return;
+    if (!hasToken || !revertClaimId || handledRevertId.current === revertClaimId) {
+      return;
+    }
     const currentToken = tokenRef.current;
-    if (!currentToken) return;
+    if (!currentToken) {
+      return;
+    }
     handledRevertId.current = revertClaimId;
     let cancelled = false;
     let settled = false;
@@ -132,32 +140,46 @@ export default function GymClaimRevertPanel({ revertClaimId = null }: { revertCl
           AUTO_APPROVED_GYM_CLAIMS,
           { input: { claimId: revertClaimId, limit: 1 } },
         );
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         const [linked] = result.autoApprovedGymClaims.claims;
-        if (!linked) setLinkOutcome({ kind: 'missing', claimId: revertClaimId });
-        else if (linked.status !== 'approved') setLinkOutcome({ kind: 'alreadyReverted', claimId: revertClaimId });
-        else openConfirm(linked);
+        if (!linked) {
+          setLinkOutcome({ kind: 'missing', claimId: revertClaimId });
+        } else if (linked.status !== 'approved') {
+          setLinkOutcome({ kind: 'alreadyReverted', claimId: revertClaimId });
+        } else {
+          openConfirm(linked);
+        }
       } catch (error) {
         console.error('[GymClaimRevertPanel] Failed to look up the linked claim:', error);
-        if (!cancelled) setLinkOutcome({ kind: 'missing', claimId: revertClaimId });
+        if (!cancelled) {
+          setLinkOutcome({ kind: 'missing', claimId: revertClaimId });
+        }
       } finally {
         settled = true;
       }
     })();
     return () => {
       cancelled = true;
-      if (!settled && handledRevertId.current === revertClaimId) handledRevertId.current = null;
+      if (!settled && handledRevertId.current === revertClaimId) {
+        handledRevertId.current = null;
+      }
     };
   }, [hasToken, revertClaimId, openConfirm]);
 
   const closeConfirm = useCallback(() => {
-    if (reverting) return;
+    if (reverting) {
+      return;
+    }
     setConfirming(null);
   }, [reverting]);
 
   const revert = useCallback(async () => {
     const currentToken = tokenRef.current;
-    if (!currentToken || !confirming) return;
+    if (!currentToken || !confirming) {
+      return;
+    }
     setReverting(true);
     setRefusal(null);
     try {

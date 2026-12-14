@@ -33,7 +33,9 @@ function command(binary: string, argumentsList: string[]): string {
 
 function requiredEnvironment(name: string): string {
   const contents = process.env[name];
-  if (!contents) throw new Error(`Missing ${name}.`);
+  if (!contents) {
+    throw new Error(`Missing ${name}.`);
+  }
   return contents;
 }
 
@@ -42,8 +44,9 @@ function github(path: string): unknown {
 }
 
 function emit(outputs: Record<string, string>): void {
-  if (Object.values(outputs).some((contents) => /[\r\n]/.test(contents)))
+  if (Object.values(outputs).some((contents) => /[\r\n]/.test(contents))) {
     throw new Error('GitHub outputs must be single-line strings.');
+  }
   const outputPath = requiredEnvironment('GITHUB_OUTPUT');
   appendFileSync(
     outputPath,
@@ -64,13 +67,16 @@ export function main(argumentsList = process.argv.slice(2)): void {
   for (let index = 0; index < flags.length; index += 2) {
     const flag = flags[index];
     const contents = flags[index + 1];
-    if (!['--output', '--run-id', '--receipt'].includes(flag) || !contents)
+    if (!['--output', '--run-id', '--receipt'].includes(flag) || !contents) {
       throw new Error(`Invalid argument ${flag}.`);
+    }
     options.set(flag, contents);
   }
   const option = (name: string): string => {
     const contents = options.get(name);
-    if (!contents) throw new Error(`Missing ${name}.`);
+    if (!contents) {
+      throw new Error(`Missing ${name}.`);
+    }
     return contents;
   };
   if (action === 'capture') {
@@ -114,18 +120,29 @@ export function main(argumentsList = process.argv.slice(2)): void {
     );
     return;
   }
-  if (action !== 'resolve' && action !== 'validate') throw new Error('Expected capture, resolve, or validate.');
+  if (action !== 'resolve' && action !== 'validate') {
+    throw new Error('Expected capture, resolve, or validate.');
+  }
   const runId = option('--run-id');
-  if (!/^[1-9]\d*$/.test(runId)) throw new Error('Invalid source run ID.');
+  if (!/^[1-9]\d*$/.test(runId)) {
+    throw new Error('Invalid source run ID.');
+  }
   const repository = requiredEnvironment('GITHUB_REPOSITORY');
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid repository.');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error('Invalid repository.');
+  }
   const sourceAttempt = process.env.SOURCE_RUN_ATTEMPT;
-  if (sourceAttempt && !/^[1-9]\d*$/.test(sourceAttempt)) throw new Error('Invalid source run attempt.');
+  if (sourceAttempt && !/^[1-9]\d*$/.test(sourceAttempt)) {
+    throw new Error('Invalid source run attempt.');
+  }
   const attemptPath = sourceAttempt ? `/attempts/${sourceAttempt}` : '';
   const run = trustedTestflightRun(github(`/repos/${repository}/actions/runs/${runId}${attemptPath}`), repository);
-  if (run.id !== runId) throw new Error('GitHub returned a different source run.');
-  if (sourceAttempt && String(run.attempt) !== sourceAttempt)
+  if (run.id !== runId) {
+    throw new Error('GitHub returned a different source run.');
+  }
+  if (sourceAttempt && String(run.attempt) !== sourceAttempt) {
     throw new Error('GitHub returned a different run attempt.');
+  }
   if (action === 'resolve') {
     const artifactName = `${TESTFLIGHT_RECEIPT_ARTIFACT}-${run.attempt}`;
     const pages: unknown = JSON.parse(
@@ -136,11 +153,15 @@ export function main(argumentsList = process.argv.slice(2)): void {
         `/repos/${repository}/actions/runs/${runId}/artifacts?per_page=100`,
       ]),
     );
-    if (!Array.isArray(pages)) throw new Error('Unreadable native build artifacts.');
+    if (!Array.isArray(pages)) {
+      throw new Error('Unreadable native build artifacts.');
+    }
     const artifacts = pages
       .flatMap((page: unknown) => {
         const { artifacts: entries } = objectFields(page);
-        if (!Array.isArray(entries)) throw new Error('Unreadable native build artifacts.');
+        if (!Array.isArray(entries)) {
+          throw new Error('Unreadable native build artifacts.');
+        }
         return entries.map((entry: unknown) => objectFields(entry));
       })
       .filter((artifact) => artifact.name === artifactName && artifact.expired === false);
@@ -177,9 +198,13 @@ export function main(argumentsList = process.argv.slice(2)): void {
   const receipt = parseTestflightBuildReceipt(JSON.parse(readFileSync(option('--receipt'), 'utf8')));
   validatePinnedTestflightSource(receipt, run);
   const resolveTag = (tag: string) => command('git', ['rev-parse', '--verify', `refs/tags/${tag}^{commit}`]);
-  if (resolveTag(receipt.buildTag) !== receipt.sourceSha) throw new Error('Uploaded build tag moved or is missing.');
+  if (resolveTag(receipt.buildTag) !== receipt.sourceSha) {
+    throw new Error('Uploaded build tag moved or is missing.');
+  }
   if (receipt.previousBuildTag && receipt.previousBuildSha) {
-    if (resolveTag(receipt.previousBuildTag) !== receipt.previousBuildSha) throw new Error('Previous build tag moved.');
+    if (resolveTag(receipt.previousBuildTag) !== receipt.previousBuildSha) {
+      throw new Error('Previous build tag moved.');
+    }
     command('git', ['merge-base', '--is-ancestor', receipt.previousBuildSha, receipt.sourceSha]);
   }
   if (readSupersededTestflightSources(runCommand).has(receipt.sourceSha)) {

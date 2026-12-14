@@ -339,7 +339,9 @@ describe('platform aggregation', () => {
     const calls: string[] = [];
     const outcomes = await publishPlatformsSequentially(['ios', 'android'], async (platform) => {
       calls.push(platform);
-      if (platform === 'ios') throw new Error('fixture callback failure');
+      if (platform === 'ios') {
+        throw new Error('fixture callback failure');
+      }
       return { platform, success: true, attempts: 1, failureKind: null, noChange: false };
     });
 

@@ -99,7 +99,9 @@ export default function GymRemovalSection({ gym, reportsEnabled }: { gym: Gym; r
   }, [deleteGym, gym.uuid, router, deleteState]);
 
   const offer = gymRemovalOffer(deleteState.data);
-  if (!offer || (offer.kind === 'ask' && !reportsEnabled)) return null;
+  if (!offer || (offer.kind === 'ask' && !reportsEnabled)) {
+    return null;
+  }
 
   const language = i18n.resolvedLanguage ?? i18n.language;
 

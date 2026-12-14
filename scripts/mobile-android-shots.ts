@@ -140,13 +140,17 @@ interface ShotsOptions {
 }
 
 function expectValue(flag: string, value: string | undefined): string {
-  if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+  if (value === undefined || value.startsWith('--')) {
+    throw new Error(`${flag} requires a value`);
+  }
   return value;
 }
 
 function expectEnum(flag: string, value: string | undefined, allowed: readonly string[]): string {
   const resolved = expectValue(flag, value);
-  if (!allowed.includes(resolved)) throw new Error(`${flag} must be one of: ${allowed.join(', ')} (got "${resolved}")`);
+  if (!allowed.includes(resolved)) {
+    throw new Error(`${flag} must be one of: ${allowed.join(', ')} (got "${resolved}")`);
+  }
   return resolved;
 }
 
@@ -176,11 +180,17 @@ export function parseShotsArgs(argv: readonly string[]): ShotsOptions {
   let index = 0;
   if (args[index] && !args[index].startsWith('--')) {
     const sub = args[index];
-    if (sub === 'screenshot' || sub === 'shot') options.command = 'screenshot';
-    else if (sub === 'navigate' || sub === 'nav') options.command = 'navigate';
-    else if (sub === 'shutdown') options.command = 'shutdown';
-    else if (sub === 'run') options.command = 'run';
-    else throw new Error(`Unknown subcommand: ${sub} (expected screenshot | navigate | shutdown)`);
+    if (sub === 'screenshot' || sub === 'shot') {
+      options.command = 'screenshot';
+    } else if (sub === 'navigate' || sub === 'nav') {
+      options.command = 'navigate';
+    } else if (sub === 'shutdown') {
+      options.command = 'shutdown';
+    } else if (sub === 'run') {
+      options.command = 'run';
+    } else {
+      throw new Error(`Unknown subcommand: ${sub} (expected screenshot | navigate | shutdown)`);
+    }
     index++;
   }
 
@@ -221,7 +231,9 @@ export function parseShotsArgs(argv: readonly string[]): ShotsOptions {
         break;
       case '--settle': {
         const seconds = Number(expectValue(flag, value));
-        if (!Number.isFinite(seconds) || seconds < 0) throw new Error('--settle requires a non-negative number');
+        if (!Number.isFinite(seconds) || seconds < 0) {
+          throw new Error('--settle requires a non-negative number');
+        }
         options.settleSeconds = seconds;
         index++;
         break;
@@ -278,11 +290,16 @@ export function parseShotsArgs(argv: readonly string[]): ShotsOptions {
  * before the intent fires) or the fixed settle for everything else.
  */
 function navigateAndSettle(serial: string, env: NodeJS.ProcessEnv, options: ShotsOptions, metroLogPath: string): void {
-  if (!options.to) return;
+  if (!options.to) {
+    return;
+  }
   const offset = metroLogOffset(metroLogPath);
   navigate(serial, env, options.to);
-  if (options.story) settleAfterStory(options.story, metroLogPath, offset, options.settleSeconds, LOG);
-  else sleepSeconds(options.settleSeconds);
+  if (options.story) {
+    settleAfterStory(options.story, metroLogPath, offset, options.settleSeconds, LOG);
+  } else {
+    sleepSeconds(options.settleSeconds);
+  }
 }
 
 /** Put the cache SDK on PATH so reused helpers that call bare `adb` resolve it. */
@@ -290,7 +307,9 @@ function applyAndroidPath(env: NodeJS.ProcessEnv): void {
   process.env.PATH = env.PATH;
   process.env.ANDROID_HOME = env.ANDROID_HOME;
   process.env.ANDROID_SDK_ROOT = env.ANDROID_SDK_ROOT;
-  if (env.JAVA_HOME) process.env.JAVA_HOME = env.JAVA_HOME;
+  if (env.JAVA_HOME) {
+    process.env.JAVA_HOME = env.JAVA_HOME;
+  }
 }
 
 function adb(serial: string, args: string[], env: NodeJS.ProcessEnv) {
@@ -314,7 +333,9 @@ function navigate(serial: string, env: NodeJS.ProcessEnv, screen: string): void 
 }
 
 function nextIndex(outDir: string): number {
-  if (!existsSync(outDir)) return 0;
+  if (!existsSync(outDir)) {
+    return 0;
+  }
   const indices = readdirSync(outDir)
     .map((file) => /^(\d+)-/.exec(file)?.[1])
     .filter((found): found is string => Boolean(found))
@@ -334,11 +355,15 @@ function captureScreenshot(serial: string, env: NodeJS.ProcessEnv, label: string
       stdio: ['ignore', fd, 'inherit'],
       env,
     });
-    if (result.status !== 0) throw new Error(`adb screencap exited ${result.status ?? 'null'}`);
+    if (result.status !== 0) {
+      throw new Error(`adb screencap exited ${result.status ?? 'null'}`);
+    }
   } finally {
     closeSync(fd);
   }
-  if (!existsSync(file) || statSync(file).size < 1000) throw new Error('screencap produced an empty image');
+  if (!existsSync(file) || statSync(file).size < 1000) {
+    throw new Error('screencap produced an empty image');
+  }
   return file;
 }
 
@@ -353,7 +378,9 @@ function runMaestroFlow(serial: string, options: ShotsOptions, env: NodeJS.Proce
   const flowName = options.flow ?? 'app-store';
   const androidFlowFile = join(MAESTRO_DIR, `${flowName}-android.yaml`);
   const flowFile = existsSync(androidFlowFile) ? androidFlowFile : join(MAESTRO_DIR, `${flowName}.yaml`);
-  if (!existsSync(flowFile)) throw new Error(`flow not found: ${flowFile}`);
+  if (!existsSync(flowFile)) {
+    throw new Error(`flow not found: ${flowFile}`);
+  }
   const email = process.env.SCREENSHOT_USER_EMAIL ?? DEFAULT_USER_EMAIL;
   const password = process.env.SCREENSHOT_USER_PASSWORD ?? DEFAULT_USER_PASSWORD;
   const captureDir = mkdtempSync(join(tmpdir(), 'boardsesh-android-flow-'));
@@ -375,10 +402,14 @@ function runMaestroFlow(serial: string, options: ShotsOptions, env: NodeJS.Proce
       ],
       { env, cwd: captureDir },
     );
-    if (status !== 0) throw new Error(`Maestro exited ${status}`);
+    if (status !== 0) {
+      throw new Error(`Maestro exited ${status}`);
+    }
     mkdirSync(options.outDir, { recursive: true });
     const pngs = readdirSync(captureDir).filter((file) => file.endsWith('.png'));
-    for (const png of pngs) cpSync(join(captureDir, png), join(options.outDir, png));
+    for (const png of pngs) {
+      cpSync(join(captureDir, png), join(options.outDir, png));
+    }
     console.log(`${LOG} Copied ${pngs.length} flow screenshot(s) to ${options.outDir}`);
   } finally {
     rmSync(captureDir, { recursive: true, force: true });
@@ -440,7 +471,9 @@ function attachToEmulator(): { serial: string; env: NodeJS.ProcessEnv } {
 
 function runScreenshotSubcommand(options: ShotsOptions): number {
   const { serial, env } = attachToEmulator();
-  if (options.to) navigateAndSettle(serial, env, options, resolveMetroLogPath(options.metroLog, ROOT_DIR));
+  if (options.to) {
+    navigateAndSettle(serial, env, options, resolveMetroLogPath(options.metroLog, ROOT_DIR));
+  }
   const label = options.label ?? options.to ?? 'shot';
   const file = captureScreenshot(serial, env, label, options.outDir);
   console.log(`${LOG} Saved ${file}`);
@@ -448,11 +481,16 @@ function runScreenshotSubcommand(options: ShotsOptions): number {
 }
 
 function runNavigateSubcommand(options: ShotsOptions): number {
-  if (!options.to) throw new Error('navigate requires --to <screen> or --story <id>');
+  if (!options.to) {
+    throw new Error('navigate requires --to <screen> or --story <id>');
+  }
   const { serial, env } = attachToEmulator();
   // A story waits for its ready line, so a capture right after this lands on a painted screen.
-  if (options.story) navigateAndSettle(serial, env, options, resolveMetroLogPath(options.metroLog, ROOT_DIR));
-  else navigate(serial, env, options.to);
+  if (options.story) {
+    navigateAndSettle(serial, env, options, resolveMetroLogPath(options.metroLog, ROOT_DIR));
+  } else {
+    navigate(serial, env, options.to);
+  }
   return 0;
 }
 
@@ -467,8 +505,12 @@ export const ANDROID_SHOTS_SHUTDOWN_PORTS: readonly number[] = [METRO_PORT, SCRE
 function stopListeners(ports: readonly number[]): void {
   for (const port of ports) {
     const pids = listeningPids(port);
-    for (const pid of pids) runCapture('kill', [String(pid)]);
-    if (pids.length > 0) console.log(`${LOG} Stopped listener on port ${port}.`);
+    for (const pid of pids) {
+      runCapture('kill', [String(pid)]);
+    }
+    if (pids.length > 0) {
+      console.log(`${LOG} Stopped listener on port ${port}.`);
+    }
     if (portInUse(port)) {
       console.warn(`${LOG} Port ${port} is still in use (no lsof/ss pid found, or another user's process).`);
     }
@@ -499,7 +541,9 @@ function blockUntilExit(metro: ChildProcess): Promise<void> {
   return new Promise<void>((resolvePromise) => {
     let settled = false;
     const finish = (): void => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       process.removeListener('SIGINT', onSignal);
       process.removeListener('SIGTERM', onSignal);
@@ -528,12 +572,13 @@ function blockUntilExit(metro: ChildProcess): Promise<void> {
 }
 
 async function runFullPipeline(options: ShotsOptions): Promise<number> {
-  if (options.flow)
+  if (options.flow) {
     throw new Error(
       'Visual flows now use isolated views. Use vp run mobile:screenshots -- --flow ' +
         options.flow +
         ' (or --story for one view).',
     );
+  }
   const toolchain = ensureAndroidSdk();
   applyAndroidPath(toolchain.env);
   const env = process.env;
@@ -598,7 +643,9 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
       sleepSeconds(settle);
     }
 
-    if (options.flow) runMaestroFlow(serial, options, env);
+    if (options.flow) {
+      runMaestroFlow(serial, options, env);
+    }
 
     if (options.to) {
       navigateAndSettle(serial, env, options, metroLogPath);
@@ -620,13 +667,17 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
     // session is null when startMetroForDevClient itself threw — nothing to stop
     // in that case, but the emulator-side cleanup/hint below still needs to run.
     if (options.shutdown) {
-      if (session) stopDevClientSession(session);
+      if (session) {
+        stopDevClientSession(session);
+      }
       clearAndroidStatusBar(serial);
       shutdownEmulator(serial, env);
     } else if (!succeeded) {
       // A mid-pipeline failure: free the Metro port, but leave the emulator up for
       // debugging and tell the user how to stop it.
-      if (session) stopDevClientSession(session);
+      if (session) {
+        stopDevClientSession(session);
+      }
       console.error(
         `${LOG} Left emulator ${serial} running for debugging; stop it with: vp run mobile:android-shots -- shutdown`,
       );

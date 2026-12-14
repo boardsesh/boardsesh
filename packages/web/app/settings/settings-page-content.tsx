@@ -83,7 +83,9 @@ export default function SettingsPageContent({ signInMethods = false }: SettingsP
       const data = await response.json();
       setProfile(data);
     } catch (error) {
-      if (isSessionSuperseded(error)) return;
+      if (isSessionSuperseded(error)) {
+        return;
+      }
       if (isReloadRequired(error)) {
         setReloadRequired(true);
         return;

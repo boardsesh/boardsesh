@@ -35,7 +35,9 @@ const continuationPayloadSchema = z
   .strict();
 
 function requireCondition(condition: unknown): asserts condition {
-  if (!condition) throw new AuthBackendUnavailableError();
+  if (!condition) {
+    throw new AuthBackendUnavailableError();
+  }
 }
 function secret(base: NextAuthOptions): string {
   const configured = base.secret ?? process.env.NEXTAUTH_SECRET;
@@ -138,7 +140,9 @@ export async function findWebOAuthCallbackScope(
         salt: candidate.name,
       });
       requireCondition(claims && typeof claims.exp === 'number' && Number.isFinite(claims.exp));
-      if (claims.provider === provider && claims.value === state) matches.push(scope);
+      if (claims.provider === provider && claims.value === state) {
+        matches.push(scope);
+      }
     }
     requireCondition(matches.length === 1);
     return matches[0];
@@ -157,15 +161,21 @@ export async function findWebOAuthFlowsToRetire(request: NextRequest, base: Next
     const prefix = `${flowCookie(base, 'state').name}.`;
     const candidates = rawCookies(request).filter((cookie) => cookie.name.startsWith(prefix));
     const retireCount = candidates.length - (MAX_PENDING_FLOWS - 1);
-    if (retireCount <= 0) return [];
+    if (retireCount <= 0) {
+      return [];
+    }
     requireCondition(candidates.length <= MAX_STATE_COOKIES);
     requireCondition(new Set(candidates.map((cookie) => cookie.name)).size === candidates.length);
     const authenticatedFlows: { scope: string; issuedAt: number }[] = [];
     for (const candidate of candidates) {
       const scope = candidate.name.slice(prefix.length);
-      if (!scopePattern.test(scope)) continue;
+      if (!scopePattern.test(scope)) {
+        continue;
+      }
       const issuedAt = await authenticatedStateIssuedAt(candidate, base);
-      if (issuedAt !== null) authenticatedFlows.push({ scope, issuedAt });
+      if (issuedAt !== null) {
+        authenticatedFlows.push({ scope, issuedAt });
+      }
     }
     requireCondition(authenticatedFlows.length >= retireCount);
     return authenticatedFlows
@@ -205,7 +215,9 @@ async function appleForm(request: NextRequest): Promise<{ body: string; state: s
   try {
     while (true) {
       const part = await Promise.race([reader.read(), deadline]);
-      if (part.done) break;
+      if (part.done) {
+        break;
+      }
       total += part.value.byteLength;
       requireCondition(total <= MAX_BODY_BYTES);
       chunks.push(part.value);
@@ -215,7 +227,9 @@ async function appleForm(request: NextRequest): Promise<{ body: string; state: s
     requireCondition(states.length === 1 && states[0].length > 0 && states[0].length <= 1024);
     return { body, state: states[0] };
   } finally {
-    if (timeout) clearTimeout(timeout);
+    if (timeout) {
+      clearTimeout(timeout);
+    }
     void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
@@ -332,7 +346,9 @@ export async function resumeAppleOAuthCallback(
     requireCondition(states.length === 1 && states[0] === payload.state);
     requireCondition((await findWebOAuthCallbackScope(request, base, 'apple', payload.state)) === scope);
     const headers = new Headers(request.headers);
-    for (const header of ['content-length', 'content-encoding', 'transfer-encoding']) headers.delete(header);
+    for (const header of ['content-length', 'content-encoding', 'transfer-encoding']) {
+      headers.delete(header);
+    }
     headers.set('Content-Type', 'application/x-www-form-urlencoded');
     const resumed = new NextRequest(new URL(APPLE_CALLBACK_PATH, site.origin), {
       method: 'POST',
@@ -352,8 +368,9 @@ export async function resumeAppleOAuthCallback(
             headers: new Headers(response.headers),
           }),
         );
-        for (const observed of observedNames)
+        for (const observed of observedNames) {
           result.headers.append('Set-Cookie', cookieHeader(observed, '', secure, 0));
+        }
         return result;
       },
     };

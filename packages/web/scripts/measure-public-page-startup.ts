@@ -70,11 +70,15 @@ type TrialValidity = {
 
 /** Failed or unfinished scripts must never masquerade as successful byte savings. */
 export function assertStartupTrial(trial: TrialValidity): void {
-  if (trial.errors.length) throw new Error(`Browser errors: ${trial.errors.join('; ')}`);
-  if (trial.pendingScriptUrls.length)
+  if (trial.errors.length) {
+    throw new Error(`Browser errors: ${trial.errors.join('; ')}`);
+  }
+  if (trial.pendingScriptUrls.length) {
     throw new Error('Script requests remain in flight at the 15-second cutoff; trial is invalid');
-  if (trial.readyState !== 'complete' || !Number.isFinite(trial.documentCompleteMs) || trial.documentCompleteMs <= 0)
+  }
+  if (trial.readyState !== 'complete' || !Number.isFinite(trial.documentCompleteMs) || trial.documentCompleteMs <= 0) {
     throw new Error('Page did not finish loading within the fixed 15-second window; trial is invalid');
+  }
   const lcpMs = trial.metrics?.lcpMs;
   if (
     lcpMs === undefined ||
@@ -85,10 +89,12 @@ export function assertStartupTrial(trial: TrialValidity): void {
     trial.decodedJavaScriptBytes <= 0 ||
     !Number.isFinite(trial.initialDecodedJavaScriptBytes) ||
     trial.initialDecodedJavaScriptBytes <= 0
-  )
+  ) {
     throw new Error('Missing LCP or JavaScript measurements; trial is invalid');
-  if (!trial.heading || trial.heading !== trial.expectedHeading)
+  }
+  if (!trial.heading || trial.heading !== trial.expectedHeading) {
     throw new Error('The measured page lost its server-rendered H1');
+  }
 }
 
 export function initialScriptUrls(html: string, origin: string): string[] {
@@ -110,8 +116,9 @@ export function summarizeScripts(resources: readonly ScriptResource[]) {
 }
 
 export function median(measurements: readonly number[]): number {
-  if (measurements.length === 0 || measurements.some((measurement) => !Number.isFinite(measurement)))
+  if (measurements.length === 0 || measurements.some((measurement) => !Number.isFinite(measurement))) {
     throw new Error('Median requires finite measurements');
+  }
   const sorted = [...measurements].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
@@ -137,12 +144,18 @@ function textContent(html: string): string {
 
 async function readPage(origin: string, path: string) {
   const response = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(60_000) });
-  if (!response.ok) throw new Error(`Fixture ${path} returned HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Fixture ${path} returned HTTP ${response.status}`);
+  }
   const html = await response.text();
   const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
-  if (!heading) throw new Error(`Fixture ${path} has no server-rendered H1`);
+  if (!heading) {
+    throw new Error(`Fixture ${path} has no server-rendered H1`);
+  }
   const finalUrl = new URL(response.url);
-  if (finalUrl.origin !== origin) throw new Error(`Fixture ${path} redirected outside the isolated origin`);
+  if (finalUrl.origin !== origin) {
+    throw new Error(`Fixture ${path} redirected outside the isolated origin`);
+  }
   return { html, heading: textContent(heading), path: finalUrl.pathname + finalUrl.search };
 }
 
@@ -161,12 +174,21 @@ async function discoverFixtures(origin: string, backendOrigin: string): Promise<
   };
   const gym = payload.data?.gymBySlug;
   const gymSlug = gym?.slug;
-  if (!response.ok || payload.errors || gymSlug !== 'public-page-startup-fixture' || !gym?.isPublic || !gym.boardCount)
+  if (
+    !response.ok ||
+    payload.errors ||
+    gymSlug !== 'public-page-startup-fixture' ||
+    !gym?.isPublic ||
+    !gym.boardCount
+  ) {
     throw new Error('The deterministic startup gym and its public Kilter installation are missing');
+  }
   const gymPage = await readPage(origin, `/gym/${encodeURIComponent(gymSlug)}`);
   const list = await readPage(origin, '/kilter/original/12x12-square/screw_bolt/40/list');
   const climbHref = /<a\b[^>]*\bhref="([^"]*\/view\/[^"?#]+)"/i.exec(list.html)?.[1];
-  if (!climbHref || !climbHref.startsWith('/')) throw new Error('Seeded Kilter list has no crawlable climb link');
+  if (!climbHref || !climbHref.startsWith('/')) {
+    throw new Error('Seeded Kilter list has no crawlable climb link');
+  }
   const climb = await readPage(origin, climbHref.replace(/&amp;/g, '&'));
   return [
     { kind: 'gym', path: gymPage.path, heading: gymPage.heading },
@@ -187,7 +209,9 @@ async function installObservers(page: Page) {
       }
     }).observe({ type: 'largest-contentful-paint', buffered: true });
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) metrics.longTasks.push(entry.duration);
+      for (const entry of list.getEntries()) {
+        metrics.longTasks.push(entry.duration);
+      }
     }).observe({ type: 'longtask', buffered: true });
     let sessionStart = 0;
     let sessionLast = 0;
@@ -195,7 +219,9 @@ async function installObservers(page: Page) {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
-        if (shift.hadRecentInput) continue;
+        if (shift.hadRecentInput) {
+          continue;
+        }
         if (entry.startTime - sessionLast > 1000 || entry.startTime - sessionStart > 5000) {
           sessionStart = entry.startTime;
           sessionScore = 0;
@@ -211,8 +237,11 @@ async function installObservers(page: Page) {
 async function finishTrace(session: CDPSession, filename: string) {
   const finished = new Promise<{ stream: string }>((resolveTrace, rejectTrace) => {
     session.once('Tracing.tracingComplete', (payload) => {
-      if (!payload.stream || payload.dataLossOccurred) rejectTrace(new Error('CDP trace is missing or incomplete'));
-      else resolveTrace({ stream: payload.stream });
+      if (!payload.stream || payload.dataLossOccurred) {
+        rejectTrace(new Error('CDP trace is missing or incomplete'));
+      } else {
+        resolveTrace({ stream: payload.stream });
+      }
     });
   });
   await session.send('Tracing.end');
@@ -221,7 +250,9 @@ async function finishTrace(session: CDPSession, filename: string) {
   while (true) {
     const part = await session.send('IO.read', { handle: stream });
     trace += part.base64Encoded ? Buffer.from(part.data, 'base64').toString('utf8') : part.data;
-    if (part.eof) break;
+    if (part.eof) {
+      break;
+    }
   }
   await session.send('IO.close', { handle: stream });
   await writeFile(filename, trace);
@@ -242,8 +273,9 @@ export async function measureStartup(options: {
   // Deliberately refuse deployed hosts: this harness belongs to the isolated seeded stack.
   for (const origin of [...revisions.map((revision) => revision.origin), options.backendOrigin]) {
     const url = new URL(origin);
-    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1')
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') {
       throw new Error('Startup measurement requires loopback origins');
+    }
   }
   await mkdir(options.outputDirectory, { recursive: true });
   for (const revision of revisions) {
@@ -251,16 +283,18 @@ export async function measureStartup(options: {
       signal: AbortSignal.timeout(15_000),
     });
     const health = (await healthResponse.json()) as { status?: string; release?: string };
-    if (!healthResponse.ok || health.status !== 'ok' || health.release !== revision.sha)
+    if (!healthResponse.ok || health.status !== 'ok' || health.release !== revision.sha) {
       throw new Error(`The ${revision.name} runtime does not report its exact built source revision`);
+    }
     await writeFile(join(options.outputDirectory, `${revision.name}-health.json`), JSON.stringify(health, null, 2));
   }
   const fixtures = await discoverFixtures(options.candidateOrigin, options.backendOrigin);
   for (const revision of revisions) {
     for (const fixture of fixtures) {
       const rendered = await readPage(revision.origin, fixture.path);
-      if (rendered.path !== fixture.path || rendered.heading !== fixture.heading)
+      if (rendered.path !== fixture.path || rendered.heading !== fixture.heading) {
         throw new Error(`Revisions do not render the same ${fixture.kind} fixture`);
+      }
     }
   }
   await writeFile(
@@ -293,17 +327,21 @@ export async function measureStartup(options: {
           const inFlightScripts = new Set<PlaywrightRequest>();
           page.on('pageerror', (error) => errors.push(error.message));
           page.on('request', (request) => {
-            if (request.resourceType() === 'script') inFlightScripts.add(request);
+            if (request.resourceType() === 'script') {
+              inFlightScripts.add(request);
+            }
           });
           page.on('requestfinished', (request) => inFlightScripts.delete(request));
           page.on('requestfailed', (request) => {
             inFlightScripts.delete(request);
-            if (request.resourceType() === 'script')
+            if (request.resourceType() === 'script') {
               errors.push(`Script request failed: ${request.url()} (${request.failure()?.errorText})`);
+            }
           });
           page.on('response', (scriptResponse) => {
-            if (scriptResponse.request().resourceType() === 'script' && scriptResponse.status() >= 400)
+            if (scriptResponse.request().resourceType() === 'script' && scriptResponse.status() >= 400) {
               errors.push(`Script returned HTTP ${scriptResponse.status()}: ${scriptResponse.url()}`);
+            }
           });
           await installObservers(page);
           const session = await context.newCDPSession(page);
@@ -327,7 +365,9 @@ export async function measureStartup(options: {
             waitUntil: 'commit',
             timeout: 60_000,
           });
-          if (response?.status() !== 200) throw new Error(`Trial returned HTTP ${response?.status()}`);
+          if (response?.status() !== 200) {
+            throw new Error(`Trial returned HTTP ${response?.status()}`);
+          }
           // A fixed window from navigation commit includes immediate asynchronous account code.
           // No scrolling, interaction, query prewarming or consent changes occur during a trial.
           await page.waitForTimeout(STARTUP_PROFILE.observationMs);
@@ -410,7 +450,9 @@ export async function measureStartup(options: {
             errors,
             expectedHeading,
           });
-          if (!metrics) throw new Error('Missing startup observer snapshot');
+          if (!metrics) {
+            throw new Error('Missing startup observer snapshot');
+          }
           const metric = (name: string) => (cpu.metrics.find((entry) => entry.name === name)?.value ?? 0) * 1000;
           const result: TrialResult = {
             revision: revision.name,
@@ -484,16 +526,19 @@ export async function measureStartup(options: {
     JSON.stringify({ profile: STARTUP_PROFILE, summary, comparisons, accepted, results }, null, 2),
   );
   console.log(JSON.stringify({ summary, comparisons, accepted }, null, 2));
-  if (!accepted) throw new Error('Startup reduction acceptance was not met; inspect the saved paired measurements');
+  if (!accepted) {
+    throw new Error('Startup reduction acceptance was not met; inspect the saved paired measurements');
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [baselineOrigin, candidateOrigin, backendOrigin, baselineSha, candidateSha, outputDirectory] =
     process.argv.slice(2);
-  if (!baselineOrigin || !candidateOrigin || !backendOrigin || !baselineSha || !candidateSha || !outputDirectory)
+  if (!baselineOrigin || !candidateOrigin || !backendOrigin || !baselineSha || !candidateSha || !outputDirectory) {
     throw new Error(
       'Usage: measure-public-page-startup.ts <baseline-origin> <candidate-origin> <backend-origin> <baseline-sha> <candidate-sha> <output-dir>',
     );
+  }
   void measureStartup({
     baselineOrigin,
     candidateOrigin,

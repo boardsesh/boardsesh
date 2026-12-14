@@ -29,8 +29,12 @@ type LinkAccount = NonNullable<Adapter['linkAccount']>;
  */
 async function readCallbackSession(base: NextAuthOptions, request: NextRequest): Promise<SessionRead> {
   const cookieName = base.cookies?.sessionToken?.name;
-  if (!cookieName) return { status: 'unreadable' };
-  if (!request.cookies.getAll().some(({ name }) => name.startsWith(cookieName))) return { status: 'none' };
+  if (!cookieName) {
+    return { status: 'unreadable' };
+  }
+  if (!request.cookies.getAll().some(({ name }) => name.startsWith(cookieName))) {
+    return { status: 'none' };
+  }
   try {
     // The same cookies and nothing else: getToken would also take a Bearer header.
     const cookiesOnly = new NextRequest(request.url, { headers: { cookie: request.headers.get('cookie') ?? '' } });
@@ -94,13 +98,19 @@ async function passwordChangedAt(userId: string): Promise<Date | null> {
  * variable set whenever the backend's mode leaves `off`.
  */
 export async function withSessionLinkGuard(base: NextAuthOptions, request: NextRequest): Promise<NextAuthOptions> {
-  if (!partnerLinkGuardActive()) return base;
+  if (!partnerLinkGuardActive()) {
+    return base;
+  }
   // The adapter type is a union of NextAuth's and Auth.js's; both take one account.
   const linkAccount = base.adapter?.linkAccount as unknown as ((account: AdapterAccount) => unknown) | undefined;
-  if (!base.adapter || !linkAccount) return base;
+  if (!base.adapter || !linkAccount) {
+    return base;
+  }
   const callbackSession = await readCallbackSession(base, request);
   const guardedLinkAccount = async (account: AdapterAccount) => {
-    if (callbackSession.status === 'unreadable') throw new StaleSessionLinkError();
+    if (callbackSession.status === 'unreadable') {
+      throw new StaleSessionLinkError();
+    }
     // NextAuth links into the cookie's user, so a matching user id is that link.
     // Any other link is to a user this callback created or matched by email.
     if (callbackSession.status === 'read' && callbackSession.token.sub === account.userId) {
@@ -114,7 +124,9 @@ export async function withSessionLinkGuard(base: NextAuthOptions, request: NextR
           throw new StaleSessionLinkError();
         }),
       };
-      if (!isSignInGoodForPartnerConsent(signIn, now)) throw new StaleSessionLinkError();
+      if (!isSignInGoodForPartnerConsent(signIn, now)) {
+        throw new StaleSessionLinkError();
+      }
     }
     return linkAccount(account);
   };

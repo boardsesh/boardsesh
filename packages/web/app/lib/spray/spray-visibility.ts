@@ -20,8 +20,12 @@ export type SprayWallVisibility = 'public' | 'unlisted' | 'private';
  * `sprayWallVisibility` applies in the app.
  */
 export function resolveSprayWallVisibility(board: { isPublic: boolean; isUnlisted: boolean }): SprayWallVisibility {
-  if (board.isPublic) return 'public';
-  if (board.isUnlisted) return 'unlisted';
+  if (board.isPublic) {
+    return 'public';
+  }
+  if (board.isUnlisted) {
+    return 'unlisted';
+  }
   return 'private';
 }
 
@@ -42,8 +46,12 @@ export const WALL_CAPABILITY_PARAM = 'wall';
  * longer than any uuid is dropped before it reaches the backend.
  */
 export function readWallCapability(wallParam: string | string[] | undefined): string | undefined {
-  if (typeof wallParam !== 'string') return undefined;
-  if (wallParam.length === 0 || wallParam.length > 64) return undefined;
+  if (typeof wallParam !== 'string') {
+    return undefined;
+  }
+  if (wallParam.length === 0 || wallParam.length > 64) {
+    return undefined;
+  }
   return wallParam;
 }
 
@@ -74,7 +82,9 @@ export function resolveSprayWallAccess(
   wallParam: string | string[] | undefined,
 ): SprayWallAccess {
   const visibility = resolveSprayWallVisibility(board);
-  if (visibility === 'private') return 'refuse';
+  if (visibility === 'private') {
+    return 'refuse';
+  }
   const capability = readWallCapability(wallParam);
   if (visibility === 'public') {
     // A public wall is world-readable, so a param is not needed — but a WRONG one

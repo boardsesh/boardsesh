@@ -173,7 +173,9 @@ export default function DeveloperAppsContent() {
 
   /** Resolves with the text to show in the form, or null once saved. */
   const submitForm = async (state: AppFormState): Promise<string | null> => {
-    if (!formTarget) return null;
+    if (!formTarget) {
+      return null;
+    }
     const client = createGraphQLHttpClient(token);
     try {
       if (formTarget.kind === 'create') {
@@ -215,7 +217,9 @@ export default function DeveloperAppsContent() {
   };
 
   const confirmPending = async () => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const client = createGraphQLHttpClient(token);
     setWorking(true);
     try {
@@ -299,7 +303,9 @@ export default function DeveloperAppsContent() {
         </Box>
       );
     }
-    if (listProblem?.kind === 'email-not-verified') return <DeveloperEmailPanel onVerified={reloadApps} />;
+    if (listProblem?.kind === 'email-not-verified') {
+      return <DeveloperEmailPanel onVerified={reloadApps} />;
+    }
     if (listProblem?.kind === 'banned') {
       return (
         <StatePanel

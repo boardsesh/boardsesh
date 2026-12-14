@@ -34,7 +34,9 @@ type ReauthenticatePageProps = { searchParams: Promise<Record<string, string | s
  * silent sign-in can never satisfy it.
  */
 export default async function ReauthenticatePage({ searchParams }: ReauthenticatePageProps) {
-  if (browserSessionRouteMode().kind !== 'better-auth') notFound();
+  if (browserSessionRouteMode().kind !== 'better-auth') {
+    notFound();
+  }
   const { callbackUrl, outcome } = await searchParams;
   // Only the return route sends these; either one only changes what the page says.
   const shownOutcome: ReauthenticationOutcome | undefined =

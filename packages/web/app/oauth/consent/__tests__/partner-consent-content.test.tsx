@@ -55,7 +55,9 @@ function details(overrides: Record<string, unknown> = {}) {
 
 /** The JSON a request posted. Every consent call sends a string body. */
 function postedJson(init: RequestInit): Record<string, unknown> {
-  if (typeof init.body !== 'string') throw new Error('expected a JSON string body');
+  if (typeof init.body !== 'string') {
+    throw new Error('expected a JSON string body');
+  }
   return JSON.parse(init.body) as Record<string, unknown>;
 }
 

@@ -277,7 +277,9 @@ function GatedClaimCta({
     serverHasSession: hasSession,
     listingState,
   });
-  if (!isPublic || variant === 'hidden') return null;
+  if (!isPublic || variant === 'hidden') {
+    return null;
+  }
   return (
     <GymClaimCta
       gymUuid="gym-1"

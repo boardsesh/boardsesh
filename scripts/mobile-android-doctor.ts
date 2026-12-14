@@ -42,8 +42,11 @@ function reportLatestDevRelease(): void {
     return;
   }
   const tag = resolveLatestDevTag();
-  if (tag) ok('dev-client release', `${tag} (latest)`);
-  else warn('dev-client release', 'gh unauthenticated/offline or no rn-android-dev-* release found');
+  if (tag) {
+    ok('dev-client release', `${tag} (latest)`);
+  } else {
+    warn('dev-client release', 'gh unauthenticated/offline or no rn-android-dev-* release found');
+  }
 }
 
 export function main(argv: readonly string[] = process.argv.slice(2)): number {
@@ -55,8 +58,11 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
 
   // Host capabilities (read-only).
   const kvm = existsSync('/dev/kvm');
-  if (kvm) ok('KVM', '/dev/kvm present — hardware-accelerated x86_64 emulation');
-  else warn('KVM', '/dev/kvm missing — x86_64 emulation will be slow (TCG)');
+  if (kvm) {
+    ok('KVM', '/dev/kvm present — hardware-accelerated x86_64 emulation');
+  } else {
+    warn('KVM', '/dev/kvm missing — x86_64 emulation will be slow (TCG)');
+  }
 
   const systemJava = runCapture('java', ['-version']);
   ok('system java', (systemJava.stderr || systemJava.stdout).split(/\r?\n/)[0] || 'unknown');
@@ -75,24 +81,36 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   ok('API level', String(ANDROID_API_LEVEL));
 
   const java21 = resolveJava21(false);
-  if (java21) ok('JDK 21', java21);
-  else warn('JDK 21', checkOnly ? 'not provisioned (run without --check)' : 'missing');
+  if (java21) {
+    ok('JDK 21', java21);
+  } else {
+    warn('JDK 21', checkOnly ? 'not provisioned (run without --check)' : 'missing');
+  }
 
   for (const [label, path] of [
     ['adb', adbPath(home)],
     ['emulator', emulatorPath(home)],
     ['avdmanager', avdmanagerPath(home)],
   ] as const) {
-    if (existsSync(path)) ok(label, path);
-    else warn(label, checkOnly ? 'not installed (run without --check)' : 'missing');
+    if (existsSync(path)) {
+      ok(label, path);
+    } else {
+      warn(label, checkOnly ? 'not installed (run without --check)' : 'missing');
+    }
   }
 
   const avdName = resolveAvdName();
-  if (avdExists(avdName, androidEnv())) ok('AVD', `${avdName} ready`);
-  else warn('AVD', `${avdName} not created yet (created on first \`vp run mobile:android-shots\`)`);
+  if (avdExists(avdName, androidEnv())) {
+    ok('AVD', `${avdName} ready`);
+  } else {
+    warn('AVD', `${avdName} not created yet (created on first \`vp run mobile:android-shots\`)`);
+  }
 
-  if (commandExists('maestro')) ok('maestro', 'on PATH (--flow runs available)');
-  else warn('maestro', 'not on PATH (only needed for --flow Maestro runs)');
+  if (commandExists('maestro')) {
+    ok('maestro', 'on PATH (--flow runs available)');
+  } else {
+    warn('maestro', 'not on PATH (only needed for --flow Maestro runs)');
+  }
 
   reportLatestDevRelease();
 

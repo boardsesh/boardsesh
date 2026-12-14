@@ -20,7 +20,9 @@ const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 function pageRoutes(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) return pageRoutes(path);
+    if (entry.isDirectory()) {
+      return pageRoutes(path);
+    }
     return entry.name === 'page.tsx' ? [relative(appRoot, path).replace(/\.tsx$/, '')] : [];
   });
 }

@@ -19,7 +19,9 @@ export default function AdPixelsClient() {
   pathnameRef.current = pathname;
 
   useEffect(() => {
-    if (pathname) syncAdPixels(pathname);
+    if (pathname) {
+      syncAdPixels(pathname);
+    }
   }, [pathname, granted, snapshot.record]);
 
   // A withdrawal on another origin or tab changes the shared cookie without
@@ -27,7 +29,9 @@ export default function AdPixelsClient() {
   useEffect(
     () =>
       subscribeWebConsent(() => {
-        if (pathnameRef.current) syncAdPixels(pathnameRef.current);
+        if (pathnameRef.current) {
+          syncAdPixels(pathnameRef.current);
+        }
       }),
     [],
   );

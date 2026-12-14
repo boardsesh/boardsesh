@@ -80,7 +80,9 @@ export const AscentStatus = ({
   const supportsMirroring = boardSupportsMirroring(boardName, layoutId ?? 1);
 
   if (supportsMirroring) {
-    if (!regularStatus && !mirroredStatus) return null;
+    if (!regularStatus && !mirroredStatus) {
+      return null;
+    }
 
     return (
       <>
@@ -107,7 +109,9 @@ export const AscentStatus = ({
     );
   }
 
-  if (!overallStatus) return null;
+  if (!overallStatus) {
+    return null;
+  }
 
   return (
     <AscentStatusIcon

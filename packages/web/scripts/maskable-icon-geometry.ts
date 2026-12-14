@@ -60,9 +60,13 @@ export async function measureContentRadiusRatio(imagePath: string): Promise<numb
 
   for (let y = 0; y < info.height; y++) {
     for (let x = 0; x < info.width; x++) {
-      if (data[(y * info.width + x) * info.channels + 3] <= ALPHA_FLOOR) continue;
+      if (data[(y * info.width + x) * info.channels + 3] <= ALPHA_FLOOR) {
+        continue;
+      }
       const radius = Math.hypot(x - centreX, y - centreY);
-      if (radius > maxRadius) maxRadius = radius;
+      if (radius > maxRadius) {
+        maxRadius = radius;
+      }
     }
   }
 
@@ -95,9 +99,13 @@ export async function measureOpaqueContentRadiusRatio(
         Math.abs(data[pixel + 1] - groundPixel[1]),
         Math.abs(data[pixel + 2] - groundPixel[2]),
       );
-      if (distanceFromGround <= groundTolerance) continue;
+      if (distanceFromGround <= groundTolerance) {
+        continue;
+      }
       const radius = Math.hypot(x - centreX, y - centreY);
-      if (radius > maxRadius) maxRadius = radius;
+      if (radius > maxRadius) {
+        maxRadius = radius;
+      }
     }
   }
 

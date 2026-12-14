@@ -35,7 +35,9 @@ function writeSource(root: string, relative: string, source: string) {
 function makeFixture(variant: FixtureVariant = 'current-credential') {
   const root = mkdtempSync(join(tmpdir(), 'boardsesh-probe-injector-'));
   fixtureRoots.push(root);
-  for (const [relative, source] of Object.entries(probeFixture(variant))) writeSource(root, relative, source);
+  for (const [relative, source] of Object.entries(probeFixture(variant))) {
+    writeSource(root, relative, source);
+  }
   return root;
 }
 
@@ -82,12 +84,16 @@ function expectUnchangedFailure(root: string, name: 'standard' | 'opening', mess
   const result = inject(root, name);
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(message);
-  if (relative) expect(result.stderr).toContain(relative);
+  if (relative) {
+    expect(result.stderr).toContain(relative);
+  }
   expect(snapshot(root)).toEqual(before);
 }
 
 afterEach(() => {
-  for (const root of fixtureRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of fixtureRoots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe('probe injector supported source variants', () => {
@@ -141,8 +147,11 @@ describe('probe injector supported source variants', () => {
       const before = readSource(root, 'src/components/onboarding/ConsentGate.tsx');
       applyStandard(root, ...(settle ? ['--settle-consent'] : []));
       const consent = readSource(root, 'src/components/onboarding/ConsentGate.tsx');
-      if (settle) expect(consent).toContain("process.env.EXPO_PUBLIC_PERF_PROBE === '1'");
-      else expect(consent).toBe(before);
+      if (settle) {
+        expect(consent).toContain("process.env.EXPO_PUBLIC_PERF_PROBE === '1'");
+      } else {
+        expect(consent).toBe(before);
+      }
     }
   });
 });
@@ -274,7 +283,9 @@ describe('probe injectors reject unsupported anchors before writing', () => {
   it.each(['standard', 'opening'] as const)('a second %s application fails without additional writes', (name) => {
     const root = makeFixture();
     applyStandard(root);
-    if (name === 'opening') expect(inject(root, 'opening').status).toBe(0);
+    if (name === 'opening') {
+      expect(inject(root, 'opening').status).toBe(0);
+    }
     expectUnchangedFailure(root, name, 'already applied');
   });
 });

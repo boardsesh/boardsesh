@@ -27,12 +27,16 @@ export function listArtGeometryEntries(): CatalogueEntry[] {
 
 export function getQuantumArtDetails(layoutId: number, sizeId: number, scaleCanvas = false): BoardRenderDetails {
   const geometry = getQuantumBundledGeometry(layoutId, sizeId);
-  if (!geometry) throw new Error(`Missing Quantum geometry ${layoutId}-${sizeId}`);
+  if (!geometry) {
+    throw new Error(`Missing Quantum geometry ${layoutId}-${sizeId}`);
+  }
   const details = getQuantumBoardDetails({
     ...geometry,
     placements: geometry.placements.map((hold) => ({ id: hold.placementId, x: hold.x, y: hold.y })),
   });
-  if (!details || details.neutralGrid.model === 'belay') throw new Error('Quantum art is unavailable for this model');
+  if (!details || details.neutralGrid.model === 'belay') {
+    throw new Error('Quantum art is unavailable for this model');
+  }
   const model = details.neutralGrid.model === 's' ? 's-fitness' : details.neutralGrid.model;
   const projected = projectQuantumBoardArtwork(details, { scaleCanvas });
   return { ...projected, set_ids: [1], set_names: ['Default'], images_to_holds: { [`quantum/${model}`]: [] } };

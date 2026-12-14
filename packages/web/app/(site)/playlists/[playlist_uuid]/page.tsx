@@ -50,7 +50,9 @@ export default async function PlaylistDetailPage({ params }: { params: Promise<{
   // Only `missing` 404s. `unavailable` means the GraphQL call failed, and the
   // client component refetches on mount, so the page still resolves for a real
   // playlist during a backend blip rather than being 404'd out of the index.
-  if (playlistResult.status === 'missing') notFound();
+  if (playlistResult.status === 'missing') {
+    notFound();
+  }
 
   const initialPlaylist = playlistResult.status === 'found' ? playlistResult.playlist : null;
 

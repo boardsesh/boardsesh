@@ -183,8 +183,12 @@ describe('GymBoardsTab — add-board dialog', () => {
 
   it('loads one more page when followed boards fill the first page', async () => {
     mockRequest.mockImplementation(async (document: string, variables?: { input?: { offset?: number } }) => {
-      if (document.includes('gymBoards')) return { gymBoards: [] };
-      if (document.includes('strayBoardsForGym')) return { strayBoardsForGym: [] };
+      if (document.includes('gymBoards')) {
+        return { gymBoards: [] };
+      }
+      if (document.includes('strayBoardsForGym')) {
+        return { strayBoardsForGym: [] };
+      }
       if (variables?.input?.offset === 0) {
         return {
           myBoards: {
@@ -559,10 +563,11 @@ describe('GymBoardsTab — delete board', () => {
     const { rerender } = render(<GymBoardsTab gym={gym} onGymChange={onGymChange} />);
     fireEvent.click(await screen.findByRole('button', { name: /^delete$/i }));
     mockRequest.mockImplementation(async (operation: string) => {
-      if (operation.includes('query GetGym('))
+      if (operation.includes('query GetGym(')) {
         return new Promise((resolve) => {
           resolveGym = resolve;
         });
+      }
       return { gymBoards: [] };
     });
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^delete board$/i }));
@@ -586,12 +591,15 @@ describe('GymBoardsTab — delete board', () => {
     await screen.findByText('Garage Board');
     let listReadCount = 0;
     mockRequest.mockImplementation(async (operation: string) => {
-      if (operation.includes('query GetGym(')) return { gym };
+      if (operation.includes('query GetGym(')) {
+        return { gym };
+      }
       listReadCount += 1;
-      if (listReadCount === 1)
+      if (listReadCount === 1) {
         return new Promise((resolve) => {
           resolveStaleBoards = resolve;
         });
+      }
       return { gymBoards: [] };
     });
     mockToken.current = 'refreshed-token';
@@ -867,9 +875,12 @@ describe('GymBoardsTab — Print poster', () => {
 describe('GymBoardsTab — editing', () => {
   function editingRequests(detail: UserBoard) {
     mockRequest.mockImplementation(async (document: string) => {
-      if (document.includes('query GetBoard(')) return { board: detail };
-      if (document.includes('gymBoards'))
+      if (document.includes('query GetBoard(')) {
+        return { board: detail };
+      }
+      if (document.includes('gymBoards')) {
         return { gymBoards: [makeBoard({ name: 'Partial list record', canEdit: true })] };
+      }
       return { strayBoardsForGym: [] };
     });
   }
@@ -934,7 +945,9 @@ describe('GymBoardsTab — editing', () => {
     let listReadCount = 0;
     const updatedBoard = makeBoard({ name: 'Renamed wall', canEdit: true });
     mockRequest.mockImplementation(async (document: string) => {
-      if (document.includes('query GetBoard(')) return { board: makeBoard({ canEdit: true }) };
+      if (document.includes('query GetBoard(')) {
+        return { board: makeBoard({ canEdit: true }) };
+      }
       if (document.includes('gymBoards')) {
         listReadCount += 1;
         return { gymBoards: [listReadCount === 1 ? makeBoard({ canEdit: true }) : updatedBoard] };
@@ -968,11 +981,14 @@ describe('GymBoardsTab — editing', () => {
   it('ignores a board detail response arriving after the editor was closed', async () => {
     let resolveDetail!: (response: { board: UserBoard }) => void;
     mockRequest.mockImplementation(async (document: string) => {
-      if (document.includes('query GetBoard('))
+      if (document.includes('query GetBoard(')) {
         return new Promise<{ board: UserBoard }>((resolve) => {
           resolveDetail = resolve;
         });
-      if (document.includes('gymBoards')) return { gymBoards: [makeBoard({ canEdit: true })] };
+      }
+      if (document.includes('gymBoards')) {
+        return { gymBoards: [makeBoard({ canEdit: true })] };
+      }
       return { strayBoardsForGym: [] };
     });
     render(<GymBoardsTab gym={gym} onGymChange={vi.fn()} />);
@@ -1030,12 +1046,21 @@ describe('GymBoardsTab — reported boards', () => {
 
   function stubReported() {
     mockRequest.mockImplementation(async (document: string) => {
-      if (document.includes('strayBoardsForGym')) return { strayBoardsForGym: [] };
-      if (document.includes('resolveDirectoryReport'))
+      if (document.includes('strayBoardsForGym')) {
+        return { strayBoardsForGym: [] };
+      }
+      if (document.includes('resolveDirectoryReport')) {
         return { resolveDirectoryReport: { ...waitingReport, status: 'kept' } };
-      if (document.includes('boardReports')) return { boardReports: [waitingReport] };
-      if (document.includes('gymBoards')) return { gymBoards: [quiet, flagged] };
-      if (document.includes('query GetGym(')) return { gym };
+      }
+      if (document.includes('boardReports')) {
+        return { boardReports: [waitingReport] };
+      }
+      if (document.includes('gymBoards')) {
+        return { gymBoards: [quiet, flagged] };
+      }
+      if (document.includes('query GetGym(')) {
+        return { gym };
+      }
       return { myBoards: { boards: [], totalCount: 0, hasMore: false } };
     });
   }

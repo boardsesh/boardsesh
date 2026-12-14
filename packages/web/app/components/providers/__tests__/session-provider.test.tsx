@@ -40,7 +40,9 @@ class MockBroadcastChannel {
   }
 
   emit(message: unknown): void {
-    for (const listener of this.listeners) listener(new MessageEvent('message', { data: message }));
+    for (const listener of this.listeners) {
+      listener(new MessageEvent('message', { data: message }));
+    }
   }
 }
 
@@ -307,7 +309,9 @@ describe('initial session read recovery', () => {
     expect(cancelBody).toHaveBeenCalledOnce();
     expect(body.locked).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
-    if (action === 'new update') expect(screen.getByText('authenticated:user-b:login-b')).toBeTruthy();
+    if (action === 'new update') {
+      expect(screen.getByText('authenticated:user-b:login-b')).toBeTruthy();
+    }
     await advanceSessionClock(60_000);
     expect(fetchMock).toHaveBeenCalledTimes(action === 'unmount' ? 1 : 2);
   });
@@ -641,13 +645,27 @@ describe('owned session response acceptance', () => {
     act(() => requestWebSessionRefresh());
     await vi.waitFor(() => expect(releaseOldBody).toBeTypeOf('function'));
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const endpoint = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (endpoint.endsWith('/providers'))
+      const resolveEndpoint = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const endpoint = resolveEndpoint();
+      if (endpoint.endsWith('/providers')) {
         return Response.json({
           credentials: { id: 'credentials', type: 'credentials', name: 'Credentials', signinUrl: '', callbackUrl: '' },
         });
-      if (endpoint.endsWith('/csrf')) return Response.json({ csrfToken: 'fixture-csrf' });
-      if (endpoint.endsWith('/callback/credentials')) return Response.json({ url: 'http://localhost:3000/' });
+      }
+      if (endpoint.endsWith('/csrf')) {
+        return Response.json({ csrfToken: 'fixture-csrf' });
+      }
+      if (endpoint.endsWith('/callback/credentials')) {
+        return Response.json({ url: 'http://localhost:3000/' });
+      }
       return Response.json(session('user-b', 'login-b'));
     });
     let loginResult: Awaited<ReturnType<typeof signInWithSessionIntent>>;

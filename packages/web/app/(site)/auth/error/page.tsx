@@ -21,7 +21,9 @@ export async function generateMetadata() {
 /** The return path of a forced re-sign-in in progress in this browser, under `better-auth` only. */
 async function reauthenticationReturnTo(): Promise<string | undefined> {
   const mode = browserSessionRouteMode();
-  if (mode.kind !== 'better-auth') return undefined;
+  if (mode.kind !== 'better-auth') {
+    return undefined;
+  }
   return readReauthenticationCookie((await headers()).get('cookie'), mode.cookies)?.returnTo;
 }
 

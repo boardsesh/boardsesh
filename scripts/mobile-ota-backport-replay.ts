@@ -10,11 +10,15 @@ export function replayWithoutDocumentation(commits: string[], cwd = process.cwd(
   if (commits.length === 0 || commits.some((commit) => !/^[0-9a-f]{40}$/.test(commit))) {
     throw new Error('Expected full reviewed commit SHAs.');
   }
-  if (git(['status', '--porcelain']).trim()) throw new Error('Backport replay requires a clean checkout.');
+  if (git(['status', '--porcelain']).trim()) {
+    throw new Error('Backport replay requires a clean checkout.');
+  }
 
   for (const commit of commits) {
     const parents = git(['rev-list', '--parents', '-n', '1', commit]).trim().split(' ');
-    if (parents.length !== 2) throw new Error(`Refusing a root or merge commit: ${commit}`);
+    if (parents.length !== 2) {
+      throw new Error(`Refusing a root or merge commit: ${commit}`);
+    }
     // Disable rename detection so a move across the boundary still applies the
     // complete non-documentation side. No code/config extension is omitted.
     const patch = git([
@@ -39,7 +43,9 @@ export function replayWithoutDocumentation(commits: string[], cwd = process.cwd(
         cause: error,
       });
     }
-    if (git(['ls-files', '--unmerged']).trim()) throw new Error(`Unresolved code conflict in ${commit}.`);
+    if (git(['ls-files', '--unmerged']).trim()) {
+      throw new Error(`Unresolved code conflict in ${commit}.`);
+    }
     const message = git(['show', '-s', '--format=%B', commit]).trimEnd();
     const author = git(['show', '-s', '--format=%an <%ae>', commit]).trim();
     const date = git(['show', '-s', '--format=%aI', commit]).trim();

@@ -51,15 +51,18 @@ function tokenPair(body: { access_token?: unknown; refresh_token?: unknown } | n
   const refreshToken = body?.refresh_token;
   expect(typeof accessToken).toBe('string');
   expect(typeof refreshToken).toBe('string');
-  if (typeof accessToken !== 'string' || !accessToken || typeof refreshToken !== 'string' || !refreshToken)
+  if (typeof accessToken !== 'string' || !accessToken || typeof refreshToken !== 'string' || !refreshToken) {
     throw new Error('The token endpoint returned no usable token pair.');
+  }
   return { accessToken, refreshToken };
 }
 
 /** Preserve every part of the registered redirect except its OAuth response parameters. */
 function callbackTarget(callback: URL) {
   const target = new URL(callback);
-  for (const parameter of ['code', 'state', 'iss', 'error', 'error_description']) target.searchParams.delete(parameter);
+  for (const parameter of ['code', 'state', 'iss', 'error', 'error_description']) {
+    target.searchParams.delete(parameter);
+  }
   return target.toString();
 }
 
@@ -103,10 +106,15 @@ async function withClient(
     expect(registration.status).toBe(200);
     expect(registration.body.errors).toBeUndefined();
     registered = registration.body.data?.createOAuthClient as RegisteredClient | undefined;
-    if (!registered) throw new Error('The owned app registration returned no client.');
+    if (!registered) {
+      throw new Error('The owned app registration returned no client.');
+    }
     expect(registered.client.redirectUris).toEqual([redirectUri]);
-    if (authentication === 'NONE') expect(registered.clientSecret).toBeNull();
-    else expect(registered.clientSecret).toBeTruthy();
+    if (authentication === 'NONE') {
+      expect(registered.clientSecret).toBeNull();
+    } else {
+      expect(registered.clientSecret).toBeTruthy();
+    }
     const appFetch = edgeFetch(stack.appEdgePort, stack.certificatePem, [API_HOST, WS_HOST, WWW_HOST]);
     const server = await oauth.processDiscoveryResponse(
       new URL(ISSUER),
@@ -289,13 +297,17 @@ test('early click and Enter preserve the signed request until sign-in hydrates',
         expect(await password.evaluate((input) => input instanceof HTMLInputElement && input.form === null)).toBe(true);
         let formNavigations = 0;
         page.on('request', (outgoing) => {
-          if (outgoing.isNavigationRequest() && outgoing.frame() === page.mainFrame()) formNavigations += 1;
+          if (outgoing.isNavigationRequest() && outgoing.frame() === page.mainFrame()) {
+            formNavigations += 1;
+          }
         });
         // Physical input bypasses Playwright's disabled-control waiting. The
         // browser itself must ignore both click and implicit Enter submission.
         for (const control of [submit, email, password]) {
           const box = await control.boundingBox();
-          if (!box) throw new Error('The server-rendered sign-in control has no bounds.');
+          if (!box) {
+            throw new Error('The server-rendered sign-in control has no bounds.');
+          }
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
           await page.keyboard.type('early');
           await page.keyboard.press('Enter');
@@ -304,7 +316,9 @@ test('early click and Enter preserve the signed request until sign-in hydrates',
         // owner for it to submit, even though native form.submit ignores disabled.
         expect(
           await email.evaluate((input) => {
-            if (!(input instanceof HTMLInputElement)) throw new Error('No native email input.');
+            if (!(input instanceof HTMLInputElement)) {
+              throw new Error('No native email input.');
+            }
             input.form?.requestSubmit();
             return input.form === null;
           }),
@@ -443,8 +457,11 @@ test('a confidential web app needs its secret as well as PKCE, refreshes and dis
       );
       expect(refused.status, refusal.label).toBe(refusal.status);
       await expect(refused.clone().json(), refusal.label).resolves.toMatchObject({ error: 'invalid_client' });
-      if (refusal.status === 401) expect(refused.headers.get('www-authenticate')).toMatch(/^Basic\b/i);
-      else expect(refused.headers.get('www-authenticate')).toBeNull();
+      if (refusal.status === 401) {
+        expect(refused.headers.get('www-authenticate')).toMatch(/^Basic\b/i);
+      } else {
+        expect(refused.headers.get('www-authenticate')).toBeNull();
+      }
     }
     const authentication = oauth.ClientSecretBasic(fixture.registered.clientSecret!);
     const tokens = await oauth.processAuthorizationCodeResponse(

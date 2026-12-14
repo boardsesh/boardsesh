@@ -8,7 +8,9 @@ const STORY_ALIASES: Readonly<Record<string, string>> = {
 };
 
 export function migrateCaptureRoute(options: { to: string | null; story: string | null }): void {
-  if (!options.to) return;
+  if (!options.to) {
+    return;
+  }
   const alias = STORY_ALIASES[options.to];
   if (alias && !options.story) {
     options.story = alias;

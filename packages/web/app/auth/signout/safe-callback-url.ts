@@ -31,7 +31,9 @@ function hasDoubleSlashInPath(parsedUrl: URL): boolean {
 }
 
 function staysOnSite(relativePath: string): boolean {
-  if (CONTROL_CHARACTER.test(relativePath)) return false;
+  if (CONTROL_CHARACTER.test(relativePath)) {
+    return false;
+  }
   try {
     const parsedUrl = new URL(relativePath, PARSING_ORIGIN);
     return parsedUrl.origin === PARSING_ORIGIN && !hasDoubleSlashInPath(parsedUrl);
@@ -41,20 +43,28 @@ function staysOnSite(relativePath: string): boolean {
 }
 
 function isSafeRelativePath(candidate: string): boolean {
-  if (candidate[0] !== '/' || !staysOnSite(candidate)) return false;
+  if (candidate[0] !== '/' || !staysOnSite(candidate)) {
+    return false;
+  }
   // The path only: a query or fragment can legitimately carry an encoded URL.
   let decodedPath = candidate.split(/[?#]/, 1)[0];
   for (let round = 0; round < MAX_DECODE_ROUNDS; round += 1) {
     const nextPath = decodeAsciiBytes(decodedPath);
-    if (nextPath === decodedPath) return true;
-    if (!staysOnSite(nextPath)) return false;
+    if (nextPath === decodedPath) {
+      return true;
+    }
+    if (!staysOnSite(nextPath)) {
+      return false;
+    }
     decodedPath = nextPath;
   }
   return false;
 }
 
 function sameOriginAbsoluteUrl(candidate: string, currentOrigin: string | undefined): string | null {
-  if (!currentOrigin || CONTROL_CHARACTER.test(candidate)) return null;
+  if (!currentOrigin || CONTROL_CHARACTER.test(candidate)) {
+    return null;
+  }
   let parsedUrl: URL;
   try {
     parsedUrl = new URL(candidate);
@@ -63,8 +73,12 @@ function sameOriginAbsoluteUrl(candidate: string, currentOrigin: string | undefi
   }
   // `blob:https://host/id` reports the origin of the URL inside it.
   const isWebUrl = parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:';
-  if (!isWebUrl || parsedUrl.origin !== currentOrigin || parsedUrl.username || parsedUrl.password) return null;
-  if (hasDoubleSlashInPath(parsedUrl)) return null;
+  if (!isWebUrl || parsedUrl.origin !== currentOrigin || parsedUrl.username || parsedUrl.password) {
+    return null;
+  }
+  if (hasDoubleSlashInPath(parsedUrl)) {
+    return null;
+  }
   return parsedUrl.href;
 }
 
@@ -84,7 +98,11 @@ function sameOriginAbsoluteUrl(candidate: string, currentOrigin: string | undefi
  * the same `//` rule applies to it.
  */
 export function safeCallbackUrl(rawCallbackUrl: string | null | undefined, currentOrigin?: string): string {
-  if (!rawCallbackUrl) return FALLBACK_PATH;
-  if (isSafeRelativePath(rawCallbackUrl)) return rawCallbackUrl;
+  if (!rawCallbackUrl) {
+    return FALLBACK_PATH;
+  }
+  if (isSafeRelativePath(rawCallbackUrl)) {
+    return rawCallbackUrl;
+  }
   return sameOriginAbsoluteUrl(rawCallbackUrl, currentOrigin) ?? FALLBACK_PATH;
 }

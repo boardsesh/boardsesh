@@ -29,14 +29,20 @@ async function generateGallery() {
   await mkdir(outputDirectory, { recursive: true });
   const layouts = [];
   for (const boardName of SUPPORTED_BOARDS) {
-    if (boardName === 'spray' || !supportsStaticBoardRender(boardName)) continue;
+    if (boardName === 'spray' || !supportsStaticBoardRender(boardName)) {
+      continue;
+    }
     for (const layout of getOrderedGalleryLayouts(boardName)) {
       const size = getLargestGalleryBoardSize(boardName, layout.id);
       const sizeId = size.id;
       const measurements = getGalleryBoardMeasurements(size);
-      if (!measurements) throw new Error(`No gallery board measurements for ${boardName}/${layout.id}/${sizeId}`);
+      if (!measurements) {
+        throw new Error(`No gallery board measurements for ${boardName}/${layout.id}/${sizeId}`);
+      }
       const setIds = getBoardSetsForLayoutAndSize(boardName, layout.id, sizeId).map((set) => set.id);
-      if (setIds.length === 0) throw new Error(`No hold sets for ${boardName}/${layout.id}/${sizeId}`);
+      if (setIds.length === 0) {
+        throw new Error(`No hold sets for ${boardName}/${layout.id}/${sizeId}`);
+      }
       const details = getBoardImageDetailsForBoard({
         board_name: boardName,
         layout_id: layout.id,
@@ -54,7 +60,9 @@ async function generateGallery() {
       const sourceLayers = [];
       for (const relativePath of getBackgroundRelPaths(renderDetails, false, colorScheme)) {
         const filename = resolveArtPath(relativePath, resolveImagePath);
-        if (!filename) throw new Error(`Missing gallery source: ${relativePath}`);
+        if (!filename) {
+          throw new Error(`Missing gallery source: ${relativePath}`);
+        }
         sourceLayers.push({ path: filename.slice(publicRoot.length + 1), sha256: sha256(await readFile(filename)) });
       }
       const height = Math.round((outputWidth * details.boardHeight) / details.boardWidth);
@@ -67,7 +75,9 @@ async function generateGallery() {
         resolveImagePath,
         colorScheme,
       });
-      if (!pixels) throw new Error(`No board art composed for ${boardName}/${layout.id}`);
+      if (!pixels) {
+        throw new Error(`No board art composed for ${boardName}/${layout.id}`);
+      }
       const image = await sharp(pixels, { raw: { width: outputWidth, height, channels: 4 } })
         .webp({ quality: 86, alphaQuality: 90, effort: 4 })
         .toBuffer();

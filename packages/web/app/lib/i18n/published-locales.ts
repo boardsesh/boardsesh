@@ -47,7 +47,11 @@ export function needsAppGuideDocumentNavigation(
 ): boolean {
   const sourceIsGuide = isAppGuidePath(detectLocale(sourcePath).strippedPath);
   const destinationIsGuide = isAppGuidePath(detectLocale(destinationPath).strippedPath);
-  if (sourceIsGuide === destinationIsGuide) return false;
-  if (destinationIsGuide) return documentLocale !== DEFAULT_LOCALE;
+  if (sourceIsGuide === destinationIsGuide) {
+    return false;
+  }
+  if (destinationIsGuide) {
+    return documentLocale !== DEFAULT_LOCALE;
+  }
   return destinationLocale !== DEFAULT_LOCALE || (!!savedLocale && savedLocale !== DEFAULT_LOCALE);
 }

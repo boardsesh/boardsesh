@@ -36,10 +36,13 @@ async function main() {
   ];
   for (const variable of ['DATABASE_URL', 'WEB_DATABASE_URL', 'READ_REPLICA_URL']) {
     const configured = process.env[variable];
-    if (configured && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(configured).hostname))
+    if (configured && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(configured).hostname)) {
       throw new Error(`${variable} must point to a loopback fixture`);
+    }
   }
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must identify the isolated fixture');
+  if (!process.env.DATABASE_URL) {
+    throw new Error('DATABASE_URL must identify the isolated fixture');
+  }
   let stopping = false;
   const contextOptions = {
     viewport: { width: 390, height: 844 },
@@ -93,10 +96,14 @@ async function main() {
     name: string,
     environment: Record<string, string>,
   ) {
-    if (stopping) throw new Error('Comparison interrupted');
+    if (stopping) {
+      throw new Error('Comparison interrupted');
+    }
     const log = await open(join(dirname(output), `${name}.log`), 'a');
     try {
-      if (stopping) throw new Error('Comparison interrupted');
+      if (stopping) {
+        throw new Error('Comparison interrupted');
+      }
       const child = spawn(command, args, {
         cwd,
         env: { ...process.env, ...environment },
@@ -107,11 +114,15 @@ async function main() {
       await new Promise<void>((resolve, reject) => {
         child.once('spawn', () => resolve());
         child.once('error', (error) => {
-          if (!child.pid) ownedProcesses.delete(child);
+          if (!child.pid) {
+            ownedProcesses.delete(child);
+          }
           reject(error);
         });
       });
-      if (stopping) throw new Error('Comparison interrupted');
+      if (stopping) {
+        throw new Error('Comparison interrupted');
+      }
       return child;
     } finally {
       await log.close();
@@ -130,7 +141,9 @@ async function main() {
             process.kill(groupPid, 0);
             return true;
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+            if ((error as NodeJS.ErrnoException).code === 'ESRCH') {
+              return false;
+            }
             throw error;
           }
         };
@@ -138,17 +151,23 @@ async function main() {
           try {
             process.kill(groupPid, name);
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+              throw error;
+            }
           }
         };
         // A wrapper leader can exit before its backend/Next descendants. Retain
         // ownership until the detached process GROUP disappears, not just exit.
-        if (groupExists()) signal('SIGTERM');
+        if (groupExists()) {
+          signal('SIGTERM');
+        }
         const startedAt = Date.now();
         let forced = false;
         while (groupExists()) {
           const elapsedMs = Date.now() - startedAt;
-          if (elapsedMs >= 15_000) throw new Error('Owned runtime process group survived SIGKILL');
+          if (elapsedMs >= 15_000) {
+            throw new Error('Owned runtime process group survived SIGKILL');
+          }
           if (!forced && elapsedMs >= 10_000) {
             forced = true;
             signal('SIGKILL');
@@ -161,10 +180,13 @@ async function main() {
   }
   async function ready(url: string) {
     for (let attempt = 0; attempt < 90; attempt++) {
-      if ([...ownedProcesses].some((child) => child.exitCode !== null || child.signalCode !== null))
+      if ([...ownedProcesses].some((child) => child.exitCode !== null || child.signalCode !== null)) {
         throw new Error(`Runtime exited before ${url}; inspect comparison logs`);
+      }
       try {
-        if ((await fetch(url, { signal: AbortSignal.timeout(2000), redirect: 'error' })).ok) return;
+        if ((await fetch(url, { signal: AbortSignal.timeout(2000), redirect: 'error' })).ok) {
+          return;
+        }
       } catch {
         /* starting */
       }
@@ -173,9 +195,13 @@ async function main() {
     throw new Error(`Runtime did not become ready: ${url}`);
   }
   async function startRuntime(directory: string, label: string, cold: boolean) {
-    if (stopping) throw new Error('Comparison interrupted');
+    if (stopping) {
+      throw new Error('Comparison interrupted');
+    }
     await stopAll();
-    if (cold) await rm(join(directory, '.next/cache'), { recursive: true, force: true });
+    if (cold) {
+      await rm(join(directory, '.next/cache'), { recursive: true, force: true });
+    }
     await start('vp', ['exec', 'tsx', 'src/index.ts'], join(process.cwd(), 'packages/backend'), `${label}-backend`, {
       PORT: '8080',
       BACKEND_INTERNAL_URL: 'http://127.0.0.1:8080/graphql',
@@ -198,18 +224,26 @@ async function main() {
       const namedLists: string[] = JSON.parse(await readFile(process.env.PLAYWRIGHT_CLIMB_STREAMING_BOARDS!, 'utf8'));
       let named: string | null = null;
       for (const list of namedLists) {
-        if (!(await page.goto(`${baseURL}${list}`))?.ok()) continue;
+        if (!(await page.goto(`${baseURL}${list}`))?.ok()) {
+          continue;
+        }
         named = await page.locator('main a[href*="/view/"]').first().getAttribute('href');
-        if (named) break;
+        if (named) {
+          break;
+        }
       }
-      if (!tuple || !named) throw new Error('Both catalogue and named-board fixture climbs are required');
+      if (!tuple || !named) {
+        throw new Error('Both catalogue and named-board fixture climbs are required');
+      }
       return { tuple, named };
     } finally {
       await context.close();
     }
   }
   async function measure(browser: Browser, pathname: string) {
-    if (stopping) throw new Error('Comparison interrupted');
+    if (stopping) {
+      throw new Error('Comparison interrupted');
+    }
     const context = await browser.newContext(contextOptions);
     try {
       const page = await context.newPage();
@@ -227,8 +261,9 @@ async function main() {
             document.querySelector('main h1') &&
             document.querySelector('main dl') &&
             document.querySelector('main img[fetchpriority="high"]')
-          )
+          ) {
             timing.firstMainMs = performance.now();
+          }
         }).observe(document, { childList: true, subtree: true });
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
@@ -246,12 +281,16 @@ async function main() {
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
             const shift = entry as PerformanceEntry & { hadRecentInput: boolean; value: number };
-            if (!shift.hadRecentInput) timing.cls += shift.value;
+            if (!shift.hadRecentInput) {
+              timing.cls += shift.value;
+            }
           }
         }).observe({ type: 'layout-shift', buffered: true });
       });
       const response = await page.goto(`${baseURL}${pathname}`, { waitUntil: 'networkidle' });
-      if (response?.status() !== 200) throw new Error(`Measured route returned ${response?.status()}: ${pathname}`);
+      if (response?.status() !== 200) {
+        throw new Error(`Measured route returned ${response?.status()}: ${pathname}`);
+      }
       await page.locator('main h1').waitFor();
       await page.waitForFunction(() =>
         [...document.querySelectorAll<HTMLImageElement>('main img[fetchpriority="high"]')].some(
@@ -270,8 +309,9 @@ async function main() {
           ttfbMs: navigation.responseStart - navigation.startTime,
         };
       });
-      if (metrics.firstMainMs === null || metrics.lcpMs === null)
+      if (metrics.firstMainMs === null || metrics.lcpMs === null) {
         throw new Error('Missing main-content or LCP observation');
+      }
       return metrics;
     } finally {
       await context.close();
@@ -309,17 +349,22 @@ async function main() {
     const routes = await discover(browser);
     // Prime both selected paths once before cold-app-cache resets. PostgreSQL
     // buffers remain warm; process-local renderer caches reset with the backend.
-    for (const pathname of Object.values(routes)) await measure(browser, pathname);
+    for (const pathname of Object.values(routes)) {
+      await measure(browser, pathname);
+    }
     await stopAll();
-    for (const artifact of artifacts)
+    for (const artifact of artifacts) {
       Object.assign(artifact, { buildId: (await readFile(join(artifact.directory, '.next/BUILD_ID'), 'utf8')).trim() });
+    }
     for (let batch = 1; batch <= 2; batch++) {
       const orderedArtifacts = batch === 1 ? artifacts : [...artifacts].reverse();
       for (const artifact of orderedArtifacts) {
         for (const [family, pathname] of Object.entries(routes)) {
           for (const cacheState of ['cold-app-cache', 'warm-app-cache']) {
             for (let trial = 1; trial <= 5; trial++) {
-              if (cacheState === 'cold-app-cache') await startRuntime(artifact.directory, artifact.label, true);
+              if (cacheState === 'cold-app-cache') {
+                await startRuntime(artifact.directory, artifact.label, true);
+              }
               const metrics = await measure(browser, pathname);
               samples.push({
                 artifact: artifact.label,

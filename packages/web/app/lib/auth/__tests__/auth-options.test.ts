@@ -118,7 +118,9 @@ type SignInTestParams = Omit<Partial<SignInParams>, 'profile'> & {
 
 async function callSignIn(params: SignInTestParams) {
   const cb = authOptions.callbacks?.signIn;
-  if (!cb) throw new Error('signIn callback not defined');
+  if (!cb) {
+    throw new Error('signIn callback not defined');
+  }
   return cb(params as SignInParams);
 }
 
@@ -511,7 +513,9 @@ type SessionResult = Session;
 
 async function callSession(params: Partial<SessionParams>): Promise<SessionResult> {
   const cb = authOptions.callbacks?.session;
-  if (!cb) throw new Error('session callback not defined');
+  if (!cb) {
+    throw new Error('session callback not defined');
+  }
   return (await cb(params as SessionParams)) as SessionResult;
 }
 
@@ -618,7 +622,9 @@ type JwtParams = Parameters<NonNullable<NonNullable<typeof authOptions.callbacks
 
 async function callJwt(params: Partial<JwtParams>) {
   const callback = authOptions.callbacks?.jwt;
-  if (!callback) throw new Error('jwt callback not defined');
+  if (!callback) {
+    throw new Error('jwt callback not defined');
+  }
   return callback(params as JwtParams);
 }
 
@@ -867,14 +873,18 @@ function getEmailCredentialsProvider(): CredentialProviderLike {
   // For test purposes, just grab the provider at the expected index.
   // providers: [native-oauth, email-password] (OAuth providers absent in test env)
   const emailProvider = providers.find((p) => p.id === undefined || p.id === 'credentials');
-  if (!emailProvider) throw new Error('Could not find email credentials provider');
+  if (!emailProvider) {
+    throw new Error('Could not find email credentials provider');
+  }
   return emailProvider;
 }
 
 function getNativeOAuthProvider(): CredentialProviderLike {
   const providers = authOptions.providers as CredentialProviderLike[];
   const nativeProvider = providers.find((p) => (p as { id?: string }).id === 'native-oauth');
-  if (!nativeProvider) throw new Error('Could not find native-oauth provider');
+  if (!nativeProvider) {
+    throw new Error('Could not find native-oauth provider');
+  }
   return nativeProvider;
 }
 
@@ -1139,7 +1149,9 @@ type RedirectParams = Parameters<NonNullable<NonNullable<typeof authOptions.call
 
 async function callRedirect(params: RedirectParams): Promise<string> {
   const callback = authOptions.callbacks?.redirect;
-  if (!callback) throw new Error('redirect callback not defined');
+  if (!callback) {
+    throw new Error('redirect callback not defined');
+  }
   return callback(params);
 }
 
@@ -1364,7 +1376,9 @@ describe('authOptions.adapter — one account per address in any capitalisation'
   >;
   const adapter = () => {
     const configured = authOptions.adapter;
-    if (!configured?.getUserByEmail || !configured.createUser) throw new Error('adapter not wrapped');
+    if (!configured?.getUserByEmail || !configured.createUser) {
+      throw new Error('adapter not wrapped');
+    }
     return { getUserByEmail: configured.getUserByEmail, createUser: configured.createUser };
   };
   const providerProfile = (email: string): AdapterUserInput => ({

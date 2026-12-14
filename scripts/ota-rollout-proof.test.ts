@@ -44,7 +44,9 @@ const PUBLISH_TOKEN = 'eoo_publish_token_value';
 
 const temporaryDirectories: string[] = [];
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function temporaryDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), 'boardsesh-rollout-proof-test-'));
@@ -352,7 +354,9 @@ describe('the synthetic export', () => {
       ['_expo/static/js/ios/rollout-proof-a.js', 'launch'],
     ]);
     // What the server checks on each entry: a canonical base64url SHA-256, and an md5 key on the launch file.
-    for (const file of files) expect(file.hash).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    for (const file of files) {
+      expect(file.hash).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    }
     expect(files[2].key).toMatch(/^[0-9a-f]{32}$/);
     expect(files[2].hash).toBe(synthetic.bundleHash);
   });
@@ -394,7 +398,9 @@ describe('simulated device ids', () => {
   it('are forty distinct ids that the Observe registry would not take for devices', () => {
     const ids = proofClientIds(RUNTIME, false);
     expect(new Set(ids).size).toBe(40);
-    for (const id of ids) expect(id).toMatch(/^rollout-proof-20261005T101112Z-a1b2c3-device-\d{2}$/);
+    for (const id of ids) {
+      expect(id).toMatch(/^rollout-proof-20261005T101112Z-a1b2c3-device-\d{2}$/);
+    }
   });
 
   it('can be real UUIDs on request', () => {
@@ -609,7 +615,9 @@ describe('the sequence against a fake server', () => {
     const branchSegment = /\/(?:branch|requestUploadUrl|markUpdateAsUploaded|republish|rollback)\/([^/?]+)/;
     for (const request of server.requests) {
       const named = branchSegment.exec(request.path)?.[1];
-      if (named !== undefined) expect(named, request.path).toBe('pr-rollout-proof');
+      if (named !== undefined) {
+        expect(named, request.path).toBe('pr-rollout-proof');
+      }
       if (request.path.startsWith('/manifest')) {
         expect(request.headers['xprem-branch']).toBe('pr-rollout-proof');
         expect(request.headers['expo-channel-name']).toBe('production');
@@ -634,7 +642,9 @@ describe('the sequence against a fake server', () => {
     // Two asks in c, one after each raise in e and one after the finish: five batches of 40 per platform.
     expect(probes).toHaveLength(5 * 40 * 2);
     expect(new Set(probes.map((request) => request.headers['eas-client-id'])).size).toBe(40);
-    for (const request of probes) expect(request.headers['eas-client-id']).toContain('-device-');
+    for (const request of probes) {
+      expect(request.headers['eas-client-id']).toContain('-device-');
+    }
     expect(report.clientIdKind).toBe('non-uuid');
 
     const withUuids = await runAgainst({}, true);
@@ -665,7 +675,9 @@ describe('the sequence against a fake server', () => {
     const { report } = await runAgainst();
     const transcript = formatTranscript(report);
     expect(transcript).toContain('| Step | Outcome | First finding |');
-    for (const step of report.steps) expect(transcript).toContain(`| ${step.id}. ${step.title} | ${step.outcome} |`);
+    for (const step of report.steps) {
+      expect(transcript).toContain(`| ${step.id}. ${step.title} | ${step.outcome} |`);
+    }
     expect(transcript).toContain(`POST /${OTA_APP_ID}/requestUploadUrl/pr-rollout-proof?runtimeVersion=`);
     expect(transcript).toContain('-> 409');
     expect(transcript).toMatch(/GET \/manifest \(x80\) -> 200/);

@@ -8,8 +8,12 @@ import { tryBuildReadableClimbViewPath } from '@boardsesh/play-view/readable-url
 
 async function main() {
   const output = process.argv[2];
-  if (!output) throw new Error('Pass the output JSON path');
-  if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to the isolated seeded fixture');
+  if (!output) {
+    throw new Error('Pass the output JSON path');
+  }
+  if (!process.env.DATABASE_URL) {
+    throw new Error('Set DATABASE_URL to the isolated seeded fixture');
+  }
   for (const variable of ['DATABASE_URL', 'WEB_DATABASE_URL', 'READ_REPLICA_URL']) {
     const configured = process.env[variable];
     if (configured && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(configured).hostname)) {
@@ -66,7 +70,9 @@ async function main() {
     const paths = new Set<string>();
     for (const climb of climbs) {
       const config = getDefaultRenderBoard('moonboard', climb.layoutId);
-      if (!config || !(climb.requiredSetIds ?? []).every((setId) => config.setIds.includes(setId))) continue;
+      if (!config || !(climb.requiredSetIds ?? []).every((setId) => config.setIds.includes(setId))) {
+        continue;
+      }
       const path = tryBuildReadableClimbViewPath({
         boardName: 'moonboard',
         ...config,
@@ -75,10 +81,16 @@ async function main() {
         climbUuid: climb.uuid,
         climbName: climb.name ?? undefined,
       });
-      if (path) paths.add(path);
-      if (paths.size === 5_000) break;
+      if (path) {
+        paths.add(path);
+      }
+      if (paths.size === 5_000) {
+        break;
+      }
     }
-    if (paths.size < 5_000) throw new Error(`Expected 5,000 public fixture paths, found ${paths.size}`);
+    if (paths.size < 5_000) {
+      throw new Error(`Expected 5,000 public fixture paths, found ${paths.size}`);
+    }
     await writeFile(output, JSON.stringify([...paths]));
     console.info(`Exported ${paths.size} distinct canonical MoonBoard fixture paths`);
   } finally {

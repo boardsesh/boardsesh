@@ -39,21 +39,24 @@ function result(status: DistributionResult['status'] = 'deferred-beta-review'): 
 describe('TestFlight retry selection', () => {
   const latest = { name: receipt.buildTag, sha: receipt.sourceSha };
   it('retries only explicitly deferred processing or beta-review outcomes', () => {
-    for (const status of ['deferred-beta-review', 'deferred-processing'] as const)
+    for (const status of ['deferred-beta-review', 'deferred-processing'] as const) {
       expect(retryableDistribution(latest, [result(status)])?.status).toBe(status);
+    }
     for (const status of [
       'terminal-failure',
       'pending-beta-review',
       'approved-awaiting-availability',
       'ready-for-testing',
-    ] as const)
+    ] as const) {
       expect(retryableDistribution(latest, [result(status)])).toBeNull();
+    }
     expect(retryableDistribution(latest, [])).toBeNull();
   });
 
   it('never falls back from a newer terminal error or successful assignment to an old deferred outcome', () => {
-    for (const status of ['terminal-failure', 'ready-for-testing'] as const)
+    for (const status of ['terminal-failure', 'ready-for-testing'] as const) {
       expect(retryableDistribution(latest, [result(status), result()])).toBeNull();
+    }
   });
 
   it('supersedes old deferred deliveries only after a newer actual upload', () => {
@@ -152,7 +155,9 @@ describe('distribution result capture after earlier job failures', () => {
   const directories: string[] = [];
   afterEach(() => {
     vi.unstubAllEnvs();
-    for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+    for (const directory of directories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
   it('retains a terminal result when note generation stopped before the Apple lane', () => {
     const directory = mkdtempSync(join(tmpdir(), 'testflight-record-'));
@@ -207,10 +212,11 @@ describe('distribution result capture after earlier job failures', () => {
         }
       : receipt;
     const execute = (binary: string, argumentsList: string[]) => {
-      if (binary === 'git')
+      if (binary === 'git') {
         return argumentsList[0] === 'for-each-ref'
           ? `${uploadedReceipt.buildTag} ${uploadedReceipt.sourceSha}${options.restored ? `\n${receipt.buildTag} ${receipt.sourceSha}\nbuild-ios-v2.7.1-1-abcdef123456 ${'c'.repeat(40)}` : ''}`
           : '';
+      }
       if (argumentsList[0] === 'run') {
         const runId = argumentsList[2];
         downloads.push(runId);
@@ -239,7 +245,7 @@ describe('distribution result capture after earlier job failures', () => {
           join(target, 'testflight-build.json'),
           JSON.stringify(older && options.unrelatedMissing ? oldReceipt : uploadedReceipt),
         );
-        if (statusForRun !== 'missing' && !(older && options.unrelatedMissing))
+        if (statusForRun !== 'missing' && !(older && options.unrelatedMissing)) {
           writeFileSync(
             join(target, 'distribution-result.json'),
             JSON.stringify(
@@ -257,16 +263,18 @@ describe('distribution result capture after earlier job failures', () => {
                   },
             ),
           );
+        }
         return '';
       }
       const endpoint = argumentsList[1];
-      if (endpoint === '/repos/boardsesh/boardsesh/actions/runs/123')
+      if (endpoint === '/repos/boardsesh/boardsesh/actions/runs/123') {
         return JSON.stringify({
           id: 123,
           path: '.github/workflows/ios-testflight-rn.yml',
           created_at: '2026-11-01T10:00:00Z',
           head_repository: { full_name: 'boardsesh/boardsesh' },
         });
+      }
       if (endpoint.includes('/workflows/ios-testflight-rn.yml/runs')) {
         expect(endpoint).toContain('status=success');
         const nativeRun = (id: number, title: string) => ({
@@ -317,8 +325,9 @@ describe('distribution result capture after earlier job failures', () => {
       }
       const runId = endpoint.match(/runs\/(\d+)\//)?.[1];
       const name = endpoint.match(/[?&]name=([^&]+)/)?.[1];
-      if (name === 'ios-testflight-build-1')
+      if (name === 'ios-testflight-build-1') {
         return JSON.stringify({ artifacts: runId === '123' ? [{ id: 77, name, expired: false }] : [] });
+      }
       return JSON.stringify({
         artifacts: runId === '3' || Number(runId) >= 100 ? [] : [{ id: 123, name, expired: false }],
       });
@@ -413,7 +422,9 @@ describe('distribution result capture after earlier job failures', () => {
       main(
         ['select'],
         (binary, argumentsList) => {
-          if (binary === 'git' && argumentsList.includes('fetch')) throw new Error('origin unavailable');
+          if (binary === 'git' && argumentsList.includes('fetch')) {
+            throw new Error('origin unavailable');
+          }
           return fixture.execute(binary, argumentsList);
         },
         lineage,

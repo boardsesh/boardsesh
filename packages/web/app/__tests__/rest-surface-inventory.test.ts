@@ -202,7 +202,9 @@ function routeKeyForCronPath(cronPath: string, routeKeys: string[]): string | un
       .replace(/^app\//, '')
       .replace(/\/route\.tsx?$/, '')
       .split('/');
-    if (routeSegments.length !== urlSegments.length) return false;
+    if (routeSegments.length !== urlSegments.length) {
+      return false;
+    }
     return routeSegments.every((segment, index) => segment.startsWith('[') || segment === urlSegments[index]);
   });
 }

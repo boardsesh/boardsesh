@@ -20,22 +20,41 @@ export default function GymFollowButton(props: GymFollowButtonProps) {
     };
   }, []);
   const activate = () => {
-    if (importing.current) return;
+    if (importing.current) {
+      return;
+    }
     importing.current = true;
     setFailed(false);
     void import('./gym-follow-runtime')
       .then(({ default: Component }) => {
-        if (mounted.current) setRuntime(() => Component);
+        if (mounted.current) {
+          setRuntime(() => Component);
+        }
       })
       .catch(() => {
-        if (mounted.current) setFailed(true);
+        if (mounted.current) {
+          setFailed(true);
+        }
       })
       .finally(() => {
         importing.current = false;
       });
   };
-  if (session.status !== 'authenticated' || session.data.user.id === props.ownerId) return null;
-  if (Runtime) return <Runtime {...props} initialToggle />;
+  if (session.status !== 'authenticated' || session.data.user.id === props.ownerId) {
+    return null;
+  }
+  if (Runtime) {
+    return <Runtime {...props} initialToggle />;
+  }
+  const resolveFollowLabel = () => {
+    if (failed) {
+      return t('actions.retry');
+    }
+    if (props.isFollowedByMe) {
+      return t('follow.following');
+    }
+    return t('follow.follow');
+  };
   return (
     <Button
       variant={props.isFollowedByMe ? 'outlined' : 'contained'}
@@ -43,7 +62,7 @@ export default function GymFollowButton(props: GymFollowButtonProps) {
       onClick={activate}
       sx={{ minWidth: 90, textTransform: 'none' }}
     >
-      {failed ? t('actions.retry') : props.isFollowedByMe ? t('follow.following') : t('follow.follow')}
+      {resolveFollowLabel()}
     </Button>
   );
 }

@@ -88,28 +88,38 @@ export function pseudonymiseFixtureSet(
       ownUserId,
       approvedTestUserIds: manifest.approvedTestUserIds,
     });
-    if (pseudonymised.fields === 0) continue;
+    if (pseudonymised.fields === 0) {
+      continue;
+    }
     result.rewrittenFixtures += 1;
     result.personRewrites += pseudonymised.persons;
     result.fieldRewrites += pseudonymised.fields;
     console.log(`${LOG} ${entry.file}: ${pseudonymised.persons} person(s), ${pseudonymised.fields} field(s)`);
-    if (options.dryRun) continue;
+    if (options.dryRun) {
+      continue;
+    }
     // Written exactly the way the recorder writes one — two-space indent plus a
     // trailing newline — so a later re-record produces no spurious diff.
     writeFileSync(fixturePath, `${JSON.stringify({ ...fixture, response: pseudonymised.response }, null, 2)}\n`);
   }
 
   const survivingStatic = manifest.static.filter((entry) => {
-    if (!entry.path.startsWith(AVATAR_ASSET_PREFIX)) return true;
+    if (!entry.path.startsWith(AVATAR_ASSET_PREFIX)) {
+      return true;
+    }
     // Retain the exact native avatar paths for the recording account and the
     // explicitly approved test accounts; unrelated avatars remain removable.
     const approvedIds = [ownUserId, ...(manifest.approvedTestUserIds ?? [])];
-    if (approvedIds.some((userId) => userId && entry.path === `${AVATAR_ASSET_PREFIX}${userId}.jpg`)) return true;
+    if (approvedIds.some((userId) => userId && entry.path === `${AVATAR_ASSET_PREFIX}${userId}.jpg`)) {
+      return true;
+    }
     result.removedStaticAvatars.push(entry.file);
     return false;
   });
   if (result.removedStaticAvatars.length > 0 && !options.dryRun) {
-    for (const file of result.removedStaticAvatars) rmSync(join(fixturesDir, file), { force: true });
+    for (const file of result.removedStaticAvatars) {
+      rmSync(join(fixturesDir, file), { force: true });
+    }
     const rewritten = sortManifestEntries({ ...manifest, static: survivingStatic });
     writeFileSync(join(fixturesDir, MANIFEST_FILENAME), `${JSON.stringify(rewritten, null, 2)}\n`);
   }
@@ -139,7 +149,9 @@ export function parsePseudonymiseArguments(argv: readonly string[]): Pseudonymis
     const flag = args[index];
     if (flag === '--dir') {
       const requested = args[index + 1];
-      if (requested === undefined || requested.startsWith('--')) throw new Error(`--dir needs a value\n\n${USAGE}`);
+      if (requested === undefined || requested.startsWith('--')) {
+        throw new Error(`--dir needs a value\n\n${USAGE}`);
+      }
       fixturesDir = requested;
       index += 1;
       continue;
@@ -148,7 +160,9 @@ export function parsePseudonymiseArguments(argv: readonly string[]): Pseudonymis
       dryRun = true;
       continue;
     }
-    if (flag === '--help' || flag === '-h') throw new Error(USAGE);
+    if (flag === '--help' || flag === '-h') {
+      throw new Error(USAGE);
+    }
     throw new Error(`unknown argument ${flag}\n\n${USAGE}`);
   }
 
@@ -185,9 +199,13 @@ function main(): void {
       `${result.personRewrites} person rewrite(s), ${result.fieldRewrites} field(s), ` +
       `${result.removedStaticAvatars.length} static avatar(s) dropped.`,
   );
-  if (result.rewrittenFixtures === 0) console.log(`${LOG} nothing to do — the set is already pseudonymised.`);
+  if (result.rewrittenFixtures === 0) {
+    console.log(`${LOG} nothing to do — the set is already pseudonymised.`);
+  }
 }
 
 // Guarded so importing this module from Vitest reaches the exported functions
 // without running the rewrite, the same way screenshot-backend.ts is guarded.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

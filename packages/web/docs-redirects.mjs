@@ -12,7 +12,9 @@ export const DOCS_REDIRECTS_PERMANENT = true;
 
 function destinationForPath(pathname, locale) {
   // Agent documents remain English-only, just as they were on www.
-  if (pathname.endsWith('.md') || pathname.endsWith('.txt')) return `${DOCS_ORIGIN}${pathname}`;
+  if (pathname.endsWith('.md') || pathname.endsWith('.txt')) {
+    return `${DOCS_ORIGIN}${pathname}`;
+  }
   return buildDocsUrl(pathname, locale);
 }
 

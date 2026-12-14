@@ -44,7 +44,9 @@ const draft = load('mobile-store-draft.yml');
 const draftSource = read('mobile-store-draft.yml');
 const step = (job: string, name: string) => {
   const found = submit.jobs[job]?.steps?.find((entry) => entry.name === name);
-  if (!found) throw new Error(`no step "${name}" in ${job}`);
+  if (!found) {
+    throw new Error(`no step "${name}" in ${job}`);
+  }
   return found;
 };
 
@@ -79,7 +81,9 @@ describe('mobile-store-submit.yml triggers', () => {
     expect(submit.permissions).toEqual({ contents: 'read' });
     expect(submit.jobs['draft']?.permissions).toEqual({ contents: 'read', actions: 'write' });
     for (const [name, job] of Object.entries(submit.jobs)) {
-      if (name !== 'draft') expect(job.permissions, name).toBeUndefined();
+      if (name !== 'draft') {
+        expect(job.permissions, name).toBeUndefined();
+      }
     }
   });
 });
@@ -437,7 +441,9 @@ function runScript(script: string, env: Record<string, string>, stubs: Record<st
     const outputs: Record<string, string> = {};
     for (const line of readFileSync(outputPath, 'utf8').split('\n')) {
       const separator = line.indexOf('=');
-      if (separator > 0) outputs[line.slice(0, separator)] = line.slice(separator + 1);
+      if (separator > 0) {
+        outputs[line.slice(0, separator)] = line.slice(separator + 1);
+      }
     }
     return { status: result.status, stdout: result.stdout, outputs };
   } finally {

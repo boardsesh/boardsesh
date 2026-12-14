@@ -70,7 +70,9 @@ export const getLayoutColor = (boardType: string, layoutId: number | null | unde
  */
 export const getGradeChartColor = (grade: string): string => {
   const hexColor = getGradeColor(grade);
-  if (!hexColor) return 'hsla(0, 0%, 78%, 0.7)';
+  if (!hexColor) {
+    return 'hsla(0, 0%, 78%, 0.7)';
+  }
 
   // Convert hex to HSL for smoother control
   const hex = hexColor.replace('#', '');
@@ -85,9 +87,13 @@ export const getGradeChartColor = (grade: string): string => {
   if (max !== min) {
     const d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-    else if (max === g) h = ((b - r) / d + 2) / 6;
-    else h = ((r - g) / d + 4) / 6;
+    if (max === r) {
+      h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    } else if (max === g) {
+      h = ((b - r) / d + 2) / 6;
+    } else {
+      h = ((r - g) / d + 4) / 6;
+    }
   }
 
   // Muted: cap saturation at 50%, raise lightness to 55%, 75% opacity

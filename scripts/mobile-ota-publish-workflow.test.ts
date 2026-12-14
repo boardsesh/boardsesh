@@ -619,7 +619,9 @@ describe('publisher helper preview routing', () => {
         job.steps.flatMap((step) => (step.uses ? [step.uses] : [])),
       );
       expect(actions.length).toBeGreaterThan(0);
-      for (const action of actions) expect(action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+      for (const action of actions) {
+        expect(action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+      }
     },
   );
 
@@ -640,8 +642,9 @@ describe('publisher helper preview routing', () => {
       };
       expect(workflow).toContain('nativeAppAffectingPaths');
       expect(workflow).toContain('scripts/lib/app-build-inputs.mjs');
-      for (const path of boot.on.pull_request.paths)
+      for (const path of boot.on.pull_request.paths) {
         expect(isNativeAppAffecting(path), `${filename}: ${path}`).toBe(true);
+      }
     },
   );
 
@@ -688,7 +691,9 @@ describe('production OTA Metro transform cache', () => {
   const publishSteps = parsedProduction.jobs.publish.steps ?? [];
   const stepIn = (steps: WorkflowStep[], name: string): WorkflowStep => {
     const step = steps.find((candidate) => candidate.name === name);
-    if (!step) throw new Error(`no step named ${name}`);
+    if (!step) {
+      throw new Error(`no step named ${name}`);
+    }
     return step;
   };
   const stepNamed = (name: string) => stepIn(publishSteps, name);
@@ -767,7 +772,9 @@ describe('production OTA Metro transform cache', () => {
 
   function prefixFrom(steps: WorkflowStep[], env: Record<string, string>): string {
     const prefix = keyOutputs(steps, env).prefix;
-    if (!prefix) throw new Error('key step wrote no prefix output');
+    if (!prefix) {
+      throw new Error('key step wrote no prefix output');
+    }
     return prefix;
   }
 
@@ -900,7 +907,9 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     // Jobs in one run share an artifact namespace, so no other job may touch the store.
     expect(Object.keys(parsedProduction.jobs)).not.toContain('metro-cache-fetch');
     for (const [jobName, job] of Object.entries(parsedProduction.jobs)) {
-      if (jobName === 'publish') continue;
+      if (jobName === 'publish') {
+        continue;
+      }
       expect(JSON.stringify(job), jobName).not.toMatch(/metro/i);
     }
     expect(findStep.run).toBe('vp exec tsx scripts/ci/metro-cache-select.ts');
@@ -1147,7 +1156,9 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     const secretReference = /secrets\.METRO_CACHE_HMAC_KEY/;
     expect(parsedProduction.jobs.publish.environment).toBe('Production');
     for (const [jobName, job] of Object.entries(parsedProduction.jobs)) {
-      if (jobName === 'publish') continue;
+      if (jobName === 'publish') {
+        continue;
+      }
       expect(JSON.stringify(job), jobName).not.toMatch(secretReference);
     }
     expect(JSON.stringify(parsedProduction.env)).not.toMatch(secretReference);
@@ -1158,7 +1169,9 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     // The seal-key check only learns whether the key exists.
     expect(sealKeyStep.env?.HAS_HMAC_KEY).toBe("${{ secrets.METRO_CACHE_HMAC_KEY != '' }}");
     for (const filename of readdirSync(WORKFLOW_DIR)) {
-      if (filename === 'mobile-ota-production.yml') continue;
+      if (filename === 'mobile-ota-production.yml') {
+        continue;
+      }
       expect(readFileSync(resolve(WORKFLOW_DIR, filename), 'utf8'), filename).not.toContain('METRO_CACHE_HMAC_KEY');
     }
   });

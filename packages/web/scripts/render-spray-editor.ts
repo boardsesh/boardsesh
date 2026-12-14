@@ -100,8 +100,11 @@ function wrap(content: string, columns: number): string[] {
   const lines: string[] = [];
   for (const word of content.split(' ')) {
     const last = lines.length - 1;
-    if (last < 0 || lines[last].length + word.length + 1 > columns) lines.push(word);
-    else lines[last] += ` ${word}`;
+    if (last < 0 || lines[last].length + word.length + 1 > columns) {
+      lines.push(word);
+    } else {
+      lines[last] += ` ${word}`;
+    }
   }
   return lines;
 }
@@ -116,16 +119,24 @@ function sourcePath(scene: Scene): string {
 
 function readEdit(): Edit {
   const edit = JSON.parse(readFileSync(resolve(root, 'marketing/spray-editor/edit.json'), 'utf8')) as Edit;
-  if (!edit.scenes?.length) throw new Error('The editor cut has no scenes');
+  if (!edit.scenes?.length) {
+    throw new Error('The editor cut has no scenes');
+  }
   const ids = new Set<string>();
   for (const scene of edit.scenes) {
-    if (!/^[a-z0-9-]+$/.test(scene.id) || ids.has(scene.id)) throw new Error(`Invalid/duplicate scene: ${scene.id}`);
+    if (!/^[a-z0-9-]+$/.test(scene.id) || ids.has(scene.id)) {
+      throw new Error(`Invalid/duplicate scene: ${scene.id}`);
+    }
     ids.add(scene.id);
-    if (basename(scene.file) !== scene.file) throw new Error(`${scene.id}: file must be inside the raw directory`);
+    if (basename(scene.file) !== scene.file) {
+      throw new Error(`${scene.id}: file must be inside the raw directory`);
+    }
     if (!(scene.duration > 0) || !Number.isFinite(scene.duration) || (scene.start ?? 0) < 0) {
       throw new Error(`${scene.id}: invalid duration/start`);
     }
-    if (!scene.title || !scene.body) throw new Error(`${scene.id}: missing captions`);
+    if (!scene.title || !scene.body) {
+      throw new Error(`${scene.id}: missing captions`);
+    }
   }
   return edit;
 }
@@ -133,7 +144,9 @@ function readEdit(): Edit {
 function prepareCuts(cuts: Cut[], checkOnly: boolean): Set<string> {
   const prepared = new Set<string>();
   for (const cut of cuts) {
-    if (basename(cut.file) !== cut.file || !cut.segments.length) throw new Error('Invalid source cut');
+    if (basename(cut.file) !== cut.file || !cut.segments.length) {
+      throw new Error('Invalid source cut');
+    }
     const inputPaths = cut.segments.map((segment) => {
       if (
         basename(segment.file) !== segment.file ||
@@ -144,25 +157,31 @@ function prepareCuts(cuts: Cut[], checkOnly: boolean): Set<string> {
         segment.duration <= 0 ||
         !Number.isFinite(segment.speed ?? 1) ||
         (segment.speed ?? 1) <= 0
-      )
+      ) {
         throw new Error('Invalid cut segment');
+      }
       const path = resolve(rawDir, segment.file);
-      if (!existsSync(path)) throw new Error(`Missing cut source: ${path}`);
+      if (!existsSync(path)) {
+        throw new Error(`Missing cut source: ${path}`);
+      }
       if (segment.start + segment.duration > Number(probe(path).format.duration) + 0.1) {
         throw new Error(`${segment.file}: cut extends past the recording`);
       }
       return path;
     });
     prepared.add(cut.file);
-    if (checkOnly) continue;
+    if (checkOnly) {
+      continue;
+    }
     const output = resolve(rawDir, cut.file);
     if (
       existsSync(output) &&
       [resolve(root, 'marketing/spray-editor/edit.json'), ...inputPaths].every(
         (path) => statSync(path).mtimeMs <= statSync(output).mtimeMs,
       )
-    )
+    ) {
       continue;
+    }
     const filters = cut.segments.map(
       (segment, index) =>
         `[${index}:v]fps=${fps},trim=start=${segment.start}:duration=${segment.duration},setpts=(PTS-STARTPTS)/${segment.speed ?? 1},fps=${fps},setsar=1[cut${index}]`,
@@ -223,7 +242,9 @@ async function makeCard(layout: Layout, scene: Scene, index: number, count: numb
       .composite([{ input: Buffer.from(card) }])
       .png()
       .toFile(path);
-  } else await sharp(Buffer.from(card)).png().toFile(path);
+  } else {
+    await sharp(Buffer.from(card)).png().toFile(path);
+  }
   return path;
 }
 
@@ -410,7 +431,9 @@ async function main(): Promise<void> {
     mkdirSync(directory, { recursive: true });
     for (const name of ['select', 'draw', 'corners']) {
       const source = resolve(rawDir, `${name}.png`);
-      if (!existsSync(source)) throw new Error(`Missing screenshot: ${source}`);
+      if (!existsSync(source)) {
+        throw new Error(`Missing screenshot: ${source}`);
+      }
       const output = resolve(directory, `spray-editor-${name}.webp`);
       const screenshot = sharp(source).resize(736, 1600, { fit: 'fill' });
       const dimensions = await screenshot.webp({ quality: 87, effort: 6 }).toFile(output);
@@ -423,18 +446,27 @@ async function main(): Promise<void> {
   const prepared = prepareCuts(edit.cuts ?? [], flags.includes('--check'));
   const missing = edit.scenes.filter((scene) => !prepared.has(scene.file) && !existsSync(sourcePath(scene)));
   console.log(`[spray-editor] ${edit.scenes.length} scenes, ${duration} seconds; ${edit.capture}`);
-  if (missing.length)
+  if (missing.length) {
     throw new Error(`Missing real captures in ${rawDir}: ${missing.map((scene) => scene.file).join(', ')}`);
+  }
   for (const scene of edit.scenes) {
-    if (flags.includes('--check') && prepared.has(scene.file)) continue;
+    if (flags.includes('--check') && prepared.has(scene.file)) {
+      continue;
+    }
     const dimensions = probe(sourcePath(scene));
-    if (!dimensions.streams[0]?.width) throw new Error(`${scene.file}: no video/image stream`);
+    if (!dimensions.streams[0]?.width) {
+      throw new Error(`${scene.file}: no video/image stream`);
+    }
     if (!isStill(scene) && (scene.start ?? 0) >= Number(dimensions.format.duration)) {
       throw new Error(`${scene.file}: start is past the end of the recording`);
     }
   }
-  if (flags.includes('--check')) return;
-  for (const directory of [workDir, videoDir, posterDir]) mkdirSync(directory, { recursive: true });
+  if (flags.includes('--check')) {
+    return;
+  }
+  for (const directory of [workDir, videoDir, posterDir]) {
+    mkdirSync(directory, { recursive: true });
+  }
   for (const layout of layouts.filter((candidate) => !flags.includes('--landscape') || candidate.width === 1280)) {
     const clips: string[] = [];
     for (const [index, scene] of edit.scenes.entries()) {
@@ -488,9 +520,12 @@ async function main(): Promise<void> {
       if (dimensions.streams[0]?.width !== layout.width || dimensions.streams[0]?.height !== layout.height) {
         throw new Error(`${path}: incorrect output dimensions`);
       }
-      if (Math.abs(Number(dimensions.format.duration) - duration) > 0.15)
+      if (Math.abs(Number(dimensions.format.duration) - duration) > 0.15) {
         throw new Error(`${path}: incorrect duration`);
-      if (bytes > maxBytes) throw new Error(`${path}: ${bytes} bytes exceeds ${maxBytes}`);
+      }
+      if (bytes > maxBytes) {
+        throw new Error(`${path}: ${bytes} bytes exceeds ${maxBytes}`);
+      }
       console.log(`[spray-editor] ${layout.name}.${extension}: ${bytes} bytes, ${layout.width} × ${layout.height}`);
     }
   }

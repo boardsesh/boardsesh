@@ -29,12 +29,16 @@ export function assertAppReactNativeVersion(
   mobileDirectory: string,
 ): void {
   // Release carries its own JS bundle; it need not match this checkout's Metro.
-  if (configuration === 'Release') return;
+  if (configuration === 'Release') {
+    return;
+  }
   const nativePlist = join(appPath, 'React-Core_privacy.bundle', 'Info.plist');
   let nativeVersion: string;
   try {
     nativeVersion = readPlistString(nativePlist, 'CFBundleShortVersionString');
-    if (!nativeVersion) throw new Error('Missing React Native version.');
+    if (!nativeVersion) {
+      throw new Error('Missing React Native version.');
+    }
   } catch {
     throw new Error(
       `Cannot verify cached Debug app React Native version from ${nativePlist}. Select or rebuild a Debug app with readable React-Core metadata before running the smoke check.`,
@@ -45,7 +49,9 @@ export function assertAppReactNativeVersion(
     const requireFromMobile = createRequire(join(mobileDirectory, 'package.json'));
     const packagePath = requireFromMobile.resolve('react-native/package.json');
     const packageVersion = objectRecord(JSON.parse(readFileSync(packagePath, 'utf8')))?.version;
-    if (typeof packageVersion !== 'string' || !packageVersion.trim()) throw new Error('Missing installed version.');
+    if (typeof packageVersion !== 'string' || !packageVersion.trim()) {
+      throw new Error('Missing installed version.');
+    }
     installedVersion = packageVersion.trim();
   } catch {
     throw new Error(
@@ -69,10 +75,13 @@ export function readAppIdentity(appPath: string, configuration: 'Debug' | 'Relea
     .map((match) => `${match[1]} (${match[2]})`)
     .sort()
     .join(', ');
-  if (!uuid) throw new Error(`Executable has no UUID: ${executable}`);
+  if (!uuid) {
+    throw new Error(`Executable has no UUID: ${executable}`);
+  }
   const bundlePath = join(appPath, 'main.jsbundle');
-  if (configuration === 'Release' && !existsSync(bundlePath))
+  if (configuration === 'Release' && !existsSync(bundlePath)) {
     throw new Error('Release profiling requires an embedded bundle.');
+  }
   return {
     bundleIdentifier: plist('CFBundleIdentifier'),
     executableUuid: uuid,
@@ -83,8 +92,9 @@ export function readAppIdentity(appPath: string, configuration: 'Debug' | 'Relea
 
 export function assertMatchingIdentity(expected: IosAppIdentity, actual: IosAppIdentity): void {
   for (const field of ['bundleIdentifier', 'executableUuid', 'executableSha256', 'embeddedBundleSha256'] as const) {
-    if (expected[field] !== actual[field])
+    if (expected[field] !== actual[field]) {
       throw new Error(`Installed app identity changed: ${field}. Capture is invalid.`);
+    }
   }
 }
 
@@ -97,8 +107,9 @@ function objectRecord(candidate: unknown): Record<string, unknown> | null {
 /** A useful Home commit must come from a complete, identifiable runtime artifact. */
 export function hasUsefulStartupArtifact(artifact: unknown): boolean {
   const recorded = objectRecord(artifact);
-  if (typeof recorded?.runId !== 'string' || recorded.runId.trim().length === 0 || !Array.isArray(recorded.marks))
+  if (typeof recorded?.runId !== 'string' || recorded.runId.trim().length === 0 || !Array.isArray(recorded.marks)) {
     return false;
+  }
   let usefulMarks = 0;
   for (const candidate of recorded.marks) {
     const mark = objectRecord(candidate);
@@ -107,11 +118,13 @@ export function hasUsefulStartupArtifact(artifact: unknown): boolean {
       typeof mark.timestampMs !== 'number' ||
       !Number.isFinite(mark.timestampMs) ||
       mark.timestampMs < 0
-    )
+    ) {
       return false;
+    }
     if (mark.name === 'home.useful.commit') {
-      if (typeof mark.outcome !== 'string' || !['content', 'empty', 'offline', 'error'].includes(mark.outcome))
+      if (typeof mark.outcome !== 'string' || !['content', 'empty', 'offline', 'error'].includes(mark.outcome)) {
         return false;
+      }
       usefulMarks += 1;
     }
   }
@@ -122,7 +135,9 @@ export function hasUsefulStartupArtifact(artifact: unknown): boolean {
 export function validateCaptureFiles(measurements: unknown, validity: unknown): void {
   const recorded = objectRecord(measurements);
   const verdict = objectRecord(validity);
-  if (!recorded) throw new Error('Measurements are missing.');
+  if (!recorded) {
+    throw new Error('Measurements are missing.');
+  }
   if (verdict?.valid !== true || verdict.completed !== true || verdict.configuration !== recorded.configuration) {
     throw new Error(
       'Capture did not explicitly report a completed matching configuration; retain artifacts as incomplete.',
@@ -203,5 +218,7 @@ export function validateCaptureFiles(measurements: unknown, validity: unknown): 
         throw new Error('Invalid navigation sample or missing callback observations.');
       }
     }
-  } else throw new Error('Unknown profiling configuration.');
+  } else {
+    throw new Error('Unknown profiling configuration.');
+  }
 }

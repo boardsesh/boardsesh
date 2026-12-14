@@ -31,7 +31,9 @@ const repository = resolve(here, '../..');
 function option(name: string): string {
   const index = process.argv.indexOf(name);
   const value = index >= 0 ? process.argv[index + 1] : undefined;
-  if (!value) throw new Error(`Missing ${name}`);
+  if (!value) {
+    throw new Error(`Missing ${name}`);
+  }
   return resolve(value.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
 }
 
@@ -66,7 +68,9 @@ function defaults(variant: BoardMotionVariant): ParamValues {
 
 function variantById(id: string): BoardMotionVariant {
   const variant = BOARD_MOTION_VARIANTS.find((candidate) => candidate.id === id);
-  if (!variant) throw new Error(`No variant ${id}`);
+  if (!variant) {
+    throw new Error(`No variant ${id}`);
+  }
   return variant;
 }
 
@@ -171,7 +175,11 @@ const MOTION_SCRIPT: Script = {
 
 function phaseAt(script: Script, atMs: number): string {
   let label = '';
-  for (const [fromMs, phase] of script.phases) if (atMs >= fromMs) label = phase;
+  for (const [fromMs, phase] of script.phases) {
+    if (atMs >= fromMs) {
+      label = phase;
+    }
+  }
   return label;
 }
 
@@ -184,7 +192,9 @@ function simulate(
   keepAtMs?: readonly number[],
 ) {
   const transition = variant.createTransition(params);
-  if (!transition.driver) throw new Error(`${variant.id} has no driver`);
+  if (!transition.driver) {
+    throw new Error(`${variant.id} has no driver`);
+  }
   const driver = transition.driver;
   let input: WallSwapInput = {
     anchor: 0,
@@ -206,7 +216,9 @@ function simulate(
   let keep = 0;
   for (let tick = 0; ; tick++) {
     const atMs = tick * stepMs;
-    if (atMs > script.endMs + 1e-6) break;
+    if (atMs > script.endMs + 1e-6) {
+      break;
+    }
     let { anchor, fling, steps } = input;
     while (nextCommit < script.commits.length && atMs >= script.commits[nextCommit] - 1e-6) {
       steps += 1;
@@ -229,10 +241,15 @@ function simulate(
     };
     const step = driver.step(state, input);
     state = step.state;
-    if (step.startSwapMs !== null) swapStarted = { atMs, lengthMs: step.startSwapMs };
-    if (step.startSettleMs !== null) settleStarted = { atMs, lengthMs: step.startSettleMs };
-    if (!keepAtMs) frames.push({ atMs, frame: step.frame });
-    else if (keep < keepAtMs.length && atMs >= keepAtMs[keep] - 1e-6) {
+    if (step.startSwapMs !== null) {
+      swapStarted = { atMs, lengthMs: step.startSwapMs };
+    }
+    if (step.startSettleMs !== null) {
+      settleStarted = { atMs, lengthMs: step.startSettleMs };
+    }
+    if (!keepAtMs) {
+      frames.push({ atMs, frame: step.frame });
+    } else if (keep < keepAtMs.length && atMs >= keepAtMs[keep] - 1e-6) {
       frames.push({ atMs, frame: step.frame });
       keep += 1;
     }
@@ -277,7 +294,9 @@ function select(board: Board, climbAt: (page: number) => string, frame: BoardSwa
   const from = Math.round(frame[0]);
   const delta = Math.max(-1, Math.min(1, frame[0] - from));
   const packet = packetFor(board, climbAt(from - 1), climbAt(from), climbAt(from + 1));
-  if (delta === 0) return { packet, lower: 0, upper: 0, swap: [1, 0, 1], sharedFloor: 1, codes: [0, 0] };
+  if (delta === 0) {
+    return { packet, lower: 0, upper: 0, swap: [1, 0, 1], sharedFloor: 1, codes: [0, 0] };
+  }
   const [lower, upper, progress] = delta < 0 ? [1, 0, 1 + delta] : [0, 2, delta];
   const look = frame.length === 6;
   const shared = look ? Math.min(1, Math.max(frame[3], frame[1], frame[2])) : frame[3];
@@ -356,7 +375,9 @@ for (const id of VARIANT_IDS) {
 
 // I against A where the climbs share holds, and on a busy MoonBoard.
 const homewall = LAB_BOARDS.find((board) => board.id === 'kilter-homewall-7x10');
-if (!homewall) throw new Error('No Kilter Homewall 7x10 lab board');
+if (!homewall) {
+  throw new Error('No Kilter Homewall 7x10 lab board');
+}
 const compareSets: { id: string; label: string; board: Board; climbs: readonly string[] }[] = [
   {
     id: 'mostly',
@@ -408,7 +429,9 @@ for (const [preset, speed, slow] of [
       preset === 'bold'
         ? (variant.boldParams ?? (id === 'shipped-wall-swap' ? defaults(variant) : undefined))
         : defaults(variant);
-    if (!params) continue;
+    if (!params) {
+      continue;
+    }
     const { look, frames } = simulate(variant, params, MOTION_SCRIPT, 1000 / 60 / slow);
     motion.push({
       id: `${variant.letter}-${variant.id}${preset === 'bold' ? '-bold' : ''}-${speed}`,
@@ -431,11 +454,15 @@ for (const [preset, speed, slow] of [
 
 function run(executable: string, args: string[]) {
   const result = spawnSync(executable, args, { encoding: 'utf8', timeout: 120_000 });
-  if (result.status !== 0) throw new Error(`${executable} failed: ${result.stderr || result.stdout}`);
+  if (result.status !== 0) {
+    throw new Error(`${executable} failed: ${result.stderr || result.stdout}`);
+  }
   return result;
 }
 
-if (existsSync(output)) throw new Error(`Output exists, pick a fresh directory: ${output}`);
+if (existsSync(output)) {
+  throw new Error(`Output exists, pick a fresh directory: ${output}`);
+}
 mkdirSync(output, { recursive: true });
 
 const boards: Record<string, { width: number; height: number; photo: string }> = {};
@@ -447,7 +474,9 @@ for (const board of [KILTER, MOONBOARD]) {
       candidate.sizeId === board.catalogue.sizeId &&
       JSON.stringify(candidate.setIds) === JSON.stringify(board.catalogue.setIds),
   );
-  if (!entry) throw new Error(`${board.key} is no longer in the catalogue`);
+  if (!entry) {
+    throw new Error(`${board.key} is no longer in the catalogue`);
+  }
   const directory = join(output, board.key);
   mkdirSync(directory);
   const config = { ...buildCatalogueGpuConfig(entry), frames: '', mirrored: false, glyphs: 'role' };

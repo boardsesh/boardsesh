@@ -51,7 +51,9 @@ export function useInfiniteScroll({
   }, []);
 
   useEffect(() => {
-    if (!sentinelElement) return;
+    if (!sentinelElement) {
+      return;
+    }
 
     const observer = new IntersectionObserver(handleObserver, {
       root: null,

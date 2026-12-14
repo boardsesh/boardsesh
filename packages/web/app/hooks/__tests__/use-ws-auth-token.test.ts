@@ -95,7 +95,9 @@ describe('useWsAuthToken', () => {
     expect(result.current.token).toBeNull();
     expect(result.current.isLoading).toBe(true);
     const checkoutRequest = vi.fn();
-    if (result.current.token) checkoutRequest(result.current.token);
+    if (result.current.token) {
+      checkoutRequest(result.current.token);
+    }
     expect(checkoutRequest).not.toHaveBeenCalled();
     await act(async () => {
       finishB?.({

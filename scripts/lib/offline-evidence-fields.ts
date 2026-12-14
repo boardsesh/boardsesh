@@ -22,19 +22,26 @@ export type BulkValidationRequest = {
 };
 
 export function record(input: unknown, location: string, allowedKeys: readonly string[]): Record<string, unknown> {
-  if (input === null || typeof input !== 'object' || Array.isArray(input))
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error(`${location}: expected object`);
+  }
   for (const key of Object.keys(input)) {
-    if (!allowedKeys.includes(key)) throw new Error(`${location}.${key}: unexpected field`);
+    if (!allowedKeys.includes(key)) {
+      throw new Error(`${location}.${key}: unexpected field`);
+    }
   }
   return input as Record<string, unknown>;
 }
 export function string(input: unknown, location: string): string {
-  if (typeof input !== 'string' || input.trim() === '') throw new Error(`${location}: expected nonempty string`);
+  if (typeof input !== 'string' || input.trim() === '') {
+    throw new Error(`${location}: expected nonempty string`);
+  }
   return input;
 }
 export function boolean(input: unknown, location: string): boolean {
-  if (typeof input !== 'boolean') throw new Error(`${location}: expected boolean`);
+  if (typeof input !== 'boolean') {
+    throw new Error(`${location}: expected boolean`);
+  }
   return input;
 }
 export function integer(input: unknown, location: string): number {
@@ -62,11 +69,15 @@ export function enumeration<const Options extends readonly string[]>(
   location: string,
 ): Options[number] {
   const text = string(input, location);
-  if (!options.includes(text)) throw new Error(`${location}: expected ${options.join(', ')}`);
+  if (!options.includes(text)) {
+    throw new Error(`${location}: expected ${options.join(', ')}`);
+  }
   return text;
 }
 export function array<T>(input: unknown, location: string, parse: (entry: unknown, location: string) => T): T[] {
-  if (!Array.isArray(input)) throw new Error(`${location}: expected array`);
+  if (!Array.isArray(input)) {
+    throw new Error(`${location}: expected array`);
+  }
   return input.map((entry: unknown, index: number) => parse(entry, `${location}[${index}]`));
 }
 export const strings = (input: unknown, location: string): string[] => array(input, location, string);

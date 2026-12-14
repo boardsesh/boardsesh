@@ -309,8 +309,12 @@ describe('GitHub and git reads', () => {
     const calls: Array<[string, string[]]> = [];
     const runner: NotesCommandRunner = (command, arguments_) => {
       calls.push([command, arguments_]);
-      if (command === 'git') return arguments_[0] === 'rev-list' ? 'd'.repeat(40) : '';
-      if (arguments_.includes('graphql')) return connection([pullRequest(), pullRequest({ number: 43, labels: [] })]);
+      if (command === 'git') {
+        return arguments_[0] === 'rev-list' ? 'd'.repeat(40) : '';
+      }
+      if (arguments_.includes('graphql')) {
+        return connection([pullRequest(), pullRequest({ number: 43, labels: [] })]);
+      }
       const comment = otaComment();
       return JSON.stringify([
         [

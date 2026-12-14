@@ -33,7 +33,9 @@ export default function CommentForm({
 
   const handleSubmit = useCallback(async () => {
     const trimmed = body.trim();
-    if (!trimmed || isSubmitting) return;
+    if (!trimmed || isSubmitting) {
+      return;
+    }
 
     setIsSubmitting(true);
     try {

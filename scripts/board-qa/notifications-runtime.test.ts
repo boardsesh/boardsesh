@@ -31,8 +31,12 @@ it('retries a malformed dump and taps only the later valid scoped notification',
   vi.useFakeTimers();
   let dumps = 0;
   vi.mocked(command).mockImplementation(async (_adb, args) => {
-    if (!args.includes('dump')) return '';
-    if (++dumps === 1) return '<hierarchy><node></hierarchy>';
+    if (!args.includes('dump')) {
+      return '';
+    }
+    if (++dumps === 1) {
+      return '<hierarchy><node></hierarchy>';
+    }
     return '<hierarchy><node resource-id="com.android.systemui:id/status_bar_latest_event_content"><node text="Boardsesh"/><node text="DUNES"/><node text="Previous" enabled="true" clickable="true" bounds="[10,20][50,60]"/></node></hierarchy>';
   });
   const completed = notificationPrevious('adb', 'owned', 'DUNES', evidence());

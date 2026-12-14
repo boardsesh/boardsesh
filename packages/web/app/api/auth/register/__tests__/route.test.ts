@@ -51,9 +51,15 @@ const mockTransaction = vi.fn(async (fn: (tx: unknown) => Promise<void>) => {
   await fn({
     insert: (table: unknown) => ({
       values: (record: Record<string, unknown>) => {
-        if (table === mockUserProfilesTable) mockProfileValues(record);
-        if (table === mockUsersTable) mockUserValues(record);
-        if (table === mockVerificationTokensTable) mockTokenValues(record);
+        if (table === mockUserProfilesTable) {
+          mockProfileValues(record);
+        }
+        if (table === mockUsersTable) {
+          mockUserValues(record);
+        }
+        if (table === mockVerificationTokensTable) {
+          mockTokenValues(record);
+        }
         return Promise.resolve(undefined);
       },
     }),
@@ -150,8 +156,11 @@ describe('POST /api/auth/register', () => {
       const [, , baseUrl] = mockSendVerificationEmail.mock.calls[0] as [string, string, string];
       expect(baseUrl).toBe('https://www.boardsesh.com');
     } finally {
-      if (savedBaseUrl === undefined) delete process.env.BASE_URL;
-      else process.env.BASE_URL = savedBaseUrl;
+      if (savedBaseUrl === undefined) {
+        delete process.env.BASE_URL;
+      } else {
+        process.env.BASE_URL = savedBaseUrl;
+      }
     }
   });
 
@@ -164,7 +173,9 @@ describe('POST /api/auth/register', () => {
       expect(baseUrl).toBe('https://www.boardsesh.com');
       expect(baseUrl).not.toBe('http://localhost:3000');
     } finally {
-      if (savedBaseUrl !== undefined) process.env.BASE_URL = savedBaseUrl;
+      if (savedBaseUrl !== undefined) {
+        process.env.BASE_URL = savedBaseUrl;
+      }
     }
   });
 
@@ -180,8 +191,11 @@ describe('POST /api/auth/register', () => {
       const [, , baseUrl] = mockSendVerificationEmail.mock.calls[0] as [string, string, string];
       expect(baseUrl).toBe('https://www.boardsesh.com');
     } finally {
-      if (savedBaseUrl === undefined) delete process.env.BASE_URL;
-      else process.env.BASE_URL = savedBaseUrl;
+      if (savedBaseUrl === undefined) {
+        delete process.env.BASE_URL;
+      } else {
+        process.env.BASE_URL = savedBaseUrl;
+      }
     }
   });
 
@@ -267,7 +281,9 @@ describe('backend-staging registration public adapter', () => {
   });
   function backend(outcome: Record<string, unknown>, status: number) {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
-      if (typeof init.body !== 'string') throw new Error('Expected serialized command');
+      if (typeof init.body !== 'string') {
+        throw new Error('Expected serialized command');
+      }
       const command = JSON.parse(init.body) as { requestId: string };
       return Response.json(
         { protocolVersion: 2, operation: 'register', requestId: command.requestId, ...outcome },

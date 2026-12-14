@@ -184,8 +184,11 @@ function listFilesRecursively(directory: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) found.push(...listFilesRecursively(entryPath));
-    else if (entry.isFile()) found.push(entryPath);
+    if (entry.isDirectory()) {
+      found.push(...listFilesRecursively(entryPath));
+    } else if (entry.isFile()) {
+      found.push(entryPath);
+    }
   }
   return found.sort();
 }
@@ -195,7 +198,9 @@ function hashDirectory(absoluteRoot: string, skip: readonly string[] = []): stri
   const directoryHash = createHash('sha256');
   for (const filePath of listFilesRecursively(absoluteRoot)) {
     const relativePath = path.relative(absoluteRoot, filePath);
-    if (skip.includes(relativePath)) continue;
+    if (skip.includes(relativePath)) {
+      continue;
+    }
     directoryHash.update(`${relativePath}=${hashFile(filePath)}\n`);
   }
   return directoryHash.digest('hex');
@@ -270,7 +275,9 @@ export function writeBoardRenderVersion(repoRoot: string): { version: string; ch
   const targetPath = path.join(repoRoot, GENERATED_VERSION_FILE);
   const nextSource = renderVersionModuleSource(version);
   const currentSource = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : null;
-  if (currentSource === nextSource) return { version, changed: false };
+  if (currentSource === nextSource) {
+    return { version, changed: false };
+  }
   writeFileSync(targetPath, nextSource);
   return { version, changed: true };
 }
@@ -292,7 +299,9 @@ export function checkBoardRenderVersion(repoRoot: string): BoardRenderVersionChe
   const targetPath = path.join(repoRoot, GENERATED_VERSION_FILE);
   const committedSource = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : null;
   const expectedSource = renderVersionModuleSource(version);
-  if (committedSource === expectedSource) return { version, drift: null };
+  if (committedSource === expectedSource) {
+    return { version, drift: null };
+  }
   return { version, drift: { committedSource, expectedSource } };
 }
 
@@ -373,7 +382,9 @@ export function writePartnerRenderVersion(
   const targetPath = path.join(repoRoot, GENERATED_PARTNER_VERSION_FILE);
   const nextSource = partnerRenderVersionModuleSource(version);
   const currentSource = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : null;
-  if (currentSource === nextSource) return { version, changed: false };
+  if (currentSource === nextSource) {
+    return { version, changed: false };
+  }
   writeFileSync(targetPath, nextSource);
   return { version, changed: true };
 }
@@ -386,7 +397,9 @@ export function checkPartnerRenderVersion(
   const targetPath = path.join(repoRoot, GENERATED_PARTNER_VERSION_FILE);
   const committedSource = existsSync(targetPath) ? readFileSync(targetPath, 'utf8') : null;
   const expectedSource = partnerRenderVersionModuleSource(version);
-  if (committedSource === expectedSource) return { version, drift: null };
+  if (committedSource === expectedSource) {
+    return { version, drift: null };
+  }
   return { version, drift: { committedSource, expectedSource } };
 }
 
@@ -396,8 +409,9 @@ function main(): void {
   if (isCheck) {
     const board = checkBoardRenderVersion(REPO_ROOT);
     const partner = checkPartnerRenderVersion(REPO_ROOT, board.version);
-    if (board.drift === null) console.log(`board-render version is up to date (${board.version}).`);
-    else {
+    if (board.drift === null) {
+      console.log(`board-render version is up to date (${board.version}).`);
+    } else {
       console.error(
         `${GENERATED_VERSION_FILE} is out of date.\n` +
           `  expected BOARD_RENDER_VERSION = '${board.version}'\n` +
@@ -405,8 +419,9 @@ function main(): void {
       );
       process.exitCode = 1;
     }
-    if (partner.drift === null) console.log(`partner render version is up to date (${partner.version}).`);
-    else {
+    if (partner.drift === null) {
+      console.log(`partner render version is up to date (${partner.version}).`);
+    } else {
       console.error(
         `${GENERATED_PARTNER_VERSION_FILE} is out of date.\n` +
           `  expected PARTNER_RENDER_VERSION = '${partner.version}'\n` +

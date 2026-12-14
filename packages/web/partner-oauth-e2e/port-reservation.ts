@@ -8,7 +8,9 @@ export async function reserveLoopbackPort() {
   return {
     port: (server.address() as AddressInfo).port,
     async release() {
-      if (server.listening) await new Promise<void>((done) => server.close(() => done()));
+      if (server.listening) {
+        await new Promise<void>((done) => server.close(() => done()));
+      }
     },
   };
 }

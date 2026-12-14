@@ -37,8 +37,12 @@ export default function QueryClientProvider({ children }: QueryClientProviderPro
     createIdbPersister({
       // The checks persistQueryClientRestore makes before it hydrates.
       restoreLate: (persisted) => {
-        if (!persisted.timestamp || Date.now() - persisted.timestamp > PERSIST_MAX_AGE_MS) return;
-        if (persisted.buster !== PERSIST_BUSTER) return;
+        if (!persisted.timestamp || Date.now() - persisted.timestamp > PERSIST_MAX_AGE_MS) {
+          return;
+        }
+        if (persisted.buster !== PERSIST_BUSTER) {
+          return;
+        }
         hydrate(queryClient, persisted.clientState);
       },
     }),
@@ -117,9 +121,15 @@ export function SessionCacheBuster({ persister, sessionUserId }: SessionCacheBus
     const previous = lastUserIdRef.current;
     lastUserIdRef.current = sessionUserId;
 
-    if (previous === undefined) return;
-    if (previous === sessionUserId) return;
-    if (previous === null) return;
+    if (previous === undefined) {
+      return;
+    }
+    if (previous === sessionUserId) {
+      return;
+    }
+    if (previous === null) {
+      return;
+    }
 
     void clearViewerState(queryClient, persister);
   }, [queryClient, persister, sessionUserId]);

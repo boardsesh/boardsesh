@@ -16,7 +16,9 @@ export function playlistBoardTypes(
 ): string[] {
   const boardTypes = new Set<string>([playlistBoardType]);
   for (const climb of climbs) {
-    if (climb.boardType) boardTypes.add(climb.boardType);
+    if (climb.boardType) {
+      boardTypes.add(climb.boardType);
+    }
   }
   return [...boardTypes];
 }

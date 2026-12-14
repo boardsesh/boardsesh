@@ -75,9 +75,13 @@ export default function GymQrLandingTracker({ gymSlug, medium }: GymQrLandingTra
   }, [gymSlug, medium]);
 
   useEffect(() => {
-    if (!granted) return;
+    if (!granted) {
+      return;
+    }
     const scanKey = `${gymSlug}:${medium}`;
-    if (reportedScans.has(scanKey)) return;
+    if (reportedScans.has(scanKey)) {
+      return;
+    }
     reportedScans.add(scanKey);
 
     trackGymFunnelEvent(gymQrScanned({ medium, gymSlug }));

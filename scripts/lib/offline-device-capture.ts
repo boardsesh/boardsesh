@@ -24,8 +24,11 @@ function parseSample(raw: unknown, location: string) {
   let totalBytes: number | null = 0;
   for (const field of storageFields) {
     const bytes = nullableInteger(sample[field], `${location}.${field}`);
-    if (bytes === null) totalBytes = null;
-    else if (totalBytes !== null) totalBytes = integer(totalBytes + bytes, `${location}.totalBytes`);
+    if (bytes === null) {
+      totalBytes = null;
+    } else if (totalBytes !== null) {
+      totalBytes = integer(totalBytes + bytes, `${location}.totalBytes`);
+    }
   }
   return {
     at: Date.parse(timestamp(sample.at, `${location}.at`)),
@@ -50,7 +53,9 @@ function batchConflict(
       return 'capture disagrees with the requested release, trigger or scope count.';
     }
     for (const at of [request.startedAt, request.completedAt, request.cancelledAt]) {
-      if (at === undefined) continue;
+      if (at === undefined) {
+        continue;
+      }
       const eventAt = Date.parse(at);
       if (eventAt < baselineAt || eventAt > settledAt) {
         return 'capture misses a recorded start, completion or cancellation.';
@@ -94,7 +99,9 @@ function summarizeCapture(
   const peakSampleIntervalMs = integer(capture.maxIntervalMs, `${location}.maxIntervalMs`);
   const continuous = boolean(capture.continuous, `${location}.continuous`);
   const samples = array(capture.samples, `${location}.samples`, parseSample);
-  if (settledAt > Date.parse(observedThrough)) throw new Error(`${location}: capture ends after observation cutoff`);
+  if (settledAt > Date.parse(observedThrough)) {
+    throw new Error(`${location}: capture ends after observation cutoff`);
+  }
   if (settledAt <= baselineAt || peakSampleIntervalMs === 0) {
     throw new Error(`${location}: expected a positive capture window and sampling interval`);
   }
@@ -104,9 +111,13 @@ function summarizeCapture(
   const hasEndpoints = first?.at === baselineAt && last?.at === settledAt;
   const conflict = batchConflict(device, requests, baselineAt, settledAt);
   const label = `Device batch ${String(device.batchId)}`;
-  if (conflict) blockers.push(`${label}: ${conflict}`);
+  if (conflict) {
+    blockers.push(`${label}: ${conflict}`);
+  }
   const missingDatabase = last?.at === settledAt && last.emptyDatabase;
-  if (missingDatabase) blockers.push(`${label}: settled storage has no database or WAL bytes.`);
+  if (missingDatabase) {
+    blockers.push(`${label}: settled storage has no database or WAL bytes.`);
+  }
   // The baseline and final reading alone cannot show an import peak.
   let complete = continuous && hasEndpoints && samples.length > 2 && !conflict;
   let validCounter = hasEndpoints && !conflict;
@@ -118,11 +129,16 @@ function summarizeCapture(
     if (sample.at < baselineAt || sample.at > settledAt || (previous && sample.at <= previous.at)) {
       throw new Error(`${location}.samples[${index}]: expected increasing timestamps inside the capture window`);
     }
-    if (previous && sample.at - previous.at > peakSampleIntervalMs) complete = false;
-    if (sample.counter === null) validCounter = false;
-    else {
+    if (previous && sample.at - previous.at > peakSampleIntervalMs) {
+      complete = false;
+    }
+    if (sample.counter === null) {
+      validCounter = false;
+    } else {
       if (lastKnownCounter !== null) {
-        if (sample.counter < lastKnownCounter) validCounter = false;
+        if (sample.counter < lastKnownCounter) {
+          validCounter = false;
+        }
         if (device.cellular === false && sample.counter > lastKnownCounter) {
           throw new Error(`${location}: cellular counter advanced on a non-cellular batch`);
         }
@@ -131,8 +147,11 @@ function summarizeCapture(
     }
     // Add the components at each instant. Summing their individual maxima
     // would count temporary disk space twice when it moves into SQLite.
-    if (sample.totalBytes === null) includesAllStorage = false;
-    else peakBytes = Math.max(peakBytes ?? 0, sample.totalBytes);
+    if (sample.totalBytes === null) {
+      includesAllStorage = false;
+    } else {
+      peakBytes = Math.max(peakBytes ?? 0, sample.totalBytes);
+    }
   }
   return {
     cellularBytes:

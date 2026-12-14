@@ -55,7 +55,9 @@ for (const href of eager) {
 // Keep per-file and total sizes visible in CI without gating contributions on
 // a repository variable that fork workflows cannot read.
 console.log(`[web-export] eager JS: ${eager.length} file(s)`);
-for (const row of rows) console.log(row);
+for (const row of rows) {
+  console.log(row);
+}
 console.log(`[web-export] total raw=${raw.toLocaleString()} brotli=${brotli.toLocaleString()}`);
 
 // Every async chunk the bundles ask for must exist. Splitting makes this
@@ -75,7 +77,9 @@ for (const href of eager) {
 const dangling = [...referenced].filter((href) => !existsSync(toFile(href)));
 if (dangling.length > 0) {
   console.error('[web-export] bundles reference chunk(s) that do not exist on disk:');
-  for (const href of dangling) console.error(`  - ${href}`);
+  for (const href of dangling) {
+    console.error(`  - ${href}`);
+  }
   process.exit(1);
 }
 console.log(`[web-export] ${referenced.size} referenced async chunk path(s) all resolve`);

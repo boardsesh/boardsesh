@@ -9,12 +9,16 @@ import { PRESENTATION_ROOT, readCaptionCatalog } from '../lib/screenshot-present
 function glyphForCharacter(font: Buffer, character: number): number {
   for (let tableIndex = 0; tableIndex < font.readUInt16BE(4); tableIndex++) {
     const record = 12 + tableIndex * 16;
-    if (font.toString('ascii', record, record + 4) !== 'cmap') continue;
+    if (font.toString('ascii', record, record + 4) !== 'cmap') {
+      continue;
+    }
     const cmapOffset = font.readUInt32BE(record + 8);
     for (let encodingIndex = 0; encodingIndex < font.readUInt16BE(cmapOffset + 2); encodingIndex++) {
       const encoding = cmapOffset + 4 + encodingIndex * 8;
       const subtable = cmapOffset + font.readUInt32BE(encoding + 4);
-      if (font.readUInt16BE(subtable) !== 4) continue;
+      if (font.readUInt16BE(subtable) !== 4) {
+        continue;
+      }
       const segmentCount = font.readUInt16BE(subtable + 6) / 2;
       const ends = subtable + 14;
       const starts = ends + segmentCount * 2 + 2;
@@ -23,10 +27,14 @@ function glyphForCharacter(font: Buffer, character: number): number {
       for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex++) {
         const start = font.readUInt16BE(starts + segmentIndex * 2);
         const end = font.readUInt16BE(ends + segmentIndex * 2);
-        if (character < start || character > end) continue;
+        if (character < start || character > end) {
+          continue;
+        }
         const delta = font.readInt16BE(deltas + segmentIndex * 2);
         const rangeOffset = font.readUInt16BE(ranges + segmentIndex * 2);
-        if (rangeOffset === 0) return (character + delta + 0x10000) % 0x10000;
+        if (rangeOffset === 0) {
+          return (character + delta + 0x10000) % 0x10000;
+        }
         const glyph = font.readUInt16BE(ranges + segmentIndex * 2 + rangeOffset + (character - start) * 2);
         return glyph === 0 ? 0 : (glyph + delta + 0x10000) % 0x10000;
       }

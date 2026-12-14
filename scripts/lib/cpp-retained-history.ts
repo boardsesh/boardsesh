@@ -7,8 +7,9 @@ function list(candidate: unknown, fail: () => never): Record<string, unknown>[] 
   if (
     !Array.isArray(candidate) ||
     candidate.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))
-  )
+  ) {
     return fail();
+  }
   return candidate as Record<string, unknown>[];
 }
 
@@ -48,10 +49,13 @@ export function retainedExecution(job: Record<string, unknown>, fail: () => neve
     !Number.isFinite(Date.parse(completedAt)) ||
     Date.parse(startedAt) > Date.parse(completedAt) ||
     !['success', 'failure'].includes(String(job.conclusion))
-  )
+  ) {
     return fail();
+  }
   const steps = list(job.steps, fail);
-  if (!steps.length || new Set(steps.map((step) => step.number)).size !== steps.length) return fail();
+  if (!steps.length || new Set(steps.map((step) => step.number)).size !== steps.length) {
+    return fail();
+  }
   for (const step of steps) {
     if (
       !id(step.number) ||
@@ -61,9 +65,12 @@ export function retainedExecution(job: Record<string, unknown>, fail: () => neve
       !(
         job.conclusion === 'success' ? ['success', 'skipped'] : ['success', 'skipped', 'failure', 'cancelled']
       ).includes(String(step.conclusion))
-    )
+    ) {
       return fail();
-    if (step.conclusion === 'skipped' && step.started_at === null && step.completed_at === null) continue;
+    }
+    if (step.conclusion === 'skipped' && step.started_at === null && step.completed_at === null) {
+      continue;
+    }
     if (
       typeof step.started_at !== 'string' ||
       typeof step.completed_at !== 'string' ||
@@ -72,12 +79,15 @@ export function retainedExecution(job: Record<string, unknown>, fail: () => neve
       Date.parse(step.started_at) < Date.parse(startedAt) ||
       Date.parse(step.completed_at) > Date.parse(completedAt) ||
       Date.parse(step.started_at) > Date.parse(step.completed_at)
-    )
+    ) {
       return fail();
+    }
   }
   if (job.name.startsWith('cpp-capture') && job.conclusion === 'success') {
     const captures = steps.filter((step) => step.name === 'Capture target-specific native scenes');
-    if (captures.length !== 1 || captures[0].conclusion !== 'success') return fail();
+    if (captures.length !== 1 || captures[0].conclusion !== 'success') {
+      return fail();
+    }
   }
   // Rerun inventories clone carried successes with new IDs and attempt numbers.
   // Only the exact execution window and ordered step outcomes identify the original job.
@@ -123,13 +133,17 @@ export function retainedHistory(
   const executions = new Map<string, RetainedExecution>();
   const allJobIds = new Set<number>();
   const names = latestJobs.map((job) => String(job.name)).sort();
-  if (names.length > 100 || new Set(names).size !== names.length) return fail();
+  if (names.length > 100 || new Set(names).size !== names.length) {
+    return fail();
+  }
   for (let number = 1; number <= attempt; number++) {
     const jobs =
       number === attempt
         ? latestJobs
         : client.pages(`${prefix}/runs/${runId}/attempts/${number}/jobs?per_page=100`, 'jobs');
-    if (canonicalJson(jobs.map((job) => String(job.name)).sort()) !== canonicalJson(names)) return fail();
+    if (canonicalJson(jobs.map((job) => String(job.name)).sort()) !== canonicalJson(names)) {
+      return fail();
+    }
     for (const job of jobs) {
       if (
         !id(job.id) ||
@@ -142,13 +156,16 @@ export function retainedHistory(
         job.status !== 'completed' ||
         !['success', 'skipped', 'failure'].includes(String(job.conclusion)) ||
         (skippedJobs.includes(String(job.name)) && job.conclusion !== 'skipped')
-      )
+      ) {
         return fail();
+      }
       allJobIds.add(job.id);
       if (job.conclusion !== 'skipped') {
         const actual = retainedExecution(job, fail);
         // Earlier matching records retain the real execution ID; later clones add no new execution.
-        if (!executions.has(actual.signatureSha256)) executions.set(actual.signatureSha256, actual);
+        if (!executions.has(actual.signatureSha256)) {
+          executions.set(actual.signatureSha256, actual);
+        }
       }
     }
     history.attempts.push({
@@ -200,13 +217,16 @@ export function retainedArtifactExecution(
     workflowRun.head_sha !== producerSha ||
     typeof artifact.created_at !== 'string' ||
     !Number.isFinite(Date.parse(artifact.created_at))
-  )
+  ) {
     return fail();
+  }
   const created = Date.parse(artifact.created_at);
   const matches = executions.filter(
     (entry) =>
       entry.name === name && created >= Date.parse(entry.startedAt) && created <= Date.parse(entry.completedAt),
   );
-  if (matches.length !== 1) return fail();
+  if (matches.length !== 1) {
+    return fail();
+  }
   return { id: artifact.id, digest: artifact.digest, createdAt: artifact.created_at, execution: matches[0] };
 }

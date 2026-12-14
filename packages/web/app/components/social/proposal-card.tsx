@@ -90,7 +90,9 @@ export default function ProposalCard({ proposal, isAdminOrLeader, onUpdate, onDe
 
   const handleResolve = useCallback(
     async (status: 'approved' | 'rejected') => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setLoading(true);
       try {
         const client = createGraphQLHttpClient(token);
@@ -109,7 +111,9 @@ export default function ProposalCard({ proposal, isAdminOrLeader, onUpdate, onDe
   );
 
   const handleDelete = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     setLoading(true);
     try {
       const client = createGraphQLHttpClient(token);
@@ -127,12 +131,18 @@ export default function ProposalCard({ proposal, isAdminOrLeader, onUpdate, onDe
 
   const climbAndBoardDetails = useMemo(() => {
     const { climbUuid, climbName, frames, layoutId, boardType, angle } = localProposal;
-    if (!climbName && !frames) return null;
-    if (!layoutId || !boardType) return null;
+    if (!climbName && !frames) {
+      return null;
+    }
+    if (!layoutId || !boardType) {
+      return null;
+    }
 
     const boardName = boardType as BoardName;
     const config = getDefaultBoardConfig(boardName, layoutId);
-    if (!config) return null;
+    if (!config) {
+      return null;
+    }
 
     let boardDetails: BoardImageDetails;
     try {

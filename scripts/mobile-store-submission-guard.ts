@@ -12,10 +12,12 @@ export function selectSubmissionBuildTag(
   buildNumber: string,
   version?: string,
 ): string {
-  if (!/^[1-9][0-9]*$/.test(buildNumber) || !Number.isSafeInteger(Number(buildNumber)))
+  if (!/^[1-9][0-9]*$/.test(buildNumber) || !Number.isSafeInteger(Number(buildNumber))) {
     throw new Error('A submission needs an exact positive store build number.');
-  if (version !== undefined && !/^\d+\.\d+\.\d+$/.test(version))
+  }
+  if (version !== undefined && !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error('A submission needs an exact marketing version.');
+  }
   const matches = tagNames.filter((tagName) => {
     const build = parseBuildTag(tagName);
     return (
@@ -24,8 +26,9 @@ export function selectSubmissionBuildTag(
       (version === undefined || build.version === version)
     );
   });
-  if (matches.length !== 1)
+  if (matches.length !== 1) {
     throw new Error(`Expected one immutable ${platform} build tag for build ${buildNumber}; found ${matches.length}.`);
+  }
   return matches[0]!;
 }
 
@@ -52,11 +55,13 @@ export function requireSubmissionMergedToMain(options: {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const platform = process.env.SUBMISSION_PLATFORM;
-    if (platform !== 'ios' && platform !== 'android') throw new Error('SUBMISSION_PLATFORM must be ios or android.');
+    if (platform !== 'ios' && platform !== 'android') {
+      throw new Error('SUBMISSION_PLATFORM must be ios or android.');
+    }
     const surfaces = process.env.SUBMISSION_SURFACES?.split(',').map((surface) => surface.trim());
     if (platform === 'ios' && surfaces !== undefined && !surfaces.includes('default')) {
       console.log('Custom product pages only; no app-version submission.');
-    } else
+    } else {
       console.log(
         JSON.stringify(
           requireSubmissionMergedToMain({
@@ -66,6 +71,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
           }),
         ),
       );
+    }
   } catch (error) {
     console.error(`[store-submission-guard] ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;

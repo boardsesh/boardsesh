@@ -37,9 +37,13 @@ async function settle(page: Page): Promise<void> {
     // indicator and the dev translation editor's floating button.
     document.querySelectorAll('nextjs-portal').forEach((portal) => portal.remove());
     for (const button of document.querySelectorAll('button')) {
-      if (button.textContent?.trim() !== 'Edit translations') continue;
+      if (button.textContent?.trim() !== 'Edit translations') {
+        continue;
+      }
       let floating: HTMLElement | null = button;
-      while (floating && getComputedStyle(floating).position !== 'fixed') floating = floating.parentElement;
+      while (floating && getComputedStyle(floating).position !== 'fixed') {
+        floating = floating.parentElement;
+      }
       (floating ?? button).style.setProperty('display', 'none', 'important');
     }
   });
@@ -70,7 +74,9 @@ export async function shoot(page: Page, name: string, options: ShotOptions = {})
   } else if (options.region) {
     const box = await options.region.boundingBox();
     const topBox = options.top ? await options.top.boundingBox() : box;
-    if (!box || !topBox) throw new Error(`${name}: the region to shoot is not on screen`);
+    if (!box || !topBox) {
+      throw new Error(`${name}: the region to shoot is not on screen`);
+    }
     const padding = 16;
     const bottom = box.y + box.height;
     png = await page.screenshot({

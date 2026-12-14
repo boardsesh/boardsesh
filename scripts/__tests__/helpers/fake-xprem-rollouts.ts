@@ -67,7 +67,9 @@ function uuidShaped(seed: string): string {
 
 /** The server's bucketing: a salted hash of the client id, as a position in [0, 1). */
 function inBucket(clientId: string | undefined, updateId: number, percentage: number): boolean {
-  if (!clientId) return false;
+  if (!clientId) {
+    return false;
+  }
   const digest = createHash('sha256').update(`${clientId}:update:${updateId}`).digest();
   return digest.readUInt32BE(0) / 2 ** 32 < percentage / 100;
 }
@@ -92,8 +94,12 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
   /** The guard both rollout writes share. Null when the write may proceed. */
   const refusedWrite = (body: unknown): FakeAnswer | null => {
     const expected = (body as { expectedUpdateId?: unknown } | null)?.expectedUpdateId;
-    if (expected !== undefined && typeof expected !== 'string') return PROBLEM(400, 'invalid request body');
-    if (active().length === 0) return PROBLEM(404, 'no active rollout for this branch and runtime version');
+    if (expected !== undefined && typeof expected !== 'string') {
+      return PROBLEM(400, 'invalid request body');
+    }
+    if (active().length === 0) {
+      return PROBLEM(404, 'no active rollout for this branch and runtime version');
+    }
     if (expected !== undefined && !active().some((row) => String(row.id) === expected)) {
       return PROBLEM(
         quirks.wrongExpectedIdStatus ?? 409,
@@ -108,18 +114,26 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
     const path = url.pathname;
     const { method } = request;
 
-    if (method === 'POST' && path === '/auth/login') return { token: 'session-jwt', refreshToken: 'refresh-jwt' };
-    if (method === 'PUT' && path.startsWith('/upload/')) return { status: 200 };
+    if (method === 'POST' && path === '/auth/login') {
+      return { token: 'session-jwt', refreshToken: 'refresh-jwt' };
+    }
+    if (method === 'PUT' && path.startsWith('/upload/')) {
+      return { status: 200 };
+    }
 
     if (method === 'GET' && path === '/manifest') {
       const platform = request.headers['expo-platform'];
       const head = newestChecked(platform);
-      if (quirks.surfingOff || !head) return { type: 'noUpdateAvailable' };
+      if (quirks.surfingOff || !head) {
+        return { type: 'noUpdateAvailable' };
+      }
       const control = rows.find((row) => row.id === head.controlUpdateId);
       const servesCanary =
         head.rolloutPercentage === null || inBucket(request.headers['eas-client-id'], head.id, head.rolloutPercentage);
       const served = servesCanary ? head : control;
-      if (!served) return { type: 'noUpdateAvailable' };
+      if (!served) {
+        return { type: 'noUpdateAvailable' };
+      }
       return {
         id: served.uuid,
         runtimeVersion: request.headers['expo-runtime-version'],
@@ -131,7 +145,9 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
 
     const publish = /^\/[^/]+\/(requestUploadUrl|markUpdateAsUploaded|republish|rollback)\/[^/]+$/.exec(path);
     if (method === 'POST' && publish) {
-      if (quirks.refusePublishWith) return { status: quirks.refusePublishWith, body: 'refused' };
+      if (quirks.refusePublishWith) {
+        return { status: quirks.refusePublishWith, body: 'refused' };
+      }
       if (quirks.refuseRepublishWith && (publish[1] === 'republish' || publish[1] === 'rollback')) {
         return { status: quirks.refuseRepublishWith, body: 'This API key cannot roll back this branch' };
       }
@@ -139,14 +155,18 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
       const platform = url.searchParams.get('platform') ?? '';
       if (action === 'markUpdateAsUploaded') {
         const row = rows.find((candidate) => String(candidate.id) === url.searchParams.get('updateId'));
-        if (!row) return { status: 400, body: 'unknown update' };
+        if (!row) {
+          return { status: 400, body: 'unknown update' };
+        }
         row.checked = true;
         return { updateUUID: row.uuid };
       }
       if (active().length > 0 && !(action === 'requestUploadUrl' && quirks.leaseDuringRollout)) {
         return { status: 409, body: 'A progressive rollout is active on this branch.' };
       }
-      if (action !== 'requestUploadUrl') return { updates: [] };
+      if (action !== 'requestUploadUrl') {
+        return { updates: [] };
+      }
       const files = (request.body as { files: { path: string; hash: string; role: string }[]; message?: string }).files;
       const rolloutParam = url.searchParams.get('rolloutPercentage');
       const row = insert({
@@ -171,7 +191,9 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
     }
 
     const admin = /^\/api\/apps\/[^/]+\/(.+)$/.exec(path);
-    if (!admin) throw new Error(`Unexpected request: ${method} ${request.path}`);
+    if (!admin) {
+      throw new Error(`Unexpected request: ${method} ${request.path}`);
+    }
     const resource = admin[1];
     if (method === 'GET' && resource === 'channels') {
       return (
@@ -189,13 +211,17 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
     if (method === 'GET' && resource === 'branches') {
       return [{ branchId: 1, branchName: 'production', protected: true }];
     }
-    if (method === 'GET' && resource === 'identity/update-health') return quirks.healthAnswer ?? { updates: {} };
+    if (method === 'GET' && resource === 'identity/update-health') {
+      return quirks.healthAnswer ?? { updates: {} };
+    }
     if (method === 'GET' && resource === 'observe/update-health/history') {
       return quirks.healthAnswer ?? { source: 'clickhouse', updates: {} };
     }
 
     const scoped = /^branch\/[^/]+\/runtimeVersion\/[^/]+\/(.+)$/.exec(resource);
-    if (!scoped) throw new Error(`Unexpected request: ${method} ${request.path}`);
+    if (!scoped) {
+      throw new Error(`Unexpected request: ${method} ${request.path}`);
+    }
     const call = scoped[1];
     if (method === 'GET' && call === 'rollout') {
       return {
@@ -211,21 +237,29 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
     }
     if (method === 'PUT' && call === 'rollout') {
       const refusal = refusedWrite(request.body);
-      if (refusal) return refusal;
+      if (refusal) {
+        return refusal;
+      }
       const { percentage } = request.body as { percentage: number };
       if (percentage !== 100 && active().some((row) => (row.rolloutPercentage ?? 0) >= percentage)) {
         return PROBLEM(400, 'the rollout percentage can only increase');
       }
-      for (const row of active()) row.rolloutPercentage = percentage === 100 ? null : percentage;
+      for (const row of active()) {
+        row.rolloutPercentage = percentage === 100 ? null : percentage;
+      }
       return { status: 204 };
     }
     if (method === 'POST' && call === 'rollout/revert') {
       const refusal = refusedWrite(request.body);
-      if (refusal) return refusal;
+      if (refusal) {
+        return refusal;
+      }
       for (const row of active()) {
         row.rolloutPercentage = null;
         const control = rows.find((candidate) => candidate.id === row.controlUpdateId);
-        if (!control) continue;
+        if (!control) {
+          continue;
+        }
         insert({
           ...control,
           commitHash: '',
@@ -237,7 +271,9 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
       }
       return { status: 204 };
     }
-    if (method === 'GET' && call === 'updates' && quirks.updateListAnswer) return quirks.updateListAnswer;
+    if (method === 'GET' && call === 'updates' && quirks.updateListAnswer) {
+      return quirks.updateListAnswer;
+    }
     if (method === 'GET' && call === 'updates') {
       return {
         items: rows
@@ -259,7 +295,9 @@ export function fakeRolloutServer(quirks: RolloutServerQuirks = {}): ReturnType<
     const details = /^updates\/(\d+)$/.exec(call);
     if (method === 'GET' && details) {
       const row = rows.find((candidate) => String(candidate.id) === details[1]);
-      if (!row) return PROBLEM(404, 'No update found');
+      if (!row) {
+        return PROBLEM(404, 'No update found');
+      }
       return { updateId: String(row.id), updateUUID: row.uuid, commitHash: row.commitHash, platform: row.platform };
     }
     throw new Error(`Unexpected request: ${method} ${request.path}`);

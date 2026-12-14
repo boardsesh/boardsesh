@@ -32,7 +32,9 @@ interface OriginalClassifier {
   ): ContentOffender[];
 }
 function requireCondition(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 function samePaths(actual: Iterable<string>, expected: Set<string>): boolean {
   const paths = [...actual];

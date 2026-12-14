@@ -70,7 +70,9 @@ async function fetchInitialClimbs(boardId: number, boardUuid: string): Promise<B
       signal: AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (!response.ok) return [];
+    if (!response.ok) {
+      return [];
+    }
     const payload = (await response.json()) as { data?: { boardRecentClimbs?: BoardPresenceClimb[] | null } };
     return payload.data?.boardRecentClimbs ?? [];
   } catch {
@@ -88,7 +90,9 @@ export async function buildBoardSlotData(
   theme: KioskTheme = KIOSK_DEFAULT_THEME,
 ): Promise<BoardSlotData | null> {
   const boardDetails = resolveBoardDetails(board);
-  if (boardDetails === null) return null;
+  if (boardDetails === null) {
+    return null;
+  }
 
   const recentClimbs = await fetchInitialClimbs(board.boardId, board.boardUuid);
   const initialClimb = recentClimbs[0] ?? null;

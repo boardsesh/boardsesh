@@ -50,7 +50,9 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
       async send(command: GetObjectCommand | GetObjectTaggingCommand | ListObjectsV2Command | PutObjectCommand) {
         const endpoint = this.config.endpoint;
         const bucket = storage.buckets.get(endpoint);
-        if (!bucket) throw new Error('Unexpected endpoint');
+        if (!bucket) {
+          throw new Error('Unexpected endpoint');
+        }
         storage.calls.push({
           endpoint,
           operation: command.constructor.name,
@@ -63,17 +65,23 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
           return { Contents: [...bucket].map(([Key, object]) => ({ Key, Size: object.body.length })) };
         }
         if (command instanceof original.GetObjectTaggingCommand) {
-          if (endpoint.includes('r2.cloudflarestorage.com')) throw new Error('R2 does not implement GetObjectTagging');
+          if (endpoint.includes('r2.cloudflarestorage.com')) {
+            throw new Error('R2 does not implement GetObjectTagging');
+          }
           return { TagSet: [] };
         }
         const key = command.input.Key;
-        if (!key) throw new Error('Missing key');
+        if (!key) {
+          throw new Error('Missing key');
+        }
         if (command instanceof original.GetObjectCommand) {
           if (endpoint === storage.getFailureEndpoint && key === storage.getFailureKey && storage.getFailure) {
             throw storage.getFailure;
           }
           const storedObject = bucket.get(key);
-          if (!storedObject) throw { $metadata: { httpStatusCode: 404 } };
+          if (!storedObject) {
+            throw { $metadata: { httpStatusCode: 404 } };
+          }
           if (endpoint === R2) {
             storage.sourceGets += 1;
             if (storage.sourceGets === storage.mutateSourceAfterGet) {
@@ -98,35 +106,53 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
         }
         storage.putPreconditions.push(command.input.IfNoneMatch);
         const { Body, Bucket: _bucket, Key: _key, ContentMD5: _md5, ...metadata } = command.input;
-        if (!(Body instanceof Readable)) throw new Error('Expected staged OTA stream');
+        if (!(Body instanceof Readable)) {
+          throw new Error('Expected staged OTA stream');
+        }
         storage.uploadBodies.push(Body as unknown as ReadStream);
         if (storage.returnBeforeDrain) {
-          if (storage.earlyPutWinner) bucket.set(key, storage.earlyPutWinner);
-          if (storage.earlyPutFailure === null) throw new Error('Missing early provider response');
+          if (storage.earlyPutWinner) {
+            bucket.set(key, storage.earlyPutWinner);
+          }
+          if (storage.earlyPutFailure === null) {
+            throw new Error('Missing early provider response');
+          }
           throw storage.earlyPutFailure;
         }
         const failure = storage.putFailures.shift();
         const chunks: Buffer[] = [];
         for await (const chunk of Body) {
           chunks.push(Buffer.from(chunk as Uint8Array));
-          if (failure?.partial) break;
+          if (failure?.partial) {
+            break;
+          }
         }
         const bytes = Buffer.concat(chunks);
         storage.putAttempts.push({ body: Body, bytes, input: command.input });
         if (!failure?.partial) {
-          if (createHash('md5').update(bytes).digest('base64') !== _md5)
+          if (createHash('md5').update(bytes).digest('base64') !== _md5) {
             throw { name: 'BadDigest', $metadata: { httpStatusCode: 400 } };
-          if (storage.putFailure) throw storage.putFailure;
+          }
+          if (storage.putFailure) {
+            throw storage.putFailure;
+          }
           if (storage.raceBeforePut) {
             storage.raceBeforePut = false;
-            if (!storage.raceObject) throw new Error('Missing synthetic race object');
+            if (!storage.raceObject) {
+              throw new Error('Missing synthetic race object');
+            }
             bucket.set(key, storage.raceObject);
           }
-          if (command.input.IfNoneMatch === '*' && bucket.has(key))
+          if (command.input.IfNoneMatch === '*' && bucket.has(key)) {
             throw { name: 'PreconditionFailed', $metadata: { httpStatusCode: 412 } };
-          if (!failure || failure.committed) bucket.set(key, failure?.committedObject ?? { body: bytes, metadata });
+          }
+          if (!failure || failure.committed) {
+            bucket.set(key, failure?.committedObject ?? { body: bytes, metadata });
+          }
         }
-        if (failure) throw failure.error;
+        if (failure) {
+          throw failure.error;
+        }
         return {};
       }
     },
@@ -203,14 +229,19 @@ beforeEach(() => {
     OTA_R2_AWS_ACCESS_KEY_ID: 'r2-key',
     OTA_R2_AWS_SECRET_ACCESS_KEY: 'r2-secret',
     GITHUB_ACTIONS: 'false',
-  }))
+  })) {
     vi.stubEnv(name, configured);
+  }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_input: unknown, init?: RequestInit) => {
-      if (typeof init?.body !== 'string') throw new Error('Expected Railway JSON body');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected Railway JSON body');
+      }
       const request = JSON.parse(init.body) as { query: string };
-      if (/\bmutation\b/.test(request.query)) throw new Error('Unexpected Railway mutation');
+      if (/\bmutation\b/.test(request.query)) {
+        throw new Error('Unexpected Railway mutation');
+      }
       const data = request.query.includes('MigrationProject')
         ? {
             project: {
@@ -259,13 +290,17 @@ describe('OTA migration main rollback', () => {
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('SHA-256, and metadata (preserve-archives)'));
   });
   it.each([{ flags: [] }, { flags: ['--verify-only'] }])('reverse $flags is read-only', async ({ flags }) => {
-    for (const bucket of storage.buckets.values()) bucket.set('current', object('shared'));
+    for (const bucket of storage.buckets.values()) {
+      bucket.set('current', object('shared'));
+    }
     storage.buckets.get(LEGACY)!.set('archive', object('keep'));
     await main(['--', '--reverse', ...flags]);
     expect(writes()).toEqual([]);
-    if (flags.length === 0)
+    if (flags.length === 0) {
       expect(console.log).not.toHaveBeenCalledWith(expect.stringContaining('Migration object concurrency:'));
-    else expect(console.log).toHaveBeenCalledWith('Migration object concurrency: 4.');
+    } else {
+      expect(console.log).toHaveBeenCalledWith('Migration object concurrency: 4.');
+    }
   });
   it.each([{ mismatch: 'content' }, { mismatch: 'metadata' }])(
     'rollback refuses existing $mismatch conflicts without overwriting',
@@ -524,8 +559,9 @@ describe('OTA migration concurrency', () => {
   });
   it.each([1, 6])('bounds copy and every full verification pass to %i workers', async (concurrency) => {
     liveEndpoint = LEGACY;
-    for (let index = 0; index < 9; index += 1)
+    for (let index = 0; index < 9; index += 1) {
       storage.buckets.get(LEGACY)!.set(`runtime/asset-${index}`, object(`asset ${index}`));
+    }
     await main(['--', '--apply', '--concurrency', String(concurrency)]);
     expect(writes()).toHaveLength(9);
     expect(storage.readPeaks.get(LEGACY)).toEqual([concurrency, concurrency, concurrency]);
@@ -536,8 +572,11 @@ describe('OTA migration concurrency', () => {
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('SHA-256, and metadata (exact)'));
   });
   it.each([1, 6])('bounds existing-destination preflight to %i workers', async (concurrency) => {
-    for (const bucket of storage.buckets.values())
-      for (let index = 0; index < 9; index += 1) bucket.set(`asset-${index}`, object(`asset ${index}`));
+    for (const bucket of storage.buckets.values()) {
+      for (let index = 0; index < 9; index += 1) {
+        bucket.set(`asset-${index}`, object(`asset ${index}`));
+      }
+    }
 
     await main(['--', '--reverse', '--apply', '--concurrency', String(concurrency)]);
 
@@ -547,8 +586,11 @@ describe('OTA migration concurrency', () => {
   });
   it('uses the requested worker limit in read-only verification', async () => {
     liveEndpoint = LEGACY;
-    for (const bucket of storage.buckets.values())
-      for (let index = 0; index < 9; index += 1) bucket.set(`asset-${index}`, object(`asset ${index}`));
+    for (const bucket of storage.buckets.values()) {
+      for (let index = 0; index < 9; index += 1) {
+        bucket.set(`asset-${index}`, object(`asset ${index}`));
+      }
+    }
     await main(['--', '--verify-only', '--concurrency', '6']);
     expect(writes()).toEqual([]);
     expect(storage.readPeaks.get(LEGACY)).toEqual([6, 6]);
@@ -558,8 +600,9 @@ describe('OTA migration concurrency', () => {
 
 describe('OTA migration package-script argument separator', () => {
   it('accepts exactly one leading separator with all supported modes', () => {
-    for (const flags of [[], ['--apply'], ['--verify-only'], ['--reverse', '--apply', '--concurrency', '64']])
+    for (const flags of [[], ['--apply'], ['--verify-only'], ['--reverse', '--apply', '--concurrency', '64']]) {
       expect(parseMigrationOptions(['--', ...flags])).toEqual(parseMigrationOptions(flags));
+    }
   });
   it.each([
     { flags: ['--', '--'] },
@@ -604,13 +647,14 @@ describe('OTA migration whole-object PUT retries', () => {
     expect(storage.putAttempts.every(({ body }) => body.destroyed)).toBe(true);
     expectUploadStreamsClosed();
     expect(storage.putAttempts[1].bytes).toEqual(current.body);
-    for (const { input } of storage.putAttempts)
+    for (const { input } of storage.putAttempts) {
       expect(input).toMatchObject({
         IfNoneMatch: '*',
         ContentLength: current.body.length,
         ContentMD5: createHash('md5').update(current.body).digest('base64'),
         ...current.metadata,
       });
+    }
     expect(storage.buckets.get(R2)!.get('runtime/bundle')).toMatchObject(current);
     // Copy, initial source SHA-256 pass, then final source-stability SHA-256 pass.
     expect(storage.readPeaks.get(LEGACY)).toEqual([1, 1, 1]);
@@ -650,7 +694,9 @@ describe('OTA migration whole-object PUT retries', () => {
     liveEndpoint = LEGACY;
     storage.buckets.get(LEGACY)!.set('runtime/bundle', object('bundle'));
     const failure = { name: 'SlowDown', $metadata: { httpStatusCode: 503 } };
-    for (let attempt = 0; attempt < 5; attempt += 1) storage.putFailures.push({ error: failure });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      storage.putFailures.push({ error: failure });
+    }
     await expect(main(['--apply', '--concurrency', '1'])).rejects.toEqual(failure);
     expect(writes()).toHaveLength(4);
     expect(storage.backoffs).toHaveLength(3);

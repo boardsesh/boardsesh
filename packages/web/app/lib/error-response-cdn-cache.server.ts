@@ -104,11 +104,15 @@ function finalHeader(response: ServerResponse, headerArguments: HeadersArgument[
   for (const headers of headerArguments) {
     if (Array.isArray(headers)) {
       for (let index = 0; index < headers.length; index += 2) {
-        if (String(headers[index]).toLowerCase() === name) headerValue = headers[index + 1];
+        if (String(headers[index]).toLowerCase() === name) {
+          headerValue = headers[index + 1];
+        }
       }
     } else {
       for (const [headerName, argumentValue] of Object.entries(headers)) {
-        if (headerName.toLowerCase() === name) headerValue = argumentValue;
+        if (headerName.toLowerCase() === name) {
+          headerValue = argumentValue;
+        }
       }
     }
   }
@@ -118,7 +122,9 @@ function finalHeader(response: ServerResponse, headerArguments: HeadersArgument[
 /** Next removes Flight metadata before middleware; inspect the Node request again. */
 function isMarketingDocumentRequest(response: ServerResponse): boolean {
   const request = response.req;
-  if (!request.url) return false;
+  if (!request.url) {
+    return false;
+  }
   let requestUrl: URL;
   try {
     requestUrl = new URL(request.url, 'http://localhost');
@@ -145,18 +151,24 @@ function marketingVary(response: ServerResponse, headerArguments: HeadersArgumen
   const addFields = (headerValue: OutgoingHttpHeader | undefined) => {
     for (const field of String(headerValue ?? '').split(',')) {
       const trimmedField = field.trim();
-      if (trimmedField) fields.set(trimmedField.toLowerCase(), trimmedField);
+      if (trimmedField) {
+        fields.set(trimmedField.toLowerCase(), trimmedField);
+      }
     }
   };
   addFields(response.getHeader('vary'));
   for (const headers of headerArguments) {
     if (Array.isArray(headers)) {
       headers.forEach((entry, index) => {
-        if (index % 2 === 1 && String(headers[index - 1]).toLowerCase() === 'vary') addFields(entry);
+        if (index % 2 === 1 && String(headers[index - 1]).toLowerCase() === 'vary') {
+          addFields(entry);
+        }
       });
     } else {
       for (const [headerName, headerValue] of Object.entries(headers)) {
-        if (headerName.toLowerCase() === 'vary') addFields(headerValue);
+        if (headerName.toLowerCase() === 'vary') {
+          addFields(headerValue);
+        }
       }
     }
   }
@@ -224,7 +236,9 @@ export function installErrorResponseCdnCacheGuard(
   responseClass: { prototype: ServerResponse } = ServerResponse,
 ): boolean {
   const { prototype } = responseClass;
-  if (Object.prototype.hasOwnProperty.call(prototype, GUARD_INSTALLED)) return false;
+  if (Object.prototype.hasOwnProperty.call(prototype, GUARD_INSTALLED)) {
+    return false;
+  }
 
   // Only ever called through Reflect.apply with the response as `this`.
   // oxlint-disable-next-line typescript/unbound-method
@@ -240,7 +254,9 @@ export function installErrorResponseCdnCacheGuard(
       // Enforce the policy at the actual write, even if a renderer or a later
       // object/flat-array writeHead argument replaced middleware's headers.
       this.setHeader('Cache-Control', 'private, no-store');
-      for (const headerName of SHARED_CACHE_HEADERS) this.setHeader(headerName, 'no-store');
+      for (const headerName of SHARED_CACHE_HEADERS) {
+        this.setHeader(headerName, 'no-store');
+      }
       const privateRest = rest.map((argument) =>
         isHeadersArgument(argument)
           ? withdrawSharedCacheFromHeadersArgument(argument, true, 'private, no-store')

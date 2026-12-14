@@ -22,7 +22,9 @@ const LOCAL_DATABASE_HOSTS = new Set(['localhost', '127.0.0.1', 'postgres', '[::
 
 function localDatabaseUrl(): string | null {
   const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) return null;
+  if (!databaseUrl) {
+    return null;
+  }
   try {
     const hostname = new URL(databaseUrl).hostname.toLowerCase();
     return LOCAL_DATABASE_HOSTS.has(hostname) ? databaseUrl : null;
@@ -50,7 +52,9 @@ function createBarrier(participantCount: number, timeoutMs = 5_000): () => Promi
   });
   return async () => {
     arrived += 1;
-    if (arrived === participantCount) release?.();
+    if (arrived === participantCount) {
+      release?.();
+    }
     await ready;
   };
 }
@@ -77,7 +81,9 @@ describeIntegration('Aurora daemon ↔ web circuit ownership arbitration (#3950)
     if (!ready) {
       await client.end();
       const reason = 'local PostgreSQL schema is not current for daemon/web circuit arbitration';
-      if (integrationRequired) throw new Error(reason);
+      if (integrationRequired) {
+        throw new Error(reason);
+      }
       testContext.skip(reason);
       return;
     }
@@ -107,7 +113,9 @@ describeIntegration('Aurora daemon ↔ web circuit ownership arbitration (#3950)
           .returning({ id: boardUsers.id });
         auroraUserId = inserted[0]?.id;
       }
-      if (auroraUserId === undefined) throw new Error('Could not allocate a board user fixture');
+      if (auroraUserId === undefined) {
+        throw new Error('Could not allocate a board user fixture');
+      }
       const claimedAuroraUserId = auroraUserId;
 
       const awaitBothTransactions = createBarrier(2);

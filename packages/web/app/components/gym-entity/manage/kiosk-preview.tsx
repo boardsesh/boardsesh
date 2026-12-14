@@ -56,7 +56,9 @@ type PreviewSlot =
     };
 
 function toGymKioskBoard(board: UserBoard): GymKioskBoard | null {
-  if (board.boardId === null || board.boardId === undefined) return null;
+  if (board.boardId === null || board.boardId === undefined) {
+    return null;
+  }
   return {
     boardId: board.boardId,
     boardUuid: board.uuid,
@@ -110,7 +112,9 @@ export default function KioskPreview({ gym, kioskName, state, gymBoards }: Kiosk
 
   useEffect(() => {
     const frame = frameRef.current;
-    if (!frame) return;
+    if (!frame) {
+      return;
+    }
     const updateScale = () => setScale(frame.clientWidth / KIOSK_LOGICAL_WIDTH);
     updateScale();
     const observer = new ResizeObserver(updateScale);

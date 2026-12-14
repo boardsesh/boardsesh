@@ -39,7 +39,9 @@ function CompactLanguageSwitcherInner({
   const select = useCallback(
     (next: Locale) => {
       close();
-      if (next === current) return;
+      if (next === current) {
+        return;
+      }
       document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
       const target = localeHref(stripLocalePrefix(pathname, current), next);
       const query = new URLSearchParams(window.location.search).toString();
@@ -53,7 +55,9 @@ function CompactLanguageSwitcherInner({
     if (!Menu) {
       void loadCompactLanguageMenu()
         .then(({ default: LoadedMenu }) => {
-          if (mounted.current) setMenu(() => LoadedMenu);
+          if (mounted.current) {
+            setMenu(() => LoadedMenu);
+          }
         })
         .catch(() => {
           /* The immediate language choices remain usable offline. */
@@ -90,6 +94,8 @@ function CompactLanguageSwitcherInner({
 export default function CompactLanguageSwitcher({ ariaLabel }: { ariaLabel: string }) {
   const pathname = usePathname() ?? '/';
   const publishedLocales = getPublishedLocales(pathname);
-  if (publishedLocales.length < 2) return null;
+  if (publishedLocales.length < 2) {
+    return null;
+  }
   return <CompactLanguageSwitcherInner pathname={pathname} publishedLocales={publishedLocales} ariaLabel={ariaLabel} />;
 }

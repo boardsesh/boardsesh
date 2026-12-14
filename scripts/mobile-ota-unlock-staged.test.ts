@@ -9,7 +9,9 @@ import { protectUnlockWrites } from './lib/ota-unlock-lease.mjs';
 
 function fixture(active: OtaPlatform[] = ['ios', 'android'], sharedRuntime = false) {
   const expected = structuredClone(unlockExpected);
-  if (sharedRuntime) expected.runtimes.android = expected.runtimes.ios;
+  if (sharedRuntime) {
+    expected.runtimes.android = expected.runtimes.ios;
+  }
   const heads: Record<OtaPlatform, ControlHead> = {
     ios: { updateId: expected.baselines.ios, contentSha256: 'a'.repeat(64) },
     android: { updateId: expected.baselines.android, contentSha256: 'b'.repeat(64) },
@@ -77,7 +79,9 @@ describe('staged control unlock', () => {
     const onReverted = vi.fn();
     const revert = client.revertUpdateRollout.getMockImplementation()!;
     client.revertUpdateRollout.mockImplementation(async (branch, runtime, identifier) => {
-      if (runtime === unlockExpected.runtimes.android) throw new Error('second platform failed');
+      if (runtime === unlockExpected.runtimes.android) {
+        throw new Error('second platform failed');
+      }
       return revert(branch, runtime, identifier);
     });
     await expect(run([], onReverted)).rejects.toThrow('second platform failed');
@@ -102,8 +106,11 @@ describe('staged control unlock', () => {
     const revert = staged.client.revertUpdateRollout.getMockImplementation()!;
     staged.client.revertUpdateRollout.mockImplementation(async (...args) => {
       await revert(...args);
-      if (failure === 'expired') lifetime.clock.nowMs = lifetime.lease.expiresAtMs;
-      else lifetime.job.steps[0].status = 'completed';
+      if (failure === 'expired') {
+        lifetime.clock.nowMs = lifetime.lease.expiresAtMs;
+      } else {
+        lifetime.job.steps[0].status = 'completed';
+      }
     });
     await expect(
       unlockStagedControls({
@@ -173,7 +180,9 @@ describe('staged control unlock', () => {
     const { run, client, rollouts } = fixture();
     const inspect = client.getUpdateRollout.getMockImplementation()!;
     client.getUpdateRollout.mockImplementation(async (branch, runtime) => {
-      if (client.getUpdateRollout.mock.calls.length === 3) rollouts.ios = null;
+      if (client.getUpdateRollout.mock.calls.length === 3) {
+        rollouts.ios = null;
+      }
       return inspect(branch, runtime);
     });
     await expect(run()).rejects.toThrow('rollout changed during unlock');
@@ -183,7 +192,9 @@ describe('staged control unlock', () => {
     const { run, client, rollouts } = fixture();
     const inspect = client.getUpdateRollout.getMockImplementation()!;
     client.getUpdateRollout.mockImplementation(async (branch, runtime) => {
-      if (client.getUpdateRollout.mock.calls.length === 3) rollouts.ios!.updateId = 99;
+      if (client.getUpdateRollout.mock.calls.length === 3) {
+        rollouts.ios!.updateId = 99;
+      }
       return inspect(branch, runtime);
     });
     await expect(run()).rejects.toThrow('rollout changed during unlock');
@@ -202,7 +213,9 @@ describe('staged control unlock', () => {
     const { run, client } = fixture();
     const revert = client.revertUpdateRollout.getMockImplementation()!;
     client.revertUpdateRollout.mockImplementation(async (branch, runtime, identifier) => {
-      if (runtime === unlockExpected.runtimes.android) throw new Error('second platform failed');
+      if (runtime === unlockExpected.runtimes.android) {
+        throw new Error('second platform failed');
+      }
       return revert(branch, runtime, identifier);
     });
     await expect(run()).rejects.toThrow('second platform failed');
@@ -228,15 +241,18 @@ describe('staged control unlock', () => {
     const staleReads = { ios: 0, android: 0 };
     readHead.mockImplementation(async (platform) => {
       if (client.revertUpdateRollout.mock.calls.length > 0 && heads[platform].updateId === restoredIds[platform]) {
-        if (staleReads[platform]++ === 0) return { ...heads[platform], updateId: expected.baselines[platform] };
+        if (staleReads[platform]++ === 0) {
+          return { ...heads[platform], updateId: expected.baselines[platform] };
+        }
       }
       return { ...heads[platform] };
     });
     const receipt = await run([0, 0]);
     expect(staleReads).toEqual({ ios: 2, android: 2 });
     expect(client.revertUpdateRollout).toHaveBeenCalledTimes(sharedRuntime ? 1 : 2);
-    for (const platform of ['ios', 'android'] as const)
+    for (const platform of ['ios', 'android'] as const) {
       expect(receipt.platforms[platform].restoredUpdateId).toBe(restoredIds[platform]);
+    }
   });
   it('shares the bounded propagation budget and returns no receipt on exhaustion', async () => {
     const { run, client, heads, expected, readHead } = fixture();
@@ -260,7 +276,9 @@ describe('staged control unlock', () => {
     readHead.mockImplementation(async (platform) => {
       if (platform === 'ios' && heads.ios.updateId === restoredIds.ios) {
         staleReads++;
-        if (staleReads === 1) return { ...heads.ios, updateId: unlockExpected.baselines.ios };
+        if (staleReads === 1) {
+          return { ...heads.ios, updateId: unlockExpected.baselines.ios };
+        }
         return { ...heads.ios, contentSha256: 'f'.repeat(64) };
       }
       return { ...heads[platform] };

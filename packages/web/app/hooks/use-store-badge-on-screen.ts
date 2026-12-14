@@ -14,7 +14,9 @@ export const STORE_BADGE_SELECTOR = 'main a[data-store-badge]';
 
 /** Whether a node that came or went is a badge, or holds one. */
 function holdsBadge(node: Node): boolean {
-  if (!(node instanceof Element)) return false;
+  if (!(node instanceof Element)) {
+    return false;
+  }
   return node.matches('a[data-store-badge]') || node.querySelector('a[data-store-badge]') !== null;
 }
 
@@ -65,7 +67,9 @@ export function useStoreBadgeOnScreen(headerRef: RefObject<HTMLElement | null>):
     let disposed = false;
     const badges = new Map<Element, boolean>();
     const settle = () => {
-      if (!disposed) setOnScreen([...badges.values()].some(Boolean));
+      if (!disposed) {
+        setOnScreen([...badges.values()].some(Boolean));
+      }
     };
 
     // The header is fixed at the top, so its height is the band a badge is hidden under.
@@ -75,17 +79,23 @@ export function useStoreBadgeOnScreen(headerRef: RefObject<HTMLElement | null>):
     const watchBadges = () => {
       const observer = new IntersectionObserver(
         (entries) => {
-          if (disposed) return;
+          if (disposed) {
+            return;
+          }
           for (const entry of entries) {
             // Reported after the badge left the page: forget it, don't resurrect it.
-            if (!badges.has(entry.target)) continue;
+            if (!badges.has(entry.target)) {
+              continue;
+            }
             badges.set(entry.target, entry.isIntersecting && entry.boundingClientRect.height > 0);
           }
           settle();
         },
         { rootMargin: `-${headerHeight}px 0px 0px 0px` },
       );
-      for (const badge of badges.keys()) observer.observe(badge);
+      for (const badge of badges.keys()) {
+        observer.observe(badge);
+      }
       return observer;
     };
     let badgeObserver = watchBadges();
@@ -93,12 +103,16 @@ export function useStoreBadgeOnScreen(headerRef: RefObject<HTMLElement | null>):
     const rescan = () => {
       const current = new Set(document.querySelectorAll(STORE_BADGE_SELECTOR));
       for (const badge of badges.keys()) {
-        if (current.has(badge)) continue;
+        if (current.has(badge)) {
+          continue;
+        }
         badgeObserver.unobserve(badge);
         badges.delete(badge);
       }
       for (const badge of current) {
-        if (badges.has(badge)) continue;
+        if (badges.has(badge)) {
+          continue;
+        }
         badges.set(badge, onScreenNow(badge, headerHeight));
         badgeObserver.observe(badge);
       }
@@ -109,11 +123,15 @@ export function useStoreBadgeOnScreen(headerRef: RefObject<HTMLElement | null>):
     settle();
 
     const badgeWatcher = new MutationObserver((mutations) => {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       const badgesMoved = mutations.some(
         (mutation) => [...mutation.addedNodes].some(holdsBadge) || [...mutation.removedNodes].some(holdsBadge),
       );
-      if (!badgesMoved) return;
+      if (!badgesMoved) {
+        return;
+      }
       rescan();
       // A microtask after React's commit, outside rendering: safe to flush, and
       // it keeps the answer out of the next paint's way.
@@ -124,9 +142,13 @@ export function useStoreBadgeOnScreen(headerRef: RefObject<HTMLElement | null>):
     // Rotation and the URL bar move the header's bottom edge: rebuild the
     // observer around the new inset. Its first report re-measures every badge.
     const onHeaderResize = () => {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       const nextHeight = measureHeader();
-      if (nextHeight === headerHeight) return;
+      if (nextHeight === headerHeight) {
+        return;
+      }
       headerHeight = nextHeight;
       badgeObserver.disconnect();
       badgeObserver = watchBadges();
@@ -144,8 +166,11 @@ export function useStoreBadgeOnScreen(headerRef: RefObject<HTMLElement | null>):
       disposed = true;
       badgeObserver.disconnect();
       badgeWatcher.disconnect();
-      if (headerWatcher) headerWatcher.disconnect();
-      else window.removeEventListener('resize', onHeaderResize);
+      if (headerWatcher) {
+        headerWatcher.disconnect();
+      } else {
+        window.removeEventListener('resize', onHeaderResize);
+      }
     };
   }, [headerRef]);
 

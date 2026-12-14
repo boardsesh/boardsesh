@@ -56,7 +56,9 @@ describe('help clip table', () => {
     // The docs runtime cannot import from scripts/, so the names are declared
     // twice. Reading it as text is what keeps the two copies honest.
     const webUnion = readFileSync(join(REPO_ROOT, 'packages/docs/lib/help-media.ts'), 'utf8');
-    for (const clip of HELP_CLIPS) expect(webUnion).toContain(`'${clip.name}'`);
+    for (const clip of HELP_CLIPS) {
+      expect(webUnion).toContain(`'${clip.name}'`);
+    }
   });
 
   it('rejects a duplicate name', () => {

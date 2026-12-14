@@ -102,16 +102,22 @@ export function parseMapping(contents: string): MappingStats {
       continue;
     }
     const match = CLASS_LINE.exec(line.trimEnd());
-    if (match === null) continue;
+    if (match === null) {
+      continue;
+    }
 
     const [, original, obfuscated] = match;
-    if (original === undefined || obfuscated === undefined) continue;
+    if (original === undefined || obfuscated === undefined) {
+      continue;
+    }
 
     total += 1;
     renames.set(original, obfuscated);
 
     const wasRenamed = original !== obfuscated;
-    if (wasRenamed) renamed += 1;
+    if (wasRenamed) {
+      renamed += 1;
+    }
 
     // Two segments is the useful granularity: `com.boardsesh`, `expo.modules`,
     // `com.facebook` — enough to name the owner of a regression without
@@ -119,7 +125,9 @@ export function parseMapping(contents: string): MappingStats {
     const prefix = original.split('.').slice(0, 2).join('.');
     const stat = packages.get(prefix) ?? { prefix, total: 0, renamed: 0 };
     stat.total += 1;
-    if (wasRenamed) stat.renamed += 1;
+    if (wasRenamed) {
+      stat.renamed += 1;
+    }
     packages.set(prefix, stat);
   }
 
@@ -158,8 +166,12 @@ export function verifyObfuscation(stats: MappingStats, { minFraction, minClasses
   // exists to close.
   const broken = NAME_INVARIANTS.map(({ className, why }) => {
     const obfuscated = stats.renames.get(className);
-    if (obfuscated === undefined) return { className, why, became: 'absent from the mapping (shrunk away)' };
-    if (obfuscated !== className) return { className, why, became: `renamed to ${obfuscated}` };
+    if (obfuscated === undefined) {
+      return { className, why, became: 'absent from the mapping (shrunk away)' };
+    }
+    if (obfuscated !== className) {
+      return { className, why, became: `renamed to ${obfuscated}` };
+    }
     return null;
   }).filter((entry) => entry !== null);
 
@@ -199,7 +211,9 @@ export function resolveAabPath(target: string): string {
   if (!existsSync(target)) {
     throw new Error(`No such AAB path: ${target}`);
   }
-  if (!statSync(target).isDirectory()) return target;
+  if (!statSync(target).isDirectory()) {
+    return target;
+  }
 
   const bundles = readdirSync(target).filter((name) => name.endsWith('.aab'));
   if (bundles.length !== 1) {

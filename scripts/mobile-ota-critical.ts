@@ -77,18 +77,26 @@ export async function detectCriticalOtaRelease(options: CriticalOtaOptions): Pro
   let authorizationBaseSha = deploymentBaseSha;
   if (options.criticalConsumptionSha) {
     const consumedSha = options.criticalConsumptionSha;
-    if (!FULL_SHA.test(consumedSha)) throw new Error('Invalid critical consumption boundary SHA.');
+    if (!FULL_SHA.test(consumedSha)) {
+      throw new Error('Invalid critical consumption boundary SHA.');
+    }
     git(['merge-base', '--is-ancestor', consumedSha, headSha]);
-    if (!authorizationBaseSha) authorizationBaseSha = consumedSha;
-    else {
+    if (!authorizationBaseSha) {
+      authorizationBaseSha = consumedSha;
+    } else {
       const commonAncestor = git(['merge-base', authorizationBaseSha, consumedSha]).trim();
-      if (commonAncestor === authorizationBaseSha) authorizationBaseSha = consumedSha;
-      else if (commonAncestor !== consumedSha) throw new Error('Critical consumption boundaries diverge.');
+      if (commonAncestor === authorizationBaseSha) {
+        authorizationBaseSha = consumedSha;
+      } else if (commonAncestor !== consumedSha) {
+        throw new Error('Critical consumption boundaries diverge.');
+      }
     }
   }
   let commits: string[];
   if (authorizationBaseSha) {
-    if (!FULL_SHA.test(authorizationBaseSha)) throw new Error('Invalid production deployment baseline SHA.');
+    if (!FULL_SHA.test(authorizationBaseSha)) {
+      throw new Error('Invalid production deployment baseline SHA.');
+    }
     git(['merge-base', '--is-ancestor', authorizationBaseSha, headSha]);
     commits = git([
       'rev-list',
@@ -117,7 +125,9 @@ export async function detectCriticalOtaRelease(options: CriticalOtaOptions): Pro
   let apiRequests = 0;
   const request = async (endpoint: string): Promise<unknown> => {
     apiRequests += 1;
-    if (apiRequests > MAX_API_REQUESTS) throw new Error('Critical OTA detection exceeded its bounded API budget.');
+    if (apiRequests > MAX_API_REQUESTS) {
+      throw new Error('Critical OTA detection exceeded its bounded API budget.');
+    }
     return github(endpoint);
   };
   const checkedPullNumbers = new Set<number>();
@@ -143,7 +153,9 @@ export async function detectCriticalOtaRelease(options: CriticalOtaOptions): Pro
         // a separate timestamp read could authorize a concurrent post-merge edit.
         const [owner, name] = repository.split('/');
         apiRequests += 1;
-        if (apiRequests > MAX_API_REQUESTS) throw new Error('Critical OTA detection exceeded its bounded API budget.');
+        if (apiRequests > MAX_API_REQUESTS) {
+          throw new Error('Critical OTA detection exceeded its bounded API budget.');
+        }
         const response = record(
           await graphql(`query { repository(owner: "${owner}", name: "${name}") {
             pullRequest(number: ${identity.number}) {
@@ -153,7 +165,9 @@ export async function detectCriticalOtaRelease(options: CriticalOtaOptions): Pro
           } }`),
           'merged pull request response',
         );
-        if (response.errors !== undefined) throw new Error('Incomplete merged pull request verification.');
+        if (response.errors !== undefined) {
+          throw new Error('Incomplete merged pull request verification.');
+        }
         const pull = record(
           record(record(response.data, 'pull request data').repository, 'pull request repository').pullRequest,
           'merged pull request',
@@ -183,8 +197,9 @@ export async function detectCriticalOtaRelease(options: CriticalOtaOptions): Pro
           const mergedAt = typeof pull.mergedAt === 'string' ? Date.parse(pull.mergedAt) : NaN;
           const bodyWrittenAt = pull.lastEditedAt === null ? pull.createdAt : pull.lastEditedAt;
           const writtenAt = typeof bodyWrittenAt === 'string' ? Date.parse(bodyWrittenAt) : NaN;
-          if (!Number.isFinite(mergedAt) || !Number.isFinite(writtenAt))
+          if (!Number.isFinite(mergedAt) || !Number.isFinite(writtenAt)) {
             throw new Error('Cannot prove critical OTA authorization existed before merge.');
+          }
           // Equality is ambiguous at GitHub's timestamp precision. Never grant
           // a bypass from an edit made during or after the merge second.
           if (writtenAt >= mergedAt) {
@@ -196,8 +211,12 @@ export async function detectCriticalOtaRelease(options: CriticalOtaOptions): Pro
           criticalPullNumbers.add(identity.number);
         }
       }
-      if (associated.length < 100) break;
-      if (page === MAX_ASSOCIATED_PAGES) throw new Error('Associated pull request listing was truncated.');
+      if (associated.length < 100) {
+        break;
+      }
+      if (page === MAX_ASSOCIATED_PAGES) {
+        throw new Error('Associated pull request listing was truncated.');
+      }
     }
   }
   return {
@@ -242,9 +261,13 @@ async function main(): Promise<void> {
       ? `Critical OTA: PR ${decision.pullNumbers.map((pullNumber) => `#${pullNumber}`).join(', ')} requests immediate 100% stable release.`
       : `Normal OTA cadence: no critical checkbox in ${decision.inspectedCommits} deployed first-parent commits.`);
   console.log(description);
-  if (!process.env.GITHUB_OUTPUT) throw new Error('Missing workflow output file.');
+  if (!process.env.GITHUB_OUTPUT) {
+    throw new Error('Missing workflow output file.');
+  }
   appendFileSync(process.env.GITHUB_OUTPUT, `critical_ota=${decision.critical}\n`);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${description}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${description}\n`);
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

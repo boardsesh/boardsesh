@@ -290,7 +290,9 @@ export function PlatformTrio({ t }: { t: T }) {
 /** Rating, climbers and climbs lit. Renders nothing when the cached stats read fails, like CommunityProofLine. */
 export async function StatsBand({ t }: { t: T }) {
   const stats = await cachedCommunityStats();
-  if (!stats) return null;
+  if (!stats) {
+    return null;
+  }
   const numberFormat = new Intl.NumberFormat(DEFAULT_LOCALE);
   // Rolling counts, floored to their unit and marked "+": never rounded up past
   // what happened, and a stat below its unit is left out rather than shown as 0.

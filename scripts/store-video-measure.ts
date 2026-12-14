@@ -16,7 +16,11 @@ export function treeRssKiB(processes: string, rootPid: number): number {
   let previousSize = 0;
   while (previousSize !== descendants.size) {
     previousSize = descendants.size;
-    for (const [pid, parent] of rows) if (descendants.has(parent)) descendants.add(pid);
+    for (const [pid, parent] of rows) {
+      if (descendants.has(parent)) {
+        descendants.add(pid);
+      }
+    }
   }
   return rows.reduce((sum, [pid, , rss]) => sum + (descendants.has(pid) && Number.isFinite(rss) ? rss : 0), 0);
 }
@@ -39,7 +43,9 @@ export async function measure(argv: string[]): Promise<number> {
   process.once('SIGTERM', forwardTerminate);
   const sample = () => {
     const result = spawnSync('ps', ['-axo', 'pid=,ppid=,rss='], { encoding: 'utf8' });
-    if (result.status === 0 && child.pid) peakTreeKiB = Math.max(peakTreeKiB, treeRssKiB(result.stdout, child.pid));
+    if (result.status === 0 && child.pid) {
+      peakTreeKiB = Math.max(peakTreeKiB, treeRssKiB(result.stdout, child.pid));
+    }
     peakUsedBytes = Math.max(peakUsedBytes, totalmem() - freemem());
     if (process.platform === 'darwin') {
       const sims = spawnSync('xcrun', ['simctl', 'list', 'devices', 'booted', '--json'], { encoding: 'utf8' });
@@ -83,11 +89,12 @@ export async function measure(argv: string[]): Promise<number> {
     simulatorTransitions,
   };
   writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
-  if (process.env.GITHUB_STEP_SUMMARY)
+  if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       `| Step | Minutes | Peak process-tree RSS (MiB) | Peak runner used (MiB) | Runner RAM (MiB) | Exit |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| ${label} | ${minutes.toFixed(2)} | ${report.peakTreeMiB.toFixed(0)} | ${report.peakUsedMiB.toFixed(0)} | ${report.totalMiB.toFixed(0)} | ${exitCode} |\n\nMemory sampled every 5 seconds; simulator/OS memory outside the process tree is included in runner used. See JSON for simulator boot transitions.\n`,
     );
+  }
   return exitCode;
 }
 

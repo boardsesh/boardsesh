@@ -47,7 +47,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (webPasswordMode() === 'backend-staging') return registerWithPasswordCommand(request);
+    if (webPasswordMode() === 'backend-staging') {
+      return registerWithPasswordCommand(request);
+    }
 
     const body = await request.json();
 
@@ -166,7 +168,9 @@ export async function POST(request: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
-    if (error instanceof AuthBackendUnavailableError) return passwordCommandUnavailableResponse();
+    if (error instanceof AuthBackendUnavailableError) {
+      return passwordCommandUnavailableResponse();
+    }
     console.error('Registration error:', error);
     return NextResponse.json({ error: 'An error occurred during registration' }, { status: 500 });
   }

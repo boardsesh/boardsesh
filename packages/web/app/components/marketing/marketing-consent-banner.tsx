@@ -11,7 +11,9 @@ export default async function MarketingConsentBanner({ locale }: { locale: Local
   const namespaces = includeChineseWelcome ? (['consent', 'common'] as const) : 'consent';
   const { t, i18n } = await getServerTranslationForLocale(locale, namespaces);
   const labels = getConsentLabels(t);
-  if (!includeChineseWelcome) return <ConsentPrompt labels={labels} />;
+  if (!includeChineseWelcome) {
+    return <ConsentPrompt labels={labels} />;
+  }
   const welcomeLabels = getChineseTranslationLabels(i18n.getFixedT(locale, 'common'));
   return <ConsentWithChineseWelcome labels={labels} welcomeLabels={welcomeLabels} />;
 }

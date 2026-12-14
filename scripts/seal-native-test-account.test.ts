@@ -184,8 +184,9 @@ describe('dedicated native test account handoff', () => {
           'personal-secret-canary',
           'secret-path-canary',
           outputPath,
-        ])
+        ]) {
           expect(output).not.toContain(canary);
+        }
       }
       expect(overwrite.stderr).toBe('Native test account handoff failed; secret-bearing details withheld.\n');
     } finally {

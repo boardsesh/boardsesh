@@ -52,7 +52,9 @@ describe('static asset bootstrap trust boundary', () => {
     });
     expect(result.status).toBe(valid ? 0 : 1);
     expect(result.stderr).not.toContain('secret');
-    if (!valid) expect(result.stderr).toContain('STATIC_ASSETS_AWS_ENDPOINT_URL must be');
+    if (!valid) {
+      expect(result.stderr).toContain('STATIC_ASSETS_AWS_ENDPOINT_URL must be');
+    }
   });
   it('validates both credential sets before checkout or dependency installation', () => {
     const validation = bootstrap.steps[0];

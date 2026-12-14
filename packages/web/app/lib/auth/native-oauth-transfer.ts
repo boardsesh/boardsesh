@@ -68,8 +68,20 @@ export const issueNativeOAuthTransferToken = ({
   }
   const now = Math.floor(Date.now() / 1000);
   const proof = credentialProof ? webCredentialProofSchema.parse(credentialProof) : undefined;
-  if (proof && (proof.userId !== userId || (authSessionId !== undefined && authSessionId !== proof.authSessionId)))
+  if (proof && (proof.userId !== userId || (authSessionId !== undefined && authSessionId !== proof.authSessionId))) {
     throw new Error('Transfer proof identity mismatch');
+  }
+  const resolvePayload = () => {
+    if (accountCreation && authSessionId && attemptId && provider) {
+      return {
+        accountCreation,
+        authSessionId,
+        attemptId,
+        provider,
+      };
+    }
+    return {};
+  };
   const payload: NativeOAuthTransferPayload = {
     userId,
     nextPath: sanitizeNextPath(nextPath),
@@ -85,9 +97,7 @@ export const issueNativeOAuthTransferToken = ({
           ...(proof.requiresAccountCutoff ? { legacy_no_sid: true as const } : {}),
         }
       : {}),
-    ...(accountCreation && authSessionId && attemptId && provider
-      ? { accountCreation, authSessionId, attemptId, provider }
-      : {}),
+    ...resolvePayload(),
   };
 
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
@@ -104,9 +114,13 @@ export const issueNativeOAuthTransferToken = ({
  */
 function readSignedTransfer(token: string, secret: string): { encodedPayload: string } | null {
   const parts = token.split('.');
-  if (parts.length !== 2) return null;
+  if (parts.length !== 2) {
+    return null;
+  }
   const [encodedPayload, signature] = parts;
-  if (!TRANSFER_TOKEN_SEGMENT.test(encodedPayload) || !TRANSFER_TOKEN_SEGMENT.test(signature)) return null;
+  if (!TRANSFER_TOKEN_SEGMENT.test(encodedPayload) || !TRANSFER_TOKEN_SEGMENT.test(signature)) {
+    return null;
+  }
   const expectedSignature = crypto.createHmac('sha256', secret).update(encodedPayload).digest('base64url');
   const sigBuffer = Buffer.from(signature, 'utf8');
   const expectedSigBuffer = Buffer.from(expectedSignature, 'utf8');
@@ -133,7 +147,9 @@ export const verifyNativeOAuthTransferToken = (
   }
 
   const signed = readSignedTransfer(token, secret);
-  if (!signed) return null;
+  if (!signed) {
+    return null;
+  }
   const { encodedPayload } = signed;
 
   let payload: NativeOAuthTransferPayload;
@@ -159,7 +175,9 @@ export const verifyNativeOAuthTransferToken = (
     return null;
   }
 
-  if (payload.gen !== undefined && (!Number.isSafeInteger(payload.gen) || payload.gen < 0)) return null;
+  if (payload.gen !== undefined && (!Number.isSafeInteger(payload.gen) || payload.gen < 0)) {
+    return null;
+  }
   let credentialProof: WebCredentialProof | undefined;
   // Generation-only legacy transfers remain readable. A complete signed source
   // identity inherits its generation and unknown age without a primary restamp.
@@ -174,8 +192,9 @@ export const verifyNativeOAuthTransferToken = (
       (!Number.isSafeInteger(payload.auth_time) ||
         payload.auth_time <= 0 ||
         payload.auth_time > now + CLOCK_SKEW_TOLERANCE_SECONDS)
-    )
+    ) {
       return null;
+    }
     const parsed = webCredentialProofSchema.safeParse({
       version: 1,
       userId: payload.userId,
@@ -185,19 +204,26 @@ export const verifyNativeOAuthTransferToken = (
       linkGuarded: payload.link_guarded === true,
       ...(payload.legacy_no_sid !== undefined ? { requiresAccountCutoff: payload.legacy_no_sid } : {}),
     });
-    if (!parsed.success) return null;
+    if (!parsed.success) {
+      return null;
+    }
     credentialProof = parsed.data;
   }
   const receipt = parseAccountCreationReceipt(payload.accountCreation);
-  const verifiedReceipt =
-    receipt?.userId === payload.userId &&
-    receipt.provider === payload.provider &&
-    typeof payload.authSessionId === 'string' &&
-    payload.authSessionId.length > 0 &&
-    typeof payload.attemptId === 'string' &&
-    /^[0-9a-f]{32}$/.test(payload.attemptId)
-      ? receipt
-      : undefined;
+  const resolveVerifiedReceipt = () => {
+    if (
+      receipt?.userId === payload.userId &&
+      receipt.provider === payload.provider &&
+      typeof payload.authSessionId === 'string' &&
+      payload.authSessionId.length > 0 &&
+      typeof payload.attemptId === 'string' &&
+      /^[0-9a-f]{32}$/.test(payload.attemptId)
+    ) {
+      return receipt;
+    }
+    return undefined;
+  };
+  const verifiedReceipt = resolveVerifiedReceipt();
   return {
     userId: payload.userId,
     nextPath: sanitizeNextPath(payload.nextPath),
@@ -225,14 +251,18 @@ export const nativeOAuthTransferSpentMarker = (
     return null;
   }
   const signed = readSignedTransfer(token, secret);
-  if (!signed) return null;
+  if (!signed) {
+    return null;
+  }
   let exp: unknown;
   try {
     exp = (JSON.parse(base64UrlDecode(signed.encodedPayload)) as { exp?: unknown }).exp;
   } catch {
     return null;
   }
-  if (typeof exp !== 'number' || !Number.isSafeInteger(exp)) return null;
+  if (typeof exp !== 'number' || !Number.isSafeInteger(exp)) {
+    return null;
+  }
   const digest = crypto.createHash('sha256').update(`native-oauth-transfer-v1\0${signed.encodedPayload}`).digest('hex');
   return {
     identifier: `${SPENT_MARKER_IDENTIFIER_PREFIX}${digest}`,

@@ -30,10 +30,14 @@ export const HELP_CLIP_POSTER_DIR = resolve(REPO_ROOT, 'packages/docs/media/imag
  */
 export function resolveMediaBinary(name: 'ffmpeg' | 'ffprobe', env: NodeJS.ProcessEnv = process.env): string {
   const override = env[`${name.toUpperCase()}_BIN`];
-  if (override) return override;
+  if (override) {
+    return override;
+  }
   const directories = [...(env.PATH ?? '').split(delimiter), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
   for (const directory of directories) {
-    if (directory && existsSync(join(directory, name))) return join(directory, name);
+    if (directory && existsSync(join(directory, name))) {
+      return join(directory, name);
+    }
   }
   return name;
 }
@@ -186,7 +190,9 @@ export const HELP_CLIP_MAX_SECONDS = 12;
  * path segment and a TypeScript union member, so nothing else may reach either.
  */
 export function assertHelpClipStem(stem: string): string {
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(stem)) throw new Error(`Not a usable help clip name: ${stem}`);
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(stem)) {
+    throw new Error(`Not a usable help clip name: ${stem}`);
+  }
   return stem;
 }
 
@@ -211,12 +217,20 @@ export function assertHelpClipTableValid(clips: readonly HelpClipEntry[] = HELP_
   for (const clip of clips) {
     assertHelpClipStem(clip.name);
     assertHelpClipStem(clip.source);
-    if (seenNames.has(clip.name)) throw new Error(`Duplicate help clip name: ${clip.name}`);
+    if (seenNames.has(clip.name)) {
+      throw new Error(`Duplicate help clip name: ${clip.name}`);
+    }
     seenNames.add(clip.name);
-    if (!clip.description.trim()) throw new Error(`Help clip ${clip.name} has no description`);
-    if (!clip.trim) continue;
+    if (!clip.description.trim()) {
+      throw new Error(`Help clip ${clip.name} has no description`);
+    }
+    if (!clip.trim) {
+      continue;
+    }
     const { start, end } = clip.trim;
-    if (!Number.isFinite(start) || start < 0) throw new Error(`Help clip ${clip.name} has an invalid trim start`);
+    if (!Number.isFinite(start) || start < 0) {
+      throw new Error(`Help clip ${clip.name} has an invalid trim start`);
+    }
     if (!Number.isFinite(end) || end <= start) {
       throw new Error(`Help clip ${clip.name} trims to an empty window: ${start}s to ${end}s`);
     }
@@ -229,7 +243,9 @@ export function assertHelpClipTableValid(clips: readonly HelpClipEntry[] = HELP_
  * an input seek is relative and `-to` is not.
  */
 export function helpClipSeekArgs(trim: HelpClipTrim | undefined): string[] {
-  if (!trim) return [];
+  if (!trim) {
+    return [];
+  }
   return ['-ss', String(trim.start), '-t', String(trim.end - trim.start)];
 }
 
@@ -365,7 +381,9 @@ export function assertHelpClipDimensions(name: string, dimensions: { width: numb
 
 export function parseHelpClipDuration(probeOutput: string): number {
   const seconds = Number.parseFloat(probeOutput.trim());
-  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`Could not read a duration from: ${probeOutput}`);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new Error(`Could not read a duration from: ${probeOutput}`);
+  }
   return seconds;
 }
 
@@ -421,8 +439,11 @@ export function resolveHelpClipSet(
   const missing: string[] = [];
   for (const entry of wanted) {
     const input = resolve(inputDir, `${entry.source}.mov`);
-    if (fileExists(input)) present.push({ entry, input, ...helpClipOutputs(entry.name) });
-    else missing.push(`${entry.source}.mov`);
+    if (fileExists(input)) {
+      present.push({ entry, input, ...helpClipOutputs(entry.name) });
+    } else {
+      missing.push(`${entry.source}.mov`);
+    }
   }
 
   if (missing.length && !options.allowPartial) {
@@ -451,19 +472,34 @@ export function parseHelpClipArgs(argv: readonly string[]): HelpClipArgs {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     // `vp run <task> -- --flag` forwards the separator itself; drop it.
-    if (argument === '--') continue;
-    if (argument === '--help' || argument === '-h') return { inputDir, only, allowPartial, dryRun, help: true };
-    if (argument === '--allow-partial') allowPartial = true;
-    else if (argument === '--dry-run') dryRun = true;
-    else if (argument === '--only' || argument === '--input') {
+    if (argument === '--') {
+      continue;
+    }
+    if (argument === '--help' || argument === '-h') {
+      return { inputDir, only, allowPartial, dryRun, help: true };
+    }
+    if (argument === '--allow-partial') {
+      allowPartial = true;
+    } else if (argument === '--dry-run') {
+      dryRun = true;
+    } else if (argument === '--only' || argument === '--input') {
       const value = argv[index + 1];
-      if (!value || value.startsWith('-')) throw new Error(`${argument} needs a value`);
-      if (argument === '--only') only = assertHelpClipStem(value);
-      else inputDir = resolve(value);
+      if (!value || value.startsWith('-')) {
+        throw new Error(`${argument} needs a value`);
+      }
+      if (argument === '--only') {
+        only = assertHelpClipStem(value);
+      } else {
+        inputDir = resolve(value);
+      }
       index += 1;
-    } else if (argument.startsWith('-')) throw new Error(`Unknown option: ${argument}`);
+    } else if (argument.startsWith('-')) {
+      throw new Error(`Unknown option: ${argument}`);
+    }
     // A bare positional is the raw directory, matching `help:convert-shots`.
-    else inputDir = resolve(argument);
+    else {
+      inputDir = resolve(argument);
+    }
   }
   return { inputDir, only, allowPartial, dryRun, help: false };
 }

@@ -33,21 +33,27 @@ it('requires a conventional PR title on every edit, including forks and bots', (
   expect(job.if).toBeUndefined();
   expect(job['runs-on']).toBe('ubuntu-latest');
   const step = job.steps.find((entry) => entry.run?.includes('--pr-title'));
-  if (!step?.run) throw new Error('Missing PR title validation step');
+  if (!step?.run) {
+    throw new Error('Missing PR title validation step');
+  }
   expect(step.if).toBeUndefined();
   expect(step['continue-on-error']).toBeUndefined();
   expect(step.env?.PR_TITLE).toBe('${{ github.event.pull_request.title }}');
   expect(step.run).toBe('node scripts/check-commit-message.ts --pr-title "$PR_TITLE"');
   // A new import must also be present in the dependency-free sparse checkout.
   const files = job.steps[0].with?.['sparse-checkout'];
-  if (typeof files !== 'string') throw new Error('Missing PR title checkout paths');
+  if (typeof files !== 'string') {
+    throw new Error('Missing PR title checkout paths');
+  }
   mkdirSync('.boardsesh', { recursive: true });
   const checkout = mkdtempSync(resolve('.boardsesh/title-check-'));
   onTestFinished(() => rmSync(checkout, { recursive: true, force: true }));
   for (const path of files.trim().split('\n')) {
     const source = path.replace(/^\//, '');
     const destination = resolve(checkout, source);
-    if (!destination.startsWith(checkout + sep)) throw new Error('Invalid PR title checkout path');
+    if (!destination.startsWith(checkout + sep)) {
+      throw new Error('Invalid PR title checkout path');
+    }
     mkdirSync(dirname(destination), { recursive: true });
     writeFileSync(destination, readFileSync(source));
   }

@@ -83,7 +83,9 @@ export function boardPosterTarget(
   wallParam: string | string[] | undefined,
 ): BoardPosterTarget | null {
   if (board.boardType === SPRAY_BOARD_TYPE) {
-    if (resolveSprayWallAccess(board, wallParam) === 'refuse') return null;
+    if (resolveSprayWallAccess(board, wallParam) === 'refuse') {
+      return null;
+    }
     if (board.isPublic) {
       return {
         kind: 'spray',
@@ -101,7 +103,9 @@ export function boardPosterTarget(
     };
   }
 
-  if (!board.isPublic && !board.isUnlisted) return null;
+  if (!board.isPublic && !board.isUnlisted) {
+    return null;
+  }
   return {
     kind: 'led',
     qrUrl: boardQrUrl(board.slug, 'board'),
@@ -144,8 +148,12 @@ export function boardPosterHref(
   options: { wallCapability?: string | null; layout?: BoardPosterLayout | null } = {},
 ): string {
   const params = new URLSearchParams();
-  if (options.wallCapability) params.set(WALL_CAPABILITY_PARAM, options.wallCapability);
-  if (options.layout) params.set(BOARD_POSTER_LAYOUT_PARAM, options.layout);
+  if (options.wallCapability) {
+    params.set(WALL_CAPABILITY_PARAM, options.wallCapability);
+  }
+  if (options.layout) {
+    params.set(BOARD_POSTER_LAYOUT_PARAM, options.layout);
+  }
   const query = params.toString();
   return `/poster${boardPath(slug)}${query ? `?${query}` : ''}`;
 }
@@ -155,7 +163,9 @@ export function boardPosterHref(
  * the wall capability an unlisted Spraywall needs to open.
  */
 export function boardPosterBackHref(slug: string, wallCapability: string | null): string {
-  if (!wallCapability) return boardPath(slug);
+  if (!wallCapability) {
+    return boardPath(slug);
+  }
   return `${boardPath(slug)}?${WALL_CAPABILITY_PARAM}=${encodeURIComponent(wallCapability)}`;
 }
 
@@ -167,9 +177,13 @@ export function boardPosterBackHref(slug: string, wallCapability: string | null)
  */
 export function boardPosterConsoleHref(board: BoardPosterBoard): string | null {
   // A board row without a slug has no `/b/{slug}` for a code to open.
-  if (!board.slug) return null;
+  if (!board.slug) {
+    return null;
+  }
   const capability = board.boardType === SPRAY_BOARD_TYPE && !board.isPublic ? board.uuid : undefined;
   const target = boardPosterTarget(board, capability);
-  if (!target) return null;
+  if (!target) {
+    return null;
+  }
   return boardPosterHref(board.slug, { wallCapability: target.wallCapability });
 }

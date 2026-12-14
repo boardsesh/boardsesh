@@ -69,8 +69,9 @@ for (const [name, expected] of [
   ['metal.swift', provenance.metalSourceSha256],
   ['gles.vert', provenance.glesVertexRuntimeSha256],
   ['gles.frag', provenance.glesFragmentRuntimeSha256],
-])
+]) {
   check(fileSha256(join(here, 'reference', name)) === expected, 'Frozen reference shader changed');
+}
 newDirectory(output);
 const inputs = join(output, 'inputs');
 newDirectory(inputs);
@@ -219,9 +220,12 @@ try {
     join(output, 'ReferenceShader.swift'),
     originalMetal.replace('enum ClimbOverlayShader {', 'enum ReferenceShader {'),
   );
-  for (const name of ['ClimbOverlayShader.swift', 'ClimbOverlayPacketLayout.swift'])
+  for (const name of ['ClimbOverlayShader.swift', 'ClimbOverlayPacketLayout.swift']) {
     copyFileSync(join(moduleRoot, 'ios', name), join(output, name));
-  for (const name of ['vert', 'frag']) copyFileSync(join(here, `reference/gles.${name}`), join(inputs, `old.${name}`));
+  }
+  for (const name of ['vert', 'frag']) {
+    copyFileSync(join(here, `reference/gles.${name}`), join(inputs, `old.${name}`));
+  }
   const metadata = {
     version: 1,
     width: manifest.width,
@@ -260,8 +264,9 @@ try {
     'ClimbOverlayShader.swift',
     'ClimbOverlayPacketLayout.swift',
     ...[...oracleFiles.values()].map((oracle) => oracle.name),
-  ])
+  ]) {
     files.set(name, fileSha256(join(output, name)));
+  }
   for (const name of [
     'inputs.json',
     'old-pixels.bin',
@@ -272,8 +277,9 @@ try {
     'old.frag',
     ...Object.values(paths).flatMap((variant) => Object.values(variant)),
     ...sampleRows.flatMap((sample) => [`old-uniforms-${sample.name}.bin`, `new-uniforms-${sample.name}.bin`]),
-  ])
+  ]) {
     files.set(`inputs/${name}`, fileSha256(join(inputs, name)));
+  }
   save(join(output, 'prepared.json'), {
     status: 'PREPARED_ONE_RICH_42_NOT_EXECUTED',
     fixtureSha256: fileSha256(join(here, 'fixture.json')),
@@ -301,8 +307,12 @@ try {
     }),
   );
 } catch (error) {
-  if (error.stdout) writeFileSync(join(output, 'failed-command.stdout'), error.stdout);
-  if (error.stderr) writeFileSync(join(output, 'failed-command.stderr'), error.stderr);
+  if (error.stdout) {
+    writeFileSync(join(output, 'failed-command.stdout'), error.stdout);
+  }
+  if (error.stderr) {
+    writeFileSync(join(output, 'failed-command.stderr'), error.stderr);
+  }
   save(join(output, 'invalid.json'), {
     message: error.message,
     qualification: 'Preparation failed; no GPU result accepted.',

@@ -49,7 +49,9 @@ const SHARD_REGISTRY_PATH = 'app/lib/seo/sitemap/shard-registry.ts';
  */
 function shardLiteral(source: string, id: string): string {
   const start = source.indexOf(`id: '${id}'`);
-  if (start < 0) throw new Error(`no shard "${id}" in ${SHARD_REGISTRY_PATH}`);
+  if (start < 0) {
+    throw new Error(`no shard "${id}" in ${SHARD_REGISTRY_PATH}`);
+  }
   const next = source.indexOf("id: '", start + 1);
   return source.slice(start, next < 0 ? source.length : next);
 }

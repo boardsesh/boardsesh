@@ -54,7 +54,9 @@ export type ResolvedBoard = {
  * finishes.
  */
 export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string): Promise<ResolvedBoard | null> => {
-  if (wallUuid === undefined) return fetchBoardBySlug(slug, undefined);
+  if (wallUuid === undefined) {
+    return fetchBoardBySlug(slug, undefined);
+  }
   try {
     return await fetchBoardBySlug(slug, wallUuid);
   } catch (error) {
@@ -62,7 +64,9 @@ export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string):
     // `wallUuid` argument and rejects the whole document. Ask again without it, so
     // the request gets exactly what it got before this argument existed (an
     // unlisted wall is a 404, everything else renders) instead of a 500.
-    if (error instanceof UnknownWallUuidArgumentError) return fetchBoardBySlug(slug, undefined);
+    if (error instanceof UnknownWallUuidArgumentError) {
+      return fetchBoardBySlug(slug, undefined);
+    }
     throw error;
   }
 });
@@ -79,7 +83,9 @@ export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string):
  * No `?wall=` capability is ever sent: an unlisted spray wall must read as missing.
  */
 export const resolveBoardBySlugAsStranger = cache(async (slug: string): Promise<ResolvedBoard | null> => {
-  if (!(await getServerAuthToken())) return resolveBoardBySlug(slug, undefined);
+  if (!(await getServerAuthToken())) {
+    return resolveBoardBySlug(slug, undefined);
+  }
   return fetchBoardBySlug(slug, undefined, false);
 });
 
@@ -165,7 +171,9 @@ async function fetchBoardBySlug(
 }
 
 function isUnknownWallUuidArgument(error: unknown): boolean {
-  if (error === null || typeof error !== 'object' || !('message' in error)) return false;
+  if (error === null || typeof error !== 'object' || !('message' in error)) {
+    return false;
+  }
   const { message } = error;
   return typeof message === 'string' && message.includes('Unknown argument "wallUuid"');
 }
@@ -189,7 +197,9 @@ export function boardToRouteParamsFromAngleSegment(
   angleSegment: string,
 ): ParsedBoardRouteParameters | null {
   const boardName = toBoardName(board.boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   const angle = parseBoardAngleSegment(boardName, angleSegment);
   return angle === null ? null : boardToRouteParams(board, angle);
 }

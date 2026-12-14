@@ -228,9 +228,15 @@ describe('formatDuration', () => {
     const count = options?.count as number | undefined;
     const hours = options?.hours as number | undefined;
     const mins = options?.mins as number | undefined;
-    if (key === 'summary.minutes') return `${count}min`;
-    if (key === 'summary.hours') return `${count}h`;
-    if (key === 'summary.hoursAndMinutes') return `${hours}h ${mins}min`;
+    if (key === 'summary.minutes') {
+      return `${count}min`;
+    }
+    if (key === 'summary.hours') {
+      return `${count}h`;
+    }
+    if (key === 'summary.hoursAndMinutes') {
+      return `${hours}h ${mins}min`;
+    }
     return key;
   };
 
@@ -257,11 +263,21 @@ describe('buildSessionSummaryParts', () => {
   const t = (key: string, options?: Record<string, unknown>) => {
     const count = (options?.count as number | undefined) ?? 0;
     const grade = options?.grade as string | undefined;
-    if (key === 'detail.flashesCount') return `${count} ${count === 1 ? 'flash' : 'flashes'}`;
-    if (key === 'detail.sendsCount') return `${count} ${count === 1 ? 'send' : 'sends'}`;
-    if (key === 'detail.attemptsCount') return `${count} ${count === 1 ? 'attempt' : 'attempts'}`;
-    if (key === 'detail.climbCount') return `${count} ${count === 1 ? 'climb' : 'climbs'}`;
-    if (key === 'detail.hardestLabel') return `Hardest: ${grade}`;
+    if (key === 'detail.flashesCount') {
+      return `${count} ${count === 1 ? 'flash' : 'flashes'}`;
+    }
+    if (key === 'detail.sendsCount') {
+      return `${count} ${count === 1 ? 'send' : 'sends'}`;
+    }
+    if (key === 'detail.attemptsCount') {
+      return `${count} ${count === 1 ? 'attempt' : 'attempts'}`;
+    }
+    if (key === 'detail.climbCount') {
+      return `${count} ${count === 1 ? 'climb' : 'climbs'}`;
+    }
+    if (key === 'detail.hardestLabel') {
+      return `Hardest: ${grade}`;
+    }
     return key;
   };
   const base = { totalFlashes: 0, totalSends: 0, totalAttempts: 0, tickCount: 0 };

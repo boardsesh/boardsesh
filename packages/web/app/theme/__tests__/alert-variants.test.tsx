@@ -26,7 +26,9 @@ function drawnColours(theme: Theme, variant: (typeof VARIANTS)[number], severity
     </ThemeProvider>,
   );
   const alert = container.querySelector('.MuiAlert-root');
-  if (!alert) throw new Error('no Alert rendered');
+  if (!alert) {
+    throw new Error('no Alert rendered');
+  }
   const style = getComputedStyle(alert);
   const colours = { color: style.color, background: style.backgroundColor };
   cleanup();

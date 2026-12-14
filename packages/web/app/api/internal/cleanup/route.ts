@@ -35,7 +35,9 @@ export async function GET(request: Request) {
         .where(lt(feedItems.createdAt, sql`NOW() - INTERVAL '180 days'`))
         .limit(BATCH_SIZE);
 
-      if (batch.length === 0) break;
+      if (batch.length === 0) {
+        break;
+      }
 
       await db.delete(feedItems).where(
         inArray(
@@ -45,7 +47,9 @@ export async function GET(request: Request) {
       );
 
       feedDeleted += batch.length;
-      if (batch.length < BATCH_SIZE) break;
+      if (batch.length < BATCH_SIZE) {
+        break;
+      }
     }
 
     // Batched notification cleanup (90-day retention)
@@ -56,7 +60,9 @@ export async function GET(request: Request) {
         .where(lt(notifications.createdAt, sql`NOW() - INTERVAL '90 days'`))
         .limit(BATCH_SIZE);
 
-      if (batch.length === 0) break;
+      if (batch.length === 0) {
+        break;
+      }
 
       await db.delete(notifications).where(
         inArray(
@@ -66,7 +72,9 @@ export async function GET(request: Request) {
       );
 
       notifDeleted += batch.length;
-      if (batch.length < BATCH_SIZE) break;
+      if (batch.length < BATCH_SIZE) {
+        break;
+      }
     }
 
     if (feedDeleted > 0 || notifDeleted > 0) {

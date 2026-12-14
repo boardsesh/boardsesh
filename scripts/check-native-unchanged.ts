@@ -86,10 +86,13 @@ export function authProtocolNativeImporters(sources: ReadonlyArray<{ path: strin
 export function nativeChangeViolations(changedPaths: readonly string[], nativeImporters: readonly string[]): string[] {
   const violations: string[] = [];
   for (const path of changedPaths) {
-    if (!shipsToPhones(path) || path in NATIVE_CHANGE_ALLOWLIST) continue;
+    if (!shipsToPhones(path) || path in NATIVE_CHANGE_ALLOWLIST) {
+      continue;
+    }
     if (path.startsWith(AUTH_PROTOCOL_ROOT)) {
-      if (nativeImporters.length > 0)
+      if (nativeImporters.length > 0) {
         violations.push(`${path}: auth-protocol is imported by native code (${nativeImporters.join(', ')})`);
+      }
       continue;
     }
     violations.push(`${path}: ships to phones and is not on the allowlist`);
@@ -102,7 +105,9 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 /** Every leaf of a parsed JSON document as `dotted.path` to its value. */
 function leaves(document: Json, prefix = '', into = new Map<string, string>()): Map<string, string> {
   if (document !== null && typeof document === 'object') {
-    for (const [key, child] of Object.entries(document)) leaves(child, prefix ? `${prefix}.${key}` : key, into);
+    for (const [key, child] of Object.entries(document)) {
+      leaves(child, prefix ? `${prefix}.${key}` : key, into);
+    }
   } else {
     into.set(prefix, JSON.stringify(document));
   }
@@ -118,8 +123,11 @@ export function jsonAdditionViolations(path: string, baseText: string, headText:
   const head = leaves(JSON.parse(headText) as Json);
   const violations: string[] = [];
   for (const [key, value] of base) {
-    if (!head.has(key)) violations.push(`${path}: removes ${key}`);
-    else if (head.get(key) !== value) violations.push(`${path}: changes ${key}`);
+    if (!head.has(key)) {
+      violations.push(`${path}: removes ${key}`);
+    } else if (head.get(key) !== value) {
+      violations.push(`${path}: changes ${key}`);
+    }
   }
   return violations;
 }
@@ -161,10 +169,16 @@ function main(): number {
     `[native-unchanged] ${changed.length} changed file(s) under packages/mobile and packages/shared since ${base}; ` +
       `${changed.filter(isWebOnly).length} are .web only.`,
   );
-  if (stale.length > 0) console.info(`[native-unchanged] allowlist entries no longer changed: ${stale.join(', ')}`);
-  if (violations.length === 0) return 0;
+  if (stale.length > 0) {
+    console.info(`[native-unchanged] allowlist entries no longer changed: ${stale.join(', ')}`);
+  }
+  if (violations.length === 0) {
+    return 0;
+  }
   console.error(`[native-unchanged] ${violations.length} change(s) would reach phones:\n${violations.join('\n')}`);
   return 1;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('check-native-unchanged.ts')) process.exitCode = main();
+if (process.argv[1] && process.argv[1].endsWith('check-native-unchanged.ts')) {
+  process.exitCode = main();
+}

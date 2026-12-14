@@ -32,7 +32,9 @@ const listed = vi.hoisted(() => ({ configs: [] as PopularBoardConfig[], calls: 0
 vi.mock('@/app/lib/server-popular-configs', () => ({
   getAllBoardConfigsOrThrow: async () => {
     listed.calls += 1;
-    if (listed.throws) throw new Error('backend unreachable');
+    if (listed.throws) {
+      throw new Error('backend unreachable');
+    }
     return listed.configs;
   },
 }));
@@ -52,8 +54,12 @@ vi.mock('@/app/lib/db/db', async () => {
   // so only that `where` counts as a read.
   const readListedLayouts = async (): Promise<{ layoutId: number }[]> => {
     listedLayouts.calls += 1;
-    if (listedLayouts.throws) throw new Error('read pool exhausted');
-    if (listedLayouts.stalls) return new Promise(() => {});
+    if (listedLayouts.throws) {
+      throw new Error('read pool exhausted');
+    }
+    if (listedLayouts.stalls) {
+      return new Promise(() => {});
+    }
     return listedLayouts.rows;
   };
   return {
@@ -81,7 +87,9 @@ const sprayWalls = vi.hoisted(() => ({
 vi.mock('../spray-wall-configs', () => ({
   getPublicSprayWallConfigs: async () => {
     sprayWalls.calls += 1;
-    if (sprayWalls.throws) throw new Error('spray wall read failed');
+    if (sprayWalls.throws) {
+      throw new Error('spray wall read failed');
+    }
     return sprayWalls.configs;
   },
 }));

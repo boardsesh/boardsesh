@@ -144,7 +144,9 @@ function nullIntolerantInputReads(source: string): string[] {
   source.split('\n').forEach((line, index) => {
     // Same rule as withoutCommentLines() in ./helpers/workflow-yaml, inlined so
     // an offender can be reported with its real line number.
-    if (line.trimStart().startsWith('#')) return;
+    if (line.trimStart().startsWith('#')) {
+      return;
+    }
     for (const match of line.matchAll(/inputs\.[A-Za-z0-9_]+/g)) {
       const start = match.index ?? 0;
       const tail = line.slice(start);
@@ -350,10 +352,11 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
         if (singleDevice) {
           expect(matrix.device).toEqual([singleDevice]);
           expect(matrix.locale.length * matrix.device.length).toBe(selectedLocales.length);
-        } else if (selection !== 'common')
+        } else if (selection !== 'common') {
           expect(
             matrix.device.every((device) => device.slug.startsWith(selection === 'phones' ? 'iphone-' : 'ipad-')),
           ).toBe(true);
+        }
         expect(lines).toContain(selection === 'common' && !locales ? 'gate=probe' : 'gate=full');
       } finally {
         rmSync(directory, { recursive: true, force: true });
@@ -1209,7 +1212,9 @@ describe('ios-screenshot-shard composite action', () => {
   ])('preserves CPP attempt evidence: $cppTarget / $failedAttempts failures', (scenario) => {
     const action = parse(readYaml(SHARD_ACTION_PATH)) as { runs: { steps: WorkflowStep[] } };
     const capture = action.runs.steps.find((step) => step.id === 'capture');
-    if (!capture?.run) throw new Error('Capture script is missing');
+    if (!capture?.run) {
+      throw new Error('Capture script is missing');
+    }
     const workspace = mkdtempSync(join(tmpdir(), 'cpp-retry-evidence-'));
     try {
       const mockBin = join(workspace, 'bin');

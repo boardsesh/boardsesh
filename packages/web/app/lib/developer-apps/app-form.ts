@@ -67,11 +67,21 @@ export function authMethodFor(state: Pick<AppFormState, 'clientType' | 'secretMe
  */
 export function missingAppFormFields(state: AppFormState, { registering }: { registering: boolean }): AppFormField[] {
   const missing: AppFormField[] = [];
-  if (state.name.trim().length === 0) missing.push('name');
-  if (state.publisherName.trim().length === 0) missing.push('publisherName');
-  if (state.privacyPolicyUrl.trim().length === 0) missing.push('privacyPolicyUrl');
-  if (parseRedirectUris(state.redirectUris).length === 0) missing.push('redirectUris');
-  if (registering && !state.acceptedTerms) missing.push('acceptedTerms');
+  if (state.name.trim().length === 0) {
+    missing.push('name');
+  }
+  if (state.publisherName.trim().length === 0) {
+    missing.push('publisherName');
+  }
+  if (state.privacyPolicyUrl.trim().length === 0) {
+    missing.push('privacyPolicyUrl');
+  }
+  if (parseRedirectUris(state.redirectUris).length === 0) {
+    missing.push('redirectUris');
+  }
+  if (registering && !state.acceptedTerms) {
+    missing.push('acceptedTerms');
+  }
   return missing;
 }
 
@@ -114,15 +124,25 @@ export function formFromApp(app: OAuthClient): AppFormState {
 export function toUpdateInput(app: OAuthClient, state: AppFormState): UpdateOAuthClientInput {
   const input: UpdateOAuthClientInput = { clientId: app.clientId };
   const name = state.name.trim();
-  if (name !== app.name) input.name = name;
+  if (name !== app.name) {
+    input.name = name;
+  }
   const publisherName = state.publisherName.trim();
-  if (publisherName !== (app.publisherName ?? '')) input.publisherName = publisherName;
+  if (publisherName !== (app.publisherName ?? '')) {
+    input.publisherName = publisherName;
+  }
   const homepageUrl = state.homepageUrl.trim();
-  if (homepageUrl !== (app.homepageUrl ?? '')) input.homepageUrl = homepageUrl || null;
+  if (homepageUrl !== (app.homepageUrl ?? '')) {
+    input.homepageUrl = homepageUrl || null;
+  }
   const privacyPolicyUrl = state.privacyPolicyUrl.trim();
-  if (privacyPolicyUrl !== app.privacyPolicyUrl) input.privacyPolicyUrl = privacyPolicyUrl;
+  if (privacyPolicyUrl !== app.privacyPolicyUrl) {
+    input.privacyPolicyUrl = privacyPolicyUrl;
+  }
   const redirectUris = parseRedirectUris(state.redirectUris);
-  if (redirectUris.join('\n') !== app.redirectUris.join('\n')) input.redirectUris = redirectUris;
+  if (redirectUris.join('\n') !== app.redirectUris.join('\n')) {
+    input.redirectUris = redirectUris;
+  }
   return input;
 }
 

@@ -45,7 +45,9 @@ export default function KioskCreateDialog({ open, gymUuid, onClose, onCreated }:
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
     const trimmedName = name.trim();
-    if (!trimmedName) return;
+    if (!trimmedName) {
+      return;
+    }
     setIsCreating(true);
     try {
       const creationData = await createMutation.execute({ input: { gymUuid, name: trimmedName } });

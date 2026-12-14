@@ -51,10 +51,14 @@ function reportAcceptedPassword(
     async authorize(credentials, request) {
       try {
         const user = await authorize(credentials, request);
-        if (user) onPasswordAccepted();
+        if (user) {
+          onPasswordAccepted();
+        }
         return user;
       } catch (error) {
-        if (!(error instanceof PasswordGuessRefusedError)) throw error;
+        if (!(error instanceof PasswordGuessRefusedError)) {
+          throw error;
+        }
         onRefused(error.retryAfterSeconds);
         return null;
       }
@@ -121,8 +125,12 @@ export function createPasswordCommandAuthRequest(
     },
     async authorize(credentials) {
       verdict = undefined;
-      if (unavailable) return rejectUnavailable();
-      if (!credentials?.email || !credentials.password) return null;
+      if (unavailable) {
+        return rejectUnavailable();
+      }
+      if (!credentials?.email || !credentials.password) {
+        return null;
+      }
       try {
         const deviceToken = readRequestDeviceToken(requestOptions?.cookieHeader);
         const commandOptions = { ...(webSession ? { webSession } : {}), ...(deviceToken ? { deviceToken } : {}) };
@@ -132,13 +140,19 @@ export function createPasswordCommandAuthRequest(
           clientAddress ?? undefined,
           ...(Object.keys(commandOptions).length ? [commandOptions] : []),
         );
-        if (reply.outcome === 'invalid_credentials') return null;
+        if (reply.outcome === 'invalid_credentials') {
+          return null;
+        }
         if (reply.outcome === 'error' && reply.code === 'rate_limited') {
           retryAfterSeconds = reply.retryAfterSeconds;
           return null;
         }
-        if (reply.outcome !== 'authenticated') return rejectUnavailable();
-        if (webSession && !issuedAsAsked(reply)) return rejectUnavailable();
+        if (reply.outcome !== 'authenticated') {
+          return rejectUnavailable();
+        }
+        if (webSession && !issuedAsAsked(reply)) {
+          return rejectUnavailable();
+        }
         verdict = reply;
         onPasswordAccepted();
         return { ...reply.user, ...(reply.credentialProof ? { webCredentialProof: reply.credentialProof } : {}) };
@@ -153,7 +167,9 @@ export function createPasswordCommandAuthRequest(
     callbacks: {
       ...base.callbacks,
       async signIn(parameters) {
-        if (parameters.account?.provider !== 'credentials') return (await base.callbacks?.signIn?.(parameters)) ?? true;
+        if (parameters.account?.provider !== 'credentials') {
+          return (await base.callbacks?.signIn?.(parameters)) ?? true;
+        }
         if (
           !verdict ||
           unavailable ||
@@ -180,7 +196,9 @@ export function createPasswordCommandAuthRequest(
 /** A verified login carries the asked-for session, and its proof names that session; an unverified one carries none. */
 function issuedAsAsked(reply: AuthenticatedReply): boolean {
   const awaitingVerification = reply.verification.required && !reply.verification.verified;
-  if (awaitingVerification) return reply.webSession === undefined;
+  if (awaitingVerification) {
+    return reply.webSession === undefined;
+  }
   const { webSession, credentialProof } = reply;
   return (
     webSession !== undefined &&
@@ -215,7 +233,9 @@ let lastUnkeyedWarningAt = Number.NEGATIVE_INFINITY;
 /** Staged keeps its existing key. Legacy keys only on a visitor Cloudflare vouches for. */
 function passwordLoginClientKey(request: Request): string | null {
   try {
-    if (webPasswordMode() === 'backend-staging') return trustedClientRateLimitKey(request);
+    if (webPasswordMode() === 'backend-staging') {
+      return trustedClientRateLimitKey(request);
+    }
   } catch {
     // An invalid mode answers 503 before any password is checked; key it like legacy.
   }
@@ -269,7 +289,9 @@ export function admitPasswordLogin(request: Request): PasswordLoginAdmission {
   return {
     limitedResponse: null,
     passwordAccepted: () => {
-      if (givenBack) return;
+      if (givenBack) {
+        return;
+      }
       givenBack = true;
       releaseRateLimitAttempt(bucket);
     },

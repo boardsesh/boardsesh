@@ -140,7 +140,9 @@ const twoColumnCardRowsSx = {
 } as const;
 
 function plainRowsContainerSx(rowVariant: StaticClimbRowVariant, columns: 1 | 2) {
-  if (rowVariant !== 'card') return plainRowsSx;
+  if (rowVariant !== 'card') {
+    return plainRowsSx;
+  }
   return columns === 2 ? twoColumnCardRowsSx : cardRowsSx;
 }
 
@@ -382,7 +384,9 @@ function VirtualizedRows({
   const leadingSpace = virtualItems[0]?.start ?? 0;
   const trailingSpace = Math.max(0, virtualizer.getTotalSize() - (lastVirtualItem?.end ?? 0));
   useEffect(() => {
-    if (!lastVirtualItem) return;
+    if (!lastVirtualItem) {
+      return;
+    }
     if (lastVirtualItem.index >= climbs.length - 5 && hasMore && !isFetching) {
       onLoadMore();
     }
@@ -400,7 +404,9 @@ function VirtualizedRows({
       <div aria-hidden="true" data-virtual-spacer="before" style={{ height: leadingSpace }} />
       {virtualItems.map((virtualItem) => {
         const climb = climbs[virtualItem.index];
-        if (!climb) return null;
+        if (!climb) {
+          return null;
+        }
         const rowKey = rowKeys?.[virtualItem.index] ?? climb.uuid;
         return (
           <div

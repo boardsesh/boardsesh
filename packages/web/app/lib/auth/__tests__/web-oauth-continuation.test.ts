@@ -37,7 +37,9 @@ const base: NextAuthOptions = {
 };
 function request(method: 'GET' | 'POST', cookie: string, body?: string, requestOrigin = origin, scope?: string) {
   const url = new URL(callbackPath, requestOrigin);
-  if (scope) url.searchParams.set('boardseshOAuthContinue', scope);
+  if (scope) {
+    url.searchParams.set('boardseshOAuthContinue', scope);
+  }
   return new NextRequest(url, {
     method,
     headers: { Cookie: cookie, ...(body !== undefined ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
@@ -75,14 +77,18 @@ async function reseal(
   const name = continuationBase(fixture.continuation);
   const raw = fixture.continuation.map((pair) => pair.slice(pair.indexOf('=') + 1)).join('');
   const claims = await decode({ token: raw, secret, salt: name });
-  if (!claims) throw new Error('Missing owned continuation');
+  if (!claims) {
+    throw new Error('Missing owned continuation');
+  }
   const token = await encode({ token: { ...claims, ...patch }, secret, salt: salt ?? name, maxAge });
   return token.length <= 3500
     ? [`${name}=${token}`]
     : [`${name}.0=${token.slice(0, 3500)}`, `${name}.1=${token.slice(3500)}`];
 }
 function clearConfiguredSite() {
-  for (const variable of ['NEXTAUTH_URL', 'BASE_URL', 'VERCEL', 'VERCEL_ENV', 'VERCEL_URL']) vi.stubEnv(variable, '');
+  for (const variable of ['NEXTAUTH_URL', 'BASE_URL', 'VERCEL', 'VERCEL_ENV', 'VERCEL_URL']) {
+    vi.stubEnv(variable, '');
+  }
 }
 beforeEach(() => {
   vi.stubEnv('NEXTAUTH_URL', origin);
@@ -137,15 +143,33 @@ describe('flow-scoped public NextAuth cookies', () => {
     const scope = createWebOAuthCookieScope();
     const valid = await stateCookie(scope);
     let cookies = valid;
-    if (fault === 'missing') cookies = '';
-    if (fault === 'bare') cookies = valid.slice(0, valid.indexOf('='));
-    if (fault === 'duplicate') cookies = `${valid}; ${valid}`;
-    if (fault === 'invalid-scope') cookies = valid.replace(scope, 'invalid');
-    if (fault === 'wrong-salt') cookies = await stateCookie(scope, state, 'apple', 900, 'another-purpose');
-    if (fault === 'wrong-provider') cookies = await stateCookie(scope, state, 'google');
-    if (fault === 'wrong-state') cookies = await stateCookie(scope, 'another-state');
-    if (fault === 'expired') cookies = await stateCookie(scope, state, 'apple', -60);
-    if (fault === 'ambiguous') cookies = `${valid}; ${await stateCookie(createWebOAuthCookieScope())}`;
+    if (fault === 'missing') {
+      cookies = '';
+    }
+    if (fault === 'bare') {
+      cookies = valid.slice(0, valid.indexOf('='));
+    }
+    if (fault === 'duplicate') {
+      cookies = `${valid}; ${valid}`;
+    }
+    if (fault === 'invalid-scope') {
+      cookies = valid.replace(scope, 'invalid');
+    }
+    if (fault === 'wrong-salt') {
+      cookies = await stateCookie(scope, state, 'apple', 900, 'another-purpose');
+    }
+    if (fault === 'wrong-provider') {
+      cookies = await stateCookie(scope, state, 'google');
+    }
+    if (fault === 'wrong-state') {
+      cookies = await stateCookie(scope, 'another-state');
+    }
+    if (fault === 'expired') {
+      cookies = await stateCookie(scope, state, 'apple', -60);
+    }
+    if (fault === 'ambiguous') {
+      cookies = `${valid}; ${await stateCookie(createWebOAuthCookieScope())}`;
+    }
     await expect(findWebOAuthCallbackScope(request('POST', cookies), base, 'apple', state)).rejects.toThrow(
       AUTH_BACKEND_UNAVAILABLE,
     );
@@ -318,12 +342,22 @@ describe('stateless encrypted Apple continuation', () => {
       const scope = createWebOAuthCookieScope();
       const cookie = await stateCookie(scope);
       let body = `state=${state}&code=owned`;
-      if (fault === 'duplicate-state') body += `&state=${state}`;
-      if (fault === 'missing-state') body = 'code=owned';
-      if (fault === 'different-state') body = 'state=another-state&code=owned';
-      if (fault === 'oversized') body += 'C'.repeat(4096);
+      if (fault === 'duplicate-state') {
+        body += `&state=${state}`;
+      }
+      if (fault === 'missing-state') {
+        body = 'code=owned';
+      }
+      if (fault === 'different-state') {
+        body = 'state=another-state&code=owned';
+      }
+      if (fault === 'oversized') {
+        body += 'C'.repeat(4096);
+      }
       const incoming = request('POST', cookie, body);
-      if (fault === 'wrong-content-type') incoming.headers.set('Content-Type', 'application/json');
+      if (fault === 'wrong-content-type') {
+        incoming.headers.set('Content-Type', 'application/json');
+      }
       await expect(holdAppleOAuthCallback(incoming, base, scope, state)).rejects.toThrow(AUTH_BACKEND_UNAVAILABLE);
     },
   );
@@ -382,14 +416,30 @@ describe('stateless encrypted Apple continuation', () => {
   ])('rejects %s sealed evidence without returning a clearing response', async (fault) => {
     const fixture = await held();
     const patch: Record<string, unknown> = {};
-    if (fault === 'purpose') patch.purpose = 'another-purpose';
-    if (fault === 'origin') patch.origin = 'https://foreign.example.test';
-    if (fault === 'path') patch.callbackPath = '/api/auth/callback/google';
-    if (fault === 'provider') patch.provider = 'google';
-    if (fault === 'scope') patch.scope = createWebOAuthCookieScope();
-    if (fault === 'state-body') patch.body = 'state=another-state&code=owned';
-    if (fault === 'extra-field') patch.actor = 'untrusted-actor';
-    if (fault === 'future-time') patch.issuedAtMs = Date.now() + 60_000;
+    if (fault === 'purpose') {
+      patch.purpose = 'another-purpose';
+    }
+    if (fault === 'origin') {
+      patch.origin = 'https://foreign.example.test';
+    }
+    if (fault === 'path') {
+      patch.callbackPath = '/api/auth/callback/google';
+    }
+    if (fault === 'provider') {
+      patch.provider = 'google';
+    }
+    if (fault === 'scope') {
+      patch.scope = createWebOAuthCookieScope();
+    }
+    if (fault === 'state-body') {
+      patch.body = 'state=another-state&code=owned';
+    }
+    if (fault === 'extra-field') {
+      patch.actor = 'untrusted-actor';
+    }
+    if (fault === 'future-time') {
+      patch.issuedAtMs = Date.now() + 60_000;
+    }
     const continuation = await reseal(
       fixture,
       patch,
@@ -449,15 +499,30 @@ describe('stateless encrypted Apple continuation', () => {
       const name = continuationBase(fixture.continuation);
       let cookie = [fixture.signedState, ...fixture.continuation].join('; ');
       let configured = base;
-      if (fault === 'duplicate') cookie += `; ${fixture.continuation[0]}`;
-      if (fault === 'gap') cookie = `${fixture.signedState}; ${name}.1=owned-only-chunk`;
-      if (fault === 'mixed') cookie += `; ${name}.0=owned-extra-chunk`;
-      if (fault === 'bare') cookie = `${fixture.signedState}; ${name}`;
-      if (fault === 'foreign-scope')
+      if (fault === 'duplicate') {
+        cookie += `; ${fixture.continuation[0]}`;
+      }
+      if (fault === 'gap') {
+        cookie = `${fixture.signedState}; ${name}.1=owned-only-chunk`;
+      }
+      if (fault === 'mixed') {
+        cookie += `; ${name}.0=owned-extra-chunk`;
+      }
+      if (fault === 'bare') {
+        cookie = `${fixture.signedState}; ${name}`;
+      }
+      if (fault === 'foreign-scope') {
         cookie = `${fixture.signedState}; ${fixture.continuation[0].replace(fixture.scope, createWebOAuthCookieScope())}`;
-      if (fault === 'missing-state') cookie = fixture.continuation.join('; ');
-      if (fault === 'ciphertext') cookie = `${fixture.signedState}; ${name}=invalid-owned-jwe`;
-      if (fault === 'wrong-secret') configured = { ...base, secret: randomBytes(32).toString('base64url') };
+      }
+      if (fault === 'missing-state') {
+        cookie = fixture.continuation.join('; ');
+      }
+      if (fault === 'ciphertext') {
+        cookie = `${fixture.signedState}; ${name}=invalid-owned-jwe`;
+      }
+      if (fault === 'wrong-secret') {
+        configured = { ...base, secret: randomBytes(32).toString('base64url') };
+      }
       await expect(
         resumeAppleOAuthCallback(request('GET', cookie, undefined, origin, fixture.scope), configured, fixture.scope),
       ).rejects.toThrow(AUTH_BACKEND_UNAVAILABLE);

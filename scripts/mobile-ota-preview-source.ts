@@ -15,17 +15,24 @@ export function restorePreviewSource(
   bundle: string,
 ): void {
   const receipt = object(receiptInput, 'Preview receipt');
-  if (receipt.version !== 2) throw new Error('Generated source requires preview receipt v2.');
-  if (!['ios', 'android'].includes(platform)) throw new Error('Unknown source platform.');
+  if (receipt.version !== 2) {
+    throw new Error('Generated source requires preview receipt v2.');
+  }
+  if (!['ios', 'android'].includes(platform)) {
+    throw new Error('Unknown source platform.');
+  }
   const fields = object(object(receipt.platforms, 'Platforms')[platform], 'Source platform');
-  for (const key of ['candidateCommit', 'candidateTree', 'targetSha'])
-    if (typeof fields[key] !== 'string' || !/^[0-9a-f]{40}$/.test(fields[key]))
+  for (const key of ['candidateCommit', 'candidateTree', 'targetSha']) {
+    if (typeof fields[key] !== 'string' || !/^[0-9a-f]{40}$/.test(fields[key])) {
       throw new Error('Invalid generated source SHA.');
+    }
+  }
   if (
     typeof fields.sourceBundleSha256 !== 'string' ||
     createHash('sha256').update(readFileSync(bundle)).digest('hex') !== fields.sourceBundleSha256
-  )
+  ) {
     throw new Error('Generated source bundle hash differs from receipt.');
+  }
   const git = (args: string[]) =>
     execFileSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   // A compact bundle needs its pinned target as a prerequisite. Fetch by SHA,
@@ -33,10 +40,12 @@ export function restorePreviewSource(
   git(['fetch', 'origin', String(fields.targetSha)]);
   git(['bundle', 'verify', bundle]);
   git(['fetch', bundle, 'HEAD']);
-  if (git(['rev-parse', 'FETCH_HEAD']) !== fields.candidateCommit)
+  if (git(['rev-parse', 'FETCH_HEAD']) !== fields.candidateCommit) {
     throw new Error('Bundle HEAD differs from generated candidate.');
-  if (git(['rev-parse', `${String(fields.candidateCommit)}^{tree}`]) !== fields.candidateTree)
+  }
+  if (git(['rev-parse', `${String(fields.candidateCommit)}^{tree}`]) !== fields.candidateTree) {
     throw new Error('Generated source tree differs from receipt.');
+  }
   git(['-c', 'core.hooksPath=/dev/null', 'checkout', '--detach', String(fields.candidateCommit)]);
 }
 

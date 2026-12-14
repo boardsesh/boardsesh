@@ -53,14 +53,18 @@ const SESSION_BOARD_PATH = gql`
  */
 async function visibleBoardPath(sessionId: string, storedPath: string): Promise<string | null> {
   const named = parseNamedBoardPath(storedPath);
-  if (!named) return storedPath;
+  if (!named) {
+    return storedPath;
+  }
   try {
     const response = await executeAuthenticatedGraphQL<{ session: { boardPath: string } | null }>(
       SESSION_BOARD_PATH,
       { sessionId },
       await getServerAuthToken(),
     );
-    if (response.session?.boardPath) return response.session.boardPath;
+    if (response.session?.boardPath) {
+      return response.session.boardPath;
+    }
   } catch (error) {
     console.error(`[/api/internal/join] could not read session ${sessionId}'s board path:`, error);
   }
@@ -75,7 +79,9 @@ async function visibleBoardPath(sessionId: string, storedPath: string): Promise<
     .from(userBoards)
     .where(and(eq(userBoards.slug, named.slug), isNull(userBoards.deletedAt)))
     .limit(1);
-  if (!board) return null;
+  if (!board) {
+    return null;
+  }
   return `/${board.boardType}/${board.layoutId}/${board.sizeId}/${board.setIds}/${named.angle ?? board.angle}`;
 }
 

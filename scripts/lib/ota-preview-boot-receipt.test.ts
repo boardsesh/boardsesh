@@ -71,9 +71,15 @@ describe('preview publisher receipts', () => {
     'refuses a moved or mismatched %s, leaving no receipt',
     async (difference) => {
       const { options, manifest } = fixture();
-      if (difference === 'branch') manifest.extra.branch = 'pr-1';
-      if (difference === 'runtime') manifest.runtimeVersion = 'c'.repeat(40);
-      if (difference === 'bundle') manifest.launchAsset.hash = 'wrong-bundle';
+      if (difference === 'branch') {
+        manifest.extra.branch = 'pr-1';
+      }
+      if (difference === 'runtime') {
+        manifest.runtimeVersion = 'c'.repeat(40);
+      }
+      if (difference === 'bundle') {
+        manifest.launchAsset.hash = 'wrong-bundle';
+      }
       await expect(recordPreviewPlatformReceipt(options, async () => Response.json(manifest))).rejects.toThrow(
         'head moved',
       );

@@ -246,7 +246,9 @@ describe('githubOutputLines', () => {
   });
 
   it('never emits a value containing a newline, which would corrupt $GITHUB_OUTPUT', () => {
-    for (const line of githubOutputLines(report())) expect(line).not.toContain('\n');
+    for (const line of githubOutputLines(report())) {
+      expect(line).not.toContain('\n');
+    }
   });
 });
 

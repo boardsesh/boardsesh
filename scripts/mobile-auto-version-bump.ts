@@ -193,7 +193,9 @@ export function parseGoogleProductionReleasesResponse(input: unknown): GooglePro
 
 function getRequiredEnv(name: string): string {
   const value = process.env[name];
-  if (!value || value.trim().length === 0) throw new Error(`Missing required env var: ${name}`);
+  if (!value || value.trim().length === 0) {
+    throw new Error(`Missing required env var: ${name}`);
+  }
   return value;
 }
 
@@ -207,10 +209,14 @@ export class AppStoreAgreementRequiredError extends Error {
 }
 
 function requiresAppStoreAgreement(status: number, body: string): boolean {
-  if (status !== 403) return false;
+  if (status !== 403) {
+    return false;
+  }
   try {
     const response: unknown = JSON.parse(body);
-    if (typeof response !== 'object' || response === null) return false;
+    if (typeof response !== 'object' || response === null) {
+      return false;
+    }
     const errors = (response as Record<string, unknown>)['errors'];
     return (
       Array.isArray(errors) &&
@@ -238,7 +244,9 @@ async function ascFetch<T>(path: string, token: string, params?: Record<string, 
   });
   const body = await response.text();
   if (!response.ok) {
-    if (requiresAppStoreAgreement(response.status, body)) throw new AppStoreAgreementRequiredError();
+    if (requiresAppStoreAgreement(response.status, body)) {
+      throw new AppStoreAgreementRequiredError();
+    }
     throw new Error(`ASC ${path} → ${response.status}: ${body.slice(0, 500)}`);
   }
   return JSON.parse(body) as T;
@@ -251,7 +259,9 @@ export async function resolveAppId(token: string): Promise<string> {
     limit: '1',
   });
   const app = data.data[0];
-  if (!app) throw new Error(`No ASC app found for ${BUNDLE_ID}`);
+  if (!app) {
+    throw new Error(`No ASC app found for ${BUNDLE_ID}`);
+  }
   return app.id;
 }
 
@@ -259,25 +269,35 @@ export async function resolveAppId(token: string): Promise<string> {
 export function mapAcceptedVersions(data: JsonApiCollectionResponse<AppStoreVersionResource>): AcceptedBuild[] {
   const buildNumberById = new Map<string, number>();
   for (const included of data.included ?? []) {
-    if (included.type !== 'builds') continue;
+    if (included.type !== 'builds') {
+      continue;
+    }
     const rawVersion = included.attributes?.version;
     const parsed =
       typeof rawVersion === 'string' && /^\d+$/.test(rawVersion) ? Number.parseInt(rawVersion, 10) : Number.NaN;
-    if (Number.isSafeInteger(parsed) && parsed > 0) buildNumberById.set(included.id, parsed);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      buildNumberById.set(included.id, parsed);
+    }
   }
 
   return data.data
     .map((version): AcceptedBuild | null => {
       const versionString = version.attributes?.versionString;
-      if (typeof versionString !== 'string' || versionString.length === 0) return null;
+      if (typeof versionString !== 'string' || versionString.length === 0) {
+        return null;
+      }
       const state = version.attributes?.appVersionState;
       if (typeof state !== 'string') {
         throw new Error(`ASC appStoreVersions ${version.id} is missing the required appVersionState attribute`);
       }
-      if (!acceptedAppStoreStateSet.has(state)) return null;
+      if (!acceptedAppStoreStateSet.has(state)) {
+        return null;
+      }
       const buildId = version.relationships?.build?.data?.id;
       const buildNumber = buildId ? buildNumberById.get(buildId) : undefined;
-      if (buildNumber === undefined) return null;
+      if (buildNumber === undefined) {
+        return null;
+      }
       return { platform: 'ios', versionString, buildNumber, state };
     })
     .filter((version): version is AcceptedBuild => version !== null);
@@ -287,11 +307,15 @@ export function mapAcceptedGoogleProductionReleases(releases: readonly GooglePro
   const acceptedByVersionCode = new Map<number, AcceptedBuild>();
   for (const release of releases) {
     const state = release.releaseLifecycleState;
-    if (!acceptedGooglePlayStateSet.has(state)) continue;
+    if (!acceptedGooglePlayStateSet.has(state)) {
+      continue;
+    }
     for (const artifact of release.activeArtifacts) {
       const versionCode = artifact.versionCode;
       const existing = acceptedByVersionCode.get(versionCode);
-      if (existing?.state === 'RELEASE_LIFECYCLE_STATE_PUBLISHED') continue;
+      if (existing?.state === 'RELEASE_LIFECYCLE_STATE_PUBLISHED') {
+        continue;
+      }
       acceptedByVersionCode.set(versionCode, {
         platform: 'android',
         versionString: null,
@@ -328,7 +352,9 @@ export async function getAppStoreVersions(
     combined.data.push(...page.data);
     combined.included?.push(...(page.included ?? []));
     const nextLink = page.links?.next;
-    if (!nextLink) break;
+    if (!nextLink) {
+      break;
+    }
 
     const nextUrl = new URL(nextLink, APP_STORE_CONNECT_API_BASE);
     if (nextUrl.origin !== APP_STORE_CONNECT_API_BASE || nextUrl.pathname !== endpointPath) {
@@ -381,7 +407,9 @@ export async function createGoogleAccessToken(serviceAccount: GoogleServiceAccou
     }),
   });
   const body = await response.text();
-  if (!response.ok) throw new Error(`Google OAuth → ${response.status}: ${body.slice(0, 500)}`);
+  if (!response.ok) {
+    throw new Error(`Google OAuth → ${response.status}: ${body.slice(0, 500)}`);
+  }
   const parsed = JSON.parse(body) as GoogleAccessTokenResponse;
   if (typeof parsed.access_token !== 'string' || parsed.access_token.length === 0) {
     throw new Error('Google OAuth returned no access_token');
@@ -401,7 +429,9 @@ export async function getAcceptedGoogleProductionBuilds(
     signal: AbortSignal.timeout(30_000),
   });
   const body = await response.text();
-  if (!response.ok) throw new Error(`Google Play production releases → ${response.status}: ${body.slice(0, 500)}`);
+  if (!response.ok) {
+    throw new Error(`Google Play production releases → ${response.status}: ${body.slice(0, 500)}`);
+  }
   const parsed: unknown = JSON.parse(body);
   return mapAcceptedGoogleProductionReleases(parseGoogleProductionReleasesResponse(parsed));
 }

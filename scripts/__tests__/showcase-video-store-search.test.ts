@@ -68,7 +68,7 @@ describe('Apple search video', () => {
   });
 
   it('routes every locale and variant to its own native asset directory', () => {
-    for (const locale of STORE_SEARCH_LOCALES)
+    for (const locale of STORE_SEARCH_LOCALES) {
       for (const variant of STORE_SEARCH_VARIANTS) {
         const target = storeSearchTarget(locale, variant);
         expect(targetSeconds(target)).toBe(15);
@@ -78,6 +78,7 @@ describe('Apple search video', () => {
         expect(target.storeSearch?.crossfadeFrames).toBe(15);
         expect(target.renditions[0].size).toEqual({ width: 1920, height: 1280 });
       }
+    }
     expect(parseRenderArgs(['--target', 'store-search', '--variant', 'tension', '--locale', 'all'])).toMatchObject({
       variant: 'tension',
       locales: STORE_SEARCH_LOCALES,
@@ -260,7 +261,9 @@ describe('Apple search video', () => {
       'native board kilter, expected tension',
     );
     const segments = storeSearchTakeSegments('tension', 'climbHolds', 'boards-tension', 90, { frameCount: 300 }, {});
-    for (const local of [0, 30, 89]) expect(footageAt(segments, local, 300)).toBe(30);
+    for (const local of [0, 30, 89]) {
+      expect(footageAt(segments, local, 300)).toBe(30);
+    }
   });
 
   it('allows truthful native Kilter identity only for the default Live Activity ending', () => {
@@ -285,8 +288,9 @@ describe('Apple search video', () => {
       { nativeFixtureSourcePngSha256: undefined },
       { locale: 'en-US' },
       { validated: false },
-    ])
+    ]) {
       expect(storeSearchRecordingProblems({ ...native, ...override }, 'lock-screen', 'fr', 'default')).not.toEqual([]);
+    }
     expect(storeSearchRecordingProblems({ ...native, takeId: 'crew' }, 'crew', 'fr', 'default')).toContain(
       'recording variant kilter, expected default',
     );
@@ -302,7 +306,9 @@ describe('Apple search video', () => {
     const photo = storeSearchTakeSegments('spray', 'photo', 'spray', 90, take, marks);
     const ending = storeSearchTakeSegments('spray', 'sprayNext', 'spray', 90, take, marks);
     expect(photo).toEqual(opening);
-    for (const local of [0, 30, 60, 89]) expect(footageAt(opening, local, take.frameCount)).toBe(30);
+    for (const local of [0, 30, 60, 89]) {
+      expect(footageAt(opening, local, take.frameCount)).toBe(30);
+    }
     expect(footageAt(ending, 0, take.frameCount)).toBe(140);
     expect(footageAt(ending, 0, take.frameCount)).toBeGreaterThan(marks['next-1'] * 30);
     expect(footageAt(ending, 0, take.frameCount)).toBeLessThan(marks['next-2'] * 30);
@@ -314,8 +320,9 @@ describe('Apple search video', () => {
       { ...marks, 'next-2': 2 },
       { ...marks, 'next-2': NaN },
       { ...marks, 'next-2': 13 },
-    ])
+    ]) {
       expect(() => storeSearchTakeSegments('spray', 'sprayNext', 'spray', 90, take, bad)).toThrow();
+    }
   });
 
   it('requires a reviewed Kilter Live Activity ending instead of an empty outro', () => {
@@ -383,11 +390,13 @@ describe('Apple search video', () => {
       { nativePixels: { width: 1320, height: 2868 } },
       { screenPoints: { width: 440, height: 956 } },
       { cropRect: { x: 30, y: 714, width: 1110, height: 435 } },
-    ])
+    ]) {
       expect(storeSearchNativeLockScreenProblems(metadata, screen, { ...fixture, ...override })).not.toEqual([]);
+    }
     expect(storeSearchNativeLockScreenProblems(metadata, { width: 1110, height: 435 }, fixture)).not.toEqual([]);
-    for (const override of [{ nativeFixtureSourcePngSha256: undefined }, { boardKind: 'kilter' }, { locale: 'es' }])
+    for (const override of [{ nativeFixtureSourcePngSha256: undefined }, { boardKind: 'kilter' }, { locale: 'es' }]) {
       expect(storeSearchNativeLockScreenProblems({ ...metadata, ...override }, screen, fixture)).not.toEqual([]);
+    }
   });
 
   it('accepts matching Notification Center provenance and rejects mismatched lock/surface claims', () => {
@@ -460,7 +469,9 @@ describe('Apple search video', () => {
       const marks = { 'activity-ready': 1, 'next-tapped': 3, 'next-changed': 5.7, 'next-settled': 6 };
       const segments = storeSearchTakeSegments('tension', 'island', 'lock-screen', 180, take, marks);
       expect(segments).toEqual([[60, 240]]);
-      for (const local of [0, 30, 90, 179]) expect(footageAt(segments, local, take.frameCount)).toBe(60 + local);
+      for (const local of [0, 30, 90, 179]) {
+        expect(footageAt(segments, local, take.frameCount)).toBe(60 + local);
+      }
       for (const badMarks of [
         { 'activity-ready': 1, 'next-tapped': 3 },
         { ...marks, 'next-tapped': 5.8 },
@@ -469,15 +480,17 @@ describe('Apple search video', () => {
         { ...marks, 'next-changed': 2.9 },
         { ...marks, 'next-settled': 5.6 },
         { ...marks, 'next-settled': 6.51 },
-      ])
+      ]) {
         expect(() => storeSearchTakeSegments('tension', 'island', 'lock-screen', 180, take, badMarks)).toThrow();
+      }
       for (const badTake of [
         { ...take, presentation: 'live-activity-card' as const },
         { ...take, editorialStartSeconds: 0 },
         { ...take, editorialStartSeconds: 2.8 },
         { ...take, frameCount: 239 },
-      ])
+      ]) {
         expect(() => storeSearchTakeSegments('tension', 'island', 'lock-screen', 180, badTake, marks)).toThrow();
+      }
       expect(
         storeSearchTakeSegments('kilter', 'island', 'lock-screen', 180, take, { ...marks, 'next-settled': 6.5 }),
       ).toEqual([[60, 240]]);
@@ -498,7 +511,9 @@ describe('Apple search video', () => {
     for (const locale of STORE_SEARCH_LOCALES) {
       const copy = JSON.parse(readFileSync(storeSearchCopyPath(locale), 'utf8')) as StoreSearchCopy;
       expect(Object.keys(copy).sort()).toEqual(expectedKeys);
-      for (const removed of ['outro', 'moonboardCsv', 'grade']) expect(copy).not.toHaveProperty(removed);
+      for (const removed of ['outro', 'moonboardCsv', 'grade']) {
+        expect(copy).not.toHaveProperty(removed);
+      }
       expect(storeSearchCopyProblems(copy), locale).toEqual([]);
       const islandWords = parseHeadline(copy.island).flat();
       expect(
@@ -514,8 +529,9 @@ describe('Apple search video', () => {
         expect(JSON.stringify(parsed), `${locale}: literal accent markup`).not.toContain('*');
       }
       for (const variant of STORE_SEARCH_VARIANTS) {
-        for (const scene of storeSearchPlan(variant))
+        for (const scene of storeSearchPlan(variant)) {
           expect(copy[scene.caption!], `${locale}/${scene.caption}`).toBeTruthy();
+        }
         const timeline = resolveTimeline(new Set(SHOWCASE_TAKE_IDS), storeSearchPlan(variant));
         expect(timeline.scenes.every((scene) => scene.background === 'dark' && scene.callouts.length === 0)).toBe(true);
       }
@@ -573,7 +589,7 @@ describe('store search crew framing', () => {
     expect(pose.cy - (phone.height * pose.scale) / 2).toBe(120);
     expect(pose.cy + (phone.height * pose.scale) / 2).toBe(1160);
     const timeline = readFileSync(new URL('../../marketing/showcase-video/timeline.mjs', import.meta.url), 'utf8');
-    expect(timeline).toContain("if (!nativeScreen) el('div', { class: 'gloss' }, screen)");
+    expect(timeline).toMatch(/if \(!nativeScreen\)\s*\{\s*el\('div', \{ class: 'gloss' \}, screen\);\s*\}/);
     expect(timeline).toContain("if (phone.camera.kind !== 'none')");
     expect(timeline).toContain('nativeLockScreen ? data.storeSearch.nativeLockScreenPhone : data.phone');
     expect(timeline).toContain('? data.storeSearch.nativeLockScreenPose');
@@ -616,7 +632,9 @@ describe('hero motion for store search', () => {
     const arriving = searchPhoneMotionPose(slot, -6, 90);
     expect(off.cx).toBeGreaterThan(1920);
     expect(arriving.cx).not.toBe(off.cx);
-    for (const frame of [0, 1, 12, 40, 77]) expect(searchPhoneMotionPose(slot, frame, 90)).toEqual(slot);
+    for (const frame of [0, 1, 12, 40, 77]) {
+      expect(searchPhoneMotionPose(slot, frame, 90)).toEqual(slot);
+    }
     expect(searchPhoneMotionPose(slot, 83, 90).cx).toBeGreaterThan(slot.cx);
     expect(searchPhoneMotionPose(slot, 89, 90).cx).toBeGreaterThan(1920);
     // No clamped spring residual jumps at the entrance endpoint.
@@ -640,7 +658,9 @@ describe('hero motion for store search', () => {
       for (const frame of [-12, -6, 0, 10, 78, 89]) {
         const pose = searchPhoneMotionPose(slot, frame, 90, { index, count: 3 });
         expect([pose.rx, pose.ry, pose.rz]).toEqual([0, 0, 0]);
-        if (frame === 0) expect(pose).toEqual(slot);
+        if (frame === 0) {
+          expect(pose).toEqual(slot);
+        }
       }
     }
   });

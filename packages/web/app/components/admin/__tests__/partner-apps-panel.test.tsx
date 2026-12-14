@@ -83,7 +83,9 @@ function refusal(code: string, reason?: string) {
 function serve(responses: Record<string, (variables: Record<string, unknown>) => unknown>) {
   mockRequest.mockImplementation(async (document: string, variables: Record<string, unknown>) => {
     const answer = responses[document];
-    if (!answer) throw new Error(`Unexpected request ${document}`);
+    if (!answer) {
+      throw new Error(`Unexpected request ${document}`);
+    }
     return answer(variables);
   });
 }

@@ -90,12 +90,15 @@ export function validateTutorialBundle(input: unknown): TutorialBundle {
     typeof input.draft !== 'boolean' ||
     !string(input.createdAt) ||
     !Number.isFinite(Date.parse(input.createdAt))
-  )
+  ) {
     throw new Error('Invalid tutorial bundle header');
-  if (input.draft)
+  }
+  if (input.draft) {
     throw new Error('Draft tutorial bundles cannot be published; record all voiceovers and add music first');
-  if (input.episodeId !== 'evergreen' && (!string(input.sourceRef) || !/^[a-f0-9]{40}$/.test(input.sourceRef)))
+  }
+  if (input.episodeId !== 'evergreen' && (!string(input.sourceRef) || !/^[a-f0-9]{40}$/.test(input.sourceRef))) {
     throw new Error('Release tutorials require a resolved 40-character shipped sourceRef');
+  }
   if (
     !Array.isArray(input.cuts) ||
     input.cuts.length === 0 ||
@@ -109,9 +112,12 @@ export function validateTutorialBundle(input: unknown): TutorialBundle {
         !Number.isFinite(cut.seconds) ||
         cut.seconds <= 0,
     )
-  )
+  ) {
     throw new Error('Invalid tutorial cuts');
-  if (!Array.isArray(input.assets) || input.assets.length === 0) throw new Error('Tutorial bundle has no assets');
+  }
+  if (!Array.isArray(input.assets) || input.assets.length === 0) {
+    throw new Error('Tutorial bundle has no assets');
+  }
   const filenames = new Set<string>();
   for (const asset of input.assets as unknown[]) {
     if (
@@ -126,26 +132,40 @@ export function validateTutorialBundle(input: unknown): TutorialBundle {
       !Number.isSafeInteger(asset.bytes) ||
       Number(asset.bytes) < 1 ||
       !string(asset.contentType)
-    )
+    ) {
       throw new Error('Invalid tutorial asset or unsafe filename');
+    }
     const kind = asset.kind as TutorialBundleAsset['kind'];
-    if (asset.contentType.split(';')[0].trim() !== CONTENT_TYPES[kind] || extname(asset.filename) !== EXTENSIONS[kind])
+    if (
+      asset.contentType.split(';')[0].trim() !== CONTENT_TYPES[kind] ||
+      extname(asset.filename) !== EXTENSIONS[kind]
+    ) {
       throw new Error(`Tutorial asset type mismatch: ${asset.filename}`);
-    if (filenames.has(asset.filename)) throw new Error(`Duplicate tutorial asset: ${asset.filename}`);
+    }
+    if (filenames.has(asset.filename)) {
+      throw new Error(`Duplicate tutorial asset: ${asset.filename}`);
+    }
     filenames.add(asset.filename);
-    if (asset.cutId !== undefined && (!string(asset.cutId) || !IDENTIFIER.test(asset.cutId)))
+    if (asset.cutId !== undefined && (!string(asset.cutId) || !IDENTIFIER.test(asset.cutId))) {
       throw new Error(`Invalid cutId: ${asset.filename}`);
+    }
   }
   const bundle = input as unknown as TutorialBundle;
-  if (new Set(bundle.cuts.map((cut) => cut.id)).size !== bundle.cuts.length)
+  if (new Set(bundle.cuts.map((cut) => cut.id)).size !== bundle.cuts.length) {
     throw new Error('Duplicate tutorial cut IDs');
-  for (const cut of bundle.cuts) {
-    for (const kind of ['video', 'cover', 'subtitles', 'chapters', 'caption'] as const)
-      if (!bundle.assets.some((asset) => asset.cutId === cut.id && asset.kind === kind))
-        throw new Error(`Tutorial ${cut.id} is missing ${kind}`);
   }
-  for (const kind of ['chapters', 'caption'] as const)
-    if (!bundle.assets.some((asset) => asset.kind === kind)) throw new Error(`Tutorial bundle is missing ${kind}`);
+  for (const cut of bundle.cuts) {
+    for (const kind of ['video', 'cover', 'subtitles', 'chapters', 'caption'] as const) {
+      if (!bundle.assets.some((asset) => asset.cutId === cut.id && asset.kind === kind)) {
+        throw new Error(`Tutorial ${cut.id} is missing ${kind}`);
+      }
+    }
+  }
+  for (const kind of ['chapters', 'caption'] as const) {
+    if (!bundle.assets.some((asset) => asset.kind === kind)) {
+      throw new Error(`Tutorial bundle is missing ${kind}`);
+    }
+  }
   if (
     !Array.isArray(bundle.captureProvenance) ||
     bundle.captureProvenance.length === 0 ||
@@ -159,29 +179,38 @@ export function validateTutorialBundle(input: unknown): TutorialBundle {
         !string(capture.fingerprint) ||
         !HASH.test(capture.fingerprint),
     )
-  )
+  ) {
     throw new Error('Tutorial bundle requires native capture provenance');
+  }
   const cutIds = new Set(bundle.cuts.map((cut) => cut.id));
-  if (bundle.assets.some((asset) => !asset.cutId || !cutIds.has(asset.cutId)))
+  if (bundle.assets.some((asset) => !asset.cutId || !cutIds.has(asset.cutId))) {
     throw new Error('Every tutorial asset must belong to a declared cut');
+  }
   if (
     bundle.episodeId !== 'evergreen' &&
     bundle.captureProvenance.some((capture) => capture.sourceCommit !== bundle.sourceRef)
-  )
+  ) {
     throw new Error('Release tutorial native captures do not match the shipped sourceRef');
-  if (bundle.episodeId !== 'evergreen' && bundle.captureProvenance.some((capture) => capture.sourceDirty !== false))
+  }
+  if (bundle.episodeId !== 'evergreen' && bundle.captureProvenance.some((capture) => capture.sourceDirty !== false)) {
     throw new Error('Release tutorial native captures require verified clean app sources');
+  }
   return bundle;
 }
 
 async function verifyLocalAsset(directory: string, asset: TutorialBundleAsset): Promise<void> {
   const path = resolve(directory, asset.filename);
   const metadata = await lstat(path);
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size !== asset.bytes)
+  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size !== asset.bytes) {
     throw new Error(`Tutorial file missing, unsafe, or changed size: ${asset.filename}`);
+  }
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  if (hash.digest('hex') !== asset.sha256) throw new Error(`Tutorial file checksum changed: ${asset.filename}`);
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk);
+  }
+  if (hash.digest('hex') !== asset.sha256) {
+    throw new Error(`Tutorial file checksum changed: ${asset.filename}`);
+  }
 }
 
 export async function planTutorialPublication(
@@ -191,9 +220,13 @@ export async function planTutorialPublication(
   const bundle = validateTutorialBundle(
     JSON.parse(await readFile(resolve(directory, 'bundle.json'), 'utf8')) as unknown,
   );
-  for (const asset of bundle.assets) await verifyLocalAsset(directory, asset);
+  for (const asset of bundle.assets) {
+    await verifyLocalAsset(directory, asset);
+  }
   const publicBase = (environment.STATIC_ASSETS_PUBLIC_BASE_URL?.trim() || STATIC_ASSET_ORIGIN).replace(/\/+$/, '');
-  if (new URL(publicBase).protocol !== 'https:') throw new Error('Tutorial CDN public URL must use HTTPS');
+  if (new URL(publicBase).protocol !== 'https:') {
+    throw new Error('Tutorial CDN public URL must use HTTPS');
+  }
   const prefix = `tutorials/v1/${bundle.episodeId}/${bundle.platform}`;
   const assets = bundle.assets.map((asset) => {
     const key = `${prefix}/objects/${asset.sha256}${extname(asset.filename)}`;
@@ -213,7 +246,9 @@ export async function planTutorialPublication(
 
 function requiredEnvironment(environment: NodeJS.ProcessEnv, name: string): string {
   const configured = environment[name]?.trim();
-  if (!configured) throw new Error(`Missing ${name}`);
+  if (!configured) {
+    throw new Error(`Missing ${name}`);
+  }
   return configured;
 }
 
@@ -222,7 +257,9 @@ export function createTutorialS3Client(
   requestHandler?: S3ClientConfig['requestHandler'],
 ): S3Client {
   const endpoint = requiredEnvironment(environment, 'STATIC_ASSETS_AWS_ENDPOINT_URL');
-  if (new URL(endpoint).protocol !== 'https:') throw new Error('Tutorial asset S3 endpoint must use HTTPS');
+  if (new URL(endpoint).protocol !== 'https:') {
+    throw new Error('Tutorial asset S3 endpoint must use HTTPS');
+  }
   return new S3Client({
     endpoint,
     region: requiredEnvironment(environment, 'STATIC_ASSETS_AWS_REGION'),
@@ -276,12 +313,15 @@ function s3Transport(environment: NodeJS.ProcessEnv): TutorialPublisherTransport
           existing.ContentType !== contentType ||
           existing.CacheControl !== cacheControl ||
           (existing.Metadata?.sha256 && existing.Metadata.sha256 !== checksum)
-        )
+        ) {
           throw new Error(`Existing immutable tutorial object differs: ${key}`);
+        }
         return;
       } catch (error: unknown) {
         const status = record(error) && record(error.$metadata) ? error.$metadata.httpStatusCode : undefined;
-        if (status !== 404 && !(error instanceof Error && ['NotFound', 'NoSuchKey'].includes(error.name))) throw error;
+        if (status !== 404 && !(error instanceof Error && ['NotFound', 'NoSuchKey'].includes(error.name))) {
+          throw error;
+        }
       }
     }
     try {
@@ -290,7 +330,9 @@ function s3Transport(environment: NodeJS.ProcessEnv): TutorialPublisherTransport
       );
     } catch (error: unknown) {
       const status = record(error) && record(error.$metadata) ? error.$metadata.httpStatusCode : undefined;
-      if (!immutable || status !== 412) throw error;
+      if (!immutable || status !== 412) {
+        throw error;
+      }
       // Another publisher won the create; public-byte verification below still proves that object.
     }
   };
@@ -306,22 +348,30 @@ export async function verifyPublicTutorialAsset(
   transport: TutorialPublisherTransport,
 ): Promise<void> {
   const response = await transport.fetch(asset.url);
-  if (response.status !== 200) throw new Error(`Tutorial CDN returned ${response.status}: ${asset.filename}`);
+  if (response.status !== 200) {
+    throw new Error(`Tutorial CDN returned ${response.status}: ${asset.filename}`);
+  }
   const contentType = response.headers.get('content-type')?.split(';')[0].trim();
-  if (contentType !== asset.contentType.split(';')[0].trim())
+  if (contentType !== asset.contentType.split(';')[0].trim()) {
     throw new Error(`Tutorial CDN MIME differs: ${asset.filename}`);
+  }
   const cacheControl = response.headers.get('cache-control') ?? '';
-  if (!cacheControl.includes('immutable') || !/max-age=31536000(?:\D|$)/.test(cacheControl))
+  if (!cacheControl.includes('immutable') || !/max-age=31536000(?:\D|$)/.test(cacheControl)) {
     throw new Error(`Tutorial CDN immutable caching missing: ${asset.filename}`);
+  }
   const bytes = Buffer.from(await readResponseBodyWithinLimit(response, asset.bytes));
-  if (bytes.byteLength !== asset.bytes || sha256(bytes) !== asset.sha256)
+  if (bytes.byteLength !== asset.bytes || sha256(bytes) !== asset.sha256) {
     throw new Error(`Tutorial CDN checksum differs: ${asset.filename}`);
+  }
   if (asset.kind === 'video') {
     const range = await transport.fetch(asset.url, { headers: { Range: 'bytes=0-1' } });
-    if (range.status !== 206 || range.headers.get('content-range') !== `bytes 0-1/${asset.bytes}`)
+    if (range.status !== 206 || range.headers.get('content-range') !== `bytes 0-1/${asset.bytes}`) {
       throw new Error(`Tutorial CDN video seeking failed: ${asset.filename}`);
+    }
     const slice = Buffer.from(await readResponseBodyWithinLimit(range, 2));
-    if (!slice.equals(bytes.subarray(0, 2))) throw new Error(`Tutorial CDN video range differs: ${asset.filename}`);
+    if (!slice.equals(bytes.subarray(0, 2))) {
+      throw new Error(`Tutorial CDN video range differs: ${asset.filename}`);
+    }
   }
 }
 
@@ -332,13 +382,16 @@ export async function publishTutorialBundle(
 ): Promise<TutorialPublicationPlan> {
   const environment = options.environment ?? process.env;
   const plan = await planTutorialPublication(directory, environment);
-  if (options.dryRun) return plan;
+  if (options.dryRun) {
+    return plan;
+  }
   const transport = options.transport ?? s3Transport(environment);
   for (const asset of plan.assets) {
     const bytes = await readFile(resolve(directory, asset.filename));
     // Recheck after preflight, guarding edits made during a long upload run.
-    if (bytes.length !== asset.bytes || sha256(bytes) !== asset.sha256)
+    if (bytes.length !== asset.bytes || sha256(bytes) !== asset.sha256) {
       throw new Error(`Tutorial file changed during publishing: ${asset.filename}`);
+    }
     await transport.putImmutable(asset.key, bytes, asset.contentType);
     await verifyPublicTutorialAsset(asset, transport);
   }

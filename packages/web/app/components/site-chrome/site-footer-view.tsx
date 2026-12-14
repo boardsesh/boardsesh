@@ -50,7 +50,9 @@ export default function SiteFooterView({
   const developerTarget = developerHref.endsWith('/api') ? '/docs' : '/developers';
   const { openChoices } = useConsent();
   const pathname = usePathnameWithoutLocale();
-  if (isChromeLessPath(pathname)) return null;
+  if (isChromeLessPath(pathname)) {
+    return null;
+  }
   const groups: { id: string; heading: string; links: FooterLink[] }[] = [
     {
       id: 'climb',

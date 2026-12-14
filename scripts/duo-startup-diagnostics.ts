@@ -27,12 +27,15 @@ export function sampleTargets(
   const owned = new Set([workerPid]);
   for (let pass = 0; pass < rows.length; pass++) {
     let changed = false;
-    for (const row of rows)
+    for (const row of rows) {
       if (owned.has(row.parent) && !owned.has(row.pid)) {
         owned.add(row.pid);
         changed = true;
       }
-    if (!changed) break;
+    }
+    if (!changed) {
+      break;
+    }
   }
   return rows.filter(
     (row) =>
@@ -42,11 +45,15 @@ export function sampleTargets(
   );
 }
 export function belongsToSimulator(environment: string, udid: string): boolean {
-  if (!/^[A-F0-9-]{36}$/i.test(udid)) return false;
+  if (!/^[A-F0-9-]{36}$/i.test(udid)) {
+    return false;
+  }
   return new RegExp(`(?:^|\\s)SIMULATOR_UDID=${udid}(?:\\s|$)`, 'i').test(environment);
 }
 export function sampleArgs(pid: number, output: string): string[] {
-  if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error('Invalid sample PID');
+  if (!Number.isSafeInteger(pid) || pid <= 1) {
+    throw new Error('Invalid sample PID');
+  }
   return [String(pid), '1', '10', '-file', output];
 }
 export function command(program: string, args: string[], timeout: number) {
@@ -76,7 +83,9 @@ export interface MarkerProcess {
 export function rememberMarkers(contents: string, observedAt: number, owned: Map<number, MarkerProcess>): void {
   for (const match of contents.matchAll(/^entry process=(SpringBoard|launchctl) pid=(\d+)$/gm)) {
     const pid = Number(match[2]);
-    if (pid > 1 && !owned.has(pid)) owned.set(pid, { pid, name: match[1] as MarkerProcess['name'], observedAt });
+    if (pid > 1 && !owned.has(pid)) {
+      owned.set(pid, { pid, name: match[1] as MarkerProcess['name'], observedAt });
+    }
   }
 }
 type DiagnosticCommand = typeof command;
@@ -120,7 +129,9 @@ async function worker(source: string, output: string): Promise<void> {
     appendFileSync(join(output, 'worker.jsonl'), JSON.stringify({ at: new Date().toISOString(), stage }) + '\n');
   const checked = (args: string[], timeout = 60_000) => {
     const result = command('xcrun', args, timeout);
-    if (result.status !== 0) throw new Error(`${args.slice(0, 3).join(' ')}: ${result.stderr}`);
+    if (result.status !== 0) {
+      throw new Error(`${args.slice(0, 3).join(' ')}: ${result.stderr}`);
+    }
     return result.stdout.trim();
   };
   // The frozen source owns all install decisions and original command deadlines.
@@ -146,10 +157,14 @@ async function worker(source: string, output: string): Promise<void> {
       entry.identifier.includes('iOS') &&
       (!entry.supportedDeviceTypes || entry.supportedDeviceTypes.some((device) => device.identifier === type)),
   )[0];
-  if (!runtime) throw new Error('Required available iOS 27.2 Duo runtime missing');
+  if (!runtime) {
+    throw new Error('Required available iOS 27.2 Duo runtime missing');
+  }
   mark('create fresh Duo');
   const udid = checked(['simctl', 'create', `Boardsesh Duo diagnosis ${process.pid}`, type, runtime.identifier]);
-  if (!/^[A-F0-9-]{36}$/i.test(udid)) throw new Error('Invalid created simulator UDID');
+  if (!/^[A-F0-9-]{36}$/i.test(udid)) {
+    throw new Error('Invalid created simulator UDID');
+  }
   writeFileSync(join(output, 'simulator-udid.txt'), udid);
   try {
     mark('boot');
@@ -225,8 +240,9 @@ async function observe(source: string, output: string): Promise<number> {
       )) {
         const contents = readFileSync(join(output, name), 'utf8');
         rememberMarkers(contents, Date.now(), markerProcesses);
-        for (const match of contents.matchAll(/entry process=SpringBoard pid=(\d+)/g))
+        for (const match of contents.matchAll(/entry process=SpringBoard pid=(\d+)/g)) {
           springBoards.add(Number(match[1]));
+        }
         if (markers.get(name) !== contents) {
           // Observed-at time, not an invented native event timestamp. No environment values.
           retain(
@@ -246,7 +262,9 @@ async function observe(source: string, output: string): Promise<number> {
       if (children.status === 0 && childPids.length > 0 && child.pid) {
         directChildSnapshot = command('/bin/ps', ['-p', childPids.join(','), '-o', 'pid=,ppid=,comm='], 3_000);
         for (const row of parseProcessRows(directChildSnapshot.stdout)) {
-          if (row.parent === child.pid && !rows.some((existing) => existing.pid === row.pid)) rows.push(row);
+          if (row.parent === child.pid && !rows.some((existing) => existing.pid === row.pid)) {
+            rows.push(row);
+          }
         }
       }
       retain(
@@ -261,15 +279,23 @@ async function observe(source: string, output: string): Promise<number> {
         /* not created yet */
       }
       for (const row of rows.filter((row) => !baselinePids.has(row.pid) && basename(row.command) === 'launchctl')) {
-        if (Date.now() - startedAt >= WORKER_TIMEOUT_MS) break;
+        if (Date.now() - startedAt >= WORKER_TIMEOUT_MS) {
+          break;
+        }
         // Inspect this candidate's ownership privately. Never retain raw args/environment or errors.
         const ownership = command('/bin/ps', ['eww', '-p', String(row.pid), '-o', 'command='], 3_000);
-        if (ownership.status === 0 && belongsToSimulator(ownership.stdout, udid)) simulatorLaunchctlPids.add(row.pid);
+        if (ownership.status === 0 && belongsToSimulator(ownership.stdout, udid)) {
+          simulatorLaunchctlPids.add(row.pid);
+        }
       }
       // Native marker candidates do not depend on any successful global snapshot.
       for (const marker of markerProcesses.values()) {
-        if (Date.now() - startedAt >= WORKER_TIMEOUT_MS) break;
-        if ((counts.get(marker.pid) ?? 0) >= 2 || samples >= MAX_SAMPLES) continue;
+        if (Date.now() - startedAt >= WORKER_TIMEOUT_MS) {
+          break;
+        }
+        if ((counts.get(marker.pid) ?? 0) >= 2 || samples >= MAX_SAMPLES) {
+          continue;
+        }
         const path = join(output, `sample-${samples}-${marker.pid}.txt`);
         const attempt = sampleOwnedMarker(marker, udid, Date.now(), path);
         retain(
@@ -298,10 +324,14 @@ async function observe(source: string, output: string): Promise<number> {
         }) + '\n',
       );
       for (const target of targets) {
-        if (Date.now() - startedAt >= WORKER_TIMEOUT_MS) break;
+        if (Date.now() - startedAt >= WORKER_TIMEOUT_MS) {
+          break;
+        }
         const first = seen.get(target.pid) ?? Date.now();
         seen.set(target.pid, first);
-        if (Date.now() - first < 20_000 || (counts.get(target.pid) ?? 0) >= 2 || samples >= MAX_SAMPLES) continue;
+        if (Date.now() - first < 20_000 || (counts.get(target.pid) ?? 0) >= 2 || samples >= MAX_SAMPLES) {
+          continue;
+        }
         const path = join(output, `sample-${samples++}-${target.pid}.txt`);
         const result = command('/usr/bin/sample', sampleArgs(target.pid, path), SAMPLE_TIMEOUT_MS);
         retain(
@@ -340,7 +370,12 @@ async function observe(source: string, output: string): Promise<number> {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const isWorker = process.argv[2] === '--worker';
   const [source, output] = process.argv.slice(isWorker ? 3 : 2).map((path) => resolve(path));
-  if (!source || !output) throw new Error('Usage: duo-startup-diagnostics.ts source-directory output-directory');
-  if (isWorker) await worker(source, output);
-  else process.exitCode = await observe(source, output);
+  if (!source || !output) {
+    throw new Error('Usage: duo-startup-diagnostics.ts source-directory output-directory');
+  }
+  if (isWorker) {
+    await worker(source, output);
+  } else {
+    process.exitCode = await observe(source, output);
+  }
 }

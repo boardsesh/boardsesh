@@ -28,7 +28,9 @@ export function useQrLandingMedium(kind: QrLandingKind | null): QrLandingMedium 
   const pathname = usePathname();
   const [landingMedium, setLandingMedium] = useState<QrLandingMedium | null>(null);
   useEffect(() => {
-    if (kind) setLandingMedium(captureQrLandingMedium(kind));
+    if (kind) {
+      setLandingMedium(captureQrLandingMedium(kind));
+    }
   }, [kind, pathname]);
   return kind ? landingMedium : null;
 }

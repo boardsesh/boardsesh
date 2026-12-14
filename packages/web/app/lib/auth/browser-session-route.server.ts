@@ -67,7 +67,9 @@ async function login(
   options: NextAuthOptions,
 ): Promise<Response> {
   const admission = admitPasswordLogin(request);
-  if (admission.limitedResponse) return admission.limitedResponse;
+  if (admission.limitedResponse) {
+    return admission.limitedResponse;
+  }
   let session: RequestBrowserSession;
   try {
     session = await readRequestBrowserSession(request, cookies);
@@ -84,35 +86,52 @@ async function login(
   );
   const response = await (NextAuth(commandRequest.options) as NextAuthHandler)(request, context);
   const retryAfterSeconds = commandRequest.limited();
-  if (retryAfterSeconds !== undefined) return unavailablePasswordAuthResponse(request.url, retryAfterSeconds);
-  if (commandRequest.unavailable()) return unavailablePasswordAuthResponse(request.url);
+  if (retryAfterSeconds !== undefined) {
+    return unavailablePasswordAuthResponse(request.url, retryAfterSeconds);
+  }
+  if (commandRequest.unavailable()) {
+    return unavailablePasswordAuthResponse(request.url);
+  }
   const issued = commandRequest.issuedWebSession();
   // A session issued without NextAuth writing its cookie, or the reverse, is a
   // broken login: answer it as unavailable rather than half-publish it.
-  if (!responseSetsSessionCookie(response)) return issued ? unavailablePasswordAuthResponse(request.url) : response;
-  if (!issued) return unavailablePasswordAuthResponse(request.url);
+  if (!responseSetsSessionCookie(response)) {
+    return issued ? unavailablePasswordAuthResponse(request.url) : response;
+  }
+  if (!issued) {
+    return unavailablePasswordAuthResponse(request.url);
+  }
   appendLegacyHostOnlySessionCookieClear(response);
   // The name comes from how this request got the session (a login), never from a session read's `source`.
-  for (const setCookie of loginSessionCookies(cookies, issued.token, issued.sessionId, requestCookieNames(request)))
+  for (const setCookie of loginSessionCookies(cookies, issued.token, issued.sessionId, requestCookieNames(request))) {
     response.headers.append('Set-Cookie', setCookie);
+  }
   return response;
 }
 
 /** NextAuth's own CSRF verdict on its sign-out reply. */
 async function nextAuthAcceptedSignOut(response: Response, legacyCookiePresent: boolean): Promise<boolean> {
   // The same evidence today's guarded sign-out uses when a legacy cookie exists.
-  if (legacyCookiePresent) return responseClearsNextAuthSession(response);
-  if (response.status !== 200 && response.status !== 302) return false;
+  if (legacyCookiePresent) {
+    return responseClearsNextAuthSession(response);
+  }
+  if (response.status !== 200 && response.status !== 302) {
+    return false;
+  }
   let destination = response.headers.get('Location');
   if (!destination) {
     try {
       const body: unknown = await response.clone().json();
-      if (body && typeof body === 'object' && 'url' in body && typeof body.url === 'string') destination = body.url;
+      if (body && typeof body === 'object' && 'url' in body && typeof body.url === 'string') {
+        destination = body.url;
+      }
     } catch {
       return false;
     }
   }
-  if (!destination) return false;
+  if (!destination) {
+    return false;
+  }
   try {
     // NextAuth answers a refused CSRF token with exactly `${NEXTAUTH_URL}/api/auth/signout?csrf=true`
     // (next-auth/core/index.js, POST signout); anything else is the caller's own callbackUrl.
@@ -142,9 +161,15 @@ async function signOut(
   { readExpectedSignOutIdentity, guardedSignOutResponse }: LegacyAuthRoute,
 ): Promise<Response> {
   const expected = await readExpectedSignOutIdentity(request);
-  if (expected === 'unavailable') return guardedSignOutResponse(503, 'signout_identity_unreadable');
-  if (expected === null) return guardedSignOutResponse(400, 'signout_identity_required');
-  if (expected === 'invalid') return guardedSignOutResponse(400, 'invalid_signout_identity');
+  if (expected === 'unavailable') {
+    return guardedSignOutResponse(503, 'signout_identity_unreadable');
+  }
+  if (expected === null) {
+    return guardedSignOutResponse(400, 'signout_identity_required');
+  }
+  if (expected === 'invalid') {
+    return guardedSignOutResponse(400, 'invalid_signout_identity');
+  }
 
   let session: RequestBrowserSession;
   let legacyCookie: Awaited<ReturnType<typeof capturePresentedWebCredential>>;
@@ -155,13 +180,15 @@ async function signOut(
     return guardedSignOutResponse(503, 'signout_identity_unavailable');
   }
   // Signed out, or a conflicted login cookie: not the login the tab shows.
-  if (session.kind === 'none' || session.kind === 'conflicted')
+  if (session.kind === 'none' || session.kind === 'conflicted') {
     return guardedSignOutResponse(409, 'signout_identity_changed');
+  }
   const carriedNames = requestCookieNames(request);
   const clearEverySessionCookie = (cleared: Response): Response => {
     appendSignOutSessionCookieClears(cleared, carriedNames);
-    for (const clear of signOutBrowserSessionCookieClears(cookies, carriedNames))
+    for (const clear of signOutBrowserSessionCookieClears(cookies, carriedNames)) {
       cleared.headers.append('Set-Cookie', clear);
+    }
     return cleared;
   };
 
@@ -178,10 +205,14 @@ async function signOut(
   const response = await (NextAuth(options) as NextAuthHandler)(request, context);
   response.headers.set('Cache-Control', PRIVATE['Cache-Control']);
   // A CSRF refusal goes back as NextAuth wrote it, with no revocation and no clears.
-  if (!(await nextAuthAcceptedSignOut(response, legacyCookie !== null))) return withoutSessionSetCookies(response);
+  if (!(await nextAuthAcceptedSignOut(response, legacyCookie !== null))) {
+    return withoutSessionSetCookies(response);
+  }
   // A legacy cookie too long for any command reads as signed out everywhere, so
   // there is no session to end: clearing it is the whole sign-out.
-  if (session.kind === 'oversized-legacy') return clearEverySessionCookie(response);
+  if (session.kind === 'oversized-legacy') {
+    return clearEverySessionCookie(response);
+  }
 
   let outcome: 'signed_out' | 'identity_changed';
   try {
@@ -189,7 +220,9 @@ async function signOut(
   } catch {
     return guardedSignOutResponse(503, 'signout_authority_unavailable');
   }
-  if (outcome === 'identity_changed') return guardedSignOutResponse(409, 'signout_identity_changed');
+  if (outcome === 'identity_changed') {
+    return guardedSignOutResponse(409, 'signout_identity_changed');
+  }
   return clearEverySessionCookie(response);
 }
 
@@ -234,8 +267,9 @@ export async function routeBrowserSessionAuth(
 ): Promise<Response> {
   const [action, provider] = (await context.params).nextauth;
   const credentialsLogin = request.method === 'POST' && action === 'callback' && provider === 'credentials';
-  if (mode.kind === 'unavailable')
+  if (mode.kind === 'unavailable') {
     return credentialsLogin ? unavailablePasswordAuthResponse(request.url) : unavailableCredentialResponse();
+  }
   if (credentialsLogin) {
     const recognition = createDeviceTokenAuthRequest(authOptions, (response) =>
       responseSetsBrowserLoginCookie(response, mode.cookies),
@@ -245,9 +279,15 @@ export async function routeBrowserSessionAuth(
     );
     return recognition.decorate(response);
   }
-  if (request.method === 'POST' && action === 'signout') return signOut(request, context, mode.cookies, legacy);
-  if (action === 'session') return readSession(request, mode.cookies, legacy.legacyRoute);
-  if (action === 'csrf') return withoutSessionSetCookies(await legacy.legacyRoute());
+  if (request.method === 'POST' && action === 'signout') {
+    return signOut(request, context, mode.cookies, legacy);
+  }
+  if (action === 'session') {
+    return readSession(request, mode.cookies, legacy.legacyRoute);
+  }
+  if (action === 'csrf') {
+    return withoutSessionSetCookies(await legacy.legacyRoute());
+  }
   // Google and Apple publish their own first-party session with the legacy
   // twin (B5b, `web-oauth-session.server.ts`). The native transfer provider is
   // refused under this mode (B4c-web), so no other provider login remains.

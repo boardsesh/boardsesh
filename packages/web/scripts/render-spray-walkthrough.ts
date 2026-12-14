@@ -38,28 +38,39 @@ function parseArgs(argv: string[]) {
   const args = { stills: false, frame: null as number | null, reExtract: false };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === '--') continue;
-    if (flag === '--stills') args.stills = true;
-    else if (flag === '--re-extract') args.reExtract = true;
-    else if (flag === '--frame') {
+    if (flag === '--') {
+      continue;
+    }
+    if (flag === '--stills') {
+      args.stills = true;
+    } else if (flag === '--re-extract') {
+      args.reExtract = true;
+    } else if (flag === '--frame') {
       const frame = Number(argv[++index]);
-      if (!Number.isInteger(frame) || frame < 0) throw new Error('--frame needs a frame number');
+      if (!Number.isInteger(frame) || frame < 0) {
+        throw new Error('--frame needs a frame number');
+      }
       args.frame = frame;
-    } else throw new Error(`Unknown argument: ${flag}`);
+    } else {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
   }
   return args;
 }
 
 function run(command: string, commandArgs: string[]): void {
   const result = spawnSync(command, commandArgs, { stdio: ['ignore', 'inherit', 'inherit'] });
-  if (result.status !== 0) throw new Error(`${command} ${commandArgs.slice(0, 4).join(' ')}… exited ${result.status}`);
+  if (result.status !== 0) {
+    throw new Error(`${command} ${commandArgs.slice(0, 4).join(' ')}… exited ${result.status}`);
+  }
 }
 
 /** Cuts one take into numbered JPEGs at the video's frame rate, once. */
 function extractTake(take: EditTake, reExtract: boolean): { dir: string; count: number } {
   const source = resolve(RAW_DIR, take.file);
-  if (!existsSync(source))
+  if (!existsSync(source)) {
     throw new Error(`Missing take ${relative(REPO_ROOT, source)} (see docs/marketing/help-clips.md)`);
+  }
   const dir = resolve(WORK_DIR, 'footage', take.id);
   const stamp = resolve(dir, '.source-mtime');
   const mtime = String(statSync(source).mtimeMs);
@@ -82,7 +93,9 @@ function extractTake(take: EditTake, reExtract: boolean): { dir: string; count: 
   }
   const count = readdirSync(dir).filter((file) => file.endsWith('.jpg')).length;
   for (const [from, to] of take.segments) {
-    if (to > count) throw new Error(`${take.id}: segment [${from}, ${to}] runs past the take's ${count} frames`);
+    if (to > count) {
+      throw new Error(`${take.id}: segment [${from}, ${to}] runs past the take's ${count} frames`);
+    }
   }
   return { dir: pathToFileURL(dir).href, count };
 }
@@ -113,7 +126,9 @@ function stageData(reExtract: boolean) {
     const { dir, count } = extractTake(take, reExtract);
     const captions = take.captions.map(({ at, key }) => {
       const caption = copy.footage[take.id]?.[key];
-      if (!caption) throw new Error(`copy.en-US.json has no footage.${take.id}.${key}`);
+      if (!caption) {
+        throw new Error(`copy.en-US.json has no footage.${take.id}.${key}`);
+      }
       return { at, ...caption };
     });
     return { id: take.id, dir, count, segments: take.segments, captions };
@@ -128,7 +143,9 @@ async function openStage(data: ReturnType<typeof stageData>) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+      if (message.type() === 'error') {
+        errors.push(message.text());
+      }
     });
     await page.goto(pathToFileURL(resolve(STAGE_DIR, 'index.html')).href, { waitUntil: 'load' });
     await page.waitForFunction(
@@ -144,7 +161,9 @@ async function openStage(data: ReturnType<typeof stageData>) {
       await document.fonts.load('800 58px "Inter Tight"');
       await document.fonts.ready;
     });
-    if (errors.length > 0) throw new Error(`Stage errors:\n${errors.join('\n')}`);
+    if (errors.length > 0) {
+      throw new Error(`Stage errors:\n${errors.join('\n')}`);
+    }
     const client = await page.context().newCDPSession(page);
     return { browser, page, client };
   } catch (error) {
@@ -167,7 +186,9 @@ async function renderFrame(page: Page, frame: number): Promise<void> {
     );
     return results.filter((value): value is string => value !== null);
   }, frame);
-  if (failed.length > 0) throw new Error(`Frame ${frame}: could not decode ${failed.join(', ')}`);
+  if (failed.length > 0) {
+    throw new Error(`Frame ${frame}: could not decode ${failed.join(', ')}`);
+  }
 }
 
 type Cdp = Awaited<ReturnType<typeof openStage>>['client'];
@@ -244,7 +265,9 @@ async function renderMaster(page: Page, client: Cdp, total: number, output: stri
     for (let frame = 0; frame < total; frame += 1) {
       await renderFrame(page, frame);
       const png = await capture(client);
-      if (!ffmpeg.stdin.write(png)) await new Promise((resolveDrain) => ffmpeg.stdin.once('drain', resolveDrain));
+      if (!ffmpeg.stdin.write(png)) {
+        await new Promise((resolveDrain) => ffmpeg.stdin.once('drain', resolveDrain));
+      }
       if ((frame + 1) % 150 === 0) {
         const rate = (frame + 1) / ((Date.now() - started) / 1000);
         log(`frame ${frame + 1}/${total} (${rate.toFixed(1)} fps)`);

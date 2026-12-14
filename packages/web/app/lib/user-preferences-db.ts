@@ -119,9 +119,13 @@ export const getPreference = async <T = unknown, K extends string = string>(
 ): Promise<(K extends keyof UserPreferenceKeyMap ? UserPreferenceKeyMap[K] : T) | null> => {
   try {
     const db = await getDB();
-    if (!db) return null;
+    if (!db) {
+      return null;
+    }
     const value = await db.get(STORE_NAME, key);
-    if (value !== undefined) return value as K extends keyof UserPreferenceKeyMap ? UserPreferenceKeyMap[K] : T;
+    if (value !== undefined) {
+      return value as K extends keyof UserPreferenceKeyMap ? UserPreferenceKeyMap[K] : T;
+    }
 
     // Attempt one-time migration from localStorage
     const legacyKey = LEGACY_LOCALSTORAGE_KEYS[key];
@@ -133,7 +137,9 @@ export const getPreference = async <T = unknown, K extends string = string>(
         migratedValue = val;
         migrated = true;
       });
-      if (migrated) return migratedValue as K extends keyof UserPreferenceKeyMap ? UserPreferenceKeyMap[K] : T;
+      if (migrated) {
+        return migratedValue as K extends keyof UserPreferenceKeyMap ? UserPreferenceKeyMap[K] : T;
+      }
     }
 
     return null;
@@ -152,7 +158,9 @@ export const setPreference = async <K extends string>(
 ): Promise<void> => {
   try {
     const db = await getDB();
-    if (!db) return;
+    if (!db) {
+      return;
+    }
     await db.put(STORE_NAME, value, key);
   } catch (error) {
     console.error('Failed to save preference:', error);
@@ -165,7 +173,9 @@ export const setPreference = async <K extends string>(
 export const removePreference = async (key: string): Promise<void> => {
   try {
     const db = await getDB();
-    if (!db) return;
+    if (!db) {
+      return;
+    }
     await db.delete(STORE_NAME, key);
   } catch (error) {
     console.error('Failed to remove preference:', error);
@@ -197,7 +207,9 @@ export type { GradeDisplayFormat } from './grade-colors';
  */
 export const getGradeDisplayFormat = async (): Promise<GradeDisplayFormat | null> => {
   const value = await getPreference<GradeDisplayFormat>('gradeDisplayFormat');
-  if (value === 'font' || value === 'v-grade') return value;
+  if (value === 'font' || value === 'v-grade') {
+    return value;
+  }
   return null;
 };
 

@@ -34,7 +34,9 @@ test('app: a cold start whose first session read fails at the network recovers b
   let failed = 0;
   await appPage.route(SESSION_READ, async (route) => {
     // Only the app's own read of www's session, and only the first one.
-    if (failed > 0 || !route.request().url().startsWith(WWW_ORIGIN)) return route.fallback();
+    if (failed > 0 || !route.request().url().startsWith(WWW_ORIGIN)) {
+      return route.fallback();
+    }
     failed += 1;
     await route.abort('failed');
   });
@@ -57,7 +59,9 @@ test('app: a cold start with www unreachable shows the retry screen, not the spl
   let failed = 0;
   // Every read of www's session and token from the app fails at the network until the network is back.
   await appPage.route(/\/api\/(?:auth\/session|internal\/ws-auth)(?:\?|$)/, async (route) => {
-    if (!offline || !route.request().url().startsWith(WWW_ORIGIN)) return route.fallback();
+    if (!offline || !route.request().url().startsWith(WWW_ORIGIN)) {
+      return route.fallback();
+    }
     failed += 1;
     await route.abort('failed');
   });

@@ -47,7 +47,9 @@ const SERVICE_IMAGES = [
 
 function jobSource(workflow: string, job: string): string {
   const block = jobBlocks(readFileSync(workflow, 'utf8')).get(job);
-  if (!block) throw new Error(`${workflow} has no \`${job}\` job`);
+  if (!block) {
+    throw new Error(`${workflow} has no \`${job}\` job`);
+  }
   // Strip comment lines so a job's own rationale can never satisfy an assertion.
   return block.filter((line) => !line.trimStart().startsWith('#')).join('\n');
 }

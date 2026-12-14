@@ -25,7 +25,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -55,13 +57,19 @@ function jobLevelIfBlocks(source: string): string[] {
   const blocks: string[] = [];
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-    if (!/^ {4}if:/.test(lines[lineIndex])) continue;
+    if (!/^ {4}if:/.test(lines[lineIndex])) {
+      continue;
+    }
     const block = [lines[lineIndex]];
     for (let nextIndex = lineIndex + 1; nextIndex < lines.length; nextIndex += 1) {
       const line = lines[nextIndex];
-      if (!line.trim()) continue;
+      if (!line.trim()) {
+        continue;
+      }
       const indentation = line.length - line.trimStart().length;
-      if (indentation <= 4) break;
+      if (indentation <= 4) {
+        break;
+      }
       block.push(line);
     }
     blocks.push(block.join('\n'));
@@ -74,7 +82,9 @@ function jobLevelIfBlocks(source: string): string[] {
 function stepNamed(jobSource: string, name: string): string {
   const lines = withoutComments(jobSource).split('\n');
   const startIndex = lines.findIndex((line) => line.trimStart() === `- name: ${name}`);
-  if (startIndex < 0) throw new Error(`missing step "${name}"`);
+  if (startIndex < 0) {
+    throw new Error(`missing step "${name}"`);
+  }
 
   const endIndex = lines.findIndex(
     (line, index) => index > startIndex && (/^ {6}- /.test(line) || (line.trim() !== '' && !line.startsWith('      '))),
@@ -85,7 +95,9 @@ function stepNamed(jobSource: string, name: string): string {
 function runBlock(stepSource: string): string {
   const lines = stepSource.split('\n');
   const runIndex = lines.findIndex((line) => line.trim() === 'run: |');
-  if (runIndex < 0) throw new Error('step has no multiline run block');
+  if (runIndex < 0) {
+    throw new Error('step has no multiline run block');
+  }
   return lines.slice(runIndex + 1).join('\n');
 }
 

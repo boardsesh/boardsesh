@@ -53,12 +53,17 @@ describe('proposal moderation account ownership', () => {
   it('ignores a role response from the previous account', async () => {
     let finishOldRoles: ((response: { myRoles: { role: string; boardType: null }[] }) => void) | undefined;
     request.mockImplementation(async (token: string, query: string) => {
-      if (query === 'status') return { climbCommunityStatus: { isFrozen: false } };
-      if (query === 'proposals') return { climbProposals: { proposals: [] } };
-      if (token === 'account-a')
+      if (query === 'status') {
+        return { climbCommunityStatus: { isFrozen: false } };
+      }
+      if (query === 'proposals') {
+        return { climbProposals: { proposals: [] } };
+      }
+      if (token === 'account-a') {
         return new Promise((resolve) => {
           finishOldRoles = resolve;
         });
+      }
       return { myRoles: [] };
     });
     const view = render(<ProposalSection {...props} />);

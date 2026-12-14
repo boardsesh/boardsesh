@@ -80,7 +80,9 @@ async function callback(extraCookies: { name: string; value: string }[]): Promis
     }),
   );
   const deepLink = (await response.text()).match(/window\.location\.href=(".*?")/);
-  if (!deepLink) throw new Error('No deep link in the callback page');
+  if (!deepLink) {
+    throw new Error('No deep link in the callback page');
+  }
   return new URL(JSON.parse(deepLink[1]) as string);
 }
 

@@ -40,7 +40,9 @@ function response(overrides: Partial<SmokeResponse> = {}): SmokeResponse {
  */
 function checkNamed(fragment: string) {
   const matches = WWW_CHECKS.filter((check) => check.name.includes(fragment));
-  if (matches.length === 0) throw new Error(`no check matching "${fragment}"`);
+  if (matches.length === 0) {
+    throw new Error(`no check matching "${fragment}"`);
+  }
   if (matches.length > 1) {
     throw new Error(`"${fragment}" is ambiguous: ${matches.map((check) => check.name).join(' | ')}`);
   }

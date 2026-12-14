@@ -19,7 +19,9 @@ import { join } from 'node:path';
 export function githubYamlPaths(directory = '.github'): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directory, entry.name);
-    if (entry.isDirectory()) return githubYamlPaths(entryPath);
+    if (entry.isDirectory()) {
+      return githubYamlPaths(entryPath);
+    }
     return entry.name.endsWith('.yml') || entry.name.endsWith('.yaml') ? [entryPath] : [];
   });
 }
@@ -37,7 +39,9 @@ export function withoutCommentLines(source: string): string[] {
 export function jobBlocks(source: string): Map<string, string[]> {
   const lines = withoutCommentLines(source);
   const jobsIndex = lines.findIndex((line) => line === 'jobs:');
-  if (jobsIndex < 0) throw new Error('workflow has no top-level `jobs:` key');
+  if (jobsIndex < 0) {
+    throw new Error('workflow has no top-level `jobs:` key');
+  }
 
   const blocks = new Map<string, string[]>();
   let currentName: string | null = null;
@@ -46,16 +50,24 @@ export function jobBlocks(source: string): Map<string, string[]> {
   for (const line of lines.slice(jobsIndex + 1)) {
     const jobHeader = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
     if (jobHeader) {
-      if (currentName) blocks.set(currentName, currentLines);
+      if (currentName) {
+        blocks.set(currentName, currentLines);
+      }
       currentName = jobHeader[1];
       currentLines = [];
       continue;
     }
     // A non-blank line back at column 0 ends the jobs mapping entirely.
-    if (line.trim() && !line.startsWith(' ')) break;
-    if (currentName) currentLines.push(line);
+    if (line.trim() && !line.startsWith(' ')) {
+      break;
+    }
+    if (currentName) {
+      currentLines.push(line);
+    }
   }
-  if (currentName) blocks.set(currentName, currentLines);
+  if (currentName) {
+    blocks.set(currentName, currentLines);
+  }
 
   return blocks;
 }
@@ -68,12 +80,18 @@ export function jobBlocks(source: string): Map<string, string[]> {
 export function workflowEnvLines(source: string): string[] {
   const lines = withoutCommentLines(source);
   const envIndex = lines.findIndex((line) => line === 'env:');
-  if (envIndex < 0) return [];
+  if (envIndex < 0) {
+    return [];
+  }
 
   const collected: string[] = [];
   for (const line of lines.slice(envIndex + 1)) {
-    if (!line.trim()) continue;
-    if (!line.startsWith('  ')) break;
+    if (!line.trim()) {
+      continue;
+    }
+    if (!line.startsWith('  ')) {
+      break;
+    }
     collected.push(line);
   }
   return collected;
@@ -122,6 +140,8 @@ export function isWorkflow(source: string): boolean {
  * [] for non-workflow YAML so callers can scan all of `.github` freely.
  */
 export function routedJobNames(source: string): string[] {
-  if (!isWorkflow(source)) return [];
+  if (!isWorkflow(source)) {
+    return [];
+  }
   return [...jobBlocks(source)].filter(([, block]) => block.some(isRoutedRunsOn)).map(([jobName]) => jobName);
 }

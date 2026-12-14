@@ -77,7 +77,9 @@ describe('docs Pages deployment', () => {
     const blocks = new Map<string, Record<string, string>>();
     for (const section of contents.split(/\n\s*\n/)) {
       const lines = section.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#'));
-      if (!lines.length) continue;
+      if (!lines.length) {
+        continue;
+      }
       blocks.set(
         lines[0],
         Object.fromEntries(
@@ -90,8 +92,9 @@ describe('docs Pages deployment', () => {
     }
     for (const slug of [...GUIDE_SLUGS, '']) {
       const paths = slug ? [`/developers/${slug}.md`] : ['/llms.txt', '/llms-full.txt'];
-      for (const path of paths)
+      for (const path of paths) {
         expect(blocks.get(path), path).toEqual(Object.fromEntries(new Headers(agentHeaders(slug))));
+      }
     }
   });
 

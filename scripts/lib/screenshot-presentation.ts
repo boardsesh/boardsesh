@@ -86,9 +86,13 @@ export const STORE_CAPTION_LOCALES: Readonly<Record<string, CaptionLocale>> = {
 };
 
 export function captionLocaleForStore(platform: 'ios' | 'android', storeLocale: string): CaptionLocale {
-  if (platform === 'android') return 'en-US';
+  if (platform === 'android') {
+    return 'en-US';
+  }
   const locale = STORE_CAPTION_LOCALES[storeLocale];
-  if (!locale) throw new Error(`No screenshot captions for Apple store locale ${storeLocale}`);
+  if (!locale) {
+    throw new Error(`No screenshot captions for Apple store locale ${storeLocale}`);
+  }
   return locale;
 }
 
@@ -137,10 +141,18 @@ const ANDROID_CAPTIONS: Readonly<Record<string, CaptionId>> = {
 };
 
 export function screenshotCaptions(platform: 'ios' | 'android', device: string): Readonly<Record<string, CaptionId>> {
-  if (platform === 'android') return ANDROID_CAPTIONS;
-  if (device.startsWith('ipad-')) return IPAD_CAPTIONS;
-  if (device === 'iphone-duo') return DUO_CAPTIONS;
-  if (device.startsWith('iphone-')) return PHONE_CAPTIONS;
+  if (platform === 'android') {
+    return ANDROID_CAPTIONS;
+  }
+  if (device.startsWith('ipad-')) {
+    return IPAD_CAPTIONS;
+  }
+  if (device === 'iphone-duo') {
+    return DUO_CAPTIONS;
+  }
+  if (device.startsWith('iphone-')) {
+    return PHONE_CAPTIONS;
+  }
   throw new Error(`No screenshot presentation for device ${device}`);
 }
 
@@ -176,7 +188,9 @@ export function validateScreenshotBoardLabels(
   layout: ScreenshotLayout,
   sourceCount: number,
 ): readonly string[] | undefined {
-  if (candidate === undefined) return undefined;
+  if (candidate === undefined) {
+    return undefined;
+  }
   if (
     layout !== 'store-boards' ||
     sourceCount !== 3 ||
@@ -335,7 +349,9 @@ export function resolveScreenshotRecipes(
   const hasWallStatus = matches(wallNames) || matches([...wallNames, MOONBOARD_CAPTURE]);
   if (platform === 'android' && (hasWallStatus || matches(liveNames) || matches([...liveNames, MOONBOARD_CAPTURE]))) {
     const boardSources = ['00-tension-board-view.png', '01-kilter-board-view.png'];
-    if (captureNames.includes(MOONBOARD_CAPTURE)) boardSources.push(MOONBOARD_CAPTURE);
+    if (captureNames.includes(MOONBOARD_CAPTURE)) {
+      boardSources.push(MOONBOARD_CAPTURE);
+    }
     return [
       { output: '00-board-family.png', caption: 'boardFamily', layout: 'board-family', sources: boardSources },
       { output: '01-live-queue.png', caption: 'liveQueue', layout: 'screen', sources: ['09-live-queue.png'] },
@@ -368,7 +384,9 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
 
 export function readCaptionCatalog(locale: CaptionLocale, root = PRESENTATION_ROOT): CaptionCatalog {
   const parsed: unknown = JSON.parse(readFileSync(join(root, `${locale}.json`), 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`Invalid screenshot captions for ${locale}`);
+  if (!isRecord(parsed)) {
+    throw new Error(`Invalid screenshot captions for ${locale}`);
+  }
   const catalog = {} as CaptionCatalog;
   for (const captionId of CAPTION_IDS) {
     const caption = parsed[captionId];
@@ -505,7 +523,9 @@ export function readPresentationManifest(directory: string): PresentationManifes
       'store-boards',
       Object.keys(presented.sources ?? {}).length,
     );
-    if (boardLabels) presented.boardLabels = boardLabels;
+    if (boardLabels) {
+      presented.boardLabels = boardLabels;
+    }
     if (entry.liveActivity !== undefined) {
       const activity = entry.liveActivity;
       if (
@@ -519,15 +539,17 @@ export function readPresentationManifest(directory: string): PresentationManifes
         !Number.isSafeInteger(activity.outputCanvas.height) ||
         Number(activity.outputCanvas.width) <= 0 ||
         Number(activity.outputCanvas.height) <= 0
-      )
+      ) {
         throw new Error(`Invalid Live Activity presentation provenance: ${filename}: ${name}`);
+      }
       const fixture = validateLiveActivityFixture(
         activity.fixture,
         activity.fixture.boardFamily as LiveActivityBoardFamily,
         parsed.locale as CaptionLocale,
       );
-      if (fixture.sha256 !== presented.rawSha256 || presented.sources)
+      if (fixture.sha256 !== presented.rawSha256 || presented.sources) {
         throw new Error(`Live Activity presentation source does not match: ${filename}: ${name}`);
+      }
       presented.liveActivity = {
         fixture,
         manifestSha256: activity.manifestSha256,

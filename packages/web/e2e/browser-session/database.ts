@@ -67,7 +67,9 @@ function print(result: unknown): void {
 async function run(sql: SqlClient, command: string | undefined, args: string[]): Promise<void> {
   const [userId, sessionId, days] = args;
   if (command === 'seed') {
-    if (!userId) throw new Error('seed needs the id for account B.');
+    if (!userId) {
+      throw new Error('seed needs the id for account B.');
+    }
     await sql.begin(async (transaction) => {
       const stale = await transaction<{ id: string }[]>`
         SELECT id FROM users
@@ -76,7 +78,9 @@ async function run(sql: SqlClient, command: string | undefined, args: string[]):
           AND created_at < now() - interval '1 hour'
       `;
       const ids = stale.map(({ id }) => id);
-      if (ids.length === 0) return;
+      if (ids.length === 0) {
+        return;
+      }
       await transaction`DELETE FROM auth_email_reservation_members WHERE user_id IN ${transaction(ids)}`;
       await transaction`DELETE FROM auth_email_reservations WHERE owner_user_id IN ${transaction(ids)}`;
       await transaction`DELETE FROM users WHERE id IN ${transaction(ids)}`;
@@ -102,7 +106,9 @@ async function run(sql: SqlClient, command: string | undefined, args: string[]):
     const [projection] = await sql<{ projectionId: string }[]>`
       SELECT projection_id AS "projectionId" FROM auth_email_projection WHERE is_current
     `;
-    if (!projection) throw new Error('No current email projection: the better-auth database step has not run.');
+    if (!projection) {
+      throw new Error('No current email projection: the better-auth database step has not run.');
+    }
     await sql.begin(async (transaction) => {
       await transaction`DELETE FROM user_credentials WHERE user_id = ${userId}`;
       await transaction`UPDATE users SET email = ${email} WHERE id = ${userId}`;
@@ -127,7 +133,9 @@ async function run(sql: SqlClient, command: string | undefined, args: string[]):
     print({ hasPassword: (row?.count ?? 0) > 0 });
   } else if (command === 'age-session') {
     const daysAhead = Number(days);
-    if (!sessionId || !Number.isFinite(daysAhead)) throw new Error('age-session needs a session id and a day count.');
+    if (!sessionId || !Number.isFinite(daysAhead)) {
+      throw new Error('age-session needs a session id and a day count.');
+    }
     const aged = await sql`
       UPDATE auth_session SET expires_at = now() + make_interval(secs => ${daysAhead * 86_400})
       WHERE id = ${sessionId} AND user_id = ${userId}
@@ -152,7 +160,9 @@ async function main(): Promise<void> {
   if (userId && !userId.startsWith(ACCOUNT_ID_PREFIX)) {
     throw new Error(`The browser-session e2e only touches accounts whose id starts with ${ACCOUNT_ID_PREFIX}.`);
   }
-  if (command !== 'seed' && !userId) throw new Error(`${command ?? 'A command'} needs an account id.`);
+  if (command !== 'seed' && !userId) {
+    throw new Error(`${command ?? 'A command'} needs an account id.`);
+  }
   const databaseUrl = process.env.DATABASE_URL ?? '';
   const host = databaseUrl ? new URL(databaseUrl).hostname.toLowerCase() : '';
   if (!host || !isPrivateHostname(host)) {

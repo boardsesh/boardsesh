@@ -17,7 +17,9 @@ function rows(fixture: keyof typeof growthFixtures) {
 }
 function person(personId: string) {
   const result = rows('milestones').find((row) => row.person_id === personId);
-  if (!result) throw new Error(`Missing synthetic person ${personId}`);
+  if (!result) {
+    throw new Error(`Missing synthetic person ${personId}`);
+  }
   return result;
 }
 

@@ -84,24 +84,33 @@ export function parseArgs(argv: string[]): CliOptions {
   let help = false;
 
   const takeVersion = (flag: string, value: string | undefined): string => {
-    if (!value || value.startsWith('-')) throw new Error(`${flag} needs a version, e.g. ${flag} 3.1.3`);
+    if (!value || value.startsWith('-')) {
+      throw new Error(`${flag} needs a version, e.g. ${flag} 3.1.3`);
+    }
     return value.replace(/^v/, '');
   };
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === '--') continue;
-    else if (argument === '--json') json = true;
-    else if (argument === '--github-output') githubOutput = true;
-    else if (argument === '--write') {
+    if (argument === '--') {
+      continue;
+    } else if (argument === '--json') {
+      json = true;
+    } else if (argument === '--github-output') {
+      githubOutput = true;
+    } else if (argument === '--write') {
       write = takeVersion('--write', argv[index + 1]);
       index += 1;
     } else if (argument === '--pr-body') {
       prBody = takeVersion('--pr-body', argv[index + 1]);
       index += 1;
-    } else if (argument === '--help' || argument === '-h') help = true;
+    } else if (argument === '--help' || argument === '-h') {
+      help = true;
+    }
     // Reject typos loudly rather than silently reporting when a write was meant.
-    else throw new Error(`Unknown flag: ${argument} (see --help)`);
+    else {
+      throw new Error(`Unknown flag: ${argument} (see --help)`);
+    }
   }
 
   return { json, githubOutput, write, prBody, help };
@@ -155,7 +164,9 @@ const MAX_TAG_PAGES = 20;
  * which are the entire point of this script.
  */
 export function nextTagPageUrl(linkHeader: string | null): string | null {
-  if (!linkHeader) return null;
+  if (!linkHeader) {
+    return null;
+  }
   const match = /<([^>]+)>\s*;\s*rel\s*=\s*"?next"?/i.exec(linkHeader);
   return match ? new URL(match[1], GHCR_ORIGIN).toString() : null;
 }
@@ -176,9 +187,13 @@ export async function fetchImageTags(repository: string): Promise<string[]> {
     `${GHCR_ORIGIN}/token?scope=${encodeURIComponent(`repository:${repository}:pull`)}&service=ghcr.io`,
     { signal: AbortSignal.timeout(20_000) },
   );
-  if (!tokenResponse.ok) throw new Error(`GHCR token request failed (HTTP ${tokenResponse.status}).`);
+  if (!tokenResponse.ok) {
+    throw new Error(`GHCR token request failed (HTTP ${tokenResponse.status}).`);
+  }
   const { token } = (await tokenResponse.json()) as { token?: string };
-  if (!token) throw new Error('GHCR did not return an anonymous pull token.');
+  if (!token) {
+    throw new Error('GHCR did not return an anonymous pull token.');
+  }
 
   const tags: string[] = [];
   let nextUrl: string | null = `${GHCR_ORIGIN}/v2/${repository}/tags/list?n=1000`;
@@ -188,7 +203,9 @@ export async function fetchImageTags(repository: string): Promise<string[]> {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(20_000),
     });
-    if (!tagsResponse.ok) throw new Error(`GHCR tag list failed (HTTP ${tagsResponse.status}).`);
+    if (!tagsResponse.ok) {
+      throw new Error(`GHCR tag list failed (HTTP ${tagsResponse.status}).`);
+    }
     const body = (await tagsResponse.json()) as { tags?: string[] };
     tags.push(...(body.tags ?? []));
     nextUrl = nextTagPageUrl(tagsResponse.headers.get('link'));
@@ -203,7 +220,9 @@ export async function fetchCliVersions(packageName: string): Promise<Set<string>
     headers: { Accept: 'application/vnd.npm.install-v1+json' },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`npm registry request failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    throw new Error(`npm registry request failed (HTTP ${response.status}).`);
+  }
   const body = (await response.json()) as { versions?: Record<string, unknown> };
   return new Set(Object.keys(body.versions ?? {}));
 }
@@ -262,14 +281,20 @@ export function rewriteVersionMentions(
 
 /** Resolve a release to the immutable OCI index digest before editing any files. */
 export async function fetchImageDigest(version: string): Promise<string> {
-  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error('Invalid OTA version');
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+    throw new Error('Invalid OTA version');
+  }
   const tokenResponse = await fetch(
     `${GHCR_ORIGIN}/token?scope=${encodeURIComponent(`repository:${GHCR_REPOSITORY}:pull`)}&service=ghcr.io`,
     { signal: AbortSignal.timeout(20_000) },
   );
-  if (!tokenResponse.ok) throw new Error(`GHCR token request failed (HTTP ${tokenResponse.status}).`);
+  if (!tokenResponse.ok) {
+    throw new Error(`GHCR token request failed (HTTP ${tokenResponse.status}).`);
+  }
   const { token } = (await tokenResponse.json()) as { token?: string };
-  if (!token) throw new Error('GHCR did not return an anonymous pull token.');
+  if (!token) {
+    throw new Error('GHCR did not return an anonymous pull token.');
+  }
   const response = await fetch(`${GHCR_ORIGIN}/v2/${GHCR_REPOSITORY}/manifests/v${version}`, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -277,9 +302,13 @@ export async function fetchImageDigest(version: string): Promise<string> {
     },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`GHCR manifest request failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    throw new Error(`GHCR manifest request failed (HTTP ${response.status}).`);
+  }
   const digest = response.headers.get('docker-content-digest');
-  if (!digest || !/^sha256:[0-9a-f]{64}$/.test(digest)) throw new Error('GHCR returned no valid immutable digest');
+  if (!digest || !/^sha256:[0-9a-f]{64}$/.test(digest)) {
+    throw new Error('GHCR returned no valid immutable digest');
+  }
   return digest;
 }
 
@@ -297,11 +326,15 @@ export function writeVersion(
   digest: string,
   rootDir: string = ROOT_DIR,
 ): string[] {
-  if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw new Error('A resolved SHA-256 digest is required before rewriting');
+  if (!/^sha256:[0-9a-f]{64}$/.test(digest)) {
+    throw new Error('A resolved SHA-256 digest is required before rewriting');
+  }
   const configPath = join(rootDir, 'infra/ota/server.json');
   const configBefore = readFileSync(configPath, 'utf-8');
   const release = JSON.parse(configBefore) as { version: string; repository: string; digest: string };
-  if (release.repository !== OTA_IMAGE_REPOSITORY) throw new Error('Unexpected OTA image repository');
+  if (release.repository !== OTA_IMAGE_REPOSITORY) {
+    throw new Error('Unexpected OTA image repository');
+  }
   const touched: string[] = [];
   const oldCliVersion = oldCliSpec.replace(/^eoas@/, '');
 
@@ -405,7 +438,9 @@ function printHelp(): void {
 }
 
 function formatCandidate(label: string, candidate: ReleaseCandidate | null): string {
-  if (!candidate) return `  ${label}: none newer`;
+  if (!candidate) {
+    return `  ${label}: none newer`;
+  }
   const cli = candidate.cliAvailable ? '' : '  ** no matching eoas release on npm — cannot bump yet **';
   return `  ${label}: ${candidate.version}${cli}\n    image ${candidate.imageTag}`;
 }
@@ -432,7 +467,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       return 0;
     }
     console.log(`[ota-image-bump] Rewrote to ${options.write}:`);
-    for (const file of touched) console.log(`  ${file}`);
+    for (const file of touched) {
+      console.log(`  ${file}`);
+    }
     return 0;
   }
 
@@ -444,7 +481,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
 
   if (options.githubOutput) {
-    for (const line of githubOutputLines(report)) console.log(line);
+    for (const line of githubOutputLines(report)) {
+      console.log(line);
+    }
     return 0;
   }
 

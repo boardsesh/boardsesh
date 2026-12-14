@@ -13,11 +13,15 @@ export async function verifyEmailWithCommand(
 ): Promise<NextResponse> {
   try {
     const reply = await createPasswordCommandClient().verifyEmail(token, legacyEmail);
-    if (reply.outcome === 'verified') return emailVerificationRedirect(request, '/auth/login?verified=true');
-    if (reply.outcome === 'invalid_token')
+    if (reply.outcome === 'verified') {
+      return emailVerificationRedirect(request, '/auth/login?verified=true');
+    }
+    if (reply.outcome === 'invalid_token') {
       return emailVerificationRedirect(request, '/auth/verify-request?error=InvalidToken');
-    if (reply.outcome === 'expired')
+    }
+    if (reply.outcome === 'expired') {
       return emailVerificationRedirect(request, '/auth/verify-request?error=TokenExpired');
+    }
     if (reply.outcome === 'error' && reply.code === 'rate_limited') {
       const response = emailVerificationRedirect(request, '/auth/verify-request?error=TooManyAttempts');
       response.headers.set('Retry-After', String(reply.retryAfterSeconds));
@@ -38,8 +42,10 @@ export async function resendVerificationWithCommand(request: NextRequest): Promi
     const mailOrigin = registrationMailOrigin(request.nextUrl.origin);
     const reply = await createPasswordCommandClient().resendVerification(await request.json());
     if (reply.outcome === 'error') {
-      if (reply.code === 'validation_error') return NextResponse.json({ error: reply.message }, { status: 400 });
-      if (reply.code === 'rate_limited')
+      if (reply.code === 'validation_error') {
+        return NextResponse.json({ error: reply.message }, { status: 400 });
+      }
+      if (reply.code === 'rate_limited') {
         return NextResponse.json(
           { error: 'Too many requests. Please try again later.' },
           {
@@ -47,6 +53,7 @@ export async function resendVerificationWithCommand(request: NextRequest): Promi
             headers: { 'Retry-After': String(reply.retryAfterSeconds) },
           },
         );
+      }
       return passwordCommandUnavailableResponse();
     }
     if (reply.mailPlan) {

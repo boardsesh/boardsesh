@@ -23,7 +23,9 @@ export class PasswordGuessRefusedError extends Error {
 let lastWarningAt = Number.NEGATIVE_INFINITY;
 function reportUnavailable(): void {
   const now = Date.now();
-  if (now - lastWarningAt < 60_000) return;
+  if (now - lastWarningAt < 60_000) {
+    return;
+  }
   lastWarningAt = now;
   // No submitted address, credential, token or backend error reaches telemetry.
   console.warn(JSON.stringify({ event: 'auth_password_guess_limit_unavailable' }));
@@ -31,7 +33,9 @@ function reportUnavailable(): void {
 
 /** A duplicate or malformed cookie proves no device; never pick the first copy. */
 export function readRequestDeviceToken(cookieHeader: unknown): string | undefined {
-  if (typeof cookieHeader !== 'string') return undefined;
+  if (typeof cookieHeader !== 'string') {
+    return undefined;
+  }
   const name = deviceTokenCookieName();
   const matches = cookieHeader.split(';').flatMap((part) => {
     const separator = part.indexOf('=');
@@ -50,7 +54,9 @@ export function createWebGuessLimitClient(
 ) {
   const environment = options.environment ?? process.env;
   const mode = environment.AUTH_ACCOUNT_GUESS_LIMIT_MODE;
-  if (mode === undefined || mode === '' || mode === 'off') return null;
+  if (mode === undefined || mode === '' || mode === 'off') {
+    return null;
+  }
   // The backend owns mode validation and all enforcement gates. Unknown web
   // configuration cannot turn a failed auxiliary counter into a login outage.
   if (mode !== 'observe' && mode !== 'enforce') {
@@ -77,7 +83,9 @@ export function createWebGuessLimitClient(
             ...(deviceToken ? { deviceToken } : {}),
             ...(candidateUserId ? { candidateUserId } : {}),
           });
-          if (response.status !== 200) throw new Error('Counter unavailable');
+          if (response.status !== 200) {
+            throw new Error('Counter unavailable');
+          }
           return guessReserveReplySchema.parse(response.body);
         } catch {
           reportUnavailable();
@@ -89,7 +97,9 @@ export function createWebGuessLimitClient(
         admission: GuessReserveReply | null,
         verdict: 'accepted' | 'no_verdict',
       ): Promise<void> {
-        if (admission?.outcome !== 'proceed' || (!admission.reservation && !admission.wouldRefuse)) return;
+        if (admission?.outcome !== 'proceed' || (!admission.reservation && !admission.wouldRefuse)) {
+          return;
+        }
         try {
           const response = await transport.post(GUESS_LIMIT_PATHS['give-back'], {
             ...metadata(),
@@ -99,7 +109,9 @@ export function createWebGuessLimitClient(
             ...(admission.reservation ? { reservation: admission.reservation } : {}),
             ...(admission.wouldRefuse ? { wouldRefuse: true } : {}),
           });
-          if (response.status !== 200) throw new Error('Counter unavailable');
+          if (response.status !== 200) {
+            throw new Error('Counter unavailable');
+          }
           guessDoneReplySchema.parse(response.body);
         } catch {
           reportUnavailable();
@@ -108,7 +120,9 @@ export function createWebGuessLimitClient(
       async clear(email: string): Promise<void> {
         try {
           const response = await transport.post(GUESS_LIMIT_PATHS.clear, { ...metadata(), operation: 'clear', email });
-          if (response.status !== 200) throw new Error('Counter unavailable');
+          if (response.status !== 200) {
+            throw new Error('Counter unavailable');
+          }
           guessDoneReplySchema.parse(response.body);
         } catch {
           reportUnavailable();
@@ -128,7 +142,9 @@ export async function admitLegacyWebPasswordGuess(input: {
   cookieHeader: unknown;
 }) {
   const client = createWebGuessLimitClient();
-  if (!client) return { settle: async (_verdict: 'accepted' | 'rejected' | 'no_verdict') => {} };
+  if (!client) {
+    return { settle: async (_verdict: 'accepted' | 'rejected' | 'no_verdict') => {} };
+  }
   const token = readRequestDeviceToken(input.cookieHeader);
   let deviceToken: string | undefined;
   let candidateUserId: string | undefined;
@@ -143,13 +159,19 @@ export async function admitLegacyWebPasswordGuess(input: {
     }
   }
   const admission = await client.reserve(input.email, deviceToken, candidateUserId);
-  if (admission?.outcome === 'refused') throw new PasswordGuessRefusedError(admission.retryAfterSeconds);
+  if (admission?.outcome === 'refused') {
+    throw new PasswordGuessRefusedError(admission.retryAfterSeconds);
+  }
   let settled = false;
   return {
     async settle(verdict: 'accepted' | 'rejected' | 'no_verdict') {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
-      if (verdict !== 'rejected') await client.settle(input.email, admission, verdict);
+      if (verdict !== 'rejected') {
+        await client.settle(input.email, admission, verdict);
+      }
     },
   };
 }

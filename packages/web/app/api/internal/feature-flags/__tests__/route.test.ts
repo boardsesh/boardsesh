@@ -51,8 +51,11 @@ describe('GET /api/internal/feature-flags', () => {
     'returns a retryable response when %s admission is unavailable',
     async (stage) => {
       const unavailable = new CredentialAuthorityUnavailable();
-      if (stage === 'admin') checkAdmin.mockRejectedValue(unavailable);
-      else getPosthogDistinctId.mockRejectedValue(unavailable);
+      if (stage === 'admin') {
+        checkAdmin.mockRejectedValue(unavailable);
+      } else {
+        getPosthogDistinctId.mockRejectedValue(unavailable);
+      }
 
       const response = await GET(request());
       expect(response.status).toBe(503);

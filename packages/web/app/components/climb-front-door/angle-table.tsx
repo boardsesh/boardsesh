@@ -168,7 +168,9 @@ function GradeCellContent({
       </Box>
     );
   }
-  if (!formatVGrade(difficulty, boardName)) return <>{climbGradeForSearch(difficulty)}</>;
+  if (!formatVGrade(difficulty, boardName)) {
+    return <>{climbGradeForSearch(difficulty)}</>;
+  }
   const fontGrade = formatFontGrade(difficulty);
   // The chip and the Font grade are pictures of the grade; the hidden text is
   // the grade in words, once, for a screen reader.
@@ -207,7 +209,9 @@ export default async function AngleTable({
   angleStats,
 }: AngleTableProps) {
   const { t, locale } = await getServerTranslation('climbs');
-  if (angleStats.length === 0) return null;
+  if (angleStats.length === 0) {
+    return null;
+  }
 
   const sortedStats = [...angleStats].sort((left, right) => left.angle - right.angle);
   const numberFormat = new Intl.NumberFormat(locale);

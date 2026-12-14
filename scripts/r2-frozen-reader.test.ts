@@ -229,11 +229,14 @@ describe('frozen reader fails closed', () => {
     };
     const fakeFetch = vi.fn(async (request: string | URL | Request) => {
       const url = String(request);
-      if (url.includes('/manifest'))
+      if (url.includes('/manifest')) {
         return new Response(signed(JSON.stringify(manifest)), {
           headers: { 'content-type': 'multipart/mixed; boundary=fixture' },
         });
-      if (url.endsWith('/launch')) return new Response(bundle);
+      }
+      if (url.endsWith('/launch')) {
+        return new Response(bundle);
+      }
       return new Response(
         new ReadableStream({
           start(controller) {
@@ -274,10 +277,11 @@ describe('frozen reader fails closed', () => {
     let secondRedirect = false;
     const fakeFetch = vi.fn(async (request: string | URL | Request, options?: RequestInit) => {
       const url = String(request);
-      if (url.includes('/manifest'))
+      if (url.includes('/manifest')) {
         return new Response(signed(JSON.stringify(manifest)), {
           headers: { 'content-type': 'multipart/mixed; boundary=fixture' },
         });
+      }
       if (new URL(url).pathname === '/assets') {
         expect(options?.redirect).toBe('manual');
         expect(options?.headers).toEqual({

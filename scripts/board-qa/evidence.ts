@@ -9,7 +9,9 @@ let firstFailure: QaFailure | undefined;
 const abortController = new AbortController();
 export function abortRun(reason?: QaFailure): QaFailure {
   firstFailure ??= reason ?? new QaFailure('QA run interrupted', 'blocked');
-  if (!abortController.signal.aborted) abortController.abort(firstFailure);
+  if (!abortController.signal.aborted) {
+    abortController.abort(firstFailure);
+  }
   return firstFailure;
 }
 export function runFailure(): QaFailure | undefined {
@@ -19,7 +21,9 @@ export function runAbortSignal(): AbortSignal {
   return abortController.signal;
 }
 export function requireRunning(): void {
-  if (firstFailure) throw firstFailure;
+  if (firstFailure) {
+    throw firstFailure;
+  }
 }
 export class QaFailure extends Error {
   constructor(
@@ -47,8 +51,12 @@ export async function until<T>(
     requireRunning();
     const snapshot = await read();
     requireRunning();
-    if (Date.now() >= deadline) break;
-    if (matches(snapshot)) return snapshot;
+    if (Date.now() >= deadline) {
+      break;
+    }
+    if (matches(snapshot)) {
+      return snapshot;
+    }
     await new Promise((resume) => setTimeout(resume, 250));
   } while (Date.now() <= deadline);
   throw new QaFailure(`Deadline exceeded: ${label}`);
@@ -60,11 +68,15 @@ export class Evidence {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
   }
   secret(secret: string): void {
-    if (secret) this.secrets.add(secret);
+    if (secret) {
+      this.secrets.add(secret);
+    }
   }
   redact(candidate: string): string {
     let output = candidate;
-    for (const secret of this.secrets) output = output.replaceAll(secret, '[REDACTED]');
+    for (const secret of this.secrets) {
+      output = output.replaceAll(secret, '[REDACTED]');
+    }
     return output.replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, 'Bearer [REDACTED]');
   }
   event(kind: string, payload: unknown): void {
@@ -75,7 +87,9 @@ export class Evidence {
     );
   }
   save(name: string, payload: unknown): void {
-    if (!/^[a-zA-Z0-9_.-]+$/.test(name)) throw new Error('Invalid evidence filename');
+    if (!/^[a-zA-Z0-9_.-]+$/.test(name)) {
+      throw new Error('Invalid evidence filename');
+    }
     writeFileSync(
       join(this.directory, name),
       this.redact(typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)) + '\n',
@@ -125,13 +139,17 @@ export function lease(resources: string[]): () => void {
       closeSync(descriptor);
     }
   } catch {
-    for (const filename of owned) unlinkSync(filename);
+    for (const filename of owned) {
+      unlinkSync(filename);
+    }
     throw new QaFailure(
       'Phone or fixture is leased by another run; inspect the lock owner before removing a stale lock',
       'blocked',
     );
   }
   return () => {
-    for (const filename of owned) unlinkSync(filename);
+    for (const filename of owned) {
+      unlinkSync(filename);
+    }
   };
 }

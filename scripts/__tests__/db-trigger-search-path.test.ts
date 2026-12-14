@@ -184,8 +184,12 @@ function postgresIdentifier(quotedName: string | undefined, unquotedName: string
 function publicFunctionName(match: RegExpExecArray | RegExpMatchArray, offset = 1): string | undefined {
   const quotedSchema = match[offset];
   const unquotedSchema = match[offset + 1];
-  if (quotedSchema !== undefined && quotedSchema !== 'public') return undefined;
-  if (unquotedSchema !== undefined && unquotedSchema.toLowerCase() !== 'public') return undefined;
+  if (quotedSchema !== undefined && quotedSchema !== 'public') {
+    return undefined;
+  }
+  if (unquotedSchema !== undefined && unquotedSchema.toLowerCase() !== 'public') {
+    return undefined;
+  }
   return postgresIdentifier(match[offset + 2], match[offset + 3]);
 }
 
@@ -214,7 +218,9 @@ const CREATE_FUNCTION_UNSAFE_CONFIGURATION_RE =
   /\b(?:RESET\s+(?:ALL\b|"search_path"(?=\s|$)|search_path\b)|SET\s+SCHEMA\b|(?:SET|RESET)\s+U&")/i;
 
 function createFunctionPinsPrescribedSearchPath(statement: string, reviewedCatalogOnly = false): boolean {
-  if (CREATE_FUNCTION_UNSAFE_CONFIGURATION_RE.test(statement)) return false;
+  if (CREATE_FUNCTION_UNSAFE_CONFIGURATION_RE.test(statement)) {
+    return false;
+  }
 
   let effectiveSearchPath: string | undefined;
   for (const match of statement.matchAll(CREATE_FUNCTION_SEARCH_PATH_RE)) {
@@ -299,7 +305,9 @@ export function foldMigrationSources(sources: Iterable<string>): Map<string, boo
       if (pinnedBy !== null) {
         const name = publicFunctionName(pinnedBy);
         const parameter = configurationParameter(pinnedBy[5], pinnedBy[6]);
-        if (name !== undefined && parameter === 'search_path' && pinned.has(name)) pinned.set(name, true);
+        if (name !== undefined && parameter === 'search_path' && pinned.has(name)) {
+          pinned.set(name, true);
+        }
         continue;
       }
 
@@ -311,7 +319,9 @@ export function foldMigrationSources(sources: Iterable<string>): Map<string, boo
       const altered = ALTER_FUNCTION_OR_ROUTINE_RE.exec(statement);
       if (altered !== null) {
         const name = publicFunctionName(altered);
-        if (name !== undefined && pinned.has(name)) pinned.set(name, false);
+        if (name !== undefined && pinned.has(name)) {
+          pinned.set(name, false);
+        }
         continue;
       }
       if (ALTER_FUNCTION_OR_ROUTINE_PREFIX_RE.test(statement)) {
@@ -338,7 +348,9 @@ export function foldMigrationSources(sources: Iterable<string>): Map<string, boo
           for (const target of targets.split(',')) {
             const bareTarget = BARE_DROP_TARGET_RE.exec(target);
             const name = bareTarget === null ? undefined : publicFunctionName(bareTarget);
-            if (name !== undefined) pinned.delete(name);
+            if (name !== undefined) {
+              pinned.delete(name);
+            }
           }
         }
       }
@@ -423,8 +435,9 @@ describe('the pin requires public then pg_catalog, and nothing else', () => {
       reviewed!.replace('UPDATE public.app_workouts', 'UPDATE app_workouts'),
       reviewed!.replace('SET search_path = pg_catalog', 'SET search_path = pg_catalog, public'),
       `${reviewed}\nCREATE OR REPLACE FUNCTION public.partner_connection_lifecycle_events() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$ BEGIN RETURN NEW; END; $$;`,
-    ])
+    ]) {
       expect(unpinnedIn(foldMigrationSources([source]))).toContain('partner_connection_lifecycle_events');
+    }
     expect(
       unpinnedIn(
         foldMigrationSources([reviewed!, 'ALTER FUNCTION public.partner_connection_lifecycle_events() RESET ALL;']),

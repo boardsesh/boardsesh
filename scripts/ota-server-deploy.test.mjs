@@ -105,8 +105,9 @@ await test('both preflight reads must succeed; permission errors expose only a s
     await assert.rejects(
       preflightRailwayHosting(env, {
         callApi: async (path) => {
-          if (path.includes(refused))
+          if (path.includes(refused)) {
             throw new Error(`GitHub API HTTP 403 for ${path}: private body ${env.HOMELAB_DISPATCH_TOKEN}`);
+          }
           return { json: async () => ({ workflow_runs: [] }) };
         },
         log: (message) => logs.push(message),

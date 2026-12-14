@@ -142,8 +142,12 @@ function readyOrder(): CncOrder {
 
 /** Route by operation, the way the backend does — one mock, every call the flow makes. */
 function respond(document: string) {
-  if (document.includes('mutation CreateCncPreview')) return Promise.resolve({ createCncPreview: readyOrder() });
-  if (document.includes('query GetCncOrder')) return Promise.resolve({ cncOrder: readyOrder() });
+  if (document.includes('mutation CreateCncPreview')) {
+    return Promise.resolve({ createCncPreview: readyOrder() });
+  }
+  if (document.includes('query GetCncOrder')) {
+    return Promise.resolve({ cncOrder: readyOrder() });
+  }
   if (document.includes('mutation FinaliseCncOrder')) {
     return Promise.resolve({
       finaliseCncOrder: { orderId: '41', licenceId: 'BS-CNC-K7QM3T', checkoutUrl: ORDER_URL },
@@ -170,7 +174,9 @@ function renderConfigurator(selectedCatalog: CncCatalog = catalog()) {
  */
 function lastLayoutConfig(): { options: Record<string, unknown> } {
   const calls = useCncLayout.mock.calls;
-  if (calls.length === 0) throw new Error('the layout hook was never called');
+  if (calls.length === 0) {
+    throw new Error('the layout hook was never called');
+  }
   return calls[calls.length - 1][0] as { options: Record<string, unknown> };
 }
 
@@ -186,7 +192,9 @@ function primaryAction(): HTMLButtonElement {
     screen.queryByRole('button', {
       name: /free preview|Update preview|Generate free build pack|Drawing your preview/i,
     }) ?? null;
-  if (!button) throw new Error('the rail has no primary action');
+  if (!button) {
+    throw new Error('the rail has no primary action');
+  }
   return button as HTMLButtonElement;
 }
 
@@ -393,18 +401,23 @@ describe('checkout session lifetime', () => {
         });
       }
       mounted.rerender(view());
-      if (transition === 'token refresh')
+      if (transition === 'token refresh') {
         expect((screen.getByRole('button', { name: 'Queuing your build pack…' }) as HTMLButtonElement).disabled).toBe(
           true,
         );
-      else expect(screen.queryByRole('img', { name: 'Panel 1' })).toBeNull();
+      } else {
+        expect(screen.queryByRole('img', { name: 'Panel 1' })).toBeNull();
+      }
 
       await act(async () => {
         finish?.({ finaliseCncOrder: { orderId: '41', licenceId: 'BS-CNC-K7QM3T', checkoutUrl: ORDER_URL } });
         await pending;
       });
-      if (transition === 'token refresh') await waitFor(() => expect(locationAssign).toHaveBeenCalledWith(ORDER_PATH));
-      else expect(locationAssign).not.toHaveBeenCalled();
+      if (transition === 'token refresh') {
+        await waitFor(() => expect(locationAssign).toHaveBeenCalledWith(ORDER_PATH));
+      } else {
+        expect(locationAssign).not.toHaveBeenCalled();
+      }
     },
   );
 });

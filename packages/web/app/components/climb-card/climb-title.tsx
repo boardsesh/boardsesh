@@ -472,7 +472,9 @@ const ClimbTitle: React.FC<ClimbTitleProps> = React.memo(
     const prevClimb = prev.climb;
     const nextClimb = next.climb;
 
-    if (prevClimb == null || nextClimb == null) return prevClimb === nextClimb;
+    if (prevClimb == null || nextClimb == null) {
+      return prevClimb === nextClimb;
+    }
 
     return (
       prevClimb.name === nextClimb.name &&

@@ -86,10 +86,16 @@ export function KioskPresenceHubInner({
   const store = useMemo(() => createKioskPresenceStore(), [boardScopeKey, authToken, isAuthResolving]);
 
   useEffect(() => {
-    if (!hasBoards) return;
-    if (isAuthResolving) return;
+    if (!hasBoards) {
+      return;
+    }
+    if (isAuthResolving) {
+      return;
+    }
     const wsUrl = getBackendWsUrl();
-    if (!wsUrl) return;
+    if (!wsUrl) {
+      return;
+    }
 
     const client = createGraphQLClient({ url: wsUrl, authToken, connectionName: 'kiosk' });
     // Drive the header's reconnect chip off the socket lifecycle. graphql-ws
@@ -115,7 +121,9 @@ export function KioskPresenceHubInner({
   }, [authToken, hasBoards, isAuthResolving]);
 
   const presenceClient = useMemo<WebBoardPresenceClient | null>(() => {
-    if (activeWsClient === null || isAuthResolving || activeAuthTokenRef.current !== authToken) return null;
+    if (activeWsClient === null || isAuthResolving || activeAuthTokenRef.current !== authToken) {
+      return null;
+    }
     return createPresenceClient(() => {
       const client = clientRef.current;
       if (!client || client !== activeWsClient) {

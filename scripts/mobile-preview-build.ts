@@ -23,7 +23,9 @@ function parseArgs(args: string[]): { platform: string } {
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--platform' || argument === '-p') {
       platform = args[++index] ?? 'all';

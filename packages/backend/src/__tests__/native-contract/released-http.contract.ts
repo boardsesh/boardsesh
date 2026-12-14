@@ -153,6 +153,8 @@ describe('released clients against mounted native handlers, primary Postgres and
             store: () => fixture.db,
             // Counting, not fail-open, is under test: a slow CI runner must not miss the deadline.
             deadlineMs: 5_000,
+            // Keep all guesses in one window, even when CI crosses an hour boundary.
+            now: () => new Date('2026-11-17T10:15:00.000Z'),
             environment: { ...process.env, AUTH_ACCOUNT_GUESS_LIMIT_EMAIL_KEY: GUESS_EMAIL_KEY },
           }),
         );

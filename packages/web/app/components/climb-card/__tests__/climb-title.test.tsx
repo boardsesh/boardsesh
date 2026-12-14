@@ -23,12 +23,16 @@ const defaultGradeFormatReturn: {
 } = {
   gradeFormat: 'v-grade',
   formatGrade: (d: string | null | undefined) => {
-    if (!d) return null;
+    if (!d) {
+      return null;
+    }
     const match = d.match(/V\d+\+?/i);
     return match ? match[0].toUpperCase() : null;
   },
   getGradeColor: (d: string | null | undefined) => {
-    if (!d) return undefined;
+    if (!d) {
+      return undefined;
+    }
     const match = d.match(/V\d+\+?/i);
     return match ? `#color-${match[0].toUpperCase()}` : undefined;
   },
@@ -376,7 +380,9 @@ describe('ClimbTitle', () => {
       mockUseGradeFormat.mockReturnValue({
         gradeFormat: 'font',
         formatGrade: (d: string | null | undefined) => {
-          if (!d) return null;
+          if (!d) {
+            return null;
+          }
           const slash = d.indexOf('/');
           return slash > 0 ? d.substring(0, slash).toUpperCase() : null;
         },
@@ -405,7 +411,9 @@ describe('ClimbTitle', () => {
       mockUseGradeFormat.mockReturnValue({
         gradeFormat: 'font',
         formatGrade: (d: string | null | undefined) => {
-          if (!d) return null;
+          if (!d) {
+            return null;
+          }
           const slash = d.indexOf('/');
           return slash > 0 ? d.substring(0, slash).toUpperCase() : null;
         },

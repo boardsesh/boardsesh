@@ -331,7 +331,9 @@ export function otaDnsRecords(
   provider: OtaHostingProvider,
   tunnelId: string | null = OTA_TUNNEL_ID,
 ): DnsRecordDesired[] {
-  if (provider === 'railway') return [];
+  if (provider === 'railway') {
+    return [];
+  }
   if (provider !== 'homelab' || !tunnelId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(tunnelId)) {
     throw new Error('Homelab OTA DNS requires the created Cloudflare tunnel UUID before cutover');
   }
@@ -682,7 +684,9 @@ export function resolveCloudflareStateForPlan(
   ): TRule[] =>
     rules.filter((rule) => {
       const minimumPlan = minimumPlanByRule[rule.description];
-      if (minimumPlan === undefined || zonePlanAllows(plan, minimumPlan)) return true;
+      if (minimumPlan === undefined || zonePlanAllows(plan, minimumPlan)) {
+        return true;
+      }
       withheld.push({ phase, description: rule.description, minimumPlan });
       return false;
     });
@@ -1256,7 +1260,9 @@ export function buildPartnerApiFloodExemptExpression(
   workerZones: readonly string[],
 ): string | null {
   const clauses: string[] = [];
-  if (addresses.length > 0) clauses.push(`ip.src in {${addresses.join(' ')}}`);
+  if (addresses.length > 0) {
+    clauses.push(`ip.src in {${addresses.join(' ')}}`);
+  }
   if (workerZones.length > 0) {
     clauses.push(
       `(ip.src eq ${CLOUDFLARE_WORKER_EGRESS_ADDRESS} and cf.worker.upstream_zone in {${workerZones
@@ -1264,7 +1270,9 @@ export function buildPartnerApiFloodExemptExpression(
         .join(' ')}})`,
     );
   }
-  if (clauses.length === 0) return null;
+  if (clauses.length === 0) {
+    return null;
+  }
   return `(http.host eq "${API_HOSTNAME}" and (${clauses.join(' or ')}))`;
 }
 
@@ -1279,7 +1287,9 @@ export function partnerApiFloodExemptRules(
   workerZones: readonly string[],
 ): WafRuleDesired[] {
   const expression = buildPartnerApiFloodExemptExpression(addresses, workerZones);
-  if (expression === null) return [];
+  if (expression === null) {
+    return [];
+  }
   return [
     {
       description: PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,

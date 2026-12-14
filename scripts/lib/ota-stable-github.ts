@@ -35,8 +35,9 @@ export interface TrustedArtifact {
 }
 
 function object(input: unknown, label: string): Record<string, unknown> {
-  if (typeof input !== 'object' || input === null || Array.isArray(input))
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new Error(`${label} must be an object.`);
+  }
   return input as Record<string, unknown>;
 }
 
@@ -55,19 +56,25 @@ export function parseTrustedRun(input: unknown, repository: string, workflow: st
     run.head_branch !== 'main' ||
     object(run.repository, 'Run repository').full_name !== repository ||
     object(run.head_repository, 'Run head_repository').full_name !== repository
-  )
+  ) {
     throw new Error('Workflow run is not from the trusted workflow on repository main.');
+  }
   const allowedEvents = workflow === SOURCE_WORKFLOW ? ['push'] : ['schedule', 'workflow_dispatch'];
-  if (!allowedEvents.includes(String(run.event))) throw new Error('Workflow run has an untrusted event.');
-  if (typeof run.head_sha !== 'string' || !/^[0-9a-f]{40}$/.test(run.head_sha))
+  if (!allowedEvents.includes(String(run.event))) {
+    throw new Error('Workflow run has an untrusted event.');
+  }
+  if (typeof run.head_sha !== 'string' || !/^[0-9a-f]{40}$/.test(run.head_sha)) {
     throw new Error('Workflow run has an invalid head SHA.');
+  }
   if (typeof run.status !== 'string' || (run.conclusion !== null && typeof run.conclusion !== 'string')) {
     throw new Error('Workflow run has an invalid status or conclusion.');
   }
   let command: TrustedWorkflowRun['command'] = null;
   if (workflow === STABLE_WORKFLOW) {
     const match = /^OTA stable (prepare|tick|plan|qualify|abort|start|force-release)$/.exec(String(run.display_title));
-    if (match === null) throw new Error('Stable workflow run has no trusted controller command.');
+    if (match === null) {
+      throw new Error('Stable workflow run has no trusted controller command.');
+    }
     command = match[1] as TrustedWorkflowRun['command'];
   }
   return {
@@ -87,7 +94,9 @@ export function parseTrustedArtifact(
   nowMs = Date.now(),
 ): TrustedArtifact {
   const artifact = object(input, 'Artifact');
-  if (artifact.name !== name) throw new Error(`Expected artifact ${name}.`);
+  if (artifact.name !== name) {
+    throw new Error(`Expected artifact ${name}.`);
+  }
   if (
     artifact.expired !== false ||
     typeof artifact.expires_at !== 'string' ||
@@ -124,8 +133,12 @@ export function createStableGithubClient(options: {
   fetchImpl?: typeof fetch;
   nowMs?: () => number;
 }): StableGithubClient {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(options.repository)) throw new Error('Invalid GitHub repository.');
-  if (options.token.trim() === '') throw new Error('GH_TOKEN or GITHUB_TOKEN is required.');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(options.repository)) {
+    throw new Error('Invalid GitHub repository.');
+  }
+  if (options.token.trim() === '') {
+    throw new Error('GH_TOKEN or GITHUB_TOKEN is required.');
+  }
   const fetchImpl = options.fetchImpl ?? fetch;
   const nowMs = options.nowMs ?? Date.now;
   const apiBase = `https://api.github.com/repos/${options.repository}`;
@@ -151,7 +164,9 @@ export function createStableGithubClient(options: {
   async function api(path: string): Promise<unknown> {
     return bounded(async (signal) => {
       const response = await fetchImpl(`${apiBase}${path}`, { headers, signal, redirect: 'error' });
-      if (!response.ok) throw new Error(`GitHub API ${path} failed (${response.status}).`);
+      if (!response.ok) {
+        throw new Error(`GitHub API ${path} failed (${response.status}).`);
+      }
       return response.json() as Promise<unknown>;
     });
   }
@@ -165,9 +180,15 @@ export function createStableGithubClient(options: {
         ),
         'Workflow runs',
       );
-      if (!Array.isArray(response.workflow_runs)) throw new Error('GitHub workflow_runs must be an array.');
-      for (const run of response.workflow_runs) yield run;
-      if (response.workflow_runs.length < 100) return;
+      if (!Array.isArray(response.workflow_runs)) {
+        throw new Error('GitHub workflow_runs must be an array.');
+      }
+      for (const run of response.workflow_runs) {
+        yield run;
+      }
+      if (response.workflow_runs.length < 100) {
+        return;
+      }
     }
     throw new Error('Workflow run search exceeded 100 pages; refusing an incomplete history.');
   }
@@ -176,15 +197,21 @@ export function createStableGithubClient(options: {
   async function artifactFor(run: TrustedWorkflowRun, name: string): Promise<TrustedArtifact | null> {
     const select = (artifacts: unknown[]) => {
       const matches = artifacts.filter((entry) => object(entry, 'Artifact').name === name);
-      if (matches.length > 1) throw new Error(`Run ${run.runId} has ambiguous artifacts named ${name}.`);
+      if (matches.length > 1) {
+        throw new Error(`Run ${run.runId} has ambiguous artifacts named ${name}.`);
+      }
       return matches.length === 0 ? null : parseTrustedArtifact(matches[0], run, name, nowMs());
     };
     const cached = artifactsByRun.get(run.runId);
-    if (cached) return select(cached);
+    if (cached) {
+      return select(cached);
+    }
     const matches: unknown[] = [];
     for (let page = 1; page <= 100; page++) {
       const response = object(await api(`/actions/runs/${run.runId}/artifacts?per_page=100&page=${page}`), 'Artifacts');
-      if (!Array.isArray(response.artifacts)) throw new Error('GitHub artifacts must be an array.');
+      if (!Array.isArray(response.artifacts)) {
+        throw new Error('GitHub artifacts must be an array.');
+      }
       matches.push(...response.artifacts);
       if (response.artifacts.length < 100) {
         artifactsByRun.set(run.runId, matches);
@@ -198,8 +225,9 @@ export function createStableGithubClient(options: {
     if (
       run.runAttempt !== 1 ||
       !['failure', 'cancelled', 'timed_out', 'startup_failure'].includes(run.conclusion ?? '')
-    )
+    ) {
       return false;
+    }
     const jobs: unknown[] = [];
     let total: number | null = null;
     for (let page = 1; page <= MAX_GITHUB_JOB_PAGES; page++) {
@@ -211,17 +239,27 @@ export function createStableGithubClient(options: {
         !Array.isArray(response.jobs) ||
         !Number.isSafeInteger(response.total_count) ||
         Number(response.total_count) < 0
-      )
+      ) {
         throw new Error('GitHub attempt jobs have incomplete pagination metadata.');
-      if (total !== null && total !== response.total_count) throw new Error('GitHub attempt job count changed.');
+      }
+      if (total !== null && total !== response.total_count) {
+        throw new Error('GitHub attempt job count changed.');
+      }
       total = Number(response.total_count);
       jobs.push(...response.jobs);
-      if (jobs.length > total) throw new Error('GitHub attempt jobs exceed the reported total.');
-      if (jobs.length === total) break;
-      if (response.jobs.length !== 100 || page === MAX_GITHUB_JOB_PAGES)
+      if (jobs.length > total) {
+        throw new Error('GitHub attempt jobs exceed the reported total.');
+      }
+      if (jobs.length === total) {
+        break;
+      }
+      if (response.jobs.length !== 100 || page === MAX_GITHUB_JOB_PAGES) {
         throw new Error('GitHub attempt jobs are incomplete.');
+      }
     }
-    if (jobs.length === 0) return run.conclusion === 'startup_failure';
+    if (jobs.length === 0) {
+      return run.conclusion === 'startup_failure';
+    }
     const controllers: Record<string, string> = {
       prepare: 'Freeze the exact archived bytes',
       qualify: 'Record blocking QA verdict',
@@ -254,7 +292,9 @@ export function createStableGithubClient(options: {
     for (const input of jobs) {
       const job = object(input, 'Attempt job');
       const jobId = githubId(job.id, 'Attempt job id');
-      if (jobIds.has(jobId)) return false;
+      if (jobIds.has(jobId)) {
+        return false;
+      }
       jobIds.add(jobId);
       if (
         job.run_id !== run.runId ||
@@ -262,49 +302,62 @@ export function createStableGithubClient(options: {
         job.head_sha !== run.headSha ||
         job.run_url !== `${apiBase}/actions/runs/${run.runId}` ||
         job.status !== 'completed'
-      )
+      ) {
         return false;
+      }
       if (
         typeof job.name !== 'string' ||
         (!requiredJobs.includes(job.name) &&
           !optionalSkippedJobs.includes(job.name) &&
           !readOnlyJobs.includes(job.name)) ||
         jobNames.has(job.name)
-      )
+      ) {
         return false;
+      }
       jobNames.add(job.name);
       if (job.conclusion === 'skipped') {
-        if (job.steps !== undefined && (!Array.isArray(job.steps) || job.steps.length !== 0)) return false;
+        if (job.steps !== undefined && (!Array.isArray(job.steps) || job.steps.length !== 0)) {
+          return false;
+        }
         continue;
       }
       if (
         optionalSkippedJobs.includes(job.name) ||
         !['success', 'failure', 'cancelled', 'timed_out'].includes(String(job.conclusion)) ||
         !Array.isArray(job.steps)
-      )
+      ) {
         return false;
+      }
       const expectedController = controllers[job.name];
       let controllerSkipped = expectedController === undefined;
       const stepNumbers = new Set<number>();
       for (const inputStep of job.steps) {
         const step = object(inputStep, 'Attempt job step');
         const stepNumber = githubId(step.number, 'Attempt job step number');
-        if (stepNumbers.has(stepNumber) || step.status !== 'completed' || typeof step.name !== 'string') return false;
+        if (stepNumbers.has(stepNumber) || step.status !== 'completed' || typeof step.name !== 'string') {
+          return false;
+        }
         stepNumbers.add(stepNumber);
         if (step.name === expectedController) {
-          if (controllerSkipped || step.conclusion !== 'skipped') return false;
+          if (controllerSkipped || step.conclusion !== 'skipped') {
+            return false;
+          }
           controllerSkipped = true;
         } else if (
           !knownSteps.has(step.name) &&
           !/^(?:Post )?(?:Run )?actions\/(?:checkout|setup-node|download-artifact|upload-artifact)@[0-9a-f]{40}$/.test(
             step.name,
           )
-        )
+        ) {
           return false;
-        if (!['success', 'failure', 'cancelled', 'skipped', 'timed_out'].includes(String(step.conclusion)))
+        }
+        if (!['success', 'failure', 'cancelled', 'skipped', 'timed_out'].includes(String(step.conclusion))) {
           return false;
+        }
       }
-      if (!controllerSkipped) return false;
+      if (!controllerSkipped) {
+        return false;
+      }
     }
     // GitHub may omit skipped reusable-workflow caller placeholders. Every
     // direct controller job must still supply positive no-write evidence.
@@ -315,18 +368,25 @@ export function createStableGithubClient(options: {
     async source(runId) {
       const identifier = githubId(runId, 'Source run id');
       const run = parseTrustedRun(await api(`/actions/runs/${identifier}`), options.repository, SOURCE_WORKFLOW);
-      if (run.runId !== identifier || run.status !== 'completed' || run.conclusion !== 'success')
+      if (run.runId !== identifier || run.status !== 'completed' || run.conclusion !== 'success') {
         throw new Error('Source must belong to a successful completed main push deployment.');
+      }
       const artifact = await artifactFor(run, 'mobile-ota-stage');
-      if (artifact === null) throw new Error(`Source run ${identifier} has no staged OTA artifact.`);
+      if (artifact === null) {
+        throw new Error(`Source run ${identifier} has no staged OTA artifact.`);
+      }
       return artifact;
     },
     async latestSource() {
       for await (const input of runs(SOURCE_WORKFLOW)) {
         const run = parseTrustedRun(input, options.repository, SOURCE_WORKFLOW);
-        if (run.status !== 'completed' || run.conclusion !== 'success') continue;
+        if (run.status !== 'completed' || run.conclusion !== 'success') {
+          continue;
+        }
         const artifact = await artifactFor(run, 'mobile-ota-stage');
-        if (artifact !== null) return artifact;
+        if (artifact !== null) {
+          return artifact;
+        }
       }
       throw new Error('No successful main deployment has a staged OTA artifact.');
     },
@@ -334,17 +394,26 @@ export function createStableGithubClient(options: {
       const currentRunId = BigInt(githubId(excludeRunId, 'Current checkpoint run id'));
       for await (const input of runs(STABLE_WORKFLOW)) {
         const listedRunId = BigInt(githubId(object(input, 'Workflow run').id, 'Workflow run id'));
-        if (listedRunId === currentRunId) continue;
+        if (listedRunId === currentRunId) {
+          continue;
+        }
         const run = parseTrustedRun(input, options.repository, STABLE_WORKFLOW);
-        if (run.command === 'plan') continue;
-        if (productionLockHeld && run.status !== 'completed' && run.runAttempt !== 1)
+        if (run.command === 'plan') {
+          continue;
+        }
+        if (productionLockHeld && run.status !== 'completed' && run.runAttempt !== 1) {
           throw new Error('An unfinished repeated controller attempt needs explicit checkpoint recovery.');
-        if (productionLockHeld && ['queued', 'pending', 'waiting', 'requested'].includes(run.status)) continue;
+        }
+        if (productionLockHeld && ['queued', 'pending', 'waiting', 'requested'].includes(run.status)) {
+          continue;
+        }
         let finishedLockedWriter = false;
         if (productionLockHeld && run.status === 'in_progress') {
           // Preparation only publishes to its candidate branch, never production.
           // The production lock prevents a queued tick from beginning its job.
-          if (run.command === 'prepare') continue;
+          if (run.command === 'prepare') {
+            continue;
+          }
           const jobs: unknown[] = [];
           let total: number | null = null;
           for (let page = 1; page <= MAX_GITHUB_JOB_PAGES; page++) {
@@ -356,14 +425,20 @@ export function createStableGithubClient(options: {
               !Array.isArray(response.jobs) ||
               !Number.isSafeInteger(response.total_count) ||
               Number(response.total_count) < 0
-            )
+            ) {
               throw new Error('Locked writer job pagination is incomplete.');
-            if (total !== null && total !== response.total_count) throw new Error('Locked writer job count changed.');
+            }
+            if (total !== null && total !== response.total_count) {
+              throw new Error('Locked writer job count changed.');
+            }
             total = Number(response.total_count);
             jobs.push(...response.jobs);
-            if (jobs.length === total) break;
-            if (jobs.length > total || response.jobs.length !== 100 || page === MAX_GITHUB_JOB_PAGES)
+            if (jobs.length === total) {
+              break;
+            }
+            if (jobs.length > total || response.jobs.length !== 100 || page === MAX_GITHUB_JOB_PAGES) {
               throw new Error('Locked writer job pagination is incomplete.');
+            }
           }
           const jobIds = new Set<number>();
           const jobNames = new Set<string>();
@@ -382,8 +457,9 @@ export function createStableGithubClient(options: {
                   (checked.steps !== undefined && (!Array.isArray(checked.steps) || checked.steps.length !== 0)))) ||
               jobIds.has(id) ||
               jobNames.has(String(checked.name))
-            )
+            ) {
               throw new Error('Locked controller job identity or uniqueness cannot be proven.');
+            }
             jobIds.add(id);
             jobNames.add(String(checked.name));
             return checked;
@@ -394,8 +470,9 @@ export function createStableGithubClient(options: {
             writers[0].run_id !== run.runId ||
             writers[0].head_sha !== run.headSha ||
             writers[0].run_attempt !== run.runAttempt
-          )
+          ) {
             throw new Error('Cannot prove which controller job is waiting for the production lock.');
+          }
           const writer = writers[0];
           if (['queued', 'pending', 'waiting', 'requested'].includes(String(writer.status))) {
             if (
@@ -403,8 +480,9 @@ export function createStableGithubClient(options: {
               writer.steps.some((step) =>
                 ['completed', 'in_progress'].includes(String(object(step, 'Waiting controller step').status)),
               )
-            )
+            ) {
               throw new Error('Waiting controller job already reports executed steps.');
+            }
             continue;
           }
           finishedLockedWriter = writer.status === 'completed';
@@ -412,13 +490,16 @@ export function createStableGithubClient(options: {
         if (!productionLockHeld && listedRunId > currentRunId) {
           // Queued successors cannot write yet. A newer started/completed writer
           // means allocation order is not execution order: never load older state.
-          if (['queued', 'pending', 'waiting', 'requested'].includes(run.status)) continue;
+          if (['queued', 'pending', 'waiting', 'requested'].includes(run.status)) {
+            continue;
+          }
           throw new Error(
             `Newer stable write run ${run.runId} is ${run.status}; dispatch a new controller run before releasing.`,
           );
         }
-        if (run.status !== 'completed' && !finishedLockedWriter)
+        if (run.status !== 'completed' && !finishedLockedWriter) {
           throw new Error(`Stable checkpoint run ${run.runId} is still ${run.status}; hold until it finishes.`);
+        }
         // Notification jobs persist delivered IDs separately. If delivery never
         // starts, the original operation checkpoint still owns recovery.
         const artifact =
@@ -454,7 +535,9 @@ export function createStableGithubClient(options: {
         throw new Error('Candidate must belong to a successful completed prepare run.');
       }
       const artifact = await artifactFor(run, 'mobile-ota-stable-candidate');
-      if (artifact === null) throw new Error(`Prepare run ${runId} has no candidate artifact.`);
+      if (artifact === null) {
+        throw new Error(`Prepare run ${runId} has no candidate artifact.`);
+      }
       return artifact;
     },
     async downloadArtifact(artifactId) {
@@ -467,16 +550,23 @@ export function createStableGithubClient(options: {
         let archive = response;
         if (response.status === 302) {
           const location = response.headers.get('location');
-          if (location === null) throw new Error('GitHub artifact redirect has no location.');
+          if (location === null) {
+            throw new Error('GitHub artifact redirect has no location.');
+          }
           const destination = new URL(location);
-          if (destination.protocol !== 'https:' || destination.username !== '' || destination.password !== '')
+          if (destination.protocol !== 'https:' || destination.username !== '' || destination.password !== '') {
             throw new Error('Unsafe GitHub artifact redirect.');
+          }
           // Signed blob links need no token. Never forward GitHub credentials to storage.
           archive = await fetchImpl(destination, { signal, redirect: 'error' });
         }
-        if (!archive.ok) throw new Error(`Artifact download failed (${archive.status}).`);
+        if (!archive.ok) {
+          throw new Error(`Artifact download failed (${archive.status}).`);
+        }
         const bytes = new Uint8Array(await archive.arrayBuffer());
-        if (bytes.length < 1 || bytes.length > 1_073_741_824) throw new Error('Artifact download has an invalid size.');
+        if (bytes.length < 1 || bytes.length > 1_073_741_824) {
+          throw new Error('Artifact download has an invalid size.');
+        }
         return bytes;
       }, 120_000);
     },

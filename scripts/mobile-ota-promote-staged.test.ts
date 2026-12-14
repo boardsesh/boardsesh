@@ -15,7 +15,9 @@ import { candidateFixture } from './__tests__/helpers/ota-stable-fixtures';
 const temporaryPaths: string[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const path of temporaryPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of temporaryPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 function fixture() {
   const stage = mkdtempSync(join(tmpdir(), 'ota-staged-'));

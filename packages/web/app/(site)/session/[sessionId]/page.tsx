@@ -35,7 +35,9 @@ const fetchSessionDetail = React.cache(async (sessionId: string) => {
     return data.sessionDetail;
   } catch (err) {
     // A slow backend must not render the indexable share page as "not found".
-    if (isDeadlineError(err)) throw err;
+    if (isDeadlineError(err)) {
+      throw err;
+    }
     console.error('[SessionDetailPage] Failed to fetch session:', sessionId, err);
     return null;
   }
@@ -47,7 +49,9 @@ const fetchSessionDetail = React.cache(async (sessionId: string) => {
  * failure renders the page without the workout, never as "not found".
  */
 const fetchSessionWorkouts = React.cache(async (sessionId: string): Promise<SessionWorkoutResult[]> => {
-  if (sessionId.startsWith('daily:')) return [];
+  if (sessionId.startsWith('daily:')) {
+    return [];
+  }
   const client = new GraphQLClient(getGraphQLHttpUrl(), {
     headers: webClientIdentityHeaders(),
     signal: AbortSignal.timeout(SSR_AUTHENTICATED_FETCH_TIMEOUT_MS),

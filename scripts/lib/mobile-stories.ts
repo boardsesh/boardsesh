@@ -83,7 +83,9 @@ export interface StoryShotOptions {
 /** After parsing: turn `--story` into the `--to` route and default label. */
 export function applyStoryOptions(options: StoryShotOptions): void {
   if (options.story) {
-    if (options.to) throw new Error('Pass --to or --story, not both');
+    if (options.to) {
+      throw new Error('Pass --to or --story, not both');
+    }
     const target = { id: options.story, theme: options.theme, variant: options.variant };
     options.to = storyRoute(target);
     options.label ??= storyLabel(target);
@@ -107,14 +109,22 @@ export function findStoryLogEvent(logText: string, id: string): StoryLogEvent | 
   const missing = new RegExp(`\\[stories\\] missing ${id}(?![a-z0-9-]).*`);
   const error = new RegExp(`\\[stories\\] error (?:${idPattern}|root)(?![a-z0-9-]).*`);
   const errorMatch = error.exec(logText);
-  if (errorMatch) return { kind: 'error', line: errorMatch[0] };
+  if (errorMatch) {
+    return { kind: 'error', line: errorMatch[0] };
+  }
   for (const line of logText.split('\n')) {
     const readyMatch = ready.exec(line);
-    if (readyMatch) return { kind: 'ready', storyId: readyMatch[1] };
+    if (readyMatch) {
+      return { kind: 'ready', storyId: readyMatch[1] };
+    }
     const scenarioMatch = scenario.exec(line);
-    if (scenarioMatch) return { kind: 'scenario', storyId: scenarioMatch[1], route: scenarioMatch[2] };
+    if (scenarioMatch) {
+      return { kind: 'scenario', storyId: scenarioMatch[1], route: scenarioMatch[2] };
+    }
     const missingMatch = missing.exec(line);
-    if (missingMatch) return { kind: 'missing', line: missingMatch[0] };
+    if (missingMatch) {
+      return { kind: 'missing', line: missingMatch[0] };
+    }
   }
   return null;
 }
@@ -128,7 +138,9 @@ export function findStoryLogEvent(logText: string, id: string): StoryLogEvent | 
  * and the dev:mobile log.
  */
 export function resolveMetroLogPath(explicit: string | null, rootDir: string, port: number = METRO_PORT): string {
-  if (explicit) return resolve(explicit);
+  if (explicit) {
+    return resolve(explicit);
+  }
   const portLog = metroLogPathForPort(port);
   const devMobileLog = join(rootDir, '.boardsesh', 'mobile-metro.log');
   if (port !== DEFAULT_METRO_PORT) {
@@ -164,8 +176,12 @@ export function settleAfterStory(
         `Check required assets and the Metro log at ${logPath}.`,
     );
   }
-  if (event.kind === 'missing') throw new Error(event.line.replace('[stories] missing', 'No story'));
-  if (event.kind === 'error') throw new Error(event.line);
+  if (event.kind === 'missing') {
+    throw new Error(event.line.replace('[stories] missing', 'No story'));
+  }
+  if (event.kind === 'error') {
+    throw new Error(event.line);
+  }
   if (event.kind === 'scenario') {
     throw new Error(`Story ${id} redirects to ${event.route}; capture a view story with explicit readiness instead.`);
   }
@@ -174,12 +190,17 @@ export function settleAfterStory(
   const assertNoFailure = () => {
     for (const candidate of readCaptureLogs(boundaries).split('\n')) {
       const latest = findStoryLogEvent(candidate, id);
-      if (latest?.kind === 'error') throw new Error(latest.line);
-      if (latest?.kind === 'missing') throw new Error(latest.line.replace('[stories] missing', 'No story'));
-      if (latest?.kind === 'scenario')
+      if (latest?.kind === 'error') {
+        throw new Error(latest.line);
+      }
+      if (latest?.kind === 'missing') {
+        throw new Error(latest.line.replace('[stories] missing', 'No story'));
+      }
+      if (latest?.kind === 'scenario') {
         throw new Error(
           `Story ${id} redirects to ${latest.route}; capture a view story with explicit readiness instead.`,
         );
+      }
     }
   };
   assertNoFailure();

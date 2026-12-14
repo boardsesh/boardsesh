@@ -47,7 +47,9 @@ describe.each(ADMIN_WORKFLOWS)('%s', (name) => {
   it('pins every action to a commit SHA', () => {
     const uses = [...code.matchAll(/uses:\s*(\S+)/g)].map((match) => match[1]);
     expect(uses.length).toBeGreaterThan(0);
-    for (const action of uses) expect(action, action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+    for (const action of uses) {
+      expect(action, action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+    }
   });
 
   it('gives its admin job a timeout and the ota-stable-release environment', () => {
@@ -58,11 +60,13 @@ describe.each(ADMIN_WORKFLOWS)('%s', (name) => {
 
   it('checks out trusted main source and nothing else', () => {
     expect(adminCode.match(/uses: actions\/checkout@/g)).toHaveLength(1);
-    if (name === 'mobile-ota-unlock.yml')
+    if (name === 'mobile-ota-unlock.yml') {
       expect(adminCode).toMatch(
         /uses: actions\/checkout@[0-9a-f]{40}[^\n]*\n {8}with:\n {10}ref: \$\{\{ github\.sha \}\}\n/,
       );
-    else expect(adminCode).toMatch(/uses: actions\/checkout@[0-9a-f]{40}[^\n]*\n {8}with:\n {10}ref: main\n/);
+    } else {
+      expect(adminCode).toMatch(/uses: actions\/checkout@[0-9a-f]{40}[^\n]*\n {8}with:\n {10}ref: main\n/);
+    }
 
     expect(code).not.toContain('github.head_ref');
     expect(code).not.toContain('github.event.pull_request');
@@ -256,7 +260,9 @@ describe('mobile-ota-unlock.yml', () => {
     const runBlocks = code.split(/^ {8}run: \|$/m).slice(1);
     expect(runBlocks.length).toBeGreaterThan(0);
     // The last block ends the file; earlier ones are cut at the next step.
-    for (const block of runBlocks) expect(block.split(/^ {6}- /m)[0]).not.toContain('${{');
+    for (const block of runBlocks) {
+      expect(block.split(/^ {6}- /m)[0]).not.toContain('${{');
+    }
   });
 
   it('is awaited by direct production, backport and staged publishers only', () => {
@@ -381,7 +387,9 @@ describe('ota-rollout-proof.yml', () => {
   it('passes inputs through the environment, never into the script text', () => {
     const runBlocks = code.split(/^ {8}run: \|$/m).slice(1);
     expect(runBlocks.length).toBeGreaterThan(0);
-    for (const block of runBlocks) expect(block.split(/^ {6}- /m)[0]).not.toContain('${{');
+    for (const block of runBlocks) {
+      expect(block.split(/^ {6}- /m)[0]).not.toContain('${{');
+    }
   });
 
   it('has its own concurrency group and never cancels a running proof', () => {

@@ -103,8 +103,12 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     queryKey: ['userProfile', userId],
     queryFn: async ({ signal }) => {
       const response = await guardedFetch(`/api/internal/profile/${userId}`, { signal });
-      if (response.status === 404) throw new ProfileNotFoundError();
-      if (!response.ok) throw new Error('Failed to fetch profile');
+      if (response.status === 404) {
+        throw new ProfileNotFoundError();
+      }
+      if (!response.ok) {
+        throw new Error('Failed to fetch profile');
+      }
       const body = await response.json();
       return {
         id: body.id,
@@ -137,7 +141,9 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   useEffect(() => {
     if (profileInitial !== previousProfileSeed.current) {
       previousProfileSeed.current = profileInitial;
-      if (profileInitial) queryClient.setQueryData(['userProfile', userId], profileInitial);
+      if (profileInitial) {
+        queryClient.setQueryData(['userProfile', userId], profileInitial);
+      }
     }
   }, [profileInitial, queryClient, userId]);
 
@@ -147,9 +153,15 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // showMessage changes when the account does, so remember which error was already shown.
   const shownProfileErrorRef = useRef<unknown>(null);
   useEffect(() => {
-    if (!profileError || shownProfileErrorRef.current === profileError) return;
-    if (profileError instanceof ProfileNotFoundError) return;
-    if (isAbortError(profileError) || isSessionSuperseded(profileError)) return;
+    if (!profileError || shownProfileErrorRef.current === profileError) {
+      return;
+    }
+    if (profileError instanceof ProfileNotFoundError) {
+      return;
+    }
+    if (isAbortError(profileError) || isSessionSuperseded(profileError)) {
+      return;
+    }
     shownProfileErrorRef.current = profileError;
     console.error('Failed to fetch profile:', profileError);
     showMessage('Failed to load profile data', 'error');
@@ -246,19 +258,25 @@ export function useProfileData(userId: string, initialData?: InitialData) {
 
   useEffect(() => {
     const err = ticksQuery.error;
-    if (!err || isAbortError(err)) return;
+    if (!err || isAbortError(err)) {
+      return;
+    }
     console.error('Error fetching all boards ticks:', err);
   }, [ticksQuery.error]);
 
   useEffect(() => {
     const err = profileStatsQuery.error;
-    if (!err || isAbortError(err)) return;
+    if (!err || isAbortError(err)) {
+      return;
+    }
     console.error('Error fetching profile stats:', err);
   }, [profileStatsQuery.error]);
 
   useEffect(() => {
     const err = percentileQuery.error;
-    if (!err || isAbortError(err)) return;
+    if (!err || isAbortError(err)) {
+      return;
+    }
     console.error('Error fetching climb percentile:', err);
   }, [percentileQuery.error]);
 
@@ -283,7 +301,9 @@ export function useProfileData(userId: string, initialData?: InitialData) {
 
   // Filter allBoardsTicks by selected board
   const filteredBoardsTicks = useMemo<BoardTicks>(() => {
-    if (selectedBoard === 'all') return allBoardsTicks;
+    if (selectedBoard === 'all') {
+      return allBoardsTicks;
+    }
     return { [selectedBoard]: allBoardsTicks[selectedBoard] || [] };
   }, [allBoardsTicks, selectedBoard]);
 
@@ -330,7 +350,9 @@ export function useProfileData(userId: string, initialData?: InitialData) {
         // Prefer the server-coalesced consensus value; fall back to the raw
         // override when absent (test fixtures, transient optimistic writes).
         const grade = tick.effectiveDifficulty ?? tick.difficulty;
-        if (grade == null) continue;
+        if (grade == null) {
+          continue;
+        }
         if ((tick.status === 'send' || tick.status === 'flash') && grade > maxSendDifficulty) {
           maxSendDifficulty = grade;
           hardestSendBoard = boardType;

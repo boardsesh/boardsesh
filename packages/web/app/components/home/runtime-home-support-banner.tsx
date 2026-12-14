@@ -17,10 +17,14 @@ export default function RuntimeHomeSupportBanner({ copy }: HomeSupportBannerProp
       setVisit((previousVisit) => previousVisit + 1);
     };
     const pageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) refresh();
+      if (event.persisted) {
+        refresh();
+      }
     };
     const visibilityChange = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible') {
+        refresh();
+      }
     };
     refresh();
     window.addEventListener('pageshow', pageShow);
@@ -33,11 +37,15 @@ export default function RuntimeHomeSupportBanner({ copy }: HomeSupportBannerProp
     };
   }, []);
   useEffect(() => {
-    if (!eligible || Banner || !isSupportBannerWindow(new Date())) return;
+    if (!eligible || Banner || !isSupportBannerWindow(new Date())) {
+      return;
+    }
     let mounted = true;
     void import('./home-support-banner')
       .then(({ default: SupportBanner }) => {
-        if (mounted) setBanner(() => SupportBanner);
+        if (mounted) {
+          setBanner(() => SupportBanner);
+        }
       })
       .catch(() => {
         // Optional support UI can retry on the next visit after a chunk outage.

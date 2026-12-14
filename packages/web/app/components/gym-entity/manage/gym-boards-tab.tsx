@@ -146,12 +146,15 @@ export default function GymBoardsTab({ gym, onGymChange, onDirtyChange }: GymMan
 
   const refreshContext = refreshContextRef.current;
   const refreshGym = async () => {
-    if (!token || !isMountedRef.current || refreshContextRef.current !== refreshContext) return;
+    if (!token || !isMountedRef.current || refreshContextRef.current !== refreshContext) {
+      return;
+    }
     try {
       const client = createGraphQLHttpClient(token);
       const response = await client.request<GetGymQueryResponse, GetGymQueryVariables>(GET_GYM, { gymUuid: gym.uuid });
-      if (isMountedRef.current && refreshContextRef.current === refreshContext && response.gym)
+      if (isMountedRef.current && refreshContextRef.current === refreshContext && response.gym) {
         onGymChange(response.gym);
+      }
     } catch (error) {
       console.error('Failed to refresh gym after board change:', error);
     }
@@ -259,7 +262,9 @@ export function GymBoardAssociation({
 
   const fetchBoards = useCallback(async () => {
     const requestGeneration = ++boardRequestGenerationRef.current;
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     setLoadError(false);
     try {
       const client = createGraphQLHttpClient(token);
@@ -267,10 +272,14 @@ export function GymBoardAssociation({
         GET_GYM_BOARDS_FOR_MANAGE,
         { gymUuid: gym.uuid },
       );
-      if (requestGeneration !== boardRequestGenerationRef.current || !isMountedRef.current) return;
+      if (requestGeneration !== boardRequestGenerationRef.current || !isMountedRef.current) {
+        return;
+      }
       setBoards(data.gymBoards ?? []);
     } catch (error) {
-      if (requestGeneration !== boardRequestGenerationRef.current || !isMountedRef.current) return;
+      if (requestGeneration !== boardRequestGenerationRef.current || !isMountedRef.current) {
+        return;
+      }
       console.error('Failed to load gym boards:', error);
       setLoadError(true);
       setBoards([]);
@@ -292,7 +301,9 @@ export function GymBoardAssociation({
   }, []);
 
   const handleRemoveConfirm = async () => {
-    if (!removeTarget || removalPendingRef.current || removeTarget.canRemoveFromGym !== true) return;
+    if (!removeTarget || removalPendingRef.current || removeTarget.canRemoveFromGym !== true) {
+      return;
+    }
     const target = removeTarget;
     removalPendingRef.current = true;
     setRemovingBoardUuid(target.uuid);
@@ -303,41 +314,59 @@ export function GymBoardAssociation({
           ? (await unlinkMutation.execute({ input: { boardUuid: target.uuid, gymUuid: null } }))?.linkBoardToGym
           : (await detachMutation.execute({ input: { gymUuid: gym.uuid, boardUuid: target.uuid } }))
               ?.detachBoardFromGym;
-      if (!removed) return;
+      if (!removed) {
+        return;
+      }
       void retireGymReportingReceiptsForGym(queryClient, gym.uuid);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        return;
+      }
       setBoards((previous) => previous?.filter((board) => board.uuid !== target.uuid) ?? null);
       // The public gym page and kiosks read the listing on the server.
       router.refresh();
       await fetchBoards();
-      if (isMountedRef.current) await onAssociated?.();
+      if (isMountedRef.current) {
+        await onAssociated?.();
+      }
     } finally {
       removalPendingRef.current = false;
-      if (isMountedRef.current) setRemovingBoardUuid(null);
+      if (isMountedRef.current) {
+        setRemovingBoardUuid(null);
+      }
     }
   };
 
   const handleDeleteConfirm = async () => {
-    if (!allowDelete || !deleteTarget || deletionPendingRef.current || deleteTarget.canDelete !== true) return;
+    if (!allowDelete || !deleteTarget || deletionPendingRef.current || deleteTarget.canDelete !== true) {
+      return;
+    }
     const target = deleteTarget;
     deletionPendingRef.current = true;
     setDeletingBoardUuid(target.uuid);
     setDeleteTarget(null);
     try {
       const response = await deleteMutation.execute({ boardUuid: target.uuid });
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        return;
+      }
       if (!response?.deleteBoard) {
-        if (response) showMessage(tBoards('boardEntity.snackbar.deleteFailed'), 'error');
+        if (response) {
+          showMessage(tBoards('boardEntity.snackbar.deleteFailed'), 'error');
+        }
         return;
       }
       setBoards((previous) => previous?.filter((board) => board.uuid !== target.uuid) ?? null);
       showMessage(tBoards('boardEntity.snackbar.deleted'), 'success');
       router.refresh();
       await fetchBoards();
-      if (isMountedRef.current) await onAssociated?.();
+      if (isMountedRef.current) {
+        await onAssociated?.();
+      }
     } finally {
       deletionPendingRef.current = false;
-      if (isMountedRef.current) setDeletingBoardUuid(null);
+      if (isMountedRef.current) {
+        setDeletingBoardUuid(null);
+      }
     }
   };
 
@@ -602,7 +631,9 @@ export function GymBoardAssociation({
 function BoardPosterAction({ board }: { board: UserBoard }) {
   const { t } = useTranslation('kiosk');
   const posterHref = boardPosterConsoleHref(board);
-  if (!posterHref) return null;
+  if (!posterHref) {
+    return null;
+  }
   return (
     <Button
       size="small"
@@ -651,7 +682,9 @@ function AddBoardDialog({ open, gymUuid, viewerUserId, linkedBoardUuids, onClose
 
   const fetchPage = useCallback(
     async (offset: number, append: boolean, requestVersion: number) => {
-      if (!token || loadingRef.current) return;
+      if (!token || loadingRef.current) {
+        return;
+      }
       loadingRef.current = true;
       setLoadingMore(append);
       setLoadError(false);
@@ -660,7 +693,9 @@ function AddBoardDialog({ open, gymUuid, viewerUserId, linkedBoardUuids, onClose
         const response = await client.request<GetMyBoardsQueryResponse>(GET_MY_BOARDS, {
           input: { limit: 50, offset },
         });
-        if (requestVersionRef.current !== requestVersion) return;
+        if (requestVersionRef.current !== requestVersion) {
+          return;
+        }
         // ownerId, not isOwned — myBoards includes followed boards, and isOwned
         // is the physical-ownership column, not the account that may link it.
         const available = linkableBoards(response.myBoards.boards, gymUuid, linkedBoardUuidsRef.current, viewerUserId);
@@ -674,7 +709,9 @@ function AddBoardDialog({ open, gymUuid, viewerUserId, linkedBoardUuids, onClose
         console.error('Failed to load your boards:', error);
         if (requestVersionRef.current === requestVersion) {
           setLoadError(true);
-          if (!append) setCandidates([]);
+          if (!append) {
+            setCandidates([]);
+          }
         }
       } finally {
         if (requestVersionRef.current === requestVersion) {
@@ -689,7 +726,9 @@ function AddBoardDialog({ open, gymUuid, viewerUserId, linkedBoardUuids, onClose
   useEffect(() => {
     requestVersionRef.current += 1;
     loadingRef.current = false;
-    if (!open || !token) return;
+    if (!open || !token) {
+      return;
+    }
     setCandidates(null);
     setHasMore(false);
     setNextOffset(0);
@@ -812,7 +851,9 @@ function StrayBoardsSection({ gymUuid, onAttached }: StrayBoardsSectionProps) {
   );
 
   const fetchStrays = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     setLoadError(false);
     try {
       const client = createGraphQLHttpClient(token);

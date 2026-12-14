@@ -119,15 +119,23 @@ const ALLOWED: Record<string, string> = {
 function triggers(workflow: Workflow): Record<string, unknown> {
   // YAML 1.1 reads a bare `on:` key as boolean true.
   const raw = workflow.on ?? workflow.true;
-  if (typeof raw === 'string') return { [raw]: null };
-  if (Array.isArray(raw)) return Object.fromEntries(raw.map((event: string) => [event, null]));
+  if (typeof raw === 'string') {
+    return { [raw]: null };
+  }
+  if (Array.isArray(raw)) {
+    return Object.fromEntries(raw.map((event: string) => [event, null]));
+  }
   return (raw ?? {}) as Record<string, unknown>;
 }
 
 function pushReachesMain(config: unknown): boolean {
-  if (config === null || typeof config !== 'object') return true;
+  if (config === null || typeof config !== 'object') {
+    return true;
+  }
   const { branches, tags } = config as { branches?: string[]; tags?: string[] };
-  if (Array.isArray(branches)) return branches.some((branch) => ['main', '*', '**'].includes(branch));
+  if (Array.isArray(branches)) {
+    return branches.some((branch) => ['main', '*', '**'].includes(branch));
+  }
   return !Array.isArray(tags);
 }
 
@@ -140,7 +148,9 @@ function runsInDefaultBranchContext(workflow: Workflow): boolean {
 /** Terms of a `${{ a || b && 'c' }}` expression, or null for a literal ref. */
 function expressionTerms(ref: string): string[] | null {
   const expressions = [...ref.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => match[1] ?? '');
-  if (expressions.length === 0) return null;
+  if (expressions.length === 0) {
+    return null;
+  }
   return expressions
     .flatMap((expression) => expression.split(/\|\||&&|==|!=|[()!]/))
     .map((term) => term.trim())
@@ -158,9 +168,13 @@ function scalarInput(step: Step, name: string): string {
 const checkoutRef = (step: Step) => scalarInput(step, 'ref');
 
 function isTrustedRef(ref: string, workflow: Workflow): boolean {
-  if (ref === '') return true;
+  if (ref === '') {
+    return true;
+  }
   const terms = expressionTerms(ref);
-  if (terms === null) return true;
+  if (terms === null) {
+    return true;
+  }
   const hasTarget = 'pull_request_target' in triggers(workflow);
   return terms.every(
     (term) =>
@@ -173,10 +187,14 @@ function isTrustedRef(ref: string, workflow: Workflow): boolean {
 
 /** True when a step runs code from the workspace a computed checkout may have filled. */
 function executes(step: Step): boolean {
-  if (typeof step.run === 'string' || (step.uses ?? '').startsWith('./')) return true;
+  if (typeof step.run === 'string' || (step.uses ?? '').startsWith('./')) {
+    return true;
+  }
   // setup-vp (and friends) can install the workspace, running its lifecycle scripts.
   const runInstall = scalarInput(step, 'run-install');
-  if (runInstall !== '' && runInstall !== 'false') return true;
+  if (runInstall !== '' && runInstall !== 'false') {
+    return true;
+  }
   // A github-script step that loads a module from disk runs whatever the checkout put there.
   const script = step.with?.script;
   if ((step.uses ?? '').startsWith('actions/github-script@') && typeof script === 'string') {
@@ -204,27 +222,40 @@ function findViolations(files: Array<{ file: string; workflow: Workflow }>) {
   const violations: string[] = [];
   const used = new Set<string>();
   for (const { file, workflow } of files) {
-    if (!runsInDefaultBranchContext(workflow)) continue;
+    if (!runsInDefaultBranchContext(workflow)) {
+      continue;
+    }
     for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
       const steps = job.steps ?? [];
       steps.forEach((step, index) => {
         const where = `${file}::${jobName}::${step.name ?? step.uses ?? step.id ?? index}`;
         if (typeof step.run === 'string' && (PR_FETCH.test(step.run) || COMPUTED_GIT_CHECKOUT.test(step.run))) {
-          if (ALLOWED[where]) used.add(where);
-          else violations.push(`${where}: checks out a pull request or computed ref in a run step`);
+          if (ALLOWED[where]) {
+            used.add(where);
+          } else {
+            violations.push(`${where}: checks out a pull request or computed ref in a run step`);
+          }
         }
-        if (!isCheckout(step)) return;
+        if (!isCheckout(step)) {
+          return;
+        }
         const foreign = foreignRepository(step);
-        if (!foreign && isTrustedRef(checkoutRef(step), workflow)) return;
-        if (!steps.slice(index + 1).some(executes)) return;
+        if (!foreign && isTrustedRef(checkoutRef(step), workflow)) {
+          return;
+        }
+        if (!steps.slice(index + 1).some(executes)) {
+          return;
+        }
         const key = foreign
           ? `${file} ${scalarInput(step, 'repository')} ${checkoutRef(step)}`
           : `${file} ${checkoutRef(step)}`;
-        if (ALLOWED[key]) used.add(key);
-        else
+        if (ALLOWED[key]) {
+          used.add(key);
+        } else {
           violations.push(
             `${where}: checks out ${foreign ? 'another repository' : checkoutRef(step)} and later runs code`,
           );
+        }
       });
     }
   }
@@ -311,7 +342,9 @@ describe('default-branch workflows never execute unreviewed checkouts', () => {
       job(['      - run: git checkout "$PR_SHA" && make']),
       job(['      - run: git worktree add ../pr "${{ inputs.sha }}"']),
     ];
-    for (const workflow of cases) expect(findViolations([{ file: 'x.yml', workflow }]).violations).toHaveLength(1);
+    for (const workflow of cases) {
+      expect(findViolations([{ file: 'x.yml', workflow }]).violations).toHaveLength(1);
+    }
     const builtinOnly = job([
       ...computed,
       '      - uses: actions/github-script@v7',
@@ -361,7 +394,9 @@ async function runGateStep(
 ): Promise<GateResult> {
   const workflow = parse(readFileSync(resolve(WORKFLOW_DIR, file), 'utf8')) as Workflow;
   const script = workflow.jobs?.[job]?.steps?.find((step) => step.id === stepId)?.with?.script;
-  if (typeof script !== 'string') throw new Error(`${file}: missing ${job}.${stepId} script`);
+  if (typeof script !== 'string') {
+    throw new Error(`${file}: missing ${job}.${stepId} script`);
+  }
   const outputs: GateResult = new Map();
   const core = {
     setOutput: (key: string, value: unknown) => outputs.set(key, value),

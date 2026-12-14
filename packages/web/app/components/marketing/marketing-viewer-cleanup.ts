@@ -7,7 +7,9 @@ import { clearInitializedMarketingQueries } from './marketing-query-cleanup';
 /** The persistent session owner invokes this once per accepted change or retirement. */
 export async function clearMarketingViewerState(): Promise<void> {
   const queriesCleared = clearInitializedMarketingQueries();
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PRIVACY_REVOKED_EVENT));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(PRIVACY_REVOKED_EVENT));
+  }
   await Promise.all([
     queriesCleared,
     Promise.resolve(createIdbPersister().removeClient()),

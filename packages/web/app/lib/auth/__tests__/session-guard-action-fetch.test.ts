@@ -33,8 +33,11 @@ const refuse = (response: ServerResponse) =>
 /** The route's check, against a cookie the test moves. */
 let cookieViewer: string;
 function routeChecks(request: IncomingMessage, response: ServerResponse) {
-  if (request.headers['x-boardsesh-expected-viewer'] === cookieViewer) json(response, 200, { ok: true });
-  else refuse(response);
+  if (request.headers['x-boardsesh-expected-viewer'] === cookieViewer) {
+    json(response, 200, { ok: true });
+  } else {
+    refuse(response);
+  }
 }
 
 let reloadPage: ReturnType<typeof vi.fn<() => void>>;
@@ -52,7 +55,9 @@ function pageShowing(viewer: SessionViewer) {
       // The provider answers later: a probe, then maybe a session read. A check
       // an earlier case's page asked for never reaches this case.
       setTimeout(() => {
-        if (guard === page) onCheck();
+        if (guard === page) {
+          onCheck();
+        }
       }, 5);
     },
     pageOrigin: () => pageOrigin,
@@ -69,7 +74,9 @@ const register = () => guard.actionFetch(controllers(), { method: 'POST', body: 
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  if (!address || typeof address === 'string') {
+    throw new Error('Missing fixture address');
+  }
   pageOrigin = `http://127.0.0.1:${address.port}`;
 });
 
@@ -185,7 +192,9 @@ describe('a re-check that changes nothing (the page and the server disagree)', (
       }, 40);
     };
     handle = (_request, response) => {
-      if (received.length === 2) retriedAfterProbe = probeReported;
+      if (received.length === 2) {
+        retriedAfterProbe = probeReported;
+      }
       refuse(response);
     };
 

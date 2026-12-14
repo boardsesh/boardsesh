@@ -55,7 +55,9 @@ export default function ProfileBetaSection({ userId, initialBeta }: ProfileBetaS
       const link = mapBetaLinkRow(row.betaLink);
       mapped.push(link);
       // Keep the newest row's climb metadata when legacy rows repeat a URL.
-      if (nameByLink.has(link.link)) continue;
+      if (nameByLink.has(link.link)) {
+        continue;
+      }
       nameByLink.set(link.link, row.climbName);
       const href =
         row.layoutId != null && link.angle != null
@@ -72,7 +74,9 @@ export default function ProfileBetaSection({ userId, initialBeta }: ProfileBetaS
     return { links: mapped, climbNameByLink: nameByLink, climbHrefByLink: hrefByLink };
   }, [rows]);
 
-  if (links.length === 0) return null;
+  if (links.length === 0) {
+    return null;
+  }
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: '100%' }}>

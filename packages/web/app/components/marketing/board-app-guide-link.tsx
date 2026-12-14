@@ -8,7 +8,9 @@ import { getBoardAppGuidePath } from '@/app/lib/i18n/published-locales';
 /** Published in English only; the label makes the language change explicit. */
 export default async function BoardAppGuideLink({ board }: { board: BoardName }) {
   const guidePath = getBoardAppGuidePath(board);
-  if (!guidePath) return null;
+  if (!guidePath) {
+    return null;
+  }
   const { t } = await getServerTranslation('website');
   return (
     <MuiLink

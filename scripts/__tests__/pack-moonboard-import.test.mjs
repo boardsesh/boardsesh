@@ -46,7 +46,9 @@ void test('staging rewrites only the copied manifest and excludes lifecycle hook
   assert.equal(staged.dependencies['@boardsesh/dependency'], TEST_VERSION);
   assert.equal(staged.peerDependencies['@boardsesh/peer'], TEST_VERSION);
   assert.equal(staged.dependencies.external, '^1.2.3');
-  for (const field of ['scripts', 'devDependencies', 'publishConfig', 'config']) assert.equal(field in staged, false);
+  for (const field of ['scripts', 'devDependencies', 'publishConfig', 'config']) {
+    assert.equal(field in staged, false);
+  }
   assert.equal(original.version, '1.0.0');
   assert.equal(original.dependencies['@boardsesh/dependency'], 'workspace:*');
   assert.throws(

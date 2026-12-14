@@ -175,7 +175,9 @@ describe('every patched file is gated on the step that checks the patch', () => 
         globs.push(entry[1]);
         continue;
       }
-      if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
+      if (line.trim() === '' || line.trimStart().startsWith('#')) {
+        continue;
+      }
       break;
     }
     return globs;
@@ -183,7 +185,9 @@ describe('every patched file is gated on the step that checks the patch', () => 
 
   /** Only the shapes these filters actually use: exact paths and `dir/*.ext`. */
   function matches(glob: string, filePath: string): boolean {
-    if (!glob.includes('*')) return glob === filePath;
+    if (!glob.includes('*')) {
+      return glob === filePath;
+    }
     const pattern = new RegExp(
       `^${glob
         .split('*')

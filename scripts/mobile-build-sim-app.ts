@@ -118,7 +118,9 @@ function expoPrebuild(clean: boolean): void {
   // `--no-install` so pod install is an explicit, separately-logged step (a
   // common CI failure point).
   const prebuildArgs = ['expo', 'prebuild', '--platform', 'ios', '--no-install'];
-  if (clean) prebuildArgs.push('--clean');
+  if (clean) {
+    prebuildArgs.push('--clean');
+  }
   const status = run('vp', ['exec', ...prebuildArgs], MOBILE_DIR);
   if (status !== 0) {
     throw new Error(`expo prebuild failed with exit code ${status}`);
@@ -130,7 +132,9 @@ function readPlistString(plistPath: string, key: string): string | null {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  if (result.status !== 0) return null;
+  if (result.status !== 0) {
+    return null;
+  }
   return result.stdout.trim();
 }
 
@@ -139,7 +143,9 @@ function readPlistJson(plistPath: string, key: string): unknown {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  if (result.status !== 0) return null;
+  if (result.status !== 0) {
+    return null;
+  }
   try {
     return JSON.parse(result.stdout) as unknown;
   } catch {
@@ -264,7 +270,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   // Tells app.config.ts to register ./plugins/with-screenshot-dev-menu, which
   // bakes dev-menu suppression into Info.plist so the dev-client chrome can't
   // cover the captured screens on a cold relaunch. Read at prebuild time.
-  if (process.env.BOARDSESH_PROFILE_BUILD !== '1') process.env.BOARDSESH_SCREENSHOT_BUILD = '1';
+  if (process.env.BOARDSESH_PROFILE_BUILD !== '1') {
+    process.env.BOARDSESH_SCREENSHOT_BUILD = '1';
+  }
 
   try {
     const paths = createMobileIosCachePaths(process.env, MOBILE_DIR);
@@ -273,14 +281,18 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
       ensureNativeProject(options.clean);
       if (process.env.BOARDSESH_PROFILE_BUILD === '1' && options.configuration === 'Debug') {
         const port = Number(process.env.BOARDSESH_METRO_PORT ?? '8081');
-        if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid profiling Metro port.');
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          throw new Error('Invalid profiling Metro port.');
+        }
         const delegatePath = join(IOS_DIR, 'Boardsesh', 'AppDelegate.swift');
         const delegate = readFileSync(delegatePath, 'utf8').replace(
           /^\s*RCTBundleURLProvider\.sharedSettings\(\)\.jsLocation = "localhost:\d+"\n/gm,
           '',
         );
         const marker = 'return RCTBundleURLProvider.sharedSettings().jsBundleURL';
-        if (!delegate.includes(marker)) throw new Error('Could not configure profiling AppDelegate bundle URL.');
+        if (!delegate.includes(marker)) {
+          throw new Error('Could not configure profiling AppDelegate bundle URL.');
+        }
         writeFileSync(
           delegatePath,
           delegate.replace(

@@ -4,8 +4,9 @@ import { load, fileSha256, sha256, imageDifference, requireCondition as check, s
 export function verifyPrepared(work) {
   const prepared = load(join(work, 'prepared.json'));
   check(prepared.status === 'PREPARED_ONE_RICH_42_NOT_EXECUTED', 'Invalid preparation');
-  for (const [path, expected] of Object.entries(prepared.files))
+  for (const [path, expected] of Object.entries(prepared.files)) {
     check(fileSha256(join(work, path)) === expected, `Prepared file changed: ${path}`);
+  }
   return prepared;
 }
 /** How far an intermediate class's measured weight may sit from its uniform weight. */
@@ -33,26 +34,35 @@ export function swapClassChecks(classes, stills, image, sample) {
       top = Math.max(0, Math.floor(bounds[1] - pad));
     const right = Math.min(width, Math.ceil(bounds[2] + pad)),
       bottom = Math.min(height, Math.ceil(bounds[3] + pad));
-    for (let y = top; y < bottom; y++) mask.fill(value, y * width + left, y * width + right);
+    for (let y = top; y < bottom; y++) {
+      mask.fill(value, y * width + left, y * width + right);
+    }
   };
   /** The bounds of `ids`, less everything within glow reach of any other lit hold. */
   const region = (ids) => {
     const mask = new Uint8Array(width * height);
-    for (const id of ids) paint(mask, id, 0, 1);
-    for (const id of Object.keys(classes.holds).map(Number))
-      if (!ids.includes(id)) paint(mask, id, classes.holds[id].reach + 2, 0);
+    for (const id of ids) {
+      paint(mask, id, 0, 1);
+    }
+    for (const id of Object.keys(classes.holds).map(Number)) {
+      if (!ids.includes(id)) {
+        paint(mask, id, classes.holds[id].reach + 2, 0);
+      }
+    }
     return mask;
   };
   const distance = (first, second, pixel) => {
     let sum = 0;
-    for (let channel = 0; channel < 4; channel++)
+    for (let channel = 0; channel < 4; channel++) {
       sum += Math.abs(first[pixel * 4 + channel] - second[pixel * 4 + channel]);
+    }
     return sum;
   };
   const largest = (first, second, pixel) => {
     let maximum = 0;
-    for (let channel = 0; channel < 4; channel++)
+    for (let channel = 0; channel < 4; channel++) {
       maximum = Math.max(maximum, Math.abs(first[pixel * 4 + channel] - second[pixel * 4 + channel]));
+    }
     return maximum;
   };
   // Slot 0 is the current climb (A); slots 1 and 2 hold B in this fixture.
@@ -74,7 +84,9 @@ export function swapClassChecks(classes, stills, image, sample) {
       moved = 0,
       span = 0;
     for (let pixel = 0; pixel < mask.length; pixel++) {
-      if (!mask[pixel]) continue;
+      if (!mask[pixel]) {
+        continue;
+      }
       pixels++;
       worst = Math.max(worst, largest(image, other, pixel));
       moved += distance(image, other, pixel);
@@ -82,22 +94,28 @@ export function swapClassChecks(classes, stills, image, sample) {
     }
     check(pixels >= 500 && span > 0, `Too few ${climb}-only pixels to judge the swap`);
     const measured = moved / span;
-    if (weight === 0) check(worst <= 1, `${sample.name}: ${climb}-only holds are lit at weight 0`);
-    else
+    if (weight === 0) {
+      check(worst <= 1, `${sample.name}: ${climb}-only holds are lit at weight 0`);
+    } else {
       check(
         Math.abs(measured - weight) <= SWAP_WEIGHT_TOLERANCE,
         `${sample.name}: ${climb}-only holds at ${measured.toFixed(3)}, not ${weight}`,
       );
+    }
     rows.push({ climb, weight, measured, pixels, worstAgainstOtherStill: worst });
   }
   const sharedWeight = sample.swap[2] ?? 1;
   if (sharedWeight === 1) {
     const shared = new Uint8Array(width * height);
-    for (const id of classes.shared) paint(shared, id, 0, 1);
+    for (const id of classes.shared) {
+      paint(shared, id, 0, 1);
+    }
     let sharedPixels = 0,
       sharedWorst = 0;
     for (let pixel = 0; pixel < shared.length; pixel++) {
-      if (!shared[pixel] || largest(stills.A, stills.B, pixel) !== 0) continue;
+      if (!shared[pixel] || largest(stills.A, stills.B, pixel) !== 0) {
+        continue;
+      }
       sharedPixels++;
       sharedWorst = Math.max(sharedWorst, largest(image, stills.A, pixel));
     }
@@ -122,7 +140,9 @@ export function swapClassChecks(classes, stills, image, sample) {
     moved = 0,
     span = 0;
   for (let pixel = 0; pixel < mask.length; pixel++) {
-    if (!mask[pixel] || largest(stills.A, stills.B, pixel) !== 0) continue;
+    if (!mask[pixel] || largest(stills.A, stills.B, pixel) !== 0) {
+      continue;
+    }
     const [imageSum, imageWorst] = fromVeil(image, pixel);
     sharedPixels++;
     sharedWorst = Math.max(sharedWorst, imageWorst);
@@ -131,12 +151,14 @@ export function swapClassChecks(classes, stills, image, sample) {
   }
   check(sharedPixels >= 500 && span > 0, 'Too few shared-hold pixels to judge the shared weight');
   const sharedMeasured = moved / span;
-  if (sharedWeight === 0) check(sharedWorst <= 1, `${sample.name}: shared holds are lit at weight 0`);
-  else
+  if (sharedWeight === 0) {
+    check(sharedWorst <= 1, `${sample.name}: shared holds are lit at weight 0`);
+  } else {
     check(
       Math.abs(sharedMeasured - sharedWeight) <= SWAP_WEIGHT_TOLERANCE,
       `${sample.name}: shared holds at ${sharedMeasured.toFixed(3)}, not ${sharedWeight}`,
     );
+  }
   return { classes: rows, sharedWeight, sharedPixels, sharedWorstAgainstVeil: sharedWorst, sharedMeasured };
 }
 
@@ -189,11 +211,12 @@ export function analyse(work, renders, backend) {
     );
     const oldSha256 = sha256(old),
       newSha256 = sha256(actual);
-    if (nativeRow.oldRgbaSha256)
+    if (nativeRow.oldRgbaSha256) {
       check(
         nativeRow.oldRgbaSha256 === oldSha256 && nativeRow.newRgbaSha256 === newSha256,
         'Native output hash mismatch',
       );
+    }
     hashes.set(`${sample.name}-old`, oldSha256);
     hashes.set(`${sample.name}-new`, newSha256);
     let oracle = null;
@@ -228,12 +251,14 @@ export function analyse(work, renders, backend) {
     );
     check(hashes.get(`forward-2-m0-${mode}`) !== hashes.get(`forward-2-m1-${mode}`), 'Display mirror is vacuous');
     check(hashes.get(`previous-0-m0-${mode}`) !== hashes.get(`forward-1-m0-${mode}`), 'Previous selector is vacuous');
-    for (const mirror of [0, 1])
-      for (let index = 0; index < 5; index++)
+    for (const mirror of [0, 1]) {
+      for (let index = 0; index < 5; index++) {
         check(
           hashes.get(`forward-${index}-m${mirror}-${mode}`) === hashes.get(`reverse-${4 - index}-m${mirror}-${mode}`),
           'Reverse control replay differs',
         );
+      }
+    }
     // The swap settles on the same stills as the wipe, ignores the display
     // mirror (position plays no part), and each weight change shows.
     check(hashes.get(`swap-0-m0-${mode}`) === hashes.get(`forward-0-m0-${mode}`), 'Swap rest differs from still');
@@ -249,8 +274,9 @@ export function analyse(work, renders, backend) {
       ['swap-shared-1-m0', 'swap-2-m0'],
       ['swap-shared-0-m0', 'swap-1-m0'],
       ['swap-shared-3-m0', 'swap-0-m0'],
-    ])
+    ]) {
       check(hashes.get(`${first}-${mode}`) !== hashes.get(`${second}-${mode}`), 'Swap weights are vacuous');
+    }
   }
   // The swap's arithmetic against the Rust stills, independently of both shaders.
   const stillFor = (name) => {
@@ -260,14 +286,16 @@ export function analyse(work, renders, backend) {
   };
   const stills = { A: stillFor('swap-0-m0'), B: stillFor('swap-4-m0') };
   const swapClasses = {};
-  for (const sample of metadata.samples.filter((candidate) => candidate.swap && !candidate.oracle))
-    for (const mode of ['old', 'new'])
+  for (const sample of metadata.samples.filter((candidate) => candidate.swap && !candidate.oracle)) {
+    for (const mode of ['old', 'new']) {
       swapClasses[`${sample.name}-${mode}`] = swapClassChecks(
         metadata.swapClasses,
         stills,
         raw(`${sample.name}-${mode}.rgba`),
         sample,
       );
+    }
+  }
   verifyPrepared(work);
   return {
     status: `PASS_INDEPENDENT_${backend}_RICH_42`,

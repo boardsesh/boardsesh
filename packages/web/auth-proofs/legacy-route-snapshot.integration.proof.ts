@@ -45,7 +45,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
       credential,
       secret: process.env.NEXTAUTH_SECRET ?? '',
     });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -249,8 +251,9 @@ describe('legacy mode with a first-party cookie left from before a rollback (rev
       ...plain.signOutShownLogin.setCookies,
       ...FIRST_PARTY_CLEARS,
     ]);
-    for (const unchanged of ['loginWrong', 'sessionSignedIn', 'sessionAnonymous', 'signOutOtherLogin'] as const)
+    for (const unchanged of ['loginWrong', 'sessionSignedIn', 'sessionAnonymous', 'signOutOtherLogin'] as const) {
       expect(carried[unchanged]).toEqual(plain[unchanged]);
+    }
     expect(
       await normalizedResponse(await callRoute(authRoute, '/api/auth/csrf', { cookie: carriedFirstParty })),
     ).toEqual(plainCsrf);

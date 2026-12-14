@@ -69,7 +69,9 @@ export async function packBle(outputDir: string, versions: Record<string, string
       const directory = name.split('/')[1];
       const root = join('packages/shared', directory);
       const manifest: WorkspaceManifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-      if (manifest.name !== name) throw new Error(`Unexpected package name in ${root}`);
+      if (manifest.name !== name) {
+        throw new Error(`Unexpected package name in ${root}`);
+      }
       const metadata = bleManifest(manifest, versions);
       const payload = join(stage, directory);
       const entries = Object.values(manifest.exports).map((entry) => entry.import);
@@ -91,12 +93,20 @@ export async function packBle(outputDir: string, versions: Record<string, string
       );
       // Source maps contain host-specific paths and would break checksum retries.
       for (const filename of await readdir(join(payload, 'dist'))) {
-        if (!/\.(?:js|d\.ts)$/.test(filename)) throw new Error(`Unexpected BLE build output: ${name}/${filename}`);
+        if (!/\.(?:js|d\.ts)$/.test(filename)) {
+          throw new Error(`Unexpected BLE build output: ${name}/${filename}`);
+        }
       }
       const files = ['README.md', 'LICENSE'];
-      if (name !== '@boardsesh/ble-core') files.push('docs');
-      if (name === '@boardsesh/wled-ble-protocol') files.push('test-vectors.json');
-      for (const file of files) await cp(join(root, file), join(payload, file), { recursive: true });
+      if (name !== '@boardsesh/ble-core') {
+        files.push('docs');
+      }
+      if (name === '@boardsesh/wled-ble-protocol') {
+        files.push('test-vectors.json');
+      }
+      for (const file of files) {
+        await cp(join(root, file), join(payload, file), { recursive: true });
+      }
       await writeFile(join(payload, 'package.json'), `${JSON.stringify(metadata, null, 2)}\n`);
       payloads.push(payload);
     }

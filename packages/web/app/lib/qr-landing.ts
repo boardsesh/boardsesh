@@ -71,8 +71,11 @@ export function searchToGymQrParams(search: string): GymQrSearchParams {
   const params: GymQrSearchParams = {};
   for (const [paramName, paramValue] of new URLSearchParams(search)) {
     const existing = params[paramName];
-    if (existing === undefined) params[paramName] = paramValue;
-    else params[paramName] = Array.isArray(existing) ? [...existing, paramValue] : [existing, paramValue];
+    if (existing === undefined) {
+      params[paramName] = paramValue;
+    } else {
+      params[paramName] = Array.isArray(existing) ? [...existing, paramValue] : [existing, paramValue];
+    }
   }
   return params;
 }
@@ -102,11 +105,17 @@ function parseLanding(kind: QrLandingKind, params: GymQrSearchParams): QrLanding
  * the medium again, which the tracker's own dedupe keeps from counting twice.
  */
 export function captureQrLanding(kind: QrLandingKind): QrLanding | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') {
+    return null;
+  }
   const { pathname, search } = window.location;
   const landing = parseLanding(kind, searchToGymQrParams(search));
-  if (landing) rememberedLanding = { pathname, landing };
-  if (rememberedLanding?.pathname !== pathname || rememberedLanding.landing.kind !== kind) return null;
+  if (landing) {
+    rememberedLanding = { pathname, landing };
+  }
+  if (rememberedLanding?.pathname !== pathname || rememberedLanding.landing.kind !== kind) {
+    return null;
+  }
   return rememberedLanding.landing;
 }
 

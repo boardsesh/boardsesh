@@ -18,7 +18,9 @@ const refresh = vi.hoisted(() => ({
 vi.mock('@/app/lib/seo/sitemap/climb-store', () => ({
   refreshClimbSitemapStore: async (options: { force?: boolean } = {}) => {
     refresh.calls.push(options);
-    if (refresh.throws) throw new Error('scan exploded');
+    if (refresh.throws) {
+      throw new Error('scan exploded');
+    }
     return refresh.result;
   },
 }));

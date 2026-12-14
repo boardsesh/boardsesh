@@ -80,14 +80,20 @@ export default function PartnerAppHistory({
         AdminPartnerAppHistoryQueryResponse,
         AdminPartnerAppHistoryQueryVariables
       >(ADMIN_PARTNER_APP_HISTORY, { clientId });
-      if (current === generation.current) setEntries(result.adminPartnerAppHistory);
+      if (current === generation.current) {
+        setEntries(result.adminPartnerAppHistory);
+      }
     } catch {
-      if (current === generation.current) setError(true);
+      if (current === generation.current) {
+        setError(true);
+      }
     }
   }, [clientId, token]);
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded) {
+      return;
+    }
     void load();
     return () => {
       generation.current += 1;

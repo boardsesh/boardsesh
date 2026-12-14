@@ -228,9 +228,12 @@ describe('marketing asset catalog generation', () => {
       [...included, ...excluded].map((logicalPath) => [logicalPath, record(logicalPath)]),
     );
     const generated = renderStaticAssetMarketingTypeScript(manifest);
-    for (const logicalPath of included)
+    for (const logicalPath of included) {
       expect(generated).toContain(`'${logicalPath}': '${manifest[logicalPath].objectKey}'`);
-    for (const logicalPath of excluded) expect(generated).not.toContain(logicalPath);
+    }
+    for (const logicalPath of excluded) {
+      expect(generated).not.toContain(logicalPath);
+    }
   });
   it('stays deterministic and follows changed source bytes without handwritten hashes', () => {
     const queue = record('/images/app/ios/queue.webp');

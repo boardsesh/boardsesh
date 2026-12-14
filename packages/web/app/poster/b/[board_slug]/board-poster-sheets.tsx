@@ -79,7 +79,9 @@ function FitName({ name, profile, className }: { name: string; profile: NameFitP
 
 /** "25° · Sharma Climbing Gavà", "25°", or nothing at all. */
 function Facts({ angle, place, className }: { angle: number | null; place: string | null; className: string }) {
-  if (angle === null && !place) return null;
+  if (angle === null && !place) {
+    return null;
+  }
   return (
     <p className={className}>
       {angle !== null && <b>{angle}°</b>}
@@ -117,7 +119,9 @@ function TypedUrl({ label, url, className }: { label: string; url: string; class
 
 /** Compatibility, not endorsement — LED boards only. Same wording as the gym poster's footer. */
 function Legal({ legal, className }: { legal: BoardPosterCopy['legal']; className: string }) {
-  if (!legal) return null;
+  if (!legal) {
+    return null;
+  }
   return (
     <p className={className}>
       {legal.compatibility} {legal.independence}
@@ -136,7 +140,9 @@ function Wordmark({ className }: { className: string }) {
  */
 export function splitHeadlineAtBrand(headline: string): { lead: string; trail: string } | null {
   const brandAt = headline.lastIndexOf(BRAND_NAME);
-  if (brandAt === -1) return null;
+  if (brandAt === -1) {
+    return null;
+  }
   return { lead: headline.slice(0, brandAt).trimEnd(), trail: headline.slice(brandAt + BRAND_NAME.length) };
 }
 

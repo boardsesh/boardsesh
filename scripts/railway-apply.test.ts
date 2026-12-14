@@ -120,7 +120,9 @@ const PLAN_OPTIONS: PlanOptions = { suppliedVars: new Set<string>(), eoasVersion
 function declaredService(name: string): ServiceDesired {
   const service = desiredRailwayState.services.find((candidate) => candidate.name === name);
   // A rename in config.ts should fail loudly here rather than silently skip a whole suite.
-  if (!service) throw new Error(`config.ts no longer declares a service named "${name}"`);
+  if (!service) {
+    throw new Error(`config.ts no longer declares a service named "${name}"`);
+  }
   return service;
 }
 
@@ -175,8 +177,11 @@ function convergedVariables(): Record<string, Record<string, string>> {
 function otaVariables(overrides: Record<string, string | null> = {}): Record<string, string> {
   const variables = { ...convergedVariables()[OTA_SERVICE_NAME] };
   for (const [name, value] of Object.entries(overrides)) {
-    if (value === null) delete variables[name];
-    else variables[name] = value;
+    if (value === null) {
+      delete variables[name];
+    } else {
+      variables[name] = value;
+    }
   }
   return variables;
 }
@@ -325,7 +330,9 @@ describe('diffService', () => {
 
   it('says nothing about an inventory service, which is somebody else’s on purpose', () => {
     const live = liveState({ services: [] });
-    for (const service of INVENTORY_SERVICES) expect(diffService(service, live)).toBeNull();
+    for (const service of INVENTORY_SERVICES) {
+      expect(diffService(service, live)).toBeNull();
+    }
   });
 });
 
@@ -1278,7 +1285,9 @@ describe('inventory services', () => {
 
   it('are not queried for their instance configuration either', () => {
     const read = servicesNeedingInstanceRead(desiredRailwayState);
-    for (const service of INVENTORY_SERVICES) expect(read).not.toContain(service.name);
+    for (const service of INVENTORY_SERVICES) {
+      expect(read).not.toContain(service.name);
+    }
     expect(read).toEqual([
       OTA_SERVICE_NAME,
       CLICKHOUSE_SERVICE_NAME,
@@ -1897,7 +1906,9 @@ describe('waitForDeployment', () => {
     let calls = 0;
     const transient = (async () => {
       calls += 1;
-      if (calls === 1) return new Response('temporary gateway failure', { status: 502 });
+      if (calls === 1) {
+        return new Response('temporary gateway failure', { status: 502 });
+      }
       return new Response(JSON.stringify({ data: { deployment: { id: 'dep-new', status: 'SUCCESS', meta: {} } } }), {
         status: 200,
       });
@@ -1912,7 +1923,9 @@ describe('waitForDeployment', () => {
     let calls = 0;
     const interruptedSuccess = (async () => {
       calls += 1;
-      if (calls === 2) return new Response('temporary gateway failure', { status: 502 });
+      if (calls === 2) {
+        return new Response('temporary gateway failure', { status: 502 });
+      }
       return new Response(JSON.stringify({ data: { deployment: { id: 'dep-new', status: 'SUCCESS', meta: {} } } }), {
         status: 200,
       });
@@ -1996,7 +2009,9 @@ describe('previousConfigurationInput', () => {
 
   it('restores only fields changed by this run and preserves nulls', () => {
     const previous = convergedInstance(OTA);
-    if (!previous) throw new Error('OTA fixture must have an instance');
+    if (!previous) {
+      throw new Error('OTA fixture must have an instance');
+    }
 
     expect(
       previousConfigurationInput(
@@ -2012,7 +2027,9 @@ describe('previousConfigurationInput', () => {
 
   it('restores the previous image only when this run changed it', () => {
     const previous = convergedInstance(OTA);
-    if (!previous) throw new Error('OTA fixture must have an instance');
+    if (!previous) {
+      throw new Error('OTA fixture must have an instance');
+    }
 
     expect(
       previousConfigurationInput(
@@ -2030,7 +2047,9 @@ describe('previousConfigurationInput', () => {
   it('sends prior deploy settings, including null, after rollback', async () => {
     resetAuthScheme();
     const previous = convergedInstance(OTA);
-    if (!previous) throw new Error('OTA fixture must have an instance');
+    if (!previous) {
+      throw new Error('OTA fixture must have an instance');
+    }
     const api = (async () =>
       new Response(JSON.stringify({ data: { serviceInstanceUpdate: true } }), {
         status: 200,
@@ -2053,7 +2072,9 @@ describe('previousConfigurationInput', () => {
       expect(error).toBeUndefined();
       expect(calls).toHaveLength(1);
       const rawBody = calls[0].init?.body;
-      if (typeof rawBody !== 'string') throw new Error('Expected a JSON request body');
+      if (typeof rawBody !== 'string') {
+        throw new Error('Expected a JSON request body');
+      }
       const body = JSON.parse(rawBody) as { variables: Record<string, unknown> };
       expect(body.variables).toEqual({
         environmentId: 'env-prod',
@@ -2252,15 +2273,21 @@ function railwayStub(options: StubOptions = {}): {
       const fields = options.updateInputFields ?? DEFAULT_UPDATE_INPUT_FIELDS;
       return graphql({ __type: { inputFields: fields.map((name) => ({ name })) } });
     }
-    if (body.query.includes('variableUpsert')) return graphql({ variableUpsert: true });
+    if (body.query.includes('variableUpsert')) {
+      return graphql({ variableUpsert: true });
+    }
     if (body.query.includes('serviceInstanceUpdate(')) {
       const writtenSource = (body.variables?.input as { source?: { image?: string | null } } | undefined)?.source;
-      if (serviceName && writtenSource) configuredImages.set(serviceName, writtenSource.image ?? null);
+      if (serviceName && writtenSource) {
+        configuredImages.set(serviceName, writtenSource.image ?? null);
+      }
       return graphql({ serviceInstanceUpdate: true });
     }
     if (body.query.includes('projectToken')) {
       // An image change is refused unless the token can also drive the rollback.
-      if (options.projectScoped === false) return graphql({ projectToken: null });
+      if (options.projectScoped === false) {
+        return graphql({ projectToken: null });
+      }
       return graphql({
         projectToken: { projectId: options.tokenProjectId ?? 'test-project', environmentId: 'env-prod' },
       });
@@ -2282,7 +2309,9 @@ function railwayStub(options: StubOptions = {}): {
           serviceName && !options.missingInstances?.includes(serviceName) ? instanceFor(serviceName) : null,
       });
     }
-    if (body.query.includes('volumes {')) return graphql({ project: { volumes: { edges: volumeEdges } } });
+    if (body.query.includes('volumes {')) {
+      return graphql({ project: { volumes: { edges: volumeEdges } } });
+    }
     if (body.query.includes('variables(')) {
       return graphql({ variables: serviceName ? (variables[serviceName] ?? {}) : {} });
     }
@@ -2327,12 +2356,16 @@ async function runCli(
   // A stray RAILWAY_VAR_* or CLICKHOUSE_URL in the developer's own shell must not
   // change what these tests exercise.
   for (const key of Object.keys(process.env)) {
-    if (key.startsWith('RAILWAY_VAR_')) delete process.env[key];
+    if (key.startsWith('RAILWAY_VAR_')) {
+      delete process.env[key];
+    }
   }
   delete process.env.CLICKHOUSE_URL;
   process.env.RAILWAY_TOKEN = 'test-token';
   process.env.RAILWAY_PROJECT_ID = 'test-project';
-  for (const [key, value] of Object.entries(env)) process.env[key] = value;
+  for (const [key, value] of Object.entries(env)) {
+    process.env[key] = value;
+  }
 
   try {
     const code = await main(argv, { desired: desiredRailwayState, ...dependencies });
@@ -2694,7 +2727,9 @@ describe('apply mode', () => {
     const { calls } = await runCli(['--apply', '--no-wait'], stub);
     const upserts = callsMatching(calls, 'variableUpsert');
     expect(upserts).toHaveLength(2);
-    for (const upsert of upserts) expect(upsert.variables.input).toMatchObject({ skipDeploys: true });
+    for (const upsert of upserts) {
+      expect(upsert.variables.input).toMatchObject({ skipDeploys: true });
+    }
     // One deploy for the pair, not one each.
     expect(callsMatching(calls, 'serviceInstanceDeployV2(')).toHaveLength(1);
   });
@@ -2831,8 +2866,9 @@ describe('apply mode', () => {
       { RAILWAY_VAR_SMTP_USER: 'smtp-user' },
       {
         rollbackDeployment: async ({ serviceId }) => {
-          if (serviceId === OTA_SERVICE_ID)
+          if (serviceId === OTA_SERVICE_ID) {
             throw new Error('Railway rollback deployment reached terminal status FAILED');
+          }
           return { deploymentId: `rollback-${serviceId}`, image: 'restored-image' };
         },
         sleep: async () => {},
@@ -3145,7 +3181,9 @@ describe('Railway authentication', () => {
       const usedProject = headers['Project-Access-Token'] !== undefined;
       const usedAccount = headers.Authorization !== undefined;
       // The schema introspection is deliberately unauthenticated; it is not a probe.
-      if (!usedProject && !usedAccount) return core.fetch(input, init);
+      if (!usedProject && !usedAccount) {
+        return core.fetch(input, init);
+      }
 
       schemesTried.push(usedProject ? 'project' : 'account');
       if ((accepted === 'project') !== usedProject) {

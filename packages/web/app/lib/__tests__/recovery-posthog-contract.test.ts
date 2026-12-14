@@ -17,7 +17,9 @@ describe('actual PostHog enrichment at the recovery privacy boundary', () => {
     const url = `https://www.boardsesh.com/fr/auth/${path}${marker}%74oken=${token}&%65mail=Climber%40example.test&src=mail`;
     Object.defineProperty(window, 'location', { value: new URL(url), configurable: true });
     let nestedReferrer = url;
-    for (let depth = 0; depth < 6; depth += 1) nestedReferrer = encodeURIComponent(nestedReferrer);
+    for (let depth = 0; depth < 6; depth += 1) {
+      nestedReferrer = encodeURIComponent(nestedReferrer);
+    }
     Object.defineProperty(document, 'referrer', {
       value: `https://www.boardsesh.com/auth/login?callbackUrl=${nestedReferrer}`,
       configurable: true,
@@ -46,12 +48,16 @@ describe('actual PostHog enrichment at the recovery privacy boundary', () => {
       expect(queued).not.toContain('Climber');
       expect(queued).not.toContain('src=mail');
     } finally {
-      for (const key of ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue'])
+      for (const key of ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue']) {
         client.setPersistedProperty(key as PersistedKey, null);
+      }
       await client.shutdown(100);
       Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
-      if (originalReferrer) Object.defineProperty(document, 'referrer', originalReferrer);
-      else Reflect.deleteProperty(document, 'referrer');
+      if (originalReferrer) {
+        Object.defineProperty(document, 'referrer', originalReferrer);
+      } else {
+        Reflect.deleteProperty(document, 'referrer');
+      }
     }
   });
 });

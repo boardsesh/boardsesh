@@ -46,7 +46,9 @@ function makeGym(overrides: Partial<Gym> = {}): Gym {
 
 function fileInputOf(container: HTMLElement): HTMLInputElement {
   const input = container.querySelector('input[type="file"]');
-  if (!input) throw new Error('file input not rendered');
+  if (!input) {
+    throw new Error('file input not rendered');
+  }
   return input as HTMLInputElement;
 }
 

@@ -101,7 +101,9 @@ describe('browser-session-e2e.yml', () => {
     expect(libraries?.run).not.toContain('timeout ');
     expect(libraries?.run).toContain('DPkg::Lock::Timeout');
     expect(libraries?.['timeout-minutes']).toBe(25);
-    for (const step of steps) expect(step.run ?? '').not.toContain('--with-deps');
+    for (const step of steps) {
+      expect(step.run ?? '').not.toContain('--with-deps');
+    }
   });
 
   it('runs every CI run against a production www build, and lets a dispatch choose next dev', () => {
@@ -109,7 +111,9 @@ describe('browser-session-e2e.yml', () => {
       (step) => step.run === 'vp run test:e2e:browser-session',
     );
     expect(runs).toHaveLength(2);
-    for (const run of runs) expect(run.env?.BROWSER_SESSION_E2E_WWW).toBe("${{ inputs.www || 'production' }}");
+    for (const run of runs) {
+      expect(run.env?.BROWSER_SESSION_E2E_WWW).toBe("${{ inputs.www || 'production' }}");
+    }
     expect(workflow.on.workflow_dispatch?.inputs?.www).toMatchObject({
       type: 'choice',
       options: ['production', 'dev'],

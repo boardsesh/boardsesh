@@ -44,7 +44,9 @@ const associatedPulls = `query($sha: GitObjectID!) {
 
 function readChange(sha: string): Change {
   const cached = cache.get(sha);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const [subject, ...body] = git('show', '-s', '--format=%s%n%b', sha).split('\n');
   const fallback = { title: subject.replace(/ \(#\d+\)$/, ''), body: body.join('\n') };
   // Merges, squashes and rebases can all have different subjects for the same PR.
@@ -72,7 +74,9 @@ function plan() {
   const specs = [...blePackages, mcpName].map((name) => {
     const directory = name === mcpName ? 'packages/mcp' : `packages/shared/${name.split('/')[1]}`;
     const manifest = JSON.parse(readFileSync(`${directory}/package.json`, 'utf8'));
-    if (manifest.name !== name) throw new Error(`Expected package ${name}`);
+    if (manifest.name !== name) {
+      throw new Error(`Expected package ${name}`);
+    }
     const spec = {
       name,
       initial: name === mcpName ? '0.2.0' : '1.0.0',
@@ -85,7 +89,9 @@ function plan() {
       previous[name] = version;
       const tag = tagPrefix(name) + version;
       const tip = pull?.base.sha ?? commit;
-      if (push) git('merge-base', '--is-ancestor', tag, commit);
+      if (push) {
+        git('merge-base', '--is-ancestor', tag, commit);
+      }
       const paths = releasePaths(name);
       changes[name] = git('rev-list', '--first-parent', `${tag}..${tip}`, '--', ...paths)
         .split('\n')
@@ -108,14 +114,17 @@ async function usePublishedPackage(directory: string, name: string, version: str
   const response = await fetch('https://registry.npmjs.org/' + name.replace('/', '%2f') + '/' + version, {
     signal: AbortSignal.timeout(20000),
   });
-  if (!response.ok) throw new Error('Cannot resolve published dependency ' + name + '@' + version);
+  if (!response.ok) {
+    throw new Error('Cannot resolve published dependency ' + name + '@' + version);
+  }
   const metadata = (await response.json()) as { dist: { integrity: string } };
   const archive = await fetch('https://registry.npmjs.org/' + name + '/-/' + slug + '-' + version + '.tgz', {
     signal: AbortSignal.timeout(20000),
   });
   const bytes = Buffer.from(await archive.arrayBuffer());
-  if (!archive.ok || metadata.dist.integrity !== 'sha512-' + createHash('sha512').update(bytes).digest('base64'))
+  if (!archive.ok || metadata.dist.integrity !== 'sha512-' + createHash('sha512').update(bytes).digest('base64')) {
     throw new Error('Invalid registry archive for ' + name);
+  }
   writeFileSync(resolve(directory, 'boardsesh-' + slug + '-' + version + '.tgz'), bytes);
 }
 
@@ -127,7 +136,9 @@ async function main() {
     const summary = releasePlan.releases.map(({ name, version }) => `- ${name}@${version}`).join('\n');
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## npm release preview\n\n${summary || 'No new versions'}\n`);
   }
-  if (!process.argv.includes('--pack')) return;
+  if (!process.argv.includes('--pack')) {
+    return;
+  }
   const root = resolve('.boardsesh/npm-release');
   mkdirSync(root, { recursive: true });
   const outputDir = mkdtempSync(resolve(root, 'pack-'));
@@ -156,11 +167,14 @@ async function main() {
     const source = filename.endsWith('.mjs') ? 'scripts' : 'artifacts';
     copyFileSync(`packages/mcp/${source}/${filename}`, resolve(outputDir, filename));
   }
-  for (const release of releasePlan.releases) verifyRelease(release, outputDir);
+  for (const release of releasePlan.releases) {
+    verifyRelease(release, outputDir);
+  }
   writeFileSync(resolve(outputDir, 'plan.json'), json);
   console.log(`Checked release archives: ${outputDir}`);
-  if (process.env.GITHUB_OUTPUT)
+  if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `directory=${outputDir}\nrelease=${releasePlan.releases.length > 0}\n`);
+  }
 }
 
 main().catch((error) => {

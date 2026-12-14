@@ -60,7 +60,9 @@ async function listen(handler: Handler): Promise<number> {
     server.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Expected an HTTP port');
+  if (!address || typeof address === 'string') {
+    throw new Error('Expected an HTTP port');
+  }
   return address.port;
 }
 
@@ -86,13 +88,17 @@ async function get(port: number, path = CLIMB_PATH, headers: Record<string, stri
 async function eventually(predicate: () => boolean): Promise<void> {
   const deadline = Date.now() + 2_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error('HTTP lifecycle did not settle');
+    if (Date.now() > deadline) {
+      throw new Error('HTTP lifecycle did not settle');
+    }
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
 
 afterEach(async () => {
-  for (const guard of guards.splice(0)) guard.close();
+  for (const guard of guards.splice(0)) {
+    guard.close();
+  }
   await Promise.all(
     servers.splice(0).map((server) => {
       server.closeAllConnections();

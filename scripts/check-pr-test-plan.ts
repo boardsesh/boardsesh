@@ -58,7 +58,9 @@ function readBody(): string {
 function readChangedPaths(): string[] {
   const args = process.argv.slice(2);
   const changedFilesFlag = args.indexOf('--changed-files-file');
-  if (changedFilesFlag === -1) return [];
+  if (changedFilesFlag === -1) {
+    return [];
+  }
   const path = args[changedFilesFlag + 1];
   if (!path) {
     console.error('[pr-test-plan] --changed-files-file given without a path.');
@@ -78,8 +80,12 @@ function main(): void {
   const labels = parseLabels(process.env.PR_LABELS);
   const result = validatePrBody(readBody(), labels, readChangedPaths());
 
-  for (const warning of result.warnings) annotate('warning', warning);
-  for (const error of result.errors) annotate('error', error);
+  for (const warning of result.warnings) {
+    annotate('warning', warning);
+  }
+  for (const error of result.errors) {
+    annotate('error', error);
+  }
 
   if (result.ok) {
     const steps = result.testPlan?.steps.length ?? 0;

@@ -104,8 +104,12 @@ export function compareDevNativeInputs(
     }
   }
   const diff = runner('git', ['diff', '--quiet', baseCommit, headCommit, '--', ...DEV_NATIVE_INPUT_PATHS], gitOptions);
-  if (diff.status === 0) return { compatible: true };
-  if (diff.status !== 1) throw new Error(`Native input diff failed (${diff.status}): ${diff.stderr.trim()}`);
+  if (diff.status === 0) {
+    return { compatible: true };
+  }
+  if (diff.status !== 1) {
+    throw new Error(`Native input diff failed (${diff.status}): ${diff.stderr.trim()}`);
+  }
 
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'boardsesh-dev-native-'));
   const worktreePaths: string[] = [];
@@ -222,10 +226,14 @@ export function latestPublishedDevApk(
       `repos/{owner}/{repo}/actions/workflows/android-apk-dev-client.yml/runs?head_sha=${commit}&per_page=100`,
       true,
     );
-    if (!Array.isArray(runPages)) throw new Error('Invalid workflow runs response');
+    if (!Array.isArray(runPages)) {
+      throw new Error('Invalid workflow runs response');
+    }
     const runs = runPages.flatMap((page: unknown) => {
       const workflowRuns = record(page).workflow_runs;
-      if (!Array.isArray(workflowRuns)) throw new Error('Missing dev-client workflow runs');
+      if (!Array.isArray(workflowRuns)) {
+        throw new Error('Missing dev-client workflow runs');
+      }
       return workflowRuns.map(record);
     });
     const successfulRun = runs.find(
@@ -239,7 +247,9 @@ export function latestPublishedDevApk(
         typeof run.id === 'number',
     );
     if (successfulRun) {
-      if (typeof release.html_url !== 'string') throw new Error(`Missing release URL for ${tag}`);
+      if (typeof release.html_url !== 'string') {
+        throw new Error(`Missing release URL for ${tag}`);
+      }
       return { tag, commit, url: release.html_url, runId: successfulRun.id as number };
     }
   }

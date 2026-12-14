@@ -12,7 +12,9 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: vi.fn(async () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      if (!options) return key;
+      if (!options) {
+        return key;
+      }
       const flat = Object.entries(options)
         .map(([name, value]) => `${name}=${String(value)}`)
         .join(',');

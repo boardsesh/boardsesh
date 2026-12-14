@@ -74,7 +74,9 @@ const NETWORK_ERROR_MESSAGES = [/^fetch failed$/i, /^failed to fetch$/i, /^netwo
  * Covers our own `AbortController` signals and TanStack Query's `CancelledError`.
  */
 function isCancellation(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const name = (error as { name?: unknown }).name;
   return name === 'AbortError' || name === 'CancelledError';
 }
@@ -93,8 +95,12 @@ function isNetworkError(error: unknown): boolean {
   for (let depth = 0; depth <= MAX_CAUSE_DEPTH && candidate instanceof Error; depth += 1) {
     const link: Error = candidate;
     const code = (link as { code?: unknown }).code;
-    if (typeof code === 'string' && NETWORK_ERROR_CODES.has(code)) return true;
-    if (NETWORK_ERROR_MESSAGES.some((pattern) => pattern.test(link.message))) return true;
+    if (typeof code === 'string' && NETWORK_ERROR_CODES.has(code)) {
+      return true;
+    }
+    if (NETWORK_ERROR_MESSAGES.some((pattern) => pattern.test(link.message))) {
+      return true;
+    }
     candidate = link.cause;
   }
   return false;
@@ -149,7 +155,9 @@ export function reportError(error: unknown, context?: ErrorReportContext): void 
  *   - everything else reports at the caller's level (default `error`).
  */
 export function reportHandledError(error: unknown, context?: ErrorReportContext): void {
-  if (isCancellation(error)) return;
+  if (isCancellation(error)) {
+    return;
+  }
 
   if (isNetworkError(error)) {
     reportError(error, {

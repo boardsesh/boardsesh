@@ -61,7 +61,9 @@ async function requestConsentRegion(): Promise<ConsentRegionAnswer> {
         import('@boardsesh/graphql/operations/analytics-consent'),
         import('@/app/lib/graphql/client'),
       ]);
-      if (controller.signal.aborted) return null;
+      if (controller.signal.aborted) {
+        return null;
+      }
       // Building the client sits inside the try: `getGraphQLHttpUrl` throws on
       // an unknown host, and that must read as an unknown region (show the
       // banner), never as an unhandled rejection that leaves it hidden.

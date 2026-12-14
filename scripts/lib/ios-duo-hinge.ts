@@ -69,7 +69,9 @@ export function duoHingeCompileArgs(source: string, output: string, arch = simul
 export function springBoardPid(launchctlList: string): number | null {
   for (const line of launchctlList.split('\n')) {
     const [pid, , label] = line.trim().split(/\s+/);
-    if (label === 'com.apple.SpringBoard' && /^\d+$/.test(pid ?? '')) return Number.parseInt(pid, 10);
+    if (label === 'com.apple.SpringBoard' && /^\d+$/.test(pid ?? '')) {
+      return Number.parseInt(pid, 10);
+    }
   }
   return null;
 }
@@ -79,21 +81,28 @@ export function springBoardPid(launchctlList: string): number | null {
  * lit pixel. 32-bit rows carry alpha in every fourth byte, which is skipped.
  */
 export function isUnlitBmp(bmp: Buffer): boolean {
-  if (bmp.length < 54 || bmp.toString('ascii', 0, 2) !== 'BM') throw new Error('not a BMP');
+  if (bmp.length < 54 || bmp.toString('ascii', 0, 2) !== 'BM') {
+    throw new Error('not a BMP');
+  }
   const pixelOffset = bmp.readUInt32LE(10);
   const bitsPerPixel = bmp.readUInt16LE(28);
-  if (bitsPerPixel !== 24 && bitsPerPixel !== 32) throw new Error(`unsupported BMP depth ${bitsPerPixel}`);
+  if (bitsPerPixel !== 24 && bitsPerPixel !== 32) {
+    throw new Error(`unsupported BMP depth ${bitsPerPixel}`);
+  }
   const bytesPerPixel = bitsPerPixel / 8;
   for (let offset = pixelOffset; offset + bytesPerPixel <= bmp.length; offset += bytesPerPixel) {
-    if (bmp[offset] > UNLIT_CHANNEL_MAX || bmp[offset + 1] > UNLIT_CHANNEL_MAX || bmp[offset + 2] > UNLIT_CHANNEL_MAX)
+    if (bmp[offset] > UNLIT_CHANNEL_MAX || bmp[offset + 1] > UNLIT_CHANNEL_MAX || bmp[offset + 2] > UNLIT_CHANNEL_MAX) {
       return false;
+    }
   }
   return true;
 }
 
 /** The pose implied by which display is lit, or null while neither (or both) is. */
 export function poseFromLitDisplays(outerLit: boolean | null, innerLit: boolean | null): DuoPose | null {
-  if (outerLit === null || innerLit === null || outerLit === innerLit) return null;
+  if (outerLit === null || innerLit === null || outerLit === innerLit) {
+    return null;
+  }
   return innerLit ? 'open' : 'closed';
 }
 
@@ -121,13 +130,17 @@ function readLog(logPath: string): string {
 export function buildDuoHingeLibrary(outputDir: string): string {
   mkdirSync(outputDir, { recursive: true });
   const library = join(outputDir, `duo-hinge-${simulatorArch()}.dylib`);
-  if (existsSync(library) && statSync(library).mtimeMs >= statSync(DUO_HINGE_SOURCE).mtimeMs) return library;
+  if (existsSync(library) && statSync(library).mtimeMs >= statSync(DUO_HINGE_SOURCE).mtimeMs) {
+    return library;
+  }
   const compile = run('xcrun', duoHingeCompileArgs(DUO_HINGE_SOURCE, library), 180_000);
   if (compile.status !== 0) {
     throw new Error(`${LOG} could not compile ${DUO_HINGE_SOURCE}: ${compile.stderr.trim()}`);
   }
   const sign = run('codesign', ['--sign', '-', '--force', library]);
-  if (sign.status !== 0) throw new Error(`${LOG} could not sign ${library}: ${sign.stderr.trim()}`);
+  if (sign.status !== 0) {
+    throw new Error(`${LOG} could not sign ${library}: ${sign.stderr.trim()}`);
+  }
   return library;
 }
 
@@ -207,7 +220,9 @@ export function currentDuoPose(udid: string): DuoPose | null {
 function waitFor(condition: () => boolean, timeoutSeconds: number, intervalSeconds = 1): boolean {
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
-    if (condition()) return true;
+    if (condition()) {
+      return true;
+    }
     sleepSeconds(intervalSeconds);
   }
   return condition();
@@ -275,7 +290,9 @@ export function installDuoHinge(udid: string, library: string, logPath: string):
   writeFileSync(logPath, '');
   try {
     const previousPid = springBoardPid(observedLaunchctl(['list']).stdout);
-    if (previousPid === null) throw new Error(`${LOG} SpringBoard is not running on ${udid}.`);
+    if (previousPid === null) {
+      throw new Error(`${LOG} SpringBoard is not running on ${udid}.`);
+    }
     const launchctl = (args: string[]): void => {
       const result = observedLaunchctl(args);
       if (result.status !== 0) {
@@ -330,9 +347,13 @@ export function installDuoHinge(udid: string, library: string, logPath: string):
         }
       }
     }
-    if (installError) throw installError;
+    if (installError) {
+      throw installError;
+    }
     // A leftover DYLD_INSERT_LIBRARIES would load the library into the app too.
-    if (unsetErrors.length > 0) throw new Error(unsetErrors.join('\n'));
+    if (unsetErrors.length > 0) {
+      throw new Error(unsetErrors.join('\n'));
+    }
     if (!waitFor(() => currentDuoPose(udid) !== null, 60, 2)) {
       throw new Error(`${LOG} no Duo display lit up after the SpringBoard restart.`);
     }
@@ -350,7 +371,9 @@ export function setDuoPose(udid: string, pose: DuoPose, logPath: string): void {
       return observedPose !== null;
     }, 30);
   }
-  if (observedPose === pose) return;
+  if (observedPose === pose) {
+    return;
+  }
   if (observedPose === null) {
     throw new Error(
       `${LOG} cannot determine the Duo pose; refusing a blind toggle. Diagnostics: ${duoDiagnosticsDirectory(udid)}`,
@@ -368,7 +391,9 @@ export function setDuoPose(udid: string, pose: DuoPose, logPath: string): void {
     1,
   );
   if (!settled) {
-    if (existsSync(logPath)) copyFileSync(logPath, join(duoDiagnosticsDirectory(udid), 'hinge.log'));
+    if (existsSync(logPath)) {
+      copyFileSync(logPath, join(duoDiagnosticsDirectory(udid), 'hinge.log'));
+    }
     throw new Error(
       `${LOG} the Duo did not reach ${pose}. Diagnostics: ${duoDiagnosticsDirectory(udid)}. Log: ${readLog(logPath).trim() || '(empty)'}`,
     );

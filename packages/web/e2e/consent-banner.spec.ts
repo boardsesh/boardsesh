@@ -9,8 +9,12 @@ test.use({ storageState: { cookies: [], origins: [] } });
  */
 async function stubConsentRegion(page: Page, region: { countryCode: string | null; promptRequired: boolean } | 'fail') {
   await page.route('**/graphql', async (route) => {
-    if (!(route.request().postData() ?? '').includes('consentRegion')) return route.fallback();
-    if (region === 'fail') return route.abort('failed');
+    if (!(route.request().postData() ?? '').includes('consentRegion')) {
+      return route.fallback();
+    }
+    if (region === 'fail') {
+      return route.abort('failed');
+    }
     return route.fulfill({
       status: 200,
       contentType: 'application/json',

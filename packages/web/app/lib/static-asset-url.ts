@@ -13,7 +13,9 @@ export function resolveStaticAssetUrl(
   baseUrl: string | undefined = process.env.NEXT_PUBLIC_STATIC_ASSET_BASE_URL,
 ): string {
   const normalizedPath = logicalPath.startsWith('/') ? logicalPath : `/${logicalPath}`;
-  if (!baseUrl) return normalizedPath;
+  if (!baseUrl) {
+    return normalizedPath;
+  }
 
   const objectKey = getStaticAssetObjectKey(normalizedPath);
   if (!objectKey) {

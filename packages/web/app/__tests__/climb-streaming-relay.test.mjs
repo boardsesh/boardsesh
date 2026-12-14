@@ -22,7 +22,9 @@ it('holds only the armed related response and forwards other requests unchanged'
   const origin = await listen(
     createServer(async (incoming, outgoing) => {
       const chunks = [];
-      for await (const chunk of incoming) chunks.push(chunk);
+      for await (const chunk of incoming) {
+        chunks.push(chunk);
+      }
       outgoing.writeHead(200, { 'Content-Type': 'application/json' });
       outgoing.end(JSON.stringify({ path: incoming.url, request: Buffer.concat(chunks).toString() }));
     }),

@@ -10,8 +10,9 @@ import { assertDeviceProcessPid, iosProcessPid } from './lib/mobile-profile-devi
 
 export async function runPhysicalIosFlow(argv: string[]): Promise<void> {
   const [origin, filename, directory, device] = argv;
-  if (!origin || !filename || !directory || !device)
+  if (!origin || !filename || !directory || !device) {
     throw new Error('Usage: physical UI driver requires wda-url flow evidence-directory selected-device');
+  }
   await validateLocalEndpoint(origin, 'http:');
   const request = wdaRequest(origin),
     identity = ownWdaIdentity(await request('/status'));
@@ -37,8 +38,9 @@ export async function runPhysicalIosFlow(argv: string[]): Promise<void> {
         process.executable.endsWith('/WebDriverAgentRunner-Runner.app/WebDriverAgentRunner-Runner')
       );
     })
-  )
+  ) {
     throw new Error('Owned WDA runtime does not match the selected physical device PID');
+  }
   writeFileSync(
     join(directory, 'ui-driver-identity.json'),
     JSON.stringify(

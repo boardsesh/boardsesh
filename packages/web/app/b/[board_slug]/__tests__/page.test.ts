@@ -52,7 +52,9 @@ async function redirectTargetFor(
       searchParams: Promise.resolve(searchParams),
     });
   } catch (error) {
-    if (error instanceof RedirectSignal) return error.target;
+    if (error instanceof RedirectSignal) {
+      return error.target;
+    }
     throw error;
   }
   throw new Error('expected a redirect');

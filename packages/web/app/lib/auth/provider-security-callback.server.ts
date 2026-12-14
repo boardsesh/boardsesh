@@ -47,12 +47,16 @@ function redirectTo(
   const destination = new URL(path, context.publicOrigin);
   destination.searchParams.set('providerSecurity', result);
   // Which provider the result is about, for the page's copy.
-  if (provider) destination.searchParams.set('provider', provider);
+  if (provider) {
+    destination.searchParams.set('provider', provider);
+  }
   const response = new Response(null, {
     status: 303,
     headers: { Location: destination.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' },
   });
-  for (const setCookie of setCookies) response.headers.append('Set-Cookie', setCookie);
+  for (const setCookie of setCookies) {
+    response.headers.append('Set-Cookie', setCookie);
+  }
   return response;
 }
 
@@ -84,7 +88,9 @@ async function resultRedirect(
     case 'refused': {
       const { outcome, code } = result.reply;
       // A flow that ends here gives its intent's slot back (#7805 review, L2).
-      if (!result.keep) await abortQuietly(context.client, actor, record.intentToken);
+      if (!result.keep) {
+        await abortQuietly(context.client, actor, record.intentToken);
+      }
       return redirectTo(
         context,
         record.returnTo,
@@ -100,8 +106,9 @@ async function resultRedirect(
 }
 
 async function formFields(request: NextRequest): Promise<URLSearchParams | undefined> {
-  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded')
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') {
     return undefined;
+  }
   const text = await request.text();
   return Buffer.byteLength(text, 'utf8') > MAX_FORM_BYTES ? undefined : new URLSearchParams(text);
 }
@@ -120,8 +127,9 @@ function single(fields: URLSearchParams, name: string): string | null {
 async function holdApplePost(request: NextRequest, context: RouteContext, record: ProviderFlowRecord) {
   const fields = await formFields(request);
   const state = fields ? single(fields, 'state') : null;
-  if (!fields || !record.providerLeg || record.provider !== 'apple' || !sameSecret(record.providerLeg.state, state))
+  if (!fields || !record.providerLeg || record.provider !== 'apple' || !sameSecret(record.providerLeg.state, state)) {
     return redirectTo(context, record.returnTo, 'state_mismatch');
+  }
   const code = single(fields, 'code');
   const held: ProviderFlowRecord = {
     ...record,
@@ -136,7 +144,9 @@ async function holdApplePost(request: NextRequest, context: RouteContext, record
   try {
     response.headers.append('Set-Cookie', sealProviderFlowCookie(context.cookies, held));
   } catch (error) {
-    if (!(error instanceof SealedCookieTooLarge)) throw error;
+    if (!(error instanceof SealedCookieTooLarge)) {
+      throw error;
+    }
     // No session rides on this cross-site POST, so the intent cannot be ended here; it expires.
     return redirectTo(context, record.returnTo, 'unavailable', [
       clearProviderFlowCookie(context.cookies, record.sameSite),
@@ -152,17 +162,25 @@ function arrivalOf(request: NextRequest, record: ProviderFlowRecord, provider: P
   if (provider === 'apple') {
     const held = record.heldCallback;
     const params = [...request.nextUrl.searchParams.keys()];
-    if (!held || !record.providerLeg || params.length !== 1 || params[0] !== RESUME_PARAM) return undefined;
-    if (!sameSecret(record.providerLeg.state, held.state)) return undefined;
+    if (!held || !record.providerLeg || params.length !== 1 || params[0] !== RESUME_PARAM) {
+      return undefined;
+    }
+    if (!sameSecret(record.providerLeg.state, held.state)) {
+      return undefined;
+    }
     return { leg: 'link', roundTrip: record.providerLeg, state: held.state, code: held.code } satisfies Arrival;
   }
   const state = single(request.nextUrl.searchParams, 'state');
   const code = request.nextUrl.searchParams.has('error') ? null : single(request.nextUrl.searchParams, 'code');
-  if (!state) return undefined;
-  if (record.reauthentication && sameSecret(record.reauthentication.state, state))
+  if (!state) {
+    return undefined;
+  }
+  if (record.reauthentication && sameSecret(record.reauthentication.state, state)) {
     return { leg: 'reauthenticate', roundTrip: record.reauthentication, state, code } satisfies Arrival;
-  if (record.provider === 'google' && record.providerLeg && sameSecret(record.providerLeg.state, state))
+  }
+  if (record.provider === 'google' && record.providerLeg && sameSecret(record.providerLeg.state, state)) {
     return { leg: 'link', roundTrip: record.providerLeg, state, code } satisfies Arrival;
+  }
   return undefined;
 }
 
@@ -172,32 +190,44 @@ export async function handleProviderSecurityCallback(
   provider: ProviderSecurityProvider,
 ): Promise<Response> {
   const read = readProviderFlowCookie(request.headers.get('cookie'), context.cookies);
-  if (read.kind !== 'open')
+  if (read.kind !== 'open') {
     return redirectTo(
       context,
       DEFAULT_RETURN_PATH,
       'expired',
       read.kind === 'invalid' ? [clearProviderFlowCookie(context.cookies, 'lax')] : [],
     );
+  }
   const { record } = read;
-  if (provider === 'apple' && request.method === 'POST') return holdApplePost(request, context, record);
-  if (request.method !== 'GET') return redirectTo(context, record.returnTo, 'state_mismatch');
+  if (provider === 'apple' && request.method === 'POST') {
+    return holdApplePost(request, context, record);
+  }
+  if (request.method !== 'GET') {
+    return redirectTo(context, record.returnTo, 'state_mismatch');
+  }
   const arrival = arrivalOf(request, record, provider);
   // A callback that names no round trip of this flow ends nothing: it may be someone else's.
-  if (!arrival) return redirectTo(context, record.returnTo, 'state_mismatch');
+  if (!arrival) {
+    return redirectTo(context, record.returnTo, 'state_mismatch');
+  }
   const pending: ProviderFlowRecord = { ...record, heldCallback: undefined };
   const clear = [clearProviderFlowCookie(context.cookies, record.sameSite)];
 
   // The session the flow started with must be the one this browser presents now.
   const session = await liveSession(request, context.cookies);
-  if (session instanceof Response) return redirectTo(context, record.returnTo, 'session_required');
-  if (session.userId !== record.userId || session.authSessionId !== record.authSessionId)
+  if (session instanceof Response) {
+    return redirectTo(context, record.returnTo, 'session_required');
+  }
+  if (session.userId !== record.userId || session.authSessionId !== record.authSessionId) {
     return redirectTo(context, record.returnTo, 'identity_changed', clear);
+  }
 
   try {
     return await finishArrival(context, pending, arrival, session.actor);
   } catch (error) {
-    if (!(error instanceof SealedCookieTooLarge)) throw error;
+    if (!(error instanceof SealedCookieTooLarge)) {
+      throw error;
+    }
     await abortQuietly(context.client, session.actor, record.intentToken);
     return redirectTo(context, record.returnTo, 'unavailable', clear);
   }
@@ -213,10 +243,11 @@ async function finishArrival(
   const clear = [clearProviderFlowCookie(context.cookies, record.sameSite)];
   if (arrival.code === null) {
     // A cancelled Google reauthentication keeps the intent: the climber can still use the password (L6).
-    if (arrival.leg === 'reauthenticate')
+    if (arrival.leg === 'reauthenticate') {
       return redirectTo(context, record.returnTo, 'cancelled', [
         sealProviderFlowCookie(context.cookies, { ...record, reauthentication: undefined }),
       ]);
+    }
     await abortQuietly(context.client, actor, record.intentToken);
     return redirectTo(context, record.returnTo, 'cancelled', clear);
   }
@@ -234,13 +265,14 @@ async function finishArrival(
     return redirectTo(context, record.returnTo, 'provider_not_verified', clear);
   }
 
-  if (arrival.leg === 'link')
+  if (arrival.leg === 'link') {
     return resultRedirect(
       context,
       pending,
       await finishLink(context.client, actor, pending, arrival.state, identity),
       actor,
     );
+  }
 
   let proved;
   try {
@@ -254,7 +286,9 @@ async function finishArrival(
   } catch {
     return redirectTo(context, record.returnTo, 'unavailable', [sealProviderFlowCookie(context.cookies, pending)]);
   }
-  if (proved.outcome !== 'proved') return resultRedirect(context, pending, refusedStep(proved), actor);
+  if (proved.outcome !== 'proved') {
+    return resultRedirect(context, pending, refusedStep(proved), actor);
+  }
   const withProof: ProviderFlowRecord = {
     ...pending,
     reauthentication: undefined,

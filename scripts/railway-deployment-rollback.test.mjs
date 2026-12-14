@@ -136,8 +136,12 @@ function sequenceFetch(responses, calls = []) {
   return async (url, options) => {
     calls.push({ url, options, body: JSON.parse(options.body) });
     const next = pending.shift();
-    if (next instanceof Error) throw next;
-    if (!next) throw new Error('unexpected fetch');
+    if (next instanceof Error) {
+      throw next;
+    }
+    if (!next) {
+      throw new Error('unexpected fetch');
+    }
     return next;
   };
 }
@@ -168,9 +172,15 @@ function mutationCalls(calls) {
 }
 
 function uuidStringValues(value) {
-  if (typeof value === 'string') return /^[0-9a-f-]{36}$/i.test(value) ? [value] : [];
-  if (Array.isArray(value)) return value.flatMap(uuidStringValues);
-  if (!value || typeof value !== 'object') return [];
+  if (typeof value === 'string') {
+    return /^[0-9a-f-]{36}$/i.test(value) ? [value] : [];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(uuidStringValues);
+  }
+  if (!value || typeof value !== 'object') {
+    return [];
+  }
   return Object.values(value).flatMap(uuidStringValues);
 }
 
@@ -312,7 +322,9 @@ void test('derives project/environment from projectToken and lowercases every UU
 
   assert.equal(result.deploymentId, ROLLBACK_ID);
   for (const { body } of calls) {
-    for (const uuid of uuidStringValues(body.variables)) assert.equal(uuid, uuid.toLowerCase());
+    for (const uuid of uuidStringValues(body.variables)) {
+      assert.equal(uuid, uuid.toLowerCase());
+    }
   }
 });
 

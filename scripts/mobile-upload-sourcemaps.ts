@@ -169,8 +169,12 @@ function assertRegularFileWithoutSymbolicLinks(outputDir: string, relativePath: 
 }
 
 function extensionFromExecutablePath(relativePath: string): 'js' | 'hbc' | null {
-  if (relativePath.endsWith('.js')) return 'js';
-  if (relativePath.endsWith('.hbc')) return 'hbc';
+  if (relativePath.endsWith('.js')) {
+    return 'js';
+  }
+  if (relativePath.endsWith('.hbc')) {
+    return 'hbc';
+  }
   return null;
 }
 
@@ -478,11 +482,15 @@ export function uploadMobileSourceMaps(
       if (uploadResult.error && !timedOut) {
         throw new Error(`Could not start the official Sentry uploader: ${uploadResult.error.message}`);
       }
-      if (uploadResult.status === 0 && !timedOut) break;
+      if (uploadResult.status === 0 && !timedOut) {
+        break;
+      }
       const outcome = timedOut
         ? `timed out after ${attemptTimeoutMs / 60_000} minutes`
         : `failed with exit code ${uploadResult.status ?? 'unknown'}`;
-      if (attempt >= attempts) throw new Error(`Official Sentry uploader ${outcome}.`);
+      if (attempt >= attempts) {
+        throw new Error(`Official Sentry uploader ${outcome}.`);
+      }
       const delayMs = retryDelaysMs[attempt - 1]!;
       console.warn(
         `[mobile:upload-sourcemaps] Uploader ${outcome} on attempt ${attempt} of ${attempts}; retrying in ${delayMs / 1000}s.`,
@@ -500,7 +508,9 @@ export function parseUploadArgs(args: string[]): MobilePlatform {
   let platform: string | null = null;
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
     if (argument === '--platform' || argument === '-p') {
       platform = args[++index] ?? null;
       continue;

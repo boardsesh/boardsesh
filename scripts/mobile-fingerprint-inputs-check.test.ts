@@ -81,7 +81,9 @@ describe('validateFingerprintSources', () => {
         ),
     );
     const nativeDirectory = sources.find((source) => source.type === 'dir');
-    if (nativeDirectory) nativeDirectory.hash = null;
+    if (nativeDirectory) {
+      nativeDirectory.hash = null;
+    }
 
     expect(validateFingerprintSources('ios', sources)).toEqual([
       expect.stringContaining('1/1 autolinked native directories have null hashes'),

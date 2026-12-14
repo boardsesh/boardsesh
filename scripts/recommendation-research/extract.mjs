@@ -109,7 +109,9 @@ try {
         await output.write((offset ? ',' : '') + chunk);
       }
       await output.write(']');
-    } else await output.write(JSON.stringify(section));
+    } else {
+      await output.write(JSON.stringify(section));
+    }
   }
   await output.write('}');
   console.log(JSON.stringify({ outputPath, bytes: (await output.stat()).size }));

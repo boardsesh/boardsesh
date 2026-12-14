@@ -41,7 +41,9 @@ function setUserAgent(userAgent: string): void {
 
 function wrapper(): HTMLElement {
   const wrapperElement = document.querySelector('[data-store-link]')?.parentElement;
-  if (!wrapperElement) throw new Error('no store link rendered');
+  if (!wrapperElement) {
+    throw new Error('no store link rendered');
+  }
   return wrapperElement;
 }
 

@@ -60,7 +60,9 @@ const workflow = parse(source) as {
 
 const stepNamed = (job: Job, name: string): Step => {
   const step = job.steps.find((candidate) => candidate.name === name);
-  if (!step) throw new Error(`No step named "${name}"`);
+  if (!step) {
+    throw new Error(`No step named "${name}"`);
+  }
   return step;
 };
 const indexOfStep = (job: Job, name: string): number => job.steps.indexOf(stepNamed(job, name));
@@ -90,7 +92,9 @@ describe('mobile-ota-boot-check.yml', () => {
     expect(uses.length).toBeGreaterThan(10);
     for (const action of uses) {
       // The one local action is read from the commit under test.
-      if (action === './.github/actions/android-rn-setup') continue;
+      if (action === './.github/actions/android-rn-setup') {
+        continue;
+      }
       expect(action, action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
     }
   });
@@ -141,8 +145,9 @@ describe('mobile-ota-boot-check.yml', () => {
     expect(stepNamed(publishJob, 'Publish compatible preview runtime variants').env?.EOO_TOKEN).toBe(
       '${{ secrets.EOO_TOKEN }}',
     );
-    for (const name of ['Archive the frozen preview receipt', 'Archive generated preview source'])
+    for (const name of ['Archive the frozen preview receipt', 'Archive generated preview source']) {
       expect(stepNamed(publishJob, name).if).toBe("always() && steps.candidates.outputs.published == 'true'");
+    }
     expect(stepNamed(publishJob, 'Archive the frozen preview receipt').with?.name).toBe('mobile-ota-preview-receipt');
     expect(stepNamed(publishJob, 'Archive generated preview source').with?.name).toBe('mobile-ota-preview-source');
     for (const platform of ['ios', 'android'] as const) {
@@ -186,7 +191,9 @@ describe('mobile-ota-boot-check.yml', () => {
 
   it('holds no secret and no environment', () => {
     expect(code).not.toMatch(/secrets\./);
-    for (const job of Object.values(workflow.jobs)) expect(job.environment).toBeUndefined();
+    for (const job of Object.values(workflow.jobs)) {
+      expect(job.environment).toBeUndefined();
+    }
     expect(workflow.permissions).toEqual({ contents: 'read' });
     // Reading another run's stage receipt is the only extra permission.
     expect(workflow.jobs.resolve.permissions).toEqual({
@@ -256,7 +263,9 @@ describe('mobile-ota-boot-check.yml', () => {
       }
       const buildSteps = job.steps.filter((step) => /install|build|pin|save|\.env/i.test(step.name ?? ''));
       expect(buildSteps.length).toBeGreaterThanOrEqual(3);
-      for (const step of buildSteps) expect(step.if, step.name).toBe("steps.cache.outputs.cache-hit != 'true'");
+      for (const step of buildSteps) {
+        expect(step.if, step.name).toBe("steps.cache.outputs.cache-hit != 'true'");
+      }
     });
 
     it('passes the commit, the branch and the receipt to the script', () => {
@@ -332,7 +341,9 @@ describe('mobile-ota-boot-check.yml', () => {
       }
     }
     for (const passedKey of ['IOS_PASSED', 'ANDROID_PASSED']) {
-      for (const passed of ['false', '']) expect(runVerdict({ [passedKey]: passed }).status).toBe(1);
+      for (const passed of ['false', '']) {
+        expect(runVerdict({ [passedKey]: passed }).status).toBe(1);
+      }
     }
     for (const event of ['pull_request', 'workflow_dispatch', 'push', 'workflow_call']) {
       expect(runVerdict({ EVENT_NAME: event }).status).toBe(0);

@@ -55,8 +55,9 @@ describe('campaign native session replay', () => {
       { ...variables, boardPath: '/kilter/9/25/26,27/0' },
       { ...variables, boardPath: '/kilter/8/25/26,27/40' },
       { ...variables, username: 'new' },
-    ])
+    ]) {
       expect(replayCampaignSessionResponse(NATIVE_CAMPAIGN_JOIN_QUERY, changed, joinFixture())).toBeNull();
+    }
     expect(
       replayCampaignSessionResponse(
         NATIVE_CAMPAIGN_JOIN_QUERY.replace('clientId', 'boardPath'),
@@ -193,14 +194,16 @@ describe('campaign native session replay', () => {
       [{ ...board, layoutId: 9 }],
       [{ ...board, setIds: '26' }],
       [{ ...board, angle: 40 }],
-    ])
+    ]) {
       expect(campaignNamedBoardJoinResponse(recorded.query, variables, recorded, boards)).toBeNull();
+    }
     for (const changed of [
       { ...variables, boardPath: '/b/recorded-board/40' },
       { ...variables, sessionId: 'other' },
       { ...variables, initialQueue: [] },
-    ])
+    ]) {
       expect(campaignNamedBoardJoinResponse(recorded.query, changed, recorded, [board])).toBeNull();
+    }
     expect(
       campaignNamedBoardJoinResponse(recorded.query.replace('clientId', 'extra'), variables, recorded, [board]),
     ).toBeNull();
@@ -224,8 +227,9 @@ describe('campaign native session replay', () => {
       { climbUuid: 'missing' },
       { climbUuid: 'climb', queueItemUuid: 'other' },
       { climbUuid: 'climb', boardPath: 'other' },
-    ])
+    ]) {
       expect(isCampaignWallConfirmation(CONFIRM_CLIMB_ON_WALL, variables, queue, joinFixture())).toBe(false);
+    }
     const wrong = joinFixture();
     wrong.variables = { sessionId: 'crew', boardPath: 'tension/10/6/1/35' };
     expect(isCampaignWallConfirmation(CONFIRM_CLIMB_ON_WALL, { climbUuid: 'climb' }, queue, wrong)).toBe(false);

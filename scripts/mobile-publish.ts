@@ -216,8 +216,12 @@ export function buildSelfHostedEoasArgs(
 }
 
 export function requestedSelfHostedPlatforms(platform: string): OtaPublishPlatform[] {
-  if (platform === 'all') return ['ios', 'android'];
-  if (platform === 'ios' || platform === 'android') return [platform];
+  if (platform === 'all') {
+    return ['ios', 'android'];
+  }
+  if (platform === 'ios' || platform === 'android') {
+    return [platform];
+  }
   throw new Error(`Unsupported self-hosted publish platform: ${platform}`);
 }
 
@@ -227,7 +231,9 @@ function summarizePlatformOutcome(outcome: PlatformPublishOutcome): string {
   // is the difference between "we published" and "an identical update was already
   // there" — the two look the same in eoas's exit code and mean very different
   // things once the branch has been reset.
-  if (outcome.success) return `${outcome.platform}=${outcome.noChange ? 'no-change' : 'success'} (${attempts})`;
+  if (outcome.success) {
+    return `${outcome.platform}=${outcome.noChange ? 'no-change' : 'success'} (${attempts})`;
+  }
   return `${outcome.platform}=failed (${attempts}, ${outcome.failureKind ?? 'unknown'})`;
 }
 
@@ -302,7 +308,9 @@ export function resolvePublishedRuntimeVersion(
   };
   const firstFingerprint = resolveOnce();
   const confirmedFingerprint = firstFingerprint === null ? null : resolveOnce();
-  if (firstFingerprint !== null && firstFingerprint === confirmedFingerprint) return firstFingerprint;
+  if (firstFingerprint !== null && firstFingerprint === confirmedFingerprint) {
+    return firstFingerprint;
+  }
   console.warn(
     `[mobile:publish] ${platform}: could not confirm a stable runtimeVersion; skipping the branch-availability verdict.`,
   );
@@ -316,7 +324,9 @@ export function authorizePublishRuntime(
   resolver: typeof resolvePublishedRuntimeVersion = resolvePublishedRuntimeVersion,
 ): NodeJS.ProcessEnv {
   const expected = env.OTA_EXPECT_RUNTIME_VERSION;
-  if (!expected) return env;
+  if (!expected) {
+    return env;
+  }
   if (!runsInGithubActions(env) || !/^[0-9a-f]{40}$/.test(expected)) {
     throw new Error('An expected publish runtime requires a full fingerprint in GitHub Actions.');
   }
@@ -324,7 +334,9 @@ export function authorizePublishRuntime(
   delete rawEnv.EXPO_UPDATES_FINGERPRINT_OVERRIDE;
   delete rawEnv.OTA_EXPECT_RUNTIME_VERSION;
   const resolved = resolver(platform, rawEnv);
-  if (resolved !== expected) throw new Error(`The ${platform} publish runtime changed or could not be confirmed.`);
+  if (resolved !== expected) {
+    throw new Error(`The ${platform} publish runtime changed or could not be confirmed.`);
+  }
   return { ...rawEnv, EXPO_UPDATES_FINGERPRINT_OVERRIDE: resolved };
 }
 
@@ -353,9 +365,13 @@ export async function isPreviewBranchSurfable(
   serverUrl: string,
   options: SurfabilityProbeOptions = {},
 ): Promise<SurfabilityResult | null> {
-  if (!PREVIEW_BRANCH_PATTERN.test(branchName)) return null;
+  if (!PREVIEW_BRANCH_PATTERN.test(branchName)) {
+    return null;
+  }
   const runtimeVersion = options.runtimeVersion ?? null;
-  if (runtimeVersion === null) return null;
+  if (runtimeVersion === null) {
+    return null;
+  }
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleeper = options.sleeper ?? sleep;
@@ -375,14 +391,22 @@ export async function isPreviewBranchSurfable(
     const outcome = await probeBranchList(fetchImpl, baseUrl, runtimeVersion, platform);
     const branch = findSurfableBranch(outcome, branchName);
     detail = branch?.lastUpdateAt ? `${outcome.detail}, updated ${branch.lastUpdateAt}` : outcome.detail;
-    if (branch !== null) return { kind: 'surfable', detail, attempts: attempt };
-    if (outcome.state === 'branches' || outcome.state === 'no-branches') lastAnsweredDetail = detail;
-    if (attempt > delaysMs.length) break;
+    if (branch !== null) {
+      return { kind: 'surfable', detail, attempts: attempt };
+    }
+    if (outcome.state === 'branches' || outcome.state === 'no-branches') {
+      lastAnsweredDetail = detail;
+    }
+    if (attempt > delaysMs.length) {
+      break;
+    }
     await sleeper(delaysMs[attempt - 1]);
   }
   // Never logs: the caller owns the reporting, so this stays a pure question with
   // three honest answers rather than a boolean that prints one of them itself.
-  if (lastAnsweredDetail === null) return { kind: 'cannot-check', detail };
+  if (lastAnsweredDetail === null) {
+    return { kind: 'cannot-check', detail };
+  }
   // Reports the last answer the server actually gave, not a trailing "request
   // failed" that says nothing about the branch.
   return { kind: 'not-listed', detail: lastAnsweredDetail, attempts: delaysMs.length + 1 };
@@ -477,7 +501,9 @@ async function publishToSelfHostedBranch(
   // Android-only fingerprint input).
   const platformEnvFor = (target: OtaPublishPlatform): NodeJS.ProcessEnv => {
     const platformEnv = { ...eoasEnv };
-    if (target === 'ios') delete platformEnv.GOOGLE_MAPS_API_KEY;
+    if (target === 'ios') {
+      delete platformEnv.GOOGLE_MAPS_API_KEY;
+    }
     return platformEnv;
   };
 
@@ -492,7 +518,9 @@ async function publishToSelfHostedBranch(
   }
   const runtimeVersions = new Map<OtaPublishPlatform, string | null>();
   const runtimeVersionFor = (target: OtaPublishPlatform): string | null => {
-    if (!verifiable) return null;
+    if (!verifiable) {
+      return null;
+    }
     if (!runtimeVersions.has(target)) {
       runtimeVersions.set(target, resolvePublishedRuntimeVersion(target, platformEnvFor(target)));
     }
@@ -551,13 +579,17 @@ async function publishToSelfHostedBranch(
     const passed = await previewBranchPassesSurfabilityCheck(branchName, outcome, serverUrl, {
       runtimeVersion: runtimeVersionFor(outcome.platform),
     });
-    if (!passed) return 1;
+    if (!passed) {
+      return 1;
+    }
   }
 
   if (previewReceiptPath) {
     const target = platforms[0];
     const runtimeVersion = runtimeVersionFor(target);
-    if (!runtimeVersion) throw new Error('Cannot attest preview without the publisher runtime version.');
+    if (!runtimeVersion) {
+      throw new Error('Cannot attest preview without the publisher runtime version.');
+    }
     const commitHash = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT_DIR, encoding: 'utf8' }).trim();
     await recordPreviewPlatformReceipt({
       platform: target,
@@ -569,7 +601,9 @@ async function publishToSelfHostedBranch(
       outPath: previewReceiptPath,
     });
   }
-  for (const line of selfHostedPublishSuccessMessages(branchName)) console.log(line);
+  for (const line of selfHostedPublishSuccessMessages(branchName)) {
+    console.log(line);
+  }
   return 0;
 }
 
@@ -588,7 +622,9 @@ export async function verifyPreviewBranchIsSurfable(
 ): Promise<boolean> {
   const platform = outcome.platform;
   const result = await isPreviewBranchSurfable(branchName, platform, serverUrl, options);
-  if (result === null) return true;
+  if (result === null) {
+    return true;
+  }
 
   if (result.kind === 'surfable') {
     const waited = result.attempts === 1 ? '' : ` after ${result.attempts} probes`;
@@ -651,7 +687,9 @@ export function parseArgs(args: string[]): {
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--branch' || argument === '-b') {
       branch = args[++index] ?? null;

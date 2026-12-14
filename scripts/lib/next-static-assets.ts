@@ -57,31 +57,40 @@ export type NextStaticAssetPublishResult = Readonly<{
 }>;
 
 function assertSafeDirectory(directory: string): string {
-  if (!directory.trim() || directory.split(/[\\/]/).includes('..'))
+  if (!directory.trim() || directory.split(/[\\/]/).includes('..')) {
     throw new Error('Asset directory must not contain traversal segments');
+  }
   return resolve(directory);
 }
 
 async function readRegularFile(sourcePath: string): Promise<Buffer> {
-  if ((await realpath(sourcePath)) !== sourcePath) throw new Error(`Symlinks are not allowed: ${sourcePath}`);
+  if ((await realpath(sourcePath)) !== sourcePath) {
+    throw new Error(`Symlinks are not allowed: ${sourcePath}`);
+  }
   const file = await open(sourcePath, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const metadata = await file.stat();
-    if (!metadata.isFile()) throw new Error(`Not a regular runtime asset: ${sourcePath}`);
-    if (metadata.size > MAX_ASSET_BYTES)
+    if (!metadata.isFile()) {
+      throw new Error(`Not a regular runtime asset: ${sourcePath}`);
+    }
+    if (metadata.size > MAX_ASSET_BYTES) {
       throw new Error(`Runtime asset exceeds ${MAX_ASSET_BYTES} bytes: ${sourcePath}`);
+    }
     const chunks: Buffer[] = [];
     let totalBytes = 0;
     while (totalBytes <= metadata.size) {
       const chunk = Buffer.alloc(Math.min(64 * 1024, metadata.size + 1 - totalBytes));
       const { bytesRead } = await file.read(chunk, 0, chunk.byteLength, null);
-      if (bytesRead === 0) break;
+      if (bytesRead === 0) {
+        break;
+      }
       chunks.push(chunk.subarray(0, bytesRead));
       totalBytes += bytesRead;
     }
     const contents = Buffer.concat(chunks, totalBytes);
-    if (contents.byteLength !== metadata.size || contents.byteLength > MAX_ASSET_BYTES)
+    if (contents.byteLength !== metadata.size || contents.byteLength > MAX_ASSET_BYTES) {
       throw new Error(`Runtime asset changed while reading: ${sourcePath}`);
+    }
     return contents;
   } finally {
     await file.close();
@@ -92,28 +101,42 @@ async function readRegularFile(sourcePath: string): Promise<Buffer> {
 export async function discoverNextStaticAssets(directory: string): Promise<readonly NextStaticAsset[]> {
   const root = assertSafeDirectory(directory);
   const rootMetadata = await lstat(root);
-  if (rootMetadata.isSymbolicLink() || (await realpath(root)) !== root)
+  if (rootMetadata.isSymbolicLink() || (await realpath(root)) !== root) {
     throw new Error(`Symlinks are not allowed: ${root}`);
-  if (!rootMetadata.isDirectory()) throw new Error(`Asset directory is not a directory: ${root}`);
+  }
+  if (!rootMetadata.isDirectory()) {
+    throw new Error(`Asset directory is not a directory: ${root}`);
+  }
   const assets: NextStaticAsset[] = [];
   async function visit(parent: string): Promise<void> {
     const entries = await readdir(parent, { withFileTypes: true });
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
       const sourcePath = resolve(parent, entry.name);
       const relativePath = relative(root, sourcePath);
-      if (entry.name.includes('\\') || relativePath.split(sep).includes('..') || isAbsolute(relativePath))
+      if (entry.name.includes('\\') || relativePath.split(sep).includes('..') || isAbsolute(relativePath)) {
         throw new Error(`Unsafe runtime asset path: ${sourcePath}`);
+      }
       const metadata = await lstat(sourcePath);
-      if (metadata.isSymbolicLink()) throw new Error(`Symlinks are not allowed: ${sourcePath}`);
+      if (metadata.isSymbolicLink()) {
+        throw new Error(`Symlinks are not allowed: ${sourcePath}`);
+      }
       if (metadata.isDirectory()) {
         await visit(sourcePath);
         continue;
       }
-      if (!metadata.isFile()) throw new Error(`Not a regular runtime asset: ${sourcePath}`);
-      if (extname(entry.name).toLowerCase() === '.map') continue;
+      if (!metadata.isFile()) {
+        throw new Error(`Not a regular runtime asset: ${sourcePath}`);
+      }
+      if (extname(entry.name).toLowerCase() === '.map') {
+        continue;
+      }
       const contentType = CONTENT_TYPES[extname(entry.name).toLowerCase()];
-      if (!contentType) throw new Error(`Unsupported runtime asset type: ${relativePath}`);
-      if (assets.length >= MAX_ASSET_COUNT) throw new Error(`Runtime asset count exceeds ${MAX_ASSET_COUNT}`);
+      if (!contentType) {
+        throw new Error(`Unsupported runtime asset type: ${relativePath}`);
+      }
+      if (assets.length >= MAX_ASSET_COUNT) {
+        throw new Error(`Runtime asset count exceeds ${MAX_ASSET_COUNT}`);
+      }
       const contents = await readRegularFile(sourcePath);
       const objectKey = `${NEXT_STATIC_ASSET_PREFIX}${relativePath.split(sep).join('/')}`;
       assets.push({
@@ -128,12 +151,16 @@ export async function discoverNextStaticAssets(directory: string): Promise<reado
     }
   }
   await visit(root);
-  if (assets.length === 0) throw new Error('Asset directory contains no runtime files');
+  if (assets.length === 0) {
+    throw new Error('Asset directory contains no runtime files');
+  }
   return assets;
 }
 
 function storageStatus(error: unknown): number | undefined {
-  if (!error || typeof error !== 'object' || !('$metadata' in error)) return undefined;
+  if (!error || typeof error !== 'object' || !('$metadata' in error)) {
+    return undefined;
+  }
   const status = (error as { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode;
   return typeof status === 'number' ? status : undefined;
 }
@@ -166,7 +193,9 @@ export async function publishNextStaticAssets(
   options: PublishNextStaticAssetsOptions,
 ): Promise<NextStaticAssetPublishResult> {
   const { directory, bucket, client } = options;
-  if (!bucket.trim()) throw new Error('Static asset bucket is required');
+  if (!bucket.trim()) {
+    throw new Error('Static asset bucket is required');
+  }
   const origin = new URL(options.cdnOrigin ?? NEXT_STATIC_ASSET_ORIGIN);
   if (
     origin.protocol !== 'https:' ||
@@ -175,17 +204,21 @@ export async function publishNextStaticAssets(
     origin.pathname !== '/' ||
     origin.search ||
     origin.hash
-  )
+  ) {
     throw new Error('Public asset origin must be an HTTPS origin without a path or credentials');
+  }
   const concurrency = options.concurrency ?? 4;
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS;
   const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
-  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8)
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
     throw new Error('Concurrency must be an integer from 1 to 8');
-  if (!Number.isInteger(attempts) || attempts < 1 || attempts > 6)
+  }
+  if (!Number.isInteger(attempts) || attempts < 1 || attempts > 6) {
     throw new Error('Attempts must be an integer from 1 to 6');
-  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 120_000)
+  }
+  if (!Number.isInteger(requestTimeoutMs) || requestTimeoutMs < 1 || requestTimeoutMs > 120_000) {
     throw new Error('Request timeout must be an integer from 1 to 120000 milliseconds');
+  }
   const beforeRequest = options.beforeRequest ?? createSerializedLimiter();
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleep =
@@ -203,8 +236,9 @@ export async function publishNextStaticAssets(
         if (
           attempt >= attempts ||
           (status !== undefined && status >= 400 && status < 500 && ![404, 408, 409, 429].includes(status))
-        )
+        ) {
           throw error;
+        }
         await sleep(calculatePublicValidationDelay(attempt));
       }
     }
@@ -220,7 +254,9 @@ export async function publishNextStaticAssets(
       const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: asset.objectKey }), {
         abortSignal: signal,
       });
-      if (!response.Body) throw new Error(`S3 GET body missing for ${asset.logicalPath}`);
+      if (!response.Body) {
+        throw new Error(`S3 GET body missing for ${asset.logicalPath}`);
+      }
       const contents = await readResponseBodyWithinLimit(
         new Response(response.Body.transformToWebStream()),
         asset.bytes,
@@ -257,7 +293,9 @@ export async function publishNextStaticAssets(
         if (response.status !== 200) {
           await response.body?.cancel();
           const error = new Error(`HTTP ${response.status}`);
-          if (isNonRetryablePublicStatus(response.status)) throw Object.assign(error, { nonRetryable: true });
+          if (isNonRetryablePublicStatus(response.status)) {
+            throw Object.assign(error, { nonRetryable: true });
+          }
           throw error;
         }
         try {
@@ -280,22 +318,31 @@ export async function publishNextStaticAssets(
             cacheDirectives.some((directive) =>
               ['private', 'no-store', 'no-cache'].includes(directive.split('=')[0]?.trim() ?? ''),
             )
-          )
+          ) {
             throw new Error(`Public asset ${asset.logicalPath} is not publicly cacheable for one immutable year`);
+          }
         } catch (error) {
           await response.body?.cancel();
           throw Object.assign(error instanceof Error ? error : new Error(String(error)), { nonRetryable: true });
         }
         const contents = await readResponseBodyWithinLimit(response, asset.bytes, signal);
-        if (contents.byteLength !== asset.bytes || createHash('sha256').update(contents).digest('hex') !== asset.sha256)
+        if (
+          contents.byteLength !== asset.bytes ||
+          createHash('sha256').update(contents).digest('hex') !== asset.sha256
+        ) {
           throw Object.assign(new Error(`Public CDN byte/hash mismatch for ${asset.logicalPath}`), {
             nonRetryable: true,
           });
+        }
         return;
       } catch (error) {
         lastError = error;
-        if (error && typeof error === 'object' && 'nonRetryable' in error) break;
-        if (attempt < attempts) await sleep(calculatePublicValidationDelay(attempt));
+        if (error && typeof error === 'object' && 'nonRetryable' in error) {
+          break;
+        }
+        if (attempt < attempts) {
+          await sleep(calculatePublicValidationDelay(attempt));
+        }
       }
     }
     throw new Error(`Public CDN validation failed for ${asset.logicalPath}: ${String(lastError)}`);
@@ -307,11 +354,17 @@ export async function publishNextStaticAssets(
   async function worker(): Promise<void> {
     while (failure === undefined) {
       const asset = assets[nextIndex++];
-      if (!asset) return;
+      if (!asset) {
+        return;
+      }
       try {
         const contents = await readRegularFile(asset.sourcePath);
-        if (contents.byteLength !== asset.bytes || createHash('sha256').update(contents).digest('hex') !== asset.sha256)
+        if (
+          contents.byteLength !== asset.bytes ||
+          createHash('sha256').update(contents).digest('hex') !== asset.sha256
+        ) {
           throw new Error(`Runtime asset changed before publication: ${asset.sourcePath}`);
+        }
         const created = await putImmutableObjectIfMissing(() =>
           storageRequest(async (signal) => {
             await client.send(
@@ -331,14 +384,18 @@ export async function publishNextStaticAssets(
         await validateStoredAsset(asset);
         await validatePublicAsset(asset, false);
         await validatePublicAsset(asset, true);
-        if (created) uploaded++;
+        if (created) {
+          uploaded++;
+        }
       } catch (error) {
         failure ??= { error };
       }
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, assets.length) }, () => worker()));
-  if (failure !== undefined) throw failure.error;
+  if (failure !== undefined) {
+    throw failure.error;
+  }
   return {
     assets: assets.length,
     uploaded,

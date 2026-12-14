@@ -50,7 +50,9 @@ describe('visual captures require readiness evidence', () => {
     const failed = ready + '[stories] error sample--loaded Missing image\n';
     mocks.wait.mockReturnValue(ready.trim());
     writeFileSync(logPath, timing === 'same batch' ? failed : ready);
-    if (timing === 'settle interval') mocks.sleep.mockImplementation(() => writeFileSync(logPath, failed));
+    if (timing === 'settle interval') {
+      mocks.sleep.mockImplementation(() => writeFileSync(logPath, failed));
+    }
     expect(() => settleAfterStory('sample--loaded', logPath, 0, 2, '[shots]')).toThrow('Missing image');
   });
   it('ignores errors before the current capture offset', () => {

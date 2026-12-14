@@ -25,7 +25,9 @@ export const setOAuthPending = async (marker: OAuthPendingMarker): Promise<void>
 // a transient IDB hiccup.
 export const consumeFreshOAuthPending = async (): Promise<OAuthPendingMarker | null> => {
   const stored = await getPreference<OAuthPendingMarker>(KEY);
-  if (!stored) return null;
+  if (!stored) {
+    return null;
+  }
   const isFresh = Date.now() - stored.attempted_at <= MAX_AGE_MS;
   try {
     await removePreference(KEY);

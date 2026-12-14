@@ -62,7 +62,9 @@ function headlinesBySession(
   const bySession = new Map<string, SessionWorkoutHeadlineResult>();
   for (const result of results) {
     for (const headline of result.data ?? []) {
-      if (!bySession.has(headline.sessionId)) bySession.set(headline.sessionId, headline);
+      if (!bySession.has(headline.sessionId)) {
+        bySession.set(headline.sessionId, headline);
+      }
     }
   }
   return bySession;

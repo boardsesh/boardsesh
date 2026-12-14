@@ -27,6 +27,13 @@ const workflow = parse(readFileSync('.github/workflows/mobile-screenshots-ios.ym
   concurrency: { group: string };
 };
 const directories: string[] = [];
+// Resolve the runner-compatible Bash before the discovery fixture replaces PATH.
+// macOS's /bin/bash predates mapfile; local runs can select modern Bash via PATH.
+const bashLookup = spawnSync('bash', ['-c', 'printf "%s" "$BASH"'], { encoding: 'utf8' });
+if (bashLookup.status !== 0 || !bashLookup.stdout) {
+  throw new Error(`Workflow Bash is unavailable: ${bashLookup.stderr}`);
+}
+const workflowBash = bashLookup.stdout;
 afterEach(() => directories.splice(0).forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
 function compute(overrides: NodeJS.ProcessEnv = {}) {
@@ -36,7 +43,9 @@ function compute(overrides: NodeJS.ProcessEnv = {}) {
   const script = workflow.jobs.setup.steps.find(
     ({ name }) => name === 'Validate CPP selection and compute matrix',
   )?.run;
-  if (!script) throw new Error('CPP matrix step is missing');
+  if (!script) {
+    throw new Error('CPP matrix step is missing');
+  }
   const result = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
     env: {
@@ -92,16 +101,18 @@ describe('CPP workflow isolation and matrix', () => {
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(JSON.parse(readFileSync(result.output, 'utf8').trim().slice('matrix='.length)).include).toHaveLength(4);
-    for (const name of ['ios-build', 'cpp-bootstrap', 'cpp-capture'])
+    for (const name of ['ios-build', 'cpp-bootstrap', 'cpp-capture']) {
       expect(workflow.jobs[name].if).toContain("(inputs.cpp_record_run_id || '') == ''");
+    }
     const steps = workflow.jobs['cpp-prepare-record'].steps;
     const credentialIndex = steps.findIndex((step) => step.env?.SCREENSHOT_USER_PASSWORD !== undefined);
     for (const name of [
       'Verify and download retained native records before credentials',
       'Merge immutable CPP recording shards',
       'Validate retained newest merged source before credentials',
-    ])
+    ]) {
       expect(steps.findIndex((step) => step.name === name)).toBeLessThan(credentialIndex);
+    }
     expect(workflow.jobs['cpp-prepare-record'].if).toContain("needs.setup.result == 'success'");
     expect(workflow.jobs['cpp-prepare-record'].if).toContain("(inputs.cpp_record_run_id || '') != ''");
     expect(workflow.jobs['cpp-finalize'].if).toContain("needs.cpp-capture.result == 'success'");
@@ -154,8 +165,10 @@ describe('CPP workflow isolation and matrix', () => {
     mkdirSync(binaries);
     mkdirSync(recordings);
     for (const name of ['find', 'sort', 'jq', 'mkdir']) {
-      const binary = spawnSync('/bin/bash', ['-c', `command -v ${name}`], { encoding: 'utf8' });
-      if (binary.status !== 0) throw new Error(`Required discovery test dependency missing: ${name}`);
+      const binary = spawnSync(workflowBash, ['-c', `command -v ${name}`], { encoding: 'utf8' });
+      if (binary.status !== 0) {
+        throw new Error(`Required discovery test dependency missing: ${name}`);
+      }
       symlinkSync(binary.stdout.trim(), join(binaries, name));
     }
     const callsFile = join(directory, 'producer-calls');
@@ -177,7 +190,9 @@ describe('CPP workflow isolation and matrix', () => {
     const script = workflow.jobs['cpp-prepare-record'].steps.find(
       ({ name }) => name === 'Merge immutable CPP recording shards',
     )?.run;
-    if (!script) throw new Error('CPP preparation step missing');
+    if (!script) {
+      throw new Error('CPP preparation step missing');
+    }
     const env = {
       ...process.env,
       PATH: binaries,
@@ -187,8 +202,8 @@ describe('CPP workflow isolation and matrix', () => {
       GITHUB_STEP_SUMMARY: join(directory, 'summary'),
       CPP_TEST_CALLS: callsFile,
     };
-    expect(spawnSync('/bin/bash', ['-c', 'command -v rg'], { env }).status).toBe(1);
-    const result = spawnSync('/bin/bash', ['-c', script], { encoding: 'utf8', env });
+    expect(spawnSync(workflowBash, ['-c', 'command -v rg'], { env }).status).toBe(1);
+    const result = spawnSync(workflowBash, ['-c', script], { encoding: 'utf8', env });
     if (count !== 4) {
       expect(result.status).not.toBe(0);
       expect(result.stdout).toContain('Recorded CPP artifacts do not cover every requested shard.');

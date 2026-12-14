@@ -112,7 +112,9 @@ function harness(fault?: Fault) {
   const finished = new Error('Stop after the same peer relight completed its full chain');
   const fixture = {
     request: vi.fn<Fixture['request']>().mockImplementation(async (action) => {
-      if (action === 'drop') throw finished;
+      if (action === 'drop') {
+        throw finished;
+      }
       return structuredClone(status);
     }),
   };
@@ -136,32 +138,49 @@ function harness(fault?: Fault) {
       flow: vi.fn<Driver['flow']>().mockImplementation(async (name, variables) => {
         timeline.push(`${role}:${name}`);
         if (name === 'open-climb') {
-          if (historyOpen[role]) throw new Error('History sheet still covers the new route');
+          if (historyOpen[role]) {
+            throw new Error('History sheet still covers the new route');
+          }
           selected[role] = board.catalog.findIndex((climb) => variables?.CLIMB_URL.endsWith(`/play/${climb.uuid}`));
         }
-        if (name === 'open-history') historyOpen[role] = true;
+        if (name === 'open-history') {
+          historyOpen[role] = true;
+        }
         if (name === 'close-history') {
           expect(historyOpen[role]).toBe(true);
           expect(variables).toEqual({ BOARD_UUID: board.uuid });
           historyOpen[role] = false;
         }
-        if (name === 'connect') deliver(selected[role]);
-        if (name === 'put') {
-          if (role !== 'android') throw new Error('Relight actor changed');
-          peerPuts++;
-          if (!(cleared && fault === 'same-peer-relight-dedup')) deliver(selected[role]);
+        if (name === 'connect') {
+          deliver(selected[role]);
         }
-        if (name === 'start-session') sessionActive = true;
+        if (name === 'put') {
+          if (role !== 'android') {
+            throw new Error('Relight actor changed');
+          }
+          peerPuts++;
+          if (!(cleared && fault === 'same-peer-relight-dedup')) {
+            deliver(selected[role]);
+          }
+        }
+        if (name === 'start-session') {
+          sessionActive = true;
+        }
         if (name === 'clear') {
           cleared = true;
           physical.sequence++;
           physical.updates++;
           physical.writes++;
           physical.commands = [];
-          if (fault === 'different-clear-generation') physical.connectionGeneration++;
-          if (fault === 'unrelated-clear') status.boards[1].writes++;
-          if (fault !== 'missing-clear-event')
+          if (fault === 'different-clear-generation') {
+            physical.connectionGeneration++;
+          }
+          if (fault === 'unrelated-clear') {
+            status.boards[1].writes++;
+          }
+          if (fault !== 'missing-clear-event') {
             events.push({ boardUuid: board.uuid, event: { __typename: 'BoardClimbCleared', seq: ++serverSeq } });
+          }
         }
         if (name === 'observe-clear-history') {
           expect(historyOpen[role]).toBe(true);
@@ -171,8 +190,9 @@ function harness(fault?: Fault) {
             WRITER_ID: 'holder',
             HISTORY_SEQ: '2',
           });
-          if (fault === 'peer-current-stays' || fault === 'peer-history-missing')
+          if (fault === 'peer-current-stays' || fault === 'peer-history-missing') {
             throw new QaFailure('Peer clear transition is not visible');
+          }
         }
       }),
       hierarchy: vi

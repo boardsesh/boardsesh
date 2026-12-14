@@ -53,7 +53,9 @@ const now = Date.parse('2026-11-01T12:00:00Z');
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('main native release snapshots', () => {
@@ -155,11 +157,12 @@ describe('main native release snapshots', () => {
     // An unsubmitted or in-review 2.7.0 has only tester builds: rebuild it with new build numbers.
     expect(planNativeVersion('2.7.0', '2.7.0', testers)).toEqual({ kind: 'version-adoption', version: '2.7.0' });
     // Either store accepting 2.7.0 cuts its anchor and closes the version.
-    for (const anchor of ['release/ios-v2.7.0-aaaaaaaaaaaa', 'release/android-v2.7.0-bbbbbbbbbbbb'])
+    for (const anchor of ['release/ios-v2.7.0-aaaaaaaaaaaa', 'release/android-v2.7.0-bbbbbbbbbbbb']) {
       expect(planNativeVersion('2.7.0', '2.7.0', [...testers, { tag: anchor, sha: stamp.sourceSha }])).toEqual({
         kind: 'version-bump',
         version: '2.7.1',
       });
+    }
     // A live higher reservation still wins over keeping the open version.
     expect(
       planNativeVersion('2.7.0', '2.7.0', [...testers, { tag: 'build-ios-v2.7.1-1-aaaaaaaaaaaa', sha: stamp.sha }]),
@@ -408,7 +411,9 @@ function fixture(initialVersion = '2.7.0') {
       join(directory, APP_CONFIG_PATH),
       "export default {\n  version: '2.7.1',\n  name: 'Boardsesh',\n};\n",
     );
-    if (options.extraFile) writeFileSync(join(directory, 'unrelated.txt'), 'not a version bump\n');
+    if (options.extraFile) {
+      writeFileSync(join(directory, 'unrelated.txt'), 'not a version bump\n');
+    }
     git(['add', '.']);
     git(
       [
@@ -548,13 +553,14 @@ describe('per-platform native upload reuse', { timeout: 30_000 }, () => {
     expect(getSupersededNativeStampShas(repository.directory, restored.sha)).toEqual([bad.sha]);
     expect(findUploadedNativePlatform('ios', restored, repository.directory)).toEqual(receipt);
     expect(findUploadedNativePlatform('android', restored, repository.directory)).toBeNull();
-    for (const platform of ['ios', 'android'] as const)
+    for (const platform of ['ios', 'android'] as const) {
       expect(
         nativePlatformBuildDecision(
           { platform, sourceSha: restored.sha, fingerprint: restored[platform], version: '2.7.0', forced: false },
           repository.directory,
         ).shouldBuild,
       ).toBe(platform === 'android');
+    }
     expect(() =>
       nativePlatformBuildDecision(
         { platform: 'ios', sourceSha: restored.sha, fingerprint: restored.ios, version: '2.7.0', forced: true },
@@ -601,18 +607,28 @@ describe('per-platform native upload reuse', { timeout: 30_000 }, () => {
     'superseded-upload-only',
   ] as const)('refuses a platform restoration without reusable release proof: %s', (failure) => {
     const repository = platformHistory();
-    if (failure !== 'missing-upload' && failure !== 'superseded-upload-only') repository.tagIosUpload(repository.first);
+    if (failure !== 'missing-upload' && failure !== 'superseded-upload-only') {
+      repository.tagIosUpload(repository.first);
+    }
     const pair = { ...fingerprints, android: 'c'.repeat(40) };
-    if (failure === 'changed-ios') pair.ios = `${'a'.repeat(12)}${'d'.repeat(28)}`;
+    if (failure === 'changed-ios') {
+      pair.ios = `${'a'.repeat(12)}${'d'.repeat(28)}`;
+    }
     const bad = repository.append(pair);
     const anchor = `release/ios-v2.7.0-${failure === 'wrong-anchor-fingerprint' ? 'dddddddddddd' : 'aaaaaaaaaaaa'}`;
     repository.git(['tag', anchor, failure === 'wrong-anchor-source' ? bad.sha : repository.first.sha]);
-    if (failure === 'superseded-upload-only') repository.tagIosUpload(bad);
-    if (failure === 'released-android')
+    if (failure === 'superseded-upload-only') {
+      repository.tagIosUpload(bad);
+    }
+    if (failure === 'released-android') {
       repository.git(['tag', 'release/android-v2.7.0-bbbbbbbbbbbb', repository.first.sha]);
-    if (failure === 'higher-release') repository.git(['tag', 'release/ios-v2.7.2-aaaaaaaaaaaa', repository.first.sha]);
-    if (failure === 'higher-tester')
+    }
+    if (failure === 'higher-release') {
+      repository.git(['tag', 'release/ios-v2.7.2-aaaaaaaaaaaa', repository.first.sha]);
+    }
+    if (failure === 'higher-tester') {
       repository.git(['tag', 'build-android-v2.7.2-2000101-bbbbbbbbbbbb', repository.first.sha]);
+    }
     expect(() => prepareNativeVersionRestoration(repository.directory, bad.sha, '2.7.0', bad.sha, pair)).toThrow();
     expect(repository.git(['rev-parse', 'HEAD'])).toBe(bad.sha);
   });
@@ -643,8 +659,9 @@ describe('per-platform native upload reuse', { timeout: 30_000 }, () => {
     const receipt = repository.tagIosUpload(repository.first);
     repository.append({ ...fingerprints, android: 'c'.repeat(40) });
     const latest = repository.append({ ...fingerprints, android: 'd'.repeat(40) });
-    for (let recovery = 0; recovery < 2; recovery += 1)
+    for (let recovery = 0; recovery < 2; recovery += 1) {
       expect(findUploadedNativePlatform('ios', latest, repository.directory)).toEqual(receipt);
+    }
     expect(findUploadedNativePlatform('android', latest, repository.directory)).toBeNull();
   });
 
@@ -853,9 +870,12 @@ describe('pre-raised native version adoption and explicit restoration', { timeou
     'higher-reservation',
   ] as const)('refuses unsafe restoration plan: %s', (failure) => {
     const repository = mistakenBump();
-    if (failure === 'released-target') repository.git(['tag', 'release/android-v2.7.0-aaaaaaaaaaaa']);
-    if (failure === 'higher-reservation')
+    if (failure === 'released-target') {
+      repository.git(['tag', 'release/android-v2.7.0-aaaaaaaaaaaa']);
+    }
+    if (failure === 'higher-reservation') {
       repository.git(['tag', 'build-android-v2.8.0-2000100-aaaaaaaaaaaa', repository.sourceSha]);
+    }
     if (failure === 'changed-version') {
       writeFileSync(
         join(repository.directory, APP_CONFIG_PATH),
@@ -1054,7 +1074,9 @@ describe('native release workflow boundaries', () => {
   });
 
   it('keeps canonical resolver environment identical to the binaries, isolating Maps to Android', () => {
-    for (const [name, contents] of Object.entries(ios.env)) expect(coordinator.env[name], name).toEqual(contents);
+    for (const [name, contents] of Object.entries(ios.env)) {
+      expect(coordinator.env[name], name).toEqual(contents);
+    }
     expect(coordinator.env.GOOGLE_MAPS_API_KEY).toBeUndefined();
     expect(android.env.GOOGLE_MAPS_API_KEY).toBe('${{ secrets.GOOGLE_MAPS_API_KEY }}');
     const executeStep = coordinator.jobs.coordinate.steps.find(

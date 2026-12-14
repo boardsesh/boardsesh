@@ -45,10 +45,15 @@ function stripComments(source: string): string {
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '__tests__' || entry === '.next') continue;
+    if (entry === 'node_modules' || entry === '__tests__' || entry === '.next') {
+      continue;
+    }
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, files);
-    else if (entry.endsWith('.module.css')) files.push(full);
+    if (statSync(full).isDirectory()) {
+      walk(full, files);
+    } else if (entry.endsWith('.module.css')) {
+      files.push(full);
+    }
   }
   return files;
 }
@@ -57,7 +62,9 @@ function violetTextCounts(): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const file of walk(APP_ROOT)) {
     const count = (stripComments(readFileSync(file, 'utf8')).match(VIOLET_TEXT) ?? []).length;
-    if (count > 0) counts[relative(PACKAGE_ROOT, file)] = count;
+    if (count > 0) {
+      counts[relative(PACKAGE_ROOT, file)] = count;
+    }
   }
   return counts;
 }

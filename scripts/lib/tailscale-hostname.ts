@@ -10,7 +10,9 @@ const TAILSCALE_STATUS_TIMEOUT_MS = 1500;
 
 function normalizeHostname(value: string): string | null {
   const trimmed = value.trim().replace(/\.$/, '');
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
 
   if (trimmed.includes('://') || trimmed.includes('/') || trimmed.includes(':')) {
     return null;
@@ -95,9 +97,13 @@ export function resolveTailscaleHostname(): TailscaleHostResolution {
 }
 
 function extractSelfDnsName(parsed: unknown): string | null {
-  if (typeof parsed !== 'object' || parsed === null) return null;
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
   const self = (parsed as { Self?: unknown }).Self;
-  if (typeof self !== 'object' || self === null) return null;
+  if (typeof self !== 'object' || self === null) {
+    return null;
+  }
   const dnsName = (self as { DNSName?: unknown }).DNSName;
   return typeof dnsName === 'string' ? dnsName : null;
 }

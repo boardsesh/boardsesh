@@ -72,16 +72,24 @@ function ControllerCard({ controller, onRemove, isRemoving }: ControllerCardProp
   };
 
   const formatLastSeen = (dateString: string | null) => {
-    if (!dateString) return t('controllers.status.never');
+    if (!dateString) {
+      return t('controllers.status.never');
+    }
     const date = new Date(dateString);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMinutes = Math.floor(diffMs / 60000);
 
-    if (diffMinutes < 1) return t('controllers.status.justNow');
-    if (diffMinutes < 60) return t('controllers.status.minutesAgo', { count: diffMinutes });
+    if (diffMinutes < 1) {
+      return t('controllers.status.justNow');
+    }
+    if (diffMinutes < 60) {
+      return t('controllers.status.minutesAgo', { count: diffMinutes });
+    }
     const diffHours = Math.floor(diffMinutes / 60);
-    if (diffHours < 24) return t('controllers.status.hoursAgo', { count: diffHours });
+    if (diffHours < 24) {
+      return t('controllers.status.hoursAgo', { count: diffHours });
+    }
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
   };
 
@@ -257,9 +265,13 @@ export default function ControllersSection() {
         setControllers(data.controllers);
       }
     } catch (error) {
-      if (isReloadRequired(error)) setReloadRequired(true);
+      if (isReloadRequired(error)) {
+        setReloadRequired(true);
+      }
       // The page is moving to another account and reloads.
-      else if (!isSessionSuperseded(error)) console.error('Failed to fetch controllers:', error);
+      else if (!isSessionSuperseded(error)) {
+        console.error('Failed to fetch controllers:', error);
+      }
     } finally {
       setLoading(false);
     }
@@ -361,7 +373,9 @@ export default function ControllersSection() {
         return;
       }
       // The page is moving to another account and reloads.
-      if (isSessionSuperseded(error)) return;
+      if (isSessionSuperseded(error)) {
+        return;
+      }
       if (isReloadRequired(error)) {
         setRegisterNotice('reload');
         // A lost answer may have registered a controller whose key is gone, so show the list.
@@ -391,7 +405,9 @@ export default function ControllersSection() {
       showMessage(t('controllers.deleteSuccess'), 'success');
       await fetchControllers();
     } catch (error) {
-      if (isSessionSuperseded(error)) return;
+      if (isSessionSuperseded(error)) {
+        return;
+      }
       if (isReloadRequired(error)) {
         setReloadRequired(true);
         return;
@@ -476,7 +492,9 @@ export default function ControllersSection() {
                 void handleRegister({ name: formValues.name, boardName: selectedBoard });
                 return;
               }
-              if (!selectedBoard || !selectedLayout || !selectedSize || selectedSets.length === 0) return;
+              if (!selectedBoard || !selectedLayout || !selectedSize || selectedSets.length === 0) {
+                return;
+              }
               void handleRegister({
                 name: formValues.name,
                 boardName: selectedBoard,

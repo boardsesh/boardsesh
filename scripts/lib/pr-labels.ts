@@ -6,7 +6,9 @@
  * check-pr-test-plan so both gates read labels the same way.
  */
 export function parseLabels(raw: string | undefined): string[] {
-  if (!raw || !raw.trim()) return [];
+  if (!raw || !raw.trim()) {
+    return [];
+  }
   const trimmed = raw.trim();
   if (trimmed.startsWith('[')) {
     try {

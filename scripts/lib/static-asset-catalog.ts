@@ -54,12 +54,15 @@ const toPosix = (filePath: string): string => filePath.split(sep).join(posix.sep
  * directory, so a fresh checkout with no clips must still generate a catalog.
  */
 function listFilesWithExtensions(directory: string, extensions: readonly string[]): string[] {
-  if (!existsSync(directory)) return [];
+  if (!existsSync(directory)) {
+    return [];
+  }
   const files: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const absolutePath = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...listFilesWithExtensions(absolutePath, extensions));
-    else if (entry.isFile() && extensions.some((extension) => entry.name.toLowerCase().endsWith(extension))) {
+    if (entry.isDirectory()) {
+      files.push(...listFilesWithExtensions(absolutePath, extensions));
+    } else if (entry.isFile() && extensions.some((extension) => entry.name.toLowerCase().endsWith(extension))) {
       files.push(absolutePath);
     }
   }
@@ -97,7 +100,9 @@ export function discoverStaticAssetSources(repoRoot: string): StaticAssetSource[
   sources.sort((left, right) => left.logicalPath.localeCompare(right.logicalPath));
   const seenLogicalPaths = new Set<string>();
   for (const source of sources) {
-    if (seenLogicalPaths.has(source.logicalPath)) throw new Error(`Duplicate static asset path: ${source.logicalPath}`);
+    if (seenLogicalPaths.has(source.logicalPath)) {
+      throw new Error(`Duplicate static asset path: ${source.logicalPath}`);
+    }
     seenLogicalPaths.add(source.logicalPath);
     if (!existsSync(resolve(repoRoot, source.sourcePath))) {
       throw new Error(`Static asset source is missing: ${source.sourcePath}`);
@@ -109,7 +114,9 @@ export function discoverStaticAssetSources(repoRoot: string): StaticAssetSource[
 export function createStaticAssetRecord(source: StaticAssetSource, contents: Uint8Array): StaticAssetRecord {
   const extension = extname(source.logicalPath).toLowerCase() as keyof typeof CONTENT_TYPES;
   const contentType = CONTENT_TYPES[extension];
-  if (!contentType) throw new Error(`Unsupported static asset extension: ${source.logicalPath}`);
+  if (!contentType) {
+    throw new Error(`Unsupported static asset extension: ${source.logicalPath}`);
+  }
   const sha256 = createHash('sha256').update(contents).digest('hex');
   return {
     logicalPath: source.logicalPath,

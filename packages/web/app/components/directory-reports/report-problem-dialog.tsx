@@ -166,7 +166,9 @@ export default function ReportProblemDialog({
     const previous = previousResetRef.current;
     // Remember the last real target across a null gap, so A → null → B still resets.
     previousResetRef.current = { open, targetKey: targetKey ?? previous.targetKey };
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     if (shouldResetReportDialog(previous, { open, targetKey })) {
       requestGenerationRef.current += 1;
       setDraft(EMPTY_REPORT_DRAFT);
@@ -177,7 +179,9 @@ export default function ReportProblemDialog({
   }, [open, targetKey]);
 
   const send = async () => {
-    if (!target || sending) return;
+    if (!target || sending) {
+      return;
+    }
     requestGenerationRef.current += 1;
     const generation = requestGenerationRef.current;
     const isCurrent = () => requestGenerationRef.current === generation;
@@ -187,7 +191,9 @@ export default function ReportProblemDialog({
       const client = createGraphQLHttpClient(token);
       if (target.kind === 'board') {
         const input = buildReportBoardInput(target.board.uuid, draft, setupBoard);
-        if (!input) return;
+        if (!input) {
+          return;
+        }
         const setupSummary =
           setupBoard && input.suggestedSetup ? boardSetupSummary(setupBoard.boardType, input.suggestedSetup) : null;
         let message: ReportSentMessage;
@@ -200,27 +206,39 @@ export default function ReportProblemDialog({
         } catch (error) {
           // The board already has the suggested setup: done, not a failure.
           const settled = sentMessageForError(error);
-          if (!settled) throw error;
+          if (!settled) {
+            throw error;
+          }
           message = settled;
         }
         if (isCurrent()) {
           setSent({ message, setupSummary });
-          if (message.kind === 'setup_applied' || message.kind === 'setup_unchanged') onSetupApplied?.();
+          if (message.kind === 'setup_applied' || message.kind === 'setup_unchanged') {
+            onSetupApplied?.();
+          }
         }
       } else {
         const input = buildReportGymInput(target.gym.uuid, draft);
-        if (!input) return;
+        if (!input) {
+          return;
+        }
         const response = await client.request<ReportGymMutationResponse, ReportGymMutationVariables>(REPORT_GYM, {
           input,
         });
-        if (isCurrent()) setSent({ message: sentMessageFor(response.reportGym), setupSummary: null });
+        if (isCurrent()) {
+          setSent({ message: sentMessageFor(response.reportGym), setupSummary: null });
+        }
       }
     } catch (error) {
       console.error('Report a problem failed:', error);
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       setFailure(reportErrorKind(typeof navigator === 'undefined' ? true : navigator.onLine));
     } finally {
-      if (isCurrent()) setSending(false);
+      if (isCurrent()) {
+        setSending(false);
+      }
     }
   };
 

@@ -38,7 +38,9 @@ type BoardSlugPageProps = {
  */
 export async function generateMetadata(props: BoardSlugPageProps): Promise<Metadata> {
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
-  if (searchParams[BOARD_INVITE_PARAM] === undefined) return {};
+  if (searchParams[BOARD_INVITE_PARAM] === undefined) {
+    return {};
+  }
   const { t, locale } = await getServerTranslation('boards');
   return {
     ...createNoIndexMetadata({
@@ -68,7 +70,9 @@ export async function generateMetadata(props: BoardSlugPageProps): Promise<Metad
 async function handleBoardInvite(boardSlug: string, inviteToken: string): Promise<React.ReactElement | null> {
   const authToken = await getServerAuthToken();
   const preview = await previewBoardInvite(inviteToken);
-  if (!preview) return null;
+  if (!preview) {
+    return null;
+  }
   if (authToken) {
     // Store labels are translated here so the client gets three strings, not
     // the whole `marketing` namespace.
@@ -97,7 +101,9 @@ async function handleBoardInvite(boardSlug: string, inviteToken: string): Promis
  * attribution is: only the one param we understand rides through.
  */
 function wallCapabilityQuery(wallUuid: string | undefined): string {
-  if (!wallUuid) return '';
+  if (!wallUuid) {
+    return '';
+  }
   return `${WALL_CAPABILITY_PARAM}=${encodeURIComponent(wallUuid)}`;
 }
 
@@ -134,7 +140,9 @@ export default async function BoardSlugPage(props: BoardSlugPageProps) {
   const inviteToken = readBoardInviteToken(searchParams[BOARD_INVITE_PARAM]);
   if (inviteToken) {
     const signIn = await handleBoardInvite(params.board_slug, inviteToken);
-    if (signIn) return signIn;
+    if (signIn) {
+      return signIn;
+    }
   }
   // A single `?wall=` only, the same reading the page that redeems it applies. It
   // also has to reach the lookup: an unlisted wall has no row for an anonymous

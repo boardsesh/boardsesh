@@ -14,9 +14,13 @@ export interface DevBuildDecision {
 
 export function decideDevBuild(repoRoot: string, runner: NativeCommandRunner = runCapture): DevBuildDecision {
   const baseline = latestPublishedDevApk(repoRoot, runner);
-  if (!baseline) return { shouldBuild: true, reason: 'No successfully published dev-client APK exists' };
+  if (!baseline) {
+    return { shouldBuild: true, reason: 'No successfully published dev-client APK exists' };
+  }
   const head = runner('git', ['rev-parse', 'HEAD'], { cwd: repoRoot });
-  if (head.status !== 0) throw new Error(`Could not read HEAD: ${head.stderr.trim()}`);
+  if (head.status !== 0) {
+    throw new Error(`Could not read HEAD: ${head.stderr.trim()}`);
+  }
   const comparison = compareDevNativeInputs(repoRoot, head.stdout.trim(), baseline.commit, process.env, runner);
   return {
     shouldBuild: !comparison.compatible,

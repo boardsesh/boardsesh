@@ -59,8 +59,11 @@ describe('register: error responses and the CDN cache', () => {
 
 describe('register: AUTH_BROWSER_SESSION_MODE at boot', () => {
   it.each([undefined, '', 'legacy'])('boots as before with %j', async (mode) => {
-    if (mode === undefined) delete process.env.AUTH_BROWSER_SESSION_MODE;
-    else vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    if (mode === undefined) {
+      delete process.env.AUTH_BROWSER_SESSION_MODE;
+    } else {
+      vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    }
     await register();
     expect(exit).not.toHaveBeenCalled();
     expect(sentry.captureException).not.toHaveBeenCalled();
@@ -74,7 +77,9 @@ describe('register: AUTH_BROWSER_SESSION_MODE at boot', () => {
       'AUTH_BROWSER_SESSION_WEB_BACKEND_CHANNEL_INVALID',
     ],
   ])('fails the boot on %s', async (_case, environment, code) => {
-    for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries(environment)) {
+      vi.stubEnv(name, value);
+    }
     await register();
     expect(exit).toHaveBeenCalledWith(1);
     expect(sentry.captureException).toHaveBeenCalledWith(new Error(code));
@@ -83,8 +88,9 @@ describe('register: AUTH_BROWSER_SESSION_MODE at boot', () => {
 
 describe('register: better-auth with every precondition met', () => {
   it('boots: the www cutover list is empty since #7880', async () => {
-    for (const [name, value] of Object.entries({ ...READY, AUTH_BROWSER_SESSION_MODE: 'better-auth' }))
+    for (const [name, value] of Object.entries({ ...READY, AUTH_BROWSER_SESSION_MODE: 'better-auth' })) {
       vi.stubEnv(name, value);
+    }
     await register();
     expect(exit).not.toHaveBeenCalled();
     expect(sentry.captureException).not.toHaveBeenCalled();

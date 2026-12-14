@@ -46,7 +46,9 @@ type EmbeddableBoardResult = { status: 'error' } | { status: 'ok'; board: Embedd
  */
 async function fetchEmbeddableBoard(boardUuid: string): Promise<EmbeddableBoardResult> {
   const fetchResult = await fetchBoardForEmbed(boardUuid);
-  if (fetchResult.status === 'error') return { status: 'error' };
+  if (fetchResult.status === 'error') {
+    return { status: 'error' };
+  }
   return { status: 'ok', board: resolveEmbeddableBoard(fetchResult.entity) };
 }
 

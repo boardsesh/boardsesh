@@ -18,10 +18,14 @@ export function GymViewerProvider({
   const mismatch =
     session.status !== 'loading' && sessionViewerKey(sessionViewerOf(session.data)) !== expectedViewerKey;
   useEffect(() => {
-    if (mismatch) reloadGymViewerDocument();
+    if (mismatch) {
+      reloadGymViewerDocument();
+    }
   }, [mismatch]);
   // Retire both copied server content and queued action islands before a new viewer can act.
-  if (mismatch) return null;
+  if (mismatch) {
+    return null;
+  }
   return <GymViewerContext.Provider value={expectedViewerKey}>{children}</GymViewerContext.Provider>;
 }
 export const useGymExpectedViewer = () => useContext(GymViewerContext);

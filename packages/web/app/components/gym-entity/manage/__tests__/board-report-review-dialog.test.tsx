@@ -41,7 +41,9 @@ import { RESOLVE_DIRECTORY_REPORT, UPDATE_BOARD } from '@boardsesh/graphql/opera
 const kilterLayout = getBoardLayouts('kilter').find(
   (layout) => getBoardSizesForLayoutId('kilter', layout.id).length >= 2,
 );
-if (!kilterLayout) throw new Error('Expected a Kilter layout with two sizes');
+if (!kilterLayout) {
+  throw new Error('Expected a Kilter layout with two sizes');
+}
 const [kilterSize, otherKilterSize] = getBoardSizesForLayoutId('kilter', kilterLayout.id);
 const setIdsOf = (sizeId: number) =>
   getBoardSetsForLayoutAndSize('kilter', kilterLayout.id, sizeId)
@@ -157,7 +159,9 @@ describe('BoardReportReviewDialog, suggested setups', () => {
 
   it('Use this setup sends the suggested layout, size and sets, then closes', async () => {
     mockRequest.mockImplementation(async (document: string) => {
-      if (document.includes('boardReports')) return { boardReports: [report()] };
+      if (document.includes('boardReports')) {
+        return { boardReports: [report()] };
+      }
       return { updateBoard: { ...board, sizeId: otherKilterSize.id } };
     });
     const { onClose, onResolved } = renderDialog();
@@ -201,9 +205,13 @@ describe('BoardReportReviewDialog, suggested setups', () => {
   it('asks before copying another board, and Save anyway allows the duplicate', async () => {
     let updates = 0;
     mockRequest.mockImplementation(async (document: string) => {
-      if (document.includes('boardReports')) return { boardReports: [report()] };
+      if (document.includes('boardReports')) {
+        return { boardReports: [report()] };
+      }
       updates += 1;
-      if (updates === 1) throw duplicateError();
+      if (updates === 1) {
+        throw duplicateError();
+      }
       return { updateBoard: board };
     });
     const { onClose } = renderDialog();
@@ -267,20 +275,26 @@ describe('BoardReportReviewDialog, while a setup is being applied', () => {
   function holdTheSetupSave(): () => Settle {
     let settle: Settle | null = null;
     mockRequest.mockImplementation((document: string) => {
-      if (document.includes('boardReports')) return Promise.resolve({ boardReports: [report()] });
+      if (document.includes('boardReports')) {
+        return Promise.resolve({ boardReports: [report()] });
+      }
       return new Promise((resolve, reject) => {
         settle = { resolve, reject };
       });
     });
     return () => {
-      if (!settle) throw new Error('No setup save in flight');
+      if (!settle) {
+        throw new Error('No setup save in flight');
+      }
       return settle;
     };
   }
 
   const reviewAction = (label: string) => {
     const button = screen.getByText(label).closest('button');
-    if (!button) throw new Error(`No button for ${label}`);
+    if (!button) {
+      throw new Error(`No button for ${label}`);
+    }
     return button;
   };
   const resolveRequests = () => mockRequest.mock.calls.filter(([document]) => document === RESOLVE_DIRECTORY_REPORT);

@@ -53,8 +53,12 @@ function climbFitsGroup(climb: SetterClimbRow, group: ClimbConfigGroup): boolean
     return false;
   }
 
-  if (group.setIds.length === 0) return true;
-  if (climb.requiredSetIds == null) return isMoonboard;
+  if (group.setIds.length === 0) {
+    return true;
+  }
+  if (climb.requiredSetIds == null) {
+    return isMoonboard;
+  }
   return climb.requiredSetIds.every((setId) => group.setIds.includes(setId));
 }
 

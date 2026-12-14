@@ -14,7 +14,9 @@ async function arm(): Promise<void> {
 
 async function discoverClimb(page: Page, listPath: string): Promise<string | null> {
   const response = await page.goto(listPath, { waitUntil: 'domcontentloaded' });
-  if (!response?.ok()) return null;
+  if (!response?.ok()) {
+    return null;
+  }
   return page.locator('main a[href*="/view/"]').first().getAttribute('href');
 }
 
@@ -30,7 +32,9 @@ test('production HTTP streams the climb before delayed related content', async (
   let namedPath: string | null = null;
   for (const boardPath of namedBoards) {
     namedPath = await discoverClimb(page, boardPath);
-    if (namedPath) break;
+    if (namedPath) {
+      break;
+    }
   }
   expect(namedPath, 'Seeded public board must link a named-board catalogue climb').toBeTruthy();
 
@@ -56,7 +60,9 @@ test('production HTTP streams the climb before delayed related content', async (
     let firstMainMs: number | null = null;
     while (true) {
       const { done, value: chunk } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       html += decoder.decode(chunk, { stream: true });
       if (
         firstMainMs === null &&
@@ -92,7 +98,9 @@ test('production HTTP streams the climb before delayed related content', async (
     expect(botHead).toMatch(/<meta[^>]+property="og:title"/);
     expect(botHead).toMatch(/<meta[^>]+name="twitter:card"/);
     expect(botHead).toMatch(/<link[^>]+rel="canonical"[^>]+href="[^"]*\/view\/[^"]+"/);
-    if (family === 'named') expect(botHead).toMatch(/<meta[^>]+name="robots"[^>]+content="[^"]*noindex/);
+    if (family === 'named') {
+      expect(botHead).toMatch(/<meta[^>]+name="robots"[^>]+content="[^"]*noindex/);
+    }
     expect(botHtml).toMatch(/data-climb-section="beta"[^>]+aria-busy="false"/);
     expect(botHtml).toMatch(/data-climb-section="similar"[^>]+aria-busy="false"/);
     await testInfo.attach(`${family}-html-limited-bot.html`, { body: botHtml, contentType: 'text/html' });
@@ -103,7 +111,9 @@ test('production HTTP streams the climb before delayed related content', async (
         const lcpEntries: number[] = [];
         Object.assign(window, { __climbLcpEntries: lcpEntries });
         new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) lcpEntries.push(entry.startTime);
+          for (const entry of list.getEntries()) {
+            lcpEntries.push(entry.startTime);
+          }
         }).observe({ type: 'largest-contentful-paint', buffered: true });
       });
       await arm();

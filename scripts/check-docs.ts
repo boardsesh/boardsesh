@@ -76,7 +76,9 @@ export function withoutCodeBlocks(markdown: string): string {
 
 function inlineTarget(contents: string): string {
   const trimmed = contents.trim();
-  if (trimmed.startsWith('<')) return trimmed.slice(1, trimmed.indexOf('>'));
+  if (trimmed.startsWith('<')) {
+    return trimmed.slice(1, trimmed.indexOf('>'));
+  }
   // A title is separated from the URL by whitespace; escaped spaces belong to the URL.
   return /^(?:\\.|[^\s])+/.exec(trimmed)?.[0] ?? '';
 }
@@ -99,13 +101,25 @@ function markdownReferences(markdown: string): DocumentationReference[] {
         end++;
         continue;
       }
-      if (character === '<') angle = true;
-      if (character === '>') angle = false;
-      if (!angle && character === '(') depth++;
-      if (!angle && character === ')' && --depth === 0) break;
-      if (character === '\n' && depth === 1) break;
+      if (character === '<') {
+        angle = true;
+      }
+      if (character === '>') {
+        angle = false;
+      }
+      if (!angle && character === '(') {
+        depth++;
+      }
+      if (!angle && character === ')' && --depth === 0) {
+        break;
+      }
+      if (character === '\n' && depth === 1) {
+        break;
+      }
     }
-    if (depth === 0) references.push({ target: inlineTarget(markdown.slice(start, end)), offset: start });
+    if (depth === 0) {
+      references.push({ target: inlineTarget(markdown.slice(start, end)), offset: start });
+    }
   }
   for (const match of markdown.matchAll(/^\s{0,3}\[[^\]\n]+\]:\s*(<[^>]+>|\S+)/gm)) {
     references.push({ target: inlineTarget(match[1]), offset: match.index });
@@ -132,8 +146,9 @@ export function markdownAnchors(markdown: string): Set<string> {
   const lines = source.split('\n');
   for (let index = 0; index < lines.length; index++) {
     const heading = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(lines[index]);
-    if (heading) headings.push(heading[1]);
-    else if (index > 0 && /^\s{0,3}(?:=+|-+)\s*$/.test(lines[index]) && lines[index - 1].trim()) {
+    if (heading) {
+      headings.push(heading[1]);
+    } else if (index > 0 && /^\s{0,3}(?:=+|-+)\s*$/.test(lines[index]) && lines[index - 1].trim()) {
       headings.push(lines[index - 1].trim());
     }
   }
@@ -154,22 +169,29 @@ export function markdownAnchors(markdown: string): Set<string> {
       .replace(/\s/g, '-');
     let candidate = base;
     let suffix = 0;
-    while (used.has(candidate)) candidate = `${base}-${++suffix}`;
+    while (used.has(candidate)) {
+      candidate = `${base}-${++suffix}`;
+    }
     used.add(candidate);
     anchors.add(candidate);
   }
-  for (const anchor of htmlAnchors(source)) anchors.add(anchor);
+  for (const anchor of htmlAnchors(source)) {
+    anchors.add(anchor);
+  }
   return anchors;
 }
 
 function isMaintainedSource(filename: string): boolean {
   // The production release workflow owns the generated changelog bytes.
-  if (filename === 'CHANGELOG.md') return false;
+  if (filename === 'CHANGELOG.md') {
+    return false;
+  }
   // Applied PostgreSQL SQL bytes and historical SQLite migrations retain their
   // published provenance. Even a comment-only link rewrite changes their hashes
   // or release scope; their original references remain part of those artifacts.
-  if (filename.startsWith('packages/db/drizzle/') || filename === 'packages/shared/offline-sync/src/db/migrations.ts')
+  if (filename.startsWith('packages/db/drizzle/') || filename === 'packages/shared/offline-sync/src/db/migrations.ts') {
     return false;
+  }
   return (
     (TEXT_EXTENSIONS.test(filename) ||
       /(?:^|\/)(?:Dockerfile(?:\.[^/]+)?|\.env(?:\.[^/]+)?|Fastfile|\.prettierignore)$/.test(filename)) &&
@@ -186,9 +208,13 @@ function literalDocsReferences(source: string): DocumentationReference[] {
     const target = match[1].replace(/\.+$/, '');
     const trailing = source.slice(match.index + match[0].length, match.index + match[0].length + 2);
     // Globs, template placeholders and illustrated filename suffixes are not concrete paths.
-    if (/^[\w{*]/.test(trailing)) return [];
+    if (/^[\w{*]/.test(trailing)) {
+      return [];
+    }
     // This path belongs to the separately maintained blackheathdc-ansible repository.
-    if (target.split('#', 1)[0] === 'docs/BOARDSESH_POSTGRES_DR.md') return [];
+    if (target.split('#', 1)[0] === 'docs/BOARDSESH_POSTGRES_DR.md') {
+      return [];
+    }
     return [{ target, offset: match.index + match[0].indexOf(target), repositoryRelative: true }];
   });
 }
@@ -203,9 +229,13 @@ export function checkDocumentation({ cwd, files }: { cwd: string; files: readonl
   const inventory = new Set(files);
   const anchorCache = new Map<string, Set<string>>();
   for (const source of [...files].sort()) {
-    if (!isMaintainedSource(source)) continue;
+    if (!isMaintainedSource(source)) {
+      continue;
+    }
     const absoluteSource = path.resolve(cwd, source);
-    if (!existsSync(absoluteSource)) continue;
+    if (!existsSync(absoluteSource)) {
+      continue;
+    }
     const contents = readFileSync(absoluteSource, 'utf8');
     const markdown = /\.(?:md|mdx)$/.test(source);
     const scanned = markdown ? withoutCodeBlocks(contents) : contents;
@@ -218,16 +248,21 @@ export function checkDocumentation({ cwd, files }: { cwd: string; files: readonl
     const seen = new Set<string>();
     for (const reference of references) {
       const { target, offset } = reference;
-      if (!target || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) continue;
+      if (!target || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) {
+        continue;
+      }
       // Absolute application routes and machine-local evidence are not repository links.
       if (
         target.startsWith('/') &&
         !/^\/(?:docs|packages|scripts|infra|deploy)\//.test(target) &&
         !/^\/[^/]+\.(?:md|mdx)(?:[#?]|$)/.test(target)
-      )
+      ) {
         continue;
+      }
       // Runtime placeholders and generated capture directories do not exist in a checkout.
-      if (/[${}*]/.test(target) || /(?:^|\/)\.boardsesh\//.test(target)) continue;
+      if (/[${}*]/.test(target) || /(?:^|\/)\.boardsesh\//.test(target)) {
+        continue;
+      }
       const [pathnameWithQuery, rawAnchor] = target.split('#', 2);
       const rawPathname = pathnameWithQuery.split('?', 1)[0];
       let pathname: string;
@@ -248,8 +283,9 @@ export function checkDocumentation({ cwd, files }: { cwd: string; files: readonl
         reference.repositoryRelative &&
         pathname === path.posix.join('docs', 'mobile-ota-updates.md') &&
         RETAINED_OTA_GUIDE_SOURCES.has(source)
-      )
+      ) {
         pathname = 'docs/operations/mobile-ota-updates.md';
+      }
       const retainedNativeGuide = RETAINED_NATIVE_GUIDE_REFERENCES.get(source);
       if (
         reference.repositoryRelative &&
@@ -267,12 +303,16 @@ export function checkDocumentation({ cwd, files }: { cwd: string; files: readonl
       const relative = path.relative(cwd, resolved);
       const line = contents.slice(0, offset).split('\n').length;
       const key = `${line}:${resolved}#${anchor ?? ''}`;
-      if (seen.has(key)) continue;
+      if (seen.has(key)) {
+        continue;
+      }
       seen.add(key);
       let reason: string | undefined;
-      if (relative.startsWith('../') || path.isAbsolute(relative)) reason = 'target leaves the repository';
-      else if (!existsSync(resolved)) reason = `missing file ${relative}`;
-      else if (relative.startsWith('docs/') && statSync(resolved).isFile() && !inventory.has(relative)) {
+      if (relative.startsWith('../') || path.isAbsolute(relative)) {
+        reason = 'target leaves the repository';
+      } else if (!existsSync(resolved)) {
+        reason = `missing file ${relative}`;
+      } else if (relative.startsWith('docs/') && statSync(resolved).isFile() && !inventory.has(relative)) {
         reason = `file absent from repository inventory: ${relative}`;
       } else if (anchor && /\.(?:md|mdx|html)$/.test(resolved) && statSync(resolved).isFile()) {
         let anchors = anchorCache.get(resolved);
@@ -281,9 +321,13 @@ export function checkDocumentation({ cwd, files }: { cwd: string; files: readonl
           anchors = resolved.endsWith('.html') ? htmlAnchors(targetContents) : markdownAnchors(targetContents);
           anchorCache.set(resolved, anchors);
         }
-        if (!anchors.has(anchor)) reason = `missing heading #${anchor} in ${relative}`;
+        if (!anchors.has(anchor)) {
+          reason = `missing heading #${anchor} in ${relative}`;
+        }
       }
-      if (reason) problems.push({ source, line, target, reason });
+      if (reason) {
+        problems.push({ source, line, target, reason });
+      }
     }
   }
   return problems;
@@ -316,12 +360,16 @@ export function checkDocumentationStructure({
   const pending = ['docs/README.md'];
   while (pending.length > 0) {
     const filename = pending.pop()!;
-    if (visited.has(filename)) continue;
+    if (visited.has(filename)) {
+      continue;
+    }
     visited.add(filename);
     const contents = readFileSync(path.resolve(cwd, filename), 'utf8');
     const scanned = filename.endsWith('.html') ? contents : withoutCodeBlocks(contents);
     for (const { target } of markdownReferences(withoutInlineCode(scanned))) {
-      if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) continue;
+      if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) {
+        continue;
+      }
       let pathname: string;
       try {
         pathname = decodedTarget(target.split('#', 1)[0].split('?', 1)[0]);
@@ -332,8 +380,9 @@ export function checkDocumentationStructure({
         ? path.resolve(cwd, pathname.slice(1))
         : path.resolve(cwd, path.dirname(filename), pathname);
       const relative = path.relative(cwd, resolved);
-      if (documents.has(relative) && /\.(?:md|mdx|html)$/.test(relative) && !visited.has(relative))
+      if (documents.has(relative) && /\.(?:md|mdx|html)$/.test(relative) && !visited.has(relative)) {
         pending.push(relative);
+      }
     }
   }
   for (const filename of [...documents].sort()) {
@@ -361,11 +410,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       .split('\0')
       .filter(Boolean);
     const problems = [...checkDocumentation({ cwd, files }), ...checkDocumentationStructure({ cwd, files })];
-    for (const { source, line, target, reason } of problems) console.error(`${source}:${line}: ${target}: ${reason}`);
+    for (const { source, line, target, reason } of problems) {
+      console.error(`${source}:${line}: ${target}: ${reason}`);
+    }
     console.log(
       `[docs] ${problems.length === 0 ? 'All maintained local references resolve.' : `${problems.length} broken local references.`}`,
     );
-    if (problems.length > 0) process.exitCode = 1;
+    if (problems.length > 0) {
+      process.exitCode = 1;
+    }
   } catch (error) {
     console.error(`[docs] ${error instanceof Error ? error.message : 'Cannot check documentation.'}`);
     process.exitCode = 1;

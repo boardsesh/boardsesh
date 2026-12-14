@@ -64,10 +64,14 @@ function apiRunner(
     calls.push({ command, args: [...args], options });
     if (command === 'gh' && args[0] === 'api') {
       const response = responses.get(args[1]!);
-      if (response === undefined) throw new Error(`Unexpected API request: ${args[1]}`);
+      if (response === undefined) {
+        throw new Error(`Unexpected API request: ${args[1]}`);
+      }
       return result(JSON.stringify(response));
     }
-    if (fallback) return fallback(command, args, options);
+    if (fallback) {
+      return fallback(command, args, options);
+    }
     throw new Error(`Unexpected command: ${command} ${args.join(' ')}`);
   };
 }
@@ -87,27 +91,41 @@ function nativeRunner(options: { diffStatus?: number; fingerprints?: string[]; r
   const runner: NativeCommandRunner = (command, args, runOptions) => {
     calls.push({ command, args: [...args], options: runOptions });
     if (command === 'git') {
-      if (args[0] === 'rev-parse') return result(HEAD_COMMIT);
-      if (args[0] === 'cat-file') return result();
-      if (args[0] === 'diff') return result('', options.diffStatus ?? 1, 'diff unavailable');
+      if (args[0] === 'rev-parse') {
+        return result(HEAD_COMMIT);
+      }
+      if (args[0] === 'cat-file') {
+        return result();
+      }
+      if (args[0] === 'diff') {
+        return result('', options.diffStatus ?? 1, 'diff unavailable');
+      }
       if (args[0] === 'worktree' && args[1] === 'add') {
         const worktreePath = args[3]!;
         mkdirSync(join(worktreePath, 'packages/mobile'), { recursive: true });
         worktrees.push(worktreePath);
         return result();
       }
-      if (args[0] === 'worktree' && args[1] === 'remove') return result();
+      if (args[0] === 'worktree' && args[1] === 'remove') {
+        return result();
+      }
     }
-    if (command === 'vp' && args[0] === 'install') return result();
+    if (command === 'vp' && args[0] === 'install') {
+      return result();
+    }
     if (command === 'vp' && args[0] === 'exec') {
       const cwd = runOptions?.cwd;
-      if (!cwd || !runOptions?.env) throw new Error('Resolver needs its isolated tree and environment');
+      if (!cwd || !runOptions?.env) {
+        throw new Error('Resolver needs its isolated tree and environment');
+      }
       resolvedTrees.push({
         cwd,
         env: { ...runOptions.env },
         envContents: readFileSync(join(cwd, '.env'), 'utf8'),
       });
-      if (resolvedTrees.length === options.resolverFailureAt) return result('', 1, 'resolver failed');
+      if (resolvedTrees.length === options.resolverFailureAt) {
+        return result('', 1, 'resolver failed');
+      }
       return result(
         `Expo diagnostic\n${JSON.stringify({
           runtimeVersion: options.fingerprints?.[resolvedTrees.length - 1] ?? SHARED_FINGERPRINT,
@@ -121,7 +139,9 @@ function nativeRunner(options: { diffStatus?: number; fingerprints?: string[]; r
 }
 
 afterEach(() => {
-  for (const temporaryRoot of temporaryRoots.splice(0)) rmSync(temporaryRoot, { recursive: true, force: true });
+  for (const temporaryRoot of temporaryRoots.splice(0)) {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  }
 });
 
 describe('published Android dev-client baseline', () => {

@@ -36,8 +36,12 @@ async function marketingDocumentForRequest() {
 }
 
 function findBrowserSeed(node: unknown): unknown {
-  if (typeof node !== 'object' || node === null) return undefined;
-  if (Array.isArray(node)) return node.map(findBrowserSeed).find((seed) => seed !== undefined);
+  if (typeof node !== 'object' || node === null) {
+    return undefined;
+  }
+  if (Array.isArray(node)) {
+    return node.map(findBrowserSeed).find((seed) => seed !== undefined);
+  }
   const element = node as { props?: { initialBrowser?: unknown; children?: unknown } };
   return element.props?.initialBrowser ?? findBrowserSeed(element.props?.children);
 }
@@ -80,7 +84,9 @@ async function bannerFor(headerEntries: Record<string, string>): Promise<Map<str
   requestHeaders.current = new Headers(headerEntries);
   const metadata = await rootLayout.generateMetadata();
   const content = metadata.other?.[SMART_APP_BANNER_META_NAME];
-  if (typeof content !== 'string') return null;
+  if (typeof content !== 'string') {
+    return null;
+  }
   return new Map(
     content.split(', ').map((part): [string, string] => {
       const separatorIndex = part.indexOf('=');

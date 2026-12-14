@@ -65,7 +65,9 @@ export default function SetterFollowIsland({ username, initialFollowerCount }: S
     // UNFOLLOW from that state and takes the count down.
     setIsFollowing(null);
 
-    if (!authToken) return;
+    if (!authToken) {
+      return;
+    }
 
     let cancelled = false;
 
@@ -74,7 +76,9 @@ export default function SetterFollowIsland({ username, initialFollowerCount }: S
         input: { username },
       })
       .then((response) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         setIsFollowing(response.setterProfile?.isFollowedByMe ?? false);
         // The same response already carries the live count, so discarding it
         // and rendering the server snapshot until the viewer follows somebody
@@ -82,7 +86,9 @@ export default function SetterFollowIsland({ username, initialFollowerCount }: S
         // not rendered until `isFollowing` resolves, so there is no click this
         // can land behind.
         const liveCount = response.setterProfile?.followerCount;
-        if (typeof liveCount === 'number') setFollowerCount(liveCount);
+        if (typeof liveCount === 'number') {
+          setFollowerCount(liveCount);
+        }
       })
       .catch((error: unknown) => {
         console.error('Failed to read setter follow state:', error);

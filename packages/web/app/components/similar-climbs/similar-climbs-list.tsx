@@ -142,7 +142,9 @@ function SimilarClimbRow({
             compatibleSizeIds: climb.compatibleSizeIds,
           })
         : getDefaultBoardConfig(boardType, climb.layoutId);
-    if (!config) return null;
+    if (!config) {
+      return null;
+    }
     try {
       return getBoardImageDetailsForBoard({
         board_name: boardType,
@@ -172,7 +174,9 @@ function SimilarClimbRow({
         climb.uuid,
         climb.name || undefined,
       );
-      if (idAwarePath) return idAwarePath;
+      if (idAwarePath) {
+        return idAwarePath;
+      }
     }
     if (boardDetails?.layout_name && boardDetails.size_name && boardDetails.set_names) {
       return constructClimbViewUrlWithSlugs(
@@ -257,7 +261,9 @@ function SimilarClimbRow({
  */
 function formatByline(climb: ClimbPreview, t: TranslateSends): string {
   const parts: string[] = [];
-  if (climb.setterUsername) parts.push(climb.setterUsername);
+  if (climb.setterUsername) {
+    parts.push(climb.setterUsername);
+  }
   if (typeof climb.qualityAverage === 'number' && climb.qualityAverage > 0) {
     parts.push(`★${climb.qualityAverage.toFixed(1)}`);
   }

@@ -115,8 +115,9 @@ export async function withStateLock<Result>(file: string, work: () => Promise<Re
 const MAX_INLINE_RETRY_WAIT_MS = 60_000;
 
 function boundedRetryWait(milliseconds: number): number {
-  if (milliseconds > MAX_INLINE_RETRY_WAIT_MS)
+  if (milliseconds > MAX_INLINE_RETRY_WAIT_MS) {
     throw new Error('Boardsesh asked for a retry later than 60 seconds. Keep the file and retry later.');
+  }
   return milliseconds;
 }
 
@@ -124,9 +125,13 @@ function waitMilliseconds(response: Response, attempt: number): number {
   const retryAfter = response.headers.get('Retry-After');
   if (retryAfter !== null) {
     const seconds = Number(retryAfter);
-    if (Number.isFinite(seconds) && seconds >= 0) return boundedRetryWait(seconds * 1000);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return boundedRetryWait(seconds * 1000);
+    }
     const date = Date.parse(retryAfter);
-    if (Number.isFinite(date)) return boundedRetryWait(Math.max(0, date - Date.now()));
+    if (Number.isFinite(date)) {
+      return boundedRetryWait(Math.max(0, date - Date.now()));
+    }
   }
   return 1000 * 2 ** attempt;
 }
@@ -156,7 +161,9 @@ async function refresh(file: string, state: SyncState): Promise<void> {
       return;
     }
     const payload: unknown = await response.json().catch(() => null);
-    if (record(payload) && payload.error === 'invalid_grant') throw new ReconnectNeeded('Reconnect Boardsesh.');
+    if (record(payload) && payload.error === 'invalid_grant') {
+      throw new ReconnectNeeded('Reconnect Boardsesh.');
+    }
     if (response.status === 429 || response.status >= 500) {
       // Explicit server refusals are retryable; a transport error above is ambiguous.
       if (attempt < 4) {
@@ -180,20 +187,29 @@ export async function apiRequest(file: string, state: SyncState, path: string, m
         signal: AbortSignal.timeout(30_000),
       });
     } catch {
-      if (method === 'DELETE')
+      if (method === 'DELETE') {
         throw new Error('Disconnect outcome is unknown; check Connected apps before deleting your file.');
-      if (attempt === 5) throw new Error('Network unavailable; keep the file and retry later.');
+      }
+      if (attempt === 5) {
+        throw new Error('Network unavailable; keep the file and retry later.');
+      }
       await delay(1000 * 2 ** attempt);
       continue;
     }
-    if (response.ok) return response;
+    if (response.ok) {
+      return response;
+    }
     if (response.status === 401 && !refreshed) {
       await refresh(file, state);
       refreshed = true;
       continue;
     }
-    if (response.status === 401) throw new ReconnectNeeded('Reconnect Boardsesh.');
-    if (response.status === 410) throw new CursorExpired('Start a new full download.');
+    if (response.status === 401) {
+      throw new ReconnectNeeded('Reconnect Boardsesh.');
+    }
+    if (response.status === 410) {
+      throw new CursorExpired('Start a new full download.');
+    }
     if ((response.status === 429 || response.status >= 500) && attempt < 5) {
       await delay(waitMilliseconds(response, attempt));
       continue;
@@ -207,9 +223,13 @@ export async function apiRequest(file: string, state: SyncState, path: string, m
 
 function applyChanges(ticks: Record<string, Tick>, sessions: Record<string, Session>, changes: unknown[]): void {
   for (const change of changes) {
-    if (!record(change)) throw new Error('Invalid change entry.');
+    if (!record(change)) {
+      throw new Error('Invalid change entry.');
+    }
     if (change.type === 'tick') {
-      if (!record(change.tick) || typeof change.tick.id !== 'string') throw new Error('Invalid tick entry.');
+      if (!record(change.tick) || typeof change.tick.id !== 'string') {
+        throw new Error('Invalid tick entry.');
+      }
       // Define an own property even for a future id such as "__proto__".
       Object.defineProperty(ticks, change.tick.id, {
         value: change.tick,
@@ -218,10 +238,14 @@ function applyChanges(ticks: Record<string, Tick>, sessions: Record<string, Sess
         writable: true,
       });
     } else if (change.type === 'tick.deleted') {
-      if (typeof change.id !== 'string') throw new Error('Invalid deletion entry.');
+      if (typeof change.id !== 'string') {
+        throw new Error('Invalid deletion entry.');
+      }
       delete ticks[change.id];
     } else if (change.type === 'session') {
-      if (!record(change.session) || typeof change.session.id !== 'string') throw new Error('Invalid session entry.');
+      if (!record(change.session) || typeof change.session.id !== 'string') {
+        throw new Error('Invalid session entry.');
+      }
       Object.defineProperty(sessions, change.session.id, {
         value: change.session,
         enumerable: true,
@@ -229,7 +253,9 @@ function applyChanges(ticks: Record<string, Tick>, sessions: Record<string, Sess
         writable: true,
       });
     } else if (change.type === 'session.deleted') {
-      if (typeof change.id !== 'string') throw new Error('Invalid session deletion entry.');
+      if (typeof change.id !== 'string') {
+        throw new Error('Invalid session deletion entry.');
+      }
       delete sessions[change.id];
     }
     // Unknown change types are additive; ignore them and advance the cursor.
@@ -249,7 +275,9 @@ export async function syncLogbook(file: string, state: SyncState): Promise<void>
     try {
       for (;;) {
         const query = new URLSearchParams({ limit: '200' });
-        if (cursor) query.set('cursor', cursor);
+        if (cursor) {
+          query.set('cursor', cursor);
+        }
         const response = await apiRequest(file, state, `/v1/logbook/changes?${query}`);
         const page: unknown = await response.json();
         if (
@@ -270,7 +298,9 @@ export async function syncLogbook(file: string, state: SyncState): Promise<void>
           state.cursor = cursor;
           await writeState(file, state);
         }
-        if (!page.hasMore) break; // Empty pages with hasMore=true still continue.
+        if (!page.hasMore) {
+          break;
+        } // Empty pages with hasMore=true still continue.
       }
       if (fullSync) {
         state.ticks = replacement;
@@ -281,7 +311,9 @@ export async function syncLogbook(file: string, state: SyncState): Promise<void>
       }
       return;
     } catch (error) {
-      if (!(error instanceof CursorExpired)) throw error;
+      if (!(error instanceof CursorExpired)) {
+        throw error;
+      }
       state.fullSyncRequired = true;
       await writeState(file, state); // Durable even while the previous copy has its old cursor.
     }
@@ -293,7 +325,9 @@ async function connect(clientId: string): Promise<SyncState> {
   const discovery = await fetch(`${API}/.well-known/oauth-authorization-server/api/auth`, {
     signal: AbortSignal.timeout(30_000),
   });
-  if (!discovery.ok) throw new Error(`Discovery failed (${discovery.status}).`);
+  if (!discovery.ok) {
+    throw new Error(`Discovery failed (${discovery.status}).`);
+  }
   const metadata: unknown = await discovery.json();
   if (
     !record(metadata) ||
@@ -343,7 +377,9 @@ async function connect(clientId: string): Promise<SyncState> {
     server.listen(0, '127.0.0.1', listening);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Loopback listener unavailable.');
+  if (!address || typeof address === 'string') {
+    throw new Error('Loopback listener unavailable.');
+  }
   const redirectUri = `http://127.0.0.1:${address.port}/oauth/boardsesh`;
   const authorization = new URL(metadata.authorization_endpoint);
   authorization.search = new URLSearchParams({
@@ -379,7 +415,9 @@ async function connect(clientId: string): Promise<SyncState> {
       resource: RESOURCE,
     }),
   });
-  if (!exchanged.ok) throw new Error(`Code exchange failed (${exchanged.status}); restart connect.`);
+  if (!exchanged.ok) {
+    throw new Error(`Code exchange failed (${exchanged.status}); restart connect.`);
+  }
   return {
     version: 1,
     clientId,
@@ -397,8 +435,9 @@ async function main(): Promise<void> {
   for (let index = 0; index < argumentsList.length; index += 2) {
     const flag = argumentsList[index];
     const argument = argumentsList[index + 1];
-    if (!['--file', '--client-id'].includes(flag) || !argument || options.has(flag))
+    if (!['--file', '--client-id'].includes(flag) || !argument || options.has(flag)) {
       throw new Error('Use --file PATH and, for connect, --client-id ID.');
+    }
     options.set(flag, argument);
   }
   const fileArgument = options.get('--file');
@@ -409,21 +448,29 @@ async function main(): Promise<void> {
   await withStateLock(file, async () => {
     if (command === 'connect') {
       const clientId = options.get('--client-id');
-      if (!clientId) throw new Error('connect needs --client-id from the developer console.');
+      if (!clientId) {
+        throw new Error('connect needs --client-id from the developer console.');
+      }
       let previous: SyncState | undefined;
       try {
         previous = await readState(file);
       } catch (error) {
-        if (!record(error) || error.code !== 'ENOENT') throw error;
+        if (!record(error) || error.code !== 'ENOENT') {
+          throw error;
+        }
       }
       const state = await connect(clientId);
       const meResponse = await fetch(`${API}/v1/me`, {
         headers: { Authorization: `Bearer ${state.tokens.accessToken}` },
         signal: AbortSignal.timeout(30_000),
       });
-      if (!meResponse.ok) throw new Error(`Account lookup failed (${meResponse.status}); restart connect.`);
+      if (!meResponse.ok) {
+        throw new Error(`Account lookup failed (${meResponse.status}); restart connect.`);
+      }
       const me: unknown = await meResponse.json();
-      if (!record(me) || typeof me.id !== 'string') throw new Error('Invalid account response.');
+      if (!record(me) || typeof me.id !== 'string') {
+        throw new Error('Invalid account response.');
+      }
       state.subject = me.id;
       if (previous) {
         if (previous.subject !== state.subject || previous.clientId !== clientId) {
@@ -443,13 +490,15 @@ async function main(): Promise<void> {
     if (command === 'disconnect') {
       try {
         const disconnected = await apiRequest(file, state, '/v1/connection', 'DELETE');
-        if (disconnected.status !== 204)
+        if (disconnected.status !== 204) {
           throw new Error('Unexpected disconnect response; check Connected apps before removing your file.');
+        }
       } catch (error) {
-        if (error instanceof ReconnectNeeded)
+        if (error instanceof ReconnectNeeded) {
           throw new Error(
             'Credentials are unusable. Confirm Disconnect in Boardsesh Connected apps before removing your file.',
           );
+        }
         throw error;
       }
       await rm(file); // Only a confirmed 204 permits cleanup, while still holding the same lock.

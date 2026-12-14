@@ -312,11 +312,14 @@ function metadata() {
     },
     bytes: (path) => {
       calls.push(path);
-      if (path === 'repos/boardsesh/boardsesh/actions/jobs/1/logs') return Buffer.from(setupLog);
-      if (path.endsWith('/logs'))
+      if (path === 'repos/boardsesh/boardsesh/actions/jobs/1/logs') {
+        return Buffer.from(setupLog);
+      }
+      if (path.endsWith('/logs')) {
         return Buffer.from(
           'prepare-ios-campaign-fixtures.ts: CPP detail source lacks the genuine owned leader primary queue',
         );
+      }
       return archives.get(Number(path.split('/').at(-2)))!;
     },
     isAncestor: () => ancestor,
@@ -400,13 +403,21 @@ const legacyCaptureAction = './.github/actions/ios-screenshot-shard';
 const identityStepName = 'Verify application and cache tooling identities';
 function topologyStep(steps: Record<string, unknown>[], role: 'root' | 'tooling' | 'identity' | 'capture') {
   const step = steps.find((candidate) => {
-    if (role === 'identity') return candidate.name === identityStepName;
-    if (role === 'capture') return candidate.uses === modernCaptureAction;
-    if (candidate.uses !== 'actions/checkout@v4') return false;
+    if (role === 'identity') {
+      return candidate.name === identityStepName;
+    }
+    if (role === 'capture') {
+      return candidate.uses === modernCaptureAction;
+    }
+    if (candidate.uses !== 'actions/checkout@v4') {
+      return false;
+    }
     const inputs = candidate.with as Record<string, unknown>;
     return role === 'root' ? inputs.path === undefined : inputs.path === '.boardsesh/cache-tooling';
   });
-  if (!step) throw new Error(`Missing ${role} fixture step`);
+  if (!step) {
+    throw new Error(`Missing ${role} fixture step`);
+  }
   return step;
 }
 
@@ -430,8 +441,9 @@ describe('retained producer capture topology', () => {
   it('allows only the verified same repository when explicitly named', () => {
     const source = metadata();
     producerCaptureTopology(source, (steps) => {
-      for (const role of ['root', 'tooling'] as const)
+      for (const role of ['root', 'tooling'] as const) {
         (topologyStep(steps, role).with as Record<string, unknown>).repository = 'boardsesh/boardsesh';
+      }
     });
     expect(verifyRetainedCppProducer(source.options, source.client).producerSha).toBe(producerSha);
   });
@@ -749,26 +761,33 @@ describe('original Git manifest context', () => {
     'rejects incompatible %s context',
     (kind) => {
       const source = metadata();
-      if (kind === 'target')
+      if (kind === 'target') {
         sourceManifest(source, (manifest) => {
           manifest.targets.tension.name = 'Changed';
         });
-      if (kind === 'globals')
+      }
+      if (kind === 'globals') {
         sourceManifest(source, (manifest) => {
           manifest.version = 2;
         });
+      }
       if (kind === 'used-caption') {
         const path = 'app-stores/presentation/fr.json';
         const captions = JSON.parse(readFileSync(path, 'utf8')) as Record<string, { headline: string }>;
         captions[readCppPage('tension').recipes.phone[0].caption].headline += ' changed';
         source.sourceFiles.set(path, Buffer.from(JSON.stringify(captions)));
       }
-      if (kind === 'noncommit') source.client.isCommit = () => false;
-      if (kind === 'nonancestor') source.setAncestor(false);
-      if (kind === 'missing-original-bytes')
+      if (kind === 'noncommit') {
+        source.client.isCommit = () => false;
+      }
+      if (kind === 'nonancestor') {
+        source.setAncestor(false);
+      }
+      if (kind === 'missing-original-bytes') {
         source.client.source = () => {
           throw new Error('Missing original Git object');
         };
+      }
       expect(() => verifyRetainedCppProducer(source.options, source.client)).toThrow();
     },
   );
@@ -971,8 +990,9 @@ describe('retained CPP producer authorization', () => {
     const source = metadata();
     source.client.workflow = () => {
       const workflow = readFileSync('.github/workflows/mobile-screenshots-ios.yml', 'utf8');
-      if (kind === 'setup-output')
+      if (kind === 'setup-output') {
         return workflow.replace('source_sha: ${{ steps.compute.outputs.source_sha }}', 'source_sha: unrelated');
+      }
       if (kind === 'compute-output') {
         const computeStart = workflow.indexOf('      - name: Compute locales, matrix and gate');
         return (
@@ -1029,7 +1049,9 @@ function writeNative(root: string, device: string, manifest: ScreenshotFixtureMa
     framed = join(root, 'screenshots', 'en-US', device);
   mkdirSync(raw, { recursive: true });
   mkdirSync(framed, { recursive: true });
-  for (const name of cppCaptureNames(page, device)) writeFileSync(join(raw, name), png);
+  for (const name of cppCaptureNames(page, device)) {
+    writeFileSync(join(raw, name), png);
+  }
   writeFileSync(
     join(raw, 'cpp-capture.json'),
     JSON.stringify({ target, verified: false, coverage: manifest.capture!.cpp }),
@@ -1104,10 +1126,13 @@ function recordingArtifacts(source: ReturnType<typeof metadata>, changingCounts 
     const selected = changingCounts
       ? withCount(sample(), artifact.name.startsWith('cpp-bootstrap') ? undefined : 100 + index, index)
       : example;
-    if (artifact.name.startsWith('cpp-bootstrap'))
+    if (artifact.name.startsWith('cpp-bootstrap')) {
       writeFileSync(join(root, 'cpp-scenario.json'), JSON.stringify(selected.manifest.capture));
-    else if (artifact.name.startsWith('screenshot-fixtures')) writeSource(root, selected);
-    else writeNative(root, device, selected.manifest);
+    } else if (artifact.name.startsWith('screenshot-fixtures')) {
+      writeSource(root, selected);
+    } else {
+      writeNative(root, device, selected.manifest);
+    }
     const archive = zip(root);
     source.archives.set(artifact.id, archive);
     artifact.digest = `sha256:${sha256(archive)}`;
@@ -1129,7 +1154,9 @@ describe('retained original source and native bytes', () => {
     };
     expect(receipt.retryHistory.excludedArtifacts[0].id).toBe(99);
     expect(Object.keys(receipt.manifestSha256).sort()).toEqual(RETAINED_CPP_DEVICES.map(([, device]) => device).sort());
-    for (const [artifactId, bytes] of source.archives) expect(bytes.equals(originalBytes.get(artifactId)!)).toBe(true);
+    for (const [artifactId, bytes] of source.archives) {
+      expect(bytes.equals(originalBytes.get(artifactId)!)).toBe(true);
+    }
     expect(source.calls.some((path) => path.endsWith('/artifacts/99/zip'))).toBe(false);
   });
   it.each(['source hash', 'source bytes', 'fixture manifest', 'canvas', 'fixture identity', 'extra sources'])(
@@ -1147,15 +1174,25 @@ describe('retained original source and native bytes', () => {
       const recipe = readCppPage('kilter').recipes.phone.find((candidate) => candidate.liveActivity)!;
       const metadata = presentation.files[recipe.output];
       const activity = metadata.liveActivity as Record<string, unknown>;
-      if (kind === 'source hash') metadata.rawSha256 = 'f'.repeat(64);
-      if (kind === 'source bytes') metadata.rawBytes = 1;
-      if (kind === 'fixture manifest') activity.manifestSha256 = 'f'.repeat(64);
-      if (kind === 'canvas') activity.outputCanvas = { width: 1, height: 1 };
+      if (kind === 'source hash') {
+        metadata.rawSha256 = 'f'.repeat(64);
+      }
+      if (kind === 'source bytes') {
+        metadata.rawBytes = 1;
+      }
+      if (kind === 'fixture manifest') {
+        activity.manifestSha256 = 'f'.repeat(64);
+      }
+      if (kind === 'canvas') {
+        activity.outputCanvas = { width: 1, height: 1 };
+      }
       if (kind === 'fixture identity') {
         const native = activity.fixture as Record<string, unknown>;
         native.capturedAt = '2026-10-01T00:00:00Z';
       }
-      if (kind === 'extra sources') metadata.sources = {};
+      if (kind === 'extra sources') {
+        metadata.sources = {};
+      }
       writeFileSync(filename, JSON.stringify(presentation));
       expect(() => verifyRetainedCppNative(root, device, fixture.manifest)).toThrow();
     },
@@ -1204,15 +1241,30 @@ describe('retained original source and native bytes', () => {
       const result = bytes(path);
       if (!changed && path.endsWith('/zip')) {
         changed = true;
-        if (kind === 'selected-artifact') source.artifacts[1].digest = `sha256:${'e'.repeat(64)}`;
-        if (kind === 'selected-time') source.artifacts[1].created_at = '2026-10-12T01:06:00Z';
-        if (kind === 'selected-size') source.artifacts[1].size_in_bytes++;
-        if (kind === 'excluded-size') source.partial.size_in_bytes++;
-        if (kind === 'diagnostic-addition')
+        if (kind === 'selected-artifact') {
+          source.artifacts[1].digest = `sha256:${'e'.repeat(64)}`;
+        }
+        if (kind === 'selected-time') {
+          source.artifacts[1].created_at = '2026-10-12T01:06:00Z';
+        }
+        if (kind === 'selected-size') {
+          source.artifacts[1].size_in_bytes++;
+        }
+        if (kind === 'excluded-size') {
+          source.partial.size_in_bytes++;
+        }
+        if (kind === 'diagnostic-addition') {
           source.artifacts.push({ ...source.artifacts[0], id: 199, name: 'capture-debug-new' });
-        if (kind === 'excluded-artifact') source.partial.digest = `sha256:${'e'.repeat(64)}`;
-        if (kind === 'prior-history') source.prior[4].steps[0].name = 'Altered failure';
-        if (kind === 'late-attempt') source.run.run_attempt = 3;
+        }
+        if (kind === 'excluded-artifact') {
+          source.partial.digest = `sha256:${'e'.repeat(64)}`;
+        }
+        if (kind === 'prior-history') {
+          source.prior[4].steps[0].name = 'Altered failure';
+        }
+        if (kind === 'late-attempt') {
+          source.run.run_attempt = 3;
+        }
       }
       return result;
     };
@@ -1226,7 +1278,9 @@ describe('retained original source and native bytes', () => {
     const bytes = source.client.bytes.bind(source.client);
     source.client.bytes = (path) => {
       const result = bytes(path);
-      if (path.endsWith('/zip')) source.jobs[2].steps = [{ ...source.jobs[2].steps[0], number: 2 }];
+      if (path.endsWith('/zip')) {
+        source.jobs[2].steps = [{ ...source.jobs[2].steps[0], number: 2 }];
+      }
       return result;
     };
     await expect(downloadRetainedCppRecord(source.options, source.client)).rejects.toThrow();
@@ -1249,11 +1303,18 @@ describe('retained original source and native bytes', () => {
         captureSource: producer.captureSource,
         compatibility: producer.compatibility,
       };
-      if (kind === 'partial-context') delete receipt.compatibility;
-      if (kind === 'wrong-source') receipt.captureSource = { ...producer.captureSource, sourceSha: preparerSha };
-      if (kind === 'wrong-proof')
+      if (kind === 'partial-context') {
+        delete receipt.compatibility;
+      }
+      if (kind === 'wrong-source') {
+        receipt.captureSource = { ...producer.captureSource, sourceSha: preparerSha };
+      }
+      if (kind === 'wrong-proof') {
         receipt.compatibility = { ...producer.compatibility, sourceManifestSha256: 'e'.repeat(64) };
-      if (kind === 'unknown-version') receipt.captureSource = { ...producer.captureSource, version: 2 };
+      }
+      if (kind === 'unknown-version') {
+        receipt.captureSource = { ...producer.captureSource, version: 2 };
+      }
       writeFileSync(source.options.receipt, JSON.stringify(receipt));
       expect(() => verifyRetainedCppMerged(merged, source.options.receipt)).toThrow();
     }
@@ -1291,8 +1352,9 @@ describe('retained original source and native bytes', () => {
       writeFileSync(join(mergedRoot, filename), readFileSync(join(originalRoot, filename)));
     }
     expect(() => verifyRetainedCppMerged(mergedRoot, source.options.receipt)).not.toThrow();
-    for (const artifact of source.artifacts)
+    for (const artifact of source.artifacts) {
       expect(source.archives.get(artifact.id)!.toString('base64')).toBe(originals.get(artifact.id));
+    }
     merged.manifest.capture!.cpp!.scenes.search.gradeFilter!.proof!.responseSha256 = '0'.repeat(64);
     writeFileSync(join(mergedRoot, 'manifest.json'), JSON.stringify(merged.manifest));
     expect(() => verifyRetainedCppMerged(mergedRoot, source.options.receipt)).toThrow();
@@ -1311,8 +1373,9 @@ describe('retained original source and native bytes', () => {
       'http://127.0.0.1',
       'accountUserId',
       'accountEmail',
-    ])
+    ]) {
       expect(receipt).not.toContain(privateField);
+    }
     for (const [, device] of RETAINED_CPP_DEVICES) {
       expect(readFileSync(join(source.options.out, device, 'manifest.json'))).toEqual(
         readFileSync(
@@ -1354,17 +1417,19 @@ describe('retained original source and native bytes', () => {
       const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network forbidden'));
       const artifact = source.artifacts[kind === 'bootstrap-scenario' ? 0 : kind === 'different-account' ? 3 : 8];
       const root = join(source.root, String(artifact.id));
-      if (kind === 'bootstrap-scenario')
+      if (kind === 'bootstrap-scenario') {
         writeFileSync(
           join(root, 'cpp-scenario.json'),
           JSON.stringify({ ...example.manifest.capture, boards: ['Foreign scenario'] }),
         );
+      }
       if (kind === 'different-account') {
         example.manifest.accountEmail = 'foreign@example.test';
         writeSource(root, example);
       }
-      if (kind === 'last-native')
+      if (kind === 'last-native') {
         writeFileSync(join(root, 'raw-screenshots', 'en-US', 'ipad-pro-11-inch-m5', '04-led.png'), Buffer.alloc(0));
+      }
       const archive = zip(root);
       source.archives.set(artifact.id, archive);
       artifact.digest = `sha256:${sha256(archive)}`;
@@ -1406,16 +1471,23 @@ describe('retained original source and native bytes', () => {
   it.each(['owner', 'canonical', 'role', 'extra-file'])('rejects %s source evidence locally', (kind) => {
     const root = directory();
     const source = sample();
-    if (kind === 'owner') source.boards[0].ownerId = 'foreign';
-    if (kind === 'canonical') source.fixtures[0].documentHash = 'bad';
-    if (kind === 'role')
+    if (kind === 'owner') {
+      source.boards[0].ownerId = 'foreign';
+    }
+    if (kind === 'canonical') {
+      source.fixtures[0].documentHash = 'bad';
+    }
+    if (kind === 'role') {
       (
         source.fixtures.find((fixture) => fixture.operationName === 'JoinSession')!.response as {
           data: { joinSession: { isLeader: boolean } };
         }
       ).data.joinSession.isLeader = false;
+    }
     writeSource(root, source);
-    if (kind === 'extra-file') writeFileSync(join(root, 'credentials.json'), 'synthetic-private');
+    if (kind === 'extra-file') {
+      writeFileSync(join(root, 'credentials.json'), 'synthetic-private');
+    }
     expect(() => verifyRetainedCppSource(root, 'tension')).toThrow();
   });
   it.each(['raw-bytes', 'unused-raw', 'framed-bytes', 'missing-native', 'foreign-device', 'scenario', 'manifest'])(
@@ -1427,19 +1499,30 @@ describe('retained original source and native bytes', () => {
       writeNative(root, device, source.manifest);
       const raw = join(root, 'raw-screenshots', 'en-US', device),
         framed = join(root, 'screenshots', 'en-US', device);
-      if (kind === 'raw-bytes') writeFileSync(join(raw, 'hero-1.png'), Buffer.from('tampered'));
-      if (kind === 'unused-raw') writeFileSync(join(raw, '04-led.png'), Buffer.alloc(0));
-      if (kind === 'framed-bytes')
+      if (kind === 'raw-bytes') {
+        writeFileSync(join(raw, 'hero-1.png'), Buffer.from('tampered'));
+      }
+      if (kind === 'unused-raw') {
+        writeFileSync(join(raw, '04-led.png'), Buffer.alloc(0));
+      }
+      if (kind === 'framed-bytes') {
         writeFileSync(join(framed, readCppPage('tension').recipes.phone[0].output), Buffer.from('tampered'));
-      if (kind === 'missing-native') rmSync(join(raw, 'hero-1.png'));
-      if (kind === 'foreign-device') mkdirSync(join(root, 'raw-screenshots', 'es', 'unknown'), { recursive: true });
-      if (kind === 'foreign-device')
+      }
+      if (kind === 'missing-native') {
+        rmSync(join(raw, 'hero-1.png'));
+      }
+      if (kind === 'foreign-device') {
+        mkdirSync(join(root, 'raw-screenshots', 'es', 'unknown'), { recursive: true });
+      }
+      if (kind === 'foreign-device') {
         writeFileSync(join(root, 'raw-screenshots', 'es', 'unknown', 'evil.png'), pixels.get(device)!);
-      if (kind === 'scenario')
+      }
+      if (kind === 'scenario') {
         writeFileSync(
           join(raw, 'cpp-capture.json'),
           JSON.stringify({ target: 'kilter', verified: false, coverage: source.manifest.capture!.cpp }),
         );
+      }
       if (kind === 'manifest') {
         const filename = join(framed, 'presentation.json');
         const presentation = JSON.parse(readFileSync(filename, 'utf8')) as { cpp: { manifestSha256: string } };

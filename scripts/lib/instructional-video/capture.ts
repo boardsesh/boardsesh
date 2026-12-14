@@ -81,29 +81,37 @@ function command(
     timeout,
     maxBuffer: 32 * 1024 * 1024,
   });
-  if (result.status !== 0)
+  if (result.status !== 0) {
     throw new Error(
       `${binary} ${argumentsList.slice(0, 3).join(' ')} failed: ${result.error?.message ?? result.stderr ?? result.stdout}`,
     );
+  }
   return result.stdout;
 }
 
 export async function stopTutorialCaptureProcess(child: ChildProcess): Promise<void> {
   const processGroup = child.pid;
-  if (!processGroup) return;
+  if (!processGroup) {
+    return;
+  }
   try {
     process.kill(-processGroup, 'SIGINT');
   } catch (error: unknown) {
-    if (error instanceof Error && 'code' in error && error.code === 'ESRCH') return;
+    if (error instanceof Error && 'code' in error && error.code === 'ESRCH') {
+      return;
+    }
     throw error;
   }
-  if (child.exitCode === null && child.signalCode === null)
+  if (child.exitCode === null && child.signalCode === null) {
     await Promise.race([new Promise<void>((done) => child.once('exit', () => done())), sleep(8000)]);
+  }
   // A launcher can exit before its detached group's JVM/Metro descendants.
   try {
     process.kill(-processGroup, 'SIGKILL');
   } catch (error: unknown) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
+    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) {
+      throw error;
+    }
   }
 }
 
@@ -116,15 +124,18 @@ async function waitFor(
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     signal?.throwIfAborted();
-    if (await check()) return;
+    if (await check()) {
+      return;
+    }
     await sleep(500);
   }
   throw new Error(`Timed out after ${timeout / 1000}s waiting for ${description}.`);
 }
 
 export async function captureTutorial(options: TutorialCaptureOptions): Promise<void> {
-  if (options.platform !== 'android')
+  if (options.platform !== 'android') {
     throw new Error('iOS capture is tracked in the iOS sub-issue; this recorder supports Linux Android.');
+  }
   options.signal?.throwIfAborted();
   const waitForCapture = (check: () => boolean | Promise<boolean>, timeout: number, description: string) =>
     waitFor(check, timeout, description, options.signal);
@@ -134,8 +145,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
   const work = join(options.workRoot, 'work', 'android');
   mkdirSync(work, { recursive: true });
   const apk = options.apkPath ?? env.TUTORIAL_ANDROID_APK;
-  if (!apk || !existsSync(apk))
+  if (!apk || !existsSync(apk)) {
     throw new Error('Supply --apk-path or TUTORIAL_ANDROID_APK with the cached Android dev-client APK.');
+  }
   const nativeArtifactSha256 = sha(readFileSync(apk));
   const sourceCommit = command('git', ['rev-parse', 'HEAD'], env).trim();
   const sourceDirtyAtStart = tutorialModifiedSourcePaths(ROOT, sourceCommit).length > 0;
@@ -190,7 +202,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         data?: { session?: { queueState: { currentClimbQueueItem?: { climb: { uuid: string } } } } };
         errors?: unknown;
       };
-      if (!result.ok || body.errors) throw new Error('Could not read authoritative tutorial queue.');
+      if (!result.ok || body.errors) {
+        throw new Error('Could not read authoritative tutorial queue.');
+      }
       return body.data?.session?.queueState.currentClimbQueueItem?.climb.uuid;
     };
     if (kind === 'set' && name === 'timer-baseline') {
@@ -198,7 +212,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         timerSessionId = await discoverTutorialSession(backend, primaryJwt, env.TUTORIAL_BOARD_PATH ?? 'kilter/1/7/1');
         capturedSessionId = timerSessionId;
         timerCurrentUuid = await sessionCurrent(timerSessionId);
-        if (!timerCurrentUuid) throw new Error('Workout has no authoritative current climb.');
+        if (!timerCurrentUuid) {
+          throw new Error('Workout has no authoritative current climb.');
+        }
         response.end('ready');
       })().catch((error: unknown) => {
         signalFailure = error instanceof Error ? error : new Error(String(error));
@@ -208,8 +224,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
     }
     if (kind === 'mark' && name === 'preview' && crewCurrentUuid) {
       void (async () => {
-        if (!capturedSessionId || (await sessionCurrent(capturedSessionId)) !== crewCurrentUuid)
+        if (!capturedSessionId || (await sessionCurrent(capturedSessionId)) !== crewCurrentUuid) {
           throw new Error('Private preview changed the authoritative wall climb.');
+        }
         marks.set(name, Date.now());
         response.end('ok');
       })().catch((error: unknown) => {
@@ -218,7 +235,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       });
       return;
     }
-    if (kind === 'mark') marks.set(name, Date.now());
+    if (kind === 'mark') {
+      marks.set(name, Date.now());
+    }
     if (kind === 'signal' && name === 'timer-advanced') {
       void (async () => {
         const current = timerSessionId ? await sessionCurrent(timerSessionId) : undefined;
@@ -255,7 +274,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
     signalFailure = error;
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Signal server has no port');
+  if (!address || typeof address === 'string') {
+    throw new Error('Signal server has no port');
+  }
   const signalUrl = `http://127.0.0.1:${address.port}`;
   const metroPort = Number(env.TUTORIAL_METRO_PORT ?? 8088);
   options.signal?.addEventListener('abort', cancelCapture, { once: true });
@@ -266,9 +287,11 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       .filter((line) => line.endsWith('\tdevice'))
       .map((line) => line.split('\t')[0]);
     if (!readyDevices.includes(serial)) {
-      if (options.serial) throw new Error(`Requested emulator ${serial} is not ready.`);
+      if (options.serial) {
+        throw new Error(`Requested emulator ${serial} is not ready.`);
+      }
       const names = command(avdmanagerPath(resolveAndroidHome()), ['list', 'avd', '-c'], env);
-      if (!names.split(/\r?\n/).includes(AVD))
+      if (!names.split(/\r?\n/).includes(AVD)) {
         command(
           avdmanagerPath(resolveAndroidHome()),
           ['create', 'avd', '-n', AVD, '-k', showcaseSystemImage(process.arch), '-d', 'pixel_7'],
@@ -276,6 +299,7 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
           60_000,
           'no\n',
         );
+      }
       const avdConfig = join(env.ANDROID_AVD_HOME ?? join(homedir(), '.android', 'avd'), `${AVD}.avd`, 'config.ini');
       const config = readFileSync(avdConfig, 'utf8');
       writeFileSync(
@@ -320,7 +344,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       });
       await waitForCapture(
         () => {
-          if (emulatorError) throw emulatorError;
+          if (emulatorError) {
+            throw emulatorError;
+          }
           try {
             return command(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], env, 5000).trim() === '1';
           } catch {
@@ -331,8 +357,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         'tutorial emulator boot',
       );
     }
-    if (command(adb, ['-s', serial, 'emu', 'avd', 'name'], env).split(/\r?\n/)[0].trim() !== AVD)
+    if (command(adb, ['-s', serial, 'emu', 'avd', 'name'], env).split(/\r?\n/)[0].trim() !== AVD) {
       throw new Error(`Refusing to use ${serial}: capture must run on dedicated ${AVD} AVD.`);
+    }
     let installedMatches = false;
     try {
       const installedPath = command(adb, ['-s', serial, 'shell', 'pm', 'path', APP], env, 10_000)
@@ -340,10 +367,11 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         .find((line) => line.startsWith('package:') && line.endsWith('/base.apk'))
         ?.slice(8)
         .trim();
-      if (installedPath && /^\/data\/app\/[A-Za-z0-9_~+=./-]+\/base\.apk$/.test(installedPath))
+      if (installedPath && /^\/data\/app\/[A-Za-z0-9_~+=./-]+\/base\.apk$/.test(installedPath)) {
         installedMatches =
           command(adb, ['-s', serial, 'shell', 'sha256sum', installedPath], env, 20_000).trim().split(/\s+/)[0] ===
           nativeArtifactSha256;
+      }
     } catch {
       /* No readable matching installation yet. */
     }
@@ -360,19 +388,23 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         !/^\/data\/app\/[A-Za-z0-9_~+=./-]+\/base\.apk$/.test(installedPath) ||
         command(adb, ['-s', serial, 'shell', 'sha256sum', installedPath], env, 20_000).trim().split(/\s+/)[0] !==
           nativeArtifactSha256
-      )
+      ) {
         throw new Error('Installed Boardsesh dev client does not match the supplied native artifact.');
+      }
     }
     command(adb, ['-s', serial, 'shell', 'input', 'keyevent', '82'], env);
-    for (const args of buildDemoModeCommands(serial)) command(adb, args, env);
+    for (const args of buildDemoModeCommands(serial)) {
+      command(adb, args, env);
+    }
     const geometry = measureTutorialScreen(
       command(adb, ['-s', serial, 'shell', 'wm', 'size'], env),
       command(adb, ['-s', serial, 'shell', 'wm', 'density'], env),
     );
     for (const port of new Set(
       [metroPort, Number(backend.port || 80), Number(env.TUTORIAL_S3_PORT || 0)].filter(Boolean),
-    ))
+    )) {
       command(adb, ['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`], env);
+    }
     const metroEnv: NodeJS.ProcessEnv = {
       ...env,
       CI: '1',
@@ -396,8 +428,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       'EXPO_PUBLIC_SCREENSHOT_FIXTURE_MODE',
       'EXPO_PUBLIC_SCREENSHOT_READY_URL',
       'EXPO_PUBLIC_SCREENSHOT_WORKOUT',
-    ])
+    ]) {
       delete metroEnv[key];
+    }
     await assertTutorialMetroPortFree(metroPort);
     options.signal?.throwIfAborted();
     const metroFd = openSync(metroLog, 'w');
@@ -434,10 +467,13 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       signal: AbortSignal.timeout(15_000),
     });
     primaryJwt = ((await primaryAuth.json()) as { jwt?: string }).jwt;
-    if (!primaryAuth.ok || !primaryJwt)
+    if (!primaryAuth.ok || !primaryJwt) {
       throw new Error('Could not authenticate primary demo account for evidence checks.');
+    }
     const flow = async (path: string, label: string, cleanup = false) => {
-      if (!cleanup) options.signal?.throwIfAborted();
+      if (!cleanup) {
+        options.signal?.throwIfAborted();
+      }
       const child = spawn(
         'maestro',
         [
@@ -479,10 +515,14 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       } finally {
         clearTimeout(timer);
         await stopTutorialCaptureProcess(child);
-        if (activeFlow === child) activeFlow = undefined;
+        if (activeFlow === child) {
+          activeFlow = undefined;
+        }
         writeFileSync(join(work, `${label}.log`), output);
       }
-      if (!cleanup) options.signal?.throwIfAborted();
+      if (!cleanup) {
+        options.signal?.throwIfAborted();
+      }
     };
     sessionTeardown = async () => {
       const sessionId =
@@ -553,9 +593,12 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       await flow('packages/mobile/.maestro/tutorial/home-ready.yaml', `${take.id}-home-ready`);
       openLink(`com.boardsesh.app://${take.route}`);
       await sleep(2500);
-      for (const setup of take.setupFlows ?? []) await flow(setup, `${take.id}-setup`);
-      if (take.requiresDownload)
+      for (const setup of take.setupFlows ?? []) {
+        await flow(setup, `${take.id}-setup`);
+      }
+      if (take.requiresDownload) {
         await flow('packages/mobile/.maestro/tutorial/download-ready.yaml', `${take.id}-download-ready`);
+      }
       if (take.session === 'crew') {
         activeSession = true;
         await flow('packages/mobile/.maestro/tutorial/crew-setup.yaml', 'crew-session');
@@ -568,7 +611,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
           signal: AbortSignal.timeout(15_000),
         });
         const jwt = ((await signIn.json()) as { jwt?: string }).jwt;
-        if (!signIn.ok || !jwt) throw new Error('Local crew account could not authenticate.');
+        if (!signIn.ok || !jwt) {
+          throw new Error('Local crew account could not authenticate.');
+        }
         await authorizeTutorialCrew(backend, primaryJwt!, jwt, sessionId, env.TUTORIAL_CREW_USER_ID ?? '');
         crew = new CrewParticipant(backend, jwt);
         const joined = (await crew.execute(JOIN_SESSION, {
@@ -585,11 +630,13 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
             };
           };
         };
-        if (!joined.joinSession.queueState.currentClimbQueueItem || joined.joinSession.queueState.queue.length !== 1)
+        if (!joined.joinSession.queueState.currentClimbQueueItem || joined.joinSession.queueState.queue.length !== 1) {
           throw new Error('Crew capture requires one actual wall-current row before Sam contributes.');
+        }
         const currentUuid = joined.joinSession.queueState.currentClimbQueueItem.climb.uuid;
-        if (typeof currentUuid !== 'string' || currentUuid.toLowerCase() !== '00007da715ce4e7dbf60928d240ce7f2')
+        if (typeof currentUuid !== 'string' || currentUuid.toLowerCase() !== '00007da715ce4e7dbf60928d240ce7f2') {
           throw new Error('Crew wall-current climb is not the intended real NuVu fixture.');
+        }
         crewCurrentUuid = currentUuid;
         const seed = existsSync(scenarioPath)
           ? (JSON.parse(readFileSync(scenarioPath, 'utf8')) as { crewClimbs?: Record<string, unknown>[] })
@@ -599,10 +646,13 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
           joined.joinSession.queueState.currentClimbQueueItem?.climb.uuid,
         ]);
         const climb = seed?.crewClimbs?.find((candidate) => !queuedIds.has(candidate.uuid));
-        if (!climb) throw new Error('Crew seed has no distinct real climb to contribute.');
+        if (!climb) {
+          throw new Error('Crew seed has no distinct real climb to contribute.');
+        }
         const profile = joined.joinSession.users.find((user) => user.username === 'Sam');
-        if (!profile?.userId || profile.userId !== env.TUTORIAL_CREW_USER_ID)
+        if (!profile?.userId || profile.userId !== env.TUTORIAL_CREW_USER_ID) {
           throw new Error('Joined crew socket does not match the authenticated tutorial Sam identity.');
+        }
         crewAdd = async () => {
           await crew!.execute(ADD_QUEUE_ITEM, {
             item: {
@@ -640,17 +690,21 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       recorder.on('error', (error) => {
         recorderError = error;
       });
-      for (const stream of [recorder.stdout, recorder.stderr])
+      for (const stream of [recorder.stdout, recorder.stderr]) {
         stream?.on('data', (chunk: Buffer) => {
-          if (isScreenrecordStartedLine(chunk.toString())) recordingReady = true;
+          if (isScreenrecordStartedLine(chunk.toString())) {
+            recordingReady = true;
+          }
         });
+      }
       let recordStart = started;
       // Layout anchors already emitted while preparing the screen remain valid
       // at time zero until a fresh sample replaces them.
       for (const line of readFileSync(metroLog, 'utf8').slice(baseline).split('\n')) {
         const anchor = parseShowcaseAnchorLine(line);
-        if (anchor)
+        if (anchor) {
           anchors[anchor.name] = [{ t: 0, x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height }];
+        }
       }
       const poll = setInterval(() => {
         const text = readFileSync(metroLog, 'utf8');
@@ -658,7 +712,7 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         logOffset = text.length;
         for (const line of fresh.split('\n')) {
           const anchor = parseShowcaseAnchorLine(line);
-          if (anchor)
+          if (anchor) {
             (anchors[anchor.name] ??= []).push({
               t: (Date.now() - recordStart) / 1000,
               x: anchor.x,
@@ -666,24 +720,35 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
               width: anchor.width,
               height: anchor.height,
             });
+          }
         }
       }, 100);
       try {
         await waitForCapture(
           () => {
-            if (recorderError) throw recorderError;
-            if (recorder.exitCode !== null) throw new Error('screenrecord exited before capture');
+            if (recorderError) {
+              throw recorderError;
+            }
+            if (recorder.exitCode !== null) {
+              throw new Error('screenrecord exited before capture');
+            }
             return recordingReady;
           },
           10_000,
           'screenrecord encoder',
         );
         recordStart = Date.now();
-        if (take.session) activeSession = true;
+        if (take.session) {
+          activeSession = true;
+        }
         await flow(take.flow, take.id);
-        if (signalFailure) throw signalFailure;
+        if (signalFailure) {
+          throw signalFailure;
+        }
         const minimumEnd = (marks.get('flow-start') ?? recordStart) + take.minSeconds * 1000 + 200;
-        if (Date.now() < minimumEnd) await sleep(minimumEnd - Date.now());
+        if (Date.now() < minimumEnd) {
+          await sleep(minimumEnd - Date.now());
+        }
         // A real navigation after the readable hold gives variable-frame screenrecord
         // a final timestamp. This transition stays outside every rendered teaching beat.
         openLink('com.boardsesh.app://home');
@@ -693,19 +758,23 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         // SIGINT must reach the encoder in the guest so MP4 gets its moov atom.
         try {
           const pid = command(adb, ['-s', serial, 'shell', 'pidof', 'screenrecord'], env, 5000).trim();
-          if (pid && /^\d+(?: \d+)*$/.test(pid))
+          if (pid && /^\d+(?: \d+)*$/.test(pid)) {
             command(adb, ['-s', serial, 'shell', 'kill', '-2', ...pid.split(' ')], env, 5000);
+          }
         } catch {
           /* already ended */
         }
-        if (recorder.exitCode === null && recorder.signalCode === null)
+        if (recorder.exitCode === null && recorder.signalCode === null) {
           await Promise.race([new Promise<void>((done) => recorder.once('exit', () => done())), sleep(8000)]);
+        }
         if (recorder.exitCode === null && recorder.signalCode === null) {
           recorder.kill('SIGKILL');
           recorderError = new Error('screenrecord did not finalize after SIGINT');
         }
       }
-      if (recorderError) throw recorderError;
+      if (recorderError) {
+        throw recorderError;
+      }
       const ended = Date.now();
       command(adb, ['-s', serial, 'pull', remote, join(takeDir, 'raw.mp4')], env);
       command(adb, ['-s', serial, 'shell', 'rm', remote], env);
@@ -748,11 +817,15 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
         anchors: relativeAnchors,
       };
       const problems = tutorialManifestProblems(manifest, take, fingerprint);
-      if (problems.length) throw new Error(`Capture ${take.id} failed validation: ${problems.join('; ')}`);
+      if (problems.length) {
+        throw new Error(`Capture ${take.id} failed validation: ${problems.join('; ')}`);
+      }
       crew?.close();
       crew = undefined;
       crewAdd = undefined;
-      if (take.session) await sessionTeardown();
+      if (take.session) {
+        await sessionTeardown();
+      }
       // Deliver interrupts queued while synchronous media extraction was running.
       await new Promise<void>((resume) => setImmediate(resume));
       options.signal?.throwIfAborted();
@@ -771,7 +844,9 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
       }
     }
     server.close();
-    if (metro) await stopTutorialCaptureProcess(metro);
+    if (metro) {
+      await stopTutorialCaptureProcess(metro);
+    }
     if (emulator) {
       try {
         command(adb, ['-s', serial, 'emu', 'kill'], env);

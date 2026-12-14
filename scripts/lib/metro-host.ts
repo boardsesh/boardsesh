@@ -8,11 +8,17 @@ export function resolveMetroHostname(
   let host: string | undefined;
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    if (argument === '--localhost') host = 'localhost';
-    else if (argument === '--lan') host = 'lan';
-    else if (argument === '--tunnel') host = 'tunnel';
-    else if (argument === '--host') host = args[++index];
-    else if (argument.startsWith('--host=')) host = argument.slice('--host='.length);
+    if (argument === '--localhost') {
+      host = 'localhost';
+    } else if (argument === '--lan') {
+      host = 'lan';
+    } else if (argument === '--tunnel') {
+      host = 'tunnel';
+    } else if (argument === '--host') {
+      host = args[++index];
+    } else if (argument.startsWith('--host=')) {
+      host = argument.slice('--host='.length);
+    }
   }
   return host === 'localhost' ? { hostname: 'localhost', source: 'env' } : resolveDefault();
 }

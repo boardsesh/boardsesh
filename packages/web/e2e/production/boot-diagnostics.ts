@@ -35,12 +35,18 @@ export function collectDiagnostics(page: Page): BootDiagnostics {
   const diagnostics: BootDiagnostics = { fatal: [], scriptProblems: [], consoleErrors: [] };
 
   page.on('console', (message) => {
-    if (message.type() !== 'error') return;
+    if (message.type() !== 'error') {
+      return;
+    }
     const text = message.text();
     // Capped: a broken boot can log the same error on a loop, and a thousand
     // identical lines buries the one that matters.
-    if (diagnostics.consoleErrors.length < 20) diagnostics.consoleErrors.push(text);
-    if (FATAL_CONSOLE_PATTERNS.some((pattern) => pattern.test(text))) diagnostics.fatal.push(text);
+    if (diagnostics.consoleErrors.length < 20) {
+      diagnostics.consoleErrors.push(text);
+    }
+    if (FATAL_CONSOLE_PATTERNS.some((pattern) => pattern.test(text))) {
+      diagnostics.fatal.push(text);
+    }
   });
 
   // An uncaught exception is always fatal — that is a bundle that failed to boot.
@@ -54,14 +60,20 @@ export function collectDiagnostics(page: Page): BootDiagnostics {
   // Without this listener that failure is indistinguishable from "nothing
   // happened", which is how it once failed a deploy with nothing to go on.
   page.on('response', (response) => {
-    if (response.request().resourceType() !== 'script') return;
+    if (response.request().resourceType() !== 'script') {
+      return;
+    }
     const contentType = response.headers()['content-type'] ?? '(none)';
-    if (/javascript|ecmascript/i.test(contentType)) return;
+    if (/javascript|ecmascript/i.test(contentType)) {
+      return;
+    }
     diagnostics.scriptProblems.push(`${response.url()} → HTTP ${response.status()}, content-type: ${contentType}`);
   });
 
   page.on('requestfailed', (request) => {
-    if (request.resourceType() !== 'script') return;
+    if (request.resourceType() !== 'script') {
+      return;
+    }
     diagnostics.scriptProblems.push(`${request.url()} → request failed: ${request.failure()?.errorText ?? 'unknown'}`);
   });
 

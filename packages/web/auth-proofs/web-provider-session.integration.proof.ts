@@ -64,7 +64,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -98,7 +100,9 @@ beforeAll(async () => {
   patchNextRequestIo();
   // Point NextAuth's Google provider at the stand-in (its user options win over the defaults).
   const provider = authOptions.providers.find((configured) => configured.id === 'google');
-  if (!provider || provider.type !== 'oauth' || !provider.options) throw new Error('No Google provider configured');
+  if (!provider || provider.type !== 'oauth' || !provider.options) {
+    throw new Error('No Google provider configured');
+  }
   Object.assign(provider.options, { wellKnown: google.discoveryUrl });
 });
 beforeEach(() => {
@@ -106,9 +110,12 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     // The backend's Google freshness verifier fetches Google's certificates.
-    if (url === GOOGLE_CERTS_URL) return Response.json(google.certificates());
-    if (url.endsWith(RESOLVE_PATH) && typeof init?.body === 'string')
+    if (url === GOOGLE_CERTS_URL) {
+      return Response.json(google.certificates());
+    }
+    if (url.endsWith(RESOLVE_PATH) && typeof init?.body === 'string') {
       resolveSessionRequests.push((JSON.parse(init.body) as { webSession?: unknown }).webSession);
+    }
     return realFetch(input, init);
   });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -171,7 +178,9 @@ async function legacyTwinOf(response: Response) {
   const written = setCookies(response).find(
     (header) => header.startsWith(`${LEGACY}=`) && !header.startsWith(`${LEGACY}=;`) && /Domain=/i.test(header),
   );
-  if (!written) return undefined;
+  if (!written) {
+    return undefined;
+  }
   return decode({ token: written.split(';', 1)[0].slice(LEGACY.length + 1), secret });
 }
 
@@ -186,7 +195,9 @@ async function expectTwinBesideLogin(response: Response, jar: CookieJar) {
   ).toBe(true);
   const twin = await legacyTwinOf(response);
   const read = await readFirstPartySession(environment.database, { kind: 'canonical-token', token: loginToken(jar) });
-  if (read.status !== 'admitted') throw new Error('The new login cookie does not read as live');
+  if (read.status !== 'admitted') {
+    throw new Error('The new login cookie does not read as live');
+  }
   expect(twin?.authSessionId).toBe(read.session.authSessionId);
   // The viewer marker names the same login, written last (#7596 decision).
   expectViewerMarkerFor(response, read.session.authSessionId);
@@ -199,7 +210,9 @@ describe('Google sign-in with the mode unset, empty or legacy (as on main)', () 
     async (mode) => {
       stubBetterAuthEnvironment(backend.origin);
       vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode ?? '');
-      if (mode === undefined) delete process.env.AUTH_BROWSER_SESSION_MODE;
+      if (mode === undefined) {
+        delete process.env.AUTH_BROWSER_SESSION_MODE;
+      }
       const jar = new CookieJar();
       const { start, response } = await googleSignIn(jar, newGoogleIdentity(30));
       const authorization = google.authorizations().at(-1);
@@ -411,7 +424,9 @@ describe('the forced re-sign-in (#7655 item 6) under better-auth', () => {
         kind: 'canonical-token',
         token: loginToken(jar),
       });
-      if (read.status !== 'admitted') throw new Error('The re-sign-in session is not live');
+      if (read.status !== 'admitted') {
+        throw new Error('The re-sign-in session is not live');
+      }
       passes.push(requireFreshAuthentication(read.session));
     }
     // Google's own auth_time decides: a silent answer never passes, a real sign-in does.

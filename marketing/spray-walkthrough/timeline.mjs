@@ -33,7 +33,9 @@ const esc = (text) =>
 
 const $ = (id) => {
   const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing stage node #${id}`);
+  if (!node) {
+    throw new Error(`Missing stage node #${id}`);
+  }
   return node;
 };
 
@@ -42,7 +44,9 @@ function rayHit(origin, direction, a, b) {
   const ex = b.x - a.x;
   const ey = b.y - a.y;
   const denominator = direction.x * ey - direction.y * ex;
-  if (Math.abs(denominator) < 1e-9) return null;
+  if (Math.abs(denominator) < 1e-9) {
+    return null;
+  }
   const t = ((a.x - origin.x) * ey - (a.y - origin.y) * ex) / denominator;
   return { x: origin.x + direction.x * t, y: origin.y + direction.y * t };
 }
@@ -258,7 +262,9 @@ export function init(input) {
   const stage = $('stage');
   stage.innerHTML = '';
   buildStatic(stage, data.copy, data.photo, data.holds);
-  for (const take of data.footage) buildFootage(stage, take);
+  for (const take of data.footage) {
+    buildFootage(stage, take);
+  }
   buildOutro(stage, data.copy);
 
   let start = 0;
@@ -267,10 +273,16 @@ export function init(input) {
     scenes.push({ id, start, length, take });
     start += length - FADE;
   };
-  for (const [id, length] of STATIC_SCENES) push(id, length);
-  for (const take of data.footage) push(take.id, footageLength(take), take);
+  for (const [id, length] of STATIC_SCENES) {
+    push(id, length);
+  }
+  for (const take of data.footage) {
+    push(take.id, footageLength(take), take);
+  }
   push('outro', OUTRO_FRAMES);
-  for (const scene of scenes) nodes[scene.id] = $(`s-${scene.id}`);
+  for (const scene of scenes) {
+    nodes[scene.id] = $(`s-${scene.id}`);
+  }
 }
 
 // --- per-scene renderers --------------------------------------------------------------------
@@ -300,7 +312,9 @@ function drawSideView(id, phoneAngle, coneOpacity, parallelOpacity) {
   const near = rayHit(pivot, dir(phoneAngle - spread), bottom, top);
   const far = rayHit(pivot, dir(phoneAngle + spread), bottom, top);
   const cone = $(`${id}-cone`);
-  if (near && far) cone.setAttribute('points', `${pivot.x},${pivot.y} ${near.x},${near.y} ${far.x},${far.y}`);
+  if (near && far) {
+    cone.setAttribute('points', `${pivot.x},${pivot.y} ${near.x},${near.y} ${far.x},${far.y}`);
+  }
   cone.style.opacity = String(coneOpacity);
 
   // A guide through the phone, parallel to the wall.
@@ -321,8 +335,9 @@ function drawTopView(id, position, facing) {
   const spread = 24;
   const left = rayHit(position, dir(facing - spread), wallA, wallB);
   const right = rayHit(position, dir(facing + spread), wallA, wallB);
-  if (left && right)
+  if (left && right) {
     $(`${id}-cone`).setAttribute('points', `${position.x},${position.y} ${left.x},${left.y} ${right.x},${right.y}`);
+  }
 }
 
 const badgePop = (node, local, at) => {
@@ -412,13 +427,23 @@ function renderFootage(scene, local) {
   const index = footageAt(take.segments, local, take.count);
   const image = $(`${take.id}-img`);
   const src = take.frame(index);
-  if (image.getAttribute('src') !== src) image.setAttribute('src', src);
+  if (image.getAttribute('src') !== src) {
+    image.setAttribute('src', src);
+  }
   let caption = take.captions[0];
-  for (const candidate of take.captions) if (local >= candidate.at) caption = candidate;
+  for (const candidate of take.captions) {
+    if (local >= candidate.at) {
+      caption = candidate;
+    }
+  }
   const title = $(`${take.id}-title`);
   const body = $(`${take.id}-body`);
-  if (title.textContent !== caption.title) title.textContent = caption.title;
-  if (body.textContent !== (caption.body ?? '')) body.textContent = caption.body ?? '';
+  if (title.textContent !== caption.title) {
+    title.textContent = caption.title;
+  }
+  if (body.textContent !== (caption.body ?? '')) {
+    body.textContent = caption.body ?? '';
+  }
   const sinceChange = local - caption.at;
   const pop = caption === take.captions[0] ? 1 : easeOut(progress(sinceChange, 0, 12));
   title.style.opacity = String(pop);
@@ -427,7 +452,9 @@ function renderFootage(scene, local) {
 }
 
 export function renderAt(frame) {
-  if (!data) throw new Error('walkthroughInit(data) must run before renderAt');
+  if (!data) {
+    throw new Error('walkthroughInit(data) must run before renderAt');
+  }
   for (const scene of scenes) {
     const node = nodes[scene.id];
     const local = frame - scene.start;
@@ -440,8 +467,11 @@ export function renderAt(frame) {
     const fadeIn = scene.start === 0 ? 1 : progress(local, 0, FADE);
     const fadeOut = scene === scenes[scenes.length - 1] ? 1 : 1 - progress(local, scene.length - FADE, FADE);
     node.style.opacity = String(Math.min(fadeIn, fadeOut));
-    if (scene.take) renderFootage(scene, local);
-    else RENDERERS[scene.id](local);
+    if (scene.take) {
+      renderFootage(scene, local);
+    } else {
+      RENDERERS[scene.id](local);
+    }
   }
 }
 

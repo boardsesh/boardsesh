@@ -24,7 +24,9 @@ function signedSearch(overrides: Record<string, string> = {}): URLSearchParams {
     ba_iat: '1700000000000',
     ...overrides,
   });
-  for (const name of [...new Set(parameters.keys())].concat('ba_param').sort()) parameters.append('ba_param', name);
+  for (const name of [...new Set(parameters.keys())].concat('ba_param').sort()) {
+    parameters.append('ba_param', name);
+  }
   parameters.set('sig', 'signature-value');
   return parameters;
 }
@@ -70,7 +72,9 @@ describe('readPartnerOAuthRequest', () => {
 describe('isPartnerRequestExpired', () => {
   it('compares the signed expiry with the clock', () => {
     const request = readPartnerOAuthRequest(signedSearch());
-    if (!request) throw new Error('expected a request');
+    if (!request) {
+      throw new Error('expected a request');
+    }
     expect(isPartnerRequestExpired(request, 1_700_000_599_000)).toBe(false);
     expect(isPartnerRequestExpired(request, 1_700_000_600_000)).toBe(true);
   });
@@ -79,11 +83,15 @@ describe('isPartnerRequestExpired', () => {
 describe('partnerAuthorizeUrl', () => {
   it('starts the request again at authorize, with none of the signing fields', () => {
     const request = readPartnerOAuthRequest(signedSearch({ ba_pl: 'session-id' }));
-    if (!request) throw new Error('expected a request');
+    if (!request) {
+      throw new Error('expected a request');
+    }
     const url = new URL(partnerAuthorizeUrl(request));
     expect(`${url.origin}${url.pathname}`).toBe(PARTNER_AUTHORIZE_URL);
     expect(url.origin).toBe('https://api.boardsesh.com');
-    for (const name of ['sig', 'exp', 'ba_iat', 'ba_pl', 'ba_param']) expect(url.searchParams.has(name)).toBe(false);
+    for (const name of ['sig', 'exp', 'ba_iat', 'ba_pl', 'ba_param']) {
+      expect(url.searchParams.has(name)).toBe(false);
+    }
     expect(url.searchParams.get('state')).toBe('app-state');
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('scope')).toBe('profile:read offline_access');
@@ -93,7 +101,9 @@ describe('partnerAuthorizeUrl', () => {
 describe('partnerSignInPath', () => {
   it('names the sign-in page with the signed query and any marker', () => {
     const request = readPartnerOAuthRequest(signedSearch());
-    if (!request) throw new Error('expected a request');
+    if (!request) {
+      throw new Error('expected a request');
+    }
     const path = partnerSignInPath(request, { boardsesh_signed_in: '1' });
     expect(path.startsWith('/oauth/sign-in?')).toBe(true);
     const query = new URLSearchParams(path.slice(path.indexOf('?')));

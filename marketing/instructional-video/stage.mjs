@@ -4,7 +4,9 @@ const node = (id) => document.getElementById(id);
 let loadedImage = '';
 window.renderTutorialAt = async (frame, scene) => {
   const beat = scene.beat;
-  for (const id of ['phone', 'label', 'caption']) node(id).hidden = !beat;
+  for (const id of ['phone', 'label', 'caption']) {
+    node(id).hidden = !beat;
+  }
   node('bookend').hidden = Boolean(beat);
   node('title').textContent = beat ? beat.chapterTitle : scene.title;
   node('label').textContent = beat?.label ?? '';
@@ -15,7 +17,9 @@ window.renderTutorialAt = async (frame, scene) => {
   node('bookend-copy').textContent = scene.outro
     ? 'Save this for your next session. boardsesh.com'
     : 'Follow along. Try these moves in the app.';
-  if (!beat) return;
+  if (!beat) {
+    return;
+  }
   if (loadedImage !== scene.image) {
     await new Promise((resolve, reject) => {
       node('screen').onload = resolve;
