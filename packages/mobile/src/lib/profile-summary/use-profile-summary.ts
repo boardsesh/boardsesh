@@ -73,7 +73,11 @@ export type ProfileSummaryResult = {
   /** The summary on screen: this scope's, or the previous scope's while this one loads. */
   summary: ProfileSummary | null;
   topSends: TopSendCardItem[];
-  /** Owner only: whether any tick was imported. Null while unknown or on someone else's profile. */
+  /**
+   * Owner only: whether any tick in the whole logbook was imported. The server answers for the
+   * account, not the scope, so a stand-in from the scope before still counts. Null while unknown
+   * or on someone else's profile.
+   */
   hasImportedTicks: boolean | null;
   /** True when `summary` answers the scope asked for, not a placeholder from the one before. */
   isCurrent: boolean;
@@ -147,7 +151,9 @@ export function useProfileSummary({
   return {
     summary: derived?.summary ?? null,
     topSends: derived?.topSends ?? EMPTY_TOP_SENDS,
-    hasImportedTicks: isPlaceholderData ? null : (derived?.imported ?? null),
+    // The placeholder is never another account's (see placeholderData), and the answer is the
+    // account's, so the import hint stays put instead of blinking out on every scope pick.
+    hasImportedTicks: derived?.imported ?? null,
     isCurrent: data !== undefined && !isPlaceholderData,
     timeZone,
     query,

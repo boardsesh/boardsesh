@@ -4,6 +4,7 @@ import { buildProfileSummary } from '@boardsesh/profile-stats';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { createMMKV } from 'react-native-mmkv';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { establishedFacts, PROFILE_STORY_NOW } from '../../../dev/fixtures/profile-summary-facts';
 import { clearAccountScopedCaches } from '../../account-scoped-caches';
@@ -91,6 +92,27 @@ describe('useProfileSummary', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the account-wide import answer while the next scope loads, and marks the stand-in', async () => {
+    request.mockResolvedValueOnce({
+      profileSummary: { ...summaryData(), totals: { ...summaryData().totals, hasImportedTicks: false } },
+    });
+    const { result, rerender } = renderSummary({ userId: OWNER, scope: DEFAULT_PROFILE_SCOPE, mode: 'self' });
+    await waitFor(() => expect(result.current.isCurrent).toBe(true));
+    expect(result.current.hasImportedTicks).toBe(false);
+
+    request.mockReturnValue(new Promise(() => undefined));
+    rerender({ userId: OWNER, scope: { ...DEFAULT_PROFILE_SCOPE, period: 'year' }, mode: 'self' });
+    // December's numbers stand in for the year, flagged as not this scope's answer.
+    expect(result.current.isCurrent).toBe(false);
+    expect(result.current.summary?.scope.period).toBe('month');
+    expect(result.current.hasImportedTicks).toBe(false);
+
+    // Never across accounts: the next climber starts with nothing, not the last one's answer.
+    rerender({ userId: 'climber-2', scope: { ...DEFAULT_PROFILE_SCOPE, period: 'year' }, mode: 'self' });
+    expect(result.current.summary).toBeNull();
+    expect(result.current.hasImportedTicks).toBeNull();
+  });
+
   it('keeps only the owner’s default scope', async () => {
     request.mockResolvedValue({ profileSummary: summaryData() });
     const own = renderSummary({ userId: OWNER, scope: DEFAULT_PROFILE_SCOPE, mode: 'self' });
@@ -128,6 +150,22 @@ describe('useProfileSummary', () => {
     const own = renderSummary({ userId: OWNER, scope: DEFAULT_PROFILE_SCOPE, mode: 'self' });
     expect(own.result.current.summary?.totals.sends).toBeGreaterThan(0);
     expect(own.result.current.isCurrent).toBe(true);
+  });
+
+  it('drops a kept copy this build cannot draw instead of crashing the tab', () => {
+    // A bundle on the other side of an OTA wrote the same record version with another shape.
+    const raw = createMMKV({ id: 'boardsesh-profile-summary-v1' });
+    const olderShape = { ...summaryData(), scope: undefined, topSends: [{ renderBoard: { setIds: null } }] };
+    for (const data of [{ totals: {} }, olderShape, 'not an object']) {
+      raw.set(
+        'ownDefaultScope',
+        JSON.stringify({ version: 1, userId: OWNER, timeZone: ZONE, savedAt: PROFILE_STORY_NOW - 1000, data }),
+      );
+      request.mockReturnValue(new Promise(() => undefined));
+      const { result } = renderSummary({ userId: OWNER, scope: DEFAULT_PROFILE_SCOPE, mode: 'self' });
+      expect(result.current.summary).toBeNull();
+      expect(raw.getString('ownDefaultScope')).toBeUndefined();
+    }
   });
 
   it('drops the kept copy at an account boundary', () => {

@@ -15,7 +15,7 @@ import { useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-
 export type ProfileImportHintInput = {
   mode: ProfileScopeMode;
   userId: string | undefined;
-  /** The scope's own answer; null while it loads or on a placeholder. */
+  /** The account's answer from the summary; null while nothing has loaded. */
   hasImportedTicks: boolean | null;
   /** The board the card names, when one stands out. */
   boardType: string | null;
