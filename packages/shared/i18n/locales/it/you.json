@@ -315,8 +315,6 @@
         "pyramidTitle": "La tua piramide",
         "pyramidSubtitle_one": "{{count}} ripetizione per grado",
         "pyramidSubtitle_other": "{{count}} ripetizioni per grado",
-        "peakOne": "La maggior parte delle tue ripetizioni è sul {{grade}}.",
-        "peakTwo": "La maggior parte delle tue ripetizioni è tra {{easier}} e {{harder}}.",
         "goToTitle": "Il tuo blocco preferito",
         "goToSent_one": "Chiuso {{count}} volta",
         "goToSent_other": "Chiuso {{count}} volte",
@@ -418,10 +416,10 @@
       },
       "grades": {
         "title": "Gradi",
-        "headlineTwo": "La maggior parte delle tue ripetizioni è {{first}} e {{second}}",
-        "headlineOne": "La maggior parte delle tue ripetizioni è {{grade}}",
-        "headlineOtherTwo": "La maggior parte delle ripetizioni di {{name}} è {{first}} e {{second}}",
-        "headlineOtherOne": "La maggior parte delle ripetizioni di {{name}} è {{grade}}",
+        "headlineTwo": "La maggior parte delle tue ripetizioni è tra {{first}} e {{second}}",
+        "headlineOne": "La maggior parte delle tue ripetizioni è sul {{grade}}",
+        "headlineOtherTwo": "La maggior parte delle ripetizioni di {{name}} è tra {{first}} e {{second}}",
+        "headlineOtherOne": "La maggior parte delle ripetizioni di {{name}} è sul {{grade}}",
         "at": "{{count}} a {{grade}}",
         "subline": "{{counts}}. Più dura: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
@@ -455,14 +453,6 @@
       "sessions": {
         "title": "Session",
         "metaHardest": "{{sends}} · più dura {{grade}}"
-      },
-      "import": {
-        "title": "Porta qui il tuo diario {{board}}",
-        "titleGeneric": "Porta qui il tuo diario",
-        "body": "Registri già su {{board}}? Porta qui le tue ripetizioni, così contano tutte.",
-        "bodyGeneric": "Registravi blocchi prima di Boardsesh? Portali qui, così ogni ripetizione conta.",
-        "action": "Porta il mio diario",
-        "dismiss": "Nascondi questa scheda"
       },
       "edit": {
         "sections": "Modifica sezioni",

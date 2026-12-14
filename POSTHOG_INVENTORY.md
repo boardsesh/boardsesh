@@ -823,7 +823,7 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | --- | --- | --- |
 | `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
 | `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card |
-| `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | `shown` once per Profile mount while the hint is up; `opened` on its button; `dismissed` on its close |
+| `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | The Profile's copy of Progress's "Sent on {Brand} before Boardsesh?" card (needs `logbook-import-onboarding`): `shown` once per Profile mount while it is up; `opened` on a tap on the card, which opens Bring your logbook; `dismissed` on its ✕, which also hides it on Progress. The Progress copy sends nothing |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
 | `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social`), `own` | A top send, a session row or See all on Sessions, or the followers line |
 | `Recap Played` | `kind` (`full` / `soFar`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when the monthly recap story closes: close button, swipe down or Android back. Own profile only |

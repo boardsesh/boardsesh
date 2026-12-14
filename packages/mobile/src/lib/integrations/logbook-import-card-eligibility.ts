@@ -11,6 +11,13 @@ export type LogbookImportCardInput = {
   flagOn: boolean;
   /** Only the profile's owner can bring their own logbook over. */
   viewerIsOwner: boolean;
+  /**
+   * The account's "anything imported" answer, on a surface that has one (the
+   * Profile's summary). `true` hides the card, `null` (still loading) hides it
+   * too. Leave it out where there is no such read (Progress): the linked
+   * accounts below decide alone.
+   */
+  hasImportedTicks?: boolean | null;
   /** The ✕ was tapped on this phone. `undefined` while the read is pending. */
   dismissed: boolean | undefined;
   /** Linked Aurora and Kilter accounts. `undefined` until the read succeeds. */
@@ -22,16 +29,30 @@ export type LogbookImportCardInput = {
 };
 
 /**
- * The board type the card offers to import, or `null` to show nothing.
+ * Whether the card can show at all before anything is read from the server or
+ * the phone. False asks for nothing: no linked accounts, no MoonBoard status,
+ * no stored dismissal.
+ */
+export function logbookImportCardMayShow({
+  flagOn,
+  viewerIsOwner,
+  hasImportedTicks,
+}: Pick<LogbookImportCardInput, 'flagOn' | 'viewerIsOwner' | 'hasImportedTicks'>): boolean {
+  return flagOn && viewerIsOwner && hasImportedTicks !== true && hasImportedTicks !== null;
+}
+
+/**
+ * The board type the card offers to import, or `null` to show nothing. Progress
+ * and the one-scroll Profile both decide through here.
  *
  * Every unknown reads as "don't show": a card that flashes at a climber who
  * linked an account months ago is worse than one that appears a beat late.
- * A linked account or any MoonBoard import counts as "already brought over",
- * since each one is how imported ticks reach Boardsesh.
+ * A linked account, any MoonBoard import or an imported tick counts as
+ * "already brought over", since each one is how imported ticks reach Boardsesh.
  */
 export function logbookImportCardBoard(input: LogbookImportCardInput): string | null {
-  const { flagOn, viewerIsOwner, dismissed, credentials, moonBoard, mainBoardType } = input;
-  if (!flagOn || !viewerIsOwner || dismissed !== false) {
+  const { dismissed, credentials, moonBoard, mainBoardType } = input;
+  if (!logbookImportCardMayShow(input) || dismissed !== false) {
     return null;
   }
   if (hasNoLinkedBoardAccount(credentials) !== true) {

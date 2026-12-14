@@ -315,8 +315,6 @@
         "pyramidTitle": "你的难度金字塔",
         "pyramidSubtitle_one": "按难度统计的 {{count}} 次完攀",
         "pyramidSubtitle_other": "按难度统计的 {{count}} 次完攀",
-        "peakOne": "你的大部分完攀集中在 {{grade}}。",
-        "peakTwo": "你的大部分完攀集中在 {{easier}} 和 {{harder}}。",
         "goToTitle": "你最常爬的线路",
         "goToSent_one": "完攀 {{count}} 次",
         "goToSent_other": "完攀 {{count}} 次",
@@ -418,10 +416,10 @@
       },
       "grades": {
         "title": "难度",
-        "headlineTwo": "你的完攀大多在 {{first}} 和 {{second}}",
-        "headlineOne": "你的完攀大多在 {{grade}}",
-        "headlineOtherTwo": "{{name}} 的完攀大多在 {{first}} 和 {{second}}",
-        "headlineOtherOne": "{{name}} 的完攀大多在 {{grade}}",
+        "headlineTwo": "你的大部分完攀集中在 {{first}} 和 {{second}}",
+        "headlineOne": "你的大部分完攀集中在 {{grade}}",
+        "headlineOtherTwo": "{{name}} 的大部分完攀集中在 {{first}} 和 {{second}}",
+        "headlineOtherOne": "{{name}} 的大部分完攀集中在 {{grade}}",
         "at": "{{grade}} {{count}} 次",
         "subline": "{{counts}}。最高 {{hardest}}。",
         "sublineFlat": "{{counts}}。",
@@ -455,14 +453,6 @@
       "sessions": {
         "title": "攀爬活动",
         "metaHardest": "{{sends}} · 最高 {{grade}}"
-      },
-      "import": {
-        "title": "导入你的 {{board}} 攀爬记录",
-        "titleGeneric": "导入你的攀爬记录",
-        "body": "已经在 {{board}} 上记录了？把完攀带过来，每一条都算数。",
-        "bodyGeneric": "在 Boardsesh 之前记录过线路？带过来，让每次完攀都算数。",
-        "action": "导入我的记录",
-        "dismiss": "隐藏此卡片"
       },
       "edit": {
         "sections": "编辑板块",

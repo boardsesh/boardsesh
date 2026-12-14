@@ -315,8 +315,6 @@
         "pyramidTitle": "Tu pirámide",
         "pyramidSubtitle_one": "{{count}} encadene por grado",
         "pyramidSubtitle_other": "{{count}} encadenes por grado",
-        "peakOne": "La mayoría de tus encadenes están en {{grade}}.",
-        "peakTwo": "La mayoría de tus encadenes están en {{easier}} y {{harder}}.",
         "goToTitle": "Tu bloque de siempre",
         "goToSent_one": "Encadenado {{count}} vez",
         "goToSent_other": "Encadenado {{count}} veces",
@@ -418,10 +416,10 @@
       },
       "grades": {
         "title": "Grados",
-        "headlineTwo": "La mayoría de tus encadenes son de {{first}} y {{second}}",
-        "headlineOne": "La mayoría de tus encadenes son de {{grade}}",
-        "headlineOtherTwo": "La mayoría de los encadenes de {{name}} son de {{first}} y {{second}}",
-        "headlineOtherOne": "La mayoría de los encadenes de {{name}} son de {{grade}}",
+        "headlineTwo": "La mayoría de tus encadenes están en {{first}} y {{second}}",
+        "headlineOne": "La mayoría de tus encadenes están en {{grade}}",
+        "headlineOtherTwo": "La mayoría de los encadenes de {{name}} están en {{first}} y {{second}}",
+        "headlineOtherOne": "La mayoría de los encadenes de {{name}} están en {{grade}}",
         "at": "{{count}} de {{grade}}",
         "subline": "{{counts}}. Más duro: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
@@ -455,14 +453,6 @@
       "sessions": {
         "title": "Sesiones",
         "metaHardest": "{{sends}} · más duro {{grade}}"
-      },
-      "import": {
-        "title": "Trae tu historial de {{board}}",
-        "titleGeneric": "Trae tu historial",
-        "body": "¿Ya registras en {{board}}? Trae tus encadenes para que cuenten todos.",
-        "bodyGeneric": "¿Registraste bloques antes de Boardsesh? Tráelos para que cada encadene cuente.",
-        "action": "Traer mi historial",
-        "dismiss": "Ocultar esta tarjeta"
       },
       "edit": {
         "sections": "Editar secciones",

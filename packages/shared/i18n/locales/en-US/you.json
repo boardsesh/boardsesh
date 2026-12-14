@@ -315,8 +315,6 @@
         "pyramidTitle": "Your pyramid",
         "pyramidSubtitle_one": "{{count}} send by grade",
         "pyramidSubtitle_other": "{{count}} sends by grade",
-        "peakOne": "Most of your sends sit at {{grade}}.",
-        "peakTwo": "Most of your sends sit at {{easier}} and {{harder}}.",
         "goToTitle": "Your go-to climb",
         "goToSent_one": "Sent {{count}} time",
         "goToSent_other": "Sent {{count}} times",
@@ -418,10 +416,10 @@
       },
       "grades": {
         "title": "Grades",
-        "headlineTwo": "Most of your sends are {{first}} and {{second}}",
-        "headlineOne": "Most of your sends are {{grade}}",
-        "headlineOtherTwo": "Most of {{name}}'s sends are {{first}} and {{second}}",
-        "headlineOtherOne": "Most of {{name}}'s sends are {{grade}}",
+        "headlineTwo": "Most of your sends sit at {{first}} and {{second}}",
+        "headlineOne": "Most of your sends sit at {{grade}}",
+        "headlineOtherTwo": "Most of {{name}}'s sends sit at {{first}} and {{second}}",
+        "headlineOtherOne": "Most of {{name}}'s sends sit at {{grade}}",
         "at": "{{count}} at {{grade}}",
         "subline": "{{counts}}. Hardest {{hardest}}.",
         "sublineFlat": "{{counts}}.",
@@ -455,14 +453,6 @@
       "sessions": {
         "title": "Sessions",
         "metaHardest": "{{sends}} · hardest {{grade}}"
-      },
-      "import": {
-        "title": "Bring your {{board}} logbook",
-        "titleGeneric": "Bring your logbook",
-        "body": "Already logging on {{board}}? Bring your sends across so every one counts.",
-        "bodyGeneric": "Logged climbs before Boardsesh? Bring them across so every send counts.",
-        "action": "Bring my logbook",
-        "dismiss": "Hide this card"
       },
       "edit": {
         "sections": "Edit sections",

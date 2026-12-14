@@ -315,8 +315,6 @@
         "pyramidTitle": "Votre pyramide",
         "pyramidSubtitle_one": "{{count}} croix par cotation",
         "pyramidSubtitle_other": "{{count}} croix par cotation",
-        "peakOne": "La plupart de vos croix sont en {{grade}}.",
-        "peakTwo": "La plupart de vos croix sont en {{easier}} et {{harder}}.",
         "goToTitle": "Votre bloc fétiche",
         "goToSent_one": "Enchaîné {{count}} fois",
         "goToSent_other": "Enchaîné {{count}} fois",
@@ -455,14 +453,6 @@
       "sessions": {
         "title": "Sessions",
         "metaHardest": "{{sends}} · la plus dure {{grade}}"
-      },
-      "import": {
-        "title": "Importe ton carnet {{board}}",
-        "titleGeneric": "Importe ton carnet",
-        "body": "Tu notes déjà sur {{board}} ? Importe tes croix pour que chacune compte.",
-        "bodyGeneric": "Tu notais des blocs avant Boardsesh ? Importe-les pour que chaque croix compte.",
-        "action": "Importer mon carnet",
-        "dismiss": "Masquer cette carte"
       },
       "edit": {
         "sections": "Modifier les sections",

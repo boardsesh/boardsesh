@@ -97,12 +97,7 @@ export const ProfileScreen = memo(function ProfileScreen({
   const followers = publicProfile.data?.followerCount ?? 0;
   const following = publicProfile.data?.followingCount ?? 0;
 
-  const importHint = useProfileImportHint({
-    mode,
-    userId,
-    hasImportedTicks,
-    boardType: summary?.boards[0]?.boardType ?? null,
-  });
+  const importHint = useProfileImportHint({ mode, hasImportedTicks, boards: summary?.boards ?? EMPTY_BOARDS });
 
   // A scope that fails drops the stand-in numbers, so the capsule's rows come from the last summary
   // shown for this climber: there is always a way back to a scope that loads.

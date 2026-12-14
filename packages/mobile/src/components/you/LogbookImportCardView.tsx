@@ -1,11 +1,12 @@
-// "Sent on {Brand} before Boardsesh?" under the records card on Progress. The
-// whole card opens the import; the ✕ hides it for good. Pure view: the
-// connected `LogbookImportCard` decides whether it shows, stories render it bare.
+// "Sent on {Brand} before Boardsesh?" under the records card on Progress, and
+// at the top of the one-scroll Profile. The whole card opens the import; the ✕
+// hides it for good. Pure view: `useLogbookImportCard` decides whether it shows
+// on both surfaces, stories render it bare.
 
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { StyleSheet, View, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { BoardThumbnailView } from '../boards/BoardThumbnail';
@@ -21,6 +22,8 @@ export type LogbookImportCardViewProps = {
   thumbnail?: ReactNode;
   onOpen: () => void;
   onDismiss: () => void;
+  /** Replaces Progress's outer spacing; the Profile's list spaces its own cards. */
+  style?: StyleProp<ViewStyle>;
 };
 
 const DISMISS_ACTION = 'dismiss';
@@ -30,6 +33,7 @@ export const LogbookImportCardView = memo(function LogbookImportCardView({
   thumbnail,
   onOpen,
   onDismiss,
+  style,
 }: LogbookImportCardViewProps) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
@@ -49,7 +53,7 @@ export const LogbookImportCardView = memo(function LogbookImportCardView({
   );
 
   return (
-    <View style={styles.inset} testID="logbook-import-card">
+    <View style={style ?? styles.inset} testID="logbook-import-card">
       <Card
         onPress={onOpen}
         accessibilityLabel={`${title} ${body}`}

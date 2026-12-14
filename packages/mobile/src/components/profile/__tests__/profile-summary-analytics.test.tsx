@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 // The one-scroll Profile's events (#8682): each goes out once, with the agreed properties.
+// `Import Hint` is pinned with the card it describes, in profile-import-hint.test.tsx.
 import { createElement, type ReactNode } from 'react';
-import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tracked = vi.hoisted(() => ({ calls: [] as Array<[string, Record<string, unknown> | undefined]> }));
-const hint = vi.hoisted(() => ({
-  credentials: [] as { boardType: string }[] | undefined,
-  credentialsAskedWith: [] as boolean[],
-  push: vi.fn(),
-}));
 
 vi.mock('../../../lib/analytics', () => ({
   track: (name: string, properties?: Record<string, unknown>) => {
@@ -29,17 +25,6 @@ vi.mock('../../section-layout/SectionLayoutSheet', () => ({
   SectionLayoutSheetFooter: () => null,
   sectionLayoutSheetStyles: { listIntro: {} },
 }));
-vi.mock('../../../lib/integrations/use-board-account-credentials', () => ({
-  useBoardAccountCredentials: (enabled: boolean) => {
-    hint.credentialsAskedWith.push(enabled);
-    return { data: enabled ? hint.credentials : undefined };
-  },
-}));
-vi.mock('../../../lib/moonboard-import/use-moonboard-import-status', () => ({
-  useMoonBoardImportStatus: () => ({ data: undefined }),
-}));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useMoonBoardLogbookImportEnabled: () => false }));
-vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: hint.push }) }));
 
 import { profileSectionsStore } from '../../../lib/profile-sections';
 import { DEFAULT_PROFILE_SCOPE } from '../../../lib/profile-scope-store';
@@ -48,68 +33,15 @@ import {
   trackProfileScopeChanged,
   trackProfileSectionTapped,
 } from '../../../lib/profile-summary/profile-summary-analytics';
-import { setSetting } from '../../../settings';
 import { ProfileSectionsSheet } from '../ProfileSectionsSheet';
-import { useProfileImportHint, type ProfileImportHintInput } from '../use-profile-import-hint';
-
-const NOTHING_IMPORTED: ProfileImportHintInput = {
-  mode: 'self',
-  userId: 'climber-1',
-  hasImportedTicks: false,
-  boardType: 'kilter',
-};
 
 beforeEach(() => {
   tracked.calls = [];
-  hint.credentials = [];
-  hint.credentialsAskedWith = [];
-  hint.push.mockClear();
-  setSetting('profileImportHintDismissedBy', []);
   profileSectionsStore.restoreDefaults();
 });
 
 afterEach(() => {
   cleanup();
-});
-
-describe('Import Hint', () => {
-  it('sends shown once per mount, however often the page redraws', () => {
-    const { rerender } = renderHook((input: ProfileImportHintInput) => useProfileImportHint(input), {
-      initialProps: NOTHING_IMPORTED,
-    });
-    rerender({ ...NOTHING_IMPORTED, boardType: 'tension' });
-    rerender({ ...NOTHING_IMPORTED, hasImportedTicks: null });
-    rerender(NOTHING_IMPORTED);
-
-    expect(tracked.calls).toEqual([['Import Hint', { action: 'shown' }]]);
-  });
-
-  it('sends opened and dismissed, and dismissing hides the hint for this account', () => {
-    const { result } = renderHook(() => useProfileImportHint(NOTHING_IMPORTED));
-    expect(result.current.importHint).toEqual({ boardType: 'kilter' });
-
-    act(() => result.current.onImport());
-    expect(hint.push).toHaveBeenCalledWith('/settings/integrations');
-    act(() => result.current.onDismiss());
-
-    expect(result.current.importHint).toBeNull();
-    expect(tracked.calls.map(([, properties]) => properties?.action)).toEqual(['shown', 'opened', 'dismissed']);
-  });
-
-  it('asks for linked accounts only once the summary says nothing was imported', () => {
-    renderHook(() => useProfileImportHint({ ...NOTHING_IMPORTED, hasImportedTicks: true }));
-
-    expect(hint.credentialsAskedWith.every((enabled) => !enabled)).toBe(true);
-    expect(tracked.calls).toEqual([]);
-  });
-
-  it('stays hidden, and silent, with a board account linked', () => {
-    hint.credentials = [{ boardType: 'kilter' }];
-    const { result } = renderHook(() => useProfileImportHint(NOTHING_IMPORTED));
-
-    expect(result.current.importHint).toBeNull();
-    expect(tracked.calls).toEqual([]);
-  });
 });
 
 describe('Profile Sections Edited', () => {

@@ -10,7 +10,9 @@
 // name and shape are the Logbook's own contract (source is one of
 // `profile_card`, `profile_bar`, `deep_link`, `other`); this screen only sends
 // `profile_card`, so the Logbook PR adds its sources without changing either.
-// Import Hint { action }: `shown` once per Profile mount, then `opened` or `dismissed`.
+// Import Hint { action }: the Profile's "Sent on {Brand} before Boardsesh?"
+// card. `shown` once per Profile mount, then `opened` (the card, which opens
+// Bring your logbook) or `dismissed` (its ✕).
 // Sections Edited { hidden_count, reordered }: once when Edit sections closes
 // after a change, counting every hidden section and whether the order moved.
 // Section Tapped { section, own }: a card's See all or a row in it. The logbook

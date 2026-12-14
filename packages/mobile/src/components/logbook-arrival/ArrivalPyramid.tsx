@@ -66,10 +66,11 @@ export const PyramidPage = memo(function PyramidPage({
   const { systemColors } = useTheme();
   const longest = Math.max(1, ...page.bars.map((bar) => bar.count));
   const [easier, harder] = page.peak;
+  // The Profile's Grades card says the same thing, in the same words.
   const note =
     easier && harder
-      ? t('mobile.logbookArrival.replay.peakTwo', { easier, harder })
-      : t('mobile.logbookArrival.replay.peakOne', { grade: easier ?? '' });
+      ? t('mobile.profileSummary.grades.headlineTwo', { first: easier, second: harder })
+      : t('mobile.profileSummary.grades.headlineOne', { grade: easier ?? '' });
   return (
     <View>
       <Text variant="title1" style={styles.title}>

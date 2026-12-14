@@ -315,8 +315,6 @@
         "pyramidTitle": "Deine Pyramide",
         "pyramidSubtitle_one": "{{count}} Begehung nach Grad",
         "pyramidSubtitle_other": "{{count}} Begehungen nach Grad",
-        "peakOne": "Die meisten deiner Begehungen liegen bei {{grade}}.",
-        "peakTwo": "Die meisten deiner Begehungen liegen bei {{easier}} und {{harder}}.",
         "goToTitle": "Dein Lieblingsboulder",
         "goToSent_one": "{{count}}-mal getoppt",
         "goToSent_other": "{{count}}-mal getoppt",
@@ -418,10 +416,10 @@
       },
       "grades": {
         "title": "Grade",
-        "headlineTwo": "Die meisten deiner Begehungen sind {{first}} und {{second}}",
-        "headlineOne": "Die meisten deiner Begehungen sind {{grade}}",
-        "headlineOtherTwo": "Die meisten Begehungen von {{name}} sind {{first}} und {{second}}",
-        "headlineOtherOne": "Die meisten Begehungen von {{name}} sind {{grade}}",
+        "headlineTwo": "Die meisten deiner Begehungen liegen bei {{first}} und {{second}}",
+        "headlineOne": "Die meisten deiner Begehungen liegen bei {{grade}}",
+        "headlineOtherTwo": "Die meisten Begehungen von {{name}} liegen bei {{first}} und {{second}}",
+        "headlineOtherOne": "Die meisten Begehungen von {{name}} liegen bei {{grade}}",
         "at": "{{count}} bei {{grade}}",
         "subline": "{{counts}}. Schwerste: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
@@ -455,14 +453,6 @@
       "sessions": {
         "title": "Sessions",
         "metaHardest": "{{sends}} · schwerste {{grade}}"
-      },
-      "import": {
-        "title": "Hol dein {{board}}-Routenbuch rüber",
-        "titleGeneric": "Hol dein Routenbuch rüber",
-        "body": "Schon auf {{board}} eingetragen? Hol deine Begehungen rüber, damit jede zählt.",
-        "bodyGeneric": "Vor Boardsesh schon Boulder eingetragen? Hol sie rüber, damit jede Begehung zählt.",
-        "action": "Mein Routenbuch holen",
-        "dismiss": "Karte ausblenden"
       },
       "edit": {
         "sections": "Bereiche bearbeiten",
