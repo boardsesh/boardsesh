@@ -181,6 +181,33 @@ describe('Profile import hint and Progress card agree', () => {
     expect(profileHint(container)).toBeNull();
     expect(mocks.dismiss).toHaveBeenCalledOnce();
   });
+
+  it('stays closed on a surface whose stored read was still in flight at the ✕', async () => {
+    const { boards, layouts } = boardsOn('kilter');
+    const { container, getByTestId, rerender } = render(<LogbookImportCard viewerIsOwner layouts={layouts} />);
+    await waitFor(() => expect(progressCard(container)).not.toBeNull());
+
+    // The Profile mounts and starts its read; the ✕ on Progress lands before it answers.
+    let answer: (seen: boolean) => void = () => {};
+    mocks.seenTip.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    rerender(
+      <>
+        <LogbookImportCard viewerIsOwner layouts={layouts} />
+        <ProfileHint boards={boards} hasImportedTicks={false} />
+      </>,
+    );
+    fireEvent.click(getByTestId('logbook-import-card-dismiss'));
+    await act(async () => {
+      answer(false);
+    });
+
+    expect(progressCard(container)).toBeNull();
+    expect(profileHint(container)).toBeNull();
+  });
 });
 
 describe('Import Hint', () => {
