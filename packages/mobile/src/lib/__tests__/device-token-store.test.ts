@@ -258,8 +258,9 @@ describe('createDeviceTokenStore', () => {
       const storage = memoryStorage();
       const store = createDeviceTokenStore(storage);
       await store.rememberFromReply({ userId: 'user-1', deviceToken: tokenFor('a') }, { email: 'a@example.com' });
-      if (failedOperation === 'write')
+      if (failedOperation === 'write') {
         await store.rememberFromReply({ userId: 'user-2', deviceToken: tokenFor('b') }, { email: 'b@example.com' });
+      }
       storage[failedOperation].mockRejectedValueOnce(new Error('keychain temporarily unavailable'));
 
       await store.forgetAccount('user-1');

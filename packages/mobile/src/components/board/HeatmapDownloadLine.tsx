@@ -44,9 +44,13 @@ export const HeatmapDownloadLine = memo(function HeatmapDownloadLine({
 
   // Accept only once the size dialog said yes, like every other nudge surface.
   const handleDownload = useCallback(() => {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     void confirmAndDownload(board, { trigger: 'hold_heatmap', ...(source ? { source } : {}) }).then((confirmed) => {
-      if (confirmed && nudge.visible) nudge.accept('download');
+      if (confirmed && nudge.visible) {
+        nudge.accept('download');
+      }
     });
   }, [board, source, nudge, confirmAndDownload]);
 

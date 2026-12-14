@@ -24,7 +24,9 @@ export function readSetupOptionNumber(value: string | undefined): number | null 
 }
 
 function artFor(boardName: BoardName, layoutId: number, sizeId: number | undefined) {
-  if (sizeId === undefined) return null;
+  if (sizeId === undefined) {
+    return null;
+  }
   const setIds = getBoardSetsForLayoutAndSize(boardName, layoutId, sizeId).map((set) => set.id);
   return setIds.length > 0 ? { boardType: boardName, layoutId, sizeId, setIds: setIds.join(',') } : null;
 }
@@ -42,7 +44,9 @@ export function setupOptionRows(
       art: artFor(boardName, layout.id, getBoardSizesForLayoutId(boardName, layout.id)[0]?.id),
     }));
   }
-  if (layoutId === null) return [];
+  if (layoutId === null) {
+    return [];
+  }
   return getBoardSizesForLayoutId(boardName, layoutId).map((size) => ({
     value: size.id,
     label: setupSizeLabel(size),

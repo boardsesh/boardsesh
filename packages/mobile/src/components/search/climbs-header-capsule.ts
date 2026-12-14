@@ -63,11 +63,17 @@ export function resolveClimbsHeaderCapsule({
   if (wall !== null) {
     // Hidden while a stored Hide may still be loading, so it never flashes, and
     // after Hide until a different climb goes up on that board.
-    if (!dismissal.loaded || dismissal.dismissed) return null;
-    if (heldCue && wallIsQueueHead) return { kind: 'held', wall };
+    if (!dismissal.loaded || dismissal.dismissed) {
+      return null;
+    }
+    if (heldCue && wallIsQueueHead) {
+      return { kind: 'held', wall };
+    }
     return { kind: 'wall', wall };
   }
-  if (!heldCue) return null;
+  if (!heldCue) {
+    return null;
+  }
   // No trusted wall climb, so the held capsule falls back to the queue head. A
   // hidden climb never comes back that way.
   return queueHeadHidden ? null : { kind: 'held', wall: null };

@@ -34,7 +34,9 @@ describe('setupOptionRows', () => {
   it('lists the layouts, each drawn at its first size', () => {
     const rows = setupOptionRows('layout', 'tension', null);
     expect(rows.length).toBeGreaterThan(1);
-    for (const row of rows) expect(row.art?.layoutId).toBe(row.value);
+    for (const row of rows) {
+      expect(row.art?.layoutId).toBe(row.value);
+    }
   });
 
   it('lists no sizes without a layout', () => {

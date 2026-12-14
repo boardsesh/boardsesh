@@ -69,11 +69,15 @@ const CurrentBuildDetails = memo(function CurrentBuildDetails() {
     // No OTA applied (embedded launch / dev): there's no publish date to show, so
     // fall back to the native app version with its own grammatical string.
     const nativeVersion = Application.nativeApplicationVersion;
-    if (nativeVersion) return t('mobile.changelog.currentBuildVersion', { version: nativeVersion });
+    if (nativeVersion) {
+      return t('mobile.changelog.currentBuildVersion', { version: nativeVersion });
+    }
     return null;
   }, [t]);
 
-  if (!buildLabel) return null;
+  if (!buildLabel) {
+    return null;
+  }
   return (
     <Text variant="footnote" color={systemColors.secondaryLabel}>
       {buildLabel}
@@ -116,7 +120,9 @@ const ChangelogEntryRow = memo(function ChangelogEntryRow({ entry, onPress }: Ch
     </View>
   );
 
-  if (!pressable) return body;
+  if (!pressable) {
+    return body;
+  }
   return (
     <PressableSurface
       onPress={handlePress}
@@ -182,7 +188,9 @@ const CheckForUpdatesButton = memo(function CheckForUpdatesButton({
   const inFlight = useRef(false);
 
   const handlePress = useCallback(async () => {
-    if (disabled || inFlight.current) return;
+    if (disabled || inFlight.current) {
+      return;
+    }
     inFlight.current = true;
     onBusyChange(true);
     setStatus('checking');
@@ -212,14 +220,18 @@ const CheckForUpdatesButton = memo(function CheckForUpdatesButton({
       Alert.alert(t('mobile.changelog.upToDate.title'), t('mobile.changelog.upToDate.message'));
     } else if (result === 'failed' || result === 'stale') {
       hapticError();
-      if (error) reportError(error);
+      if (error) {
+        reportError(error);
+      }
       // Reuse translated retry guidance when another operation replaced the
       // receipt while the restart confirmation was open.
       Alert.alert(t('mobile.changelog.checkError.title'), t('mobile.changelog.checkError.message'));
     }
   }, [confirm, disabled, onBusyChange, t]);
 
-  if (!Updates.isEnabled) return null;
+  if (!Updates.isEnabled) {
+    return null;
+  }
 
   const title =
     status === 'checking'
@@ -259,7 +271,9 @@ export default function ChangelogScreen() {
   }, []);
 
   const handleOpenPr = useCallback((entry: ChangelogEntry) => {
-    if (entry.prUrl) void openExternalUrl(entry.prUrl, 'changelog-pr');
+    if (entry.prUrl) {
+      void openExternalUrl(entry.prUrl, 'changelog-pr');
+    }
   }, []);
 
   const renderItem = useCallback(

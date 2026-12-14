@@ -110,11 +110,15 @@ export function SprayPhotoAdjustStep({
           return;
         }
         previewsRef.current.set(turns, uri);
-        if (current) setPreviewUri(uri);
+        if (current) {
+          setPreviewUri(uri);
+        }
       },
       (error: unknown) => {
         reportError(error);
-        if (current) setPreviewFailed(true);
+        if (current) {
+          setPreviewFailed(true);
+        }
       },
     );
     return () => {
@@ -129,7 +133,9 @@ export function SprayPhotoAdjustStep({
     return () => {
       unmountedRef.current = true;
       for (const uri of previews.values()) {
-        if (uri !== base.uri) discardLocalPhoto(uri);
+        if (uri !== base.uri) {
+          discardLocalPhoto(uri);
+        }
       }
     };
   }, [base.uri]);
@@ -183,7 +189,9 @@ export function SprayPhotoAdjustStep({
   // Cancel throws the edit away, so it is the word, not an X. It ignores a tap
   // while the photo renders, as the old footer's disabled Cancel did.
   const cancel = useCallback(() => {
-    if (!processing) onCancel();
+    if (!processing) {
+      onCancel();
+    }
   }, [processing, onCancel]);
   useHeaderActions({
     leading: { kind: 'cancel', onPress: cancel },

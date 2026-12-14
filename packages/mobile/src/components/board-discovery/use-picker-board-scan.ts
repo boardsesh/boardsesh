@@ -116,7 +116,9 @@ function initialPermission(): PickerScanPermission {
 }
 
 async function readPermission(): Promise<PickerScanPermission> {
-  if (Platform.OS !== 'android') return readIosPermission();
+  if (Platform.OS !== 'android') {
+    return readIosPermission();
+  }
   // A check that threw reads as not granted: the button's request finds out.
   return (await hasAndroidBleScanPermissions()) === true ? 'granted' : 'not_asked';
 }
@@ -140,7 +142,9 @@ export function usePickerBoardScan({
   // starts it. Anything else holds the start (see the file comment).
   const startHeldRef = useRef(false);
   const mayStartRadio = useCallback(() => {
-    if (AppState.currentState === 'active') return true;
+    if (AppState.currentState === 'active') {
+      return true;
+    }
     startHeldRef.current = true;
     return false;
   }, []);
@@ -206,11 +210,15 @@ export function usePickerBoardScan({
   // the dialog, leaves the old refusal showing until that start reaches the
   // radio, and a reset now would cancel the start the climber just made.
   useEffect(() => {
-    if (!canScan || !focused || !appActive) return;
+    if (!canScan || !focused || !appActive) {
+      return;
+    }
     setScannedRecently(isWithinPickerScanCooldown(lastPickerScanEndedAt, Date.now()));
     let cancelled = false;
     void readPermission().then((nextPermission) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setPermission(nextPermission);
       const { status: scanStatus, unavailableReason: reason, startPending: startOnItsWay } = scanStateRef.current;
       const refusedForPermission =
@@ -227,7 +235,9 @@ export function usePickerBoardScan({
   // The cooldown runs out while the picker is open: the slot may then scan by
   // itself, as a fresh open would.
   useEffect(() => {
-    if (!scannedRecently || lastPickerScanEndedAt === null) return;
+    if (!scannedRecently || lastPickerScanEndedAt === null) {
+      return;
+    }
     const remainingMs = lastPickerScanEndedAt + PICKER_SCAN_COOLDOWN_MS - Date.now();
     const timer = setTimeout(() => setScannedRecently(false), Math.max(0, remainingMs));
     return () => clearTimeout(timer);
@@ -239,7 +249,9 @@ export function usePickerBoardScan({
   const scanStartedAtRef = useRef<number | null>(null);
   const scanEndedAtRef = useRef<number | null>(null);
   useEffect(() => {
-    if (status !== 'scanning') return;
+    if (status !== 'scanning') {
+      return;
+    }
     scanStartedAtRef.current = Date.now();
     scanEndedAtRef.current = null;
     return () => {
@@ -274,7 +286,9 @@ export function usePickerBoardScan({
       setHeldStart(null);
       setStarting(true);
       const settle = () => {
-        if (!mountedRef.current || startAttemptRef.current !== attempt) return;
+        if (!mountedRef.current || startAttemptRef.current !== attempt) {
+          return;
+        }
         setStarting(false);
         // Through every check, but the app was not 'active': run it when it is.
         if (startHeldRef.current) {
@@ -283,7 +297,9 @@ export function usePickerBoardScan({
         }
         // The request may have changed the answer (an iOS Allow, an Android grant).
         void readPermission().then((nextPermission) => {
-          if (mountedRef.current) setPermission(nextPermission);
+          if (mountedRef.current) {
+            setPermission(nextPermission);
+          }
         });
       };
       void startScan(trigger).then(settle, settle);
@@ -297,17 +313,23 @@ export function usePickerBoardScan({
   // app is still not 'active' would only be held again. A dropped start the
   // slot meant to run by itself may run by itself again later: it never ran.
   useEffect(() => {
-    if (heldStart === null) return;
+    if (heldStart === null) {
+      return;
+    }
     const radioOnAtMs = heldRadioOnAtRef.current;
     const staleRadioStart = radioOnAtMs !== null && Date.now() - radioOnAtMs > RADIO_ON_START_MAX_HOLD_MS;
     if (!focused || connectedToBoard || !canScan || staleRadioStart) {
       startAttemptRef.current += 1;
       heldRadioOnAtRef.current = null;
       setHeldStart(null);
-      if (heldStart === 'picker_auto') setAutoStartUsed(false);
+      if (heldStart === 'picker_auto') {
+        setAutoStartUsed(false);
+      }
       return;
     }
-    if (AppState.currentState === 'active') runStart(heldStart, radioOnAtMs);
+    if (AppState.currentState === 'active') {
+      runStart(heldStart, radioOnAtMs);
+    }
   }, [heldStart, focused, connectedToBoard, canScan, activations, runStart]);
 
   const resolution = resolvePickerScan({
@@ -340,17 +362,23 @@ export function usePickerBoardScan({
     status === 'unavailable' &&
     unavailableReason === 'powered_off';
   useEffect(() => {
-    if (!waitsForRadio) return;
+    if (!waitsForRadio) {
+      return;
+    }
     return watchBluetoothPoweredOn(() => {
       const { status: scanStatus, startPending: alreadyStarting, connectedToBoard: connected } = scanStateRef.current;
-      if (pickedRef.current || connected || alreadyStarting || scanStatus !== 'unavailable') return;
+      if (pickedRef.current || connected || alreadyStarting || scanStatus !== 'unavailable') {
+        return;
+      }
       runStart('picker_tap', Date.now());
     });
   }, [waitsForRadio, runStart]);
 
   const shouldAutoStart = resolution.autoStart;
   useEffect(() => {
-    if (!shouldAutoStart) return;
+    if (!shouldAutoStart) {
+      return;
+    }
     setAutoStartUsed(true);
     runStart('picker_auto');
   }, [shouldAutoStart, runStart]);
@@ -362,12 +390,16 @@ export function usePickerBoardScan({
   // Android reports its permission dialog as the background.
   useEffect(() => {
     const leaving = !focused || connectedToBoard;
-    if ((leaving && (status === 'scanning' || starting)) || (!appActive && status === 'scanning')) finish();
+    if ((leaving && (status === 'scanning' || starting)) || (!appActive && status === 'scanning')) {
+      finish();
+    }
   }, [focused, connectedToBoard, appActive, status, starting, finish]);
 
   const start = useCallback(() => {
     const { status: scanStatus, startPending: alreadyStarting, connectedToBoard: connected } = scanStateRef.current;
-    if (!canScan || connected || alreadyStarting || scanStatus === 'scanning') return;
+    if (!canScan || connected || alreadyStarting || scanStatus === 'scanning') {
+      return;
+    }
     pickedRef.current = false;
     runStart('picker_tap');
   }, [canScan, runStart]);

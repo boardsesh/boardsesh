@@ -7,7 +7,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     runOnJS: (callback: () => void) => callback,
@@ -51,7 +53,9 @@ function makeOptions(overrides: Partial<Options> = {}): Options {
 }
 function latestBuilder() {
   const builder = recordedBuilders.at(-1);
-  if (!builder) throw new Error('No Pan gesture composed');
+  if (!builder) {
+    throw new Error('No Pan gesture composed');
+  }
   return builder;
 }
 function makeState() {

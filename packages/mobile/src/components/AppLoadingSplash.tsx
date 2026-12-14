@@ -12,7 +12,9 @@ import { BoardseshLogo } from './BoardseshLogo';
 // moment the two overlap (splash hand-off, or a later loading window such as a
 // re-auth after the splash is long gone) shows the logo jumping between sizes.
 export function AppLoadingSplash() {
-  if (Platform.OS !== 'web') return null;
+  if (Platform.OS !== 'web') {
+    return null;
+  }
 
   return (
     <View style={styles.container}>

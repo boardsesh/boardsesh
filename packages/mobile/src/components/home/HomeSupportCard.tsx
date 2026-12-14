@@ -57,7 +57,9 @@ export function HomeSupportCard() {
   const giveMonthly = useCallback(() => give('monthly'), [give]);
   const giveOnce = useCallback(() => give('once'), [give]);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   return (
     <View style={styles.frame} testID="home-support-card">

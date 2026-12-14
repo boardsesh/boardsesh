@@ -61,12 +61,16 @@ export const ClimbPlaylistChips = React.memo(function ClimbPlaylistChips({
   const playlistsById = playlistsContext?.playlistsById;
 
   const chips = useMemo<ClimbPlaylistChip[]>(() => {
-    if (!playlistsById || membership.size === 0) return [];
+    if (!playlistsById || membership.size === 0) {
+      return [];
+    }
     const resolved: ClimbPlaylistChip[] = [];
     let index = 0;
     for (const playlistUuid of membership) {
       const playlist = playlistsById.get(playlistUuid);
-      if (!playlist) continue;
+      if (!playlist) {
+        continue;
+      }
       const dotColor = normalizePlaylistColor(playlist.color) ?? PLAYLIST_COLORS[index % PLAYLIST_COLORS.length];
       resolved.push({
         key: playlistUuid,
@@ -100,7 +104,9 @@ export const ClimbPlaylistChipsView = React.memo(function ClimbPlaylistChipsView
   const { variant, systemColors, m3 } = useTheme();
 
   if (chips.length === 0) {
-    if (!reserveLine) return null;
+    if (!reserveLine) {
+      return null;
+    }
     // The line's own row and chip styles around a blank label, so the space held
     // is the space a tag takes, at any text size.
     return (

@@ -46,7 +46,9 @@ function WallEmptyStateComponent() {
 
   const handleConnect = useCallback(() => {
     hapticSelection();
-    if (!bluetooth) return;
+    if (!bluetooth) {
+      return;
+    }
     trackBoardConnectTapped({ surface: 'wall_empty_state', boardName: bluetooth.boardName, reconnect: false });
     void bluetooth.connect();
   }, [bluetooth]);

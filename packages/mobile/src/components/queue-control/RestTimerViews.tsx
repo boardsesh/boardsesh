@@ -104,7 +104,9 @@ export function RestTimerClockView({
   const { systemColors, brandColors } = useTheme();
   const { armed, phase, displayLabel } = display;
 
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   return (
     <LargeContentViewer title={displayLabel}>
@@ -173,9 +175,15 @@ export function restTimerClockAccessibilityLabel(
   { phase, displayLabel, targetLabel, remainingSeconds }: RestTimerAriaInputs,
   t: TFunction<'session'>,
 ): string {
-  if (phase === 'waiting') return t('mobile.restTimer.noTickAria', { target: targetLabel ?? displayLabel });
-  if (phase === 'paused') return t('mobile.restTimer.pausedAria', { time: displayLabel });
-  if (remainingSeconds === null) return t('mobile.restTimer.runningAria', { time: displayLabel });
+  if (phase === 'waiting') {
+    return t('mobile.restTimer.noTickAria', { target: targetLabel ?? displayLabel });
+  }
+  if (phase === 'paused') {
+    return t('mobile.restTimer.pausedAria', { time: displayLabel });
+  }
+  if (remainingSeconds === null) {
+    return t('mobile.restTimer.runningAria', { time: displayLabel });
+  }
   if (remainingSeconds < 0) {
     return t('mobile.restTimer.overrunAria', { time: formatRestTimerElapsed(-remainingSeconds) });
   }
@@ -201,7 +209,9 @@ export function RestTimerHeroClockView({ display, pacer }: { display: RestTimerD
   const { systemColors, brandColors } = useTheme();
   const { armed, phase, displayLabel, targetSeconds, targetLabel, remainingSeconds, listEnded } = display;
 
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   // The caption carries what the number cannot: which phase the machine is in,
   // and — while it is simply running — which rest length it is counting against.
@@ -351,12 +361,16 @@ export function RestTimerPillView({
   const handleLongPress = onTogglePause;
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === RESET_ACTION) onReset();
+      if (event.nativeEvent.actionName === RESET_ACTION) {
+        onReset();
+      }
     },
     [onReset],
   );
 
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   const height = compact ? glassSize.mini : REST_TIMER_PILL_HEIGHT;
   const numberColor = phaseColor(phase, systemColors, brandColors);

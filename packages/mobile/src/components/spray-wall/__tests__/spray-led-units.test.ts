@@ -20,7 +20,9 @@ function fixture(): TnutLayout {
   };
   basis.holes = generateTnutGrid({ ...basis, pattern: 'grid' });
   const result = createLedStripes(basis, 'vertical', 3);
-  if (result === 'capacity') throw new Error('Fixture exceeds capacity');
+  if (result === 'capacity') {
+    throw new Error('Fixture exceeds capacity');
+  }
   return result;
 }
 

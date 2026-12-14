@@ -112,13 +112,23 @@ const WIDE_FROM = 0x2e80;
 
 function glyphEm(glyph: string): number {
   const known = GLYPH_EM_BY_CHARACTER[glyph];
-  if (known !== undefined) return known;
+  if (known !== undefined) {
+    return known;
+  }
   const code = glyph.codePointAt(0) ?? 0;
   // Joiners and variation selectors draw nothing on their own.
-  if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f)) return 0;
-  if (code >= WIDE_FROM) return code >= 0x1f000 ? 1.3 : 1;
-  if (glyph >= 'A' && glyph <= 'Z') return CAPITAL_EM;
-  if (glyph >= '0' && glyph <= '9') return DIGIT_EM;
+  if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f)) {
+    return 0;
+  }
+  if (code >= WIDE_FROM) {
+    return code >= 0x1f000 ? 1.3 : 1;
+  }
+  if (glyph >= 'A' && glyph <= 'Z') {
+    return CAPITAL_EM;
+  }
+  if (glyph >= '0' && glyph <= '9') {
+    return DIGIT_EM;
+  }
   return LOWER_EM;
 }
 
@@ -129,7 +139,9 @@ function isWide(glyph: string): boolean {
 /** About how wide `text` draws at `fontSize`, erring wide. */
 export function estimateTextWidth(text: string, fontSize: number): number {
   let ems = 0;
-  for (const glyph of text) ems += glyphEm(glyph);
+  for (const glyph of text) {
+    ems += glyphEm(glyph);
+  }
   return ems * emWidth(fontSize);
 }
 
@@ -148,7 +160,9 @@ function breakableWords(text: string): string[] {
       word = '';
     }
   }
-  if (word) words.push(word);
+  if (word) {
+    words.push(word);
+  }
   return words;
 }
 
@@ -166,10 +180,14 @@ export function largestUnbrokenFontSize(text: string, width: number): number {
   let widestEms = 0;
   for (const word of breakableWords(text)) {
     let ems = 0;
-    for (const glyph of inkOf(word)) ems += glyphEm(glyph);
+    for (const glyph of inkOf(word)) {
+      ems += glyphEm(glyph);
+    }
     widestEms = Math.max(widestEms, ems);
   }
-  if (widestEms === 0) return Infinity;
+  if (widestEms === 0) {
+    return Infinity;
+  }
   const display = width / (widestEms * DISPLAY_SCALE);
   return display >= DISPLAY_FROM ? display : width / widestEms;
 }
@@ -180,7 +198,9 @@ export function largestUnbrokenFontSize(text: string, width: number): number {
  * its own. 0 for no text.
  */
 export function estimateLineCount(text: string, fontSize: number, width: number): number {
-  if (!text) return 0;
+  if (!text) {
+    return 0;
+  }
   let lines = 1;
   let used = 0;
   for (const word of breakableWords(text)) {
@@ -276,7 +296,9 @@ export function playlistShelfLines(
   sources: readonly PlaylistCardTextSource[],
   metrics: PlaylistCardMetrics,
 ): PlaylistShelfLines {
-  if (sources.length === 0) return PLAYLIST_SHELF_DEFAULT_LINES;
+  if (sources.length === 0) {
+    return PLAYLIST_SHELF_DEFAULT_LINES;
+  }
   let titleLines = 1;
   let mutedLines = 0;
   for (const source of sources) {

@@ -38,17 +38,25 @@ export function derivePlayDrawerLightbulbPressAction(args: {
   canRelay: boolean;
 }): LegacyLightbulbPressAction {
   // No board selected yet, or a connect/disconnect already in flight — ignore.
-  if (!args.hasBluetooth || args.isBluetoothLoading) return 'noop';
+  if (!args.hasBluetooth || args.isBluetoothLoading) {
+    return 'noop';
+  }
   // Connected state wins, always. A ledless board can still end up with a live
   // link — the creator header's Bluetooth toggle, or an iOS reconnect intent for
   // a previously paired box — and the user must be able to hang it up. This is
   // also the recovery path when a board is wrongly flagged as having no lights.
-  if (args.isBluetoothConnected) return 'disconnect';
-  if (args.wallHeld) return 'releaseWall';
+  if (args.isBluetoothConnected) {
+    return 'disconnect';
+  }
+  if (args.wallHeld) {
+    return 'releaseWall';
+  }
   // A wall with no lights has nothing to connect to; the tap takes the wall.
   // A wall-device board waits for the crew check below: a crewmate may hold its
   // LEDs over Bluetooth, and a take from here would pull the wall off their link.
-  if (args.ledless && !args.wallDevice) return 'takeWall';
+  if (args.ledless && !args.wallDevice) {
+    return 'takeWall';
+  }
   // Someone I'm climbing with is driving the wall. Most Aurora boxes are
   // last-connection-wins and some MoonBoards refuse a second phone, so a connect
   // from here would kick them off or fail — it spends ~15s scanning and can then
@@ -62,8 +70,12 @@ export function derivePlayDrawerLightbulbPressAction(args: {
   // connect — the bulb already reads lit in this state, so a tap that does
   // nothing tells the truth ("it's on, someone else is driving") where the
   // alert actively lied.
-  if (args.holderIsAuthoritative) return args.canRelay ? 'relay' : 'noop';
-  if (args.ledless) return 'takeWall';
+  if (args.holderIsAuthoritative) {
+    return args.canRelay ? 'relay' : 'noop';
+  }
+  if (args.ledless) {
+    return 'takeWall';
+  }
   return 'connect';
 }
 
@@ -109,14 +121,22 @@ export function deriveCrewHolderSuspected(args: {
    */
   viewerUserId: string | null;
 }): boolean {
-  if (!args.inSession || args.viewerUserId === null) return false;
+  if (!args.inSession || args.viewerUserId === null) {
+    return false;
+  }
   // A named holder is presence's answer: a crewmate's is authoritative, and
   // anyone else's (a stranger, this phone's stale hold) keeps today's rules.
-  if (args.holder?.userId != null) return false;
+  if (args.holder?.userId != null) {
+    return false;
+  }
   // Any holder event is presence's answer too, whatever it says.
-  if (args.lastConnectionSeq > 0) return false;
+  if (args.lastConnectionSeq > 0) {
+    return false;
+  }
   const sender = args.wallSenderUserId;
-  if (sender === null || sender === args.viewerUserId || !args.wallPresenceFresh) return false;
+  if (sender === null || sender === args.viewerUserId || !args.wallPresenceFresh) {
+    return false;
+  }
   return args.sessionMemberUserIds.has(sender);
 }
 
@@ -141,7 +161,9 @@ export function deriveCrewHolderUnconfirmed(args: {
   /** The account this phone last held the board as: its own stale hold, never a crewmate. */
   lastLocalHolderUserId: string | null;
 }): boolean {
-  if (!args.suspected || args.localConnected || args.holderIsAuthoritative) return false;
+  if (!args.suspected || args.localConnected || args.holderIsAuthoritative) {
+    return false;
+  }
   return args.wallSenderUserId !== null && args.wallSenderUserId !== args.lastLocalHolderUserId;
 }
 
@@ -191,15 +213,23 @@ export function deriveBoardConnection(args: {
   /** Best-effort session "a member lit a climb" flag. */
   isSessionWallLit: boolean;
 }): BoardConnection {
-  if (args.localConnected) return 'connectedByMe';
+  if (args.localConnected) {
+    return 'connectedByMe';
+  }
   // No board feed bound: no holder to trust; fall back to the session flag
   // (only ever true inside a session). A lit session means a peer is driving.
-  if (!args.isSubscribedToBoardFeed) return args.isSessionWallLit ? 'heldByPeer' : 'disconnected';
+  if (!args.isSubscribedToBoardFeed) {
+    return args.isSessionWallLit ? 'heldByPeer' : 'disconnected';
+  }
   // Subscribed: trust the authoritative holder, but only a session member's.
-  if (args.sessionHolderPresent) return 'heldByPeer';
+  if (args.sessionHolderPresent) {
+    return 'heldByPeer';
+  }
   // Anonymous holder can't be id-matched; fall back to the session flag, but only
   // while a holder actually exists (a cleared holder + stuck flag still reads off).
-  if (args.holderIsAnonymous && args.isSessionWallLit) return 'heldByPeer';
+  if (args.holderIsAnonymous && args.isSessionWallLit) {
+    return 'heldByPeer';
+  }
   return 'disconnected';
 }
 
@@ -257,8 +287,14 @@ export function deriveInAppBoardConnection(args: {
   wallHeld: boolean;
   wallHeldByOtherUser: boolean;
 }): BoardConnection {
-  if (args.wallHeld && args.wallHeldByOtherUser) return 'heldByPeer';
-  if (args.wallHeld) return 'connectedByMe';
-  if (args.ledless && args.wallHeldByOtherUser && args.boardConnection === 'disconnected') return 'heldByPeer';
+  if (args.wallHeld && args.wallHeldByOtherUser) {
+    return 'heldByPeer';
+  }
+  if (args.wallHeld) {
+    return 'connectedByMe';
+  }
+  if (args.ledless && args.wallHeldByOtherUser && args.boardConnection === 'disconnected') {
+    return 'heldByPeer';
+  }
   return args.boardConnection;
 }

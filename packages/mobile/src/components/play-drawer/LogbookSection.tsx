@@ -65,7 +65,9 @@ function takeInlineSessions(angles: LedgerAngleSection<LogbookEntry>[]): {
     const sessions = section.sessions.slice(0, remaining);
     remaining -= sessions.length;
     hiddenSessions += section.sessions.length - sessions.length;
-    if (sessions.some((session) => session.entries.length > MAX_ENTRIES_PER_SESSION)) hasHiddenEntries = true;
+    if (sessions.some((session) => session.entries.length > MAX_ENTRIES_PER_SESSION)) {
+      hasHiddenEntries = true;
+    }
     return { section, sessions };
   });
   return { inline, hiddenSessions, hasHiddenEntries };
@@ -86,7 +88,9 @@ export const LogbookSection = memo(function LogbookSection({
   const { brandColors, systemColors } = useTheme();
   const showMirrorTag = boardSupportsMirroring(boardName, layoutId);
   let shownDirection: ClimbDirection | undefined;
-  if (showMirrorTag) shownDirection = isMirrored ? 'mirror' : 'original';
+  if (showMirrorTag) {
+    shownDirection = isMirrored ? 'mirror' : 'original';
+  }
   const { ledger, hasEntries, fetched, error, offline, retry } = useClimbLedger(
     boardName,
     climbUuid,

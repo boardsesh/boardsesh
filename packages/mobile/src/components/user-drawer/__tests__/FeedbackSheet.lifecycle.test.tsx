@@ -147,7 +147,9 @@ function useMetadataRevision() {
 }
 function updateMetadata() {
   metadata.revision++;
-  for (const listener of metadata.listeners) listener();
+  for (const listener of metadata.listeners) {
+    listener();
+  }
 }
 vi.mock('expo-router', () => ({
   usePathname: () => {

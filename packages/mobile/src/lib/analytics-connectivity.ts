@@ -59,17 +59,23 @@ export function currentOfflineReason(): ConnectivityReason | null {
 // a silent no-op when analytics is disabled (dev / no key → null client).
 export function registerConnectivitySuperProperty(client?: Pick<PostHog, 'register'> | null): void {
   const target = client ?? getPostHogClient();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   try {
     const properties = {
       [CONNECTIVITY_SUPER_PROPERTY]: currentConnectivityState(),
       [OFFLINE_REASON_SUPER_PROPERTY]: currentOfflineReason(),
     };
     void Promise.resolve(target.register(properties)).catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] failed to register connectivity super property', error);
+      if (__DEV__) {
+        console.warn('[analytics] failed to register connectivity super property', error);
+      }
     });
   } catch (error) {
-    if (__DEV__) console.warn('[analytics] failed to register connectivity super property', error);
+    if (__DEV__) {
+      console.warn('[analytics] failed to register connectivity super property', error);
+    }
   }
 }
 
@@ -85,7 +91,9 @@ export function startConnectivityTracking(): () => void {
   return subscribeConnectivity(() => {
     const nextState = currentConnectivityState();
     const nextReason = currentOfflineReason();
-    if (nextState === registeredState && nextReason === registeredReason) return;
+    if (nextState === registeredState && nextReason === registeredReason) {
+      return;
+    }
     registeredState = nextState;
     registeredReason = nextReason;
     registerConnectivitySuperProperty();

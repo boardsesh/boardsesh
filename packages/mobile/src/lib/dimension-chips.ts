@@ -87,7 +87,9 @@ export function withLockedDimensions<Filters extends { onlyTallClimbs?: boolean;
 ): Filters {
   const addTall = locked.tall && !filters.onlyTallClimbs;
   const addWide = locked.wide && !filters.onlyWideClimbs;
-  if (!addTall && !addWide) return filters;
+  if (!addTall && !addWide) {
+    return filters;
+  }
   return {
     ...filters,
     ...(addTall ? { onlyTallClimbs: true } : null),
@@ -127,13 +129,17 @@ export function buildDimensionChip({
     active: locked || filterActive,
     locked,
     onToggle: () => {
-      if (locked) return;
+      if (locked) {
+        return;
+      }
       setFilter(!filterActive);
     },
     onToggleLock: () => {
       const next = !locked;
       setLock(next);
-      if (next) setFilter(true);
+      if (next) {
+        setFilter(true);
+      }
     },
   };
 }

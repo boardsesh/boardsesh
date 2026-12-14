@@ -48,11 +48,15 @@ export function usePlaylistCreateAudience(identity: string, active: boolean): Pl
   const privacy = usePublicationAudience(identity, active);
   const [legacyChoice, setLegacyChoice] = useState<{ identity: string; audience: PrivacyAudience } | null>(null);
   useEffect(() => {
-    if (!active) setLegacyChoice(null);
+    if (!active) {
+      setLegacyChoice(null);
+    }
   }, [active]);
   const chooseLegacyAudience = useCallback(
     (next: PrivacyAudience) => {
-      if (next === 'followers') return;
+      if (next === 'followers') {
+        return;
+      }
       setLegacyChoice({ identity, audience: next });
     },
     [identity],

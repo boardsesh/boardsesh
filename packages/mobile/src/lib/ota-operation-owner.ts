@@ -34,12 +34,20 @@ export function createOtaOperationOwner(): { run: OtaOperationRunner; resetForTe
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     options.signal?.addEventListener('abort', onAbort, { once: true });
-    if (options.signal?.aborted) controller.abort();
+    if (options.signal?.aborted) {
+      controller.abort();
+    }
     const timeout = setTimeout(onAbort, options.timeoutMs ?? OTA_OPERATION_TIMEOUT_MS);
     const assertActive = () => {
-      if (controller.signal.aborted) throw cancellationError();
-      if (quarantined) throw quarantined;
-      if (terminalReload) throw new Error('An update restart is already in progress.');
+      if (controller.signal.aborted) {
+        throw cancellationError();
+      }
+      if (quarantined) {
+        throw quarantined;
+      }
+      if (terminalReload) {
+        throw new Error('An update restart is already in progress.');
+      }
     };
     const waitFor = <Value>(work: Promise<Value>): Promise<Value> => {
       try {
@@ -89,7 +97,9 @@ export function createOtaOperationOwner(): { run: OtaOperationRunner; resetForTe
     return new Promise<Result>((resolve, reject) => {
       const abort = () => reject(cancellationError());
       controller.signal.addEventListener('abort', abort, { once: true });
-      if (controller.signal.aborted) abort();
+      if (controller.signal.aborted) {
+        abort();
+      }
       const execute = async () => {
         try {
           assertActive();

@@ -40,7 +40,9 @@ function WallIdentityBlockViewComponent({
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
 
-  if (!climb) return null;
+  if (!climb) {
+    return null;
+  }
 
   const name = climb.name?.trim() || '';
   // BoardPresenceClimb carries no Boardsesh grade today, so `resolveGrade` falls

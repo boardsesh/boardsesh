@@ -102,11 +102,17 @@ export const OVERLAY_WRITES_PER_SWEEP = 400;
 
 /** Classify one directory entry name. See `OverlayEntryKind`. */
 export function classifyOverlayEntry(name: string): OverlayEntryKind {
-  if (name.startsWith(MANAGED_TEMP_PREFIX) && name.endsWith(MANAGED_TEMP_SUFFIX)) return 'managed-temp';
+  if (name.startsWith(MANAGED_TEMP_PREFIX) && name.endsWith(MANAGED_TEMP_SUFFIX)) {
+    return 'managed-temp';
+  }
   // Hidden files are never ours, whatever they end in — iOS's atomic staging
   // file can carry any suffix and its own pruner skips it.
-  if (name.startsWith('.')) return 'foreign';
-  if (name.endsWith(CACHE_ENTRY_SUFFIX)) return 'cache-entry';
+  if (name.startsWith('.')) {
+    return 'foreign';
+  }
+  if (name.endsWith(CACHE_ENTRY_SUFFIX)) {
+    return 'cache-entry';
+  }
   return 'foreign';
 }
 
@@ -114,7 +120,9 @@ export function classifyOverlayEntry(name: string): OverlayEntryKind {
 export function measureOverlayCacheBytes(entries: readonly CacheDirEntry[]): number {
   let total = 0;
   for (const entry of entries) {
-    if (classifyOverlayEntry(entry.name) === 'cache-entry') total += entry.sizeBytes;
+    if (classifyOverlayEntry(entry.name) === 'cache-entry') {
+      total += entry.sizeBytes;
+    }
   }
   return total;
 }
@@ -139,7 +147,9 @@ export function measureFreedBytes(params: {
   const sizeByName = new Map(params.entries.map((entry) => [entry.name, entry.sizeBytes]));
   let freedBytes = 0;
   for (const name of params.deletedNames) {
-    if (countable.has(name)) freedBytes += sizeByName.get(name) ?? 0;
+    if (countable.has(name)) {
+      freedBytes += sizeByName.get(name) ?? 0;
+    }
   }
   return freedBytes;
 }
@@ -198,10 +208,14 @@ export function planLruEviction(params: {
   const evictNames: string[] = [];
   let remainingBytes = beforeBytes;
   for (const entry of oldestFirst) {
-    if (remainingBytes <= targetBytes) break;
+    if (remainingBytes <= targetBytes) {
+      break;
+    }
     // A name a surface just read is worth more than the bytes it holds: deleting
     // it blanks live art and costs a re-render plus a Sentry warning.
-    if (protectedNames.has(cacheKeyForOverlayName(entry.name))) continue;
+    if (protectedNames.has(cacheKeyForOverlayName(entry.name))) {
+      continue;
+    }
     evictNames.push(entry.name);
     remainingBytes -= entry.sizeBytes;
   }
@@ -235,8 +249,12 @@ export function planStaleArtifactSweep(params: {
   for (const entry of params.entries) {
     // Null mtime means "the platform wouldn't say"; for a 271 MB artifact that a
     // retry may still want, guessing "old" is the wrong way to be wrong.
-    if (entry.modifiedAtMs === null) continue;
-    if (params.nowMs - entry.modifiedAtMs < params.maxAgeMs) continue;
+    if (entry.modifiedAtMs === null) {
+      continue;
+    }
+    if (params.nowMs - entry.modifiedAtMs < params.maxAgeMs) {
+      continue;
+    }
     deleteNames.push(entry.name);
     freedBytes += entry.sizeBytes;
   }
@@ -290,10 +308,18 @@ export function planSprayPhotoSweep(params: {
     // a running download: `moveSync` then fails with ENOENT and the wall shows a
     // placeholder until something asks again. Never ours to reclaim mid-write —
     // the same rule the overlay cache applies to its own managed temps.
-    if (entry.name.endsWith(SPRAY_PARTIAL_SUFFIX)) continue;
-    if (params.protectedNames.has(entry.name)) continue;
-    if (entry.modifiedAtMs === null) continue;
-    if (params.nowMs - entry.modifiedAtMs < params.maxAgeMs) continue;
+    if (entry.name.endsWith(SPRAY_PARTIAL_SUFFIX)) {
+      continue;
+    }
+    if (params.protectedNames.has(entry.name)) {
+      continue;
+    }
+    if (entry.modifiedAtMs === null) {
+      continue;
+    }
+    if (params.nowMs - entry.modifiedAtMs < params.maxAgeMs) {
+      continue;
+    }
     deleteNames.push(entry.name);
     freedBytes += entry.sizeBytes;
   }
@@ -320,6 +346,8 @@ export function overlayNameMatchesScope(
   name: string,
   scope: { boardType: string; layoutId: number; sizeId: number },
 ): boolean {
-  if (classifyOverlayEntry(name) !== 'cache-entry') return false;
+  if (classifyOverlayEntry(name) !== 'cache-entry') {
+    return false;
+  }
   return name.includes(`_${scope.boardType}_${scope.layoutId}_${scope.sizeId}_`);
 }

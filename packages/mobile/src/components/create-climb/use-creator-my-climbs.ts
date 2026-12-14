@@ -84,7 +84,9 @@ export function useCreatorMyClimbs({
     if (next) {
       // Opening is when the climber looks: catch up with a draft saved since.
       refreshPhoneDrafts();
-      if (canRefetch) void refetch();
+      if (canRefetch) {
+        void refetch();
+      }
     }
   }, [expanded, refreshPhoneDrafts, canRefetch, refetch]);
 
@@ -101,7 +103,9 @@ export function useCreatorMyClimbs({
       }
       const latest = catchUpRef.current;
       latest.refreshPhoneDrafts();
-      if (latest.canRefetch) void latest.refetch();
+      if (latest.canRefetch) {
+        void latest.refetch();
+      }
     }, []),
   );
 
@@ -132,7 +136,9 @@ function useStableEntries(entries: CreatorMyClimbsEntry[]): CreatorMyClimbsEntry
 }
 
 function sameDraft(before: CreatorMyClimbsEntry, after: CreatorMyClimbsEntry): boolean {
-  if (before.kind === 'account' && after.kind === 'account') return before.climb === after.climb;
+  if (before.kind === 'account' && after.kind === 'account') {
+    return before.climb === after.climb;
+  }
   if (before.kind === 'phone' && after.kind === 'phone') {
     return (
       before.draft.boardKey === after.draft.boardKey &&

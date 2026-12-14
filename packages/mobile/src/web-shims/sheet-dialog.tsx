@@ -34,14 +34,20 @@ export function WebSheetModalHost({
   const portalHostId = useId();
   const menuOwnsEscapeRef = useRef(false);
   useEffect(() => {
-    if (!visible || typeof document === 'undefined') return;
+    if (!visible || typeof document === 'undefined') {
+      return;
+    }
     let resetTimer: ReturnType<typeof setTimeout> | undefined;
     // Paper Menu and RNW Modal both listen on document keyup. Let the menu
     // handle this Escape without also dismissing its owning sheet.
     const observeEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape') {
+        return;
+      }
       const menu = document.getElementById(portalHostId)?.querySelector('[role="menuitem"]');
-      if (!menu) return;
+      if (!menu) {
+        return;
+      }
       menuOwnsEscapeRef.current = true;
       // Keep ownership for the whole browser event task, including native listeners.
       clearTimeout(resetTimer);
@@ -62,7 +68,9 @@ export function WebSheetModalHost({
       transparent
       animationType={animate && !reduceMotion ? 'fade' : 'none'}
       onRequestClose={() => {
-        if (!menuOwnsEscapeRef.current) onRequestClose();
+        if (!menuOwnsEscapeRef.current) {
+          onRequestClose();
+        }
       }}
       onShow={onShown}
       onDismiss={onDismissed}

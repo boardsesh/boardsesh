@@ -43,7 +43,9 @@ export function resetMoonBoardImportInviteSessionForTests(): void {
 export function MoonBoardImportInviteGate() {
   const enabled = useMoonBoardLogbookImportEnabled();
   const { isAuthenticated } = useAuth();
-  if (!enabled || !isAuthenticated) return null;
+  if (!enabled || !isAuthenticated) {
+    return null;
+  }
   return <MoonBoardImportInviteDecider />;
 }
 
@@ -66,7 +68,9 @@ function MoonBoardImportInviteDecider() {
   onTabsRef.current = onTabs;
 
   useEffect(() => {
-    if (userId === undefined || decidedForUser === userId) return;
+    if (userId === undefined || decidedForUser === userId) {
+      return;
+    }
 
     const sharedInput = {
       ready,
@@ -90,7 +94,9 @@ function MoonBoardImportInviteDecider() {
       onboardingSeen: true,
       status: { linked: false, importOpen: true, import: null },
     });
-    if (preflight === 'wait') return;
+    if (preflight === 'wait') {
+      return;
+    }
     if (preflight === 'none') {
       decidedForUser = userId;
       return;
@@ -107,9 +113,13 @@ function MoonBoardImportInviteDecider() {
         } catch {
           launchUrl = null;
         }
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         const onboardingSeen = await hasSeenOnboarding();
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         let status: MoonBoardImportStatus | null;
         try {
           status = await queryClient.fetchQuery(moonBoardImportStatusQueryOptions());
@@ -118,7 +128,9 @@ function MoonBoardImportInviteDecider() {
           // answers 200 with `importOpen: false`, which the decision reads.
           status = null;
         }
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         const decision = decideMoonBoardImportInvite({
           ...sharedInput,
@@ -129,9 +141,13 @@ function MoonBoardImportInviteDecider() {
           onboardingSeen,
           status,
         });
-        if (decision === 'wait') return;
+        if (decision === 'wait') {
+          return;
+        }
         decidedForUser = userId;
-        if (decision === 'none') return;
+        if (decision === 'none') {
+          return;
+        }
         // Seen before it opens: a dismissal, a link or a force-quit all count.
         markMoonBoardImportInviteSeen(userId);
         if (decision === 'show') {

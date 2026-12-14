@@ -30,7 +30,9 @@ function extractConst(source: string, name: string): string {
   // never silently turns a real value into `null` (which would defeat the
   // cross-app equality assertions below).
   const match = source.match(new RegExp(`${name}\\s*=\\s*['"]([^'"]+)['"]`));
-  if (!match) throw new Error(`Could not find a string constant named "${name}" — did it get renamed or removed?`);
+  if (!match) {
+    throw new Error(`Could not find a string constant named "${name}" — did it get renamed or removed?`);
+  }
   return match[1];
 }
 

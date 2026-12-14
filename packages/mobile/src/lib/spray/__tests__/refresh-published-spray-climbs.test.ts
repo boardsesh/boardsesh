@@ -73,9 +73,15 @@ describe('published spray climb refresh', () => {
   it.each(['not downloaded', 'schema unavailable', 'downloads disabled'])(
     'does not start a download when %s',
     async (condition) => {
-      if (condition === 'not downloaded') mocks.downloaded.mockResolvedValue(false);
-      if (condition === 'schema unavailable') mocks.ready = false;
-      if (condition === 'downloads disabled') mocks.enabled = false;
+      if (condition === 'not downloaded') {
+        mocks.downloaded.mockResolvedValue(false);
+      }
+      if (condition === 'schema unavailable') {
+        mocks.ready = false;
+      }
+      if (condition === 'downloads disabled') {
+        mocks.enabled = false;
+      }
       const queryClient = new QueryClient();
       const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
       await refreshPublishedSprayClimbs(queryClient, 9001);

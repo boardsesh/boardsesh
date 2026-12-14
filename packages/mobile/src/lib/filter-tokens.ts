@@ -70,7 +70,9 @@ type GetActiveFilterTokensArgs = {
 /** The climb-name search as a token, or null with no name. Leads the token row. */
 export function buildNameFilterToken(name: string, t: TFunction<'climbs'>, clear: () => void): FilterToken | null {
   const trimmedName = name.trim();
-  if (trimmedName.length === 0) return null;
+  if (trimmedName.length === 0) {
+    return null;
+  }
   return { key: 'name', label: t('mobile.filter.nameToken', { name: trimmedName }), clear };
 }
 
@@ -95,12 +97,13 @@ export function getActiveFilterTokens({
   const labels = buildFilterLabels(t);
   const sortLabel = buildSortLabel(t);
   const tokens: FilterToken[] = [];
-  if (filters.onlyFollowedAuthors)
+  if (filters.onlyFollowedAuthors) {
     tokens.push({
       key: 'onlyFollowedAuthors',
       label: t('authors.followingClimbs'),
       clear: () => patchFilters({ onlyFollowedAuthors: undefined }),
     });
+  }
 
   // Grade — only when grades data has loaded, so the label is a real grade name
   // rather than the "#42" id fallback.

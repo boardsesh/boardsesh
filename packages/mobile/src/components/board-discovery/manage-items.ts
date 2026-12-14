@@ -37,12 +37,15 @@ export function archivedSprayWallSummaries(
       }[]
     | undefined,
 ): ArchivedSprayWallSummary[] {
-  if (!walls) return [];
+  if (!walls) {
+    return [];
+  }
   const archived: ArchivedSprayWallSummary[] = [];
   for (const wall of walls) {
     const name = wall.board?.name;
-    if (wall.archivedAt && name)
+    if (wall.archivedAt && name) {
       archived.push({ uuid: wall.uuid, layoutId: wall.layoutId, name, archivedAt: wall.archivedAt });
+    }
   }
   // ISO 8601 strings in one zone sort as text.
   return archived.sort((left, right) =>
@@ -61,7 +64,9 @@ export function archivedSprayWallSummaries(
  * user's home wall under "Following".
  */
 export function boardIsOwnedBy(board: UserBoard, currentUserId: string | undefined): boolean {
-  if (typeof board.ownerId === 'string' && board.ownerId.length > 0) return board.ownerId === currentUserId;
+  if (typeof board.ownerId === 'string' && board.ownerId.length > 0) {
+    return board.ownerId === currentUserId;
+  }
   return board.isOwned === true;
 }
 

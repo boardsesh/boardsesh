@@ -35,7 +35,9 @@ vi.mock('react-native', async () => {
       accessibilityLabel?: string;
       accessibilityElementsHidden?: boolean;
     }) => {
-      if (onLayout) layoutCtrl.onLayout = onLayout;
+      if (onLayout) {
+        layoutCtrl.onLayout = onLayout;
+      }
       return createElement(
         'div',
         {
@@ -140,10 +142,14 @@ describe('NearbyReservedSlot', () => {
   it('makes each placeholder exactly as tall as a Near you card', () => {
     render(slot({ searching: true, quiet: true }));
     const [placeholder] = Array.from(screen.getByTestId('near-you-placeholder').children);
-    if (!placeholder) throw new Error('No placeholder card');
+    if (!placeholder) {
+      throw new Error('No placeholder card');
+    }
     const lineHeight = (variant: TextVariant) => textStylesByVariant.liquidGlass[variant].lineHeight;
     const layout = layOutRendered(placeholder, DISCOVERY_CARD_WIDTH, (element) => {
-      if (element.tagName !== 'SPAN') return null;
+      if (element.tagName !== 'SPAN') {
+        return null;
+      }
       const lines = (element.textContent ?? '').split('\n').length;
       return { width: 0, height: lines * lineHeight(element.getAttribute('data-variant') as TextVariant) };
     });

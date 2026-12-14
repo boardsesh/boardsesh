@@ -114,7 +114,9 @@ describe('createScrollEdgeBackdrop', () => {
   // no chrome that ever reports a top.
   it('works from a resting top of 0 where there is no UIKit header', () => {
     const edge = createScrollEdgeBackdrop();
-    for (const offset of [0, 1, SCROLL_EDGE_SLACK, -40]) edge.listProps.onScroll(scrollEvent(offset));
+    for (const offset of [0, 1, SCROLL_EDGE_SLACK, -40]) {
+      edge.listProps.onScroll(scrollEvent(offset));
+    }
     expect(edge.isScrolledUnder()).toBe(false);
     edge.listProps.onScroll(scrollEvent(SCROLL_EDGE_SLACK + 1));
     expect(edge.isScrolledUnder()).toBe(true);
@@ -492,8 +494,12 @@ describe('useScrollEdgeBackdrop (the screen that owns the list)', () => {
     const { backdrop } = screen.result.current;
 
     act(() => {
-      for (const topOffset of [-158, -150, -131, -106]) backdrop.setTopOffset(topOffset);
-      for (const offset of [-106, -40, 300, 900, -106]) backdrop.listProps.onScroll(scrollEvent(offset));
+      for (const topOffset of [-158, -150, -131, -106]) {
+        backdrop.setTopOffset(topOffset);
+      }
+      for (const offset of [-106, -40, 300, 900, -106]) {
+        backdrop.listProps.onScroll(scrollEvent(offset));
+      }
     });
 
     expect(screen.renders()).toBe(rendersWired);

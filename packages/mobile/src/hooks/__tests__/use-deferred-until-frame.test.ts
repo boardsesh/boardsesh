@@ -23,7 +23,9 @@ import { useDeferredUntilFrame } from '../use-deferred-until-frame';
 function flushFrame() {
   act(() => {
     for (const task of rafTasks.splice(0)) {
-      if (!cancelledIds.has(task.id)) task.run(performance.now());
+      if (!cancelledIds.has(task.id)) {
+        task.run(performance.now());
+      }
     }
   });
 }

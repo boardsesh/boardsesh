@@ -27,7 +27,9 @@ export function matchScreenshotBoardCandidates<Board extends ScreenshotBoardMatc
   selector: string,
 ): Board[] {
   const wanted = looseKey(selector);
-  if (!wanted) return [];
+  if (!wanted) {
+    return [];
+  }
   const matchTiers = [
     (board: Board) => looseKey(board.name) === wanted,
     (board: Board) => looseKey(board.layoutName) === wanted,
@@ -36,7 +38,9 @@ export function matchScreenshotBoardCandidates<Board extends ScreenshotBoardMatc
   ];
   for (const matchTier of matchTiers) {
     const candidates = boards.filter(matchTier);
-    if (candidates.length > 0) return candidates;
+    if (candidates.length > 0) {
+      return candidates;
+    }
   }
   return [];
 }

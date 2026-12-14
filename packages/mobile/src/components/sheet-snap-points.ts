@@ -32,11 +32,17 @@ const ANDROID_NEAR_FULL_DETENT_PERCENT = 75;
  * SwiftUI / CSS, so they're returned unchanged.
  */
 export function androidSafeSnapPoints(snapPoints: (string | number)[]): (string | number)[] {
-  if (Platform.OS !== 'android') return snapPoints;
-  if (snapPoints.length !== 1) return snapPoints;
+  if (Platform.OS !== 'android') {
+    return snapPoints;
+  }
+  if (snapPoints.length !== 1) {
+    return snapPoints;
+  }
   const only = snapPoints[0];
   const percent = typeof only === 'string' && only.trim().endsWith('%') ? parseFloat(only) : null;
-  if (percent == null || percent >= ANDROID_NEAR_FULL_DETENT_PERCENT) return snapPoints;
+  if (percent == null || percent >= ANDROID_NEAR_FULL_DETENT_PERCENT) {
+    return snapPoints;
+  }
   return [only, '100%'];
 }
 

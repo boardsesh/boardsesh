@@ -84,8 +84,14 @@ function adopt(next: StoredClimbRowDisplay): void {
   const displayChanged = CLIMB_ROW_FIELD_IDS.some((fieldId) => nextDisplay[fieldId] !== display[fieldId]);
   const lastCustomChanged = (next.lastCustom === undefined) !== (stored.lastCustom === undefined);
   stored = next;
-  if (displayChanged) display = nextDisplay;
-  if (displayChanged || lastCustomChanged) for (const listener of listeners) listener();
+  if (displayChanged) {
+    display = nextDisplay;
+  }
+  if (displayChanged || lastCustomChanged) {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
 }
 
 function write(record: StoredClimbRowDisplay | null): void {
@@ -125,19 +131,27 @@ function write(record: StoredClimbRowDisplay | null): void {
 function syncWithPhone(): void {
   const onPhone = readOnPhone();
   if (onPhone === null) {
-    if (seenOnPhone === null) return;
+    if (seenOnPhone === null) {
+      return;
+    }
     resetChoices();
     return;
   }
-  if (seenOnPhone !== null && sameStoredClimbRowDisplay(onPhone, seenOnPhone)) return;
+  if (seenOnPhone !== null && sameStoredClimbRowDisplay(onPhone, seenOnPhone)) {
+    return;
+  }
   seenOnPhone = onPhone;
-  if (!sameStoredClimbRowDisplay(onPhone, stored)) adopt(onPhone);
+  if (!sameStoredClimbRowDisplay(onPhone, stored)) {
+    adopt(onPhone);
+  }
 }
 
 /** Reset also withdraws choices whose first persistent write never succeeded. */
 function resetChoices(): void {
   const reset = withClimbRowDisplayReset(stored);
-  if (!sameStoredClimbRowDisplay(reset, stored)) adopt(reset);
+  if (!sameStoredClimbRowDisplay(reset, stored)) {
+    adopt(reset);
+  }
   write(reset);
   flushLegacyPending();
 }
@@ -150,16 +164,23 @@ function resetChoices(): void {
 function mutate(change: (current: StoredClimbRowDisplay) => StoredClimbRowDisplay): void {
   syncWithPhone();
   const next = change(stored);
-  if (!sameStoredClimbRowDisplay(next, stored)) adopt(next);
-  if (!sameStoredClimbRowDisplay(next, seenOnPhone ?? NO_RECORD)) write(next);
+  if (!sameStoredClimbRowDisplay(next, stored)) {
+    adopt(next);
+  }
+  if (!sameStoredClimbRowDisplay(next, seenOnPhone ?? NO_RECORD)) {
+    write(next);
+  }
 }
 
 // The settings store signals every write without saying which key, so look at
 // this one each time. That is one small parse per settings write, of which there
 // are a handful per session.
 subscribeSettings((change) => {
-  if (change?.kind === 'reset') resetChoices();
-  else if (!writing) syncWithPhone();
+  if (change?.kind === 'reset') {
+    resetChoices();
+  } else if (!writing) {
+    syncWithPhone();
+  }
 });
 
 type LegacyStorageOutcome<Result> = { completed: true; result: Result } | { completed: false };
@@ -210,12 +231,18 @@ function queueMirror(fieldId: ClimbRowLegacyFieldId, value: boolean): void {
     try {
       // A newer choice has replaced this one while it waited: its own write is
       // queued behind, and this one would only put a stale value on disk.
-      if (startedIn !== generation || stored.legacyPending?.[fieldId] !== value) return;
+      if (startedIn !== generation || stored.legacyPending?.[fieldId] !== value) {
+        return;
+      }
       const written = await callLegacyStorage(() => setPreference(LEGACY_STORAGE_KEYS[fieldId], value));
-      if (startedIn !== generation || !written.completed) return;
+      if (startedIn !== generation || !written.completed) {
+        return;
+      }
       mutate((current) => withClimbRowLegacyMirrored(current, fieldId, value));
     } finally {
-      if (queuedMirrors.get(fieldId) === queued) queuedMirrors.delete(fieldId);
+      if (queuedMirrors.get(fieldId) === queued) {
+        queuedMirrors.delete(fieldId);
+      }
     }
   });
 }
@@ -224,7 +251,9 @@ function queueMirror(fieldId: ClimbRowLegacyFieldId, value: boolean): void {
 function flushLegacyPending(): void {
   for (const fieldId of CLIMB_ROW_LEGACY_FIELD_IDS) {
     const value = stored.legacyPending?.[fieldId];
-    if (value !== undefined && queuedMirrors.get(fieldId)?.value !== value) queueMirror(fieldId, value);
+    if (value !== undefined && queuedMirrors.get(fieldId)?.value !== value) {
+      queueMirror(fieldId, value);
+    }
   }
 }
 
@@ -251,24 +280,34 @@ function decide(change: (current: StoredClimbRowDisplay) => StoredClimbRowDispla
  * that, on the next launch.
  */
 export function ensureClimbRowLegacySynced(): Promise<void> {
-  if (legacySynced) return Promise.resolve();
-  if (legacySync) return legacySync;
+  if (legacySynced) {
+    return Promise.resolve();
+  }
+  if (legacySync) {
+    return legacySync;
+  }
   const startedIn = generation;
   const sync: Promise<void> = enqueueLegacyStorage(async () => {
-    if (startedIn !== generation) return;
+    if (startedIn !== generation) {
+      return;
+    }
     const read = await callLegacyStorage(() =>
       Promise.all([
         getPreference<unknown>(LEGACY_STORAGE_KEYS.playlistTags),
         getPreference<unknown>(LEGACY_STORAGE_KEYS.quickActions),
       ]),
     );
-    if (startedIn !== generation || !read.completed) return;
+    if (startedIn !== generation || !read.completed) {
+      return;
+    }
     const [playlistTags, quickActions] = read.result;
     mutate((current) => withClimbRowLegacyRead(current, { playlistTags, quickActions }));
     legacySynced = true;
     flushLegacyPending();
   }).finally(() => {
-    if (legacySync === sync) legacySync = null;
+    if (legacySync === sync) {
+      legacySync = null;
+    }
   });
   legacySync = sync;
   return sync;
@@ -277,7 +316,9 @@ export function ensureClimbRowLegacySynced(): Promise<void> {
 function subscribe(listener: () => void): () => void {
   // The retry for a read of the old keys that failed earlier this launch. One
   // boolean test per mount once it has succeeded, so rows can afford it.
-  if (!legacySynced) void ensureClimbRowLegacySynced();
+  if (!legacySynced) {
+    void ensureClimbRowLegacySynced();
+  }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

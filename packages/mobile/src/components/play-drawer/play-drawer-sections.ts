@@ -26,10 +26,18 @@ export function visiblePlayDrawerSections({
   return visibleSectionIds({ order, visible: sections }, (sectionId) => {
     // MoonBoard only: other boards are too dense for a list of holds to help,
     // and a switch left on from a MoonBoard session never shows it on them.
-    if (sectionId === 'activeHolds') return isMoonboardBoardName(boardName);
-    if (sectionId === 'climberLogs') return isAuthenticated;
-    if (sectionId === 'setterNotes') return Boolean(getDisplayDescription(description));
-    if (sectionId === 'boardseshGrade') return boardseshGradeEnabled;
+    if (sectionId === 'activeHolds') {
+      return isMoonboardBoardName(boardName);
+    }
+    if (sectionId === 'climberLogs') {
+      return isAuthenticated;
+    }
+    if (sectionId === 'setterNotes') {
+      return Boolean(getDisplayDescription(description));
+    }
+    if (sectionId === 'boardseshGrade') {
+      return boardseshGradeEnabled;
+    }
     return true;
   });
 }

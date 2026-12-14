@@ -43,7 +43,9 @@ describe('device-hinge-store', () => {
     const rendersBefore = renderCount;
     act(() => {
       // The angle stream while someone folds: many reports, one status edge.
-      for (let report = 0; report < 30; report += 1) publishHingeStatus('partiallyOpen');
+      for (let report = 0; report < 30; report += 1) {
+        publishHingeStatus('partiallyOpen');
+      }
     });
     expect(renderCount).toBe(rendersBefore + 1);
   });

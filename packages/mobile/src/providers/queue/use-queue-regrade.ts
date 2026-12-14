@@ -63,12 +63,15 @@ export function useQueueRegrade({
       });
       const consider = (item: ClimbQueueItem | null | undefined, role: QueueClimbReadTarget['role'] | 'playlist') => {
         const climb = item?.climb;
-        if (!item || !climb?.uuid || !isClimbResolved(climb) || climb.angle === angle) return;
+        if (!item || !climb?.uuid || !isClimbResolved(climb) || climb.angle === angle) {
+          return;
+        }
         if (
           (climb.boardType && climb.boardType !== boardType) ||
           (climb.layoutId != null && climb.layoutId !== layoutId)
-        )
+        ) {
           return;
+        }
         const target: QueueClimbReadTarget | null =
           role === 'playlist' ? null : { role, uuid: item.uuid, expectedClimb: climb, angle };
         demands.push({
@@ -102,11 +105,14 @@ export function useQueueRegrade({
                   previous.boardKey !== backingSource.boardKey ||
                   previous.playlistUuid !== backingSource.playlistUuid ||
                   previous.activatedClimbUuid !== backingSource.activatedClimbUuid
-                )
+                ) {
                   return previous;
+                }
                 let changed = false;
                 const climbs = previous.climbs.map((currentClimb) => {
-                  if (currentClimb !== climb || currentClimb.angle === angle) return currentClimb;
+                  if (currentClimb !== climb || currentClimb.angle === angle) {
+                    return currentClimb;
+                  }
                   changed = true;
                   return { ...currentClimb, ...patch };
                 });
@@ -121,14 +127,20 @@ export function useQueueRegrade({
       // legacy mode, so nothing is frozen there, as before).
       const historyEnd = historyLine({ queue, currentClimbQueueItem: currentClimbQueueItem ?? null, historyCount });
       queue.forEach((item, index) => {
-        if (index >= historyEnd) consider(item, 'queue');
+        if (index >= historyEnd) {
+          consider(item, 'queue');
+        }
       });
       consider(currentClimbQueueItem, 'current');
       if (source?.boardKey === boardKey) {
         const nextPeek = findNextQueueItemWithSuggestions(queue, currentClimbQueueItem, source);
-        if (nextPeek && isPlaylistPeekQueueItemUuid(nextPeek.uuid)) consider(nextPeek, 'playlist');
+        if (nextPeek && isPlaylistPeekQueueItemUuid(nextPeek.uuid)) {
+          consider(nextPeek, 'playlist');
+        }
         const previousPeek = findPreviousQueueItemWithSuggestions(queue, currentClimbQueueItem, source);
-        if (previousPeek && isPlaylistPeekQueueItemUuid(previousPeek.uuid)) consider(previousPeek, 'playlist');
+        if (previousPeek && isPlaylistPeekQueueItemUuid(previousPeek.uuid)) {
+          consider(previousPeek, 'playlist');
+        }
       }
     }
     climbReads.register('regrade', demands);

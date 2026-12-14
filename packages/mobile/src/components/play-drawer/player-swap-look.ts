@@ -111,7 +111,9 @@ export function binaryDrawsPlayerSwapLook(
  * nothing turned it off; absent everywhere else, which is the shipped wall swap.
  */
 export function playerBoardTransition(inputs: PlayerSwapLookInputs): BoardTransition | undefined {
-  if (inputs.killed || inputs.reduceMotion || inputs.differentiateWithoutColor) return undefined;
+  if (inputs.killed || inputs.reduceMotion || inputs.differentiateWithoutColor) {
+    return undefined;
+  }
   return binaryDrawsPlayerSwapLook(inputs.apiVersion, inputs.swapCommandApi, inputs.swapLookVersion)
     ? PLAYER_SWAP_LOOK_TRANSITION
     : undefined;

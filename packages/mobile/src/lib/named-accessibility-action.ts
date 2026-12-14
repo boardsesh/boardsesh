@@ -27,7 +27,9 @@ export function namedAccessibilityActions(
   nameOrActions: string | readonly NamedAccessibilityAction[],
   label?: string,
 ): AccessibilityActionInfo[] {
-  if (typeof nameOrActions === 'string') return [{ name: nameOrActions, label: label ?? nameOrActions }];
+  if (typeof nameOrActions === 'string') {
+    return [{ name: nameOrActions, label: label ?? nameOrActions }];
+  }
   return nameOrActions.map(({ name, label: actionLabel }) => ({ name, label: actionLabel }));
 }
 
@@ -46,7 +48,9 @@ export function onNamedAccessibilityAction(
   return (event: AccessibilityActionEvent) => {
     const fired = event.nativeEvent.actionName;
     if (typeof nameOrActions === 'string') {
-      if (fired === nameOrActions) run?.();
+      if (fired === nameOrActions) {
+        run?.();
+      }
       return;
     }
     nameOrActions.find((action) => action.name === fired)?.run();

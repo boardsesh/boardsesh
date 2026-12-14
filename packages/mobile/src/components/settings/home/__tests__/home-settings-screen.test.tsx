@@ -35,7 +35,9 @@ const settingsFile = vi.hoisted(() => ({
   get: (key: string) => settings.values.get(key) ?? null,
   set: (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 
@@ -59,7 +61,9 @@ vi.mock('react-native', () => ({
     testID?: string;
     onLayout?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void;
   }) => {
-    if (testID && onLayout) captured.layoutHandlers.set(testID, onLayout);
+    if (testID && onLayout) {
+      captured.layoutHandlers.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID }, children);
   },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -159,7 +163,9 @@ function rows() {
 }
 function rowOfKind(key: string, kind: string) {
   const row = rows().find((candidate) => candidate.key === key);
-  if (row?.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (row?.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return row;
 }
 const toggle = (key: string) => rowOfKind(key, 'toggle') as MoreToggleRow;
@@ -170,7 +176,9 @@ const hostedRow = () => rowOfKind('movableSections', 'custom') as MoreCustomRow;
 /** Draws the hosted React Native row the way the native form would, into its own container. */
 function renderHostedRows() {
   const { content } = hostedRow();
-  if (!isValidElement(content)) throw new Error('hosted row has no element');
+  if (!isValidElement(content)) {
+    throw new Error('hosted row has no element');
+  }
   return render(content);
 }
 
@@ -237,7 +245,9 @@ describe('HomeSettingsScreen', () => {
     render(createElement(HomeSettingsScreen));
     renderHostedRows();
     const reportLayout = captured.layoutHandlers.get('home-settings-sections');
-    if (!reportLayout) throw new Error('hosted rows report no layout');
+    if (!reportLayout) {
+      throw new Error('hosted rows report no layout');
+    }
     act(() => reportLayout({ nativeEvent: { layout: { width: 0, height: 0 } } }));
     expect(hostedRow().height).toBe(8 * 68);
     act(() => reportLayout({ nativeEvent: { layout: { width: 343, height: 321.4 } } }));

@@ -138,8 +138,9 @@ describe('CapsuleRow.android', () => {
       { modifier: 'semantics', arg: { contentDescription: label } },
     ]);
     const badge = chip.querySelector('[data-badge]');
-    if (count === 0) expect(badge).toBeNull();
-    else {
+    if (count === 0) {
+      expect(badge).toBeNull();
+    } else {
       expect(badge?.textContent).toBe(count > 99 ? '99+' : String(count));
       expect(badge?.getAttribute('data-background')).toBe('#FFFFFF');
       expect(badge?.getAttribute('data-color')).toBe('#7C3AED');
@@ -237,7 +238,9 @@ describe('CapsuleRow.android', () => {
         ],
       }),
     );
-    for (const chip of chips(container)) fireEvent.click(chip);
+    for (const chip of chips(container)) {
+      fireEvent.click(chip);
+    }
     expect(handlers.sheet).toHaveBeenCalledTimes(1);
     expect(handlers.rail).toHaveBeenCalledTimes(1);
     expect(handlers.toggle).toHaveBeenCalledTimes(1);

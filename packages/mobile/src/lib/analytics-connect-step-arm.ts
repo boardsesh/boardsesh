@@ -26,7 +26,9 @@ type ArmRegisterClient = Pick<PostHog, 'register' | 'unregister'>;
 let lastRegisteredArm: ConnectStepArm | null | undefined;
 
 function warnOnFailure(error: unknown): void {
-  if (__DEV__) console.warn('[analytics] failed to register the connect-step arm', error);
+  if (__DEV__) {
+    console.warn('[analytics] failed to register the connect-step arm', error);
+  }
 }
 
 // The SDK's register/unregister are declared async but can also throw
@@ -37,10 +39,15 @@ function settle(result: unknown): void {
 
 function apply(arm: ConnectStepArm | null, client?: ArmRegisterClient | null): void {
   const target = client ?? getPostHogClient();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   try {
-    if (arm) settle(target.register({ [CONNECT_STEP_ARM_SUPER_PROPERTY]: arm }));
-    else settle(target.unregister(CONNECT_STEP_ARM_SUPER_PROPERTY));
+    if (arm) {
+      settle(target.register({ [CONNECT_STEP_ARM_SUPER_PROPERTY]: arm }));
+    } else {
+      settle(target.unregister(CONNECT_STEP_ARM_SUPER_PROPERTY));
+    }
   } catch (error) {
     warnOnFailure(error);
   }
@@ -52,14 +59,18 @@ function apply(arm: ConnectStepArm | null, client?: ArmRegisterClient | null): v
  * nothing changed, since every `register()` is a persisted write.
  */
 export function registerConnectStepArm(arm: ConnectStepArm | null): void {
-  if (lastRegisteredArm === arm) return;
+  if (lastRegisteredArm === arm) {
+    return;
+  }
   lastRegisteredArm = arm;
   apply(arm);
 }
 
 /** Puts the remembered arm back after `analytics.reset()` wiped it. */
 export function reregisterConnectStepArm(client?: ArmRegisterClient | null): void {
-  if (lastRegisteredArm === undefined) return;
+  if (lastRegisteredArm === undefined) {
+    return;
+  }
   apply(lastRegisteredArm, client);
 }
 

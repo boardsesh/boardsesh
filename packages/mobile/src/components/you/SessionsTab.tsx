@@ -49,8 +49,12 @@ type SessionsTabProps = {
 
 // String-literal `t(...)` per call so the catalog keys stay statically greppable.
 function sectionLabel(bucket: FeedRecencyBucket, t: TFunc): string {
-  if (bucket === 'today') return t('mobile.sessions.sectionToday');
-  if (bucket === 'thisWeek') return t('mobile.sessions.sectionThisWeek');
+  if (bucket === 'today') {
+    return t('mobile.sessions.sectionToday');
+  }
+  if (bucket === 'thisWeek') {
+    return t('mobile.sessions.sectionThisWeek');
+  }
   return t('mobile.sessions.sectionEarlier');
 }
 
@@ -154,7 +158,9 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
     const flattened: FeedRow[] = [];
     for (const group of groups) {
       flattened.push({ type: 'header', bucket: group.bucket });
-      for (const item of group.sessions) flattened.push({ type: 'session', item });
+      for (const item of group.sessions) {
+        flattened.push({ type: 'session', item });
+      }
     }
     return flattened;
   }, [sessions, now]);
@@ -208,7 +214,9 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
   );
 
   const handleEndReached = useCallback(() => {
-    if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
+    if (feed.hasNextPage && !feed.isFetchingNextPage) {
+      void feed.fetchNextPage();
+    }
   }, [feed]);
 
   const renderItem = useCallback(

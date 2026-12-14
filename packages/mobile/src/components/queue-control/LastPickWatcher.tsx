@@ -6,7 +6,9 @@ import { getCredentialGeneration, subscribeToCredentialChanges } from '../../lib
 
 /** The board a pick belongs to: the stored active board, its angle aside (an angle is not another board). */
 export function lastPickBoardKey(boardConfig: BoardConfig | null): string | null {
-  if (!boardConfig) return null;
+  if (!boardConfig) {
+    return null;
+  }
   return `${boardConfig.boardName}:${boardConfig.layoutId}:${boardConfig.sizeId}:${boardConfig.setIds}`;
 }
 
@@ -34,8 +36,12 @@ type WatchedState = {
  */
 export function lastPickChange(previous: WatchedState, next: WatchedState): 'ends' | 'carries' | 'keeps' {
   const boardArrived = previous.boardKey === null && next.boardKey !== null;
-  if ((previous.boardKey !== next.boardKey && !boardArrived) || previous.generation !== next.generation) return 'ends';
-  if (previous.currentItemUuid === next.currentItemUuid) return 'keeps';
+  if ((previous.boardKey !== next.boardKey && !boardArrived) || previous.generation !== next.generation) {
+    return 'ends';
+  }
+  if (previous.currentItemUuid === next.currentItemUuid) {
+    return 'keeps';
+  }
   // The restore only lands on an empty queue, in the render that marks it done.
   const restoreLanded = !previous.restored && next.restored && previous.currentItemUuid === null;
   return restoreLanded ? 'carries' : 'ends';
@@ -70,10 +76,15 @@ export function LastPickWatcher(): null {
     const next: WatchedState = { currentItemUuid, boardKey, generation, restored };
     const previous = previousRef.current;
     previousRef.current = next;
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     const change = lastPickChange(previous, next);
-    if (change === 'ends') clearLastPick();
-    else if (change === 'carries') carryLastPickOverRestore(previous.currentItemUuid, currentItemUuid);
+    if (change === 'ends') {
+      clearLastPick();
+    } else if (change === 'carries') {
+      carryLastPickOverRestore(previous.currentItemUuid, currentItemUuid);
+    }
   }, [currentItemUuid, boardKey, generation, restored]);
   return null;
 }

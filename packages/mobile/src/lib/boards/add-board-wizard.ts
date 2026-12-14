@@ -90,7 +90,9 @@ export function parseWizardPath(value: unknown): AddBoardWizardPath | null {
 
 /** Read a `trail` route param: the counted steps before this one, in order. Unknown names are dropped. */
 export function parseWizardTrail(value: unknown): AddBoardWizardStep[] {
-  if (typeof value !== 'string' || value.length === 0) return [];
+  if (typeof value !== 'string' || value.length === 0) {
+    return [];
+  }
   return value.split(',').filter((step): step is AddBoardWizardStep => COUNTED_STEPS.has(step));
 }
 
@@ -137,7 +139,9 @@ export function wizardStepPosition(
   trail: readonly AddBoardWizardStep[],
   { boardTypeKnown = false }: { boardTypeKnown?: boolean } = {},
 ): WizardStepPosition {
-  if (step === 'where' || step === 'spray') return null;
+  if (step === 'where' || step === 'spray') {
+    return null;
+  }
   const current = trail.length + 1;
   const total = current + stepsAfter(step, boardTypeKnown);
   return total > 1 ? { current, total } : null;
@@ -158,9 +162,15 @@ type WizardHref = { pathname: string; params: Record<string, string> };
 
 function baseParams(context: WizardRouteContext): Record<string, string> {
   const params: Record<string, string> = { entry: context.entry };
-  if (context.returnTo !== undefined) params.returnTo = context.returnTo;
-  if (context.source !== undefined) params.source = context.source;
-  if (context.trail.length > 0) params.trail = context.trail.join(',');
+  if (context.returnTo !== undefined) {
+    params.returnTo = context.returnTo;
+  }
+  if (context.source !== undefined) {
+    params.source = context.source;
+  }
+  if (context.trail.length > 0) {
+    params.trail = context.trail.join(',');
+  }
   return params;
 }
 
@@ -172,7 +182,9 @@ export function wizardWhereHref(context: Omit<WizardRouteContext, 'trail'>): Wiz
 /** "Which gym?". `boardType` opens it filtered to that type. */
 export function wizardGymHref(context: WizardRouteContext, boardType?: string | null): WizardHref {
   const params = baseParams(context);
-  if (boardType) params.boardType = boardType;
+  if (boardType) {
+    params.boardType = boardType;
+  }
   return { pathname: '/boards/add/gym', params };
 }
 
@@ -184,7 +196,9 @@ export function wizardGymBoardsHref(
 ): WizardHref {
   const params = baseParams(context);
   params.gymUuid = gymUuid;
-  if (boardType) params.boardType = boardType;
+  if (boardType) {
+    params.boardType = boardType;
+  }
   return { pathname: '/boards/add/gym-boards', params };
 }
 
@@ -195,7 +209,9 @@ export function wizardGymBoardsHref(
  */
 export function wizardFriendHref(context: WizardRouteContext, options: { fromShelf?: boolean } = {}): WizardHref {
   const params = baseParams(context);
-  if (options.fromShelf) params.shelf = '1';
+  if (options.fromShelf) {
+    params.shelf = '1';
+  }
   return { pathname: '/boards/add/friend', params };
 }
 
@@ -206,7 +222,9 @@ export function wizardFriendHref(context: WizardRouteContext, options: { fromShe
  */
 export function wizardNewGymHref(context: WizardRouteContext, boardType?: string | null): WizardHref {
   const params = baseParams(context);
-  if (boardType) params.boardType = boardType;
+  if (boardType) {
+    params.boardType = boardType;
+  }
   return { pathname: '/boards/add/new-gym', params };
 }
 
@@ -221,7 +239,9 @@ export function wizardBoardHref(
 ): WizardHref {
   const params = baseParams(context);
   params.path = path;
-  if (options.gymUuid) params.gymUuid = options.gymUuid;
+  if (options.gymUuid) {
+    params.gymUuid = options.gymUuid;
+  }
   return { pathname: '/boards/add/board', params };
 }
 
@@ -252,7 +272,9 @@ export function wizardSetupHref(
   } else if (setup.boardType) {
     params.boardType = setup.boardType;
   }
-  if (setup.gymUuid) params.gymUuid = setup.gymUuid;
+  if (setup.gymUuid) {
+    params.gymUuid = setup.gymUuid;
+  }
   return { pathname: '/boards/create', params };
 }
 

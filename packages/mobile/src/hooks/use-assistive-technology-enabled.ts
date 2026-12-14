@@ -19,14 +19,18 @@ export function useAssistiveTechnologyEnabled(): boolean {
     let mounted = true;
     AccessibilityInfo.isScreenReaderEnabled()
       .then((enabled) => {
-        if (mounted) setScreenReaderEnabled(enabled);
+        if (mounted) {
+          setScreenReaderEnabled(enabled);
+        }
       })
       .catch(() => {});
     const subscriptions = [AccessibilityInfo.addEventListener('screenReaderChanged', setScreenReaderEnabled)];
     if (Platform.OS === 'android') {
       AccessibilityInfo.isAccessibilityServiceEnabled()
         .then((enabled) => {
-          if (mounted) setAccessibilityServiceEnabled(enabled);
+          if (mounted) {
+            setAccessibilityServiceEnabled(enabled);
+          }
         })
         .catch(() => {});
       subscriptions.push(
@@ -35,7 +39,9 @@ export function useAssistiveTechnologyEnabled(): boolean {
     }
     return () => {
       mounted = false;
-      for (const subscription of subscriptions) subscription.remove();
+      for (const subscription of subscriptions) {
+        subscription.remove();
+      }
     };
   }, []);
 

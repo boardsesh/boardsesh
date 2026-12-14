@@ -62,7 +62,9 @@ describe('assignConnectStepArm', () => {
     const total = 4000;
     for (let index = 0; index < total; index += 1) {
       const suffix = index.toString(16).padStart(12, '0');
-      if (assignConnectStepArm(`00000000-0000-4000-8000-${suffix}`) === 'treatment') treatment += 1;
+      if (assignConnectStepArm(`00000000-0000-4000-8000-${suffix}`) === 'treatment') {
+        treatment += 1;
+      }
     }
     // 4000 draws: three standard deviations is about ±95.
     expect(Math.abs(treatment - total / 2)).toBeLessThan(120);

@@ -32,7 +32,9 @@ export const CAPACITY_FULL_REASON = 'capacity_full';
  * off a raw graphql-request error alike.
  */
 export function isIntegrationFullError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const lifted = (error as { extensions?: { code?: unknown } | null }).extensions?.code;
   const code = typeof lifted === 'string' ? lifted : extractGraphqlCode(error);
   return code === INTEGRATION_FULL_CODE;
@@ -41,8 +43,12 @@ export function isIntegrationFullError(error: unknown): boolean {
 /** What the backend's final redirect says about the connect. */
 export function readConnectRedirect(redirectUrl: string): Exclude<StravaConnectResult, 'cancelled'> {
   const params = parseDeepLinkQueryParams(redirectUrl);
-  if (params.get('status') === 'connected') return 'connected';
-  if (params.get('reason') === CAPACITY_FULL_REASON) return 'full';
+  if (params.get('status') === 'connected') {
+    return 'connected';
+  }
+  if (params.get('reason') === CAPACITY_FULL_REASON) {
+    return 'full';
+  }
   return 'error';
 }
 
@@ -74,7 +80,9 @@ function finish(result: StravaConnectResult, source: StravaConnectSource): Strav
  * Never throws: every failure maps to a result the caller can render.
  */
 export async function connectStrava(source: StravaConnectSource): Promise<StravaConnectResult> {
-  if (Platform.OS === 'web') return 'error';
+  if (Platform.OS === 'web') {
+    return 'error';
+  }
   let handoff: string;
   try {
     // Every connect surface discloses the automatic uploads before the tap, so
@@ -86,11 +94,15 @@ export async function connectStrava(source: StravaConnectSource): Promise<Strava
     );
     handoff = response.createIntegrationOAuthHandoff;
   } catch (error) {
-    if (isIntegrationFullError(error)) return finish('full', source);
+    if (isIntegrationFullError(error)) {
+      return finish('full', source);
+    }
     reportHandledError(error, { tags: { source: 'integration', op: 'strava-connect', step: 'handoff' } });
     return finish('error', source);
   }
-  if (!handoff) return finish('error', source);
+  if (!handoff) {
+    return finish('error', source);
+  }
 
   const startUrl = `${BACKEND_URL}/integrations/strava/start?handoff=${encodeURIComponent(handoff)}`;
 
@@ -102,6 +114,8 @@ export async function connectStrava(source: StravaConnectSource): Promise<Strava
     return finish('error', source);
   }
 
-  if (result.type !== 'success') return finish('cancelled', source);
+  if (result.type !== 'success') {
+    return finish('cancelled', source);
+  }
   return finish(readConnectRedirect(result.url), source);
 }

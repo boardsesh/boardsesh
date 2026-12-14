@@ -34,7 +34,9 @@ export type LocationAskAnswer = 'allow' | 'open_settings' | 'not_now';
  * record) is not a snooze.
  */
 export function isLocationAskSnoozed(snoozedUntil: unknown, now: number): boolean {
-  if (typeof snoozedUntil !== 'number' || !Number.isFinite(snoozedUntil)) return false;
+  if (typeof snoozedUntil !== 'number' || !Number.isFinite(snoozedUntil)) {
+    return false;
+  }
   return now < snoozedUntil && snoozedUntil - now <= LOCATION_ASK_SNOOZE_MS;
 }
 

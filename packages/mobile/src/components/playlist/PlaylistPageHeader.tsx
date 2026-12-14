@@ -84,7 +84,9 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
   const width = measuredWidth ?? Math.min(window.width, READABLE_CONTENT_WIDTH);
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.width);
-    if (next > 0) setMeasuredWidth((current) => (current === next ? current : next));
+    if (next > 0) {
+      setMeasuredWidth((current) => (current === next ? current : next));
+    }
   }, []);
   const insets = useSafeAreaInsets();
   const { colorScheme } = useTheme();
@@ -95,7 +97,9 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
   const renderUuid = render?.climbUuid;
   // A climb that fails to draw hands the plate to the next candidate.
   const handleArtError = useCallback(() => {
-    if (renderUuid) onRenderError(renderUuid);
+    if (renderUuid) {
+      onRenderError(renderUuid);
+    }
   }, [renderUuid, onRenderError]);
   const stampKind: PageHeaderStamp = stamp?.creatorName ? 'face' : stamp?.saveCount ? 'count' : 'none';
   const hasStamp = stampKind !== 'none';
@@ -213,7 +217,9 @@ const PageStamp = memo(function PageStamp({ stamp }: { stamp: PlaylistPageStamp 
   const countText = saveCount ? compactSaveCount(saveCount, decimalSeparatorFor(language)) : null;
   const label = playlistStampLabel({ stampCreatorName: creatorName, stampSaveCount: saveCount }, t, language);
   const openProfile = useCallback(() => {
-    if (creatorUserId) router.push({ pathname: '/users/[userId]', params: { userId: creatorUserId } });
+    if (creatorUserId) {
+      router.push({ pathname: '/users/[userId]', params: { userId: creatorUserId } });
+    }
   }, [creatorUserId]);
   const content = (
     <>

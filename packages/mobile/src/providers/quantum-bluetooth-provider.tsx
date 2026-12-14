@@ -146,7 +146,9 @@ export {
 } from './quantum-bluetooth-context';
 
 function modelPickerConfig(modelId: QuantumBoardModelId | null): BleBoardConfig | undefined {
-  if (!modelId) return undefined;
+  if (!modelId) {
+    return undefined;
+  }
   const model = QUANTUM_MODELS[modelId];
   return {
     boardName: 'quantum',
@@ -158,7 +160,9 @@ function modelPickerConfig(modelId: QuantumBoardModelId | null): BleBoardConfig 
 
 function validateDiodeIds(diodeIds: readonly number[]): number[] {
   const uniqueDiodeIds = [...new Set(diodeIds)];
-  if (uniqueDiodeIds.length !== diodeIds.length) throw new Error('Quantum layer diode ids must be unique');
+  if (uniqueDiodeIds.length !== diodeIds.length) {
+    throw new Error('Quantum layer diode ids must be unique');
+  }
   if (uniqueDiodeIds.length === 0 || uniqueDiodeIds.length > MAX_DIODES_PER_LAYER) {
     throw new Error(`Quantum layers require 1 to ${MAX_DIODES_PER_LAYER} unique diodes`);
   }
@@ -201,8 +205,9 @@ function resolvePresenceClimb(
     return null;
   }
   const lightTarget = buildQuantumClimbLightTarget(climb, geometry, selectedModel.layoutId, geometryGeneration);
-  if (!lightTarget.ok && ['wrong-board', 'wrong-layout', 'wrong-size', 'missing-route'].includes(lightTarget.reason))
+  if (!lightTarget.ok && ['wrong-board', 'wrong-layout', 'wrong-size', 'missing-route'].includes(lightTarget.reason)) {
     return null;
+  }
   return [
     controllerRouteUuid,
     {
@@ -246,7 +251,9 @@ async function recoverRoutePresence(
     );
   });
   const database = getDatabaseHandle();
-  if (!database || routeUuids.length === 0) return { routes: recoveredRoutes, geometryGeneration };
+  if (!database || routeUuids.length === 0) {
+    return { routes: recoveredRoutes, geometryGeneration };
+  }
 
   try {
     const localClimbs = await getQuantumRoutePresenceClimbsLocal(
@@ -262,7 +269,9 @@ async function recoverRoutePresence(
         geometry,
         geometryGeneration,
       );
-      if (!resolvedClimb) continue;
+      if (!resolvedClimb) {
+        continue;
+      }
       const recoveredRoute = recoveredRoutes.get(resolvedClimb[0]);
       if (!recoveredRoute || (recoveredRoute.geometryKnown !== true && resolvedClimb[1].geometryKnown)) {
         recoveredRoutes.set(...resolvedClimb);
@@ -307,7 +316,9 @@ function applyRecoveredRoutePresence(
     }
   }
   for (const [routeUuid, recoveredRoute] of recoveredRoutes) {
-    if (hasPhysicallyConfirmedGeometry(resolvedRoutes.get(routeUuid))) continue;
+    if (hasPhysicallyConfirmedGeometry(resolvedRoutes.get(routeUuid))) {
+      continue;
+    }
     resolvedRoutes.set(routeUuid, recoveredRoute);
   }
 }
@@ -429,13 +440,19 @@ export function QuantumBluetoothProvider({
   } | null>(null);
   const playerResolutionRef = useRef(playerResolution);
   const resolvePlayer = useCallback(async () => {
-    if (!sessionId) return getOrCreateQuantumSoloPlayer();
-    if (!accountId || (await getStoredCreatedSessionId()) !== sessionId) return null;
+    if (!sessionId) {
+      return getOrCreateQuantumSoloPlayer();
+    }
+    if (!accountId || (await getStoredCreatedSessionId()) !== sessionId) {
+      return null;
+    }
     return getQuantumSessionPlayer({ sessionId, accountId });
   }, [accountId, sessionId]);
   const publishPlayerResolution = useCallback(
     (player: QuantumLocalPlayer | null) => {
-      if (!isSelectionCurrent()) return;
+      if (!isSelectionCurrent()) {
+        return;
+      }
       const resolution = { scope: selectionIdentity, player };
       playerResolutionRef.current = resolution;
       setPlayerResolution(resolution);
@@ -478,7 +495,9 @@ export function QuantumBluetoothProvider({
 
   const reportConfirmedRoster = useCallback(
     (snapshot: QuantumRosterSnapshot, connection: ActivePresenceConnection | null) => {
-      if (!connection) return;
+      if (!connection) {
+        return;
+      }
       // This is the only server boundary for controller state. It intentionally
       // reconstructs a fresh display-safe object and never spreads a controller
       // player, so controller user/route UUIDs cannot leak into GraphQL.
@@ -487,8 +506,9 @@ export function QuantumBluetoothProvider({
         if (
           activePresenceConnectionRef.current?.generation !== connection.generation ||
           activeConnectionIdentityRef.current !== selectionIdentityRef.current
-        )
+        ) {
           return;
+        }
         if (connection.boardId !== null) {
           await presenceControlsRef.current.reportLayersForBoard(connection.boardId, sanitized);
         } else {
@@ -526,9 +546,13 @@ export function QuantumBluetoothProvider({
 
       for (let recoveryAttempt = 0; recoveryAttempt < QUANTUM_PRESENCE_RECOVERY_ATTEMPTS; recoveryAttempt += 1) {
         const recovery = await recoverRoutePresence(presenceSnapshot, modelId, resolvedRoutePresenceRef.current);
-        if (!connectionIsCurrent()) return false;
+        if (!connectionIsCurrent()) {
+          return false;
+        }
         const latestSnapshot = controller.snapshot;
-        if (!latestSnapshot) return false;
+        if (!latestSnapshot) {
+          return false;
+        }
         if (latestSnapshot.revision !== presenceSnapshot.revision) {
           presenceSnapshot = latestSnapshot;
           continue;
@@ -550,9 +574,13 @@ export function QuantumBluetoothProvider({
         return true;
       }
 
-      if (!connectionIsCurrent()) return false;
+      if (!connectionIsCurrent()) {
+        return false;
+      }
       const latestSnapshot = controller.snapshot;
-      if (!latestSnapshot) return false;
+      if (!latestSnapshot) {
+        return false;
+      }
       // Constant controller churn must not leave the wall unclaimed. Report the
       // exact latest roster with existing mappings; unknown routes fail closed
       // to null/geometryKnown=false and self-heal on the next refresh.
@@ -578,7 +606,9 @@ export function QuantumBluetoothProvider({
     activePresenceConnectionRef.current = null;
     boundPresenceBoardIdRef.current = null;
     resolvedRoutePresenceRef.current.clear();
-    if (ownedPresence) presenceControlsRef.current.resetPresence();
+    if (ownedPresence) {
+      presenceControlsRef.current.resetPresence();
+    }
     const boardId = connection?.boardId;
     if (boardId !== null && boardId !== undefined) {
       await enqueuePresenceWrite(() => presenceControlsRef.current.reportDisconnectForBoard(boardId));
@@ -591,15 +621,20 @@ export function QuantumBluetoothProvider({
       let settled = false;
       let devices: PickerState['devices'] = [];
       function finish(result: { deviceId: string } | { error: Error }) {
-        if (settled) return;
+        if (settled) {
+          return;
+        }
         settled = true;
         signal?.removeEventListener('abort', handleAbort);
         if (cancelActivePickerRef.current === cancel) {
           cancelActivePickerRef.current = null;
           setPickerState(null);
         }
-        if ('deviceId' in result) resolve(result.deviceId);
-        else reject(result.error);
+        if ('deviceId' in result) {
+          resolve(result.deviceId);
+        } else {
+          reject(result.error);
+        }
       }
       function cancel(error: Error) {
         finish({ error });
@@ -615,7 +650,9 @@ export function QuantumBluetoothProvider({
       }
       signal?.addEventListener('abort', handleAbort, { once: true });
       const update = (nextDevices: PickerState['devices']) => {
-        if (settled || cancelActivePickerRef.current !== cancel) return;
+        if (settled || cancelActivePickerRef.current !== cancel) {
+          return;
+        }
         devices = nextDevices;
         setPickerState((current) =>
           current
@@ -629,7 +666,9 @@ export function QuantumBluetoothProvider({
         );
       };
       const stopScanning = () => {
-        if (settled || cancelActivePickerRef.current !== cancel) return;
+        if (settled || cancelActivePickerRef.current !== cancel) {
+          return;
+        }
         setPickerState((current) => (current ? { ...current, isScanning: false } : current));
       };
       try {
@@ -638,7 +677,9 @@ export function QuantumBluetoothProvider({
         cancel(error instanceof Error ? error : new Error('Device selection failed'));
         return;
       }
-      if (settled || cancelActivePickerRef.current !== cancel) return;
+      if (settled || cancelActivePickerRef.current !== cancel) {
+        return;
+      }
       setPickerState({
         devices,
         isScanning: true,
@@ -651,7 +692,9 @@ export function QuantumBluetoothProvider({
   const disposeConnection = useCallback(
     async (options: DisposeConnectionOptions = {}): Promise<boolean> => {
       const owner = activeConnectionOwnerRef.current;
-      if (options.expectedOwner !== undefined && owner !== options.expectedOwner) return false;
+      if (options.expectedOwner !== undefined && owner !== options.expectedOwner) {
+        return false;
+      }
 
       // Detach owner-sensitive resources before awaiting native teardown. A
       // replacement connection may start while an old vendor stack is still
@@ -673,7 +716,9 @@ export function QuantumBluetoothProvider({
       setRoster(null);
       const presenceDisconnect = disconnectPresence();
       try {
-        if (transport && options.disconnectTransport !== false) await transport.disconnect();
+        if (transport && options.disconnectTransport !== false) {
+          await transport.disconnect();
+        }
       } finally {
         await presenceDisconnect;
       }
@@ -699,9 +744,12 @@ export function QuantumBluetoothProvider({
 
   const connect = useCallback<QuantumBluetoothActions['connect']>(
     (targetSerial, targetDeviceId) => {
-      if (!selectedModelId || !sessionContextReady || !isSelectionCurrent() || isSelectionIntentCurrent?.() === false)
+      if (!selectedModelId || !sessionContextReady || !isSelectionCurrent() || isSelectionIntentCurrent?.() === false) {
         return Promise.resolve(false);
-      if (connectPromiseRef.current) return connectPromiseRef.current;
+      }
+      if (connectPromiseRef.current) {
+        return connectPromiseRef.current;
+      }
       if (activeConnectionIdentityRef.current === selectionIdentity && controllerRef.current) {
         return Promise.resolve(false);
       }
@@ -716,22 +764,36 @@ export function QuantumBluetoothProvider({
       const operation = (async () => {
         const modelId = selectedModelId;
         const loaded = playerResolutionRef.current;
-        if (sessionId && (loaded?.scope !== attemptIdentity || !loaded.player)) return false;
-        if (!attemptIsCurrent()) return false;
+        if (sessionId && (loaded?.scope !== attemptIdentity || !loaded.player)) {
+          return false;
+        }
+        if (!attemptIsCurrent()) {
+          return false;
+        }
         setStatus('connecting');
         setLastError(null);
 
         try {
           const permissionsGranted = await requestBleRuntimePermissions();
-          if (!attemptIsCurrent()) return false;
-          if (!permissionsGranted) throw new Error('Bluetooth permission was not granted');
+          if (!attemptIsCurrent()) {
+            return false;
+          }
+          if (!permissionsGranted) {
+            throw new Error('Bluetooth permission was not granted');
+          }
           const player = loaded?.scope === attemptIdentity ? loaded.player : await resolvePlayer();
-          if (!attemptIsCurrent()) return false;
-          if (!player) throw new Error('This phone cannot drive the Quantum wall');
+          if (!attemptIsCurrent()) {
+            return false;
+          }
+          if (!player) {
+            throw new Error('This phone cannot drive the Quantum wall');
+          }
           publishPlayerResolution(player);
 
           await disposeConnection();
-          if (!attemptIsCurrent()) return false;
+          if (!attemptIsCurrent()) {
+            return false;
+          }
           const transport = createQuantumBluetoothTransport(devicePicker);
           activeConnectionOwnerRef.current = connectionOwner;
           activeConnectionIdentityRef.current = attemptIdentity;
@@ -741,7 +803,9 @@ export function QuantumBluetoothProvider({
             // A model change may already have detached this owner before the
             // chooser/GATT promise resolves. Retire the old transport directly
             // so its late physical link cannot survive owner-aware cleanup.
-            if (!disposed) await transport.disconnect().catch(() => {});
+            if (!disposed) {
+              await transport.disconnect().catch(() => {});
+            }
           };
           const connected = await transport.requestAndConnect(
             modelId,
@@ -762,7 +826,9 @@ export function QuantumBluetoothProvider({
           controllerRef.current = controller;
           removeControllerListenerRef.current = controller.subscribe(setRoster);
           removeDisconnectListenerRef.current = transport.onDisconnect((info) => {
-            if (activeConnectionOwnerRef.current !== connectionOwner) return;
+            if (activeConnectionOwnerRef.current !== connectionOwner) {
+              return;
+            }
             setStatus('disconnected');
             setLastError(new Error(info?.description ?? 'Quantum controller disconnected'));
             void disposeConnection({ expectedOwner: connectionOwner, disconnectTransport: false });
@@ -818,16 +884,22 @@ export function QuantumBluetoothProvider({
           setStatus('connected');
           return true;
         } catch (error) {
-          if (!attemptIsCurrent()) return false;
+          if (!attemptIsCurrent()) {
+            return false;
+          }
           await disposeConnection();
-          if (!attemptIsCurrent()) return false;
+          if (!attemptIsCurrent()) {
+            return false;
+          }
           const normalized = error instanceof Error ? error : new Error('Quantum controller connection failed');
           setLastError(normalized);
           setStatus(selectedModelIdRef.current ? 'disconnected' : 'inactive');
           return false;
         }
       })().finally(() => {
-        if (connectPromiseRef.current === operation) connectPromiseRef.current = null;
+        if (connectPromiseRef.current === operation) {
+          connectPromiseRef.current = null;
+        }
       });
       connectPromiseRef.current = operation;
       return operation;
@@ -886,13 +958,17 @@ export function QuantumBluetoothProvider({
 
   const refresh = useCallback<QuantumBluetoothActions['refresh']>(async () => {
     const controller = controllerRef.current;
-    if (!controller || !canUseConnection()) return null;
+    if (!controller || !canUseConnection()) {
+      return null;
+    }
     const presenceConnection = activePresenceConnectionRef.current;
     const connectionOwner = activeConnectionOwnerRef.current;
     const modelId = selectedModelIdRef.current;
     try {
       const snapshot = await controller.refresh(canUseConnection);
-      if (!canUseConnection()) return null;
+      if (!canUseConnection()) {
+        return null;
+      }
       const transport = transportRef.current;
       if (modelId && presenceConnection && connectionOwner !== null && transport) {
         await recoverAndReportRoster({
@@ -908,7 +984,9 @@ export function QuantumBluetoothProvider({
       return controller.snapshot ?? snapshot;
     } catch (error) {
       const normalized = error instanceof Error ? error : new Error('Quantum roster refresh failed');
-      if (canUseConnection()) setLastError(normalized);
+      if (canUseConnection()) {
+        setLastError(normalized);
+      }
       throw normalized;
     }
   }, [canUseConnection, recoverAndReportRoster]);
@@ -923,9 +1001,13 @@ export function QuantumBluetoothProvider({
           getQuantumGeometryGeneration(input.layoutId, input.sizeId) === transactionGeometryGeneration);
       try {
         const player = requireCurrentPlayer();
-        if (!isEligible()) throw new Error('Quantum driving intent changed');
+        if (!isEligible()) {
+          throw new Error('Quantum driving intent changed');
+        }
         const controller = controllerRef.current;
-        if (!controller) throw new Error('Quantum controller is not connected');
+        if (!controller) {
+          throw new Error('Quantum controller is not connected');
+        }
         const presenceConnection = activePresenceConnectionRef.current;
         const connectionOwner = activeConnectionOwnerRef.current;
         const modelId = selectedModelIdRef.current;
@@ -938,7 +1020,9 @@ export function QuantumBluetoothProvider({
           throw new Error('Quantum climb target belongs to a different board model');
         }
         const color = BOARD_LAYER_COLORS[input.slot];
-        if (!color) throw new Error('Quantum layer color is unavailable');
+        if (!color) {
+          throw new Error('Quantum layer color is unavailable');
+        }
         const requestedDiodeIds = validateDiodeIds(input.diodeIds);
         const activation = {
           routeId: input.controllerRouteUuid,
@@ -961,10 +1045,16 @@ export function QuantumBluetoothProvider({
               }
             }
           : undefined;
-        if (assertTargetAvailable) await assertTargetAvailable();
-        if (!isEligible()) throw new Error('Quantum controller connection changed during activation preflight');
+        if (assertTargetAvailable) {
+          await assertTargetAvailable();
+        }
+        if (!isEligible()) {
+          throw new Error('Quantum controller connection changed during activation preflight');
+        }
         const preflightSnapshot = await controller.refresh(isEligible);
-        if (!isEligible()) throw new Error('Quantum controller connection changed during activation preflight');
+        if (!isEligible()) {
+          throw new Error('Quantum controller connection changed during activation preflight');
+        }
         const rosterRecovered = await recoverAndReportRoster({
           controller,
           initialSnapshot: preflightSnapshot,
@@ -985,7 +1075,9 @@ export function QuantumBluetoothProvider({
           throw new Error('Quantum controller connection changed during activation preflight');
         }
         const confirmedSnapshot = controller.snapshot;
-        if (!confirmedSnapshot) throw new Error('Quantum controller roster is unavailable');
+        if (!confirmedSnapshot) {
+          throw new Error('Quantum controller roster is unavailable');
+        }
         if (
           confirmedSnapshot.players.some(
             (activePlayer) =>
@@ -1033,7 +1125,9 @@ export function QuantumBluetoothProvider({
               : 'Quantum wall has an active route whose diode geometry is unavailable',
           );
         }
-        if (currentGeometryGeneration === null) throw new Error('Quantum geometry is unavailable');
+        if (currentGeometryGeneration === null) {
+          throw new Error('Quantum geometry is unavailable');
+        }
         transactionGeometryGeneration = currentGeometryGeneration;
         const snapshot = await controller.activate({
           ...activation,
@@ -1045,7 +1139,9 @@ export function QuantumBluetoothProvider({
           onActivationSubmitted: input.onActivationSubmitted,
           ...(assertTargetAvailable ? { assertTargetAvailable } : {}),
         });
-        if (!isEligible()) return snapshot;
+        if (!isEligible()) {
+          return snapshot;
+        }
         if (activePresenceConnectionRef.current?.generation === presenceConnection.generation) {
           resolvedRoutePresenceRef.current.set(input.controllerRouteUuid.toLowerCase(), {
             climbUuid: input.climbUuid ?? null,
@@ -1061,7 +1157,9 @@ export function QuantumBluetoothProvider({
         return snapshot;
       } catch (error) {
         const normalized = error instanceof Error ? error : new Error('Quantum layer activation failed');
-        if (isEligible()) setLastError(normalized);
+        if (isEligible()) {
+          setLastError(normalized);
+        }
         throw normalized;
       }
     },
@@ -1073,7 +1171,9 @@ export function QuantumBluetoothProvider({
       try {
         const player = requireCurrentPlayer();
         const controller = controllerRef.current;
-        if (!controller) throw new Error('Quantum controller is not connected');
+        if (!controller) {
+          throw new Error('Quantum controller is not connected');
+        }
         if (!quantumUuidsEqual(player.controllerUserUuid, input.controllerUserUuid)) {
           throw new Error('This phone does not own the requested Quantum layer');
         }
@@ -1085,7 +1185,9 @@ export function QuantumBluetoothProvider({
           routeId: input.controllerRouteUuid,
           isEligible: canUseConnection,
         });
-        if (!canUseConnection()) return snapshot;
+        if (!canUseConnection()) {
+          return snapshot;
+        }
         if (presenceConnection && activePresenceConnectionRef.current?.generation === presenceConnection.generation) {
           resolvedRoutePresenceRef.current.delete(input.controllerRouteUuid.toLowerCase());
         }
@@ -1094,7 +1196,9 @@ export function QuantumBluetoothProvider({
         return snapshot;
       } catch (error) {
         const normalized = error instanceof Error ? error : new Error('Quantum layer removal failed');
-        if (canUseConnection()) setLastError(normalized);
+        if (canUseConnection()) {
+          setLastError(normalized);
+        }
         throw normalized;
       }
     },
@@ -1110,13 +1214,21 @@ export function QuantumBluetoothProvider({
       routeUuid: string,
       activationSubmitted: boolean,
     ): Promise<boolean> => {
-      if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner || !routeUuid) return false;
+      if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner || !routeUuid) {
+        return false;
+      }
       const controller = controllerRef.current;
-      if (!controller) return false;
+      if (!controller) {
+        return false;
+      }
       const snapshot = await controller.refresh(canUseConnection);
-      if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner) return false;
+      if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner) {
+        return false;
+      }
       const owned = snapshot.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
-      if (owned.length === 0) return true;
+      if (owned.length === 0) {
+        return true;
+      }
       // A failed preliminary release may leave the previous, same-route layer
       // intact. Only a submitted activation authorizes removing that target.
       if (!activationSubmitted) {
@@ -1128,15 +1240,18 @@ export function QuantumBluetoothProvider({
         !color ||
         owned[0].color !== quantumLayerColorNumber(color) ||
         !quantumUuidsEqual(owned[0].routeId, routeUuid)
-      )
+      ) {
         return false;
+      }
       const confirmed = await controller.remove({
         userId: intent.userUuid,
         routeId: routeUuid,
         expectedPlayers: snapshot.players,
         isEligible: () => canUseConnection() && activeConnectionOwnerRef.current === intent.owner,
       });
-      if (canUseConnection()) reportConfirmedRoster(confirmed, activePresenceConnectionRef.current);
+      if (canUseConnection()) {
+        reportConfirmedRoster(confirmed, activePresenceConnectionRef.current);
+      }
       return true;
     },
     [canUseConnection, reportConfirmedRoster],
@@ -1144,7 +1259,9 @@ export function QuantumBluetoothProvider({
 
   const stopDriving = useCallback<QuantumBluetoothActions['stopDriving']>(() => {
     // A retained control from a prior physical link cannot stop its replacement.
-    if (!canUseConnection()) return Promise.resolve();
+    if (!canUseConnection()) {
+      return Promise.resolve();
+    }
     clearDrivingIntent();
     // A confirmed live climb stays lit, as on other boards. Only a mutation
     // already submitted when cancelled needs the scoped cleanup in its lane.
@@ -1164,7 +1281,9 @@ export function QuantumBluetoothProvider({
         AppState.currentState === 'active' &&
         currentTarget();
       const operation = driveTailRef.current.then(async () => {
-        if (!isEligible()) return;
+        if (!isEligible()) {
+          return;
+        }
         let mutationSubmitted = false;
         let activationSubmitted = false;
         driveWritingRef.current = true;
@@ -1172,9 +1291,13 @@ export function QuantumBluetoothProvider({
           // Derive replacement ownership from a fresh controller roster. A stale
           // sheet or a queue callback never supplies authority to overwrite it.
           const snapshot = await refresh();
-          if (!isEligible() || !snapshot) return;
+          if (!isEligible() || !snapshot) {
+            return;
+          }
           const owned = snapshot.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
-          if (owned.length > 1) throw new Error('Quantum player has ambiguous layer ownership');
+          if (owned.length > 1) {
+            throw new Error('Quantum player has ambiguous layer ownership');
+          }
           if (
             intent.routeUuid &&
             (owned.length !== 1 ||
@@ -1209,11 +1332,15 @@ export function QuantumBluetoothProvider({
           // A queued or preflight cancellation cannot start another write. An
           // already-issued write may have lit the target: refresh and remove it
           // only if this phone still owns that exact route and color.
-          if (driveIntentRef.current === intent && currentTarget()) clearDrivingIntent();
+          if (driveIntentRef.current === intent && currentTarget()) {
+            clearDrivingIntent();
+          }
           if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid, activationSubmitted))) {
             intent.routeUuid = null;
           }
-          if (currentTarget()) throw error;
+          if (currentTarget()) {
+            throw error;
+          }
         } finally {
           driveWritingRef.current = false;
         }
@@ -1228,13 +1355,16 @@ export function QuantumBluetoothProvider({
     async (input) => {
       const player = requireCurrentPlayer();
       const owner = activeConnectionOwnerRef.current;
-      if (owner === null || !BOARD_LAYER_COLORS[input.slot]) throw new Error('Quantum driving color is unavailable');
+      if (owner === null || !BOARD_LAYER_COLORS[input.slot]) {
+        throw new Error('Quantum driving color is unavailable');
+      }
       const queueGenerationAtInvocation = queueGenerationRef.current;
       const cleanup = stopDriving();
       const request = ++driveRequestRef.current;
       await cleanup;
-      if (driveRequestRef.current !== request || !canUseConnection() || activeConnectionOwnerRef.current !== owner)
+      if (driveRequestRef.current !== request || !canUseConnection() || activeConnectionOwnerRef.current !== owner) {
         return;
+      }
       // Preserve the explicitly displayed preview unless the shared queue moved
       // while the previous color's issued write was settling. Then drive its
       // latest climb rather than silently lighting the stale selection. If that
@@ -1285,7 +1415,9 @@ export function QuantumBluetoothProvider({
 
   useEffect(() => {
     const intent = driveIntentRef.current;
-    if (!intent || queueKey === lastDrivenQueueKeyRef.current) return;
+    if (!intent || queueKey === lastDrivenQueueKeyRef.current) {
+      return;
+    }
     lastDrivenQueueKeyRef.current = queueKey;
     const queueGeneration = queueGenerationRef.current;
     const modelId = selectedModelIdRef.current;
@@ -1313,7 +1445,9 @@ export function QuantumBluetoothProvider({
 
   useEffect(() => {
     const intent = driveIntentRef.current;
-    if (!intent?.routeUuid || driveWritingRef.current || !roster) return;
+    if (!intent?.routeUuid || driveWritingRef.current || !roster) {
+      return;
+    }
     const expectedColor = quantumLayerColorNumber(BOARD_LAYER_COLORS[intent.slot]);
     const owned = roster.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
     if (
@@ -1341,8 +1475,9 @@ export function QuantumBluetoothProvider({
       setConnection(null);
       setRoster(null);
       resolvedRoutePresenceRef.current.clear();
-      if (transportRef.current || activeConnectionOwnerRef.current !== null || ownsPresenceBindingRef.current)
+      if (transportRef.current || activeConnectionOwnerRef.current !== null || ownsPresenceBindingRef.current) {
         void disposeConnection().catch(() => {});
+      }
     }
     if (!selectedModelId) {
       setIsAvailable(null);
@@ -1350,18 +1485,26 @@ export function QuantumBluetoothProvider({
       return;
     }
 
-    if (!selectionChanged) setStatus((current) => (current === 'inactive' ? 'disconnected' : current));
+    if (!selectionChanged) {
+      setStatus((current) => (current === 'inactive' ? 'disconnected' : current));
+    }
     const probe = createQuantumBluetoothTransport(devicePicker);
     void probe.isAvailable().then((available) => {
-      if (!cancelled) setIsAvailable(available);
+      if (!cancelled) {
+        setIsAvailable(available);
+      }
     });
     if (sessionContextReady) {
       void resolvePlayer().then(
         (player) => {
-          if (!cancelled) publishPlayerResolution(player);
+          if (!cancelled) {
+            publishPlayerResolution(player);
+          }
         },
         () => {
-          if (!cancelled) publishPlayerResolution(null);
+          if (!cancelled) {
+            publishPlayerResolution(null);
+          }
         },
       );
     }
@@ -1380,14 +1523,21 @@ export function QuantumBluetoothProvider({
   ]);
 
   useEffect(() => {
-    if (status !== 'connected') return;
+    if (status !== 'connected') {
+      return;
+    }
     const poll = () => {
-      if (AppState.currentState === 'active') void refresh().catch(() => {});
+      if (AppState.currentState === 'active') {
+        void refresh().catch(() => {});
+      }
     };
     const intervalId = setInterval(poll, QUANTUM_ROSTER_POLL_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active') void stopDriving().catch(() => {});
-      else void refresh().catch(() => {});
+      if (nextState !== 'active') {
+        void stopDriving().catch(() => {});
+      } else {
+        void refresh().catch(() => {});
+      }
     });
     return () => {
       clearInterval(intervalId);
@@ -1396,7 +1546,9 @@ export function QuantumBluetoothProvider({
   }, [refresh, status, stopDriving]);
 
   useEffect(() => {
-    if (status !== 'connected') return;
+    if (status !== 'connected') {
+      return;
+    }
     return registerBluetoothConnection(() => {
       void disconnect();
     });
@@ -1407,8 +1559,9 @@ export function QuantumBluetoothProvider({
     return () => {
       mountedRef.current = false;
       invalidateConnectionAttempt();
-      if (transportRef.current || activeConnectionOwnerRef.current !== null || ownsPresenceBindingRef.current)
+      if (transportRef.current || activeConnectionOwnerRef.current !== null || ownsPresenceBindingRef.current) {
         void disposeConnection().catch(() => {});
+      }
     };
   }, [disposeConnection, invalidateConnectionAttempt]);
 

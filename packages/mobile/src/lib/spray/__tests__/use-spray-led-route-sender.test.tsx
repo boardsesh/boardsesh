@@ -373,16 +373,26 @@ describe('spray route transport', () => {
       await vi.waitFor(() => expect(mocks.payload).toHaveBeenCalledTimes(2));
       rerender({ enabled: true });
       act(() => {
-        if (change === 'preview') mocks.ownsLane = false;
-        if (change === 'release') result.current.release();
-        if (change === 'abort') controller.abort();
+        if (change === 'preview') {
+          mocks.ownsLane = false;
+        }
+        if (change === 'release') {
+          result.current.release();
+        }
+        if (change === 'abort') {
+          controller.abort();
+        }
         if (change === 'credentials') {
           mocks.credential++;
           mocks.credentialChanged?.();
         }
-        if (change === 'background') mocks.background?.('background');
+        if (change === 'background') {
+          mocks.background?.('background');
+        }
       });
-      if (change === 'returned-option') rerender({ enabled: false });
+      if (change === 'returned-option') {
+        rerender({ enabled: false });
+      }
       complete(payload);
       expect(await replacement).toBe(false);
       await act(async () => undefined);
@@ -685,7 +695,9 @@ describe('spray route transport', () => {
     ['a missing hold', 'p8r1', false],
     ['a malformed route', 'not-frames', false],
   ])('refuses %s and says so', async (_refusal, frames, staleLayout) => {
-    if (staleLayout) mocks.layout.mockResolvedValueOnce({ ...layout, photoKey: 'old-version' });
+    if (staleLayout) {
+      mocks.layout.mockResolvedValueOnce({ ...layout, photoKey: 'old-version' });
+    }
     const { result } = renderHook(() => useSender());
     expect(await result.current.send(frames)).toBe(false);
     expect(mocks.show).not.toHaveBeenCalled();

@@ -182,7 +182,9 @@ function BoardLiveSessionsBlockComponent({
         : null;
   const cardCount = cards.length;
   useEffect(() => {
-    if (settledState == null || viewedRef.current) return;
+    if (settledState == null || viewedRef.current) {
+      return;
+    }
     viewedRef.current = true;
     track(SHARED_EVENTS.LiveSessionsShelfViewed, { surface: 'board_sheet', count: cardCount, state: settledState });
   }, [settledState, cardCount]);
@@ -192,11 +194,15 @@ function BoardLiveSessionsBlockComponent({
   const leavingRef = useRef(false);
   const leaveSheetThen = useCallback(
     async (navigate: () => void) => {
-      if (leavingRef.current) return;
+      if (leavingRef.current) {
+        return;
+      }
       leavingRef.current = true;
       try {
         const proceed = onBeforeNavigate ? await onBeforeNavigate() : true;
-        if (proceed) navigate();
+        if (proceed) {
+          navigate();
+        }
       } finally {
         leavingRef.current = false;
       }
@@ -234,8 +240,12 @@ function BoardLiveSessionsBlockComponent({
   // Nothing before the first answer, and nothing on error or offline with no
   // answer yet: a sheet must not jump. Once rows have loaded, a failed poll
   // keeps them on screen rather than blinking the block away.
-  if (query.data === undefined) return null;
-  if (!hasRows && viewerInSession) return null;
+  if (query.data === undefined) {
+    return null;
+  }
+  if (!hasRows && viewerInSession) {
+    return null;
+  }
 
   const header = (
     <Text variant="footnote" color={colors.meta} style={styles.sectionHeader}>

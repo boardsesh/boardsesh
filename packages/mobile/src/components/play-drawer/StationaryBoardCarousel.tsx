@@ -84,15 +84,29 @@ export const StationaryBoardCarousel = React.memo(function StationaryBoardCarous
   const swapFrame = useWallSwap(pager, centerPage, revealMode === 'swap', boardTransition);
   const mirrorsSwap = revealMode === 'swap';
   useAnimatedReaction(
-    () => (swapFrameMirror ? (mirrorsSwap ? swapFrame.value : null) : undefined),
+    () => {
+      if (swapFrameMirror) {
+        if (mirrorsSwap) {
+          return swapFrame.value;
+        } else {
+          return null;
+        }
+      } else {
+        return undefined;
+      }
+    },
     (frame) => {
-      if (swapFrameMirror && frame !== undefined) swapFrameMirror.value = frame;
+      if (swapFrameMirror && frame !== undefined) {
+        swapFrameMirror.value = frame;
+      }
     },
     [swapFrameMirror, mirrorsSwap, swapFrame],
   );
   useLayoutEffect(
     () => () => {
-      if (swapFrameMirror) swapFrameMirror.value = null;
+      if (swapFrameMirror) {
+        swapFrameMirror.value = null;
+      }
     },
     [swapFrameMirror],
   );
@@ -161,13 +175,19 @@ export const StationaryBoardCarousel = React.memo(function StationaryBoardCarous
     };
   }, []);
   const publishReadiness = useCallback(() => {
-    if (!mounted.current || readiness.current.generation !== generation) return;
-    const state =
-      readiness.current.art === 'failed'
-        ? 'failed'
-        : readiness.current.art === 'ready' && readiness.current.gpu
-          ? 'ready'
-          : 'loading';
+    if (!mounted.current || readiness.current.generation !== generation) {
+      return;
+    }
+    const resolveState = () => {
+      if (readiness.current.art === 'failed') {
+        return 'failed' as const;
+      }
+      if (readiness.current.art === 'ready' && readiness.current.gpu) {
+        return 'ready' as const;
+      }
+      return 'loading' as const;
+    };
+    const state = resolveState();
     onCurrentArtReadinessChange?.(state);
     runOnUI((nextState: BoardArtReadiness) => {
       'worklet';
@@ -194,7 +214,9 @@ export const StationaryBoardCarousel = React.memo(function StationaryBoardCarous
   }, [centerPage, pageArt, publishReadiness]);
   const handleArtReadiness = useCallback(
     (art: BoardArtReadiness) => {
-      if (!mounted.current || readiness.current.generation !== generation) return;
+      if (!mounted.current || readiness.current.generation !== generation) {
+        return;
+      }
       readiness.current.art = art;
       publishReadiness();
     },
@@ -202,7 +224,9 @@ export const StationaryBoardCarousel = React.memo(function StationaryBoardCarous
   );
   const handleGpuState = useCallback(
     (state: 'unavailable' | 'loading' | 'ready') => {
-      if (!mounted.current || readiness.current.generation !== generation) return;
+      if (!mounted.current || readiness.current.generation !== generation) {
+        return;
+      }
       if (state === 'unavailable') {
         onUnavailable();
         return;

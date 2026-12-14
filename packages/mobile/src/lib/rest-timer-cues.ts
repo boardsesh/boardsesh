@@ -60,7 +60,9 @@ let soundPlayer: SoundPlayer | null | undefined;
 
 function playCueSound(sound: RestTimerCueSound): void {
   try {
-    if (soundPlayer === undefined) soundPlayer = createSoundPlayer();
+    if (soundPlayer === undefined) {
+      soundPlayer = createSoundPlayer();
+    }
     soundPlayer?.play(sound);
   } catch {
     soundPlayer = undefined;
@@ -87,7 +89,9 @@ export function playRestTimerCue(cue: RestTimerCue): void {
   // The haptic has already played, so a slow or failing player never holds it back.
   try {
     // Availability first: on a binary with no sound this never reads the setting.
-    if (!isRestTimerSoundAvailable() || !getSetting('restTimerSound')) return;
+    if (!isRestTimerSoundAvailable() || !getSetting('restTimerSound')) {
+      return;
+    }
     playCueSound(REST_TIMER_CUE_SOUND[cue.kind]);
   } catch {
     // The sink reports its own failures; a beep that did not play is not a

@@ -110,7 +110,9 @@ describe('impression store', () => {
   });
 
   it('keeps only the most recent week', () => {
-    for (let day = 1; day <= 9; day += 1) recordStartPromptImpression(`2026-09-0${day}`);
+    for (let day = 1; day <= 9; day += 1) {
+      recordStartPromptImpression(`2026-09-0${day}`);
+    }
     const { getByTestId } = render(createElement(Probe));
     expect(getByTestId('probe').textContent?.split(':')[1]?.split(',')).toHaveLength(7);
   });

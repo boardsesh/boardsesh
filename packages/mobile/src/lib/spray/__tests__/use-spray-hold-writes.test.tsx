@@ -68,8 +68,12 @@ function deferredInvalidationWrapper() {
 /** Which document each call carried, in the order the hook sent them. */
 function sentDocuments(): string[] {
   return requestMock.mock.calls.map(([document]) => {
-    if (document === REMOVE_SPRAY_WALL_HOLDS) return 'remove';
-    if (document === UPSERT_SPRAY_WALL_HOLDS) return 'upsert';
+    if (document === REMOVE_SPRAY_WALL_HOLDS) {
+      return 'remove';
+    }
+    if (document === UPSERT_SPRAY_WALL_HOLDS) {
+      return 'upsert';
+    }
     throw new Error('Unexpected GraphQL document');
   });
 }
@@ -88,7 +92,9 @@ describe('useSaveSprayHolds', () => {
         }),
     );
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.resolve({ removeSprayWallHolds: 2 });
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.resolve({ removeSprayWallHolds: 2 });
+      }
       return Promise.reject(new Error('upsert failed'));
     });
     const { result } = renderHook(() => useSaveSprayHolds(), { wrapper });
@@ -120,7 +126,9 @@ describe('useSaveSprayHolds', () => {
     });
 
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.resolve({ removeSprayWallHolds: 2 });
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.resolve({ removeSprayWallHolds: 2 });
+      }
       return Promise.resolve({ upsertSprayWallHolds: [{ id: 7 }] });
     });
 
@@ -147,7 +155,9 @@ describe('useSaveSprayHolds', () => {
     // The whole point. The removals landed; the retry must not name them again.
     const onRemoved = vi.fn();
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.resolve({ removeSprayWallHolds: 2 });
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.resolve({ removeSprayWallHolds: 2 });
+      }
       return Promise.reject(new Error('rate limited'));
     });
 
@@ -195,7 +205,9 @@ describe('useSaveSprayHolds', () => {
     // the wall.
     const onRemoved = vi.fn();
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.reject(new Error('nope'));
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.reject(new Error('nope'));
+      }
       return Promise.resolve({ upsertSprayWallHolds: [{ id: 7 }] });
     });
 
@@ -222,7 +234,9 @@ describe('useSaveSprayHolds', () => {
     // every other test green while re-introducing the race where the editor
     // re-seeds from the payload that predates its own save.
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.resolve({ removeSprayWallHolds: 2 });
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.resolve({ removeSprayWallHolds: 2 });
+      }
       return Promise.resolve({ upsertSprayWallHolds: [{ id: 7 }] });
     });
 
@@ -249,7 +263,9 @@ describe('useSaveSprayHolds', () => {
 
   it('sends each half exactly what the plan carried', async () => {
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.resolve({ removeSprayWallHolds: 2 });
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.resolve({ removeSprayWallHolds: 2 });
+      }
       return Promise.resolve({ upsertSprayWallHolds: [{ id: 7 }] });
     });
 
@@ -303,7 +319,9 @@ describe('useSaveSprayHolds', () => {
 
   it('omits the compatibility marker when the save only adds new holds', async () => {
     requestMock.mockImplementation((document: unknown) => {
-      if (document !== UPSERT_SPRAY_WALL_HOLDS) return Promise.reject(new Error('Unexpected GraphQL request'));
+      if (document !== UPSERT_SPRAY_WALL_HOLDS) {
+        return Promise.reject(new Error('Unexpected GraphQL request'));
+      }
       return Promise.resolve({ upsertSprayWallHolds: [{ id: 90 }] });
     });
     const { result } = renderHook(() => useSaveSprayHolds(), { wrapper });
@@ -328,7 +346,9 @@ describe('useSaveSprayHolds', () => {
 
   it('omits the compatibility marker when the save only removes holds', async () => {
     requestMock.mockImplementation((document: unknown) => {
-      if (document !== REMOVE_SPRAY_WALL_HOLDS) return Promise.reject(new Error('Unexpected GraphQL request'));
+      if (document !== REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.reject(new Error('Unexpected GraphQL request'));
+      }
       return Promise.resolve({ removeSprayWallHolds: 2 });
     });
     const onRemoved = vi.fn();
@@ -353,7 +373,9 @@ describe('useSaveSprayHolds', () => {
     const message = 'Field "preserveClimbLinks" is not defined by type "UpsertSprayWallHoldsInput".';
     const unsupported = { response: { errors: [{ message, extensions: { code: 'BAD_USER_INPUT' } }] } };
     requestMock.mockImplementation((document: unknown) => {
-      if (document === REMOVE_SPRAY_WALL_HOLDS) return Promise.resolve({ removeSprayWallHolds: 2 });
+      if (document === REMOVE_SPRAY_WALL_HOLDS) {
+        return Promise.resolve({ removeSprayWallHolds: 2 });
+      }
       return Promise.reject(unsupported);
     });
     const onRemoved = vi.fn();

@@ -60,7 +60,9 @@ export function usePostSessionPrompt(
     }
     let cancelled = false;
     void shouldRequestSessionStoreReview({ sessionId, totalSends }).then((willPrompt) => {
-      if (!cancelled) setReview({ sessionId, decision: willPrompt ? 'review' : 'no_review' });
+      if (!cancelled) {
+        setReview({ sessionId, decision: willPrompt ? 'review' : 'no_review' });
+      }
     });
     return () => {
       cancelled = true;
@@ -73,7 +75,9 @@ export function usePostSessionPrompt(
   const latchedPrompt = latched?.sessionId === sessionId ? latched.prompt : null;
 
   useEffect(() => {
-    if (latchedPrompt === null && live !== 'pending') setLatched({ sessionId, prompt: live });
+    if (latchedPrompt === null && live !== 'pending') {
+      setLatched({ sessionId, prompt: live });
+    }
   }, [latchedPrompt, live, sessionId]);
 
   return latchedPrompt ?? live;
@@ -84,9 +88,17 @@ export function combinePostSessionPrompt(
   review: ReviewDecision,
   stravaEligible: boolean | 'pending',
 ): PostSessionPrompt {
-  if (review === 'none') return 'none';
-  if (review === 'pending') return 'pending';
-  if (review === 'review') return 'review';
-  if (stravaEligible === 'pending') return 'pending';
+  if (review === 'none') {
+    return 'none';
+  }
+  if (review === 'pending') {
+    return 'pending';
+  }
+  if (review === 'review') {
+    return 'review';
+  }
+  if (stravaEligible === 'pending') {
+    return 'pending';
+  }
   return stravaEligible ? 'strava' : 'offline';
 }

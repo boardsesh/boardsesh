@@ -11,7 +11,9 @@ export type QueueContentSnapshot = {
 };
 
 function lineOf(snapshot: QueueContentSnapshot): number | null {
-  if (snapshot.historyCount == null) return null;
+  if (snapshot.historyCount == null) {
+    return null;
+  }
   return historyLine({
     queue: snapshot.queue,
     currentClimbQueueItem: snapshot.currentClimbQueueItem,
@@ -64,7 +66,9 @@ export function restoreRemovedQueueItems(
       anchorUuid = item.uuid;
       continue;
     }
-    if (!removedUuids.has(item.uuid)) continue;
+    if (!removedUuids.has(item.uuid)) {
+      continue;
+    }
     const anchorIndex =
       anchorUuid === null ? -1 : restored.findIndex((restoredItem) => restoredItem.uuid === anchorUuid);
     const insertIndex = anchorIndex + 1;
@@ -78,10 +82,14 @@ export function restoreRemovedQueueItems(
 
   let droppedCount = 0;
   for (let index = restored.length - 1; index >= 0 && restored.length > cap; index -= 1) {
-    if (!readded.has(restored[index].uuid)) continue;
+    if (!readded.has(restored[index].uuid)) {
+      continue;
+    }
     readded.delete(restored[index].uuid);
     restored.splice(index, 1);
-    if (line !== null && index < line) line -= 1;
+    if (line !== null && index < line) {
+      line -= 1;
+    }
     droppedCount += 1;
   }
 

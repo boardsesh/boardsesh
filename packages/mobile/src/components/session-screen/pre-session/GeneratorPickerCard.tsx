@@ -44,8 +44,9 @@ export function GeneratorPickerCard(props: GeneratorPickerCardProps) {
   selectionRef.current = selection;
   const handleChange = useCallback(
     (next: GeneratorSelection) => {
-      if (!hasWorkoutBlocks(selectionRef.current) && hasWorkoutBlocks(next))
+      if (!hasWorkoutBlocks(selectionRef.current) && hasWorkoutBlocks(next)) {
         track(SHARED_EVENTS.WorkoutGeneratorOpened, { targetType: 'session', boardName, angle });
+      }
       onChange(next);
     },
     [onChange, boardName, angle],
@@ -80,7 +81,9 @@ export function GeneratorPickerCardView({
   // every block, so a hidden switch never filters the preview.
   useEffect(() => {
     const cleared = clearUnavailableSizeFilters(selection, sizeFilters);
-    if (cleared !== selection) onChange(cleared);
+    if (cleared !== selection) {
+      onChange(cleared);
+    }
   }, [selection, sizeFilters, onChange]);
 
   return (

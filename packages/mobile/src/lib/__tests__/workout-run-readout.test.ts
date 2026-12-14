@@ -81,7 +81,9 @@ describe('cool-downs', () => {
     const coolDown = readout?.stages[2];
     const position = readout?.current;
     expect(coolDown && position).toBeTruthy();
-    if (!coolDown || !position) return;
+    if (!coolDown || !position) {
+      return;
+    }
 
     expect(workoutStageName(coolDown.kind, t, coolDown.isCoolDown)).toBe('mobile.session.preWorkoutSectionCoolDown');
     expect(formatWorkoutStagePosition(position, t)).toBe(
@@ -97,7 +99,9 @@ describe('cool-downs', () => {
       ['warm', false],
       ['main', false],
     ]);
-    if (!readout?.current) throw new Error('expected a current climb');
+    if (!readout?.current) {
+      throw new Error('expected a current climb');
+    }
     expect(formatWorkoutStagePosition(readout.current, t)).toBe(
       'mobile.session.workoutStagePosition(stage=mobile.session.preWorkoutSectionCoolDown,position=1,total=3)',
     );
@@ -133,13 +137,17 @@ describe('workout stage labels', () => {
   });
 
   it('names every stage kind', () => {
-    for (const kind of WORKOUT_STAGE_KINDS) expect(workoutStageName(kind, t)).toMatch(/^mobile\.session\./);
+    for (const kind of WORKOUT_STAGE_KINDS) {
+      expect(workoutStageName(kind, t)).toMatch(/^mobile\.session\./);
+    }
   });
 
   it('counts a 4x4 climb as a set, and the rep the climber is on with it', () => {
     const fourByFour: WorkoutRun = { stages: [{ id: 'four', kind: 'fourByFour', itemUuids: ['a', 'b', 'c', 'd'] }] };
     const position = describeWorkoutRun(fourByFour, ['a', 'b', 'c', 'd'], 'b')?.current;
-    if (!position) throw new Error('expected a current climb');
+    if (!position) {
+      throw new Error('expected a current climb');
+    }
     expect(formatWorkoutStagePositionWithGo(position, { kind: 'rep', number: 3, total: 4 }, t)).toBe(
       'mobile.session.workoutStageSetPosition(stage=mobile.session.preGeneratorFourByFour,rep=3,reps=4,set=2,sets=4)',
     );
@@ -151,7 +159,9 @@ describe('workout stage labels', () => {
 
   it('adds the try to a limit climb', () => {
     const position = describeWorkoutRun(run, ['w1', 'w2', 'm1'], 'm1')?.current;
-    if (!position) throw new Error('expected a current climb');
+    if (!position) {
+      throw new Error('expected a current climb');
+    }
     expect(formatWorkoutStagePositionWithGo(position, { kind: 'try', number: 3 }, t)).toBe(
       'mobile.workoutRunner.positionWithTry(position=mobile.session.workoutStagePosition(stage=mobile.session.preGeneratorPyramid,position=1,total=1),number=3)',
     );
@@ -160,7 +170,9 @@ describe('workout stage labels', () => {
   it('formats the player subtitle part', () => {
     const position = describeWorkoutRun(run, ['w1', 'w2', 'm1'], 'w2')?.current;
     expect(position).toBeTruthy();
-    if (!position) return;
+    if (!position) {
+      return;
+    }
     expect(formatWorkoutStagePosition(position, t)).toBe(
       'mobile.session.workoutStagePosition(stage=mobile.session.preWorkoutSectionWarmUp,position=2,total=2)',
     );
@@ -172,7 +184,9 @@ describe('workout stage labels', () => {
 describe('formatWorkoutStageParts', () => {
   it('splits a stage climb into its name and the list-style count', () => {
     const position = describeWorkoutRun(run, ['w1', 'w2', 'm1'], 'w2')?.current;
-    if (!position) throw new Error('expected a current climb');
+    if (!position) {
+      throw new Error('expected a current climb');
+    }
     expect(formatWorkoutStageParts(position, null, t)).toEqual({
       stage: 'mobile.session.preWorkoutSectionWarmUp',
       count: 'playView.track.position(position=2,total=2)',
@@ -184,7 +198,9 @@ describe('formatWorkoutStageParts', () => {
   it('counts a 4x4 climb as a set, with the rep the climber is on', () => {
     const fourByFour: WorkoutRun = { stages: [{ id: 'four', kind: 'fourByFour', itemUuids: ['a', 'b'] }] };
     const position = describeWorkoutRun(fourByFour, ['a', 'b'], 'b')?.current;
-    if (!position) throw new Error('expected a current climb');
+    if (!position) {
+      throw new Error('expected a current climb');
+    }
     expect(formatWorkoutStageParts(position, { kind: 'rep', number: 1, total: 4 }, t)).toEqual({
       stage: 'mobile.session.preGeneratorFourByFour',
       count: 'mobile.session.workoutStageSetCount(rep=1,reps=4,set=2,sets=2)',
@@ -195,7 +211,9 @@ describe('formatWorkoutStageParts', () => {
 
   it("carries a limit climb's try with the numbers, never with the name", () => {
     const position = describeWorkoutRun(run, ['w1', 'w2', 'm1'], 'm1')?.current;
-    if (!position) throw new Error('expected a current climb');
+    if (!position) {
+      throw new Error('expected a current climb');
+    }
     const parts = formatWorkoutStageParts(position, { kind: 'try', number: 3 }, t);
     expect(parts.stage).toBe('mobile.session.preGeneratorPyramid');
     expect(parts.count).toBe(
@@ -213,7 +231,9 @@ it('labels partner rounds separately from native reps and sets', () => {
     ['visit'],
     'visit',
   )?.current;
-  if (!position) throw new Error('expected position');
+  if (!position) {
+    throw new Error('expected position');
+  }
   const go = { kind: 'round' as const, number: 3, total: 4, climb: 2, climbs: 4 };
   expect(formatWorkoutStageParts(position, go, t).count).toBe(
     'mobile.session.workoutStageRoundCount(round=3,rounds=4,climb=2,climbs=4)',
@@ -232,7 +252,9 @@ it('shows just the round for one-climb rounds and just the stage for one visit',
     ['visit'],
     'visit',
   )?.current;
-  if (!position) throw new Error('expected position');
+  if (!position) {
+    throw new Error('expected position');
+  }
   const go = { kind: 'round' as const, number: 3, total: 4, climb: 1, climbs: 1 };
   expect(formatWorkoutStagePositionWithGo(position, go, t)).toBe(
     'mobile.session.workoutStageRoundOnlyPosition(stage=mobile.session.preGeneratorFourByFour,round=3,rounds=4)',

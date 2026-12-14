@@ -23,14 +23,20 @@ export async function activatePublishedSprayWall(
 ): Promise<void> {
   onStage?.('fetch_board');
   const board = await fetchBoardByUuid(wallUuid);
-  if (!board) throw new Error('Published wall could not be loaded');
+  if (!board) {
+    throw new Error('Published wall could not be loaded');
+  }
   onStage?.('bind');
   await queryClient.cancelQueries({ queryKey: ['board', wallUuid] });
   // The cache refresh is kept even for a dead run: it is the published row
   // either way, and the next surface to read it should not get the private one.
   queryClient.setQueryData(['board', wallUuid], { board });
   void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
-  if (isLive && !isLive()) return;
+  if (isLive && !isLive()) {
+    return;
+  }
   const activated = await activateBoard(board);
-  if (activated === false) throw new Error('Published wall activation was cancelled');
+  if (activated === false) {
+    throw new Error('Published wall activation was cancelled');
+  }
 }

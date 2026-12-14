@@ -32,7 +32,9 @@ vi.mock('react-native', () => ({
 
 vi.mock('expo-image', () => ({
   Image: ({ source, onLoad, onDisplay }: { source: { uri: string }; onLoad?: () => void; onDisplay?: () => void }) => {
-    if (onLoad) imageEvents.loadCallbacks.push(onLoad);
+    if (onLoad) {
+      imageEvents.loadCallbacks.push(onLoad);
+    }
     imageEvents.displays.push({ uri: source.uri, display: onDisplay });
     return createElement('img', { src: source.uri, onLoad });
   },
@@ -107,7 +109,9 @@ describe('BoardImageNative overlay layers', () => {
     const props = { ...BOARD, frames: 'p1r12', onArtReadinessChange: readiness };
     const { rerender } = render(createElement(BoardImageNative, props));
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     expect(readiness).toHaveBeenLastCalledWith('loading');
     expect(readiness).not.toHaveBeenCalledWith('failed');
@@ -127,14 +131,18 @@ describe('BoardImageNative overlay layers', () => {
     const props = { ...BOARD, frames: '', bareWall, onArtReadinessChange: readiness };
     const { rerender } = render(createElement(BoardImageNative, props));
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     expect(readiness).toHaveBeenLastCalledWith(bareWall ? 'loading' : 'ready');
     renderResult.current = { overlayUri: 'file:///overlay-bare-wall.png', rendererUnavailable: false };
     // A new width re-renders the memoised board, which reads the render anew.
     rerender(createElement(BoardImageNative, { ...props, renderWidth: 601 }));
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     expect(readiness).toHaveBeenLastCalledWith('ready');
   });
@@ -147,7 +155,9 @@ describe('BoardImageNative overlay layers', () => {
     const { rerender } = render(createElement(BoardImageNative, props));
     expect(readiness).toHaveBeenLastCalledWith('loading');
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     expect(readiness).toHaveBeenLastCalledWith('ready');
     renderResult.current = { overlayUri: null, rendererUnavailable: false, overlayFailed: true };
@@ -161,7 +171,9 @@ describe('BoardImageNative overlay layers', () => {
     const props = { ...BOARD, frames: 'p1r12', retainDisplayedOverlay: true, renderWidth: 600 };
     const { container, rerender } = render(createElement(BoardImageNative, props));
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     renderResult.current = { overlayUri: null, rendererUnavailable: false };
     rerender(createElement(BoardImageNative, { ...props, renderWidth: 700 }));
@@ -190,12 +202,16 @@ describe('BoardImageNative overlay layers', () => {
     const props = { ...BOARD, frames: 'p1r12', onReadyArtDisplayed: displayed };
     const { rerender } = render(createElement(BoardImageNative, { ...props, mirrored: false }));
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     expect(displayed).toHaveBeenCalledTimes(1);
     rerender(createElement(BoardImageNative, { ...props, mirrored: true }));
     act(() => {
-      for (const event of imageEvents.displays) event.display?.();
+      for (const event of imageEvents.displays) {
+        event.display?.();
+      }
     });
     expect(displayed).toHaveBeenCalledTimes(1);
     rerender(createElement(BoardImageNative, { ...props, mirrored: false }));

@@ -44,7 +44,9 @@ const SKEWED_CROP = { left: 0.1, top: 0.2, right: 0.7, bottom: 0.9 };
 describe('rotateEditClockwise', () => {
   it('comes back to where it started after four quarter turns', () => {
     let edit: WallPhotoEdit = { quarterTurns: 0, crop: SKEWED_CROP };
-    for (let turn = 0; turn < 4; turn++) edit = rotateEditClockwise(edit);
+    for (let turn = 0; turn < 4; turn++) {
+      edit = rotateEditClockwise(edit);
+    }
     expect(edit.quarterTurns).toBe(0);
     expect(edit.crop.left).toBeCloseTo(SKEWED_CROP.left, 12);
     expect(edit.crop.top).toBeCloseTo(SKEWED_CROP.top, 12);
@@ -77,7 +79,9 @@ describe('rotatedSize', () => {
 describe('cropToPixels', () => {
   it('answers whole pixels', () => {
     const crop = cropToPixels({ left: 0.333, top: 0.1234, right: 0.6667, bottom: 0.987 }, { width: 1001, height: 777 });
-    for (const value of Object.values(crop)) expect(Number.isInteger(value)).toBe(true);
+    for (const value of Object.values(crop)) {
+      expect(Number.isInteger(value)).toBe(true);
+    }
   });
 
   it('never reaches past the image, even from fractions out of range', () => {

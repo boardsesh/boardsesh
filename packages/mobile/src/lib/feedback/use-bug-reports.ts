@@ -147,7 +147,9 @@ export function useMarkAppBugReportRead(reportId: string) {
       return response.markGroupNotificationsRead;
     },
     onSuccess: async (markedCount, _variables, context) => {
-      if (!context || !isAuthCredentialGenerationCurrent(context.credentialGeneration)) return;
+      if (!context || !isAuthCredentialGenerationCurrent(context.credentialGeneration)) {
+        return;
+      }
       const pendingReads = queryClient
         .getQueryCache()
         .findAll({ queryKey: ['notifications'] })
@@ -160,7 +162,9 @@ export function useMarkAppBugReportRead(reportId: string) {
       // A concurrent response may already include this acknowledgement, so
       // subtracting markedCount from that snapshot could count the read twice.
       await Promise.allSettled(pendingReads);
-      if (!isAuthCredentialGenerationCurrent(context.credentialGeneration)) return;
+      if (!isAuthCredentialGenerationCurrent(context.credentialGeneration)) {
+        return;
+      }
       applyNotificationGroupRead(queryClient, { type: 'app_feedback_reply', entityId: reportId });
       if (markedCount > 0 || pendingReads.length > 0) {
         void queryClient.invalidateQueries({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY, refetchType: 'none' });

@@ -24,7 +24,9 @@ export function withStageFilters(
     const stage = stageById.get(slot.stageId);
     const filtered: FilteredStagedSlot = { ...slot, filters: fetchFilters(stage?.filters, isAuthenticated) };
     // Left off without a Set angle block, so the pool keys stay what they were.
-    if (stage?.angle !== undefined) filtered.angle = stage.angle;
+    if (stage?.angle !== undefined) {
+      filtered.angle = stage.angle;
+    }
     return filtered;
   });
 }
@@ -81,7 +83,9 @@ export function keptRowsFor(
   for (const { slot, item } of previousItems) {
     const rowKey = slot.stageId === undefined ? undefined : previousRowKeyByStageId.get(slot.stageId);
     const position = previousPositions.get(slot.index);
-    if (rowKey !== undefined && position !== undefined) previousByRowSlot.set(`${rowKey}#${position}`, item);
+    if (rowKey !== undefined && position !== undefined) {
+      previousByRowSlot.set(`${rowKey}#${position}`, item);
+    }
   }
   const positions = positionsInStage(plan);
   return plan.map((slot) => {
@@ -95,8 +99,12 @@ export function keptRowsFor(
 // The filter copies inside a workout block's options are left out: the block's
 // own `filters` are the ones its climbs are fetched with.
 function getBlockSlotSettingsKey(block: WorkoutBlockSpec): string {
-  if (block.kind === 'setAngle') return `setAngle:${block.angle}`;
-  if (block.kind === 'warmUp') return `warmUp:${block.warmUpType}${block.targetGrade ? `:${block.targetGrade}` : ''}`;
+  if (block.kind === 'setAngle') {
+    return `setAngle:${block.angle}`;
+  }
+  if (block.kind === 'warmUp') {
+    return `warmUp:${block.warmUpType}${block.targetGrade ? `:${block.targetGrade}` : ''}`;
+  }
   const { options } = block;
   const commonKey = `${options.type}:${options.targetGrade}`;
 
@@ -123,7 +131,9 @@ function getBlockSlotSettingsKey(block: WorkoutBlockSpec): string {
 // `blockRowKey` leaves them out, so its rows survive the rebuild.
 function getBlockSettingsKey(block: WorkoutBlockSpec): string {
   const slotKey = getBlockSlotSettingsKey(block);
-  if (block.kind !== 'workout') return slotKey;
+  if (block.kind !== 'workout') {
+    return slotKey;
+  }
   const { options } = block;
 
   switch (options.type) {
@@ -151,7 +161,9 @@ export function getBlockSlotKey(block: WorkoutBlock): string {
 }
 
 export function getSelectionGenerationKey(selection: GeneratorSelection): string {
-  if (!hasWorkoutBlocks(selection)) return 'off';
+  if (!hasWorkoutBlocks(selection)) {
+    return 'off';
+  }
   // Every block in run order: adding, removing or moving one, or changing its
   // filters, rebuilds the preview.
   return selection.blocks.map(getBlockGenerationKey).join('+');

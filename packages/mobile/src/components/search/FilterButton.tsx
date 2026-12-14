@@ -72,7 +72,9 @@ export function FilterButton({ activeFilterCount, onPress, onLongPress, prominen
       onAccessibilityAction={
         onLongPress
           ? (event) => {
-              if (event.nativeEvent.actionName === 'grade') onLongPress();
+              if (event.nativeEvent.actionName === 'grade') {
+                onLongPress();
+              }
             }
           : undefined
       }

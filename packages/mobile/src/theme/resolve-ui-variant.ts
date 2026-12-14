@@ -26,7 +26,11 @@ export type UiVariant = 'liquidGlass' | 'material';
  * waiting on async storage — `autoPrefersGlass` is a synchronous platform check.
  */
 export function resolveUiVariant(preference: UiVariantPreference, autoPrefersGlass: boolean): UiVariant {
-  if (preference === 'liquidGlass') return 'liquidGlass';
-  if (preference === 'material') return 'material';
+  if (preference === 'liquidGlass') {
+    return 'liquidGlass';
+  }
+  if (preference === 'material') {
+    return 'material';
+  }
   return autoPrefersGlass ? 'liquidGlass' : 'material';
 }

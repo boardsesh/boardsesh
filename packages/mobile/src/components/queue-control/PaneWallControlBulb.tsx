@@ -71,7 +71,9 @@ export function PaneWallControlBulb({
     driving: driveCue === 'disc' ? drivingBulbColors(brandColors) : null,
   });
   const haloColor = bulbHaloFor(driveCue, visual.haloColor);
-  if (model.state === null) return null;
+  if (model.state === null) {
+    return null;
+  }
   return (
     <PressableSurface
       testID="mini-player-pane-wall-control"

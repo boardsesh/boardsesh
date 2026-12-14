@@ -25,8 +25,12 @@ export type SprayWallVisibility = 'private' | 'unlisted' | 'public';
  * wall that is both is world-readable however it got there.
  */
 export function sprayWallVisibility(flags: { isPublic: boolean; isUnlisted: boolean }): SprayWallVisibility {
-  if (flags.isPublic) return 'public';
-  if (flags.isUnlisted) return 'unlisted';
+  if (flags.isPublic) {
+    return 'public';
+  }
+  if (flags.isUnlisted) {
+    return 'unlisted';
+  }
   return 'private';
 }
 
@@ -56,7 +60,9 @@ export function buildSprayWallShareUrl({
   isUnlisted,
 }: SprayWallShareTarget): string | null {
   const visibility = sprayWallVisibility({ isPublic, isUnlisted });
-  if (visibility === 'private') return null;
+  if (visibility === 'private') {
+    return null;
+  }
 
   const board = `${WEB_BASE_URL}/b/${encodeURIComponent(slug)}`;
   const url = angle == null ? board : `${board}/${encodeURIComponent(String(angle))}/list`;
@@ -80,9 +86,13 @@ export function buildSprayWallPosterUrl({
   isPublic,
   isUnlisted,
 }: Omit<SprayWallShareTarget, 'angle'>): string | null {
-  if (!slug) return null;
+  if (!slug) {
+    return null;
+  }
   const visibility = sprayWallVisibility({ isPublic, isUnlisted });
-  if (visibility === 'private') return null;
+  if (visibility === 'private') {
+    return null;
+  }
 
   const url = buildBoardPosterPageUrl(slug);
   return visibility === 'unlisted' ? `${url}?wall=${encodeURIComponent(wallUuid)}` : url;
@@ -134,9 +144,13 @@ export function buildSprayClimbSharePath({
   isPublic,
   isUnlisted,
 }: SprayClimbShareTarget): string | null {
-  if (!slug) return null;
+  if (!slug) {
+    return null;
+  }
   const visibility = sprayWallVisibility({ isPublic, isUnlisted });
-  if (visibility === 'private') return null;
+  if (visibility === 'private') {
+    return null;
+  }
 
   // www's `resolveClimbDisplayName(name, 'spray')`, then `constructBoardSlugViewUrl`.
   const displayName = climbName || 'spray Climb';

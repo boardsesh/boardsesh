@@ -35,7 +35,9 @@ const ws = vi.hoisted(() => {
     getQueueUpdatesSink: () => queueUpdatesSink,
     getSessionUpdatesSink: () => sessionUpdatesSink,
     emit: (eventName: WsEventName) => {
-      for (const listener of listeners[eventName]) listener();
+      for (const listener of listeners[eventName]) {
+        listener();
+      }
     },
     client: {
       on: vi.fn((eventName: WsEventName, listener: () => void) => {
@@ -406,7 +408,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
     });
     if (itemUuids.length > 0) {
       await act(async () => {
-        for (const uuid of itemUuids) snapshots.at(-1)?.addToQueue(makeQueueItem(uuid));
+        for (const uuid of itemUuids) {
+          snapshots.at(-1)?.addToQueue(makeQueueItem(uuid));
+        }
       });
       await waitFor(() => {
         expect(snapshots.at(-1)?.state.queue.map((item) => item.uuid)).toEqual(itemUuids);
@@ -445,7 +449,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // The empty room's initial FullSync lands.
     act(() => {
@@ -495,7 +501,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'empty-hash') } });
     });
@@ -528,7 +536,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'empty-hash') } });
@@ -564,7 +574,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // Guarded empty FullSync (sequence 1).
     act(() => {
@@ -616,7 +628,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // First empty FullSync: guarded, re-seed resolves, flag cleared in the .then.
     act(() => {
@@ -658,7 +672,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // No empty FullSync was delivered, so the seed-failed flag is still set when
     // this non-empty FullSync lands.
@@ -699,7 +715,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // First empty FullSync starts the (held-open) re-seed.
     act(() => {
@@ -761,7 +779,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // Empty FullSync starts re-seed #1, capturing snapshot [q1, q2].
     act(() => {
@@ -822,7 +842,9 @@ describe('QueueProvider session-seed failure guard (#3878)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // First empty FullSync: guarded, re-seed attempt #1 rejects.
     act(() => {

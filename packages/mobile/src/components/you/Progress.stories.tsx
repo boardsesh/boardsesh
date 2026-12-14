@@ -88,9 +88,15 @@ function ProgressStory({ state = 'ready', playlists = false }: { state?: State; 
   const [topInset, setTopInset] = useState(insets.top + 96);
   const [model] = useState<ProgressViewData>(() => {
     const base = profileStoryData(state === 'empty');
-    if (state === 'loading') return { ...base, loading: true, totalsStatus: 'loading' };
-    if (state === 'offline') return { ...base, offline: { isOffline: true, isBlocked: true, reason: 'offline' } };
-    if (state === 'error') return { ...base, totalsStatus: 'error' };
+    if (state === 'loading') {
+      return { ...base, loading: true, totalsStatus: 'loading' };
+    }
+    if (state === 'offline') {
+      return { ...base, offline: { isOffline: true, isBlocked: true, reason: 'offline' } };
+    }
+    if (state === 'error') {
+      return { ...base, totalsStatus: 'error' };
+    }
     return base;
   });
   const accountAction = (

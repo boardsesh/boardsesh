@@ -57,7 +57,9 @@ function renderedTheme(): NavigationTheme {
       <span />
     </ThemedNavigation>,
   );
-  if (!ctrl.navTheme) throw new Error('ThemedNavigation rendered no navigation theme');
+  if (!ctrl.navTheme) {
+    throw new Error('ThemedNavigation rendered no navigation theme');
+  }
   return ctrl.navTheme;
 }
 

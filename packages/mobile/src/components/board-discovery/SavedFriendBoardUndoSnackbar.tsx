@@ -31,11 +31,15 @@ export function SavedFriendBoardUndoSnackbar() {
   // An Undo belongs to the account that saved the board.
   const { isAuthenticated } = useAuth();
   useEffect(() => {
-    if (!isAuthenticated) clearSavedFriendBoard();
+    if (!isAuthenticated) {
+      clearSavedFriendBoard();
+    }
   }, [isAuthenticated]);
 
   const onUndo = useCallback(() => {
-    if (!saved) return;
+    if (!saved) {
+      return;
+    }
     clearSavedFriendBoard();
     unfollowBoard(saved.boardUuid)
       .then(() => queryClient.invalidateQueries({ queryKey: [FRIENDS_BOARDS_QUERY_KEY] }))

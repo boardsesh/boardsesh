@@ -14,7 +14,9 @@ export type GradeSelection = { minGradeId: number | undefined; maxGradeId: numbe
 
 /** Most-frequent difficulty id across the climber's recent sends, or undefined. */
 export function selectModalSendGrade(sendDifficultyIds: readonly number[]): number | undefined {
-  if (sendDifficultyIds.length === 0) return undefined;
+  if (sendDifficultyIds.length === 0) {
+    return undefined;
+  }
   const counts = new Map<number, number>();
   for (const id of sendDifficultyIds) {
     counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -33,7 +35,9 @@ export function selectModalSendGrade(sendDifficultyIds: readonly number[]): numb
 
 /** Default rail center when the climber has no usable send history. */
 export function defaultGradeCenter(grades: readonly Grade[]): number | undefined {
-  if (grades.length === 0) return undefined;
+  if (grades.length === 0) {
+    return undefined;
+  }
   const index = Math.min(grades.length - 1, Math.max(0, Math.round((grades.length - 1) * 0.6)));
   return grades[index]?.difficultyId;
 }
@@ -53,8 +57,12 @@ export function gradeRailCenter(
   sendDifficultyIds: readonly number[] = [],
   lastUsedGradeId?: number,
 ): number | undefined {
-  if (selected.minGradeId != null) return selected.minGradeId;
-  if (selected.maxGradeId != null) return selected.maxGradeId;
+  if (selected.minGradeId != null) {
+    return selected.minGradeId;
+  }
+  if (selected.maxGradeId != null) {
+    return selected.maxGradeId;
+  }
   if (lastUsedGradeId != null && grades.some((grade) => grade.difficultyId === lastUsedGradeId)) {
     return lastUsedGradeId;
   }

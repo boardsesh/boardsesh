@@ -200,11 +200,17 @@ function describeInput(input: CreateBoardInput, source: 'scratch') {
 }
 
 function classifyCreateFailure(error: unknown): 'rate_limited' | 'auth' | 'board_limit' | 'exception' {
-  if (isGraphqlRateLimitedError(error)) return 'rate_limited';
-  if (isExpectedAuthError(error)) return 'auth';
+  if (isGraphqlRateLimitedError(error)) {
+    return 'rate_limited';
+  }
+  if (isExpectedAuthError(error)) {
+    return 'auth';
+  }
   // Ahead of the catch-all so the account cap doesn't disappear into
   // `exception` — it needs its own copy, and retrying will never clear it.
-  if (isBoardLimitError(error)) return 'board_limit';
+  if (isBoardLimitError(error)) {
+    return 'board_limit';
+  }
   return 'exception';
 }
 
@@ -216,7 +222,9 @@ function classifyCreateFailure(error: unknown): 'rate_limited' | 'auth' | 'board
 function heardSerialForBuilder(serialValue: string | undefined, boardTypeValue: string | undefined) {
   const serial = builderSerialParam(serialValue);
   const boardType = toBoardName(boardTypeValue);
-  if (!serial || !boardType) return undefined;
+  if (!serial || !boardType) {
+    return undefined;
+  }
   return isHeardSerialOffered({ serial, boardType }) ? serial : undefined;
 }
 
@@ -321,7 +329,9 @@ export default function CreateBoard() {
 
   const availableBoards = useAvailableCatalogBoards();
   useEffect(() => {
-    if (!isBoardTypeVisible(builder.boardName)) builder.selectBoard(availableBoards[0]);
+    if (!isBoardTypeVisible(builder.boardName)) {
+      builder.selectBoard(availableBoards[0]);
+    }
   }, [builder.boardName, builder.selectBoard, availableBoards, isBoardTypeVisible]);
 
   // Auto-generated default name, e.g. "Marco's Kilter Original 12×12", from the
@@ -374,7 +384,9 @@ export default function CreateBoard() {
   const clearPrefillGym = useCallback(() => setPrefillCleared(true), []);
   const { setSelectedGym } = builder;
   useEffect(() => {
-    if (!prefillGym || gymPrefilled || prefillCleared || gymChosenInForm) return;
+    if (!prefillGym || gymPrefilled || prefillCleared || gymChosenInForm) {
+      return;
+    }
     setGymPrefilled(true);
     setSelectedGym({
       uuid: prefillGym.uuid,
@@ -397,7 +409,9 @@ export default function CreateBoard() {
       params.boardType === undefined,
   );
   useEffect(() => {
-    if (!redirectToWizard) return;
+    if (!redirectToWizard) {
+      return;
+    }
     router.replace(wizardWhereHref({ returnTo: params.returnTo, source: params.source, entry: 'link' }));
     // Once, at mount: see above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -405,7 +419,9 @@ export default function CreateBoard() {
 
   // `Add Board Wizard Step Viewed` for Set up, when the wizard opened it.
   useEffect(() => {
-    if (redirectToWizard || wizardEntry === null) return;
+    if (redirectToWizard || wizardEntry === null) {
+      return;
+    }
     trackWizardStepViewed({ step: 'setup', path: wizardPath ?? kind, entry: wizardEntry });
     // Once per screen: the route's params cannot change while it is mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -480,12 +496,18 @@ export default function CreateBoard() {
     return () => {
       // Handed straight on to the wizard's "Where's the board?": that screen is the one
       // the climber sees, and reports for itself.
-      if (redirectToWizard) return;
+      if (redirectToWizard) {
+        return;
+      }
       const secondsOpen = Math.round((Date.now() - openedAtMs) / 1000);
       const snapshot = builderSnapshotRef.current;
       const report = () => {
-        if (boardSecuredRef.current) return;
-        if (!claimBoardFlowAbandonment(ticket)) return;
+        if (boardSecuredRef.current) {
+          return;
+        }
+        if (!claimBoardFlowAbandonment(ticket)) {
+          return;
+        }
         track(SHARED_EVENTS.BoardBuilderAbandoned, {
           ...snapshot,
           source,
@@ -499,8 +521,11 @@ export default function CreateBoard() {
           wizardEntry,
         });
       };
-      if (wizardEntry === null) report();
-      else reportUnlessSteppedBack(report);
+      if (wizardEntry === null) {
+        report();
+      } else {
+        reportUnlessSteppedBack(report);
+      }
     };
     // Once per screen: the route's params cannot change while it is mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -643,9 +668,13 @@ export default function CreateBoard() {
    */
   const handleCreate = useCallback(
     async (overrides?: CreateOverrides) => {
-      if (inFlightRef.current || prefillPending) return;
+      if (inFlightRef.current || prefillPending) {
+        return;
+      }
       const input = builder.buildCreateInput(defaultName);
-      if (!input) return;
+      if (!input) {
+        return;
+      }
       // A setup the bundled catalogue doesn't list can't be drawn or toggled
       // here, and the server would refuse it: say so on its row and keep the
       // form. Every row the builder offers comes from that catalogue, so only
@@ -687,7 +716,9 @@ export default function CreateBoard() {
 
       try {
         const currentPrivacySettings = privacySettings ?? (await refetchPrivacySettings()).data;
-        if (!currentPrivacySettings) throw new Error(t('mobile.create.createError'));
+        if (!currentPrivacySettings) {
+          throw new Error(t('mobile.create.createError'));
+        }
         const publicBoard = input.audience
           ? input.audience === 'public'
           : input.isPublic !== false && input.isUnlisted !== true;
@@ -869,12 +900,16 @@ export default function CreateBoard() {
   );
 
   const handleUseExistingDuplicate = useCallback(async () => {
-    if (!duplicate || inFlightRef.current) return;
+    if (!duplicate || inFlightRef.current) {
+      return;
+    }
     inFlightRef.current = true;
     setSubmitting(true);
     try {
       const board = await fetchBoardByUuid(duplicate.error.boardUuid);
-      if (!board) throw new Error('Board not found');
+      if (!board) {
+        throw new Error('Board not found');
+      }
       track(SHARED_EVENTS.BoardCreateReusedExisting, {
         boardType: builder.boardName,
         source,
@@ -912,7 +947,9 @@ export default function CreateBoard() {
   const handleUseExistingSerial = useCallback(async () => {
     // No board to jump to when the conflicting wall is private (masked payload)
     // — the sheet hides the "use existing" action in that case.
-    if (!serialReuse?.board || inFlightRef.current) return;
+    if (!serialReuse?.board || inFlightRef.current) {
+      return;
+    }
     const { board } = serialReuse;
     setSerialReuse(null);
     inFlightRef.current = true;
@@ -929,7 +966,9 @@ export default function CreateBoard() {
   }, [serialReuse, followBoard, finish, t, markBoardSecured]);
 
   const handleCreateAnyway = useCallback(() => {
-    if (!serialReuse) return;
+    if (!serialReuse) {
+      return;
+    }
     const { granted } = serialReuse;
     setSerialReuse(null);
     void handleCreate({ ...granted, allowDuplicateSerial: true });
@@ -964,7 +1003,9 @@ export default function CreateBoard() {
   // The walls on their shelves: same setup, set up differently, then a
   // possible setup mismatch. A near-miss row leads with what differs.
   const arrangedWalls = useMemo(() => {
-    if (!existingWalls?.boards) return [];
+    if (!existingWalls?.boards) {
+      return [];
+    }
     const matchKinds = new Map(existingWalls.named.map((wall) => [wall.boardUuid, wall.matchKind]));
     const named = existingWalls.boards.map((board) => ({ board, matchKind: matchKinds.get(board.uuid) ?? null }));
     return arrangeExistingWalls(
@@ -979,7 +1020,11 @@ export default function CreateBoard() {
   );
   const existingWallsByKey = useMemo(() => {
     const byKey = new Map<string, ExistingWall>();
-    for (const shelf of arrangedWalls) for (const wall of shelf.walls) byKey.set(wall.board.uuid, wall);
+    for (const shelf of arrangedWalls) {
+      for (const wall of shelf.walls) {
+        byKey.set(wall.board.uuid, wall);
+      }
+    }
     return byKey;
   }, [arrangedWalls]);
   const existingWallShelves = useMemo<ExistingWallsSheetShelf[]>(
@@ -992,8 +1037,12 @@ export default function CreateBoard() {
             viewerId,
             nearby: nearbyListings.get(board.uuid) ?? null,
           });
-          if (!item) return [];
-          if (!difference) return [item];
+          if (!item) {
+            return [];
+          }
+          if (!difference) {
+            return [item];
+          }
           return [
             { ...item, detailLines: [wallDifferenceLine(difference, differenceCopy), ...(item.detailLines ?? [])] },
           ];
@@ -1009,7 +1058,9 @@ export default function CreateBoard() {
   const fixableWallKeys = useMemo(() => {
     const keys = new Set<string>();
     for (const [key, wall] of existingWallsByKey) {
-      if (canReportBoard(wall.board, { enabled: directoryReportsEnabled, viewerUserId: viewerId })) keys.add(key);
+      if (canReportBoard(wall.board, { enabled: directoryReportsEnabled, viewerUserId: viewerId })) {
+        keys.add(key);
+      }
     }
     return keys;
   }, [existingWallsByKey, directoryReportsEnabled, viewerId]);
@@ -1025,15 +1076,21 @@ export default function CreateBoard() {
    */
   const takeExistingWall = useCallback(
     async (item: DiscoveryBoardItem, position: number, shelf: ExistingWallShelfKey, fixSetup: boolean) => {
-      if (!existingWalls || inFlightRef.current) return;
+      if (!existingWalls || inFlightRef.current) {
+        return;
+      }
       const wall = existingWallsByKey.get(item.key);
-      if (!wall) return;
+      if (!wall) {
+        return;
+      }
       const { board } = wall;
       inFlightRef.current = true;
       setSubmitting(true);
       try {
         const relation = wallRelation(board, viewerId);
-        if (relation === null) await followBoard.mutateAsync(board);
+        if (relation === null) {
+          await followBoard.mutateAsync(board);
+        }
         track(SHARED_EVENTS.BoardWallCandidateUsed, {
           match: shelf === 'same_setup' ? 'exact' : 'near_miss',
           position,
@@ -1088,9 +1145,13 @@ export default function CreateBoard() {
 
   /** "Keep setting up mine": resend, acknowledging every wall the refusal named. */
   const handleKeepMine = useCallback(() => {
-    if (!existingWalls) return;
+    if (!existingWalls) {
+      return;
+    }
     const { granted, boards } = existingWalls;
-    if (!boards || boards.length === 0) return;
+    if (!boards || boards.length === 0) {
+      return;
+    }
     setExistingWalls(null);
     // The walls just shown go first, so the server's 40-wall cap drops older
     // acknowledgements rather than these: otherwise a gym with more than 40
@@ -1106,14 +1167,18 @@ export default function CreateBoard() {
 
   /** Try again on the sheet: look the named walls up afresh. */
   const handleRetryExistingWalls = useCallback(() => {
-    if (!existingWalls) return;
+    if (!existingWalls) {
+      return;
+    }
     const { named } = existingWalls;
     setExistingWalls({ ...existingWalls, boards: null, loadFailed: false });
     void loadExistingWalls(named, existingWalls.draft, builder.selectedGym?.uuid ?? null);
   }, [existingWalls, loadExistingWalls, builder.selectedGym?.uuid]);
 
   const handleDismissExistingWalls = useCallback(() => {
-    if (inFlightRef.current) return;
+    if (inFlightRef.current) {
+      return;
+    }
     setExistingWalls(null);
   }, []);
 
@@ -1125,7 +1190,9 @@ export default function CreateBoard() {
       : null;
 
   // Handing straight on to the wizard: draw nothing in between.
-  if (redirectToWizard) return null;
+  if (redirectToWizard) {
+    return null;
+  }
 
   return (
     <>

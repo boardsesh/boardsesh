@@ -109,7 +109,9 @@ export function useReportProblemHost(): ReportProblemHost {
     settleClosed();
   }, [settleClosed]);
   useEffect(() => {
-    if (claimGym) claimSheetRef.current?.present();
+    if (claimGym) {
+      claimSheetRef.current?.present();
+    }
   }, [claimGym]);
 
   const sheet = useMemo(
@@ -171,7 +173,9 @@ export function useReportProblem({ target }: { target: ReportProblemTarget | nul
       ? canReportBoard(target.board, { enabled, viewerUserId })
       : canReportGym(target.gym, { enabled }));
   const open = useCallback(() => {
-    if (target) openReport(target);
+    if (target) {
+      openReport(target);
+    }
   }, [target, openReport]);
   return useMemo(() => (available || isOpen ? { open, sheet } : null), [available, isOpen, open, sheet]);
 }

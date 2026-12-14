@@ -214,7 +214,9 @@ describe('the serial an unknown box hands the builder', () => {
   function unknownRow(devices: QuickstartScanDevice[], boardType: 'kilter' | 'tension' = 'kilter'): UnknownSetupRow {
     const rows = buildQuickstartRows({ devices, boards: [], lookup: 'resolved' });
     const row = rows.find((candidate) => candidate.kind === 'unknown_setup' && candidate.boardType === boardType);
-    if (!row || row.kind !== 'unknown_setup') throw new Error(`no unknown_setup row for ${boardType}`);
+    if (!row || row.kind !== 'unknown_setup') {
+      throw new Error(`no unknown_setup row for ${boardType}`);
+    }
     return row;
   }
 
@@ -275,7 +277,9 @@ describe('the serial an unknown box hands the builder', () => {
       lookup: 'failed',
     });
     const row = rows.find((candidate) => candidate.kind === 'unknown_setup');
-    if (!row || row.kind !== 'unknown_setup') throw new Error('no unknown_setup row');
+    if (!row || row.kind !== 'unknown_setup') {
+      throw new Error('no unknown_setup row');
+    }
     expect(row.serials).toEqual(['751737', '800001']);
     expect(builderSerialForRow(row, true, 'failed')).toBeNull();
     // Even read as answered, two boxes are two boxes.

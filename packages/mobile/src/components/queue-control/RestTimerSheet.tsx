@@ -118,7 +118,9 @@ function useWorkoutPacingRowStage() {
  */
 export function RestTimerLengthControl({ inset = true }: { inset?: boolean } = {}) {
   const stagePacing = useWorkoutPacingRowStage();
-  if (stagePacing !== null) return <RestTimerWorkoutPacingRow stage={stagePacing} inset={inset} />;
+  if (stagePacing !== null) {
+    return <RestTimerWorkoutPacingRow stage={stagePacing} inset={inset} />;
+  }
   return <RestTimerLengthSetting inset={inset} />;
 }
 
@@ -182,7 +184,9 @@ function RestTimerAutoAdvanceSetting() {
 export function RestTimerLockScreenRow() {
   const [showOnLockScreen, setShowOnLockScreen] = useSetting('restTimerShowOnLockScreen');
 
-  if (!sessionPresenceSupportsRestTimer) return null;
+  if (!sessionPresenceSupportsRestTimer) {
+    return null;
+  }
 
   return <RestTimerLockScreenRowView showOnLockScreen={showOnLockScreen} setShowOnLockScreen={setShowOnLockScreen} />;
 }
@@ -222,7 +226,9 @@ function RestTimerCadenceSetting({ inset }: { inset: boolean }) {
     (nextMode: RestTimerMode) => {
       // The cadence on screen is the one to change from: the crew's while a crew
       // clock runs, which the settings only hold once it is copied over.
-      if (nextMode === mode) return;
+      if (nextMode === mode) {
+        return;
+      }
       editCrewRestPacing({ mode: nextMode });
       takeCrewPacing();
       changeRestTimerMode(nextMode, sessionId, armed);
@@ -251,8 +257,11 @@ export function RestTimerSheet({ visible, onClose }: RestTimerSheetProps) {
 
   const handleTogglePause = useCallback(() => {
     hapticMedium();
-    if (isRunning) pauseRestTimer(nowMs());
-    else resumeRestTimer(nowMs());
+    if (isRunning) {
+      pauseRestTimer(nowMs());
+    } else {
+      resumeRestTimer(nowMs());
+    }
   }, [isRunning]);
 
   const handleReset = useCallback(() => {

@@ -39,7 +39,9 @@ export function litByWallDevice(board: BoardLightingSource | null | undefined): 
 
 /** This phone takes the wall instead of connecting over Bluetooth. */
 export function drivesWithoutBluetooth(board: BoardLightingSource | null | undefined): boolean {
-  if (!board) return false;
+  if (!board) {
+    return false;
+  }
   return flaggedNoLightKit(board) || litByWallDevice(board);
 }
 
@@ -48,7 +50,11 @@ export function drivesWithoutBluetooth(board: BoardLightingSource | null | undef
  * projector. Spray walls light up only with a wall device.
  */
 export function boardHasLights(board: BoardLightingSource | null | undefined): boolean {
-  if (!board) return true;
-  if (litByWallDevice(board)) return true;
+  if (!board) {
+    return true;
+  }
+  if (litByWallDevice(board)) {
+    return true;
+  }
   return board.boardType !== 'spray' && !flaggedNoLightKit(board);
 }

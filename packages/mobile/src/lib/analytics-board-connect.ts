@@ -69,7 +69,9 @@ let connectBoardUuidReader: (() => string | null) | null = null;
 export function registerConnectBoardUuidReader(reader: () => string | null): () => void {
   connectBoardUuidReader = reader;
   return () => {
-    if (connectBoardUuidReader === reader) connectBoardUuidReader = null;
+    if (connectBoardUuidReader === reader) {
+      connectBoardUuidReader = null;
+    }
   };
 }
 
@@ -88,7 +90,9 @@ export function readPhoneNeverConnected(): boolean | null {
  * Board Connect Tapped, if it came within `BOARD_CONNECT_ENTRY_WINDOW_MS`.
  */
 export function readRecentBoardConnectSurface(now = Date.now()): BoardConnectSurface | null {
-  if (!lastConnectTap || now - lastConnectTap.at > BOARD_CONNECT_ENTRY_WINDOW_MS) return null;
+  if (!lastConnectTap || now - lastConnectTap.at > BOARD_CONNECT_ENTRY_WINDOW_MS) {
+    return null;
+  }
   return lastConnectTap.surface;
 }
 

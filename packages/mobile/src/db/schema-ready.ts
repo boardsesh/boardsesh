@@ -31,9 +31,13 @@ const listeners = new Set<() => void>();
  * every non-React consumer already null-checks.
  */
 export function setSchemaReady(ready: boolean): void {
-  if (schemaReady === ready) return;
+  if (schemaReady === ready) {
+    return;
+  }
   schemaReady = ready;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Current readiness without subscribing (tests, imperative callers). */

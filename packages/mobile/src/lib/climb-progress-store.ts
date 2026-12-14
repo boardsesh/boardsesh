@@ -28,17 +28,24 @@ export function createClimbProgressStore(generation: number, currentGeneration: 
       listeners.set(key, subscribers);
       return () => {
         subscribers.delete(listener);
-        if (subscribers.size === 0) listeners.delete(key);
+        if (subscribers.size === 0) {
+          listeners.delete(key);
+        }
       };
     },
     publish(boardName: BoardName, entries: readonly LogbookEntry[]) {
-      if (generation !== currentGeneration()) return;
+      if (generation !== currentGeneration()) {
+        return;
+      }
       const next = new Map<string, LogbookEntry[]>();
       for (const entry of entries) {
         const key = climbProgressKey(boardName, entry.climb_uuid, entry.angle);
         const bucket = next.get(key);
-        if (bucket) bucket.push(entry);
-        else next.set(key, [entry]);
+        if (bucket) {
+          bucket.push(entry);
+        } else {
+          next.set(key, [entry]);
+        }
       }
       const prefix = `${boardName}:`;
       for (const key of buckets.keys()) {
@@ -49,7 +56,9 @@ export function createClimbProgressStore(generation: number, currentGeneration: 
       }
       for (const [key, bucket] of next) {
         const previous = buckets.get(key);
-        if (previous?.length === bucket.length && previous.every((entry, index) => entry === bucket[index])) continue;
+        if (previous?.length === bucket.length && previous.every((entry, index) => entry === bucket[index])) {
+          continue;
+        }
         buckets.set(key, Object.freeze(bucket));
         notify(key);
       }

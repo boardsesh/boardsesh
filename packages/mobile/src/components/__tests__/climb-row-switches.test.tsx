@@ -137,9 +137,15 @@ vi.mock('react-i18next', () => ({
       key: string,
       options?: { formattedCount?: string; direction?: string; status?: string; original?: string; mirror?: string },
     ) => {
-      if (key === 'sends' && options?.formattedCount) return `${options.formattedCount} sends`;
-      if (key === 'mobile.climbRow.directionStatus' && options) return `${options.direction}: ${options.status}`;
-      if (key === 'mobile.climbRow.directionStatusPair' && options) return `${options.original}. ${options.mirror}.`;
+      if (key === 'sends' && options?.formattedCount) {
+        return `${options.formattedCount} sends`;
+      }
+      if (key === 'mobile.climbRow.directionStatus' && options) {
+        return `${options.direction}: ${options.status}`;
+      }
+      if (key === 'mobile.climbRow.directionStatusPair' && options) {
+        return `${options.original}. ${options.mirror}.`;
+      }
       return key;
     },
   }),
@@ -340,11 +346,15 @@ const sent: StatusEntry = { status: 'send', is_ascent: true, tries: 2, is_mirror
 function setLogbook(entries: Record<string, StatusEntry[]>) {
   const logbook: Logbook = { logbookByClimbAngle: new Map(Object.entries(entries)) };
   live.logbook.current = logbook;
-  for (const listener of live.logbook.listeners) listener();
+  for (const listener of live.logbook.listeners) {
+    listener();
+  }
 }
 
 function store(display: ClimbRowDisplay) {
-  for (const fieldId of CLIMB_ROW_FIELD_IDS) setClimbRowField(fieldId, display[fieldId]);
+  for (const fieldId of CLIMB_ROW_FIELD_IDS) {
+    setClimbRowField(fieldId, display[fieldId]);
+  }
 }
 
 /**
@@ -358,10 +368,18 @@ function outline(container: HTMLElement): string[] {
       '[data-thumbnail], [data-variant], [data-icon], [data-testid], [data-native-climb-menu="icon"]',
     ),
   ].flatMap((node) => {
-    if (node.hasAttribute('data-thumbnail')) return ['thumbnail'];
-    if (node.getAttribute('data-native-climb-menu') === 'icon') return ['native-menu:more'];
-    if (node.hasAttribute('data-icon')) return [`icon:${node.getAttribute('data-icon')}`];
-    if (node.hasAttribute('data-testid')) return [`#${node.getAttribute('data-testid')}`];
+    if (node.hasAttribute('data-thumbnail')) {
+      return ['thumbnail'];
+    }
+    if (node.getAttribute('data-native-climb-menu') === 'icon') {
+      return ['native-menu:more'];
+    }
+    if (node.hasAttribute('data-icon')) {
+      return [`icon:${node.getAttribute('data-icon')}`];
+    }
+    if (node.hasAttribute('data-testid')) {
+      return [`#${node.getAttribute('data-testid')}`];
+    }
     const variant = node.getAttribute('data-variant');
     const text = node.textContent ?? '';
     return variant === 'footnote' ? text.split(' · ').map((token) => `footnote:${token}`) : [`${variant}:${text}`];
@@ -380,7 +398,9 @@ function textColumnOf(container: HTMLElement): Element {
   // A resolved climb's name sits in a line of its own, beside its glyphs. The
   // placeholder for an unresolved one is a bare name in the column.
   const column = styleOf(nameLine).flexDirection === 'row' ? nameLine?.parentElement : nameLine;
-  if (!column) throw new Error('The row drew no text column');
+  if (!column) {
+    throw new Error('The row drew no text column');
+  }
   return column;
 }
 
@@ -388,8 +408,12 @@ function textColumnOf(container: HTMLElement): Element {
 function linesOf(container: HTMLElement): string[] {
   return [...textColumnOf(container).children].map((line) => {
     const testID = line.getAttribute('data-testid');
-    if (testID) return `#${testID}`;
-    if (line.matches(NAME) || line.querySelector(NAME)) return 'name';
+    if (testID) {
+      return `#${testID}`;
+    }
+    if (line.matches(NAME) || line.querySelector(NAME)) {
+      return 'name';
+    }
     return `${line.getAttribute('data-variant')}:${line.textContent}`;
   });
 }
@@ -801,8 +825,11 @@ describe('accessible names and drag-row geometry', () => {
 
     expect(container.querySelector(NAME)?.getAttribute('data-lines')).toBe(expectedLines);
     const reserved = styleOf(container.querySelector(NAME)).minHeight;
-    if (minHeight === undefined) expect(reserved).toBeUndefined();
-    else expect(reserved).toBeCloseTo(minHeight, 6);
+    if (minHeight === undefined) {
+      expect(reserved).toBeUndefined();
+    } else {
+      expect(reserved).toBeCloseTo(minHeight, 6);
+    }
   });
 
   // Android reports any fontScale, 1.3 included, and its Text has no ramp: the name
@@ -819,8 +846,11 @@ describe('accessible names and drag-row geometry', () => {
 
       expect(container.querySelector(NAME)?.getAttribute('data-lines')).toBe(expectedLines);
       const reserved = styleOf(container.querySelector(NAME)).minHeight;
-      if (minHeight === undefined) expect(reserved).toBeUndefined();
-      else expect(reserved).toBeCloseTo(minHeight, 6);
+      if (minHeight === undefined) {
+        expect(reserved).toBeUndefined();
+      } else {
+        expect(reserved).toBeCloseTo(minHeight, 6);
+      }
     },
   );
 

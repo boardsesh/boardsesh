@@ -287,11 +287,15 @@ describe('useDeviceLocation', () => {
 
     expoLocation.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
     await act(async () => {
-      for (const listener of appState.listeners) listener('background');
+      for (const listener of appState.listeners) {
+        listener('background');
+      }
     });
     expect(result.current.permission).toBe('blocked');
     await act(async () => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     await waitFor(() => expect(result.current.status).toBe('granted'));
     expect(result.current.permission).toBe('granted');
@@ -374,7 +378,9 @@ describe('useDeviceLocation', () => {
 
     expoLocation.getForegroundPermissionsAsync.mockResolvedValue({ status: 'undetermined' });
     await act(async () => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
 
     expect(result.current.permission).toBe('ask');
@@ -405,7 +411,9 @@ describe('useDeviceLocation', () => {
       coords: { latitude: 52.36, longitude: 4.9, accuracy: 5000 },
     });
     await act(async () => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
 
     expect(result.current.status).toBe('granted');

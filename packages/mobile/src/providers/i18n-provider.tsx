@@ -46,7 +46,9 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
     let cancelled = false;
     async function hydrate() {
       const stored = initialLocale ?? (await getStoredLocaleOverride());
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setLocalePreferenceState(stored);
       const language = resolveLanguage(stored);
       if (language !== i18n.language) {
@@ -60,7 +62,9 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
         // lost for this session only.
       })
       .finally(() => {
-        if (!cancelled) setIsReady(true);
+        if (!cancelled) {
+          setIsReady(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -71,11 +75,12 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
     (next: LocaleOverride) => {
       setLocalePreferenceState(next);
       void i18n.changeLanguage(resolveLanguage(next));
-      if (persistPreferences)
+      if (persistPreferences) {
         void setStoredLocaleOverride(next).catch(() => {
           // Keep the in-memory choice on a write failure so the session reflects
           // the pick; reverting would visibly snap the selection back.
         });
+      }
     },
     [persistPreferences],
   );

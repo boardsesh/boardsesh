@@ -24,20 +24,27 @@ export const DEFAULT_AURA_GPU_ROLLOUT: AuraGpuRollout = {
 };
 
 function isFamilyList(candidate: unknown): candidate is string[] {
-  if (!Array.isArray(candidate)) return false;
+  if (!Array.isArray(candidate)) {
+    return false;
+  }
   for (const family of candidate) {
-    if (typeof family !== 'string') return false;
+    if (typeof family !== 'string') {
+      return false;
+    }
   }
   return true;
 }
 
 /** Malformed policy cannot accidentally enable a new family. */
 export function parseAuraGpuRollout(payload: unknown): AuraGpuRollout {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return DEFAULT_AURA_GPU_ROLLOUT;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return DEFAULT_AURA_GPU_ROLLOUT;
+  }
   const policy = payload as Record<string, unknown>;
   const { enabledFamilies, disabledFamilies = [] } = policy;
-  if (policy.version !== 1 || !isFamilyList(enabledFamilies) || !isFamilyList(disabledFamilies))
+  if (policy.version !== 1 || !isFamilyList(enabledFamilies) || !isFamilyList(disabledFamilies)) {
     return DEFAULT_AURA_GPU_ROLLOUT;
+  }
   return {
     version: 1,
     enabledFamilies: AURA_GPU_FAMILIES.filter((family) => enabledFamilies.includes(family)),
@@ -57,15 +64,23 @@ export function auraGpuRolloutEnabled(input: {
   boardName?: string;
   layoutId?: number;
 }): boolean {
-  if (input.flag === false || !input.userEnabled) return false;
+  if (input.flag === false || !input.userEnabled) {
+    return false;
+  }
   // The no-board form answers the emergency switch only, for existing callers.
   const boardName = input.boardName;
-  if (!boardName) return true;
+  if (!boardName) {
+    return true;
+  }
   // Quantum has its own board release flag. Never add it to the remote family
   // payload: old bundles reject unknown names and would lose catalogue rollout.
-  if (boardName.toLowerCase() === 'quantum') return input.flag === true;
+  if (boardName.toLowerCase() === 'quantum') {
+    return input.flag === true;
+  }
   const family = AURA_GPU_FAMILIES.find((knownFamily) => knownFamily === boardName.toLowerCase());
-  if (!family || input.policy.disabledFamilies.includes(family)) return false;
+  if (!family || input.policy.disabledFamilies.includes(family)) {
+    return false;
+  }
   return (
     (family === 'kilter' && input.layoutId === 8) ||
     (input.flag === true && input.policy.enabledFamilies.includes(family))

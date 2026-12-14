@@ -36,9 +36,13 @@ function secondKilterSetup() {
   const defaultSizeId = getDefaultBoardSizeForLayout('kilter', firstLayoutId);
   for (const layout of getBoardLayouts('kilter')) {
     for (const size of getBoardSizesForLayoutId('kilter', layout.id)) {
-      if (layout.id === firstLayoutId && size.id === defaultSizeId) continue;
+      if (layout.id === firstLayoutId && size.id === defaultSizeId) {
+        continue;
+      }
       const setIds = getBoardSetsForLayoutAndSize('kilter', layout.id, size.id).map((set) => set.id);
-      if (setIds.length > 0) return { layoutId: layout.id, sizeId: size.id, setIds };
+      if (setIds.length > 0) {
+        return { layoutId: layout.id, sizeId: size.id, setIds };
+      }
     }
   }
   throw new Error('the Kilter catalogue has only one setup');
@@ -100,7 +104,9 @@ describe('presetBoardConfig', () => {
       popular({ boardType: 'tension', layoutId: 9, sizeId: 1, setIds: [1] }),
     ];
     const moonboard2016 = getBoardLayouts('moonboard').find((layout) => layout.name === 'MoonBoard 2016');
-    if (!moonboard2016) throw new Error('the MoonBoard catalogue has no 2016 layout');
+    if (!moonboard2016) {
+      throw new Error('the MoonBoard catalogue has no 2016 layout');
+    }
     const size = getBoardSizesForLayoutId('moonboard', moonboard2016.id)[0];
     const expected = {
       layoutId: moonboard2016.id,
@@ -121,7 +127,9 @@ describe('presetBoardConfig', () => {
 
   it('presets a MoonBoard setup once the popular list carries one', () => {
     const layout = getBoardLayouts('moonboard').at(-1);
-    if (!layout) throw new Error('no MoonBoard layouts');
+    if (!layout) {
+      throw new Error('no MoonBoard layouts');
+    }
     const size = getBoardSizesForLayoutId('moonboard', layout.id)[0];
     const setIds = getBoardSetsForLayoutAndSize('moonboard', layout.id, size.id).map((set) => set.id);
 

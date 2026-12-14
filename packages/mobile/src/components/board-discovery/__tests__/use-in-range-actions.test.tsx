@@ -81,7 +81,9 @@ function renderActions(wizardEnabled = false) {
 }
 
 function radioComesOn() {
-  for (const watcher of radio.watchers.slice()) watcher();
+  for (const watcher of radio.watchers.slice()) {
+    watcher();
+  }
 }
 
 function unknownKilter(serials: string[]): UnnamedInRangeRow {
@@ -102,7 +104,9 @@ function pushedParams(): Record<string, string> {
 }
 
 function fireAppState(nextState: string) {
-  for (const handler of appState.handlers.slice()) handler(nextState);
+  for (const handler of appState.handlers.slice()) {
+    handler(nextState);
+  }
 }
 
 beforeEach(() => {

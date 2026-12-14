@@ -57,15 +57,25 @@ export function chooseActiveHoldsLine({
 }): ActiveHoldsLineChoice | null {
   const measured = available !== null && ACTIVE_HOLDS_LINE_KEYS.every((key) => widths[key] !== undefined);
   if (!measured) {
-    if (lastChoice === null) return null;
+    if (lastChoice === null) {
+      return null;
+    }
     // Hand may shrink while the new climb's coordinates are unmeasured: if they fit, nothing shrinks.
-    if (lastChoice && lastChoice.key !== 'labels') return lastChoice;
+    if (lastChoice && lastChoice.key !== 'labels') {
+      return lastChoice;
+    }
     return { key: 'labels', handShrinks: true };
   }
   const fits = (key: ActiveHoldsLineKey) => (widths[key] ?? Infinity) <= available + FIT_TOLERANCE;
-  if (fits('labels')) return { key: 'labels', handShrinks: false };
-  if (fits('handFirst')) return { key: 'labels', handShrinks: true };
-  if (fits('handCount')) return { key: 'handCount', handShrinks: false };
+  if (fits('labels')) {
+    return { key: 'labels', handShrinks: false };
+  }
+  if (fits('handFirst')) {
+    return { key: 'labels', handShrinks: true };
+  }
+  if (fits('handCount')) {
+    return { key: 'handCount', handShrinks: false };
+  }
   return null;
 }
 
@@ -100,12 +110,16 @@ export function rememberedLineWidth(widthKey: string): number | undefined {
 
 /** Stores a measured width; true when it is new, so the line draws again. */
 export function rememberLineWidth(widthKey: string, width: number): boolean {
-  if (lineWidths.get(widthKey) === width) return false;
+  if (lineWidths.get(widthKey) === width) {
+    return false;
+  }
   lineWidths.delete(widthKey);
   lineWidths.set(widthKey, width);
   while (lineWidths.size > LINE_WIDTHS_KEPT) {
     const oldest = lineWidths.keys().next().value;
-    if (oldest === undefined) break;
+    if (oldest === undefined) {
+      break;
+    }
     lineWidths.delete(oldest);
   }
   return true;

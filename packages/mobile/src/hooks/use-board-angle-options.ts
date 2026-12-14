@@ -8,6 +8,8 @@ import { useFeatureFlag } from '../providers/feature-flags-provider';
 // logbook ascent) don't need to gate the hook call itself.
 export function useBoardAngleOptions(boardName: BoardName | undefined): number[] {
   const wideAnglesEnabled = useFeatureFlag('moonboard-wide-angles') === true;
-  if (!boardName) return [];
+  if (!boardName) {
+    return [];
+  }
   return getBoardAngleOptions(boardName, wideAnglesEnabled);
 }

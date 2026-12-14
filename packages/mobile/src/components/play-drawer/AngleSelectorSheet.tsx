@@ -89,11 +89,15 @@ export const AngleSelectorSheet = memo(function AngleSelectorSheet({
 
   // Reset the preview to the board's actual angle each time the sheet opens.
   useEffect(() => {
-    if (visible) setSelectedAngle(currentAngleRef.current);
+    if (visible) {
+      setSelectedAngle(currentAngleRef.current);
+    }
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || !angleOptionsAvailable) return;
+    if (!visible || !angleOptionsAvailable) {
+      return;
+    }
     setSelectedAngle((previewAngle) => (angles.includes(previewAngle) ? previewAngle : angles[0]));
   }, [visible, boardName, layoutId, angleOptionsAvailable, angles]);
 
@@ -104,7 +108,9 @@ export const AngleSelectorSheet = memo(function AngleSelectorSheet({
   const managed = useManagedSheet({ open: visible, sheetRef, onClose });
 
   const handleDone = useCallback(() => {
-    if (!angleOptionsAvailable || !angles.includes(selectedAngle)) return;
+    if (!angleOptionsAvailable || !angles.includes(selectedAngle)) {
+      return;
+    }
     onAngleChange(selectedAngle);
     onClose();
   }, [angleOptionsAvailable, angles, onAngleChange, selectedAngle, onClose]);

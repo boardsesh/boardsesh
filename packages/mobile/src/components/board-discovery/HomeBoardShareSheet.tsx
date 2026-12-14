@@ -66,11 +66,16 @@ function InviteLinkShareSheet({
         cancelLabel: t('mobile.boardShare.resetCancel'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       resetLink(undefined, {
         onSuccess: (fresh) => {
-          if (fresh) showToast(t('mobile.boardShare.resetDone'), 'success');
-          else showToast(t('mobile.boardShare.resetFailed'), 'error');
+          if (fresh) {
+            showToast(t('mobile.boardShare.resetDone'), 'success');
+          } else {
+            showToast(t('mobile.boardShare.resetFailed'), 'error');
+          }
         },
         onError: () => showToast(t('mobile.boardShare.resetFailed'), 'error'),
       });

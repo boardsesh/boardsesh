@@ -188,8 +188,11 @@ describe('QaTesterGate stays out of the way', () => {
     ['disabled preference on production', false, null],
     ['disabled preference on a preview', false, 4792],
   ] as const)('does no automatic QA work with a %s', async (_caseName, preference, runningPrNumber) => {
-    if (preference === undefined) delete settingsStore.values.qaPromptOnLaunch;
-    else settingsStore.values.qaPromptOnLaunch = preference;
+    if (preference === undefined) {
+      delete settingsStore.values.qaPromptOnLaunch;
+    } else {
+      settingsStore.values.qaPromptOnLaunch = preference;
+    }
     readRunningPrNumberMock.mockReturnValue(runningPrNumber);
 
     render(<QaTesterGate />);

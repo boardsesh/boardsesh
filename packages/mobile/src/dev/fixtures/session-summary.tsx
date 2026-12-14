@@ -20,7 +20,9 @@ type SummaryStoryProps = Pick<
 export function SessionSummaryStory({ summary, onReady, onError = ignoreError, ...props }: SummaryStoryProps) {
   const readiness = useRef({ animation: false, art: !summary.hardestClimb });
   const report = useCallback(() => {
-    if (readiness.current.animation && readiness.current.art) onReady?.();
+    if (readiness.current.animation && readiness.current.art) {
+      onReady?.();
+    }
   }, [onReady]);
   const onPresented = useCallback(() => {
     readiness.current.animation = true;

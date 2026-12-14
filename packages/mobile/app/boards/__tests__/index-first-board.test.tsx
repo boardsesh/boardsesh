@@ -403,7 +403,9 @@ vi.mock('../../../src/lib/boards/pending-board-recognition', () => ({
   },
   consumePendingBoardRecognition: async (board: { uuid: string; boardType: string }) => {
     const { held } = recognitionHold;
-    if (!held || held.boardType !== board.boardType) return;
+    if (!held || held.boardType !== board.boardType) {
+      return;
+    }
     recognitionHold.held = null;
     recognitionHold.remembered.push({ deviceId: held.deviceId, boardUuid: board.uuid });
   },
@@ -462,7 +464,9 @@ vi.mock('../../../src/components/board-discovery/BoardCarousel', () => ({
   BoardCarousel: (props: CarouselProps) => {
     carouselProps.last = props;
     carouselProps.renderedKeys.push(props.items.map((item) => item.key));
-    if (props.items[0]) carouselProps.byFirstKey.set(props.items[0].key, props);
+    if (props.items[0]) {
+      carouselProps.byFirstKey.set(props.items[0].key, props);
+    }
     return createElement(
       'div',
       { 'data-testid': 'carousel' },
@@ -514,12 +518,16 @@ beforeEach(() => {
 });
 
 function choice(): ChoiceProps {
-  if (!choiceProps.last) throw new Error('FirstBoardChoice did not render');
+  if (!choiceProps.last) {
+    throw new Error('FirstBoardChoice did not render');
+  }
   return choiceProps.last;
 }
 
 function inRange(): InRangeProps {
-  if (!inRangeProps.last) throw new Error('the In range slot did not render');
+  if (!inRangeProps.last) {
+    throw new Error('the In range slot did not render');
+  }
   return inRangeProps.last;
 }
 

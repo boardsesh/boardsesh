@@ -50,7 +50,9 @@ async function settleRefresh(): Promise<void> {
 }
 
 function fireDelivery(): void {
-  for (const listener of deliveryControl.listeners) listener();
+  for (const listener of deliveryControl.listeners) {
+    listener();
+  }
 }
 
 beforeEach(() => {

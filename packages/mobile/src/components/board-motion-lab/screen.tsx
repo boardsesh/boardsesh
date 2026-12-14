@@ -121,7 +121,9 @@ export default function BoardMotionLabScreen() {
   // Every variant change goes through here, so the ref is always the one shown.
   const variantIdRef = useRef(variantId);
   const selectVariant = useCallback((nextId: string) => {
-    if (variantIdRef.current === nextId) return;
+    if (variantIdRef.current === nextId) {
+      return;
+    }
     variantIdRef.current = nextId;
     // In the same render as the new variant: Play all must not read the old
     // variant's status as the new one being ready.
@@ -184,7 +186,9 @@ export default function BoardMotionLabScreen() {
       launch = setTimeout(() => startAutoplay(queue), 500);
     }
     return () => {
-      if (launch) clearTimeout(launch);
+      if (launch) {
+        clearTimeout(launch);
+      }
       timersRef.current.forEach(clearTimeout);
       timersRef.current = [];
     };
@@ -204,7 +208,9 @@ export default function BoardMotionLabScreen() {
     (runId: number) => {
       // Cleared once done: the board takes touches again, and nothing can replay it.
       setScript((current) => (current?.runId === runId ? null : current));
-      if (runId === runIdRef.current) dispatchAutoplay({ type: 'script-done' });
+      if (runId === runIdRef.current) {
+        dispatchAutoplay({ type: 'script-done' });
+      }
     },
     [dispatchAutoplay],
   );
@@ -213,7 +219,9 @@ export default function BoardMotionLabScreen() {
   const scriptPlaying = script !== null;
   const playSelectedScript = useCallback(() => {
     const chosen = FINGER_SCRIPTS.find((candidate) => candidate.id === scriptId) ?? FINGER_SCRIPTS[0];
-    if (!chosen) return;
+    if (!chosen) {
+      return;
+    }
     runIdRef.current += 1;
     setScript({ script: chosen, runId: runIdRef.current });
   }, [scriptId]);
@@ -226,14 +234,18 @@ export default function BoardMotionLabScreen() {
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
-      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
     },
     [],
   );
   const copyParams = useCallback(async () => {
     await Clipboard.setStringAsync(JSON.stringify({ variant: variant.id, preset, params }, null, 2));
     setCopied(true);
-    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
     copiedTimerRef.current = setTimeout(() => setCopied(false), COPIED_LABEL_MS);
   }, [variant.id, preset, params]);
   /** Loads a preset into the sliders: this variant's own slider changes go. */
@@ -292,9 +304,13 @@ export default function BoardMotionLabScreen() {
             label={running || scriptPlaying ? 'Stop' : 'Play all variants'}
             prominent
             onPress={() => {
-              if (running) dispatchAutoplay({ type: 'cancel' });
-              else if (scriptPlaying) setScript(null);
-              else startAutoplay(availableVariants.map((candidate) => candidate.id));
+              if (running) {
+                dispatchAutoplay({ type: 'cancel' });
+              } else if (scriptPlaying) {
+                setScript(null);
+              } else {
+                startAutoplay(availableVariants.map((candidate) => candidate.id));
+              }
             }}
           />
         </View>

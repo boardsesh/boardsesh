@@ -68,9 +68,13 @@ type StoredRecord = { order?: unknown; visible?: unknown };
  * was: the store sanitises it.
  */
 export function migrateDiscoverSectionRecord(stored: unknown): unknown {
-  if (typeof stored !== 'object' || stored === null) return stored;
+  if (typeof stored !== 'object' || stored === null) {
+    return stored;
+  }
   const record = stored as StoredRecord;
-  if (!Array.isArray(record.order)) return stored;
+  if (!Array.isArray(record.order)) {
+    return stored;
+  }
   const order: unknown[] = record.order;
   if (!order.some((sectionId) => typeof sectionId === 'string' && sectionId in LEGACY_DISCOVER_SECTIONS)) {
     return stored;
@@ -81,21 +85,31 @@ export function migrateDiscoverSectionRecord(stored: unknown): unknown {
   const nextOrder: string[] = [];
   const nextVisible: Record<string, boolean> = {};
   for (const sectionId of order) {
-    if (typeof sectionId !== 'string') continue;
+    if (typeof sectionId !== 'string') {
+      continue;
+    }
     const replacements = LEGACY_DISCOVER_SECTIONS[sectionId];
     if (!replacements) {
-      if (!nextOrder.includes(sectionId)) nextOrder.push(sectionId);
+      if (!nextOrder.includes(sectionId)) {
+        nextOrder.push(sectionId);
+      }
       const shown = storedVisible[sectionId];
       // The first layout stored every switch, so a "following: true" there is
       // its old default, not a choice: the shelf now starts hidden. A "false" was
       // the climber's own and stays.
-      if (sectionId === 'following' && shown === true) continue;
-      if (typeof shown === 'boolean') nextVisible[sectionId] = shown;
+      if (sectionId === 'following' && shown === true) {
+        continue;
+      }
+      if (typeof shown === 'boolean') {
+        nextVisible[sectionId] = shown;
+      }
       continue;
     }
     const shown = storedVisible[sectionId] !== false;
     for (const replacement of replacements) {
-      if (!nextOrder.includes(replacement)) nextOrder.push(replacement);
+      if (!nextOrder.includes(replacement)) {
+        nextOrder.push(replacement);
+      }
       nextVisible[replacement] = (nextVisible[replacement] ?? false) || shown;
     }
   }

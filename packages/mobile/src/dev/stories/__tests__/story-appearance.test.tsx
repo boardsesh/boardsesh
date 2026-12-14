@@ -44,7 +44,9 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => {
     const shared = useContext(AppearanceContext);
     const source = useContext(FocusContext);
-    if (!shared) throw new Error('Missing test appearance provider');
+    if (!shared) {
+      throw new Error('Missing test appearance provider');
+    }
     const { themeOverride, uiVariantPreference, setThemeOverride, setUiVariant } = shared;
     return {
       themeOverride,
@@ -64,7 +66,9 @@ function recordWrite(write: AppearanceWrite): void {
   writes.push(write);
   // Reintroducing the ordinary effects makes the opposing mounted stories
   // fight forever. Bound that regression so a failing test cannot hang Vitest.
-  if (writes.length > 12) throw new Error('Story appearance did not settle after 12 preference writes');
+  if (writes.length > 12) {
+    throw new Error('Story appearance did not settle after 12 preference writes');
+  }
 }
 
 function AppearanceProvider({

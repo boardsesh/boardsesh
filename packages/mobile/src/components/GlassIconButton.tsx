@@ -69,7 +69,9 @@ type GlassIconButtonProps = {
 };
 
 function formatBadgeCount(badgeCount: number | undefined): string | null {
-  if (badgeCount == null || badgeCount <= 0) return null;
+  if (badgeCount == null || badgeCount <= 0) {
+    return null;
+  }
   return formatCountBadge(badgeCount);
 }
 
@@ -191,7 +193,9 @@ function GlassIconButtonGlass({
 
   useEffect(
     () => () => {
-      if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+      if (releaseTimerRef.current) {
+        clearTimeout(releaseTimerRef.current);
+      }
     },
     [],
   );
@@ -210,7 +214,9 @@ function GlassIconButtonGlass({
     onPress();
   }, [onPress]);
   const handleLongPress = useCallback(() => {
-    if (!onLongPress) return;
+    if (!onLongPress) {
+      return;
+    }
     suppressPressRef.current = true;
     if (releaseTimerRef.current) {
       clearTimeout(releaseTimerRef.current);
@@ -219,8 +225,12 @@ function GlassIconButtonGlass({
     onLongPress();
   }, [onLongPress]);
   const handlePressOut = useCallback(() => {
-    if (!suppressPressRef.current) return;
-    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+    if (!suppressPressRef.current) {
+      return;
+    }
+    if (releaseTimerRef.current) {
+      clearTimeout(releaseTimerRef.current);
+    }
     releaseTimerRef.current = setTimeout(() => {
       suppressPressRef.current = false;
       releaseTimerRef.current = null;

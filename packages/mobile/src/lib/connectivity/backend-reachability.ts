@@ -56,10 +56,14 @@ type HealthBody = { status?: unknown; database?: unknown };
 /** The response body as an object, or null when it is not JSON we can read. */
 function readHealthBody(bodyText: string): HealthBody | null {
   const trimmed = bodyText.trim();
-  if (trimmed.length === 0) return null;
+  if (trimmed.length === 0) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(trimmed);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
     return parsed as HealthBody;
   } catch {
     return null;
@@ -74,16 +78,24 @@ function readHealthBody(bodyText: string): HealthBody | null {
 export function classifyProbeResponse(status: number, bodyText: string): ProbeVerdict {
   // A redirect off the health path is never our handler — only a portal or a
   // middlebox rewrites where this URL points.
-  if (status >= 300 && status < 400) return 'captive_portal';
+  if (status >= 300 && status < 400) {
+    return 'captive_portal';
+  }
 
   const body = readHealthBody(bodyText);
 
   if (status === 200) {
     // 200 + HTML (or any non-JSON) is the portal signature: something served a
     // sign-in page under our URL.
-    if (body === null) return 'captive_portal';
-    if (body.status === 'healthy') return 'healthy';
-    if (body.status === 'unhealthy') return 'db_down';
+    if (body === null) {
+      return 'captive_portal';
+    }
+    if (body.status === 'healthy') {
+      return 'healthy';
+    }
+    if (body.status === 'unhealthy') {
+      return 'db_down';
+    }
     // JSON, but not our payload. A server answered; it just was not this route.
     return 'answered_non_health';
   }
@@ -93,8 +105,12 @@ export function classifyProbeResponse(status: number, bodyText: string): ProbeVe
   // the wrong outage to telemetry.
   // `!= null` on purpose: a proxy that answers `{ "database": null }` is not our
   // handler either, and must stay an edge verdict.
-  if (status === 503) return body?.status === 'unhealthy' || body?.database != null ? 'db_down' : 'edge';
-  if (status >= 500) return 'edge';
+  if (status === 503) {
+    return body?.status === 'unhealthy' || body?.database != null ? 'db_down' : 'edge';
+  }
+  if (status >= 500) {
+    return 'edge';
+  }
 
   // Every 4xx: the server answered. Whatever is wrong is about this route or
   // this client, not about reachability, so it must never read as an outage.

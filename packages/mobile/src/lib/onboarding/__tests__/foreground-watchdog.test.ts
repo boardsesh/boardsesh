@@ -12,7 +12,9 @@ function fakeAppState(initialState: AppStateStatus) {
     },
     change(state) {
       source.currentState = state;
-      for (const listener of listeners) listener(state);
+      for (const listener of listeners) {
+        listener(state);
+      }
     },
     listenerCount: () => listeners.size,
   };

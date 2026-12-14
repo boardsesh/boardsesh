@@ -64,7 +64,9 @@ vi.mock('react-native', () => ({
     style?: unknown;
     onLayout?: typeof layoutCapture.onHeaderLayout;
   }) => {
-    if (onLayout) layoutCapture.onHeaderLayout = onLayout;
+    if (onLayout) {
+      layoutCapture.onHeaderLayout = onLayout;
+    }
     return createElement('div', { 'data-style': serializeStyle(style) }, children);
   },
   ScrollView: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
@@ -570,7 +572,9 @@ describe('InlinePlaylistPicker', () => {
 
       fireEvent.click(getByLabelText('Minimoon circuit'));
       await waitFor(() => expect(playlistContext.addToPlaylist).toHaveBeenCalled());
-      if (dismiss) unmount();
+      if (dismiss) {
+        unmount();
+      }
       pending.resolve();
 
       await waitFor(() => {

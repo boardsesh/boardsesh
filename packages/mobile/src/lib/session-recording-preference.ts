@@ -23,15 +23,21 @@ const SERVER_SNAPSHOT: SessionRecordingSnapshot = { enabled: DEFAULT_SESSION_REC
 
 function notify(): void {
   snapshot = { enabled: current, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export async function loadSessionRecordingEnabled(): Promise<boolean> {
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   const stored = await getPreference<boolean>(STORAGE_KEY);
   // A `setSessionRecordingEnabledPreference` may have raced in while we awaited
   // storage; honour the user's choice over the (now stale) persisted value.
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   // An explicit stored choice (true/false) wins; an absent value falls back to
   // OFF so session recording is opt-in only.
   current = typeof stored === 'boolean' ? stored : DEFAULT_SESSION_RECORDING_ENABLED;

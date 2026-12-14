@@ -52,15 +52,21 @@ export function SessionScreen({ onClose, headerGesture, translateY, screenHeight
 
   const handleStartingChange = useCallback(
     (starting: boolean) => {
-      if (starting) mayOpenClimbs.current = isFocused;
+      if (starting) {
+        mayOpenClimbs.current = isFocused;
+      }
       setIsStarting(starting);
     },
     [isFocused],
   );
   const handleStarted = useCallback(
     (hasWorkout: boolean) => {
-      if (hasWorkout) return;
-      if (!mayOpenClimbs.current) return;
+      if (hasWorkout) {
+        return;
+      }
+      if (!mayOpenClimbs.current) {
+        return;
+      }
       setIsOpeningClimbs(true);
       try {
         router.navigate('/(tabs)/climbs');
@@ -116,7 +122,9 @@ export function SessionScreen({ onClose, headerGesture, translateY, screenHeight
   // sheet) unmounts, so a stale `true` would otherwise auto-open the sheet on the
   // next session.
   useEffect(() => {
-    if (!sessionActive) setShowEndSession(false);
+    if (!sessionActive) {
+      setShowEndSession(false);
+    }
   }, [sessionActive]);
 
   // Overlay mode keeps the original padded container + drag-handle header strip.

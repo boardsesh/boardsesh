@@ -84,7 +84,9 @@ export function measureDatabaseBytes(): number {
   let total = 0;
   for (const name of [DATABASE_NAME, `${DATABASE_NAME}-wal`, `${DATABASE_NAME}-shm`]) {
     const file = new File(sqliteDirectory, name);
-    if (!file.exists) continue;
+    if (!file.exists) {
+      continue;
+    }
     total += file.size ?? 0;
   }
   return total;

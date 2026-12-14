@@ -185,14 +185,18 @@ vi.mock('../../../settings', async () => {
       }, []);
       const write = (next: unknown) => {
         settingsStore.values[key] = next;
-        for (const listener of settingsStore.listeners) listener();
+        for (const listener of settingsStore.listeners) {
+          listener();
+        }
       };
       return [settingsStore.values[key], write];
     },
     getSetting: (key: string) => settingsStore.values[key],
     setSetting: (key: string, next: unknown) => {
       settingsStore.values[key] = next;
-      for (const listener of settingsStore.listeners) listener();
+      for (const listener of settingsStore.listeners) {
+        listener();
+      }
     },
   };
 });
@@ -284,7 +288,9 @@ vi.mock('../../Button', () => ({
         'data-variant': variant ?? '',
         'data-disabled': String(Boolean(disabled)),
         onClick: () => {
-          if (!disabled) onPress();
+          if (!disabled) {
+            onPress();
+          }
         },
       },
       title,
@@ -299,7 +305,9 @@ vi.mock('../../SwitchRow', () => ({
       'data-disabled': String(Boolean(disabled)),
       'data-description': description ?? '',
       onClick: () => {
-        if (!disabled) onValueChange(!value);
+        if (!disabled) {
+          onValueChange(!value);
+        }
       },
     }),
 }));

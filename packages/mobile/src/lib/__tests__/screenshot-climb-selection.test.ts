@@ -31,8 +31,9 @@ describe('real screenshot climb selection', () => {
     expect(screenshotWallKioskPaintedTestId(true, board.uuid, query, { ...presence, frames: '' })).toBeUndefined();
     expect(screenshotWallKioskPaintedTestId(true, board.uuid, query, { ...presence, angle: 25 })).toBeUndefined();
     expect(screenshotWallKioskPaintedTestId(true, board.uuid, { ...query, setIds: '' }, presence)).toBeUndefined();
-    for (const changed of [{ boardName: 'tension' }, { layoutId: 2 }, { sizeId: 11 }, { setIds: '1' }])
+    for (const changed of [{ boardName: 'tension' }, { layoutId: 2 }, { sizeId: 11 }, { setIds: '1' }]) {
       expect(screenshotWallKioskPaintedTestId(true, board.uuid, { ...query, ...changed }, presence)).not.toBe(marker);
+    }
     expect(screenshotWallKioskPaintedTestId(true, 'other-board', query, presence)).not.toBe(marker);
     expect(screenshotWallKioskPaintedTestId(true, board.uuid, query, { ...presence, climbUuid: 'other' })).not.toBe(
       marker,
@@ -63,8 +64,9 @@ describe('real screenshot climb selection', () => {
       ['NaN', '16'],
       ['14.5', '16'],
       ['', '16'],
-    ])
+    ]) {
       expect(selectScreenshotGradeRange(min, max, grades, board, board, query, true, stops)).toBeNull();
+    }
     expect(selectScreenshotGradeRange('14', '16', grades, board, board, query, false, stops)).toBeNull();
     expect(
       selectScreenshotGradeRange('14', '16', grades, board, { ...board, uuid: 'stale-board' }, query, true, stops),

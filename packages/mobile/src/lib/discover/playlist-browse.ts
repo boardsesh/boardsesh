@@ -92,13 +92,27 @@ export type CommunityBrowseParams = {
 
 export function communityBrowseParams(browse: CommunityBrowse): CommunityBrowseParams {
   const params: CommunityBrowseParams = {};
-  if (browse.title) params.title = browse.title;
-  if (browse.boardType) params.boardType = browse.boardType;
-  if (browse.layoutId !== undefined) params.layoutId = String(browse.layoutId);
-  if (browse.minGrade !== undefined) params.minGrade = String(browse.minGrade);
-  if (browse.maxGrade !== undefined) params.maxGrade = String(browse.maxGrade);
-  if (browse.mixKind) params.kind = browse.mixKind;
-  if (browse.maxClimbs !== undefined) params.maxClimbs = String(browse.maxClimbs);
+  if (browse.title) {
+    params.title = browse.title;
+  }
+  if (browse.boardType) {
+    params.boardType = browse.boardType;
+  }
+  if (browse.layoutId !== undefined) {
+    params.layoutId = String(browse.layoutId);
+  }
+  if (browse.minGrade !== undefined) {
+    params.minGrade = String(browse.minGrade);
+  }
+  if (browse.maxGrade !== undefined) {
+    params.maxGrade = String(browse.maxGrade);
+  }
+  if (browse.mixKind) {
+    params.kind = browse.mixKind;
+  }
+  if (browse.maxClimbs !== undefined) {
+    params.maxClimbs = String(browse.maxClimbs);
+  }
   return params;
 }
 
@@ -106,7 +120,9 @@ function parseWholeNumber(
   value: string | string[] | undefined,
   { min, max }: { min: number; max: number },
 ): number | undefined {
-  if (typeof value !== 'string' || !/^\d+$/.test(value)) return undefined;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    return undefined;
+  }
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : undefined;
 }
@@ -133,21 +149,33 @@ export function parseCommunityBrowse(
 ): CommunityBrowse | null {
   const browse: CommunityBrowse = {};
   const title = typeof params.title === 'string' ? params.title.trim() : '';
-  if (title.length > 0 && title.length <= ROUTE_TITLE_MAX_LENGTH) browse.title = title;
+  if (title.length > 0 && title.length <= ROUTE_TITLE_MAX_LENGTH) {
+    browse.title = title;
+  }
   if (isBrowseBoardType(params.boardType)) {
     browse.boardType = params.boardType;
     const layoutId = parseWholeNumber(params.layoutId, ROUTE_LAYOUT_BOUNDS);
-    if (layoutId !== undefined) browse.layoutId = layoutId;
+    if (layoutId !== undefined) {
+      browse.layoutId = layoutId;
+    }
   }
   const minGrade = parseWholeNumber(params.minGrade, ROUTE_GRADE_BOUNDS);
   const maxGrade = parseWholeNumber(params.maxGrade, ROUTE_GRADE_BOUNDS);
   if (minGrade === undefined || maxGrade === undefined || minGrade <= maxGrade) {
-    if (minGrade !== undefined) browse.minGrade = minGrade;
-    if (maxGrade !== undefined) browse.maxGrade = maxGrade;
+    if (minGrade !== undefined) {
+      browse.minGrade = minGrade;
+    }
+    if (maxGrade !== undefined) {
+      browse.maxGrade = maxGrade;
+    }
   }
-  if (isGeneratedMixKind(params.kind)) browse.mixKind = params.kind;
+  if (isGeneratedMixKind(params.kind)) {
+    browse.mixKind = params.kind;
+  }
   const maxClimbs = parseWholeNumber(params.maxClimbs, ROUTE_MAX_CLIMBS_BOUNDS);
-  if (maxClimbs !== undefined) browse.maxClimbs = maxClimbs;
+  if (maxClimbs !== undefined) {
+    browse.maxClimbs = maxClimbs;
+  }
   return Object.keys(browse).length > 0 ? browse : null;
 }
 
@@ -160,7 +188,9 @@ export function applyCommunityBrowse(
   input: CommunityPlaylistsInput,
   browse: CommunityBrowse | null,
 ): CommunityPlaylistsInput {
-  if (!browse) return input;
+  if (!browse) {
+    return input;
+  }
   const next: CommunityPlaylistsInput = { ...input };
   if (browse.mixKind) {
     next.generatedRecommendation = true;
@@ -186,11 +216,15 @@ export function vBandDifficultyIds(
 ): { minGrade: number; maxGrade?: number } | null {
   const ids = getBoulderGradesForBoard(boardType).flatMap((grade) => {
     const match = /^V(\d+)$/.exec(grade.v_grade);
-    if (!match) return [];
+    if (!match) {
+      return [];
+    }
     const v = Number(match[1]);
     return v >= lowV && (highV === null || v <= highV) ? [grade.difficulty_id] : [];
   });
-  if (ids.length === 0) return null;
+  if (ids.length === 0) {
+    return null;
+  }
   const minGrade = Math.min(...ids);
   return highV === null ? { minGrade } : { minGrade, maxGrade: Math.max(...ids) };
 }
@@ -222,12 +256,18 @@ export function browseBoards(
   const picked: BrowseBoard[] = [];
   const seen = new Set<string>();
   for (const board of [activeBoard, ...(myBoards ?? [])]) {
-    if (!board || board.boardType === 'spray') continue;
+    if (!board || board.boardType === 'spray') {
+      continue;
+    }
     const key = `${board.boardType}:${board.layoutId}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     picked.push(board);
-    if (picked.length === MAX_BROWSE_BOARD_TILES) break;
+    if (picked.length === MAX_BROWSE_BOARD_TILES) {
+      break;
+    }
   }
   return picked;
 }
@@ -272,7 +312,9 @@ export function buildBrowseTiles({
   if (onBoard.boardType) {
     for (const band of BROWSE_GRADE_BANDS) {
       const ids = vBandDifficultyIds(onBoard.boardType, band.lowV, band.highV);
-      if (!ids) continue;
+      if (!ids) {
+        continue;
+      }
       tiles.push({
         key: `grade:${band.key}`,
         kind: 'grade',

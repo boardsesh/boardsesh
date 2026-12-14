@@ -73,7 +73,9 @@ const REVIEW_DATE_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: '
 /** "7 Dec" / "Dec 7", in the reader's language; null for a value that is not a date. */
 export function formatReviewDate(value: string, locale: string): string | null {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
   return getCachedDateTimeFormat(locale, REVIEW_DATE_OPTIONS).format(date);
 }
 
@@ -139,7 +141,9 @@ export function ReportReviewSheet({
   // setup, most suggested first. One the board already has is left out: there
   // is nothing to use.
   const suggestions = useMemo(() => {
-    if (!setupSuggestionsEnabled) return [];
+    if (!setupSuggestionsEnabled) {
+      return [];
+    }
     const current = { layoutId, sizeId, setIds, angle };
     const notes = waiting
       .filter((report) => report.reason === SETUP_SUGGESTION_REPORT_REASON)
@@ -201,7 +205,9 @@ export function ReportReviewSheet({
   const acting = useRef(false);
   const act = useCallback(
     async (action: ReportReviewAction) => {
-      if (acting.current || usingSetup.current) return;
+      if (acting.current || usingSetup.current) {
+        return;
+      }
       acting.current = true;
       await dismissManagedSheetAndWait(sheetRef.current);
       onClose();
@@ -211,13 +217,17 @@ export function ReportReviewSheet({
   );
   const changeReply = useCallback((next: string) => setReply(next.slice(0, REPORT_NOTE_MAX_LENGTH)), []);
   const openKeepStep = useCallback(() => {
-    if (usingSetup.current) return;
+    if (usingSetup.current) {
+      return;
+    }
     setStep('keep');
   }, []);
 
   const applySuggestedSetup = useCallback(
     async (group: SuggestedSetupGroup) => {
-      if (usingSetup.current || acting.current) return;
+      if (usingSetup.current || acting.current) {
+        return;
+      }
       usingSetup.current = true;
       setUsingKey(group.key);
       setUseSetupFailed(false);
@@ -238,7 +248,9 @@ export function ReportReviewSheet({
             onClose();
             return;
           } catch (error) {
-            if (allowDuplicateConfig || !isDuplicateBoardError(error)) throw error;
+            if (allowDuplicateConfig || !isDuplicateBoardError(error)) {
+              throw error;
+            }
             // Null whenever the viewer is not the board's owner: the server
             // keeps the other board's name and place from staff.
             const duplicate = readDuplicateBoardError(error);
@@ -255,7 +267,9 @@ export function ReportReviewSheet({
               confirmLabel: t('mobile.edit.duplicate.saveAnyway'),
               cancelLabel: tCommon('actions.cancel'),
             });
-            if (!saveAnyway) return;
+            if (!saveAnyway) {
+              return;
+            }
             allowDuplicateConfig = true;
           }
         }
@@ -270,7 +284,9 @@ export function ReportReviewSheet({
   );
   const resolveAsync = resolve.mutateAsync;
   const sendKeep = useCallback(async () => {
-    if (keeping || keepable.length === 0 || usingSetup.current) return;
+    if (keeping || keepable.length === 0 || usingSetup.current) {
+      return;
+    }
     setKeeping(true);
     setKeepFailure(null);
     const note = normalizeReportNote(reply);

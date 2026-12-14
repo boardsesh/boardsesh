@@ -80,7 +80,9 @@ export function GymFinderStatus({
   const { systemColors } = useTheme();
   const { searchLabel, isUpdating, refreshFailed } = finder;
   const mapUnavailable = !finder.mapAvailable && mapUnavailableShown;
-  if (!searchLabel && !isUpdating && !refreshFailed && !mapUnavailable) return null;
+  if (!searchLabel && !isUpdating && !refreshFailed && !mapUnavailable) {
+    return null;
+  }
   return (
     <View
       style={[styles.placePill, inset ? styles.inset : null, { backgroundColor: systemColors.background }]}
@@ -144,7 +146,9 @@ export function GymFinderLocationPrompt({
 /** The ownership claim an expanded gym row starts, mounted per gym so its form starts clean. */
 export function GymFinderClaimSheet({ finder }: { finder: GymFinder }) {
   const { claimTargetGym } = finder;
-  if (!claimTargetGym) return null;
+  if (!claimTargetGym) {
+    return null;
+  }
   return (
     <ClaimGymSheet
       key={claimTargetGym.uuid}

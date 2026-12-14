@@ -39,8 +39,12 @@ type AccessPersonItem = { person: AccessPerson; position: CardPosition };
 const personItemKey = (item: AccessPersonItem) => item.person.userId;
 
 function cardPosition(index: number, count: number): CardPosition {
-  if (count === 1) return 'only';
-  if (index === 0) return 'first';
+  if (count === 1) {
+    return 'only';
+  }
+  if (index === 0) {
+    return 'first';
+  }
   return index === count - 1 ? 'last' : 'middle';
 }
 
@@ -153,12 +157,16 @@ export function ResourceAccessScreen() {
   const statuses = useResourceGrantStatuses(kind, resourceId, searchUserIdPages, canManage && isSearching);
   const action = useResourceAccessAction();
   const people = useMemo<AccessPerson[]>(() => {
-    if (!canManage) return [];
+    if (!canManage) {
+      return [];
+    }
     if (!isSearching) {
       // Pages are offsets, so a join between two page loads can repeat a row.
       const listed = new Map<string, AccessPerson>();
       for (const grant of grants.data?.pages.flat() ?? []) {
-        if (grant.status !== 'revoked' && !listed.has(grant.userId)) listed.set(grant.userId, grant);
+        if (grant.status !== 'revoked' && !listed.has(grant.userId)) {
+          listed.set(grant.userId, grant);
+        }
       }
       return [...listed.values()];
     }
@@ -192,7 +200,9 @@ export function ResourceAccessScreen() {
   );
   const loadNext = useCallback(() => {
     const list = isSearching ? search : grants;
-    if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+    if (list.hasNextPage && !list.isFetchingNextPage) {
+      void list.fetchNextPage();
+    }
   }, [isSearching, search, grants]);
   const hasError = action.isError || grants.isError || search.isError || statuses.isError;
   return (

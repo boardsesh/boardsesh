@@ -192,14 +192,18 @@ export function initialSprayEditorState(holds: readonly SprayEditorHold[] = []):
 function lowestId(holds: readonly SprayEditorHold[]): number {
   let lowest = 0;
   for (const hold of holds) {
-    if (hold.id < lowest) lowest = hold.id;
+    if (hold.id < lowest) {
+      lowest = hold.id;
+    }
   }
   return lowest;
 }
 
 function presentFromHolds(holds: readonly SprayEditorHold[]): SprayEditorPresent {
   const byId: Record<number, SprayEditorHold> = {};
-  for (const hold of holds) byId[hold.id] = hold;
+  for (const hold of holds) {
+    byId[hold.id] = hold;
+  }
   return { holds: byId, removedIds: [], selectedId: null, nextLocalId: lowestId(holds) - 1 };
 }
 
@@ -236,14 +240,20 @@ function withId(ids: readonly number[], id: number): readonly number[] {
  * handed back untouched, because there is no suggestion to review.
  */
 export function raiseAutoReview(hold: SprayEditorHold, level: SprayEditorAutoReview): SprayEditorHold {
-  if (hold.source !== 'AUTO') return hold;
-  if (hold.autoReview != null && AUTO_REVIEW_RANK[hold.autoReview] >= AUTO_REVIEW_RANK[level]) return hold;
+  if (hold.source !== 'AUTO') {
+    return hold;
+  }
+  if (hold.autoReview != null && AUTO_REVIEW_RANK[hold.autoReview] >= AUTO_REVIEW_RANK[level]) {
+    return hold;
+  }
   return { ...hold, autoReview: level };
 }
 
 /** The hold with no detector provenance left on it. */
 function withoutProvenance(hold: SprayEditorHold): SprayEditorHold {
-  if (hold.autoReview == null && hold.origin == null) return hold;
+  if (hold.autoReview == null && hold.origin == null) {
+    return hold;
+  }
   const bare = { ...hold };
   delete bare.autoReview;
   delete bare.origin;
@@ -314,19 +324,25 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
 
     case 'SELECT': {
       const id = action.id != null && state.holds[action.id] != null ? action.id : null;
-      if (id === state.selectedId) return state;
+      if (id === state.selectedId) {
+        return state;
+      }
       return { ...state, selectedId: id };
     }
 
     case 'TOGGLE_HOLD': {
       const hold = state.holds[action.id];
-      if (!hold) return state;
+      if (!hold) {
+        return state;
+      }
       return holdRole(hold) === 'on' ? switchOff(state, hold) : switchOn(state, hold);
     }
 
     case 'SWITCH_OFF': {
       const hold = state.holds[action.id];
-      if (!hold || holdRole(hold) === 'off') return state;
+      if (!hold || holdRole(hold) === 'off') {
+        return state;
+      }
       return switchOff(state, hold);
     }
 
@@ -334,7 +350,9 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       return state.lastAddedId == null ? state : { ...state, lastAddedId: null };
 
     case 'ADD_HOLD': {
-      if (countEditorHolds(state.holds, state.removedIds.length).on >= MAX_HOLDS_PER_WALL) return state;
+      if (countEditorHolds(state.holds, state.removedIds.length).on >= MAX_HOLDS_PER_WALL) {
+        return state;
+      }
       const id = state.nextLocalId;
       const hold: SprayEditorHold = {
         ...action.geometry,
@@ -359,25 +377,35 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
 
     case 'MOVE_HOLD': {
       const hold = state.holds[action.id];
-      if (!hold) return state;
-      if (hold.cx === action.cx && hold.cy === action.cy) return state;
+      if (!hold) {
+        return state;
+      }
+      if (hold.cx === action.cx && hold.cy === action.cy) {
+        return state;
+      }
       return commitEdit(state, touched(hold, { cx: action.cx, cy: action.cy }));
     }
 
     case 'RESIZE_HOLD': {
       const hold = state.holds[action.id];
-      if (!hold || !(action.r > 0) || hold.r === action.r) return state;
+      if (!hold || !(action.r > 0) || hold.r === action.r) {
+        return state;
+      }
       return commitEdit(state, touched(hold, { r: action.r }));
     }
 
     case 'SET_OUTLINE': {
       const hold = state.holds[action.id];
-      if (!hold) return state;
+      if (!hold) {
+        return state;
+      }
       return commitEdit(state, touched(hold, action.geometry));
     }
 
     case 'DELETE': {
-      if (state.holds[action.id] == null) return state;
+      if (state.holds[action.id] == null) {
+        return state;
+      }
       const holds = { ...state.holds };
       delete holds[action.id];
       // A hold this session drew is dropped outright; one the wall already had is
@@ -395,9 +423,13 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       const [firstId, secondId] = action.ids;
       const first = state.holds[firstId];
       const second = state.holds[secondId];
-      if (action.ids.length !== 2 || !first || !second || firstId === secondId) return state;
+      if (action.ids.length !== 2 || !first || !second || firstId === secondId) {
+        return state;
+      }
       const geometry = mergeHoldGeometry(first, second);
-      if (!geometry) return state;
+      if (!geometry) {
+        return state;
+      }
       // The survivor is whichever of the two the wall already knows about, so the
       // merge is a CORRECTION of a stored hold rather than a delete-plus-add that
       // would orphan every climb set on it.
@@ -426,7 +458,9 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
     case 'ACCEPT_DEFAULTS': {
       let holds: Record<number, SprayEditorHold> | null = null;
       for (const hold of Object.values(state.holds)) {
-        if (hold.review !== 'pending' || holdRole(hold) !== 'on') continue;
+        if (hold.review !== 'pending' || holdRole(hold) !== 'on') {
+          continue;
+        }
         holds ??= { ...state.holds };
         // `dirty` too: a find has never been written, so accepting it is exactly
         // what puts it in the upsert.
@@ -438,7 +472,9 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
     case 'KEEP_MAYBES': {
       let holds: Record<number, SprayEditorHold> | null = null;
       for (const hold of Object.values(state.holds)) {
-        if (holdRole(hold) !== 'maybe') continue;
+        if (holdRole(hold) !== 'maybe') {
+          continue;
+        }
         holds ??= { ...state.holds };
         holds[hold.id] = raiseAutoReview({ ...hold, review: 'accepted', dirty: true }, 'ACCEPTED');
       }
@@ -446,7 +482,9 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
     }
 
     case 'MARK_REMOVED': {
-      if (state.removedIds.length === 0) return state;
+      if (state.removedIds.length === 0) {
+        return state;
+      }
       // The removals have LANDED, so they leave the undo stack with them. Without
       // this, undoing past a join whose upsert then failed would restore the
       // victim as a live hold — and the next commit would name an id the server
@@ -458,7 +496,9 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       const scrub = (present: SprayEditorPresent): SprayEditorPresent => {
         const holds: Record<number, SprayEditorHold> = {};
         for (const hold of Object.values(present.holds)) {
-          if (!spent.has(hold.id)) holds[hold.id] = hold;
+          if (!spent.has(hold.id)) {
+            holds[hold.id] = hold;
+          }
         }
         return {
           holds,
@@ -482,14 +522,20 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
       for (const hold of Object.values(state.holds)) {
         const clears = hold.dirty && written.has(hold.id);
         holds[hold.id] = clears ? { ...hold, dirty: false } : hold;
-        if (clears) changed = true;
+        if (clears) {
+          changed = true;
+        }
       }
-      if (!changed) return state;
+      if (!changed) {
+        return state;
+      }
       return { ...state, holds, removedIds: [], past: [], future: [], recovered: false };
     }
 
     case 'UNDO': {
-      if (state.past.length === 0) return state;
+      if (state.past.length === 0) {
+        return state;
+      }
       const previous = state.past[state.past.length - 1];
       return {
         ...state,
@@ -501,7 +547,9 @@ export function sprayEditorReducer(state: SprayEditorState, action: SprayEditorA
     }
 
     case 'REDO': {
-      if (state.future.length === 0) return state;
+      if (state.future.length === 0) {
+        return state;
+      }
       const next = state.future[state.future.length - 1];
       return {
         ...state,
@@ -546,8 +594,12 @@ export type SprayHoldRole = 'on' | 'maybe' | 'off';
  * the seed drops them (`spray-hold-seed.ts`).
  */
 export function holdRole(hold: SprayEditorHold): SprayHoldRole {
-  if (hold.review === 'accepted') return 'on';
-  if (hold.review === 'rejected') return 'off';
+  if (hold.review === 'accepted') {
+    return 'on';
+  }
+  if (hold.review === 'rejected') {
+    return 'off';
+  }
   return (hold.confidence ?? 0) >= SPRAY_ON_CUTOFF ? 'on' : 'maybe';
 }
 
@@ -607,8 +659,11 @@ export function countEditorHolds(
     const role = holdRole(hold);
     if (role === 'on') {
       on += 1;
-      if (hold.review === 'accepted' && hold.dirty) unsavedWrites += 1;
-      else if (hold.review === 'pending') unsavedFinds += 1;
+      if (hold.review === 'accepted' && hold.dirty) {
+        unsavedWrites += 1;
+      } else if (hold.review === 'pending') {
+        unsavedFinds += 1;
+      }
     } else if (role === 'maybe') {
       maybes += 1;
     } else {

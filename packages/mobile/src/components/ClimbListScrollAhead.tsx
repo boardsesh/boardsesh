@@ -41,10 +41,14 @@ export function createVisibleRowsStore(): VisibleRowsStore {
     getFirst: () => firstVisibleIndex,
     getLast: () => lastVisibleIndex,
     set: (first, last) => {
-      if (first === firstVisibleIndex && last === lastVisibleIndex) return;
+      if (first === firstVisibleIndex && last === lastVisibleIndex) {
+        return;
+      }
       firstVisibleIndex = first;
       lastVisibleIndex = last;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: (listener) => {
       listeners.add(listener);

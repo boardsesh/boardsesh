@@ -182,7 +182,9 @@ function useBareNames() {
     (groups: readonly ClimberLogGroup[], complete: boolean): string => {
       const { names, extra, andMore } = describeBareNames(groups, complete);
       const listed = names.map((name) => name ?? t('mobile.climberLogs.unknownClimber')).join(', ');
-      if (extra > 0) return t('mobile.climberLogs.namesPlus', { names: listed, count: extra });
+      if (extra > 0) {
+        return t('mobile.climberLogs.namesPlus', { names: listed, count: extra });
+      }
       return andMore ? t('mobile.climberLogs.namesAndMore', { names: listed }) : listed;
     },
     [t],
@@ -460,7 +462,9 @@ export const ClimberLogsSection = memo(function ClimberLogsSection({
       return <ClimberLogsBlocked reason={offline.reason} onRetry={handleRetry} />;
     }
     // Waiting for the climb to settle counts as loading: the request follows.
-    if (isLoading || !settled) return <ClimberLogsSkeleton />;
+    if (isLoading || !settled) {
+      return <ClimberLogsSkeleton />;
+    }
     // Not asking yet (the viewer id is still being read): nothing honest to show.
     return null;
   }
@@ -468,7 +472,9 @@ export const ClimberLogsSection = memo(function ClimberLogsSection({
   const { summary, hasMore } = data;
   if (summary.climberCount === 0) {
     // Held on the skeleton until the rows land, so the card resizes once.
-    if (previewPending) return <ClimberLogsSkeleton />;
+    if (previewPending) {
+      return <ClimberLogsSkeleton />;
+    }
     return <ClimberLogsNobodyLogged onFindClimbers={onFindClimbers}>{fromEveryone}</ClimberLogsNobodyLogged>;
   }
 

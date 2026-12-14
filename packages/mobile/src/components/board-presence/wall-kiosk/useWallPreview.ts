@@ -68,13 +68,17 @@ function dedupeNewestFirst(a: BoardPresenceClimb[], b: BoardPresenceClimb[]): Bo
   const out: BoardPresenceClimb[] = [];
   for (const climb of a) {
     const key = boardHistoryEntryKey(climb);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     out.push(climb);
   }
   for (const climb of b) {
     const key = boardHistoryEntryKey(climb);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     out.push(climb);
   }
@@ -108,8 +112,12 @@ function deriveLightBlockedReason({
 }): WallLightBlockedReason {
   // Can't drive it at all: offer the way in. On a wall with no light kit the
   // answer is never "connect Bluetooth" — there is nothing to connect to.
-  if (!canDriveWall) return ledless ? 'no-leds-not-held' : 'not-driver';
-  if (previewHasFrames === false) return 'no-frames';
+  if (!canDriveWall) {
+    return ledless ? 'no-leds-not-held' : 'not-driver';
+  }
+  if (previewHasFrames === false) {
+    return 'no-frames';
+  }
   return null;
 }
 
@@ -226,8 +234,12 @@ export function useWallPreview(): WallPreviewState {
       liveSeqAtStartRef.current = liveClimbRef.current?.seq ?? null;
     } else if (!now) {
       liveSeqAtStartRef.current = null;
-      if (pendingOverride) setPendingOverride(false);
-      if (lightError) setLightError(false);
+      if (pendingOverride) {
+        setPendingOverride(false);
+      }
+      if (lightError) {
+        setLightError(false);
+      }
     }
     wasPreviewingRef.current = now;
   }, [previewKey, previewIndex, pendingOverride, lightError]);
@@ -236,7 +248,9 @@ export function useWallPreview(): WallPreviewState {
   // to live when the newly-lit climb IS the one being previewed — compare UUID,
   // not seq (a re-light gets a fresh seq, so seq-equality would never fire).
   useEffect(() => {
-    if (previewKeyRef.current === null) return;
+    if (previewKeyRef.current === null) {
+      return;
+    }
     const live = liveClimbRef.current;
     const preview = previewClimbRef.current;
     if (live && preview && live.climbUuid === preview.climbUuid) {
@@ -246,17 +260,23 @@ export function useWallPreview(): WallPreviewState {
 
   // After a loadOlder page arrives, advance one entry older if a step was waiting on it.
   useEffect(() => {
-    if (!pendingOlderRef.current) return;
+    if (!pendingOlderRef.current) {
+      return;
+    }
     pendingOlderRef.current = false;
     const list = combinedRef.current;
     const next = previewIndexRef.current + 1;
-    if (next > 0 && next < list.length) setPreviewKey(boardHistoryEntryKey(list[next]));
+    if (next > 0 && next < list.length) {
+      setPreviewKey(boardHistoryEntryKey(list[next]));
+    }
   }, [olderHistory.length]);
 
   // Idle auto-return: any scrub bumps activityNonce and restarts the timer; going
   // live clears it. Reading history to find the right climb never yanks you out.
   useEffect(() => {
-    if (previewKey === null) return undefined;
+    if (previewKey === null) {
+      return undefined;
+    }
     const timer = setTimeout(() => setPreviewKey(null), PREVIEW_IDLE_MS);
     return () => clearTimeout(timer);
   }, [previewKey, activityNonce]);
@@ -265,7 +285,9 @@ export function useWallPreview(): WallPreviewState {
     (dir: WallPreviewStepDirection) => {
       bumpActivity();
       const list = combinedRef.current;
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        return;
+      }
       const head = headIndexRef.current;
       const anchor = previewKeyRef.current !== null && previewIndexRef.current >= 0 ? previewIndexRef.current : head;
 
@@ -324,7 +346,9 @@ export function useWallPreview(): WallPreviewState {
     const requestScope = scopeRef.current;
     const ok = (await bluetoothRef.current?.relightPresenceClimb(climb)) ?? false;
     const currentScope = scopeRef.current;
-    if (requestScope !== currentScope) return;
+    if (requestScope !== currentScope) {
+      return;
+    }
     setIsLighting(false);
     if (ok) {
       // Do NOT force `previewKey=null` here: `reportClimbForBoard` doesn't locally
@@ -342,7 +366,9 @@ export function useWallPreview(): WallPreviewState {
   const lightThis = useCallback(() => {
     bumpActivity();
     const climb = previewClimbRef.current;
-    if (!climb || !climb.frames || !canDriveWallRef.current) return;
+    if (!climb || !climb.frames || !canDriveWallRef.current) {
+      return;
+    }
     // Busy wall: the physical wall advanced since preview began (including from
     // dark → lit) and it isn't the climb we're about to relight → require an
     // explicit second confirm before clobbering it.
@@ -359,7 +385,9 @@ export function useWallPreview(): WallPreviewState {
   const confirmOverride = useCallback(() => {
     bumpActivity();
     const climb = previewClimbRef.current;
-    if (!climb) return;
+    if (!climb) {
+      return;
+    }
     void doRelight(climb);
   }, [doRelight, bumpActivity]);
 

@@ -280,7 +280,9 @@ const BACK_TARGET: Partial<Record<AddWallStep, AddWallStep>> = {
  * hold look. Leaving keeps the draft.
  */
 export function backLeavesFlow(state: AddWallState): boolean {
-  if (state.step === 'look' || state.step === 'details') return false;
+  if (state.step === 'look' || state.step === 'details') {
+    return false;
+  }
   return (
     state.draft != null ||
     state.step === 'resuming' ||
@@ -406,13 +408,23 @@ export function leaveDecision(
   // `shouldConfirmLeave`: a detection flag left running, or a stale editor
   // ref, must never put a dialog — or a block — between the climber and the way
   // out of a step whose only control is that way out.
-  if (state.step === 'done') return 'leave';
-  if (state.step === 'review' && editor.handingOver) return 'block';
+  if (state.step === 'done') {
+    return 'leave';
+  }
+  if (state.step === 'review' && editor.handingOver) {
+    return 'block';
+  }
   // The look step's save is the same kind of moment: its success publishes.
-  if (state.step === 'look' && state.lookSaving) return 'block';
+  if (state.step === 'look' && state.lookSaving) {
+    return 'block';
+  }
   // And the details step's: its success publishes too.
-  if (state.step === 'details' && state.details.saving) return 'block';
-  if (state.step === 'review' && editor.dirty && !isBusy(state)) return 'confirmDiscard';
+  if (state.step === 'details' && state.details.saving) {
+    return 'block';
+  }
+  if (state.step === 'review' && editor.dirty && !isBusy(state)) {
+    return 'confirmDiscard';
+  }
   return outsideRequestRunning || shouldConfirmLeave(state) ? 'confirm' : 'leave';
 }
 
@@ -436,7 +448,9 @@ export function leaveCheckpoint(state: AddWallState): LeaveCheckpoint {
  * swipe asks again about what is really happening.
  */
 export function leaveStillApplies(askedAt: LeaveCheckpoint, state: AddWallState, editor: EditorLeaveState): boolean {
-  if (leaveDecision(state, editor) === 'block') return false;
+  if (leaveDecision(state, editor) === 'block') {
+    return false;
+  }
   const enteredPublish = askedAt.step !== state.step && (state.step === 'publish' || state.step === 'done');
   const publishStarted = state.publish.running && !askedAt.publishRunning;
   return !enteredPublish && !publishStarted;
@@ -524,18 +538,24 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
     case 'PHOTO_CONFIRMED':
       // Not while the resume check is out: going on would create a second wall
       // beside the one the climber may be about to be offered back.
-      if (state.step !== 'photo' || !state.photo || state.resumeCheck === 'pending') return state;
+      if (state.step !== 'photo' || !state.photo || state.resumeCheck === 'pending') {
+        return state;
+      }
       return { ...state, step: 'anchors' };
 
     case 'ADJUST_OPENED':
       // Only from the photo step, and only with a photo to adjust. Never once a
       // draft exists: its photo is already on the server, and the crop would
       // describe a picture nobody is going to upload.
-      if (state.step !== 'photo' || !state.photo || state.draft) return state;
+      if (state.step !== 'photo' || !state.photo || state.draft) {
+        return state;
+      }
       return { ...state, step: 'adjust' };
 
     case 'PHOTO_PROCESSING_STARTED':
-      if (state.step !== 'adjust') return state;
+      if (state.step !== 'adjust') {
+        return state;
+      }
       return { ...state, photoProcessing: true };
 
     case 'PHOTO_ADJUSTED':
@@ -545,7 +565,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       // top-left, and a quad mapped through it would come out in the wrong
       // order (a bow-tie the convexity check refuses at best, a mirrored wall
       // at worst).
-      if (state.step !== 'adjust') return state;
+      if (state.step !== 'adjust') {
+        return state;
+      }
       return {
         ...state,
         step: 'photo',
@@ -590,7 +612,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       };
 
     case 'UPLOAD_PROGRESS':
-      if (!state.upload.running) return state;
+      if (!state.upload.running) {
+        return state;
+      }
       return { ...state, upload: { ...state.upload, progress: action.progress } };
 
     case 'UPLOAD_FAILED':
@@ -626,7 +650,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       };
 
     case 'DETECTION_PROGRESS':
-      if (state.detection.outcome !== 'running') return state;
+      if (state.detection.outcome !== 'running') {
+        return state;
+      }
       return { ...state, detection: { ...state.detection, done: action.done, total: action.total } };
 
     case 'DETECTION_FINISHED':
@@ -658,7 +684,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       // chosen next before publishing. Refused off the review step, and for an empty
       // wall — publishing a version with no holds creates a wall that cannot
       // hold a climb, and a look picked over no holds previews nothing.
-      if (state.step !== 'review' || !(action.holdCount > 0)) return state;
+      if (state.step !== 'review' || !(action.holdCount > 0)) {
+        return state;
+      }
       return {
         ...state,
         step: 'background',
@@ -667,7 +695,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       };
 
     case 'BACKGROUND_CONFIRMED':
-      if (state.step !== 'background') return state;
+      if (state.step !== 'background') {
+        return state;
+      }
       return { ...state, step: 'look' };
 
     case 'LOOK_CONFIRMED':
@@ -677,27 +707,35 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       // starts the publish (the screen runs it from an effect). Refused off the
       // look step: a stray confirm must not skip the editor's own guard on an
       // empty wall.
-      if (state.step !== 'look') return state;
+      if (state.step !== 'look') {
+        return state;
+      }
       if (!state.skipsDetails) {
         return { ...state, step: 'details', lookSaving: false, details: { saving: false, error: null } };
       }
       return { ...state, step: 'publish', lookSaving: false, publish: { running: false, error: null } };
 
     case 'DETAILS_SAVE_STARTED':
-      if (state.step !== 'details' || state.details.saving) return state;
+      if (state.step !== 'details' || state.details.saving) {
+        return state;
+      }
       return { ...state, details: { saving: true, error: null } };
 
     case 'DETAILS_SAVE_FAILED':
       // Stays on the details step with every field as the climber left it, so
       // Save sends again exactly what did not land.
-      if (state.step !== 'details') return state;
+      if (state.step !== 'details') {
+        return state;
+      }
       return { ...state, details: { saving: false, error: action.message } };
 
     case 'DETAILS_SAVED':
       // Saved, or nothing changed: publishing is all that is left, and landing
       // on `publish` starts it. Refused off the details step for the reason
       // `LOOK_CONFIRMED` is refused off the look step.
-      if (state.step !== 'details') return state;
+      if (state.step !== 'details') {
+        return state;
+      }
       return {
         ...state,
         step: 'publish',
@@ -706,7 +744,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       };
 
     case 'LOOK_SAVE_STARTED':
-      if (state.step !== 'look') return state;
+      if (state.step !== 'look') {
+        return state;
+      }
       return { ...state, lookSaving: true };
 
     case 'LOOK_SAVE_FAILED':
@@ -717,7 +757,9 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       // the only way in, and a publish started anywhere else would skip it (and
       // the editor's guard on an empty wall). The screen's two callers both run
       // on this step.
-      if (state.step !== 'publish') return state;
+      if (state.step !== 'publish') {
+        return state;
+      }
       return { ...state, publish: { running: true, error: null } };
 
     case 'PUBLISH_FAILED':
@@ -736,14 +778,20 @@ export function addWallReducer(state: AddWallState, action: AddWallAction): AddW
       // Never interrupt a request: the callback would land on a step that is no
       // longer showing it, and a half-uploaded photo would be charged to the
       // wrong attempt.
-      if (isBusy(state)) return state;
+      if (isBusy(state)) {
+        return state;
+      }
       const target = BACK_TARGET[state.step];
-      if (!target) return state;
+      if (!target) {
+        return state;
+      }
       // Backing out of `anchors` keeps them: the climber may be checking the
       // photo, not replacing it. Picking a new photo is what clears them. Out
       // of `details`, the fields stay as they were typed and only a stale
       // save error goes.
-      if (state.step === 'details') return { ...state, step: target, details: { saving: false, error: null } };
+      if (state.step === 'details') {
+        return { ...state, step: target, details: { saving: false, error: null } };
+      }
       return { ...state, step: target };
     }
 

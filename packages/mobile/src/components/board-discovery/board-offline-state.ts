@@ -70,18 +70,25 @@ function isBootstrappingThisScope(
  * surfaced as "finalizing" instead of making that download look queued again.
  */
 export function boardDownloadState(input: BoardDownloadStateInput): BoardDownloadState {
-  if (!input.enabled) return 'off';
-  if (input.isSyncing && input.download?.scopeKey === input.scopeKey && input.download.phase === 'finishing')
+  if (!input.enabled) {
+    return 'off';
+  }
+  if (input.isSyncing && input.download?.scopeKey === input.scopeKey && input.download.phase === 'finishing') {
     return 'finalizing';
+  }
 
   const isCurrentBoard =
     isBootstrappingThisScope(input) ||
     input.currentTable === `board_climbs:${input.scopeKey}` ||
     input.currentTable === `board_climb_stats:${input.scopeKey}` ||
     input.currentTable === `board_climb_grades:${input.scopeKey}`;
-  if (input.isSyncing && isCurrentBoard) return 'downloading';
+  if (input.isSyncing && isCurrentBoard) {
+    return 'downloading';
+  }
 
-  if (input.downloaded) return 'downloaded';
+  if (input.downloaded) {
+    return 'downloaded';
+  }
   if (input.isSyncing && input.isBootstrapDone && input.phase != null && input.phase !== 'idle') {
     return 'finalizing';
   }
@@ -119,7 +126,9 @@ export type OfflineCatalogStateInput = {
  * already gone — the dead end the CTA was added to remove, one tap later.
  */
 export function offlineCatalogState(input: OfflineCatalogStateInput): OfflineCatalogState {
-  if (input.scopeKey === null) return null;
+  if (input.scopeKey === null) {
+    return null;
+  }
   const state = boardDownloadState({
     scopeKey: input.scopeKey,
     enabled: input.enabledScopeKeys.includes(input.scopeKey),
@@ -128,7 +137,9 @@ export function offlineCatalogState(input: OfflineCatalogStateInput): OfflineCat
     isSyncing: false,
     currentTable: null,
   });
-  if (state === 'downloaded') return null;
+  if (state === 'downloaded') {
+    return null;
+  }
   return state === 'off' ? 'missing' : 'queued';
 }
 
@@ -183,8 +194,12 @@ export type BoardDownloadProgressInput = Pick<
  * the downloading row re-renders.
  */
 export function boardDownloadProgress(input: BoardDownloadProgressInput): BoardDownloadProgress | null {
-  if (!input.progressEnabled) return null;
-  if (!input.isSyncing) return null;
+  if (!input.progressEnabled) {
+    return null;
+  }
+  if (!input.isSyncing) {
+    return null;
+  }
   if (input.download?.scopeKey === input.scopeKey) {
     const frame = input.download;
     return {
@@ -196,9 +211,13 @@ export function boardDownloadProgress(input: BoardDownloadProgressInput): BoardD
       bytesTotal: frame.wireBytes,
     };
   }
-  if (!isBootstrappingThisScope(input)) return null;
+  if (!isBootstrappingThisScope(input)) {
+    return null;
+  }
   const frame = input.snapshot;
-  if (!frame || frame.scopeKey !== input.scopeKey) return null;
+  if (!frame || frame.scopeKey !== input.scopeKey) {
+    return null;
+  }
   return {
     stage: frame.stage,
     fraction: frame.fraction,
@@ -247,8 +266,9 @@ export function boardDownloadNotice(input: BoardDownloadNoticeInput): BoardDownl
     !input.snapshotSourceAvailable ||
     input.isBootstrapDone ||
     input.isBootstrapping
-  )
+  ) {
     return null;
+  }
   // Once the ordinary crawl is visibly active, describe the work happening now
   // and let the row show its live count. Keeping a future snapshot-retry caption
   // here hid a real 500-row crawl behind a static spinner, making progress look
@@ -262,8 +282,14 @@ export function boardDownloadNotice(input: BoardDownloadNoticeInput): BoardDownl
   // A settled scope is the only permanent verdict now. Outside an active crawl,
   // a scheduled retry keeps the softer "we'll try the fast download again"
   // caption because that is exactly what will happen.
-  if (input.isTerminal) return 'paged-fallback';
-  if (input.retryAfter !== null) return 'snapshot-retrying';
-  if (input.isPagedFallback) return 'paged-fallback';
+  if (input.isTerminal) {
+    return 'paged-fallback';
+  }
+  if (input.retryAfter !== null) {
+    return 'snapshot-retrying';
+  }
+  if (input.isPagedFallback) {
+    return 'paged-fallback';
+  }
   return input.bootstrapAttempts > 0 ? 'snapshot-retrying' : null;
 }

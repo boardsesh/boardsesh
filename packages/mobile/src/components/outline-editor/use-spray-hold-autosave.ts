@@ -77,7 +77,9 @@ export function useSprayHoldAutosave({
   const readLatest = useCallback(() => {
     const current = latestRef.current;
     const snapshot = current.readLatestPresent?.();
-    if (snapshot) latestRef.current = { ...current, ...snapshot };
+    if (snapshot) {
+      latestRef.current = { ...current, ...snapshot };
+    }
     return latestRef.current;
   }, []);
   const acknowledgedRef = useRef(false);
@@ -87,14 +89,20 @@ export function useSprayHoldAutosave({
   const retiringCommitRef = useRef(false);
 
   const publishStatus = useCallback((next: SprayHoldDraftStatus) => {
-    if (mountedRef.current) setStatus(next);
+    if (mountedRef.current) {
+      setStatus(next);
+    }
   }, []);
   const cancelIdleTimer = useCallback(() => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
   }, []);
   const cancelDeadline = useCallback(() => {
-    if (maxWaitTimerRef.current !== null) clearTimeout(maxWaitTimerRef.current);
+    if (maxWaitTimerRef.current !== null) {
+      clearTimeout(maxWaitTimerRef.current);
+    }
     maxWaitTimerRef.current = null;
     deadlineKeyRef.current = null;
   }, []);
@@ -116,14 +124,18 @@ export function useSprayHoldAutosave({
   }, []);
 
   useEffect(() => {
-    if (!key || baseline === null || loadedKeyRef.current === key) return;
+    if (!key || baseline === null || loadedKeyRef.current === key) {
+      return;
+    }
     let cancelled = false;
     setReady(false);
     setStatus('loading');
     const capturedIdentity = identity!;
     void loadSprayHoldDraft(capturedIdentity)
       .then((stored) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         if (stored && stored.baseline !== latestRef.current.baseline) {
           setStatus('changed');
           return;
@@ -141,12 +153,13 @@ export function useSprayHoldAutosave({
         setRestoreEpoch((epoch) => epoch + 1);
       })
       .catch((error: unknown) => {
-        if (!cancelled)
+        if (!cancelled) {
           setStatus(
             error instanceof Error && 'code' in error && error.code === 'INVALID_SPRAY_HOLD_RECOVERY'
               ? 'changed'
               : 'failed',
           );
+        }
       });
     return () => {
       cancelled = true;
@@ -162,7 +175,9 @@ export function useSprayHoldAutosave({
         return;
       }
       const current = readLatest();
-      if (!current.identity || retiredRef.current) return;
+      if (!current.identity || retiredRef.current) {
+        return;
+      }
       const currentKey = sprayHoldDraftKey(current.identity);
       if (loadedKeyRef.current !== currentKey || baselineRef.current === null) {
         throw new Error('Hold recovery has not loaded');
@@ -178,8 +193,9 @@ export function useSprayHoldAutosave({
             !samePresent(latest.present, current.present) &&
             latest.identity &&
             sprayHoldDraftKey(latest.identity) === currentKey
-          )
+          ) {
             await persistLatest();
+          }
         } catch (error) {
           publishStatus('failed');
           throw error;
@@ -193,14 +209,17 @@ export function useSprayHoldAutosave({
         samePresent(savedPresentRef.current, current.present)
       ) {
         await operationsRef.current;
-        if (!current.paused) publishStatus(samePresent(savedPresentRef.current, current.present) ? 'saved' : 'idle');
+        if (!current.paused) {
+          publishStatus(samePresent(savedPresentRef.current, current.present) ? 'saved' : 'idle');
+        }
         const latest = readLatest();
         if (
           !samePresent(latest.present, current.present) &&
           latest.identity &&
           sprayHoldDraftKey(latest.identity) === currentKey
-        )
+        ) {
           await persistLatest();
+        }
         return;
       }
       const snapshot: SprayHoldEditorDraft = {
@@ -220,8 +239,9 @@ export function useSprayHoldAutosave({
           !samePresent(latest.present, snapshot.present) &&
           latest.identity &&
           sprayHoldDraftKey(latest.identity) === currentKey
-        )
+        ) {
           await persistLatest();
+        }
       } catch (error) {
         publishStatus('failed');
         throw error;
@@ -232,11 +252,15 @@ export function useSprayHoldAutosave({
 
   const drainingRef = useRef<Promise<void> | null>(null);
   const flush = useCallback(() => {
-    if (drainingRef.current) return drainingRef.current;
+    if (drainingRef.current) {
+      return drainingRef.current;
+    }
     const operation = flushOnce();
     drainingRef.current = operation;
     const finished = () => {
-      if (drainingRef.current === operation) drainingRef.current = null;
+      if (drainingRef.current === operation) {
+        drainingRef.current = null;
+      }
     };
     void operation.then(finished, finished);
     return operation;
@@ -244,10 +268,16 @@ export function useSprayHoldAutosave({
 
   const runCommit = useCallback(
     <Result>(operation: () => Promise<Result>): Promise<Result> => {
-      if (retiringRef.current) return Promise.reject(new Error('Hold editor session is closing'));
-      if (commitRef.current) return Promise.reject(new Error('A hold commit is already running'));
+      if (retiringRef.current) {
+        return Promise.reject(new Error('Hold editor session is closing'));
+      }
+      if (commitRef.current) {
+        return Promise.reject(new Error('A hold commit is already running'));
+      }
       cancelTimers();
-      if (mountedRef.current) setCommitActive(true);
+      if (mountedRef.current) {
+        setCommitActive(true);
+      }
       const result = Promise.resolve().then(operation);
       const settled = result.then(
         () => undefined,
@@ -257,7 +287,9 @@ export function useSprayHoldAutosave({
       void settled.then(() => {
         if (commitRef.current === settled) {
           commitRef.current = null;
-          if (mountedRef.current) setCommitActive(false);
+          if (mountedRef.current) {
+            setCommitActive(false);
+          }
         }
       });
       return result;
@@ -267,17 +299,23 @@ export function useSprayHoldAutosave({
 
   const retirementRef = useRef<Promise<void> | null>(null);
   const retire = useCallback(() => {
-    if (retirementRef.current) return retirementRef.current;
+    if (retirementRef.current) {
+      return retirementRef.current;
+    }
     retiringRef.current = true;
     cancelTimers();
     retiringCommitRef.current = commitRef.current !== null;
     const retirement = (async () => {
       try {
         const commit = commitRef.current;
-        if (commit) await commit;
+        if (commit) {
+          await commit;
+        }
         // Publish flushed before starting its request. On unmount React cannot
         // reflect an acknowledged removal into latestRef; keep its checkpoint.
-        else await flush();
+        else {
+          await flush();
+        }
       } finally {
         try {
           await operationsRef.current;
@@ -308,7 +346,9 @@ export function useSprayHoldAutosave({
       cancelTimers();
       return;
     }
-    if (deadlineKeyRef.current !== key || !dirty) cancelDeadline();
+    if (deadlineKeyRef.current !== key || !dirty) {
+      cancelDeadline();
+    }
     publishStatus('saving');
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
@@ -347,11 +387,15 @@ export function useSprayHoldAutosave({
       void flush().catch(() => undefined);
     };
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'inactive' || state === 'background') flushQuietly();
+      if (state === 'inactive' || state === 'background') {
+        flushQuietly();
+      }
     });
     const browserDocument = Platform.OS === 'web' && typeof document !== 'undefined' ? document : null;
     const visibilityChanged = () => {
-      if (browserDocument?.visibilityState === 'hidden') flushQuietly();
+      if (browserDocument?.visibilityState === 'hidden') {
+        flushQuietly();
+      }
     };
     browserDocument?.addEventListener('visibilitychange', visibilityChanged);
     return () => {
@@ -364,9 +408,13 @@ export function useSprayHoldAutosave({
   const checkpointRemoved = useCallback(
     async (removedIds: readonly number[]) => {
       cancelTimers();
-      if (retiringRef.current && !commitRef.current) throw new Error('Hold editor session is closing');
+      if (retiringRef.current && !commitRef.current) {
+        throw new Error('Hold editor session is closing');
+      }
       const current = latestRef.current;
-      if (!current.identity || baselineRef.current === null) return;
+      if (!current.identity || baselineRef.current === null) {
+        return;
+      }
       const removed = new Set(removedIds);
       const nextBaseline = baselineAfterSprayHoldRemovals(baselineRef.current, removedIds);
       const snapshot: SprayHoldEditorDraft = {
@@ -399,10 +447,14 @@ export function useSprayHoldAutosave({
   );
 
   const acknowledge = useCallback(async () => {
-    if (retiringRef.current && !commitRef.current) return;
+    if (retiringRef.current && !commitRef.current) {
+      return;
+    }
     cancelTimers();
     const current = latestRef.current;
-    if (!current.identity) return;
+    if (!current.identity) {
+      return;
+    }
     acknowledgedRef.current = true;
     try {
       await enqueue(() => clearSprayHoldDraft(current.identity!));
@@ -417,10 +469,14 @@ export function useSprayHoldAutosave({
   }, [cancelTimers, enqueue, publishStatus]);
 
   const discardRecovery = useCallback(async () => {
-    if (retiringRef.current) throw new Error('Hold editor session is closing');
+    if (retiringRef.current) {
+      throw new Error('Hold editor session is closing');
+    }
     cancelTimers();
     const current = latestRef.current;
-    if (!current.identity) return;
+    if (!current.identity) {
+      return;
+    }
     await enqueue(() => clearSprayHoldDraft(current.identity!));
     loadedKeyRef.current = null;
     savedPresentRef.current = null;
@@ -435,8 +491,11 @@ export function useSprayHoldAutosave({
   }, [dirty]);
 
   const retry = useCallback(() => {
-    if (loadedKeyRef.current !== key) setRetryEpoch((epoch) => epoch + 1);
-    else void flush().catch(() => undefined);
+    if (loadedKeyRef.current !== key) {
+      setRetryEpoch((epoch) => epoch + 1);
+    } else {
+      void flush().catch(() => undefined);
+    }
   }, [key, flush]);
 
   return {

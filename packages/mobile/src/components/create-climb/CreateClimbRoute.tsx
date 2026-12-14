@@ -54,20 +54,32 @@ function supportedBoardName(candidate: unknown): BoardName | undefined {
 
 /** The active board as an editor tuple, or null when its board name isn't one we support. */
 function activeBoardTuple(activeBoard: UserBoard | null | undefined): EditorBoard | null {
-  if (!activeBoard) return null;
+  if (!activeBoard) {
+    return null;
+  }
   const boardName = supportedBoardName(activeBoard.boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   const { layoutId, sizeId, setIds, angle } = activeBoard;
   return { boardName, layoutId, sizeId, setIds, angle };
 }
 
 /** Validate stored/link geometry and the Woods sizes supported by its hold tables. */
 function isAuthorableBoard(board: EditorBoard | null): board is EditorBoard {
-  if (!board) return false;
-  if (!Number.isFinite(board.layoutId) || !Number.isFinite(board.sizeId) || !Number.isFinite(board.angle)) return false;
+  if (!board) {
+    return false;
+  }
+  if (!Number.isFinite(board.layoutId) || !Number.isFinite(board.sizeId) || !Number.isFinite(board.angle)) {
+    return false;
+  }
   // Woods and spray walls do not require catalogue hold sets, so an empty string is valid.
-  if (typeof board.setIds !== 'string') return false;
-  if (!getBoardCapabilities(board.boardName).climbCreation) return false;
+  if (typeof board.setIds !== 'string') {
+    return false;
+  }
+  if (!getBoardCapabilities(board.boardName).climbCreation) {
+    return false;
+  }
   if (board.boardName === 'woods') {
     return (
       board.layoutId === WOODS_LAYOUTS.woods.id &&
@@ -79,7 +91,9 @@ function isAuthorableBoard(board: EditorBoard | null): board is EditorBoard {
 }
 
 function numericParam(parameter: string | string[] | undefined, fallback: number | undefined): number | undefined {
-  if (parameter == null) return fallback;
+  if (parameter == null) {
+    return fallback;
+  }
   return typeof parameter === 'string' && parameter.trim() !== '' ? Number(parameter) : NaN;
 }
 
@@ -87,14 +101,18 @@ function numericParam(parameter: string | string[] | undefined, fallback: number
 function resolveEditorBoard(params: CreateClimbParams, activeBoard: UserBoard | null | undefined): EditorBoard | null {
   const activeTuple = activeBoardTuple(activeBoard);
   const boardName = supportedBoardName(params.boardName);
-  if (!boardName || !getBoardCapabilities(boardName).climbCreation) return activeTuple;
+  if (!boardName || !getBoardCapabilities(boardName).climbCreation) {
+    return activeTuple;
+  }
 
   const sameBoard = boardName === activeTuple?.boardName ? activeTuple : null;
   const layoutId = numericParam(params.layoutId, sameBoard?.layoutId);
   const sizeId = numericParam(params.sizeId, sameBoard?.sizeId);
   const setIds = params.setIds ?? sameBoard?.setIds;
   const angle = numericParam(params.angle, sameBoard?.angle);
-  if (layoutId == null || sizeId == null || typeof setIds !== 'string' || angle == null) return null;
+  if (layoutId == null || sizeId == null || typeof setIds !== 'string' || angle == null) {
+    return null;
+  }
   return { boardName, layoutId, sizeId, setIds, angle };
 }
 
@@ -120,18 +138,30 @@ function createExitReason(
   wallArchived = false,
 ): CreateExitReason | null {
   const linkedBoard = supportedBoardName(params.boardName);
-  if (linkedBoard != null && !getBoardCapabilities(linkedBoard).climbCreation) return 'boardCannotAuthor';
+  if (linkedBoard != null && !getBoardCapabilities(linkedBoard).climbCreation) {
+    return 'boardCannotAuthor';
+  }
 
   if (resolvedBoard != null) {
-    if (!getBoardCapabilities(resolvedBoard.boardName).climbCreation) return 'boardCannotAuthor';
-    if (wallArchived) return 'wallArchived';
+    if (!getBoardCapabilities(resolvedBoard.boardName).climbCreation) {
+      return 'boardCannotAuthor';
+    }
+    if (wallArchived) {
+      return 'wallArchived';
+    }
     return isAuthorableBoard(resolvedBoard) ? null : 'boardConfigIncomplete';
   }
 
   // An errored query also has undefined data; only isPending means keep waiting.
-  if (activeBoardPending) return null;
-  if (linkedBoard != null) return 'boardConfigIncomplete';
-  if (activeBoard != null) return 'boardTypeUnsupported';
+  if (activeBoardPending) {
+    return null;
+  }
+  if (linkedBoard != null) {
+    return 'boardConfigIncomplete';
+  }
+  if (activeBoard != null) {
+    return 'boardTypeUnsupported';
+  }
   return 'noUsableBoard';
 }
 
@@ -142,7 +172,9 @@ function createExitReason(
  * change or "start a new climb" on the same wall is not.
  */
 function editorSwapIdentity(params: CreateClimbParams, board: EditorBoard | null): string | null {
-  if (!board) return null;
+  if (!board) {
+    return null;
+  }
   const draftOpen = typeof params.draftOpen === 'string' ? params.draftOpen : '';
   return `${board.boardName}:${board.layoutId}:${board.sizeId}:${board.setIds}|${draftOpen}`;
 }
@@ -233,7 +265,9 @@ export function CreateClimbRoute() {
 
   const showEditor = exitReason == null && resolvedBoard != null && wallArchiveSettled;
   useEffect(() => {
-    if (showEditor) openedIdentityRef.current = swapIdentity;
+    if (showEditor) {
+      openedIdentityRef.current = swapIdentity;
+    }
   }, [showEditor, swapIdentity]);
 
   // Leave the climb list visible under the transparent modal while it dismisses.

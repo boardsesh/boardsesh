@@ -66,7 +66,9 @@ function appliedClimbBias(filters: WorkoutFilters, isAuthenticated: boolean): Cl
  * so the line says that instead, and why the other chips are off.
  */
 function climbBiasDescription(value: ClimbBias, isAuthenticated: boolean, t: Translate): string {
-  if (!isAuthenticated) return t('mobile.session.preGeneratorClimbBiasSignedOut');
+  if (!isAuthenticated) {
+    return t('mobile.session.preGeneratorClimbBiasSignedOut');
+  }
   switch (value) {
     case 'unfamiliar':
       return t('mobile.session.preGeneratorClimbBiasUnfamiliarDescription');
@@ -113,7 +115,9 @@ const BOARDS_WITHOUT_BENCHMARKS: ReadonlySet<BoardName> = new Set<BoardName>(['s
  * Collection keeps Benchmarks on a spray wall the same way).
  */
 export function offersBenchmarksOnly(boardName: BoardName | null, filters: WorkoutFilters): boolean {
-  if (filters.onlyBenchmarks) return true;
+  if (filters.onlyBenchmarks) {
+    return true;
+  }
   return boardName !== null && !BOARDS_WITHOUT_BENCHMARKS.has(boardName);
 }
 
@@ -149,11 +153,16 @@ export function blockFiltersSummary(
       t('mobile.session.preGeneratorMinAscentsOption', { value: formatMinAscentsFilterCount(filters.minAscents) }),
     );
     const ratingValue = getMinRatingPickerValue(filters.minRating);
-    if (ratingValue != null && ratingValue > 0) parts.push('★'.repeat(ratingValue));
+    if (ratingValue != null && ratingValue > 0) {
+      parts.push('★'.repeat(ratingValue));
+    }
   }
   parts.push(climbBiasLabel(appliedClimbBias(filters, isAuthenticated), t));
-  if (isAuthenticated && skipsTried(filters)) parts.push(t('mobile.session.preGeneratorSkipTriedSummary'));
-  else if (isAuthenticated && skipsSent(filters)) parts.push(t('mobile.session.preGeneratorSkipSentSummary'));
+  if (isAuthenticated && skipsTried(filters)) {
+    parts.push(t('mobile.session.preGeneratorSkipTriedSummary'));
+  } else if (isAuthenticated && skipsSent(filters)) {
+    parts.push(t('mobile.session.preGeneratorSkipSentSummary'));
+  }
   if (filters.onlyBenchmarks) {
     parts.push(
       isVerifiedBoard(boardName)
@@ -165,15 +174,25 @@ export function blockFiltersSummary(
 }
 
 function skipSentDescription(filters: WorkoutFilters, isAuthenticated: boolean, t: Translate): string {
-  if (!isAuthenticated) return t('mobile.session.preGeneratorSkipSentSignedOut');
-  if (!biasCanSkipSent(filters.climbBias)) return t('mobile.session.preGeneratorSkipNotWithSent');
+  if (!isAuthenticated) {
+    return t('mobile.session.preGeneratorSkipSentSignedOut');
+  }
+  if (!biasCanSkipSent(filters.climbBias)) {
+    return t('mobile.session.preGeneratorSkipNotWithSent');
+  }
   return t('mobile.session.preGeneratorSkipSentDescription');
 }
 
 function skipTriedDescription(filters: WorkoutFilters, isAuthenticated: boolean, t: Translate): string {
-  if (!isAuthenticated) return t('mobile.session.preGeneratorSkipTriedSignedOut');
-  if (filters.climbBias === 'sent') return t('mobile.session.preGeneratorSkipNotWithSent');
-  if (!biasCanSkipTried(filters.climbBias)) return t('mobile.session.preGeneratorSkipTriedAttempted');
+  if (!isAuthenticated) {
+    return t('mobile.session.preGeneratorSkipTriedSignedOut');
+  }
+  if (filters.climbBias === 'sent') {
+    return t('mobile.session.preGeneratorSkipNotWithSent');
+  }
+  if (!biasCanSkipTried(filters.climbBias)) {
+    return t('mobile.session.preGeneratorSkipTriedAttempted');
+  }
   return t('mobile.session.preGeneratorSkipTriedDescription');
 }
 
@@ -214,7 +233,9 @@ export function WorkoutBlockFiltersView({
 
   const minAscentsOptions = useMemo(() => {
     const baseOptions = getMinAscentsFilterOptions();
-    if (baseOptions.includes(filters.minAscents)) return baseOptions;
+    if (baseOptions.includes(filters.minAscents)) {
+      return baseOptions;
+    }
     return [...baseOptions, filters.minAscents].sort((first, second) => first - second);
   }, [filters.minAscents]);
   const title = t('mobile.session.preGeneratorClimbFilters');

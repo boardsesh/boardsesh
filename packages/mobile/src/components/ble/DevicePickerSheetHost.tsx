@@ -44,12 +44,18 @@ export function DevicePickerSheetHost({ registerExternal = false }: DevicePicker
   const resolvedBoards = useResolvedBleDeviceBoards(pickerState?.devices ?? EMPTY_DEVICES);
 
   useEffect(() => {
-    if (!registerExternal) return undefined;
+    if (!registerExternal) {
+      return undefined;
+    }
     return registerExternalHost(hostId);
   }, [registerExternal, registerExternalHost, hostId]);
 
-  if (!pickerState) return null;
-  if (registerExternal && activeExternalHostId !== hostId) return null;
+  if (!pickerState) {
+    return null;
+  }
+  if (registerExternal && activeExternalHostId !== hostId) {
+    return null;
+  }
 
   return (
     <DevicePickerSheet

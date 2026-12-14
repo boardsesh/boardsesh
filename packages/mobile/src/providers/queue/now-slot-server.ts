@@ -30,22 +30,31 @@ export async function probeQueueServerCapabilities(client: ClientSource): Promis
       attribution: stateFields.has('currentChangedBy') && eventFields.has('currentChangedBy'),
     };
   } catch (probeError) {
-    if (__DEV__) console.warn('[queue] Server capability probe failed; staying on legacy documents', probeError);
+    if (__DEV__) {
+      console.warn('[queue] Server capability probe failed; staying on legacy documents', probeError);
+    }
     return { nowSlot: false, attribution: false };
   }
 }
 
 /** Only schema validation failures permit an actor-free retry. */
 export function isAttributionValidationError(error: unknown): boolean {
-  if (Array.isArray(error)) return error.some((entry: unknown) => isAttributionValidationError(entry));
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'string'
-        ? error
-        : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
-          ? error.message
-          : '';
+  if (Array.isArray(error)) {
+    return error.some((entry: unknown) => isAttributionValidationError(entry));
+  }
+  const resolveMessage = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+      return error.message;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage();
   return (
     message.includes('currentChangedBy') && /cannot query field|graphql_validation_failed|is not defined/i.test(message)
   );
@@ -60,7 +69,9 @@ let reportedNowSlotServerThisLaunch = false;
  */
 export function reportQueueServerProbe(nowSlotServer: boolean, fallback: 'probe' | 'validation-error'): void {
   if (nowSlotServer) {
-    if (reportedNowSlotServerThisLaunch) return;
+    if (reportedNowSlotServerThisLaunch) {
+      return;
+    }
     reportedNowSlotServerThisLaunch = true;
   }
   track(SHARED_EVENTS.QueueServerProbe, { nowSlotServer, fallback });
@@ -90,7 +101,9 @@ export function clampSyncedQueue(
   historyCount: number | null | undefined,
   nowSlotMode: boolean,
 ): SyncedQueuePayload {
-  if (!nowSlotMode) return { queue: clampQueueAroundCurrent(queue, currentClimbQueueItem), historyCount: null };
+  if (!nowSlotMode) {
+    return { queue: clampQueueAroundCurrent(queue, currentClimbQueueItem), historyCount: null };
+  }
   const clamped = clampNowSlotPayload({ queue, currentClimbQueueItem: currentClimbQueueItem ?? null, historyCount });
   return { queue: clamped.queue, historyCount: clamped.historyCount };
 }

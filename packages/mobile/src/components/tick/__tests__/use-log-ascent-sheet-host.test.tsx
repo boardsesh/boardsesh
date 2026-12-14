@@ -54,7 +54,9 @@ function input(climbUuid: string): LogAscentInput {
   };
 }
 function currentSheet(): SheetProps {
-  if (!recorded.current) throw new Error('No local Tick sheet was rendered');
+  if (!recorded.current) {
+    throw new Error('No local Tick sheet was rendered');
+  }
   return recorded.current;
 }
 

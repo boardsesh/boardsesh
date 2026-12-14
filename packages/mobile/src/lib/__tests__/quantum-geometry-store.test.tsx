@@ -44,8 +44,9 @@ describe('fixed bundled Quantum geometry', () => {
     expect(xl.size).toBe(657);
     expect(medium.placements).toHaveLength(549);
     expect(small.placements).toHaveLength(432);
-    for (const placement of [...medium.placements, ...small.placements])
+    for (const placement of [...medium.placements, ...small.placements]) {
       expect(placement).toEqual(xl.get(placement.placementId));
+    }
   });
   it('reads the selected fixed size synchronously and respects disabled consumers', () => {
     const { result, rerender } = renderHook(({ enabled, sizeId }) => useQuantumGeometry(9101, sizeId, enabled), {

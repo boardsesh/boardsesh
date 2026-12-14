@@ -37,9 +37,13 @@ function getSnapshot(): boolean {
 /** Record the hinge's status. `null` is a device (or a view tree) with no hinge. */
 export function publishHingeStatus(status: DeviceHingeStatus | null): void {
   const next = status === 'partiallyOpen';
-  if (next === partiallyOpen) return;
+  if (next === partiallyOpen) {
+    return;
+  }
   partiallyOpen = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** True while the device is half open. */

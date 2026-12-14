@@ -83,7 +83,9 @@ const nearEnd = {
   },
 };
 function callbacks(): ShelfListProps {
-  if (!list.current) throw new Error('No list mounted.');
+  if (!list.current) {
+    throw new Error('No list mounted.');
+  }
   return list.current;
 }
 beforeEach(() => {

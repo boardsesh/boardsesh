@@ -102,7 +102,9 @@ function NameRow({ row, onNameFocus }: { row: FilterNameRow; onNameFocus: () => 
         row.onChangeText(text);
       }}
       onFocusChanged={(focused) => {
-        if (focused) onNameFocus();
+        if (focused) {
+          onNameFocus();
+        }
       }}
     >
       <OutlinedTextField.Label>
@@ -170,7 +172,9 @@ function GradeRow({
   const [railSize, setRailSize] = useState<{ width: number; height: number } | null>(null);
   const failedCenterRef = useRef<{ targetIndex: number; layout: typeof railSize } | null>(null);
   const handleRailSizeChanged = useCallback((size: { width: number; height: number }) => {
-    if (size.width <= 0 || size.height <= 0) return;
+    if (size.width <= 0 || size.height <= 0) {
+      return;
+    }
     setRailSize((previous) => (previous?.width === size.width && previous.height === size.height ? previous : size));
   }, []);
   const interactedRef = useRef(false);
@@ -211,8 +215,9 @@ function GradeRow({
         failedCenterRef.current?.targetIndex === targetIndex &&
         failedCenterRef.current.layout === railSize) ||
       (!changed && lastTargetRef.current === targetIndex)
-    )
+    ) {
       return;
+    }
     lastTargetRef.current = targetIndex;
     const requestId = ++requestIdRef.current;
     const allowAfterInteraction = allowAfterInteractionRef.current;
@@ -237,7 +242,9 @@ function GradeRow({
           lastTargetRef.current = null;
           failedCenterRef.current = { targetIndex, layout: railSize };
         }
-        if (__DEV__) console.warn('[filters] grade centering unavailable', error);
+        if (__DEV__) {
+          console.warn('[filters] grade centering unavailable', error);
+        }
       });
   }, [bound, targetIndex, railRef, railSize]);
   const chip = (
@@ -360,7 +367,9 @@ export const ClimbFilterForm = forwardRef<ClimbFilterFormHandle, NativeFormProps
           lastSnapshotRef.current = snapshot;
           return snapshot;
         } catch (error: unknown) {
-          if (__DEV__) console.warn('[filters] list snapshot unavailable', error);
+          if (__DEV__) {
+            console.warn('[filters] list snapshot unavailable', error);
+          }
           return lastSnapshotRef.current;
         }
       },
@@ -368,10 +377,15 @@ export const ClimbFilterForm = forwardRef<ClimbFilterFormHandle, NativeFormProps
     [],
   );
   function renderRow(row: ClimbFilterFormRow) {
-    if (row.kind === 'name') return <NameRow key={row.key} row={row} onNameFocus={onNameFocus} />;
-    if (row.kind === 'menu') return <RecentRow key={row.key} row={row} />;
-    if (row.kind === 'grade')
+    if (row.kind === 'name') {
+      return <NameRow key={row.key} row={row} onNameFocus={onNameFocus} />;
+    }
+    if (row.kind === 'menu') {
+      return <RecentRow key={row.key} row={row} />;
+    }
+    if (row.kind === 'grade') {
       return <GradeRow key={row.key} row={row} railRef={railRef} initialPosition={initialPositionRef.current?.rail} />;
+    }
     return renderSettingsRow(row, colors);
   }
   return (

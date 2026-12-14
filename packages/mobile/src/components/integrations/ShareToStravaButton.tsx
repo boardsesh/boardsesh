@@ -22,7 +22,9 @@ import { spacing } from '../../theme/tokens';
 type ShareToStravaButtonProps = { sessionId: string; pendingTicks?: number; offline?: boolean };
 
 export function ShareToStravaButton(props: ShareToStravaButtonProps) {
-  if (Platform.OS === 'web') return null;
+  if (Platform.OS === 'web') {
+    return null;
+  }
   return <EnabledShareToStravaButton key={props.sessionId} {...props} />;
 }
 
@@ -63,7 +65,9 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
     (readiness.finalizing || exportQuery.isPending || exportQuery.isFetching);
   const sharing = queued || sending || starting;
   useEffect(() => {
-    if (!starting) return;
+    if (!starting) {
+      return;
+    }
     const timer = setTimeout(() => setTimedOut(true), 30_000);
     return () => clearTimeout(timer);
   }, [starting]);
@@ -85,14 +89,16 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
       queued ||
       uncertain ||
       succeeded
-    )
+    ) {
       return;
+    }
     syncSession(
       { provider: 'STRAVA', sessionId },
       {
         onSuccess: (response) => {
-          if (response.syncSessionToIntegration.state === 'FAILED')
+          if (response.syncSessionToIntegration.state === 'FAILED') {
             showToast(t('summary.shareToStravaFailed'), 'error');
+          }
         },
         onError: (error) => {
           showToast(
@@ -122,7 +128,9 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
 
   const handleView = useCallback(async () => {
     const activityId = exported?.externalActivityId;
-    if (!activityId || !/^\d+$/.test(activityId)) return;
+    if (!activityId || !/^\d+$/.test(activityId)) {
+      return;
+    }
     try {
       await Linking.openURL(`https://www.strava.com/activities/${activityId}`);
     } catch {

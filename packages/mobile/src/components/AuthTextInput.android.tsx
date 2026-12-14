@@ -134,7 +134,9 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
   // no submit semantics ('default'/'none'/'previous') wire nothing.
   // Memoized so the native Host isn't handed a fresh object every render.
   const keyboardActions = useMemo(() => {
-    if (!onSubmitEditing) return undefined;
+    if (!onSubmitEditing) {
+      return undefined;
+    }
     // The native handlers pass the field value; onSubmitEditing ignores it.
     switch (keyboardOptions.imeAction) {
       case 'next':

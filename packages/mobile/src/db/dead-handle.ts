@@ -40,7 +40,9 @@ export function registerDeadHandleRecovery(start: RecoveryStart): void {
  */
 export function noteDatabaseHandleFailure(error: unknown, origin: DeadHandleOrigin): boolean {
   const shape = classifySqliteHandleError(error);
-  if (shape === null) return false;
+  if (shape === null) {
+    return false;
+  }
   startRecovery?.(shape, origin);
   return true;
 }

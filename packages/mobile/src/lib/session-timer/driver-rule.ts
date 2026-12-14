@@ -46,9 +46,15 @@ export type SessionTimerDriverInput = {
 };
 
 function roleFor(isCrewSession: boolean, inAppBoardConnection: BoardConnection): WallDriverRole {
-  if (!isCrewSession) return 'solo';
-  if (inAppBoardConnection === 'connectedByMe') return 'holder';
-  if (inAppBoardConnection === 'heldByPeer') return 'passenger';
+  if (!isCrewSession) {
+    return 'solo';
+  }
+  if (inAppBoardConnection === 'connectedByMe') {
+    return 'holder';
+  }
+  if (inAppBoardConnection === 'heldByPeer') {
+    return 'passenger';
+  }
   // Anything else in a crew, including a value this rule does not know, is an
   // unheld wall: the answer that never moves a crew's queue.
   return 'unheld';

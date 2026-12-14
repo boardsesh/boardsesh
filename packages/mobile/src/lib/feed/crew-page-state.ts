@@ -8,7 +8,9 @@ export function createFeedPageGate() {
   const loadingSources = new Set<string>();
   return {
     claim(source: string): boolean {
-      if (loadingSources.has(source)) return false;
+      if (loadingSources.has(source)) {
+        return false;
+      }
       loadingSources.add(source);
       return true;
     },

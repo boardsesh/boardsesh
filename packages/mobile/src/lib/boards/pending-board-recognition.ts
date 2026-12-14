@@ -69,8 +69,12 @@ export function pendingRecognitionOutcome(
   boardType: string,
   nowMs: number,
 ): PendingRecognitionOutcome {
-  if (!pending) return 'nothing_pending';
-  if (nowMs >= pending.expiresAt) return 'expired';
+  if (!pending) {
+    return 'nothing_pending';
+  }
+  if (nowMs >= pending.expiresAt) {
+    return 'expired';
+  }
   return toBoardName(boardType) === pending.boardType ? 'remember' : 'other_type';
 }
 

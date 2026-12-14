@@ -13,7 +13,9 @@ describe('iconMap', () => {
 
   it('keeps every optical-centre correction a small downward fraction', () => {
     for (const mapping of Object.values<IconMapping>(iconMap)) {
-      if (mapping.iosOpticalCenterRatio === undefined) continue;
+      if (mapping.iosOpticalCenterRatio === undefined) {
+        continue;
+      }
       // A nudge, not a relayout: anything beyond a fifth of the point size means
       // the glyph is wrong for the slot, not merely off-centre.
       expect(mapping.iosOpticalCenterRatio).toBeGreaterThan(0);

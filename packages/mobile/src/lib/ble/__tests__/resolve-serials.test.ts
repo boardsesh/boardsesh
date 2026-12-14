@@ -274,8 +274,10 @@ describe('resolveBleSerialNumbers — advertised board type', () => {
 
   function mockLookup(boards: UserBoard[], configs: BoardSerialConfig[] = []) {
     harness.request.mockImplementation((operation: unknown) => {
-      if (operation === GET_BOARDS_BY_SERIAL_NUMBERS) return Promise.resolve({ boardsBySerialNumbers: boards });
-      if (operation === GET_OBSERVED_BOARD_SERIAL_MATCHES)
+      if (operation === GET_BOARDS_BY_SERIAL_NUMBERS) {
+        return Promise.resolve({ boardsBySerialNumbers: boards });
+      }
+      if (operation === GET_OBSERVED_BOARD_SERIAL_MATCHES) {
         return Promise.resolve({
           observedBoardSerialMatches: boards.map((board) => ({
             boardType: board.boardType,
@@ -283,7 +285,10 @@ describe('resolveBleSerialNumbers — advertised board type', () => {
             candidates: [board],
           })),
         });
-      if (operation === GET_MY_BOARD_SERIAL_CONFIGS) return Promise.resolve({ myBoardSerialConfigs: configs });
+      }
+      if (operation === GET_MY_BOARD_SERIAL_CONFIGS) {
+        return Promise.resolve({ myBoardSerialConfigs: configs });
+      }
       return Promise.reject(new Error('Unexpected operation'));
     });
   }

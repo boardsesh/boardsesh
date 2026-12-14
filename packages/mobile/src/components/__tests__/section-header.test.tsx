@@ -28,7 +28,9 @@ type StubTextProps = {
 };
 // Flattens the style array so the test can read the resolved weight/opacity.
 function flatten(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 vi.mock('../Text', () => ({

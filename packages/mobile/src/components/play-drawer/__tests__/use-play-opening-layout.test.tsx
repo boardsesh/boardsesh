@@ -92,7 +92,9 @@ function props(key: string | undefined): LayoutInputs {
 function measure(callbacks: ReturnType<typeof useMeasuredLayout>, section = true) {
   callbacks.onViewportMeasured(layout(390, 763));
   callbacks.onHeaderMeasured(layout(390, 100, 8));
-  if (section) callbacks.onSectionHeaderMeasured(52);
+  if (section) {
+    callbacks.onSectionHeaderMeasured(52);
+  }
   callbacks.handleBoardContainerLayout(layout(390, 590));
 }
 

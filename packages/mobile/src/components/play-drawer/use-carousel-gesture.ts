@@ -63,7 +63,9 @@ function pageArtState(
   page: number,
 ): BoardArtReadiness {
   'worklet';
-  if (pageArt === undefined) return 'ready';
+  if (pageArt === undefined) {
+    return 'ready';
+  }
   const art = pageArt[page];
   return art === 'ready' || art === 'failed' ? art : 'loading';
 }
@@ -218,7 +220,9 @@ export function useCarouselGesture({
           pendingRelease.value = null;
           cancelAnimation(releaseDeadline);
         }
-        if (flingDirection.value !== 0) return;
+        if (flingDirection.value !== 0) {
+          return;
+        }
         cancelAnimation(translateX);
         translateX.value = 0;
       })();
@@ -306,9 +310,13 @@ export function useCarouselGesture({
      */
     const rateAt = (offset: number) => {
       'worklet';
-      if (offset === 0) return 1;
+      if (offset === 0) {
+        return 1;
+      }
       const direction = offset < 0 ? 1 : -1;
-      if (canStep(direction)) return 1;
+      if (canStep(direction)) {
+        return 1;
+      }
       return hasMountedPage(direction) || (direction === 1 && trackEndOpen()) ? DRAG_RESISTANCE : 0;
     };
     /**
@@ -324,12 +332,16 @@ export function useCarouselGesture({
       'worklet';
       const rate = rateAt(raw);
       // Nowhere to go that way: the board stays in the middle.
-      if (rate === 0) return 0;
+      if (rate === 0) {
+        return 0;
+      }
       const target = raw * rate;
       // Nor does it stay on a side that has lost its page.
       const from = rateAt(shown) === 0 ? 0 : shown;
       const gap = target - from;
-      if (gap === 0) return target;
+      if (gap === 0) {
+        return target;
+      }
       if (gap * fingerStep > 0) {
         return from + Math.sign(gap) * Math.min(Math.abs(gap), DRAG_CATCH_UP * Math.abs(fingerStep));
       }
@@ -345,8 +357,12 @@ export function useCarouselGesture({
     const dropPendingRelease = (byTouch: boolean) => {
       'worklet';
       const pending = pendingRelease.value;
-      if (pending === null) return;
-      if (byTouch) cancelledRelease.value = pending;
+      if (pending === null) {
+        return;
+      }
+      if (byTouch) {
+        cancelledRelease.value = pending;
+      }
       pendingRelease.value = null;
       cancelAnimation(releaseDeadline);
     };
@@ -369,7 +385,9 @@ export function useCarouselGesture({
     const landFling = (carry: boolean) => {
       'worklet';
       const direction = flingDirection.value;
-      if (direction === 0) return;
+      if (direction === 0) {
+        return;
+      }
       // A swipe that cut the fling short got here before the incoming board did.
       tellUntoldStep();
       const remaining =
@@ -401,7 +419,9 @@ export function useCarouselGesture({
       uiSteps.value += 1;
       untoldStep.value = uiSteps.value;
       // Ahead of the step itself, which the pager hands over later in the fling.
-      if (artWait !== null) runOnJS(noteStepArtWait)(uiSteps.value, artWait);
+      if (artWait !== null) {
+        runOnJS(noteStepArtWait)(uiSteps.value, artWait);
+      }
       isAnimating.value = true;
       flingDirection.value = direction;
       // Settles where the incoming board and header rest, one board width
@@ -416,7 +436,9 @@ export function useCarouselGesture({
       cancelAnimation(translateX);
       translateX.value = withSpring(target, pagingSpring(translateX.value, target, velocity), (finished) => {
         'worklet';
-        if (finished) landFling(false);
+        if (finished) {
+          landFling(false);
+        }
       });
     };
 
@@ -443,7 +465,9 @@ export function useCarouselGesture({
         withTiming(1, { duration: 0 }, (finished) => {
           'worklet';
           const current = pendingRelease.value;
-          if (!finished || current === null || !sameTarget(current, held)) return;
+          if (!finished || current === null || !sameTarget(current, held)) {
+            return;
+          }
           // The reaction below decides; this only tells it the time is up.
           pendingRelease.value = { ...current, expired: true };
         }),
@@ -512,7 +536,9 @@ export function useCarouselGesture({
       'worklet';
       // A navigation reset can arrive after the final update. That finger
       // travel belongs to the page the pager has already abandoned.
-      if (dragGeneration.value !== resetGeneration.value) return;
+      if (dragGeneration.value !== resetGeneration.value) {
+        return;
+      }
       const offset = translateX.value;
       const velocity = event.velocityX ?? 0;
       // Judged on the finger's own travel, like the haptic: a hard flick must
@@ -597,14 +623,18 @@ export function useCarouselGesture({
     const virtualFinger: CarouselVirtualFinger = {
       down: () => {
         'worklet';
-        if (virtualTouch.value || !enabledSV.value || isZoomedSV?.value) return;
+        if (virtualTouch.value || !enabledSV.value || isZoomedSV?.value) {
+          return;
+        }
         virtualTouch.value = true;
         virtualTravel.value = 0;
         panStart({ translationX: 0 });
       },
       move: (translationX: number) => {
         'worklet';
-        if (!virtualTouch.value) return;
+        if (!virtualTouch.value) {
+          return;
+        }
         if (!enabledSV.value || isZoomedSV?.value) {
           virtualTouch.value = false;
           panEnd({ translationX: virtualTravel.value, velocityX: 0 });
@@ -615,7 +645,9 @@ export function useCarouselGesture({
       },
       up: (velocityX: number) => {
         'worklet';
-        if (!virtualTouch.value) return;
+        if (!virtualTouch.value) {
+          return;
+        }
         virtualTouch.value = false;
         panEnd({ translationX: virtualTravel.value, velocityX });
       },
@@ -654,19 +686,25 @@ export function useCarouselGesture({
           return;
         }
         const touch = event.allTouches[0];
-        if (!touch) return;
+        if (!touch) {
+          return;
+        }
         const dx = touch.absoluteX - startTouchX.value;
         const dy = touch.absoluteY - startTouchY.value;
         const absX = Math.abs(dx);
         const absY = Math.abs(dy);
-        if (absX <= DIRECTION_THRESHOLD && absY <= DIRECTION_THRESHOLD) return;
+        if (absX <= DIRECTION_THRESHOLD && absY <= DIRECTION_THRESHOLD) {
+          return;
+        }
         // Bias toward horizontal: lock vertical only when the motion is clearly
         // vertical (absY ≥ absX × VERTICAL_LOCK_RATIO). Keeps near-vertical
         // scroll/dismiss working while protecting slightly-diagonal climb swipes.
         // This uses the ratio from decideSwipeDirection in @boardsesh/play-view.
         // Android's scroll handoff also waits for a little more vertical travel.
         if (absY >= absX * VERTICAL_LOCK_RATIO) {
-          if (absY <= verticalThreshold) return;
+          if (absY <= verticalThreshold) {
+            return;
+          }
           directionLock.value = -1;
           state.fail();
         } else {
@@ -704,8 +742,11 @@ export function useCarouselGesture({
         directionLock.value = 0;
       });
     if (scrollRef) {
-      if (deferNativeScroll) pan.blocksExternalGesture(scrollRef);
-      else pan.simultaneousWithExternalGesture(scrollRef);
+      if (deferNativeScroll) {
+        pan.blocksExternalGesture(scrollRef);
+      } else {
+        pan.simultaneousWithExternalGesture(scrollRef);
+      }
     }
     return {
       gesture: pan,
@@ -753,7 +794,9 @@ export function useCarouselGesture({
   useAnimatedReaction(
     () => {
       const pending = pendingRelease.value;
-      if (pending === null) return null;
+      if (pending === null) {
+        return null;
+      }
       return {
         pending,
         state: jsState.value,
@@ -767,7 +810,9 @@ export function useCarouselGesture({
       };
     },
     (snapshot) => {
-      if (snapshot === null) return;
+      if (snapshot === null) {
+        return;
+      }
       const { pending, state } = snapshot;
       if (
         !snapshot.enabled ||
@@ -779,7 +824,9 @@ export function useCarouselGesture({
         dropPendingRelease(false);
         return;
       }
-      if (state.processedStep !== pending.step) return;
+      if (state.processedStep !== pending.step) {
+        return;
+      }
       // A queue change or refused step may have put a different page in the
       // middle. A real queue boundary must still reject the retained release.
       if (state.center !== pending.anchor) {
@@ -788,7 +835,9 @@ export function useCarouselGesture({
       }
       if (!(pending.direction > 0 ? state.hasNext : state.hasPrevious)) {
         dropPendingRelease(false);
-        if (pending.direction > 0 && snapshot.trackEndAvailable) runOnJS(reachTrackEnd)();
+        if (pending.direction > 0 && snapshot.trackEndAvailable) {
+          runOnJS(reachTrackEnd)();
+        }
         return;
       }
       // The page is mounted. Its board has painted, or never will: go. Still
@@ -797,7 +846,9 @@ export function useCarouselGesture({
       // page shows what it has and paints when it can.
       const artState = pageArtState(snapshot.pageArt, pending.anchor + pending.direction);
       if (artState === 'loading' && !pending.expired) {
-        if (pending.mountedAt === null) waitForArt(pending, Date.now());
+        if (pending.mountedAt === null) {
+          waitForArt(pending, Date.now());
+        }
         return;
       }
       dropPendingRelease(false);

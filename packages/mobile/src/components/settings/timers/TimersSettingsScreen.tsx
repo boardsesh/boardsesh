@@ -53,7 +53,9 @@ export function TimersSettingsScreen() {
   );
   const onModeChange = useCallback(
     (nextMode: 'afterTick' | 'onTheMinute') => {
-      if (changeRestTimerMode(nextMode, sessionId)) hapticSelection();
+      if (changeRestTimerMode(nextMode, sessionId)) {
+        hapticSelection();
+      }
     },
     [sessionId],
   );
@@ -195,7 +197,9 @@ function useRogueTimerPairing() {
       const boardUuid = pairingBoardUuid;
       setPairingBoardUuid(null);
       const timerName = pickedTimerName.trim();
-      if (boardUuid && timerName) void saveTimerName(boardUuid, timerName);
+      if (boardUuid && timerName) {
+        void saveTimerName(boardUuid, timerName);
+      }
     },
     [pairingBoardUuid, saveTimerName],
   );

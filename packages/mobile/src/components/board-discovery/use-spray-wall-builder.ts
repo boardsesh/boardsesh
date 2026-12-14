@@ -87,7 +87,9 @@ function sameCoords(
   left: { latitude: number; longitude: number } | null,
   right: { latitude: number; longitude: number } | null,
 ): boolean {
-  if (left == null || right == null) return left === right;
+  if (left == null || right == null) {
+    return left === right;
+  }
   return left.latitude === right.latitude && left.longitude === right.longitude;
 }
 
@@ -147,7 +149,9 @@ export function useSprayWallBuilder(
   const autoFilledLocationRef = useRef<string | null>(null);
   const setSelectedGym = useCallback((gym: BoardGymSelection | null) => {
     setSelectedGymState(gym ? { uuid: gym.uuid, name: gym.name } : null);
-    if (!gym) return;
+    if (!gym) {
+      return;
+    }
     if (gym.latitude != null && gym.longitude != null) {
       setCoords({ latitude: gym.latitude, longitude: gym.longitude });
     } else {
@@ -242,17 +246,27 @@ export function useSprayWallBuilder(
     const current = snapshot();
     const base = baselineRef.current;
     const update: SprayWallDetailsUpdate = {};
-    if (current.name !== base.name) update.name = current.name;
-    if (current.angle !== base.angle) update.angle = current.angle;
+    if (current.name !== base.name) {
+      update.name = current.name;
+    }
+    if (current.angle !== base.angle) {
+      update.angle = current.angle;
+    }
     const gymUuid = current.gym?.uuid ?? null;
-    if (gymUuid !== (base.gym?.uuid ?? null)) update.gymUuid = gymUuid;
+    if (gymUuid !== (base.gym?.uuid ?? null)) {
+      update.gymUuid = gymUuid;
+    }
     const location = normalisedLocationName(current.locationName);
-    if (location !== normalisedLocationName(base.locationName)) update.locationName = location;
+    if (location !== normalisedLocationName(base.locationName)) {
+      update.locationName = location;
+    }
     if (!sameCoords(current.coords, base.coords)) {
       update.latitude = current.coords?.latitude ?? null;
       update.longitude = current.coords?.longitude ?? null;
     }
-    if (current.hideLocation !== base.hideLocation) update.hideLocation = current.hideLocation;
+    if (current.hideLocation !== base.hideLocation) {
+      update.hideLocation = current.hideLocation;
+    }
     if (current.isPublic !== base.isPublic || current.isUnlisted !== base.isUnlisted) {
       update.isPublic = current.isPublic;
       update.isUnlisted = current.isUnlisted;
@@ -270,7 +284,9 @@ export function useSprayWallBuilder(
    */
   const buildCreateInput = useCallback((): CreateSprayWallInput | null => {
     const trimmedName = name.trim().slice(0, SPRAY_WALL_NAME_MAX_LENGTH);
-    if (trimmedName.length === 0 || !isValidSprayAngle(angle)) return null;
+    if (trimmedName.length === 0 || !isValidSprayAngle(angle)) {
+      return null;
+    }
     return {
       name: trimmedName,
       angle,

@@ -132,10 +132,14 @@ async function looksGzipCompressed(file: File): Promise<boolean> {
     const header: number[] = [];
     while (header.length < 2) {
       const { value, done } = await reader.read();
-      if (done) return false; // < 2 bytes total — not a gzip stream
+      if (done) {
+        return false;
+      } // < 2 bytes total — not a gzip stream
       for (const byte of value ?? []) {
         header.push(byte);
-        if (header.length === 2) break;
+        if (header.length === 2) {
+          break;
+        }
       }
     }
     return header[0] === GZIP_MAGIC_BYTE_0 && header[1] === GZIP_MAGIC_BYTE_1;
@@ -149,7 +153,9 @@ function safeDeleteFile(file: File): void {
   try {
     // `exists` is a synchronous property on SDK 57's File API (older expo-file-system
     // versions exposed an async `exists()` — revisit if the SDK pin moves).
-    if (file.exists) file.delete();
+    if (file.exists) {
+      file.delete();
+    }
   } catch {
     // Ignore — see above.
   }
@@ -176,7 +182,9 @@ function deleteArtifactWithSidecar(artifact: File): void {
 function hasCompleteSidecar(artifact: File, builtAt: string): boolean {
   try {
     const sidecar = sidecarFor(artifact);
-    if (!sidecar.exists) return false;
+    if (!sidecar.exists) {
+      return false;
+    }
     return sidecar.textSync().trim() === builtAt;
   } catch {
     return false;
@@ -222,8 +230,12 @@ function sweepRetainedArtifacts(keep: File, gradesUrisInUse: ReadonlySet<string>
 
   const artifacts: File[] = [];
   for (const entry of entries) {
-    if (!(entry instanceof File)) continue;
-    if (entry.uri.endsWith(COMPLETE_SIDECAR_SUFFIX)) continue;
+    if (!(entry instanceof File)) {
+      continue;
+    }
+    if (entry.uri.endsWith(COMPLETE_SIDECAR_SUFFIX)) {
+      continue;
+    }
     artifacts.push(entry);
   }
 
@@ -233,7 +245,9 @@ function sweepRetainedArtifacts(keep: File, gradesUrisInUse: ReadonlySet<string>
   const keepPrefix = artifactNamePrefix(keep.uri);
   const survivors: { file: File; size: number; modifiedAt: number }[] = [];
   for (const artifact of artifacts) {
-    if (artifact.uri === keep.uri || gradesUrisInUse.has(artifact.uri)) continue;
+    if (artifact.uri === keep.uri || gradesUrisInUse.has(artifact.uri)) {
+      continue;
+    }
     // Same (board, layout), different build stamp → the manifest has moved on.
     const isSuperseded = keepPrefix !== null && artifactNamePrefix(artifact.uri) === keepPrefix;
     if (belowFreeSpaceFloor || isSuperseded) {
@@ -249,10 +263,14 @@ function sweepRetainedArtifacts(keep: File, gradesUrisInUse: ReadonlySet<string>
 
   // Starts at the kept file's own size — see the note above.
   let retainedBytes = survivors.reduce((total, survivor) => total + survivor.size, keep.size);
-  if (retainedBytes <= RETENTION_BUDGET_BYTES) return;
+  if (retainedBytes <= RETENTION_BUDGET_BYTES) {
+    return;
+  }
   survivors.sort((left, right) => left.modifiedAt - right.modifiedAt);
   for (const survivor of survivors) {
-    if (retainedBytes <= RETENTION_BUDGET_BYTES) break;
+    if (retainedBytes <= RETENTION_BUDGET_BYTES) {
+      break;
+    }
     deleteArtifactWithSidecar(survivor.file);
     retainedBytes -= survivor.size;
   }
@@ -284,7 +302,9 @@ function artifactNamePrefix(uri: string): string | null {
  */
 function sweepSupersededArtifacts(keepFileName: string): void {
   const keepPrefix = artifactNamePrefix(keepFileName);
-  if (keepPrefix === null) return;
+  if (keepPrefix === null) {
+    return;
+  }
   let entries: (File | Directory)[];
   try {
     entries = snapshotDirectory().list();
@@ -292,11 +312,19 @@ function sweepSupersededArtifacts(keepFileName: string): void {
     return;
   }
   for (const entry of entries) {
-    if (!(entry instanceof File)) continue;
-    if (entry.uri.endsWith(COMPLETE_SIDECAR_SUFFIX)) continue;
+    if (!(entry instanceof File)) {
+      continue;
+    }
+    if (entry.uri.endsWith(COMPLETE_SIDECAR_SUFFIX)) {
+      continue;
+    }
     const name = entry.uri.slice(entry.uri.lastIndexOf('/') + 1);
-    if (name === keepFileName) continue;
-    if (artifactNamePrefix(entry.uri) !== keepPrefix) continue;
+    if (name === keepFileName) {
+      continue;
+    }
+    if (artifactNamePrefix(entry.uri) !== keepPrefix) {
+      continue;
+    }
     deleteArtifactWithSidecar(entry);
   }
 }
@@ -355,7 +383,9 @@ async function runTransfer(args: {
     // `downloadAsync` resolves null ONLY when `pause()` was called, which we
     // never do. Treat it as a failed transfer rather than a silent success that
     // would hand the engine a handle to a file nobody wrote.
-    if (!file) throw new Error('snapshot download: transfer ended without a file');
+    if (!file) {
+      throw new Error('snapshot download: transfer ended without a file');
+    }
     return file;
   } finally {
     // Starts the countdown, never the release itself: the throw path settles
@@ -376,10 +406,16 @@ async function fetchManifest(): Promise<unknown> {
   const timeout = setTimeout(() => controller.abort(), SNAPSHOT_MANIFEST_FETCH_TIMEOUT_MS);
   try {
     const response = await fetch(MANIFEST_URL, { cache: 'no-store', signal: controller.signal });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`snapshot manifest fetch failed with HTTP ${response.status}`);
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`snapshot manifest fetch failed with HTTP ${response.status}`);
+    }
     const manifest = parseSnapshotManifest(await response.json());
-    if (!manifest) return null;
+    if (!manifest) {
+      return null;
+    }
     // Never install a pre-privacy artifact, including a cached file with an
     // unchanged URL. Missing safe artifacts use authenticated paged sync.
     return {
@@ -475,7 +511,9 @@ async function downloadSnapshotFile(
   // guard rather than trusting the transition — and why there is no second
   // react-native AppState listener anywhere in this file.
   const unsubscribeTeardown = onTeardown(() => {
-    if (isBackgrounded()) backgroundedDuringTransfer = true;
+    if (isBackgrounded()) {
+      backgroundedDuringTransfer = true;
+    }
   });
   const emitTransfer = (
     outcome: ArtifactTransferOutcome,
@@ -504,7 +542,9 @@ async function downloadSnapshotFile(
     const directory = snapshotDirectory();
     const destination = new File(directory, artifact.fileName);
     // Reclaim superseded builds before measuring free space (#4390).
-    if (artifact.retainAs) sweepSupersededArtifacts(artifact.fileName);
+    if (artifact.retainAs) {
+      sweepSupersededArtifacts(artifact.fileName);
+    }
 
     // Reclaim interrupted grades prefetches before the combined space check.
     // Use the downloader's destination for any key. A sibling size may
@@ -571,7 +611,9 @@ async function downloadSnapshotFile(
                 // Separates slow-to-start (DNS/TLS/CDN) from slow-throughput —
                 // three lines that answer the first half of #4394 without a
                 // second round trip to the CDN.
-                if (firstByteMs === undefined && bytesWritten > 0) firstByteMs = Date.now() - startedAt;
+                if (firstByteMs === undefined && bytesWritten > 0) {
+                  firstByteMs = Date.now() - startedAt;
+                }
                 // Android reports -1 for a gzip body (OkHttp gunzips transparently,
                 // so Content-Length is meaningless); the engine expects null for
                 // "no usable total" and resolves the denominator itself.
@@ -771,7 +813,9 @@ async function deleteArtifact(filePath: string): Promise<void> {
  * #4310). The budget sweep already ran at download time.
  */
 async function releaseArtifact(filePath: string, options: { imported: boolean }): Promise<void> {
-  if (options.imported) deleteArtifactWithSidecar(new File(toFileUri(filePath)));
+  if (options.imported) {
+    deleteArtifactWithSidecar(new File(toFileUri(filePath)));
+  }
 }
 
 export const mobileSnapshotSource: SnapshotSource = {

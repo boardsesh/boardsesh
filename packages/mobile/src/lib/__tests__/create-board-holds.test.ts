@@ -216,7 +216,9 @@ describe('getCreateBoardHolds', () => {
       setIds: [8],
     }));
 
-    for (const config of configs.slice(0, 16)) getCreateBoardHolds(config);
+    for (const config of configs.slice(0, 16)) {
+      getCreateBoardHolds(config);
+    }
     expect(mockedGetBoardRenderData).toHaveBeenCalledTimes(16);
 
     getCreateBoardHolds(configs[0]);

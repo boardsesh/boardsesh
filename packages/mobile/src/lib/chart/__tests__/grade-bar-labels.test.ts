@@ -35,7 +35,9 @@ describe('buildGradeBarLabels', () => {
     expect(labelled(labels)).toBeLessThan(RISING.length);
     // Whatever survives is upright and whole — never a fragment.
     for (const lines of labels.linesByBar) {
-      for (const line of lines) expect(RISING).toContain(line);
+      for (const line of lines) {
+        expect(RISING).toContain(line);
+      }
     }
   });
 

@@ -170,7 +170,9 @@ export function useSprayRefineSession(): SprayRefineSession {
   const applyStroke = useCallback<SprayRefineSession['applyStroke']>(
     (strokeBoardPx, brushRadiusBoardPx, mode) => {
       const session = sessionRef.current;
-      if (!session || strokeBoardPx.length < 2) return { ok: false, reason: 'no-change', reachedLimit: false };
+      if (!session || strokeBoardPx.length < 2) {
+        return { ok: false, reason: 'no-change', reachedLimit: false };
+      }
       const { frame, holdId, holdRadius, anchorX, anchorY } = session;
       const strokeBrushPx = toBrushFrame(strokeBoardPx, frame);
       const brushRadius = brushRadiusBoardPx * frame.scale;
@@ -209,12 +211,13 @@ export function useSprayRefineSession(): SprayRefineSession {
           brushRadius,
           mode,
         });
-        if (!largest.ok)
+        if (!largest.ok) {
           return {
             ok: false,
             reason: largest.reason === 'anchor-erased' ? 'nothing-left' : largest.reason,
             reachedLimit,
           };
+        }
         outlineBrushPx = largest.outlineBrushPx;
         droppedPieces = largest.droppedPieces;
         nextAnchorX = largest.anchorX;
@@ -231,15 +234,21 @@ export function useSprayRefineSession(): SprayRefineSession {
       });
       if (!checked.ok) {
         // The brush session already kept this stroke's bitmap; put it back.
-        if (!reanchored) brush.restore(before);
+        if (!reanchored) {
+          brush.restore(before);
+        }
         return { ok: false, reason: checked.reason, reachedLimit };
       }
       // A moved anchor needs a bitmap framed round it: the next stroke reseeds
       // from the ring just kept.
-      if (reanchored) brush.reset();
+      if (reanchored) {
+        brush.reset();
+      }
 
       session.undo.push({ outlineBrushPx: session.outlineBrushPx, cells: before, anchorX, anchorY });
-      if (session.undo.length > MAX_REFINE_UNDO) session.undo.shift();
+      if (session.undo.length > MAX_REFINE_UNDO) {
+        session.undo.shift();
+      }
       session.outlineBrushPx = outlineBrushPx;
       session.anchorX = nextAnchorX;
       session.anchorY = nextAnchorY;
@@ -253,7 +262,9 @@ export function useSprayRefineSession(): SprayRefineSession {
   const undo = useCallback(() => {
     const session = sessionRef.current;
     const entry = session?.undo.pop();
-    if (!session || !entry) return false;
+    if (!session || !entry) {
+      return false;
+    }
     // Undoing an erase that moved the anchor: the brush session's bitmap (if a
     // refused stroke has seeded one since) is framed round the NEW anchor, and
     // `restore` only checks the length, so a snapshot framed round the old one
@@ -265,8 +276,11 @@ export function useSprayRefineSession(): SprayRefineSession {
     session.netStrokes -= 1;
     // Otherwise a bitmap from another frame (a reseed since) does not fit and
     // clears the session itself, with the same reseed on the next stroke.
-    if (anchorMoves) brush.reset();
-    else brush.restore(entry.cells);
+    if (anchorMoves) {
+      brush.reset();
+    } else {
+      brush.restore(entry.cells);
+    }
     publish(session);
     return true;
   }, [brush, publish]);
@@ -279,7 +293,9 @@ export function useSprayRefineSession(): SprayRefineSession {
 
   const result = useCallback(() => {
     const session = sessionRef.current;
-    if (!session || session.netStrokes === 0) return null;
+    if (!session || session.netStrokes === 0) {
+      return null;
+    }
     const [anchorBoardX, anchorBoardY] = fromBrushFrame([session.anchorX, session.anchorY], session.frame);
     return holdFromRefinedOutline(fromBrushFrame(session.outlineBrushPx, session.frame), {
       x: anchorBoardX,
@@ -326,10 +342,20 @@ export function planRefineExit(params: {
   overCap: boolean;
 }): RefineExitPlan {
   const { keep, result, holdExists, canEdit, overCap } = params;
-  if (!keep || !holdExists) return { kind: 'discard' };
-  if (!result) return { kind: 'unchanged' };
-  if (!result.ok) return { kind: 'stay', reason: 'refused', rejection: result.reason };
-  if (!canEdit) return { kind: 'stay', reason: 'locked' };
-  if (overCap) return { kind: 'stay', reason: 'cap' };
+  if (!keep || !holdExists) {
+    return { kind: 'discard' };
+  }
+  if (!result) {
+    return { kind: 'unchanged' };
+  }
+  if (!result.ok) {
+    return { kind: 'stay', reason: 'refused', rejection: result.reason };
+  }
+  if (!canEdit) {
+    return { kind: 'stay', reason: 'locked' };
+  }
+  if (overCap) {
+    return { kind: 'stay', reason: 'cap' };
+  }
   return { kind: 'commit', hold: result.hold };
 }

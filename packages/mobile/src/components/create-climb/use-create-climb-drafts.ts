@@ -52,10 +52,14 @@ export function useCreateClimbDrafts(board: CreateClimbBoard, signedIn: boolean)
     let cancelled = false;
     listPhoneOnlyDrafts()
       .then((found) => {
-        if (!cancelled) setPhoneDrafts(found);
+        if (!cancelled) {
+          setPhoneDrafts(found);
+        }
       })
       .catch(() => {
-        if (!cancelled) setPhoneDrafts([]);
+        if (!cancelled) {
+          setPhoneDrafts([]);
+        }
       });
     return () => {
       cancelled = true;

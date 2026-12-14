@@ -149,7 +149,9 @@ function StartGlassCapsule({
   const inactive = disabled || loading;
 
   const handlePress = useCallback(() => {
-    if (inactive) return;
+    if (inactive) {
+      return;
+    }
     hapticLight();
     onPress();
   }, [inactive, onPress]);

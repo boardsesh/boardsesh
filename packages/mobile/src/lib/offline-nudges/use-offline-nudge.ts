@@ -73,7 +73,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
     let cancelled = false;
     loadNudgeState()
       .then((loaded) => {
-        if (!cancelled) setNudgeState(loaded);
+        if (!cancelled) {
+          setNudgeState(loaded);
+        }
       })
       // loadNudgeState resolves a read failure to the suppress-everything state,
       // so this only catches a genuinely unexpected throw. Stay silent either way.
@@ -145,8 +147,12 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
   // on a live screen still counts, but a re-render never double-counts.
   const shownScopeKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!visible || !eventContext || nudgeState === null) return;
-    if (shownScopeKeyRef.current === eventContext.scopeKey) return;
+    if (!visible || !eventContext || nudgeState === null) {
+      return;
+    }
+    if (shownScopeKeyRef.current === eventContext.scopeKey) {
+      return;
+    }
     shownScopeKeyRef.current = eventContext.scopeKey;
     trackNudgeShown(eventContext);
     // Stored only: `nudgeState` keeps driving visibility, so this can't retract
@@ -160,7 +166,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
 
   const accept = useCallback(
     (action: NudgeAcceptAction) => {
-      if (eventContext) trackNudgeAccepted(eventContext, action);
+      if (eventContext) {
+        trackNudgeAccepted(eventContext, action);
+      }
       const acceptedAtMs = Date.now();
       const transition = (current: OfflineNudgeState) => withNudgeAccepted(current, surface, acceptedAtMs);
       persist(transition);
@@ -172,7 +180,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
 
   const dismiss = useCallback(
     (dismissKind: 'once' | 'forever') => {
-      if (eventContext) trackNudgeDismissed(eventContext, dismissKind);
+      if (eventContext) {
+        trackNudgeDismissed(eventContext, dismissKind);
+      }
       const dismissedAtMs = Date.now();
       const transition = (current: OfflineNudgeState) =>
         withNudgeDismissed(current, surface, dismissKind, dismissedAtMs);

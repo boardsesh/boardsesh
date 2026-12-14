@@ -31,7 +31,9 @@ const appDirectory = join(__dirname, '..');
 function routeFilesUnder(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : routeFilesUnder(entryPath);
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : routeFilesUnder(entryPath);
+    }
     return /\.tsx?$/.test(entry.name) ? [`./${relative(appDirectory, entryPath)}`] : [];
   });
 }
@@ -47,7 +49,9 @@ beforeAll(() => {
     id: 'app',
   });
   const routes = getRoutes(routeContext, { ignoreEntryPoints: true, skipGenerated: true });
-  if (!routes) throw new Error('Expected the app directory to produce a route tree');
+  if (!routes) {
+    throw new Error('Expected the app directory to produce a route tree');
+  }
   linkingOptions = {
     screens: { [INTERNAL_SLOT_NAME]: { path: '', ...getReactNavigationConfig(routes, false) } },
   } as LinkingOptions;

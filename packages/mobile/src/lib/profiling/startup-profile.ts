@@ -37,13 +37,17 @@ function snapshot() {
 }
 
 async function flush(): Promise<void> {
-  if (!STARTUP_PROFILING_ENABLED) return;
+  if (!STARTUP_PROFILING_ENABLED) {
+    return;
+  }
   if (exportInFlight) {
     await exportInFlight;
     return flush();
   }
   const captured = snapshot();
-  if (exportedRevision === captured.marks.length) return;
+  if (exportedRevision === captured.marks.length) {
+    return;
+  }
   exportInFlight = (async () => {
     const { Directory, File, Paths } = await import('expo-file-system');
     const directory = new Directory(Paths.document, 'boardsesh-profile');
@@ -61,7 +65,9 @@ async function flush(): Promise<void> {
 }
 
 function scheduleExport(delayMs: number) {
-  if (exportTimer) clearTimeout(exportTimer);
+  if (exportTimer) {
+    clearTimeout(exportTimer);
+  }
   exportTimer = setTimeout(() => {
     exportTimer = undefined;
     // Local diagnostics must never change startup behavior if disk export fails.
@@ -70,9 +76,12 @@ function scheduleExport(delayMs: number) {
 }
 
 export function markStartup(name: StartupMarkName, outcome?: StartupOutcome): void {
-  if (!collector.mark(name, outcome)) return;
-  if (name === 'home.useful.commit' || name === 'sqlite.recovery.end' || name === 'sqlite.deadhandle.end')
+  if (!collector.mark(name, outcome)) {
+    return;
+  }
+  if (name === 'home.useful.commit' || name === 'sqlite.recovery.end' || name === 'sqlite.deadhandle.end') {
     scheduleExport(1_000);
+  }
 }
 
 if (STARTUP_PROFILING_ENABLED) {

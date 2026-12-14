@@ -48,7 +48,9 @@ const launchHold = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   release() {
     launchHold.released = true;
-    for (const listener of launchHold.listeners) listener();
+    for (const listener of launchHold.listeners) {
+      listener();
+    }
   },
 }));
 // The hook reads connectivity straight off React Query's onlineManager (the
@@ -62,7 +64,9 @@ const connectivity = vi.hoisted(() => {
     listeners,
     goOnline() {
       this.isOnline = true;
-      for (const listener of listeners) listener(true);
+      for (const listener of listeners) {
+        listener(true);
+      }
     },
   };
 });
@@ -499,7 +503,9 @@ describe('useBoardRouteTarget', () => {
       if (initiallyOnline) {
         act(() => {
           connectivity.isOnline = false;
-          for (const listener of connectivity.listeners) listener(false);
+          for (const listener of connectivity.listeners) {
+            listener(false);
+          }
         });
       }
       fetchSprayWallBoardFromLink.mockResolvedValue(wallBoard);

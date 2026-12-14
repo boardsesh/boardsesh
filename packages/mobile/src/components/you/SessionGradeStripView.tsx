@@ -46,7 +46,9 @@ export const SessionGradeStripView = memo(function SessionGradeStripView({
   // vivid colour + total already resolved. Solid bars (no splitFlash).
   const bars = useMemo(() => buildSessionGradeBars(distribution, formatGrade), [distribution, formatGrade]);
 
-  if (!bars || bars.length < 2) return null;
+  if (!bars || bars.length < 2) {
+    return null;
+  }
 
   // Single pass: capture both the tallest count (drives heights + opacity) and
   // the most-climbed grade's label (the modal grade, announced to a11y).

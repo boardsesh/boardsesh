@@ -52,8 +52,12 @@ type MapEditorProps = {
 };
 
 export function SprayLedMapEditor(props: MapEditorProps) {
-  if (props.kind === 'positions') return <LedPositionsEditor {...props} />;
-  if (!props.cableHistory) return <LocalCableEditor {...props} />;
+  if (props.kind === 'positions') {
+    return <LedPositionsEditor {...props} />;
+  }
+  if (!props.cableHistory) {
+    return <LocalCableEditor {...props} />;
+  }
   return props.kind === 'skips' ? (
     <SkipsEditor {...props} cableHistory={props.cableHistory} />
   ) : (
@@ -84,12 +88,18 @@ function useEditorHistory(layout: TnutLayout, onChange: MapEditorProps['onChange
     },
     undo: () => {
       const previous = history.at(-1);
-      if (!previous) return;
+      if (!previous) {
+        return;
+      }
       // The parent merges an update into the layout, so a key the snapshot lacks must be
       // named: otherwise a list added since (ledGroups on a layout whose pairs were
       // implicit) would survive the Undo.
       const restore: Partial<TnutLayout> = { ...previous };
-      for (const key of Object.keys(layout)) if (!(key in previous)) Object.assign(restore, { [key]: undefined });
+      for (const key of Object.keys(layout)) {
+        if (!(key in previous)) {
+          Object.assign(restore, { [key]: undefined });
+        }
+      }
       onChange(restore);
       setHistory((entries) => entries.slice(0, -1));
     },
@@ -143,7 +153,9 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       apply();
       return;
     }
-    if (pendingClear.current) return;
+    if (pendingClear.current) {
+      return;
+    }
     pendingClear.current = true;
     try {
       const accepted = await confirm({
@@ -153,7 +165,9 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
         confirmLabel: t('sprayLedSetup.clearCable'),
         destructive: true,
       });
-      if (accepted && liveLayout.current === layout) apply();
+      if (accepted && liveLayout.current === layout) {
+        apply();
+      }
     } finally {
       pendingClear.current = false;
     }
@@ -162,7 +176,9 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
   function tap(point: TnutPoint, renderWidth: number, renderHeight: number) {
     if (pairing) {
       const index = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
-      if (index < 0) return;
+      if (index < 0) {
+        return;
+      }
       const id = leds[index].id;
       if (ledPartner(pairs, id)) {
         change({ ledGroups: separateLedPair(layout, id).ledGroups });
@@ -170,14 +186,18 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       } else if (pendingPair && pendingPair !== id) {
         change({ ledGroups: groupLedPair(layout, pendingPair, id).ledGroups });
         setPendingPair(null);
-      } else setPendingPair(pendingPair === id ? null : id);
+      } else {
+        setPendingPair(pendingPair === id ? null : id);
+      }
       return;
     }
     if (mode === 'remove') {
       const index = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
       // A pair goes as one unit.
       const partner = index >= 0 ? ledPartner(pairs, leds[index].id) : null;
-      if (index >= 0) void changePositions(leds.filter((led, entry) => entry !== index && led.id !== partner));
+      if (index >= 0) {
+        void changePositions(leds.filter((led, entry) => entry !== index && led.id !== partner));
+      }
     } else if (
       mode === 'add' &&
       leds.length < MAX_LED_POSITIONS &&
@@ -185,15 +205,21 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
     ) {
       const ids = new Set(leds.map((led) => led.id));
       let serial = 0;
-      while (ids.has(`manual-${serial}`)) serial++;
+      while (ids.has(`manual-${serial}`)) {
+        serial++;
+      }
       void changePositions([...leds, { ...point, id: `manual-${serial}` }]);
     }
   }
 
   function move(start: TnutPoint, end: TnutPoint, renderWidth: number, renderHeight: number) {
-    if (mode !== 'move') return;
+    if (mode !== 'move') {
+      return;
+    }
     const index = nearestPhotoPointIndex(leds, start, renderWidth, renderHeight, 22);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     const dragged = leds[index];
     const partner = ledPartner(pairs, dragged.id);
     const moving = leds.filter((led, entry) => entry === index || led.id === partner);
@@ -213,7 +239,9 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
     });
     const movingIds = new Set(moving.map((led) => led.id));
     const stationary = leds.filter((led) => !movingIds.has(led.id));
-    if (moving.some((led) => nearestPhotoPointIndex(stationary, moved(led), renderWidth, renderHeight, 6) >= 0)) return;
+    if (moving.some((led) => nearestPhotoPointIndex(stationary, moved(led), renderWidth, renderHeight, 6) >= 0)) {
+      return;
+    }
     change({
       ledPositions: leds.map((led, entry) => (entry === index || led.id === partner ? { ...led, ...moved(led) } : led)),
     });
@@ -326,7 +354,9 @@ function CableEditor({
   const wiring = layout.wiring;
   const drawFrom = drawSection ? (wiring?.paths.find((path) => path[0] === drawSection)?.at(-1) ?? null) : undefined;
   useEffect(() => {
-    if (drawSection && drawFrom === null) setDrawSection(null);
+    if (drawSection && drawFrom === null) {
+      setDrawSection(null);
+    }
   }, [drawSection, drawFrom]);
   const indices = useMemo(
     () => new Map(wiring ? assignLedIndices(wiring).map(({ id, index }) => [id, index]) : []),
@@ -359,10 +389,13 @@ function CableEditor({
     let active = true;
     acknowledgedIndex.current = null;
     setPairPreviewFailed(false);
-    if (mode === 'light' && available)
+    if (mode === 'light' && available) {
       void show([litIndex]).then((completed) => {
-        if (active && completed) acknowledgedIndex.current = litIndex;
+        if (active && completed) {
+          acknowledgedIndex.current = litIndex;
+        }
       });
+    }
     return () => {
       active = false;
       acknowledgedIndex.current = null;
@@ -371,28 +404,39 @@ function CableEditor({
   }, [mode, available, litIndex, show, wiring]);
   // The last tap of Light and tap completes the cable: switch its LED off.
   useEffect(() => {
-    if (cableComplete && chosenMode === 'light') void stop();
+    if (cableComplete && chosenMode === 'light') {
+      void stop();
+    }
   }, [cableComplete, chosenMode, stop]);
 
   function chooseMode(next: typeof mode) {
     validatingPair.current = null;
     acknowledgedIndex.current = null;
-    if (mode === 'light' && next !== 'light') void stop();
+    if (mode === 'light' && next !== 'light') {
+      void stop();
+    }
     setDrawSection(null);
     setPreviewPlan(null);
     setMode(next);
   }
 
   function changePendingSkip(delta: number) {
-    if (!wiring) return;
+    if (!wiring) {
+      return;
+    }
     const current = lastWired ? pendingSkip : (wiring.initialSkip ?? 0);
     const maximum = lastWired ? skipBudget : current + skipBudget;
     const next = Math.max(0, Math.min(maximum, current + delta));
-    if (next === current) return;
+    if (next === current) {
+      return;
+    }
     validatingPair.current = null;
     acknowledgedIndex.current = null;
-    if (lastWired) change(wiring, next);
-    else change(setWiringInitialSkip(wiring, next));
+    if (lastWired) {
+      change(wiring, next);
+    } else {
+      change(setWiringInitialSkip(wiring, next));
+    }
   }
 
   const canUnskip = lastWired ? pendingSkip > 0 : (wiring?.initialSkip ?? 0) > 0;
@@ -406,11 +450,14 @@ function CableEditor({
       preview.error ||
       validatingPair.current ||
       acknowledgedIndex.current !== litIndex
-    )
+    ) {
       return;
+    }
     const additions = expandCableUnits([id], unitsById, new Set(indices.keys()), indivisibleMembers);
     let next = extendWiring(wiring, additions);
-    if (next === wiring) return;
+    if (next === wiring) {
+      return;
+    }
     if (pendingSkip) {
       next = lastWired
         ? setWiringSkip(next, lastWired.id, additions[0], pendingSkip)
@@ -419,8 +466,9 @@ function CableEditor({
     // Setters reject out-of-budget skips as no-ops. Never save a different LED
     // from the one the controller acknowledged, even after a rejected edit.
     const appended = assignLedIndices(next).slice(indices.size);
-    if (appended.length !== additions.length || appended.some(({ index }, offset) => index !== litIndex + offset))
+    if (appended.length !== additions.length || appended.some(({ index }, offset) => index !== litIndex + offset)) {
       return;
+    }
     const commit = () => {
       change(next);
     };
@@ -438,7 +486,9 @@ function CableEditor({
       const received = indivisibleMembers.has(id)
         ? await preview.showUnit(litIndex, additions.length)
         : await preview.showPair(litIndex);
-      if (validatingPair.current !== attempt) return;
+      if (validatingPair.current !== attempt) {
+        return;
+      }
       validatingPair.current = null;
       if (received === 'pair' || received === 'unit') {
         commit();
@@ -468,14 +518,20 @@ function CableEditor({
 
   function extend(ids: string[], startAtHit = true) {
     setPreviewPlan(null);
-    if (mode !== 'draw' || !wiring) return;
+    if (mode !== 'draw' || !wiring) {
+      return;
+    }
     const plan = planCableExtension(wiring, ids, drawFrom, unitsById, indivisibleMembers, { startAtHit });
-    if (plan.output) setDrawSection(plan.output.sectionStart);
+    if (plan.output) {
+      setDrawSection(plan.output.sectionStart);
+    }
     changeSteps(plan.steps);
   }
 
   function previewTrace(points: TnutPoint[], tolerance: number) {
-    if (mode !== 'draw' || !wiring) return;
+    if (mode !== 'draw' || !wiring) {
+      return;
+    }
     const plan = planCableExtension(
       wiring,
       traceLedPath(leds, points, tolerance),
@@ -493,11 +549,15 @@ function CableEditor({
 
   function tap(point: TnutPoint, renderWidth: number, renderHeight: number) {
     const index = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     const id = leds[index].id;
-    if (mode === 'draw') extend([id], false);
-    else if (mode === 'light') assignLit(id);
-    else if (mode === 'select') {
+    if (mode === 'draw') {
+      extend([id], false);
+    } else if (mode === 'light') {
+      assignLit(id);
+    } else if (mode === 'select') {
       const unitId = unitsById.get(id)?.[0] ?? id;
       setSelected((previous) =>
         previous.includes(unitId) ? previous.filter((entry) => entry !== unitId) : [...previous.slice(-1), unitId],
@@ -573,7 +633,9 @@ function CableEditor({
               {t('sprayLedSetup.selectedLeds', {
                 ids: selectedUnits
                   .map((unit) => {
-                    if (unit.length <= 2) return unit.map((id) => indices.get(id) ?? '—').join(' + ');
+                    if (unit.length <= 2) {
+                      return unit.map((id) => indices.get(id) ?? '—').join(' + ');
+                    }
                     const first = indices.get(unit[0]);
                     const last = indices.get(unit[unit.length - 1]);
                     return first === undefined || last === undefined
@@ -591,14 +653,18 @@ function CableEditor({
                   title={t('sprayLedSetup.cutCable')}
                   disabled={!edge}
                   onPress={() => {
-                    if (cut && edge) change(cut);
+                    if (cut && edge) {
+                      change(cut);
+                    }
                   }}
                 />
                 <Button
                   title={t('sprayLedSetup.connectCable')}
                   disabled={joined === wiring}
                   onPress={() => {
-                    if (joined && joined !== wiring) change(joined);
+                    if (joined && joined !== wiring) {
+                      change(joined);
+                    }
                   }}
                 />
               </View>
@@ -667,7 +733,9 @@ function CableEditor({
             label={t('sprayLedSetup.cutCable')}
             disabled={!edge}
             onPress={() => {
-              if (cut && edge) change(cut);
+              if (cut && edge) {
+                change(cut);
+              }
             }}
           />
           <SprayPhotoToolButton
@@ -675,7 +743,9 @@ function CableEditor({
             label={t('sprayLedSetup.connectCable')}
             disabled={joined === wiring}
             onPress={() => {
-              if (joined && joined !== wiring) change(joined);
+              if (joined && joined !== wiring) {
+                change(joined);
+              }
             }}
           />
         </>
@@ -708,7 +778,9 @@ function CableEditor({
           photoUri,
           onInteractionChange: (active) => {
             // A trace cancelled by a pinch never commits; drop its preview.
-            if (!active) setPreviewPlan(null);
+            if (!active) {
+              setPreviewPlan(null);
+            }
             onInteractionChange(active);
           },
           mode: mode === 'draw' ? 'draw' : mode === 'select' || mode === 'light' ? 'tap' : 'pan',
@@ -818,10 +890,15 @@ function SkipsEditor({
   const { available, show, stop } = preview;
   const lastLit = useRef('');
   useEffect(() => {
-    if (!available || endsKey === lastLit.current) return;
+    if (!available || endsKey === lastLit.current) {
+      return;
+    }
     lastLit.current = endsKey;
-    if (endsKey) void show(endsKey.split(',').map(Number));
-    else void stop();
+    if (endsKey) {
+      void show(endsKey.split(',').map(Number));
+    } else {
+      void stop();
+    }
   }, [available, endsKey, show, stop]);
 
   const newSkip = skipText === null ? NaN : Number(skipText);
@@ -837,8 +914,12 @@ function SkipsEditor({
         onClose={() => setSkipText(null)}
         canApply={canApplySkip}
         onApply={() => {
-          if (!canApplySkip) return;
-          if (skipped && newSkip !== gapCount) change(skipped);
+          if (!canApplySkip) {
+            return;
+          }
+          if (skipped && newSkip !== gapCount) {
+            change(skipped);
+          }
           setSkipText(null);
         }}
       />

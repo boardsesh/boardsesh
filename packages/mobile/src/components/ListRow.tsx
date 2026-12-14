@@ -63,8 +63,12 @@ export function ListRow({
   const { systemColors } = useTheme();
 
   const handlePress = () => {
-    if (disabled) return;
-    if (haptic) hapticLight();
+    if (disabled) {
+      return;
+    }
+    if (haptic) {
+      hapticLight();
+    }
     onPress?.();
   };
 

@@ -36,10 +36,18 @@ function flattenStyle(style: unknown): Record<string, unknown> {
 /** How wide a laid-out node wants to be, as its hugging parent sees it. */
 function intrinsicWidth(node: Element): number {
   const { dataset } = node as HTMLElement;
-  if (dataset.absolute) return 0; // out of flow: the measurer
-  if (dataset.width) return Number(dataset.width);
-  if (dataset.shrink) return model.fittedWidth;
-  if (dataset.text) return model.contentWidth;
+  if (dataset.absolute) {
+    return 0;
+  } // out of flow: the measurer
+  if (dataset.width) {
+    return Number(dataset.width);
+  }
+  if (dataset.shrink) {
+    return model.fittedWidth;
+  }
+  if (dataset.text) {
+    return model.contentWidth;
+  }
   return Math.max(0, ...Array.from(node.children).map(intrinsicWidth));
 }
 
@@ -58,12 +66,18 @@ vi.mock('react-native', () => ({
     // After every commit, like the native layout pass: the clip takes its
     // widest in-flow child's width, bounded by the room.
     useLayoutEffect(() => {
-      if (!onLayout || !ref.current) return;
+      if (!onLayout || !ref.current) {
+        return;
+      }
       const width = Math.min(model.room, intrinsicWidth(ref.current));
-      if (width === lastWidth.current) return;
+      if (width === lastWidth.current) {
+        return;
+      }
       lastWidth.current = width;
       model.clipReports.push(width);
-      if (model.clipReports.length > MAX_CLIP_REPORTS) return;
+      if (model.clipReports.length > MAX_CLIP_REPORTS) {
+        return;
+      }
       onLayout({ nativeEvent: { layout: { width, height: 20 } } });
     });
     const flat = flattenStyle(style);

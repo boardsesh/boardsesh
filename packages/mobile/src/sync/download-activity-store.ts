@@ -45,7 +45,9 @@ function publish(next: DownloadActivity | null): void {
     current = previous;
     return;
   }
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function waitingActivity(scopeKey: string): DownloadActivity {
@@ -78,13 +80,17 @@ function promotePending(): void {
   const pending = [...activitiesByScope.values()];
   const next = pending.find((activity) => activity.status === 'active') ?? pending[0] ?? null;
   display(next);
-  if (next?.status === 'active') renewDeadline();
+  if (next?.status === 'active') {
+    renewDeadline();
+  }
 }
 
 function renewDeadline(): void {
   clearTimeout(expiry);
   expiry = setTimeout(() => {
-    if (current?.status !== 'active') return;
+    if (current?.status !== 'active') {
+      return;
+    }
     const waiting = { ...current, status: 'waiting' as const };
     activitiesByScope.set(waiting.progress.scopeKey, waiting);
     display(waiting);
@@ -96,12 +102,16 @@ export function setDownloadActivityEnabledScopes(scopeKeys: readonly string[]): 
   const nextEnabled = new Set(scopeKeys);
   if (enabledScopes) {
     for (const scopeKey of nextEnabled) {
-      if (!enabledScopes.has(scopeKey)) retiredScopes.delete(scopeKey);
+      if (!enabledScopes.has(scopeKey)) {
+        retiredScopes.delete(scopeKey);
+      }
     }
   }
   enabledScopes = nextEnabled;
   for (const scopeKey of activitiesByScope.keys()) {
-    if (!nextEnabled.has(scopeKey)) forgetDownloadActivity(scopeKey);
+    if (!nextEnabled.has(scopeKey)) {
+      forgetDownloadActivity(scopeKey);
+    }
   }
   if (current?.status === 'done' && !nextEnabled.has(current.progress.scopeKey)) {
     clearTimeout(expiry);
@@ -113,15 +123,21 @@ export function setDownloadActivityEnabledScopes(scopeKeys: readonly string[]): 
 export function noteDownloadActivity(progress: SyncProgress): void {
   if (progress.download) {
     const incoming = progress.download;
-    if (!acceptsScope(incoming.scopeKey)) return;
+    if (!acceptsScope(incoming.scopeKey)) {
+      return;
+    }
     if (incoming.pendingScopeKeys) {
       const pending = new Set(incoming.pendingScopeKeys.filter(acceptsScope));
       pending.add(incoming.scopeKey);
       for (const scopeKey of activitiesByScope.keys()) {
-        if (!pending.has(scopeKey) && !queuedUserScopes.has(scopeKey)) activitiesByScope.delete(scopeKey);
+        if (!pending.has(scopeKey) && !queuedUserScopes.has(scopeKey)) {
+          activitiesByScope.delete(scopeKey);
+        }
       }
       for (const scopeKey of pending) {
-        if (!activitiesByScope.has(scopeKey)) activitiesByScope.set(scopeKey, waitingActivity(scopeKey));
+        if (!activitiesByScope.has(scopeKey)) {
+          activitiesByScope.set(scopeKey, waitingActivity(scopeKey));
+        }
       }
     }
     queuedUserScopes.delete(incoming.scopeKey);
@@ -164,7 +180,9 @@ export function noteDownloadActivity(progress: SyncProgress): void {
 /** Repeated taps preserve FIFO order; a retry starts a new progress attempt. */
 export function queueDownloadActivity(scopeKey: string): void {
   retiredScopes.delete(scopeKey);
-  if (!acceptsScope(scopeKey)) return;
+  if (!acceptsScope(scopeKey)) {
+    return;
+  }
   if (!queuedUserScopes.has(scopeKey) && !activitiesByScope.has(scopeKey)) {
     queuedUserScopes.add(scopeKey);
     activitiesByScope.set(scopeKey, waitingActivity(scopeKey));
@@ -181,12 +199,16 @@ export function queueDownloadActivity(scopeKey: string): void {
 
 export function completeDownloadActivity(scopeKey: string): void {
   const completed = activitiesByScope.get(scopeKey);
-  if (!completed) return;
+  if (!completed) {
+    return;
+  }
   activitiesByScope.delete(scopeKey);
   queuedUserScopes.delete(scopeKey);
   retiredScopes.add(scopeKey);
   if (current?.progress.scopeKey !== scopeKey) {
-    if (current) display(activitiesByScope.get(current.progress.scopeKey) ?? current);
+    if (current) {
+      display(activitiesByScope.get(current.progress.scopeKey) ?? current);
+    }
     return;
   }
   if (activitiesByScope.size > 0) {
@@ -196,7 +218,9 @@ export function completeDownloadActivity(scopeKey: string): void {
   clearTimeout(expiry);
   publish({ status: 'done', progress: { ...completed.progress, queuedScopes: 0, phase: 'finishing', fraction: 1 } });
   expiry = setTimeout(() => {
-    if (current?.progress.scopeKey === scopeKey && current.status === 'done') publish(null);
+    if (current?.progress.scopeKey === scopeKey && current.status === 'done') {
+      publish(null);
+    }
   }, DONE_MS);
 }
 
@@ -213,8 +237,11 @@ export function forgetDownloadActivity(scopeKey: string): void {
       });
     }
   }
-  if (current?.progress.scopeKey === scopeKey) promotePending();
-  else if (current) display(activitiesByScope.get(current.progress.scopeKey) ?? current);
+  if (current?.progress.scopeKey === scopeKey) {
+    promotePending();
+  } else if (current) {
+    display(activitiesByScope.get(current.progress.scopeKey) ?? current);
+  }
 }
 
 export function resetDownloadActivity(): void {

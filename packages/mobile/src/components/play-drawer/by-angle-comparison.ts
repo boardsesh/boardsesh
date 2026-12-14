@@ -78,8 +78,12 @@ const KNOWN_TIERS: ReadonlySet<string> = new Set<DumbbellTier>([
 
 /** Normalise a confidence string to a known tier, defaulting unknowns to provisional. */
 function toTier(confidence: string | undefined): DumbbellTier | null {
-  if (confidence == null) return null;
-  if (KNOWN_TIERS.has(confidence)) return confidence as DumbbellTier;
+  if (confidence == null) {
+    return null;
+  }
+  if (KNOWN_TIERS.has(confidence)) {
+    return confidence as DumbbellTier;
+  }
   // An unexpected confidence value reads as still-settling, matching the
   // singular grade view's "everything else is provisional" rule.
   return 'provisional';
@@ -87,8 +91,12 @@ function toTier(confidence: string | undefined): DumbbellTier | null {
 
 /** `<5` small · `5–20` medium · `>20` large. */
 export function sizeBinForSends(sends: number): DumbbellSizeBin {
-  if (sends < 5) return 'small';
-  if (sends <= 20) return 'medium';
+  if (sends < 5) {
+    return 'small';
+  }
+  if (sends <= 20) {
+    return 'medium';
+  }
   return 'large';
 }
 
@@ -116,10 +124,14 @@ export function buildDumbbellByAngleModel(
   boardName?: string | null,
 ): DumbbellAngleRow[] {
   const crowdByAngle = new Map<number, AngleGradeBar>();
-  for (const bar of crowdBars) crowdByAngle.set(bar.angle, bar);
+  for (const bar of crowdBars) {
+    crowdByAngle.set(bar.angle, bar);
+  }
 
   const boardseshByAngle = new Map<number, BoardseshGradeAtAngle>();
-  for (const row of boardseshRows) boardseshByAngle.set(row.angle, row);
+  for (const row of boardseshRows) {
+    boardseshByAngle.set(row.angle, row);
+  }
 
   const angles = Array.from(new Set([...crowdByAngle.keys(), ...boardseshByAngle.keys()])).sort((a, b) => a - b);
 
@@ -144,7 +156,9 @@ export function buildDumbbellByAngleModel(
 
     const hasCrowd = crowdGrade != null;
     const hasBoardsesh = boardseshGrade != null && boardseshLabel != null;
-    if (!hasCrowd && !hasBoardsesh) continue;
+    if (!hasCrowd && !hasBoardsesh) {
+      continue;
+    }
 
     const sends = Math.max(crowdSends, boardsesh?.ascensionistCount ?? 0);
     const agree = hasCrowd && hasBoardsesh && clampDifficultyId(crowdGrade) === clampDifficultyId(boardseshGrade);
@@ -255,10 +269,18 @@ export function buildDumbbellAxis(
 ): DumbbellAxis {
   const values: number[] = [];
   for (const row of rows) {
-    if (row.crowdGrade != null) values.push(row.crowdGrade);
-    if (row.boardseshGrade != null) values.push(row.boardseshGrade);
-    if (row.gradeLow != null) values.push(row.gradeLow);
-    if (row.gradeHigh != null) values.push(row.gradeHigh);
+    if (row.crowdGrade != null) {
+      values.push(row.crowdGrade);
+    }
+    if (row.boardseshGrade != null) {
+      values.push(row.boardseshGrade);
+    }
+    if (row.gradeLow != null) {
+      values.push(row.gradeLow);
+    }
+    if (row.gradeHigh != null) {
+      values.push(row.gradeHigh);
+    }
   }
 
   const lowValue = values.length ? Math.min(...values) : MIN_DIFFICULTY_ID;
@@ -291,7 +313,9 @@ export function buildDumbbellAxis(
     const id = minId + index * idsPerSection;
     const label = id < MIN_DIFFICULTY_ID ? '' : (renderDifficulty(id, gradeFormat, boardName)?.label ?? '');
     yAxisLabelTexts.push(label && label !== labelBelow ? label : BLANK_TICK);
-    if (label) labelBelow = label;
+    if (label) {
+      labelBelow = label;
+    }
   }
 
   // Blank ticks print nothing, so only the real grade labels can claim gutter,

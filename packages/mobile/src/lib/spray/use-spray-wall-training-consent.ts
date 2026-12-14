@@ -114,7 +114,9 @@ export function useSetSprayWallTrainingConsent(wallUuid: string, { onRefused }: 
       onRefused();
     },
     onSuccess: (saved) => {
-      if (saved != null) queryClient.setQueryData(queryKey, saved);
+      if (saved != null) {
+        queryClient.setQueryData(queryKey, saved);
+      }
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey });
@@ -124,7 +126,9 @@ export function useSetSprayWallTrainingConsent(wallUuid: string, { onRefused }: 
   const isSaving = useSprayWallTrainingConsentSaving(wallUuid);
   const setConsent = useCallback(
     (consent: boolean): boolean => {
-      if (isSprayWallTrainingConsentSaving(queryClient, wallUuid)) return false;
+      if (isSprayWallTrainingConsentSaving(queryClient, wallUuid)) {
+        return false;
+      }
       mutate(consent);
       return true;
     },

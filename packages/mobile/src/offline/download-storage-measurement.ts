@@ -17,7 +17,9 @@ function measureEntryBytes(entry: File | Directory): number | null {
   // File.size returns 0 on native read errors. info() validates permission and
   // throws instead, so an unreadable existing file cannot become a fake zero.
   const metadata = entry.info();
-  if (!metadata.exists) return 0;
+  if (!metadata.exists) {
+    return 0;
+  }
   const bytes = metadata.size;
   return typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null;
 }
@@ -34,14 +36,20 @@ export function measureOfflineDownloadStorage(): OfflineDownloadStorageMeasureme
     let databaseBytes = 0;
     for (const fileName of [DATABASE_NAME, `${DATABASE_NAME}-wal`, `${DATABASE_NAME}-shm`]) {
       const bytes = measureEntryBytes(new File(sqliteDirectory, fileName));
-      if (bytes === null) return null;
+      if (bytes === null) {
+        return null;
+      }
       databaseBytes += bytes;
     }
     const artifactBytes = measureEntryBytes(new Directory(Paths.cache, SNAPSHOT_DIR_NAME));
     const photoBytes = measureEntryBytes(new Directory(Paths.document, SPRAY_PHOTO_DIRECTORY));
-    if (artifactBytes === null || photoBytes === null) return null;
+    if (artifactBytes === null || photoBytes === null) {
+      return null;
+    }
     const totalBytes = databaseBytes + artifactBytes + photoBytes;
-    if (!Number.isSafeInteger(totalBytes)) return null;
+    if (!Number.isSafeInteger(totalBytes)) {
+      return null;
+    }
     return { databaseBytes, artifactBytes, photoBytes, totalBytes };
   } catch {
     return null;

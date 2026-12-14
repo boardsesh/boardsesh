@@ -12,11 +12,21 @@ import { createElement, type ContextType, type ReactNode } from 'react';
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { count?: number }) => {
-      if (key === 'mobile.boardPresence.litAgoNow') return 'now';
-      if (key === 'mobile.boardPresence.litAgoMinutes') return `${opts?.count}m`;
-      if (key === 'mobile.boardPresence.litAgoHours') return `${opts?.count}h`;
-      if (key === 'mobile.boardPresence.litAgoDays') return `${opts?.count}d`;
-      if (key === 'mobile.boardPresence.litAgoWeeks') return `${opts?.count}w`;
+      if (key === 'mobile.boardPresence.litAgoNow') {
+        return 'now';
+      }
+      if (key === 'mobile.boardPresence.litAgoMinutes') {
+        return `${opts?.count}m`;
+      }
+      if (key === 'mobile.boardPresence.litAgoHours') {
+        return `${opts?.count}h`;
+      }
+      if (key === 'mobile.boardPresence.litAgoDays') {
+        return `${opts?.count}d`;
+      }
+      if (key === 'mobile.boardPresence.litAgoWeeks') {
+        return `${opts?.count}w`;
+      }
       return key;
     },
   }),

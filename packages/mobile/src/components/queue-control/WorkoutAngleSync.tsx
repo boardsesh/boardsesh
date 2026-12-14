@@ -22,7 +22,9 @@ export function WorkoutAngleSync() {
   const run = useWorkoutRun(sessionId);
   const pendingStart = useWorkoutRunPendingStart(sessionId);
   const setsAngle = run?.stages.some((stage) => stage.angle !== undefined) === true;
-  if (sessionId === null || run === null || pendingStart || !setsAngle) return null;
+  if (sessionId === null || run === null || pendingStart || !setsAngle) {
+    return null;
+  }
   return <WorkoutAnglePrompter sessionId={sessionId} run={run} />;
 }
 
@@ -47,10 +49,16 @@ function WorkoutAnglePrompter({ sessionId, run }: { sessionId: string; run: Work
   latestRef.current = { activeBoard, setBoardAngle, position, t: translation.t };
 
   useEffect(() => {
-    if (offerStageId === null || offerAngle === null) return;
-    if (!claimWorkoutAngleOffer(sessionId, { stageId: offerStageId, angle: offerAngle })) return;
+    if (offerStageId === null || offerAngle === null) {
+      return;
+    }
+    if (!claimWorkoutAngleOffer(sessionId, { stageId: offerStageId, angle: offerAngle })) {
+      return;
+    }
     const { activeBoard: board, position: located, t } = latestRef.current;
-    if (!board || !located) return;
+    if (!board || !located) {
+      return;
+    }
     const stage = workoutStageName(located.kind, t, located.isCoolDown === true);
     askToSwitchWorkoutAngle(
       {
@@ -61,7 +69,9 @@ function WorkoutAnglePrompter({ sessionId, run }: { sessionId: string; run: Work
       },
       () => {
         const { activeBoard: latestBoard, setBoardAngle: switchAngle } = latestRef.current;
-        if (latestBoard) void switchAngle(latestBoard, offerAngle);
+        if (latestBoard) {
+          void switchAngle(latestBoard, offerAngle);
+        }
       },
     );
   }, [sessionId, offerStageId, offerAngle]);

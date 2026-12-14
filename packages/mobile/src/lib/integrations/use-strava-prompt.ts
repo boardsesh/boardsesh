@@ -33,7 +33,9 @@ export function useStravaPrompt({
 }): StravaPromptController {
   const countedRef = useRef(false);
   useEffect(() => {
-    if (!shown || countedRef.current) return;
+    if (!shown || countedRef.current) {
+      return;
+    }
     countedRef.current = true;
     // The climber saw it whether or not the count reached storage, so the
     // event goes either way; shownCount is null when the write failed.

@@ -64,7 +64,9 @@ export function UndoSnackbar(props: UndoSnackbarProps) {
   const focusKey = `${nonce}:${duration}`;
   const [focusDueKey, setFocusDueKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!visible || !focusUndoOnShow) return undefined;
+    if (!visible || !focusUndoOnShow) {
+      return undefined;
+    }
     const timer = setTimeout(() => setFocusDueKey(focusKey), UNDO_FOCUS_DELAY_MS);
     return () => clearTimeout(timer);
   }, [visible, focusUndoOnShow, focusKey]);
@@ -81,7 +83,9 @@ export function UndoSnackbar(props: UndoSnackbarProps) {
   messageRef.current = message;
   const announceNow = focusUndoOnShow ? focusUndo : visible;
   useEffect(() => {
-    if (announceNow && Platform.OS === 'ios') announceQueued(messageRef.current);
+    if (announceNow && Platform.OS === 'ios') {
+      announceQueued(messageRef.current);
+    }
   }, [announceNow, nonce]);
   return selectByVariant(uiVariant, {
     material: <UndoSnackbarMaterial {...props} undoRef={undoRef} />,
@@ -142,7 +146,9 @@ function UndoSnackbarGlass({
   const { systemColors } = useTheme();
 
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!visible) {
+      return undefined;
+    }
     const timer = setTimeout(onDismiss, duration);
     return () => clearTimeout(timer);
   }, [visible, nonce, duration, onDismiss]);

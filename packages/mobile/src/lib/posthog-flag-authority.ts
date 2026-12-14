@@ -32,7 +32,9 @@ export function isPosthogFlagAuthorityCurrent(authority: FlagAuthority): boolean
 }
 
 export function setPosthogFlagAuthority(accountId: string | null): boolean {
-  if (selectedAccountId === accountId) return false;
+  if (selectedAccountId === accountId) {
+    return false;
+  }
   selectedAccountId = accountId;
   generation++;
   previousAuthority = getPosthogFlagAuthority();
@@ -42,9 +44,13 @@ export function setPosthogFlagAuthority(accountId: string | null): boolean {
 }
 
 export function rememberPosthogFlagResponse(authority: FlagAuthority, response: unknown): void {
-  if (!isPosthogFlagAuthorityCurrent(authority) || !response || typeof response !== 'object') return;
+  if (!isPosthogFlagAuthorityCurrent(authority) || !response || typeof response !== 'object') {
+    return;
+  }
   const requestId = (response as Record<string, unknown>).requestId;
-  if (typeof requestId === 'string') freshResponse = { authority, requestId };
+  if (typeof requestId === 'string') {
+    freshResponse = { authority, requestId };
+  }
 }
 
 /** A cached SDK request id alone cannot prove which account received the answer. */
@@ -60,9 +66,13 @@ export function isPosthogFlagResponseCurrent(requestId: string): boolean {
 /** Cache ownership and live-response freshness are separate: offline flags are still useful. */
 export function isPosthogFlagBagCurrent(client: Pick<PostHog, 'getPersistedProperty'>): boolean {
   const consent = getConsentSnapshot();
-  if (typeof client.getPersistedProperty !== 'function') return false;
+  if (typeof client.getPersistedProperty !== 'function') {
+    return false;
+  }
   const stored = client.getPersistedProperty<Record<string, unknown>>(PostHogPersistedProperty.FeatureFlagDetails);
-  if (!stored || !consent.authSettled) return false;
+  if (!stored || !consent.authSettled) {
+    return false;
+  }
   // An identified SDK can still hold an anonymous or previous-account response.
   // Pre-consent caches lack proof of ownership and wait for a new response.
   return 'boardseshFlagAccountId' in stored && stored.boardseshFlagAccountId === consent.accountId;
@@ -74,7 +84,9 @@ export function ownedPosthogFlagDetails(
   previous: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
   if (typeof candidate.requestId === 'string') {
-    if (!isPosthogFlagResponseCurrent(candidate.requestId)) return undefined;
+    if (!isPosthogFlagResponseCurrent(candidate.requestId)) {
+      return undefined;
+    }
     return { ...candidate, boardseshFlagAccountId: getPosthogFlagAuthority().accountId };
   }
   // The SDK re-emits its retained bag on errors, with no request id. Preserve
@@ -91,7 +103,9 @@ export function subscribePosthogFlagAuthority(listener: () => void): () => void 
 
 let previousAuthority = getPosthogFlagAuthority();
 subscribeConsent(() => {
-  if (isPosthogFlagAuthorityCurrent(previousAuthority)) return;
+  if (isPosthogFlagAuthorityCurrent(previousAuthority)) {
+    return;
+  }
   previousAuthority = getPosthogFlagAuthority();
   freshResponse = null;
   listeners.forEach((listener) => listener());
@@ -108,14 +122,17 @@ const FUNCTIONAL_FLAG_PROPERTY_NAMES = new Set([
 
 /** Keep build/platform targeting available without account traits or device identity. */
 export function functionalFlagProperties(candidate: unknown): Record<string, string | number | boolean> {
-  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return {};
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return {};
+  }
   const properties: Record<string, string | number | boolean> = {};
   for (const [name, property] of Object.entries(candidate)) {
     if (
       FUNCTIONAL_FLAG_PROPERTY_NAMES.has(name) &&
       (typeof property === 'string' || typeof property === 'number' || typeof property === 'boolean')
-    )
+    ) {
       properties[name] = property;
+    }
   }
   return properties;
 }

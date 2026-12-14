@@ -81,7 +81,9 @@ describe('playlistCoverGrade', () => {
       for (const format of ['v-grade', 'font', 'both'] as const) {
         for (const low of ends) {
           for (const high of ends) {
-            if (low > high && high !== -1) continue;
+            if (low > high && high !== -1) {
+              continue;
+            }
             const grade = playlistCoverGrade(
               { coverBoardType: board, coverGradeLow: low, coverGradeHigh: high },
               format,
@@ -92,7 +94,9 @@ describe('playlistCoverGrade', () => {
               continue;
             }
             expect(grade, label).not.toBeNull();
-            for (const stop of grade?.stops ?? []) expect(whiteContrast(stop), label).toBeGreaterThanOrEqual(4.5);
+            for (const stop of grade?.stops ?? []) {
+              expect(whiteContrast(stop), label).toBeGreaterThanOrEqual(4.5);
+            }
             for (const text of [grade?.low ?? '', grade?.high ?? '', ...(grade?.range.stacked ?? [])]) {
               expect(text, label).not.toMatch(/V(?!\d)/);
             }

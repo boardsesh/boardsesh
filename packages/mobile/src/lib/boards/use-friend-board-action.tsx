@@ -69,9 +69,13 @@ export function friendBoardAccessError(
   offline: boolean,
   action: 'request' | 'cancel',
 ): FriendBoardAccessError {
-  if (offline) return 'offline';
+  if (offline) {
+    return 'offline';
+  }
   const rateLimit = readGraphqlRateLimit(error);
-  if (!rateLimit) return 'failed';
+  if (!rateLimit) {
+    return 'failed';
+  }
   const retryAfterSeconds = rateLimit.retryAfterSeconds ?? 0;
   return action === 'request' && retryAfterSeconds > DAILY_CAP_RETRY_AFTER_SECONDS ? 'daily_cap' : 'rate_limited';
 }
@@ -139,7 +143,9 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
         return;
       }
       const board = friendBoard.board;
-      if (!board) return;
+      if (!board) {
+        return;
+      }
       beforeClimb?.();
       const reportPick = (followed: boolean) => {
         onBound?.(board, { pickSource: 'friends', section, position, followed }).catch(reportError);
@@ -172,7 +178,9 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
 
   const runOnTarget = useCallback(
     async (action: 'request' | 'cancel') => {
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       setSheetError(null);
       try {
         // Resolves on the write: the action refreshes the friend lists without
@@ -181,7 +189,9 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
         close();
       } catch (error: unknown) {
         const reason = friendBoardAccessError(error, getConnectivitySnapshot().effectiveOffline, action);
-        if (reason === 'failed') reportError(error);
+        if (reason === 'failed') {
+          reportError(error);
+        }
         setSheetError(reason);
       }
     },

@@ -26,7 +26,9 @@ export type PlaylistShareSource = {
  * kind of wall rather than the English "Spray wall".
  */
 export function playlistShareBoardLabel(playlist: PlaylistShareSource, sprayKindLabel: string): string {
-  if (playlist.boardType === 'spray') return sprayKindLabel;
+  if (playlist.boardType === 'spray') {
+    return sprayKindLabel;
+  }
   return playlistBoardLabel(playlist);
 }
 
@@ -40,7 +42,9 @@ export function playlistShareGradeBand(
   gradeFormat: GradeDisplayFormat,
 ): string | null {
   const summary = playlist.gradeSummary;
-  if (!summary || summary.gradedClimbCount <= 0) return null;
+  if (!summary || summary.gradedClimbCount <= 0) {
+    return null;
+  }
   return formatGradeBand(summary.p10Difficulty, summary.p90Difficulty, gradeFormat, playlist.boardType);
 }
 

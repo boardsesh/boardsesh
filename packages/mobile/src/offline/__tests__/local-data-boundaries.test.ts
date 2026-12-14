@@ -48,10 +48,14 @@ function inventory(directory: string, found: Record<string, number> = {}): Recor
   for (const entry of readdirSync(directory)) {
     const path = join(directory, entry);
     if (statSync(path).isDirectory()) {
-      if (entry !== '__tests__' && entry !== 'node_modules') inventory(path, found);
+      if (entry !== '__tests__' && entry !== 'node_modules') {
+        inventory(path, found);
+      }
     } else if (/\.tsx?$/.test(entry)) {
       const calls = countPurgeCalls(readFileSync(path, 'utf8'));
-      if (calls > 0) found[relative(REPO_ROOT, path)] = calls;
+      if (calls > 0) {
+        found[relative(REPO_ROOT, path)] = calls;
+      }
     }
   }
   return found;
@@ -60,7 +64,9 @@ function inventory(directory: string, found: Record<string, number> = {}): Recor
 describe('local-data boundaries', () => {
   it('lists every caller that can purge or wipe downloaded data', () => {
     const found = {};
-    for (const directory of SCANNED) inventory(join(REPO_ROOT, directory), found);
+    for (const directory of SCANNED) {
+      inventory(join(REPO_ROOT, directory), found);
+    }
     expect(found).toEqual(EXPECTED);
   });
 

@@ -9,7 +9,9 @@ export const CLIMB_ROW_PRESET_HEIGHT = 60;
 /** A stable viewport for every switch combination, including mirrored directions. */
 export function climbRowPreviewLayout(fontScale: number, typeScale?: ClimbRowLayoutInput['typeScale']) {
   const display = { ...DEFAULT_CLIMB_ROW_DISPLAY };
-  for (const field of CLIMB_ROW_FIELD_IDS) display[field] = true;
+  for (const field of CLIMB_ROW_FIELD_IDS) {
+    display[field] = true;
+  }
   const tallestRow = Math.max(
     ...[false, true].flatMap((thumbnail) =>
       [false, true].map(

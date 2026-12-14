@@ -25,7 +25,9 @@ export function useClimbStatsDetail(
     { ascensionistCount: climb?.ascensionist_count, qualityAverage: climb?.quality_average },
     { enabled: statsEnabled && climb !== null && boardConfig !== null },
   );
-  if (!statsEnabled || !climb) return null;
+  if (!statsEnabled || !climb) {
+    return null;
+  }
   const isDraft = climb.is_draft === true;
   const sends = !isDraft && stats.ascensionistCount > 0 ? formatSends(stats.ascensionistCount, t) : null;
   const rating =

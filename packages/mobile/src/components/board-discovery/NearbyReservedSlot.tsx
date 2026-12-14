@@ -44,11 +44,15 @@ export function NearbyReservedSlot({ searching, quiet, children }: NearbyReserve
   // space back. Outside a picker (no touch to read), it never does.
   const wasSearching = useRef(searching);
   useLayoutEffect(() => {
-    if (wasSearching.current && !searching) setQuietGivesSpaceBack(touched !== null && !touched.current);
+    if (wasSearching.current && !searching) {
+      setQuietGivesSpaceBack(touched !== null && !touched.current);
+    }
     wasSearching.current = searching;
   }, [searching, touched]);
   const holdStyle = useMemo(() => {
-    if (reservedHeight === null || (quiet && quietGivesSpaceBack)) return undefined;
+    if (reservedHeight === null || (quiet && quietGivesSpaceBack)) {
+      return undefined;
+    }
     return [{ minHeight: reservedHeight }, quiet ? styles.centred : null];
   }, [reservedHeight, quiet, quietGivesSpaceBack]);
 

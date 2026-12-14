@@ -37,7 +37,9 @@ export type AuthSessionResult =
     };
 
 function authenticatedSession(token: string, generation: number, degraded?: AuthSessionDegradation): AuthSessionResult {
-  if (!isAuthCredentialGenerationCurrent(generation)) return { status: 'superseded' };
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return { status: 'superseded' };
+  }
   return {
     status: 'authenticated',
     token,
@@ -59,8 +61,12 @@ export async function resolveAuthSession(): Promise<AuthSessionResult> {
       : { status: 'superseded' };
   }
 
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
-  if (!currentToken) return { status: 'anonymous', generation: credentialGeneration };
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    return { status: 'superseded' };
+  }
+  if (!currentToken) {
+    return { status: 'anonymous', generation: credentialGeneration };
+  }
 
   let tokenExpiringSoon: boolean;
   try {
@@ -69,8 +75,12 @@ export async function resolveAuthSession(): Promise<AuthSessionResult> {
     return authenticatedSession(currentToken, credentialGeneration, { stage: 'expiry-read', error });
   }
 
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
-  if (!tokenExpiringSoon) return authenticatedSession(currentToken, credentialGeneration);
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    return { status: 'superseded' };
+  }
+  if (!tokenExpiringSoon) {
+    return authenticatedSession(currentToken, credentialGeneration);
+  }
 
   // The token is expiring AND we already know nothing can reach the server
   // (issue #4862). Refreshing would hang or fail, and `unavailable` is exactly
@@ -94,7 +104,9 @@ export async function resolveAuthSession(): Promise<AuthSessionResult> {
     // keychain failure preserves the already-established local session.
     refreshResult = await deduplicatedRefresh();
   } catch (error) {
-    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
+    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+      return { status: 'superseded' };
+    }
     // The concrete interceptor catches and reports all expected refresh failures.
     // Keep this defensive boundary for an unexpected rejected implementation or
     // test double, and report its original cause exactly once.
@@ -129,7 +141,9 @@ export async function resolveAuthSession(): Promise<AuthSessionResult> {
     return authenticatedSession(currentToken, credentialGeneration, { stage: 'refreshed-token-read', error });
   }
 
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    return { status: 'superseded' };
+  }
   if (!refreshedToken) {
     return authenticatedSession(currentToken, credentialGeneration, {
       stage: 'refreshed-token-read',

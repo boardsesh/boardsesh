@@ -32,9 +32,15 @@ export function computeRoleCapacity(litUpHoldsMap: LitUpHoldsMap, holdId: number
   let startingCount = 0;
   let finishCount = 0;
   for (const [id, hold] of Object.entries(litUpHoldsMap)) {
-    if (Number(id) === holdId) continue;
-    if (hold.state === 'STARTING') startingCount += 1;
-    if (hold.state === 'FINISH') finishCount += 1;
+    if (Number(id) === holdId) {
+      continue;
+    }
+    if (hold.state === 'STARTING') {
+      startingCount += 1;
+    }
+    if (hold.state === 'FINISH') {
+      finishCount += 1;
+    }
   }
   return {
     STARTING: startingCount >= 2,
@@ -63,15 +69,21 @@ export function getNextBrushRole(
   selectedBrush: BrushRole,
   atCapacity: RoleCapacity = {},
 ): BrushRole {
-  if (selectedBrush === 'OFF') return 'OFF';
+  if (selectedBrush === 'OFF') {
+    return 'OFF';
+  }
   const supportedRoles = getPaintRoles(boardName);
-  if (supportedRoles.length === 0) return 'OFF';
+  if (supportedRoles.length === 0) {
+    return 'OFF';
+  }
   const startIndex = Math.max(supportedRoles.indexOf(selectedBrush), 0);
   const cycle: BrushRole[] = [...supportedRoles.slice(startIndex), ...supportedRoles.slice(0, startIndex), 'OFF'];
   const anchor = cycle.findIndex((role) => role === currentState);
   for (let step = 1; step <= cycle.length; step += 1) {
     const candidate = cycle[(anchor + step) % cycle.length];
-    if (candidate === 'OFF' || !atCapacity[candidate]) return candidate;
+    if (candidate === 'OFF' || !atCapacity[candidate]) {
+      return candidate;
+    }
   }
   // Unreachable: 'OFF' is always in `cycle` and never counts as full.
   return anchor === -1 ? cycle[0] : cycle[anchor];
@@ -90,9 +102,13 @@ export function brushRoleColor(
   overrides: HoldColorOverrides = {},
 ): string {
   const code = STATE_TO_PRIMARY_CODE[boardName]?.[role];
-  if (code === undefined) return '#8E8E93';
+  if (code === undefined) {
+    return '#8E8E93';
+  }
   const info = HOLD_STATE_MAP[boardName]?.[code];
-  if (!info) return '#8E8E93';
+  if (!info) {
+    return '#8E8E93';
+  }
   return getEffectiveHoldRoleColor(boardName, role, overrides);
 }
 

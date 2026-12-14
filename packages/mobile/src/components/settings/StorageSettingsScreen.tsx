@@ -66,7 +66,9 @@ type StorageMeasurement = {
 
 /** Everything the Clear button reclaims, for the empty-state check and the button label. */
 function totalCachedImageBytes(cachedImages: CachedImageMeasurement | null): number {
-  if (!cachedImages) return 0;
+  if (!cachedImages) {
+    return 0;
+  }
   return cachedImages.artBytes + (cachedImages.photoBytes ?? 0) + cachedImages.leftoverSnapshotBytes;
 }
 
@@ -153,7 +155,9 @@ export function StorageSettingsScreen() {
     return (measurement?.boards ?? []).flatMap((board) => {
       const label = storageBoardLabel(board.scopeKey, unknownScopeLabel);
       // A malformed key has no rows behind it worth a Remove button.
-      if (!label) return [];
+      if (!label) {
+        return [];
+      }
       return [
         {
           ...board,
@@ -196,7 +200,9 @@ export function StorageSettingsScreen() {
         // boards it deliberately spared. 'deferred' is silent — the reclaimable
         // banner below offers the manual Compact.
         const compacted = await compactOfflineDatabase(db, { deferWhileSyncing: true });
-        if (compacted === 'not-truncated') showToast(t('mobile.settings.storage.compactFailed'), 'error');
+        if (compacted === 'not-truncated') {
+          showToast(t('mobile.settings.storage.compactFailed'), 'error');
+        }
         await refetch();
         return true;
       } catch (error) {
@@ -211,7 +217,9 @@ export function StorageSettingsScreen() {
   const handleRemove = useCallback(
     async (scopeKey: string) => {
       const board = rows.find((row) => row.scopeKey === scopeKey);
-      if (!board) return;
+      if (!board) {
+        return;
+      }
       hapticLight();
       const confirmed = await confirm({
         title: t('mobile.settings.storage.removeTitle', { name: board.title }),
@@ -220,7 +228,9 @@ export function StorageSettingsScreen() {
         cancelLabel: t('mobile.settings.storage.cancel'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       setRemovingScopeKey(scopeKey);
       try {
         await runRemoval([board.scope]);
@@ -242,7 +252,9 @@ export function StorageSettingsScreen() {
       cancelLabel: t('mobile.settings.storage.cancel'),
       destructive: true,
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
     setIsRemovingAll(true);
     try {
       await runRemoval(rows.map((row) => row.scope));
@@ -264,7 +276,9 @@ export function StorageSettingsScreen() {
       // deferring: they resume from their checkpoints next foreground with no
       // burned bootstrap attempt.
       const compacted = await compactOfflineDatabase(db, { deferWhileSyncing: false });
-      if (compacted === 'not-truncated') showToast(t('mobile.settings.storage.compactFailed'), 'error');
+      if (compacted === 'not-truncated') {
+        showToast(t('mobile.settings.storage.compactFailed'), 'error');
+      }
       await refetch();
     } finally {
       setIsCompacting(false);
@@ -283,7 +297,9 @@ export function StorageSettingsScreen() {
       cancelLabel: t('mobile.settings.storage.cancel'),
       destructive: true,
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
     setIsClearingCache(true);
     try {
       const result = await clearCachedImages();

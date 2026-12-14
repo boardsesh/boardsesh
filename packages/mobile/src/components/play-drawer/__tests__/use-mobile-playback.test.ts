@@ -111,7 +111,9 @@ const climbWith = (uuid: string) => ({ uuid }) as unknown as Climb;
 /** Deliver a playback event to every active playback-event listener. */
 function emitPlayback(event: PlaybackStateChangedEvent) {
   act(() => {
-    for (const listener of mocks.playbackEventListeners) listener(event);
+    for (const listener of mocks.playbackEventListeners) {
+      listener(event);
+    }
   });
 }
 

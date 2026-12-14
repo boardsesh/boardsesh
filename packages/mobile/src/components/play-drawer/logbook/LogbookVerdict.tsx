@@ -52,8 +52,12 @@ function isSentStatus(status: LedgerStatus | undefined): boolean {
 
 function formatWhen(climbedAt: string, todayKey: string, yesterdayKey: string, t: TFunction<'session'>): string {
   const dayKey = parseTickTime(climbedAt).format('YYYY-MM-DD');
-  if (dayKey === todayKey) return t('mobile.logbook.whenToday');
-  if (dayKey === yesterdayKey) return t('mobile.logbook.whenYesterday');
+  if (dayKey === todayKey) {
+    return t('mobile.logbook.whenToday');
+  }
+  if (dayKey === yesterdayKey) {
+    return t('mobile.logbook.whenYesterday');
+  }
   return t('mobile.logbook.whenOnDate', { date: formatLedgerDate(dayKey, todayKey) });
 }
 
@@ -118,7 +122,9 @@ export const LogbookVerdict = memo(function LogbookVerdict({
   }
 
   const byDirection = directions ? directionHeadline(directions, todayKey, yesterdayKey, t) : null;
-  if (byDirection) return <LogbookHeadline sent={byDirection.sent} text={byDirection.text} />;
+  if (byDirection) {
+    return <LogbookHeadline sent={byDirection.sent} text={byDirection.text} />;
+  }
 
   const when = formatWhen(verdict.climbedAt, todayKey, yesterdayKey, t);
   let headline: string;

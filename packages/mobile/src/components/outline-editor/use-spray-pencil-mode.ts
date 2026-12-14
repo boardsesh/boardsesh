@@ -34,11 +34,15 @@ export function useSprayPencilMode(tablet: boolean): SprayPencilMode {
   const [chosen, setChosen] = useState(false);
 
   useEffect(() => {
-    if (!tablet || chosen) return;
+    if (!tablet || chosen) {
+      return;
+    }
     let cancelled = false;
     void getPreference<boolean>(SPRAY_PENCIL_ONLY_KEY)
       .then((stored) => {
-        if (!cancelled) setOverride(parsePencilOnlyOverride(stored));
+        if (!cancelled) {
+          setOverride(parsePencilOnlyOverride(stored));
+        }
       })
       .catch(() => {
         // Unreadable reads as never chosen: Pencil only follows the Pencil.

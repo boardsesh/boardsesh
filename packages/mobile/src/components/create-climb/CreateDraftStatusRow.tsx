@@ -53,7 +53,9 @@ export function useDraftStatusAnnouncement(
       announce('');
       return;
     }
-    if (previousText === null || previousText === statusText) return;
+    if (previousText === null || previousText === statusText) {
+      return;
+    }
     announce(statusText);
   }, [statusText, shouldAnnounce, announce]);
   return statusText;

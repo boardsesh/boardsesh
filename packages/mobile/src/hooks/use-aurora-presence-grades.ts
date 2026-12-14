@@ -32,7 +32,9 @@ export function useAuroraPresenceGrades(
     ],
     enabled: scope.boardId !== null && boardConfig !== null && climbUuids.length > 0,
     queryFn: async () => {
-      if (scope.boardId === null || !boardConfig || !climbUuids.length) return [];
+      if (scope.boardId === null || !boardConfig || !climbUuids.length) {
+        return [];
+      }
       const response = await getHttpClient().request<{ boardPresenceClimbGrades: AuroraPresenceGrade[] }>(
         BOARD_PRESENCE_CLIMB_GRADES,
         { boardId: scope.boardId, boardUuid: scope.boardUuid ?? null, angle: boardConfig.angle, climbUuids },

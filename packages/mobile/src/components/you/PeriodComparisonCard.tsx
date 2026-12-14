@@ -43,7 +43,9 @@ export const PeriodComparisonCard = memo(function PeriodComparisonCard({
     [t],
   );
 
-  if (!periodComparison) return null;
+  if (!periodComparison) {
+    return null;
+  }
 
   const { current, previous, sendsPercentChange } = periodComparison;
   // No comparison-period history (new climber, or the comparison period

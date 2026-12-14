@@ -62,7 +62,9 @@ function harness(reduceMotion = false, wholeWall = reduceMotion) {
       input = { ...input, swapMs: 0 };
       swapEndMs = step.startSwapMs;
     }
-    if (step.startSettleMs !== null) input = { ...input, settleMs: 0 };
+    if (step.startSettleMs !== null) {
+      input = { ...input, settleMs: 0 };
+    }
     const layers = pngSwapLayers(step.frame, wholeWall, input.anchor);
     frames.push({ frame: step.frame, layers });
     return layers;
@@ -79,9 +81,13 @@ function harness(reduceMotion = false, wholeWall = reduceMotion) {
 /** A whole swipe: drag to the commit distance, commit, run the swap out, land. */
 function swipe(direction: 1 | -1, reduceMotion = false) {
   const run = harness(reduceMotion);
-  for (let offset = 8; offset <= SWIPE_THRESHOLD; offset += 8) run.drag(-direction * offset);
+  for (let offset = 8; offset <= SWIPE_THRESHOLD; offset += 8) {
+    run.drag(-direction * offset);
+  }
   run.commit(direction);
-  for (let tick = 0; tick < 40; tick++) run.tick();
+  for (let tick = 0; tick < 40; tick++) {
+    run.tick();
+  }
   run.land();
   return run.frames;
 }
@@ -130,14 +136,20 @@ describe('pngSwapLayers', () => {
       // The unlit wall is always whole: the drawer never shows through.
       expect(wall).toBeCloseTo(1, 9);
       // Shared holds never dip below the floor.
-      for (const hold of shared) expect(holds.get(hold)!).toBeGreaterThanOrEqual(WALL_SWAP.dimFloor - 1e-9);
+      for (const hold of shared) {
+        expect(holds.get(hold)!).toBeGreaterThanOrEqual(WALL_SWAP.dimFloor - 1e-9);
+      }
       // The new climb's own holds wait until the old climb's are down to 40%.
       const arrivingLight = Math.max(...arrivingOnly.map((hold) => holds.get(hold)!));
       const leavingLight = Math.max(...leavingOnly.map((hold) => holds.get(hold)!));
-      if (arrivingLight > 1e-9) expect(leavingLight).toBeLessThanOrEqual(WALL_SWAP.dimFloor + 1e-9);
+      if (arrivingLight > 1e-9) {
+        expect(leavingLight).toBeLessThanOrEqual(WALL_SWAP.dimFloor + 1e-9);
+      }
       // No hold jumps between 8 ms frames.
       if (previous) {
-        for (const hold of ALL_HOLDS) expect(Math.abs(holds.get(hold)! - previous.get(hold)!)).toBeLessThan(0.2);
+        for (const hold of ALL_HOLDS) {
+          expect(Math.abs(holds.get(hold)! - previous.get(hold)!)).toBeLessThan(0.2);
+        }
       }
       previous = holds;
     }
@@ -153,8 +165,9 @@ describe('pngSwapLayers', () => {
       [0.25, 0.6, 0.9999999, 1],
     ] as const) {
       const layers = pngSwapLayers(frame, false, 0);
-      for (const opacity of [layers.leavingOpacity, layers.arrivingOpacity, layers.bareWallOpacity])
+      for (const opacity of [layers.leavingOpacity, layers.arrivingOpacity, layers.bareWallOpacity]) {
         expectUnit(opacity);
+      }
       expect(composite(layers).wall).toBeCloseTo(1, 9);
     }
   });
@@ -167,7 +180,9 @@ describe('pngSwapLayers', () => {
       expect(wall).toBeCloseTo(1, 9);
       // A dissolve between whole boards: the bare wall is never needed.
       expect(layers.bareWallOpacity).toBe(0);
-      for (const hold of shared) expect(holds.get(hold)!).toBeCloseTo(1, 9);
+      for (const hold of shared) {
+        expect(holds.get(hold)!).toBeCloseTo(1, 9);
+      }
     }
     // No dim while dragging.
     expect(frames[SWIPE_THRESHOLD / 8 - 1].layers.leavingOpacity).toBe(1);
@@ -187,7 +202,9 @@ describe('pngSwapLayers', () => {
       bareWallOpacity: 0,
     });
     const layers = pngSwapLayers([0.25, Number.NaN, Number.POSITIVE_INFINITY, Number.NaN], false, 0);
-    for (const opacity of [layers.leavingOpacity, layers.arrivingOpacity, layers.bareWallOpacity]) expectUnit(opacity);
+    for (const opacity of [layers.leavingOpacity, layers.arrivingOpacity, layers.bareWallOpacity]) {
+      expectUnit(opacity);
+    }
     expect(composite(layers).wall).toBeCloseTo(1, 9);
   });
 

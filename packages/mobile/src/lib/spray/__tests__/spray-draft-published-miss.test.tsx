@@ -91,11 +91,16 @@ beforeEach(() => {
   clearSprayWallArchiveAnswers();
   requestMock.mockReset();
   requestMock.mockImplementation(async (operation: unknown) => {
-    if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT)
+    if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
       return { sprayWallByLayout: { uuid: WALL_UUID, layoutId: LAYOUT_ID } };
+    }
     // Nothing is published yet: the published payload is null.
-    if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) return { sprayWallRenderData: null };
-    if (operation === sprayOperations.GET_SPRAY_WALL_DRAFT_RENDER_DATA) return draftPayload();
+    if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
+      return { sprayWallRenderData: null };
+    }
+    if (operation === sprayOperations.GET_SPRAY_WALL_DRAFT_RENDER_DATA) {
+      return draftPayload();
+    }
     return { sprayWall: null };
   });
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });

@@ -42,7 +42,9 @@ export function usePopToTopOnTabBlur(tabName: 'profile' | 'discover' | 'climbs')
       const leftOwnTab = previousSelectedKey === ownRoute.key && selectedRoute.key !== ownRoute.key;
       // Update before dispatch: POP_TO_TOP itself emits another state event.
       previousSelectedKey = selectedRoute.key;
-      if (!leftOwnTab) return;
+      if (!leftOwnTab) {
+        return;
+      }
 
       const nestedState = ownRoute.state;
       if (

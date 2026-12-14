@@ -5,6 +5,8 @@ import { loadStoryScreens } from '../../../src/dev/stories/load';
 // story screens, so the route sends anyone who lands here home.
 export default function StoryIndexRoute() {
   const screens = loadStoryScreens();
-  if (!screens) return <Redirect href="/" />;
+  if (!screens) {
+    return <Redirect href="/" />;
+  }
   return <screens.StoryIndexScreen />;
 }

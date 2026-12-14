@@ -16,7 +16,9 @@ import { sprayFlowScreenOptions } from '../../src/lib/spray/spray-flow-presentat
  * rather than throw.
  */
 function readPickerEntry(params: object | undefined): 'first_board' | 'no_board' | 'ordinary' {
-  if (!params) return 'ordinary';
+  if (!params) {
+    return 'ordinary';
+  }
   const { source, firstBoard } = params as { source?: unknown; firstBoard?: unknown };
   const sourceParam = typeof source === 'string' ? source : undefined;
   if (isFirstBoardMode({ source: sourceParam, firstBoard: typeof firstBoard === 'string' ? firstBoard : undefined })) {

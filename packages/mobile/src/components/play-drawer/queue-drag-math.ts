@@ -15,8 +15,12 @@ export function queueIndexForRow(rowIndex: number, firstRowIndex: number, firstQ
 /** Clamp a (possibly out-of-range) row index to the draggable window. */
 export function clampRowIndex(rowIndex: number, firstRowIndex: number, lastRowIndex: number): number {
   'worklet';
-  if (rowIndex < firstRowIndex) return firstRowIndex;
-  if (rowIndex > lastRowIndex) return lastRowIndex;
+  if (rowIndex < firstRowIndex) {
+    return firstRowIndex;
+  }
+  if (rowIndex > lastRowIndex) {
+    return lastRowIndex;
+  }
   return rowIndex;
 }
 
@@ -51,9 +55,13 @@ export function resolveReorderCommit(
   toRowIndex: number,
   window: ReorderWindow,
 ): { uuid: string; oldIndex: number; newIndex: number } | null {
-  if (window.firstRowIndex < 0) return null;
+  if (window.firstRowIndex < 0) {
+    return null;
+  }
   const newQueueIndex = queueIndexForRow(toRowIndex, window.firstRowIndex, window.firstQueueIndex);
-  if (newQueueIndex === oldQueueIndex) return null;
+  if (newQueueIndex === oldQueueIndex) {
+    return null;
+  }
   return { uuid, oldIndex: oldQueueIndex, newIndex: newQueueIndex };
 }
 
@@ -69,7 +77,11 @@ export function rowReorderShift(
   rowHeight: number,
 ): number {
   'worklet';
-  if (activeRowIndex < targetRowIndex && rowIndex > activeRowIndex && rowIndex <= targetRowIndex) return -rowHeight;
-  if (activeRowIndex > targetRowIndex && rowIndex >= targetRowIndex && rowIndex < activeRowIndex) return rowHeight;
+  if (activeRowIndex < targetRowIndex && rowIndex > activeRowIndex && rowIndex <= targetRowIndex) {
+    return -rowHeight;
+  }
+  if (activeRowIndex > targetRowIndex && rowIndex >= targetRowIndex && rowIndex < activeRowIndex) {
+    return rowHeight;
+  }
   return 0;
 }

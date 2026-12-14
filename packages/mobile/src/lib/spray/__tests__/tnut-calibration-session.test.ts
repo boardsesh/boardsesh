@@ -49,9 +49,13 @@ function subscribe(listener: () => void) {
 }
 
 afterEach(() => {
-  for (const unsubscribe of subscriptions) unsubscribe();
+  for (const unsubscribe of subscriptions) {
+    unsubscribe();
+  }
   subscriptions.clear();
-  for (const id of openSessions) closeTnutCalibrationSession(id);
+  for (const id of openSessions) {
+    closeTnutCalibrationSession(id);
+  }
   openSessions.clear();
 });
 

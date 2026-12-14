@@ -58,14 +58,18 @@ export default function ClimberSearchScreen() {
 
   const handleToggleFollow = useCallback(
     (person: PublicUserProfile) => {
-      if (person.id === currentUserId) return;
+      if (person.id === currentUserId) {
+        return;
+      }
       toggleFollow.mutate({ userId: person.id, isFollowedByMe: person.isFollowedByMe });
     },
     [currentUserId, toggleFollow],
   );
 
   const handleEndReached = useCallback(() => {
-    if (canUseSearchQuery && search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage();
+    if (canUseSearchQuery && search.hasNextPage && !search.isFetchingNextPage) {
+      void search.fetchNextPage();
+    }
   }, [canUseSearchQuery, search]);
 
   const renderItem = useCallback(

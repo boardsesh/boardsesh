@@ -79,7 +79,9 @@ vi.mock('../../../lib/ble/quantum-climb-lights', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/ble/quantum-climb-lights')>()),
   buildQuantumClimbLightTarget: (climb: { uuid: string; controllerRouteUuid?: string }) => {
     mockQuantum.targetClimbUuids.push(climb.uuid);
-    if (!mockQuantum.target) return { ok: false, reason: 'missing-geometry' };
+    if (!mockQuantum.target) {
+      return { ok: false, reason: 'missing-geometry' };
+    }
     // A climb carrying its own route (the creator's target) is lit as itself.
     const target = climb.controllerRouteUuid
       ? { ...mockQuantum.target, climbUuid: climb.uuid, controllerRouteUuid: climb.controllerRouteUuid }
@@ -314,7 +316,9 @@ describe('BleControlSheetHost', () => {
     render(<BleControlSheetHost visible onClose={vi.fn()} showLightingSwitches={false} />);
     expect(mockBleControlSheet.props?.showLightAdjacentHolds).toBe(eligible);
     expect(mockBleControlSheet.props?.spraywallAdjacentLighting).toBe(eligible);
-    if (eligible) expect(mockBleControlSheet.props?.lightAdjacentHoldsEnabled).toBe(true);
+    if (eligible) {
+      expect(mockBleControlSheet.props?.lightAdjacentHoldsEnabled).toBe(true);
+    }
   });
 
   it('saves Spraywall upper lighting independently and leaves relighting to the committed setting', () => {
@@ -845,8 +849,11 @@ describe('BleControlSheetHost on a Quantum wall', () => {
     expect(mockQuantum.sheetProps?.busyAction).toBe(1);
 
     await act(async () => {
-      if (outcome === 'resolve') firstPick.resolve();
-      else firstPick.reject(new Error('write failed'));
+      if (outcome === 'resolve') {
+        firstPick.resolve();
+      } else {
+        firstPick.reject(new Error('write failed'));
+      }
     });
     expect(onClose).not.toHaveBeenCalled();
     expect(haptics.hapticSuccess).not.toHaveBeenCalled();

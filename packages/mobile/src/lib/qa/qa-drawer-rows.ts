@@ -29,12 +29,16 @@ export function runningQaPrNumberToOffer(
   userId: string | undefined,
   verdictSubmittedKey: string | null,
 ): number | null {
-  if (runningPrNumber === null) return null;
+  if (runningPrNumber === null) {
+    return null;
+  }
   // No account, no answer. Falling back to the picker row is the right shape
   // anyway: the markers are account-scoped, so without an account there is
   // nothing to attribute a sign-off to, and offering "finish testing" would be
   // reading whoever used this device last.
-  if (userId === undefined) return null;
+  if (userId === undefined) {
+    return null;
+  }
   const currentKey = qaSessionKey(userId, prBranchName(runningPrNumber), Updates.updateId);
   return verdictSubmittedKey === currentKey ? null : runningPrNumber;
 }

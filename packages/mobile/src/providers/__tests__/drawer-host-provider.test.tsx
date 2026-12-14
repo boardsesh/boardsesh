@@ -312,7 +312,9 @@ const nativeNavigationRef = {
       routes: nativeNavigation.stack.map((name) => ({ name })),
       index: nativeNavigation.stack.length - 1,
     };
-    if (!nativeNavigation.wrappedInExpoRoot) return appStack;
+    if (!nativeNavigation.wrappedInExpoRoot) {
+      return appStack;
+    }
     return { key: 'expo-root', routeNames: ['__root'], routes: [{ name: '__root', state: appStack }], index: 0 };
   },
   dispatch: nativeNavigation.dispatch,
@@ -855,7 +857,9 @@ describe('DrawerHostProvider queue selection previews', () => {
     expect(target).toMatchObject({ climb: item.climb, queueItemUuid: item.uuid });
     expect(queueSheet.dismissAndWait).not.toHaveBeenCalled();
     const dismissSourceSheet = target?.dismissSourceSheet;
-    if (!dismissSourceSheet) throw new Error('queue dismiss callback was not forwarded');
+    if (!dismissSourceSheet) {
+      throw new Error('queue dismiss callback was not forwarded');
+    }
     await expect(dismissSourceSheet()).resolves.toEqual({ status: 'dismissed' });
     expect(queueSheet.dismissAndWait).toHaveBeenCalledTimes(1);
   });
@@ -1041,7 +1045,9 @@ describe('DrawerHostProvider board sheet climb actions', () => {
     });
     expect(boardSheet.dismissAndWait).not.toHaveBeenCalled();
     const dismissSourceSheet = target?.dismissSourceSheet;
-    if (!dismissSourceSheet) throw new Error('board dismiss callback was not forwarded');
+    if (!dismissSourceSheet) {
+      throw new Error('board dismiss callback was not forwarded');
+    }
     await expect(dismissSourceSheet()).resolves.toEqual({ status: 'dismissed' });
     expect(boardSheet.dismissAndWait).toHaveBeenCalledTimes(1);
   });
@@ -1081,7 +1087,9 @@ describe('DrawerHostProvider spray-wall sheet wiring', () => {
       photoExpiresAt: '2099-01-01T00:00:00.000Z',
       holds: [],
     });
-    if (!sprayWall.ownerId) throw new Error('Expected the fixture to have an owner');
+    if (!sprayWall.ownerId) {
+      throw new Error('Expected the fixture to have an owner');
+    }
     viewerProfile.current = { id: sprayWall.ownerId };
   });
 
@@ -1150,7 +1158,9 @@ describe('DrawerHostProvider spray-wall sheet wiring', () => {
 
       await waitFor(() => expect(container.querySelector('[data-board-share-sheet]')).not.toBeNull());
       const shareProps = boardShareSheet.props;
-      if (!shareProps) throw new Error('share sheet was not mounted');
+      if (!shareProps) {
+        throw new Error('share sheet was not mounted');
+      }
       expect(shareProps).toMatchObject({ visible: true, wallName: sprayWall.name, visibility });
       const shareUrl = new URL(shareProps.shareUrl);
       expect(shareUrl.pathname).toBe(`/b/${sprayWall.slug}/${sprayWall.angle}/list`);
@@ -1373,8 +1383,9 @@ describe('DrawerHostProvider play drawer open target', () => {
   it.each(["Always drive the wall's drive", 'Driver mode'] as const)(
     'keeps automatic selection available through %s',
     async (mode) => {
-      if (mode === "Always drive the wall's drive") startAlwaysDrive({ sessionId: queue.sessionId, boardId: 7 });
-      else {
+      if (mode === "Always drive the wall's drive") {
+        startAlwaysDrive({ sessionId: queue.sessionId, boardId: 7 });
+      } else {
         enterDriveMode({ startedBy: 'swipe', sessionId: queue.sessionId, boardId: 7 });
         markDriveLive();
       }
@@ -1863,7 +1874,9 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
     });
     await waitFor(() => expect(routes.at(-1)?.activeBoardConfig).toMatchObject(override));
     const onSwitchBoard = routes.at(-1)?.onSwitchBoard;
-    if (!onSwitchBoard) throw new Error('route onSwitchBoard was not provided');
+    if (!onSwitchBoard) {
+      throw new Error('route onSwitchBoard was not provided');
+    }
     return onSwitchBoard;
   }
 
@@ -2413,7 +2426,9 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
     routerBack.mockImplementation(() => routerQueue.push(() => appStack.pop()));
     routerNavigate.mockImplementation((href: string) => routerQueue.push(() => appStack.push(href)));
     nativeNavigation.dispatch.mockImplementation((action: { type: string; payload?: { name?: string } }) => {
-      if (action.type === 'NAVIGATE' && action.payload?.name === 'play') appStack.push('/play');
+      if (action.type === 'NAVIGATE' && action.payload?.name === 'play') {
+        appStack.push('/play');
+      }
     });
     try {
       const hosts: Array<HostValue> = [];
@@ -2423,7 +2438,9 @@ describe('DrawerHostProvider iPad pane open (regular width)', () => {
         router.back();
         hosts.at(-1)?.openPlayDrawer(makeQueueItem('queue-handoff', 'handoff-open').climb as unknown as Climb);
       });
-      for (const step of routerQueue.splice(0)) step();
+      for (const step of routerQueue.splice(0)) {
+        step();
+      }
       expect(appStack).toEqual(['(tabs)', '/play']);
     } finally {
       routerBack.mockReset();

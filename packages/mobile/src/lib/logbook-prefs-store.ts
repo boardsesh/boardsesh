@@ -98,7 +98,9 @@ export type StoredLogbookPrefs = { filters: LogbookFilterState; sort: LogbookSor
 export async function loadLogbookPrefs(): Promise<StoredLogbookPrefs | null> {
   try {
     const stored = await getPreference<{ version?: number; filters?: unknown; sort?: unknown }>(STORAGE_KEY);
-    if (!stored) return null;
+    if (!stored) {
+      return null;
+    }
     // Sanitize every field so a stale/partial payload (older app version, manual
     // edit) can never feed an invalid filter/sort into the query.
     const filters = sanitizeLogbookFilters(stored.filters);

@@ -112,7 +112,9 @@ export function SessionDetailStory({
   const { rows } = useMemo(() => buildWorkoutClimbRows(session.ticks, workout), [session.ticks, workout]);
   const listRef = useRef<FlashListRef<WorkoutClimbsRow>>(null);
   const onLoad = useCallback(() => {
-    if (listRef.current) onInitialViewport(readFlashListViewport(listRef.current, rows));
+    if (listRef.current) {
+      onInitialViewport(readFlashListViewport(listRef.current, rows));
+    }
   }, [rows, onInitialViewport]);
   const renderItem = useCallback(({ item }: { item: WorkoutClimbsRow }) => <SessionClimbsStoryItem row={item} />, []);
   return (

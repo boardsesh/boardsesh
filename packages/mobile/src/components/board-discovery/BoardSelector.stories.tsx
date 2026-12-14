@@ -306,8 +306,12 @@ function StoryBoardArt({ item, size }: DiscoveryBoardArtProps) {
   );
   const onArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onDisplayed(`art:${item.key}`);
-      if (readiness === 'failed') onError(new Error(`Board art failed for ${item.key}`));
+      if (readiness === 'ready') {
+        onDisplayed(`art:${item.key}`);
+      }
+      if (readiness === 'failed') {
+        onError(new Error(`Board art failed for ${item.key}`));
+      }
     },
     [item.key, onDisplayed, onError],
   );

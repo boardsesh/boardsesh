@@ -108,7 +108,9 @@ function installBindingsPerBuild(...fakes: FakeAudio[]): void {
     hasExpoAudio: () => true,
     loadExpoAudio: () => {
       const next = remaining.shift();
-      if (next === undefined) throw new Error(`built more than ${fakes.length} times`);
+      if (next === undefined) {
+        throw new Error(`built more than ${fakes.length} times`);
+      }
       return next.audio;
     },
   });
@@ -122,13 +124,17 @@ async function settle(): Promise<void> {
 /** React Native updates `currentState` before it tells the listeners. */
 function emitAppState(nextState: string): void {
   appState.currentState = nextState;
-  for (const listener of appState.listeners) listener(nextState);
+  for (const listener of appState.listeners) {
+    listener(nextState);
+  }
 }
 
 function makePlayer(fake: FakeAudio) {
   installBindings(fake);
   const player = createSoundPlayer();
-  if (player === null) throw new Error('expected a sound player');
+  if (player === null) {
+    throw new Error('expected a sound player');
+  }
   return player;
 }
 
@@ -279,7 +285,9 @@ describe('createSoundPlayer', () => {
 
     const firstPlayer = createSoundPlayer();
     const secondPlayer = createSoundPlayer();
-    if (firstPlayer === null || secondPlayer === null) throw new Error('expected two sound players');
+    if (firstPlayer === null || secondPlayer === null) {
+      throw new Error('expected two sound players');
+    }
 
     expect(appState.addEventListener).toHaveBeenCalledTimes(2);
     expect(appState.listeners).toHaveLength(1);

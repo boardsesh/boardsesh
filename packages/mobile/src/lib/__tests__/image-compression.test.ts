@@ -44,7 +44,9 @@ vi.mock('expo-image-manipulator', () => {
             const start =
               typeof source === 'string' ? manipulator.decodedSize : { width: source.width, height: source.height };
             const resize = context.resizes.at(-1);
-            if (!resize) return makeRef(start.width, start.height);
+            if (!resize) {
+              return makeRef(start.width, start.height);
+            }
             const scale = resize.width ? resize.width / start.width : (resize.height ?? start.height) / start.height;
             return makeRef(Math.round(start.width * scale), Math.round(start.height * scale));
           },
@@ -100,7 +102,9 @@ describe('compressPickedImageWithSize', () => {
     manipulator.decodedSize = { width: 6048, height: 8064 };
     await compressPickedImageWithSize('file:///in.jpg', 8064, 6048, { maxDimension: 5712, quality: 0.92 });
     expect(manipulator.refs).toHaveLength(2);
-    for (const ref of manipulator.refs) expect(ref.release).toHaveBeenCalledTimes(1);
+    for (const ref of manipulator.refs) {
+      expect(ref.release).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('falls back to the picker size when the decode reports none', async () => {

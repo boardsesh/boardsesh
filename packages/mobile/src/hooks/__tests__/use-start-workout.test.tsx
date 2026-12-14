@@ -198,7 +198,9 @@ describe('prepared workout launch', () => {
     (paused) => {
       prepareWorkoutRun('session-1', ON_THE_MINUTE);
       armRestTimer('onTheMinute', harness.nowMs - 40_000, 'session-1');
-      if (paused) pauseRestTimer(harness.nowMs - 20_000);
+      if (paused) {
+        pauseRestTimer(harness.nowMs - 20_000);
+      }
       const { result } = renderHook(useStartWorkout);
 
       act(result.current.startWorkout);

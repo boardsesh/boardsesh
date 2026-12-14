@@ -297,7 +297,9 @@ export function useZoomPanGesture({
     const pinch = Gesture.Pinch()
       .onStart((event) => {
         'worklet';
-        if (!enabledSV.value) return;
+        if (!enabledSV.value) {
+          return;
+        }
         // Snapshot from the live animated values so a pinch that starts
         // mid-reset-animation picks up where the animation currently is.
         savedScale.value = scale.value;
@@ -310,7 +312,9 @@ export function useZoomPanGesture({
       })
       .onUpdate((event) => {
         'worklet';
-        if (!enabledSV.value) return;
+        if (!enabledSV.value) {
+          return;
+        }
         if (pinchPansSV.value && event.numberOfPointers !== pinchPointers.value) {
           savedScale.value = scale.value;
           savedTranslateX.value = translateX.value;
@@ -364,7 +368,9 @@ export function useZoomPanGesture({
       })
       .onEnd(() => {
         'worklet';
-        if (!enabledSV.value) return;
+        if (!enabledSV.value) {
+          return;
+        }
         if (scale.value < ZOOM_THRESHOLD) {
           scale.value = withTiming(MIN_SCALE, { duration: timing.fast });
           translateX.value = withTiming(0, { duration: timing.fast });
@@ -408,7 +414,9 @@ export function useZoomPanGesture({
     // 2-finger zoom isn't cancelled by the scroll. (The zoom-pan overlay lives on a
     // separate, zoomed-only GestureDetector and takes the opposite relation — it
     // BLOCKS the scroll; see zoomPanGesture below.)
-    if (scrollRef) pinch.simultaneousWithExternalGesture(scrollRef);
+    if (scrollRef) {
+      pinch.simultaneousWithExternalGesture(scrollRef);
+    }
     return pinch;
   }, [
     scale,
@@ -456,7 +464,9 @@ export function useZoomPanGesture({
       })
       .onUpdate((event) => {
         'worklet';
-        if (scale.value <= MIN_SCALE) return;
+        if (scale.value <= MIN_SCALE) {
+          return;
+        }
         const newX = savedTranslateX.value + event.translationX;
         const newY = savedTranslateY.value + event.translationY;
         translateX.value = clampAxisTranslation(
@@ -493,11 +503,15 @@ export function useZoomPanGesture({
     // while zoomed, so claiming the drag there is exactly what we want: the board pans
     // instead of the play drawer scrolling out from under a downward drag. Idle
     // scrolling is untouched (no overlay, no relation).
-    if (scrollRef) pan.blocksExternalGesture(scrollRef);
+    if (scrollRef) {
+      pan.blocksExternalGesture(scrollRef);
+    }
     // Same relation against the drawer's pull-down-to-dismiss Pan, which sits on an
     // ancestor and competes for the very same downward drag. Without it the dismiss
     // can win and the drawer slides away mid-pan instead of the board moving.
-    if (dismissRef) pan.blocksExternalGesture(dismissRef);
+    if (dismissRef) {
+      pan.blocksExternalGesture(dismissRef);
+    }
     return pan;
   }, [
     scale,

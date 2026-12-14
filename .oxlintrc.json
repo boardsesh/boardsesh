@@ -6,6 +6,7 @@
     "typeCheck": true
   },
   "rules": {
+    "curly": ["error", "all"],
     "no-unused-vars": "error",
     "react/no-array-index-key": "warn",
     "import/no-cycle": "error",

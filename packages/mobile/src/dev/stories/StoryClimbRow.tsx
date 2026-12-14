@@ -38,7 +38,9 @@ export function StoryClimbThumbnail({
   const observer = useContext(StoryClimbArtContext);
   const reportDisplayed = useCallback(() => {
     onArtDisplayed?.();
-    if (props.climbUuid) observer?.onDisplayed(props.climbUuid);
+    if (props.climbUuid) {
+      observer?.onDisplayed(props.climbUuid);
+    }
   }, [onArtDisplayed, observer, props.climbUuid]);
   const reportError = useCallback(
     (error: unknown) => {
@@ -48,8 +50,9 @@ export function StoryClimbThumbnail({
     [onArtError, observer],
   );
   if (props.boardName === 'spray') {
-    if (!fixture.spray || fixture.board.layoutId !== props.layoutId)
+    if (!fixture.spray || fixture.board.layoutId !== props.layoutId) {
       throw new Error('Spray thumbnail has no matching story geometry');
+    }
     return (
       <View style={props.size ?? listSize}>
         <StorySprayBoard

@@ -33,7 +33,9 @@ export async function copyClimbName(
   deps: CopyClimbNameDeps,
 ): Promise<boolean> {
   const name = climb?.name;
-  if (!name) return false;
+  if (!name) {
+    return false;
+  }
   try {
     await Clipboard.setStringAsync(name);
   } catch {

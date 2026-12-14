@@ -59,7 +59,9 @@ export function renderDifficulty(
   boardName?: string | null,
 ): RenderedGrade | null {
   const grade = getBoulderGradeById(clampDifficultyId(value), boardName);
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   return {
     label: formatGrade(grade.difficulty_name, gradeFormat, boardName) ?? grade.v_grade,
     color: getGradeColor(grade.difficulty_name) ?? DEFAULT_GRADE_COLOR,
@@ -109,15 +111,21 @@ export const ESTIMATE_PREFIX = '≈';
  * `resolveDisplayGrade`'s `isEstimated`.
  */
 export function resolveBoardseshDifficulty(fields: BoardseshGradeFields): number | null {
-  if (fields.boardseshDifficulty == null) return null;
-  if (fields.boardseshConfidence === BOARDSESH_TIER.setterOnly) return null;
+  if (fields.boardseshDifficulty == null) {
+    return null;
+  }
+  if (fields.boardseshConfidence === BOARDSESH_TIER.setterOnly) {
+    return null;
+  }
   return fields.boardseshDifficulty;
 }
 
 /** `resolveBoardseshDifficulty`, rounded to a real grade bucket and clamped to the scale. */
 export function resolveBoardseshDifficultyId(fields: BoardseshGradeFields): number | null {
   const difficulty = resolveBoardseshDifficulty(fields);
-  if (difficulty == null) return null;
+  if (difficulty == null) {
+    return null;
+  }
   return clampDifficultyId(difficulty);
 }
 
@@ -188,9 +196,15 @@ export function resolveTickDefaultGradeName(
   useBoardseshGrades: boolean,
   boardName?: string | null,
 ): string | null {
-  if (!useBoardseshGrades) return null;
-  if (isEstimatedGrade(fields.boardseshConfidence)) return null;
+  if (!useBoardseshGrades) {
+    return null;
+  }
+  if (isEstimatedGrade(fields.boardseshConfidence)) {
+    return null;
+  }
   const boardseshId = resolveBoardseshDifficultyId(fields);
-  if (boardseshId == null) return null;
+  if (boardseshId == null) {
+    return null;
+  }
   return getBoulderGradeById(boardseshId, boardName)?.difficulty_name ?? null;
 }

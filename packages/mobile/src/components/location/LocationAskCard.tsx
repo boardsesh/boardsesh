@@ -66,7 +66,9 @@ export function LocationAskCard({ surface, permission, onAllow, onRecheck, style
   // Once per card on screen, as it first shows.
   const shownTracked = useRef(false);
   useEffect(() => {
-    if (!visible || shownTracked.current || askablePermission === null) return;
+    if (!visible || shownTracked.current || askablePermission === null) {
+      return;
+    }
     shownTracked.current = true;
     trackLocationAskShown(surface, askablePermission);
   }, [visible, askablePermission, surface]);
@@ -77,9 +79,13 @@ export function LocationAskCard({ surface, permission, onAllow, onRecheck, style
   // The system prompt is up: a second tap would send a second, stale answer.
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    if (!awaitingSettings) return undefined;
+    if (!awaitingSettings) {
+      return undefined;
+    }
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active') return;
+      if (nextState !== 'active') {
+        return;
+      }
       setAwaitingSettings(false);
       void onRecheck().then((permissionAfter) => {
         trackLocationAskAnswered(surface, 'open_settings', permissionAfter);
@@ -88,13 +94,17 @@ export function LocationAskCard({ surface, permission, onAllow, onRecheck, style
     return () => subscription.remove();
   }, [awaitingSettings, onRecheck, surface]);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   const settingsOnly = permission === 'blocked';
   const canAllow = !settingsOnly || canOpenAppSettings();
 
   const onPressAllow = () => {
-    if (asking) return;
+    if (asking) {
+      return;
+    }
     if (settingsOnly) {
       setAwaitingSettings(true);
       void openAppSettings();

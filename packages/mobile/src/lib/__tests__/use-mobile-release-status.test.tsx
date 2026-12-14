@@ -95,15 +95,24 @@ describe('useMobileReleaseStatus', () => {
   });
 
   it.each(['disabled', 'embedded', 'web'] as const)('does not fetch for %s launches', (kind) => {
-    if (kind === 'disabled') launch.enabled = false;
-    if (kind === 'embedded') launch.embedded = true;
-    if (kind === 'web') launch.platform = 'web';
+    if (kind === 'disabled') {
+      launch.enabled = false;
+    }
+    if (kind === 'embedded') {
+      launch.embedded = true;
+    }
+    if (kind === 'web') {
+      launch.platform = 'web';
+    }
     const { wrapper, queryClient } = harness();
     const { result, unmount } = renderHook(useMobileReleaseStatus, { wrapper });
     expect(request).not.toHaveBeenCalled();
     expect(result.current.isPending).toBe(false);
-    if (kind === 'disabled') expect(result.current.releaseContext).toBeNull();
-    else expect(result.current.releaseContext?.automaticCanary).toBe(false);
+    if (kind === 'disabled') {
+      expect(result.current.releaseContext).toBeNull();
+    } else {
+      expect(result.current.releaseContext?.automaticCanary).toBe(false);
+    }
     unmount();
     queryClient.clear();
   });

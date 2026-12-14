@@ -57,13 +57,23 @@ export function resolveBarBulbTap({
   lastEndedAt: number | null;
   now: number;
 }): BarBulbTap {
-  if (drawsDrive) return 'stop_driving';
-  if (lastEnded === null || lastEndedAt === null) return 'own';
+  if (drawsDrive) {
+    return 'stop_driving';
+  }
+  if (lastEnded === null || lastEndedAt === null) {
+    return 'own';
+  }
   const sinceEnd = now - lastEndedAt;
   // A clock that moved back since the end: no guard to apply.
-  if (sinceEnd < 0) return 'own';
-  if (lastEnded.reason === 'stopped' && sinceEnd < DISCONNECT_TAP_GUARD_MS) return 'held';
-  if (lastEnded.reason === 'window_ended' && sinceEnd < WINDOW_END_TAP_GRACE_MS) return 'held';
+  if (sinceEnd < 0) {
+    return 'own';
+  }
+  if (lastEnded.reason === 'stopped' && sinceEnd < DISCONNECT_TAP_GUARD_MS) {
+    return 'held';
+  }
+  if (lastEnded.reason === 'window_ended' && sinceEnd < WINDOW_END_TAP_GRACE_MS) {
+    return 'held';
+  }
   return 'own';
 }
 
@@ -103,7 +113,9 @@ let owedDrop = false;
  * clears it.
  */
 function forgetOwedDropOnRelink(wasLinked: boolean, linked: boolean): void {
-  if (!wasLinked && linked) owedDrop = false;
+  if (!wasLinked && linked) {
+    owedDrop = false;
+  }
 }
 
 /** Tests only: nothing owed. */
@@ -123,7 +135,9 @@ export function useOwedDropAnnouncement(linked: boolean): void {
     const wasLinked = wasLinkedRef.current;
     wasLinkedRef.current = linked;
     forgetOwedDropOnRelink(wasLinked, linked);
-    if (!wasLinked || linked || !owedDrop) return;
+    if (!wasLinked || linked || !owedDrop) {
+      return;
+    }
     owedDrop = false;
     announceQueued(t('ble.barControl.disconnectedLabel'));
   }, [linked, t]);
@@ -155,7 +169,9 @@ export function useBarBulbStopDriving(linked: boolean, control: BulbStopSurface)
     wasLinkedRef.current = linked;
     forgetOwedDropOnRelink(wasLinked, linked);
     const dropped = wasLinked && !linked;
-    if (!dropped || !announceDropRef.current) return;
+    if (!dropped || !announceDropRef.current) {
+      return;
+    }
     announceDropRef.current = false;
     announceQueued(tSettings('ble.barControl.disconnectedLabel'));
   }, [linked, tSettings]);
@@ -164,7 +180,9 @@ export function useBarBulbStopDriving(linked: boolean, control: BulbStopSurface)
   // header's own effect for that drop, in the same commit.
   useEffect(
     () => () => {
-      if (announceDropRef.current) owedDrop = true;
+      if (announceDropRef.current) {
+        owedDrop = true;
+      }
     },
     [],
   );
@@ -172,7 +190,9 @@ export function useBarBulbStopDriving(linked: boolean, control: BulbStopSurface)
     // Read before the stop: the drive it ends says which stop this was.
     const action = getDriveLightingSnapshot().mode === 'window' ? 'stop_window' : 'stop_driving';
     trackWallControlTapped({ state: 'lit', action, control });
-    if (wasLinkedRef.current && getSetting('disconnectWhenDrivingEnds') === true) announceDropRef.current = true;
+    if (wasLinkedRef.current && getSetting('disconnectWhenDrivingEnds') === true) {
+      announceDropRef.current = true;
+    }
     hapticLight();
     stopDrivingForLink();
     announceQueued(t('playView.wallControl.stoppedDriving'));
@@ -219,7 +239,9 @@ export function useBulbDriveTap({
   const driving = resolveBulbDriveCue({ mode, drivesTheWall, showsLitClimb: true }) !== null;
   const takeTap = useCallback(() => {
     const tap = readBarBulbTap(drivesTheWall);
-    if (tap === 'stop_driving') stopDriving();
+    if (tap === 'stop_driving') {
+      stopDriving();
+    }
     return tap !== 'own';
   }, [drivesTheWall, stopDriving]);
   return { driving, takeTap };

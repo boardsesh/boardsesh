@@ -88,8 +88,9 @@ function publishAppleAdsAttribution(
     !isAttributionPublicationGranted() ||
     getAnalyticsIdentity()?.distinctId !== distinctId ||
     (result?.status !== 'ATTRIBUTED' && result?.status !== 'UNATTRIBUTED')
-  )
+  ) {
     return false;
+  }
   const attribution = result.attribution;
   const properties = {
     attribution_provider: 'apple_ads',
@@ -104,8 +105,12 @@ function publishAppleAdsAttribution(
     apple_ads_country_or_region: attribution?.countryOrRegion ?? undefined,
     apple_ads_supply_placement: attribution?.supplyPlacement ?? undefined,
   };
-  if (!setPersonProperties(undefined, properties)) return false;
-  if (!isAttributionPublicationGranted() || getAnalyticsIdentity()?.distinctId !== distinctId) return false;
+  if (!setPersonProperties(undefined, properties)) {
+    return false;
+  }
+  if (!isAttributionPublicationGranted() || getAnalyticsIdentity()?.distinctId !== distinctId) {
+    return false;
+  }
   return (
     !emitEvent ||
     capture('Install Attributed', properties, {
@@ -137,7 +142,9 @@ export function createNativeAppleAdsAttributionController() {
     snapshot: getConsentSnapshot,
     verifiedAccountId: () => {
       const verifiedUserId = getVerifiedAuthResult()?.userId;
-      if (verifiedUserId) return verifiedUserId;
+      if (verifiedUserId) {
+        return verifiedUserId;
+      }
       // Restored sessions have no interactive-auth receipt. Their account
       // becomes authoritative after consent sync verifies the current JWT.
       const snapshot = getConsentSnapshot();

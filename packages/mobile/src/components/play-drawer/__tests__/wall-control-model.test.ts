@@ -634,11 +634,21 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
   describe('its words', () => {
     // English, so the 12-character name budget is measured on real labels.
     const english = ((key: string, params?: Record<string, string>) => {
-      if (key === 'playView.wallControl.switchToBoard') return `Switch to ${params?.board}`;
-      if (key === 'playView.wallControl.switchBoard') return 'Switch board';
-      if (key === 'playView.wallControl.youAreOn') return `You're on ${params?.board}`;
-      if (key === 'playView.wallControl.switchBoardHint') return `Switches to ${params?.board}. This climb stays open.`;
-      if (key === 'playView.wallControl.switchBoardPickerHint') return 'Opens your boards';
+      if (key === 'playView.wallControl.switchToBoard') {
+        return `Switch to ${params?.board}`;
+      }
+      if (key === 'playView.wallControl.switchBoard') {
+        return 'Switch board';
+      }
+      if (key === 'playView.wallControl.youAreOn') {
+        return `You're on ${params?.board}`;
+      }
+      if (key === 'playView.wallControl.switchBoardHint') {
+        return `Switches to ${params?.board}. This climb stays open.`;
+      }
+      if (key === 'playView.wallControl.switchBoardPickerHint') {
+        return 'Opens your boards';
+      }
       return key;
     }) as unknown as TFunction;
     const KILTER_HERE = { name: 'Kilter Homewall', brand: 'Kilter' };
@@ -826,7 +836,9 @@ describe('resolveWallControl: presence freshness', () => {
                       const canConnect = pressAction === 'connect' || pending;
                       if (unlinked && displayedIsWallClimb && !offWall && !ledless && (canConnect || presenceFresh)) {
                         expect(model.state).not.toBe('put_on_wall');
-                        if (presenceFresh) expect(model.state).toBe('on_wall_unlinked');
+                        if (presenceFresh) {
+                          expect(model.state).toBe('on_wall_unlinked');
+                        }
                       }
                       if (model.state === 'on_wall_unlinked') {
                         expect(model.holderFace).toBeNull();

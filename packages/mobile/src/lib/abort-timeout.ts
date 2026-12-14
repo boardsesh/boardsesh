@@ -16,7 +16,9 @@ export function createTimeoutSignal(ms: number): AbortSignal {
 export function combineAbortSignals(...signals: (AbortSignal | undefined)[]): AbortSignal {
   const controller = new AbortController();
   for (const signal of signals) {
-    if (!signal) continue;
+    if (!signal) {
+      continue;
+    }
     if (signal.aborted) {
       controller.abort(signal.reason);
       return controller.signal;
@@ -57,17 +59,23 @@ export async function mapWithConcurrency<T, R>(
   async function worker(): Promise<void> {
     while (true) {
       const index = nextIndex++;
-      if (index >= items.length) return;
+      if (index >= items.length) {
+        return;
+      }
       try {
         results[index] = await fn(items[index]);
       } catch (err) {
-        if (collectedErrors.length === 0) collectedErrors.push(err);
+        if (collectedErrors.length === 0) {
+          collectedErrors.push(err);
+        }
       }
     }
   }
 
   const workers = Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, worker);
   await Promise.all(workers);
-  if (collectedErrors.length > 0) throw collectedErrors[0];
+  if (collectedErrors.length > 0) {
+    throw collectedErrors[0];
+  }
   return results;
 }

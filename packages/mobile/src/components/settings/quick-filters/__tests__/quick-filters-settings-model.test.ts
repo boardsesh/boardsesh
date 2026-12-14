@@ -188,7 +188,9 @@ describe('buildQuickFiltersSettingsModel', () => {
     );
 
     rows[1].actions?.[1].onPress();
-    if (playlists.pinned.kind !== 'native') throw new Error('not the native branch');
+    if (playlists.pinned.kind !== 'native') {
+      throw new Error('not the native branch');
+    }
     expect(playlists.pinned.onMove).toHaveBeenCalledWith(expect.objectContaining({ id: 'grade' }), 1);
     rows[2].onValueChange(false);
     expect(playlists.onPinChange).toHaveBeenCalledWith('beta', false);
@@ -228,7 +230,9 @@ describe('buildQuickFiltersSettingsModel', () => {
     const button = (canRestoreDefaults: boolean) => {
       const row = buildQuickFiltersSettingsModel(makeInput({ canRestoreDefaults, onRestoreDefaults })).sections.at(-1)
         ?.rows[0];
-      if (row?.kind !== 'button') throw new Error('no Restore defaults button');
+      if (row?.kind !== 'button') {
+        throw new Error('no Restore defaults button');
+      }
       return row;
     };
     expect(button(false).disabled).toBe(true);

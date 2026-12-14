@@ -21,7 +21,9 @@ export class AccountDeletionSupersededError extends Error {
 }
 
 export async function captureAccountDeletionIntent(credentialGeneration: number): Promise<AccountDeletionIntent> {
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) throw new AccountDeletionSupersededError();
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    throw new AccountDeletionSupersededError();
+  }
   // Capture the confirmed browser/metadata owner before awaiting native storage.
   // A JWE is opaque to userIdFromJwt; the browser's settled storage owner is
   // established by AuthProvider before authenticated children mount.
@@ -33,22 +35,30 @@ export async function captureAccountDeletionIntent(credentialGeneration: number)
     // A transient storage read may still have a confirmed owner in this exact
     // generation. Without either owner, do not send a destructive mutation.
   }
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) throw new AccountDeletionSupersededError();
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    throw new AccountDeletionSupersededError();
+  }
   if (credentialOwner && confirmedOwner && credentialOwner !== confirmedOwner) {
     throw new AccountDeletionSupersededError();
   }
   const userId = credentialOwner ?? confirmedOwner;
-  if (!userId) throw new Error('Unable to confirm the account before deletion');
+  if (!userId) {
+    throw new Error('Unable to confirm the account before deletion');
+  }
   return Object.freeze({ credentialGeneration, userId });
 }
 
 export async function isAccountDeletionIntentCurrent(intent: AccountDeletionIntent): Promise<boolean> {
-  if (!isAuthCredentialGenerationCurrent(intent.credentialGeneration)) return false;
+  if (!isAuthCredentialGenerationCurrent(intent.credentialGeneration)) {
+    return false;
+  }
   try {
     const current = await captureAccountDeletionIntent(intent.credentialGeneration);
     return isAuthCredentialGenerationCurrent(intent.credentialGeneration) && current.userId === intent.userId;
   } catch (error) {
-    if (error instanceof AccountDeletionSupersededError) return false;
+    if (error instanceof AccountDeletionSupersededError) {
+      return false;
+    }
     throw error;
   }
 }

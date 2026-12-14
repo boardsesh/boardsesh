@@ -190,7 +190,9 @@ function gymOf(board: UserBoard): GymRef | null {
 export function isSameBoard(first: UserBoard, second: UserBoard): boolean {
   const firstUuid = boardUuidOrNull(first.uuid);
   const secondUuid = boardUuidOrNull(second.uuid);
-  if (firstUuid !== null && secondUuid !== null) return firstUuid === secondUuid;
+  if (firstUuid !== null && secondUuid !== null) {
+    return firstUuid === secondUuid;
+  }
   return (
     Boolean(first.serialNumber) && first.serialNumber === second.serialNumber && first.boardType === second.boardType
   );
@@ -213,19 +215,31 @@ export function gymMostHeard(named: readonly InRangeBoardRow[], activeGym: GymRe
   const tallies = new Map<string, { gym: GymRef; count: number; firstHeard: number }>();
   named.forEach((row, index) => {
     const gym = gymOf(row.board);
-    if (!gym) return;
+    if (!gym) {
+      return;
+    }
     const tally = tallies.get(gym.gymUuid);
-    if (tally) tally.count += 1;
-    else tallies.set(gym.gymUuid, { gym, count: 1, firstHeard: index });
+    if (tally) {
+      tally.count += 1;
+    } else {
+      tallies.set(gym.gymUuid, { gym, count: 1, firstHeard: index });
+    }
   });
   let tied: { gym: GymRef; count: number; firstHeard: number }[] = [];
   for (const tally of tallies.values()) {
-    if (tied.length === 0 || tally.count > (tied[0]?.count ?? 0)) tied = [tally];
-    else if (tally.count === tied[0]?.count) tied.push(tally);
+    if (tied.length === 0 || tally.count > (tied[0]?.count ?? 0)) {
+      tied = [tally];
+    } else if (tally.count === tied[0]?.count) {
+      tied.push(tally);
+    }
   }
-  if (tied.length === 0) return null;
+  if (tied.length === 0) {
+    return null;
+  }
   const activeTally = activeGym ? tied.find((tally) => tally.gym.gymUuid === activeGym.gymUuid) : undefined;
-  if (activeTally) return activeTally.gym;
+  if (activeTally) {
+    return activeTally.gym;
+  }
   return tied.reduce((strongest, tally) => (tally.firstHeard < strongest.firstHeard ? tally : strongest)).gym;
 }
 
@@ -237,7 +251,9 @@ function leadFromNamed(
   activeGym: GymRef | null,
 ): PickerTopLead | null {
   const [strongest] = named;
-  if (strongest === undefined) return null;
+  if (strongest === undefined) {
+    return null;
+  }
   // "In front of you" only when nothing at all, named or not, was heard louder.
   const hero: PickerTopLead = {
     kind: 'hero',
@@ -247,7 +263,9 @@ function leadFromNamed(
   if (named.length === 1) {
     const onIt = activeBoard !== null && isSameBoard(strongest.board, activeBoard);
     const atItsGym = activeGym !== null && gymOf(strongest.board)?.gymUuid === activeGym.gymUuid;
-    if (!onIt && !atItsGym) return hero;
+    if (!onIt && !atItsGym) {
+      return hero;
+    }
   }
   const gym = gymMostHeard(named, activeGym);
   if (!gym) {
@@ -337,7 +355,9 @@ export function decidePickerTop({
   const notice: PickerScanNotice | null = lookupFailed ? { kind: 'lookup_failed', besideHeardBoards } : null;
   // A card already holds the slot (need signal, or the box it can't name); a
   // placeholder under it would say the opposite.
-  if (lead.kind === 'looking' && (notice !== null || unnamed !== null)) lead = NONE;
+  if (lead.kind === 'looking' && (notice !== null || unnamed !== null)) {
+    lead = NONE;
+  }
 
   return {
     notice,
@@ -359,8 +379,12 @@ export function pickerTopGymUuid(decision: PickerTopDecision): string | null {
 /** Order for At {gym}: A to Z by the shown name, numbers in number order ("Wall 2" before "Wall 10"). */
 function compareRows(first: PickerTopBoard, second: PickerTopBoard): number {
   const byTitle = first.title.localeCompare(second.title, undefined, { numeric: true, sensitivity: 'base' });
-  if (byTitle !== 0) return byTitle;
-  if (first.key === second.key) return 0;
+  if (byTitle !== 0) {
+    return byTitle;
+  }
+  if (first.key === second.key) {
+    return 0;
+  }
   return first.key < second.key ? -1 : 1;
 }
 
@@ -379,13 +403,21 @@ function atGymContent(
   const isAtGym = (board: UserBoard) => board.gymUuid === lead.gymUuid;
   const boards: UserBoard[] = [];
   const add = (board: UserBoard) => {
-    if (!isAtGym(board) || boards.some((listed) => isSameBoard(listed, board))) return;
+    if (!isAtGym(board) || boards.some((listed) => isSameBoard(listed, board))) {
+      return;
+    }
     boards.push(board);
   };
-  if (activeBoard) add(activeBoard);
-  for (const board of lead.heardBoards) add(board);
+  if (activeBoard) {
+    add(activeBoard);
+  }
+  for (const board of lead.heardBoards) {
+    add(board);
+  }
   // Filtered by gym as well: a roster still cached for another gym is not this one's.
-  for (const board of gymRoster ?? []) add(board);
+  for (const board of gymRoster ?? []) {
+    add(board);
+  }
   const keys = boardRowKeys(boards);
   const rows = boards
     .map((board, index) => ({
@@ -464,12 +496,18 @@ export function stabilizePickerTop(
   drawn: PickerTopContent<PickerTopBoard> | null,
   next: PickerTopView<PickerTopBoard>,
 ): PickerTopView<PickerTopBoard> {
-  if (drawn === null || (drawn.kind !== 'hero' && drawn.kind !== 'at_gym')) return next;
+  if (drawn === null || (drawn.kind !== 'hero' && drawn.kind !== 'at_gym')) {
+    return next;
+  }
   const nextContent = next.content;
   if (drawn.kind === 'hero') {
-    if (nextContent.kind === 'hero' && nextContent.board.key === drawn.board.key) return next;
+    if (nextContent.kind === 'hero' && nextContent.board.key === drawn.board.key) {
+      return next;
+    }
     const heroGym = drawn.board.board.gymUuid;
-    if (nextContent.kind === 'at_gym' && heroGym && nextContent.gymUuid === heroGym) return next;
+    if (nextContent.kind === 'at_gym' && heroGym && nextContent.gymUuid === heroGym) {
+      return next;
+    }
     // "In front of you" from what the scan hears now, not from when it was drawn.
     const strongestSignal = next.loudestBoardKey === drawn.board.key;
     return { ...next, content: { ...drawn, strongestSignal }, unnamed: null };
@@ -510,7 +548,9 @@ export function decisionAtDrawnTop(
     const sameGym = lead.kind === 'at_gym' && lead.gymUuid === drawn.gymUuid;
     const heardBoards: UserBoard[] = drawn.rows.filter((row) => drawn.heardKeys.has(row.key)).map((row) => row.board);
     for (const board of heardNamed) {
-      if (board.gymUuid !== drawn.gymUuid || heardBoards.some((listed) => isSameBoard(listed, board))) continue;
+      if (board.gymUuid !== drawn.gymUuid || heardBoards.some((listed) => isSameBoard(listed, board))) {
+        continue;
+      }
       heardBoards.push(board);
     }
     return {
@@ -528,13 +568,17 @@ export function decisionAtDrawnTop(
     const heroBoard = drawn.board.board;
     const heroGym = gymOf(heroBoard);
     if (heroGym) {
-      if (lead.kind === 'at_gym' && lead.gymUuid === heroGym.gymUuid) return decision;
+      if (lead.kind === 'at_gym' && lead.gymUuid === heroGym.gymUuid) {
+        return decision;
+      }
       const heardAtHeroGym = heardNamed.filter((board) => board.gymUuid === heroGym.gymUuid);
       if (heardAtHeroGym.length >= AT_GYM_MIN_HEARD) {
         return { ...decision, lead: { kind: 'at_gym', ...heroGym, source: 'scan', heardBoards: heardAtHeroGym } };
       }
     }
-    if (lead.kind === 'hero' && isSameBoard(lead.board, heroBoard)) return decision;
+    if (lead.kind === 'hero' && isSameBoard(lead.board, heroBoard)) {
+      return decision;
+    }
     // The hero stays, and no other gym's roster is fetched behind it.
     return {
       ...decision,
@@ -573,7 +617,9 @@ export function pickerTopBoardUuids(view: PickerTopView<PickerTopBoard>): Readon
   const uuids = new Set<string>();
   for (const row of pickerTopBoards(view.content)) {
     const uuid = boardUuidOrNull(row.board.uuid);
-    if (uuid !== null) uuids.add(uuid);
+    if (uuid !== null) {
+      uuids.add(uuid);
+    }
   }
   return uuids;
 }
@@ -646,12 +692,18 @@ export function collapsedRows<Row>(
   mustShow: (row: Row) => boolean,
   limit: number,
 ): readonly Row[] {
-  if (rows.length <= limit + 1) return rows;
+  if (rows.length <= limit + 1) {
+    return rows;
+  }
   const mustShowCount = rows.filter(mustShow).length;
   let otherRoom = Math.max(0, limit - mustShowCount);
   const shown = rows.filter((row) => {
-    if (mustShow(row)) return true;
-    if (otherRoom === 0) return false;
+    if (mustShow(row)) {
+      return true;
+    }
+    if (otherRoom === 0) {
+      return false;
+    }
     otherRoom -= 1;
     return true;
   });

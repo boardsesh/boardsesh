@@ -78,9 +78,15 @@ describe('authenticatedFetch on web', () => {
     const forcedSignOut = vi.fn();
     setOnForcedSignOut(forcedSignOut);
     fetchMock.mockImplementation((url: string | URL | Request) => {
-      if (url === `${WEB}/api/auth/session`) return Promise.resolve(jsonResponse({}));
-      if (url === `${WEB}/api/auth/csrf`) return Promise.resolve(jsonResponse({ csrfToken: 'csrf-token' }));
-      if (url === `${WEB}/api/auth/signout`) return Promise.resolve(jsonResponse({ url: '/app' }));
+      if (url === `${WEB}/api/auth/session`) {
+        return Promise.resolve(jsonResponse({}));
+      }
+      if (url === `${WEB}/api/auth/csrf`) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-token' }));
+      }
+      if (url === `${WEB}/api/auth/signout`) {
+        return Promise.resolve(jsonResponse({ url: '/app' }));
+      }
       return Promise.resolve(new Response(null, { status: 401 }));
     });
 
@@ -118,7 +124,9 @@ describe('authenticatedFetch on web', () => {
     setOnForcedSignOut(forcedSignOut);
     let sessionCalls = 0;
     fetchMock.mockImplementation((url: string | URL | Request) => {
-      if (url === '/graphql') return Promise.resolve(new Response(null, { status: 401 }));
+      if (url === '/graphql') {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
       if (url === `${WEB}/api/auth/session`) {
         sessionCalls += 1;
         // The first refresh confirms authenticated (driving the retry); every
@@ -127,9 +135,15 @@ describe('authenticatedFetch on web', () => {
           sessionCalls === 1 ? jsonResponse({ user: { id: 'user-1' }, authSessionId: 'login-1' }) : jsonResponse({}),
         );
       }
-      if (url === `${WEB}/api/internal/ws-auth`) return Promise.resolve(authenticatedBridgeResponse('new-jwe'));
-      if (url === `${WEB}/api/auth/csrf`) return Promise.resolve(jsonResponse({ csrfToken: 'csrf-token' }));
-      if (url === `${WEB}/api/auth/signout`) return Promise.resolve(jsonResponse({ url: '/app' }));
+      if (url === `${WEB}/api/internal/ws-auth`) {
+        return Promise.resolve(authenticatedBridgeResponse('new-jwe'));
+      }
+      if (url === `${WEB}/api/auth/csrf`) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-token' }));
+      }
+      if (url === `${WEB}/api/auth/signout`) {
+        return Promise.resolve(jsonResponse({ url: '/app' }));
+      }
       return Promise.resolve(new Response(null, { status: 401 }));
     });
 
@@ -144,10 +158,15 @@ describe('authenticatedFetch on web', () => {
     const forcedSignOut = vi.fn();
     setOnForcedSignOut(forcedSignOut);
     fetchMock.mockImplementation((url: string | URL | Request) => {
-      if (url === '/graphql') return Promise.resolve(new Response(null, { status: 401 }));
-      if (url === `${WEB}/api/auth/session`)
+      if (url === '/graphql') {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      if (url === `${WEB}/api/auth/session`) {
         return Promise.resolve(jsonResponse({ user: { id: 'user-1' }, authSessionId: 'login-1' }));
-      if (url === `${WEB}/api/internal/ws-auth`) return Promise.resolve(authenticatedBridgeResponse('new-jwe'));
+      }
+      if (url === `${WEB}/api/internal/ws-auth`) {
+        return Promise.resolve(authenticatedBridgeResponse('new-jwe'));
+      }
       return Promise.resolve(new Response(null, { status: 401 }));
     });
 
@@ -166,8 +185,12 @@ describe('authenticatedFetch on web', () => {
     setOnForcedSignOut(forcedSignOut);
     let sessionCalls = 0;
     fetchMock.mockImplementation((url: string | URL | Request) => {
-      if (url === '/graphql') return Promise.resolve(new Response(null, { status: 401 }));
-      if (url === `${WEB}/api/internal/ws-auth`) return Promise.resolve(authenticatedBridgeResponse('new-jwe'));
+      if (url === '/graphql') {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      if (url === `${WEB}/api/internal/ws-auth`) {
+        return Promise.resolve(authenticatedBridgeResponse('new-jwe'));
+      }
       if (url === `${WEB}/api/auth/session`) {
         sessionCalls += 1;
         // 1: refresh confirms authenticated; 2: post-retry confirmation is
@@ -175,7 +198,9 @@ describe('authenticatedFetch on web', () => {
         if (sessionCalls === 1) {
           return Promise.resolve(jsonResponse({ user: { id: 'user-1' }, authSessionId: 'login-1' }));
         }
-        if (sessionCalls === 2) return Promise.resolve(jsonResponse({}));
+        if (sessionCalls === 2) {
+          return Promise.resolve(jsonResponse({}));
+        }
         return Promise.reject(new Error('offline'));
       }
       return Promise.resolve(new Response(null, { status: 401 }));

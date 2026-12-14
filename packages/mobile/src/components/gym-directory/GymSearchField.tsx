@@ -58,7 +58,9 @@ export function GymSearchField({
   const showSuggestions = (inline || focused) && !closed && suggestions.length > 0;
   const inlineSuggestions = inline && showSuggestions ? suggestions : NO_PLACES;
   useEffect(() => {
-    if (inline) onSuggestionsChange?.(inlineSuggestions);
+    if (inline) {
+      onSuggestionsChange?.(inlineSuggestions);
+    }
   }, [inline, inlineSuggestions, onSuggestionsChange]);
 
   const handleFocus = useCallback(() => {

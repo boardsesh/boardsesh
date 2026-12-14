@@ -24,7 +24,9 @@ export function makeRadioSelectHandler<T extends string>(
   haptic: () => void = hapticSelection,
 ): (option: RadioOption<T>) => void {
   return (option) => {
-    if (option.disabled) return;
+    if (option.disabled) {
+      return;
+    }
     haptic();
     onChange(option.value);
   };

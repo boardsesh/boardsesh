@@ -114,7 +114,9 @@ export const OutlineSvgLayer = React.memo(function OutlineSvgLayer({
         overridden.push(ringToPathData(radiusRingToBoardPx(silhouetteOverride, hold)));
         // Keep the tracer's version visible underneath so the correction can be
         // judged against what it replaced.
-        if (shardOutline) ghost.push(ringToPathData(radiusRingToBoardPx(shardOutline, hold)));
+        if (shardOutline) {
+          ghost.push(ringToPathData(radiusRingToBoardPx(shardOutline, hold)));
+        }
       } else if (shardOutline) {
         traced.push(ringToPathData(radiusRingToBoardPx(shardOutline, hold)));
       } else {
@@ -139,9 +141,13 @@ export const OutlineSvgLayer = React.memo(function OutlineSvgLayer({
   // whichever role colour it already carries. The ring shown is the one for the
   // kind currently being edited, so switching mode moves the highlight.
   const selectedPath = useMemo(() => {
-    if (selectedPlacementId == null) return '';
+    if (selectedPlacementId == null) {
+      return '';
+    }
     const hold = holdById.get(selectedPlacementId);
-    if (!hold) return '';
+    if (!hold) {
+      return '';
+    }
     if (editKind === 'LED_INNER') {
       const ledInnerOverride = ledInnerByPlacement.get(hold.id);
       return ledInnerOverride ? ringToPathData(radiusRingToBoardPx(ledInnerOverride, hold)) : '';
@@ -157,7 +163,9 @@ export const OutlineSvgLayer = React.memo(function OutlineSvgLayer({
   const draftProps = useAnimatedProps(() => {
     'worklet';
     const points = draftPointsSV.value;
-    if (points.length < 4) return { d: '' };
+    if (points.length < 4) {
+      return { d: '' };
+    }
     let path = `M${points[0]} ${points[1]}`;
     for (let index = 2; index < points.length; index += 2) {
       path += `L${points[index]} ${points[index + 1]}`;
@@ -165,7 +173,9 @@ export const OutlineSvgLayer = React.memo(function OutlineSvgLayer({
     return { d: path };
   });
 
-  if (renderWidth <= 0 || renderHeight <= 0) return null;
+  if (renderWidth <= 0 || renderHeight <= 0) {
+    return null;
+  }
 
   return (
     <Svg

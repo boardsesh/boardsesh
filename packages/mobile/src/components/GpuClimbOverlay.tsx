@@ -76,9 +76,15 @@ const NO_GPU_PREFETCH_FRAMES: readonly string[] = [];
 /** The native look event as a status, or null for a payload this app does not know. */
 function swapLookStatus(event: ClimbOverlayGPUSwapLookState): SwapLookStatus | null {
   const reachOff = typeof event.reachOff === 'string' ? { reachOff: event.reachOff } : {};
-  if (event.state === 'off') return { state: 'off', reason: event.reason ?? 'unknown' };
-  if (event.state === 'ready') return { state: 'ready', ...reachOff };
-  if (event.state === 'on' && typeof event.holds === 'number') return { state: 'on', holds: event.holds, ...reachOff };
+  if (event.state === 'off') {
+    return { state: 'off', reason: event.reason ?? 'unknown' };
+  }
+  if (event.state === 'ready') {
+    return { state: 'ready', ...reachOff };
+  }
+  if (event.state === 'on' && typeof event.holds === 'number') {
+    return { state: 'on', holds: event.holds, ...reachOff };
+  }
   return null;
 }
 
@@ -149,7 +155,9 @@ export function GpuClimbOverlay({
   const swapLookState = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<ClimbOverlayGPUSwapLookState>) => {
       const status = swapLookStatus(nativeEvent);
-      if (status) onTransitionLook?.(status);
+      if (status) {
+        onTransitionLook?.(status);
+      }
     },
     [onTransitionLook],
   );
@@ -164,7 +172,9 @@ export function GpuClimbOverlay({
     pagePosition?: number;
     swapFrame?: NativeWallSwapFrame | SequencedSwapFrame;
   } => {
-    if (!swap || !swapFrame) return { pagePosition: reduceMotion ? centerPage : (pagePosition?.value ?? centerPage) };
+    if (!swap || !swapFrame) {
+      return { pagePosition: reduceMotion ? centerPage : (pagePosition?.value ?? centerPage) };
+    }
     if (!swapCommand) {
       return { swapFrame: nativeWallSwapFrame(shippedSwapFrame(swapFrame.value), climbOverlayGpuApiVersion) };
     }
@@ -189,15 +199,21 @@ export function GpuClimbOverlay({
     };
   }, [requestId, onReset, appActive]);
   useEffect(() => {
-    if (!appActive) return;
+    if (!appActive) {
+      return;
+    }
     // A missed deadline says this phone was slow or the view left the screen,
     // not that the config is broken. Fall back for these frames on this mount
     // only; the next frames try the GPU again.
     const timeout = setTimeout(() => {
-      if (!isAppActiveNow() || currentRequest.current !== requestId || answered.current) return;
+      if (!isAppActiveNow() || currentRequest.current !== requestId || answered.current) {
+        return;
+      }
       answered.current = true;
       failureReported.current = true;
-      if (__DEV__) console.info('[gpu-climb-live]', JSON.stringify({ requestId, reason: 'presentation-timeout' }));
+      if (__DEV__) {
+        console.info('[gpu-climb-live]', JSON.stringify({ requestId, reason: 'presentation-timeout' }));
+      }
       onTransitionError?.('presentation-timeout');
       reportGpuFallback(
         { boardName, apiVersion: climbOverlayGpuApiVersion, surface: animateEdits ? 'editor' : 'player' },
@@ -211,7 +227,9 @@ export function GpuClimbOverlay({
   }, [requestId, configJson, onFailure, boardName, animateEdits, appActive, onTransitionError]);
   const ready = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<ClimbOverlayGPUReady>) => {
-      if (!isAppActiveNow() || currentRequest.current !== nativeEvent.requestId || answered.current) return;
+      if (!isAppActiveNow() || currentRequest.current !== nativeEvent.requestId || answered.current) {
+        return;
+      }
       answered.current = true;
       reportGpuPreparation(
         { boardName, apiVersion: climbOverlayGpuApiVersion, surface: animateEdits ? 'editor' : 'player' },
@@ -254,9 +272,13 @@ export function GpuClimbOverlay({
   );
   const failed = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<ClimbOverlayGPUFailure>) => {
-      if (!isAppActiveNow() || currentRequest.current !== nativeEvent.requestId || failureReported.current) return;
+      if (!isAppActiveNow() || currentRequest.current !== nativeEvent.requestId || failureReported.current) {
+        return;
+      }
       const reason = classifyGpuFallback(nativeEvent.reason);
-      if (reason === 'cancelled') return;
+      if (reason === 'cancelled') {
+        return;
+      }
       answered.current = true;
       failureReported.current = true;
       const failureScope = resolveGpuFailureScope(nativeEvent.failureScope, nativeEvent.reason, reason);
@@ -310,7 +332,9 @@ export function GpuClimbOverlay({
       />
     );
   }
-  if (!NativeFrameClimbOverlayGPU) return null;
+  if (!NativeFrameClimbOverlayGPU) {
+    return null;
+  }
   return (
     <NativeFrameClimbOverlayGPU
       style={StyleSheet.absoluteFill}

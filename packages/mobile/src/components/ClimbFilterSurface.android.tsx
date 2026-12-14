@@ -66,14 +66,18 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
     }, []);
 
     const finishClose = useCallback((generation: number) => {
-      if (!mountedRef.current || generation !== generationRef.current || !openRef.current) return;
+      if (!mountedRef.current || generation !== generationRef.current || !openRef.current) {
+        return;
+      }
       openRef.current = false;
       closingRef.current = false;
       setPresentation(null);
       onChangeRef.current(-1);
     }, []);
     const dismiss = useCallback(() => {
-      if (!openRef.current || closingRef.current) return;
+      if (!openRef.current || closingRef.current) {
+        return;
+      }
       closingRef.current = true;
       const generation = generationRef.current;
       const nativeHandle = nativeRef.current;
@@ -81,7 +85,9 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
       void Promise.resolve()
         .then(() => nativeHandle?.hide())
         .catch((error: unknown) => {
-          if (__DEV__) console.warn('[filters] native hide unavailable', error);
+          if (__DEV__) {
+            console.warn('[filters] native hide unavailable', error);
+          }
         })
         .then(() => finishClose(generation));
     }, [finishClose]);
@@ -102,12 +108,20 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
           const generation = generationRef.current;
           void Promise.resolve()
             .then(() => {
-              if (!mountedRef.current || generation !== generationRef.current || !openRef.current || closingRef.current)
+              if (
+                !mountedRef.current ||
+                generation !== generationRef.current ||
+                !openRef.current ||
+                closingRef.current
+              ) {
                 return;
+              }
               return expanded ? nativeHandle?.expand() : nativeHandle?.partialExpand();
             })
             .catch((error: unknown) => {
-              if (__DEV__) console.warn('[filters] native snap unavailable', error);
+              if (__DEV__) {
+                console.warn('[filters] native snap unavailable', error);
+              }
             });
         }
         onChangeRef.current(expanded ? 1 : 0);
@@ -129,7 +143,9 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
       }),
       [dismiss, snapToIndex],
     );
-    if (!presentation) return null;
+    if (!presentation) {
+      return null;
+    }
     return (
       <ComposeHost style={[styles.host, { width: windowWidth }]}>
         <ModalBottomSheet
@@ -156,10 +172,13 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
               ...(onPresented
                 ? [
                     onGloballyPositioned(({ width, height }) => {
-                      if (width <= 0 || height <= 0 || observedPresentationRef.current === presentation.generation)
+                      if (width <= 0 || height <= 0 || observedPresentationRef.current === presentation.generation) {
                         return;
+                      }
                       const handle = nativeRef.current;
-                      if (!handle) return;
+                      if (!handle) {
+                        return;
+                      }
                       observedPresentationRef.current = presentation.generation;
                       // Layout happens before Compose's entrance animation. Await
                       // the native command for the intended anchor before reporting it.
@@ -171,11 +190,14 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
                             openRef.current &&
                             !closingRef.current &&
                             presentation.generation === generationRef.current
-                          )
+                          ) {
                             onPresented();
+                          }
                         })
                         .catch((error: unknown) => {
-                          if (__DEV__) console.warn('[filters] native presentation unavailable', error);
+                          if (__DEV__) {
+                            console.warn('[filters] native presentation unavailable', error);
+                          }
                         });
                     }),
                   ]
@@ -216,8 +238,9 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
                   !openRef.current ||
                   closingRef.current ||
                   presentation.generation !== generationRef.current
-                )
+                ) {
                   return;
+                }
                 snapToIndex(1);
               }}
             />

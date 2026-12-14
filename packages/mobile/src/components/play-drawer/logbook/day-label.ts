@@ -33,7 +33,9 @@ export function ledgerDayKeys(nowMs: number): LedgerDayKeys {
 // anywhere west of Greenwich.
 function localDateFromDayKey(dayKey: string): Date | null {
   const [year, month, day] = dayKey.split('-').map(Number);
-  if (!year || !month || !day) return null;
+  if (!year || !month || !day) {
+    return null;
+  }
   return new Date(year, month - 1, day);
 }
 
@@ -44,7 +46,9 @@ function sameYear(dayKey: string, todayKey: string): boolean {
 /** "28 Sep" this year, "28 Sep 2025" otherwise. For use inside a sentence. */
 export function formatLedgerDate(dayKey: string, todayKey: string, locale?: string): string {
   const date = localDateFromDayKey(dayKey);
-  if (!date) return dayKey;
+  if (!date) {
+    return dayKey;
+  }
   const options = sameYear(dayKey, todayKey) ? SAME_YEAR_DATE_OPTIONS : OTHER_YEAR_DATE_OPTIONS;
   return getCachedDateTimeFormat(locale, options).format(date);
 }
@@ -57,10 +61,16 @@ export type LedgerDayLabelOptions = LedgerDayKeys & {
 
 /** A day's heading: "Today", "Yesterday", "Mon 28 Sep", or "28 Sep 2025". */
 export function formatLedgerDayLabel(dayKey: string, options: LedgerDayLabelOptions): string {
-  if (dayKey === options.todayKey) return options.todayLabel;
-  if (dayKey === options.yesterdayKey) return options.yesterdayLabel;
+  if (dayKey === options.todayKey) {
+    return options.todayLabel;
+  }
+  if (dayKey === options.yesterdayKey) {
+    return options.yesterdayLabel;
+  }
   const date = localDateFromDayKey(dayKey);
-  if (!date) return dayKey;
+  if (!date) {
+    return dayKey;
+  }
   const formatOptions = sameYear(dayKey, options.todayKey) ? SAME_YEAR_DAY_OPTIONS : OTHER_YEAR_DATE_OPTIONS;
   return getCachedDateTimeFormat(options.locale, formatOptions).format(date);
 }

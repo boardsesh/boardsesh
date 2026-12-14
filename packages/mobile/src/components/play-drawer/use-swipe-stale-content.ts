@@ -42,8 +42,12 @@ export function staleContentFrame({
 }: StaleContentInput): { opacity: number; follows: boolean } {
   'worklet';
   const rendered = processedStep === uiSteps;
-  if (rendered && flingDirection !== 0) return { opacity: 1, follows: false };
-  if (!rendered && flingDirection === 0) return { opacity: 0, follows: false };
+  if (rendered && flingDirection !== 0) {
+    return { opacity: 1, follows: false };
+  }
+  if (!rendered && flingDirection === 0) {
+    return { opacity: 0, follows: false };
+  }
   const progress = slideWidth > 0 ? Math.min(1, Math.abs(translateX) / slideWidth) : 0;
   return { opacity: 1 - Math.min(1, progress * 2), follows: true };
 }
@@ -77,7 +81,9 @@ export function useSwipeStaleContentStyle(pager: SwipePager): AnimatedStyle<View
         opacity.value = withTiming(frame.opacity, { duration: timing.fast });
         return;
       }
-      if (!frame.follows) return;
+      if (!frame.follows) {
+        return;
+      }
       // Following the board. A fade still under way carries on to where the
       // board now puts it, in the time it had left, rather than jumping there.
       const left = fadeEndsAt.value - now;

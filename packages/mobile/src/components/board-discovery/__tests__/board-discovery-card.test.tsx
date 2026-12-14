@@ -96,7 +96,9 @@ vi.mock('../../AppMenu', () => ({
   AppMenu: (props: CapturedMenu & { children?: ReactNode }) => {
     if (props.trigger === 'longPress') {
       menus.hold = props;
-      if (props.menuRef) props.menuRef.current = { open: menus.open };
+      if (props.menuRef) {
+        props.menuRef.current = { open: menus.open };
+      }
       return createElement('div', { 'data-testid': 'hold-menu' }, props.children);
     }
     menus.button = props;
@@ -212,7 +214,9 @@ function menuWith(capabilities: BoardCardMenuCapabilities = EVERYTHING): BoardCa
 
 function styleOf(element: Element | null): Record<string, unknown> {
   const raw = element?.getAttribute('data-style');
-  if (raw === null || raw === undefined) return {};
+  if (raw === null || raw === undefined) {
+    return {};
+  }
   const parsed: unknown = JSON.parse(raw);
   return (Array.isArray(parsed) ? Object.assign({}, ...parsed.filter((entry) => entry !== null)) : parsed) as Record<
     string,
@@ -223,7 +227,9 @@ function styleOf(element: Element | null): Record<string, unknown> {
 /** The subtitle line's glyphs and text, in the order they render. */
 function subtitleSequence(container: HTMLElement): string[] {
   const line = container.querySelector('[data-testid="board-card-subtitle"]');
-  if (!line) return [];
+  if (!line) {
+    return [];
+  }
   return [...line.children].map((child) => child.getAttribute('data-icon') ?? child.textContent ?? '');
 }
 

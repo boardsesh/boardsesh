@@ -105,7 +105,9 @@ export function createFakeGraphqlWsServer() {
       this.url = url.toString();
       sockets.push(this);
       setTimeout(() => {
-        if (this.readyState !== 0) return;
+        if (this.readyState !== 0) {
+          return;
+        }
         this.readyState = 1;
         this.onopen?.({} as Event);
       }, 0);
@@ -125,11 +127,15 @@ export function createFakeGraphqlWsServer() {
         this.liveSubscriptions.delete(frame.id);
         return;
       }
-      if (frame.type === 'subscribe' && frame.id) this.handleOperation(frame.id, frame.payload ?? {});
+      if (frame.type === 'subscribe' && frame.id) {
+        this.handleOperation(frame.id, frame.payload ?? {});
+      }
     }
 
     close(code = 1000, reason = ''): void {
-      if (this.readyState >= 2) return;
+      if (this.readyState >= 2) {
+        return;
+      }
       this.readyState = 2;
       setTimeout(() => {
         this.readyState = 3;
@@ -211,7 +217,9 @@ export function createFakeGraphqlWsServer() {
           // its ~350 ms reconnect grace runs out.
           const latencyMs = queueFeed.joinLatencyMs;
           setTimeout(() => {
-            if (this.readyState !== 1) return;
+            if (this.readyState !== 1) {
+              return;
+            }
             this.completeJoin(id, variables);
           }, latencyMs);
           return;
@@ -276,9 +284,13 @@ export function createFakeGraphqlWsServer() {
         queueFeed.sequence += 1;
         const { sequence } = queueFeed;
         for (const socket of sockets) {
-          if (socket.readyState !== 1) continue;
+          if (socket.readyState !== 1) {
+            continue;
+          }
           for (const [subscriptionId, name] of socket.liveSubscriptions) {
-            if (name !== 'QueueUpdates') continue;
+            if (name !== 'QueueUpdates') {
+              continue;
+            }
             socket.deliverLater([
               {
                 id: subscriptionId,
@@ -310,7 +322,9 @@ export function createFakeGraphqlWsServer() {
     deliverLater(messages: Array<Record<string, unknown>>): void {
       setTimeout(() => {
         for (const message of messages) {
-          if (this.readyState !== 1) return;
+          if (this.readyState !== 1) {
+            return;
+          }
           this.onmessage?.({ data: JSON.stringify(message) } as MessageEvent);
         }
       }, 0);

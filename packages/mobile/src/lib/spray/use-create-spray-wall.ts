@@ -237,7 +237,9 @@ export function useDiscardSprayWallDraft() {
       layoutId: number;
     }): Promise<void> => {
       const client = getHttpClient();
-      if (versionId) await client.request(DISCARD_SPRAY_WALL_VERSION, { input: { versionId } });
+      if (versionId) {
+        await client.request(DISCARD_SPRAY_WALL_VERSION, { input: { versionId } });
+      }
       await client.request(DELETE_SPRAY_WALL, { uuid: wallUuid });
       // Initial drafts stay registered between editor and look steps. Explicit
       // Start over deletes that wall, so withdraw its geometry and erase its

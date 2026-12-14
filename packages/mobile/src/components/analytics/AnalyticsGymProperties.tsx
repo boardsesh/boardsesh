@@ -32,7 +32,9 @@ export function AnalyticsGymProperties(): null {
     // map until the persisted one has been read back off disk. So the first
     // `$screen` / `OTA Update Status` of a launch carries last launch's gym, and
     // this effect corrects it as soon as the board query settles.
-    if (isPending) return;
+    if (isPending) {
+      return;
+    }
     // A board can carry a gym id with no uuid/name resolved yet (or none at all,
     // for a home wall). Both are needed for a usable breakdown, so anything short
     // of the pair clears the property rather than stamping a half-identified gym.

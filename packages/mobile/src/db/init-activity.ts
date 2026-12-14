@@ -28,13 +28,19 @@ function notify(): void {
 /** Marks one attempt as running. Call the returned function once it settles. */
 export function beginDatabaseInitAttempt(): () => void {
   runningAttempts += 1;
-  if (runningAttempts === 1) notify();
+  if (runningAttempts === 1) {
+    notify();
+  }
   let ended = false;
   return () => {
-    if (ended) return;
+    if (ended) {
+      return;
+    }
     ended = true;
     runningAttempts -= 1;
-    if (runningAttempts === 0) notify();
+    if (runningAttempts === 0) {
+      notify();
+    }
   };
 }
 

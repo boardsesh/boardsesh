@@ -56,7 +56,9 @@ const EMPTY_SET = new Set<string>();
 // itself.
 const notWired = (method: string) => async (): Promise<never> => {
   const message = `[PlaylistsProvider] ${method}() called but PlaylistsProvider was mounted with default props. Wire a mobile equivalent of useClimbActionsData and pass its result in before invoking mutations.`;
-  if (__DEV__) console.error(message);
+  if (__DEV__) {
+    console.error(message);
+  }
   throw new Error(message);
 };
 
@@ -139,7 +141,9 @@ export function PlaylistsProvider({
         hasIcon: !!icon,
       });
       // The server's answer, not the request: it is what climbers can see.
-      if (created.isPublic) trackPlaylistMadePublic('create', created.boardType);
+      if (created.isPublic) {
+        trackPlaylistMadePublic('create', created.boardType);
+      }
       return created;
     },
     [createPlaylist],
@@ -197,7 +201,9 @@ export function PlaylistsProvider({
 
 export function usePlaylistsContext(): PlaylistsContextValue {
   const ctx = useContext(PlaylistsContext);
-  if (!ctx) throw new Error('usePlaylistsContext must be used within a PlaylistsProvider');
+  if (!ctx) {
+    throw new Error('usePlaylistsContext must be used within a PlaylistsProvider');
+  }
   return ctx;
 }
 

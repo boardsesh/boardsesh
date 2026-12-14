@@ -57,10 +57,16 @@ export const SESSION_TIMER_RESTART_GRACE_MS = AUTO_ADVANCE_OVERDUE_GRACE_MS;
 
 /** The instant the current rest started, as far as a restart is concerned. */
 function restartMarkMs(snapshot: SessionTimerSnapshot): number | null {
-  if (snapshot.status === 'off') return null;
+  if (snapshot.status === 'off') {
+    return null;
+  }
   const cycleStartMs = isLiveSessionTimerSnapshot(snapshot) ? snapshot.cycleStartMs : null;
-  if (cycleStartMs === null) return snapshot.lastAdvanceMs;
-  if (snapshot.lastAdvanceMs === null) return cycleStartMs;
+  if (cycleStartMs === null) {
+    return snapshot.lastAdvanceMs;
+  }
+  if (snapshot.lastAdvanceMs === null) {
+    return cycleStartMs;
+  }
   return Math.max(cycleStartMs, snapshot.lastAdvanceMs);
 }
 
@@ -80,9 +86,13 @@ function tickStartedFixedWindow(
   next: SessionTimerLiveSnapshot,
   periodSeconds: number,
 ): boolean {
-  if (prev.status !== 'waiting') return false;
+  if (prev.status !== 'waiting') {
+    return false;
+  }
   const tickMs = getRestTimerStartMs(next.lastTickAt);
-  if (tickMs === null) return false;
+  if (tickMs === null) {
+    return false;
+  }
   return next.cycleStartMs >= tickMs && next.cycleStartMs < tickMs + periodSeconds * 1000;
 }
 
@@ -107,13 +117,19 @@ function newRestCause(
 ): NewRestCause {
   const prevTickAt = prev.status === 'off' ? null : prev.lastTickAt;
   const prevAdvanceMs = prev.status === 'off' ? null : prev.lastAdvanceMs;
-  if (next.lastAdvanceMs !== null && next.lastAdvanceMs !== prevAdvanceMs) return 'advance';
-  if (next.lastTickAt === null || next.lastTickAt === prevTickAt) return 'clock';
+  if (next.lastAdvanceMs !== null && next.lastAdvanceMs !== prevAdvanceMs) {
+    return 'advance';
+  }
+  if (next.lastTickAt === null || next.lastTickAt === prevTickAt) {
+    return 'clock';
+  }
   const tickStartedRest =
     !isLiveSessionTimerSnapshot(next) ||
     next.periodSeconds === null ||
     tickStartedFixedWindow(prev, next, next.periodSeconds);
-  if (!tickStartedRest) return 'clock';
+  if (!tickStartedRest) {
+    return 'clock';
+  }
   return next.lastTickAt === savedTickAt ? 'savedTick' : 'restoredTick';
 }
 
@@ -129,21 +145,31 @@ export function deriveSessionTimerCommands(
   nowMs: number,
   savedTickAt: string | null,
 ): SessionTimerCommand[] {
-  if (prev === null) return [];
+  if (prev === null) {
+    return [];
+  }
 
-  if (next.status === 'off') return prev.status === 'off' ? [] : [{ kind: 'reset' }];
+  if (next.status === 'off') {
+    return prev.status === 'off' ? [] : [{ kind: 'reset' }];
+  }
 
   const nextMarkMs = restartMarkMs(next);
-  if (nextMarkMs === null) return [];
+  if (nextMarkMs === null) {
+    return [];
+  }
 
   const prevMarkMs = restartMarkMs(prev);
-  if (prevMarkMs !== null && nextMarkMs <= prevMarkMs) return [];
+  if (prevMarkMs !== null && nextMarkMs <= prevMarkMs) {
+    return [];
+  }
 
   const cause = newRestCause(prev, next, savedTickAt);
   // No climb was logged on this phone just now. The gym clock already counted
   // that one (its own tick restarted it then, with the rest timer off), or never
   // heard of it (logged elsewhere), so zeroing it now would cut a running rest.
-  if (cause === 'restoredTick') return [];
+  if (cause === 'restoredTick') {
+    return [];
+  }
   if (cause !== 'clock') {
     return isFresh(nextMarkMs, nowMs) ? [{ kind: 'restartCountUp', cycleStartMs: nextMarkMs }] : [];
   }
@@ -158,7 +184,9 @@ export function deriveSessionTimerCommands(
     return [];
   }
 
-  if (nowMs - nextMarkMs > SESSION_TIMER_RESTART_GRACE_MS) return [];
+  if (nowMs - nextMarkMs > SESSION_TIMER_RESTART_GRACE_MS) {
+    return [];
+  }
   return [{ kind: 'restartCountUp', cycleStartMs: nextMarkMs }];
 }
 
@@ -185,9 +213,13 @@ export function deriveSessionTimerTickCommand({
   climbedAtMs,
   nowMs,
 }: SessionTimerTickInput): SessionTimerCommand | null {
-  if (restTimerArmed) return null;
+  if (restTimerArmed) {
+    return null;
+  }
   // An unreadable timestamp counts as now, the way the rest timer's store reads it.
   const tickMs = climbedAtMs ?? nowMs;
-  if (!isFresh(tickMs, nowMs)) return null;
+  if (!isFresh(tickMs, nowMs)) {
+    return null;
+  }
   return { kind: 'restartCountUp', cycleStartMs: nowMs };
 }

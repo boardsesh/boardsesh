@@ -75,7 +75,9 @@ export const MY_CLIMBS_SHELF_PADDING = 8;
 
 /** What the closed shelf takes from the board: nothing when it is hidden (signed out). */
 export function myClimbsShelfReserve(visible: boolean, measuredRowHeight: number | undefined): number {
-  if (!visible) return 0;
+  if (!visible) {
+    return 0;
+  }
   return (measuredRowHeight ?? MY_CLIMBS_ROW_HEIGHT) + MY_CLIMBS_SHELF_PADDING;
 }
 

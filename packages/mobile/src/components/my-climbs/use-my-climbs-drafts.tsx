@@ -61,7 +61,9 @@ export function useMyClimbsDrafts({
         focusedOnceRef.current = true;
         return;
       }
-      if (enabled) void refetch();
+      if (enabled) {
+        void refetch();
+      }
     }, [enabled, refetch]),
   );
 

@@ -114,7 +114,9 @@ export const SprayRefineLayer = React.memo(function SprayRefineLayer({
   useAnimatedReaction(
     () => boardZoomSV.value,
     (zoom) => {
-      if (zoomMirrorSV) zoomMirrorSV.value = zoom;
+      if (zoomMirrorSV) {
+        zoomMirrorSV.value = zoom;
+      }
     },
     [boardZoomSV, zoomMirrorSV],
   );
@@ -128,7 +130,9 @@ export const SprayRefineLayer = React.memo(function SprayRefineLayer({
     const points = pointsSV.value;
     const strokeWidth =
       refineBrushRadiusAtZoom(brushPtSV.value, boardPxPerPt, strokeZoomSV.value, floorBoardPx, capBoardPx) * 2;
-    if (points.length < 2) return { d: '', strokeWidth };
+    if (points.length < 2) {
+      return { d: '', strokeWidth };
+    }
     let path = `M${points[0]} ${points[1]}`;
     if (points.length < 4) {
       path += `L${points[0] + DAB_NUDGE_BOARD_PX} ${points[1]}`;
@@ -148,7 +152,9 @@ export const SprayRefineLayer = React.memo(function SprayRefineLayer({
     };
   });
 
-  if (renderWidth <= 0 || renderHeight <= 0) return null;
+  if (renderWidth <= 0 || renderHeight <= 0) {
+    return null;
+  }
 
   const strokeColor = mode === 'add' ? brandColors.primary : overlays.scrim;
   const strokeOpacity = mode === 'add' ? ADD_STROKE_OPACITY : ERASE_STROKE_OPACITY;

@@ -35,9 +35,13 @@ function worstPairDeltaE(roles: CvdPaletteRoleColors, transform: CvdTransformKey
   let worst: { pair: string; dE00: number } | null = null;
   for (const [roleA, roleB] of rolePairs()) {
     const dE00 = deltaEHex(roles[roleA], roles[roleB], transform);
-    if (worst === null || dE00 < worst.dE00) worst = { pair: `${roleA}/${roleB}`, dE00 };
+    if (worst === null || dE00 < worst.dE00) {
+      worst = { pair: `${roleA}/${roleB}`, dE00 };
+    }
   }
-  if (!worst) throw new Error('no role pairs');
+  if (!worst) {
+    throw new Error('no role pairs');
+  }
   return worst;
 }
 

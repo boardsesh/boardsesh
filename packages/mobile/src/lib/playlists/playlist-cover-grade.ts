@@ -43,7 +43,9 @@ export function playlistCoverAngle(
   name: string | null | undefined,
   creatorId: string | null | undefined,
 ): number | null {
-  if (!name || creatorId !== BOARDSESH_RECOMMENDATIONS_USER_ID) return null;
+  if (!name || creatorId !== BOARDSESH_RECOMMENDATIONS_USER_ID) {
+    return null;
+  }
   return generatedPlaylistDisplay(name).angle;
 }
 
@@ -53,7 +55,9 @@ export function playlistCoverGradeProps(
   gradeSummary: PlaylistGradeSummary | null | undefined,
   angle?: number | null,
 ): PlaylistCoverGradeProps {
-  if (!boardType || !gradeSummary || gradeSummary.gradedClimbCount <= 0) return NO_COVER_GRADE;
+  if (!boardType || !gradeSummary || gradeSummary.gradedClimbCount <= 0) {
+    return NO_COVER_GRADE;
+  }
   return {
     coverBoardType: boardType,
     coverGradeLow: gradeSummary.p10Difficulty,
@@ -85,16 +89,22 @@ export function playlistCoverGrade(
   { coverBoardType, coverGradeLow, coverGradeHigh, coverAngle }: PlaylistCoverGradeProps,
   gradeFormat: GradeDisplayFormat,
 ): PlaylistCoverGrade | null {
-  if (!coverBoardType || coverGradeLow == null || coverGradeHigh == null) return null;
+  if (!coverBoardType || coverGradeLow == null || coverGradeHigh == null) {
+    return null;
+  }
   const labelFormat: GradeDisplayFormat = gradeFormat === 'both' ? 'v-grade' : gradeFormat;
   const lowLabel = formatGradeByDifficultyId(coverGradeLow, labelFormat, coverBoardType);
   const highLabel = formatGradeByDifficultyId(coverGradeHigh, labelFormat, coverBoardType);
   const range = gradeCoverRange(lowLabel, highLabel);
-  if (!range) return null;
+  if (!range) {
+    return null;
+  }
   const lowColor = getVGradeColor(formatGradeByDifficultyId(coverGradeLow, 'v-grade', coverBoardType));
   const highColor = getVGradeColor(formatGradeByDifficultyId(coverGradeHigh, 'v-grade', coverBoardType));
   const groundFrom = lowColor ?? highColor;
-  if (!groundFrom) return null;
+  if (!groundFrom) {
+    return null;
+  }
   const brand = formatBoardDisplayName(coverBoardType).toUpperCase();
   const low = lowLabel ?? highLabel ?? range.line;
   return {

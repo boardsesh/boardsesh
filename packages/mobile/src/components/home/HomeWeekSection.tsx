@@ -42,7 +42,9 @@ const LONG_WEEKDAY: Intl.DateTimeFormatOptions = { weekday: 'long' };
 export const HomeWeekSection = memo(function HomeWeekSection() {
   const summary = useWeekSummary(true);
   const { t } = useTranslation('feed');
-  if (!summary) return null;
+  if (!summary) {
+    return null;
+  }
   return (
     <HomeSectionFrame title={t('mobile.home.sections.week.title')} testID="home-section-week">
       <HomeWeekCard summary={summary} />
@@ -59,7 +61,9 @@ export const HomeWeekCard = memo(function HomeWeekCard({ summary }: { summary: W
 
   const { record, hardestSend } = summary;
   const openRecord = useCallback(() => {
-    if (!record) return;
+    if (!record) {
+      return;
+    }
     const { climbUuid, boardType, layoutId, angle } = record.entry;
     hapticLight();
     track(SHARED_EVENTS.HomeSectionTapped, { section: 'week', target: 'record' });

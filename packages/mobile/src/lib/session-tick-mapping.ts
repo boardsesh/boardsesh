@@ -29,7 +29,9 @@ type Router = ReturnType<typeof useRouter>;
  * never a user's own logged one.
  */
 export function sessionTickToClimb(tick: SessionDetailTick): ClimbListItemClimb | null {
-  if (!tick.frames) return null;
+  if (!tick.frames) {
+    return null;
+  }
   const isUngraded = tick.difficulty == null;
   return {
     uuid: tick.climbUuid,
@@ -61,7 +63,9 @@ export function sessionTickToClimb(tick: SessionDetailTick): ClimbListItemClimb 
  */
 export function navigateToSessionClimb(router: Router, tick: SessionDetailTick): void {
   const config = renderBoardToPlaylistConfig(tick.boardType, tick.layoutId, tick.renderBoard);
-  if (!config) return;
+  if (!config) {
+    return;
+  }
   router.push({
     pathname: '/(tabs)/climbs/[climbUuid]',
     params: {

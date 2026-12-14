@@ -54,7 +54,9 @@ export function WorkoutRunSessionSync() {
     const generation = captureAuthCredentialGeneration();
     // A failed read keeps the recap unowned (no screen shows it) and sends nothing.
     void readSignedInUserIdOrNull().then((ownerUserId) => {
-      if (isAuthCredentialGenerationCurrent(generation)) keep(ownerUserId);
+      if (isAuthCredentialGenerationCurrent(generation)) {
+        keep(ownerUserId);
+      }
     });
   });
 
@@ -64,7 +66,9 @@ export function WorkoutRunSessionSync() {
       const generation = captureAuthCredentialGeneration();
       // A failed read leaves it unknown: a run cleared meanwhile reads the token itself.
       void readSignedInUserIdOrNull().then((userId) => {
-        if (!mounted || !isAuthCredentialGenerationCurrent(generation)) return;
+        if (!mounted || !isAuthCredentialGenerationCurrent(generation)) {
+          return;
+        }
         accountRef.current = { generation, userId };
       });
     };
@@ -102,7 +106,9 @@ export function WorkoutRunSessionSync() {
     if (previousSessionId !== null && previousSessionId !== sessionId) {
       void clearWorkoutRunForSession(previousSessionId, keepRecapRef.current);
     }
-    if (sessionId !== null) void hydrateWorkoutRun(sessionId);
+    if (sessionId !== null) {
+      void hydrateWorkoutRun(sessionId);
+    }
   }, [sessionId]);
 
   // Asks to move the board when a Set angle block's stage comes up on the wall.

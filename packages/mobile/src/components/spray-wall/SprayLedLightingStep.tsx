@@ -70,13 +70,20 @@ export function SprayLedLightingStep({
   const lastLit = useRef('');
   const { available, show, stop } = preview;
   useEffect(() => {
-    if (!available || indicesKey === lastLit.current) return;
+    if (!available || indicesKey === lastLit.current) {
+      return;
+    }
     lastLit.current = indicesKey;
-    if (indicesKey) void show(indicesKey.split(',').map(Number));
-    else void stop();
+    if (indicesKey) {
+      void show(indicesKey.split(',').map(Number));
+    } else {
+      void stop();
+    }
   }, [available, indicesKey, show, stop]);
   const visibleWiredLeds = useMemo(() => {
-    if (!layout.wiring) return [];
+    if (!layout.wiring) {
+      return [];
+    }
     const onPhoto = sprayPhotoCoverage(source);
     const { width: frameWidth, height: frameHeight } = source.frame;
     const visible = new Set(
@@ -109,7 +116,9 @@ export function SprayLedLightingStep({
     { key: 'holds' as const, label: t('sprayLedSetup.selectHolds') },
   ];
   function selectKind(next: 'holes' | 'holds') {
-    if (next === kind) return;
+    if (next === kind) {
+      return;
+    }
     setKind(next);
     clearSelection();
     void preview.stop();
@@ -128,11 +137,15 @@ export function SprayLedLightingStep({
       kind === 'holds'
         ? findSprayHoldAtPoint(visibleHolds, point, source.frame)
         : nearestPhotoPointIndex(layout.holes, point, photoWidth, photoHeight, 18);
-    if (id === null || id < 0) return;
+    if (id === null || id < 0) {
+      return;
+    }
     // A tap during a full-wall test replaces that test, even with an unwired selection.
     if (testingStrip || preview.state === 'sending') {
       const tapped = entries.find((entry) => ('holeIndex' in entry ? entry.holeIndex : entry.holdId) === id);
-      if ((!selectionLighting || !tapped?.indices.length) && !lastLit.current) void stop();
+      if ((!selectionLighting || !tapped?.indices.length) && !lastLit.current) {
+        void stop();
+      }
     }
     setSelectedId((previous) => (previous === id ? null : id));
   }

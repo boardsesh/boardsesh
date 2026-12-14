@@ -24,7 +24,9 @@ function reportSyncWriteRetried(report: PullWriteSettledReport): void {
       jsRestartCount: getJsRestartCount(),
     });
   } catch (reportError) {
-    if (__DEV__) console.warn('[Sync] sync write report failed:', reportError);
+    if (__DEV__) {
+      console.warn('[Sync] sync write report failed:', reportError);
+    }
   }
 }
 

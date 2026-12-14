@@ -24,7 +24,9 @@ export function keyboardOverlap({
   platform: string;
   windowBottomInset: number;
 }): number {
-  if (keyboardHeight <= 0) return 0;
+  if (keyboardHeight <= 0) {
+    return 0;
+  }
   return keyboardHeight + (platform === 'android' ? windowBottomInset : 0);
 }
 

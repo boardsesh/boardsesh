@@ -52,7 +52,9 @@ export function formatShowcaseAnchorLine(
   width: number,
   height: number,
 ): string | null {
-  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return null;
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+    return null;
+  }
   const rect = { name, x: roundPoint(x), y: roundPoint(y), width: roundPoint(width), height: roundPoint(height) };
   return `${SHOWCASE_ANCHOR_LOG_PREFIX} ${JSON.stringify(rect)}`;
 }
@@ -62,12 +64,16 @@ function roundPoint(value: number): number {
 }
 
 function asMeasurable(target: unknown): Measurable | null {
-  if (typeof target !== 'object' || target === null) return null;
+  if (typeof target !== 'object' || target === null) {
+    return null;
+  }
   return typeof (target as Partial<Measurable>).measureInWindow === 'function' ? (target as Measurable) : null;
 }
 
 function clearTimers(timers: ReturnType<typeof setTimeout>[]): void {
-  for (const timer of timers) clearTimeout(timer);
+  for (const timer of timers) {
+    clearTimeout(timer);
+  }
   timers.length = 0;
 }
 
@@ -96,28 +102,38 @@ export function useShowcaseAnchor(name: ShowcaseAnchorName, enabled = true): Sho
     instanceRef.current = instance;
     // A view that unmounts and comes back at the same rect (a sheet closed and
     // reopened) must log again, or the recorder never learns it reappeared.
-    if (instance === null) lastLineRef.current = null;
+    if (instance === null) {
+      lastLineRef.current = null;
+    }
   }, []);
 
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (!observer || !enabled) return;
+      if (!observer || !enabled) {
+        return;
+      }
       // The ref is the reliable handle; the event's own target covers a
       // component that takes onLayout but no ref. Read it now: React clears
       // `currentTarget` once dispatch ends.
       const target = instanceRef.current ?? asMeasurable(event.currentTarget);
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       const measure = () => {
         target.measureInWindow((x, y, width, height) => {
           const line = formatShowcaseAnchorLine(name, x, y, width, height);
-          if (line === null || line === lastLineRef.current) return;
+          if (line === null || line === lastLineRef.current) {
+            return;
+          }
           lastLineRef.current = line;
           observer({ name, x: roundPoint(x), y: roundPoint(y), width: roundPoint(width), height: roundPoint(height) });
         });
       };
       measure();
       clearTimers(timersRef.current);
-      for (const delay of SHOWCASE_ANCHOR_SETTLE_DELAYS_MS) timersRef.current.push(setTimeout(measure, delay));
+      for (const delay of SHOWCASE_ANCHOR_SETTLE_DELAYS_MS) {
+        timersRef.current.push(setTimeout(measure, delay));
+      }
     },
     [name, observer, enabled],
   );
@@ -135,7 +151,9 @@ type ShowcaseAnchorViewProps = { name: ShowcaseAnchorName; enabled?: boolean; te
 
 export function ShowcaseAnchorView({ name, enabled = true, testID, children }: ShowcaseAnchorViewProps) {
   const anchor = useShowcaseAnchor(name, enabled);
-  if (!anchor.onLayout) return children;
+  if (!anchor.onLayout) {
+    return children;
+  }
   // `collapsable: false` keeps Android from flattening the wrapper away, which
   // would leave nothing to measure.
   return createElement(View, { ...anchor, testID, collapsable: false }, children);

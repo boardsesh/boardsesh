@@ -49,7 +49,9 @@ export const STORE_PROMPT_SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 const DISMISSIBLE_SURFACES: ReadonlySet<StorePromptSurface> = new Set(['home']);
 
 export function isStorePromptSnoozed(dismissedAt: number | null, now: number): boolean {
-  if (dismissedAt === null || !Number.isFinite(dismissedAt)) return false;
+  if (dismissedAt === null || !Number.isFinite(dismissedAt)) {
+    return false;
+  }
   return now - dismissedAt < STORE_PROMPT_SNOOZE_MS;
 }
 
@@ -68,16 +70,22 @@ export function AppStorePrompt({ surface, style }: AppStorePromptProps) {
   const [hidden, setHidden] = useState(dismissible);
 
   useEffect(() => {
-    if (!dismissible || platform === null) return;
+    if (!dismissible || platform === null) {
+      return;
+    }
     let cancelled = false;
     getPreference<number>(STORE_PROMPT_DISMISSED_AT_KEY)
       .then((dismissedAt) => {
-        if (!cancelled) setHidden(isStorePromptSnoozed(dismissedAt, Date.now()));
+        if (!cancelled) {
+          setHidden(isStorePromptSnoozed(dismissedAt, Date.now()));
+        }
       })
       // A blocked IndexedDB (private browsing) reads as "never dismissed": the
       // prompt shows, which is the same thing a first visit gets.
       .catch(() => {
-        if (!cancelled) setHidden(false);
+        if (!cancelled) {
+          setHidden(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -85,7 +93,9 @@ export function AppStorePrompt({ surface, style }: AppStorePromptProps) {
   }, [dismissible, platform]);
 
   const handleInstall = useCallback(() => {
-    if (platform === null) return;
+    if (platform === null) {
+      return;
+    }
     track(APP_INSTALL_CLICK_EVENT, buildBrowserAppInstallClickProperties(platform, surface));
     // Opens the store in a new tab, so this page (and the event queued above)
     // outlives the click.
@@ -100,7 +110,9 @@ export function AppStorePrompt({ surface, style }: AppStorePromptProps) {
     setPreference(STORE_PROMPT_DISMISSED_AT_KEY, Date.now()).catch(() => {});
   }, []);
 
-  if (platform === null || hidden) return null;
+  if (platform === null || hidden) {
+    return null;
+  }
 
   const installLabel = platform === 'android' ? t('mobile.storePrompt.googlePlay') : t('mobile.storePrompt.appStore');
 

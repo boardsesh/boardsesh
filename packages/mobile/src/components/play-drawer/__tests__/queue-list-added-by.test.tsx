@@ -44,7 +44,9 @@ const session = vi.hoisted(() => {
     getSnapshot: (): Snapshot => snapshot,
     set: (next: Snapshot) => {
       snapshot = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);

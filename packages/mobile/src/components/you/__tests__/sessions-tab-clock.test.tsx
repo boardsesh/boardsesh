@@ -193,15 +193,18 @@ describe('SessionsTab list under the floating profile header', () => {
     const scrollEdge = createScrollEdgeBackdrop();
     render(createElement(SessionsTab, { userId: 'user-1', scrollEdge }));
 
-    for (const listener of SCROLL_LISTENERS)
+    for (const listener of SCROLL_LISTENERS) {
       expect(captured.listProps?.[listener]).toBe(scrollEdge.listProps[listener]);
+    }
   });
 
   // Under an opaque header the screen passes no store.
   it('gives its list no scroll listeners without a store', () => {
     render(createElement(SessionsTab, { userId: 'user-1' }));
 
-    for (const listener of SCROLL_LISTENERS) expect(captured.listProps?.[listener]).toBeUndefined();
+    for (const listener of SCROLL_LISTENERS) {
+      expect(captured.listProps?.[listener]).toBeUndefined();
+    }
   });
 
   // The loading skeleton replaces the list. What the list had scrolled under the

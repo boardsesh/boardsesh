@@ -6,5 +6,7 @@ export function subscribeSprayLedConfiguration(listener: (wallUuid: string) => v
 }
 
 export function notifySprayLedConfiguration(wallUuid: string): void {
-  for (const listener of listeners) listener(wallUuid);
+  for (const listener of listeners) {
+    listener(wallUuid);
+  }
 }

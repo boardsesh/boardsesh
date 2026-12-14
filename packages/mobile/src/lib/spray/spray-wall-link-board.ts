@@ -23,7 +23,9 @@ export async function fetchSprayWallBoardFromLink(
     GET_SPRAY_WALL_FOR_LINK,
     { uuid: wallUuid },
   );
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return null;
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    return null;
+  }
   const wall = response.sprayWall;
   // GraphQL SprayWall.uuid is its owning UserBoard.uuid; the database wall id is numeric.
   if (

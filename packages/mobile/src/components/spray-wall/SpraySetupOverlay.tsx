@@ -51,7 +51,9 @@ function circles(
   for (let index = 0; index < points.length; index++) {
     const point = override && override.index === index ? override : points[index];
     const screen = screenPoint(point, width, height, zoom, panX, panY);
-    if (screen.x < -radius || screen.y < -radius || screen.x > width + radius || screen.y > height + radius) continue;
+    if (screen.x < -radius || screen.y < -radius || screen.x > width + radius || screen.y > height + radius) {
+      continue;
+    }
     path += circlePath(screen.x, screen.y, radius);
   }
   return path;
@@ -75,10 +77,16 @@ function pairPath(
     const dy = second.y - first.y;
     const distance = Math.hypot(dx, dy);
     const radius = Math.max(6, Math.min(14, distance * 0.65));
-    if (Math.max(first.x, second.x) < -radius || Math.min(first.x, second.x) > width + radius) continue;
-    if (Math.max(first.y, second.y) < -radius || Math.min(first.y, second.y) > height + radius) continue;
+    if (Math.max(first.x, second.x) < -radius || Math.min(first.x, second.x) > width + radius) {
+      continue;
+    }
+    if (Math.max(first.y, second.y) < -radius || Math.min(first.y, second.y) > height + radius) {
+      continue;
+    }
     if (connector) {
-      if (distance <= radius * 2) continue;
+      if (distance <= radius * 2) {
+        continue;
+      }
       const offsetX = (dx * radius) / distance;
       const offsetY = (dy * radius) / distance;
       path += `M${first.x + offsetX} ${first.y + offsetY}L${second.x - offsetX} ${second.y - offsetY}`;
@@ -93,7 +101,9 @@ function arrowHead(from: TnutPoint, to: TnutPoint, length: number, width: number
   const dx = to.x - from.x,
     dy = to.y - from.y,
     distance = Math.hypot(dx, dy);
-  if (distance < 12) return '';
+  if (distance < 12) {
+    return '';
+  }
   const x = from.x + dx * 0.6,
     y = from.y + dy * 0.6,
     ux = dx / distance,
@@ -195,7 +205,9 @@ export function SpraySetupOverlay({
 }) {
   const { brandColors, systemColors } = useTheme();
   const unmutedHoles = useMemo(() => {
-    if (!mutedHoles.length) return holes;
+    if (!mutedHoles.length) {
+      return holes;
+    }
     const muted = new Set(mutedHoles.map((hole) => `${hole.x}:${hole.y}`));
     return holes.filter((hole) => !muted.has(`${hole.x}:${hole.y}`));
   }, [holes, mutedHoles]);
@@ -262,7 +274,9 @@ export function SpraySetupOverlay({
     for (const association of associations) {
       const from = screenPoint(association.from, width, height, zoom.value, panX.value, panY.value);
       const to = screenPoint(association.to, width, height, zoom.value, panX.value, panY.value);
-      if (visibleEdge(from, to, width, height)) path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      if (visibleEdge(from, to, width, height)) {
+        path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      }
     }
     return { d: path };
   });
@@ -287,7 +301,9 @@ export function SpraySetupOverlay({
         panX.value,
         panY.value,
       );
-      if (visibleEdge(from, to, width, height)) path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      if (visibleEdge(from, to, width, height)) {
+        path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      }
     }
     return { d: path };
   });
@@ -323,10 +339,14 @@ export function SpraySetupOverlay({
   const cableProps = useAnimatedProps(() => {
     let path = '';
     for (const edge of edges) {
-      if (showSkips && edge.skip) continue;
+      if (showSkips && edge.skip) {
+        continue;
+      }
       const from = screenPoint(edge.from, width, height, zoom.value, panX.value, panY.value),
         to = screenPoint(edge.to, width, height, zoom.value, panX.value, panY.value);
-      if (visibleEdge(from, to, width, height)) path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      if (visibleEdge(from, to, width, height)) {
+        path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      }
     }
     return { d: path };
   });
@@ -335,17 +355,23 @@ export function SpraySetupOverlay({
     for (const edge of gapEdges) {
       const from = screenPoint(edge.from, width, height, zoom.value, panX.value, panY.value),
         to = screenPoint(edge.to, width, height, zoom.value, panX.value, panY.value);
-      if (visibleEdge(from, to, width, height)) path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      if (visibleEdge(from, to, width, height)) {
+        path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
+      }
     }
     return { d: path };
   });
   const arrowProps = useAnimatedProps(() => {
     let path = '';
     for (const edge of edges) {
-      if ((showSkips && edge.skip) || edge.first) continue;
+      if ((showSkips && edge.skip) || edge.first) {
+        continue;
+      }
       const from = screenPoint(edge.from, width, height, zoom.value, panX.value, panY.value),
         to = screenPoint(edge.to, width, height, zoom.value, panX.value, panY.value);
-      if (visibleEdge(from, to, width, height)) path += arrowHead(from, to, 5, 3);
+      if (visibleEdge(from, to, width, height)) {
+        path += arrowHead(from, to, 5, 3);
+      }
     }
     return { d: path };
   });
@@ -354,10 +380,14 @@ export function SpraySetupOverlay({
   const startArrowProps = useAnimatedProps(() => {
     let path = '';
     for (const edge of edges) {
-      if ((showSkips && edge.skip) || !edge.first) continue;
+      if ((showSkips && edge.skip) || !edge.first) {
+        continue;
+      }
       const from = screenPoint(edge.from, width, height, zoom.value, panX.value, panY.value),
         to = screenPoint(edge.to, width, height, zoom.value, panX.value, panY.value);
-      if (visibleEdge(from, to, width, height)) path += arrowHead(from, to, 8, 5);
+      if (visibleEdge(from, to, width, height)) {
+        path += arrowHead(from, to, 8, 5);
+      }
     }
     return { d: path };
   });
@@ -376,7 +406,9 @@ export function SpraySetupOverlay({
     for (const edge of gapEdges) {
       const from = screenPoint(edge.from, width, height, zoom.value, panX.value, panY.value),
         to = screenPoint(edge.to, width, height, zoom.value, panX.value, panY.value);
-      if (!visibleEdge(from, to, width, height)) continue;
+      if (!visibleEdge(from, to, width, height)) {
+        continue;
+      }
       const length = Math.hypot(to.x - from.x, to.y - from.y);
       // Keep true integer LED slots. At dense zoom levels, omit overlapping dots;
       // zooming in reveals them. The cable and stored count remain exact.
@@ -387,11 +419,15 @@ export function SpraySetupOverlay({
         const fraction = index / (edge.skip + 1),
           x = from.x + (to.x - from.x) * fraction,
           y = from.y + (to.y - from.y) * fraction;
-        if (x < -3 || y < -3 || x > width + 3 || y > height + 3) continue;
+        if (x < -3 || y < -3 || x > width + 3 || y > height + 3) {
+          continue;
+        }
         path += circlePath(x, y, radius);
         rendered++;
       }
-      if (rendered >= 4096) break;
+      if (rendered >= 4096) {
+        break;
+      }
     }
     return { d: path };
   });

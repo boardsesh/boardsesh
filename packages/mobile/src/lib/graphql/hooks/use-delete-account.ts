@@ -50,7 +50,9 @@ export function useDeleteAccount() {
         throw new Error('Account credentials changed before account deletion');
       }
       const response = await getHttpClient().request<DeleteAccountMutationResponse>(DELETE_ACCOUNT, variables);
-      if (response.deleteAccount !== true) return { deleted: false };
+      if (response.deleteAccount !== true) {
+        return { deleted: false };
+      }
       // The account is gone, so this device no longer needs to be recognised
       // for it (#7656). Keyed by the deleted account's id, so it is right even
       // if a newer sign-in already superseded this one; never throws.

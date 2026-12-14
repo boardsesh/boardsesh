@@ -16,10 +16,14 @@ export function useOnboardingLinkOffer(fromOnboarding: boolean): (boardType: str
   const [answered, setAnswered] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     setAnswered(undefined);
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     let cancelled = false;
     void hasAnsweredLinkStep().then((hasAnswered) => {
-      if (!cancelled) setAnswered(hasAnswered);
+      if (!cancelled) {
+        setAnswered(hasAnswered);
+      }
     });
     return () => {
       cancelled = true;

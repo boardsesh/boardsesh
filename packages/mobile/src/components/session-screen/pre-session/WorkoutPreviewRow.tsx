@@ -98,7 +98,9 @@ export const WorkoutPreviewRowView = memo(function WorkoutPreviewRowView({
   itemRef.current = item;
 
   const handlePress = useCallback(() => {
-    if (!onPress) return;
+    if (!onPress) {
+      return;
+    }
     hapticSelection();
     onPress(itemRef.current);
   }, [onPress]);

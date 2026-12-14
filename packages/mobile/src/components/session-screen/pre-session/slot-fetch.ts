@@ -9,7 +9,9 @@ import type { PreviewFetchContext, PreviewFilters, PreviewSlot } from './workout
  * before those existed.
  */
 export function filtersSignature(filters: PreviewFilters | undefined): string {
-  if (!filters) return 'unfiltered';
+  if (!filters) {
+    return 'unfiltered';
+  }
   const parts: Array<string | number | boolean> = [
     filters.minAscents,
     filters.minRating,
@@ -17,9 +19,15 @@ export function filtersSignature(filters: PreviewFilters | undefined): string {
     filters.onlyWideClimbs,
     filters.climbBias,
   ];
-  if (filters.skipSent) parts.push('skipSent');
-  if (filters.skipTried) parts.push('skipTried');
-  if (filters.onlyBenchmarks) parts.push('benchmarks');
+  if (filters.skipSent) {
+    parts.push('skipSent');
+  }
+  if (filters.skipTried) {
+    parts.push('skipTried');
+  }
+  if (filters.onlyBenchmarks) {
+    parts.push('benchmarks');
+  }
   return parts.join(':');
 }
 
@@ -34,6 +42,8 @@ export function poolKeyForSlot(slot: PreviewSlot): string {
  */
 export function slotFetchContext(ctx: PreviewFetchContext, slot: PreviewSlot): PreviewFetchContext {
   const slotCtx: PreviewFetchContext = { ...ctx, filters: slot.filters };
-  if (slot.angle !== undefined && slot.angle !== ctx.board.angle) slotCtx.board = { ...ctx.board, angle: slot.angle };
+  if (slot.angle !== undefined && slot.angle !== ctx.board.angle) {
+    slotCtx.board = { ...ctx.board, angle: slot.angle };
+  }
   return slotCtx;
 }

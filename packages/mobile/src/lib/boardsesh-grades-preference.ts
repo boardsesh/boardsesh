@@ -37,15 +37,21 @@ const SERVER_SNAPSHOT: BoardseshGradesSnapshot = {
 
 function notify(): void {
   snapshot = { enabled: current, loaded: hasLoaded, loadFailed };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export async function loadBoardseshGradesPreference(): Promise<boolean> {
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   const stored = await getPreference<boolean>(STORAGE_KEY);
   // A `setBoardseshGradesPreference` may have raced in while we awaited
   // storage; honour the user's choice over the (now stale) persisted value.
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   // An explicit stored choice (true/false) wins; an absent value falls back to
   // OFF so Boardsesh grades are opt-in only.
   current = typeof stored === 'boolean' ? stored : DEFAULT_USE_BOARDSESH_GRADES;

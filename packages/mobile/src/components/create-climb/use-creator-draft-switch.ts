@@ -135,8 +135,12 @@ export function useCreatorDraftSwitch({
     const summary = prepareClose();
     trackClosed(summary);
     leaveEditor();
-    if (!backToMyClimbs) openMyDrafts();
-    if (summary.notice === 'phone') showCloseNotice('phone', summary.climbUuid);
+    if (!backToMyClimbs) {
+      openMyDrafts();
+    }
+    if (summary.notice === 'phone') {
+      showCloseNotice('phone', summary.climbUuid);
+    }
   }, [navigation, prepareClose, trackClosed, leaveEditor, openMyDrafts, showCloseNotice]);
 
   return { handleOpenDraft, handleSeeAllDrafts };

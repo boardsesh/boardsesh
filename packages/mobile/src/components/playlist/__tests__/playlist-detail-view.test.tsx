@@ -90,9 +90,15 @@ vi.mock('react-native', () => ({
     style?: unknown;
   }) => {
     const attrs: Record<string, unknown> = {};
-    if (pointerEvents) attrs['data-pointer-events'] = pointerEvents;
-    if (onLayout) attrs['data-has-layout'] = 'true';
-    if (accessibilityLabel) attrs['aria-label'] = accessibilityLabel;
+    if (pointerEvents) {
+      attrs['data-pointer-events'] = pointerEvents;
+    }
+    if (onLayout) {
+      attrs['data-has-layout'] = 'true';
+    }
+    if (accessibilityLabel) {
+      attrs['aria-label'] = accessibilityLabel;
+    }
     // Where a view starts and how wide it is: enough to tell a thumbnail-sized
     // frame, and a separator's inset.
     const { marginStart, width, minHeight, position, top } = Object.assign({}, ...[style].flat(10).filter(Boolean)) as {
@@ -102,11 +108,21 @@ vi.mock('react-native', () => ({
       width?: number | string;
       minHeight?: number;
     };
-    if (marginStart !== undefined) attrs['data-margin-start'] = marginStart;
-    if (width !== undefined) attrs['data-width'] = width;
-    if (minHeight !== undefined) attrs['data-min-height'] = minHeight;
-    if (position !== undefined) attrs['data-position'] = position;
-    if (top !== undefined) attrs['data-top'] = top;
+    if (marginStart !== undefined) {
+      attrs['data-margin-start'] = marginStart;
+    }
+    if (width !== undefined) {
+      attrs['data-width'] = width;
+    }
+    if (minHeight !== undefined) {
+      attrs['data-min-height'] = minHeight;
+    }
+    if (position !== undefined) {
+      attrs['data-position'] = position;
+    }
+    if (top !== undefined) {
+      attrs['data-top'] = top;
+    }
     return createElement('div', attrs, children);
   },
   Pressable: ({
@@ -334,9 +350,15 @@ vi.mock('react-native-paper', () => {
       height?: number;
     };
     const attrs: Record<string, unknown> = { 'data-appbar': 'true' };
-    if (position !== undefined) attrs['data-appbar-style-position'] = position;
-    if (height !== undefined) attrs['data-appbar-height'] = height;
-    if (statusBarHeight !== undefined) attrs['data-status-bar-height'] = statusBarHeight;
+    if (position !== undefined) {
+      attrs['data-appbar-style-position'] = position;
+    }
+    if (height !== undefined) {
+      attrs['data-appbar-height'] = height;
+    }
+    if (statusBarHeight !== undefined) {
+      attrs['data-status-bar-height'] = statusBarHeight;
+    }
     return createElement('div', attrs, children);
   };
   const BackAction = ({ onPress, accessibilityLabel }: { onPress?: () => void; accessibilityLabel?: string }) =>
@@ -468,7 +490,9 @@ import { useButtonSurface } from '../../Button.surface';
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function lastHeaderOptions(): Record<string, unknown> {
   const options = ctrl.setOptions.mock.calls.at(-1)?.[0] as Record<string, unknown> | undefined;
-  if (!options) throw new Error('navigation.setOptions was never called');
+  if (!options) {
+    throw new Error('navigation.setOptions was never called');
+  }
   return options;
 }
 
@@ -572,7 +596,9 @@ describe('PlaylistDetailView', () => {
     const { container } = render(<PlaylistDetailView {...makeProps()} />);
 
     let node = container.firstElementChild;
-    while (node && !node.hasAttribute('data-list')) node = node.firstElementChild;
+    while (node && !node.hasAttribute('data-list')) {
+      node = node.firstElementChild;
+    }
     expect(node).not.toBeNull();
   });
 
@@ -600,8 +626,11 @@ describe('PlaylistDetailView', () => {
     const originalScreenshotMode = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
 
     afterEach(() => {
-      if (originalScreenshotMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-      else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+      if (originalScreenshotMode === undefined) {
+        delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+      } else {
+        process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+      }
     });
 
     it('pages on end-reach in a normal build', () => {
@@ -668,7 +697,9 @@ describe('PlaylistDetailView', () => {
   describe('glass header Play', () => {
     function headerRightNode(): HTMLElement {
       const headerRight = lastHeaderOptions().headerRight as (() => ReactNode) | undefined;
-      if (!headerRight) throw new Error('no headerRight');
+      if (!headerRight) {
+        throw new Error('no headerRight');
+      }
       return render(createElement('div', null, headerRight())).container;
     }
 
@@ -1454,7 +1485,9 @@ describe('PlaylistDetailView', () => {
 
     function headerRightNode(): HTMLElement {
       const headerRight = lastHeaderOptions().headerRight as (() => ReactNode) | undefined;
-      if (!headerRight) throw new Error('no headerRight');
+      if (!headerRight) {
+        throw new Error('no headerRight');
+      }
       return render(createElement('div', null, headerRight())).container;
     }
 

@@ -36,7 +36,9 @@ function readoutAt(position: number, restSeconds = 30) {
       },
     ],
   });
-  if (!restored) throw new Error('Expected the saved partner run');
+  if (!restored) {
+    throw new Error('Expected the saved partner run');
+  }
   const currentUuid = `visit-${position}`;
   const nextUuid = queue[queue.indexOf(currentUuid) + 1] ?? null;
   const stagePacing = resolveStageRestPacing({
@@ -62,7 +64,9 @@ function readoutAt(position: number, restSeconds = 30) {
     },
     canAdvanceQueue: true,
   });
-  if (!readout) throw new Error('Expected the partner runner readout');
+  if (!readout) {
+    throw new Error('Expected the partner runner readout');
+  }
   const card = resolveWorkoutRestCard({
     readout,
     nextItem: nextUuid ? ({ uuid: nextUuid } as ClimbQueueItem) : null,
@@ -80,7 +84,9 @@ describe('partner round UI after restoring an edited queue', () => {
     expect(readout.rest).toMatchObject({ closesRound: true, closesSet: false, targetSeconds: 180 });
     expect(card?.heading).toEqual({ kind: 'roundDone', round: 2 });
     expect(card?.action).toBe('skipRest');
-    if (!readout.position || !readout.current) throw new Error('Expected the current visit');
+    if (!readout.position || !readout.current) {
+      throw new Error('Expected the current visit');
+    }
     const numbers = {
       stage: 'mobile.session.preGeneratorFourByFour:undefined',
       round: 2,

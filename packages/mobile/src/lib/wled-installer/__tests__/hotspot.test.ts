@@ -73,15 +73,23 @@ function setup(releases: FirmwareRelease[] = [release]) {
   const io: InstallerIO = {
     readJson: vi.fn(async (url: string) => {
       if (url === WLED_RELEASE_MANIFEST_URL) {
-        if (state.joined) throw new WledInstallerError('unavailable');
+        if (state.joined) {
+          throw new WledInstallerError('unavailable');
+        }
         events.push('manifest');
         return { manifestVersion: 1, releases };
       }
-      if (!state.joined) throw new WledInstallerError('unavailable');
+      if (!state.joined) {
+        throw new WledInstallerError('unavailable');
+      }
       const path = url.slice(WLED_HOTSPOT_URL.length);
       events.push(`read ${path}`);
-      if (path === '/cfg.json') return state.config;
-      if (path === '/presets.json') return presets;
+      if (path === '/cfg.json') {
+        return state.config;
+      }
+      if (path === '/presets.json') {
+        return presets;
+      }
       return state.uploaded
         ? {
             ...original,
@@ -98,19 +106,25 @@ function setup(releases: FirmwareRelease[] = [release]) {
         : original;
     }),
     checkUpdateAccess: vi.fn(async () => {
-      if (!state.joined) throw new WledInstallerError('unavailable');
+      if (!state.joined) {
+        throw new WledInstallerError('unavailable');
+      }
       events.push('updateAccess');
     }),
     // Like WLED's /json/cfg: merges the posted keys into the saved settings.
     writeConfig: vi.fn(async (_url: string, changes: Record<string, unknown>) => {
-      if (!state.joined) throw new WledInstallerError('unavailable');
+      if (!state.joined) {
+        throw new WledInstallerError('unavailable');
+      }
       events.push(`write ${JSON.stringify(changes)}`);
       state.config = mergeSettings(state.config, changes);
     }),
     saveBackup: vi.fn(async () => 'file:///backup.json'),
     exportBackup: vi.fn(async () => undefined),
     download: vi.fn(async (candidate: FirmwareRelease) => {
-      if (state.joined) throw new WledInstallerError('unavailable');
+      if (state.joined) {
+        throw new WledInstallerError('unavailable');
+      }
       events.push(`download ${candidate.id}`);
       return { uri: `file:///${candidate.id}.bin`, bytes: candidate.imageBytes, sha256: candidate.sha256 };
     }),
@@ -134,7 +148,9 @@ function setup(releases: FirmwareRelease[] = [release]) {
       state.joined = true;
     }),
     ensure: vi.fn(async () => {
-      if (state.joined) return;
+      if (state.joined) {
+        return;
+      }
       events.push('rejoin');
       state.joined = true;
     }),
@@ -250,7 +266,9 @@ describe('WLED install over the controller hotspot', () => {
     await installer.inspect(true);
     const readJson = vi.mocked(io.readJson).getMockImplementation()!;
     vi.mocked(io.readJson).mockImplementation(async (url, signal) => {
-      if (url.endsWith('/presets.json')) throw new WledInstallerError('unavailable');
+      if (url.endsWith('/presets.json')) {
+        throw new WledInstallerError('unavailable');
+      }
       return readJson(url, signal);
     });
     vi.mocked(io.upload).mockRejectedValue(new WledInstallerError('locked'));
@@ -297,7 +315,9 @@ describe('WLED install over the controller hotspot', () => {
     const { installer, io, state } = setup();
     const merge = vi.mocked(io.writeConfig).getMockImplementation()!;
     vi.mocked(io.writeConfig).mockImplementation(async (url, changes, signal) => {
-      if (isRestore(changes)) throw new WledInstallerError('unavailable');
+      if (isRestore(changes)) {
+        throw new WledInstallerError('unavailable');
+      }
       return merge(url, changes, signal);
     });
     vi.mocked(io.upload).mockRejectedValue(new WledInstallerError('locked'));
@@ -312,7 +332,9 @@ describe('WLED install over the controller hotspot', () => {
     vi.mocked(io.download).mockRejectedValue(new WledInstallerError('unavailable'));
     const answer = vi.mocked(io.readJson).getMockImplementation()!;
     vi.mocked(io.readJson).mockImplementation(async (url, signal) => {
-      if (url === WLED_RELEASE_MANIFEST_URL) throw new WledInstallerError('unavailable');
+      if (url === WLED_RELEASE_MANIFEST_URL) {
+        throw new WledInstallerError('unavailable');
+      }
       return answer(url, signal);
     });
     state.journal = {
@@ -410,7 +432,9 @@ describe('WLED install over the controller hotspot', () => {
       state.joined = false;
     });
     vi.mocked(link.ensure).mockImplementation(async () => {
-      if (!state.joined) throw new WledInstallerError('hotspotLost');
+      if (!state.joined) {
+        throw new WledInstallerError('hotspotLost');
+      }
     });
     await installer.inspect(true);
     await installer.install(true, false, true);
@@ -446,9 +470,15 @@ describe('WLED install over the controller hotspot', () => {
       return { uri: 'file:///fw.bin', bytes: candidate.imageBytes, sha256: candidate.sha256 };
     });
     vi.mocked(io.readJson).mockImplementation(async (url) => {
-      if (url === WLED_RELEASE_MANIFEST_URL) return { manifestVersion: 1, releases: [release] };
-      if (url.endsWith('/cfg.json')) return config;
-      if (url.endsWith('/presets.json')) return presets;
+      if (url === WLED_RELEASE_MANIFEST_URL) {
+        return { manifestVersion: 1, releases: [release] };
+      }
+      if (url.endsWith('/cfg.json')) {
+        return config;
+      }
+      if (url.endsWith('/presets.json')) {
+        return presets;
+      }
       return original;
     });
     const wifi = createWledInstaller('192.168.1.5', io, vi.fn());

@@ -223,9 +223,13 @@ describe('SprayWallLedSection', () => {
       const nextUrl = 'http://next.local';
       let firstTapSent = false;
       const tapOnFirstEnabledCommit = () => {
-        if (firstTapSent) return;
+        if (firstTapSent) {
+          return;
+        }
         const lightingButton = screen.queryByRole('button', { name: 'sprayLed.lightAll' }) as HTMLButtonElement | null;
-        if (!lightingButton || lightingButton.disabled) return;
+        if (!lightingButton || lightingButton.disabled) {
+          return;
+        }
         firstTapSent = true;
         // Exercise input at commit, before passive effects can initialize a session.
         lightingButton.click();
@@ -308,7 +312,9 @@ describe('SprayWallLedSection', () => {
   it('finds a controller on the Wi-Fi and connects to it with one tap', async () => {
     network.fetch.mockResolvedValue({ type: 'wifi', details: { ipAddress: '192.168.1.50', subnet: '255.255.255.0' } });
     controller.probe.mockImplementation(async (url: string) => {
-      if (url === 'http://192.168.1.40') return controllerInfo;
+      if (url === 'http://192.168.1.40') {
+        return controllerInfo;
+      }
       throw new LedControllerError('unavailable');
     });
     storage.records.set(settingsKey, savedSettings());
@@ -388,7 +394,9 @@ describe('SprayWallLedSection', () => {
   it('lists what the search found in its own virtualized list', async () => {
     network.fetch.mockResolvedValue({ type: 'wifi', details: { ipAddress: '192.168.1.50', subnet: '255.255.255.0' } });
     controller.probe.mockImplementation(async (url: string) => {
-      if (url === 'http://192.168.1.40' || url === 'http://192.168.1.41') return controllerInfo;
+      if (url === 'http://192.168.1.40' || url === 'http://192.168.1.41') {
+        return controllerInfo;
+      }
       throw new LedControllerError('unavailable');
     });
     storage.records.set(settingsKey, savedSettings());
@@ -582,9 +590,15 @@ describe('SprayWallLedSection', () => {
       enterUrl('wled.local');
       fireEvent.click(button('confirm'));
       const signal = controller.probe.mock.calls[0][1] as AbortSignal;
-      if (action === 'collapse') fireEvent.click(button('title'));
-      if (action === 'disable') fireEvent.click(enabledSwitch());
-      if (action === 'unmount') view.unmount();
+      if (action === 'collapse') {
+        fireEvent.click(button('title'));
+      }
+      if (action === 'disable') {
+        fireEvent.click(enabledSwitch());
+      }
+      if (action === 'unmount') {
+        view.unmount();
+      }
       expect(signal.aborted).toBe(true);
       await act(async () => {
         probe.resolve(controllerInfo);

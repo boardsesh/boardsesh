@@ -52,7 +52,9 @@ function offlineLayout(offline: GeneralOfflineInput): [string, string | undefine
 
 function offlineSection(offline: GeneralOfflineInput) {
   const section = buildGeneralModel(makeInput({ offline })).sections.find((candidate) => candidate.key === 'offline');
-  if (!section) throw new Error('no offline section');
+  if (!section) {
+    throw new Error('no offline section');
+  }
   return section;
 }
 
@@ -60,7 +62,9 @@ function findRow(input: GeneralModelInput, key: string): MoreRow {
   const row = buildGeneralModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -97,7 +101,9 @@ describe('buildGeneralModel', () => {
     expect(section?.footer).toBe('mobile.supportAsks.settingFooter');
 
     const row = findRow(makeInput({ supportAsks: { shown: true, onShownChange } }), 'supportAsksShown');
-    if (row.kind !== 'toggle') throw new Error('expected a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('expected a toggle');
+    }
     expect(row.label).toBe('mobile.supportAsks.settingTitle');
     expect(row.value).toBe(true);
     row.onValueChange(false);
@@ -122,7 +128,9 @@ describe('buildGeneralModel', () => {
     const contribute = model.sections.find((section) => section.key === 'languageContribute');
     expect(contribute?.footer).toBe('mobile.settings.language.contributeSubtitle:{"language":"Français"}');
     const row = contribute?.rows[0];
-    if (row?.kind !== 'nav') throw new Error('helpTranslate is not a nav row');
+    if (row?.kind !== 'nav') {
+      throw new Error('helpTranslate is not a nav row');
+    }
     expect(row.external).toBe(true);
     expect(row.subtitle).toBeUndefined();
     row.onPress();
@@ -131,7 +139,9 @@ describe('buildGeneralModel', () => {
 
   it('offers System first, then every supported language in its own script', () => {
     const row = findRow(makeInput(), 'language');
-    if (row.kind !== 'select') throw new Error('language is not a select');
+    if (row.kind !== 'select') {
+      throw new Error('language is not a select');
+    }
     expect(row.options.map((option) => option.key)).toEqual(['system', 'en-US', 'es', 'fr', 'de', 'it', 'zh-CN']);
     expect(row.options.find((option) => option.key === 'es')?.label).toBe('Español');
     expect(row.options.find((option) => option.key === 'zh-CN')?.label).toBe('中文（简体）');
@@ -143,7 +153,9 @@ describe('buildGeneralModel', () => {
     const input = makeInput({ onAppearanceChange, onLanguageChange });
     const appearance = findRow(input, 'appearance');
     const language = findRow(input, 'language');
-    if (appearance.kind !== 'segmented' || language.kind !== 'select') throw new Error('wrong row kinds');
+    if (appearance.kind !== 'segmented' || language.kind !== 'select') {
+      throw new Error('wrong row kinds');
+    }
     appearance.onSelect('dark');
     appearance.onSelect('sepia');
     language.onSelect('de');
@@ -160,7 +172,9 @@ describe('buildGeneralModel', () => {
     const input = makeInput({ onReplayWalkthrough, onReplayBoardLook });
     const walkthrough = findRow(input, 'replay');
     const boardLook = findRow(input, 'replay-board-look');
-    if (walkthrough.kind !== 'button' || boardLook.kind !== 'button') throw new Error('replays are not buttons');
+    if (walkthrough.kind !== 'button' || boardLook.kind !== 'button') {
+      throw new Error('replays are not buttons');
+    }
     walkthrough.onPress();
     boardLook.onPress();
     expect(onReplayWalkthrough).toHaveBeenCalledOnce();
@@ -232,7 +246,9 @@ describe('buildGeneralModel — offline', () => {
       makeInput({ offline: makeOffline({ autoOfflineBoards: true, onAutoOfflineBoardsChange }) }),
       'autoOfflineBoards',
     );
-    if (row.kind !== 'toggle') throw new Error('autoOfflineBoards is not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('autoOfflineBoards is not a toggle');
+    }
     expect(row.value).toBe(true);
     row.onValueChange(false);
     expect(onAutoOfflineBoardsChange).toHaveBeenCalledWith(false);
@@ -245,7 +261,9 @@ describe('buildGeneralModel — offline', () => {
     );
     expect(storage?.footer).toBe('mobile.settings.storage.rowSubtitle');
     const row = storage?.rows[0];
-    if (row?.kind !== 'nav') throw new Error('storage is not a nav row');
+    if (row?.kind !== 'nav') {
+      throw new Error('storage is not a nav row');
+    }
     expect(row.label).toBe('mobile.settings.storage.title');
     expect(row.subtitle).toBeUndefined();
     row.onPress();

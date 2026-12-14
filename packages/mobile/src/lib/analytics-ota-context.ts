@@ -9,5 +9,7 @@ export function rememberOtaSuperProperties(properties: OtaSuperProperties): void
 }
 
 export function reregisterOtaSuperProperties(client: Pick<PostHog, 'register'>): void {
-  if (launchProperties) void Promise.resolve(client.register(launchProperties)).catch(() => {});
+  if (launchProperties) {
+    void Promise.resolve(client.register(launchProperties)).catch(() => {});
+  }
 }

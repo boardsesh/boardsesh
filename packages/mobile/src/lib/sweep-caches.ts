@@ -82,7 +82,9 @@ async function measureOverlayBytes(): Promise<number> {
 
 async function measurePhotoBytes(): Promise<number | null> {
   const dirName = resolveImageCacheDirName();
-  if (dirName === null) return null;
+  if (dirName === null) {
+    return null;
+  }
   return measureCacheDirBytes(dirName, async () => {
     // Recursive: SDWebImage keeps its files one level down in `default/`.
     const walk = await walkCacheDir(dirName, { recursive: true });
@@ -158,7 +160,9 @@ export async function measureCachedImageBytes(): Promise<CachedImageMeasurement 
  */
 export async function sweepSnapshotLeftovers(options?: { maxAgeMs?: number }): Promise<number> {
   const walk = await walkCacheDir(SNAPSHOT_DIR_NAME);
-  if (walk === null || walk.entries.length === 0) return 0;
+  if (walk === null || walk.entries.length === 0) {
+    return 0;
+  }
   const plan = planStaleArtifactSweep({
     entries: walk.entries,
     nowMs: Date.now(),
@@ -190,7 +194,9 @@ export async function sweepSprayPhotos(options?: {
   nowMs?: number;
 }): Promise<SprayPhotoSweepResult> {
   const walk = await walkCacheDir(SPRAY_PHOTO_CACHE_DIR_NAME);
-  if (walk === null || walk.entries.length === 0) return EMPTY_SPRAY_PHOTO_SWEEP;
+  if (walk === null || walk.entries.length === 0) {
+    return EMPTY_SPRAY_PHOTO_SWEEP;
+  }
 
   const plan = planSprayPhotoSweep({
     entries: walk.entries,
@@ -314,7 +320,9 @@ const lastSweptAtMsByTrigger = new Map<CacheSweepTrigger, number>();
 function reconcileIndexWithWalk(walk: CacheDirWalk | null, generationBefore: number): number {
   const presentKeys = new Set<string>();
   for (const entry of walk?.entries ?? []) {
-    if (classifyOverlayEntry(entry.name) === 'cache-entry') presentKeys.add(cacheKeyForOverlayName(entry.name));
+    if (classifyOverlayEntry(entry.name) === 'cache-entry') {
+      presentKeys.add(cacheKeyForOverlayName(entry.name));
+    }
   }
   return forgetOverlaysMissingFromDisk(presentKeys, generationBefore);
 }
@@ -355,7 +363,9 @@ export async function sweepBoardArtCache(params: {
 }): Promise<CacheSweepResult> {
   const nowMs = params.nowMs ?? Date.now();
   const lastSweptAtMs = lastSweptAtMsByTrigger.get(params.trigger);
-  if (lastSweptAtMs !== undefined && nowMs - lastSweptAtMs < SWEEP_RATE_LIMIT_MS) return EMPTY_SWEEP;
+  if (lastSweptAtMs !== undefined && nowMs - lastSweptAtMs < SWEEP_RATE_LIMIT_MS) {
+    return EMPTY_SWEEP;
+  }
   lastSweptAtMsByTrigger.set(params.trigger, nowMs);
   // The odometer counts growth since the LAST sweep, whatever fired it.
   resetOverlayWriteOdometer();
@@ -436,10 +446,14 @@ export async function sweepBoardArtCache(params: {
  */
 export async function sweepOverlaysForScope(scope: OfflineBoardScope): Promise<CacheSweepResult> {
   const walk = await walkCacheDir(OVERLAY_CACHE_DIR_NAME);
-  if (walk === null) return EMPTY_SWEEP;
+  if (walk === null) {
+    return EMPTY_SWEEP;
+  }
 
   const matching = walk.entries.filter((entry) => overlayNameMatchesScope(entry.name, scope));
-  if (matching.length === 0) return EMPTY_SWEEP;
+  if (matching.length === 0) {
+    return EMPTY_SWEEP;
+  }
 
   const names = matching.map((entry) => entry.name);
   const deletedNames = deleteCacheDirEntries(OVERLAY_CACHE_DIR_NAME, names);

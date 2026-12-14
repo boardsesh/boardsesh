@@ -16,7 +16,9 @@ let playerPresenters: ClimbActionPresenters | null = null;
 export function registerClimbActionPresenters(presenters: ClimbActionPresenters): () => void {
   playerPresenters = presenters;
   return () => {
-    if (playerPresenters === presenters) playerPresenters = null;
+    if (playerPresenters === presenters) {
+      playerPresenters = null;
+    }
   };
 }
 export function getClimbActionPresenters(): ClimbActionPresenters | null {
@@ -32,12 +34,19 @@ export function openPresentedClimbAction(
   const open = async () => {
     if (target.dismissSourceSheet) {
       const result = await target.dismissSourceSheet();
-      if (result.status === 'aborted') return;
+      if (result.status === 'aborted') {
+        return;
+      }
     }
     // Dismissing the source sheet can outlive the player route itself.
-    if (playerPresenters !== presenters || credentialGeneration !== getCredentialGeneration()) return;
-    if (action === 'tick') presenters.tick(target.climb, target.boardConfig, { queueItemUuid: target.queueItemUuid });
-    else presenters[action](target.climb, target.boardConfig);
+    if (playerPresenters !== presenters || credentialGeneration !== getCredentialGeneration()) {
+      return;
+    }
+    if (action === 'tick') {
+      presenters.tick(target.climb, target.boardConfig, { queueItemUuid: target.queueItemUuid });
+    } else {
+      presenters[action](target.climb, target.boardConfig);
+    }
   };
   void open().catch((error: unknown) =>
     reportHandledError(error, {

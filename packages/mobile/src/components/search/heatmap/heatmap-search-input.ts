@@ -39,7 +39,9 @@ function withDefaultSort(filters: ClimbFilters): ClimbFilters {
  * the sort order is the whole board, so the chip does not claim a filter.
  */
 export function isHeatmapSearchFiltered(search: HeatmapSearch | null | undefined): search is HeatmapSearch {
-  if (!search) return false;
+  if (!search) {
+    return false;
+  }
   return (
     hasActiveClimbFilters(withDefaultSort(search.filters)) ||
     hasActiveBoardFilters(search.boardFilters) ||
@@ -76,14 +78,22 @@ export function withoutHoldPicks(search: HeatmapSearch): HeatmapSearch {
  * which the heatmap reads as the whole board.
  */
 export function parseHeatmapSearch(serialized: string | undefined): HeatmapSearch | null {
-  if (!serialized) return null;
+  if (!serialized) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
     const candidate = parsed as Record<string, unknown>;
     const isRecord = (field: unknown) => typeof field === 'object' && field !== null && !Array.isArray(field);
-    if (!isRecord(candidate.filters) || !isRecord(candidate.boardFilters)) return null;
-    if (typeof candidate.searchText !== 'string') return null;
+    if (!isRecord(candidate.filters) || !isRecord(candidate.boardFilters)) {
+      return null;
+    }
+    if (typeof candidate.searchText !== 'string') {
+      return null;
+    }
     return candidate as unknown as HeatmapSearch;
   } catch {
     return null;

@@ -23,7 +23,9 @@ export function shouldDisconnectWhenDrivingEnds(
   ended: Pick<DriveEnded, 'reason' | 'keepLink'>,
   enabled: boolean,
 ): boolean {
-  if (!enabled || ended.keepLink) return false;
+  if (!enabled || ended.keepLink) {
+    return false;
+  }
   return ended.reason === 'stopped' || ended.reason === 'window_ended';
 }
 
@@ -52,14 +54,20 @@ function afterWritesSettle(writeActivity: BleWriteActivityStore | null, then: ()
   let unsubscribe: (() => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const finish = () => {
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     settled = true;
-    if (timer !== null) clearTimeout(timer);
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
     unsubscribe?.();
     then();
   };
   unsubscribe = writeActivity.subscribe(() => {
-    if (!writeActivity.getSnapshot()) finish();
+    if (!writeActivity.getSnapshot()) {
+      finish();
+    }
   });
   timer = setTimeout(finish, DRIVE_END_WRITE_WAIT_MS);
 }
@@ -85,10 +93,14 @@ export function disconnectForDriveEnd({
   /** This phone's write activity, so a write in flight lands before the link goes. */
   writeActivity?: BleWriteActivityStore | null;
 }): void {
-  if (!shouldDisconnectWhenDrivingEnds(ended, enabled)) return;
+  if (!shouldDisconnectWhenDrivingEnds(ended, enabled)) {
+    return;
+  }
   const letGo = () => {
     const link = readLink();
-    if (!link?.isConnected || getDriveMode() !== null) return;
+    if (!link?.isConnected || getDriveMode() !== null) {
+      return;
+    }
     void link.disconnect('driving_ended');
   };
   const settleThenLetGo = () => afterWritesSettle(writeActivity, letGo);

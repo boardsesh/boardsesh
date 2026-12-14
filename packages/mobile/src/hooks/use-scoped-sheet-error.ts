@@ -12,7 +12,9 @@ export function useScopedSheetError(scope: string, visible: boolean) {
   const clearError = useCallback(() => setError(null), []);
   const setSubmitError = useCallback(
     (message: string | null) => {
-      if (!identity.current.visible || identity.current.generation !== generation) return;
+      if (!identity.current.visible || identity.current.generation !== generation) {
+        return;
+      }
       setError(message ? { generation, message } : null);
     },
     [generation],

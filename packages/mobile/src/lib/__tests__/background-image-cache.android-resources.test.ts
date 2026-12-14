@@ -101,7 +101,9 @@ describe('embedded Android board photographs', () => {
     const first = ensureBackgroundsCached(params);
     const second = ensureBackgroundsCached(params);
     expect(mocks.materialize).toHaveBeenCalledTimes(1);
-    if (!finish) throw new Error('Materialization did not begin');
+    if (!finish) {
+      throw new Error('Materialization did not begin');
+    }
     finish('file:///cache/shared.webp');
     await expect(Promise.all([first, second])).resolves.toEqual([
       { paths: ['/cache/shared.webp'], missingCount: 0 },
@@ -127,7 +129,9 @@ describe('embedded Android board photographs', () => {
     const alias = ensureBackgroundsCached(aliasParams);
     expect(mocks.materialize).toHaveBeenCalledTimes(1);
     expect(mocks.constructed).toHaveBeenCalledTimes(1);
-    if (!finish) throw new Error('Materialization did not begin');
+    if (!finish) {
+      throw new Error('Materialization did not begin');
+    }
     finish('file:///cache/shared-content.webp');
     await expect(Promise.all([first, alias])).resolves.toEqual([
       { paths: ['/cache/shared-content.webp'], missingCount: 0 },

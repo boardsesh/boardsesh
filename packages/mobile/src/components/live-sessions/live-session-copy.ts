@@ -37,7 +37,9 @@ export function liveNamesCopy(descriptor: LiveNamesDescriptor, t: TFunction<'fee
     }
     case 'one': {
       const name = descriptor.name ?? t('mobile.liveSessions.names.someone');
-      if (descriptor.others <= 0) return { names: name, extra: null, spoken: name };
+      if (descriptor.others <= 0) {
+        return { names: name, extra: null, spoken: name };
+      }
       return {
         names: name,
         extra: `+${descriptor.others}`,
@@ -49,36 +51,52 @@ export function liveNamesCopy(descriptor: LiveNamesDescriptor, t: TFunction<'fee
 
 /** "Just started", "12m", "1h", "1h 5m". A bare "0m" reads like a broken timer. */
 export function elapsedShort({ hours, minutes }: ElapsedParts, t: TFunction<'feed'>): string {
-  if (hours === 0 && minutes === 0) return t('mobile.liveSessions.elapsed.justStarted');
-  if (hours === 0) return t('mobile.liveSessions.elapsed.minutes', { minutes });
-  if (minutes === 0) return t('mobile.liveSessions.elapsed.hours', { hours });
+  if (hours === 0 && minutes === 0) {
+    return t('mobile.liveSessions.elapsed.justStarted');
+  }
+  if (hours === 0) {
+    return t('mobile.liveSessions.elapsed.minutes', { minutes });
+  }
+  if (minutes === 0) {
+    return t('mobile.liveSessions.elapsed.hours', { hours });
+  }
   return t('mobile.liveSessions.elapsed.hoursMinutes', { hours, minutes });
 }
 
 /** "12 minutes", "1 hour 5 minutes": VoiceOver reads "12m" as "12 meters". */
 export function elapsedSpoken({ hours, minutes }: ElapsedParts, t: TFunction<'feed'>): string {
   const parts: string[] = [];
-  if (hours > 0) parts.push(t('mobile.liveSessions.a11y.hours', { count: hours }));
-  if (minutes > 0 || hours === 0) parts.push(t('mobile.liveSessions.a11y.minutes', { count: minutes }));
+  if (hours > 0) {
+    parts.push(t('mobile.liveSessions.a11y.hours', { count: hours }));
+  }
+  if (minutes > 0 || hours === 0) {
+    parts.push(t('mobile.liveSessions.a11y.minutes', { count: minutes }));
+  }
   return parts.join(' ');
 }
 
 /** "started 12 minutes ago", or "just started" inside the first minute. */
 export function startedSpoken(elapsed: ElapsedParts, t: TFunction<'feed'>): string {
-  if (elapsed.hours === 0 && elapsed.minutes === 0) return t('mobile.liveSessions.a11y.justStarted');
+  if (elapsed.hours === 0 && elapsed.minutes === 0) {
+    return t('mobile.liveSessions.a11y.justStarted');
+  }
   return t('mobile.liveSessions.a11y.started', { elapsed: elapsedSpoken(elapsed, t) });
 }
 
 /** The board's own name, else the board type's display name ("Kilter"). */
 export function liveBoardName(card: Pick<LiveCardModel, 'boardName' | 'boardType'>): string | null {
-  if (card.boardName) return card.boardName;
+  if (card.boardName) {
+    return card.boardName;
+  }
   return card.boardType ? formatBoardDisplayName(card.boardType) : null;
 }
 
 /** "Kilter Original · 40°". */
 export function liveBoardLine(card: Pick<LiveCardModel, 'boardName' | 'boardType' | 'angle'>, t: TFunction<'feed'>) {
   const board = liveBoardName(card);
-  if (!board) return null;
+  if (!board) {
+    return null;
+  }
   return card.angle != null ? t('mobile.liveSessions.boardLine', { board, angle: card.angle }) : board;
 }
 
@@ -115,7 +133,9 @@ export function liveCardSpokenLabel(
   } else {
     parts.push(quiet ? t('mobile.liveSessions.a11y.quietNow') : t('mobile.liveSessions.a11y.liveNow'));
   }
-  if (card.gymName) parts.push(card.gymName);
+  if (card.gymName) {
+    parts.push(card.gymName);
+  }
   if (card.currentClimbName) {
     parts.push(
       climbGrade
@@ -124,7 +144,11 @@ export function liveCardSpokenLabel(
     );
   }
   parts.push(startedSpoken(elapsed, t));
-  if (card.sendCount > 0) parts.push(t('mobile.liveSessions.sends', { count: card.sendCount }));
-  if (hardestGrade) parts.push(t('mobile.liveSessions.a11y.hardest', { grade: hardestGrade }));
+  if (card.sendCount > 0) {
+    parts.push(t('mobile.liveSessions.sends', { count: card.sendCount }));
+  }
+  if (hardestGrade) {
+    parts.push(t('mobile.liveSessions.a11y.hardest', { grade: hardestGrade }));
+  }
   return parts.join(', ');
 }

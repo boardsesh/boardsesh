@@ -115,7 +115,9 @@ function viewsOf(name: string) {
 function lastViewWithLabel(name: string, label: string) {
   const match = viewsOf(name).filter((props) => props.label === label);
   const last = match[match.length - 1];
-  if (!last) throw new Error(`missing ${name} "${label}"`);
+  if (!last) {
+    throw new Error(`missing ${name} "${label}"`);
+  }
   return last;
 }
 
@@ -333,7 +335,9 @@ describe('CapsuleRow.ios', () => {
       }),
     );
     const popover = viewsOf('Popover').at(-1);
-    if (!popover) throw new Error('missing Popover');
+    if (!popover) {
+      throw new Error('missing Popover');
+    }
     expect(popover.isPresented).toBe(true);
     const onIsPresentedChange = popover.onIsPresentedChange as (presented: boolean) => void;
     onIsPresentedChange(true);

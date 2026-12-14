@@ -22,7 +22,9 @@ export const WorkoutSummarySection = memo(function WorkoutSummarySection({
   initiallyExpandedStageId,
 }: WorkoutSummarySectionProps) {
   const { t } = useTranslation('session');
-  if (workout.stages.length === 0) return null;
+  if (workout.stages.length === 0) {
+    return null;
+  }
   return (
     <View style={styles.section} testID="workout-summary-section">
       <SectionHeader title={t('mobile.session.workoutCardTitle')} />

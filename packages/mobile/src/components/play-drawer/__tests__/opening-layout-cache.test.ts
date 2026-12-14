@@ -120,7 +120,9 @@ describe('opening layout reuse', () => {
     const keys = Array.from({ length: 33 }, (_, index) =>
       buildOpeningLayoutKey({ ...identity, climbUuid: `climb-${index}` }),
     );
-    for (const key of keys.slice(0, 32)) rememberOpeningLayout(key, measurements);
+    for (const key of keys.slice(0, 32)) {
+      rememberOpeningLayout(key, measurements);
+    }
     expect(readOpeningLayout(keys[0])).toEqual(measurements);
     rememberOpeningLayout(keys[32], measurements);
     expect(readOpeningLayout(keys[1])).toBeUndefined();

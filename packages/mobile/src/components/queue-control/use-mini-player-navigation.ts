@@ -131,7 +131,9 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
   // A pick on another board: driving leaves its steps previews, as in the
   // player (`previewOnOtherBoard`), the board it was opened on included.
   const pickOnOtherBoard = useMemo(() => {
-    if (!pick) return false;
+    if (!pick) {
+      return false;
+    }
     const { boardMismatch, climbBoardMismatch } = resolvePickBoard(pick, boardConfig);
     return boardMismatch || climbBoardMismatch;
   }, [pick, boardConfig]);
@@ -208,7 +210,9 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
       direction: QueueNavigationDirection,
       walk: QueueNavigationWalk,
     ) => {
-      if (!targetItem) return;
+      if (!targetItem) {
+        return;
+      }
       const attempt = ++moveAttempt.current;
       // A keep-lighting window past its end lights nothing, even before the
       // watcher has tidied it (#7038).
@@ -243,7 +247,9 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
           walk,
         });
       if (target.viewOnly) {
-        if (!target.targetItem) return;
+        if (!target.targetItem) {
+          return;
+        }
         hapticSelection();
         openPlayDrawer(target.targetItem.climb as Climb, {
           previewQueueItem: target.targetItem,
@@ -305,13 +311,17 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
           (snapshot.historyCount ?? null) === (historyCount ?? null)
         );
       };
-      if (!isStepCurrent()) return;
+      if (!isStepCurrent()) {
+        return;
+      }
       if (!climbTargetNeedsTapCheck(targetItem.climb, navigationBoard)) {
         commitStep();
         return;
       }
       runAvailableStep(() => {
-        if (isStepCurrent()) commitStep();
+        if (isStepCurrent()) {
+          commitStep();
+        }
       });
     },
     [

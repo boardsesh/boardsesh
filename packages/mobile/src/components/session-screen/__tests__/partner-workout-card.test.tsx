@@ -43,7 +43,9 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({}),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {
-    if (queryKey[0] === 'partnerWorkoutPreview') state.previewQueryKey = queryKey;
+    if (queryKey[0] === 'partnerWorkoutPreview') {
+      state.previewQueryKey = queryKey;
+    }
     return { data: queryKey[0] === 'partnerWorkoutWinningPlan' ? state.active : (state.preview ?? EMPTY_PREVIEW) };
   },
 }));
@@ -515,13 +517,13 @@ describe('partner advance preference', () => {
       const stage = expect.objectContaining({
         pacing: expect.objectContaining({ advanceOn: 'send', restSeconds: 60 }),
       });
-      if (existingSession)
+      if (existingSession) {
         expect(state.setRun).toHaveBeenCalledWith(
           'existing-session',
           expect.objectContaining({ stages: [stage, stage] }),
           expect.anything(),
         );
-      else
+      } else {
         expect(state.start).toHaveBeenCalledWith(
           expect.objectContaining({
             appWorkoutSeed: expect.objectContaining({
@@ -529,6 +531,7 @@ describe('partner advance preference', () => {
             }),
           }),
         );
+      }
     },
   );
 

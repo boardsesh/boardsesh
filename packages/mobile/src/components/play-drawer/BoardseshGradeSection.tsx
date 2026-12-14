@@ -116,7 +116,9 @@ const YourGradeBlock = memo(function YourGradeBlock({
   if (!mine) {
     // Never render the CTA while the logbook is still unknown — it would
     // invite someone to grade a climb they may already have graded.
-    if (myGrade.status !== 'none') return null;
+    if (myGrade.status !== 'none') {
+      return null;
+    }
     return (
       <View style={styles.row}>
         <Icon name="add.fill" size={20} color={systemColors.accent} />
@@ -221,8 +223,12 @@ export const BoardseshGradeSection = memo(function BoardseshGradeSection({
   // The correction only exists for a real cross-board grade with a crowd number
   // at this angle. Setter-only / no-crowd-grade / local-only never carry one.
   const correction = useMemo(() => {
-    if (view.kind !== 'confirmed' && view.kind !== 'provisional') return null;
-    if (!view.universal) return null;
+    if (view.kind !== 'confirmed' && view.kind !== 'provisional') {
+      return null;
+    }
+    if (!view.universal) {
+      return null;
+    }
     return buildCorrection(crowdDifficulty, view.gradeValue, gradeFormat, boardName);
   }, [view, crowdDifficulty, gradeFormat, boardName]);
 

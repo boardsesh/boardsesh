@@ -91,7 +91,9 @@ vi.mock('../../../modules/climb-overlay-gpu/src', () => ({
     return controls.compareAvailable ? controls.compare : null;
   },
   get NativeClimbOverlayGPU() {
-    if (!controls.available) return null;
+    if (!controls.available) {
+      return null;
+    }
     return function GpuView(props: NonNullable<typeof controls.nativeProps>) {
       controls.nativeProps = props;
       return <div data-testid="gpu-view" />;

@@ -39,7 +39,9 @@ export function usePlaceSuggestions(text: string, hasSelectedPlace: boolean): Pl
   const canSearch = !hasSelectedPlace && isPlaceSearchQuery(query);
 
   useEffect(() => {
-    if (!canSearch) return;
+    if (!canSearch) {
+      return;
+    }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -48,10 +50,13 @@ export function usePlaceSuggestions(text: string, hasSelectedPlace: boolean): Pl
           variables: { query },
           signal: controller.signal,
         });
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setLookup({ query, status: 'ready', suggestions: response.searchPlaces.slice(0, PLACE_SUGGESTION_LIMIT) });
+        }
       } catch {
-        if (!controller.signal.aborted) setLookup({ query, status: 'error', suggestions: NO_SUGGESTIONS });
+        if (!controller.signal.aborted) {
+          setLookup({ query, status: 'error', suggestions: NO_SUGGESTIONS });
+        }
       }
     }, PLACE_SEARCH_DEBOUNCE_MS);
     return () => {

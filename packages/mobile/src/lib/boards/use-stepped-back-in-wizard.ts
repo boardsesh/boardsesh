@@ -24,9 +24,15 @@ type StackState = { index: number; routes: readonly { key: string; name: string 
 
 /** Whether a removal is one screen going back, not a dismissal of several at once. */
 export function isSingleStepBack(action: RemoveAction | undefined): boolean {
-  if (!action) return false;
-  if (action.type === 'GO_BACK') return true;
-  if (action.type !== 'POP') return false;
+  if (!action) {
+    return false;
+  }
+  if (action.type === 'GO_BACK') {
+    return true;
+  }
+  if (action.type !== 'POP') {
+    return false;
+  }
   const count = (action.payload as { count?: number } | undefined)?.count;
   return count === undefined || count === 1;
 }
@@ -41,8 +47,12 @@ export function steppedBackOntoWizardStep(
   removedKey: string | undefined,
   action: RemoveAction | undefined,
 ): boolean {
-  if (!state || !removedKey) return false;
-  if (state.routes.some((route) => route.key === removedKey)) return false;
+  if (!state || !removedKey) {
+    return false;
+  }
+  if (state.routes.some((route) => route.key === removedKey)) {
+    return false;
+  }
   return isSingleStepBack(action) && isWizardStepRoute(state.routes[state.index]?.name);
 }
 
@@ -66,7 +76,9 @@ export function useSteppedBackInWizard(): ReportUnlessSteppedBack {
   }, [navigation]);
   return useCallback((report: () => void) => {
     setTimeout(() => {
-      if (!steppedBackRef.current) report();
+      if (!steppedBackRef.current) {
+        report();
+      }
     }, 0);
   }, []);
 }

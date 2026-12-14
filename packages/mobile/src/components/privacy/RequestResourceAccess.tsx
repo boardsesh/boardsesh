@@ -11,7 +11,9 @@ export function RequestResourceAccess({ kind, resourceId }: { kind: 'board' | 's
   const { data: settings } = usePrivacySettings();
   const action = useResourceAccessAction();
   const { effectiveOffline } = useConnectivity();
-  if (!settings?.enabled) return null;
+  if (!settings?.enabled) {
+    return null;
+  }
   return (
     <View>
       <Button

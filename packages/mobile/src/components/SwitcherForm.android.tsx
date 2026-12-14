@@ -62,7 +62,9 @@ const FIELD_KEYBOARD_OPTIONS = toAndroidKeyboardOptions({
 });
 
 function TargetTrailing({ row }: { row: SwitcherTargetRow }) {
-  if (row.state === 'switching') return <CircularProgressIndicator modifiers={[size(20, 20)]} strokeWidth={2} />;
+  if (row.state === 'switching') {
+    return <CircularProgressIndicator modifiers={[size(20, 20)]} strokeWidth={2} />;
+  }
   if (row.state === 'active') {
     return (
       <Text style={{ typography: 'titleMedium' }} modifiers={[alpha(0.7)]}>

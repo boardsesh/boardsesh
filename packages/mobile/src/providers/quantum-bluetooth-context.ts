@@ -6,13 +6,17 @@ export const QuantumBluetoothActionsContext = createContext<QuantumBluetoothActi
 
 export function useQuantumBluetoothState(): QuantumBluetoothState {
   const state = useContext(QuantumBluetoothStateContext);
-  if (!state) throw new Error('useQuantumBluetoothState must be used within QuantumBluetoothProvider');
+  if (!state) {
+    throw new Error('useQuantumBluetoothState must be used within QuantumBluetoothProvider');
+  }
   return state;
 }
 
 export function useQuantumBluetoothActions(): QuantumBluetoothActions {
   const actions = useContext(QuantumBluetoothActionsContext);
-  if (!actions) throw new Error('useQuantumBluetoothActions must be used within QuantumBluetoothProvider');
+  if (!actions) {
+    throw new Error('useQuantumBluetoothActions must be used within QuantumBluetoothProvider');
+  }
   return actions;
 }
 

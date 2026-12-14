@@ -20,16 +20,22 @@ function isGraphqlErrorLike(error: unknown): error is GraphqlErrorLike {
 }
 
 function getGraphqlErrors(error: unknown): GraphqlErrorLike[] {
-  if (!error || typeof error !== 'object') return [];
+  if (!error || typeof error !== 'object') {
+    return [];
+  }
   const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
-  if (Array.isArray(response?.errors)) return response.errors.filter(isGraphqlErrorLike);
+  if (Array.isArray(response?.errors)) {
+    return response.errors.filter(isGraphqlErrorLike);
+  }
   const graphqlErrors = (error as { graphqlErrors?: GraphqlErrorLike[] }).graphqlErrors;
   return Array.isArray(graphqlErrors) ? graphqlErrors.filter(isGraphqlErrorLike) : [];
 }
 
 export function extractGraphqlMessage(error: unknown): string | null {
   const first = getGraphqlErrors(error)[0]?.message;
-  if (typeof first === 'string' && first.length > 0) return first;
+  if (typeof first === 'string' && first.length > 0) {
+    return first;
+  }
   return null;
 }
 
@@ -50,7 +56,9 @@ export function readGraphqlRateLimit(error: unknown): {
   operation: string | null;
   retryAfterSeconds: number | null;
 } | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const record = error as {
     extensions?: GraphqlErrorLike['extensions'];
     response?: { errors?: unknown };
@@ -66,7 +74,9 @@ export function readGraphqlRateLimit(error: unknown): {
       : []),
   ];
   const extensions = candidates.find((candidate) => candidate?.code === 'RATE_LIMITED');
-  if (!extensions) return null;
+  if (!extensions) {
+    return null;
+  }
   const delay = extensions.retryAfterSeconds;
   return {
     operation: typeof extensions.operation === 'string' ? extensions.operation : null,
@@ -104,7 +114,9 @@ const MAX_CAUSE_DEPTH = 5;
 // re-thrown GraphQLError carrying `extensions` itself), so an error the
 // predicate matches never reads back as 'unknown'.
 function findValidationFailedMessage(error: unknown, depth: number): string | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const record = error as { errors?: unknown; extensions?: GraphqlErrorLike['extensions']; message?: unknown };
 
   const candidates = [
@@ -114,8 +126,9 @@ function findValidationFailedMessage(error: unknown, depth: number): string | nu
   const validationError = candidates.find(
     (graphqlError) => graphqlError?.extensions?.code === GRAPHQL_VALIDATION_FAILED,
   );
-  if (typeof validationError?.message === 'string' && validationError.message.length > 0)
+  if (typeof validationError?.message === 'string' && validationError.message.length > 0) {
     return validationError.message;
+  }
 
   if (record.extensions?.code === GRAPHQL_VALIDATION_FAILED && typeof record.message === 'string' && record.message) {
     return record.message;
@@ -131,7 +144,9 @@ function findValidationFailedMessage(error: unknown, depth: number): string | nu
 /** The first validation message, bounded for use as a Sentry fingerprint. */
 export function readGraphqlValidationFailedMessage(error: unknown): string {
   const message = findValidationFailedMessage(error, 0);
-  if (!message) return 'unknown';
+  if (!message) {
+    return 'unknown';
+  }
   return message.slice(0, MAX_VALIDATION_MESSAGE_LENGTH);
 }
 
@@ -233,7 +248,9 @@ const LIFECYCLE_REFUSAL_BY_CODE = new Map<string, SprayWallLifecycleRefusal>(
  * coded error's extensions onto itself) and off a raw graphql-request error.
  */
 export function sprayWallLifecycleRefusal(error: unknown): SprayWallLifecycleRefusal | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const lifted = (error as { extensions?: { code?: unknown } | null }).extensions?.code;
   const code = typeof lifted === 'string' ? lifted : extractGraphqlCode(error);
   return code ? (LIFECYCLE_REFUSAL_BY_CODE.get(code) ?? null) : null;

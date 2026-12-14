@@ -227,7 +227,9 @@ describe('ReportReviewSheet', () => {
       report({ uuid: 'r3', reason: 'duplicate' }),
     ];
     resolveAsync.mockImplementation(async ({ reportUuid }: { reportUuid: string }) => {
-      if (reportUuid === 'r2') throw new Error('closed elsewhere');
+      if (reportUuid === 'r2') {
+        throw new Error('closed elsewhere');
+      }
       return {};
     });
     const onClose = vi.fn();
@@ -463,12 +465,16 @@ describe('ReportReviewSheet with suggested setups', () => {
     const competing = ['fix', 'remove', 'delete', 'keep'].map((action) =>
       screen.getByTestId(`report-review-${action}`),
     );
-    for (const row of competing) expect(row.getAttribute('aria-disabled')).toBe('true');
+    for (const row of competing) {
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+    }
     expect((screen.getByTestId('report-review-use-setup-1:7:1,20:') as HTMLButtonElement).disabled).toBe(true);
 
     // A tap that lands anyway does nothing: no host action, no keep step.
     await act(async () => {
-      for (const row of competing) fireEvent.click(row);
+      for (const row of competing) {
+        fireEvent.click(row);
+      }
     });
     expect(onAction).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

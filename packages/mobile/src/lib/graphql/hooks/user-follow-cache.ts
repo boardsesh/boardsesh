@@ -23,8 +23,12 @@ export function updateUserFollowCaches(
       : !follow);
   const countDelta = wasFollowed === follow ? 0 : follow ? 1 : -1;
   const updatePerson = (person: PublicUserProfile): PublicUserProfile => {
-    if (person.id === viewerId) return { ...person, followingCount: Math.max(0, person.followingCount + countDelta) };
-    if (person.id !== targetUserId || person.isFollowedByMe === follow) return person;
+    if (person.id === viewerId) {
+      return { ...person, followingCount: Math.max(0, person.followingCount + countDelta) };
+    }
+    if (person.id !== targetUserId || person.isFollowedByMe === follow) {
+      return person;
+    }
     return { ...person, isFollowedByMe: follow, followerCount: Math.max(0, person.followerCount + (follow ? 1 : -1)) };
   };
   queryClient.setQueriesData<PublicUserProfile>({ queryKey: ['publicProfile'] }, (profile) =>
@@ -43,7 +47,9 @@ export function updateUserFollowCaches(
   // Only the viewer's own Following connection changes membership. Other
   // people's lists retain their membership and only update follow-button state.
   queryClient.setQueryData<InfiniteData<FollowConnection>>(['following', viewerId], (connections) => {
-    if (!connections) return connections;
+    if (!connections) {
+      return connections;
+    }
     const alreadyListed = connections.pages.some((page) => page.users.some((person) => person.id === targetUserId));
     return {
       ...connections,

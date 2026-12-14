@@ -329,7 +329,9 @@ vi.mock('../../../../src/hooks/use-climb-filter-session', async () => {
           },
           resumeView: () => {
             filterSession.resumeView();
-            if (pausedSelection) setSelection({ ...plainSelection, sort: pausedSelection.sort });
+            if (pausedSelection) {
+              setSelection({ ...plainSelection, sort: pausedSelection.sort });
+            }
           },
         }),
         [selection, pausedSelection],
@@ -743,7 +745,9 @@ describe('PlaylistDetail metadata error handling', () => {
 
     await waitFor(() => expect(playlistMocks.activationOptions?.viewOnlyBoard).toEqual(expect.any(Function)));
     const resolveViewOnlyBoard = playlistMocks.activationOptions?.viewOnlyBoard;
-    if (typeof resolveViewOnlyBoard !== 'function') throw new Error('Expected a view-only resolver');
+    if (typeof resolveViewOnlyBoard !== 'function') {
+      throw new Error('Expected a view-only resolver');
+    }
 
     expect(resolveViewOnlyBoard(compatibleClimb)).toBeNull();
     expect(resolveViewOnlyBoard(incompatibleClimb)).toMatchObject({
@@ -1231,7 +1235,9 @@ describe('PlaylistDetail sort and filters', () => {
     const call = requestMock.mock.calls.findLast(
       ([request]) => typeof request === 'string' && request.includes('query GetPlaylistClimbs'),
     );
-    if (!call) throw new Error('fetchPage sent no request');
+    if (!call) {
+      throw new Error('fetchPage sent no request');
+    }
     return (call[1] as { input: Record<string, unknown> }).input;
   }
 
@@ -1284,7 +1290,9 @@ describe('PlaylistDetail sort and filters', () => {
     filterSession.initialSelection = selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } });
     let plainOrderLoaded = false;
     playlistMocks.pageFor = (view) => {
-      if (view?.sortBy === 'difficulty') return { climbs: SORTED_ROWS, totalCount: 2, unfilteredCount: null };
+      if (view?.sortBy === 'difficulty') {
+        return { climbs: SORTED_ROWS, totalCount: 2, unfilteredCount: null };
+      }
       // The plain order loads behind the sorted rows until the test lets it land.
       return plainOrderLoaded
         ? { climbs: PLAIN_ROWS, totalCount: 2, unfilteredCount: null }

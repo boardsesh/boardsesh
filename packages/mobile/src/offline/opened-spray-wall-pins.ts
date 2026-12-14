@@ -16,46 +16,60 @@ export function recordOpenedSprayWall(
   userId: string,
   board: Pick<UserBoard, 'boardType' | 'uuid' | 'layoutId' | 'sizeId'>,
 ): boolean {
-  if (board.boardType !== 'spray' || !board.uuid) return false;
+  if (board.boardType !== 'spray' || !board.uuid) {
+    return false;
+  }
   const scopeKey = offlineBoardKeyForBoard(board);
   const stored = getSetting('offlineOpenedSprayWallsV1');
   const ledger = stored?.userId === userId ? stored : { userId, walls: {} };
-  if (Object.prototype.hasOwnProperty.call(ledger.walls, scopeKey)) return false;
+  if (Object.prototype.hasOwnProperty.call(ledger.walls, scopeKey)) {
+    return false;
+  }
   setSetting('offlineOpenedSprayWallsV1', { userId, walls: { ...ledger.walls, [scopeKey]: board.uuid } });
   const owned = getSetting('offlineOwnedSprayWallsV1');
   if (
     owned?.userId === userId &&
     owned.wallUuids.includes(board.uuid) &&
     !getSetting('syncEnabledBoards').includes(scopeKey)
-  )
+  ) {
     return false;
+  }
   return !getSetting('syncEnabledBoards').includes(scopeKey);
 }
 
 /** Independently persisted from the capped recent-board cards. */
 export async function resolveSprayWallCapability(scope: OfflineBoardScope): Promise<string | undefined> {
-  if (scope.boardType !== 'spray') return undefined;
+  if (scope.boardType !== 'spray') {
+    return undefined;
+  }
   const generation = getCredentialGeneration();
   await capabilityWrites;
   const userId = await readCapabilityUserId();
   const ledger = getSetting('offlineOpenedSprayWallsV1');
-  if (generation !== getCredentialGeneration() || !userId || ledger?.userId !== userId) return undefined;
+  if (generation !== getCredentialGeneration() || !userId || ledger?.userId !== userId) {
+    return undefined;
+  }
   return ledger.walls[offlineBoardKey(scope)] ?? undefined;
 }
 
 export function forgetSprayWallCapability(scope: OfflineBoardScope): void {
-  if (scope.boardType !== 'spray') return;
+  if (scope.boardType !== 'spray') {
+    return;
+  }
   const ledger = getSetting('offlineOpenedSprayWallsV1');
   const scopeKey = offlineBoardKey(scope);
   scopeRemovalEpochs.set(scopeKey, (scopeRemovalEpochs.get(scopeKey) ?? 0) + 1);
-  if (!ledger || !Object.prototype.hasOwnProperty.call(ledger.walls, scopeKey) || ledger.walls[scopeKey] === null)
+  if (!ledger || !Object.prototype.hasOwnProperty.call(ledger.walls, scopeKey) || ledger.walls[scopeKey] === null) {
     return;
+  }
   setSetting('offlineOpenedSprayWallsV1', { ...ledger, walls: { ...ledger.walls, [scopeKey]: null } });
 }
 
 /** Manual re-enable restores its verified capability without changing the seen marker. */
 export function rememberSprayWallDownloadCapability(boards: readonly UserBoard[]): Promise<void> {
-  if (!boards.some((board) => board.boardType === 'spray')) return Promise.resolve();
+  if (!boards.some((board) => board.boardType === 'spray')) {
+    return Promise.resolve();
+  }
   const generation = getCredentialGeneration();
   const removalEpochs = new Map(
     boards.map((board) => {
@@ -76,18 +90,26 @@ async function writeSprayWallDownloadCapabilities(
   removalEpochs: ReadonlyMap<string, number>,
 ): Promise<void> {
   const userId = await readCapabilityUserId();
-  if (!userId || generation !== getCredentialGeneration()) return;
+  if (!userId || generation !== getCredentialGeneration()) {
+    return;
+  }
   const stored = getSetting('offlineOpenedSprayWallsV1');
   const walls = { ...(stored?.userId === userId ? stored.walls : {}) };
   let changed = false;
   for (const board of boards) {
-    if (board.boardType !== 'spray' || !board.uuid) continue;
+    if (board.boardType !== 'spray' || !board.uuid) {
+      continue;
+    }
     const scopeKey = offlineBoardKeyForBoard(board);
-    if ((scopeRemovalEpochs.get(scopeKey) ?? 0) !== removalEpochs.get(scopeKey)) continue;
+    if ((scopeRemovalEpochs.get(scopeKey) ?? 0) !== removalEpochs.get(scopeKey)) {
+      continue;
+    }
     if (walls[scopeKey] !== board.uuid) {
       walls[scopeKey] = board.uuid;
       changed = true;
     }
   }
-  if (changed && generation === getCredentialGeneration()) setSetting('offlineOpenedSprayWallsV1', { userId, walls });
+  if (changed && generation === getCredentialGeneration()) {
+    setSetting('offlineOpenedSprayWallsV1', { userId, walls });
+  }
 }

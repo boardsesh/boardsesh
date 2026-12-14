@@ -29,7 +29,9 @@ function build(state: EarlyUpdatesRowState) {
 
 function toggleRow(state: EarlyUpdatesRowState) {
   const [row] = build(state).rows;
-  if (row.kind !== 'toggle') throw new Error('expected a toggle row');
+  if (row.kind !== 'toggle') {
+    throw new Error('expected a toggle row');
+  }
   return row;
 }
 

@@ -39,7 +39,9 @@ function payloadGeometry(
   layoutId: number,
   minimumVersion: number,
 ): SprayLedRouteGeometry | null {
-  if (!payload || payload.wall.uuid !== wallUuid || payload.wall.layoutId !== layoutId) return null;
+  if (!payload || payload.wall.uuid !== wallUuid || payload.wall.layoutId !== layoutId) {
+    return null;
+  }
   const publishedVersion = payload.wall.currentVersion?.number;
   if (
     publishedVersion === undefined ||
@@ -47,8 +49,9 @@ function payloadGeometry(
     publishedVersion < 1 ||
     publishedVersion < minimumVersion ||
     publishedVersion !== payload.versionNumber
-  )
+  ) {
     return null;
+  }
   const source = lookPreviewSourceFromRenderData(payload, {
     layoutId,
     versionId: payload.wall.currentVersion?.id,
@@ -74,25 +77,34 @@ export async function loadSprayLedRouteGeometry(
   const removalGeneration = sprayWallRemovalGeneration(layoutId);
   const privacyGeneration = sprayPrivacyGeneration(layoutId);
   const registered = getSprayWall(layoutId);
-  if (registered && registered.wallUuid !== wallUuid) return null;
+  if (registered && registered.wallUuid !== wallUuid) {
+    return null;
+  }
   const baseIsCurrent = () =>
     sprayWallViewerGeneration() === viewerGeneration &&
     sprayWallRemovalGeneration(layoutId) === removalGeneration &&
     sprayPrivacyGeneration(layoutId) === privacyGeneration &&
     getSprayWall(layoutId)?.versionId === registered?.versionId;
   const userId = await readLocalUserId();
-  if (!baseIsCurrent()) return null;
+  if (!baseIsCurrent()) {
+    return null;
+  }
   const accessKey = userId ? sprayLedRouteDenialKey(userId, wallUuid) : null;
   const denialGeneration = accessKey ? sprayLedRouteDenialGeneration(accessKey) : 0;
   const isCurrent = () =>
     baseIsCurrent() && (!accessKey || sprayLedRouteDenialGeneration(accessKey) === denialGeneration);
   const denied = accessKey !== null && (await readSprayLedRouteDenial(wallUuid, accessKey));
-  if (!isCurrent()) return null;
+  if (!isCurrent()) {
+    return null;
+  }
   const recordMiss = async () => {
-    if ((await readLocalUserId()) !== userId || !isCurrent()) return;
+    if ((await readLocalUserId()) !== userId || !isCurrent()) {
+      return;
+    }
     try {
-      if (accessKey && !isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid))
+      if (accessKey && !isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid)) {
         await persistSprayLedRouteDenial(wallUuid, accessKey);
+      }
     } finally {
       if (baseIsCurrent()) {
         // Preserve the loader's draft exception and withdraw published geometry.
@@ -110,16 +122,22 @@ export async function loadSprayLedRouteGeometry(
       const payload = denied
         ? await requestSprayWallRenderData(wallUuid)
         : await fetchSprayWallRenderData(queryClient, wallUuid, viewerGeneration);
-      if ((await readLocalUserId()) !== userId || !isCurrent()) return null;
+      if ((await readLocalUserId()) !== userId || !isCurrent()) {
+        return null;
+      }
       if (!payload) {
         await recordMiss();
         return null;
       }
       const geometry = payloadGeometry(payload, wallUuid, layoutId, registered?.version ?? 0);
-      if (!geometry) return null;
+      if (!geometry) {
+        return null;
+      }
       if (denied && accessKey) {
         await serializeSprayWallLedCacheWrite(wallUuid, async () => {
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            return;
+          }
           const queryKey = sprayWallPublishedRenderDataQueryKey(wallUuid, viewerGeneration);
           // Online lighting may use this verified read, but an older shared
           // fetch must not later replace it and reauthorize offline fallback.
@@ -128,11 +146,15 @@ export async function loadSprayLedRouteGeometry(
             const state = queryClient.getQueryState(queryKey);
             return state !== undefined && state.fetchStatus !== 'idle';
           };
-          if (hasPendingRead()) return;
+          if (hasPendingRead()) {
+            return;
+          }
           queryClient.setQueryData(queryKey, { sprayWallRenderData: payload });
           const verifiedCache = queryClient.getQueryData(queryKey);
           await removePreference(accessKey);
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            return;
+          }
           // Another surface can start or finish a read during native storage I/O.
           if (hasPendingRead() || queryClient.getQueryData(queryKey) !== verifiedCache) {
             await setPreference(accessKey, true);
@@ -143,10 +165,14 @@ export async function loadSprayLedRouteGeometry(
       }
       return isCurrent() ? geometry : null;
     } catch (error) {
-      if (!isNetworkError(error)) throw error;
+      if (!isNetworkError(error)) {
+        throw error;
+      }
     }
   }
-  if (!userId || denied || !isCurrent()) return null;
+  if (!userId || denied || !isCurrent()) {
+    return null;
+  }
   const cached = queryClient.getQueryData<{ sprayWallRenderData: SprayWallRenderData | null }>(
     sprayWallPublishedRenderDataQueryKey(wallUuid, viewerGeneration),
   );
@@ -157,7 +183,9 @@ export async function loadSprayLedRouteGeometry(
   const cachedPayload = cached?.sprayWallRenderData;
   if (cachedPayload) {
     const geometry = payloadGeometry(cachedPayload, wallUuid, layoutId, registered?.version ?? 0);
-    if (geometry) return geometry;
+    if (geometry) {
+      return geometry;
+    }
   }
 
   // The registry holds photo pixels; the owner-gated mirror retains the original canonical holds.
@@ -166,7 +194,9 @@ export async function loadSprayLedRouteGeometry(
     import('../../db/queries/get-spray-wall-local'),
   ]);
   const db = getDatabaseHandle();
-  if (!db || !isCurrent()) return null;
+  if (!db || !isCurrent()) {
+    return null;
+  }
   const wall = await getSprayWallLocal(db, layoutId, userId);
   if (
     !wall ||
@@ -182,17 +212,23 @@ export async function loadSprayLedRouteGeometry(
     !wall.homography ||
     wall.homography.length !== 9 ||
     !wall.homography.every(Number.isFinite)
-  )
+  ) {
     return null;
+  }
   const photoMatch =
     /^spray-walls\/([^/]+)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jpg$/i.exec(
       wall.photoKey ?? '',
     );
-  if (!photoMatch || photoMatch[1] !== wallUuid) return null;
-  if ((await readLocalUserId()) !== userId || !isCurrent()) return null;
-  const verified = await getSprayWallLocal(db, layoutId, userId);
-  if (!verified || verified.photoKey !== wall.photoKey || verified.version !== wall.version || !isCurrent())
+  if (!photoMatch || photoMatch[1] !== wallUuid) {
     return null;
+  }
+  if ((await readLocalUserId()) !== userId || !isCurrent()) {
+    return null;
+  }
+  const verified = await getSprayWallLocal(db, layoutId, userId);
+  if (!verified || verified.photoKey !== wall.photoKey || verified.version !== wall.version || !isCurrent()) {
+    return null;
+  }
   return {
     frame: { width: wall.referenceWidth, height: wall.referenceHeight },
     homography: [...wall.homography],

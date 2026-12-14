@@ -83,16 +83,22 @@ export function ConsentGate(): null {
   }, [isAuthenticated, authenticatedUserId, consent.authSettled, consent.accountId, consent.record?.analytics, killed]);
 
   useEffect(() => {
-    if (!consent.loaded) return;
+    if (!consent.loaded) {
+      return;
+    }
     const controller = getConsentCoordinator();
-    if (!controller) return;
+    if (!controller) {
+      return;
+    }
     const authSettled = !isLoading && (!isAuthenticated || authenticatedUserId !== null);
     updateConsentState({
       authSettled,
       accountId: isAuthenticated ? authenticatedUserId : null,
       accountResolved: authSettled && !isAuthenticated,
     });
-    if (!authSettled) return;
+    if (!authSettled) {
+      return;
+    }
     controller.setAccount(isAuthenticated ? authenticatedUserId : null);
     updateConsentState({
       accountId: isAuthenticated ? authenticatedUserId : null,
@@ -101,13 +107,17 @@ export function ConsentGate(): null {
     let cancelled = false;
     const synchronize = async () => {
       const local = await readLocalConsent().catch(() => consent.record);
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       controller.replaceLocalRecord(local);
       await controller.sync();
     };
     void synchronize();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void synchronize();
+      if (state === 'active') {
+        void synchronize();
+      }
     });
     return () => {
       cancelled = true;
@@ -127,19 +137,26 @@ export function ConsentGate(): null {
   const recordNeedsPrompt = needsPrompt(consent.record);
   const [regionCheck, setRegionCheck] = useState(0);
   useEffect(() => {
-    if (!consent.loaded || killed) return;
-    if (!recordNeedsPrompt && !recordIsRegionDefault) return;
+    if (!consent.loaded || killed) {
+      return;
+    }
+    if (!recordNeedsPrompt && !recordIsRegionDefault) {
+      return;
+    }
     let cancelled = false;
     const answer = lookUpConsentRegion();
     void answer.then((promptRequired) => {
-      if (cancelled || !isConsentRegionLookupCurrent(answer)) return;
+      if (cancelled || !isConsentRegionLookupCurrent(answer)) {
+        return;
+      }
       // Global Privacy Control (browser app only) is a "no" outside the prompt regions.
       const regionDefaultAllowed = promptRequired === false && !isGlobalPrivacyControlEnabled();
       updateConsentState({ regionConfirmed: regionDefaultAllowed });
       // An unknown region (offline launch) keeps a stored default rather than
       // re-asking on every flaky start; it just sends nothing.
-      if (promptRequired !== null && !regionDefaultAllowed && isRegionDefaultConsent(getConsentSnapshot().record))
+      if (promptRequired !== null && !regionDefaultAllowed && isRegionDefaultConsent(getConsentSnapshot().record)) {
         clearRegionDefaultConsent();
+      }
     });
     return () => {
       cancelled = true;
@@ -147,9 +164,13 @@ export function ConsentGate(): null {
   }, [consent.loaded, killed, recordNeedsPrompt, recordIsRegionDefault, regionCheck]);
 
   useEffect(() => {
-    if (!consent.loaded || killed || (!recordIsRegionDefault && !recordNeedsPrompt)) return;
+    if (!consent.loaded || killed || (!recordIsRegionDefault && !recordNeedsPrompt)) {
+      return;
+    }
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !expireConsentRegionLookup()) return;
+      if (state !== 'active' || !expireConsentRegionLookup()) {
+        return;
+      }
       // Hold capture until the fresh answer is in.
       updateConsentState({ regionConfirmed: false });
       setRegionCheck((count) => count + 1);
@@ -158,24 +179,38 @@ export function ConsentGate(): null {
   }, [consent.loaded, killed, recordIsRegionDefault, recordNeedsPrompt]);
 
   useEffect(() => {
-    if (!launchReady || !consent.loaded) return;
-    if (isAuthenticated) serverWaitStartedAtRef.current ??= Date.now();
-    if (!flagsResolved) return;
+    if (!launchReady || !consent.loaded) {
+      return;
+    }
+    if (isAuthenticated) {
+      serverWaitStartedAtRef.current ??= Date.now();
+    }
+    if (!flagsResolved) {
+      return;
+    }
     if (killed) {
       updateConsentState({ settled: true });
-      if (routeRef.current[0] === 'privacy-consent') router.dismiss();
+      if (routeRef.current[0] === 'privacy-consent') {
+        router.dismiss();
+      }
       return;
     }
     if (settled || (!needsPrompt(consent.record) && !awaitingAccountAnswer)) {
-      if (!settled) updateConsentState({ settled: true });
-      if (!needsPrompt(consent.record) && routeRef.current[0] === 'privacy-consent') router.dismiss();
+      if (!settled) {
+        updateConsentState({ settled: true });
+      }
+      if (!needsPrompt(consent.record) && routeRef.current[0] === 'privacy-consent') {
+        router.dismiss();
+      }
       return;
     }
     let cancelled = false;
     let asked = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
-      if (cancelled || asked) return;
+      if (cancelled || asked) {
+        return;
+      }
       if (!needsPrompt(getConsentSnapshot().record)) {
         // The cap passed with a device answer still in place (offline): settle on
         // it. Tracking stays off until this account's answer resolves.
@@ -186,7 +221,9 @@ export function ConsentGate(): null {
       // Capped at five seconds; an unknown region (null) asks.
       const answer = lookUpConsentRegion();
       void answer.then((promptRequired) => {
-        if (cancelled || !isConsentRegionLookupCurrent(answer) || !needsPrompt(getConsentSnapshot().record)) return;
+        if (cancelled || !isConsentRegionLookupCurrent(answer) || !needsPrompt(getConsentSnapshot().record)) {
+          return;
+        }
         if (promptRequired === false) {
           const accountKey = isAuthenticated ? authenticatedUserId : null;
           if (isGlobalPrivacyControlEnabled() || regionDefaultAppliedFor.has(accountKey)) {
@@ -199,7 +236,9 @@ export function ConsentGate(): null {
           applyRegionDefaultConsent(consentSource());
           return;
         }
-        if (routeRef.current[0] !== 'privacy-consent') router.push('/privacy-consent');
+        if (routeRef.current[0] !== 'privacy-consent') {
+          router.push('/privacy-consent');
+        }
       });
     };
     if (isAuthenticated) {
@@ -208,12 +247,19 @@ export function ConsentGate(): null {
       // accountResolved runs this effect again; starting a read here would
       // toggle accountResolved and trigger another read while the prompt is open.
       // The profile id may still be loading; the 5-second cap covers that too.
-      if (authenticatedUserId !== null && accountAnswerResolved) ask();
-      else timer = setTimeout(ask, Math.max(0, CONSENT_SERVER_WAIT_MS - (Date.now() - serverWaitStartedAtRef.current)));
-    } else ask();
+      if (authenticatedUserId !== null && accountAnswerResolved) {
+        ask();
+      } else {
+        timer = setTimeout(ask, Math.max(0, CONSENT_SERVER_WAIT_MS - (Date.now() - serverWaitStartedAtRef.current)));
+      }
+    } else {
+      ask();
+    }
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     };
   }, [
     launchReady,
@@ -231,9 +277,13 @@ export function ConsentGate(): null {
   ]);
 
   useEffect(() => {
-    if (!settled || segments[0] === 'privacy-consent') return;
+    if (!settled || segments[0] === 'privacy-consent') {
+      return;
+    }
     const destination = consumeConsentDestination();
-    if (destination && isAuthenticated) router.navigate(destination as Href);
+    if (destination && isAuthenticated) {
+      router.navigate(destination as Href);
+    }
   }, [settled, segments, router, isAuthenticated]);
   return null;
 }

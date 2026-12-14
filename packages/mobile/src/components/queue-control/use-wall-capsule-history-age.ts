@@ -20,17 +20,23 @@ export function useWallCapsuleHistoryAge(sentAt: string | null, enabled: boolean
   const litAt = sentAt === null ? Number.NaN : Date.parse(sentAt);
 
   useEffect(() => {
-    if (!enabled || !focused || !Number.isFinite(litAt)) return undefined;
+    if (!enabled || !focused || !Number.isFinite(litAt)) {
+      return undefined;
+    }
     let timer: ReturnType<typeof setInterval> | undefined;
     const stop = () => {
-      if (timer !== undefined) clearInterval(timer);
+      if (timer !== undefined) {
+        clearInterval(timer);
+      }
       timer = undefined;
     };
     const start = () => {
       stop();
       timer = setInterval(refresh, 60_000);
     };
-    if (AppState.currentState !== 'background' && AppState.currentState !== 'inactive') start();
+    if (AppState.currentState !== 'background' && AppState.currentState !== 'inactive') {
+      start();
+    }
     const subscription = AppState.addEventListener('change', (state) => {
       stop();
       if (state === 'active') {
@@ -44,7 +50,9 @@ export function useWallCapsuleHistoryAge(sentAt: string | null, enabled: boolean
     };
   }, [enabled, focused, litAt]);
 
-  if (!enabled || !Number.isFinite(litAt)) return null;
+  if (!enabled || !Number.isFinite(litAt)) {
+    return null;
+  }
   const { unit, count } = compactAgoParts(litAt, nowMs());
   if (unit === 'now') {
     return { label: t('mobile.boardPresence.litAgoNow'), byline: t('mobile.boardPresence.litAgoBylineNow') };

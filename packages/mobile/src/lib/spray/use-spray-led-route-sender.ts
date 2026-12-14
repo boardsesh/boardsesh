@@ -85,20 +85,29 @@ export function useSprayLedRouteSender({
     if (previous) {
       void (lights === 'off' ? previous.session.close() : previous.session.detach()).catch(() => undefined);
     }
-    if (mounted.current) invalidate.current();
+    if (mounted.current) {
+      invalidate.current();
+    }
   }, []);
   const release = useCallback(() => stop('leave'), [stop]);
 
   const previousUpperLighting = useRef(lightAboveHolds);
   useEffect(() => {
-    if (previousUpperLighting.current === lightAboveHolds) return;
-    previousUpperLighting.current = lightAboveHolds;
-    if (boardName !== 'spray') return;
-    const acknowledged = acknowledgedRoute.current;
-    if (!acknowledged) return;
-    const { request, session } = acknowledged;
-    if (!request.frames || request.signal?.aborted || runtime.current?.session !== session || !session.isOwner())
+    if (previousUpperLighting.current === lightAboveHolds) {
       return;
+    }
+    previousUpperLighting.current = lightAboveHolds;
+    if (boardName !== 'spray') {
+      return;
+    }
+    const acknowledged = acknowledgedRoute.current;
+    if (!acknowledged) {
+      return;
+    }
+    const { request, session } = acknowledged;
+    if (!request.frames || request.signal?.aborted || runtime.current?.session !== session || !session.isOwner()) {
+      return;
+    }
     // A pending send reads the latest option itself and keeps its original acknowledgement.
     // A settled send may refresh only the same route while this session still owns the lights.
     if (latestRoute.current?.pending) {
@@ -117,19 +126,27 @@ export function useSprayLedRouteSender({
   }, [stop]);
 
   useEffect(() => {
-    if (boardName !== 'spray') return;
+    if (boardName !== 'spray') {
+      return;
+    }
     const configuration = subscribeSprayLedConfiguration((wallUuid) => {
-      if (runtime.current && runtime.current.wallUuid !== wallUuid) return;
+      if (runtime.current && runtime.current.wallUuid !== wallUuid) {
+        return;
+      }
       stop();
       invalidate.current(true);
     });
     const credentials = subscribeToCredentialChanges(() => stop('leave'));
     const withdrawals = subscribeToSprayWallWithdrawals((withdrawnLayout) => {
-      if (withdrawnLayout == null || withdrawnLayout === layoutId) stop();
+      if (withdrawnLayout == null || withdrawnLayout === layoutId) {
+        stop();
+      }
     });
     const background = AppState.addEventListener('change', (next) => {
       away.current = next === 'background';
-      if (away.current || !missedWhileAway.current) return;
+      if (away.current || !missedWhileAway.current) {
+        return;
+      }
       missedWhileAway.current = false;
       invalidate.current(true);
     });
@@ -149,7 +166,9 @@ export function useSprayLedRouteSender({
       signal?: AbortSignal,
       refreshSession?: LedPreviewSession,
     ): Promise<boolean | null> => {
-      if (boardName !== 'spray' || layoutId === undefined) return null;
+      if (boardName !== 'spray' || layoutId === undefined) {
+        return null;
+      }
       const generation = ++requestGeneration.current;
       const credentials = getCredentialGeneration();
       const privacy = sprayPrivacyGeneration(layoutId);
@@ -163,12 +182,16 @@ export function useSprayLedRouteSender({
         privacy === sprayPrivacyGeneration(layoutId) &&
         removal === sprayWallRemovalGeneration(layoutId) &&
         credentials === getCredentialGeneration();
-      if (!isCurrent()) return false;
+      if (!isCurrent()) {
+        return false;
+      }
       const requested: RouteRequest = { frames, mirrored, signal, pending: true };
       latestRoute.current = requested;
       let enabled = false;
       const fail = () => {
-        if (!enabled || !isCurrent()) return false;
+        if (!enabled || !isCurrent()) {
+          return false;
+        }
         // Nobody reads a toast on a locked phone. The write is retried on return.
         if (away.current) {
           missedWhileAway.current = true;
@@ -179,7 +202,9 @@ export function useSprayLedRouteSender({
         return false;
       };
       const settled = (acknowledged: boolean, session: LedPreviewSession, appliedUpperLighting: boolean) => {
-        if (!acknowledged || !isCurrent()) return false;
+        if (!acknowledged || !isCurrent()) {
+          return false;
+        }
         acknowledgedRoute.current = { request: requested, session, upperLighting: appliedUpperLighting };
         deferredUpperLighting.current = null;
         missedWhileAway.current = false;
@@ -187,7 +212,9 @@ export function useSprayLedRouteSender({
         return true;
       };
       const abort = () => {
-        if (requestGeneration.current === generation) stop();
+        if (requestGeneration.current === generation) {
+          stop();
+        }
       };
       signal?.addEventListener('abort', abort, { once: true });
       try {
@@ -205,9 +232,13 @@ export function useSprayLedRouteSender({
           import('./spray-led-route-geometry'),
         ]);
         const wallUuid = getSprayWall(layoutId)?.wallUuid ?? (await fetchSprayWallUuid(queryClient, layoutId));
-        if (!isCurrent() || !wallUuid) return false;
+        if (!isCurrent() || !wallUuid) {
+          return false;
+        }
         const settings = await loadSprayWallLedSettings(wallUuid);
-        if (!isCurrent()) return false;
+        if (!isCurrent()) {
+          return false;
+        }
         if (!settings.enabled) {
           stop();
           return null;
@@ -226,9 +257,13 @@ export function useSprayLedRouteSender({
             },
             signal,
           );
-          if (!accepted || !isCurrent()) return false;
+          if (!accepted || !isCurrent()) {
+            return false;
+          }
         }
-        if (!settings.controller.url || mirrored) return fail();
+        if (!settings.controller.url || mirrored) {
+          return fail();
+        }
         let current = runtime.current;
         const lighting = { brightness: settings.brightness, autoOffMinutes: settings.autoOffMinutes };
         const lightingKey = `${lighting.brightness}:${lighting.autoOffMinutes}`;
@@ -241,8 +276,12 @@ export function useSprayLedRouteSender({
         }
         if (!current || current.url !== settings.controller.url || current.wallUuid !== wallUuid) {
           const driver = await loadSprayLedDriver(settings.controller.type);
-          if (!isCurrent()) return false;
-          if (current) void current.session.close().catch(() => undefined);
+          if (!isCurrent()) {
+            return false;
+          }
+          if (current) {
+            void current.session.close().catch(() => undefined);
+          }
           current = {
             wallUuid,
             url: settings.controller.url,
@@ -251,18 +290,28 @@ export function useSprayLedRouteSender({
           };
           runtime.current = current;
         }
-        if (!isCurrent()) return false;
-        if (!frames) return settled(await current.session.clear(), current.session, upperLighting.current);
+        if (!isCurrent()) {
+          return false;
+        }
+        if (!frames) {
+          return settled(await current.session.clear(), current.session, upperLighting.current);
+        }
         const [geometry, layout] = await Promise.all([
           loadSprayLedRouteGeometry(queryClient, wallUuid, layoutId),
           loadSprayWallTnutLayout(wallUuid),
         ]);
-        if (!isCurrent()) return false;
-        if (!geometry || !layout?.wiring || layout.photoKey !== sprayLedPhotoKey(geometry)) return fail();
+        if (!isCurrent()) {
+          return false;
+        }
+        if (!geometry || !layout?.wiring || layout.photoKey !== sprayLedPhotoKey(geometry)) {
+          return fail();
+        }
         const mapping = buildSprayLedMapping(layout, geometry.frame, geometry.holds);
         const byHold = new Map(mapping.holds.map((hold) => [hold.holdId, hold]));
         const litHolds = accumulateFramesToMaps(toFlatFrames(frames, 'spray'), 'spray')[0];
-        if (!litHolds || Object.keys(litHolds).length === 0) return fail();
+        if (!litHolds || Object.keys(litHolds).length === 0) {
+          return fail();
+        }
         let wrote = false;
         while (isCurrent()) {
           const upperLightingForWrite = upperLighting.current;
@@ -274,11 +323,17 @@ export function useSprayLedRouteSender({
             // A conservative geometric/manual empty assignment is intentional.
             // A known assigned LED without any physical index still means the
             // cable setup is incomplete; a missing hold means stale route data.
-            if (!match || (match.ledIds.length > 0 && !match.indices.length)) return fail();
+            if (!match || (match.ledIds.length > 0 && !match.indices.length)) {
+              return fail();
+            }
             const override = colors.current?.[hold.state as keyof HoldColorOverrides];
             const rgb = hexToRgb(override ?? hold.color);
-            if (!rgb) return fail();
-            for (const index of match.indices) pixels.set(index, { index, color: [rgb.red, rgb.green, rgb.blue] });
+            if (!rgb) {
+              return fail();
+            }
+            for (const index of match.indices) {
+              pixels.set(index, { index, color: [rgb.red, rgb.green, rgb.blue] });
+            }
             if (includeUpper) {
               for (const index of match.aboveIndices ?? []) {
                 upperPixels.set(index, {
@@ -289,25 +344,42 @@ export function useSprayLedRouteSender({
             }
           }
           // A route's main LED always wins over another hold's dim upper reference.
-          for (const [index, pixel] of upperPixels) if (!pixels.has(index)) pixels.set(index, pixel);
-          if (!isCurrent()) return false;
-          if (refreshSession && (current.session !== refreshSession || !refreshSession.isOwner())) return false;
-          if (wrote && !current.session.isOwner()) return false;
-          if (!pixels.size && !current.session.isOwner()) return false;
+          for (const [index, pixel] of upperPixels) {
+            if (!pixels.has(index)) {
+              pixels.set(index, pixel);
+            }
+          }
+          if (!isCurrent()) {
+            return false;
+          }
+          if (refreshSession && (current.session !== refreshSession || !refreshSession.isOwner())) {
+            return false;
+          }
+          if (wrote && !current.session.isOwner()) {
+            return false;
+          }
+          if (!pixels.size && !current.session.isOwner()) {
+            return false;
+          }
           const acknowledged = pixels.size
             ? await current.session.show([...pixels.keys()], [...pixels.values()])
             : await current.session.clear();
-          if (!acknowledged || !isCurrent()) return false;
+          if (!acknowledged || !isCurrent()) {
+            return false;
+          }
           wrote = true;
-          if (upperLighting.current === upperLightingForWrite)
+          if (upperLighting.current === upperLightingForWrite) {
             return settled(true, current.session, upperLightingForWrite);
+          }
         }
         return false;
       } catch {
         if (isCurrent()) {
           fail();
           // Away, the wall is left alone until the retry on return.
-          if (!away.current) stop();
+          if (!away.current) {
+            stop();
+          }
         }
         return false;
       } finally {

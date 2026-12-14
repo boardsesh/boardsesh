@@ -24,7 +24,9 @@ export function parseDeepLinkQueryEntries(url: string): Array<[string, string]> 
   const queryString = url.slice(queryIndex + 1, hashIndex === -1 ? undefined : hashIndex);
 
   for (const pair of queryString.split('&')) {
-    if (!pair) continue;
+    if (!pair) {
+      continue;
+    }
     const equalsIndex = pair.indexOf('=');
     const rawKey = equalsIndex === -1 ? pair : pair.slice(0, equalsIndex);
     const rawValue = equalsIndex === -1 ? '' : pair.slice(equalsIndex + 1);

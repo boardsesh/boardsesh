@@ -37,10 +37,14 @@ const mocks = vi.hoisted(() => {
         throw new Error('Filesystem deletion unavailable');
       }
       for (const directory of directories) {
-        if (directory === this.uri || directory.startsWith(`${this.uri}/`)) directories.delete(directory);
+        if (directory === this.uri || directory.startsWith(`${this.uri}/`)) {
+          directories.delete(directory);
+        }
       }
       for (const fileUri of files.keys()) {
-        if (fileUri.startsWith(`${this.uri}/`)) files.delete(fileUri);
+        if (fileUri.startsWith(`${this.uri}/`)) {
+          files.delete(fileUri);
+        }
       }
     }
   }
@@ -143,11 +147,15 @@ function writeDownloadedFile(destination: InstanceType<typeof mocks.MockFile>, b
 }
 function changeAppState(state: string): void {
   mocks.appState.currentState = state;
-  for (const listener of mocks.stateListeners) listener(state);
+  for (const listener of mocks.stateListeners) {
+    listener(state);
+  }
 }
 function changeGeneration(generation: number): void {
   mocks.identity.generation = generation;
-  for (const listener of mocks.generationListeners) listener(generation);
+  for (const listener of mocks.generationListeners) {
+    listener(generation);
+  }
 }
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -221,12 +229,14 @@ describe('native export download and sharing', () => {
     'sanitizes raw %s failures without preserving a private URL',
     async (phase) => {
       const rawFailure = new Error('Native failure: https://private.test/history.json?signature=private-secret');
-      if (phase === 'download')
+      if (phase === 'download') {
         mocks.download.mockImplementation(async (destination) => {
           writeDownloadedFile(destination, 12);
           throw rawFailure;
         });
-      else mocks.shareAsync.mockRejectedValue(rawFailure);
+      } else {
+        mocks.shareAsync.mockRejectedValue(rawFailure);
+      }
       const failure: unknown = await nativeDownloads
         .openUserDataExportDownload(exportRequest())
         .catch((error: unknown) => error);
@@ -244,8 +254,11 @@ describe('native export download and sharing', () => {
   it.each([false, new Error('Missing native sharing module')])(
     'fails before downloading when sharing is unavailable',
     async (availability) => {
-      if (availability instanceof Error) mocks.isAvailableAsync.mockRejectedValue(availability);
-      else mocks.isAvailableAsync.mockResolvedValue(availability);
+      if (availability instanceof Error) {
+        mocks.isAvailableAsync.mockRejectedValue(availability);
+      } else {
+        mocks.isAvailableAsync.mockResolvedValue(availability);
+      }
       await expect(nativeDownloads.openUserDataExportDownload(exportRequest())).rejects.toMatchObject({
         reason: 'sharing_unavailable',
       });
@@ -264,8 +277,12 @@ describe('native export download and sharing', () => {
   });
   it.each(['null', 'empty', 'missing'] as const)('does not share a %s download result', async (result) => {
     mocks.download.mockImplementation(async (destination) => {
-      if (result === 'null') return null;
-      if (result === 'empty') writeDownloadedFile(destination, 0);
+      if (result === 'null') {
+        return null;
+      }
+      if (result === 'empty') {
+        writeDownloadedFile(destination, 0);
+      }
       return destination;
     });
     await expect(nativeDownloads.openUserDataExportDownload(exportRequest())).rejects.toMatchObject({

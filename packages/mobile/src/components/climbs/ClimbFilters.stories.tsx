@@ -49,7 +49,9 @@ function FiltersStory({ onReady, onError }: { onReady: () => void; onError: (err
   const markBackgroundReady = useCallback(() => setBackgroundReady(true), []);
   const markSheetReady = useCallback(() => setSheetReady(true), []);
   useEffect(() => {
-    if (backgroundReady && sheetReady) onReady();
+    if (backgroundReady && sheetReady) {
+      onReady();
+    }
   }, [backgroundReady, sheetReady, onReady]);
   const [filters, setFilters] = useState<ClimbFilters>(() =>
     fixture.gradeRange
@@ -190,7 +192,9 @@ function FiltersStory({ onReady, onError }: { onReady: () => void; onError: (err
   };
   const model = buildClimbFilterFormModel(input);
   useEffect(() => {
-    if (Platform.OS === 'android') ref.current?.present();
+    if (Platform.OS === 'android') {
+      ref.current?.present();
+    }
   }, [onError]);
   return (
     <View style={{ flex: 1 }}>

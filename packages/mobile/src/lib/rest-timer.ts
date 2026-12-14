@@ -19,13 +19,17 @@ export type RestTimerMode =
  * unparseable. `tickTimeMs` treats a naive backend timestamp as UTC.
  */
 export function getRestTimerStartMs(lastTickAt: string | null): number | null {
-  if (!lastTickAt) return null;
+  if (!lastTickAt) {
+    return null;
+  }
   const tickMs = tickTimeMs(lastTickAt);
   return Number.isFinite(tickMs) ? tickMs : null;
 }
 
 export function getRestTimerElapsedSecondsFromStart(startMs: number | null, nowMs: number): number {
-  if (startMs === null) return 0;
+  if (startMs === null) {
+    return 0;
+  }
   return Math.max(0, Math.floor((nowMs - startMs) / 1000));
 }
 
@@ -44,7 +48,9 @@ export function isRestTimerTargetExceeded(elapsedSeconds: number, targetSeconds:
 /** Compact target label for the pill's "Rest · 1m" line. */
 export function formatRestTimerTarget(targetSeconds: number): string {
   const totalSeconds = Math.max(0, Math.floor(targetSeconds));
-  if (totalSeconds % 60 === 0) return `${totalSeconds / 60}m`;
+  if (totalSeconds % 60 === 0) {
+    return `${totalSeconds / 60}m`;
+  }
   return formatRestTimerElapsed(totalSeconds);
 }
 

@@ -52,7 +52,9 @@ export function getOtaBranchSurfingState(): OtaBranchSurfingState {
  * so a re-render of the writer can't wake every subscriber for nothing.
  */
 export function setOtaBranchSurfingState(next: OtaBranchSurfingState): void {
-  if (currentState.surfingBuild === next.surfingBuild && currentState.ready === next.ready) return;
+  if (currentState.surfingBuild === next.surfingBuild && currentState.ready === next.ready) {
+    return;
+  }
   currentState = next;
   for (const listener of listeners) {
     listener();

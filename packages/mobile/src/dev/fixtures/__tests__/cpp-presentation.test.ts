@@ -16,7 +16,9 @@ describe('CPP scene board identity', () => {
         expect(presentation.board).toBe(primary.board);
         expect(presentation.spray).toBe(primary.spray);
         expect(presentation.climbs.length).toBeGreaterThan(0);
-        for (const climb of presentation.climbs) expect(primary.climbs).toContain(climb);
+        for (const climb of presentation.climbs) {
+          expect(primary.climbs).toContain(climb);
+        }
         for (const ascent of buildStoryAscents(presentation)) {
           expect(ascent.boardType).toBe(primary.board.boardName);
           expect(ascent.renderBoard).toEqual({
@@ -48,8 +50,9 @@ describe('CPP scene board identity', () => {
       );
       expect(workout.requestedCount).toBe(workout.climbs.length);
       expect(workout.requestedCount).toBeGreaterThan(0);
-      for (const climb of workout.climbs)
+      for (const climb of workout.climbs) {
         expect(climb.difficulty?.toLowerCase()).toBe(selectedGrade?.difficulty_name.toLowerCase());
+      }
     },
   );
   it('filters the MoonBoard search sample to the selected grade range, leaving its queue intact', () => {

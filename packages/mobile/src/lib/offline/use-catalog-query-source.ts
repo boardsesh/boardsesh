@@ -54,8 +54,12 @@ export function useCatalogQuerySourceState(scope: CatalogQueryScope | null): Cat
   const { isAdmin, isLoading: adminLoading } = useIsAdmin({ enabled: scopeKey !== null && !isLocal });
 
   return useMemo<CatalogQuerySourceState>(() => {
-    if (isLocal) return { source: 'local', isResolving: false };
-    if (isAdmin) return { source: 'network', isResolving: false };
+    if (isLocal) {
+      return { source: 'local', isResolving: false };
+    }
+    if (isAdmin) {
+      return { source: 'network', isResolving: false };
+    }
     return { source: 'download', isResolving: scopeKey !== null && (downloadedLoading || adminLoading) };
   }, [isLocal, isAdmin, scopeKey, downloadedLoading, adminLoading]);
 }

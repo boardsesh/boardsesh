@@ -215,7 +215,9 @@ beforeEach(() => {
   resetLinkEndForTests();
   resetLockScreenLightingForTests();
   clearLetsGo();
-  for (const effect of Object.values(effects)) effect.mockClear();
+  for (const effect of Object.values(effects)) {
+    effect.mockClear();
+  }
 });
 afterEach(() => {
   vi.useRealTimers();

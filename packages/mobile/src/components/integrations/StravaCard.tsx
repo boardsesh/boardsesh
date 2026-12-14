@@ -40,7 +40,9 @@ export function StravaCard() {
   const canConnect = Platform.OS !== 'web' && strava?.available === true;
 
   const handleConnect = useCallback(() => {
-    if (!canConnect || connecting) return;
+    if (!canConnect || connecting) {
+      return;
+    }
     setConnecting(true);
     void (async () => {
       try {
@@ -65,7 +67,9 @@ export function StravaCard() {
   const handleAutoSyncChange = useCallback(
     (enabled: boolean) => {
       // The mutation hook owns the optimistic cache update.
-      if (changingAutoSync) return;
+      if (changingAutoSync) {
+        return;
+      }
       setAutoSyncMutate(
         { provider: 'STRAVA', enabled },
         {
@@ -84,7 +88,9 @@ export function StravaCard() {
       cancelLabel: tCommon('actions.cancel'),
       destructive: true,
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
     disconnectIntegrationMutate(
       { provider: 'STRAVA' },
       {

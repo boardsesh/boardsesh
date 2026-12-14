@@ -17,8 +17,12 @@ import { openAndroidDatePicker } from '../logbook/native-date-picker';
 
 /** Keeps a date inside the picker's bounds; an unset bound limits nothing. */
 function clampDate(date: Date, minimumDate: Date | undefined, maximumDate: Date | undefined): Date {
-  if (minimumDate && date < minimumDate) return minimumDate;
-  if (maximumDate && date > maximumDate) return maximumDate;
+  if (minimumDate && date < minimumDate) {
+    return minimumDate;
+  }
+  if (maximumDate && date > maximumDate) {
+    return maximumDate;
+  }
   return date;
 }
 
@@ -55,7 +59,9 @@ export const DateRangeRow = memo(function DateRangeRow({
 
   const handleChange = useCallback(
     (_event: DateTimePickerEvent, picked?: Date) => {
-      if (!picked) return;
+      if (!picked) {
+        return;
+      }
       onChange(localIsoDate(clampDate(picked, minimumDate, maximumDate)));
     },
     [onChange, minimumDate, maximumDate],

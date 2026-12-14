@@ -247,7 +247,9 @@ const BOARDS: LogbookBoardOption[] = [
 
 function capsule<K extends Capsule['kind']>(key: string, kind: K): Extract<Capsule, { kind: K }> {
   const found = captured.capsules.find((candidate) => candidate.key === key);
-  if (!found || found.kind !== kind) throw new Error(`no ${kind} capsule "${key}"`);
+  if (!found || found.kind !== kind) {
+    throw new Error(`no ${kind} capsule "${key}"`);
+  }
   return found as Extract<Capsule, { kind: K }>;
 }
 

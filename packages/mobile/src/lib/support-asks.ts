@@ -55,9 +55,13 @@ const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** A stored record, or an empty one for anything else (missing, malformed). */
 export function readSupportCardRecord(stored: unknown): SupportCardRecord {
-  if (typeof stored !== 'object' || stored === null) return EMPTY_RECORD;
+  if (typeof stored !== 'object' || stored === null) {
+    return EMPTY_RECORD;
+  }
   const { closedMonth } = stored as Partial<SupportCardRecord>;
-  if (typeof closedMonth !== 'string' || !MONTH_KEY.test(closedMonth)) return EMPTY_RECORD;
+  if (typeof closedMonth !== 'string' || !MONTH_KEY.test(closedMonth)) {
+    return EMPTY_RECORD;
+  }
   return { closedMonth };
 }
 
@@ -83,9 +87,15 @@ export type SupportCardPlan = { visible: boolean };
 
 /** Whether the Home card shows now. */
 export function planSupportCard(input: SupportCardInput): SupportCardPlan {
-  if (!input.asksAllowed || input.sessionActive || input.boardConnected) return { visible: false };
-  if (!isSupportCardDay(input.today)) return { visible: false };
-  if (input.record.closedMonth === supportCardMonth(input.today)) return { visible: false };
+  if (!input.asksAllowed || input.sessionActive || input.boardConnected) {
+    return { visible: false };
+  }
+  if (!isSupportCardDay(input.today)) {
+    return { visible: false };
+  }
+  if (input.record.closedMonth === supportCardMonth(input.today)) {
+    return { visible: false };
+  }
   return { visible: true };
 }
 
@@ -107,7 +117,9 @@ export function useSupportCard(input: UseSupportCardInput): {
   const month = supportCardMonth(input.today);
 
   const close = useCallback(() => {
-    if (record.closedMonth === month) return;
+    if (record.closedMonth === month) {
+      return;
+    }
     const next: SupportCardRecord = { closedMonth: month };
     setSetting('supportCardV1', next);
     setRecord(next);

@@ -61,8 +61,11 @@ vi.mock('@boardsesh/climb-filters', () => ({
   countFilteredHolds: (filter: HoldsFilter) => Object.keys(filter).length,
   toggleHoldFilterType: (entry: Record<string, string>, type: HoldFilterType, mode: string) => {
     const next = { ...entry };
-    if (next[type]) delete next[type];
-    else next[type] = mode;
+    if (next[type]) {
+      delete next[type];
+    } else {
+      next[type] = mode;
+    }
     return next;
   },
 }));

@@ -114,8 +114,12 @@ describe('useSprayWallThumbnail', () => {
 
   it.each(['missing draft', 'wrong layout', 'unreadable wall'])('keeps the placeholder for %s', async (reason) => {
     const payload = response();
-    if (reason === 'wrong layout') payload.sprayWall!.layoutId += 1;
-    if (reason === 'unreadable wall') payload.sprayWall = null;
+    if (reason === 'wrong layout') {
+      payload.sprayWall!.layoutId += 1;
+    }
+    if (reason === 'unreadable wall') {
+      payload.sprayWall = null;
+    }
     controls.request.mockResolvedValue(payload);
     const { result } = renderHook(
       () => useSprayWallThumbnail({ ...IDENTITY, draftVersionId: reason === 'missing draft' ? '99' : null }),
@@ -132,8 +136,11 @@ describe('useSprayWallThumbnail', () => {
     const { result } = renderHook(() => useSprayWallThumbnail(IDENTITY), { wrapper });
     await waitFor(() => expect(controls.request).toHaveBeenCalledOnce());
     act(() => {
-      if (change === 'withdrawal') unregisterSprayWall(IDENTITY.layoutId);
-      else resetSprayWallViewerAccess();
+      if (change === 'withdrawal') {
+        unregisterSprayWall(IDENTITY.layoutId);
+      } else {
+        resetSprayWallViewerAccess();
+      }
     });
     await act(async () => pending.resolve(response()));
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));

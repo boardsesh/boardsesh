@@ -72,7 +72,9 @@ describe('isPersonalCollection', () => {
 
 describe('isCollectionFilter', () => {
   it('guards the three values and rejects others', () => {
-    for (const value of COLLECTION_VALUES) expect(isCollectionFilter(value)).toBe(true);
+    for (const value of COLLECTION_VALUES) {
+      expect(isCollectionFilter(value)).toBe(true);
+    }
     expect(isCollectionFilter('benchmarks')).toBe(false);
     expect(isCollectionFilter('')).toBe(false);
   });

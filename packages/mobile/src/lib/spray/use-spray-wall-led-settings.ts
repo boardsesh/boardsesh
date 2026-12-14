@@ -43,7 +43,9 @@ function initialState(wallUuid: string): SettingsState {
 
 /** A value that fails the local rule is no address at all, so nothing ever contacts it. */
 function withLocalAddress(settings: SprayWallLedSettings): SprayWallLedSettings {
-  if (settings.controller.type === 'wled-ble' || !settings.controller.url) return settings;
+  if (settings.controller.type === 'wled-ble' || !settings.controller.url) {
+    return settings;
+  }
   try {
     normalizeLocalControllerUrl(settings.controller.url);
     return settings;
@@ -73,10 +75,15 @@ function changedFields(previous: SprayWallLedSettings, next: SprayWallLedSetting
     previous.controller.type !== next.controller.type ||
     previous.controller.url !== next.controller.url ||
     previous.wifiUrl !== next.wifiUrl
-  )
+  ) {
     fields.push('settings');
-  if (previous.brightness !== next.brightness) fields.push('brightness');
-  if (previous.autoOffMinutes !== next.autoOffMinutes) fields.push('autoOff');
+  }
+  if (previous.brightness !== next.brightness) {
+    fields.push('brightness');
+  }
+  if (previous.autoOffMinutes !== next.autoOffMinutes) {
+    fields.push('autoOff');
+  }
   return fields.length ? fields : ['settings'];
 }
 
@@ -100,12 +107,16 @@ export function useSprayWallLedSettings(wallUuid: string) {
     );
     try {
       const settings = await loadSprayWallLedSettings(session.wallUuid);
-      if (!session.active || session.generation !== generation) return;
+      if (!session.active || session.generation !== generation) {
+        return;
+      }
       session.settings = settings;
       session.loading = false;
       setState({ wallUuid: session.wallUuid, settings, loading: false, saving: false, error: null });
     } catch {
-      if (!session.active || session.generation !== generation) return;
+      if (!session.active || session.generation !== generation) {
+        return;
+      }
       // Unread again, so save() refuses to overwrite it; the screen keeps showing the last copy.
       session.settings = null;
       session.loading = false;
@@ -137,20 +148,30 @@ export function useSprayWallLedSettings(wallUuid: string) {
 
   const reload = useCallback(() => {
     const session = sessionRef.current;
-    if (!session?.active || session.wallUuid !== wallUuid || session.saving) return;
+    if (!session?.active || session.wallUuid !== wallUuid || session.saving) {
+      return;
+    }
     void load(session);
   }, [wallUuid, load]);
 
   useEffect(() => {
     const unsubscribeServer = subscribeSprayWallLedServerChange((changedWallUuid) => {
-      if (changedWallUuid === wallUuid) reload();
+      if (changedWallUuid === wallUuid) {
+        reload();
+      }
     });
     // A failed upload is the same "not saved" a failed write is. The next load retries it.
     const unsubscribeUploads = subscribeSprayWallLedUploadOutcome((changedWallUuid, outcome) => {
-      if (changedWallUuid !== wallUuid) return;
+      if (changedWallUuid !== wallUuid) {
+        return;
+      }
       setState((previous) => {
-        if (previous.wallUuid !== wallUuid) return previous;
-        if (outcome === 'failed') return { ...previous, error: 'save' };
+        if (previous.wallUuid !== wallUuid) {
+          return previous;
+        }
+        if (outcome === 'failed') {
+          return { ...previous, error: 'save' };
+        }
         return previous.error === 'save' ? { ...previous, error: null } : previous;
       });
     });
@@ -179,8 +200,9 @@ export function useSprayWallLedSettings(wallUuid: string) {
       setState((previous) => ({ ...previous, saving: true, error: null }));
       try {
         const settings = readSprayWallLedSettings(next);
-        if (settings.controller.type === 'wled' && settings.controller.url)
+        if (settings.controller.type === 'wled' && settings.controller.url) {
           normalizeLocalControllerUrl(settings.controller.url);
+        }
         const fields = changedFields(session.settings, settings);
         const write = markSprayWallLedSaveStarted(wallUuid, fields, () =>
           setPreference(sprayWallLedSettingsKey(wallUuid), settings),
@@ -189,12 +211,18 @@ export function useSprayWallLedSettings(wallUuid: string) {
         try {
           await write;
         } finally {
-          if (pendingWrites.get(wallUuid) === write) pendingWrites.delete(wallUuid);
+          if (pendingWrites.get(wallUuid) === write) {
+            pendingWrites.delete(wallUuid);
+          }
         }
-        if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) throw new Error('LED save withdrawn');
+        if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) {
+          throw new Error('LED save withdrawn');
+        }
         notifySprayLedConfiguration(wallUuid);
         queueSprayWallLedUpload(wallUuid, fields);
-        if (!session.active) return false;
+        if (!session.active) {
+          return false;
+        }
         session.settings = settings;
         setState({ wallUuid, settings, loading: false, saving: false, error: null });
         return true;

@@ -156,9 +156,12 @@ function SearchStory({ state, onReady, onError }: { state: StoryState } & StoryR
     [t],
   );
   const rows = useMemo<readonly PlaylistSearchRow[]>(() => {
-    if (state === 'browse')
+    if (state === 'browse') {
       return buildBrowseRows(buildBrowseTiles({ activeBoard: KILTER, myBoards: [TENSION], labels }));
-    if (state === 'recents') return buildRecentRows(RECENTS);
+    }
+    if (state === 'recents') {
+      return buildRecentRows(RECENTS);
+    }
     return buildResultRows(filter, query, results, { boardType: 'kilter', layoutId: 1 });
   }, [state, labels, filter, query, results]);
   const listState: PlaylistSearchListState =
@@ -167,8 +170,12 @@ function SearchStory({ state, onReady, onError }: { state: StoryState } & StoryR
   const onDisplayed = useStoryArtReadiness(artKeys, onReady);
   const onArtReadiness = useCallback(
     (key: string, readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onDisplayed(key);
-      if (readiness === 'failed') onError(new Error(`Board art failed for ${key}`));
+      if (readiness === 'ready') {
+        onDisplayed(key);
+      }
+      if (readiness === 'failed') {
+        onError(new Error(`Board art failed for ${key}`));
+      }
     },
     [onDisplayed, onError],
   );

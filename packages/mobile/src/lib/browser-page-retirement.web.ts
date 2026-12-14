@@ -15,7 +15,9 @@ let reloadStarted = false;
 const retirementListeners = new Set<() => void>();
 
 function retire(): void {
-  if (retired) return;
+  if (retired) {
+    return;
+  }
   retired = true;
   for (const listener of Array.from(retirementListeners)) {
     try {
@@ -28,19 +30,26 @@ function retire(): void {
 
 /** Record a confirmed session read: `null` is a confirmed signed-out cookie. */
 export function observeConfirmedBrowserIdentity(identity: PageIdentity | null): void {
-  if (retired) return;
-  if (pageIdentity === null) {
-    if (identity !== null) pageIdentity = { userId: identity.userId, authSessionId: identity.authSessionId };
+  if (retired) {
     return;
   }
-  if (identity && identity.userId === pageIdentity.userId && identity.authSessionId === pageIdentity.authSessionId)
+  if (pageIdentity === null) {
+    if (identity !== null) {
+      pageIdentity = { userId: identity.userId, authSessionId: identity.authSessionId };
+    }
     return;
+  }
+  if (identity && identity.userId === pageIdentity.userId && identity.authSessionId === pageIdentity.authSessionId) {
+    return;
+  }
   retire();
 }
 
 /** A confirmed sign-out of this page's account. A page that never had one has nothing to retire. */
 export function retireBrowserPageForSignOut(): void {
-  if (pageIdentity !== null) retire();
+  if (pageIdentity !== null) {
+    retire();
+  }
 }
 
 export function hasBrowserPageIdentity(): boolean {
@@ -58,7 +67,9 @@ export function subscribeBrowserPageRetired(listener: () => void): () => void {
 
 /** `/app` on the www-mounted export, `/` on app.boardsesh.com (same derivation as auth.web.ts). */
 export function reloadRetiredBrowserPage(): void {
-  if (reloadStarted || typeof window === 'undefined') return;
+  if (reloadStarted || typeof window === 'undefined') {
+    return;
+  }
   reloadStarted = true;
   // replace, not assign: the retired document must not stay in history, where
   // Back could restore the old account's tree.

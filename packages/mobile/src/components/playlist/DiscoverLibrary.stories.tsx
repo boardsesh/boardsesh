@@ -280,7 +280,9 @@ const STORY_GRADES: Readonly<Record<string, { band: readonly [number, number]; a
 };
 function storyGradeProps(uuid: string, boardType: string) {
   const grades = STORY_GRADES[uuid];
-  if (!grades) return {};
+  if (!grades) {
+    return {};
+  }
   const [low, high] = grades.band;
   return playlistCoverGradeProps(
     boardType,
@@ -323,7 +325,9 @@ type StoryState = DiscoverLibraryViewProps['emptyState'] | 'ladder' | 'allBoards
 function storyStamp(item: StoryPlaylist, photos: readonly string[]): PlaylistStampProps {
   const count = item.saves && item.saves > 0 ? { stampSaveCount: item.saves } : {};
   const owner = item.owner;
-  if (!owner || owner === 'boardsesh' || owner === 'you') return count;
+  if (!owner || owner === 'boardsesh' || owner === 'you') {
+    return count;
+  }
   return {
     stampCreatorName: item.by,
     stampCreatorAvatarUrl: owner.photo != null ? (photos[owner.photo] ?? null) : null,
@@ -333,7 +337,9 @@ function storyStamp(item: StoryPlaylist, photos: readonly string[]): PlaylistSta
 /** The caption beside a grade cover drops the grades it prints, and a Boardsesh mix's angle its kicker says. */
 function storyCaption(item: StoryPlaylist): { grade?: string; by?: string } {
   const graded = STORY_GRADES[item.uuid];
-  if (!graded) return { grade: item.grade, by: item.by };
+  if (!graded) {
+    return { grade: item.grade, by: item.by };
+  }
   return { by: item.owner === 'boardsesh' && graded.angle != null ? undefined : item.by };
 }
 const NO_PHOTOS: readonly string[] = [];
@@ -474,7 +480,18 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
     />
   );
   // Mount once the photos are on the phone, so a scrolled story's offset lands on the full shelves.
-  if (!photos) return <View style={[styles.fill, { backgroundColor: systemColors.background }]} />;
+  if (!photos) {
+    return <View style={[styles.fill, { backgroundColor: systemColors.background }]} />;
+  }
+  const popularItems = () => {
+    if (moon) {
+      return MOON_POPULAR;
+    }
+    if (widened) {
+      return POPULAR;
+    }
+    return POPULAR.filter((item) => item.boardType === 'kilter');
+  };
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <DiscoverLibraryView
@@ -580,7 +597,7 @@ function DiscoverStory({ state = 'none', scrollY }: { state?: StoryState; scroll
                 title={widened ? t('library.sections.popularEverywhere') : t('library.sections.popular')}
                 actionLabel={t('library.allPlaylists.seeAll')}
                 onActionPress={noop}
-                items={moon ? MOON_POPULAR : widened ? POPULAR : POPULAR.filter((item) => item.boardType === 'kilter')}
+                items={popularItems()}
                 renderItem={renderLarge}
                 keyExtractor={keyExtractor}
                 cardText={cardText}

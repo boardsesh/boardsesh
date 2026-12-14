@@ -191,8 +191,12 @@ export function PrivacyPeopleScreen() {
           cancelLabel: t('privacy.cancel'),
           destructive: true,
         });
-        if (!accepted) return;
-        if (viewerRef.current !== askingViewerId || !isAuthCredentialGenerationCurrent(credentialGeneration)) return;
+        if (!accepted) {
+          return;
+        }
+        if (viewerRef.current !== askingViewerId || !isAuthCredentialGenerationCurrent(credentialGeneration)) {
+          return;
+        }
       }
       runFollowAction({ action, userId: person.userId });
     },
@@ -214,7 +218,9 @@ export function PrivacyPeopleScreen() {
 
   // One page per end-reach; never drains the list.
   const loadNextPage = useCallback(() => {
-    if (mode === 'follower' && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (mode === 'follower' && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
   }, [mode, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const title = mode === 'request' ? t('privacy.requests') : t('privacy.followers');

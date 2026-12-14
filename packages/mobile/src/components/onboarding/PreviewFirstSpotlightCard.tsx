@@ -40,7 +40,9 @@ function PreviewFirstSpotlightCardComponent({ style }: PreviewFirstSpotlightCard
     let active = true;
     void loadPreviewFirstSpotlight().then(async (loaded) => {
       const now = Date.now();
-      if (!active || !isPreviewFirstSpotlightActive(loaded, now)) return;
+      if (!active || !isPreviewFirstSpotlightActive(loaded, now)) {
+        return;
+      }
       recordRef.current = loaded;
       setVisible(true);
       try {
@@ -61,10 +63,14 @@ function PreviewFirstSpotlightCardComponent({ style }: PreviewFirstSpotlightCard
   const handleDismiss = useCallback(() => {
     setVisible(false);
     const record = recordRef.current;
-    if (record) void dismissPreviewFirstSpotlight(record).catch(() => undefined);
+    if (record) {
+      void dismissPreviewFirstSpotlight(record).catch(() => undefined);
+    }
   }, []);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   return (
     <View

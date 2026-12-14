@@ -62,14 +62,20 @@ export function PersistentQueueBar() {
 
   // The desktop bar accompanies its selection pane; native tablet panes and
   // the native accessory still own the climb without a second floating bar.
-  if (home !== 'floatingBar' && miniPlayerHost !== 'materialCard') return null;
-  if (!currentClimb) return null;
+  if (home !== 'floatingBar' && miniPlayerHost !== 'materialCard') {
+    return null;
+  }
+  if (!currentClimb) {
+    return null;
+  }
   // Show the climb bar only on a top-level tab page (a tab's own index), never on a
   // pushed sub-route or any root push/modal. This single gate subsumes the old
   // per-surface bail-outs — auth, gym-discovery, and the player are all non-tab
   // routes, and every in-tab sub-route is ≥ 3 segments deep, so all of them read as
   // not-top-level here.
-  if (!isTopLevelTabRoute(segments)) return null;
+  if (!isTopLevelTabRoute(segments)) {
+    return null;
+  }
 
   if (miniPlayerHost === 'materialCard') {
     // The card logs and lights from its own row, so it needs neither the tick

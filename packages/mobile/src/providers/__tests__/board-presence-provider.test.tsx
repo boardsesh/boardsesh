@@ -1057,7 +1057,9 @@ describe('MobileBoardPresenceProvider', () => {
     const resolvedByUuid = (boardIds: Record<string, number>) =>
       transport.resolveBoardForUuid.mockImplementation(async (args: unknown) => {
         const { boardUuid } = args as { boardUuid: string };
-        if (boardIds[boardUuid] === undefined) throw new Error('Board not found');
+        if (boardIds[boardUuid] === undefined) {
+          throw new Error('Board not found');
+        }
         return { boardId: boardIds[boardUuid], boardName: 'Wall' } as unknown as ResolvedBoard;
       });
 
@@ -1248,7 +1250,9 @@ describe('MobileBoardPresenceProvider', () => {
     const resolvedByUuid = (boardIds: Record<string, number>) =>
       transport.resolveBoardForUuid.mockImplementation(async (args: unknown) => {
         const { boardUuid } = args as { boardUuid: string };
-        if (boardIds[boardUuid] === undefined) throw new Error('Board not found');
+        if (boardIds[boardUuid] === undefined) {
+          throw new Error('Board not found');
+        }
         return { boardId: boardIds[boardUuid], boardName: 'Wall' } as unknown as ResolvedBoard;
       });
 

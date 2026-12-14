@@ -32,7 +32,9 @@ export function useLocalPendingTicks(climbUuid: string, boardType: string) {
     enabled: offlineEnabled && climbUuid.length > 0 && boardType.length > 0,
     queryFn: async (): Promise<number> => {
       const db = getDatabaseHandle();
-      if (!db) return 0;
+      if (!db) {
+        return 0;
+      }
 
       const row = await db.getFirstAsync<{ count: number }>(
         // status = 'pending' only: a dead-lettered tick is no longer "waiting to

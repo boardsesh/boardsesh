@@ -244,12 +244,16 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
   const handleArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
       lastArtReadinessRef.current = readiness;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       // JS shared-value getters can lag queued writes from another slot. Merge
       // on the UI thread so one image cannot overwrite its neighbour's readiness.
       runOnUI((nextReadiness: BoardArtReadiness) => {
         'worklet';
-        if (pageArt.value[page] === nextReadiness) return;
+        if (pageArt.value[page] === nextReadiness) {
+          return;
+        }
         pageArt.value = { ...pageArt.value, [page]: nextReadiness };
       })(readiness);
     },
@@ -259,7 +263,9 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
     mountedRef.current = true;
     // Effect replay can report from the child before this setup runs, while
     // ownership is still suspended by the previous cleanup.
-    if (lastArtReadinessRef.current !== undefined) handleArtReadinessChange(lastArtReadinessRef.current);
+    if (lastArtReadinessRef.current !== undefined) {
+      handleArtReadinessChange(lastArtReadinessRef.current);
+    }
     return () => {
       mountedRef.current = false;
       runOnUI(() => {
@@ -275,12 +281,16 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
     // board on commit. There is no pending image for this slot to wait for.
     // Keep this separate from mount ownership: descendant image layout effects
     // report before this slot's setup when a retained page changes frames.
-    if (!frames) handleArtReadinessChange('ready');
+    if (!frames) {
+      handleArtReadinessChange('ready');
+    }
   }, [frames, handleArtReadinessChange]);
   const reportArtReadiness = useCallback(
     (readiness: BoardArtReadiness) => {
       handleArtReadinessChange(readiness);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       reportedArtRef.current = { identity: artIdentity, readiness };
       onCurrentArtReadinessChange?.(readiness);
     },
@@ -297,7 +307,9 @@ const CarouselBoardSlot = React.memo(function CarouselBoardSlot({
     // changes, so the photo never moves. The offset is pinned to 0 rather than
     // left out, so a board that was sliding when the kill switch changed does
     // not keep its last offset.
-    if (fadeLayers) return { opacity: pngSwapPageOpacity(fadeLayers.value, page), transform: [{ translateX: 0 }] };
+    if (fadeLayers) {
+      return { opacity: pngSwapPageOpacity(fadeLayers.value, page), transform: [{ translateX: 0 }] };
+    }
     const { visible, offset, opacity } = pageOffset(page, anchorPage.value, translateX.value, slideWidth, exitWidth);
     // Opacity and transform only, and never zIndex. On the slide, two pages
     // that are both drawn never overlap (the incoming one lands in the middle as
@@ -510,10 +522,14 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
     const knownFrames = new Set([currentFrames, prevFrames, nextFrames]);
     const lookahead: string[] = [];
     for (const frame of prefetchFrames.slice(0, 8)) {
-      if (!frame || frame.length > 16_384 || knownFrames.has(frame)) continue;
+      if (!frame || frame.length > 16_384 || knownFrames.has(frame)) {
+        continue;
+      }
       knownFrames.add(frame);
       lookahead.push(frame);
-      if (lookahead.length === 2) break;
+      if (lookahead.length === 2) {
+        break;
+      }
     }
     return lookahead.length > 0 ? lookahead : NO_PREFETCH_FRAMES;
   }, [prefetchFrames, currentFrames, prevFrames, nextFrames]);
@@ -533,9 +549,15 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   const accessibilitySummary = useBoardAccessibilitySummary(boardName, currentFrameOverride ?? currentFrames);
   const handleAccessibilityAction = useCallback(
     (event: { nativeEvent: { actionName: string } }) => {
-      if (!enabled) return;
-      if (event.nativeEvent.actionName === 'increment' && canSwipeNext) onSwipeNext();
-      if (event.nativeEvent.actionName === 'decrement' && canSwipePrevious) onSwipePrevious();
+      if (!enabled) {
+        return;
+      }
+      if (event.nativeEvent.actionName === 'increment' && canSwipeNext) {
+        onSwipeNext();
+      }
+      if (event.nativeEvent.actionName === 'decrement' && canSwipePrevious) {
+        onSwipePrevious();
+      }
     },
     [enabled, canSwipeNext, canSwipePrevious, onSwipeNext, onSwipePrevious],
   );
@@ -647,7 +669,9 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   useEffect(() => {
     if (prevFramesRef.current !== currentFrames) {
       prevFramesRef.current = currentFrames;
-      if (isZoomed) resetZoom();
+      if (isZoomed) {
+        resetZoom();
+      }
     }
   }, [currentFrames, isZoomed, resetZoom]);
 
@@ -662,7 +686,9 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
     scrollRef,
   });
   useEffect(() => {
-    if (!onVirtualFinger) return;
+    if (!onVirtualFinger) {
+      return;
+    }
     onVirtualFinger(virtualFinger);
     return () => onVirtualFinger(null);
   }, [onVirtualFinger, virtualFinger]);
@@ -678,7 +704,9 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     // The parent already owns this geometry. Avoid a second measuring commit.
-    if (suppliedSizeRef.current) return;
+    if (suppliedSizeRef.current) {
+      return;
+    }
     const { width, height } = event.nativeEvent.layout;
     setLocalContainerSize((prev) =>
       Math.abs(prev.width - width) > 1 || Math.abs(prev.height - height) > 1 ? { width, height } : prev,
@@ -692,7 +720,9 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   const [neighboursMounted, setNeighboursMounted] = useState(false);
   const boardMeasured = boardBox != null;
   useEffect(() => {
-    if (!boardMeasured) return;
+    if (!boardMeasured) {
+      return;
+    }
     const handle = requestAnimationFrame(() => setNeighboursMounted(true));
     return () => cancelAnimationFrame(handle);
   }, [boardMeasured]);
@@ -701,7 +731,9 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   // swipe waits for, rather than ahead of them.
   const [bareWallMounted, setBareWallMounted] = useState(false);
   useEffect(() => {
-    if (!neighboursMounted) return;
+    if (!neighboursMounted) {
+      return;
+    }
     const handle = requestAnimationFrame(() => setBareWallMounted(true));
     return () => cancelAnimationFrame(handle);
   }, [neighboursMounted]);
@@ -711,7 +743,9 @@ export const SwipeBoardCarousel = React.memo(function SwipeBoardCarousel({
   // the tap, before this carousel has mounted and measured again.
   const measuredOverlayWidth = boardBox ? Math.round(boardBox.width * PixelRatio.get()) : null;
   useEffect(() => {
-    if (measuredOverlayWidth === null) return;
+    if (measuredOverlayWidth === null) {
+      return;
+    }
     rememberPlayOverlayWidth({ boardName, layoutId, sizeId, setIds }, measuredOverlayWidth);
     // The board below now holds the render the tap started.
     clearPlayBoardPrewarm();

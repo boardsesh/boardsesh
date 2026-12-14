@@ -51,7 +51,9 @@ export function SprayPhotoCanvas(props: SprayPhotoCanvasProps) {
     photoWidth: props.source.frame.width,
     photoHeight: props.source.frame.height,
   });
-  if (!fit) return null;
+  if (!fit) {
+    return null;
+  }
   return <FittedCanvas {...props} width={fit.width} height={fit.height} />;
 }
 function FittedCanvas({
@@ -100,7 +102,9 @@ function FittedCanvas({
       callbacks.current.onMove?.(start, end, width * scale, height * scale);
       // The new points normally arrive first and clear the live point. A move the
       // editor rejects (an occupied spot) never changes them, so snap back here.
-      if (releaseTimer.current) clearTimeout(releaseTimer.current);
+      if (releaseTimer.current) {
+        clearTimeout(releaseTimer.current);
+      }
       releaseTimer.current = setTimeout(() => {
         liveDrag.value = null;
       }, 250);
@@ -109,7 +113,9 @@ function FittedCanvas({
   );
   useEffect(
     () => () => {
-      if (releaseTimer.current) clearTimeout(releaseTimer.current);
+      if (releaseTimer.current) {
+        clearTimeout(releaseTimer.current);
+      }
     },
     [],
   );
@@ -149,11 +155,17 @@ function FittedCanvas({
         tapCancelled.value = false;
       })
       .onTouchesDown((event) => {
-        if (event.numberOfTouches > 1) tapCancelled.value = true;
+        if (event.numberOfTouches > 1) {
+          tapCancelled.value = true;
+        }
       })
       .onEnd((event, success) => {
-        if (!success || (mode !== 'tap' && mode !== 'draw') || isPinching.value || tapCancelled.value) return;
-        if (ignoreTapsOutsidePhoto && !onPhoto(event.x, event.y)) return;
+        if (!success || (mode !== 'tap' && mode !== 'draw') || isPinching.value || tapCancelled.value) {
+          return;
+        }
+        if (ignoreTapsOutsidePhoto && !onPhoto(event.x, event.y)) {
+          return;
+        }
         runOnJS(commitTap)(pointAt(event.x, event.y), zoom.value);
       });
     const draw = Gesture.Pan()
@@ -165,17 +177,24 @@ function FittedCanvas({
           return;
         }
         const touch = event.changedTouches[0];
-        if (!touch) return;
+        if (!touch) {
+          return;
+        }
         const origin = pointAt(touch.x, touch.y);
         dragStart.value = origin;
         dragIndex.value = -1;
         // A drag beginning off the markers belongs to the photo pan.
         const points = editablePoints.value;
-        if (!points) return;
+        if (!points) {
+          return;
+        }
         const scale = zoom.value;
         const index = nearestPhotoPointIndex(points, origin, width * scale, height * scale, 22);
-        if (index < 0) manager.fail();
-        else dragIndex.value = index;
+        if (index < 0) {
+          manager.fail();
+        } else {
+          dragIndex.value = index;
+        }
       })
       .minDistance(5)
       .enabled(dragMode)
@@ -190,7 +209,9 @@ function FittedCanvas({
         trace.value = [marker ? { x: marker.x, y: marker.y } : (dragStart.value ?? pointAt(event.x, event.y))];
         draftPath.value = `M${event.x} ${event.y}`;
         interactions.value++;
-        if (interactions.value === 1) runOnJS(reportInteraction)(true);
+        if (interactions.value === 1) {
+          runOnJS(reportInteraction)(true);
+        }
       })
       .onUpdate((event) => {
         if (isPinching.value) {
@@ -202,7 +223,9 @@ function FittedCanvas({
         if (mode === 'move') {
           draftPath.value = `M${event.x - 6} ${event.y}a6 6 0 1 0 12 0a6 6 0 1 0 -12 0`;
           // Move the marker itself with the finger; the editor commits on release.
-          if (dragIndex.value >= 0) liveDrag.value = { index: dragIndex.value, x: point.x, y: point.y };
+          if (dragIndex.value >= 0) {
+            liveDrag.value = { index: dragIndex.value, x: point.x, y: point.y };
+          }
           return;
         }
         if (!last || Math.hypot((point.x - last.x) * width, (point.y - last.y) * height) > 2 / zoom.value) {
@@ -233,7 +256,9 @@ function FittedCanvas({
         const end = pointAt(event.x, event.y);
         if (mode === 'move') {
           const start = trace.value[0];
-          if (start) runOnJS(commitMove)(start, end, zoom.value);
+          if (start) {
+            runOnJS(commitMove)(start, end, zoom.value);
+          }
         } else {
           runOnJS(commitTrace)([...trace.value, end], 14 / (Math.max(width, height) * zoom.value));
         }
@@ -242,11 +267,17 @@ function FittedCanvas({
         draftPath.value = '';
         dragStart.value = null;
         dragIndex.value = -1;
-        if (!success) liveDrag.value = null;
-        if (!drawing.value) return;
+        if (!success) {
+          liveDrag.value = null;
+        }
+        if (!drawing.value) {
+          return;
+        }
         drawing.value = false;
         interactions.value--;
-        if (interactions.value === 0) runOnJS(reportInteraction)(false);
+        if (interactions.value === 0) {
+          runOnJS(reportInteraction)(false);
+        }
       });
     return Gesture.Simultaneous(viewportGesture, Gesture.Exclusive(draw, tap));
   }, [

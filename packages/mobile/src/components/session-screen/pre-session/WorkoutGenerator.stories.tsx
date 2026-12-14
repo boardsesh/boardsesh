@@ -108,8 +108,9 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
   const expected = useRef<Set<string> | null>(null);
   const displayed = useRef(new Set<string>());
   const reportReady = useCallback(() => {
-    if (boardReady.current && expected.current && [...expected.current].every((id) => displayed.current.has(id)))
+    if (boardReady.current && expected.current && [...expected.current].every((id) => displayed.current.has(id))) {
       onReady();
+    }
   }, [onReady]);
   const onDisplayed = useCallback(
     (id: string) => {
@@ -126,7 +127,9 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
   // so a header-only viewport does not wait for unmounted preview thumbnails.
   const onLoad = useCallback(() => {
     const list = listRef.current;
-    if (!list) return;
+    if (!list) {
+      return;
+    }
     expected.current = new Set(
       readFlashListViewport(list, rows).flatMap((row) => {
         const id = rowAssetId(row);

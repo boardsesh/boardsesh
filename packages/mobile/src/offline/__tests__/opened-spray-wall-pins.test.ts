@@ -39,7 +39,9 @@ describe('opened spray wall offline identities', () => {
   });
 
   it('keeps every downloaded link capability independently of the recent-card cap', async () => {
-    for (let layoutId = 1; layoutId <= 30; layoutId++) recordOpenedSprayWall('climber', wall(layoutId));
+    for (let layoutId = 1; layoutId <= 30; layoutId++) {
+      recordOpenedSprayWall('climber', wall(layoutId));
+    }
     expect(await resolveSprayWallCapability({ boardType: 'spray', layoutId: 1, sizeId: 1 })).toBe('wall-1');
     expect(await resolveSprayWallCapability({ boardType: 'spray', layoutId: 30, sizeId: 30 })).toBe('wall-30');
   });

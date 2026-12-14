@@ -58,7 +58,9 @@ const rawData = data as ChangelogData;
 // unparseable date sorts last rather than poisoning the comparison. tickTimeMs
 // throws on an empty string, so guard that before calling it.
 function isoDateMs(iso: string | undefined): number {
-  if (!iso) return Number.NEGATIVE_INFINITY;
+  if (!iso) {
+    return Number.NEGATIVE_INFINITY;
+  }
   const parsed = tickTimeMs(iso);
   return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
 }

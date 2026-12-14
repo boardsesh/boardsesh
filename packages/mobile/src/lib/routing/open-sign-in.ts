@@ -29,6 +29,9 @@ export const SIGN_IN_HREF = '/auth/login';
  * (`boards`), or anywhere else (`root`).
  */
 export function openSignIn(router: Pick<ImperativeRouter, 'push' | 'dismissTo'>, stack: 'boards' | 'root'): void {
-  if (stack === 'boards') router.dismissTo(SIGN_IN_HREF);
-  else router.push(SIGN_IN_HREF);
+  if (stack === 'boards') {
+    router.dismissTo(SIGN_IN_HREF);
+  } else {
+    router.push(SIGN_IN_HREF);
+  }
 }

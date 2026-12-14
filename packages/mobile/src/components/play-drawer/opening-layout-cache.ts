@@ -77,8 +77,9 @@ export function buildOpeningLayoutKey(identity: OpeningLayoutIdentity): string |
     !nonempty(identity.controlsFingerprint) ||
     typeof identity.lostBanner !== 'boolean' ||
     !nonempty(identity.playbackFingerprint)
-  )
+  ) {
     return undefined;
+  }
   // An ordered tuple makes key equality independent of caller object insertion
   // order. Only primitive identity fields are retained; never climb objects.
   return (
@@ -115,9 +116,13 @@ export function buildOpeningLayoutKey(identity: OpeningLayoutIdentity): string |
 }
 
 export function readOpeningLayout(key: string | undefined): OpeningLayoutMeasurements | undefined {
-  if (!key) return undefined;
+  if (!key) {
+    return undefined;
+  }
   const entry = layouts.get(key);
-  if (!entry) return undefined;
+  if (!entry) {
+    return undefined;
+  }
   if (entry.credentialGeneration !== getCredentialGeneration()) {
     layouts.delete(key);
     return undefined;
@@ -136,15 +141,18 @@ export function rememberOpeningLayout(key: string | undefined, measurements: Ope
     !measurements.containerSize ||
     !positive(measurements.containerSize.width) ||
     !positive(measurements.containerSize.height)
-  )
+  ) {
     return false;
+  }
   let tuple: unknown;
   try {
     tuple = JSON.parse(key.slice(KEY_PREFIX.length));
   } catch {
     return false;
   }
-  if (!Array.isArray(tuple) || tuple.length !== 26 || tuple[25] !== getCredentialGeneration()) return false;
+  if (!Array.isArray(tuple) || tuple.length !== 26 || tuple[25] !== getCredentialGeneration()) {
+    return false;
+  }
   const identity = {
     boardName: tuple[0],
     layoutId: tuple[1],
@@ -169,15 +177,18 @@ export function rememberOpeningLayout(key: string | undefined, measurements: Ope
     lostBanner: tuple[23],
     playbackFingerprint: tuple[24],
   } as OpeningLayoutIdentity;
-  if (buildOpeningLayoutKey(identity) !== key) return false;
+  if (buildOpeningLayoutKey(identity) !== key) {
+    return false;
+  }
   const hasSection = tuple[18] !== null;
   if (
     (hasSection
       ? !positive(measurements.firstSectionHeaderHeight)
       : !nonnegative(measurements.firstSectionHeaderHeight)) ||
     measurements.headerBottomY + measurements.firstSectionHeaderHeight >= measurements.viewportHeight
-  )
+  ) {
     return false;
+  }
   const immutable = Object.freeze({
     viewportHeight: measurements.viewportHeight,
     headerBottomY: measurements.headerBottomY,
@@ -190,7 +201,9 @@ export function rememberOpeningLayout(key: string | undefined, measurements: Ope
   layouts.delete(key);
   if (layouts.size >= OPENING_LAYOUT_LIMIT) {
     const oldest = layouts.keys().next().value;
-    if (oldest !== undefined) layouts.delete(oldest);
+    if (oldest !== undefined) {
+      layouts.delete(oldest);
+    }
   }
   layouts.set(key, {
     measurements: immutable,

@@ -52,8 +52,12 @@ export function IntegrationSessionSync() {
   }, [outbox?.pendingCount, outbox?.deadLetterCount]);
 
   useEffect(() => {
-    if (isLoading) return;
-    if (Platform.OS === 'web' || !isAuthenticated) return registerIntegrationSessionEndCapture(async () => {});
+    if (isLoading) {
+      return;
+    }
+    if (Platform.OS === 'web' || !isAuthenticated) {
+      return registerIntegrationSessionEndCapture(async () => {});
+    }
     let stopped = false;
     let finalizer: ReturnType<typeof createIntegrationSessionFinalizer> | null = null;
     const current = () => !stopped && isAuthCredentialGenerationCurrent(generation);
@@ -65,7 +69,9 @@ export function IntegrationSessionSync() {
     const setup = (async () => {
       const token = await getAuthToken();
       const userId = token ? userIdFromJwt(token) : null;
-      if (!userId || !current()) return null;
+      if (!userId || !current()) {
+        return null;
+      }
       finalizer = createIntegrationSessionFinalizer({
         read: () => readIntegrationFinalizationIntents(userId),
         write: (intents) => writeIntegrationFinalizationIntents(userId, intents),
@@ -73,7 +79,9 @@ export function IntegrationSessionSync() {
         prepareWorkout: async (record) => {
           await getSessionExportOwnedDatabase();
           const outcome = await enqueueEndedSessionWorkout(record, { queryClient, ownerUserId: userId });
-          if (outcome === 'failed') throw new SessionExportNotReadyError();
+          if (outcome === 'failed') {
+            throw new SessionExportNotReadyError();
+          }
           await getSessionExportOwnedDatabase();
         },
         assertReady: assertSessionExportReady,
@@ -98,47 +106,70 @@ export function IntegrationSessionSync() {
       // connection must never be held in the session by it. Nothing cached
       // (cold start, offline) still captures: a connected climber never loses
       // an upload to a missing status read.
-      if (readCachedStravaConnected(queryClient, generation) === false) return;
+      if (readCachedStravaConnected(queryClient, generation) === false) {
+        return;
+      }
       // Capture before remote teardown clears the live run. Recovery awaits this
       // handler before removing the stored session, so a cold run is captured too.
       const live = getWorkoutRunState();
       let workout = live?.sessionId === sessionId ? live : null;
       const owner = await setup;
-      if (!owner || !current()) throw new Error('Integration account unavailable');
+      if (!owner || !current()) {
+        throw new Error('Integration account unavailable');
+      }
       if (!workout) {
         await hydrateEndedWorkouts(Date.now());
         const ended = getEndedWorkout(sessionId);
-        if (ended?.userId === owner.userId) workout = ended;
+        if (ended?.userId === owner.userId) {
+          workout = ended;
+        }
       }
       if (!workout && !getWorkoutRunState()) {
-        if ((await hydrateWorkoutRun(sessionId)) === 'failed') throw new SessionExportNotReadyError();
+        if ((await hydrateWorkoutRun(sessionId)) === 'failed') {
+          throw new SessionExportNotReadyError();
+        }
         const restored = getWorkoutRunState();
-        if (restored?.sessionId === sessionId) workout = restored;
+        if (restored?.sessionId === sessionId) {
+          workout = restored;
+        }
       }
-      if (!current()) throw new Error('Integration account changed');
+      if (!current()) {
+        throw new Error('Integration account changed');
+      }
       await owner.finalizer.remember(sessionId, workout);
-      if (!current()) throw new Error('Integration account changed');
+      if (!current()) {
+        throw new Error('Integration account changed');
+      }
     });
     const delivery = subscribeMutationDelivery((event) => {
-      if (event.tableName === 'boardsesh_ticks' || event.tableName === 'session_workouts') finalizer?.wake(true);
+      if (event.tableName === 'boardsesh_ticks' || event.tableName === 'session_workouts') {
+        finalizer?.wake(true);
+      }
     });
     let wasOffline = getConnectivitySnapshot().effectiveOffline;
     const connectivity = subscribeConnectivity(() => {
       const offline = getConnectivitySnapshot().effectiveOffline;
-      if (wasOffline && !offline) finalizer?.wake(true);
+      if (wasOffline && !offline) {
+        finalizer?.wake(true);
+      }
       wasOffline = offline;
     });
     const foreground = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        if (finalizer) finalizer.wake(true);
-        else setActivation((previous) => previous + 1);
+        if (finalizer) {
+          finalizer.wake(true);
+        } else {
+          setActivation((previous) => previous + 1);
+        }
       }
     });
     return () => {
       stopped = true;
       unregister();
       finalizer?.stop();
-      if (finalizerRef.current === finalizer) finalizerRef.current = null;
+      if (finalizerRef.current === finalizer) {
+        finalizerRef.current = null;
+      }
       delivery();
       connectivity();
       foreground.remove();

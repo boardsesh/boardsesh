@@ -22,7 +22,9 @@ function isFiniteNumber(candidate: unknown): candidate is number {
 }
 
 export function isSprayHoldEditorDraft(candidate: unknown): candidate is SprayHoldEditorDraft {
-  if (!candidate || typeof candidate !== 'object') return false;
+  if (!candidate || typeof candidate !== 'object') {
+    return false;
+  }
   const draft = candidate as Partial<SprayHoldEditorDraft>;
   if (
     draft.schemaVersion !== 1 ||
@@ -30,8 +32,9 @@ export function isSprayHoldEditorDraft(candidate: unknown): candidate is SprayHo
     typeof draft.wallUuid !== 'string' ||
     typeof draft.versionId !== 'string' ||
     typeof draft.baseline !== 'string'
-  )
+  ) {
     return false;
+  }
   const present = draft.present;
   if (
     !present ||
@@ -44,11 +47,16 @@ export function isSprayHoldEditorDraft(candidate: unknown): candidate is SprayHo
     !Number.isSafeInteger(present.nextLocalId) ||
     present.nextLocalId >= 0 ||
     (present.selectedId !== null && !Number.isSafeInteger(present.selectedId))
-  )
+  ) {
     return false;
+  }
   const holds = Object.values(present.holds);
-  if (present.selectedId !== null && present.holds[present.selectedId] === undefined) return false;
-  if (holds.some((hold) => hold && hold.id < 0 && present.nextLocalId >= hold.id)) return false;
+  if (present.selectedId !== null && present.holds[present.selectedId] === undefined) {
+    return false;
+  }
+  if (holds.some((hold) => hold && hold.id < 0 && present.nextLocalId >= hold.id)) {
+    return false;
+  }
   return holds.every(
     (hold) =>
       hold &&
@@ -71,22 +79,29 @@ export async function loadSprayHoldDraft(identity: SprayHoldDraftIdentity): Prom
   try {
     draft = await getPreference<unknown>(sprayHoldDraftKey(identity), { strictParsing: true });
   } catch (error) {
-    if (error instanceof SyntaxError) throw new SprayHoldDraftRecoveryError('Invalid hold recovery record');
+    if (error instanceof SyntaxError) {
+      throw new SprayHoldDraftRecoveryError('Invalid hold recovery record');
+    }
     throw error;
   }
-  if (draft === null) return null;
+  if (draft === null) {
+    return null;
+  }
   if (
     !isSprayHoldEditorDraft(draft) ||
     draft.userId !== identity.userId ||
     draft.wallUuid !== identity.wallUuid ||
     draft.versionId !== identity.versionId
-  )
+  ) {
     throw new SprayHoldDraftRecoveryError('Invalid hold recovery record');
+  }
   return draft;
 }
 
 export function saveSprayHoldDraft(draft: SprayHoldEditorDraft): Promise<void> {
-  if (!isSprayHoldEditorDraft(draft)) return Promise.reject(new Error('Invalid hold recovery record'));
+  if (!isSprayHoldEditorDraft(draft)) {
+    return Promise.reject(new Error('Invalid hold recovery record'));
+  }
   return setPreference(sprayHoldDraftKey(draft), draft);
 }
 

@@ -20,7 +20,9 @@ export function boardWhoCanEditBody(
       lines.push(t('whoCanEdit.boardSynced', { gym: gym.name }));
     } else {
       lines.push(t('whoCanEdit.boardSyncedNoGym'));
-      if (gym) lines.push(t('whoCanEdit.boardStaff', { gym: gym.name }));
+      if (gym) {
+        lines.push(t('whoCanEdit.boardStaff', { gym: gym.name }));
+      }
     }
     return lines.join(' ');
   }
@@ -29,7 +31,9 @@ export function boardWhoCanEditBody(
       ? t('whoCanEdit.boardCreator', { name: board.ownerDisplayName })
       : t('whoCanEdit.boardCreatorHidden'),
   );
-  if (gym && runByGym) lines.push(t('whoCanEdit.boardStaff', { gym: gym.name }));
+  if (gym && runByGym) {
+    lines.push(t('whoCanEdit.boardStaff', { gym: gym.name }));
+  }
   return lines.join(' ');
 }
 
@@ -39,14 +43,19 @@ export function gymWhoCanEditBody(
   t: TFn,
 ): string {
   const lines: string[] = [];
-  if (gym.listingState === 'RUN_BY_GYM') lines.push(t('whoCanEdit.gymStaff', { gym: gym.name }));
-  else if (gym.listingState === 'CLIMBER_LISTED') {
+  if (gym.listingState === 'RUN_BY_GYM') {
+    lines.push(t('whoCanEdit.gymStaff', { gym: gym.name }));
+  } else if (gym.listingState === 'CLIMBER_LISTED') {
     lines.push(
       gym.ownerDisplayName
         ? t('whoCanEdit.gymClimber', { name: gym.ownerDisplayName })
         : t('whoCanEdit.gymClimberHidden'),
     );
-  } else lines.push(t('whoCanEdit.gymUnclaimed'));
-  if (gym.canClaim) lines.push(t('whoCanEdit.claimHint'));
+  } else {
+    lines.push(t('whoCanEdit.gymUnclaimed'));
+  }
+  if (gym.canClaim) {
+    lines.push(t('whoCanEdit.claimHint'));
+  }
   return lines.join(' ');
 }

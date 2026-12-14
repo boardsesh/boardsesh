@@ -41,7 +41,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Fail closed on future versions or corruption; never replace them with defaults. */
 export function readSprayWallLedSettings(stored: unknown): SprayWallLedSettings {
-  if (stored === null)
+  if (stored === null) {
     return {
       version: 1,
       enabled: false,
@@ -49,6 +49,7 @@ export function readSprayWallLedSettings(stored: unknown): SprayWallLedSettings 
       brightness: DEFAULT_LED_BRIGHTNESS,
       autoOffMinutes: 0,
     };
+  }
   if (
     !isRecord(stored) ||
     stored.version !== 1 ||
@@ -93,7 +94,9 @@ export function subscribeSprayWallLedUploadOutcome(
 }
 
 export function notifySprayWallLedUploadOutcome(wallUuid: string, outcome: SprayWallLedUploadOutcome): void {
-  for (const listener of uploadOutcomeListeners) listener(wallUuid, outcome);
+  for (const listener of uploadOutcomeListeners) {
+    listener(wallUuid, outcome);
+  }
 }
 
 const serverChangeListeners = new Set<(wallUuid: string) => void>();
@@ -105,7 +108,9 @@ export function subscribeSprayWallLedServerChange(listener: (wallUuid: string) =
 }
 
 export function notifySprayWallLedServerChange(wallUuid: string): void {
-  for (const listener of serverChangeListeners) listener(wallUuid);
+  for (const listener of serverChangeListeners) {
+    listener(wallUuid);
+  }
 }
 
 const erasureListeners = new Set<(wallUuid: string | null) => void>();
@@ -136,7 +141,9 @@ export function serializeSprayWallLedCacheWrite<Result>(
   cacheWrites.set(wallUuid, pending);
   void pending
     .finally(() => {
-      if (cacheWrites.get(wallUuid) === pending) cacheWrites.delete(wallUuid);
+      if (cacheWrites.get(wallUuid) === pending) {
+        cacheWrites.delete(wallUuid);
+      }
     })
     .catch(() => undefined);
   return pending;
@@ -154,7 +161,9 @@ export function serializeSprayWallLedCacheWrite<Result>(
  */
 export async function eraseSprayWallLedCache(wallUuid: string): Promise<void> {
   wallErasureGenerations.set(wallUuid, (wallErasureGenerations.get(wallUuid) ?? 0) + 1);
-  for (const listener of erasureListeners) listener(wallUuid);
+  for (const listener of erasureListeners) {
+    listener(wallUuid);
+  }
   await serializeSprayWallLedCacheWrite(wallUuid, () =>
     Promise.allSettled([
       removePreference(sprayWallLedSettingsKey(wallUuid)),
@@ -167,7 +176,9 @@ export async function eraseSprayWallLedCache(wallUuid: string): Promise<void> {
 /** Sign-out and account changes: the next climber on this phone starts from the server. */
 export async function eraseAllSprayWallLedCaches(): Promise<void> {
   accountGeneration += 1;
-  for (const listener of erasureListeners) listener(null);
+  for (const listener of erasureListeners) {
+    listener(null);
+  }
   const pendingWrites = [...cacheWrites.values(), globalErasure];
   const clearing = Promise.allSettled(pendingWrites).then(async () => {
     try {

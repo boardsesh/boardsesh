@@ -8,10 +8,16 @@ const storageKey = (userId: string) => `boardsesh_integration_finalizations_v1:$
 /** Both delivery and manual export inspect the same validated, account-owned snapshot. */
 export async function readIntegrationFinalizationIntents(userId: string): Promise<IntegrationFinalizationIntent[]> {
   const stored = await getPreference<unknown>(storageKey(userId), { strictParsing: true });
-  if (stored === null) return [];
-  if (!Array.isArray(stored)) throw new Error('Invalid integration finalization store');
+  if (stored === null) {
+    return [];
+  }
+  if (!Array.isArray(stored)) {
+    throw new Error('Invalid integration finalization store');
+  }
   return stored.map((candidate: unknown): IntegrationFinalizationIntent => {
-    if (!candidate || typeof candidate !== 'object') throw new Error('Invalid integration finalization intent');
+    if (!candidate || typeof candidate !== 'object') {
+      throw new Error('Invalid integration finalization intent');
+    }
     const intent = candidate as Partial<IntegrationFinalizationIntent>;
     if (
       typeof intent.sessionId !== 'string' ||

@@ -152,14 +152,18 @@ export function useGymPanelGesture({
 
   const onHeaderLayout = useCallback((event: LayoutChangeEvent) => {
     const measured = event.nativeEvent.layout.height;
-    if (measured > 0) setHeaderHeight((prev) => (Math.abs(prev - measured) > 1 ? measured : prev));
+    if (measured > 0) {
+      setHeaderHeight((prev) => (Math.abs(prev - measured) > 1 ? measured : prev));
+    }
   }, []);
 
   // JS-side settle: mirror the worklet's snap into React state (scrollEnabled +
   // settledDetent) and fire the selection haptic. Gated to detent CHANGES only.
   const handleSettle = useCallback((detent: GymPanelDetent) => {
     setSettledDetent((prev) => {
-      if (prev === detent) return prev;
+      if (prev === detent) {
+        return prev;
+      }
       hapticSelection();
       return detent;
     });
@@ -184,13 +188,17 @@ export function useGymPanelGesture({
   // full-screen panel keeps the window's height and never needs this.
   const measuredBox = availableHeight !== undefined;
   useEffect(() => {
-    if (!measuredBox) return;
+    if (!measuredBox) {
+      return;
+    }
     const detent = settledDetentRef.current;
     translateY.value = detent === 'high' ? highTopY : detent === 'medium' ? mediumTopY : lowTopY;
   }, [measuredBox, highTopY, mediumTopY, lowTopY, translateY]);
 
   const ensureVisible = useCallback(() => {
-    if (settledDetentRef.current === 'low') snapTo('medium');
+    if (settledDetentRef.current === 'low') {
+      snapTo('medium');
+    }
   }, [snapTo]);
 
   const gesture = useMemo(() => {

@@ -30,7 +30,9 @@ export function useDebouncedSearchName(options: DebouncedSearchNameOptions) {
   const lastScheduledCommitAtRef = useRef(Number.NEGATIVE_INFINITY);
 
   const cancel = useCallback(() => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
     pendingRef.current = null;
   }, []);
@@ -74,13 +76,17 @@ export function useDebouncedSearchName(options: DebouncedSearchNameOptions) {
       if (pacing === 'throttle') {
         // A commit already waiting picks up this text when it fires.
         const timerWaiting = timerRef.current !== null && pendingRef.current?.scopeKey === scopeKey;
-        if (!timerWaiting) cancel();
+        if (!timerWaiting) {
+          cancel();
+        }
         pendingRef.current = { scopeKey, name };
         if (name === '' && commitEmptyImmediately) {
           flush();
           return;
         }
-        if (timerWaiting) return;
+        if (timerWaiting) {
+          return;
+        }
         const sinceLastCommit = Date.now() - lastScheduledCommitAtRef.current;
         if (sinceLastCommit >= NAME_COMMIT_INTERVAL_MS) {
           commitScheduled();

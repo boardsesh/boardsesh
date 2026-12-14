@@ -66,11 +66,15 @@ export function ClimbMenu({
   menuRef?: RefObject<{ open: () => void } | null>;
 }) {
   const open = () => {
-    if (rows.length > 0) climbMenuTestState.openedRows = rows;
+    if (rows.length > 0) {
+      climbMenuTestState.openedRows = rows;
+    }
   };
   // A ⋮ beside the row opens this same hold menu (Android and web).
   useImperativeHandle(menuRef, () => ({ open }));
-  if (rows.length === 0) return children ?? null;
+  if (rows.length === 0) {
+    return children ?? null;
+  }
   return children
     ? createElement('div', { 'data-native-climb-menu': 'longPress', onContextMenu: open }, children)
     : createElement('button', {

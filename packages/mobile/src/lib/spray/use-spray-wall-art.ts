@@ -34,7 +34,9 @@ export function sprayArtRefetchInterval(
   readCount: number,
   live: boolean,
 ): number | false {
-  if (!live || readCount > SPRAY_ART_MAX_POLLS) return false;
+  if (!live || readCount > SPRAY_ART_MAX_POLLS) {
+    return false;
+  }
   return status === 'PENDING' || status === 'NONE' ? SPRAY_ART_PENDING_POLL_MS : false;
 }
 

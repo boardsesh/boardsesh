@@ -26,7 +26,9 @@ export function useSessionRecordingToggle(): SessionRecordingToggle {
     useSessionRecordingPreference();
   const onValueChange = useCallback(
     (next: boolean) => {
-      if (!isProductAnalyticsGranted()) return;
+      if (!isProductAnalyticsGranted()) {
+        return;
+      }
       // Persist the choice and apply it live: start/stop the PostHog recording
       // immediately rather than waiting for the next launch.
       setSessionRecordingPreference(next);

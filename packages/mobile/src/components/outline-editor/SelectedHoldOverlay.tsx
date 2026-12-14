@@ -103,18 +103,24 @@ export const SelectedHoldOverlay = React.memo(function SelectedHoldOverlay({
   // the path below changes in this same commit, and a frame drawn with the new
   // path at the old base would jump.
   useLayoutEffect(() => {
-    if (!syncSharedValues) return;
+    if (!syncSharedValues) {
+      return;
+    }
     selectedHoldSV.value = hold ? [hold.id, hold.cx, hold.cy, hold.r] : [];
     // The radius the handle let go at is now the reducer's (or was refused), so
     // the live scale goes back to 1 in the same commit that redraws the path at
     // the new size — never a frame drawn at both. A resize still under the
     // finger keeps its scale.
-    if (resizeHoldIdSV.value === 0) resizeScaleSV.value = 1;
+    if (resizeHoldIdSV.value === 0) {
+      resizeScaleSV.value = 1;
+    }
     // A long press selects AND starts the drag, and the finger can be moving
     // before JS renders that selection. Zeroing the offset then would snap the
     // ring back under a finger that is still carrying it, so a drag of this
     // same hold keeps its offset; the drag's own end folds it in.
-    if (hold && dragHoldIdSV.value === hold.id) return;
+    if (hold && dragHoldIdSV.value === hold.id) {
+      return;
+    }
     dragOffsetXSV.value = 0;
     dragOffsetYSV.value = 0;
   }, [
@@ -130,7 +136,9 @@ export const SelectedHoldOverlay = React.memo(function SelectedHoldOverlay({
   ]);
 
   const shape = useMemo(() => {
-    if (!hold) return null;
+    if (!hold) {
+      return null;
+    }
     const extent = holdReach(hold) + HALO_MARGIN_RENDER_PX * boardScale;
     return {
       extent,
@@ -142,7 +150,9 @@ export const SelectedHoldOverlay = React.memo(function SelectedHoldOverlay({
   const sizeRender = shape?.sizeRender ?? 0;
   const positionStyle = useAnimatedStyle(() => {
     const base = selectedHoldSV.value;
-    if (base.length < 4 || boardScale <= 0) return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] };
+    if (base.length < 4 || boardScale <= 0) {
+      return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] };
+    }
     const centreX = (base[1] + dragOffsetXSV.value) / boardScale;
     const centreY = (base[2] + dragOffsetYSV.value) / boardScale;
     // Scaled about the box's own centre (RN's transform origin), which is the
@@ -170,7 +180,9 @@ export const SelectedHoldOverlay = React.memo(function SelectedHoldOverlay({
     [widthAtZoom],
   );
 
-  if (!shape) return null;
+  if (!shape) {
+    return null;
+  }
 
   const pattern = role === 'off' ? RING.offDash : role === 'maybe' ? RING.maybeDash : null;
   const dashAtZoom = pattern ? pattern.map((dash) => dash / zoomStep) : undefined;

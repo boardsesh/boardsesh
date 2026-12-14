@@ -131,7 +131,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
   return useCallback(
     (notification: GroupedNotification) => {
       tapGenerationRef.current += 1;
-      if (!notification.isRead) markGroupAsRead(notification);
+      if (!notification.isRead) {
+        markGroupAsRead(notification);
+      }
 
       if (notification.type === 'board_access_requested') {
         if (notification.entityId) {
@@ -145,7 +147,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
 
       if (notification.type === 'board_access_approved') {
         const boardUuid = notification.entityId;
-        if (!boardUuid) return;
+        if (!boardUuid) {
+          return;
+        }
         // Captured before the fetch. The result is dropped, with no bind and no
         // fallback navigation, when by the time it lands the climber tapped
         // another row, picked or cleared a board anywhere (the write generation
@@ -161,7 +165,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
           credentialGeneration !== getCredentialGeneration();
         fetchBoardByUuid(boardUuid)
           .then(async (board) => {
-            if (isSuperseded()) return;
+            if (isSuperseded()) {
+              return;
+            }
             if (board) {
               await activateBoardRef.current(board);
               return;
@@ -171,7 +177,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
           })
           .catch((error: unknown) => {
             reportError(error);
-            if (isSuperseded()) return;
+            if (isSuperseded()) {
+              return;
+            }
             router.push(aboutBoardHref(boardUuid));
           });
         return;
@@ -219,7 +227,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
 
       if (notification.type === 'follow_request') {
         const requesterId = notification.actors[0]?.id ?? notification.entityId;
-        if (requesterId) router.push({ pathname: '/users/[userId]', params: { userId: requesterId } });
+        if (requesterId) {
+          router.push({ pathname: '/users/[userId]', params: { userId: requesterId } });
+        }
         return;
       }
 
@@ -236,7 +246,9 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
 
       if (isDirectoryNoticeType(notification.type)) {
         const route = directoryNoticeRoute(notification);
-        if (!route) return;
+        if (!route) {
+          return;
+        }
         switch (route.kind) {
           case 'review':
             router.push(
@@ -289,10 +301,14 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
         return;
       }
 
-      if (!climbUuid || !boardType) return;
+      if (!climbUuid || !boardType) {
+        return;
+      }
 
       const boardName = toBoardName(boardType);
-      if (!boardName) return;
+      if (!boardName) {
+        return;
+      }
 
       const sameBoard = activeBoardType === boardType;
 

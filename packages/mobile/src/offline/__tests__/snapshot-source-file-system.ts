@@ -75,7 +75,9 @@ vi.mock('expo-file-system', () => {
       this.path = parts.map((part) => (part instanceof FakeDirectory ? part.path : String(part))).join('/');
     }
     create(options?: { intermediates?: boolean; idempotent?: boolean; overwrite?: boolean }) {
-      if (state.createDirectoryError) throw state.createDirectoryError;
+      if (state.createDirectoryError) {
+        throw state.createDirectoryError;
+      }
       state.createdDirectories.push({ path: this.path, options });
     }
     list(): FakeFile[] {
@@ -90,8 +92,12 @@ vi.mock('expo-file-system', () => {
     constructor(...parts: unknown[]) {
       const joined = parts
         .map((part) => {
-          if (part instanceof FakeDirectory) return part.path;
-          if (part instanceof FakeFile) return part.uri.replace('file://', '');
+          if (part instanceof FakeDirectory) {
+            return part.path;
+          }
+          if (part instanceof FakeFile) {
+            return part.uri.replace('file://', '');
+          }
           return String(part);
         })
         .join('/');
@@ -185,7 +191,9 @@ vi.mock('expo-file-system', () => {
         // `release()` does. There is no third behaviour to model, only two
         // doors into one.
         const sharedObjectWillRelease = () => {
-          if (detached) return;
+          if (detached) {
+            return;
+          }
           detached = true;
           if (nativeTaskPointerLive) {
             state.releasesDuringNativeTeardown += 1;
@@ -223,8 +231,12 @@ vi.mock('expo-file-system', () => {
         // asks the app's own retention registry, so this stays a real test of
         // the app's behaviour rather than a scripted crash.
         function collectIfUnreachable() {
-          if (detached) return;
-          if (reachability.isRetainedByApp(task)) return;
+          if (detached) {
+            return;
+          }
+          if (reachability.isRetainedByApp(task)) {
+            return;
+          }
           state.garbageCollectedTasks += 1;
           sharedObjectWillRelease();
         }
@@ -243,13 +255,17 @@ vi.mock('expo-file-system', () => {
 
     textSync(): string {
       const entry = state.files.get(this.uri);
-      if (entry?.text == null) throw new Error(`no text at ${this.uri}`);
+      if (entry?.text == null) {
+        throw new Error(`no text at ${this.uri}`);
+      }
       return entry.text;
     }
 
     delete() {
       const file = state.files.get(this.uri);
-      if (!file) throw new Error(`no such file: ${this.uri}`);
+      if (!file) {
+        throw new Error(`no such file: ${this.uri}`);
+      }
       state.availableDiskSpace += file.size;
       state.deletedUris.push(this.uri);
       state.files.delete(this.uri);
@@ -261,8 +277,12 @@ vi.mock('expo-file-system', () => {
       return {
         getReader: () => ({
           read: async () => {
-            if (state.readError) throw state.readError;
-            if (index >= chunks.length) return { done: true, value: undefined };
+            if (state.readError) {
+              throw state.readError;
+            }
+            if (index >= chunks.length) {
+              return { done: true, value: undefined };
+            }
             return { done: false, value: chunks[index++] };
           },
           cancel: async () => {},
@@ -288,16 +308,24 @@ vi.mock('expo-file-system', () => {
       signal?: AbortSignal;
     },
   ): Promise<FakeFile> {
-    for (const frame of state.downloadProgressFrames) options?.onProgress?.(frame);
-    if (options?.signal?.aborted) throw new Error('AbortError: download cancelled');
-    if (state.downloadError) throw state.downloadError;
+    for (const frame of state.downloadProgressFrames) {
+      options?.onProgress?.(frame);
+    }
+    if (options?.signal?.aborted) {
+      throw new Error('AbortError: download cancelled');
+    }
+    if (state.downloadError) {
+      throw state.downloadError;
+    }
     writeFakeFile(destination.uri, { bytes: state.downloadBytes, text: null });
     // The decoded on-disk size the exact-size gate reads. Decoupled from the
     // sniffed bytes so a test can simulate a 269 MB artifact without allocating
     // one — or a short body, which is the gate's whole point.
     if (state.downloadedFileSize !== null) {
       const entry = state.files.get(destination.uri);
-      if (entry) state.files.set(destination.uri, { ...entry, size: state.downloadedFileSize });
+      if (entry) {
+        state.files.set(destination.uri, { ...entry, size: state.downloadedFileSize });
+      }
     }
     return destination;
   }

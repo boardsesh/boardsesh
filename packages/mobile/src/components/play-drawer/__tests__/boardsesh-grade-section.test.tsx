@@ -51,7 +51,9 @@ vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
 // Text/Icon surface the resolved colour so tests can assert which theme role a
 // line reads in: the `color` prop, or the last `color` in a style array.
 function resolvedColor(color: unknown, style: unknown): string | undefined {
-  if (typeof color === 'string') return color;
+  if (typeof color === 'string') {
+    return color;
+  }
   const styleEntries = Array.isArray(style) ? style : [style];
   let styleColor: string | undefined;
   for (const entry of styleEntries) {

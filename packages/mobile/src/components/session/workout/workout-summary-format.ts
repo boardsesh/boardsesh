@@ -55,7 +55,9 @@ export function workoutBlockDetail(stage: WorkoutStageView, t: WorkoutTranslate)
   const isOnTheMinute =
     stage.kind === 'onTheMinute' && typeof stage.intervalSeconds === 'number' && stage.intervalSeconds > 0;
   const span = isOnTheMinute ? null : workoutGradeSpan(stage);
-  if (!span) return { text, spoken: text };
+  if (!span) {
+    return { text, spoken: text };
+  }
   return {
     text,
     spoken: t('mobile.workoutSummary.detailSpanClimbsSpoken', { span: spokenSpan(span, t), count: stage.tally.climbs }),
@@ -65,7 +67,9 @@ export function workoutBlockDetail(stage: WorkoutStageView, t: WorkoutTranslate)
 /** "9 sent · 7 attempts", leaving out what is zero. Null when nothing was logged or skipped. */
 export function workoutTally(tally: WorkoutStageTally, t: WorkoutTranslate): { text: string; spoken: string } | null {
   const parts = workoutTallyParts(tally, t);
-  if (parts.length === 0) return null;
+  if (parts.length === 0) {
+    return null;
+  }
   // A long tally wraps between its parts, never inside one ("1 / skipped").
   const unbroken = parts.map((part) => part.replace(/ /g, NO_BREAK_SPACE));
   return { text: unbroken.join(VISIBLE_SEPARATOR), spoken: parts.join(SPOKEN_SEPARATOR) };

@@ -34,13 +34,17 @@ export function useDiscoverySearch(center: Coords | null, filter: WallFinderFilt
     let hasSearched = center !== null || !!filter.name?.trim();
 
     function setPending(next: boolean) {
-      if (pending === next) return;
+      if (pending === next) {
+        return;
+      }
       pending = next;
       setIsDebouncing(next);
     }
 
     function cancelTimer() {
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
       timer = undefined;
     }
 
@@ -75,8 +79,12 @@ export function useDiscoverySearch(center: Coords | null, filter: WallFinderFilt
     return {
       updateInputs(this: void, next: DiscoverySearch, centerChanged: boolean) {
         const updated = { center: centerChanged ? next.center : desired.center, filter: next.filter };
-        if (centerChanged) cameraCenter = null;
-        if (sameSearch(updated, desired) && !centerChanged) return;
+        if (centerChanged) {
+          cameraCenter = null;
+        }
+        if (sameSearch(updated, desired) && !centerChanged) {
+          return;
+        }
         desired = updated;
         schedule();
       },

@@ -21,7 +21,9 @@ export type CoverRenderBoard = { boardName: BoardName; layoutId: number; sizeId:
  */
 export function coverRenderBox(board: CoverRenderBoard, areaWidth: number, areaHeight: number): BoardBox | null {
   const contained = computeContainedBoardSize(areaWidth, areaHeight, coverBoardAspect(board));
-  if (!contained) return null;
+  if (!contained) {
+    return null;
+  }
   return { width: Math.floor(contained.width), height: Math.floor(contained.height) };
 }
 

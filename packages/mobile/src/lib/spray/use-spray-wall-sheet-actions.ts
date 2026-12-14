@@ -78,7 +78,9 @@ export function useSprayWallSheetActions(
   const openAction = useCallback(
     async (wallUuid: string, action: SprayDetailRowKey | 'share') => {
       const activeWall = boardRef.current;
-      if (pendingRef.current || !activeWall || activeWall.uuid !== wallUuid) return;
+      if (pendingRef.current || !activeWall || activeWall.uuid !== wallUuid) {
+        return;
+      }
       // Re-derived at the tap, from the registry as it is now: a wall archived
       // since the sheet rendered must not open a door it no longer has.
       const row =
@@ -90,7 +92,9 @@ export function useSprayWallSheetActions(
             }).find((candidate) => candidate.key === action);
       const href = row?.href ?? null;
       const target = action === 'share' ? sprayShareTarget(activeWall) : null;
-      if (action === 'share' ? !target : !href) return;
+      if (action === 'share' ? !target : !href) {
+        return;
+      }
       const snapshot = target ? { ...target, wallUuid, wallName: activeWall.name } : null;
       const startingSignature = signatureRef.current;
       const request = ++requestRef.current;
@@ -108,8 +112,9 @@ export function useSprayWallSheetActions(
             !mountedRef.current ||
             request !== requestRef.current ||
             startingSignature !== signatureRef.current
-          )
+          ) {
             return;
+          }
           // Once per confirm tap. Read against `Board Created` with `isReset`,
           // the ratio is confirms per completed reset.
           trackSprayEvent(sprayWallResetStarted('board_sheet'));
@@ -120,8 +125,9 @@ export function useSprayWallSheetActions(
           !mountedRef.current ||
           request !== requestRef.current ||
           startingSignature !== signatureRef.current
-        )
+        ) {
           return;
+        }
         if (snapshot) {
           setShareSnapshot(snapshot);
           setShareVisible(true);
@@ -129,7 +135,9 @@ export function useSprayWallSheetActions(
           router.push(href);
         }
       } finally {
-        if (request === requestRef.current) pendingRef.current = false;
+        if (request === requestRef.current) {
+          pendingRef.current = false;
+        }
       }
     },
     [dismissAndWait, t],
@@ -149,7 +157,9 @@ export function useSprayWallSheetActions(
   );
   const closeShare = useCallback(() => setShareVisible(false), []);
   const clearShareSnapshot = useCallback(() => {
-    if (!shareVisibleRef.current) setShareSnapshot(null);
+    if (!shareVisibleRef.current) {
+      setShareSnapshot(null);
+    }
   }, []);
 
   return {

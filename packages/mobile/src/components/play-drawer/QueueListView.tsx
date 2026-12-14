@@ -216,11 +216,21 @@ function QueueListComponent({
   // the climber filtered out.
   const popularClimbs = useMemo(() => {
     const excluded = new Set<string>();
-    for (const queueItem of queue) if (queueItem.climb?.uuid) excluded.add(queueItem.climb.uuid);
-    for (const { climb } of thenFromItems) if (climb?.uuid) excluded.add(climb.uuid);
+    for (const queueItem of queue) {
+      if (queueItem.climb?.uuid) {
+        excluded.add(queueItem.climb.uuid);
+      }
+    }
+    for (const { climb } of thenFromItems) {
+      if (climb?.uuid) {
+        excluded.add(climb.uuid);
+      }
+    }
     const popular: Climb[] = [];
     for (const climb of boardContinuationClimbs) {
-      if (!climb?.uuid || excluded.has(climb.uuid)) continue;
+      if (!climb?.uuid || excluded.has(climb.uuid)) {
+        continue;
+      }
       excluded.add(climb.uuid);
       popular.push(climb);
     }
@@ -255,7 +265,9 @@ function QueueListComponent({
         upNextLabelled = true;
       }
       // The model's index counts rows without headers; re-find it in this list.
-      if (index === currentItemFlatIndex) scrollIndex = labelled.length;
+      if (index === currentItemFlatIndex) {
+        scrollIndex = labelled.length;
+      }
       labelled.push(row);
     });
     if (thenFromItems.length > 0) {
@@ -276,7 +288,9 @@ function QueueListComponent({
   const reorderRowHeight = useMemo(() => {
     const futureRows = [];
     for (const row of flatRows) {
-      if (row.type !== 'future-item') continue;
+      if (row.type !== 'future-item') {
+        continue;
+      }
       const rowBoard = resolveClimbRenderBoard(row.item.climb, board)?.boardConfig ?? board;
       const statsAngle = row.item.climb && 'statsAngle' in row.item.climb ? row.item.climb.statsAngle : null;
       futureRows.push({
@@ -383,7 +397,9 @@ function QueueListComponent({
         // A Then from row only exists while the list does, so this cannot come
         // back null in practice; the guard keeps the tap from being dropped.
         const reanchored = reanchorPlaylistSuggestionSource(playlistSuggestionSourceRef.current, climb.uuid);
-        if (reanchored) onSuggestionPress(climb, reanchored);
+        if (reanchored) {
+          onSuggestionPress(climb, reanchored);
+        }
         return;
       }
       onSuggestionPress(

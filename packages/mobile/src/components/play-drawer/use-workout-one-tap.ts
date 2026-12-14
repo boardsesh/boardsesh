@@ -132,9 +132,15 @@ export function useWorkoutOneTap(
     const tappedAtMs = Date.now();
     // Held for the climb the wall left, and the swap is late: the climber is on
     // the next climb by now, and it has no Fell / Sent.
-    if (wallLeftAtMs !== null && tappedAtMs - wallLeftAtMs >= WALL_MOVED_GRACE_MS) return null;
-    if (!claimOneTapGuard(tappedAtMs, ONE_TAP_GUARD_MS)) return null;
-    if (wallLeftAtMs !== null) return forTarget;
+    if (wallLeftAtMs !== null && tappedAtMs - wallLeftAtMs >= WALL_MOVED_GRACE_MS) {
+      return null;
+    }
+    if (!claimOneTapGuard(tappedAtMs, ONE_TAP_GUARD_MS)) {
+      return null;
+    }
+    if (wallLeftAtMs !== null) {
+      return forTarget;
+    }
     return wallLeft !== null && tappedAtMs - wallLeft.leftAtMs < WALL_MOVED_GRACE_MS ? justLeft : forTarget;
   }, [wallLeftAtMs, wallLeft, justLeft, forTarget]);
 
@@ -185,7 +191,9 @@ function useOneTapNotice(
         showToast(reportedNotice.message, reportedNotice.kind === 'saved' ? 'success' : reportedNotice.tone);
         return;
       }
-      if (reportedNotice.kind === 'saved') hapticSuccess();
+      if (reportedNotice.kind === 'saved') {
+        hapticSuccess();
+      }
       announceQueued(reportedNotice.message);
       // Each new notice replaces the last and restarts the clock.
       setOneTapNotice(reportedNotice, reportedNotice.kind === 'saved' ? SAVED_NOTICE_MS : MESSAGE_NOTICE_MS);
@@ -249,7 +257,9 @@ function useOneTapLogger(
   const saveGo = useCallback(
     (status: TickStatus) => {
       // A save for this queue item from another surface hasn't settled yet.
-      if (isOneTapSavePending(queueItemUuid)) return;
+      if (isOneTapSavePending(queueItemUuid)) {
+        return;
+      }
       markOneTapSavePending(queueItemUuid);
       const baseAscensionistCount = climb.ascensionist_count ?? 0;
       const started = save(
@@ -290,7 +300,9 @@ function useOneTapLogger(
         },
       );
       // This surface's own save was still in flight: nothing was sent.
-      if (!started) settleOneTapSave(queueItemUuid);
+      if (!started) {
+        settleOneTapSave(queueItemUuid);
+      }
     },
     [save, climb, angle, isMirror, queueItemUuid, report, t],
   );
@@ -311,13 +323,15 @@ function useOneTapLogger(
         (entry) => entry.is_ascent,
       );
       if (!sentInThisBlock && !sentInLogbook) {
-        if (openLogSheet) openLogSheet();
-        else
+        if (openLogSheet) {
+          openLogSheet();
+        } else {
           report({
             kind: 'message',
             tone: 'info',
             message: t('playView.workoutOutcome.wallMovedFirstAscent', { name: climb.name }),
           });
+        }
         return;
       }
     }

@@ -55,7 +55,9 @@ export function useSessionExitOptions(): SessionExitOptions {
     let cancelled = false;
     setCreatedSessionId(undefined);
     void getStoredCreatedSessionId().then((stored) => {
-      if (!cancelled) setCreatedSessionId(stored);
+      if (!cancelled) {
+        setCreatedSessionId(stored);
+      }
     });
     return () => {
       cancelled = true;

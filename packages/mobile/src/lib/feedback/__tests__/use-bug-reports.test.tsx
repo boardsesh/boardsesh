@@ -490,7 +490,9 @@ describe('bug-report queries', () => {
       });
       let countRequests = 0;
       request.mockImplementation((document: unknown) => {
-        if (document === MARK_GROUP_NOTIFICATIONS_READ) return Promise.resolve({ markGroupNotificationsRead: 3 });
+        if (document === MARK_GROUP_NOTIFICATIONS_READ) {
+          return Promise.resolve({ markGroupNotificationsRead: 3 });
+        }
         if (document === GET_UNREAD_NOTIFICATION_COUNT) {
           countRequests += 1;
           return countRequests === 1 ? pendingCount : Promise.resolve({ unreadNotificationCount: 2 });
@@ -580,8 +582,12 @@ describe('bug-report queries', () => {
 
   it('refreshes an active badge once after acknowledging a reply and leaves hidden grouped pages unfetched', async () => {
     request.mockImplementation((document: unknown) => {
-      if (document === MARK_GROUP_NOTIFICATIONS_READ) return Promise.resolve({ markGroupNotificationsRead: 3 });
-      if (document === GET_UNREAD_NOTIFICATION_COUNT) return Promise.resolve({ unreadNotificationCount: 5 });
+      if (document === MARK_GROUP_NOTIFICATIONS_READ) {
+        return Promise.resolve({ markGroupNotificationsRead: 3 });
+      }
+      if (document === GET_UNREAD_NOTIFICATION_COUNT) {
+        return Promise.resolve({ unreadNotificationCount: 5 });
+      }
       throw new Error('A hidden notification list must not be requested');
     });
     const { Wrapper, client } = wrapper();
@@ -621,8 +627,12 @@ describe('bug-report queries', () => {
       resolveAcknowledgement = resolve;
     });
     request.mockImplementation((document: unknown) => {
-      if (document === MARK_GROUP_NOTIFICATIONS_READ) return pendingAcknowledgement;
-      if (document === GET_UNREAD_NOTIFICATION_COUNT) return Promise.resolve({ unreadNotificationCount: 5 });
+      if (document === MARK_GROUP_NOTIFICATIONS_READ) {
+        return pendingAcknowledgement;
+      }
+      if (document === GET_UNREAD_NOTIFICATION_COUNT) {
+        return Promise.resolve({ unreadNotificationCount: 5 });
+      }
       throw new Error('A hidden notification list must not be requested');
     });
     const { Wrapper, client } = wrapper();

@@ -24,7 +24,9 @@ export function withAuthCookieLock<Result>(operation: () => Promise<Result>, sig
 
   let stopListeningForAbort: (() => void) | undefined;
   const guardedOperation = () => {
-    if (signal?.aborted) return Promise.reject(signal.reason ?? new Error('Authentication cookie lock aborted'));
+    if (signal?.aborted) {
+      return Promise.reject(signal.reason ?? new Error('Authentication cookie lock aborted'));
+    }
     // Web Locks uses `signal` only while waiting for acquisition. Match that
     // contract in the fallback so an operation that already owns the queue is
     // not rejected while its separately bounded network work continues.
@@ -36,7 +38,9 @@ export function withAuthCookieLock<Result>(operation: () => Promise<Result>, sig
     () => undefined,
     () => undefined,
   );
-  if (!signal) return queuedResult;
+  if (!signal) {
+    return queuedResult;
+  }
 
   return new Promise<Result>((resolve, reject) => {
     const rejectFromAbort = () => reject(signal.reason ?? new Error('Authentication cookie lock aborted'));

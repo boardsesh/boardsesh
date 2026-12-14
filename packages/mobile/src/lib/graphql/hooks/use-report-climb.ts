@@ -43,7 +43,9 @@ export function useReportClimb() {
       // An approved grade (a spray wall owner's, #5971) changed the climb's grade
       // on the server, so the lists showing the old one refetch.
       if (result.proposal.status === 'approved' && result.proposal.type === 'grade') {
-        for (const queryKey of CLIMB_LIST_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey });
+        for (const queryKey of CLIMB_LIST_QUERY_KEYS) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
       }
     },
   });

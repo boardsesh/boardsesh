@@ -51,7 +51,9 @@ type SessionFeedCardProps = {
 const HERO_MEDIA = { width: 84, height: 104 } as const;
 
 function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
@@ -62,8 +64,12 @@ function compactJoin(parts: Array<string | null | undefined>): string {
 }
 
 function detectPlatform(url: string): { icon: IconName } | null {
-  if (isInstagramUrl(url)) return { icon: 'instagram' };
-  if (isTikTokUrl(url)) return { icon: 'tiktok' };
+  if (isInstagramUrl(url)) {
+    return { icon: 'instagram' };
+  }
+  if (isTikTokUrl(url)) {
+    return { icon: 'tiktok' };
+  }
   return null;
 }
 
@@ -128,7 +134,9 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   }, [handleCardPress, hardestSend, onOpenClimb]);
 
   const heroMenuTarget = useMemo(() => {
-    if (!hardestSend) return null;
+    if (!hardestSend) {
+      return null;
+    }
     const climb = tickToClimb(hardestSend);
     const config = renderBoardToPlaylistConfig(hardestSend.boardType, hardestSend.layoutId, hardestSend.renderBoard);
     return climb && config
@@ -143,7 +151,9 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   }, [hardestSend, getClimbActions]);
 
   const handleOpenBeta = useCallback(async () => {
-    if (!betaUrl) return;
+    if (!betaUrl) {
+      return;
+    }
     hapticLight();
     const opened = await openValidatedUrl(betaUrl, isBetaVideoUrl);
     if (!opened) {

@@ -130,7 +130,9 @@ export function useLastPickWriter({
         mirrored: applied.previewItem ? applied.mirrored : false,
       };
       writtenRef.current = state;
-      if (applied.replay || !latest.current.enabled) return;
+      if (applied.replay || !latest.current.enabled) {
+        return;
+      }
       write(state, applied.commitOptions, applied.latchStart ?? latest.current.getLatchStart());
     },
     [write],
@@ -141,10 +143,16 @@ export function useLastPickWriter({
     const state: ShownPick = { item, source, mirrored };
     const seen = seenRef.current;
     seenRef.current = state;
-    if (sameShown(seen, state)) return;
-    if (writtenRef.current && sameShown(writtenRef.current, state)) return;
+    if (sameShown(seen, state)) {
+      return;
+    }
+    if (writtenRef.current && sameShown(writtenRef.current, state)) {
+      return;
+    }
     writtenRef.current = state;
-    if (!latest.current.enabled) return;
+    if (!latest.current.enabled) {
+      return;
+    }
     write(state, item ? latest.current.getCommitOptions() : undefined, latest.current.getLatchStart());
   }, [item, source, mirrored, write]);
 

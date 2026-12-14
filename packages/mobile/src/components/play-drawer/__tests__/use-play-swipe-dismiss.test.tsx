@@ -38,7 +38,9 @@ vi.mock('react-native', () => ({
         remove: () => {
           hardwareBack.remove();
           const index = hardwareBack.listeners.indexOf(listener);
-          if (index >= 0) hardwareBack.listeners.splice(index, 1);
+          if (index >= 0) {
+            hardwareBack.listeners.splice(index, 1);
+          }
         },
       };
     },
@@ -58,7 +60,9 @@ vi.mock('react-native-reanimated', async () => {
     useSharedValue: (initial: unknown) => useRef({ value: initial }).current,
     useAnimatedStyle: (factory: () => unknown) => factory(),
     withSpring: (target: number, _config?: unknown, complete?: (finished: boolean) => void) => {
-      if (complete) bridge.springs.push(complete);
+      if (complete) {
+        bridge.springs.push(complete);
+      }
       return target;
     },
     cancelAnimation: bridge.cancelAnimation,
@@ -80,8 +84,9 @@ vi.mock('react-native-gesture-handler', () => ({
       const builder: Record<string, (...args: unknown[]) => unknown> = {};
       const proxy = new Proxy(builder, {
         get: (_target, property: string) => (handler: unknown) => {
-          if (property.startsWith('on') && typeof handler === 'function')
+          if (property.startsWith('on') && typeof handler === 'function') {
             handlers[property] = handler as (...args: unknown[]) => void;
+          }
           return proxy;
         },
       });
@@ -106,7 +111,9 @@ function flushBridge() {
 }
 function releaseGesture() {
   const handlers = bridge.gestures.at(-1);
-  if (!handlers) throw new Error('dismiss gesture was not mounted');
+  if (!handlers) {
+    throw new Error('dismiss gesture was not mounted');
+  }
   act(() => {
     handlers.onBegin();
     handlers.onUpdate({ translationY: 180 });
@@ -146,7 +153,9 @@ describe('play swipe dismissal target ownership', () => {
       { initialProps: { nonce: 1 } },
     );
     const oldDrag = bridge.gestures.at(-1);
-    if (!oldDrag) throw new Error('dismiss gesture was not mounted');
+    if (!oldDrag) {
+      throw new Error('dismiss gesture was not mounted');
+    }
     act(() => {
       oldDrag.onBegin();
       oldDrag.onUpdate({ translationY: 80 });

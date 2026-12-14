@@ -26,7 +26,9 @@ export type LoggedSettersScope = { boardType: string; layoutIds: readonly number
 type LoggedSettersInput = NonNullable<GetUserLoggedSettersQueryVariables['input']>;
 
 function scopeInput(scope: LoggedSettersScope): Pick<LoggedSettersInput, 'boardTypes' | 'layoutIds'> {
-  if (!scope.boardType) return {};
+  if (!scope.boardType) {
+    return {};
+  }
   return {
     boardTypes: [scope.boardType],
     ...(scope.layoutIds.length > 0 ? { layoutIds: [...scope.layoutIds] } : {}),
@@ -46,10 +48,16 @@ function mergeSetters(
   localMatches: LoggedSetter[] | undefined,
   serverMatches: LoggedSetter[] | undefined,
 ): LoggedSetter[] | undefined {
-  if (!serverMatches) return localMatches;
+  if (!serverMatches) {
+    return localMatches;
+  }
   const byUsername = new Map<string, LoggedSetter>();
-  for (const setter of localMatches ?? []) byUsername.set(setter.setterUsername, setter);
-  for (const setter of serverMatches) byUsername.set(setter.setterUsername, setter);
+  for (const setter of localMatches ?? []) {
+    byUsername.set(setter.setterUsername, setter);
+  }
+  for (const setter of serverMatches) {
+    byUsername.set(setter.setterUsername, setter);
+  }
   return [...byUsername.values()].sort(
     (left, right) => right.tickCount - left.tickCount || left.setterUsername.localeCompare(right.setterUsername),
   );
@@ -91,8 +99,12 @@ export function useUserLoggedSetters(userId: string | undefined, scope: LoggedSe
 
   const normalizedSearch = search.trim().toLowerCase();
   const localMatches = useMemo(() => {
-    if (!firstPage.data) return undefined;
-    if (!normalizedSearch) return firstPage.data;
+    if (!firstPage.data) {
+      return undefined;
+    }
+    if (!normalizedSearch) {
+      return firstPage.data;
+    }
     return firstPage.data.filter((setter) => setter.setterUsername.toLowerCase().includes(normalizedSearch));
   }, [firstPage.data, normalizedSearch]);
 
@@ -119,7 +131,9 @@ export function useUserLoggedSetters(userId: string | undefined, scope: LoggedSe
     isError: firstPage.isError || (wantsServerSearch && searchPage.isError && !hasLocalMatches),
     refetch: () => {
       void firstPage.refetch();
-      if (wantsServerSearch) void searchPage.refetch();
+      if (wantsServerSearch) {
+        void searchPage.refetch();
+      }
     },
   };
 }

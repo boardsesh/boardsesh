@@ -18,8 +18,12 @@ function makePreview(uuid: string, section: PlannedClimbSlot['section'], index: 
 
 function describeRows(items: PreviewItem[], stages?: WorkoutStage[]): string[] {
   return buildPreviewListRows(items, stages).map((row) => {
-    if (row.kind === 'stage') return `STAGE ${row.stageKind}${row.isCoolDown ? ' (cool-down)' : ''}:${row.count}`;
-    if (row.kind === 'section') return `${row.section}:${row.count}`;
+    if (row.kind === 'stage') {
+      return `STAGE ${row.stageKind}${row.isCoolDown ? ' (cool-down)' : ''}:${row.count}`;
+    }
+    if (row.kind === 'section') {
+      return `${row.section}:${row.count}`;
+    }
     return row.preview.item.uuid;
   });
 }

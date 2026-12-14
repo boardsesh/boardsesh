@@ -161,11 +161,15 @@ describe('useBoardBuilder', () => {
       act(() => result.current.selectBoard('kilter'));
       act(() => result.current.selectLayout(8));
       const sizeId = result.current.sizes[1]?.id;
-      if (sizeId === undefined) throw new Error('Kilter Homewall has no second size');
+      if (sizeId === undefined) {
+        throw new Error('Kilter Homewall has no second size');
+      }
       act(() => result.current.selectSize(sizeId));
       // A set taken off by hand, which any reset would put back.
       const firstSet = result.current.setIds[0];
-      if (firstSet === undefined) throw new Error('no sets');
+      if (firstSet === undefined) {
+        throw new Error('no sets');
+      }
       act(() => result.current.toggleSet(firstSet));
       return { result, setup: { layoutId: 8, sizeId, setIds: [...result.current.setIds] } };
     }

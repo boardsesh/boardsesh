@@ -72,17 +72,21 @@ function runOnUi(updater: Worklet): UiProps {
   const clone = (captured: unknown): unknown => {
     if (typeof captured === 'function') {
       const worklet = captured as Worklet;
-      if (typeof worklet.__workletHash !== 'number' || !worklet.__initData?.code)
+      if (typeof worklet.__workletHash !== 'number' || !worklet.__initData?.code) {
         throw new Error(`Remote JS function captured by UI worklet: ${captured.name}`);
+      }
       const closure = clone(worklet.__closure ?? {});
       const rebuilt = compileFunction(`return (${worklet.__initData.code});`, [], { parsingContext: uiContext })() as (
         ...args: unknown[]
       ) => unknown;
       return (...args: unknown[]) => rebuilt.apply({ __closure: closure }, args);
     }
-    if (Array.isArray(captured)) return captured.map(clone);
-    if (captured && typeof captured === 'object')
+    if (Array.isArray(captured)) {
+      return captured.map(clone);
+    }
+    if (captured && typeof captured === 'object') {
       return Object.fromEntries(Object.entries(captured).map(([name, entry]) => [name, clone(entry)]));
+    }
     return captured;
   };
   return (clone(updater) as () => UiProps)();
@@ -107,7 +111,9 @@ function compileOverlay(source: string, isDev: boolean) {
     },
     presets: [expoRequire.resolve('babel-preset-expo')],
   });
-  if (!compiled?.code) throw new Error('Expo produced no overlay code');
+  if (!compiled?.code) {
+    throw new Error('Expo produced no overlay code');
+  }
   // Both compiler stages must actually run; a silently disabled Worklets plugin
   // would make the test no more useful than the original useAnimatedProps mock.
   expect(compiled.code).toContain('__workletHash');
@@ -138,8 +144,12 @@ function compileOverlay(source: string, isDev: boolean) {
   const module = { exports: {} as Record<string, unknown> };
   compileFunction(compiled.code, ['require', 'module', 'exports', '__DEV__'])(
     (specifier: string) => {
-      if (specifier in imports) return imports[specifier];
-      if (specifier.startsWith('@babel/runtime/')) return cliRequire(specifier);
+      if (specifier in imports) {
+        return imports[specifier];
+      }
+      if (specifier.startsWith('@babel/runtime/')) {
+        return cliRequire(specifier);
+      }
       throw new Error(`Unexpected compiled overlay import: ${specifier}`);
     },
     module,

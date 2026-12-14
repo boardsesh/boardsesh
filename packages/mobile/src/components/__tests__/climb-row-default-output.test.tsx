@@ -200,9 +200,15 @@ const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '
 /** What the row draws, in document order: the thumbnail, each text, each glyph, each testID. */
 function outline(container: HTMLElement): string[] {
   return [...container.querySelectorAll('[data-thumbnail], [data-variant], [data-icon], [data-testid]')].map((node) => {
-    if (node.hasAttribute('data-thumbnail')) return 'thumbnail';
-    if (node.hasAttribute('data-icon')) return `icon:${node.getAttribute('data-icon')}`;
-    if (node.hasAttribute('data-testid')) return `#${node.getAttribute('data-testid')}`;
+    if (node.hasAttribute('data-thumbnail')) {
+      return 'thumbnail';
+    }
+    if (node.hasAttribute('data-icon')) {
+      return `icon:${node.getAttribute('data-icon')}`;
+    }
+    if (node.hasAttribute('data-testid')) {
+      return `#${node.getAttribute('data-testid')}`;
+    }
     return `${node.getAttribute('data-variant')}:${node.textContent}`;
   });
 }

@@ -38,11 +38,17 @@ setSprayWallPrivacyCleanup(erasePrivateCaches);
 // A withdrawal for one wall can be routine, so the server decides whether its LED
 // copy goes. Withdrawing every wall is an account change, and everything goes.
 subscribeToSprayWallWithdrawals((layoutId, wallUuid) => {
-  if (layoutId == null) void eraseAllSprayWallLedCaches();
-  else if (wallUuid) recheckSprayWallLedAccess(wallUuid);
+  if (layoutId == null) {
+    void eraseAllSprayWallLedCaches();
+  } else if (wallUuid) {
+    recheckSprayWallLedAccess(wallUuid);
+  }
 });
 
 export function clearSprayWallPrivateCaches(layoutId?: number): void {
-  if (layoutId == null) withdrawAllSprayWalls();
-  else unregisterSprayWall(layoutId);
+  if (layoutId == null) {
+    withdrawAllSprayWalls();
+  } else {
+    unregisterSprayWall(layoutId);
+  }
 }

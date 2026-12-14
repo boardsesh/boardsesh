@@ -10,7 +10,9 @@ let transitions: Promise<void> = Promise.resolve();
 export function applySessionReplayConsent(client: PostHog, enabled: boolean): Promise<void> {
   desiredRecording = enabled && isProductAnalyticsGranted() && isNativeReplayPrivacyReady();
   const requestRevision = ++revision;
-  if (!desiredRecording) void client.stopSessionRecording();
+  if (!desiredRecording) {
+    void client.stopSessionRecording();
+  }
   transitions = transitions
     .catch(() => {})
     .then(async () => {

@@ -30,8 +30,12 @@ export const DEFAULT_SPRAY_WALL_PREVIEW_HOLD_COUNT = 12;
 export function samplePreviewHolds(holdIds: readonly number[], targetCount: number): number[] {
   const sorted = [...new Set(holdIds)].sort((left, right) => left - right);
   const count = Math.min(sorted.length, Math.max(0, Math.floor(targetCount)));
-  if (count === 0) return [];
-  if (count === sorted.length) return sorted;
+  if (count === 0) {
+    return [];
+  }
+  if (count === sorted.length) {
+    return sorted;
+  }
 
   // Each slice is at least one id wide (count < length), so the midpoints are
   // strictly increasing and no id is taken twice.
@@ -53,8 +57,12 @@ export function samplePreviewHolds(holdIds: readonly number[], targetCount: numb
  * before a second start.
  */
 export function previewRolesBottomToTop(count: number): HoldState[] {
-  if (count <= 0) return [];
-  if (count === 1) return ['HAND'];
+  if (count <= 0) {
+    return [];
+  }
+  if (count === 1) {
+    return ['HAND'];
+  }
 
   const feet = count >= 8 ? 2 : count >= 4 ? 1 : 0;
   const starts = count >= 6 ? 2 : 1;

@@ -75,7 +75,9 @@ export function PostSessionStravaPrompt({
 
   const connectingRef = useRef(false);
   const handleConnect = useCallback(() => {
-    if (connectingRef.current) return;
+    if (connectingRef.current) {
+      return;
+    }
     connectingRef.current = true;
     dispatch({ type: 'connect' });
     void (async () => {
@@ -113,10 +115,16 @@ export function PostSessionStravaPrompt({
   const autoSyncOn = strava?.autoSyncEnabled !== false;
   const [uploadStarted, setUploadStarted] = useState(false);
   useEffect(() => {
-    if (!uploadIntent || uploadStarted || !autoSyncOn) return;
-    if (!ready || !canUpload || exportQuery.isPending || exportQuery.isError) return;
+    if (!uploadIntent || uploadStarted || !autoSyncOn) {
+      return;
+    }
+    if (!ready || !canUpload || exportQuery.isPending || exportQuery.isError) {
+      return;
+    }
     setUploadStarted(true);
-    if (exportQuery.data) return;
+    if (exportQuery.data) {
+      return;
+    }
     syncSession({ provider: 'STRAVA', sessionId }, { onError: () => setUploadRequestFailed(true) });
   }, [
     uploadIntent,
@@ -141,7 +149,9 @@ export function PostSessionStravaPrompt({
   });
   const activityId = exported?.state === 'SUCCEEDED' ? exported.externalActivityId : null;
   const handleViewActivity = useCallback(async () => {
-    if (!activityId || !/^\d+$/.test(activityId)) return;
+    if (!activityId || !/^\d+$/.test(activityId)) {
+      return;
+    }
     try {
       await Linking.openURL(`https://www.strava.com/activities/${activityId}`);
     } catch {
@@ -164,8 +174,12 @@ export function PostSessionStravaPrompt({
   const handleOpenCard = useCallback(() => setSheetOpen(true), []);
   const handleCloseSheet = useCallback(() => setSheetOpen(false), []);
 
-  if (phase === 'hidden') return null;
-  if (phase === 'offer' && (!slotsSettled || !slotsOpen)) return null;
+  if (phase === 'hidden') {
+    return null;
+  }
+  if (phase === 'offer' && (!slotsSettled || !slotsOpen)) {
+    return null;
+  }
 
   return (
     <>

@@ -115,19 +115,29 @@ export function fetchFilters(
   filters: PreviewFilters | undefined,
   isAuthenticated: boolean,
 ): PreviewFilters | undefined {
-  if (!filters) return filters;
+  if (!filters) {
+    return filters;
+  }
   if (isAuthenticated) {
     const { climbBias } = filters;
     const dropsSkipSent = filters.skipSent === true && !biasCanSkipSent(climbBias);
     const dropsSkipTried = filters.skipTried === true && !biasCanSkipTried(climbBias);
     const dropsFloors = biasDropsFloors(climbBias) && (filters.minAscents !== 0 || filters.minRating !== 0);
-    if (!dropsSkipSent && !dropsSkipTried && !dropsFloors) return filters;
+    if (!dropsSkipSent && !dropsSkipTried && !dropsFloors) {
+      return filters;
+    }
     const applicable: PreviewFilters = dropsFloors ? { ...filters, minAscents: 0, minRating: 0 } : { ...filters };
-    if (dropsSkipSent) delete applicable.skipSent;
-    if (dropsSkipTried) delete applicable.skipTried;
+    if (dropsSkipSent) {
+      delete applicable.skipSent;
+    }
+    if (dropsSkipTried) {
+      delete applicable.skipTried;
+    }
     return applicable;
   }
-  if (filters.climbBias === 'any' && !filters.skipSent && !filters.skipTried) return filters;
+  if (filters.climbBias === 'any' && !filters.skipSent && !filters.skipTried) {
+    return filters;
+  }
   const anyoneCanApply: PreviewFilters = { ...filters, climbBias: 'any' };
   delete anyoneCanApply.skipSent;
   delete anyoneCanApply.skipTried;
@@ -174,8 +184,12 @@ function toPreviewItem(
   const topUpTiers = poolTopUpTiers.get(poolKeyForSlot(source)) ?? NO_TOP_UPS;
   const knownStatus = tierAscentStatus(source.filters, tierOf(item.climb.uuid, topUpTiers));
   const preview: PreviewItem = { slot: source, item };
-  if (source.grade !== plannedSlot.grade) preview.borrowedFrom = { plannedGrade: plannedSlot.grade };
-  if (knownStatus) preview.knownStatus = knownStatus;
+  if (source.grade !== plannedSlot.grade) {
+    preview.borrowedFrom = { plannedGrade: plannedSlot.grade };
+  }
+  if (knownStatus) {
+    preview.knownStatus = knownStatus;
+  }
   return preview;
 }
 
@@ -240,13 +254,18 @@ export function shuffleByTier(
   topUpTiers: TopUpTiers,
   random: RandomSource = Math.random,
 ): Climb[] {
-  if (topUpTiers.size === 0) return shuffleInPlace(climbs.slice(), random);
+  if (topUpTiers.size === 0) {
+    return shuffleInPlace(climbs.slice(), random);
+  }
   const climbsByTier = new Map<number, Climb[]>();
   for (const climb of climbs) {
     const tier = tierOf(climb.uuid, topUpTiers);
     const tierClimbs = climbsByTier.get(tier);
-    if (tierClimbs) tierClimbs.push(climb);
-    else climbsByTier.set(tier, [climb]);
+    if (tierClimbs) {
+      tierClimbs.push(climb);
+    } else {
+      climbsByTier.set(tier, [climb]);
+    }
   }
   return Array.from(climbsByTier)
     .sort(([firstTier], [secondTier]) => firstTier - secondTier)
@@ -273,7 +292,9 @@ export function pickRandomUnused(
   topUpTiers: TopUpTiers = NO_TOP_UPS,
 ): Climb | null {
   const unused = pool.filter((climb) => !used.has(climb.uuid));
-  if (unused.length === 0) return null;
+  if (unused.length === 0) {
+    return null;
+  }
   const bestTier = unused.reduce((lowest, climb) => Math.min(lowest, tierOf(climb.uuid, topUpTiers)), Infinity);
   const candidates = unused.filter((climb) => tierOf(climb.uuid, topUpTiers) === bestTier);
   return candidates[Math.floor(random() * candidates.length)];
@@ -290,7 +311,9 @@ function slotsAtGrade(slots: readonly PreviewSlot[]): Map<number, number> {
   const twins = repeatTwinPositions(slots);
   slots.forEach((slot, position) => {
     // A repeat takes its twin's climb, so it asks no pool for one.
-    if (!twins.has(position)) counts.set(slot.grade, (counts.get(slot.grade) ?? 0) + 1);
+    if (!twins.has(position)) {
+      counts.set(slot.grade, (counts.get(slot.grade) ?? 0) + 1);
+    }
   });
   return counts;
 }
@@ -306,9 +329,13 @@ export function repeatTwinPositions(slots: readonly PreviewSlot[]): Map<number, 
   slots.forEach((slot, position) => positionByIndex.set(slot.index, position));
   const twins = new Map<number, number>();
   slots.forEach((slot, position) => {
-    if (slot.repeatOfIndex === undefined) return;
+    if (slot.repeatOfIndex === undefined) {
+      return;
+    }
     const twinPosition = positionByIndex.get(slot.repeatOfIndex);
-    if (twinPosition !== undefined && twinPosition !== position) twins.set(position, twinPosition);
+    if (twinPosition !== undefined && twinPosition !== position) {
+      twins.set(position, twinPosition);
+    }
   });
   return twins;
 }
@@ -320,7 +347,9 @@ export function repeatTwinPositions(slots: readonly PreviewSlot[]): Map<number, 
  */
 export function linkedRowUuids(items: readonly PreviewItem[], itemUuid: string): string[] {
   const row = items.find((preview) => preview.item.uuid === itemUuid);
-  if (!row) return [];
+  if (!row) {
+    return [];
+  }
   const leadIndex = leadRowOf(items, row).slot.index;
   return items
     .filter((preview) => preview.slot.index === leadIndex || preview.slot.repeatOfIndex === leadIndex)
@@ -330,7 +359,9 @@ export function linkedRowUuids(items: readonly PreviewItem[], itemUuid: string):
 /** The row whose climb `row` shows: its twin's row when it repeats one that has a row, else itself. */
 function leadRowOf(items: readonly PreviewItem[], row: PreviewItem): PreviewItem {
   const { repeatOfIndex } = row.slot;
-  if (repeatOfIndex === undefined) return row;
+  if (repeatOfIndex === undefined) {
+    return row;
+  }
   return items.find((preview) => preview.slot.index === repeatOfIndex) ?? row;
 }
 
@@ -391,7 +422,9 @@ export async function buildPoolsReusing(
   const slotByKey = new Map<string, PreviewSlot>();
   for (const slot of slots) {
     const key = poolKeyForSlot(slot);
-    if (!slotByKey.has(key)) slotByKey.set(key, slot);
+    if (!slotByKey.has(key)) {
+      slotByKey.set(key, slot);
+    }
   }
   const built: BuiltPools = {
     pools: new Map(),
@@ -402,7 +435,9 @@ export async function buildPoolsReusing(
   await Promise.all(
     Array.from(slotByKey, async ([key, slot]) => {
       const demand = demandByGrade.get(slot.grade) ?? 0;
-      if (reuseCachedPool(built, key, demand, cache)) return;
+      if (reuseCachedPool(built, key, demand, cache)) {
+        return;
+      }
       storeFetchedPool(built, key, await fetchPool(slot.grade, slotFetchContext(ctx, slot), demand), demand);
     }),
   );
@@ -416,18 +451,26 @@ export async function buildPoolsReusing(
  */
 function reuseCachedPool(built: BuiltPools, key: string, demand: number, cache: PoolCache | undefined): boolean {
   const cachedPool = cache?.pools.get(key);
-  if (!cachedPool) return false;
+  if (!cachedPool) {
+    return false;
+  }
   const cachedDemand = cache?.poolDemands?.get(key);
   const cachedExhausted = cache?.exhaustedPoolKeys?.has(key) === true;
   // Any other pool that came back short (offline, a flaky fetch) is fetched
   // again rather than starving its block until Regenerate.
   const coversDemand = cachedDemand !== undefined && cachedDemand >= demand && cachedPool.length >= demand;
-  if (!cachedExhausted && !coversDemand) return false;
+  if (!cachedExhausted && !coversDemand) {
+    return false;
+  }
   built.pools.set(key, cachedPool);
   built.poolDemands.set(key, cachedDemand ?? demand);
   const cachedTopUpTiers = cache?.poolTopUpTiers?.get(key);
-  if (cachedTopUpTiers) built.poolTopUpTiers.set(key, cachedTopUpTiers);
-  if (cachedExhausted) built.exhaustedPoolKeys.add(key);
+  if (cachedTopUpTiers) {
+    built.poolTopUpTiers.set(key, cachedTopUpTiers);
+  }
+  if (cachedExhausted) {
+    built.exhaustedPoolKeys.add(key);
+  }
   return true;
 }
 
@@ -436,10 +479,16 @@ function storeFetchedPool(built: BuiltPools, key: string, fetched: GradePool, de
   // Shuffle here (not in the fetcher) so a refetch-on-refresh reshuffles.
   built.pools.set(key, shuffleByTier(fetched.climbs, fetched.topUpTiers, Math.random));
   built.poolDemands.set(key, demand);
-  if (fetched.topUpTiers.size > 0) built.poolTopUpTiers.set(key, fetched.topUpTiers);
-  else built.poolTopUpTiers.delete(key);
-  if (fetched.exhausted) built.exhaustedPoolKeys.add(key);
-  else built.exhaustedPoolKeys.delete(key);
+  if (fetched.topUpTiers.size > 0) {
+    built.poolTopUpTiers.set(key, fetched.topUpTiers);
+  } else {
+    built.poolTopUpTiers.delete(key);
+  }
+  if (fetched.exhausted) {
+    built.exhaustedPoolKeys.add(key);
+  } else {
+    built.exhaustedPoolKeys.delete(key);
+  }
 }
 
 /** What the rows a borrow pass plans for will be filled with, as `selectItemsFromPools` takes them. */
@@ -493,7 +542,9 @@ export async function borrowForShortSlots(
   grades: GeneratorGradeScale,
   { cache, avoidClimbUuids = NO_AVOIDED_CLIMBS, keptItems = [] }: BorrowOptions = {},
 ): Promise<BuiltPools> {
-  if (grades.length === 0) return built;
+  if (grades.length === 0) {
+    return built;
+  }
   const demandByGrade = slotsAtGrade(slots);
   // The nearby pools this build will not search again: a search failed or found
   // nothing more, or the searches ran out. A read-out pool is in
@@ -502,7 +553,9 @@ export async function borrowForShortSlots(
   let searchesLeft = MAX_BORROW_SEARCHES_PER_BUILD;
   let stepCount = 1;
   while (stepCount <= BORROW_GRADE_STEPS.length) {
-    if (ctx.isCurrent?.() === false) break;
+    if (ctx.isCurrent?.() === false) {
+      break;
+    }
     const borrowSteps = BORROW_GRADE_STEPS.slice(0, stepCount);
     const { items, shortSlots } = fillSlots(slots, built.pools, {
       avoidClimbUuids,
@@ -512,7 +565,9 @@ export async function borrowForShortSlots(
       borrowSteps,
       borrowAvoided: false,
     });
-    if (shortSlots.length === 0) break;
+    if (shortSlots.length === 0) {
+      break;
+    }
     // The rows each pool fills now, by pool key, so a pool searched again is
     // asked for every one of them as well as the slots still short.
     const rowsByPoolKey = new Map<string, number>();
@@ -520,7 +575,9 @@ export async function borrowForShortSlots(
     const rowSlotIndexes = new Set(items.map((row) => row.slot.index));
     for (const row of items) {
       const { repeatOfIndex } = row.slot;
-      if (repeatOfIndex !== undefined && rowSlotIndexes.has(repeatOfIndex)) continue;
+      if (repeatOfIndex !== undefined && rowSlotIndexes.has(repeatOfIndex)) {
+        continue;
+      }
       const rowPoolKey = poolKeyForSlot(row.slot);
       rowsByPoolKey.set(rowPoolKey, (rowsByPoolKey.get(rowPoolKey) ?? 0) + 1);
     }
@@ -534,11 +591,16 @@ export async function borrowForShortSlots(
         const candidateKey = poolKeyForSlot(candidate);
         return !settledKeys.has(candidateKey) && !built.exhaustedPoolKeys.has(candidateKey);
       });
-      if (!source) continue;
+      if (!source) {
+        continue;
+      }
       const key = poolKeyForSlot(source);
       const need = needsByKey.get(key);
-      if (need) need.count++;
-      else needsByKey.set(key, { source, count: 1 });
+      if (need) {
+        need.count++;
+      } else {
+        needsByKey.set(key, { source, count: 1 });
+      }
     }
     // Every step so far is settled for every short slot: reach one further.
     if (needsByKey.size === 0) {
@@ -555,7 +617,9 @@ export async function borrowForShortSlots(
       // A pool `built` already has gave these slots nothing (the fill above
       // reached it) and was weighed against the cache when it was built, so
       // only a fetch can add to it.
-      if (!built.pools.has(key) && reuseCachedPool(built, key, demand, cache)) continue;
+      if (!built.pools.has(key) && reuseCachedPool(built, key, demand, cache)) {
+        continue;
+      }
       // Settled when the cap stops its search: with no search left, the slot
       // may take a pool the build already has one step further out rather than
       // stay empty, and the next rebuild searches this one.
@@ -566,7 +630,9 @@ export async function borrowForShortSlots(
       searchesLeft--;
       searches.push(
         searchNearbyPool(built, key, source, demand, ctx, fetchPool).then((grew) => {
-          if (!grew) settledKeys.add(key);
+          if (!grew) {
+            settledKeys.add(key);
+          }
         }),
       );
     }
@@ -603,8 +669,11 @@ async function searchNearbyPool(
   }
   const heldClimbs = built.pools.get(key);
   if (fetched.climbs.length <= (heldClimbs?.length ?? 0)) {
-    if (!heldClimbs) storeFetchedPool(built, key, fetched, demand);
-    else if (fetched.exhausted) built.exhaustedPoolKeys.add(key);
+    if (!heldClimbs) {
+      storeFetchedPool(built, key, fetched, demand);
+    } else if (fetched.exhausted) {
+      built.exhaustedPoolKeys.add(key);
+    }
     return false;
   }
   storeFetchedPool(built, key, fetched, demand);
@@ -779,13 +848,19 @@ function fillSlots(
   // other slot is filled, and stay empty when it does.
   const twins = repeatTwinPositions(slots);
   slots.forEach((slot, position) => {
-    if (twins.has(position)) return;
+    if (twins.has(position)) {
+      return;
+    }
     const kept = keptItems[position];
-    if (!kept || usedUuids.has(kept.climb.uuid) || avoidClimbUuids.has(kept.climb.uuid)) return;
+    if (!kept || usedUuids.has(kept.climb.uuid) || avoidClimbUuids.has(kept.climb.uuid)) {
+      return;
+    }
     const source = [slot, ...borrowSources(slot, grades)].find((candidate) =>
       (pools.get(poolKeyForSlot(candidate)) ?? []).some((climb) => climb.uuid === kept.climb.uuid),
     );
-    if (!source) return;
+    if (!source) {
+      return;
+    }
     usedUuids.add(kept.climb.uuid);
     rowBySlotPosition.set(position, toPreviewItem(slot, source, kept, poolTopUpTiers));
   });
@@ -819,14 +894,20 @@ function fillSlots(
   ];
   for (const { sourceFor, takesAvoided } of passes) {
     slots.forEach((slot, position) => {
-      if (rowBySlotPosition.has(position) || twins.has(position)) return;
+      if (rowBySlotPosition.has(position) || twins.has(position)) {
+        return;
+      }
       const source = sourceFor(slot);
-      if (!source) return;
+      if (!source) {
+        return;
+      }
       const pool = pools.get(poolKeyForSlot(source)) ?? [];
       const next =
         pool.find((climb) => !usedUuids.has(climb.uuid) && !avoidClimbUuids.has(climb.uuid)) ??
         (takesAvoided ? pickUnused(pool, usedUuids) : null);
-      if (!next) return;
+      if (!next) {
+        return;
+      }
       usedUuids.add(next.uuid);
       rowBySlotPosition.set(
         position,
@@ -836,15 +917,21 @@ function fillSlots(
   }
   for (const [position, twinPosition] of twins) {
     const twinRow = rowBySlotPosition.get(twinPosition);
-    if (twinRow) rowBySlotPosition.set(position, toRepeatRow(slots[position], twinRow, keptItems[position]));
+    if (twinRow) {
+      rowBySlotPosition.set(position, toRepeatRow(slots[position], twinRow, keptItems[position]));
+    }
   }
   const items: PreviewItem[] = [];
   const shortSlots: PreviewSlot[] = [];
   slots.forEach((slot, position) => {
     const row = rowBySlotPosition.get(position);
-    if (row) items.push(row);
+    if (row) {
+      items.push(row);
+    }
     // A repeat is short only because its twin is, which is already listed.
-    else if (!twins.has(position)) shortSlots.push(slot);
+    else if (!twins.has(position)) {
+      shortSlots.push(slot);
+    }
   });
   return { items, usedUuids, shortSlots };
 }
@@ -890,7 +977,9 @@ export async function refreshSlotInState(
   grades: GeneratorGradeScale = NO_GRADES,
 ): Promise<RefreshSlotResult> {
   const tappedRow = state.items.find((preview) => preview.item.uuid === targetUuid);
-  if (!tappedRow) return { state, changed: false }; // row gone (e.g. regenerated under a stale tap)
+  if (!tappedRow) {
+    return { state, changed: false };
+  } // row gone (e.g. regenerated under a stale tap)
 
   // Twin rows show one climb, so a refresh on either picks for the first of them
   // and gives every one the new climb (`linkedRowUuids`).
@@ -935,18 +1024,26 @@ export async function refreshSlotInState(
       const refetched = await fetchPool(source.grade, slotFetchContext(ctx, source), rowsAtGrade + 1);
       // Superseded while it fetched: its pool may be cut short, and the maps below
       // are shared with the state a newer build reads its cache from.
-      if (ctx.isCurrent?.() === false) return { state, changed: false };
+      if (ctx.isCurrent?.() === false) {
+        return { state, changed: false };
+      }
       const refreshedPool = shuffleByTier(refetched.climbs, refetched.topUpTiers, Math.random);
       pools.set(poolKey, refreshedPool);
       // Every state from buildPoolsReusing carries poolDemands. Without it the
       // next rebuild sees no entry and refetches this pool, which is safe.
       state.poolDemands?.set(poolKey, rowsAtGrade + 1);
       poolTopUpTiers = new Map(poolTopUpTiers);
-      if (refetched.topUpTiers.size > 0) poolTopUpTiers.set(poolKey, refetched.topUpTiers);
-      else poolTopUpTiers.delete(poolKey);
+      if (refetched.topUpTiers.size > 0) {
+        poolTopUpTiers.set(poolKey, refetched.topUpTiers);
+      } else {
+        poolTopUpTiers.delete(poolKey);
+      }
       exhaustedPoolKeys = new Set(exhaustedPoolKeys);
-      if (refetched.exhausted) exhaustedPoolKeys.add(poolKey);
-      else exhaustedPoolKeys.delete(poolKey);
+      if (refetched.exhausted) {
+        exhaustedPoolKeys.add(poolKey);
+      } else {
+        exhaustedPoolKeys.delete(poolKey);
+      }
       refetchedPoolKeys = new Set(refetchedPoolKeys).add(poolKey);
       climb = pick(refreshedPool, refetched.topUpTiers);
     }
@@ -991,8 +1088,12 @@ export async function refreshSlotInState(
   );
   const leadIndex = current.slot.index;
   const items = state.items.map((preview) => {
-    if (preview === current) return leadRow;
-    if (preview.slot.repeatOfIndex !== leadIndex) return preview;
+    if (preview === current) {
+      return leadRow;
+    }
+    if (preview.slot.repeatOfIndex !== leadIndex) {
+      return preview;
+    }
     return toRepeatRow(
       preview.slot,
       leadRow,

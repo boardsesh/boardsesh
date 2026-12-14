@@ -47,7 +47,9 @@ export function paceSecondsAtRatio(ratio: number): number {
 /** Position along the track (0..1) for a seconds-per-frame value. */
 export function paceRatioForSeconds(seconds: number): number {
   'worklet';
-  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return 0;
+  }
   const ratio = Math.log(seconds / MIN_PACE_SECONDS) / PACE_LOG_SPAN;
   return ratio < 0 ? 0 : ratio > 1 ? 1 : ratio;
 }
@@ -75,8 +77,12 @@ export function roundPaceSeconds(seconds: number): number {
  */
 function paceNotchStep(seconds: number): number {
   'worklet';
-  if (seconds < 1) return 0.1;
-  if (seconds < 10) return 0.5;
+  if (seconds < 1) {
+    return 0.1;
+  }
+  if (seconds < 10) {
+    return 0.5;
+  }
   return 5;
 }
 
@@ -87,8 +93,12 @@ function paceNotchStep(seconds: number): number {
  */
 export function paceNotch(seconds: number): number {
   'worklet';
-  if (seconds < 1) return Math.round(seconds * 10);
-  if (seconds < 10) return 10 + Math.round(seconds * 2);
+  if (seconds < 1) {
+    return Math.round(seconds * 10);
+  }
+  if (seconds < 10) {
+    return 10 + Math.round(seconds * 2);
+  }
   return 40 + Math.round(seconds / 5);
 }
 
@@ -116,7 +126,9 @@ function paceDisplayStep(seconds: number): number {
  */
 export function snapToMagnet(raw: number, magnetSeconds: number): number {
   'worklet';
-  if (!Number.isFinite(magnetSeconds) || magnetSeconds <= 0) return raw;
+  if (!Number.isFinite(magnetSeconds) || magnetSeconds <= 0) {
+    return raw;
+  }
   return Math.abs(raw - magnetSeconds) <= paceDisplayStep(magnetSeconds) ? magnetSeconds : raw;
 }
 
@@ -132,7 +144,9 @@ export function snapToMagnet(raw: number, magnetSeconds: number): number {
  */
 export function clampPaceSeconds(seconds: number): number {
   'worklet';
-  if (!Number.isFinite(seconds)) return MIN_PACE_SECONDS;
+  if (!Number.isFinite(seconds)) {
+    return MIN_PACE_SECONDS;
+  }
   return Math.min(MAX_PACE_SECONDS, Math.max(MIN_PACE_SECONDS, seconds));
 }
 

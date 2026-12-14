@@ -161,8 +161,12 @@ export function BoardLookCarousel({
   onCardSeenRef.current = onCardSeen;
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: { key: string }[] }) => {
     const report = onCardSeenRef.current;
-    if (!report) return;
-    for (const entry of viewableItems) report(entry.key as BoardLookOptionId);
+    if (!report) {
+      return;
+    }
+    for (const entry of viewableItems) {
+      report(entry.key as BoardLookOptionId);
+    }
   }, []);
 
   // EVERY mutable value `renderItem` closes over. FlashList recycles rows and
@@ -205,7 +209,9 @@ export function BoardLookCarousel({
   onSelectRef.current = onSelect;
   const handleSnapToIndex = useCallback((index: number) => {
     const option = optionsRef.current[index];
-    if (option) onSelectRef.current(option.id);
+    if (option) {
+      onSelectRef.current(option.id);
+    }
   }, []);
 
   const renderItem = useCallback(

@@ -15,8 +15,11 @@ let indexedDbReads = 0;
 let localStorageReads = 0;
 
 function restoreProperty(name: 'indexedDB' | 'localStorage', descriptor: PropertyDescriptor | undefined): void {
-  if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-  else Reflect.deleteProperty(globalThis, name);
+  if (descriptor) {
+    Object.defineProperty(globalThis, name, descriptor);
+  } else {
+    Reflect.deleteProperty(globalThis, name);
+  }
 }
 
 describe('Quantum controller players on web', () => {

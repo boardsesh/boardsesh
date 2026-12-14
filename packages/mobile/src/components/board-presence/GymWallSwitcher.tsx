@@ -68,7 +68,9 @@ function GymWallSwitcherComponent({ activeBoard, onSelectBoard, style }: GymWall
 
   const handleExpand = useCallback(() => setExpanded(true), []);
 
-  if (siblings.length === 0) return null;
+  if (siblings.length === 0) {
+    return null;
+  }
 
   const visibleSiblings = expanded ? siblings : siblings.slice(0, COLLAPSED_ROW_COUNT);
   const hiddenCount = siblings.length - visibleSiblings.length;
@@ -113,7 +115,9 @@ function GymWallSwitcherComponent({ activeBoard, onSelectBoard, style }: GymWall
  * feeds, which is what a merged row could never show.
  */
 function sharesClimbs(board: UserBoard, activeBoard: UserBoard | null): boolean {
-  if (!activeBoard) return false;
+  if (!activeBoard) {
+    return false;
+  }
   return (
     board.boardType === activeBoard.boardType &&
     board.layoutId === activeBoard.layoutId &&

@@ -63,7 +63,9 @@ export type ChartLegendItem = { color: string; label: string };
 // Keep only ~MAX_X_LABELS evenly-spaced labels; blank the rest so a dense
 // 52-week axis stays legible.
 function downsampleLabel(index: number, total: number, label: string, max: number = MAX_X_LABELS): string {
-  if (total <= max) return label;
+  if (total <= max) {
+    return label;
+  }
   const step = Math.ceil(total / max);
   return index % step === 0 ? label : '';
 }
@@ -107,8 +109,19 @@ function gradeAxisLabelProps(gradeLabels: GradeBarLabels, index: number, slotWid
 
 /** Bar width + spacing that fit `count` bars into `width` without scrolling. */
 function fitBars(width: number, count: number, minBar = 3): { barWidth: number; spacing: number } {
-  if (count <= 0 || width <= 0) return { barWidth: minBar, spacing: 2 };
-  const spacing = count > 26 ? 2 : count > 12 ? 4 : 8;
+  if (count <= 0 || width <= 0) {
+    return { barWidth: minBar, spacing: 2 };
+  }
+  const resolveSpacing = () => {
+    if (count > 26) {
+      return 2 as const;
+    }
+    if (count > 12) {
+      return 4 as const;
+    }
+    return 8 as const;
+  };
+  const spacing = resolveSpacing();
   const available = width - CHART_INITIAL_SPACING - spacing * (count - 1);
   const barWidth = Math.max(minBar, Math.floor(available / count));
   return { barWidth, spacing };
@@ -124,7 +137,9 @@ function clampZoomScale(value: number): number {
 
 function touchDistance(event: GestureResponderEvent): number | null {
   const [firstTouch, secondTouch] = event.nativeEvent.touches;
-  if (!firstTouch || !secondTouch) return null;
+  if (!firstTouch || !secondTouch) {
+    return null;
+  }
   return Math.hypot(secondTouch.pageX - firstTouch.pageX, secondTouch.pageY - firstTouch.pageY);
 }
 
@@ -191,7 +206,9 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
   const startPinch = useCallback(
     (event: GestureResponderEvent) => {
       const distance = touchDistance(event);
-      if (!distance) return;
+      if (!distance) {
+        return;
+      }
       pinchStartDistanceRef.current = distance;
       pinchStartScaleRef.current = zoomScale;
     },
@@ -200,7 +217,9 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
   const updatePinch = useCallback(
     (event: GestureResponderEvent) => {
       const distance = touchDistance(event);
-      if (!distance) return;
+      if (!distance) {
+        return;
+      }
 
       if (pinchStartDistanceRef.current == null) {
         pinchStartDistanceRef.current = distance;
@@ -219,11 +238,32 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
   const shouldReleaseResponder = useCallback(() => pinchStartDistanceRef.current == null, []);
 
   useEffect(() => {
-    if (!canZoom) resetZoom();
+    if (!canZoom) {
+      resetZoom();
+    }
   }, [canZoom, resetZoom]);
 
   const isZoomed = zoomScale > MIN_ZOOM_SCALE + 0.01;
 
+  const renderChartLoadState = () => {
+    if (loading) {
+      return <ActivityIndicator size="small" color={chartColors.secondaryLabel} />;
+    }
+    if (isEmpty) {
+      return (
+        <View style={styles.emptyState} accessibilityRole="image" accessibilityLabel={emptyLabel}>
+          <Icon name="chart.bar" size={22} color={systemColors.tertiaryLabel} />
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {emptyLabel}
+          </Text>
+        </View>
+      );
+    }
+    if (width > 0) {
+      return children(width, zoomScale, canZoom && isZoomed);
+    }
+    return null;
+  };
   return (
     <View
       style={[styles.frame, { height }]}
@@ -236,18 +276,7 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
       onResponderTerminate={endPinch}
       onResponderTerminationRequest={shouldReleaseResponder}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={chartColors.secondaryLabel} />
-      ) : isEmpty ? (
-        <View style={styles.emptyState} accessibilityRole="image" accessibilityLabel={emptyLabel}>
-          <Icon name="chart.bar" size={22} color={systemColors.tertiaryLabel} />
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {emptyLabel}
-          </Text>
-        </View>
-      ) : width > 0 ? (
-        children(width, zoomScale, canZoom && isZoomed)
-      ) : null}
+      {renderChartLoadState()}
       {canZoom && isZoomed ? (
         <PressableSurface
           onPress={resetZoom}
@@ -273,7 +302,9 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
 function TooltipBubble({ model, totalLabel }: { model: ChartTooltipModel | undefined; totalLabel: string }) {
   const { systemColors } = useTheme();
   const floatingElevation = useVariantValue({ material: materialElevationByLevel.level2, liquidGlass: null });
-  if (!model) return null;
+  if (!model) {
+    return null;
+  }
 
   return (
     <View
@@ -394,7 +425,9 @@ export const StackedBarChart = memo(function StackedBarChart({
   const yAxisMaxValue = fitYAxisToData ? getStackedBarsMaxValue(bars) : undefined;
   const handlePress = useCallback(
     (index: number) => {
-      if (!interactive) return;
+      if (!interactive) {
+        return;
+      }
       setSelectedIndex(index);
       hapticSelection();
     },
@@ -581,7 +614,9 @@ export const GroupedBarChart = memo(function GroupedBarChart({
   const grades = useMemo(() => (bars ?? []).map((bar) => bar.label), [bars]);
   const handlePress = useCallback(
     (index: number) => {
-      if (!interactive) return;
+      if (!interactive) {
+        return;
+      }
       setSelectedIndex(index);
       hapticSelection();
     },
@@ -742,7 +777,9 @@ export const TotalAreaChart = memo(function TotalAreaChart({
 
   // Data + axis labels are width-independent — memoize off the timeline.
   const model = useMemo(() => {
-    if (!timeline) return null;
+    if (!timeline) {
+      return null;
+    }
     const weekLabels = timeline.weekLabels;
     const totals = weekLabels.map((_, index) =>
       timeline.series.reduce((sum, series) => sum + (series.data[index] ?? 0), 0),
@@ -795,7 +832,9 @@ export const TotalAreaChart = memo(function TotalAreaChart({
       zoomable={interactive && zoomable}
     >
       {(width, zoomScale, scrollEnabled) => {
-        if (!model) return null;
+        if (!model) {
+          return null;
+        }
         const baseSpacing = Math.max(1, Math.floor((width - 48) / Math.max(1, model.pointCount - 1)));
         const lineSpacing = Math.max(1, Math.round(baseSpacing * zoomScale));
         // lineDataItem has no labelWidth, so the default axis label box is ~one

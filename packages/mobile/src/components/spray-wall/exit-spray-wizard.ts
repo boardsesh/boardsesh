@@ -11,6 +11,9 @@ type ExitRouter = Pick<ReturnType<typeof useRouter>, 'canGoBack' | 'back' | 'dis
  * wizard's own header X both call this.
  */
 export function exitSprayWizard(router: ExitRouter, returnTo: BoardReturnTo): void {
-  if (router.canGoBack()) router.back();
-  else router.dismissTo(returnTo);
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.dismissTo(returnTo);
+  }
 }

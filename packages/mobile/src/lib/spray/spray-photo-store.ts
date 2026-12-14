@@ -89,7 +89,9 @@ function partialFile(photoKey: string, generation?: string): File {
 
 function deleteQuietly(file: File): void {
   try {
-    if (file.exists) file.delete();
+    if (file.exists) {
+      file.delete();
+    }
   } catch {
     // A file we cannot remove is a file the next download overwrites.
   }
@@ -102,10 +104,14 @@ function deleteQuietly(file: File): void {
  * and `exists` is a single `stat` behind a JSI getter, not a directory walk.
  */
 export function tryGetStoredSprayPhotoPathSync(photoKey: string | null | undefined): string | null {
-  if (!photoKey) return null;
+  if (!photoKey) {
+    return null;
+  }
   try {
     const file = storeFile(photoKey);
-    if (!file.exists) return null;
+    if (!file.exists) {
+      return null;
+    }
     // The native decoders behind the board renderer want a path, not a URI —
     // matching `toFilesystemPath` in background-image-cache.ts.
     return file.uri.replace(/^file:\/\//, '');
@@ -156,7 +162,9 @@ export function storeSprayPhoto(
   const generation = writeGeneration(photoKey, layoutId);
   const downloadKey = `${generation}:${photoKey}`;
   const existing = tryGetStoredSprayPhotoPathSync(photoKey);
-  if (existing) return Promise.resolve(existing);
+  if (existing) {
+    return Promise.resolve(existing);
+  }
 
   // Defence in depth on a URL we did not build. It arrives over the
   // authenticated GraphQL channel and is a presigned https URL every time, but
@@ -164,15 +172,21 @@ export function storeSprayPhoto(
   // compromise upstream could copy an arbitrary local file into the photo store
   // and render it as somebody's wall. An https scheme is the whole contract, and
   // there is no legitimate payload this rejects.
-  if (!photoUrl.startsWith('https://')) return Promise.resolve(null);
+  if (!photoUrl.startsWith('https://')) {
+    return Promise.resolve(null);
+  }
 
   const inFlight = downloadsInFlight.get(downloadKey);
   // The URL is deliberately not compared: two signatures over the same key are
   // the same picture, and the newer caller wants the bytes, not its own request.
-  if (inFlight) return inFlight.promise;
+  if (inFlight) {
+    return inFlight.promise;
+  }
 
   const download = downloadSprayPhoto(photoKey, photoUrl, generation, layoutId, cachedCopyPath).finally(() => {
-    if (downloadsInFlight.get(downloadKey)?.promise === download) downloadsInFlight.delete(downloadKey);
+    if (downloadsInFlight.get(downloadKey)?.promise === download) {
+      downloadsInFlight.delete(downloadKey);
+    }
   });
   downloadsInFlight.set(downloadKey, { photoKey, promise: download });
   return download;
@@ -242,7 +256,9 @@ async function downloadSprayPhoto(
  * must not turn a completed teardown into a failure.
  */
 export function deleteStoredSprayPhoto(photoKey: string | null | undefined): void {
-  if (!photoKey) return;
+  if (!photoKey) {
+    return;
+  }
   // Keep the revoked epoch until sign-out advances storeGeneration. Removing it
   // here would reset the effective epoch to zero and admit an old completion.
   keyGenerations.set(photoKey, (keyGenerations.get(photoKey) ?? 0) + 1);
@@ -251,7 +267,9 @@ export function deleteStoredSprayPhoto(photoKey: string | null | undefined): voi
   deleteQuietly(partialFile(photoKey));
   try {
     const directory = storeDirectory();
-    if (!directory.exists) return;
+    if (!directory.exists) {
+      return;
+    }
     const name = sprayPhotoStoreFileName(photoKey);
     for (const entry of directory.list()) {
       if (entry.name.startsWith(`${name}-`) && entry.name.endsWith('.part')) {
@@ -287,8 +305,12 @@ export function deleteStoredSprayPhoto(photoKey: string | null | undefined): voi
  */
 export function pruneStoredSprayPhotos(liveKeys: Iterable<string>): number {
   const keepNames = new Set<string>();
-  for (const key of liveKeys) keepNames.add(sprayPhotoStoreFileName(key));
-  if (keepNames.size === 0) return 0;
+  for (const key of liveKeys) {
+    keepNames.add(sprayPhotoStoreFileName(key));
+  }
+  if (keepNames.size === 0) {
+    return 0;
+  }
 
   // A download still streaming for a key no wall names any more must not move
   // its body into place after this walk has reclaimed the key.
@@ -301,20 +323,26 @@ export function pruneStoredSprayPhotos(liveKeys: Iterable<string>): number {
   let deleted = 0;
   try {
     const directory = storeDirectory();
-    if (!directory.exists) return 0;
+    if (!directory.exists) {
+      return 0;
+    }
     for (const entry of directory.list()) {
       const name = entry.name;
       // A `.part` is never a photo, so it is judged on the key it belongs to
       // rather than on its own name.
       const isPartial = name.endsWith('.part');
       const keyName = isPartial ? name.slice(0, -'.part'.length) : name;
-      if (!isPartial && keepNames.has(keyName)) continue;
+      if (!isPartial && keepNames.has(keyName)) {
+        continue;
+      }
       // A `.part` for a live key is a download that may be in flight right now.
       if (isPartial) {
         // writeGeneration appends nonce + four counters. Parse that suffix once
         // so a directory walk never scans every live key for every partial.
         const generatedKeyName = /^(.*)-[a-z0-9]+-\d+-\d+-\d+-\d+$/.exec(keyName)?.[1];
-        if (keepNames.has(keyName) || (generatedKeyName != null && keepNames.has(generatedKeyName))) continue;
+        if (keepNames.has(keyName) || (generatedKeyName != null && keepNames.has(generatedKeyName))) {
+          continue;
+        }
       }
       try {
         deleteEpoch += 1;
@@ -344,7 +372,9 @@ export function clearStoredSprayPhotos(): void {
   keyGenerations.clear();
   try {
     const directory = storeDirectory();
-    if (directory.exists) directory.delete();
+    if (directory.exists) {
+      directory.delete();
+    }
   } catch {
     // Best-effort, exactly like the row wipe it accompanies: a directory we
     // cannot delete must not fail sign-out.

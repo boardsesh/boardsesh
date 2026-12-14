@@ -82,7 +82,9 @@ function hostRows(players: readonly QuantumActivePlayer[], target: QuantumClimbL
     };
   });
   const removals: QuantumLayerRemovalRow[] = players.flatMap((player) => {
-    if (!quantumUuidsEqual(MY_CONTROLLER_UUID, player.userId)) return [];
+    if (!quantumUuidsEqual(MY_CONTROLLER_UUID, player.userId)) {
+      return [];
+    }
     const color = BOARD_LAYER_COLORS.find((candidate) => quantumLayerColorNumber(candidate) === player.color);
     return [
       {

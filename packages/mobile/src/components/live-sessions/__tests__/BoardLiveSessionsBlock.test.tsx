@@ -116,7 +116,9 @@ function renderBlock(props: Partial<Parameters<typeof BoardLiveSessionsBlock>[0]
 }
 
 beforeEach(() => {
-  for (const spy of Object.values(spies)) spy.mockReset();
+  for (const spy of Object.values(spies)) {
+    spy.mockReset();
+  }
   spies.close.mockResolvedValue(true);
   state.query = success([]);
   state.offline = { isOffline: false, isBlocked: false, reason: null };

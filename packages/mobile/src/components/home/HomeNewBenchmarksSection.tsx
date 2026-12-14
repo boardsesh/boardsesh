@@ -74,13 +74,17 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
 
   const fitKeys = model?.fitKeys;
   const markSeen = useCallback(() => {
-    if (!viewerId || !fitKeys) return;
+    if (!viewerId || !fitKeys) {
+      return;
+    }
     hapticLight();
     track(SHARED_EVENTS.HomeSectionTapped, { section: 'newBenchmarks', target: 'seen' });
     markNewBenchmarksSeen(viewerId, fitKeys);
   }, [viewerId, fitKeys]);
 
-  if (!model) return null;
+  if (!model) {
+    return null;
+  }
   const captionBoardName = model.captionBoard ? toBoardName(model.captionBoard.boardType) : null;
   const sizeName =
     model.captionBoard && captionBoardName

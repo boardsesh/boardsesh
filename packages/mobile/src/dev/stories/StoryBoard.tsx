@@ -32,12 +32,18 @@ export function StoryBoard({
   }, []);
   const onArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onReady();
-      if (readiness === 'failed') onError(new Error('Story board art failed to render'));
+      if (readiness === 'ready') {
+        onReady();
+      }
+      if (readiness === 'failed') {
+        onError(new Error('Story board art failed to render'));
+      }
     },
     [onReady, onError],
   );
-  if (!renderData) throw new Error('Story board configuration has no bundled art');
+  if (!renderData) {
+    throw new Error('Story board configuration has no bundled art');
+  }
   const scale = Math.min(bounds.width / renderData.boardWidth, bounds.height / renderData.boardHeight);
   const width = renderData.boardWidth * scale;
   const height = renderData.boardHeight * scale;

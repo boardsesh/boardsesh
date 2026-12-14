@@ -22,7 +22,9 @@ import { GYM_BOARDS_QUERY_KEY } from '../graphql/query-keys';
  * setup and the new one wins.
  */
 export function boardKeepingLocalAngle(board: UserBoard, active: UserBoard | null | undefined): UserBoard {
-  if (!active || active.uuid !== board.uuid || !board.isAngleAdjustable) return board;
+  if (!active || active.uuid !== board.uuid || !board.isAngleAdjustable) {
+    return board;
+  }
   return { ...board, angle: active.angle };
 }
 
@@ -48,7 +50,9 @@ export function useApplyChangedBoard(): (board: UserBoard) => Promise<void> {
       void queryClient.invalidateQueries({ queryKey: ['searchBoards'] });
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
       const active = activeBoardRef.current;
-      if (active?.uuid === board.uuid) await setActiveBoard(boardKeepingLocalAngle(board, active));
+      if (active?.uuid === board.uuid) {
+        await setActiveBoard(boardKeepingLocalAngle(board, active));
+      }
     },
     [queryClient, setActiveBoard],
   );

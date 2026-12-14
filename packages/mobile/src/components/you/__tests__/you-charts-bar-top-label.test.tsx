@@ -144,7 +144,9 @@ const singleDigitBars: RawGroupedBar[] = reportedBars.map((bar) => ({
 
 function labelStyles(props: CapturedChartProps): Record<string, unknown>[] {
   const element = props.data?.[0]?.topLabelComponent?.();
-  if (!element) return [];
+  if (!element) {
+    return [];
+  }
   const { style } = element.props as { style?: unknown };
   return (Array.isArray(style) ? style : [style]).filter(
     (entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null,
@@ -160,7 +162,9 @@ describe('GroupedBarChart top-label sizing (#3779)', () => {
     render(<GroupedBarChart bars={reportedBars} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     // The bug: gifted-charts defaults this box to exactly `barWidth`.
     expect(props.barWidth).toBeLessThan(20);
@@ -173,7 +177,9 @@ describe('GroupedBarChart top-label sizing (#3779)', () => {
     render(<GroupedBarChart bars={reportedBars} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     const rotation = labelStyles(props).find((style) => 'transform' in style);
     expect(rotation).toEqual({ transform: [{ rotate: '-90deg' }], marginBottom: expect.any(Number) });
@@ -185,7 +191,9 @@ describe('GroupedBarChart top-label sizing (#3779)', () => {
     render(<GroupedBarChart bars={singleDigitBars} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     expect(labelStyles(props).some((style) => 'transform' in style)).toBe(false);
     expect(props.height).toBe(CHART_HEIGHT - X_AXIS_RESERVE);

@@ -69,7 +69,9 @@ function buildGeneralOfflineSections(t: SettingsTranslate, input: GeneralOffline
     // That gate is a constant today, but if it ever went false with the mode
     // ON, the climber is not stranded: the connectivity banner is up the whole
     // time offline mode is on, and its "Go online" turns it back off.
-    if (input.offlineModeRow) rows.push(input.offlineModeRow);
+    if (input.offlineModeRow) {
+      rows.push(input.offlineModeRow);
+    }
     rows.push({
       kind: 'toggle',
       key: 'autoOfflineBoards',
@@ -149,7 +151,9 @@ export function buildGeneralModel(input: GeneralModelInput): MoreFormModel {
             selectedKey: input.appearance,
             onSelect: (key) => {
               const next = appearanceOptions.find((option) => option.key === key);
-              if (next) input.onAppearanceChange(next.key);
+              if (next) {
+                input.onAppearanceChange(next.key);
+              }
             },
           },
         ],
@@ -167,7 +171,9 @@ export function buildGeneralModel(input: GeneralModelInput): MoreFormModel {
             selectedKey: input.language,
             onSelect: (key) => {
               const next = languageOptions.find((option) => option.key === key);
-              if (next) input.onLanguageChange(next.key);
+              if (next) {
+                input.onLanguageChange(next.key);
+              }
             },
           },
         ],

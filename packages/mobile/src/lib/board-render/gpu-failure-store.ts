@@ -9,7 +9,9 @@ const STORAGE_KEY = 'auraGpuFailedConfigs.v1';
 const stores = new Map<number, ReturnType<typeof createGpuFailureStore>>();
 function failureStore(apiVersion: number) {
   const cached = stores.get(apiVersion);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   // The running JS bundle is part of the identity: an OTA can fix what made a
   // config fail, so a new update starts with no remembered failures.
   const binaryParts = [
@@ -39,18 +41,24 @@ function failureStore(apiVersion: number) {
 const hashes = new Map<string, { pending: Promise<string>; resolved?: string }>();
 function configHash(configJson: string): Promise<string> {
   const cached = hashes.get(configJson);
-  if (cached) return cached.pending;
+  if (cached) {
+    return cached.pending;
+  }
   const entry: { pending: Promise<string>; resolved?: string } = {
     pending: digestStringAsync(CryptoDigestAlgorithm.SHA256, configJson),
   };
   hashes.set(configJson, entry);
-  if (hashes.size > 8) hashes.delete(hashes.keys().next().value!);
+  if (hashes.size > 8) {
+    hashes.delete(hashes.keys().next().value!);
+  }
   void entry.pending.then(
     (digest) => {
       entry.resolved = digest;
     },
     () => {
-      if (hashes.get(configJson) === entry) hashes.delete(configJson);
+      if (hashes.get(configJson) === entry) {
+        hashes.delete(configJson);
+      }
     },
   );
   return entry.pending;
@@ -84,24 +92,34 @@ const getSessionBlocked = () => sessionBlocked;
 
 export function recordGpuPresentationTimeout(configJson: string): void {
   withConfigHash(configJson, (hash) => {
-    if (sessionBlocked.has(hash)) return;
+    if (sessionBlocked.has(hash)) {
+      return;
+    }
     const strikes = (timeoutStrikes.get(hash) ?? 0) + 1;
     timeoutStrikes.delete(hash);
     if (strikes < SESSION_TIMEOUT_STRIKES) {
       timeoutStrikes.set(hash, strikes);
-      if (timeoutStrikes.size > MAX_SESSION_ENTRIES) timeoutStrikes.delete(timeoutStrikes.keys().next().value!);
+      if (timeoutStrikes.size > MAX_SESSION_ENTRIES) {
+        timeoutStrikes.delete(timeoutStrikes.keys().next().value!);
+      }
       return;
     }
     const blocked = new Set(sessionBlocked).add(hash);
-    if (blocked.size > MAX_SESSION_ENTRIES) blocked.delete(blocked.values().next().value!);
+    if (blocked.size > MAX_SESSION_ENTRIES) {
+      blocked.delete(blocked.values().next().value!);
+    }
     sessionBlocked = blocked;
-    for (const listener of sessionListeners) listener();
+    for (const listener of sessionListeners) {
+      listener();
+    }
   });
 }
 
 /** A presented frame proves the config can draw; its timeout count starts over. */
 export function recordGpuPresented(configJson: string): void {
-  if (timeoutStrikes.size === 0) return;
+  if (timeoutStrikes.size === 0) {
+    return;
+  }
   withConfigHash(configJson, (hash) => timeoutStrikes.delete(hash));
 }
 
@@ -114,24 +132,36 @@ export function useGpuFailureStatus(configJson: string | null, apiVersion: numbe
   const blockedThisSession = useSyncExternalStore(subscribeSessionBlocked, getSessionBlocked, getSessionBlocked);
   const [checked, setChecked] = useState<{ configJson: string; hash: string | null } | null>(null);
   useEffect(() => {
-    if (!configJson) return;
+    if (!configJson) {
+      return;
+    }
     let cancelled = false;
     void Promise.all([store.hydrate(), configHash(configJson)]).then(
       ([, hash]) => {
-        if (!cancelled) setChecked({ configJson, hash });
+        if (!cancelled) {
+          setChecked({ configJson, hash });
+        }
       },
       () => {
-        if (!cancelled) setChecked({ configJson, hash: null });
+        if (!cancelled) {
+          setChecked({ configJson, hash: null });
+        }
       },
     );
     return () => {
       cancelled = true;
     };
   }, [configJson, store]);
-  if (!configJson) return 'allowed';
+  if (!configJson) {
+    return 'allowed';
+  }
   const hash = hashes.get(configJson)?.resolved ?? (checked?.configJson === configJson ? checked.hash : undefined);
-  if (!snapshot.hydrated || hash === undefined) return 'loading';
-  if (snapshot.unavailable || hash === null) return 'unavailable';
+  if (!snapshot.hydrated || hash === undefined) {
+    return 'loading';
+  }
+  if (snapshot.unavailable || hash === null) {
+    return 'unavailable';
+  }
   return snapshot.keys.has(hash) || blockedThisSession.has(hash) ? 'blocked' : 'allowed';
 }
 

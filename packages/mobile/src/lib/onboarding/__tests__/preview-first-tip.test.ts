@@ -42,7 +42,9 @@ const KEY = 'onboarding_tip_preview_first_seen';
 
 /** Let the lazily imported storage and its read settle. */
 async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  for (let i = 0; i < 5; i += 1) {
+    await Promise.resolve();
+  }
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 

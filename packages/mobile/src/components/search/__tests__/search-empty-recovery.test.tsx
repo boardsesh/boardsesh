@@ -35,9 +35,15 @@ vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16, 6: 24, 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { filter?: string; filters?: string; board?: string; angle?: number }) => {
-      if (key === 'mobile.search.removeFilterAria') return `Remove ${options?.filter}`;
-      if (key === 'mobile.emptyState.recovery.scope') return `${options?.board} · ${options?.angle}°`;
-      if (key === 'mobile.emptyState.recovery.filters') return `Active filters: ${options?.filters}`;
+      if (key === 'mobile.search.removeFilterAria') {
+        return `Remove ${options?.filter}`;
+      }
+      if (key === 'mobile.emptyState.recovery.scope') {
+        return `${options?.board} · ${options?.angle}°`;
+      }
+      if (key === 'mobile.emptyState.recovery.filters') {
+        return `Active filters: ${options?.filters}`;
+      }
       return key;
     },
   }),
@@ -102,7 +108,9 @@ describe('SearchEmptyRecovery', () => {
       'mobile.emptyState.recovery.openFilters',
     ]);
     fireEvent.click(getByRole('button', { name: 'Remove Benchmarks' }));
-    for (const restricted of tokens.slice(0, -1)) expect(restricted.clear).not.toHaveBeenCalled();
+    for (const restricted of tokens.slice(0, -1)) {
+      expect(restricted.clear).not.toHaveBeenCalled();
+    }
 
     rerender(
       <SearchEmptyRecovery

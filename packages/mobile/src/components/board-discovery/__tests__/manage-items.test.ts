@@ -8,7 +8,9 @@ const labels = { ownedHeader: 'Your boards', followingHeader: 'Following' };
 
 function boardItem(items: ManageItem[], key: string) {
   const found = items.find((item) => item.type === 'board' && item.key === key);
-  if (!found || found.type !== 'board') throw new Error(`board item not found: ${key}`);
+  if (!found || found.type !== 'board') {
+    throw new Error(`board item not found: ${key}`);
+  }
   return found;
 }
 

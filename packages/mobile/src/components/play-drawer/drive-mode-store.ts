@@ -155,15 +155,23 @@ export function resolveDriveModeExit({
   current: DriveWatchSnapshot;
   connectSeen: boolean;
 }): DriveModeExitReason | null {
-  if (previous.signedIn && !current.signedIn) return 'signed_out';
-  if (drive.sessionId !== current.sessionId) return 'session_changed';
-  if (previous.linked && !current.linked) return 'link_dropped';
+  if (previous.signedIn && !current.signedIn) {
+    return 'signed_out';
+  }
+  if (drive.sessionId !== current.sessionId) {
+    return 'session_changed';
+  }
+  if (previous.linked && !current.linked) {
+    return 'link_dropped';
+  }
   if (drive.phase === 'arming') {
     return connectSeen && !current.pending && !current.linked ? 'connect_failed' : null;
   }
   // Live: another board (never a binding that is only on its way, null).
   const drivenBoardId = drive.boardId ?? previous.boardId;
-  if (drivenBoardId !== null && current.boardId !== null && current.boardId !== drivenBoardId) return 'board_changed';
+  if (drivenBoardId !== null && current.boardId !== null && current.boardId !== drivenBoardId) {
+    return 'board_changed';
+  }
   return null;
 }
 
@@ -183,7 +191,9 @@ export function shouldEndWindowForSettings({
   drivesInSession: boolean;
   inSession: boolean;
 }): boolean {
-  if (!drive || drive.windowMs === null || drive.windowSetting === null) return false;
+  if (!drive || drive.windowMs === null || drive.windowSetting === null) {
+    return false;
+  }
   return keepLighting === 'off' || (inSession && !drivesInSession);
 }
 
@@ -264,7 +274,9 @@ const endedListeners = new Set<(ended: DriveEnded) => void>();
 function emitEnded(ended: DriveEnded): void {
   lastEnded = ended;
   lastEndedAt = Date.now();
-  for (const listener of endedListeners) listener(ended);
+  for (const listener of endedListeners) {
+    listener(ended);
+  }
 }
 
 function endedFor(reason: DriveModeExitReason, drive: DriveModeState | null, options: DriveEndOptions): DriveEnded {
@@ -299,14 +311,20 @@ let claimedAnnouncements: { startedAt: number; said: Set<DriveAnnouncement> } | 
  * phone split) watches the same drive, so only the first to claim it speaks.
  */
 export function claimDriveAnnouncement(startedAt: number, line: DriveAnnouncement): boolean {
-  if (claimedAnnouncements?.startedAt !== startedAt) claimedAnnouncements = { startedAt, said: new Set() };
-  if (claimedAnnouncements.said.has(line)) return false;
+  if (claimedAnnouncements?.startedAt !== startedAt) {
+    claimedAnnouncements = { startedAt, said: new Set() };
+  }
+  if (claimedAnnouncements.said.has(line)) {
+    return false;
+  }
   claimedAnnouncements.said.add(line);
   return true;
 }
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /**
@@ -342,7 +360,9 @@ function reportEnded(
  */
 export function sendHeldDriveEndedReport({ takenBy }: { takenBy: DriveModeTakenBy | null }): void {
   const held = heldReport;
-  if (!held) return;
+  if (!held) {
+    return;
+  }
   heldReport = null;
   reportEnded(held.ended, held.reason, held.endedAt, { takenBy });
 }
@@ -401,10 +421,14 @@ export function enterDriveMode({
  * like every other.
  */
 export function markDriveLive({ boardId, now = Date.now() }: { boardId?: number | null; now?: number } = {}): void {
-  if (!driveMode) return;
+  if (!driveMode) {
+    return;
+  }
   const nextBoardId = boardId ?? driveMode.boardId;
   if (driveMode.phase === 'live') {
-    if (nextBoardId === driveMode.boardId) return;
+    if (nextBoardId === driveMode.boardId) {
+      return;
+    }
     driveMode = { ...driveMode, boardId: nextBoardId };
   } else {
     // The window starts at the lit confirm, not at the press.
@@ -416,7 +440,9 @@ export function markDriveLive({ boardId, now = Date.now() }: { boardId?: number 
 
 /** One more climb went up while driving. In a window it restarts the clock. */
 export function noteDriveClimbLit({ now = Date.now() }: { now?: number } = {}): void {
-  if (driveMode?.phase !== 'live') return;
+  if (driveMode?.phase !== 'live') {
+    return;
+  }
   const windowed = driveMode.windowMs !== null && driveMode.expiresAt !== null;
   driveMode = {
     ...driveMode,
@@ -464,7 +490,9 @@ export function startLockScreenDrive({
   expiresAt: number | null;
   startedAt: number;
 }): boolean {
-  if (driveMode) return false;
+  if (driveMode) {
+    return false;
+  }
   sendHeldDriveEndedReport({ takenBy: null });
   const windowed = windowMs !== null && windowMs > 0 && expiresAt !== null;
   driveMode = {
@@ -496,8 +524,12 @@ export function startLockScreenDrive({
  * it moved.
  */
 export function extendDriveWindow(expiresAt: number): boolean {
-  if (driveMode?.phase !== 'live' || driveMode.windowMs === null || driveMode.expiresAt === null) return false;
-  if (expiresAt <= driveMode.expiresAt) return false;
+  if (driveMode?.phase !== 'live' || driveMode.windowMs === null || driveMode.expiresAt === null) {
+    return false;
+  }
+  if (expiresAt <= driveMode.expiresAt) {
+    return false;
+  }
   driveMode = { ...driveMode, expiresAt, windowRenewals: driveMode.windowRenewals + 1 };
   emit();
   return true;
@@ -510,7 +542,9 @@ export function extendDriveWindow(expiresAt: number): boolean {
  * Returns whether anything changed.
  */
 export function retimeDriveWindow(windowMs: number, now = Date.now()): boolean {
-  if (!driveMode || driveMode.windowMs === null || windowMs <= 0 || driveMode.windowMs === windowMs) return false;
+  if (!driveMode || driveMode.windowMs === null || windowMs <= 0 || driveMode.windowMs === windowMs) {
+    return false;
+  }
   driveMode = {
     ...driveMode,
     windowMs,
@@ -528,7 +562,9 @@ export function retimeDriveWindow(windowMs: number, now = Date.now()): boolean {
  * Always drive the wall's to end (`openedByAlways`).
  */
 export function makeDriveOpenEnded({ byAlways = false }: { byAlways?: boolean } = {}): boolean {
-  if (!driveMode || driveMode.windowMs === null) return false;
+  if (!driveMode || driveMode.windowMs === null) {
+    return false;
+  }
   driveMode = {
     ...driveMode,
     windowMs: null,
@@ -589,7 +625,9 @@ export function startAlwaysDrive({
   boardId: number | null;
   boardType?: string | null;
 }): boolean {
-  if (driveMode || stoppedForLink) return false;
+  if (driveMode || stoppedForLink) {
+    return false;
+  }
   enterDriveMode({ sessionId, boardId, boardType, startedBy: 'always' });
   markDriveLive({ boardId });
   return true;
@@ -598,7 +636,9 @@ export function startAlwaysDrive({
 /** End driving. Returns what ended, or null when nobody was driving. */
 export function exitDriveMode(reason: DriveModeExitReason, options: DriveEndOptions = {}): DriveModeState | null {
   const ended = driveMode;
-  if (!ended) return null;
+  if (!ended) {
+    return null;
+  }
   driveMode = null;
   lastExitReason = reason;
   emit();
@@ -623,12 +663,16 @@ export function exitDriveMode(reason: DriveModeExitReason, options: DriveEndOpti
 export function stopDrivingForLink(options: DriveEndOptions = {}): DriveModeState | null {
   const ended = driveMode;
   driveMode = null;
-  if (ended) lastExitReason = 'stopped';
+  if (ended) {
+    lastExitReason = 'stopped';
+  }
   if (ended || !stoppedForLink) {
     stoppedForLink = true;
     emit();
   }
-  if (ended) reportEnded(ended, 'stopped');
+  if (ended) {
+    reportEnded(ended, 'stopped');
+  }
   emitEnded(endedFor('stopped', ended, options));
   return ended;
 }
@@ -638,7 +682,9 @@ export function stopDrivingForLink(options: DriveEndOptions = {}): DriveModeStat
  * on board resumed Always drive the wall: it may drive again.
  */
 export function clearDrivingStopped(): void {
-  if (!stoppedForLink) return;
+  if (!stoppedForLink) {
+    return;
+  }
   stoppedForLink = false;
   emit();
 }
@@ -659,8 +705,12 @@ export function getDriveMode(): DriveModeState | null {
 export type DriveLightingMode = 'off' | 'arming' | 'window' | 'driving';
 
 function lightingModeOf(drive: DriveModeState | null): DriveLightingMode {
-  if (!drive) return 'off';
-  if (drive.phase === 'arming') return 'arming';
+  if (!drive) {
+    return 'off';
+  }
+  if (drive.phase === 'arming') {
+    return 'arming';
+  }
   return drive.windowMs !== null ? 'window' : 'driving';
 }
 

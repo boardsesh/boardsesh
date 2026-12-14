@@ -253,7 +253,9 @@ describe('settings', () => {
     }
 
     afterEach(() => {
-      for (const unsubscribe of openSubscriptions.splice(0)) unsubscribe();
+      for (const unsubscribe of openSubscriptions.splice(0)) {
+        unsubscribe();
+      }
     });
 
     it('notifies after a write', () => {

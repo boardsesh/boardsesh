@@ -100,10 +100,14 @@ export function useAddBoardWizardStep({
     return () => {
       // Off to the add-a-wall wizard, or (checked a tick later) back to the
       // step under this one: the climber hasn't left yet.
-      if (handedOffRef.current) return;
+      if (handedOffRef.current) {
+        return;
+      }
       const secondsOpen = Math.round((Date.now() - openedAtMs) / 1000);
       reportUnlessSteppedBack(() => {
-        if (!claimBoardFlowAbandonment(ticket)) return;
+        if (!claimBoardFlowAbandonment(ticket)) {
+          return;
+        }
         track(SHARED_EVENTS.BoardBuilderAbandoned, {
           kind: abandonKind,
           step: abandonStep,

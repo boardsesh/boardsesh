@@ -53,7 +53,9 @@ function TokenPill({ token }: { token: FilterToken }) {
 }
 
 function FilterTokenRowComponent({ tokens, bottomInset = false }: FilterTokenRowProps) {
-  if (tokens.length === 0) return null;
+  if (tokens.length === 0) {
+    return null;
+  }
 
   return (
     <ScrollView

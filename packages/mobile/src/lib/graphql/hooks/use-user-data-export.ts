@@ -45,7 +45,9 @@ function requireCurrentSession(credentialGeneration: number): void {
   if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
     throw new UserDataExportActionError('session_changed');
   }
-  if (!onlineManager.isOnline()) throw new UserDataExportActionError('offline');
+  if (!onlineManager.isOnline()) {
+    throw new UserDataExportActionError('offline');
+  }
 }
 
 /** Account-scoped metadata only. Signed download URLs never enter query/mutation data. */
@@ -68,7 +70,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
     const controllers = downloadControllers.current;
     return () => {
       mounted.current = false;
-      for (const controller of controllers) controller.abort();
+      for (const controller of controllers) {
+        controller.abort();
+      }
       controllers.clear();
     };
   }, [scope]);
@@ -88,7 +92,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
         Date.now() >= pollingDeadline.current.at
       ) {
         const cachedStatus = queryClient.getQueryData<UserDataExportStatus>(queryKey);
-        if (cachedStatus) return cachedStatus;
+        if (cachedStatus) {
+          return cachedStatus;
+        }
       }
       const response = await getHttpClient().request<GetUserDataExportResponse, GetUserDataExportVariables>(
         GET_USER_DATA_EXPORT,
@@ -111,7 +117,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
   const generating = statusQuery.data?.status === 'generating';
   const generatingPeriod = generating ? statusQuery.data?.period : null;
   useEffect(() => {
-    if (!generatingPeriod || period === generatingPeriod) return;
+    if (!generatingPeriod || period === generatingPeriod) {
+      return;
+    }
     const exportStatus = statusQuery.data;
     queryClient.setQueryData(
       userDataExportQueryKey(userId, credentialGeneration, boardType, generatingPeriod),
@@ -123,7 +131,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
   useEffect(() => {
     setPollDeadline({ scope, reached: false });
     pollingDeadline.current = null;
-    if (!generating) return;
+    if (!generating) {
+      return;
+    }
     pollingDeadline.current = { scope, at: Date.now() + USER_DATA_EXPORT_POLL_LIMIT_MS };
     // The wall-clock cap survives blur/background. Refocusing cannot restart an endless poll.
     const timer = setTimeout(() => setPollDeadline({ scope, reached: true }), USER_DATA_EXPORT_POLL_LIMIT_MS);
@@ -164,7 +174,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
       }),
     mutationFn: async (request: ExportActionScope & { anchorPeriod: string | null }) => {
       requireCurrentSession(request.credentialGeneration);
-      if (currentScope.current !== request.scope) throw new UserDataExportActionError('session_changed');
+      if (currentScope.current !== request.scope) {
+        throw new UserDataExportActionError('session_changed');
+      }
       const response = await getHttpClient().request<RequestUserDataExportResponse, UserDataExportVariables>(
         REQUEST_USER_DATA_EXPORT,
         { boardType: request.boardType },
@@ -192,7 +204,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
         mounted.current &&
         currentScope.current === request.scope &&
         isAuthCredentialGenerationCurrent(request.credentialGeneration);
-      if (!isCurrent()) throw new UserDataExportActionError('session_changed');
+      if (!isCurrent()) {
+        throw new UserDataExportActionError('session_changed');
+      }
       const controller = new AbortController();
       downloadControllers.current.add(controller);
       try {
@@ -205,7 +219,9 @@ export function useUserDataExport(userId: string, boardType: BoardName) {
           format: request.format,
         });
         requireCurrentSession(request.credentialGeneration);
-        if (!isCurrent() || controller.signal.aborted) throw new UserDataExportActionError('session_changed');
+        if (!isCurrent() || controller.signal.aborted) {
+          throw new UserDataExportActionError('session_changed');
+        }
         await openUserDataExportDownload({
           url: response.userDataExportDownload.url,
           filename: response.userDataExportDownload.filename,

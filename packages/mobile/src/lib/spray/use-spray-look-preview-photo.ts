@@ -41,15 +41,21 @@ export function useSprayLookPreviewPhoto(source: SprayLookPreviewSource | null):
 
   useEffect(() => {
     const current = signature.current;
-    if (layoutId == null || versionId == null || !current?.url) return;
+    if (layoutId == null || versionId == null || !current?.url) {
+      return;
+    }
     const ownKey = `${layoutId}:${versionId}`;
     const last = resolvedRef.current;
-    if (last && last.key === ownKey && (last.uri !== null || last.expiresAt === current.expiresAt)) return;
+    if (last && last.key === ownKey && (last.uri !== null || last.expiresAt === current.expiresAt)) {
+      return;
+    }
     let live = true;
     void ensureSprayPhotoCached({ layoutId, versionId }, current)
       .catch(() => null)
       .then((path) => {
-        if (live) setResolved({ key: ownKey, uri: cachedPhotoUri(path), expiresAt: current.expiresAt });
+        if (live) {
+          setResolved({ key: ownKey, uri: cachedPhotoUri(path), expiresAt: current.expiresAt });
+        }
       });
     return () => {
       live = false;

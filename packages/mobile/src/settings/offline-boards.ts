@@ -64,14 +64,18 @@ export function rememberOfflineBoards(boards: readonly UserBoard[]): void {
   // Nothing usable to add: this is an ADD-only call, so it never empties the list.
   // Forgetting is `forgetOfflineBoardScope` (per scope) or `clearOfflineBoards` (all),
   // which keeps a refetch that momentarily returns nothing from wiping the picker.
-  if (incoming.length === 0) return;
+  if (incoming.length === 0) {
+    return;
+  }
   const current = getOfflineBoards();
   const incomingUuids = new Set(incoming.map((board) => board.uuid));
   const next = [...incoming, ...current.filter((card) => !incomingUuids.has(card.uuid))].slice(
     0,
     MAX_REMEMBERED_BOARDS,
   );
-  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  if (JSON.stringify(next) === JSON.stringify(current)) {
+    return;
+  }
   setSetting(SETTING_KEY, next);
 }
 
@@ -84,7 +88,9 @@ export function forgetOfflineBoardScope(scope: OfflineBoardScope): void {
   const key = offlineBoardKey(scope);
   const current = getOfflineBoards();
   const next = current.filter((card) => offlineBoardKeyForBoard(card) !== key);
-  if (next.length === current.length) return;
+  if (next.length === current.length) {
+    return;
+  }
   setSetting(SETTING_KEY, next);
 }
 
@@ -92,7 +98,9 @@ export function forgetOfflineBoardScope(scope: OfflineBoardScope): void {
 export function forgetOfflineBoard(uuid: string): void {
   const current = getOfflineBoards();
   const next = current.filter((card) => card.uuid !== uuid);
-  if (next.length === current.length) return;
+  if (next.length === current.length) {
+    return;
+  }
   setSetting(SETTING_KEY, next);
 }
 
@@ -117,7 +125,9 @@ export function pruneOfflineBoards(
   // archived spray wall is not in `myBoards`, and without the archived list to
   // name it, its card must not be taken for a deleted board's.
   const next = current.filter((card) => known.has(card.uuid) || card.boardType === keepBoardType);
-  if (next.length === current.length) return;
+  if (next.length === current.length) {
+    return;
+  }
   setSetting(SETTING_KEY, next);
 }
 
@@ -130,7 +140,9 @@ export function pruneOfflineBoards(
  */
 export function clearOfflineBoards(): void {
   const stored = getSetting(SETTING_KEY);
-  if (Array.isArray(stored) && stored.length === 0) return;
+  if (Array.isArray(stored) && stored.length === 0) {
+    return;
+  }
   setSetting(SETTING_KEY, []);
 }
 
@@ -202,7 +214,9 @@ function readTriggers(): Record<string, string> {
  */
 export function rememberDownloadTrigger(scopeKey: string, trigger: OfflineDownloadTrigger): void {
   const current = readTriggers();
-  if (current[scopeKey] === trigger) return;
+  if (current[scopeKey] === trigger) {
+    return;
+  }
   setSetting(TRIGGER_SETTING_KEY, { ...current, [scopeKey]: trigger });
 }
 
@@ -217,7 +231,9 @@ export function rememberDownloadTrigger(scopeKey: string, trigger: OfflineDownlo
 export function takeDownloadTrigger(scopeKey: string): OfflineDownloadTrigger {
   const current = readTriggers();
   const stored = current[scopeKey];
-  if (stored === undefined) return 'unknown';
+  if (stored === undefined) {
+    return 'unknown';
+  }
   const { [scopeKey]: _consumed, ...rest } = current;
   setSetting(TRIGGER_SETTING_KEY, rest);
   return KNOWN_TRIGGERS.includes(stored as OfflineDownloadTrigger) ? (stored as OfflineDownloadTrigger) : 'unknown';
@@ -226,7 +242,9 @@ export function takeDownloadTrigger(scopeKey: string): OfflineDownloadTrigger {
 /** Drop `scopeKey`'s pending attribution — the board was removed before it downloaded. */
 export function forgetDownloadTrigger(scopeKey: string): void {
   const current = readTriggers();
-  if (!(scopeKey in current)) return;
+  if (!(scopeKey in current)) {
+    return;
+  }
   const { [scopeKey]: _removed, ...rest } = current;
   setSetting(TRIGGER_SETTING_KEY, rest);
 }
@@ -243,7 +261,9 @@ const DOWNLOAD_ALL_TAP_SETTING_KEY = 'offlineDownloadAllTapPending';
  * without it would be filed as automatic.
  */
 export function rememberDownloadAllTap(): void {
-  if (getSetting(DOWNLOAD_ALL_TAP_SETTING_KEY) === true) return;
+  if (getSetting(DOWNLOAD_ALL_TAP_SETTING_KEY) === true) {
+    return;
+  }
   setSetting(DOWNLOAD_ALL_TAP_SETTING_KEY, true);
 }
 
@@ -253,14 +273,18 @@ export function rememberDownloadAllTap(): void {
  * tap that had already been spent.
  */
 export function takeDownloadAllTap(): boolean {
-  if (getSetting(DOWNLOAD_ALL_TAP_SETTING_KEY) !== true) return false;
+  if (getSetting(DOWNLOAD_ALL_TAP_SETTING_KEY) !== true) {
+    return false;
+  }
   setSetting(DOWNLOAD_ALL_TAP_SETTING_KEY, false);
   return true;
 }
 
 /** Disarm without consuming — the climber turned the switch back off. */
 export function forgetDownloadAllTap(): void {
-  if (getSetting(DOWNLOAD_ALL_TAP_SETTING_KEY) !== true) return;
+  if (getSetting(DOWNLOAD_ALL_TAP_SETTING_KEY) !== true) {
+    return;
+  }
   setSetting(DOWNLOAD_ALL_TAP_SETTING_KEY, false);
 }
 
@@ -275,21 +299,27 @@ const USER_STARTED_SETTING_KEY = 'offlineUserStartedDownloads';
  */
 export function getUserStartedDownloads(): string[] {
   const stored: unknown = getSetting(USER_STARTED_SETTING_KEY);
-  if (!Array.isArray(stored)) return [];
+  if (!Array.isArray(stored)) {
+    return [];
+  }
   return stored.filter((scopeKey): scopeKey is string => typeof scopeKey === 'string');
 }
 
 /** Record that a person started or retried `scopeKey`'s download. Writes only on a change. */
 export function rememberUserStartedDownload(scopeKey: string): void {
   const current = getUserStartedDownloads();
-  if (current.includes(scopeKey)) return;
+  if (current.includes(scopeKey)) {
+    return;
+  }
   setSetting(USER_STARTED_SETTING_KEY, [...current, scopeKey]);
 }
 
 /** Drop `scopeKey`: its download finished, or its board is no longer downloaded. */
 export function forgetUserStartedDownload(scopeKey: string): void {
   const current = getUserStartedDownloads();
-  if (!current.includes(scopeKey)) return;
+  if (!current.includes(scopeKey)) {
+    return;
+  }
   setSetting(
     USER_STARTED_SETTING_KEY,
     current.filter((storedScopeKey) => storedScopeKey !== scopeKey),
@@ -310,7 +340,9 @@ const SPRAY_ARCHIVE_SETTING_KEY = 'offlineSprayWallArchiveV1';
 const MAX_REMEMBERED_SPRAY_WALL_ARCHIVES = 64;
 
 function isRememberedSprayWallArchive(value: unknown): value is RememberedSprayWallArchive {
-  if (value === null || typeof value !== 'object') return false;
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
   const entry = value as Record<string, unknown>;
   return (
     typeof entry.archivedAt === 'string' &&
@@ -320,10 +352,14 @@ function isRememberedSprayWallArchive(value: unknown): value is RememberedSprayW
 
 function readSprayWallArchives(): Record<string, RememberedSprayWallArchive> {
   const stored: unknown = getSetting(SPRAY_ARCHIVE_SETTING_KEY);
-  if (stored === null || typeof stored !== 'object' || Array.isArray(stored)) return {};
+  if (stored === null || typeof stored !== 'object' || Array.isArray(stored)) {
+    return {};
+  }
   const valid: Record<string, RememberedSprayWallArchive> = {};
   for (const [wallUuid, entry] of Object.entries(stored as Record<string, unknown>)) {
-    if (isRememberedSprayWallArchive(entry)) valid[wallUuid] = entry;
+    if (isRememberedSprayWallArchive(entry)) {
+      valid[wallUuid] = entry;
+    }
   }
   return valid;
 }
@@ -340,15 +376,23 @@ export function getRememberedSprayWallArchive(wallUuid: string): RememberedSpray
  */
 function trimToCap(entries: [string, RememberedSprayWallArchive][]): [string, RememberedSprayWallArchive][] {
   const excess = entries.length - MAX_REMEMBERED_SPRAY_WALL_ARCHIVES;
-  if (excess <= 0) return entries;
+  if (excess <= 0) {
+    return entries;
+  }
   const downloaded = new Set(getOfflineBoards().map((card) => card.uuid));
   const evicted = new Set<string>();
   for (const [wallUuid] of entries) {
-    if (evicted.size === excess) break;
-    if (!downloaded.has(wallUuid)) evicted.add(wallUuid);
+    if (evicted.size === excess) {
+      break;
+    }
+    if (!downloaded.has(wallUuid)) {
+      evicted.add(wallUuid);
+    }
   }
   for (const [wallUuid] of entries) {
-    if (evicted.size === excess) break;
+    if (evicted.size === excess) {
+      break;
+    }
     evicted.add(wallUuid);
   }
   return entries.filter(([wallUuid]) => !evicted.has(wallUuid));
@@ -367,12 +411,19 @@ export function rememberSprayWallArchive(
   const current = readSprayWallArchives();
   const previous = current[wallUuid];
   if (state.archivedAt === null) {
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     forgetSprayWallArchive(wallUuid);
     return;
   }
-  if (previous && previous.archivedAt === state.archivedAt && previous.replacedByWallUuid === state.replacedByWallUuid)
+  if (
+    previous &&
+    previous.archivedAt === state.archivedAt &&
+    previous.replacedByWallUuid === state.replacedByWallUuid
+  ) {
     return;
+  }
   const { [wallUuid]: _replaced, ...others } = current;
   const next = trimToCap([
     ...Object.entries(others),
@@ -384,7 +435,9 @@ export function rememberSprayWallArchive(
 /** Forget one wall: it was deleted. */
 export function forgetSprayWallArchive(wallUuid: string): void {
   const current = readSprayWallArchives();
-  if (!current[wallUuid]) return;
+  if (!current[wallUuid]) {
+    return;
+  }
   const { [wallUuid]: _forgotten, ...rest } = current;
   setSetting(SPRAY_ARCHIVE_SETTING_KEY, rest);
 }
@@ -392,7 +445,9 @@ export function forgetSprayWallArchive(wallUuid: string): void {
 /** Drop every remembered wall, at the account boundary (`clearPersistedUserStores`). */
 export function clearSprayWallArchives(): void {
   const stored = getSetting(SPRAY_ARCHIVE_SETTING_KEY);
-  if (stored !== null && typeof stored === 'object' && Object.keys(stored).length === 0) return;
+  if (stored !== null && typeof stored === 'object' && Object.keys(stored).length === 0) {
+    return;
+  }
   setSetting(SPRAY_ARCHIVE_SETTING_KEY, {});
 }
 
@@ -401,7 +456,9 @@ export function clearSprayWallArchives(): void {
 const OWNED_WALL_PINS_SETTING_KEY = 'offlineOwnedSprayWallsV1';
 
 function isOwnedSprayWallPinLedger(value: unknown): value is OwnedSprayWallPinLedger {
-  if (value === null || typeof value !== 'object') return false;
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
   const entry = value as Record<string, unknown>;
   return (
     typeof entry.userId === 'string' &&
@@ -423,7 +480,9 @@ export function setOwnedSprayWallPins(ledger: OwnedSprayWallPinLedger): void {
 /** Forget one wall's pin: it was deleted. */
 export function forgetOwnedSprayWallPin(wallUuid: string): void {
   const ledger = getOwnedSprayWallPins();
-  if (!ledger || !ledger.wallUuids.includes(wallUuid)) return;
+  if (!ledger || !ledger.wallUuids.includes(wallUuid)) {
+    return;
+  }
   setSetting(OWNED_WALL_PINS_SETTING_KEY, {
     ...ledger,
     wallUuids: ledger.wallUuids.filter((pinned) => pinned !== wallUuid),
@@ -432,7 +491,11 @@ export function forgetOwnedSprayWallPin(wallUuid: string): void {
 
 /** Drop the pins at the account boundary (`clearPersistedUserStores`). */
 export function clearOwnedSprayWallPins(): void {
-  if (getSetting('offlineOpenedSprayWallsV1') !== null) setSetting('offlineOpenedSprayWallsV1', null);
-  if (getSetting(OWNED_WALL_PINS_SETTING_KEY) === null) return;
+  if (getSetting('offlineOpenedSprayWallsV1') !== null) {
+    setSetting('offlineOpenedSprayWallsV1', null);
+  }
+  if (getSetting(OWNED_WALL_PINS_SETTING_KEY) === null) {
+    return;
+  }
   setSetting(OWNED_WALL_PINS_SETTING_KEY, null);
 }

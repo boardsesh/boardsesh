@@ -45,7 +45,9 @@ function nullableIdentifier(candidate: unknown): candidate is string | null {
 
 /** Pick only the versioned, non-secret cache contract; never trust parsed JSON. */
 export function parseStoredAppleAdsAttribution(candidate: unknown): StoredAppleAdsAttribution | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const record = candidate as Record<string, unknown>;
   if (
     record.version !== 1 ||
@@ -57,20 +59,29 @@ export function parseStoredAppleAdsAttribution(candidate: unknown): StoredAppleA
     !Number.isFinite(Date.parse(record.observedAt)) ||
     typeof record.eventPublished !== 'boolean' ||
     typeof record.closed !== 'boolean'
-  )
+  ) {
     return null;
+  }
 
   let result: AppleAdsAttributionResult | null = null;
   if (record.result !== null) {
-    if (typeof record.result !== 'object' || record.result === null) return null;
+    if (typeof record.result !== 'object' || record.result === null) {
+      return null;
+    }
     const cachedResult = record.result as Record<string, unknown>;
     if (cachedResult.status === 'ATTRIBUTED') {
-      if (typeof cachedResult.attribution !== 'object' || cachedResult.attribution === null) return null;
+      if (typeof cachedResult.attribution !== 'object' || cachedResult.attribution === null) {
+        return null;
+      }
       result = normalizeAppleAdsAttributionPayload({ ...cachedResult.attribution, attribution: true });
-      if (result.status !== 'ATTRIBUTED') return null;
+      if (result.status !== 'ATTRIBUTED') {
+        return null;
+      }
     } else if (cachedResult.status === 'UNATTRIBUTED' || cachedResult.status === 'TEST') {
       result = { status: cachedResult.status, attribution: null, retryAfterSeconds: null, retryReason: null };
-    } else return null;
+    } else {
+      return null;
+    }
   }
   return {
     version: 1,
@@ -118,7 +129,9 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
         if (pendingRecord) {
           await dependencies.write({ ...pendingRecord });
           // A newer in-memory cleanup must remain dirty until it reaches disk.
-          if (stored === pendingRecord) persistencePending = false;
+          if (stored === pendingRecord) {
+            persistencePending = false;
+          }
         }
       })
       .finally(() => {
@@ -141,8 +154,12 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
       consentStamp = snapshot.record?.decidedAt;
       retryAt = 0;
     }
-    if (!authorityGranted()) cancel();
-    if (!stored) return;
+    if (!authorityGranted()) {
+      cancel();
+    }
+    if (!stored) {
+      return;
+    }
     const handoff = dependencies.authHandoff?.();
     const retainsHandoff = handoff?.isCurrent() === true;
     const denied =
@@ -165,7 +182,9 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
       };
       // Retry failed cleanup on foreground even after the in-memory fields
       // have been cleared. An in-flight write already owns the next attempt.
-      if (changed || (persistencePending && queuedWrites === 0)) void persist().catch(() => {});
+      if (changed || (persistencePending && queuedWrites === 0)) {
+        void persist().catch(() => {});
+      }
       return;
     }
     // Seal the install as soon as auth proves its account, even while account
@@ -186,25 +205,41 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
   }
 
   function eligibleOwner(): boolean {
-    if (!stored || stored.closed) return false;
+    if (!stored || stored.closed) {
+      return false;
+    }
     const snapshot = dependencies.snapshot();
     const verifiedAccountId = dependencies.verifiedAccountId();
-    if (verifiedAccountId !== snapshot.accountId) return false;
+    if (verifiedAccountId !== snapshot.accountId) {
+      return false;
+    }
     return stored.ownerId === verifiedAccountId;
   }
 
   async function publish(): Promise<void> {
-    if (!stored?.result || stored.result.status === 'TEST' || !eligibleOwner() || !publicationGranted()) return;
+    if (!stored?.result || stored.result.status === 'TEST' || !eligibleOwner() || !publicationGranted()) {
+      return;
+    }
     // Publication requires the ownership lock to survive a process restart.
     // A previous failed write must not become permission to publish in memory.
     await persist();
-    if (!stored?.result || !eligibleOwner() || !publicationGranted()) return;
+    if (!stored?.result || !eligibleOwner() || !publicationGranted()) {
+      return;
+    }
     const identity = dependencies.identity();
-    if (!identity) return;
+    if (!identity) {
+      return;
+    }
     const expectedId = stored.ownerId ?? identity.anonymousId;
-    if (identity.distinctId !== expectedId) return;
-    if (stored.eventPublished && stored.propertiesPublishedFor === expectedId) return;
-    if (!dependencies.publish(stored, expectedId, !stored.eventPublished)) return;
+    if (identity.distinctId !== expectedId) {
+      return;
+    }
+    if (stored.eventPublished && stored.propertiesPublishedFor === expectedId) {
+      return;
+    }
+    if (!dependencies.publish(stored, expectedId, !stored.eventPublished)) {
+      return;
+    }
     stored = { ...stored, eventPublished: true, propertiesPublishedFor: expectedId };
     await persist();
   }
@@ -215,12 +250,18 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
       // account's ownership lock. The next foreground may retry the read.
       const cached = await dependencies.read();
       stored = parseStoredAppleAdsAttribution(cached);
-      if (cached !== null && stored === null) throw new Error('Invalid attribution ownership record');
+      if (cached !== null && stored === null) {
+        throw new Error('Invalid attribution ownership record');
+      }
       loaded = true;
     }
     observeAuthority();
-    if (persistencePending) await writes;
-    if (disposed || !authorityGranted()) return;
+    if (persistencePending) {
+      await writes;
+    }
+    if (disposed || !authorityGranted()) {
+      return;
+    }
     if (!stored) {
       stored = {
         version: 1,
@@ -235,32 +276,46 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
       await persist();
     }
     observeAuthority();
-    if (!eligibleOwner() || !authorityGranted()) return;
+    if (!eligibleOwner() || !authorityGranted()) {
+      return;
+    }
     if (stored.result) {
       await publish();
       return;
     }
-    if (dependencies.now() < retryAt) return;
+    if (dependencies.now() < retryAt) {
+      return;
+    }
     const capturedGeneration = generation;
     controller = new AbortController();
     const signal = controller.signal;
     const tokenResult = await dependencies.token();
-    if (!current(capturedGeneration)) return;
+    if (!current(capturedGeneration)) {
+      return;
+    }
     if (tokenResult.status !== 'available') {
       retryAt = dependencies.now() + RETRY_COOLDOWN_MS;
       return;
     }
     const tokenCreatedAt = dependencies.now();
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (!current(capturedGeneration) || dependencies.now() - tokenCreatedAt >= APPLE_ADS_TOKEN_TTL_MS) return;
+      if (!current(capturedGeneration) || dependencies.now() - tokenCreatedAt >= APPLE_ADS_TOKEN_TTL_MS) {
+        return;
+      }
       const record = dependencies.snapshot().record;
-      if (!record) return;
+      if (!record) {
+        return;
+      }
       const result = await dependencies.exchange(tokenResult.token, record, signal);
-      if (!current(capturedGeneration) || !eligibleOwner()) return;
+      if (!current(capturedGeneration) || !eligibleOwner()) {
+        return;
+      }
       if (result.status === 'ATTRIBUTED' || result.status === 'UNATTRIBUTED' || result.status === 'TEST') {
         stored = { ...stored, result };
         await persist();
-        if (!current(capturedGeneration)) return;
+        if (!current(capturedGeneration)) {
+          return;
+        }
         await publish();
         return;
       }
@@ -276,7 +331,9 @@ export function createAppleAdsAttributionController(dependencies: AppleAdsAttrib
   }
 
   function reconcile(): Promise<void> {
-    if (disposed) return Promise.resolve();
+    if (disposed) {
+      return Promise.resolve();
+    }
     observeAuthority();
     if (running) {
       rerun = true;

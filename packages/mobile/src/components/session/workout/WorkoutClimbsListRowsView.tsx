@@ -111,7 +111,9 @@ export const WorkoutSetRowView = memo(function WorkoutSetRowView({
   const accessibilityLabel = [name, setLabel, climb.grade, status.spoken].filter(Boolean).join(', ');
 
   const handlePress = useCallback(() => {
-    if (!tick) return;
+    if (!tick) {
+      return;
+    }
     hapticSelection();
     onPress(tick);
   }, [onPress, tick]);

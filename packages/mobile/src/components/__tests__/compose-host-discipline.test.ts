@@ -21,8 +21,12 @@ const RAW_HOST_IMPORT = /import\s*\{[^}]*\bHost\b[^}]*\}\s*from\s*['"]@expo\/ui(
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sourceFiles(path);
-    if (!/\.tsx?$/.test(entry.name) || /\.(ios|web)\.tsx?$/.test(entry.name)) return [];
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : sourceFiles(path);
+    }
+    if (!/\.tsx?$/.test(entry.name) || /\.(ios|web)\.tsx?$/.test(entry.name)) {
+      return [];
+    }
     return [path];
   });
 }

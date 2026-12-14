@@ -180,15 +180,21 @@ export function useWorkoutPreview(
   const buildCtx = useCallback((): PreviewFetchContext | null => {
     const currentBoard = boardRef.current;
     const currentSelection = selectionRef.current;
-    if (!currentBoard || !hasWorkoutBlocks(currentSelection)) return null;
+    if (!currentBoard || !hasWorkoutBlocks(currentSelection)) {
+      return null;
+    }
     // No filters here: each fetch takes the filters of the slot it fills.
     return { board: currentBoard, isAuthenticated: isAuthRef.current, boardseshGrades: boardseshGradesRef.current };
   }, []);
 
   const resolveGrades = useCallback((targetBoard: UserBoard): GeneratorGradeScale | null => {
-    if (gradesOverrideRef.current) return gradesOverrideRef.current;
+    if (gradesOverrideRef.current) {
+      return gradesOverrideRef.current;
+    }
     const boardName = toBoardName(targetBoard.boardType);
-    if (!boardName) return null;
+    if (!boardName) {
+      return null;
+    }
     return getGradesForBoard(boardName);
   }, []);
 
@@ -258,7 +264,9 @@ export function useWorkoutPreview(
         );
         const rowKeyByStageId = rowKeysByStageId(workoutPlan, currentSelection.blocks);
         const ctx = buildCtx();
-        if (!ctx || token !== genTokenRef.current) return; // selection/board changed underneath
+        if (!ctx || token !== genTokenRef.current) {
+          return;
+        } // selection/board changed underneath
         if (plan.length === 0) {
           dataRef.current = EMPTY_DATA();
           planRef.current = [];
@@ -292,7 +300,9 @@ export function useWorkoutPreview(
           keptItems,
           getAvoidedClimbUuids: () => getAvoidedClimbUuidsRef.current?.() ?? NO_AVOIDED_CLIMBS,
         });
-        if (token !== genTokenRef.current) return; // superseded by a newer build
+        if (token !== genTokenRef.current) {
+          return;
+        } // superseded by a newer build
         dataRef.current = { items: nextItems, pools, usedUuids, poolDemands, poolTopUpTiers, exhaustedPoolKeys };
         planRef.current = plan;
         workoutPlanRef.current = workoutPlan;
@@ -308,7 +318,9 @@ export function useWorkoutPreview(
         setPlannedStages(workoutPlan.stages.filter((stage) => stageIdsWithSlots.has(stage.id)));
         setStatus('ready');
       } catch {
-        if (token !== genTokenRef.current) return;
+        if (token !== genTokenRef.current) {
+          return;
+        }
         setStatus('error'); // leave previous items in place
         toastRef.current.showToast(toastRef.current.t('mobile.session.preWorkoutPreviewError'), 'error');
       }
@@ -320,9 +332,13 @@ export function useWorkoutPreview(
 
   const refreshSlot = useCallback(
     async (itemUuid: string) => {
-      if (inFlightSlotsRef.current.size > 0) return; // serialize row refreshes to avoid whole-state overwrite races
+      if (inFlightSlotsRef.current.size > 0) {
+        return;
+      } // serialize row refreshes to avoid whole-state overwrite races
       const ctx = buildCtx();
-      if (!ctx) return;
+      if (!ctx) {
+        return;
+      }
       const token = genTokenRef.current;
       // A row and its twin show one climb and change together, so both spin.
       const linkedUuids = linkedRowUuids(dataRef.current.items, itemUuid);
@@ -340,7 +356,9 @@ export function useWorkoutPreview(
           avoided,
           committedGradesRef.current,
         );
-        if (token !== genTokenRef.current) return;
+        if (token !== genTokenRef.current) {
+          return;
+        }
         if (result.changed) {
           dataRef.current = result.state;
           setItems(result.state.items);
@@ -357,7 +375,9 @@ export function useWorkoutPreview(
         setRefreshingUuids((prev) => {
           const next = new Set(prev);
           next.delete(itemUuid);
-          for (const linkedUuid of linkedUuids) next.delete(linkedUuid);
+          for (const linkedUuid of linkedUuids) {
+            next.delete(linkedUuid);
+          }
           return next;
         });
       }
@@ -367,7 +387,9 @@ export function useWorkoutPreview(
 
   const shuffle = useCallback(() => {
     // A row refresh writes the whole state when it lands; let it finish first.
-    if (inFlightSlotsRef.current.size > 0) return;
+    if (inFlightSlotsRef.current.size > 0) {
+      return;
+    }
     // Only reshuffle the preview on screen. During a debounce or rebuild the
     // committed plan belongs to the previous settings.
     const currentPreviewKey = getPreviewGenerationKey(
@@ -376,7 +398,9 @@ export function useWorkoutPreview(
       isAuthRef.current,
       boardseshGradesRef.current,
     );
-    if (committedPreviewKeyRef.current !== currentPreviewKey || planRef.current.length === 0) return;
+    if (committedPreviewKeyRef.current !== currentPreviewKey || planRef.current.length === 0) {
+      return;
+    }
     const { poolDemands, poolTopUpTiers, exhaustedPoolKeys, refetchedPoolKeys } = dataRef.current;
     // Within each pool's tiers, so the climbs you have not sent stay first.
     const pools = reshufflePools(dataRef.current.pools, poolTopUpTiers, Math.random);
@@ -409,10 +433,14 @@ export function useWorkoutPreview(
       isAuthRef.current,
       boardseshGradesRef.current,
     );
-    if (committedPreviewKeyRef.current !== currentPreviewKey) return EMPTY_STAGED_QUEUE_ITEMS;
+    if (committedPreviewKeyRef.current !== currentPreviewKey) {
+      return EMPTY_STAGED_QUEUE_ITEMS;
+    }
     const previews = dataRef.current.items;
     const workoutPlan = workoutPlanRef.current;
-    if (previews.length === 0 || !workoutPlan) return EMPTY_STAGED_QUEUE_ITEMS;
+    if (previews.length === 0 || !workoutPlan) {
+      return EMPTY_STAGED_QUEUE_ITEMS;
+    }
     // Rows keep their slot through a row refresh (same uuid, new climb) and a
     // shuffle (new uuids, same plan), so a slot's index always finds its stage.
     const stageIdBySlotIndex = new Map(planRef.current.map((slot) => [slot.index, slot.stageId]));

@@ -76,7 +76,9 @@ function capsuleByKey<K extends Capsule['kind']>(
   kind: K,
 ): Extract<Capsule, { kind: K }> {
   const capsule = capsules.find((candidate) => candidate.key === key);
-  if (!capsule || capsule.kind !== kind) throw new Error(`missing ${kind} capsule ${key}`);
+  if (!capsule || capsule.kind !== kind) {
+    throw new Error(`missing ${kind} capsule ${key}`);
+  }
   return capsule as Extract<Capsule, { kind: K }>;
 }
 
@@ -454,8 +456,9 @@ describe('buildClimbCapsules: what each capsule commits', () => {
       onChangeSort: vi.fn(),
     };
     const capsules = pinnedEverything(props);
-    for (const key of ['accuracy', 'progress', 'collection', 'climbType', 'sort'])
+    for (const key of ['accuracy', 'progress', 'collection', 'climbType', 'sort']) {
       menu(capsules, key).onSelect('bogus');
+    }
     menu(capsules, 'accuracy').onSelect('off');
     menu(capsules, 'accuracy').onSelect('0.05');
     menu(capsules, 'progress').onSelect('sent');
@@ -601,7 +604,9 @@ describe('the benchmarks chip (#2493)', () => {
     const onToggleBenchmarks = vi.fn();
     const kilter = benchmarksChip({ boardName: 'kilter', onToggleBenchmarks });
     expect(kilter).toMatchObject({ kind: 'toggle', label: 'mobile.filter.verified', active: false });
-    if (kilter?.kind === 'toggle') kilter.onPress();
+    if (kilter?.kind === 'toggle') {
+      kilter.onPress();
+    }
     expect(onToggleBenchmarks).toHaveBeenCalledTimes(1);
     expect(benchmarksChip({ boardName: 'tension' })).toMatchObject({ label: 'mobile.filter.benchmark' });
   });

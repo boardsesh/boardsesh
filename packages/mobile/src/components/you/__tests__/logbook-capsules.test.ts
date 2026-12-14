@@ -100,7 +100,9 @@ function capsuleFor<K extends Capsule['kind']>(
   kind: K,
 ): Extract<Capsule, { kind: K }> {
   const capsule = capsules.find((candidate) => candidate.key === key);
-  if (!capsule || capsule.kind !== kind) throw new Error(`no ${kind} capsule "${key}"`);
+  if (!capsule || capsule.kind !== kind) {
+    throw new Error(`no ${kind} capsule "${key}"`);
+  }
   return capsule as Extract<Capsule, { kind: K }>;
 }
 
@@ -520,7 +522,9 @@ describe('buildLogbookFilterTokens', () => {
       'benchmarks',
       'sort',
     ]);
-    for (const token of tokens) token.clear();
+    for (const token of tokens) {
+      token.clear();
+    }
     expect(input.onClearName).toHaveBeenCalledTimes(1);
     expect(vi.mocked(input.onChangeFilters).mock.calls).toEqual([
       [{ minGrade: '', maxGrade: '' }],

@@ -19,6 +19,8 @@ import { Platform } from 'react-native';
  * that already has a scheme is returned as is.
  */
 export function backgroundImageUri(path: string): string {
-  if (Platform.OS === 'web' || path.includes('://')) return path;
+  if (Platform.OS === 'web' || path.includes('://')) {
+    return path;
+  }
   return `file://${path}`;
 }

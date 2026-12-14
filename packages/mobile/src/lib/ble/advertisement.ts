@@ -10,10 +10,14 @@ import type { AdvertisementRecon, BoardScanFamily } from './types';
 // convenience dimension so PostHog can group boxes by vendor without parsing the
 // raw hex. Returns undefined when there aren't 2 bytes to read.
 export function manufacturerCompanyId(manufacturerDataHex?: string): number | undefined {
-  if (!manufacturerDataHex || manufacturerDataHex.length < 4) return undefined;
+  if (!manufacturerDataHex || manufacturerDataHex.length < 4) {
+    return undefined;
+  }
   const low = parseInt(manufacturerDataHex.slice(0, 2), 16);
   const high = parseInt(manufacturerDataHex.slice(2, 4), 16);
-  if (Number.isNaN(low) || Number.isNaN(high)) return undefined;
+  if (Number.isNaN(low) || Number.isNaN(high)) {
+    return undefined;
+  }
   return low + (high << 8);
 }
 

@@ -136,7 +136,9 @@ describe('HomeBetaSection', () => {
     state.query.data = [VIDEO];
     render(createElement(HomeBetaSection, { boardType: 'kilter', layoutId: 1, enabled: true }));
     const getItemLayout = list.getItemLayout;
-    if (!getItemLayout) throw new Error('the shelf gave no item layout');
+    if (!getItemLayout) {
+      throw new Error('the shelf gave no item layout');
+    }
     // 16 of inset, then 108 of card and 12 of gap per step.
     expect(getItemLayout(null, 0)).toEqual({ length: 120, offset: 16, index: 0 });
     expect(getItemLayout(null, 2)).toEqual({ length: 120, offset: 256, index: 2 });

@@ -146,15 +146,29 @@ export function boardCardMenuEntries(
   // An unfinished import is not a board you can climb on yet: its tap opens
   // the import wizard, so "Climb here" would promise something the tap does
   // not do. It has no catalogue to download and no details to show either.
-  if (!item.isImport) entries.push(entry('climb_here'));
-  if (capabilities.canPin) entries.push(entry(item.isPinned ? 'unpin' : 'pin'));
-  if (capabilities.canDownload && !item.isImport && item.offlineState === 'off') entries.push(entry('download'));
-  if (capabilities.canOpenDetails && !item.isImport) entries.push(entry('details'));
-  if (capabilities.canManage && boardCardMenuAllows(item, 'edit')) entries.push(entry('edit'));
+  if (!item.isImport) {
+    entries.push(entry('climb_here'));
+  }
+  if (capabilities.canPin) {
+    entries.push(entry(item.isPinned ? 'unpin' : 'pin'));
+  }
+  if (capabilities.canDownload && !item.isImport && item.offlineState === 'off') {
+    entries.push(entry('download'));
+  }
+  if (capabilities.canOpenDetails && !item.isImport) {
+    entries.push(entry('details'));
+  }
+  if (capabilities.canManage && boardCardMenuAllows(item, 'edit')) {
+    entries.push(entry('edit'));
+  }
   const trailing: BoardCardMenuAction[] = [];
   const reportAction = capabilities.canReport ? boardCardReportAction(item) : null;
-  if (reportAction) trailing.push(reportAction);
-  if (capabilities.canManage) trailing.push(...TRAILING_ACTIONS.filter((action) => boardCardMenuAllows(item, action)));
+  if (reportAction) {
+    trailing.push(reportAction);
+  }
+  if (capabilities.canManage) {
+    trailing.push(...TRAILING_ACTIONS.filter((action) => boardCardMenuAllows(item, action)));
+  }
   trailing.forEach((action, index) => entries.push(entry(action, index === 0)));
   return entries.some((candidate) => candidate.action !== 'climb_here') ? entries : NO_ENTRIES;
 }
@@ -184,11 +198,17 @@ export function boardCardReportAction(
     | 'viewerHasOpenReport'
   >,
 ): 'review_reports' | 'report' | 'reported' | null {
-  if (item.isImport) return null;
-  if ((item.openReportCount ?? 0) > 0) return 'review_reports';
+  if (item.isImport) {
+    return null;
+  }
+  if ((item.openReportCount ?? 0) > 0) {
+    return 'review_reports';
+  }
   const canFix =
     item.isViewerOwner === true || item.canEdit === true || item.canDelete === true || item.canRemoveFromGym === true;
-  if (canFix) return null;
+  if (canFix) {
+    return null;
+  }
   return item.viewerHasOpenReport === true ? 'reported' : 'report';
 }
 

@@ -141,7 +141,9 @@ function starValue(key: string): number | undefined {
 }
 
 function popularityKey(filters: ClimbFilters): string {
-  if (filters.status === 'projects') return 'projects';
+  if (filters.status === 'projects') {
+    return 'projects';
+  }
   return filters.minAscents == null ? ANY : String(filters.minAscents);
 }
 
@@ -201,7 +203,9 @@ function difficultySection(input: ClimbFilterFormInput): ClimbFilterFormSection 
 
 function progressSection(input: ClimbFilterFormInput): ClimbFilterFormSection | null {
   const { t, progress, filters, setFiltersPatch } = input;
-  if (!progress) return null;
+  if (!progress) {
+    return null;
+  }
   const rows: MoreRow[] = [
     {
       kind: 'select',
@@ -290,8 +294,11 @@ function qualitySection(input: ClimbFilterFormInput): ClimbFilterFormSection {
         })),
         selectedKey: popularityKey(filters),
         onSelect: (key) => {
-          if (key === 'projects') popularity.onStatusChange('projects');
-          else popularity.onBucket(key === ANY ? undefined : Number(key));
+          if (key === 'projects') {
+            popularity.onStatusChange('projects');
+          } else {
+            popularity.onBucket(key === ANY ? undefined : Number(key));
+          }
         },
       },
     ],
@@ -371,7 +378,9 @@ function pickerSection(input: ClimbFilterFormInput): ClimbFilterFormSection | nu
   const rows: MoreRow[] = [];
   const pickerRow = (key: FilterPickerRowKey, label: string) => {
     const picker = pickers[key];
-    if (!picker.show || picker.disabled) return;
+    if (!picker.show || picker.disabled) {
+      return;
+    }
     rows.push({ kind: 'nav', key, label, value: picker.value, onPress: picker.onPress });
   };
   pickerRow('setters', t('mobile.filter.setters'));

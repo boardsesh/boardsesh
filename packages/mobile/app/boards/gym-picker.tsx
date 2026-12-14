@@ -30,9 +30,14 @@ export default function BoardGymPicker() {
 
   const unusable = handoffId === '';
   useEffect(() => {
-    if (!unusable) return;
-    if (router.canGoBack()) router.back();
-    else router.replace('/boards/add');
+    if (!unusable) {
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/boards/add');
+    }
     // Once, at mount: the params cannot change while it is mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -42,7 +47,9 @@ export default function BoardGymPicker() {
   const handedBackRef = useRef(false);
   const handBack = useCallback(
     (pick: GymPick) => {
-      if (handedBackRef.current) return;
+      if (handedBackRef.current) {
+        return;
+      }
       handedBackRef.current = true;
       hapticSelection();
       emitGymPick(handoffId, pick);
@@ -66,7 +73,9 @@ export default function BoardGymPicker() {
     [currentGymUuid, showsOnMap, boardCoords, onPickNone],
   );
 
-  if (unusable) return null;
+  if (unusable) {
+    return null;
+  }
 
   return <GymStep picker={picker} onPickGym={onPickGym} onAddGym={onNotListed} />;
 }

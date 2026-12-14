@@ -8,14 +8,18 @@ const MAX_ERROR_MESSAGE_LENGTH = 300;
 
 async function deliver(query: string): Promise<void> {
   const smokeUrl = process.env.EXPO_PUBLIC_SCREENSHOT_SMOKE_URL;
-  if (!smokeUrl) return;
+  if (!smokeUrl) {
+    return;
+  }
   // Retried like the dev navigation readiness observer: a single
   // fire-and-forget fetch loses the signal to any transient hiccup, and a lost
   // ping fails the gate.
   for (let attempt = 0; attempt < PING_ATTEMPTS; attempt += 1) {
     try {
       const response = await fetch(`${smokeUrl}?${query}`);
-      if (response.ok) return;
+      if (response.ok) {
+        return;
+      }
     } catch {
       // Retry below.
     }

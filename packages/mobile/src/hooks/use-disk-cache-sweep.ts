@@ -44,10 +44,14 @@ export function useDiskCacheSweep(): void {
   const hasSweptOnLaunch = useRef(false);
 
   useEffect(() => {
-    if (hasSweptOnLaunch.current) return;
+    if (hasSweptOnLaunch.current) {
+      return;
+    }
     let settled = false;
     const sweepOnce = () => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       hasSweptOnLaunch.current = true;
       runSweep('launch');
@@ -66,7 +70,9 @@ export function useDiskCacheSweep(): void {
 
   useEffect(() => {
     // Gates on the flag VALUE, so returning to the foreground doesn't sweep again.
-    if (isBackgrounded) runSweep('background');
+    if (isBackgrounded) {
+      runSweep('background');
+    }
   }, [isBackgrounded]);
 
   useEffect(() => {

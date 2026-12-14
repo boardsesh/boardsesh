@@ -29,7 +29,9 @@ export class FavoriteToggleOrder {
   /** Release ownership once a toggle settles, so the map doesn't grow with the
    *  session. A superseded toggle leaves the newer one's entry alone. */
   settle(climbUuid: string, token: number): void {
-    if (this.latest.get(climbUuid) === token) this.latest.delete(climbUuid);
+    if (this.latest.get(climbUuid) === token) {
+      this.latest.delete(climbUuid);
+    }
   }
 }
 
@@ -43,6 +45,8 @@ export const favoriteToggleOrder = new FavoriteToggleOrder();
  * re-deriving half of it.
  */
 export function ownsFavoriteWrite(climbUuid: string, context: { token: number; contextEpoch: number }): boolean {
-  if (favoritesStore.getContextEpoch() !== context.contextEpoch) return false;
+  if (favoritesStore.getContextEpoch() !== context.contextEpoch) {
+    return false;
+  }
   return favoriteToggleOrder.isLatest(climbUuid, context.token);
 }

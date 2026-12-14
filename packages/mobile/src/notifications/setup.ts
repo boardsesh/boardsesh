@@ -13,21 +13,29 @@ Notifications.setNotificationHandler({
 });
 
 export async function requestPushPermission(): Promise<boolean> {
-  if (!Device.isDevice) return false;
+  if (!Device.isDevice) {
+    return false;
+  }
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  if (existingStatus === 'granted') return true;
+  if (existingStatus === 'granted') {
+    return true;
+  }
 
   const { status } = await Notifications.requestPermissionsAsync();
   return status === 'granted';
 }
 
 export async function getDevicePushToken(): Promise<string | null> {
-  if (!Device.isDevice) return null;
+  if (!Device.isDevice) {
+    return null;
+  }
 
   try {
     const hasPermission = await requestPushPermission();
-    if (!hasPermission) return null;
+    if (!hasPermission) {
+      return null;
+    }
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {

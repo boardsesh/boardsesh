@@ -78,13 +78,21 @@ export function decideQaGate(input: QaGateInput): QaGateDecision {
   // unknown" reads have landed. `isTester` is undefined on a cold offline start
   // (the profile is network-only), and treating that as "not a tester" would
   // silently disable QA for everyone with no signal at launch.
-  if (!input.ready) return 'wait';
-  if (input.isTester === undefined) return 'wait';
+  if (!input.ready) {
+    return 'wait';
+  }
+  if (input.isTester === undefined) {
+    return 'wait';
+  }
   // Without the account there is no way to tell "this tester already signed this
   // bundle off" from "someone else on this device did". `wait`, not "unseen":
   // guessing wrong re-briefs tester A for tester B's work, or worse, silences B.
-  if (input.userId === undefined) return 'wait';
-  if (input.onboardingSeen === undefined) return 'wait';
+  if (input.userId === undefined) {
+    return 'wait';
+  }
+  if (input.onboardingSeen === undefined) {
+    return 'wait';
+  }
   // A surfing-capable binary clears a retired channel override once per
   // install. The cleanup itself no longer reloads (#6006): the launch update
   // gate owns that, and it holds `ready` above until it has resolved, so a
@@ -103,28 +111,46 @@ export function decideQaGate(input: QaGateInput): QaGateDecision {
   // `!branchSurfingBuild`), so "not ready" only ever means "nobody has answered
   // yet", "the cleanup is still running" or "this runtime's channel is stale",
   // and all three are `wait`.
-  if (!input.surfingReady) return 'wait';
+  if (!input.surfingReady) {
+    return 'wait';
+  }
 
-  if (!input.isTester) return 'none';
+  if (!input.isTester) {
+    return 'none';
+  }
   // Not a build that can load a branch: the prompt would offer something the
   // binary cannot act on.
-  if (!input.surfingBuild) return 'none';
-  if (input.launchedByDeepLink) return 'none';
-  if (!input.onboardingSeen) return 'none';
-  if (input.topSegment !== undefined && QA_BLOCKED_TOP_SEGMENTS.has(input.topSegment)) return 'none';
+  if (!input.surfingBuild) {
+    return 'none';
+  }
+  if (input.launchedByDeepLink) {
+    return 'none';
+  }
+  if (!input.onboardingSeen) {
+    return 'none';
+  }
+  if (input.topSegment !== undefined && QA_BLOCKED_TOP_SEGMENTS.has(input.topSegment)) {
+    return 'none';
+  }
 
   if (input.runningPrNumber !== null) {
     // Already on a preview. Show the brief once per branch+bundle: seeing it
     // again after every backgrounding would be noise, and after a verdict the
     // tester is done with this revision entirely.
-    if (input.currentKey !== null && input.briefSeenKey === input.currentKey) return 'none';
-    if (input.currentKey !== null && input.verdictSubmittedKey === input.currentKey) return 'none';
+    if (input.currentKey !== null && input.briefSeenKey === input.currentKey) {
+      return 'none';
+    }
+    if (input.currentKey !== null && input.verdictSubmittedKey === input.currentKey) {
+      return 'none';
+    }
     return 'brief';
   }
 
   // On production. A null count is "we never found out" — an unreachable update
   // server, or surfing switched off for this channel — and an empty list is
   // "nothing to test". Both mean no prompt.
-  if (input.prBranchCount === null) return 'none';
+  if (input.prBranchCount === null) {
+    return 'none';
+  }
   return input.prBranchCount > 0 ? 'pick' : 'none';
 }

@@ -21,7 +21,9 @@ import type { UserBoard } from '@boardsesh/shared-schema';
  * `undefined` everywhere.
  */
 export function isOfflineBoardCard(value: unknown): value is UserBoard {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const card = value as Partial<UserBoard>;
   return (
     typeof card.uuid === 'string' &&
@@ -39,6 +41,8 @@ export function isOfflineBoardCard(value: unknown): value is UserBoard {
 
 /** Every usable card in a persisted value, dropping junk and non-array values. */
 export function readOfflineBoardCards(value: unknown): UserBoard[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   return value.filter(isOfflineBoardCard);
 }

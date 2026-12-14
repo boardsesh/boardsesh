@@ -31,7 +31,9 @@ export function useStickyAccessoryPresence(graceMs: number = PRESENCE_DROP_GRACE
 
   useEffect(() => {
     if (hasClimb) {
-      if (!stickyRef.current) setSticky(true);
+      if (!stickyRef.current) {
+        setSticky(true);
+      }
       return;
     }
     const dropHandle = setTimeout(() => setSticky(false), graceMs);

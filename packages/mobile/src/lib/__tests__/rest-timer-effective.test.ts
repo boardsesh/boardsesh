@@ -127,7 +127,9 @@ describe('syncRestTimerStagePacing', () => {
     armRestTimer('afterTick', T0, 'session-1');
     const transitions: string[] = [];
     subscribeLocalRestTimerActions((action) => {
-      if (action.type === 'stagePacing') transitions.push(action.transition);
+      if (action.type === 'stagePacing') {
+        transitions.push(action.transition);
+      }
     });
     syncRestTimerStagePacing(fourByFourClimb('a1'), T0);
     for (let rep = 1; rep <= 4; rep++) {
@@ -251,7 +253,9 @@ describe('a workout started over a crewmate’s crew clock (#5382)', () => {
   function recordStageTransitions(): string[] {
     const transitions: string[] = [];
     subscribeLocalRestTimerActions((action) => {
-      if (action.type === 'stagePacing') transitions.push(action.transition);
+      if (action.type === 'stagePacing') {
+        transitions.push(action.transition);
+      }
     });
     return transitions;
   }

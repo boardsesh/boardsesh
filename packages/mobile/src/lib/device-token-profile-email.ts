@@ -15,21 +15,33 @@ import { rememberDeviceTokenAccountEmail } from './device-token-store';
 
 /** The account a `['profile']` cache value names, or null. */
 export function profileAccountFromCache(data: unknown): { userId: string; email: string } | null {
-  if (!data || typeof data !== 'object') return null;
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
   const profile = (data as { profile?: unknown }).profile;
-  if (!profile || typeof profile !== 'object') return null;
+  if (!profile || typeof profile !== 'object') {
+    return null;
+  }
   const { id, email } = profile as { id?: unknown; email?: unknown };
-  if (typeof id !== 'string' || id.length === 0 || typeof email !== 'string' || email.length === 0) return null;
+  if (typeof id !== 'string' || id.length === 0 || typeof email !== 'string' || email.length === 0) {
+    return null;
+  }
   return { userId: id, email };
 }
 
 /** Subscribe for the life of the client. Returns the unsubscribe. */
 export function watchProfileEmailForDeviceTokens(queryClient: QueryClient): () => void {
   return queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    if (event.type !== 'updated' || event.action.type !== 'success') {
+      return;
+    }
     const { queryKey } = event.query;
-    if (queryKey.length !== 1 || queryKey[0] !== 'profile') return;
+    if (queryKey.length !== 1 || queryKey[0] !== 'profile') {
+      return;
+    }
     const account = profileAccountFromCache(event.query.state.data);
-    if (account) void rememberDeviceTokenAccountEmail(account.userId, account.email);
+    if (account) {
+      void rememberDeviceTokenAccountEmail(account.userId, account.email);
+    }
   });
 }

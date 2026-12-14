@@ -8,7 +8,9 @@ const storage = vi.hoisted(() => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: vi.fn(async (key: string) => {
-      if (storage.failReads) throw new Error('read denied before first unlock');
+      if (storage.failReads) {
+        throw new Error('read denied before first unlock');
+      }
       return storage.values.get(key) ?? null;
     }),
     setItem: vi.fn(async (key: string, value: string) => {

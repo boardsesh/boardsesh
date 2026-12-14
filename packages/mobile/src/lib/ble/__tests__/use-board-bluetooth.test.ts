@@ -5961,7 +5961,9 @@ describe('useBoardBluetooth multi-frame route collapse (#4634)', () => {
     // colour channel, and the wall must not be written.
     const holdCount = 160;
     const placements: Record<number, number> = {};
-    for (let index = 1; index <= holdCount; index += 1) placements[index] = index;
+    for (let index = 1; index <= holdCount; index += 1) {
+      placements[index] = index;
+    }
     const frameOne = Array.from({ length: holdCount - 1 }, (_, index) => `p${index + 1}r43`).join('');
     const route = `${frameOne},"p${holdCount}r43`;
 
@@ -6083,7 +6085,9 @@ describe('useBoardBluetooth when Bluetooth is unavailable (#5654)', () => {
     function pressTryAgain(alertIndex: number): void {
       const buttons = vi.mocked(Alert.alert).mock.calls[alertIndex]?.[2] as AlertButtonArg[] | undefined;
       const tryAgain = buttons?.find((button) => button.text === 'ble.tryAgain');
-      if (!tryAgain?.onPress) throw new Error(`alert ${alertIndex} has no Try again button`);
+      if (!tryAgain?.onPress) {
+        throw new Error(`alert ${alertIndex} has no Try again button`);
+      }
       tryAgain.onPress();
     }
 
@@ -8013,7 +8017,9 @@ describe('useBoardBluetooth a hang-up keeps the board for 10 minutes', () => {
       [string, (appState: string) => void]
     >;
     act(() => {
-      for (const [, listener] of listeners) listener('active');
+      for (const [, listener] of listeners) {
+        listener('active');
+      }
     });
   }
 

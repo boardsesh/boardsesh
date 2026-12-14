@@ -40,7 +40,9 @@ export const CLIMB_SHARE_BASE_URL = resolveClimbShareBaseUrl(
 export function webApiUrl(path: string): string {
   if (typeof window !== 'undefined') {
     try {
-      if (new URL(WEB_BASE_URL).origin === window.location.origin) return path;
+      if (new URL(WEB_BASE_URL).origin === window.location.origin) {
+        return path;
+      }
     } catch {
       // Unparseable WEB_BASE_URL — fall through to the absolute form below.
     }

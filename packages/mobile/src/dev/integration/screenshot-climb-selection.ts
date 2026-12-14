@@ -35,7 +35,9 @@ export function selectScreenshotClimb<
   query: { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number },
   ready: boolean,
 ): Climb | null {
-  if (!ready || !currentBoardQuery(board, query)) return null;
+  if (!ready || !currentBoardQuery(board, query)) {
+    return null;
+  }
   const candidate = requestedId === undefined ? climbs[0] : climbs.find((climb) => climb.uuid === requestedId);
   if (
     !candidate ||
@@ -45,8 +47,9 @@ export function selectScreenshotClimb<
       (!requestedId.trim() ||
         (candidate.angle != null && candidate.angle !== board.angle) ||
         (candidate.compatibleSizeIds != null && !candidate.compatibleSizeIds.includes(board.sizeId))))
-  )
+  ) {
     return null;
+  }
   return candidate;
 }
 
@@ -70,8 +73,9 @@ export function selectScreenshotGradeRange(
     !currentBoardQuery(target, query) ||
     !/^\d+$/.test(minGrade ?? '') ||
     !/^\d+$/.test(maxGrade ?? '')
-  )
+  ) {
     return null;
+  }
   const minimum = Number(minGrade);
   const maximum = Number(maxGrade);
   if (
@@ -82,8 +86,9 @@ export function selectScreenshotGradeRange(
     !grades.some((grade) => grade.difficultyId === maximum) ||
     !stops.some((stop) => stop.minGradeId === minimum) ||
     !stops.some((stop) => stop.maxGradeId === maximum)
-  )
+  ) {
     return null;
+  }
   return { minGrade: minimum, maxGrade: maximum };
 }
 
@@ -105,8 +110,9 @@ export function screenshotPaintedClimbTestId(
     !climb?.uuid ||
     !climb.frames ||
     !selectScreenshotClimb([climb], climb.uuid, board, query, true)
-  )
+  ) {
     return undefined;
+  }
   return `cpp-climb-painted-${board.uuid}-${climb.uuid}${mirrored ? '-mirrored' : ''}`;
 }
 
@@ -130,8 +136,9 @@ export function screenshotWallKioskPaintedTestId(
     panel.sizeId <= 0 ||
     !Number.isFinite(panel.angle) ||
     !/^\d+(,\d+)*$/.test(panel.setIds)
-  )
+  ) {
     return undefined;
+  }
   const sets = panel.setIds
     .split(',')
     .map(Number)

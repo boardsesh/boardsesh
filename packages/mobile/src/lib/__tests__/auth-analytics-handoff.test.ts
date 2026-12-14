@@ -90,10 +90,18 @@ describe('verified authentication analytics handoff', () => {
         updateConsentState({ accountId: OWNER });
         context.bindAccount(OWNER);
       }
-      if (reason === 'denied') updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
-      if (reason === 'kill') updateConsentState({ killed: true });
-      if (reason.startsWith('replacement')) credentialGeneration += 1;
-      if (reason === 'signout') invalidateConsentAccount();
+      if (reason === 'denied') {
+        updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
+      }
+      if (reason === 'kill') {
+        updateConsentState({ killed: true });
+      }
+      if (reason.startsWith('replacement')) {
+        credentialGeneration += 1;
+      }
+      if (reason === 'signout') {
+        invalidateConsentAccount();
+      }
       expect(context.isCurrent()).toBe(false);
       grantAnalyticsForTest();
       expect(context.bindAccount(OWNER)).toBe(false);
@@ -213,9 +221,11 @@ describe('verified authentication analytics handoff', () => {
           void controller.reconcile();
         });
         const unsubscribeHandoff = subscribeAuthAnalyticsHandoff(reconciled);
-        if (outcome === 'denied') updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
-        else if (outcome === 'expired') await vi.advanceTimersByTimeAsync(AUTH_CONVERSION_WAIT_MS);
-        else {
+        if (outcome === 'denied') {
+          updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
+        } else if (outcome === 'expired') {
+          await vi.advanceTimersByTimeAsync(AUTH_CONVERSION_WAIT_MS);
+        } else {
           credentialGeneration += 1;
           context.isCurrent();
         }

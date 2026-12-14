@@ -26,12 +26,16 @@ export function RestTimerSessionSync() {
   // keep counting against a rest that is over.
   useEffect(() => {
     const { armed, armedForSessionId } = getRestTimerState();
-    if (!armed) return;
+    if (!armed) {
+      return;
+    }
 
     if (sessionId === null) {
       // Only tear down an arm that HAD a session. A pre-session arm legitimately
       // has none yet, and solo climbers never get one at all.
-      if (armedForSessionId !== null) disarmRestTimer();
+      if (armedForSessionId !== null) {
+        disarmRestTimer();
+      }
       return;
     }
 
@@ -40,7 +44,9 @@ export function RestTimerSessionSync() {
       return;
     }
 
-    if (armedForSessionId !== sessionId) disarmRestTimer();
+    if (armedForSessionId !== sessionId) {
+      disarmRestTimer();
+    }
   }, [sessionId]);
 
   // Cold start mid-rest: the store is empty but the session already knows when
@@ -50,13 +56,19 @@ export function RestTimerSessionSync() {
   // that brought it back already carries it (#5382).
   useEffect(() => {
     const state = getRestTimerState();
-    if (!state.armed || !sessionId || state.crew !== null) return;
+    if (!state.armed || !sessionId || state.crew !== null) {
+      return;
+    }
 
     const hydratedTickAt = getLatestUserSessionTickAt(sessionDetail?.ticks, userId);
-    if (!hydratedTickAt) return;
+    if (!hydratedTickAt) {
+      return;
+    }
 
     const newerTickAt = getNewerTickAt(state.lastTickAt, hydratedTickAt);
-    if (!newerTickAt || newerTickAt === state.lastTickAt) return;
+    if (!newerTickAt || newerTickAt === state.lastTickAt) {
+      return;
+    }
 
     noteRestTimerTick(newerTickAt, getEffectiveRestPacing().mode, nowMs());
   }, [sessionDetail, sessionId, userId]);

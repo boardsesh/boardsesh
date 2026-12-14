@@ -169,10 +169,13 @@ describe('verified signup conversion', () => {
     'does not replay %s after Allow',
     async (scenario) => {
       const creation = receipt();
-      if (scenario === 'denied-at-success') updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
-      const lease = createSignupConsentLease();
-      if (scenario === 'withdrawn-during-resolution')
+      if (scenario === 'denied-at-success') {
         updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
+      }
+      const lease = createSignupConsentLease();
+      if (scenario === 'withdrawn-during-resolution') {
+        updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
+      }
       grantAnalyticsForTest();
       resolveOwner(creation);
       publishSignupConversion(creation, lease);

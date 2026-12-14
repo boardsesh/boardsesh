@@ -31,10 +31,18 @@ export type TimedKeepLightingChoice = Exclude<KeepLightingChoice, 'off' | 'until
 export function stopDrivingAfterForTimeout(seconds: unknown): TimedKeepLightingChoice {
   const timeout =
     typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : LEGACY_DEFAULT_TIMEOUT_SECONDS;
-  if (timeout <= 30) return '30';
-  if (timeout <= 45) return '45';
-  if (timeout <= 60) return '60';
-  if (timeout <= 120) return '120';
+  if (timeout <= 30) {
+    return '30';
+  }
+  if (timeout <= 45) {
+    return '45';
+  }
+  if (timeout <= 60) {
+    return '60';
+  }
+  if (timeout <= 120) {
+    return '120';
+  }
   return '300';
 }
 
@@ -68,10 +76,14 @@ export function planAutoDisconnectMigration({
   /** The climber chose a Stop driving after length (the key is stored). */
   keepLightingSet: boolean;
 }): AutoDisconnectMigrationWrite[] {
-  if (migrated || autoDisconnect !== true) return [];
+  if (migrated || autoDisconnect !== true) {
+    return [];
+  }
   const length = stopDrivingAfterForTimeout(timeoutSeconds);
   const writes: AutoDisconnectMigrationWrite[] = [{ key: 'disconnectWhenDrivingEnds', value: true }];
-  if (!keepLightingSet) writes.push({ key: 'putOnBoardKeepsLighting', value: length });
+  if (!keepLightingSet) {
+    writes.push({ key: 'putOnBoardKeepsLighting', value: length });
+  }
   writes.push({ key: 'autoDisconnectMigrated', value: true });
   return writes;
 }
@@ -88,14 +100,18 @@ export type SettingsMigrationStore = {
 /** Carry auto-disconnect into Stop driving after, once. Returns whether anything was written. */
 export function migrateAutoDisconnect(store: SettingsMigrationStore): boolean {
   // The flag first: once it is on, the retired keys are never read again.
-  if (store.read('autoDisconnectMigrated') === true) return false;
+  if (store.read('autoDisconnectMigrated') === true) {
+    return false;
+  }
   const writes = planAutoDisconnectMigration({
     migrated: false,
     autoDisconnect: store.read(LEGACY_AUTO_DISCONNECT_KEY),
     timeoutSeconds: store.read(LEGACY_AUTO_DISCONNECT_TIMEOUT_KEY),
     keepLightingSet: store.has('putOnBoardKeepsLighting'),
   });
-  for (const write of writes) store.set(write.key, write.value);
+  for (const write of writes) {
+    store.set(write.key, write.value);
+  }
   return writes.length > 0;
 }
 
@@ -140,8 +156,12 @@ export function planAlwaysDriveMigration({
   /** The stored `lightOnSwipe`, as parsed (undefined when absent). */
   lightOnSwipe: unknown;
 }): AlwaysDriveMigrationWrite[] {
-  if (alwaysDriveSet) return [];
-  if (lightOnClimbTap !== true && lightOnSwipe !== true) return [];
+  if (alwaysDriveSet) {
+    return [];
+  }
+  if (lightOnClimbTap !== true && lightOnSwipe !== true) {
+    return [];
+  }
   return [{ key: 'alwaysDrive', value: true }];
 }
 
@@ -152,6 +172,8 @@ export function migrateLightAutomatically(store: SettingsMigrationStore): boolea
     lightOnClimbTap: store.read(LEGACY_LIGHT_ON_CLIMB_TAP_KEY),
     lightOnSwipe: store.read(LEGACY_LIGHT_ON_SWIPE_KEY),
   });
-  for (const write of writes) store.set(write.key, write.value);
+  for (const write of writes) {
+    store.set(write.key, write.value);
+  }
   return writes.length > 0;
 }

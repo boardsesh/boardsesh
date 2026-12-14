@@ -23,7 +23,9 @@ export const ProfileBetaShelfView = memo(function ProfileBetaShelfView({
 }) {
   const { t } = useTranslation('you');
   // Nothing to show and the first page has settled — keep the profile clean.
-  if (!isLoading && count === 0) return null;
+  if (!isLoading && count === 0) {
+    return null;
+  }
 
   const hasVideos = count > 0;
 

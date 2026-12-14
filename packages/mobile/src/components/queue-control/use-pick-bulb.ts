@@ -77,7 +77,9 @@ export function resolvePickBulb({
       ? { kind: 'putOnBoard', gymBoardName: gymBoardButtonName(gymBoard, gymBoards, sprayKindLabel) }
       : NONE;
   }
-  if (linked && wallClimbUuid !== null && wallClimbUuid === pick.item.climb.uuid) return LIT;
+  if (linked && wallClimbUuid !== null && wallClimbUuid === pick.item.climb.uuid) {
+    return LIT;
+  }
   return PUT_ON_BOARD;
 }
 

@@ -106,6 +106,7 @@ export default defineConfig({
       'react/jsx-no-constructed-context-values': 'warn',
       // Index keys defeat list reconciliation when rows reorder. Low-noise warn.
       'react/no-array-index-key': 'warn',
+      curly: ['error', 'all'],
     },
     overrides: [
       {

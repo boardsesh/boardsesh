@@ -53,8 +53,12 @@ export default function AddBoardWhere() {
     trackWizardStepViewed({ step: 'spray', path: 'spray', entry });
     markHandedOff();
     const params: Record<string, string> = {};
-    if (nextContext.returnTo !== undefined) params.returnTo = nextContext.returnTo;
-    if (nextContext.source !== undefined) params.source = nextContext.source;
+    if (nextContext.returnTo !== undefined) {
+      params.returnTo = nextContext.returnTo;
+    }
+    if (nextContext.source !== undefined) {
+      params.source = nextContext.source;
+    }
     router.push({ pathname: '/boards/spray/new', params });
   }, [router, nextContext, entry, markHandedOff]);
 

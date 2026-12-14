@@ -100,9 +100,11 @@ function HomeTopChromeGlass({
     [onHeightChange],
   );
 
-  if (nativeHeader && nativeRailHeader) return nativeRailHeader;
+  if (nativeHeader && nativeRailHeader) {
+    return nativeRailHeader;
+  }
 
-  if (nativeHeader)
+  if (nativeHeader) {
     return (
       <NativeRootHeader
         onHeightChange={onHeightChange}
@@ -122,6 +124,7 @@ function HomeTopChromeGlass({
         }
       />
     );
+  }
 
   return (
     <>

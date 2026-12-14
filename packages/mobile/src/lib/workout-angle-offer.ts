@@ -14,7 +14,9 @@ export function workoutAngleOffer(
   board: BoardAngleFields | null | undefined,
 ): WorkoutAngleOffer | null {
   // A run read back from storage can carry anything, so the angle's type is checked here, where it is used.
-  if (typeof position?.angle !== 'number' || !canAdjustBoardAngle(board) || position.angle === board.angle) return null;
+  if (typeof position?.angle !== 'number' || !canAdjustBoardAngle(board) || position.angle === board.angle) {
+    return null;
+  }
   return { stageId: position.stageId, angle: position.angle };
 }
 
@@ -25,7 +27,9 @@ const askedStageKeys = new Set<string>();
 /** True the first time a session's stage is offered; false ever after. */
 export function claimWorkoutAngleOffer(sessionId: string, offer: WorkoutAngleOffer): boolean {
   const key = `${sessionId}|${offer.stageId}|${offer.angle}`;
-  if (askedStageKeys.has(key)) return false;
+  if (askedStageKeys.has(key)) {
+    return false;
+  }
   askedStageKeys.add(key);
   return true;
 }

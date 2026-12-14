@@ -74,7 +74,9 @@ export function coverStampGeometry(
   { face, countText }: CoverStampContent,
   height: number,
 ): CoverStampGeometry | null {
-  if (surface !== 'card160' && surface !== 'card104' && surface !== 'hero') return null;
+  if (surface !== 'card160' && surface !== 'card104' && surface !== 'hero') {
+    return null;
+  }
   const spec = COVER_STAMP_SPECS[surface];
   const count = spec.count ? countText : null;
   const sizes = {
@@ -87,7 +89,9 @@ export function coverStampGeometry(
     const outer = coverStampFaceOuter(spec.faceSize);
     return { kind: 'face', box: { x: spec.inset, y: height - spec.inset - outer, w: outer, h: outer }, ...sizes };
   }
-  if (!count) return null;
+  if (!count) {
+    return null;
+  }
   const countWidth = coverStampCountWidth(count, spec.countSize);
   const lead = face ? COVER_STAMP_FACE_PAD + spec.faceSize + COVER_STAMP_GAP : COVER_STAMP_COUNT_PAD_START;
   const width = lead + spec.glyphSize + COVER_STAMP_GAP + countWidth + COVER_STAMP_COUNT_PAD_END;

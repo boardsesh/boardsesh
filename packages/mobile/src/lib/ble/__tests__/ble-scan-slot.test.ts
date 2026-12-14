@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { claimBleScan, currentBleScanOwner, noteBleScanStarted, releaseBleScan } from '../ble-scan-slot';
 afterEach(() => {
   const owner = currentBleScanOwner();
-  if (owner) releaseBleScan(owner);
+  if (owner) {
+    releaseBleScan(owner);
+  }
 });
 describe('shared BLE scan ownership', () => {
   it('refuses a second claimant and only releases the current scan', () => {

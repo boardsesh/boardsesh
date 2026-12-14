@@ -23,7 +23,9 @@ export function primaryIndicatorGeometry(
   activeIndex: number,
   labelWidth: number | undefined,
 ): { width: number; offset: number } | null {
-  if (slotWidth <= 0 || labelWidth === undefined || labelWidth <= 0) return null;
+  if (slotWidth <= 0 || labelWidth === undefined || labelWidth <= 0) {
+    return null;
+  }
   const width = Math.min(slotWidth, Math.max(INDICATOR_MIN_WIDTH, labelWidth));
   return { width, offset: activeIndex * slotWidth + (slotWidth - width) / 2 };
 }

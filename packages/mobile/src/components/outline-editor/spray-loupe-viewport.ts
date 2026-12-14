@@ -68,7 +68,9 @@ export function loupeViewportCovered(
   magnification: number,
 ): boolean {
   'worklet';
-  if (!bounds) return false;
+  if (!bounds) {
+    return false;
+  }
   const extent = LOUPE_SIZE_PT / 2 / Math.max(1, magnification) + LOUPE_VIEWPORT_HALO_PT;
   return (
     renderX - extent >= bounds.minX &&
@@ -104,7 +106,9 @@ export function useSprayLoupeVisibleHolds(
   const coverageSV = useSharedValue<HoldViewportBounds | null>(null);
   const receiveViewport = useCallback(
     (key: string) => {
-      if (viewport && currentViewportKey(viewport) === key) setCommittedKey(key);
+      if (viewport && currentViewportKey(viewport) === key) {
+        setCommittedKey(key);
+      }
     },
     [viewport],
   );
@@ -123,9 +127,15 @@ export function useSprayLoupeVisibleHolds(
           }
         : null,
     (current, previous) => {
-      if (!viewport || current === null) return;
-      if (viewport.readySV.value !== current.covered) viewport.readySV.value = current.covered;
-      if (current.key !== previous?.key) runOnJS(receiveViewport)(current.key);
+      if (!viewport || current === null) {
+        return;
+      }
+      if (viewport.readySV.value !== current.covered) {
+        viewport.readySV.value = current.covered;
+      }
+      if (current.key !== previous?.key) {
+        runOnJS(receiveViewport)(current.key);
+      }
     },
     [viewport, coverageSV, receiveViewport],
   );
@@ -135,8 +145,12 @@ export function useSprayLoupeVisibleHolds(
     [viewport, holds, boardWidth, boardHeight],
   );
   const visible = useMemo(() => {
-    if (!viewport) return holds;
-    if (!index || committedKey === null) return NO_VISIBLE_HOLDS;
+    if (!viewport) {
+      return holds;
+    }
+    if (!index || committedKey === null) {
+      return NO_VISIBLE_HOLDS;
+    }
     return holdsInSprayViewport(
       index,
       loupeViewportBounds(committedKey, boardWidth, boardHeight, viewport.renderWidth, viewport.renderHeight),
@@ -144,14 +158,21 @@ export function useSprayLoupeVisibleHolds(
   }, [viewport, index, committedKey, holds, boardWidth, boardHeight]);
 
   useLayoutEffect(() => {
-    if (!viewport) return;
-    if (committedKey === null) setCommittedKey(currentViewportKey(viewport));
-    else runOnUI(publishLoupeViewport)(coverageSV, committedKey);
+    if (!viewport) {
+      return;
+    }
+    if (committedKey === null) {
+      setCommittedKey(currentViewportKey(viewport));
+    } else {
+      runOnUI(publishLoupeViewport)(coverageSV, committedKey);
+    }
   }, [viewport, committedKey, visible, coverageSV]);
   useLayoutEffect(
     () => () => {
       coverageSV.value = null;
-      if (viewport) viewport.readySV.value = false;
+      if (viewport) {
+        viewport.readySV.value = false;
+      }
     },
     [viewport, coverageSV],
   );

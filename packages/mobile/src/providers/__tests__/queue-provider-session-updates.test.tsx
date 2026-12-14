@@ -47,7 +47,9 @@ const ws = vi.hoisted(() => {
     getQueueUpdatesSink: () => queueUpdatesSink,
     getSubscriptionCleanups: () => subscriptionCleanups,
     emit: (eventName: WsEventName, event?: WsEvent) => {
-      for (const listener of listeners[eventName]) listener(event);
+      for (const listener of listeners[eventName]) {
+        listener(event);
+      }
     },
     client: {
       on: vi.fn((eventName: WsEventName, listener: (event?: WsEvent) => void) => {
@@ -616,7 +618,9 @@ describe('QueueProvider session update subscription', () => {
         expect(ws.getQueueUpdatesSink()).not.toBeNull();
       });
       const oldRoomSink = ws.getQueueUpdatesSink();
-      if (!oldRoomSink) throw new Error('queueUpdates subscription was not opened');
+      if (!oldRoomSink) {
+        throw new Error('queueUpdates subscription was not opened');
+      }
       const oldRoomCleanups = [...ws.getSubscriptionCleanups()];
       act(() => {
         oldRoomSink.next({
@@ -648,7 +652,9 @@ describe('QueueProvider session update subscription', () => {
         // has not committed the render that disposes session-1's callbacks.
         expect(ws.getQueueUpdatesSink()).toBe(oldRoomSink);
         expect(oldRoomCleanups).toHaveLength(2);
-        for (const cleanup of oldRoomCleanups) expect(cleanup).not.toHaveBeenCalled();
+        for (const cleanup of oldRoomCleanups) {
+          expect(cleanup).not.toHaveBeenCalled();
+        }
 
         const event =
           eventType === 'FullSync'
@@ -691,7 +697,9 @@ describe('QueueProvider session update subscription', () => {
     renderProvider((snapshot) => snapshots.push(snapshot));
     await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBe('session-1'));
     const sink = ws.getQueueUpdatesSink();
-    if (!sink) throw new Error('queueUpdates subscription was not opened');
+    if (!sink) {
+      throw new Error('queueUpdates subscription was not opened');
+    }
     const fullSync = (sequence: number, current: ClimbQueueItem) =>
       sink.next({
         data: {
@@ -789,7 +797,9 @@ describe('QueueProvider session update subscription', () => {
       expect(snapshots.at(-1)?.state.currentClimbQueueItem?.uuid).toBe('thin-target');
       expect(queueMutations.setCurrentClimb).not.toHaveBeenCalled();
       const sink = ws.getQueueUpdatesSink();
-      if (!sink) throw new Error('queueUpdates subscription was not opened');
+      if (!sink) {
+        throw new Error('queueUpdates subscription was not opened');
+      }
       act(() =>
         sink.next({
           data: {
@@ -1240,7 +1250,9 @@ describe('QueueProvider session update subscription', () => {
     const selectorSnapshotCount = selectorSnapshots.length;
     const sessionIdValue = selectorSnapshots.at(-1)?.sessionIdValue;
     const snapshot = snapshots.at(-1);
-    if (!snapshot || !sessionIdValue) throw new Error('queue selector snapshot was not captured');
+    if (!snapshot || !sessionIdValue) {
+      throw new Error('queue selector snapshot was not captured');
+    }
 
     act(() => {
       snapshot.addToQueue(makeQueueItem('queue-extra', 'climb-extra'));
@@ -1267,7 +1279,9 @@ describe('QueueProvider session update subscription', () => {
 
     const firstItem = makeQueueItem('queue-first', 'climb-first');
     const initialSnapshot = snapshots.at(-1);
-    if (!initialSnapshot) throw new Error('queue snapshot was not captured');
+    if (!initialSnapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
 
     act(() => {
       initialSnapshot.setCurrentClimb(firstItem);
@@ -1281,7 +1295,9 @@ describe('QueueProvider session update subscription', () => {
     const selectorSnapshotCount = selectorSnapshots.length;
     const secondItem = makeQueueItem('queue-second', 'climb-second');
     const activeSnapshot = snapshots.at(-1);
-    if (!activeSnapshot) throw new Error('active queue snapshot was not captured');
+    if (!activeSnapshot) {
+      throw new Error('active queue snapshot was not captured');
+    }
 
     act(() => {
       activeSnapshot.setCurrentClimb(secondItem);
@@ -1316,7 +1332,9 @@ describe('QueueProvider session update subscription', () => {
     });
     const queueSink = ws.getQueueUpdatesSink();
     const sessionSink = ws.getSessionUpdatesSink();
-    if (!queueSink || !sessionSink) throw new Error('subscription sinks were not captured');
+    if (!queueSink || !sessionSink) {
+      throw new Error('subscription sinks were not captured');
+    }
     const item = makeQueueItem('queue-current');
     const pushCurrent = (sequence: number, currentChangedBy: string) => {
       queueSink.next({
@@ -1378,7 +1396,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1420,7 +1440,9 @@ describe('QueueProvider session update subscription', () => {
     expect(selectorSnapshots.at(-1)?.isSharedSession).toBe(false);
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1489,7 +1511,9 @@ describe('QueueProvider session update subscription', () => {
       expect(selectorSnapshots.at(-1)).toBeDefined();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1531,7 +1555,9 @@ describe('QueueProvider session update subscription', () => {
       expect(selectorSnapshots.at(-1)).toBeDefined();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1573,7 +1599,9 @@ describe('QueueProvider session update subscription', () => {
       expect(selectorSnapshots.at(-1)).toBeDefined();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1620,7 +1648,9 @@ describe('QueueProvider session update subscription', () => {
       expect(selectorSnapshots.at(-1)).toBeDefined();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     const bo = { id: 'participant-2', username: 'Bo', userId: 'db-bo' };
     act(() => {
@@ -1704,7 +1734,9 @@ describe('QueueProvider session update subscription', () => {
       expect(selectorSnapshots.at(-1)).toBeDefined();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     const bo = { id: 'participant-2', username: 'Bo', userId: 'db-bo' };
     act(() => {
@@ -1744,7 +1776,9 @@ describe('QueueProvider session update subscription', () => {
 
     await waitFor(() => expect(ws.getSessionUpdatesSink()).not.toBeNull());
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1844,7 +1878,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
 
     await snapshot.confirmClimbOnWall('climb-1');
     await snapshot.reportWallDisconnect();
@@ -1866,7 +1902,9 @@ describe('QueueProvider session update subscription', () => {
     expect(snapshots.at(-1)?.isSessionWallLit).toBe(false);
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -1899,7 +1937,9 @@ describe('QueueProvider session update subscription', () => {
       expect(ws.getSessionUpdatesSink()).not.toBeNull();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
     const crewClock = (revision: number, targetSeconds: number, isSnapshot: boolean) => ({
       data: {
         sessionUpdates: {
@@ -1952,7 +1992,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     // Set a current climb, then light the wall via a confirm event.
     const currentItem = makeQueueItem('queue-current', 'climb-current');
@@ -2010,7 +2052,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     // The sessionUpdates document selects the SessionNameChanged fragment.
     const sessionUpdatesCall = ws.client.subscribe.mock.calls.find((args) =>
@@ -2046,7 +2090,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -2131,7 +2177,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     act(() => {
       sessionUpdatesSink.next({
@@ -2169,7 +2217,9 @@ describe('QueueProvider session update subscription', () => {
       expect(ws.getSessionUpdatesSink()).not.toBeNull();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     // The seed/reconcile snapshot carries the session's authoritative boardPath;
     // with no local change pending, its angle is applied to the wall.
@@ -2202,7 +2252,9 @@ describe('QueueProvider session update subscription', () => {
       expect(ws.getSessionUpdatesSink()).not.toBeNull();
     });
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     // Fire the local change (don't await — the hung mutation keeps it in flight).
     act(() => {
@@ -2239,7 +2291,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const oldSessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!oldSessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!oldSessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     await act(async () => {
       await snapshots.at(-1)?.joinSession('session-2', {
@@ -2295,7 +2349,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     let resolveStoredBoard!: (board: UserBoard) => void;
     activeBoard.getStoredActiveBoard.mockReturnValueOnce(
@@ -2344,7 +2400,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     let finishEndSession!: () => void;
     http.request.mockReturnValueOnce(
@@ -2392,7 +2450,9 @@ describe('QueueProvider session update subscription', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     let rejectEndSession!: (error: unknown) => void;
     http.request.mockReturnValueOnce(
@@ -2450,7 +2510,9 @@ describe('QueueProvider session update subscription', () => {
       climbs: [currentItem.climb, suggestedItem.climb],
     };
     const preparedSnapshot = snapshots.at(-1);
-    if (!preparedSnapshot) throw new Error('queue snapshot was not captured');
+    if (!preparedSnapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
 
     act(() => {
       preparedSnapshot.addToQueue(currentItem);
@@ -2587,7 +2649,9 @@ describe('QueueProvider mutation-failure resync', () => {
   // local queue wholesale, wiping any not-yet-synced optimistic slot (#4009).
   function pushFullSync(items: ClimbQueueItem[], current: ClimbQueueItem | null, sequence: number) {
     const sink = ws.getQueueUpdatesSink();
-    if (!sink) throw new Error('queueUpdates subscription was not opened');
+    if (!sink) {
+      throw new Error('queueUpdates subscription was not opened');
+    }
     const toWire = (item: ClimbQueueItem) => ({ uuid: item.uuid, climb: item.climb });
     sink.next({
       data: {
@@ -2651,7 +2715,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
 
     act(() => {
       void snapshot.addToQueue(makeQueueItem('local-add', 'climb-local'));
@@ -2680,7 +2746,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       prepared.addToQueue(makeQueueItem('to-remove', 'climb-remove'));
     });
@@ -2689,7 +2757,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.removeFromQueue('to-remove');
     });
@@ -2717,7 +2787,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setCurrentClimb(makeQueueItem('local-current', 'climb-local-current'));
     });
@@ -2763,7 +2835,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setCurrentClimb(makeQueueItem('local-current', 'climb-local-current'));
     });
@@ -2806,7 +2880,9 @@ describe('QueueProvider mutation-failure resync', () => {
     queueMutations.setCurrentClimb.mockRejectedValueOnce(makeRateLimitedError());
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setCurrentClimb(makeQueueItem('local-current', 'climb-local-current'));
     });
@@ -2954,7 +3030,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setCurrentClimb(makeQueueItem('local-current', 'climb-local-current'));
     });
@@ -3511,7 +3589,9 @@ describe('QueueProvider mutation-failure resync', () => {
     toast.showToast.mockClear();
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.reorderQueue('item-1', 0, 1);
     });
@@ -3549,7 +3629,9 @@ describe('QueueProvider mutation-failure resync', () => {
     queueMutations.addQueueItem.mockClear();
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setCurrentClimb(makeQueueItem('solo-current', 'climb-solo-current'));
     });
@@ -3587,7 +3669,9 @@ describe('QueueProvider mutation-failure resync', () => {
     toast.showToast.mockClear();
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setCurrentClimb(makeQueueItem('solo-current', 'climb-solo-current'));
     });
@@ -3617,7 +3701,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       const localCurrent = makeQueueItem('local-current', 'climb-local-current');
       snapshot.setQueue([localCurrent], localCurrent);
@@ -3652,7 +3738,9 @@ describe('QueueProvider mutation-failure resync', () => {
     toast.showToast.mockClear();
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.addToQueue(makeQueueItem('solo-add', 'climb-solo'));
     });
@@ -3694,7 +3782,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.addToQueue(makeQueueItem('local-add', 'climb-local'));
     });
@@ -3732,7 +3822,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.addToQueue(makeQueueItem('local-add', 'climb-local'));
     });
@@ -3762,7 +3854,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       prepared.addToQueue(makeQueueItem('to-remove', 'climb-remove'));
     });
@@ -3771,7 +3865,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.removeFromQueue('to-remove');
     });
@@ -3800,7 +3896,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.setQueue([makeQueueItem('replaced-one', 'climb-replaced-one')]);
     });
@@ -3832,7 +3930,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       prepared.addToQueue(makeQueueItem('clear-one', 'climb-clear-one'));
       prepared.addToQueue(makeQueueItem('clear-two', 'climb-clear-two'));
@@ -3842,7 +3942,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.clearQueue();
     });
@@ -3869,7 +3971,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       prepared.addToQueue(makeQueueItem('clear-one', 'climb-clear-one'));
     });
@@ -3878,7 +3982,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.clearQueue();
     });
@@ -3903,7 +4009,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       void prepared.addToQueue(makeQueueItem('bulk-one', 'climb-bulk-one'));
       void prepared.addToQueue(makeQueueItem('bulk-two', 'climb-bulk-two'));
@@ -3930,7 +4038,9 @@ describe('QueueProvider mutation-failure resync', () => {
     queueMutations.setQueue.mockClear();
 
     const beforeRemove = snapshots.at(-1);
-    if (!beforeRemove) throw new Error('queue snapshot was not captured');
+    if (!beforeRemove) {
+      throw new Error('queue snapshot was not captured');
+    }
     const restoredQueue = beforeRemove.state.queue;
     act(() => {
       beforeRemove.removeQueueItems(['bulk-one', 'bulk-two']);
@@ -3944,7 +4054,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const afterRemove = snapshots.at(-1);
-    if (!afterRemove) throw new Error('queue snapshot was not captured');
+    if (!afterRemove) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       afterRemove.restoreQueueItems(
         { queue: restoredQueue, currentClimbQueueItem: null },
@@ -3982,7 +4094,9 @@ describe('QueueProvider mutation-failure resync', () => {
     await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBe('session-1'));
 
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       void prepared.addToQueue(makeQueueItem('private-item', 'withdrawn-climb'));
     });
@@ -3994,13 +4108,17 @@ describe('QueueProvider mutation-failure resync', () => {
     queueMutations.removeQueueItem.mockClear();
     queueMutations.setQueue.mockClear();
     const beforeRemove = snapshots.at(-1);
-    if (!beforeRemove) throw new Error('queue snapshot was not captured');
+    if (!beforeRemove) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => beforeRemove.removeQueueItems(['private-item']));
     await waitFor(() => expect(snapshots.at(-1)?.state.queue).toEqual([]));
     await waitFor(() => expect(queueMutations.removeQueueItem).toHaveBeenCalledOnce());
 
     const afterRemove = snapshots.at(-1);
-    if (!afterRemove) throw new Error('queue snapshot was not captured');
+    if (!afterRemove) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       afterRemove.restoreQueueItems(
         { queue: beforeRemove.state.queue, currentClimbQueueItem: null },
@@ -4030,7 +4148,9 @@ describe('QueueProvider mutation-failure resync', () => {
       expect(snapshots.at(-1)?.sessionId).toBe('session-1');
     });
     const prepared = snapshots.at(-1);
-    if (!prepared) throw new Error('queue snapshot was not captured');
+    if (!prepared) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       void prepared.addToQueue(makeQueueItem('seq-one', 'climb-seq-one'));
       void prepared.addToQueue(makeQueueItem('seq-two', 'climb-seq-two'));
@@ -4049,11 +4169,15 @@ describe('QueueProvider mutation-failure resync', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       inFlight -= 1;
       events.push(`end:${uuid}`);
-      if (uuid === 'seq-two') throw new Error('network');
+      if (uuid === 'seq-two') {
+        throw new Error('network');
+      }
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.clearQueue();
     });
@@ -4089,7 +4213,9 @@ describe('QueueProvider mutation-failure resync', () => {
     });
 
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('queue snapshot was not captured');
+    if (!snapshot) {
+      throw new Error('queue snapshot was not captured');
+    }
     act(() => {
       snapshot.addToQueue(makeQueueItem('local-add', 'climb-local'));
     });
@@ -4125,7 +4251,9 @@ describe('QueueProvider mutation-failure resync', () => {
 
   function pushCurrentClimbChanged(item: ClimbQueueItem, sequence: number, correlationId: string | null) {
     const sink = ws.getQueueUpdatesSink();
-    if (!sink) throw new Error('queueUpdates subscription was not opened');
+    if (!sink) {
+      throw new Error('queueUpdates subscription was not opened');
+    }
     sink.next({
       data: {
         queueUpdates: {
@@ -5186,7 +5314,9 @@ describe('QueueProvider always-live wall control', () => {
     });
 
     const sessionUpdatesSink = ws.getSessionUpdatesSink();
-    if (!sessionUpdatesSink) throw new Error('session updates sink was not captured');
+    if (!sessionUpdatesSink) {
+      throw new Error('session updates sink was not captured');
+    }
 
     // A second participant joins — making this a true multi-member party. With
     // the driver/preview mechanics removed, every member (including us) keeps
@@ -5289,7 +5419,9 @@ describe('QueueProvider list-first swipes (#4829)', () => {
   // through setCurrentClimb, so nothing else would clear a stale list.
   function pushCurrentClimbChanged(item: ClimbQueueItem, sequence: number) {
     const sink = ws.getQueueUpdatesSink();
-    if (!sink) throw new Error('queueUpdates subscription was not opened');
+    if (!sink) {
+      throw new Error('queueUpdates subscription was not opened');
+    }
     sink.next({
       data: {
         queueUpdates: {

@@ -43,9 +43,13 @@ export function useCreateMyClimbsPlacement(
   }, []);
   const loading = myClimbs.body.kind === 'loading';
   const onLayout = useCallback(() => {
-    if (!revealRef.current) return;
+    if (!revealRef.current) {
+      return;
+    }
     // Keep following while the list is still arriving: its rows grow the shelf.
-    if (!loading) revealRef.current = false;
+    if (!loading) {
+      revealRef.current = false;
+    }
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
   }, [loading, scrollRef]);
 

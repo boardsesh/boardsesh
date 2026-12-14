@@ -149,7 +149,9 @@ async function writeV2AndStamp(
   } catch {
     return { key, status: 'verify-mismatch' };
   }
-  if (verifiedValue !== value) return { key, status: 'verify-mismatch' };
+  if (verifiedValue !== value) {
+    return { key, status: 'verify-mismatch' };
+  }
 
   // Record what BOTH namespaces hold now — legacy is passed in because it is not
   // always this value: a repair that propagates an unaware sign-out writes a
@@ -176,7 +178,9 @@ async function writeV2AndStamp(
  */
 async function reconcileExistingV2(key: string, existingV2: string): Promise<SecureKeyMigrationOutcome> {
   const stamp = await readNamespaceStamp(key);
-  if (stamp === null) return { key, status: 'already-v2' };
+  if (stamp === null) {
+    return { key, status: 'already-v2' };
+  }
 
   let legacyValue: string | null;
   try {
@@ -187,23 +191,31 @@ async function reconcileExistingV2(key: string, existingV2: string): Promise<Sec
     // so the key is handed to deferredReconcileKeys for the foreground retry.
     return { key, status: 'reconcile-deferred' };
   }
-  if (legacyValue === existingV2) return { key, status: 'already-v2' };
+  if (legacyValue === existingV2) {
+    return { key, status: 'already-v2' };
+  }
   // A null legacy value is NOT a reason to stop here. An empty legacy namespace
   // beside a stamp that still names a fingerprint is a sign-out performed on
   // rolled-back JS, which deletes the legacy item and leaves v2 alone; returning
   // early would hand that user back the credentials they signed out of. The verdict
   // knows the difference, so let it decide.
-  if (resolveNamespaceVerdict(stamp, existingV2, legacyValue) !== 'legacy-newer') return { key, status: 'already-v2' };
+  if (resolveNamespaceVerdict(stamp, existingV2, legacyValue) !== 'legacy-newer') {
+    return { key, status: 'already-v2' };
+  }
 
   // Same race, same guard as the copy below: the app writing this key in the
   // window between the legacy read and the v2 write would be undone by it.
-  if (wasSecureKeyTouchedThisProcess(key)) return { key, status: 'superseded' };
+  if (wasSecureKeyTouchedThisProcess(key)) {
+    return { key, status: 'superseded' };
+  }
 
   // Propagating a delete is a WRITE, not a delete: the tombstone reads as absent
   // through readSecureValue and, unlike SecItemDelete, can be verified by reading
   // it back. Legacy is left empty and stamped as such, so the next pass agrees
   // with itself instead of repairing this key on every launch.
-  if (legacyValue === null) return writeV2AndStamp(key, SECURE_STORE_TOMBSTONE, null, 'repaired');
+  if (legacyValue === null) {
+    return writeV2AndStamp(key, SECURE_STORE_TOMBSTONE, null, 'repaired');
+  }
 
   return writeV2AndStamp(key, legacyValue, contentOf(legacyValue), 'repaired');
 }
@@ -215,7 +227,9 @@ async function migrateKey(key: string): Promise<SecureKeyMigrationOutcome> {
   } catch {
     return { key, status: 'v2-read-failed' };
   }
-  if (existingV2 !== null) return reconcileExistingV2(key, existingV2);
+  if (existingV2 !== null) {
+    return reconcileExistingV2(key, existingV2);
+  }
 
   let legacyValue: string | null;
   try {
@@ -225,14 +239,18 @@ async function migrateKey(key: string): Promise<SecureKeyMigrationOutcome> {
     // been touched; the next foreground launch retries.
     return { key, status: 'legacy-read-failed' };
   }
-  if (legacyValue === null) return { key, status: 'absent' };
+  if (legacyValue === null) {
+    return { key, status: 'absent' };
+  }
 
   // Last statement before the write, and deliberately so: the app marks a key
   // synchronously on entry to any write or delete, so a mutation that started at
   // any point since this pass began is visible here. Writing `legacyValue` now
   // would resurrect a preference the user just cleared, or revert one they just
   // saved, because readSecureValue prefers the v2 copy this write would create.
-  if (wasSecureKeyTouchedThisProcess(key)) return { key, status: 'superseded' };
+  if (wasSecureKeyTouchedThisProcess(key)) {
+    return { key, status: 'superseded' };
+  }
 
   return writeV2AndStamp(key, legacyValue, contentOf(legacyValue), 'migrated');
 }
@@ -253,7 +271,9 @@ const lastReportedOutcomes = new Map<string, string>();
 
 function reportOutcomes(scope: string, outcomes: readonly SecureKeyMigrationOutcome[]): void {
   const signature = outcomes.map((outcome) => `${outcome.key}:${outcome.status}`).join(',');
-  if (lastReportedOutcomes.get(scope) === signature) return;
+  if (lastReportedOutcomes.get(scope) === signature) {
+    return;
+  }
   lastReportedOutcomes.set(scope, signature);
 
   const failures = outcomes.filter((outcome) => !SUCCESS_STATUSES.includes(outcome.status));
@@ -286,7 +306,9 @@ export async function migrateSecureKeysToV2(
   keys: readonly string[],
   scope: string,
 ): Promise<SecureKeyMigrationOutcome[]> {
-  if (!USES_V2_NAMESPACE) return [];
+  if (!USES_V2_NAMESPACE) {
+    return [];
+  }
 
   const outcomes: SecureKeyMigrationOutcome[] = [];
   // Sequential: these are keychain round-trips on a cold start, and the auth
@@ -328,8 +350,12 @@ export function createOnceRunner(task: () => Promise<boolean>): () => Promise<vo
   let inFlight: Promise<void> | null = null;
 
   return function runOnce(): Promise<void> {
-    if (completed) return Promise.resolve();
-    if (inFlight !== null) return inFlight;
+    if (completed) {
+      return Promise.resolve();
+    }
+    if (inFlight !== null) {
+      return inFlight;
+    }
     inFlight = task().then(
       (didComplete: boolean) => {
         completed = didComplete;

@@ -31,6 +31,8 @@ export function useOfflineDatabase(): SQLiteDatabase {
   const provided = useSQLiteContext();
   const published = useSyncExternalStore(subscribeDatabaseHandle, getDatabaseHandle, () => null);
   const downgrade = useSyncExternalStore(subscribeSchemaDowngrade, getSchemaDowngrade, () => null);
-  if (downgrade !== null) return refuseDatabase(provided, downgrade);
+  if (downgrade !== null) {
+    return refuseDatabase(provided, downgrade);
+  }
   return published ?? provided;
 }

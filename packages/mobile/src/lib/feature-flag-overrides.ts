@@ -33,7 +33,9 @@ const SERVER_SNAPSHOT: OverridesSnapshot = { overrides: EMPTY_OVERRIDES, loaded:
 
 function notify(): void {
   snapshot = { overrides: current, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 // Whole-object validation: if ANY value is neither boolean nor string the
@@ -42,12 +44,16 @@ function notify(): void {
 // keys — simpler and safer than partially trusting a malformed blob (the
 // tester can just re-set their flags).
 function isOverridesRecord(value: unknown): value is FeatureFlagOverrides {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   return Object.values(value).every((entry) => typeof entry === 'boolean' || typeof entry === 'string');
 }
 
 export async function loadFeatureFlagOverrides(): Promise<FeatureFlagOverrides> {
-  if (hasLoaded) return current;
+  if (hasLoaded) {
+    return current;
+  }
   const stored = await getPreference<unknown>(STORAGE_KEY);
   // A mutator may have set an override while we awaited storage. Merge rather
   // than replace: the persisted bag is the base, any keys a racing mutator wrote
@@ -61,7 +67,9 @@ export async function loadFeatureFlagOverrides(): Promise<FeatureFlagOverrides> 
   // The racing mutator's persist() only wrote its own keys; re-persist the
   // merged bag so the persisted flags it didn't know about survive the next
   // cold boot.
-  if (raced) void persist();
+  if (raced) {
+    void persist();
+  }
   return current;
 }
 
@@ -77,7 +85,9 @@ export function setFeatureFlagOverride(key: string, value: boolean | string): vo
 }
 
 export function clearFeatureFlagOverride(key: string): void {
-  if (!(key in current)) return;
+  if (!(key in current)) {
+    return;
+  }
   const next = { ...current };
   delete next[key];
   current = next;
@@ -89,7 +99,9 @@ export function clearFeatureFlagOverride(key: string): void {
 export function clearAllFeatureFlagOverrides(): void {
   // Nothing in memory to clear — return without touching storage. The one-time
   // load (if still pending) settles `loaded` on its own.
-  if (Object.keys(current).length === 0) return;
+  if (Object.keys(current).length === 0) {
+    return;
+  }
   current = EMPTY_OVERRIDES;
   hasLoaded = true;
   notify();
@@ -163,7 +175,9 @@ export function resetFeatureFlagOverridesForTests(): void {
   // Guard on the test env so the body is dead code in release builds (Metro
   // inlines NODE_ENV, so the reset logic gets stripped from the bundle). Vitest
   // sets NODE_ENV=test, where this runs normally.
-  if (process.env.NODE_ENV !== 'test') return;
+  if (process.env.NODE_ENV !== 'test') {
+    return;
+  }
   current = EMPTY_OVERRIDES;
   hasLoaded = false;
   loadPromise = null;

@@ -125,7 +125,9 @@ function SwipeActionInner({ translation, icon }: { translation: SharedValue<numb
   useAnimatedReaction(
     () => Math.abs(translation.value) >= COMMIT_THRESHOLD,
     (armed, wasArmed) => {
-      if (armed && !wasArmed) runOnJS(hapticLight)();
+      if (armed && !wasArmed) {
+        runOnJS(hapticLight)();
+      }
     },
   );
   const iconStyle = useAnimatedStyle(() => ({
@@ -315,13 +317,17 @@ export const LogbookRowView = memo(function LogbookRowView({
   actionableRef.current = actionable;
 
   const handleRowPress = useCallback(() => {
-    if (actionableRef.current) hapticSelection();
+    if (actionableRef.current) {
+      hapticSelection();
+    }
     onActivateRef.current(ascentRef.current);
   }, []);
 
   const handleEdit = useCallback(() => {
     const edit = onEditRef.current;
-    if (!edit) return;
+    if (!edit) {
+      return;
+    }
     hapticSuccess();
     edit(ascentRef.current, 'swipe');
   }, []);
@@ -331,7 +337,9 @@ export const LogbookRowView = memo(function LogbookRowView({
   // the ref points at after the await could delete the wrong tick.
   const handleDeleteRequest = useCallback(() => {
     const requestDelete = onDeleteRequestRef.current;
-    if (!requestDelete) return;
+    if (!requestDelete) {
+      return;
+    }
     hapticMedium();
     requestDelete(ascentRef.current, 'swipe');
   }, []);
@@ -339,8 +347,11 @@ export const LogbookRowView = memo(function LogbookRowView({
   const closeSwipe = useCallback(() => swipeableRef.current?.close(), []);
   const commitSwipe = useCallback(
     (direction: 'left' | 'right') => {
-      if (direction === 'right') handleEdit();
-      else handleDeleteRequest();
+      if (direction === 'right') {
+        handleEdit();
+      } else {
+        handleDeleteRequest();
+      }
     },
     [handleEdit, handleDeleteRequest],
   );
@@ -445,18 +456,27 @@ export const LogbookRowView = memo(function LogbookRowView({
 
   const accessibilityActions = useMemo(() => {
     const actions: { name: string; label?: string }[] = [...(ACTIVATE_ACCESSIBILITY_ACTIONS ?? [])];
-    if (onEdit) actions.push({ name: 'editEntry', label: editActionLabel });
-    if (onDeleteRequest) actions.push({ name: 'deleteEntry', label: deleteActionLabel });
+    if (onEdit) {
+      actions.push({ name: 'editEntry', label: editActionLabel });
+    }
+    if (onDeleteRequest) {
+      actions.push({ name: 'deleteEntry', label: deleteActionLabel });
+    }
     return [...actions, ...menu.accessibilityActions.filter((action) => !onEdit || action.name !== 'editEntry')];
   }, [onEdit, onDeleteRequest, editActionLabel, deleteActionLabel, menu.accessibilityActions]);
 
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
       const actionName = event.nativeEvent.actionName;
-      if (actionName === 'activate') handleRowPress();
-      else if (actionName === 'editEntry') onEditRef.current?.(ascentRef.current, 'a11y');
-      else if (actionName === 'deleteEntry') onDeleteRequestRef.current?.(ascentRef.current, 'a11y');
-      else menu.onAccessibilityAction(event);
+      if (actionName === 'activate') {
+        handleRowPress();
+      } else if (actionName === 'editEntry') {
+        onEditRef.current?.(ascentRef.current, 'a11y');
+      } else if (actionName === 'deleteEntry') {
+        onDeleteRequestRef.current?.(ascentRef.current, 'a11y');
+      } else {
+        menu.onAccessibilityAction(event);
+      }
     },
     [handleRowPress, menu.onAccessibilityAction],
   );

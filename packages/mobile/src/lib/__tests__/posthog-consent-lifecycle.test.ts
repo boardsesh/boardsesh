@@ -75,7 +75,9 @@ vi.mock('posthog-react-native', () => ({
       this.distinctId = accountId;
       const event = { event: '$identify', distinct_id: accountId, properties: {} };
       const beforeSend = this.options.before_send;
-      if (!this.optedOut && typeof beforeSend === 'function' && beforeSend(event)) sdk.events.push('$identify');
+      if (!this.optedOut && typeof beforeSend === 'function' && beforeSend(event)) {
+        sdk.events.push('$identify');
+      }
     }
     reset() {
       sdk.calls.push('reset');

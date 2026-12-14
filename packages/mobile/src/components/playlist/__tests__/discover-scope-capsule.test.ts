@@ -10,7 +10,9 @@ const KILTER = { boardType: 'kilter', layoutId: 1 };
 
 function capsule(input: Parameters<typeof buildDiscoverScopeCapsules>[0]): MenuCapsule {
   const [only] = buildDiscoverScopeCapsules(input, t);
-  if (only?.kind !== 'menu') throw new Error('expected one menu capsule');
+  if (only?.kind !== 'menu') {
+    throw new Error('expected one menu capsule');
+  }
   return only;
 }
 

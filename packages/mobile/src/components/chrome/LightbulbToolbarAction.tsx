@@ -45,7 +45,9 @@ export function LightbulbToolbarAction() {
     [canOpenControls, onLongPress],
   );
 
-  if (!available) return null;
+  if (!available) {
+    return null;
+  }
 
   return (
     <GlassToolbarAction
@@ -105,7 +107,9 @@ export function useToolbarLightbulb() {
 
   const handlePress = useCallback(() => {
     // A stop buzzes on its own; a dropped tap (just after a stop) does nothing.
-    if (takeTap()) return;
+    if (takeTap()) {
+      return;
+    }
     hapticLight();
     onPress();
   }, [takeTap, onPress]);

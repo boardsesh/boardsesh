@@ -57,7 +57,9 @@ type PlayerButtonsRecord = (SectionLayoutRecord & { readonly boardControl?: stri
 function legacyPlayerButtonsRecord(): PlayerButtonsRecord {
   const hasV3 = hasSetting('playerButtonsV3');
   const stored: unknown = getSetting(hasV3 ? 'playerButtonsV3' : 'playerButtonsV2');
-  if (typeof stored !== 'object' || stored === null || !('version' in stored) || stored.version !== 1) return null;
+  if (typeof stored !== 'object' || stored === null || !('version' in stored) || stored.version !== 1) {
+    return null;
+  }
   const record = stored as { order?: unknown; visible?: unknown; boardControl?: unknown };
   const boardControl = sanitisePlayerBoardControl(record.boardControl);
   const spec = hasV3 ? V3_PLAYER_BUTTONS : V2_PLAYER_BUTTONS;
@@ -65,7 +67,9 @@ function legacyPlayerButtonsRecord(): PlayerButtonsRecord {
   const order = withUnknownSectionsKept(spec, buttons.order, record.order);
   const unknownVisible = unknownSectionVisibility(spec, record.visible);
   const keepsUnknown = order.length > buttons.order.length || Object.keys(unknownVisible).length > 0;
-  if (!keepsUnknown && isSameSectionLayout(buttons, spec.defaults)) return withBoardControl(null, boardControl);
+  if (!keepsUnknown && isSameSectionLayout(buttons, spec.defaults)) {
+    return withBoardControl(null, boardControl);
+  }
   const migrated = sanitiseSectionLayout(PLAYER_BUTTONS_LAYOUT, { order });
   return withBoardControl(
     {
@@ -90,7 +94,9 @@ try {
   // The new defaults remain usable if the old store cannot be read either.
 }
 subscribeSettings((change) => {
-  if (change.kind === 'reset' || change.key === 'playerButtonsV4') unwrittenMigration = undefined;
+  if (change.kind === 'reset' || change.key === 'playerButtonsV4') {
+    unwrittenMigration = undefined;
+  }
 });
 
 function readPlayerButtonsRecord(): unknown {
@@ -124,7 +130,9 @@ function withBoardControl(
   boardControl: PlayerBoardControl,
 ): (SectionLayoutRecord & { boardControl?: string }) | null {
   if (boardControl === DEFAULT_PLAYER_BOARD_CONTROL) {
-    if (record === null) return null;
+    if (record === null) {
+      return null;
+    }
     const { order, visible } = record;
     return { version: 1, order, visible };
   }
@@ -138,7 +146,9 @@ function withBoardControl(
 
 /** Choose the wall button or the bulb, keeping the buttons' order and switches. */
 export function setPlayerBoardControl(boardControl: PlayerBoardControl): void {
-  if (readBoardControl() === boardControl) return;
+  if (readBoardControl() === boardControl) {
+    return;
+  }
   let stored: SectionLayoutRecord | null = null;
   try {
     const current = readPlayerButtonsRecord();
@@ -209,8 +219,12 @@ export function restorePlayerButtonDefaults(): void {
   setPlayerBoardControl(DEFAULT_PLAYER_BOARD_CONTROL);
   playerButtonsStore.restoreDefaults();
   // Written only when they differ, so a restore doesn't wake every settings reader twice.
-  if (hasSetting('playerPreviousNext')) resetSetting('playerPreviousNext');
-  if (getSetting('playerMirrorBadge') !== DEFAULT_PLAYER_MIRROR_BADGE) resetSetting('playerMirrorBadge');
+  if (hasSetting('playerPreviousNext')) {
+    resetSetting('playerPreviousNext');
+  }
+  if (getSetting('playerMirrorBadge') !== DEFAULT_PLAYER_MIRROR_BADGE) {
+    resetSetting('playerMirrorBadge');
+  }
   if (sanitisePlayerButtonsPosition(getSetting('playerButtonsPosition')) !== DEFAULT_PLAYER_BUTTONS_POSITION) {
     setSetting('playerButtonsPosition', DEFAULT_PLAYER_BUTTONS_POSITION);
   }
@@ -219,7 +233,9 @@ export function restorePlayerButtonDefaults(): void {
 // Absence is a separate snapshot from false: restoring the default after a
 // mouse is attached must notify React even when the launch default was false.
 function readStoredPreviousNext(): boolean | undefined {
-  if (!hasSetting('playerPreviousNext')) return undefined;
+  if (!hasSetting('playerPreviousNext')) {
+    return undefined;
+  }
   const stored = getSetting('playerPreviousNext');
   return typeof stored === 'boolean' ? stored : undefined;
 }

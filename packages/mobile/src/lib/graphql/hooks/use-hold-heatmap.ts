@@ -62,7 +62,9 @@ export function useHoldHeatmap(
   const isUnavailable = query.data !== undefined && 'unavailable' in query.data && query.data.unavailable === true;
   const statsByHoldId = useMemo(() => {
     const stats = new Map<number, HoldStat>();
-    for (const holdStat of holdStats) stats.set(holdStat.holdId, holdStat);
+    for (const holdStat of holdStats) {
+      stats.set(holdStat.holdId, holdStat);
+    }
     return stats;
   }, [holdStats]);
 

@@ -221,7 +221,9 @@ beforeEach(() => {
   resetLockScreenLightingForTests();
   clearRelayReceipt();
   clearCrewPutUp();
-  for (const effect of Object.values(effects)) effect.mockClear();
+  for (const effect of Object.values(effects)) {
+    effect.mockClear();
+  }
   bluetoothDisconnect.mockClear();
   bluetoothLight.mockClear();
 });
@@ -921,11 +923,15 @@ describe('DriveModeWatcher: the timed drive', () => {
     // Suspended: the wall clock moves on, the timer does not run.
     vi.setSystemTime(Date.now() + 60_000);
     act(() => {
-      for (const listener of appState.listeners) listener('background');
+      for (const listener of appState.listeners) {
+        listener('background');
+      }
     });
     expect(getDriveMode()?.phase).toBe('live');
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(getLastDriveModeExitReason()).toBe('window_ended');
   });
@@ -937,7 +943,9 @@ describe('DriveModeWatcher: the timed drive', () => {
     act(() => emitWallConfirm('climb-a', 'self'));
     vi.setSystemTime(Date.now() + 10_000);
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(getDriveMode()?.phase).toBe('live');
   });
@@ -948,7 +956,9 @@ describe('DriveModeWatcher: the timed drive', () => {
     driveLive();
     act(() => {
       vi.advanceTimersByTime(10 * 60_000);
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(getDriveMode()?.phase).toBe('live');
   });
@@ -1138,7 +1148,9 @@ describe('DriveModeWatcher: a timed drive started from the Lock Screen', () => {
 
   function foreground(): void {
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
   }
 
@@ -1370,13 +1382,17 @@ describe('DriveModeWatcher: a stop from the Lock Screen bulb', () => {
 
   function stopEvent(): void {
     act(() => {
-      for (const listener of lockScreen.stopListeners) listener();
+      for (const listener of lockScreen.stopListeners) {
+        listener();
+      }
     });
   }
 
   function foreground(): void {
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
   }
 
@@ -1451,7 +1467,9 @@ describe('DriveModeWatcher: a stop from the Lock Screen bulb', () => {
     vi.setSystemTime(Date.now() + 5_000);
     lockScreenStop();
     await act(async () => {
-      for (const listener of lockScreen.stopListeners) listener();
+      for (const listener of lockScreen.stopListeners) {
+        listener();
+      }
       await Promise.resolve();
     });
     expect(bluetoothDisconnect).toHaveBeenCalledExactlyOnceWith('driving_ended');
@@ -1734,11 +1752,13 @@ describe('DriveModeWatcher: Disconnect Bluetooth when driving ends', () => {
     const watcher = mount();
     driveLive();
     watcher.change({});
-    if (change) watcher.change(change);
-    else
+    if (change) {
+      watcher.change(change);
+    } else {
       act(() => {
         exitDriveMode('commit_failed');
       });
+    }
     expect(getLastDriveModeExitReason()).toBe(reason);
     expect(bluetoothDisconnect).not.toHaveBeenCalled();
   });
@@ -1912,7 +1932,9 @@ describe('DriveModeWatcher: Disconnect Bluetooth when driving ends', () => {
       updatedAtMs: Date.now() - 10_000,
     };
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(effects.track).toHaveBeenCalledWith(
       'Drive Mode Ended',
@@ -1940,7 +1962,9 @@ describe('DriveModeWatcher: Disconnect Bluetooth when driving ends', () => {
     expect(getLastDriveModeExitReason()).toBe('window_ended');
     expect(getDriveMode()).toBeNull();
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(bluetoothDisconnect).not.toHaveBeenCalled();
   });
@@ -1954,7 +1978,9 @@ describe('DriveModeWatcher: Disconnect Bluetooth when driving ends', () => {
     openTimedDrive();
     vi.setSystemTime(Date.now() + 60_000);
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(getLastDriveModeExitReason()).toBe('window_ended');
     expect(bluetoothDisconnect).toHaveBeenCalledExactlyOnceWith('driving_ended');
@@ -1970,12 +1996,16 @@ describe('DriveModeWatcher: Disconnect Bluetooth when driving ends', () => {
     }
 
     function settlePress(): void {
-      if (lockScreen.press) lockScreen.press = { ...lockScreen.press, settledAtMs: Date.now() };
+      if (lockScreen.press) {
+        lockScreen.press = { ...lockScreen.press, settledAtMs: Date.now() };
+      }
     }
 
     function foreground(): void {
       act(() => {
-        for (const listener of appState.listeners) listener('active');
+        for (const listener of appState.listeners) {
+          listener('active');
+        }
       });
     }
 

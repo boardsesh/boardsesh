@@ -12,10 +12,20 @@ export type ShouldOfferLinkDecision = 'wait' | 'none' | 'show';
 
 // Unknown storage or credentials never count as an unlinked account.
 export function shouldOfferLink(input: ShouldOfferLinkInput): ShouldOfferLinkDecision {
-  if (!input.enabled || !isLinkableBoard(input.boardType) || input.isOffline) return 'none';
-  if (input.answered === undefined) return 'wait';
-  if (input.answered) return 'none';
-  if (input.hasLinkedAccount === undefined) return 'wait';
-  if (input.hasLinkedAccount) return 'none';
+  if (!input.enabled || !isLinkableBoard(input.boardType) || input.isOffline) {
+    return 'none';
+  }
+  if (input.answered === undefined) {
+    return 'wait';
+  }
+  if (input.answered) {
+    return 'none';
+  }
+  if (input.hasLinkedAccount === undefined) {
+    return 'wait';
+  }
+  if (input.hasLinkedAccount) {
+    return 'none';
+  }
   return 'show';
 }

@@ -55,7 +55,9 @@ export const SprayPublishSweep = React.memo(function SprayPublishSweep({
   const onPath = useMemo(() => {
     let path = '';
     for (const hold of holds) {
-      if (holdRole(hold) === 'on') path += holdPathData(hold);
+      if (holdRole(hold) === 'on') {
+        path += holdPathData(hold);
+      }
     }
     return path;
   }, [holds]);
@@ -70,7 +72,9 @@ export const SprayPublishSweep = React.memo(function SprayPublishSweep({
     [renderHeight],
   );
 
-  if (renderWidth <= 0 || renderHeight <= 0 || !onPath) return null;
+  if (renderWidth <= 0 || renderHeight <= 0 || !onPath) {
+    return null;
+  }
 
   return (
     <Animated.View pointerEvents="none" style={[styles.clip, { width: renderWidth }, clipStyle]}>

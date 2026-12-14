@@ -18,13 +18,18 @@ let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
-  for (const key of ENV_KEYS) delete process.env[key];
+  for (const key of ENV_KEYS) {
+    delete process.env[key];
+  }
 });
 
 afterEach(() => {
   for (const key of ENV_KEYS) {
-    if (savedEnv[key] === undefined) delete process.env[key];
-    else process.env[key] = savedEnv[key];
+    if (savedEnv[key] === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = savedEnv[key];
+    }
   }
 });
 
@@ -48,7 +53,9 @@ function projectRoot(withCert: boolean): string {
   return root;
 }
 afterEach(() => {
-  while (roots.length) rmSync(roots.pop() as string, { recursive: true, force: true });
+  while (roots.length) {
+    rmSync(roots.pop() as string, { recursive: true, force: true });
+  }
 });
 
 const EAS_URL = `https://u.expo.dev/${PROJECT_ID}`;

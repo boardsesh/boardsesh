@@ -55,15 +55,21 @@ export function advanceFinger(
   while (next < beats.length && beats[next].atMs <= elapsedMs) {
     const beat = beats[next];
     if (beat.kind === 'down') {
-      if (!down) actions.push({ kind: 'down' });
+      if (!down) {
+        actions.push({ kind: 'down' });
+      }
       down = true;
       fromX = 0;
     } else if (beat.kind === 'move') {
       // Lands exactly on the beat, whatever the frame rate, so a release reads it.
-      if (down) actions.push({ kind: 'move', translationX: beat.translationX });
+      if (down) {
+        actions.push({ kind: 'move', translationX: beat.translationX });
+      }
       fromX = beat.translationX;
     } else if (beat.kind === 'up') {
-      if (down) actions.push({ kind: 'up', velocityX: beat.velocityX });
+      if (down) {
+        actions.push({ kind: 'up', velocityX: beat.velocityX });
+      }
       down = false;
       fromX = 0;
     }
@@ -157,7 +163,9 @@ export function useVirtualFinger(
 
   const finish = useCallback((runId: number) => {
     // Already stopped, ended by a remount, or replaced: reported (or not) then.
-    if (activeRunRef.current !== runId) return;
+    if (activeRunRef.current !== runId) {
+      return;
+    }
     activeRunRef.current = null;
     frameCallbackRef.current?.setActive(false);
     onDoneRef.current?.(runId);
@@ -167,14 +175,20 @@ export function useVirtualFinger(
     (frameInfo: FrameInfo) => {
       'worklet';
       const current = playing.value;
-      if (finger === null || !current.active) return;
+      if (finger === null || !current.active) {
+        return;
+      }
       const startedAt = current.startedAt ?? frameInfo.timestamp;
       const elapsedMs = (frameInfo.timestamp - startedAt) / slowdownValue.value;
       const advanced = advanceFinger(beats.value, current.playhead, elapsedMs);
       for (const action of advanced.actions) {
-        if (action.kind === 'down') finger.down();
-        else if (action.kind === 'move') finger.move(action.translationX);
-        else finger.up(action.velocityX);
+        if (action.kind === 'down') {
+          finger.down();
+        } else if (action.kind === 'move') {
+          finger.move(action.translationX);
+        } else {
+          finger.up(action.velocityX);
+        }
       }
       if (advanced.done) {
         playing.value = IDLE;
@@ -213,29 +227,39 @@ export function useVirtualFinger(
   const scriptBeats = run?.script.beats ?? null;
   useEffect(() => {
     if (runId === null || scriptBeats === null) {
-      if (activeRunRef.current === null) return;
+      if (activeRunRef.current === null) {
+        return;
+      }
       activeRunRef.current = null;
       frameCallback.setActive(false);
       runOnUI((current: CarouselVirtualFinger | null) => {
         'worklet';
-        if (current !== null && playing.value.playhead.down) current.up(0);
+        if (current !== null && playing.value.playhead.down) {
+          current.up(0);
+        }
         playing.value = IDLE;
       })(finger);
       return;
     }
-    if (startedRunRef.current === runId) return;
+    if (startedRunRef.current === runId) {
+      return;
+    }
     if (!hasCarousel) {
       startedRunRef.current = runId;
       onDoneRef.current?.(runId);
       return;
     }
-    if (finger === null) return;
+    if (finger === null) {
+      return;
+    }
     startedRunRef.current = runId;
     activeRunRef.current = runId;
     runOnUI((nextBeats: readonly FingerBeat[], nextRunId: number, current: CarouselVirtualFinger) => {
       'worklet';
       // Replacing a run mid-stroke: its finger lets go first.
-      if (playing.value.playhead.down) current.up(0);
+      if (playing.value.playhead.down) {
+        current.up(0);
+      }
       beats.value = nextBeats;
       playing.value = { active: true, runId: nextRunId, startedAt: null, playhead: FINGER_START };
     })(scriptBeats, runId, finger);

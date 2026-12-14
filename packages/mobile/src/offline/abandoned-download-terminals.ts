@@ -156,7 +156,9 @@ export async function reportAbandonedDownloadOnDisable(db: SQLiteDatabase, scope
       isScopeDownloadStarted(db, scopeKey),
       isScopeDownloadComplete(db, scopeKey),
     ]);
-    if (!started || complete) return;
+    if (!started || complete) {
+      return;
+    }
     await closeDelistedScopeFunnel(db, scopeKey);
   } catch (error) {
     if (__DEV__) {
@@ -190,11 +192,15 @@ export async function sweepDelistedDownloadTerminals(db: SQLiteDatabase): Promis
     // previous account's downloads as this account's (#6563).
     const enabledScopeKeys = new Set(getSetting('syncEnabledBoards'));
     const unfinished = await getUnfinishedDownloadScopeKeys(db);
-    if (unfinished.length === 0) return;
+    if (unfinished.length === 0) {
+      return;
+    }
     for (const scopeKey of unfinished) {
       // Still enabled means still downloading — a board-data crawl legitimately
       // spans launches, and its Started is meant to stay open across all of them.
-      if (enabledScopeKeys.has(scopeKey)) continue;
+      if (enabledScopeKeys.has(scopeKey)) {
+        continue;
+      }
       await closeScopeFunnelQuietly(scopeKey, () => closeDelistedScopeFunnel(db, scopeKey));
     }
   } catch (error) {

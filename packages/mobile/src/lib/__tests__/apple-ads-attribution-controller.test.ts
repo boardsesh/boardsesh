@@ -220,7 +220,9 @@ describe('Apple Ads attribution lifecycle', () => {
     const pendingWrite = deferred<void>();
     const write = harness.dependencies.write;
     harness.dependencies.write = vi.fn(async (record) => {
-      if (record.result) await pendingWrite.promise;
+      if (record.result) {
+        await pendingWrite.promise;
+      }
       await write(record);
     });
     const controller = createAppleAdsAttributionController(harness.dependencies);
@@ -248,9 +250,13 @@ describe('Apple Ads attribution lifecycle', () => {
       harness.dependencies.write = vi.fn(async () => {
         throw new Error('Storage temporarily unavailable');
       });
-      if (transition === 'signout') harness.account(null);
-      else if (transition === 'replacement') harness.account(OTHER);
-      else harness.deny();
+      if (transition === 'signout') {
+        harness.account(null);
+      } else if (transition === 'replacement') {
+        harness.account(OTHER);
+      } else {
+        harness.deny();
+      }
       await controller.reconcile();
       expect(harness.stored().result).toEqual(ATTRIBUTED);
 

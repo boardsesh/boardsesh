@@ -22,7 +22,9 @@ export function useSwipeDirectionLock() {
       onTouchesDown: (event: GestureTouchEvent) => {
         'worklet';
         const touch = event.allTouches[0];
-        if (!touch) return;
+        if (!touch) {
+          return;
+        }
         startX.value = touch.absoluteX;
         startY.value = touch.absoluteY;
         scrolling.value = false;
@@ -30,7 +32,9 @@ export function useSwipeDirectionLock() {
       onTouchesMove: (event: GestureTouchEvent) => {
         'worklet';
         const touch = event.allTouches[0];
-        if (!touch || scrolling.value) return;
+        if (!touch || scrolling.value) {
+          return;
+        }
         const travelX = Math.abs(touch.absoluteX - startX.value);
         const travelY = Math.abs(touch.absoluteY - startY.value);
         if (travelY >= SWIPE_DIRECTION_LOCK && travelY >= travelX) {
@@ -41,8 +45,11 @@ export function useSwipeDirectionLock() {
       },
       onTouchesUp: (event: GestureTouchEvent) => {
         'worklet';
-        if (scrolling.value) GestureStateManager.deactivate(event.handlerTag);
-        else GestureStateManager.fail(event.handlerTag);
+        if (scrolling.value) {
+          GestureStateManager.deactivate(event.handlerTag);
+        } else {
+          GestureStateManager.fail(event.handlerTag);
+        }
       },
       onTouchesCancel: (event: GestureTouchEvent) => {
         'worklet';

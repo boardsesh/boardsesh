@@ -24,7 +24,9 @@ export type PreviewFirstSpotlightRecord = {
 const NEVER_SHOWN: PreviewFirstSpotlightRecord = { shownAt: null, dismissed: false };
 
 function isRecord(value: unknown): value is PreviewFirstSpotlightRecord {
-  if (value === null || typeof value !== 'object') return false;
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
   const { shownAt, dismissed } = value as Record<string, unknown>;
   return (shownAt === null || typeof shownAt === 'number') && typeof dismissed === 'boolean';
 }
@@ -45,7 +47,9 @@ export async function loadPreviewFirstSpotlight(): Promise<PreviewFirstSpotlight
 
 /** Pure: whether the card is pinned right now. */
 export function isPreviewFirstSpotlightActive(record: PreviewFirstSpotlightRecord, now: number): boolean {
-  if (record.dismissed) return false;
+  if (record.dismissed) {
+    return false;
+  }
   return record.shownAt === null || now - record.shownAt < PREVIEW_FIRST_SPOTLIGHT_MS;
 }
 
@@ -54,7 +58,9 @@ export async function markPreviewFirstSpotlightShown(
   record: PreviewFirstSpotlightRecord,
   now: number,
 ): Promise<PreviewFirstSpotlightRecord> {
-  if (record.shownAt !== null) return record;
+  if (record.shownAt !== null) {
+    return record;
+  }
   const next = { ...record, shownAt: now };
   await secureStorePreferences.set(CHANGELOG_PREVIEW_FIRST_SPOTLIGHT_KEY, next);
   return next;

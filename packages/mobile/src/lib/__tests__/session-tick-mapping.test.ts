@@ -137,7 +137,9 @@ describe('sessionTickToClimb → resolveDisplayGrade (framed path grade)', () =>
   const gradeFormat = 'v-grade' as const;
   function resolveFramedGrade(tick: SessionDetailTick, useBoardseshGrades: boolean) {
     const climb = sessionTickToClimb(tick);
-    if (!climb) throw new Error('expected a framed climb');
+    if (!climb) {
+      throw new Error('expected a framed climb');
+    }
     return resolveDisplayGrade(climb, { useBoardseshGrades, gradeFormat });
   }
 

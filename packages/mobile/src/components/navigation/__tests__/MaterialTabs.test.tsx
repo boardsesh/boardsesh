@@ -26,7 +26,9 @@ vi.mock('react-native', () => ({
     accessibilityLabel?: string;
     onLayout?: LayoutHandler;
   }) => {
-    if (accessibilityRole === 'tablist') layoutHandlers.container = onLayout;
+    if (accessibilityRole === 'tablist') {
+      layoutHandlers.container = onLayout;
+    }
     return createElement('div', { role: accessibilityRole, 'aria-label': accessibilityLabel }, children);
   },
 }));
@@ -54,7 +56,9 @@ vi.mock('react-native-reanimated', () => ({
 
 vi.mock('../../Text', () => ({
   Text: ({ children, onLayout }: { children?: ReactNode; onLayout?: LayoutHandler }) => {
-    if (typeof children === 'string' && onLayout) layoutHandlers.labels.set(children, onLayout);
+    if (typeof children === 'string' && onLayout) {
+      layoutHandlers.labels.set(children, onLayout);
+    }
     return createElement('span', null, children);
   },
 }));

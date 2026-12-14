@@ -15,8 +15,12 @@ let installed: BluetoothTransportRuntime | undefined;
 let consumed = false;
 
 export function installBluetoothTransport(runtime: BluetoothTransportRuntime): void {
-  if (installed === runtime) return;
-  if (consumed || installed) throw new Error('Bluetooth transport must be installed once, before application startup');
+  if (installed === runtime) {
+    return;
+  }
+  if (consumed || installed) {
+    throw new Error('Bluetooth transport must be installed once, before application startup');
+  }
   installed = runtime;
 }
 

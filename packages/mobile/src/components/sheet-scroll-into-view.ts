@@ -63,7 +63,9 @@ export function revealScrollOffset({
   currentOffset,
   margin,
 }: RevealGeometry): number | null {
-  if (viewportHeight <= 0) return null;
+  if (viewportHeight <= 0) {
+    return null;
+  }
   const fits = targetHeight + margin <= viewportHeight;
   const targetBottom = targetY + targetHeight + (fits ? margin : 0);
   let next: number;
@@ -171,12 +173,18 @@ export function useSheetScrollIntoViewHost({
   const revealActive = useCallback(() => {
     const target = activeTargetRef.current;
     const scrollView = scrollRef.current;
-    if (!target || !scrollView) return;
+    if (!target || !scrollView) {
+      return;
+    }
     const contentView = contentViewOf(scrollView);
-    if (!contentView) return;
+    if (!contentView) {
+      return;
+    }
     target.measureLayout(contentView, (_left, top, _width, height) => {
       // The field may have blurred while the measurement was in flight.
-      if (activeTargetRef.current !== target) return;
+      if (activeTargetRef.current !== target) {
+        return;
+      }
       const next = revealScrollOffset({
         targetY: top,
         targetHeight: height,
@@ -185,20 +193,26 @@ export function useSheetScrollIntoViewHost({
         currentOffset: offsetRef.current,
         margin: SHEET_REVEAL_MARGIN,
       });
-      if (next == null) return;
+      if (next == null) {
+        return;
+      }
       offsetRef.current = next;
       scrollView.scrollTo({ y: next, animated: true });
     });
   }, []);
 
   const scrollIntoView = useMemo<SheetScrollIntoView | null>(() => {
-    if (Platform.OS === 'web') return null;
+    if (Platform.OS === 'web') {
+      return null;
+    }
     return {
       reveal: (target) => {
         activeTargetRef.current = target;
         const detent = detentRef.current;
         const next = keyboardDetentIndex(detent.activeIndex, detent.lastDetentIndex);
-        if (next != null) detent.snapToIndex(next);
+        if (next != null) {
+          detent.snapToIndex(next);
+        }
         revealActive();
       },
       follow: (target) => {
@@ -206,7 +220,9 @@ export function useSheetScrollIntoViewHost({
         revealActive();
       },
       release: (target) => {
-        if (activeTargetRef.current === target) activeTargetRef.current = null;
+        if (activeTargetRef.current === target) {
+          activeTargetRef.current = null;
+        }
       },
     };
   }, [revealActive]);
@@ -215,7 +231,9 @@ export function useSheetScrollIntoViewHost({
     (event: LayoutChangeEvent) => {
       onBodyLayout?.(event);
       const { height } = event.nativeEvent.layout;
-      if (height === viewportHeightRef.current) return;
+      if (height === viewportHeightRef.current) {
+        return;
+      }
       viewportHeightRef.current = height;
       revealActive();
     },

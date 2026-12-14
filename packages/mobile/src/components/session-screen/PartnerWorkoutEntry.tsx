@@ -28,7 +28,9 @@ export function PartnerWorkoutEntry({
   const enabled = useAppWorkoutsFlag();
   const credentialGeneration = getCredentialGeneration();
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     let cancelled = false;
     void hydratePartnerWorkout(
       sessionId,

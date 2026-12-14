@@ -51,10 +51,16 @@ export function keepSameBoardSearchResults<TData>(
   previousData: TData | undefined,
   previousQueryKey: QueryKey | undefined,
 ): TData | undefined {
-  if (previousData === undefined || !previousQueryKey) return undefined;
-  if (previousQueryKey[0] !== INFINITE_SEARCH_CLIMBS_QUERY_KEY[0]) return undefined;
+  if (previousData === undefined || !previousQueryKey) {
+    return undefined;
+  }
+  if (previousQueryKey[0] !== INFINITE_SEARCH_CLIMBS_QUERY_KEY[0]) {
+    return undefined;
+  }
   const previousInput = previousQueryKey[INFINITE_SEARCH_CLIMBS_QUERY_KEY.length];
-  if (!isRecord(previousInput)) return undefined;
+  if (!isRecord(previousInput)) {
+    return undefined;
+  }
   const isSameBoard =
     previousInput.boardName === boardScope.boardName &&
     previousInput.layoutId === boardScope.layoutId &&
@@ -76,7 +82,9 @@ export function useInfiniteSearchClimbs(
   // unchanged. A board switch must therefore mint a new function, or the old
   // board's rows would stay up until the new board's first page lands.
   const placeholderData = useMemo(() => {
-    if (!keepPreviousResults) return undefined;
+    if (!keepPreviousResults) {
+      return undefined;
+    }
     const boardScope: SearchClimbsBoardScope = { boardName, layoutId, sizeId, setIds };
     return (
       previousData: InfiniteData<SearchClimbsQueryResponse, number> | undefined,

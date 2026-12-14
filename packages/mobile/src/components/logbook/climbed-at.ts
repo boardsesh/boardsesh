@@ -53,9 +53,13 @@ export function formatTimeForDisplay(date: Date): string {
 
 /** The original ISO timestamp still drives the logbook. This records what was actually selected. */
 export function selectedTickReportingTime(date: Date, selectedClock: boolean): TickReportingTimeInput | undefined {
-  if (selectedClock) return { precision: 'instant' };
+  if (selectedClock) {
+    return { precision: 'instant' };
+  }
   const timeZone = getDeviceTimezone();
-  if (!timeZone) return undefined;
+  if (!timeZone) {
+    return undefined;
+  }
   const year = String(date.getFullYear()).padStart(4, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

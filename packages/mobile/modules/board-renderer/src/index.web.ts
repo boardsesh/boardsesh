@@ -77,7 +77,9 @@ const WASM_GLUE_FILE = 'board_renderer_wasm.js';
 const WASM_BINARY_FILE = 'board_renderer_wasm_bg.wasm';
 
 function resolveWasmAssetUrl(fileName: string): string {
-  if (typeof location === 'undefined') return `${WEB_APP_BASE_PATH}wasm/${fileName}`;
+  if (typeof location === 'undefined') {
+    return `${WEB_APP_BASE_PATH}wasm/${fileName}`;
+  }
   const configuredBase =
     typeof document !== 'undefined' ? document.querySelector('base')?.getAttribute('href') : undefined;
   const unresolvedBasePath =
@@ -96,7 +98,9 @@ let wasmInitPromise: Promise<(configJson: string) => Uint8Array> | null = null;
  * board-render worker.
  */
 function ensureWasmInitialized(): Promise<(configJson: string) => Uint8Array> {
-  if (renderOverlayFn) return Promise.resolve(renderOverlayFn);
+  if (renderOverlayFn) {
+    return Promise.resolve(renderOverlayFn);
+  }
   if (!wasmInitPromise) {
     wasmInitPromise = (async () => {
       try {
@@ -141,26 +145,36 @@ async function encodeRgbaToPngBlob(
   width: number,
   height: number,
 ): Promise<Blob> {
-  if (typeof ImageData === 'undefined') throw new Error('ImageData is unavailable in this browser');
+  if (typeof ImageData === 'undefined') {
+    throw new Error('ImageData is unavailable in this browser');
+  }
   const imageData = new ImageData(rgba, width, height);
 
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('Failed to get 2d context from OffscreenCanvas');
+    if (!context) {
+      throw new Error('Failed to get 2d context from OffscreenCanvas');
+    }
     context.putImageData(imageData, 0, 0);
     return canvas.convertToBlob({ type: 'image/png' });
   }
 
-  if (typeof document === 'undefined') throw new Error('Canvas is unavailable outside a browser document');
+  if (typeof document === 'undefined') {
+    throw new Error('Canvas is unavailable outside a browser document');
+  }
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Failed to get 2d context from canvas');
+  if (!context) {
+    throw new Error('Failed to get 2d context from canvas');
+  }
   context.putImageData(imageData, 0, 0);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('canvas.toBlob produced no PNG blob');
+  if (!blob) {
+    throw new Error('canvas.toBlob produced no PNG blob');
+  }
   return blob;
 }
 
@@ -189,7 +203,9 @@ function disableRenderWorker(): void {
   workerDisabled = true;
   const worker = boardRenderWorker;
   boardRenderWorker = null;
-  for (const settle of workerPending.values()) settle(null);
+  for (const settle of workerPending.values()) {
+    settle(null);
+  }
   workerPending.clear();
   if (worker) {
     try {
@@ -201,8 +217,12 @@ function disableRenderWorker(): void {
 }
 
 function getRenderWorker(): Worker | null {
-  if (workerDisabled) return null;
-  if (boardRenderWorker) return boardRenderWorker;
+  if (workerDisabled) {
+    return null;
+  }
+  if (boardRenderWorker) {
+    return boardRenderWorker;
+  }
   if (typeof Worker === 'undefined') {
     workerDisabled = true;
     return null;
@@ -211,7 +231,9 @@ function getRenderWorker(): Worker | null {
     const worker = new Worker(resolveWasmAssetUrl('board-render.worker.js'), { type: 'module' });
     worker.onmessage = (event: MessageEvent<WorkerRenderMessage>) => {
       const settle = workerPending.get(event.data.id);
-      if (settle) settle(event.data);
+      if (settle) {
+        settle(event.data);
+      }
     };
     worker.onerror = () => {
       // The worker script failed to load/parse/run — abandon it and route every
@@ -229,12 +251,16 @@ function getRenderWorker(): Worker | null {
 /** Render a PNG Blob via the worker, or null on any failure so the caller falls back. */
 function tryRenderPngBlobViaWorker(configJson: string): Promise<Blob | null> {
   const worker = getRenderWorker();
-  if (!worker) return Promise.resolve(null);
+  if (!worker) {
+    return Promise.resolve(null);
+  }
   return new Promise<Blob | null>((resolve) => {
     const id = ++workerRequestId;
     let done = false;
     const finish = (blob: Blob | null) => {
-      if (done) return;
+      if (done) {
+        return;
+      }
       done = true;
       clearTimeout(timeout);
       workerPending.delete(id);
@@ -266,7 +292,9 @@ function tryRenderPngBlobViaWorker(configJson: string): Promise<Blob | null> {
 
 async function renderPngBlob(configJson: string): Promise<Blob> {
   const viaWorker = await tryRenderPngBlobViaWorker(configJson);
-  if (viaWorker) return viaWorker;
+  if (viaWorker) {
+    return viaWorker;
+  }
 
   const renderOverlay = await ensureWasmInitialized();
   const rawBytes = renderOverlay(configJson);
@@ -282,7 +310,9 @@ function decodeRenderOutput(rawBytes: Uint8Array): {
   width: number;
   height: number;
 } {
-  if (rawBytes.byteLength < 8) throw new Error('Board renderer returned a truncated image header');
+  if (rawBytes.byteLength < 8) {
+    throw new Error('Board renderer returned a truncated image header');
+  }
   const header = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
   const width = header.getUint32(0, true);
   const height = header.getUint32(4, true);
@@ -334,12 +364,16 @@ const BOARDSESH_PROBE_CONFIG_JSON = JSON.stringify({
 
 /** True when the two probe PNGs are not the same image. */
 async function pngBlobsDiffer(first: Blob, second: Blob): Promise<boolean> {
-  if (first.size !== second.size) return true;
+  if (first.size !== second.size) {
+    return true;
+  }
   const [firstBytes, secondBytes] = await Promise.all([first.arrayBuffer(), second.arrayBuffer()]);
   const firstView = new Uint8Array(firstBytes);
   const secondView = new Uint8Array(secondBytes);
   for (let index = 0; index < firstView.length; index += 1) {
-    if (firstView[index] !== secondView[index]) return true;
+    if (firstView[index] !== secondView[index]) {
+      return true;
+    }
   }
   return false;
 }
@@ -375,7 +409,9 @@ export function _resetBoardseshProbeForTests(): void {
 function configRequestsBoardseshMode(configJson: string): boolean {
   try {
     const parsedConfig: unknown = JSON.parse(configJson);
-    if (!parsedConfig || typeof parsedConfig !== 'object' || Array.isArray(parsedConfig)) return false;
+    if (!parsedConfig || typeof parsedConfig !== 'object' || Array.isArray(parsedConfig)) {
+      return false;
+    }
     return (parsedConfig as Record<string, unknown>).render_mode === 'aura';
   } catch {
     return false;
@@ -392,12 +428,16 @@ export async function renderHoldsOverlay(configJson: string, cacheKey: string): 
 
   // 1. Live in-session object URL — the fast path once a climb has rendered.
   const cached = getRenderedObjectUrl(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   // 2. Persisted overlay from a prior session (survives a reload). On a hit this
   //    mints + retains a fresh object URL without touching the WASM core.
   const persisted = await readOverlayFromCache(cacheKey);
-  if (persisted) return persisted;
+  if (persisted) {
+    return persisted;
+  }
 
   // 3. Render (worker, falling back to the main thread), then encode to a PNG
   //    Blob. First 8 bytes of the WASM output are width + height as u32 LE (see

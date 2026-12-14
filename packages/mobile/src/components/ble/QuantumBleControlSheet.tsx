@@ -79,8 +79,12 @@ function actionLabel(
     case 'active':
       return t('lightControl.quantum.active');
     case 'unavailable':
-      if (action.reason === 'color-in-use') return t('lightControl.quantum.foreign');
-      if (action.reason === 'board-full') return t('lightControl.quantum.boardFull');
+      if (action.reason === 'color-in-use') {
+        return t('lightControl.quantum.foreign');
+      }
+      if (action.reason === 'board-full') {
+        return t('lightControl.quantum.boardFull');
+      }
       return targetErrorLabel(targetError, t);
   }
 }

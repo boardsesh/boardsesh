@@ -93,7 +93,9 @@ export function useSheetSubRoute<ScrollHandle extends ScrollRestoreTarget>({
   // expanding) would yank the user's scroll position. The first mount (epoch 0)
   // has nothing to restore.
   const onContentSizeChange = useCallback(() => {
-    if (restoredScrollEpochRef.current === presentEpoch) return;
+    if (restoredScrollEpochRef.current === presentEpoch) {
+      return;
+    }
     restoredScrollEpochRef.current = presentEpoch;
     scrollRef.current?.scrollTo({ y: pendingRestoreOffsetRef.current, animated: false });
   }, [presentEpoch]);

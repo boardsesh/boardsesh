@@ -50,7 +50,9 @@ export function SentryDiagnosticsScreen() {
       // i18n-ignore-next-line — tester-only screen
       cancelLabel: 'Cancel',
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
     hapticError();
     nativeSentryCrash();
   }, [confirm]);

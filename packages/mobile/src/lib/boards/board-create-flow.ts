@@ -20,8 +20,12 @@ export type BuilderOpenedFrom = 'onboarding' | 'no_board' | 'board_picker';
 
 /** The picker's `source` param as `openedFrom`: the same mapping for the builder and every wizard screen. */
 export function builderOpenedFrom(pickerSource: string | undefined): BuilderOpenedFrom {
-  if (pickerSource === 'onboarding') return 'onboarding';
-  if (pickerSource === NO_BOARD_PICKER_SOURCE) return 'no_board';
+  if (pickerSource === 'onboarding') {
+    return 'onboarding';
+  }
+  if (pickerSource === NO_BOARD_PICKER_SOURCE) {
+    return 'no_board';
+  }
   return 'board_picker';
 }
 
@@ -45,7 +49,9 @@ export function noteBoardFlowSecured(): () => void {
   lastEndedAt = sequence;
   const securedAt = sequence;
   return () => {
-    if (lastEndedAt === securedAt) lastEndedAt = previousEnd;
+    if (lastEndedAt === securedAt) {
+      lastEndedAt = previousEnd;
+    }
   };
 }
 
@@ -54,7 +60,9 @@ export function noteBoardFlowSecured(): () => void {
  * marks the flow ended so the screens under it stay quiet.
  */
 export function claimBoardFlowAbandonment(ticket: number): boolean {
-  if (lastEndedAt > ticket) return false;
+  if (lastEndedAt > ticket) {
+    return false;
+  }
   sequence += 1;
   lastEndedAt = sequence;
   return true;

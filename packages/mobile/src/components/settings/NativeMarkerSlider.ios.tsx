@@ -12,7 +12,9 @@ export function NativeMarkerSlider({
       <Slider
         {...props}
         onEditingChanged={(editing) => {
-          if (!editing) onValueChangeEnd();
+          if (!editing) {
+            onValueChangeEnd();
+          }
         }}
         modifiers={[accessibilityLabel(label), tint(color)]}
       />

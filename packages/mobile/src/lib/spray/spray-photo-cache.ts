@@ -84,7 +84,9 @@ function registeredSource(wall: RegisteredSprayWall, identity: SprayPhotoIdentit
     return wall.versionId === identity.versionId ? { url: wall.photoUrl, expiresAt: wall.photoExpiresAt } : null;
   }
   const art = wall.art;
-  if (!art || art.variant !== identity.variant || art.versionId !== identity.versionId) return null;
+  if (!art || art.variant !== identity.variant || art.versionId !== identity.versionId) {
+    return null;
+  }
   return { url: art.url, expiresAt: art.expiresAt };
 }
 
@@ -121,7 +123,9 @@ function partialPhotoFile(fileName: string, generation: string): File {
 /** Delete a file if it is there, swallowing the race where it is not. */
 function deleteQuietly(file: File): void {
   try {
-    if (file.exists) file.delete();
+    if (file.exists) {
+      file.delete();
+    }
   } catch {
     // A file we cannot remove is a file the next download overwrites.
   }
@@ -141,9 +145,13 @@ function toPath(uri: string): string {
  * or `null` when the registry has no such wall or its URL names no key.
  */
 function registeredPhotoKey(identity: SprayPhotoIdentity): string | null {
-  if (identity.variant || typeof identity.versionId !== 'number') return null;
+  if (identity.variant || typeof identity.versionId !== 'number') {
+    return null;
+  }
   const wall = getSprayWall(identity.layoutId);
-  if (!wall || wall.versionId !== identity.versionId) return null;
+  if (!wall || wall.versionId !== identity.versionId) {
+    return null;
+  }
   const photo = sprayPhotoObjectFromUrl(wall.photoUrl, wall.wallUuid);
   return photo?.size === 'base' ? photo.key : null;
 }
@@ -176,17 +184,27 @@ const handedOutCacheNames = new Set<string>();
  */
 function storedPhotoPath(identity: SprayPhotoIdentity): string | null {
   const photoKey = registeredPhotoKey(identity);
-  if (!photoKey) return null;
+  if (!photoKey) {
+    return null;
+  }
   const epoch = sprayPhotoStoreEpoch();
   if (epoch !== storedMemoEpoch) {
-    for (const key of resolvedPaths.keys()) if (key.startsWith(STORED_MEMO_PREFIX)) resolvedPaths.delete(key);
+    for (const key of resolvedPaths.keys()) {
+      if (key.startsWith(STORED_MEMO_PREFIX)) {
+        resolvedPaths.delete(key);
+      }
+    }
     storedMemoEpoch = epoch;
   }
   const memoKey = `${STORED_MEMO_PREFIX}${photoKey}`;
   const memoised = resolvedPaths.get(memoKey);
-  if (memoised) return memoised;
+  if (memoised) {
+    return memoised;
+  }
   const stored = tryGetStoredSprayPhotoPathSync(photoKey);
-  if (!stored) return null;
+  if (!stored) {
+    return null;
+  }
   resolvedPaths.set(memoKey, stored);
   releaseSupersededCacheCopy(identity);
   return stored;
@@ -200,7 +218,9 @@ function storedPhotoPath(identity: SprayPhotoIdentity): string | null {
  */
 function releaseSupersededCacheCopy(identity: SprayPhotoIdentity): void {
   const fileName = sprayPhotoFileName(identity);
-  if (handedOutCacheNames.has(fileName)) return;
+  if (handedOutCacheNames.has(fileName)) {
+    return;
+  }
   resolvedPaths.delete(fileName);
   try {
     deleteQuietly(photoFile(identity));
@@ -215,9 +235,13 @@ function releaseSupersededCacheCopy(identity: SprayPhotoIdentity): void {
  */
 export function releaseCachedSprayPhotoForObjectKey(layoutId: number, photoKey: string): void {
   const wall = getSprayWall(layoutId);
-  if (!wall || typeof wall.versionId !== 'number') return;
+  if (!wall || typeof wall.versionId !== 'number') {
+    return;
+  }
   const identity: SprayPhotoIdentity = { layoutId, versionId: wall.versionId };
-  if (registeredPhotoKey(identity) === photoKey) releaseSupersededCacheCopy(identity);
+  if (registeredPhotoKey(identity) === photoKey) {
+    releaseSupersededCacheCopy(identity);
+  }
 }
 
 /**
@@ -230,9 +254,13 @@ export function releaseCachedSprayPhotoForObjectKey(layoutId: number, photoKey: 
  */
 export function findCachedSprayPhotoForObjectKey(layoutId: number, photoKey: string): string | null {
   const wall = getSprayWall(layoutId);
-  if (!wall || typeof wall.versionId !== 'number') return null;
+  if (!wall || typeof wall.versionId !== 'number') {
+    return null;
+  }
   const identity: SprayPhotoIdentity = { layoutId, versionId: wall.versionId };
-  if (registeredPhotoKey(identity) !== photoKey) return null;
+  if (registeredPhotoKey(identity) !== photoKey) {
+    return null;
+  }
   try {
     const file = photoFile(identity);
     return file.exists ? toPath(file.uri) : null;
@@ -251,7 +279,9 @@ export function findCachedSprayPhotoForObjectKey(layoutId: number, photoKey: str
 export function tryGetSprayPhotoPathSync(identity: SprayPhotoIdentity): string | null {
   if (typeof identity.versionId === 'string') {
     const wall = getSprayWall(identity.layoutId);
-    if (!wall || wall.versionId !== identity.versionId || !wall.localPhotoPath) return null;
+    if (!wall || wall.versionId !== identity.versionId || !wall.localPhotoPath) {
+      return null;
+    }
     try {
       return new File(`file://${wall.localPhotoPath}`).exists ? wall.localPhotoPath : null;
     } catch {
@@ -261,21 +291,29 @@ export function tryGetSprayPhotoPathSync(identity: SprayPhotoIdentity): string |
   // The durable copy first, so a downloaded wall's cache copy is never handed
   // out again and can be released.
   const stored = storedPhotoPath(identity);
-  if (stored) return stored;
+  if (stored) {
+    return stored;
+  }
 
   const key = sprayPhotoFileName(identity);
   const cached = resolvedPaths.get(key);
   if (cached) {
-    if (!identity.variant) handedOutCacheNames.add(key);
+    if (!identity.variant) {
+      handedOutCacheNames.add(key);
+    }
     return cached;
   }
 
   try {
     const file = photoFile(identity);
-    if (!file.exists) return null;
+    if (!file.exists) {
+      return null;
+    }
     const path = toPath(file.uri);
     resolvedPaths.set(key, path);
-    if (!identity.variant) handedOutCacheNames.add(key);
+    if (!identity.variant) {
+      handedOutCacheNames.add(key);
+    }
     return path;
   } catch {
     // An unreadable cache directory is "not yet", never a throw on the draw path.
@@ -303,20 +341,30 @@ export async function ensureSprayPhotoCached(
   const generation = sprayPrivacyGeneration(identity.layoutId);
   const key = `${generation}:${sprayPhotoFileName(identity)}`;
   const alreadyOnDisk = tryGetSprayPhotoPathSync(identity);
-  if (alreadyOnDisk) return alreadyOnDisk;
+  if (alreadyOnDisk) {
+    return alreadyOnDisk;
+  }
   // Local mirrors never download or loop on their deliberately expired URL.
-  if (typeof identity.versionId === 'string') return null;
+  if (typeof identity.versionId === 'string') {
+    return null;
+  }
 
   const inFlight = pendingDownloads.get(key);
-  if (inFlight) return inFlight;
+  if (inFlight) {
+    return inFlight;
+  }
 
   const download = downloadSprayPhoto(identity, generation, source)
     .then((path) => {
-      if (path && !identity.variant) handedOutCacheNames.add(sprayPhotoFileName(identity));
+      if (path && !identity.variant) {
+        handedOutCacheNames.add(sprayPhotoFileName(identity));
+      }
       return path;
     })
     .finally(() => {
-      if (pendingDownloads.get(key) === download) pendingDownloads.delete(key);
+      if (pendingDownloads.get(key) === download) {
+        pendingDownloads.delete(key);
+      }
     });
   pendingDownloads.set(key, download);
   return download;
@@ -336,7 +384,9 @@ async function downloadSprayPhoto(
   // after the transfer still discards it if the wall was withdrawn meanwhile.
   const wall = getSprayWall(identity.layoutId);
   const source = explicitSource ?? (wall ? registeredSource(wall, identity) : null);
-  if (!source) return null;
+  if (!source) {
+    return null;
+  }
 
   // A signature that has already expired cannot be fetched with, and retrying it
   // would 403 on every pass for the rest of the session while the board showed a
@@ -346,7 +396,9 @@ async function downloadSprayPhoto(
   if (isExpired(source.expiresAt)) {
     // A caller-held signature is the caller's to renew; only a registered one
     // means the payload in hand is dead.
-    if (!explicitSource) refreshSprayWall(identity.layoutId);
+    if (!explicitSource) {
+      refreshSprayWall(identity.layoutId);
+    }
     return null;
   }
 
@@ -394,7 +446,9 @@ async function downloadIntoCache(
   } catch {
     // Never leave a truncated body behind under either name.
     deleteQuietly(partial);
-    if (generation === sprayPrivacyGeneration(layoutId)) deleteQuietly(destination);
+    if (generation === sprayPrivacyGeneration(layoutId)) {
+      deleteQuietly(destination);
+    }
     return null;
   }
 }
@@ -423,7 +477,9 @@ function fullPhotoFileName(request: SprayFullPhotoRequest): string | null {
  */
 export function discardSprayFullPhoto(request: SprayFullPhotoRequest): void {
   const fileName = fullPhotoFileName(request);
-  if (!fileName) return;
+  if (!fileName) {
+    return;
+  }
   resolvedPaths.delete(fileName);
   try {
     deleteQuietly(new File(cacheDirectory(), fileName));
@@ -448,10 +504,14 @@ export function discardSprayFullPhoto(request: SprayFullPhotoRequest): void {
  */
 export async function ensureSprayFullPhotoCached(request: SprayFullPhotoRequest): Promise<string | null> {
   const fileName = fullPhotoFileName(request);
-  if (!fileName || !request.url.startsWith('https://')) return null;
+  if (!fileName || !request.url.startsWith('https://')) {
+    return null;
+  }
   const generation = sprayPrivacyGeneration(request.layoutId);
   const memoised = resolvedPaths.get(fileName);
-  if (memoised) return memoised;
+  if (memoised) {
+    return memoised;
+  }
   try {
     const file = new File(cacheDirectory(), fileName);
     if (file.exists) {
@@ -462,13 +522,19 @@ export async function ensureSprayFullPhotoCached(request: SprayFullPhotoRequest)
   } catch {
     // Unreadable reads as "not yet"; the download below decides.
   }
-  if (isExpired(request.expiresAt)) return null;
+  if (isExpired(request.expiresAt)) {
+    return null;
+  }
 
   const downloadKey = `${generation}:${fileName}`;
   const inFlight = pendingDownloads.get(downloadKey);
-  if (inFlight) return inFlight;
+  if (inFlight) {
+    return inFlight;
+  }
   const download = downloadIntoCache(fileName, request.url, request.layoutId, generation).finally(() => {
-    if (pendingDownloads.get(downloadKey) === download) pendingDownloads.delete(downloadKey);
+    if (pendingDownloads.get(downloadKey) === download) {
+      pendingDownloads.delete(downloadKey);
+    }
   });
   pendingDownloads.set(downloadKey, download);
   return download;
@@ -495,7 +561,9 @@ async function runRetainedDownload(url: string, destination: File): Promise<void
     const file = await task.downloadAsync();
     // `downloadAsync` resolves null only for a paused task, which we never do.
     // Treating it as success would move a file nobody wrote.
-    if (!file) throw new Error('spray photo download ended without a file');
+    if (!file) {
+      throw new Error('spray photo download ended without a file');
+    }
   } finally {
     // Starts the countdown, never the release: a rejected transfer settles from
     // `didCompleteWithError`'s own reject, i.e. inside the same window.
@@ -530,13 +598,23 @@ export function clearSprayPhotoPathCache(): void {
 
 /** Erase every version and partial for one withdrawn wall, or all on sign-out. */
 export function deleteCachedSprayPhotos(layoutId?: number): void {
-  if (layoutId == null) resolvedPaths.clear();
-  else for (const key of resolvedPaths.keys()) if (key.startsWith(`${layoutId}-`)) resolvedPaths.delete(key);
+  if (layoutId == null) {
+    resolvedPaths.clear();
+  } else {
+    for (const key of resolvedPaths.keys()) {
+      if (key.startsWith(`${layoutId}-`)) {
+        resolvedPaths.delete(key);
+      }
+    }
+  }
   try {
     const directory = new Directory(Paths.cache, SPRAY_PHOTO_CACHE_DIR_NAME);
-    if (!directory.exists) return;
-    if (layoutId == null) directory.delete();
-    else {
+    if (!directory.exists) {
+      return;
+    }
+    if (layoutId == null) {
+      directory.delete();
+    } else {
       // Match version-id names (`<layoutId>-v<versionId>.jpg`), the generated
       // looks beside them (`-crop.jpg`, `-cutout.webp`), legacy version-number
       // names, the full-resolution copy (`<layoutId>-full-<photoId>.jpg`), and

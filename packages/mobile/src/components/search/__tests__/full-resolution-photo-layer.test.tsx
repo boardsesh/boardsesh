@@ -60,7 +60,9 @@ function zoomTo(scaleSV: { value: number }, scale: number) {
   scaleSV.value = scale;
   const current = reaction.prepare!();
   act(() => {
-    if (current !== reaction.last) reaction.react!(current, reaction.last);
+    if (current !== reaction.last) {
+      reaction.react!(current, reaction.last);
+    }
     reaction.last = current;
   });
 }

@@ -19,10 +19,17 @@ export function useUnsupportedBoardExit(shouldExit: boolean, reason?: string): v
   const exited = useRef(false);
 
   useEffect(() => {
-    if (!shouldExit || exited.current) return;
+    if (!shouldExit || exited.current) {
+      return;
+    }
     exited.current = true;
-    if (reason) showToast(reason, 'error');
-    if (router.canGoBack()) router.back();
-    else router.replace(CLIMBS_TAB);
+    if (reason) {
+      showToast(reason, 'error');
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace(CLIMBS_TAB);
+    }
   }, [shouldExit, reason, router, showToast]);
 }

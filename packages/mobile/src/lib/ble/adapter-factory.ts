@@ -38,7 +38,9 @@ export function createBluetoothAdapter(
   options?: BleAdapterOptions,
 ): BluetoothAdapter {
   const transport = bluetoothTransport();
-  if (transport) return transport.createAdapter(devicePicker, scanFamily, options);
+  if (transport) {
+    return transport.createAdapter(devicePicker, scanFamily, options);
+  }
   const nativeCanServe = !options?.preferWriteWithResponse || nativeBleSupportsBoard(options.boardName);
   if (Platform.OS === 'ios' && boardBleNative && nativeCanServe) {
     return new NativeIosBleAdapter(devicePicker, scanFamily, options);
@@ -74,7 +76,9 @@ export function isNativeIosBleAdapter(adapter: BluetoothAdapter): adapter is Nat
 export function subscribeNativeBleConnected(
   listener: (payload: NativeBleConnectedEvent) => void,
 ): { remove: () => void } | null {
-  if (bluetoothTransport() || !boardBleNative || !nativeBleSupportsConnectionAdoption()) return null;
+  if (bluetoothTransport() || !boardBleNative || !nativeBleSupportsConnectionAdoption()) {
+    return null;
+  }
   return boardBleNative.addListener('connected', listener);
 }
 
@@ -83,9 +87,13 @@ export function subscribeNativeBleConnected(
  * older iOS binaries, and on any native error.
  */
 export async function getNativeBleConnectedDevice(): Promise<NativeBleConnectedDevice | null> {
-  if (bluetoothTransport()) return null;
+  if (bluetoothTransport()) {
+    return null;
+  }
   const native = boardBleNative;
-  if (!native || typeof native.getConnectedDevice !== 'function') return null;
+  if (!native || typeof native.getConnectedDevice !== 'function') {
+    return null;
+  }
   try {
     return (await native.getConnectedDevice()) ?? null;
   } catch {
@@ -109,9 +117,13 @@ export async function getNativeBleConnectedDevice(): Promise<NativeBleConnectedD
  * and would otherwise go on offering a "Tap to reconnect" that can only fail.
  */
 export async function forgetNativeKeptBoard(): Promise<boolean> {
-  if (bluetoothTransport()) return false;
+  if (bluetoothTransport()) {
+    return false;
+  }
   const native = boardBleNative;
-  if (Platform.OS !== 'ios' || !native || typeof native.disconnectKeepingBoard !== 'function') return false;
+  if (Platform.OS !== 'ios' || !native || typeof native.disconnectKeepingBoard !== 'function') {
+    return false;
+  }
   try {
     await native.disconnect();
     return true;

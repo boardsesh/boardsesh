@@ -184,7 +184,9 @@ function SelectRow({ row, colors }: { row: MoreSelectRow; colors: RowColors }) {
             // slot need setting — see the `RowColors.itemColor` doc comment.
             elementColors={{ textColor: colors.itemColor }}
             onClick={() => {
-              if (!row.disabled) row.onSelect(option.key);
+              if (!row.disabled) {
+                row.onSelect(option.key);
+              }
               setExpanded(false);
             }}
           >
@@ -317,7 +319,9 @@ function ValueRow({ row }: { row: MoreValueRow }) {
 
 /** A button's label, with a leading spinner while its action is in flight. */
 function ButtonLabel({ row, spinnerColor }: { row: MoreButtonRow; spinnerColor: string }) {
-  if (!row.loading) return <Text>{row.label}</Text>;
+  if (!row.loading) {
+    return <Text>{row.label}</Text>;
+  }
   return (
     <Row verticalAlignment="center">
       <CircularProgressIndicator
@@ -380,7 +384,9 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
             <IconButton
               key={action.key}
               onClick={() => {
-                if (!action.disabled) action.onPress();
+                if (!action.disabled) {
+                  action.onPress();
+                }
               }}
               enabled={!action.disabled}
               colors={{ contentColor: colors.brandColors.primary }}
@@ -404,7 +410,9 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
             value={row.value}
             enabled={!row.disabled}
             onCheckedChange={(next) => {
-              if (!row.disabled) row.onValueChange(next);
+              if (!row.disabled) {
+                row.onValueChange(next);
+              }
             }}
             colors={colors.switchColors}
           />
@@ -420,7 +428,9 @@ export function renderSettingsRow(row: MoreRow, colors: RowColors): ReactNode {
                 selected={option.key === row.selectedKey}
                 enabled={!row.disabled && !row.disabledKeys?.has(option.key)}
                 onClick={() => {
-                  if (!row.disabled) row.onSelect(option.key);
+                  if (!row.disabled) {
+                    row.onSelect(option.key);
+                  }
                 }}
                 colors={colors.segmentColors}
               >

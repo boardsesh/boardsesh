@@ -232,7 +232,9 @@ export const SheetTopBarTrailingButton = React.memo(function SheetTopBarTrailing
   const spec = topBarFor(variant);
   const inert = disabled || loading;
   const handlePress = useCallback(() => {
-    if (!inert) onPress();
+    if (!inert) {
+      onPress();
+    }
   }, [inert, onPress]);
 
   const look = resolveTopBarActionLook(spec, actionColors(systemColors, brandColors), {

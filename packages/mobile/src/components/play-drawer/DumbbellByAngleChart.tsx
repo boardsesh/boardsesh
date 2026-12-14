@@ -66,7 +66,9 @@ const BIN_ORDER: DumbbellSizeBin[] = ['small', 'medium', 'large'];
 
 /** Bump a size bin up one step when its angle is focused (tap-to-enlarge). */
 function bumpBin(bin: DumbbellSizeBin, focused: boolean): DumbbellSizeBin {
-  if (!focused) return bin;
+  if (!focused) {
+    return bin;
+  }
   return BIN_ORDER[Math.min(BIN_ORDER.length - 1, BIN_ORDER.indexOf(bin) + 1)];
 }
 
@@ -252,9 +254,13 @@ export const DumbbellByAngleChart = memo(function DumbbellByAngleChart({
   );
 
   const caption = useMemo(() => {
-    if (focusedAngle == null) return null;
+    if (focusedAngle == null) {
+      return null;
+    }
     const row = rows.find((candidate) => candidate.angle === focusedAngle);
-    if (!row) return null;
+    if (!row) {
+      return null;
+    }
     if (row.estimated) {
       return t('boardseshGrade.dumbbell.tapCaptionEstimated', {
         angle: row.angle,
@@ -276,7 +282,9 @@ export const DumbbellByAngleChart = memo(function DumbbellByAngleChart({
     });
   }, [focusedAngle, rows, t]);
 
-  if (count === 0) return null;
+  if (count === 0) {
+    return null;
+  }
 
   // Single angle: a chart of one point reads as a bug — say it in a sentence.
   if (count === 1) {

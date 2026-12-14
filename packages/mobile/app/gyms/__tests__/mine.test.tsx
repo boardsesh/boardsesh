@@ -76,8 +76,12 @@ vi.mock('react-i18next', () => ({
         'mobile.myGyms.roleOwner': 'Owner',
         'gymReporting.title': 'Gym analytics',
       };
-      if (key === 'mobile.myGyms.manageKiosksFor') return `Manage ${opts?.gym ?? ''}`;
-      if (key === 'gymReporting.openForGym') return `Open analytics for ${opts?.gym ?? ''}`;
+      if (key === 'mobile.myGyms.manageKiosksFor') {
+        return `Manage ${opts?.gym ?? ''}`;
+      }
+      if (key === 'gymReporting.openForGym') {
+        return `Open analytics for ${opts?.gym ?? ''}`;
+      }
       return map[key] ?? key;
     },
   }),

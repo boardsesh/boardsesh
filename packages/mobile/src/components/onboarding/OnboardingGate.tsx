@@ -104,7 +104,9 @@ function isProfileSettled(profileQuery: {
   isSuccess: boolean;
   isError: boolean;
 }): boolean {
-  if (profileQuery.data != null) return true;
+  if (profileQuery.data != null) {
+    return true;
+  }
   return !profileQuery.isFetching && (profileQuery.isSuccess || profileQuery.isError);
 }
 
@@ -221,7 +223,9 @@ export function OnboardingGate() {
   // re-open it and cancel a run that is already reading.
   const [profileWaitExpired, setProfileWaitExpired] = useState(false);
   const profileReadyRef = useRef(false);
-  if (profileWaitExpired || isProfileSettled(profileQuery)) profileReadyRef.current = true;
+  if (profileWaitExpired || isProfileSettled(profileQuery)) {
+    profileReadyRef.current = true;
+  }
   const profileReady = profileReadyRef.current;
 
   // Only a successful storage read can confirm that no board is bound.
@@ -251,8 +255,11 @@ export function OnboardingGate() {
       appState: AppState,
       onExpire: () => {
         let reason: OnboardingGateEvaluation['reason'] = 'reads_pending';
-        if (!readyRef.current) reason = 'not_ready';
-        else if (!boardResolvedRef.current) reason = 'board_unresolved';
+        if (!readyRef.current) {
+          reason = 'not_ready';
+        } else if (!boardResolvedRef.current) {
+          reason = 'board_unresolved';
+        }
         stalledRef.current = true;
         trackOnboardingGateEvaluated({
           outcome: 'stalled',
@@ -285,7 +292,9 @@ export function OnboardingGate() {
   }, []);
 
   useEffect(() => {
-    if (!ready || !boardResolved || !profileReady || !flagsResolved || decidedRef.current) return;
+    if (!ready || !boardResolved || !profileReady || !flagsResolved || decidedRef.current) {
+      return;
+    }
     decidedRef.current = true;
 
     let cancelled = false;
@@ -299,7 +308,9 @@ export function OnboardingGate() {
     const markLookStepForNewAccount = isNewAccount(accountCreatedAtRef.current, nowMs()) && pickerEnabledRef.current;
     const decide = (decision: GateDecision) => {
       decided = true;
-      if (decision.outcome === 'presented') setFirstBoardPickerPresented(true);
+      if (decision.outcome === 'presented') {
+        setFirstBoardPickerPresented(true);
+      }
       stopWatchdogRef.current?.();
       trackOnboardingGateEvaluated({
         ...decision,
@@ -349,7 +360,9 @@ export function OnboardingGate() {
         } catch {
           initialUrl = null;
         }
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
         if (initialUrl) {
           // The URL itself is never sent: only that there was one.
           decide({
@@ -387,7 +400,9 @@ export function OnboardingGate() {
         // signed up to see that climb, so nothing is pushed over it. Awaited,
         // because the provider's read of its stash can still be in flight.
         const replayedBoardLink = await didReplayBoardLink();
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
         if (replayedBoardLink) {
           decide({
             outcome: 'skipped',
@@ -402,7 +417,9 @@ export function OnboardingGate() {
         }
 
         const seen = await hasSeenOnboarding();
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         // The connect-step test (#5654, PR 7) enrols here, at the post-login
         // decision and before anything the arms do differently can show: the
@@ -417,7 +434,9 @@ export function OnboardingGate() {
           hadBoard: hasBoardRef.current,
           uiVariant: uiVariantRef.current,
         });
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         // A bound board means the flow has already done its job, however the
         // climber got there — the picker, the builder, a Bluetooth adopt, or a
@@ -459,7 +478,9 @@ export function OnboardingGate() {
         let pickerTimesShown: number | null = null;
         if (pickerVerdict === 'presented' && accountId) {
           pickerTimesShown = await readFirstBoardPickerShowCount(accountId);
-          if (cancelled || !getConsentSnapshot().settled) return;
+          if (cancelled || !getConsentSnapshot().settled) {
+            return;
+          }
           pickerVerdict = decideFirstBoardPicker({ ...pickerInput, timesShown: pickerTimesShown });
         }
 
@@ -488,7 +509,9 @@ export function OnboardingGate() {
             reportError(error);
             pickerVerdict = 'storage_error';
           }
-          if (cancelled || !getConsentSnapshot().settled) return;
+          if (cancelled || !getConsentSnapshot().settled) {
+            return;
+          }
         }
 
         if (pickerVerdict === 'presented') {
@@ -528,8 +551,12 @@ export function OnboardingGate() {
         });
       } finally {
         if (!cancelled) {
-          if (markLookStepForNewAccount) await markBoardLookStepSeenForNewAccount();
-          if (!cancelled) setTourEvaluated(true);
+          if (markLookStepForNewAccount) {
+            await markBoardLookStepSeenForNewAccount();
+          }
+          if (!cancelled) {
+            setTourEvaluated(true);
+          }
         }
       }
     })();
@@ -540,7 +567,9 @@ export function OnboardingGate() {
       // this effect) has decided nothing, so the re-run must be allowed through.
       // Latching `decidedRef` here used to strand the gate undecided for the
       // rest of the launch.
-      if (!decided) decidedRef.current = false;
+      if (!decided) {
+        decidedRef.current = false;
+      }
     };
     // `userId` is here so the effect re-runs after an account switch resets
     // `decidedRef` above — the new account gets its own first-run evaluation.

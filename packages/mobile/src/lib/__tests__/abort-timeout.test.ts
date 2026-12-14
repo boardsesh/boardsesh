@@ -65,7 +65,9 @@ describe('mapWithConcurrency', () => {
     await expect(
       mapWithConcurrency([0, 1, 2, 3, 4, 5], 3, async (value) => {
         await new Promise((resolve) => setTimeout(resolve, value * 2));
-        if (value === 2) throw error;
+        if (value === 2) {
+          throw error;
+        }
         completed.push(value);
         return value;
       }),
@@ -82,8 +84,12 @@ describe('mapWithConcurrency', () => {
 
     await expect(
       mapWithConcurrency([0, 1, 2, 3], 1, async (value) => {
-        if (value === 1) throw firstError;
-        if (value === 2) throw secondError;
+        if (value === 1) {
+          throw firstError;
+        }
+        if (value === 2) {
+          throw secondError;
+        }
         return value;
       }),
     ).rejects.toBe(firstError);

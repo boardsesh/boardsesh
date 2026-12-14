@@ -44,7 +44,9 @@ type Edges = {
 
 /** The rail's left edge, in window points, docked to `side`. */
 export function railDockX({ side, windowWidth, leftInset, rightInset }: Edges & { side: SprayRailSide }): number {
-  if (side === 'leading') return leftInset + SPRAY_RAIL_MARGIN;
+  if (side === 'leading') {
+    return leftInset + SPRAY_RAIL_MARGIN;
+  }
   return windowWidth - rightInset - SPRAY_RAIL_MARGIN - SPRAY_RAIL_WIDTH;
 }
 

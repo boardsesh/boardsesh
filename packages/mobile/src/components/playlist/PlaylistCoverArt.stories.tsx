@@ -178,7 +178,9 @@ function CoverRow({
 const NO_PHOTOS: readonly string[] = [];
 
 function stampProps(cover: CoverFixture, photos: readonly string[]): PlaylistStampProps {
-  if (!cover.stamp) return {};
+  if (!cover.stamp) {
+    return {};
+  }
   const { photo, ...stamp } = cover.stamp;
   return photo != null ? { ...stamp, stampCreatorAvatarUrl: photos[photo] ?? null } : stamp;
 }
@@ -288,7 +290,9 @@ function StampGallery() {
 }
 
 function coverGradeProps(cover: CoverFixture) {
-  if (!cover.grades) return {};
+  if (!cover.grades) {
+    return {};
+  }
   const [low, high] = cover.grades;
   return playlistCoverGradeProps(
     cover.boardType,

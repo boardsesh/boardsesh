@@ -46,7 +46,9 @@ function contextProperties(context: DownloadRequestContext): AnalyticsEventPrope
 // suspended JS runtime could not see. Device captures own the resource GO gate.
 export function sampleDownloadStorage(downloadRequest: DownloadRequestCorrelation, phase: string): void {
   try {
-    if (!downloadTransferProperties(downloadRequest).requestId) return;
+    if (!downloadTransferProperties(downloadRequest).requestId) {
+      return;
+    }
     const measurement = measureOfflineDownloadStorage();
     track(SHARED_EVENTS.OfflineDownloadStorageSampled, {
       ...downloadRequest,
@@ -109,9 +111,14 @@ export function recordDownloadRequests(
         const retained: DownloadRequestLedger = {};
         for (const scopeKey of Object.keys(stored)) {
           const context = tracker().get(scopeKey);
-          if (!context) continue;
-          if (replaced.has(scopeKey)) tracker().resolve(scopeKey, 'cancelled');
-          else retained[scopeKey] = context;
+          if (!context) {
+            continue;
+          }
+          if (replaced.has(scopeKey)) {
+            tracker().resolve(scopeKey, 'cancelled');
+          } else {
+            retained[scopeKey] = context;
+          }
         }
         setSetting(LEDGER_KEY, retained);
       }
@@ -123,10 +130,14 @@ export function recordDownloadRequests(
 }
 
 export function getDownloadRequestContext(scopeKey: string): DownloadRequestCorrelation | undefined {
-  if (accountClearPending) return undefined;
+  if (accountClearPending) {
+    return undefined;
+  }
   try {
     const context = tracker().get(scopeKey);
-    if (!context || context.state === 'cancelled') return undefined;
+    if (!context || context.state === 'cancelled') {
+      return undefined;
+    }
     return { requestId: context.requestId, batchId: context.batchId };
   } catch {
     return undefined;
@@ -137,11 +148,15 @@ export function downloadRequestProperties(
   scopeKey: string,
   downloadRequest?: DownloadRequestCorrelation,
 ): AnalyticsEventProperties {
-  if (!downloadRequest || accountClearPending) return {};
+  if (!downloadRequest || accountClearPending) {
+    return {};
+  }
   try {
     const context = tracker().get(scopeKey);
     // An old cycle may finish after sign-out or a new enable of this scope.
-    if (context?.requestId !== downloadRequest.requestId || context.batchId !== downloadRequest.batchId) return {};
+    if (context?.requestId !== downloadRequest.requestId || context.batchId !== downloadRequest.batchId) {
+      return {};
+    }
     return contextProperties(context);
   } catch {
     return {};
@@ -154,7 +169,9 @@ export function downloadFunnelProperties(
   downloadRequest?: DownloadRequestCorrelation,
 ): AnalyticsEventProperties {
   const properties = downloadRequestProperties(scopeKey, downloadRequest);
-  if (!properties.requestId) return {};
+  if (!properties.requestId) {
+    return {};
+  }
   return {
     bulkRequestId: properties.requestId,
     batchId: properties.batchId,
@@ -166,13 +183,19 @@ export function downloadFunnelProperties(
 
 /** Only decorate a physical transfer while its requesting account still owns the ledger. */
 export function downloadTransferProperties(downloadRequest?: DownloadRequestCorrelation): AnalyticsEventProperties {
-  if (!downloadRequest || accountClearPending) return {};
+  if (!downloadRequest || accountClearPending) {
+    return {};
+  }
   try {
     const stored: unknown = getSetting(LEDGER_KEY);
-    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+      return {};
+    }
     for (const scopeKey of Object.keys(stored)) {
       const properties = downloadRequestProperties(scopeKey, downloadRequest);
-      if (properties.requestId) return properties;
+      if (properties.requestId) {
+        return properties;
+      }
     }
   } catch {
     // A late transfer must not borrow the next account's identity.
@@ -181,7 +204,9 @@ export function downloadTransferProperties(downloadRequest?: DownloadRequestCorr
 }
 
 export function recordDownloadStarted(scopeKey: string, downloadRequest?: DownloadRequestCorrelation): void {
-  if (!downloadRequest || !downloadRequestProperties(scopeKey, downloadRequest).requestId) return;
+  if (!downloadRequest || !downloadRequestProperties(scopeKey, downloadRequest).requestId) {
+    return;
+  }
   try {
     tracker().started(scopeKey);
   } catch {
@@ -190,7 +215,9 @@ export function recordDownloadStarted(scopeKey: string, downloadRequest?: Downlo
 }
 
 export function recordDownloadCompleted(scopeKey: string, downloadRequest?: DownloadRequestCorrelation): void {
-  if (!downloadRequest || !downloadRequestProperties(scopeKey, downloadRequest).requestId) return;
+  if (!downloadRequest || !downloadRequestProperties(scopeKey, downloadRequest).requestId) {
+    return;
+  }
   try {
     tracker().resolve(scopeKey, 'completed');
   } catch {
@@ -199,7 +226,9 @@ export function recordDownloadCompleted(scopeKey: string, downloadRequest?: Down
 }
 
 export function observeDownloadScope(info: ScopeDownloadObservedInfo): void {
-  if (!info.downloadRequest || !downloadRequestProperties(info.scopeKey, info.downloadRequest).requestId) return;
+  if (!info.downloadRequest || !downloadRequestProperties(info.scopeKey, info.downloadRequest).requestId) {
+    return;
+  }
   if (!info.complete) {
     recordDownloadStarted(info.scopeKey, info.downloadRequest);
     return;
@@ -231,11 +260,15 @@ subscribeSettings((change) => {
     lastSampledRequestBatch = undefined;
     return;
   }
-  if (change.key !== 'syncEnabledBoards') return;
+  if (change.key !== 'syncEnabledBoards') {
+    return;
+  }
   try {
     const enabled = new Set(getSetting('syncEnabledBoards'));
     const stored: unknown = getSetting(LEDGER_KEY);
-    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return;
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+      return;
+    }
     const retained: DownloadRequestLedger = {};
     let changed = false;
     for (const scopeKey of Object.keys(stored)) {
@@ -244,15 +277,18 @@ subscribeSettings((change) => {
         changed = true;
         continue;
       }
-      if (enabled.has(scopeKey)) retained[scopeKey] = context;
-      else {
+      if (enabled.has(scopeKey)) {
+        retained[scopeKey] = context;
+      } else {
         tracker().resolve(scopeKey, 'cancelled');
         changed = true;
       }
     }
     // Remove settled identities too: re-enabling cached data is a NEW request.
     // This bounds the ledger to enabled scopes, without evicting pending work.
-    if (changed) setSetting(LEDGER_KEY, retained);
+    if (changed) {
+      setSetting(LEDGER_KEY, retained);
+    }
   } catch {
     // Cancelling a board cannot fail because its measurement store is unreadable.
   }

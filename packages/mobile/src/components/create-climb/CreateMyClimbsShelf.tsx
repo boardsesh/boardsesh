@@ -60,7 +60,9 @@ export function CreateMyClimbsShelf({
   const measureRow = useCallback(
     (event: LayoutChangeEvent) => {
       const height = event.nativeEvent.layout.height;
-      if (height > 0) onRowHeight(height);
+      if (height > 0) {
+        onRowHeight(height);
+      }
     },
     [onRowHeight],
   );

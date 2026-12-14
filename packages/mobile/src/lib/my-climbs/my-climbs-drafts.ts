@@ -30,8 +30,12 @@ export function initialMyClimbsSegment({
   requested: MyClimbsSegment | null;
   publishedCount: number | undefined;
 }): MyClimbsSegment | null {
-  if (requested) return requested;
-  if (publishedCount === undefined) return null;
+  if (requested) {
+    return requested;
+  }
+  if (publishedCount === undefined) {
+    return null;
+  }
   return publishedCount === 0 ? 'drafts' : 'published';
 }
 
@@ -39,9 +43,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Whole days since the draft's last edit, for `Climb Draft Opened`. Null when the time is missing or unreadable. */
 export function draftAgeDays(updatedAt: string | null | undefined, now: number): number | null {
-  if (!updatedAt) return null;
+  if (!updatedAt) {
+    return null;
+  }
   const editedMs = Date.parse(updatedAt);
-  if (!Number.isFinite(editedMs)) return null;
+  if (!Number.isFinite(editedMs)) {
+    return null;
+  }
   return Math.max(0, Math.floor((now - editedMs) / DAY_MS));
 }
 
@@ -74,7 +82,9 @@ export function isCrossBoardDraft(
   climb: Pick<Climb, 'boardType' | 'layoutId'>,
   activeBoard: { boardType: string; layoutId: number } | null | undefined,
 ): boolean {
-  if (!activeBoard) return true;
+  if (!activeBoard) {
+    return true;
+  }
   return climb.boardType !== activeBoard.boardType || climb.layoutId !== activeBoard.layoutId;
 }
 

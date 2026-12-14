@@ -42,7 +42,9 @@ import { usePublishedWindowInsetBottom } from '../lib/window-inset-store';
  * its members are ordinary climbers, so it is classified, not prefix-matched.
  */
 export function useBottomChromeDiagnosticsEligible(): boolean {
-  if (__DEV__ || isPreviewBuild()) return true;
+  if (__DEV__ || isPreviewBuild()) {
+    return true;
+  }
   const runningBranchKind = otaBranchKind(readRunningOtaBranch());
   return runningBranchKind === 'preview' || runningBranchKind === 'staging';
 }
@@ -50,7 +52,9 @@ export function useBottomChromeDiagnosticsEligible(): boolean {
 export function BottomChromeDebugOverlay() {
   const eligible = useBottomChromeDiagnosticsEligible();
   const [enabled] = useSetting('bottomChromeDiagnostics');
-  if (!eligible || !enabled) return null;
+  if (!eligible || !enabled) {
+    return null;
+  }
   return <BottomChromeDebugOverlayInner />;
 }
 

@@ -69,12 +69,16 @@ export function getBoardRenderData(params: {
   const geometryVersion = getBoardGeometryVersion(params);
   const cacheKey = `${boardName}-${layoutId}-${sizeId}-${setIds.join(',')}-${geometryVersion}`;
   const cached = renderDataCache.get(cacheKey);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const result = computeBoardRenderData(params);
   if (renderDataCache.size >= RENDER_DATA_CACHE_LIMIT) {
     const oldestKey = renderDataCache.keys().next().value;
-    if (oldestKey !== undefined) renderDataCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      renderDataCache.delete(oldestKey);
+    }
   }
   renderDataCache.set(cacheKey, result);
   return result;
@@ -114,7 +118,9 @@ function computeBoardRenderData(params: {
   }
 
   const sizeData = getProductSize(boardName, sizeId);
-  if (!sizeData || !hasProductSizeEdges(sizeData)) return null;
+  if (!sizeData || !hasProductSizeEdges(sizeData)) {
+    return null;
+  }
 
   const { edgeLeft, edgeRight, edgeBottom, edgeTop } = sizeData;
 
@@ -123,14 +129,18 @@ function computeBoardRenderData(params: {
 
   for (const setId of setIds) {
     const imageFilename = getImageFilename(boardName, layoutId, sizeId, setId);
-    if (!imageFilename) continue;
+    if (!imageFilename) {
+      continue;
+    }
 
     imageFilenames.push(imageFilename);
     const holdTuples = getHolePlacements(boardName, layoutId, setId);
     allHoldTuples.push(...holdTuples);
   }
 
-  if (imageFilenames.length === 0) return null;
+  if (imageFilenames.length === 0) {
+    return null;
+  }
 
   const firstImageFilename = imageFilenames[0];
   const dimensions = BOARD_IMAGE_DIMENSIONS[boardName]?.[firstImageFilename];
@@ -173,11 +183,17 @@ function getQuantumRenderData(params: { layoutId: number; sizeId: number; setIds
   const { layoutId, sizeId, setIds } = params;
   // Quantum has one exact synthetic set. A stale or crafted route must not
   // borrow geometry from another configuration.
-  if (setIds.length !== 1 || setIds[0] !== 1 || !isReleasedQuantumConfig(layoutId, sizeId)) return null;
+  if (setIds.length !== 1 || setIds[0] !== 1 || !isReleasedQuantumConfig(layoutId, sizeId)) {
+    return null;
+  }
   const details = getQuantumGeometryBoardDetails(layoutId, sizeId);
-  if (!details) return null;
+  if (!details) {
+    return null;
+  }
   const backgroundImageKey = getQuantumBackgroundImageKey(details.neutralGrid.model);
-  if (!backgroundImageKey) return null;
+  if (!backgroundImageKey) {
+    return null;
+  }
   return {
     boardWidth: details.boardWidth,
     boardHeight: details.boardHeight,
@@ -196,7 +212,9 @@ function getMoonBoardRenderData(params: {
   setIds: number[];
 }): BoardRenderData | null {
   const { layoutId, sizeId, setIds } = params;
-  if (sizeId !== MOONBOARD_SIZE.id) return null;
+  if (sizeId !== MOONBOARD_SIZE.id) {
+    return null;
+  }
 
   try {
     const details = getMoonBoardDetails({ layout_id: layoutId, set_ids: setIds });
@@ -312,10 +330,14 @@ function getWoodsRenderData(params: { layoutId: number; sizeId: number }): Board
  */
 function getSprayRenderData(params: { layoutId: number; sizeId: number }): BoardRenderData | null {
   const { layoutId, sizeId } = params;
-  if (sizeId !== layoutId) return null;
+  if (sizeId !== layoutId) {
+    return null;
+  }
 
   const wall = getSprayWall(layoutId);
-  if (!wall) return null;
+  if (!wall) {
+    return null;
+  }
 
   // A generated look (`activeSprayArt`) is drawn in the canonical frame, so its
   // size and its holds come as one: the art's pixels and holds scaled into
@@ -323,7 +345,9 @@ function getSprayRenderData(params: { layoutId: number; sizeId: number }): Board
   const art = activeSprayArt(wall);
   const boardWidth = art ? art.width : wall.photoWidth;
   const boardHeight = art ? art.height : wall.photoHeight;
-  if (!(boardWidth > 0) || !(boardHeight > 0)) return null;
+  if (!(boardWidth > 0) || !(boardHeight > 0)) {
+    return null;
+  }
   const holds = art ? art.holds : wall.holds;
 
   const holdsData: HoldPlacement[] = holds.map((hold) => ({
@@ -356,7 +380,9 @@ function getSprayRenderData(params: { layoutId: number; sizeId: number }): Board
 export function getBoardRenderDimensions(params: BoardRenderInput): { boardWidth: number; boardHeight: number } | null {
   const setIds = typeof params.setIds === 'string' ? parseSetIds(params.setIds) : [...params.setIds];
   const renderData = getBoardRenderData({ ...params, setIds });
-  if (renderData) return { boardWidth: renderData.boardWidth, boardHeight: renderData.boardHeight };
+  if (renderData) {
+    return { boardWidth: renderData.boardWidth, boardHeight: renderData.boardHeight };
+  }
   if (params.boardName === 'quantum') {
     const dimensions = getQuantumGeometryBoardDetails(params.layoutId, params.sizeId);
     return dimensions ? { boardWidth: dimensions.boardWidth, boardHeight: dimensions.boardHeight } : null;
@@ -386,7 +412,9 @@ export function getBoardAspectRatio(params: {
 
   for (const setId of setIds) {
     const imageFilename = getImageFilename(boardName, layoutId, sizeId, setId);
-    if (!imageFilename) continue;
+    if (!imageFilename) {
+      continue;
+    }
 
     const dimensions = BOARD_IMAGE_DIMENSIONS[boardName]?.[imageFilename];
     if (dimensions) {

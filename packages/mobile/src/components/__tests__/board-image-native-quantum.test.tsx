@@ -163,7 +163,9 @@ describe('Quantum standard Aura path', () => {
     for (const layer of screen.getAllByTestId('standard-board')) {
       expect(layer.getAttribute('data-mirrored')).toBe('false');
     }
-    if (surface === 'player') expect(screen.getByTestId('quantum-gpu').getAttribute('data-mirrored')).toBe('false');
+    if (surface === 'player') {
+      expect(screen.getByTestId('quantum-gpu').getAttribute('data-mirrored')).toBe('false');
+    }
   });
 
   it('preserves mirrored rendering for supported Tension climbs', () => {

@@ -40,7 +40,9 @@ function getSnapshot(): number | null {
 }
 
 export function publishToastBottomOffset(value: number): void {
-  if (toastBottomOffset !== null && Math.abs(toastBottomOffset - value) < PUBLISH_EPSILON) return;
+  if (toastBottomOffset !== null && Math.abs(toastBottomOffset - value) < PUBLISH_EPSILON) {
+    return;
+  }
   toastBottomOffset = value;
   notify();
 }

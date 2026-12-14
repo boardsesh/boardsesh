@@ -20,9 +20,13 @@ export function usePrivacyScopedState<Content>(
   }, [generation]);
   const setContent = useCallback<Dispatch<SetStateAction<Content | null>>>(
     (update) => {
-      if (generation !== getCredentialGeneration()) return;
+      if (generation !== getCredentialGeneration()) {
+        return;
+      }
       setSnapshot((previous) => {
-        if (generation !== getCredentialGeneration()) return previous;
+        if (generation !== getCredentialGeneration()) {
+          return previous;
+        }
         const current = previous.generation === generation ? previous.content : null;
         return {
           generation,

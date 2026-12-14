@@ -152,7 +152,9 @@ export function AppMenu(props: AppMenuProps) {
       role={action.isDestructive ? 'destructive' : undefined}
       modifiers={action.isDisabled ? [disabledModifier(true)] : undefined}
       onPress={() => {
-        if (!isMenuActionSelectable(resolved, index)) return;
+        if (!isMenuActionSelectable(resolved, index)) {
+          return;
+        }
         onSelectIndex(index);
       }}
     />
@@ -189,7 +191,9 @@ export function AppMenu(props: AppMenuProps) {
     return (
       <MeasuredMenuAnchor style={style}>
         {(width) => {
-          if (width === undefined) return props.children;
+          if (width === undefined) {
+            return props.children;
+          }
           const row = (
             <RNHostView matchContents>
               <View

@@ -112,8 +112,11 @@ export function useDrawerDismissGesture({
   const onDismissRef = useRef<(revision?: number) => void>(onDismiss);
   onDismissRef.current = swipeDismiss?.onComplete ?? onDismiss;
   const commitDismiss = (revision?: number) => {
-    if (revision === undefined) onDismissRef.current();
-    else onDismissRef.current(revision);
+    if (revision === undefined) {
+      onDismissRef.current();
+    } else {
+      onDismissRef.current(revision);
+    }
   };
 
   const gesture = useMemo(() => {
@@ -129,15 +132,21 @@ export function useDrawerDismissGesture({
       .failOffsetX([-DISMISS_FAIL_OFFSET_X, DISMISS_FAIL_OFFSET_X])
       .onBegin(() => {
         'worklet';
-        if (isDismissing.value || isOpening?.value) return;
+        if (isDismissing.value || isOpening?.value) {
+          return;
+        }
         startedRevision.value = dismissRevision?.value ?? null;
         cancelAnimation(translateY);
         startedAtTop.value = scrollYSV.value <= 0;
       })
       .onUpdate((event) => {
         'worklet';
-        if (dismissRevision && startedRevision.value !== dismissRevision.value) return;
-        if (isDismissing.value || isOpening?.value) return;
+        if (dismissRevision && startedRevision.value !== dismissRevision.value) {
+          return;
+        }
+        if (isDismissing.value || isOpening?.value) {
+          return;
+        }
         // Once the carousel owns the gesture as a horizontal swipe (offset non-zero)
         // or is still settling a fling, block the vertical dismiss entirely — a
         // downward drift while quickly swapping climbs must not pull the drawer down.
@@ -154,8 +163,12 @@ export function useDrawerDismissGesture({
       })
       .onEnd((event) => {
         'worklet';
-        if (dismissRevision && startedRevision.value !== dismissRevision.value) return;
-        if (isDismissing.value || isOpening?.value) return;
+        if (dismissRevision && startedRevision.value !== dismissRevision.value) {
+          return;
+        }
+        if (isDismissing.value || isOpening?.value) {
+          return;
+        }
         // Same guard as onUpdate, and it must run BEFORE the velocity check: a fast
         // horizontal flick carries vertical velocity, so without this an accidental
         // down-component could satisfy velocityY > threshold and commit a dismiss
@@ -177,7 +190,9 @@ export function useDrawerDismissGesture({
               Math.max(dismissHeight.value, translateY.value),
               { ...springs.snappy, velocity: Math.max(0, event.velocityY), overshootClamping: true },
               (finished) => {
-                if (dismissRevision && dismissRevision.value !== releasedRevision) return;
+                if (dismissRevision && dismissRevision.value !== releasedRevision) {
+                  return;
+                }
                 if (finished) {
                   runOnJS(commitDismiss)(releasedRevision);
                 } else {
@@ -199,12 +214,16 @@ export function useDrawerDismissGesture({
       // Cancellation (including a second finger) still returns an open drag home.
       .onFinalize((_event, success) => {
         'worklet';
-        if (dismissRevision && startedRevision.value !== dismissRevision.value) return;
+        if (dismissRevision && startedRevision.value !== dismissRevision.value) {
+          return;
+        }
         if (!dismissHeight) {
           isDismissing.value = false;
           return;
         }
-        if (!success && !isDismissing.value && !isOpening?.value) translateY.value = withSpring(0, springs.interactive);
+        if (!success && !isDismissing.value && !isOpening?.value) {
+          translateY.value = withSpring(0, springs.interactive);
+        }
       });
     return scrollRef ? pan.simultaneousWithExternalGesture(scrollRef) : pan;
   }, [

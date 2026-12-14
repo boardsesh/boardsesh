@@ -139,9 +139,13 @@ export function SnapCarousel<TItem>({
    */
   const settleAt = useCallback(
     (offsetX: number) => {
-      if (!onSnapToIndex) return;
+      if (!onSnapToIndex) {
+        return;
+      }
       const index = Math.max(0, Math.min(itemCount - 1, Math.round(offsetX / snapInterval)));
-      if (index === settledIndexRef.current) return;
+      if (index === settledIndexRef.current) {
+        return;
+      }
       settledIndexRef.current = index;
       onSnapToIndex(index);
     },
@@ -158,7 +162,9 @@ export function SnapCarousel<TItem>({
    */
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (!userScrollingRef.current) return;
+      if (!userScrollingRef.current) {
+        return;
+      }
       settleAt(event.nativeEvent.contentOffset.x);
     },
     [settleAt],
@@ -174,14 +180,22 @@ export function SnapCarousel<TItem>({
       userScrollingRef.current = false;
       // A corrective animation may emit another completion. One correction per
       // gesture keeps native off-grid finishes bounded instead of chasing them.
-      if (correctedGestureRef.current) return;
+      if (correctedGestureRef.current) {
+        return;
+      }
       settleAt(offsetX);
-      if (centeredInset == null) return;
+      if (centeredInset == null) {
+        return;
+      }
       const index = Math.max(0, Math.min(itemCount - 1, Math.round(offsetX / snapInterval)));
       const targetOffset = index * snapInterval;
-      if (Math.abs(offsetX - targetOffset) <= 0.5) return;
+      if (Math.abs(offsetX - targetOffset) <= 0.5) {
+        return;
+      }
       const list = listRef.current;
-      if (!list) return;
+      if (!list) {
+        return;
+      }
       correctedGestureRef.current = true;
       list.scrollToOffset({ offset: targetOffset, animated: false });
     },
@@ -215,7 +229,9 @@ export function SnapCarousel<TItem>({
   const handleScrollEndDrag = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const velocityX = event.nativeEvent.velocity?.x ?? 0;
-      if (Math.abs(velocityX) > NO_MOMENTUM_VELOCITY) return;
+      if (Math.abs(velocityX) > NO_MOMENTUM_VELOCITY) {
+        return;
+      }
       finishScrollAt(event.nativeEvent.contentOffset.x);
     },
     [finishScrollAt],
@@ -232,12 +248,16 @@ export function SnapCarousel<TItem>({
       userScrollingRef.current = false;
       correctedGestureRef.current = false;
     }
-    if (activeIndex == null || (activeIndex === settledIndexRef.current && !geometryChanged)) return;
+    if (activeIndex == null || (activeIndex === settledIndexRef.current && !geometryChanged)) {
+      return;
+    }
     const list = listRef.current;
     // Recorded only once the scroll is actually on its way. Marking it settled
     // first would leave the ref claiming a position the rail never moved to, and
     // the next matching `activeIndex` would then be skipped as a no-op.
-    if (!list) return;
+    if (!list) {
+      return;
+    }
     settledIndexRef.current = activeIndex;
     const animated = !reduceMotion && !geometryChanged;
     if (centeredInset != null) {

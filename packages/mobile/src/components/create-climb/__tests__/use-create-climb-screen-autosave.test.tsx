@@ -341,7 +341,9 @@ describe('useCreateClimbScreen autosave flush', () => {
       pendingSave = result.current.handleSave();
     });
     await act(async () => {
-      for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
+      for (let tick = 0; tick < 6; tick += 1) {
+        await Promise.resolve();
+      }
     });
 
     expect(draftStore.saveDraft).toHaveBeenCalledTimes(2);
@@ -392,7 +394,9 @@ describe('useCreateClimbScreen autosave flush', () => {
     });
     const { result } = renderHook(() => useCreateClimbScreen({ board: { ...BOARD, angle: 30 } }));
     await act(async () => {
-      for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
+      for (let tick = 0; tick < 6; tick += 1) {
+        await Promise.resolve();
+      }
     });
     expect(draftStore.loadDraft).toHaveBeenCalledWith('kilter:1:10:1,2:30');
     expect(result.current.name).toBe('Painted at 30');
@@ -924,7 +928,9 @@ describe('useCreateClimbScreen autosave flush', () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
     await act(async () => {
-      for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+      for (let tick = 0; tick < 10; tick += 1) {
+        await Promise.resolve();
+      }
     });
     expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
 
@@ -934,7 +940,9 @@ describe('useCreateClimbScreen autosave flush', () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
     await act(async () => {
-      for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+      for (let tick = 0; tick < 10; tick += 1) {
+        await Promise.resolve();
+      }
     });
 
     expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
@@ -1029,7 +1037,9 @@ describe('useCreateClimbScreen autosave flush', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {
-      for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+      for (let tick = 0; tick < 10; tick += 1) {
+        await Promise.resolve();
+      }
     });
     expect(boardActions.saveClimb).toHaveBeenCalledTimes(1);
     expect(boardActions.updateClimb).toHaveBeenCalledWith(
@@ -1521,8 +1531,12 @@ describe('retrying an existing climb save', () => {
       act(() => result.current.setName('Edited draft'));
       await act(() => result.current.handleSave());
 
-      if (reason === 'the payload changes') act(() => result.current.setDescription('New beta'));
-      if (reason === 'the account changes') authCredentials.generation += 1;
+      if (reason === 'the payload changes') {
+        act(() => result.current.setDescription('New beta'));
+      }
+      if (reason === 'the account changes') {
+        authCredentials.generation += 1;
+      }
       await act(() => result.current.handleSave());
 
       expect(boardActions.updateClimb).toHaveBeenCalledTimes(2);

@@ -93,7 +93,9 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
       mounted.current = false;
       revision.current++;
       pending.current = null;
-      if (retireActiveMenu === retire) retireActiveMenu = undefined;
+      if (retireActiveMenu === retire) {
+        retireActiveMenu = undefined;
+      }
     };
   }, [retire]);
   useEffect(() => {
@@ -102,7 +104,9 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
 
   const open = useCallback(
     (source: MenuSource) => {
-      if (snapshotRef.current || current.current.rows.length === 0) return;
+      if (snapshotRef.current || current.current.rows.length === 0) {
+        return;
+      }
       retireActiveMenu?.();
       retireActiveMenu = retire;
       const request = ++revision.current;
@@ -117,7 +121,9 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
       // reset() settles a partially swiped row on the next UI frame. Both
       // triggers measure the same resting body after that reset.
       requestAnimationFrame(() => {
-        if (!mounted.current || revision.current !== request) return;
+        if (!mounted.current || revision.current !== request) {
+          return;
+        }
         sourceRef.current?.measureInWindow((x, y, width, height) => {
           if (
             !mounted.current ||
@@ -127,8 +133,9 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
             ![x, y, width, height].every(Number.isFinite) ||
             width <= 0 ||
             height <= 0
-          )
+          ) {
             return;
+          }
           hapticLight();
           setSnapshot({
             rows,
@@ -154,7 +161,9 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
   // This effect runs after React has removed FullWindowOverlay. Presenters can
   // now claim the native window, rather than racing a still-mounted menu.
   useEffect(() => {
-    if (snapshot || !pending.current) return;
+    if (snapshot || !pending.current) {
+      return;
+    }
     const command = pending.current;
     pending.current = null;
     const frame = requestAnimationFrame(() => {
@@ -162,19 +171,26 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
         !mounted.current ||
         command.revision !== revision.current ||
         command.snapshot.generation !== getCredentialGeneration()
-      )
+      ) {
         return;
-      if (retireActiveMenu === retire) retireActiveMenu = undefined;
+      }
+      if (retireActiveMenu === retire) {
+        retireActiveMenu = undefined;
+      }
       if (command.run) {
         // A selection runs only against the target it was drawn for.
-        if (command.snapshot.menuKey === current.current.menuKey) command.run();
+        if (command.snapshot.menuKey === current.current.menuKey) {
+          command.run();
+        }
       } else if (command.restoreFocus) {
         const focusTarget =
           command.snapshot.source === 'more' && moreButtonRef.current
             ? moreButtonRef.current
             : current.current.focusRef.current;
         const handle = findNodeHandle(focusTarget);
-        if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
+        if (handle != null) {
+          AccessibilityInfo.setAccessibilityFocus(handle);
+        }
       }
     });
     return () => cancelAnimationFrame(frame);
@@ -182,7 +198,9 @@ function LiftedClimbListRowMenu(props: ClimbListRowMenuProps) {
 
   const finish = useCallback((expected: MenuSnapshot, selected?: PlayDrawerMenuRow) => {
     const active = snapshotRef.current;
-    if (!active || active !== expected) return;
+    if (!active || active !== expected) {
+      return;
+    }
     pending.current = { snapshot: active, revision: revision.current, run: selected?.run, restoreFocus: !selected };
     setSnapshot(null);
   }, []);
@@ -285,14 +303,19 @@ function LiftedRowMenu({
     if (reduceMotion) {
       progress.value = 1;
       onPresented?.();
-    } else
+    } else {
       progress.value = withSpring(1, springs.gentle, (complete) => {
-        if (complete && onPresented) runOnJS(onPresented)();
+        if (complete && onPresented) {
+          runOnJS(onPresented)();
+        }
       });
+    }
   }, [progress, reduceMotion, snapshot.onPresented]);
   useEffect(() => {
     const unsubscribe = subscribeToCredentialChanges(retire);
-    if (snapshot.generation !== getCredentialGeneration()) retire();
+    if (snapshot.generation !== getCredentialGeneration()) {
+      retire();
+    }
     return unsubscribe;
   }, [snapshot.generation, retire]);
   useEffect(() => {
@@ -300,8 +323,9 @@ function LiftedRowMenu({
       viewport.width !== snapshot.viewport.width ||
       viewport.height !== snapshot.viewport.height ||
       viewport.fontScale !== snapshot.viewport.fontScale
-    )
+    ) {
       retire();
+    }
   }, [viewport.width, viewport.height, viewport.fontScale, snapshot, retire]);
 
   useEffect(() => {
@@ -312,18 +336,23 @@ function LiftedRowMenu({
     };
   }, []);
   const completeDismiss = useCallback(() => {
-    if (dismissed.current) return;
+    if (dismissed.current) {
+      return;
+    }
     dismissed.current = true;
     clearTimeout(dismissTimer.current);
     finish(snapshot, selectedRow.current);
   }, [finish, snapshot]);
   const dismiss = useCallback(
     (row?: PlayDrawerMenuRow) => {
-      if (closing.current || row?.disabled) return;
+      if (closing.current || row?.disabled) {
+        return;
+      }
       closing.current = true;
       selectedRow.current = row;
-      if (reduceMotion) completeDismiss();
-      else {
+      if (reduceMotion) {
+        completeDismiss();
+      } else {
         dismissTimer.current = setTimeout(completeDismiss, DISMISS_FALLBACK_MS);
         progress.value = withTiming(0, { duration: timing.fast }, () => {
           // Cancellation ends the close too; leaving `closing` set would swallow every later tap.
@@ -339,7 +368,9 @@ function LiftedRowMenu({
     [dismiss],
   );
   const measureMenu = useCallback((_width: number, height: number) => {
-    if (Number.isFinite(height) && height > 0) setMenuHeight(height);
+    if (Number.isFinite(height) && height > 0) {
+      setMenuHeight(height);
+    }
   }, []);
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
   const previewStyle = useAnimatedStyle(() => ({

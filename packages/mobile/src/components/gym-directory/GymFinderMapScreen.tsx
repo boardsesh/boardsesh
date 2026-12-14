@@ -53,13 +53,17 @@ export function GymFinderMapScreen() {
   // Once we learn the native map can't render, bias the panel up to its full-list
   // detent — a half-height list over a blank background reads as broken.
   useEffect(() => {
-    if (!mapAvailable) panelRef.current?.snapTo('high');
+    if (!mapAvailable) {
+      panelRef.current?.snapTo('high');
+    }
   }, [mapAvailable]);
 
   // Typing raises the list over the map, so the keyboard doesn't cover the
   // town suggestions or the results.
   const onSearchFocusChange = useCallback((focused: boolean) => {
-    if (focused) panelRef.current?.snapTo('high');
+    if (focused) {
+      panelRef.current?.snapTo('high');
+    }
   }, []);
 
   return (

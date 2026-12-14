@@ -108,18 +108,32 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   };
   // Reading order: the big row left to right, then the wall button under it.
   const spokenButtons: string[] = [];
-  if (layout.leadingSlot) spokenButtons.push(buttonLabel(layout.leadingSlot));
-  if (layout.showPreviousNext) spokenButtons.push(t('mobile.settings.playerButtons.fixed.previous'));
-  else if (layout.innerLeadingSlot) spokenButtons.push(buttonLabel(layout.innerLeadingSlot));
+  if (layout.leadingSlot) {
+    spokenButtons.push(buttonLabel(layout.leadingSlot));
+  }
+  if (layout.showPreviousNext) {
+    spokenButtons.push(t('mobile.settings.playerButtons.fixed.previous'));
+  } else if (layout.innerLeadingSlot) {
+    spokenButtons.push(buttonLabel(layout.innerLeadingSlot));
+  }
   spokenButtons.push(t('mobile.settings.playerButtons.fixed.log'));
-  if (layout.showPreviousNext) spokenButtons.push(t('mobile.settings.playerButtons.fixed.next'));
-  else if (layout.innerTrailingSlot) spokenButtons.push(buttonLabel(layout.innerTrailingSlot));
-  if (layout.trailingSlot === 'lightbulb') spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));
-  else if (layout.trailingSlot) spokenButtons.push(buttonLabel(layout.trailingSlot));
+  if (layout.showPreviousNext) {
+    spokenButtons.push(t('mobile.settings.playerButtons.fixed.next'));
+  } else if (layout.innerTrailingSlot) {
+    spokenButtons.push(buttonLabel(layout.innerTrailingSlot));
+  }
+  if (layout.trailingSlot === 'lightbulb') {
+    spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));
+  } else if (layout.trailingSlot) {
+    spokenButtons.push(buttonLabel(layout.trailingSlot));
+  }
   const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow;
   for (const item of smallRow) {
-    if (item === 'wallControl') spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));
-    else if (item !== 'spacer') spokenButtons.push(buttonLabel(item));
+    if (item === 'wallControl') {
+      spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));
+    } else if (item !== 'spacer') {
+      spokenButtons.push(buttonLabel(item));
+    }
   }
   const summary = t('mobile.settings.playerButtons.previewLabel', {
     position:

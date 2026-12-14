@@ -226,8 +226,9 @@ it('queues the same four climbs in four rounds with independent visit identities
   expect(built.items).toHaveLength(16);
   expect(new Set(built.items.map((item) => item.uuid)).size).toBe(16);
   const firstRound = built.items.slice(0, 4).map((item) => item.climb.uuid);
-  for (let round = 1; round < 4; round++)
+  for (let round = 1; round < 4; round++) {
     expect(built.items.slice(round * 4, round * 4 + 4).map((item) => item.climb.uuid)).toEqual(firstRound);
+  }
   expect(built.run.stages[0]).toMatchObject({
     kind: 'fourByFour',
     pacing: { advanceOn: 'round', rounds: { climbCount: 4, roundCount: 4, restBetweenRoundsSeconds: 180 } },

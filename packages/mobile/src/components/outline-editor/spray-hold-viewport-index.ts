@@ -29,7 +29,9 @@ function finiteBounds(bounds: HoldViewportBounds): boolean {
 
 function holdBounds(hold: SprayEditorHold): HoldViewportBounds | null {
   const cached = geometryBounds.get(hold);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
   let bounds: HoldViewportBounds | null = null;
   if (Number.isFinite(hold.cx) && Number.isFinite(hold.cy) && Number.isFinite(hold.r) && hold.r > 0) {
     if (hold.outline === null) {
@@ -50,7 +52,9 @@ function holdBounds(hold: SprayEditorHold): HoldViewportBounds | null {
       }
     }
   }
-  if (bounds && !finiteBounds(bounds)) bounds = null;
+  if (bounds && !finiteBounds(bounds)) {
+    bounds = null;
+  }
   geometryBounds.set(hold, bounds);
   return bounds;
 }
@@ -81,9 +85,13 @@ function createSprayHoldViewportIndex(
     return { cellSize: 1, cells, oversized };
   }
   for (const hold of holds) {
-    if (!Number.isSafeInteger(hold.id) || hold.id === 0) continue;
+    if (!Number.isSafeInteger(hold.id) || hold.id === 0) {
+      continue;
+    }
     const bounds = holdBounds(hold);
-    if (!bounds) continue;
+    if (!bounds) {
+      continue;
+    }
     const indexed = { hold, bounds };
     const firstColumn = Math.floor(bounds.minX / cellSize);
     const lastColumn = Math.floor(bounds.maxX / cellSize);
@@ -114,7 +122,9 @@ export function holdsInSprayViewport(
   index: SprayHoldViewportIndex,
   bounds: HoldViewportBounds,
 ): readonly SprayEditorHold[] {
-  if (!finiteBounds(bounds)) return NO_HOLDS;
+  if (!finiteBounds(bounds)) {
+    return NO_HOLDS;
+  }
   const firstColumn = Math.floor(bounds.minX / index.cellSize);
   const lastColumn = Math.floor(bounds.maxX / index.cellSize);
   const firstRow = Math.floor(bounds.minY / index.cellSize);
@@ -122,23 +132,35 @@ export function holdsInSprayViewport(
   const cellCount = (lastColumn - firstColumn + 1) * (lastRow - firstRow + 1);
   const found = new Map<number, SprayEditorHold>();
   const collect = (indexed: IndexedHold) => {
-    if (intersects(indexed.bounds, bounds)) found.set(indexed.hold.id, indexed.hold);
+    if (intersects(indexed.bounds, bounds)) {
+      found.set(indexed.hold.id, indexed.hold);
+    }
   };
   if (cellCount <= index.cells.size && [firstColumn, lastColumn, firstRow, lastRow].every(Number.isSafeInteger)) {
     for (let column = firstColumn; column <= lastColumn; column += 1) {
       for (let row = firstRow; row <= lastRow; row += 1) {
         const cell = index.cells.get(`${column}:${row}`);
-        if (cell) for (const indexed of cell.holds) collect(indexed);
+        if (cell) {
+          for (const indexed of cell.holds) {
+            collect(indexed);
+          }
+        }
       }
     }
   } else {
     // A zoomed-out or extreme query must not iterate billions of empty cells.
     for (const cell of index.cells.values()) {
-      if (cell.column < firstColumn || cell.column > lastColumn || cell.row < firstRow || cell.row > lastRow) continue;
-      for (const indexed of cell.holds) collect(indexed);
+      if (cell.column < firstColumn || cell.column > lastColumn || cell.row < firstRow || cell.row > lastRow) {
+        continue;
+      }
+      for (const indexed of cell.holds) {
+        collect(indexed);
+      }
     }
   }
-  for (const indexed of index.oversized) collect(indexed);
+  for (const indexed of index.oversized) {
+    collect(indexed);
+  }
   return [...found.values()].sort((left, right) => left.id - right.id);
 }
 

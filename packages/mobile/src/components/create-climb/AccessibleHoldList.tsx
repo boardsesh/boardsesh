@@ -50,13 +50,17 @@ const HoldRow = memo(function HoldRow({
       return;
     }
     rowRef.current.measureInWindow((x, y, width, height) => {
-      if (readRevision !== anchorRevision.current) return;
+      if (readRevision !== anchorRevision.current) {
+        return;
+      }
       onChooseRole(hold.id, width > 0 && height > 0 ? { x: x + width / 2, y: y + height / 2 } : undefined);
     });
   }, [hold.id, onChooseRole]);
   const action = useCallback(
     (event: { nativeEvent: { actionName: string } }) => {
-      if (event.nativeEvent.actionName === 'chooseRole') chooseRole();
+      if (event.nativeEvent.actionName === 'chooseRole') {
+        chooseRole();
+      }
     },
     [chooseRole],
   );

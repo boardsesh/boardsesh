@@ -28,13 +28,17 @@ const LOOK_VARIANTS = BOARD_MOTION_VARIANTS.filter((variant) => variant.requires
 /** The full tuning `variant` runs with `params`, curves included. */
 function tuningOf(variant: BoardMotionVariant, params: ParamValues = defaults(variant)) {
   const base = lookVariantDefaults(variant);
-  if (!base) throw new Error(`${variant.id} is not a look variant`);
+  if (!base) {
+    throw new Error(`${variant.id} is not a look variant`);
+  }
   return lookVariantTuning(params, base);
 }
 
 function lookDriverOf(variant: BoardMotionVariant, params: ParamValues = defaults(variant)): BoardTransitionDriver {
   const { driver } = variant.createTransition(params);
-  if (!driver) throw new Error(`${variant.id} has no driver`);
+  if (!driver) {
+    throw new Error(`${variant.id} has no driver`);
+  }
   return driver;
 }
 
@@ -52,7 +56,9 @@ describe('swap look variants', () => {
 
   it('ties the look floor to the drag floor and follows its sliders', () => {
     const cascade = LOOK_VARIANTS.find((variant) => variant.id === 'sideways-cascade');
-    if (!cascade) throw new Error('no cascade');
+    if (!cascade) {
+      throw new Error('no cascade');
+    }
     const look = cascade.createTransition({ ...defaults(cascade), dimFloor: 0.3, holdWindow: 0.6 }).look;
     expect(look).toMatchObject({ floor: 0.3, holdWindow: 0.6, climbUp: false });
     const climbUp = LOOK_VARIANTS.find((variant) => variant.id === 'climb-up');
@@ -114,7 +120,9 @@ describe('swap look variants', () => {
           }
           expect(shown.weight).toBeCloseTo(previous.weight, 12);
           // A dark or whole climb looks the same either way; anything between keeps its rules.
-          if (shown.weight > 0 && shown.weight < 1) expect(shown.arrives).toBe(previous.arrives);
+          if (shown.weight > 0 && shown.weight < 1) {
+            expect(shown.arrives).toBe(previous.arrives);
+          }
         }
         expect(frames.at(-1)?.[3]).toBeCloseTo(frames[frames.length - 2][3], 12);
       }
@@ -124,7 +132,9 @@ describe('swap look variants', () => {
   it('gives every look variant a Bold preset over its own sliders, inside their ranges', () => {
     for (const variant of LOOK_VARIANTS) {
       const bold = variant.boldParams;
-      if (!bold) throw new Error(`${variant.id} has no Bold preset`);
+      if (!bold) {
+        throw new Error(`${variant.id} has no Bold preset`);
+      }
       expect(Object.keys(bold).sort()).toEqual(variant.params.map((spec) => spec.key).sort());
       for (const spec of variant.params) {
         expect(bold[spec.key]).toBeGreaterThanOrEqual(spec.min);
@@ -132,7 +142,9 @@ describe('swap look variants', () => {
       }
       expect(bold).not.toEqual(defaults(variant));
       // Where Bold asks for it, the side weights are linear and each hold eases itself.
-      if (bold.linear === 1) expect(tuningOf(variant, bold).easeOut).toEqual([0, 0, 1, 1]);
+      if (bold.linear === 1) {
+        expect(tuningOf(variant, bold).easeOut).toEqual([0, 0, 1, 1]);
+      }
       const look = variant.createTransition(bold).look;
       expect(look?.arrivalFloor).toBe((look?.floor ?? 0) * (bold.arrivalFloorShare ?? 1));
     }
@@ -177,7 +189,9 @@ describe('swap look variants', () => {
       const tuning = tuningOf(variant);
       for (const operations of Object.values(SEQUENCES)) {
         const frames = run(operations, lookDriverOf(variant), true);
-        for (const frame of frames) expect(frame).toHaveLength(4);
+        for (const frame of frames) {
+          expect(frame).toHaveLength(4);
+        }
         expect(frames).toEqual(run(operations, wallSwapDriver(tuning), true));
       }
     }
@@ -205,7 +219,9 @@ describe('swap look variants', () => {
   it('I and E keep a flick run calm: no ghosts, no drag dim, no swell', () => {
     for (const id of ['ghost-peek-standby', 'ghost-peek']) {
       const variant = LOOK_VARIANTS.find((candidate) => candidate.id === id);
-      if (!variant) throw new Error(`no ${id}`);
+      if (!variant) {
+        throw new Error(`no ${id}`);
+      }
       const operations: Operation[] = [
         { drag: -40 },
         { drag: -90 },
@@ -236,7 +252,9 @@ describe('swap look variants', () => {
     }
     // D keeps its drag dim in a run (calm runs are E and I only).
     const cascade = LOOK_VARIANTS.find((candidate) => candidate.id === 'sideways-cascade');
-    if (!cascade) throw new Error('no cascade');
+    if (!cascade) {
+      throw new Error('no cascade');
+    }
     const frames = run(
       [{ drag: -90 }, { commit: 1 }, ...ticks(3), { land: 0 }, { drag: -20 }, { drag: -60 }],
       lookDriverOf(cascade),
@@ -281,7 +299,9 @@ describe('swap look variants', () => {
     expect(lookVariantDefaults(GHOST_PEEK_STANDBY)).toEqual({ ...PLAYER_SWAP_LOOK, linear: 0 });
     const lab = GHOST_PEEK_STANDBY.createTransition(defaults(GHOST_PEEK_STANDBY));
     const player = swapLookTransition(PLAYER_SWAP_LOOK);
-    if (!lab.look || !player.look || !lab.driver || !player.driver) throw new Error('no look');
+    if (!lab.look || !player.look || !lab.driver || !player.driver) {
+      throw new Error('no look');
+    }
     expect(encodeSwapLook(lab.look)).toEqual(encodeSwapLook(player.look));
     for (const operations of [...Object.values(SEQUENCES), randomWalk(31, 1500)]) {
       expect(run(operations, lab.driver)).toEqual(run(operations, player.driver));

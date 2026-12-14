@@ -219,7 +219,9 @@ describe('useSessionCommands — createSessionWithConfig boardPath', () => {
     });
     const boardPath = lastCreatedBoardPath();
     expect(boardPath).toBe('/b/marcos-kilter-1f2e3d4c/40');
-    if (!boardPath || !createdSessionId) throw new Error('Session was not created');
+    if (!boardPath || !createdSessionId) {
+      throw new Error('Session was not created');
+    }
     const sessionToJoin = createdSessionId;
 
     const createBoard = vi.fn();
@@ -686,8 +688,11 @@ describe('partner initial seed recovery', () => {
         start = result.current.createSessionWithConfig({ appWorkoutId: 'wk', appWorkoutSeed: seed });
         await Promise.resolve();
       });
-      if (scope === 'board') mocks.activeBoardGeneration += 1;
-      else mocks.credentialGeneration += 1;
+      if (scope === 'board') {
+        mocks.activeBoardGeneration += 1;
+      } else {
+        mocks.credentialGeneration += 1;
+      }
       await act(async () => {
         finishRead(homeBoard());
         expect(await start!).toBeNull();

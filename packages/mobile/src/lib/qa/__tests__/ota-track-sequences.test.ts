@@ -88,8 +88,12 @@ function serverHead(): ServerUpdate | undefined {
 
 /** Rule 3. */
 function shouldLoad(head: ServerUpdate, launched: DiskRow | undefined): boolean {
-  if (!launched) return true;
-  if (launched.stamp !== stampOf(configuredHeaders())) return true;
+  if (!launched) {
+    return true;
+  }
+  if (launched.stamp !== stampOf(configuredHeaders())) {
+    return true;
+  }
   return head.commitTime > launched.commitTime;
 }
 
@@ -103,7 +107,9 @@ function newestLaunchable(): [string, DiskRow] | undefined {
 
 /** Rule 2. */
 function download(head: ServerUpdate): void {
-  if (device.disk.has(head.id)) return;
+  if (device.disk.has(head.id)) {
+    return;
+  }
   device.disk.set(head.id, {
     stamp: stampOf(configuredHeaders()),
     commitTime: head.commitTime,
@@ -115,15 +121,21 @@ function download(head: ServerUpdate): void {
 /** Rule 5. */
 function reap(launchedId: string): void {
   const launched = device.disk.get(launchedId);
-  if (!launched) return;
+  if (!launched) {
+    return;
+  }
   const older = [...device.disk.entries()].filter(([, row]) => row.commitTime < launched.commitTime);
   const survivor =
     device.platform === 'android'
       ? [...older].sort(([, left], [, right]) => right.commitTime - left.commitTime)[0]
       : older[older.length - 1];
   for (const [id, row] of older) {
-    if (id === survivor?.[0]) continue;
-    if (device.platform === 'android' && row.embedded) continue;
+    if (id === survivor?.[0]) {
+      continue;
+    }
+    if (device.platform === 'android' && row.embedded) {
+      continue;
+    }
     device.disk.delete(id);
   }
 }
@@ -215,27 +227,39 @@ vi.mock('expo-updates', () => ({
   },
   addUpdatesStateChangeListener: () => ({ remove: () => {} }),
   setUpdateRequestHeadersOverride: (headers: Record<string, string> | null) => {
-    if (device.activeFetches > 0) device.headerWritesDuringFetch += 1;
+    if (device.activeFetches > 0) {
+      device.headerWritesDuringFetch += 1;
+    }
     device.override = headers;
   },
   checkForUpdateAsync: async () => {
-    if (!device.online) throw new Error('Failed to check for update');
+    if (!device.online) {
+      throw new Error('Failed to check for update');
+    }
     const head = serverHead();
-    if (!head) return { isAvailable: false, reason: 'noUpdateAvailableOnServer' };
+    if (!head) {
+      return { isAvailable: false, reason: 'noUpdateAvailableOnServer' };
+    }
     const launched = device.emergencyLaunch ? undefined : device.disk.get(device.runningId);
     return shouldLoad(head, launched)
       ? { isAvailable: true, manifest: { id: head.id } }
       : { isAvailable: false, reason: 'updateRejectedBySelectionPolicy' };
   },
   fetchUpdateAsync: async () => {
-    if (!device.online) throw new Error('Failed to download update');
+    if (!device.online) {
+      throw new Error('Failed to download update');
+    }
     const head = serverHead();
     const launched = device.emergencyLaunch ? undefined : device.disk.get(device.runningId);
-    if (!head || !shouldLoad(head, launched)) return { isNew: false };
+    if (!head || !shouldLoad(head, launched)) {
+      return { isNew: false };
+    }
     device.activeFetches += 1;
     device.maxActiveFetches = Math.max(device.maxActiveFetches, device.activeFetches);
     try {
-      if (device.fetchGate) await device.fetchGate;
+      if (device.fetchGate) {
+        await device.fetchGate;
+      }
       download(head);
       device.downloadedId = head.id;
       // Rule 2: `isNew: true` even when the row was already there.
@@ -268,7 +292,9 @@ vi.mock('react-native', () => ({
 vi.mock('../../ota-channel-override-cleanup', () => ({ isBranchSurfingBuild: () => true }));
 vi.mock('../../../settings', () => ({
   getSetting: (key: string) => {
-    if (key in device.settings) return device.settings[key];
+    if (key in device.settings) {
+      return device.settings[key];
+    }
     return key === 'earlyUpdates' || key === 'otaLeaveOwed' ? false : null;
   },
   setSetting: (key: string, value: unknown) => {
@@ -285,7 +311,9 @@ function publish(branch: string, id: string, commitTime: number): void {
 
 function serveBranchList(...names: string[]): void {
   fetchMock.mockImplementation(async () => {
-    if (!device.online) throw new TypeError('Network request failed');
+    if (!device.online) {
+      throw new TypeError('Network request failed');
+    }
     return new Response(
       JSON.stringify({ total: names.length, branches: names.map((name) => ({ name, lastUpdateAt: '2026-10-05' })) }),
       { status: 200 },
@@ -975,7 +1003,9 @@ describe.each(['ios', 'android'] as const)('on %s', (platform: Platform) => {
       device.server.delete('pr-123');
       device.server.delete('production');
       expect(await surf.surfToPr(123)).toBe('nothing-to-load');
-      if (production) device.server.set('production', production);
+      if (production) {
+        device.server.set('production', production);
+      }
 
       expect(await earlyUpdates.returnToOwnTrack(true)).toBe('early-updates-next-launch');
 

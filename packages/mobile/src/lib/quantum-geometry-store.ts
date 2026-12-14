@@ -21,14 +21,20 @@ export function getQuantumGeometryGeneration(layoutId: number, sizeId: number): 
 }
 export function getQuantumGeometryBoardDetails(layoutId: number, sizeId: number): QuantumBoardDetails | null {
   const geometry = getQuantumBundledGeometry(layoutId, sizeId);
-  if (!geometry) return null;
+  if (!geometry) {
+    return null;
+  }
   const cached = detailsByGeometry.get(geometry);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const details = getQuantumBoardDetails({
     ...geometry,
     placements: geometry.placements.map((placement) => ({ id: placement.placementId, x: placement.x, y: placement.y })),
   });
-  if (!details) return null;
+  if (!details) {
+    return null;
+  }
   const projectedDetails = projectQuantumBoardArtwork(details);
   detailsByGeometry.set(geometry, projectedDetails);
   return projectedDetails;

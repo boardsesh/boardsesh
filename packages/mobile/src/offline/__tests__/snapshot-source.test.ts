@@ -647,7 +647,9 @@ describe('fixed download transport', () => {
       // Now a collection finds it — and finds nothing to cancel, because
       // `didCompleteWithError` nilled the pointer long ago.
       expect(state.collectUnreachableTasks).toHaveLength(1);
-      for (const collect of state.collectUnreachableTasks) collect();
+      for (const collect of state.collectUnreachableTasks) {
+        collect();
+      }
 
       expect(state.garbageCollectedTasks).toBe(1);
       expect(state.releasesDuringNativeTeardown).toBe(0);
@@ -739,7 +741,9 @@ describe('the exact decoded-size gate', () => {
     { reason: 'truncated body', stamp: ENTRY.builtAt, size: DECODED_BYTES - 1 },
   ])('reclaims the same build before checking space on restart ($reason)', async ({ stamp, size }) => {
     seedRetainedArtifact(ARTIFACT_URI, stamp ?? ENTRY.builtAt, size);
-    if (!stamp) state.files.delete(SIDECAR_URI);
+    if (!stamp) {
+      state.files.delete(SIDECAR_URI);
+    }
     // Exactly enough for a fresh transfer once the invalid file is gone.
     state.availableDiskSpace = DECODED_BYTES + ENTRY.bytes + 32 * 1024 * 1024 - size - (stamp?.length ?? 0);
     state.downloadedFileSize = DECODED_BYTES;

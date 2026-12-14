@@ -18,7 +18,9 @@ export function sprayPhotoCoverage({
     return () => false;
   }
   return (x, y) => {
-    if (!withinImage(x, y, frame)) return false;
+    if (!withinImage(x, y, frame)) {
+      return false;
+    }
     const [photoX, photoY] = mapPoint(frameToPhoto, x, y);
     return withinImage(photoX, photoY, photo);
   };

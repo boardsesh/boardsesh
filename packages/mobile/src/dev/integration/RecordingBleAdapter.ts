@@ -19,8 +19,12 @@ export const RECORDING_BLE_DEVICE_ID = 'screenshot-fake-board';
  * by config, exactly as it does for a real bare-name box.
  */
 export function recordingDeviceName(scanFamily: BoardScanFamily, boardName?: string): string {
-  if (boardName === 'moonboard' || (!boardName && scanFamily === 'moonboard')) return 'MoonBoard';
-  if (boardName === 'woods') return 'Woods Board';
+  if (boardName === 'moonboard' || (!boardName && scanFamily === 'moonboard')) {
+    return 'MoonBoard';
+  }
+  if (boardName === 'woods') {
+    return 'Woods Board';
+  }
   const brand = boardName ? `${boardName.charAt(0).toUpperCase()}${boardName.slice(1)}` : 'Kilter';
   return `${brand} Board@3`;
 }
@@ -53,8 +57,12 @@ export class RecordingBleAdapter implements BluetoothAdapter {
   }
 
   async write(_data: Uint8Array, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) throw new DOMException('Write aborted', 'AbortError');
-    if (!this.connected) throw new Error('Not connected to a board');
+    if (signal?.aborted) {
+      throw new DOMException('Write aborted', 'AbortError');
+    }
+    if (!this.connected) {
+      throw new Error('Not connected to a board');
+    }
   }
 
   // The fake link never drops on its own, so there is nothing to report.

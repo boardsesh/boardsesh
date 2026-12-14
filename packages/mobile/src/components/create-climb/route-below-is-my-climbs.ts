@@ -14,13 +14,17 @@ export type NavigationStateLike = {
  * route under the creator is followed down to the screen it was showing.
  */
 export function routeBelowIsMyClimbs(state: NavigationStateLike | undefined): boolean {
-  if (!state) return false;
+  if (!state) {
+    return false;
+  }
   const top = state.index ?? state.routes.length - 1;
   let route = state.routes[top - 1];
   while (route?.state) {
     const nested: NavigationStateLike = route.state;
     route = nested.routes[nested.index ?? nested.routes.length - 1];
   }
-  if (!route || route.name !== 'smart/[type]') return false;
+  if (!route || route.name !== 'smart/[type]') {
+    return false;
+  }
   return (route.params as { type?: unknown } | undefined)?.type === 'CREATED_CLIMBS';
 }

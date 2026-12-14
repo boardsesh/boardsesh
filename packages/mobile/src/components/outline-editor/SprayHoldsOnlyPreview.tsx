@@ -30,7 +30,9 @@ export const SprayHoldsOnlyPreview = memo(function SprayHoldsOnlyPreview({
 }: SprayHoldsOnlyPreviewProps) {
   const maskId = `spray-holds-only-${useId().replace(/:/g, '')}`;
   const path = useMemo(() => holdsOnlyPreviewPath(holds, refined), [holds, refined]);
-  if (boardWidth <= 0 || boardHeight <= 0 || renderWidth <= 0 || renderHeight <= 0) return null;
+  if (boardWidth <= 0 || boardHeight <= 0 || renderWidth <= 0 || renderHeight <= 0) {
+    return null;
+  }
 
   return (
     <Svg

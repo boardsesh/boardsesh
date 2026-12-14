@@ -137,7 +137,9 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   useEffect(() => {
     const gainedAFrame = frameCount > previousFrameCountRef.current;
     previousFrameCountRef.current = frameCount;
-    if (!gainedAFrame) return;
+    if (!gainedAFrame) {
+      return;
+    }
     announce(t('mobile.create.frames.counter', { index: currentFrameIndex + 1, total: frameCount }));
   }, [frameCount, currentFrameIndex, announce, t]);
 
@@ -152,7 +154,9 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   // add walks the count back. All three would have announced a delete.
   const previousFrameDeletionsRef = useRef(frameDeletions);
   useEffect(() => {
-    if (frameDeletions === previousFrameDeletionsRef.current) return;
+    if (frameDeletions === previousFrameDeletionsRef.current) {
+      return;
+    }
     previousFrameDeletionsRef.current = frameDeletions;
     announce(t('mobile.create.playback.frameDeleted', { total: frameCount }));
   }, [frameDeletions, frameCount, announce, t]);

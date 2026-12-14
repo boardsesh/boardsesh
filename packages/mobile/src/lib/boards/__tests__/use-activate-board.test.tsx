@@ -201,7 +201,9 @@ describe('useActivateBoard', () => {
         params: { step: 'link', boardType: 'kilter' },
       });
       expect(dismissToMock).not.toHaveBeenCalled();
-      if (navigate) expect(navigate).not.toHaveBeenCalled();
+      if (navigate) {
+        expect(navigate).not.toHaveBeenCalled();
+      }
       expect(adoptFoundBoardMock).toHaveBeenCalledWith(BOARD);
     });
 

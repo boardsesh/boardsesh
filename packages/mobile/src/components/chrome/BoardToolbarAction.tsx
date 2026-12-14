@@ -38,7 +38,9 @@ export function BoardToolbarAction({ onPress, accessibilityHint, badge = false }
     onPress();
   }, [onPress]);
 
-  if (!boardLabel) return null;
+  if (!boardLabel) {
+    return null;
+  }
 
   return (
     <GlassToolbarAction onPress={handlePress} accessibilityLabel={boardLabel} accessibilityHint={accessibilityHint}>

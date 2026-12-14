@@ -243,7 +243,9 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   activeIndexRef.current = activeIndex;
   const raiseToKeyboardDetent = useCallback(() => {
     const next = keyboardDetentIndex(activeIndexRef.current, lastDetentIndex);
-    if (next != null) snapWithoutHaptic(next);
+    if (next != null) {
+      snapWithoutHaptic(next);
+    }
   }, [lastDetentIndex, snapWithoutHaptic]);
   const {
     keyboardOverlap,
@@ -259,7 +261,9 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   // A detent change while the keyboard is up (the raise above included) moves
   // the column without a layout event once the native animation ends.
   useEffect(() => {
-    if (isOpen) measureAfterDetentChange();
+    if (isOpen) {
+      measureAfterDetentChange();
+    }
   }, [activeIndex, isOpen, measureAfterDetentChange]);
   const handleColumnLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -300,7 +304,9 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   const handleBodyLayout = useCallback(
     (event: LayoutChangeEvent) => {
       observeContentLayout(event);
-      if (!hasChrome) onColumnLayout?.(event);
+      if (!hasChrome) {
+        onColumnLayout?.(event);
+      }
     },
     [observeContentLayout, hasChrome, onColumnLayout],
   );
@@ -339,11 +345,14 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   const headerRef = useRef<ViewInstance>(null);
   const footerRef = useRef<ViewInstance>(null);
   useEffect(() => {
-    if (onHeaderLayout) headerRef.current?.measure((_left, _top, _measuredWidth, height) => onHeaderLayout(height));
+    if (onHeaderLayout) {
+      headerRef.current?.measure((_left, _top, _measuredWidth, height) => onHeaderLayout(height));
+    }
   }, [onHeaderLayout]);
   useEffect(() => {
-    if (onFooterLayout)
+    if (onFooterLayout) {
       footerRef.current?.measure((_left, _top, _measuredWidth, height) => onFooterLayout({ height, bottomInset }));
+    }
   }, [onFooterLayout, bottomInset]);
   const handleHeaderLayout = useCallback(
     (event: LayoutChangeEvent) => onHeaderLayout?.(event.nativeEvent.layout.height),

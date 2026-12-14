@@ -30,7 +30,9 @@ export function FeedSocialRow({
 }: FeedSocialRowProps) {
   const { voted, count, toggle, isPending } = useOptimisticVote(entityId, upvotes, userVote, entityType);
   const onVote = () => {
-    if (isPending) return;
+    if (isPending) {
+      return;
+    }
     hapticLight();
     toggle();
   };

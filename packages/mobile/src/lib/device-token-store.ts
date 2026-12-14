@@ -108,8 +108,11 @@ export function createDeviceTokenStore(
     const retained = ledger.filter((account) => !deletedUserIds.has(account.userId));
     // Any write may move an email between accounts; re-check after it.
     confirmedEmails.clear();
-    if (retained.length === 0) await storage.remove(DEVICE_TOKEN_LEDGER_KEY);
-    else await storage.write(DEVICE_TOKEN_LEDGER_KEY, serializeDeviceTokenLedger(retained));
+    if (retained.length === 0) {
+      await storage.remove(DEVICE_TOKEN_LEDGER_KEY);
+    } else {
+      await storage.write(DEVICE_TOKEN_LEDGER_KEY, serializeDeviceTokenLedger(retained));
+    }
   }
 
   return {
@@ -119,9 +122,13 @@ export function createDeviceTokenStore(
         // without device tokens (production until the secret is set): no
         // keychain access at all, so this path is identical to before.
         const received = readDeviceTokenFromReply(reply, () => userIdFromJwt(replyOptions.jwt));
-        if (received === null) return;
+        if (received === null) {
+          return;
+        }
         await enqueue(async () => {
-          if (deletedUserIds.has(received.userId)) return;
+          if (deletedUserIds.has(received.userId)) {
+            return;
+          }
           const ledger = await readLedger();
           const email =
             replyOptions.email ??
@@ -132,8 +139,9 @@ export function createDeviceTokenStore(
             profileWithoutToken &&
             (profileWithoutToken.userId === received.userId ||
               profileWithoutToken.email === usableDeviceTokenEmail(replyOptions.email))
-          )
+          ) {
             profileWithoutToken = undefined;
+          }
         });
       } catch {
         // Recognition is an optimisation for the guess counter, never a
@@ -148,17 +156,23 @@ export function createDeviceTokenStore(
           normalised === null ||
           confirmedEmails.get(userId) === normalised ||
           (profileWithoutToken?.userId === userId && profileWithoutToken.email === normalised)
-        )
+        ) {
           return;
+        }
         await enqueue(async () => {
-          if (deletedUserIds.has(userId)) return;
+          if (deletedUserIds.has(userId)) {
+            return;
+          }
           const ledger = await readLedger();
           const next = setDeviceTokenAccountEmail(ledger, userId, normalised);
-          if (next !== ledger) await writeLedger(next);
+          if (next !== ledger) {
+            await writeLedger(next);
+          }
           if (next.some((account) => account.userId === userId && account.email === normalised)) {
             confirmedEmails.set(userId, normalised);
-            if (profileWithoutToken?.email === normalised || profileWithoutToken?.userId === userId)
+            if (profileWithoutToken?.email === normalised || profileWithoutToken?.userId === userId) {
               profileWithoutToken = undefined;
+            }
           } else {
             profileWithoutToken = { userId, email: normalised };
           }
@@ -184,7 +198,9 @@ export function createDeviceTokenStore(
       });
       return Promise.race([lookup, deadline]).then((token): Record<string, string> => {
         clearTimer(timer);
-        if (token === null) return {};
+        if (token === null) {
+          return {};
+        }
         return { [NATIVE_DEVICE_TOKEN_HEADER]: token };
       });
     },
@@ -193,11 +209,15 @@ export function createDeviceTokenStore(
       try {
         deletedUserIds.add(userId);
         confirmedEmails.delete(userId);
-        if (profileWithoutToken?.userId === userId) profileWithoutToken = undefined;
+        if (profileWithoutToken?.userId === userId) {
+          profileWithoutToken = undefined;
+        }
         await enqueue(async () => {
           const ledger = await readLedger();
           const next = forgetDeviceTokenAccount(ledger, userId);
-          if (next.length !== ledger.length) await writeLedger(next);
+          if (next.length !== ledger.length) {
+            await writeLedger(next);
+          }
         });
       } catch {
         // Best effort, like the rest of the post-deletion local cleanup.

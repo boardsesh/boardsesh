@@ -43,7 +43,9 @@ export function useWallClimb(): WallClimb {
   const wallClimb = useContext(BoardPresenceWallClimbContext) ?? null;
 
   return useMemo(() => {
-    if (!enabled || boardId === null || !wallClimb) return DARK_WALL;
+    if (!enabled || boardId === null || !wallClimb) {
+      return DARK_WALL;
+    }
     return { uuid: wallClimb.climbUuid, name: wallClimb.name ?? null, sentAt: wallClimb.sentAt ?? null };
   }, [enabled, boardId, wallClimb]);
 }

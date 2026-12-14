@@ -53,7 +53,9 @@ export type SwitchBoardLabels = Pick<SwitchBoardTargetInput, 'sprayKindLabel'>;
  * make a board the climber is already on into somewhere to go.
  */
 function isActiveBoardArt(board: UserBoard, activeBoard: UserBoard | null | undefined): boolean {
-  if (!activeBoard) return false;
+  if (!activeBoard) {
+    return false;
+  }
   return (
     board.boardType === activeBoard.boardType &&
     board.layoutId === activeBoard.layoutId &&
@@ -80,10 +82,14 @@ export function resolveSwitchBoardTarget({
   isBoardVisible,
   sprayKindLabel,
 }: SwitchBoardTargetInput): SwitchBoardTarget | null {
-  if (!climbBoard || !isBoardVisible(climbBoard)) return null;
+  if (!climbBoard || !isBoardVisible(climbBoard)) {
+    return null;
+  }
 
   const gymBoard = findGymBoardForClimb(climbBoard, activeBoard?.uuid, gymBoards);
-  if (gymBoard) return { via: 'gym', board: gymBoard, name: gymBoardButtonName(gymBoard, gymBoards, sprayKindLabel) };
+  if (gymBoard) {
+    return { via: 'gym', board: gymBoard, name: gymBoardButtonName(gymBoard, gymBoards, sprayKindLabel) };
+  }
 
   const climbBoardLabel = formatRenderBoardLabel(climbBoard, sprayKindLabel);
   const ownedBoard = ownedBoards?.find((board) =>

@@ -121,7 +121,9 @@ function renderPickerScan(initialProps: HookProps = { focused: true, autoStart: 
 function fireAppState(nextState: string) {
   appState.currentState = nextState;
   act(() => {
-    for (const handler of appState.handlers) handler(nextState);
+    for (const handler of appState.handlers) {
+      handler(nextState);
+    }
   });
 }
 
@@ -490,7 +492,9 @@ describe('usePickerBoardScan never starts the radio in the background', () => {
       () =>
         new Promise<void>((resolve) => {
           reachRadio = () => {
-            if (scan.options?.mayStartRadio?.() !== false) scan.status = 'scanning';
+            if (scan.options?.mayStartRadio?.() !== false) {
+              scan.status = 'scanning';
+            }
             resolve();
           };
         }),
@@ -727,7 +731,9 @@ describe('usePickerBoardScan with Bluetooth off', () => {
 
   function radioComesOn() {
     act(() => {
-      for (const listener of radioWatch.listeners.slice()) listener();
+      for (const listener of radioWatch.listeners.slice()) {
+        listener();
+      }
     });
   }
 

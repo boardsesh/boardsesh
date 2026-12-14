@@ -49,9 +49,14 @@ export default function SetupOptionList() {
 
   const unusable = rows.length === 0 || handoffId === '';
   useEffect(() => {
-    if (!unusable) return;
-    if (router.canGoBack()) router.back();
-    else router.replace('/boards/add');
+    if (!unusable) {
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/boards/add');
+    }
     // Once, at mount: the params cannot change while it is mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -65,7 +70,9 @@ export default function SetupOptionList() {
     [handoffId, field, router],
   );
 
-  if (unusable) return null;
+  if (unusable) {
+    return null;
+  }
 
   return (
     <ScrollView

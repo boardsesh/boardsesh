@@ -81,11 +81,15 @@ let lastReadRecord: Record<string, unknown> = {};
 
 function publish({ sections, order }: Pick<Snapshot, 'sections' | 'order'>, ready: boolean): void {
   snapshot = { sections, order, ready };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function storedRecord(stored: unknown): Record<string, unknown> | null {
-  if (typeof stored !== 'object' || stored === null || !('version' in stored) || stored.version !== 1) return null;
+  if (typeof stored !== 'object' || stored === null || !('version' in stored) || stored.version !== 1) {
+    return null;
+  }
   return stored as Record<string, unknown>;
 }
 
@@ -99,19 +103,27 @@ function storedSections(record: Record<string, unknown> | null): PlayDrawerSecti
   const storedVisibility = storedSectionsMap(record);
   for (const sectionId of PLAY_DRAWER_SECTION_IDS) {
     const enabled = storedVisibility[sectionId];
-    if (typeof enabled === 'boolean') sections[sectionId] = enabled;
+    if (typeof enabled === 'boolean') {
+      sections[sectionId] = enabled;
+    }
   }
   return sections;
 }
 
 export function ensurePlayDrawerSectionsLoaded(): Promise<void> {
-  if (loadedSuccessfully) return Promise.resolve();
-  if (loadPromise) return loadPromise;
+  if (loadedSuccessfully) {
+    return Promise.resolve();
+  }
+  if (loadPromise) {
+    return loadPromise;
+  }
   loadPromise = getPreference<unknown>(STORAGE_KEY)
     .then((stored) => {
       const record = storedRecord(stored);
       const sections = { ...storedSections(record) };
-      for (const sectionId of changedSections) sections[sectionId] = snapshot.sections[sectionId];
+      for (const sectionId of changedSections) {
+        sections[sectionId] = snapshot.sections[sectionId];
+      }
       const order = changedOrder ? snapshot.order : sanitiseSectionOrder(BELOW_FOLD_SECTION_LAYOUT, record?.order);
       lastReadRecord = record ?? {};
       loadedSuccessfully = true;
@@ -139,11 +151,15 @@ function sectionsToWrite(): Record<string, unknown> {
   const knownSectionIds: readonly string[] = PLAY_DRAWER_SECTION_IDS;
   const sections: Record<string, unknown> = {};
   for (const [sectionId, enabled] of Object.entries(storedSectionsMap(lastReadRecord))) {
-    if (!knownSectionIds.includes(sectionId)) sections[sectionId] = enabled;
+    if (!knownSectionIds.includes(sectionId)) {
+      sections[sectionId] = enabled;
+    }
   }
   for (const sectionId of PLAY_DRAWER_SECTION_IDS) {
     const enabled = snapshot.sections[sectionId];
-    if (enabled !== DEFAULT_PLAY_DRAWER_SECTIONS[sectionId]) sections[sectionId] = enabled;
+    if (enabled !== DEFAULT_PLAY_DRAWER_SECTIONS[sectionId]) {
+      sections[sectionId] = enabled;
+    }
   }
   return sections;
 }
@@ -178,7 +194,9 @@ function persist(): void {
 }
 
 function loadBeforeWriting(): void {
-  if (!loadedSuccessfully && !loadPromise) void ensurePlayDrawerSectionsLoaded();
+  if (!loadedSuccessfully && !loadPromise) {
+    void ensurePlayDrawerSectionsLoaded();
+  }
 }
 
 export function setPlayDrawerSection(sectionId: PlayDrawerSectionId, enabled: boolean): void {
@@ -211,7 +229,9 @@ export function movePlayDrawerSection(sectionId: BelowFoldSectionId, direction: 
     sectionId,
     direction,
   );
-  if (order === snapshot.order) return false;
+  if (order === snapshot.order) {
+    return false;
+  }
   loadBeforeWriting();
   changedOrder = true;
   publish({ order, sections: snapshot.sections }, snapshot.ready);
@@ -221,7 +241,9 @@ export function movePlayDrawerSection(sectionId: BelowFoldSectionId, direction: 
 
 export function restorePlayDrawerSectionDefaults(): void {
   loadBeforeWriting();
-  for (const sectionId of PLAY_DRAWER_SECTION_IDS) changedSections.add(sectionId);
+  for (const sectionId of PLAY_DRAWER_SECTION_IDS) {
+    changedSections.add(sectionId);
+  }
   changedOrder = true;
   publish({ sections: DEFAULT_PLAY_DRAWER_SECTIONS, order: DEFAULT_PLAY_DRAWER_SECTION_ORDER }, snapshot.ready);
   persist();

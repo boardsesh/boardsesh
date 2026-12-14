@@ -15,7 +15,9 @@ vi.mock('react-native-mmkv', () => ({
 /** A fresh settings store and player-buttons store over what is stored, as at launch. */
 async function launchWith(stored: Record<string, unknown> = {}, platform: 'native' | 'web' = 'native') {
   mockStorage.clear();
-  for (const [key, value] of Object.entries(stored)) mockStorage.set(key, JSON.stringify(value));
+  for (const [key, value] of Object.entries(stored)) {
+    mockStorage.set(key, JSON.stringify(value));
+  }
   vi.resetModules();
   vi.doMock('../player-navigation-default', () =>
     vi.importActual(platform === 'web' ? '../player-navigation-default.web' : '../player-navigation-default'),
@@ -148,7 +150,9 @@ describe('player buttons preference', () => {
       const { result } = renderHook(() => usePlayerButtonsPreference());
       expect(result.current.previousNext).toBe(expectedPreviousNext);
       expect(isDefaultPlayerButtons(result.current)).toBe(expectedPreviousNext);
-      if (storedPreviousNext === undefined) expect(getSetting('playerPreviousNext')).toBe(true);
+      if (storedPreviousNext === undefined) {
+        expect(getSetting('playerPreviousNext')).toBe(true);
+      }
     });
 
     it('follows mouse attachment and removal until a navigation choice is saved', async () => {
@@ -166,18 +170,24 @@ describe('player buttons preference', () => {
       expect(result.current.previousNext).toBe(false);
       act(() => {
         mouseAvailable = true;
-        for (const listener of listeners) listener();
+        for (const listener of listeners) {
+          listener();
+        }
       });
       expect(result.current.previousNext).toBe(true);
       expect(hasSetting('playerPreviousNext')).toBe(false);
       act(() => result.current.setPreviousNext(false));
       act(() => {
         mouseAvailable = false;
-        for (const listener of listeners) listener();
+        for (const listener of listeners) {
+          listener();
+        }
       });
       act(() => {
         mouseAvailable = true;
-        for (const listener of listeners) listener();
+        for (const listener of listeners) {
+          listener();
+        }
       });
       expect(result.current.previousNext).toBe(false);
       act(() => result.current.restoreDefaults());
@@ -185,7 +195,9 @@ describe('player buttons preference', () => {
       expect(hasSetting('playerPreviousNext')).toBe(false);
       act(() => {
         mouseAvailable = false;
-        for (const listener of listeners) listener();
+        for (const listener of listeners) {
+          listener();
+        }
       });
       expect(result.current.previousNext).toBe(false);
       unmount();

@@ -302,7 +302,9 @@ let hasReportedMissingProviderFallback = false;
  */
 export function useBottomChromeMetrics(): BottomChromeMetrics {
   const metrics = useContext(BottomChromeMetricsContext);
-  if (metrics) return metrics;
+  if (metrics) {
+    return metrics;
+  }
   if (shouldThrowOnMissingProvider()) {
     throw new Error('useBottomChromeMetrics must be used within BottomChromeMetricsProvider');
   }

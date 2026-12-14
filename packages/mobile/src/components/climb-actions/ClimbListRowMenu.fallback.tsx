@@ -26,7 +26,9 @@ export function FallbackClimbListRowMenu(props: ClimbListRowMenuProps) {
     }
     const menuKey = currentMenuKeyRef.current;
     moreButtonRef.current?.measureInWindow((left, top, _width, height) => {
-      if (menuKey === currentMenuKeyRef.current) menuRef.current?.open({ x: left, y: top + height });
+      if (menuKey === currentMenuKeyRef.current) {
+        menuRef.current?.open({ x: left, y: top + height });
+      }
     });
   }, [openMenu]);
   useImperativeHandle(props.ref, () => ({ open: openMenu }), [openMenu]);

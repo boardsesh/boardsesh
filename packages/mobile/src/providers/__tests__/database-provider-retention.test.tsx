@@ -66,7 +66,9 @@ const sqlite = vi.hoisted(() => {
 
   async function awaitOpenGate(): Promise<void> {
     openCalls += 1;
-    if (openCalls > ungatedOpens && gate !== null) await gate;
+    if (openCalls > ungatedOpens && gate !== null) {
+      await gate;
+    }
   }
 
   // `NativeDatabase`'s constructor: a cached connection for the same path is reused
@@ -88,7 +90,9 @@ const sqlite = vi.hoisted(() => {
   // `closeAsync` -> `removeCachedDatabase`: decrement, and free only at zero.
   function closeNative(connection: NativeConnection): void {
     connection.refCount -= 1;
-    if (connection.refCount > 0) return;
+    if (connection.refCount > 0) {
+      return;
+    }
     connection.freed = true;
     cache.delete(connection.path);
     freedConnectionIds.push(connection.id);
@@ -173,7 +177,9 @@ vi.mock('expo-sqlite', async () => {
       };
     }, [databaseName, onInit]);
 
-    if (databaseRef.current === null) return null;
+    if (databaseRef.current === null) {
+      return null;
+    }
     return createElement(SQLiteContext.Provider, { value: databaseRef.current }, children as never);
   }
 

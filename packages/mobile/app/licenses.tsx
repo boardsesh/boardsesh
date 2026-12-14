@@ -67,7 +67,9 @@ export default function LicensesScreen() {
   useEffect(() => {
     let active = true;
     void loadOssLicenses().then((loaded) => {
-      if (active) setLicenses(loaded);
+      if (active) {
+        setLicenses(loaded);
+      }
     });
     return () => {
       active = false;
@@ -77,7 +79,9 @@ export default function LicensesScreen() {
   const handleSelect = useCallback((license: OssLicense) => setSelected(license), []);
   const handleClose = useCallback(() => setSelected(null), []);
   const handleViewSource = useCallback(() => {
-    if (selected?.repository) void openExternalUrl(selected.repository, 'license-source');
+    if (selected?.repository) {
+      void openExternalUrl(selected.repository, 'license-source');
+    }
   }, [selected]);
 
   const renderItem = useCallback(

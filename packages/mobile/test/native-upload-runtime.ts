@@ -19,7 +19,9 @@ function loadSdkModule<Exports>(filename: string): Exports {
     babelrc: false,
     presets: [nativePreset],
   });
-  if (!transformed?.code) throw new Error(`Could not transform SDK serializer: ${filename}`);
+  if (!transformed?.code) {
+    throw new Error(`Could not transform SDK serializer: ${filename}`);
+  }
   const sdkModule = { exports: {} };
   const sourceRequire = createRequire(filename);
   runInNewContext(transformed.code, {
@@ -29,7 +31,9 @@ function loadSdkModule<Exports>(filename: string): Exports {
     TextEncoder,
     Uint8Array,
     require: (specifier: string): unknown => {
-      if (!specifier.startsWith('.')) return sourceRequire(specifier);
+      if (!specifier.startsWith('.')) {
+        return sourceRequire(specifier);
+      }
       let modulePath: string;
       try {
         // SDK 58's export map resolves Expo's source entrypoints to built JS.

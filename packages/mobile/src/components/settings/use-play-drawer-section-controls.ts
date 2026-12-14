@@ -76,14 +76,18 @@ export function usePlayDrawerSectionControls({ listsActiveHolds }: { listsActive
   ]);
   const onSectionChange = useCallback(
     (sectionId: PlayDrawerSectionId, enabled: boolean) => {
-      if (!ready) return;
+      if (!ready) {
+        return;
+      }
       setSection(sectionId, enabled);
     },
     [ready, setSection],
   );
   const onMove = useCallback(
     (sectionId: PlayDrawerSectionId, direction: SectionMoveDirection): boolean => {
-      if (!ready) return false;
+      if (!ready) {
+        return false;
+      }
       // Steps past a section this screen does not list, so each arrow moves
       // the row one place among the rows on screen.
       const listedIds = new Set(controls.map((control) => control.id));
@@ -91,10 +95,14 @@ export function usePlayDrawerSectionControls({ listsActiveHolds }: { listsActive
       let moved = false;
       for (let step = 1; start + step * direction >= 0 && start + step * direction < order.length; step += 1) {
         // Only an explicit false is a refusal, as for SectionLayoutList's onMove.
-        if (move(sectionId, direction) === false) break;
+        if (move(sectionId, direction) === false) {
+          break;
+        }
         moved = true;
         const passed = order[start + step * direction];
-        if (passed === undefined || listedIds.has(passed)) break;
+        if (passed === undefined || listedIds.has(passed)) {
+          break;
+        }
       }
       return moved;
     },
@@ -104,7 +112,9 @@ export function usePlayDrawerSectionControls({ listsActiveHolds }: { listsActive
   const canHideAll = ready && controls.some((control) => control.visible);
   const canRestoreDefaults = ready && !isDefaultPlayDrawerLayout({ sections, order });
   const hideAll = useCallback(() => {
-    if (!canHideAll) return;
+    if (!canHideAll) {
+      return;
+    }
     hapticSelection();
     setAll(
       false,
@@ -112,7 +122,9 @@ export function usePlayDrawerSectionControls({ listsActiveHolds }: { listsActive
     );
   }, [canHideAll, setAll, controls]);
   const showAll = useCallback(() => {
-    if (!canShowAll) return;
+    if (!canShowAll) {
+      return;
+    }
     hapticSelection();
     // Only the listed switches: Show all on a Kilter must not switch on the
     // MoonBoard-only Active holds behind the climber's back.
@@ -122,7 +134,9 @@ export function usePlayDrawerSectionControls({ listsActiveHolds }: { listsActive
     );
   }, [canShowAll, setAll, controls]);
   const handleRestoreDefaults = useCallback(() => {
-    if (!canRestoreDefaults) return;
+    if (!canRestoreDefaults) {
+      return;
+    }
     hapticSelection();
     restoreDefaults();
   }, [canRestoreDefaults, restoreDefaults]);

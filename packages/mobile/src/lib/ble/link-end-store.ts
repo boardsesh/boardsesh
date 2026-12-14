@@ -48,7 +48,9 @@ export function noteLinkEnded(
 export function takeLinkEnd(now = Date.now()): LinkEnd | null {
   const end = lastLinkEnd;
   lastLinkEnd = null;
-  if (!end || now - end.at > LINK_END_FRESH_MS) return null;
+  if (!end || now - end.at > LINK_END_FRESH_MS) {
+    return null;
+  }
   return end;
 }
 

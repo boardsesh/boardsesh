@@ -26,9 +26,15 @@ export function resolveMiniPlayerHost({
   platformOS?: string;
   sidebarShell?: boolean;
 }): MiniPlayerHost | null {
-  if (home === 'nativeAccessory') return 'nativeAccessory';
+  if (home === 'nativeAccessory') {
+    return 'nativeAccessory';
+  }
   // Desktop keeps its selection pane and a cross-tab way back to the queue.
-  if (platformOS === 'web' && sidebarShell) return 'materialCard';
-  if (home === 'floatingBar' && variant === 'material') return 'materialCard';
+  if (platformOS === 'web' && sidebarShell) {
+    return 'materialCard';
+  }
+  if (home === 'floatingBar' && variant === 'material') {
+    return 'materialCard';
+  }
   return null;
 }

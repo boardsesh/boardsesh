@@ -636,7 +636,9 @@ export function useCreateBoard() {
   boardVisibilityRef.current = isBoardConfigVisible;
   return useMutation({
     mutationFn: async (input: CreateBoardInput) => {
-      if (!boardVisibilityRef.current(input)) throw new Error('Board unavailable');
+      if (!boardVisibilityRef.current(input)) {
+        throw new Error('Board unavailable');
+      }
       const response = await getHttpClient().request<CreateBoardMutationResponse>(CREATE_BOARD, { input });
       return response.createBoard;
     },
@@ -820,7 +822,9 @@ export function useDetachBoardFromGym() {
       return response.detachBoardFromGym;
     },
     onSuccess: (removed, variables) => {
-      if (removed) void retireGymReportingReceiptsForGym(queryClient, variables.gymUuid);
+      if (removed) {
+        void retireGymReportingReceiptsForGym(queryClient, variables.gymUuid);
+      }
       void queryClient.invalidateQueries({ queryKey: ['board', variables.boardUuid] });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
@@ -907,7 +911,9 @@ export function useRequestGymClaim() {
       return response.requestGymClaim;
     },
     onSuccess: (result, input) => {
-      if (result.status !== 'approved') return;
+      if (result.status !== 'approved') {
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['gym', input.gymUuid] });
       void queryClient.invalidateQueries({ queryKey: ['gymMembers', input.gymUuid] });
       // The new owner's board roster carries staff-only actions the cached
@@ -1082,7 +1088,9 @@ const offlineGradesByBoard = new Map<string, { grades: Grade[] }>();
 
 function getOfflineGrades(boardName: string): { grades: Grade[] } {
   const cached = offlineGradesByBoard.get(boardName);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   // An unrecognised board falls back to Kilter's full scale — the same list the
   // pre-board-aware code handed everyone, so an unknown board is never worse off.
   const grades = getGradesForBoard(toBoardName(boardName) ?? 'kilter').map((grade) => ({
@@ -1101,7 +1109,9 @@ export function useGrades(boardName: string, enabled = true) {
     queryFn: () => {
       // Grades are the same static data online/offline, so (unlike search) the
       // offline flag stays OUT of the key — no cache miss / refetch on every flip.
-      if (!onlineManager.isOnline()) return offlineGrades;
+      if (!onlineManager.isOnline()) {
+        return offlineGrades;
+      }
       return getHttpClient().request<GetGradesQueryResponse>(GET_GRADES, { boardName });
     },
     select: (data) => data.grades,
@@ -1369,13 +1379,17 @@ export function useToggleFavorite() {
       return { token, contextEpoch, statusToken };
     },
     onError: (_error, variables, context) => {
-      if (typeof variables.currentlyFavorited !== 'boolean') return;
+      if (typeof variables.currentlyFavorited !== 'boolean') {
+        return;
+      }
       // The heart's cache entry goes back unless a newer tap on it has moved it since.
       if (context && isNewestFavoriteStatusToggle(variables, context.statusToken)) {
         setFavoriteStatusCache(queryClient, variables.input, variables.currentlyFavorited);
       }
       // A newer toggle for this climb owns both the list store and the Liked rows.
-      if (!context || !favoriteToggleOrder.isLatest(variables.input.climbUuid, context.token)) return;
+      if (!context || !favoriteToggleOrder.isLatest(variables.input.climbUuid, context.token)) {
+        return;
+      }
       // The heart store is scoped to one board+angle+user, so only roll it back
       // while it is still scoped to where this toggle started.
       if (ownsFavoriteWrite(variables.input.climbUuid, context)) {
@@ -1394,7 +1408,9 @@ export function useToggleFavorite() {
       }
     },
     onSettled: (data, _error, variables, context) => {
-      if (!context) return;
+      if (!context) {
+        return;
+      }
       favoriteToggleOrder.settle(variables.input.climbUuid, context.token);
       const orderKey = favoriteStatusOrderKey(variables.input);
       favoriteStatusToggleOrder.settle(orderKey, context.statusToken);
@@ -1457,7 +1473,9 @@ export function useToggleFavorite() {
   // so the very next call already reads it.
   const withCurrentFavorite = useCallback(
     (variables: ToggleFavoriteVariables): ToggleFavoriteVariables => {
-      if (typeof variables.currentlyFavorited !== 'boolean') return variables;
+      if (typeof variables.currentlyFavorited !== 'boolean') {
+        return variables;
+      }
       const cached = readFavoriteStatusCache(queryClient, variables.input);
       return cached === undefined || cached === variables.currentlyFavorited
         ? variables
@@ -1595,10 +1613,15 @@ export function useUserBetaLinks(
 
   const fetchPage = useCallback(
     async (offset: number, isInitial: boolean, generation: number) => {
-      if (!userId) return;
+      if (!userId) {
+        return;
+      }
       isFetchingRef.current = true;
-      if (isInitial) setIsLoading(true);
-      else setIsLoadingMore(true);
+      if (isInitial) {
+        setIsLoading(true);
+      } else {
+        setIsLoadingMore(true);
+      }
 
       try {
         const response = await getHttpClient().request<GetUserBetaLinksQueryResponse, GetUserBetaLinksQueryVariables>(
@@ -1606,15 +1629,21 @@ export function useUserBetaLinks(
           { userId, limit: pageSize, offset },
         );
         // A newer reset/refetch superseded this request while it was in flight.
-        if (generation !== generationRef.current) return;
+        if (generation !== generationRef.current) {
+          return;
+        }
 
         const rows = response.userBetaLinks;
         const fresh: RecentBetaVideo[] = [];
         for (const betaRow of rows) {
           const betaLink = mapBetaLink(betaRow.betaLink);
-          if (!isBetaVideoUrl(betaLink.link)) continue;
+          if (!isBetaVideoUrl(betaLink.link)) {
+            continue;
+          }
           const identity = betaLinkIdentity(betaLink.link);
-          if (seenIdentitiesRef.current.has(identity)) continue;
+          if (seenIdentitiesRef.current.has(identity)) {
+            continue;
+          }
           seenIdentitiesRef.current.add(identity);
           fresh.push({ ...betaRow, betaLink });
         }
@@ -1630,15 +1659,22 @@ export function useUserBetaLinks(
         hasMoreRef.current = more;
         setHasError(false);
       } catch (err: unknown) {
-        if (generation !== generationRef.current) return;
+        if (generation !== generationRef.current) {
+          return;
+        }
         console.error('Failed to fetch user beta links:', err);
-        if (isInitial) setHasError(true);
+        if (isInitial) {
+          setHasError(true);
+        }
       } finally {
         // Only the current generation owns the shared loading/fetching flags; a
         // superseded request must not clear them out from under the new one.
         if (generation === generationRef.current) {
-          if (isInitial) setIsLoading(false);
-          else setIsLoadingMore(false);
+          if (isInitial) {
+            setIsLoading(false);
+          } else {
+            setIsLoadingMore(false);
+          }
           isFetchingRef.current = false;
         }
       }

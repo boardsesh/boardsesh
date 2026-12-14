@@ -67,8 +67,12 @@ export function quickstartLookupState({
   /** The lookup, or the climber's saved serial choices, are still loading. */
   resolving: boolean;
 }): QuickstartLookupState {
-  if (serialCount === 0) return 'none';
-  if (hasResult) return resolving ? 'pending' : 'resolved';
+  if (serialCount === 0) {
+    return 'none';
+  }
+  if (hasResult) {
+    return resolving ? 'pending' : 'resolved';
+  }
   return failed ? 'failed' : 'pending';
 }
 
@@ -100,13 +104,19 @@ export function carryDrawnAnswer({
   /** The answer for the serials heard now when `resolved`, else the last one drawn. */
   drawn: QuickstartSerialAnswer | null;
 }): { lookup: QuickstartLookupState; answer: QuickstartSerialAnswer | null } {
-  if (lookup === 'none') return { lookup, answer: null };
+  if (lookup === 'none') {
+    return { lookup, answer: null };
+  }
   const answeredThisScan =
     drawn !== null &&
     drawn.serials.length <= serials.length &&
     drawn.serials.every((serial, index) => serials[index] === serial);
-  if (!answeredThisScan) return { lookup, answer: null };
-  if (lookup === 'pending') return { lookup: 'updating', answer: drawn };
+  if (!answeredThisScan) {
+    return { lookup, answer: null };
+  }
+  if (lookup === 'pending') {
+    return { lookup: 'updating', answer: drawn };
+  }
   return { lookup, answer: drawn };
 }
 
@@ -151,14 +161,20 @@ type GroupedRowKind = 'unknown_setup' | 'moonboard' | 'bare_name';
  * the signal cannot say which one the climber is standing at.
  */
 function soleDeviceId(deviceIds: ReadonlySet<string> | undefined): string | null {
-  if (!deviceIds || deviceIds.size !== 1) return null;
+  if (!deviceIds || deviceIds.size !== 1) {
+    return null;
+  }
   const [deviceId] = deviceIds;
   return deviceId ?? null;
 }
 
 function strongest(current: number | null | undefined, next: number | null): number | null {
-  if (current === undefined || current === null) return next;
-  if (next === null) return current;
+  if (current === undefined || current === null) {
+    return next;
+  }
+  if (next === null) {
+    return current;
+  }
   return Math.max(current, next);
 }
 
@@ -182,7 +198,9 @@ function recognizedBoardFor(
   knownBoardsByUuid: ReadonlyMap<string, UserBoard>,
 ): UserBoard | null {
   const recognized = recognizedById.get(normalizeBoardDeviceId(device.deviceId));
-  if (!recognized || recognized.boardType !== device.boardType) return null;
+  if (!recognized || recognized.boardType !== device.boardType) {
+    return null;
+  }
   const board = knownBoardsByUuid.get(recognized.boardUuid);
   return board && toBoardName(board.boardType) === device.boardType ? board : null;
 }
@@ -238,7 +256,9 @@ export function buildQuickstartRows({
   const knownBoardsByUuid = new Map<string, UserBoard>();
   for (const board of recognition?.knownBoards ?? []) {
     const boardUuid = boardUuidOrNull(board.uuid);
-    if (boardUuid) knownBoardsByUuid.set(boardUuid, board);
+    if (boardUuid) {
+      knownBoardsByUuid.set(boardUuid, board);
+    }
   }
   // Keyed by board uuid: two boxes recognised as one board make one row.
   const recognizedBoards = new Map<string, { board: UserBoard; rssi: number | null }>();
@@ -247,7 +267,9 @@ export function buildQuickstartRows({
     const groupKey = `${kind}:${boardType}`;
     const group = groupSignal.get(groupKey);
     groupSignal.set(groupKey, { kind, boardType, rssi: strongest(group?.rssi, rssi) });
-    if (deviceId === undefined) return;
+    if (deviceId === undefined) {
+      return;
+    }
     const deviceIds = groupDeviceIds.get(groupKey) ?? new Set<string>();
     deviceIds.add(deviceId);
     groupDeviceIds.set(groupKey, deviceIds);
@@ -282,12 +304,16 @@ export function buildQuickstartRows({
     // serial and config instead (#6552).
     const boardKeys = boardRowKeys(boards);
     for (const [boardIndex, board] of boards.entries()) {
-      if (board.serialNumber) matchedSerials.add(board.serialNumber);
+      if (board.serialNumber) {
+        matchedSerials.add(board.serialNumber);
+      }
       const serialSignal = board.serialNumber ? (signalBySerial.get(board.serialNumber) ?? null) : null;
       // The same board also heard as a recognised box: one row, by serial,
       // with the stronger of the two signals.
       const alsoRecognized = boardUuidOrNull(board.uuid) ? recognizedBoards.get(board.uuid) : undefined;
-      if (alsoRecognized) recognizedBoards.delete(board.uuid);
+      if (alsoRecognized) {
+        recognizedBoards.delete(board.uuid);
+      }
       rows.push({
         kind: 'board',
         key: `board:${boardKeys[boardIndex]}`,
@@ -297,8 +323,12 @@ export function buildQuickstartRows({
       });
     }
     for (const device of devices) {
-      if (device.kind !== 'serial' || !isAnswered(device.serial)) continue;
-      if (matchedSerials.has(device.serial) || !device.boardType) continue;
+      if (device.kind !== 'serial' || !isAnswered(device.serial)) {
+        continue;
+      }
+      if (matchedSerials.has(device.serial) || !device.boardType) {
+        continue;
+      }
       addToGroup('unknown_setup', device.boardType, device.rssi);
     }
   }
@@ -361,9 +391,13 @@ function boxesOfType(
   const serials = new Set<string>();
   const serialLessDeviceIds = new Set<string>();
   for (const device of devices) {
-    if (device.boardType !== boardType) continue;
+    if (device.boardType !== boardType) {
+      continue;
+    }
     if (device.kind === 'serial') {
-      if (!matchedSerials.has(device.serial)) serials.add(device.serial);
+      if (!matchedSerials.has(device.serial)) {
+        serials.add(device.serial);
+      }
     } else if (device.kind === 'bare_name') {
       serialLessDeviceIds.add(device.deviceId);
     }
@@ -390,7 +424,11 @@ export function builderSerialForRow(
   soleBoxHeardLongEnough: boolean,
   lookup: QuickstartLookupState,
 ): string | null {
-  if (row.kind !== 'unknown_setup' || lookup !== 'resolved' || !soleBoxHeardLongEnough) return null;
-  if (row.serials.length !== 1 || row.serialLessBoxCount !== 0) return null;
+  if (row.kind !== 'unknown_setup' || lookup !== 'resolved' || !soleBoxHeardLongEnough) {
+    return null;
+  }
+  if (row.serials.length !== 1 || row.serialLessBoxCount !== 0) {
+    return null;
+  }
   return row.serials[0] ?? null;
 }

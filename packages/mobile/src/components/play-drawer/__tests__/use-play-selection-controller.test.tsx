@@ -142,7 +142,9 @@ describe('the #4979 hold (section 6, decision A)', () => {
     const target = {
       ...open(first.queue.currentClimbQueueItem!),
       claimFirstApply: () => {
-        if (applied) return false;
+        if (applied) {
+          return false;
+        }
         applied = true;
         return true;
       },
@@ -294,7 +296,9 @@ describe('swipe selection callbacks', () => {
 
   it.each(['crew', 'not-driving', 'tracked-preview'] as const)('keeps %s navigation view-only', (kind) => {
     const initialProps = inputs();
-    if (kind === 'crew') initialProps.navigation.browseByDefault = true;
+    if (kind === 'crew') {
+      initialProps.navigation.browseByDefault = true;
+    }
     if (kind === 'tracked-preview') {
       initialProps.preview.drawerPreviewItem = item('preview');
       initialProps.preview.drawerPreviewSuggestionSource = source([item('preview'), item('next')]);
@@ -361,7 +365,9 @@ describe('swipe selection callbacks', () => {
 
     it.each(['crew', 'not-driving'] as const)('reports a %s step as a preview', (kind) => {
       const initialProps = inputs();
-      if (kind === 'crew') initialProps.navigation.browseByDefault = true;
+      if (kind === 'crew') {
+        initialProps.navigation.browseByDefault = true;
+      }
       const { result } = renderHook(usePlaySelectionController, { initialProps });
       act(() => result.current.handleNext('swipe'));
       expect(initialProps.onNavigationStep).toHaveBeenCalledOnce();
@@ -380,8 +386,11 @@ describe('swipe selection callbacks', () => {
         const artWait = { artState: 'loading' as const, waitedMs: 700 };
         const initialProps = inputs();
         // A step lights (moves) only while driving; the crew's look previews.
-        if (kind === 'crew preview') initialProps.navigation.browseByDefault = true;
-        else initialProps.navigation.driving = true;
+        if (kind === 'crew preview') {
+          initialProps.navigation.browseByDefault = true;
+        } else {
+          initialProps.navigation.driving = true;
+        }
         if (kind === 'list preview') {
           initialProps.preview.drawerPreviewItem = item('preview');
           initialProps.preview.drawerPreviewSuggestionSource = source([
@@ -389,7 +398,9 @@ describe('swipe selection callbacks', () => {
             initialProps.navigation.navigationState.nextItem!,
           ]);
         }
-        if (kind === 'slot preview') initialProps.preview.drawerPreviewItem = item('slot');
+        if (kind === 'slot preview') {
+          initialProps.preview.drawerPreviewItem = item('slot');
+        }
         const { result } = renderHook(usePlaySelectionController, { initialProps });
         act(() => result.current.handleNext('swipe', artWait));
         expect(initialProps.onNavigationStep).toHaveBeenCalledExactlyOnceWith({
@@ -657,10 +668,18 @@ describe('similar-climb selection', () => {
     (kind) => {
       const initialProps = inputs();
       // The signed-out reader and the other board preview even while driving.
-      if (kind.endsWith('driving') && !kind.includes('not')) initialProps.navigation.driving = true;
-      if (kind.startsWith('anonymous')) initialProps.viewer = 'anonymous';
-      if (kind === 'a crew') initialProps.navigation.browseByDefault = true;
-      if (kind.startsWith('another board')) initialProps.showBoardMismatch = true;
+      if (kind.endsWith('driving') && !kind.includes('not')) {
+        initialProps.navigation.driving = true;
+      }
+      if (kind.startsWith('anonymous')) {
+        initialProps.viewer = 'anonymous';
+      }
+      if (kind === 'a crew') {
+        initialProps.navigation.browseByDefault = true;
+      }
+      if (kind.startsWith('another board')) {
+        initialProps.showBoardMismatch = true;
+      }
       const { result } = renderHook(usePlaySelectionController, { initialProps });
 
       act(() => result.current.handleSimilarClimbPress(item('similar').climb as Climb, strip()));
@@ -1078,7 +1097,9 @@ describe('preview-first host selections and deferred commits', () => {
       return {
         ...open(selected, options),
         claimFirstApply: () => {
-          if (applied) return false;
+          if (applied) {
+            return false;
+          }
           applied = true;
           return true;
         },

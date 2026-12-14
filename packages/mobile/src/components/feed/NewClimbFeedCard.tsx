@@ -54,7 +54,9 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
   // on into group B — lighting the wrong dot, or none. Resetting during render is
   // React's own "adjust state when props change"; the extra pass never commits.
   const [paging, setPaging] = useState({ id: item.id, activeIndex: 0 });
-  if (paging.id !== item.id) setPaging({ id: item.id, activeIndex: 0 });
+  if (paging.id !== item.id) {
+    setPaging({ id: item.id, activeIndex: 0 });
+  }
   const activeIndex = paging.id === item.id ? paging.activeIndex : 0;
   const handleSnap = useCallback((index: number) => setPaging({ id: item.id, activeIndex: index }), [item.id]);
 
@@ -80,7 +82,9 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
       });
       return;
     }
-    if (lead?.actorId) router.push({ pathname: '/users/[userId]', params: { userId: lead.actorId } });
+    if (lead?.actorId) {
+      router.push({ pathname: '/users/[userId]', params: { userId: lead.actorId } });
+    }
   }, [setterUsername, lead?.actorId, lead?.boardType, lead?.layoutId, router]);
 
   const openClimb = useCallback(
@@ -89,7 +93,9 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
       const board = entry.boardType
         ? renderBoardToPlaylistConfig(entry.boardType, entry.layoutId, entry.renderBoard)
         : null;
-      if (!climb || !board) return;
+      if (!climb || !board) {
+        return;
+      }
       // `kind: 'climb'`, never `ref`: the feed already holds the frames, so the
       // drawer opens in place instead of pushing the climb redirector and
       // waiting on a round trip for a climb we have. Preview, so browsing a
@@ -143,7 +149,9 @@ export const NewClimbFeedCard = memo(function NewClimbFeedCard({ item }: { item:
     [pageStyle, openClimb, openSetter],
   );
 
-  if (!lead) return null;
+  if (!lead) {
+    return null;
+  }
 
   return (
     <View style={styles.wrapper}>

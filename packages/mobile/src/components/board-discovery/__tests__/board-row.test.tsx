@@ -67,7 +67,9 @@ vi.mock('../../AppMenu', () => ({
     },
   ) => {
     if (props.trigger === 'longPress') {
-      if (props.menuRef) props.menuRef.current = { open: () => (ctrl.opened += 1) };
+      if (props.menuRef) {
+        props.menuRef.current = { open: () => (ctrl.opened += 1) };
+      }
       return createElement(
         'div',
         {

@@ -13,12 +13,13 @@ export type HoldFilterViewProps = {
 };
 export function HoldFilterView({ board, picker, heatmapPanel, onHeatmapPanelLayout }: HoldFilterViewProps) {
   const { systemColors } = useTheme();
-  if (!board)
+  if (!board) {
     return (
       <View style={[styles.loading, { backgroundColor: systemColors.background }]}>
         <ActivityIndicator size="large" />
       </View>
     );
+  }
   return (
     <View style={[styles.container, { backgroundColor: systemColors.background }]}>
       <View style={styles.boardSection}>

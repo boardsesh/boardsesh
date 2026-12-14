@@ -4,7 +4,9 @@ const inMemoryUris = new Set<string>();
 const displayedGenerations = new Map<string, string>();
 
 export function noteBoardArtInMemory(uri: string, generation?: string): void {
-  if (generation !== undefined) displayedGenerations.set(uri, generation);
+  if (generation !== undefined) {
+    displayedGenerations.set(uri, generation);
+  }
   inMemoryUris.delete(uri);
   inMemoryUris.add(uri);
   if (inMemoryUris.size > IN_MEMORY_URIS_MAX) {

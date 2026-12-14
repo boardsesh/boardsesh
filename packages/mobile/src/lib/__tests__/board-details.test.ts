@@ -210,7 +210,9 @@ describe('getBoardRenderData', () => {
       const render = getBoardRenderData(config);
       const anchor = getQuantumSourceDiodeBindings(layoutId, sizeId)?.find(({ autocadId }) => autocadId === anchorId);
       const hold = render?.holdsData.find(({ id }) => id === anchor?.placementId);
-      if (!render || !hold) throw new Error('Expected a known artwork anchor');
+      if (!render || !hold) {
+        throw new Error('Expected a known artwork anchor');
+      }
 
       expect(render.holdsData).toHaveLength(count);
       expect(render.holdsData.map(({ id }) => id)).toEqual(geometry.placements.map(({ placementId }) => placementId));

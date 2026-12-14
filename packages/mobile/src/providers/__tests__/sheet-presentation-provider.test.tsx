@@ -156,7 +156,9 @@ describe('SheetPresentationProvider coordinator', () => {
 
   it('aborts a queued presentation that a newer sibling replaces before it reaches native', async () => {
     const sheets = { a: makeSheet(), b: makeSheet(), c: makeSheet() };
-    for (const [id, sheet] of Object.entries(sheets)) coordinator.register({ id, group: 'root', ...sheet });
+    for (const [id, sheet] of Object.entries(sheets)) {
+      coordinator.register({ id, group: 'root', ...sheet });
+    }
     coordinator.setDesiredOpen('a', true);
     vi.advanceTimersByTime(SETTLE_MS);
     coordinator.setDesiredOpen('b', true);
@@ -352,7 +354,9 @@ describe('SheetPresentationProvider coordinator', () => {
     coordinator.setDesiredOpen('parent', true);
     vi.advanceTimersByTime(SETTLE_MS);
     const staleContinuation = coordinator.waitForPresentation('parent').then((result) => {
-      if (result.status === 'presented') coordinator.setDesiredOpen('child', true);
+      if (result.status === 'presented') {
+        coordinator.setDesiredOpen('child', true);
+      }
     });
     coordinator.setDesiredOpen('parent', false);
     await staleContinuation;
@@ -863,7 +867,9 @@ describe('useManagedSheet bridge', () => {
     render(createElement(SheetPresentationProvider, null, createElement(ManagedHarness, { open: true })));
     vi.advanceTimersByTime(SETTLE_MS);
 
-    if (!managed) throw new Error('managed sheet did not mount');
+    if (!managed) {
+      throw new Error('managed sheet did not mount');
+    }
     const resultPromise = managed.handle.dismissAndWait();
     expect(sheetApi.dismiss).toHaveBeenCalledTimes(1);
     act(() => managed?.onFullyDismissed());
@@ -875,7 +881,9 @@ describe('useManagedSheet bridge', () => {
     const { rerender } = render(
       createElement(SheetPresentationProvider, null, createElement(ManagedHarness, { open: true })),
     );
-    if (!managed) throw new Error('managed sheet did not mount');
+    if (!managed) {
+      throw new Error('managed sheet did not mount');
+    }
     const waitForPresentation = managed.waitForPresentation;
     const sheetId = managed.sheetId;
     expect(typeof sheetId).toBe('string');
@@ -913,7 +921,9 @@ describe('useManagedSheet bridge', () => {
     expect(sheetApi.snapToIndex).toHaveBeenCalledTimes(1);
     expect(parent.dismiss).not.toHaveBeenCalled();
     vi.advanceTimersByTime(SETTLE_MS);
-    if (!managed) throw new Error('managed child did not mount');
+    if (!managed) {
+      throw new Error('managed child did not mount');
+    }
     const ready = managed.waitForPresentation();
     await expect(ready).resolves.toEqual({ status: 'presented' });
   });

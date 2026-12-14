@@ -123,7 +123,9 @@ export function PlaylistShelf<PlaylistItem>({
   }, []);
   const requestPage = useCallback(() => {
     const current = interaction.current;
-    if (!current.armed || (!current.dragging && !current.momentum)) return;
+    if (!current.armed || (!current.dragging && !current.momentum)) {
+      return;
+    }
     if (!hasMore || loading || isLoadingMore) {
       current.armed = false;
       return;
@@ -138,7 +140,9 @@ export function PlaylistShelf<PlaylistItem>({
       const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
       // Also inspect user scrolls so another drag can retry at an unchanged end
       // after a duplicate page or failure (FlashList may not emit onEndReached again).
-      if (contentSize.width - contentOffset.x - layoutMeasurement.width < 200) requestPage();
+      if (contentSize.width - contentOffset.x - layoutMeasurement.width < 200) {
+        requestPage();
+      }
     },
     [requestPage],
   );

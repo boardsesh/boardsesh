@@ -93,8 +93,12 @@ describe('BottomChromeMetricsProvider fan-out', () => {
     cfg.windowWidth = 430;
     cfg.workoutStartPending = false;
     resetNativeTabContentInsetForTests();
-    for (const key of Object.keys(counts)) delete counts[key];
-    for (const key of Object.keys(received)) delete received[key];
+    for (const key of Object.keys(counts)) {
+      delete counts[key];
+    }
+    for (const key of Object.keys(received)) {
+      delete received[key];
+    }
   });
 
   it('computes once and shares one metrics object across every consumer', () => {

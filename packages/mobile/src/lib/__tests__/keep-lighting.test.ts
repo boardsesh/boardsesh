@@ -26,7 +26,9 @@ describe('keep-lighting choices', () => {
   });
 
   it('reads back a known choice, and anything else as the default', () => {
-    for (const choice of KEEP_LIGHTING_CHOICES) expect(sanitiseKeepLighting(choice, '45')).toBe(choice);
+    for (const choice of KEEP_LIGHTING_CHOICES) {
+      expect(sanitiseKeepLighting(choice, '45')).toBe(choice);
+    }
     expect(sanitiseKeepLighting('90', '45')).toBe('45');
     expect(sanitiseKeepLighting(45, '45')).toBe('45');
     expect(sanitiseKeepLighting(true, 'until_stopped')).toBe('until_stopped');

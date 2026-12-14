@@ -149,13 +149,17 @@ export default function NotificationsScreen() {
 
   const handleMarkAllAsRead = useCallback(() => markAllAsRead(), [markAllAsRead]);
   const handleRefresh = useCallback(() => {
-    if (showingRequest) void refetchRequest({ cancelRefetch: false });
-    else void refetch({ cancelRefetch: false });
+    if (showingRequest) {
+      void refetchRequest({ cancelRefetch: false });
+    } else {
+      void refetch({ cancelRefetch: false });
+    }
   }, [showingRequest, refetchRequest, refetch]);
 
   const handleEndReached = useCallback(() => {
-    if (!showingRequest && focused && hasNextPage && !isFetchingNextPage && !isRefetching && fetchStatus === 'idle')
+    if (!showingRequest && focused && hasNextPage && !isFetchingNextPage && !isRefetching && fetchStatus === 'idle') {
       void fetchNextPage({ cancelRefetch: false });
+    }
   }, [showingRequest, focused, hasNextPage, isFetchingNextPage, isRefetching, fetchStatus, fetchNextPage]);
 
   // "Mark all as read" lives in the native header rather than the list body, so

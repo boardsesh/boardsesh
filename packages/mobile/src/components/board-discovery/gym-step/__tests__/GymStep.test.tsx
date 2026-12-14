@@ -15,8 +15,12 @@ type Coords = { latitude: number; longitude: number };
 type StyleValue = Record<string, unknown> | false | null | undefined | StyleValue[];
 
 function flatten(style: StyleValue): Record<string, unknown> {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style;
 }
 

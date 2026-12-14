@@ -17,28 +17,72 @@ const mockFormatGradeById = (id: number | null | undefined) => (id == null ? nul
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 const mockT = ((key: string, options?: Record<string, unknown>) => {
-  if (key === 'mobile.filter.nameToken') return `“${text(options?.name)}”`;
-  if (key === 'mobile.search.gradeRange') return `${text(options?.min)}–${text(options?.max)}`;
-  if (key === 'mobile.search.gradeMin') return `${text(options?.grade)}+`;
-  if (key === 'mobile.search.gradeMax') return `≤${text(options?.grade)}`;
-  if (key === 'mobile.search.ascents') return `${text(options?.count)}+ 🧗`;
-  if (key === 'mobile.search.rating') return `${text(options?.count)}+ ⭐`;
-  if (key === 'mobile.search.myRating') return `My ${text(options?.count)}+ ⭐`;
-  if (key === 'mobile.filter.ratedByMeShort') return 'Rated by me';
-  if (key === 'mobile.search.setterName') return `By ${text(options?.setter)}`;
-  if (key === 'mobile.search.settersCount') return `${text(options?.count)} setters`;
-  if (key === 'search.summary.routesOnly') return 'Routes only';
-  if (key === 'search.summary.bouldersAndRoutes') return 'Boulders & routes';
-  if (key === 'mobile.filter.sort.quality') return 'Quality';
-  if (key === 'mobile.filter.benchmark') return 'Benchmarks only';
-  if (key === 'mobile.filter.status.drafts') return 'Drafts';
-  if (key === 'mobile.filter.popularityUnrepeated') return 'Unrepeated';
-  if (key === 'mobile.filter.tallClimbs') return 'Tall climbs';
-  if (key === 'mobile.filter.otherAngles') return 'Other angles';
-  if (key === 'mobile.holdFilter.summaryCount') return `${text(options?.count)} holds`;
-  if (key === 'mobile.zoneFilter.title') return 'Board region';
-  if (key === 'mobile.filter.layerOverlap.noneToken') return 'No lit hold overlap';
-  if (key === 'mobile.filter.layerOverlap.atMostOneToken') return '≤1 lit hold overlap';
+  if (key === 'mobile.filter.nameToken') {
+    return `“${text(options?.name)}”`;
+  }
+  if (key === 'mobile.search.gradeRange') {
+    return `${text(options?.min)}–${text(options?.max)}`;
+  }
+  if (key === 'mobile.search.gradeMin') {
+    return `${text(options?.grade)}+`;
+  }
+  if (key === 'mobile.search.gradeMax') {
+    return `≤${text(options?.grade)}`;
+  }
+  if (key === 'mobile.search.ascents') {
+    return `${text(options?.count)}+ 🧗`;
+  }
+  if (key === 'mobile.search.rating') {
+    return `${text(options?.count)}+ ⭐`;
+  }
+  if (key === 'mobile.search.myRating') {
+    return `My ${text(options?.count)}+ ⭐`;
+  }
+  if (key === 'mobile.filter.ratedByMeShort') {
+    return 'Rated by me';
+  }
+  if (key === 'mobile.search.setterName') {
+    return `By ${text(options?.setter)}`;
+  }
+  if (key === 'mobile.search.settersCount') {
+    return `${text(options?.count)} setters`;
+  }
+  if (key === 'search.summary.routesOnly') {
+    return 'Routes only';
+  }
+  if (key === 'search.summary.bouldersAndRoutes') {
+    return 'Boulders & routes';
+  }
+  if (key === 'mobile.filter.sort.quality') {
+    return 'Quality';
+  }
+  if (key === 'mobile.filter.benchmark') {
+    return 'Benchmarks only';
+  }
+  if (key === 'mobile.filter.status.drafts') {
+    return 'Drafts';
+  }
+  if (key === 'mobile.filter.popularityUnrepeated') {
+    return 'Unrepeated';
+  }
+  if (key === 'mobile.filter.tallClimbs') {
+    return 'Tall climbs';
+  }
+  if (key === 'mobile.filter.otherAngles') {
+    return 'Other angles';
+  }
+  if (key === 'mobile.holdFilter.summaryCount') {
+    return `${text(options?.count)} holds`;
+  }
+  if (key === 'mobile.zoneFilter.title') {
+    return 'Board region';
+  }
+  if (key === 'mobile.filter.layerOverlap.noneToken') {
+    return 'No lit hold overlap';
+  }
+  if (key === 'mobile.filter.layerOverlap.atMostOneToken') {
+    return '≤1 lit hold overlap';
+  }
   return key;
 }) as unknown as Parameters<typeof getActiveFilterTokens>[0]['t'];
 

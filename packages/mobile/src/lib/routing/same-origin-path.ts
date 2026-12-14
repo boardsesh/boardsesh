@@ -27,7 +27,9 @@ const MAX_DECODE_PASSES = 6;
 export function hasControlCharacter(text: string): boolean {
   for (let index = 0; index < text.length; index += 1) {
     const codePoint = text.charCodeAt(index);
-    if (codePoint < 0x20 || codePoint === 0x7f) return true;
+    if (codePoint < 0x20 || codePoint === 0x7f) {
+      return true;
+    }
   }
   return false;
 }
@@ -60,12 +62,18 @@ function isSameOriginLayer(path: string): boolean {
  * it, and `usePathname()` hands it back decoded.
  */
 export function isSameOriginPath(href: string | null | undefined): href is string {
-  if (!href) return false;
+  if (!href) {
+    return false;
+  }
   let layer = href.split(/[?#]/, 1)[0] ?? '';
   for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
-    if (!isSameOriginLayer(layer)) return false;
+    if (!isSameOriginLayer(layer)) {
+      return false;
+    }
     const decoded = layer.split('/').map(decodeSegment).join('/');
-    if (decoded === layer) return true;
+    if (decoded === layer) {
+      return true;
+    }
     layer = decoded;
   }
   return false;

@@ -442,7 +442,9 @@ describe('OfflineSyncBridge — the same account keeps its downloads', () => {
     await renderSignedIn();
     for (const state of ['background', 'active']) {
       await act(async () => {
-        for (const listener of appState.listeners) listener(state);
+        for (const listener of appState.listeners) {
+          listener(state);
+        }
       });
     }
     expectNoCull();
@@ -512,7 +514,9 @@ describe('OfflineSyncBridge — nothing drains before the owner claim', () => {
     // rows are still on disk. A second attempt would fail the same way anyway.
     view.rerender(<Harness flags={FLAG_ON} queryClient={queryClient} />);
     await act(async () => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     await act(async () => {});
     expect(clearUserDataMock).toHaveBeenCalledOnce();
@@ -553,7 +557,9 @@ describe('OfflineSyncBridge — nothing drains before the owner claim', () => {
     expect(reportHandledErrorMock).not.toHaveBeenCalled();
 
     await act(async () => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     await waitFor(() => expect(startSyncSchedulerMock).toHaveBeenCalledOnce());
     expect(assertLocalUserDataOwnerMock).toHaveBeenCalledTimes(2);
@@ -924,7 +930,9 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
     const view = render(<Harness flags={FLAG_ON} queryClient={queryClient} />);
     try {
       await waitFor(() => {
-        for (const query of followingQueries) expect(query.fetch).toHaveBeenCalledTimes(1);
+        for (const query of followingQueries) {
+          expect(query.fetch).toHaveBeenCalledTimes(1);
+        }
       });
       for (const query of [...ordinaryQueries, ...feedQueries]) {
         expect(query.fetch).not.toHaveBeenCalled();
@@ -932,7 +940,9 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
       }
     } finally {
       view.unmount();
-      for (const query of observedQueries) query.unsubscribe();
+      for (const query of observedQueries) {
+        query.unsubscribe();
+      }
       queryClient.clear();
     }
   });
@@ -949,7 +959,9 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
       return { setterUsernames: [], users: [] };
     });
     const followingFetch = vi.fn(async () => {
-      if (!localAuthorsReady) throw new Error('Followed authors need an online sync');
+      if (!localAuthorsReady) {
+        throw new Error('Followed authors need an online sync');
+      }
       return 'following-climbs';
     });
     const followingObserver = new QueryObserver(queryClient, {
@@ -995,7 +1007,9 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
     const view = render(<Harness flags={FLAG_ON} queryClient={queryClient} />);
     try {
       await waitFor(() => {
-        for (const query of ordinaryQueries) expect(query.observer.getCurrentResult().data).toEqual([]);
+        for (const query of ordinaryQueries) {
+          expect(query.observer.getCurrentResult().data).toEqual([]);
+        }
       });
       act(() => {
         localCatalogueReady = true;
@@ -1011,7 +1025,9 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
       expect(stampLocalUserIdMock).not.toHaveBeenCalled();
     } finally {
       view.unmount();
-      for (const query of ordinaryQueries) query.unsubscribe();
+      for (const query of ordinaryQueries) {
+        query.unsubscribe();
+      }
       queryClient.clear();
     }
   });
@@ -1078,7 +1094,9 @@ describe('OfflineSyncBridge — schema readiness gating', () => {
     });
     const queryClient = makeQueryClient();
     const fetch = vi.fn(async () => {
-      if (stampedOwner) return ['my-attempted-climb'];
+      if (stampedOwner) {
+        return ['my-attempted-climb'];
+      }
       return new Promise<string[]>((resolve) => {
         finishOldRead = resolve;
       });

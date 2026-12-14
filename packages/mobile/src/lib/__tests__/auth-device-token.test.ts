@@ -120,7 +120,9 @@ describe('native password retry delay', () => {
     [503, '30', undefined],
   ])('reads the delay only from a valid 429 header (status %i, header %s)', async (status, header, expected) => {
     const headers = new Headers();
-    if (header !== null) headers.set('Retry-After', header);
+    if (header !== null) {
+      headers.set('Retry-After', header);
+    }
     fetchMock.mockResolvedValue(new Response(null, { status, headers }));
 
     const result = await signInWithCredentials('climber@example.com', 'pw');

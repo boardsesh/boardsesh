@@ -109,7 +109,9 @@ describe('the phone copy of a wall\u2019s T-nut layout', () => {
     expect(loaded).not.toBe(stored);
     expect(loaded?.holes).not.toBe(stored.holes);
     expect(loaded?.corners.topLeft).not.toBe(stored.corners.topLeft);
-    if (!loaded) throw new Error('Expected a saved layout');
+    if (!loaded) {
+      throw new Error('Expected a saved layout');
+    }
     loaded.holes[0].x = 0.4;
     loaded.corners.topLeft.x = 0.2;
     expect(stored.holes[0].x).toBe(0.1);

@@ -198,10 +198,13 @@ function estimateClimbRowHeight(
     Math.min(textFontScale(variant, fontScale, Platform.OS), maxFontScale);
 
   const lines = [lineHeight('body') * climbRowNameLines(fontScale, allowNameWrapping)];
-  if (layout.hasDetailLine) lines.push(lineHeight('footnote'));
+  if (layout.hasDetailLine) {
+    lines.push(lineHeight('footnote'));
+  }
   if (layout.hasPersonalLine) {
-    if (layout.hasProgressLine) lines.push(Math.max(13, lineHeight('footnote', PROGRESS_MAX_FONT_SCALE)));
-    else {
+    if (layout.hasProgressLine) {
+      lines.push(Math.max(13, lineHeight('footnote', PROGRESS_MAX_FONT_SCALE)));
+    } else {
       // Both directions share one line, reserved or not.
       lines.push(Math.max(CLIMB_ROW_DIRECTION_STATUS.iconSize, lineHeight('caption2')));
     }
@@ -349,6 +352,8 @@ export function climbRowSkeletonCount(
   thumbnailSize: ClimbListThumbnailSize = ONE_COLUMN_THUMBNAIL,
 ): number {
   const defaultRowHeight = climbRowThumbnailRowHeight(thumbnailSize);
-  if (!(estimatedRowHeight > 0)) return defaultCount;
+  if (!(estimatedRowHeight > 0)) {
+    return defaultCount;
+  }
   return Math.max(defaultCount, Math.ceil((defaultCount * defaultRowHeight) / estimatedRowHeight));
 }

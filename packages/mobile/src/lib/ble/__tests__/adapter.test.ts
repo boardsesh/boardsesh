@@ -794,7 +794,7 @@ describe('RNBleAdapter', () => {
           );
           mockBleManager.startDeviceScan.mockImplementation(
             (_uuids: unknown, _options: unknown, callback: (error: unknown, device: unknown) => void) => {
-              for (let index = 0; index < 31; index += 1)
+              for (let index = 0; index < 31; index += 1) {
                 callback(null, {
                   id: `board-${index}`,
                   localName: 'MoonBoard',
@@ -803,9 +803,12 @@ describe('RNBleAdapter', () => {
                   manufacturerData: index === 0 ? 'AAAB' : undefined,
                   rawScanRecord: index === 0 ? 'AAIDBA==' : undefined,
                 });
+              }
             },
           );
-          if (fails) mockBleManager.connectToDevice.mockRejectedValueOnce(new Error('selected connect failed'));
+          if (fails) {
+            mockBleManager.connectToDevice.mockRejectedValueOnce(new Error('selected connect failed'));
+          }
           let selectDevice!: (deviceId: string) => void;
           const adapter = new RNBleAdapter(
             () =>
@@ -833,7 +836,9 @@ describe('RNBleAdapter', () => {
             handleKind: 'android_address',
           });
           expect(evidence?.scan.devices).toHaveLength(30);
-          if (!fails) expect((await connecting).evidence).toEqual(evidence);
+          if (!fails) {
+            expect((await connecting).evidence).toEqual(evidence);
+          }
         } finally {
           vi.useRealTimers();
         }
@@ -1537,7 +1542,9 @@ describe('RNBleAdapter', () => {
         await flushMicrotasks();
         expect(available).toBe('pending');
 
-        for (const pending of pendingDelays) pending.resolve();
+        for (const pending of pendingDelays) {
+          pending.resolve();
+        }
         await flushMicrotasks();
         expect(available).toBe(false);
       });
@@ -2176,7 +2183,9 @@ describe('RNBleAdapter', () => {
         expect(mockBleManager.connectToDevice).toHaveBeenCalledTimes(2);
 
         // Every native deadline still pending fires; the JS clock stays put.
-        for (const pending of pendingDelays) pending.resolve();
+        for (const pending of pendingDelays) {
+          pending.resolve();
+        }
         await flushMicrotasks();
 
         const error = await settled;
@@ -2306,8 +2315,12 @@ describe('RNBleAdapter', () => {
       };
       // UART service is present but carries no matching write characteristic.
       const characteristicsForService = vi.fn().mockImplementation((serviceUuid: string) => {
-        if (serviceUuid === 'uart-uuid') return Promise.resolve([]);
-        if (serviceUuid === 'redbearlab-uuid') return Promise.resolve([redbearCharacteristic]);
+        if (serviceUuid === 'uart-uuid') {
+          return Promise.resolve([]);
+        }
+        if (serviceUuid === 'redbearlab-uuid') {
+          return Promise.resolve([redbearCharacteristic]);
+        }
         return Promise.resolve([]);
       });
 
@@ -2335,8 +2348,12 @@ describe('RNBleAdapter', () => {
       };
       // react-native-ble-plx throws when the UART service isn't present at all.
       const characteristicsForService = vi.fn().mockImplementation((serviceUuid: string) => {
-        if (serviceUuid === 'uart-uuid') return Promise.reject(new Error('Service not found'));
-        if (serviceUuid === 'redbearlab-uuid') return Promise.resolve([redbearCharacteristic]);
+        if (serviceUuid === 'uart-uuid') {
+          return Promise.reject(new Error('Service not found'));
+        }
+        if (serviceUuid === 'redbearlab-uuid') {
+          return Promise.resolve([redbearCharacteristic]);
+        }
         return Promise.resolve([]);
       });
 
@@ -2361,7 +2378,9 @@ describe('RNBleAdapter', () => {
       };
       // The RedBearLab service WOULD match if queried — proving aurora never asks.
       const characteristicsForService = vi.fn().mockImplementation((serviceUuid: string) => {
-        if (serviceUuid === 'uart-uuid') return Promise.resolve([]);
+        if (serviceUuid === 'uart-uuid') {
+          return Promise.resolve([]);
+        }
         return Promise.resolve([redbearCharacteristic]);
       });
 

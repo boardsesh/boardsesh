@@ -54,7 +54,9 @@ const textWidth = (line: string, fontSize: number) => heavyTextWidth(line, fontS
 
 function range(low: string, high: string) {
   const result = gradeCoverRange(low, high);
-  if (!result) throw new Error('no range');
+  if (!result) {
+    throw new Error('no range');
+  }
   return result;
 }
 
@@ -84,7 +86,9 @@ describe('layoutPlaylistPageHeader', () => {
       for (const format of ['v-grade', 'font'] as const) {
         for (let difficultyId = 0; difficultyId < 64; difficultyId += 1) {
           const label = formatGradeByDifficultyId(difficultyId, format, board);
-          if (label) widest = Math.max(widest, textWidth(label, smallest));
+          if (label) {
+            widest = Math.max(widest, textWidth(label, smallest));
+          }
         }
       }
     }
@@ -109,7 +113,9 @@ describe('layoutPlaylistPageHeader', () => {
               const label = `${width}pt aspect ${aspect.toFixed(3)} ${gradeRange.line} ${stamp} ${kicker}`;
               const plate = layout.plate;
               // Every catalogue board keeps a plate; only a very wide photo under a long kicker on a 320pt screen may lose it.
-              if (CATALOGUE_ASPECTS.has(aspect) && CATALOGUE_KICKERS.has(kicker)) expect(plate, label).not.toBeNull();
+              if (CATALOGUE_ASPECTS.has(aspect) && CATALOGUE_KICKERS.has(kicker)) {
+                expect(plate, label).not.toBeNull();
+              }
               // The column holds the widest grade, the kicker and the stamp.
               const column = layout.lockupWidth + 0.01;
               expect(column, label).toBeGreaterThanOrEqual(PAGE_HEADER_RANGE_MIN_WIDTH);
@@ -169,7 +175,9 @@ describe('layoutPlaylistPageHeader', () => {
       stamp: 'face',
     });
     const plate = layout.plate;
-    if (!plate) throw new Error('no plate');
+    if (!plate) {
+      throw new Error('no plate');
+    }
     // The review's case: a 236pt-tall plate here would leave the grades 27.6pt.
     expect(plate.height).toBeLessThan(PAGE_HEADER_PLATE_HEIGHT);
     expect(plate.height).toBeGreaterThan(140);
@@ -216,7 +224,9 @@ describe('layoutPlaylistPageHeader', () => {
       stamp: 'none',
     });
     const plate = layout.plate;
-    if (!plate) throw new Error('no plate');
+    if (!plate) {
+      throw new Error('no plate');
+    }
     expect(layout.fadeFrom).toBeGreaterThan(plate.top);
     expect(layout.fadeTo).toBe(plate.top + plate.height);
     expect(layout.height).toBeGreaterThan(layout.fadeTo);
@@ -244,6 +254,8 @@ describe('layoutPlaylistPageHeader', () => {
       stamp: 'face',
     });
     expect(layout.plate).toBeNull();
-    for (const line of layout.lines) expect(textWidth(line, layout.fontSize)).toBeLessThanOrEqual(layout.lockupWidth);
+    for (const line of layout.lines) {
+      expect(textWidth(line, layout.fontSize)).toBeLessThanOrEqual(layout.lockupWidth);
+    }
   });
 });

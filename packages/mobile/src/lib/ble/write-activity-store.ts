@@ -27,7 +27,9 @@ export function createBleWriteActivityStore(): BleWriteActivityStore {
   let epoch = 0;
 
   const notify = () => {
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
 
   const getSnapshot = () => activeTokenIds.size > 0;
@@ -42,24 +44,34 @@ export function createBleWriteActivityStore(): BleWriteActivityStore {
       const token: WriteToken = { epoch, id: Symbol('ble-write') };
       const wasWriting = getSnapshot();
       activeTokenIds.add(token.id);
-      if (!wasWriting) notify();
+      if (!wasWriting) {
+        notify();
+      }
 
       let released = false;
       return () => {
-        if (released) return;
+        if (released) {
+          return;
+        }
         released = true;
-        if (token.epoch !== epoch) return;
+        if (token.epoch !== epoch) {
+          return;
+        }
 
         const wasActive = getSnapshot();
         activeTokenIds.delete(token.id);
-        if (wasActive && !getSnapshot()) notify();
+        if (wasActive && !getSnapshot()) {
+          notify();
+        }
       };
     },
     reset() {
       const wasWriting = getSnapshot();
       epoch += 1;
       activeTokenIds.clear();
-      if (wasWriting) notify();
+      if (wasWriting) {
+        notify();
+      }
     },
   };
 }

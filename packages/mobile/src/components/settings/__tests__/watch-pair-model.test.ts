@@ -37,7 +37,9 @@ describe('buildWatchPairModel', () => {
     expect(section.title).toBeUndefined();
     expect(rowKeys(input)).toEqual(['generate']);
     const [generate] = section.rows;
-    if (generate.kind !== 'button') throw new Error('expected a button');
+    if (generate.kind !== 'button') {
+      throw new Error('expected a button');
+    }
     generate.onPress();
     expect(input.onGenerate).toHaveBeenCalledOnce();
   });

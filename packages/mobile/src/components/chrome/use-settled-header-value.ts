@@ -28,13 +28,17 @@ export function useSettledHeaderValue<T>(value: T): T {
       setSettled(false);
       return undefined;
     }
-    if (settled) return undefined;
+    if (settled) {
+      return undefined;
+    }
     const timer = setTimeout(() => setSettled(true), HEADER_SETTLE_MS);
     return () => clearTimeout(timer);
   }, [isFocused, settled]);
 
   useEffect(() => {
-    if (live) setHeld(value);
+    if (live) {
+      setHeld(value);
+    }
   }, [live, value]);
 
   return live ? value : held;

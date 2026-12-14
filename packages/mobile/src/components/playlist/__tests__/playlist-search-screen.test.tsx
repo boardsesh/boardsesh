@@ -137,7 +137,9 @@ vi.mock('../../SearchField', () => ({
       onBlur,
       onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
       onKeyDown: (event: { key: string }) => {
-        if (event.key === 'Enter') onSubmitEditing?.();
+        if (event.key === 'Enter') {
+          onSubmitEditing?.();
+        }
       },
     });
   }),
