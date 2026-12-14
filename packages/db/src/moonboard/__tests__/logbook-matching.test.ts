@@ -136,3 +136,34 @@ void test('a waiting entry with no catalogue climb that yields an exact tick hol
     { action: 'insert', reason: 'repeat' },
   ]);
 });
+
+void test('a waiting entry with no catalogue climb that yields an exact tick takes its claimer’s place', () => {
+  // Native ×5 and ×3 on climb A; Projects ×5 on problem 999 (entry 1, no
+  // catalogue climb yet), ×5 on A (entry 3) and ×1 on A (entry 4) that day.
+  const ticks = [tick('tick-5', 'climb-a', 5), tick('tick-3', 'climb-a', 3)];
+  const third: ResolvedLogRow = { row: row(3, 10, { attemptCount: 5 }), canonical: 'climb-a' };
+  const fourth: ResolvedLogRow = { row: row(4, 10), canonical: 'climb-a' };
+  const first = row(1, 999, { attemptCount: 5 });
+  const firstOnA: ResolvedLogRow = { row: first, canonical: 'climb-a' };
+  // In one run: entry 1 claims ×5, entry 3 links to ×3, entry 4 is a new ×1.
+  assert.deepEqual(matchExistingTicks([firstOnA, third, fourth], ticks, new Map()), [
+    { action: 'claim', tick: ticks[0] },
+    { action: 'link', tick: ticks[1] },
+    { action: 'insert', reason: 'repeat' },
+  ]);
+  for (const resolved of [
+    [third, fourth],
+    [fourth, third],
+  ]) {
+    const matches = matchExistingTicks(resolved, ticks, new Map(), resolved, [{ row: first }]);
+    const byEntry = new Map(resolved.map((entry, index) => [entry.row.entryId, matches[index]]));
+    // Entry 3 claims the ×5. Entry 1 runs in entry 3's place and holds the ×3,
+    // so entry 4 gets its own ×1 rather than hiding it behind the ×3.
+    assert.deepEqual(byEntry.get('3'), { action: 'claim', tick: ticks[0] });
+    assert.deepEqual(byEntry.get('4'), { action: 'insert', reason: 'repeat' });
+  }
+  // If 999 is climb A, the retry links to the ×3: 5 + 1 + 3 attempts, as in one run.
+  assert.deepEqual(matchExistingTicks([firstOnA], [ticks[1]], new Map(), [firstOnA, third, fourth]), [
+    { action: 'link', tick: ticks[1] },
+  ]);
+});
