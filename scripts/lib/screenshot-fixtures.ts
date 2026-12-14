@@ -2101,6 +2101,23 @@ export type ReplayDefaultResponse = {
  * that does not answer the current document.
  */
 export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResponse>> = {
+  GetMyClimbOpinion: {
+    response: { data: { getMyClimbOpinion: null } },
+    reason: 'the captured tick form predates personal opinion prefills',
+  },
+  SyncClimbOpinions: {
+    response: {
+      data: {
+        climbOpinionReadsEnabled: false,
+        syncClimbOpinions: {
+          documents: [],
+          cursor: { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' },
+          hasMore: false,
+        },
+      },
+    },
+    reason: 'the recorded account predates opinion sync and has no opinion checkpoint',
+  },
   QueueCapabilitiesProbe: {
     response: {
       data: { queueState: { fields: [] }, currentClimbChanged: { fields: [] } },
@@ -2121,11 +2138,6 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     },
     reason: 'privacy rollout is disabled for the existing screenshot capture account',
   },
-  // query ProfileAdminFlag — packages/mobile/src/lib/graphql/operations.ts.
-  // `useCatalogQuerySourceState` asks it for every board that is not
-  // downloaded, so it fires on most captured screens. `useIsAdmin` reads a
-  // null profile as "not an admin", the same answer the server gives the
-  // screenshots account.
   ProfileAdminFlag: {
     response: { data: { profile: null } },
     reason: 'the screenshots account is not an admin',
@@ -2136,37 +2148,18 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { sessionWorkouts: [] } },
     reason: 'no recorded session followed a workout stored on the server',
   },
-  // query GetPartnerAppsEnabled — packages/shared/graphql/src/operations/connected-apps.ts
-  // (#6981 F16). The create-climb editor and the Spraywall visibility controls
-  // ask it whether to mention connected apps. Partner apps are off in production,
-  // where the set is recorded, and both screens draw exactly as before on false.
   GetPartnerAppsEnabled: {
     response: { data: { partnerAppsEnabled: false } },
     reason: 'partner apps are off in production, where the set is recorded',
   },
-  // query GetUserPublicPlaylists — packages/shared/graphql/src/operations/playlists.ts
-  // (#8387). The captured profile Progress tab mounts the Playlists shelf, which
-  // renders nothing for an empty answer, so the profile shots draw exactly as
-  // they were recorded. The pinned set predates the query; record it in the next
-  // re-record once the backend that answers it is in production.
   GetUserPublicPlaylists: {
     response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
     reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
   },
-  // query GetNewBenchmarksForMe — packages/shared/graphql/src/operations/new-benchmarks.ts.
-  // Home's New benchmarks shelf asks it on every captured Home. Its answer moves
-  // every night with the benchmark ledger, so a recorded copy would date the
-  // store shots; with no shelf the shelf draws nothing and Home looks as it did.
   GetNewBenchmarksForMe: {
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
   },
-  // query GetMyDraftClimbCount — packages/shared/graphql/src/operations/playlists.ts.
-  // The Climbs menu's "My drafts (N)" row and My climbs' "· N drafts" read it.
-  // At 0 the row hides and the hero reads
-  // "N climbs", exactly as the screens were recorded. The pinned set predates the
-  // query; record it in the next re-record once the backend that answers it is in
-  // production.
   GetMyDraftClimbCount: {
     response: { data: { myDraftClimbCount: 0 } },
     reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',

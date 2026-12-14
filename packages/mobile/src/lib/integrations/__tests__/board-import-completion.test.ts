@@ -145,8 +145,13 @@ describe('watchBoardImportCompletion', () => {
   it('invalidateOwnDataAfterImport refreshes the own-data keys without touching credentials', () => {
     const queryClient = new QueryClient();
     clients.push(queryClient);
+    const key = ['localTicks', 'climb', 'kilter', 'opinion', 40, 'owner'] as const;
+    queryClient.setQueryData([...key, 'remote'], { quality: 3 });
+    queryClient.setQueryData([...key, 'local'], { quality: 4 });
     const spy = vi.spyOn(queryClient, 'invalidateQueries');
     invalidateOwnDataAfterImport(queryClient);
+    expect(queryClient.getQueryState([...key, 'remote'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState([...key, 'local'])?.isInvalidated).toBe(false);
     const roots = spy.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
     expect(roots).toEqual(expect.arrayContaining(['userTicks', 'userTickCountsByBoard']));
     expect(roots).not.toContain('auroraCredentials');
