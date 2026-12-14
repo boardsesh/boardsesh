@@ -49,10 +49,13 @@ export const ProfileScreenView = memo(function ProfileScreenView({
     return <ProfileSummarySkeleton topInset={topInset} nativeRootHeader={nativeRootHeader} />;
   }
   if (body.kind === 'blocked') {
+    // The placard sits in the scroll content right under the capsule, as on Home and Discover. A
+    // full-height centred box here would sit under the automatic large-title inset and drop the
+    // placard into the lower half of the screen.
     return (
       <ScrollView
         contentInsetAdjustmentBehavior={nativeRootHeader ? 'automatic' : 'never'}
-        contentContainerStyle={[styles.blocked, { paddingTop: topInset, paddingBottom: bottomInset }]}
+        contentContainerStyle={{ paddingTop: topInset, paddingBottom: bottomInset }}
         testID="profile-summary-blocked"
       >
         {body.scopeMenu ? (
@@ -71,7 +74,6 @@ export const ProfileScreenView = memo(function ProfileScreenView({
           reason={body.reason}
           errorTitle={errorTitle}
           onRetry={body.onRetry}
-          style={styles.placard}
         />
       </ScrollView>
     );
@@ -88,7 +90,6 @@ export const ProfileScreenView = memo(function ProfileScreenView({
 });
 
 const styles = StyleSheet.create({
-  blocked: { flexGrow: 1 },
   scopeRow: {
     alignSelf: 'flex-start',
     minHeight: 44,
@@ -96,5 +97,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingTop: spacing[2],
   },
-  placard: { flex: 1 },
 });
