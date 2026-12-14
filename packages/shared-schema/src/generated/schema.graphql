@@ -3024,6 +3024,33 @@ extend type Query {
   profileSummary(userId: ID!, input: ProfileSummaryInput!): ProfileSummary!
 }
 
+"The month a recap share image shows: the signed-in climber's own, read like ProfileSummaryInput."
+input ProfileRecapShareLinkInput {
+  "YYYY-MM, from 2000-01 to the current month in timeZone."
+  month: String!
+  "IANA zone the month is read in. Defaults to UTC when absent or unrecognised."
+  timeZone: String
+  "One board type. Missing means every board."
+  boardType: String
+}
+
+"""
+A link to the recap share image (GET /og/profile-recap) that opens even when
+the profile is private. Signed over the climber, month, zone and board, and
+good for 24 hours; anyone holding it sees the image, nothing else.
+"""
+type ProfileRecapShareLink {
+  "The image URL. Treat it as a share target, not something to store."
+  url: String!
+  "ISO 8601. Ask for another one after this."
+  expiresAt: String!
+}
+
+extend type Mutation {
+  "Mint a 24-hour link to the signed-in climber's own recap share image."
+  createProfileRecapShareLink(input: ProfileRecapShareLinkInput!): ProfileRecapShareLink!
+}
+
 # ============================================
 # Playlist Types
 # ============================================

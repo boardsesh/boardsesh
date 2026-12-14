@@ -14,7 +14,7 @@ import { LogbookDeleteProvider } from './providers/logbook-delete-provider';
 import { markStartup } from './lib/profiling/startup-profile';
 import { initializeUserDataExportDownloads } from './lib/user-data-export-download';
 import { startHoldShapeSystemDefaultSync } from './lib/hold-shape-system-default';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
@@ -52,7 +52,7 @@ import { BottomChromeMetricsProvider } from './hooks/use-bottom-chrome-metrics';
 import { FeatureFlagsProvider } from './providers/feature-flags-provider';
 import { ConsentProvider } from './providers/consent-provider';
 import { ConsentGate } from './components/onboarding/ConsentGate';
-import { useObserveRuntimeConfig } from './hooks/use-observe-runtime-config';
+import { ObserveRuntimeConfigSync } from './hooks/use-observe-runtime-config';
 import { MobileBoardPresenceProvider } from './providers/board-presence-provider';
 import { SheetPresentationProvider } from './providers/sheet-presentation-provider';
 import { PartyProfileProvider } from './providers/party-profile-provider';
@@ -62,8 +62,7 @@ import { ConnectionSettingsProvider } from './providers/connection-settings-prov
 import { ClimbActionsDataWrapper } from './providers/climb-actions-data-provider';
 import { BoardAdapterWrapper } from './providers/board-adapter';
 import { PlaylistsAdapterWrapper } from './providers/playlists-adapter';
-import { BoardProvider } from '@boardsesh/board-react';
-import { toBoardName } from '@boardsesh/board-config';
+import { ActiveBoardProvider } from './providers/active-board-provider';
 import { PersistentQueueBar } from './components/queue-control/persistent-queue-bar';
 import { TabBarVisibilityController } from './components/navigation/TabBarVisibilityController';
 import { UserDrawerProvider } from './components/user-drawer/UserDrawerProvider';
@@ -71,9 +70,6 @@ import { OfflineSyncBridge, OfflineEngineFlagSync } from './components/offline-s
 import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awake';
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
-import { useActiveBoard } from './lib/graphql/use-active-board';
-import { useActiveBoardSelfHeal } from './lib/boards/use-active-board-self-heal';
-import { useActiveBoardFollowHeal } from './lib/boards/use-active-board-follow-heal';
 import { ensurePlayDrawerSectionsLoaded } from './lib/play-drawer-sections-preference';
 import { ensureClimbRowLegacySynced } from './lib/climb-row-display-preference';
 import { reportError, reportHandledError } from './lib/error-reporting';
@@ -164,7 +160,6 @@ const layoutStyles = StyleSheet.create({
 
 const integrationSmoke = loadIntegrationSmoke();
 const IntegrationSmokeBoundary = integrationSmoke?.IntegrationSmokeBoundary ?? Fragment;
-const IntegrationBoardSetup = integrationSmoke?.IntegrationBoardSetup;
 const RuntimeConsentProvider = integrationSmoke?.IntegrationConsentBoundary ?? ConsentProvider;
 
 // Router 58 anchors external modal links over index so Back has a home route.
@@ -184,40 +179,6 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <CrashScreen error={error} retry={retry} />
     </>
   );
-}
-
-// Supplies the active board name to the shared BoardProvider. The API types
-// `boardType` as a loose string, so it's validated to a `BoardName | null`.
-// A null board keeps logbook fetches idle and makes mutations throw rather
-// than send an empty `boardType`.
-function BoardProviderWrapper({ children }: { children: ReactNode }) {
-  const { data: activeBoard } = useActiveBoard();
-  // Reconcile a stored active board that a server-side merge collapsed away
-  // after hydration and whenever the app returns to the foreground.
-  useActiveBoardSelfHeal();
-  // Follow the board the app launched on, once, if it isn't in Your boards: the
-  // repair for picks made before picks followed boards (#5654).
-  useActiveBoardFollowHeal();
-  return (
-    <BoardProvider
-      boardName={toBoardName(activeBoard?.boardType)}
-      boardUuid={activeBoard?.uuid}
-      layoutId={activeBoard?.layoutId}
-    >
-      {IntegrationBoardSetup ? <IntegrationBoardSetup /> : null}
-      {children}
-    </BoardProvider>
-  );
-}
-
-/**
- * Applies runtime Observe settings and flushes persisted telemetry whenever the
- * app enters the foreground. Split out as a null-render child so lifecycle and
- * flag changes do not re-render the whole root, matching OfflineEngineFlagSync.
- */
-function ObserveRuntimeConfigSync(): null {
-  useObserveRuntimeConfig();
-  return null;
 }
 
 function RootLayout() {
@@ -382,7 +343,7 @@ function RootLayout() {
                                       <QueueProvider>
                                         <BoardAdapterWrapper>
                                           <PlaylistsAdapterWrapper>
-                                            <BoardProviderWrapper>
+                                            <ActiveBoardProvider>
                                               {/* BottomSheetModalProvider sits inside the board
                                     providers (gorhom's BottomSheetModal portals
                                     PlayDrawer → QuickTickBar here, so the host
@@ -673,6 +634,19 @@ function RootLayout() {
                                                                                   animation: 'none',
                                                                                 }}
                                                                               />
+                                                                              {/* The monthly recap story (#8682): a full-screen cover over the
+                                                      live tabs. transparentModal with the opaque backing
+                                                      app/profile-recap.tsx paints, NOT fullScreenModal (hard rule 2).
+                                                      Gesture off: the story takes taps, a hold and its own pull-down. */}
+                                                                              <Stack.Screen
+                                                                                name="profile-recap"
+                                                                                options={{
+                                                                                  presentation: 'transparentModal',
+                                                                                  headerShown: false,
+                                                                                  gestureEnabled: false,
+                                                                                  animation: 'fade',
+                                                                                }}
+                                                                              />
                                                                               {/* The Wall display, the full-screen kiosk for an iPad
                                                       mounted at the board (it replaced the iPad "On the Wall"
                                                       tab). transparentModal like the player, NOT
@@ -865,7 +839,7 @@ function RootLayout() {
                                                   </BottomSheetModalProvider>
                                                 </SheetPresentationProvider>
                                               </MobileBoardPresenceProvider>
-                                            </BoardProviderWrapper>
+                                            </ActiveBoardProvider>
                                           </PlaylistsAdapterWrapper>
                                         </BoardAdapterWrapper>
                                       </QueueProvider>

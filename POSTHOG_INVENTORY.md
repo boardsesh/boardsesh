@@ -815,7 +815,7 @@ inside Filters instead of a field on the page.
 
 ## One-scroll Profile (mobile, #8682)
 
-Five events from the one-scroll Profile, built in `packages/shared/analytics/src/profile-summary-events.ts`
+Seven events from the one-scroll Profile, built in `packages/shared/analytics/src/profile-summary-events.ts`
 and sent through `packages/mobile/src/lib/profile-summary/profile-summary-analytics.ts`. They fire only
 while the `profile-summary` flag is on. None carries a climb, a name, a month, a year or a board type.
 
@@ -826,9 +826,12 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | `shown` once per Profile mount while the hint is up; `opened` on its button; `dismissed` on its close |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
 | `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social`), `own` | A top send, a session row or See all on Sessions, or the followers line |
+| `Recap Played` | `kind` (`full` / `soFar`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when the monthly recap story closes: close button, swipe down or Android back. Own profile only |
+| `Recap Shared` | `kind` (`full` / `soFar`), `outcome` (`opened` / `shared` / `dismissed` / `failed`) | Once per tap on Share in the recap. The native image share sheet cannot say whether anything was sent, so the app sends `opened` when it came up; the browser app's Web Share sends `shared` or `dismissed`. `failed`: the link, the download or the sheet failed |
 
 Reading them: `Import Hint` `opened` over `shown` is the hint's click-through. The Logbook card has
-no `Profile Section Tapped`; count it with `Logbook Opened`.
+no `Profile Section Tapped`; count it with `Logbook Opened`. `Recap Shared` over `Recap Played` with
+`kind = full` is the share rate; a `soFar` recap has no Share, so it never sends `Recap Shared`.
 
 ## Support page clicks (www)
 

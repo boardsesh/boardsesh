@@ -65,3 +65,13 @@ export function useObserveRuntimeConfig(): void {
     [],
   );
 }
+
+/**
+ * Applies runtime Observe settings and flushes persisted telemetry whenever the
+ * app enters the foreground. Split out as a null-render child so lifecycle and
+ * flag changes do not re-render the whole root, matching OfflineEngineFlagSync.
+ */
+export function ObserveRuntimeConfigSync(): null {
+  useObserveRuntimeConfig();
+  return null;
+}

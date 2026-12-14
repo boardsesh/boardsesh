@@ -18,6 +18,9 @@ const ONBOARDING_ROUTE = 'onboarding';
 // The full-screen Wall display for an iPad mounted at the board. Another
 // transparentModal over the live tabs, like the player.
 const WALL_DISPLAY_ROUTE = 'wall-display';
+// The monthly recap story, opened from the Profile tab. Another transparentModal
+// over the live tabs.
+const PROFILE_RECAP_ROUTE = 'profile-recap';
 
 /** True when the focused route lives inside the bottom-tab navigator. */
 export function isTabsRoute(segments: Segments): boolean {
@@ -36,7 +39,8 @@ export function isTabsRoute(segments: Segments): boolean {
  * the player when it stopped being a `fullScreenModal` (#5654): unmounting the
  * accessory under a transparent cover would detach it while the bar is still up, which
  * is the #5055 failure below.
- * The Wall display joined for the same reason: it opens straight over the live tabs.
+ * The Wall display joined for the same reason: it opens straight over the live tabs,
+ * and so did the monthly recap story (`/profile-recap`), opened from the Profile tab.
  *
  * The walkthrough's clause is now deliberately WIDER than the truth. Since Settings
  * became a root destination, its replay rows push `/onboarding` over `/settings` —
@@ -67,6 +71,7 @@ export function isTabsChromeRoute(segments: Segments): boolean {
     segments[0] === PLAYER_ROUTE ||
     segments[0] === ONBOARDING_ROUTE ||
     segments[0] === WALL_DISPLAY_ROUTE ||
+    segments[0] === PROFILE_RECAP_ROUTE ||
     segments[0] === 'privacy-consent'
   );
 }

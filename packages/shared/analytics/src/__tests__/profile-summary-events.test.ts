@@ -7,6 +7,8 @@ import {
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,
+  recapPlayed,
+  recapShared,
 } from '../profile-summary-events';
 
 describe('profile summary events', () => {
@@ -36,5 +38,17 @@ describe('profile summary events', () => {
       name: 'Profile Section Tapped',
       properties: { section: 'topSends', own: false },
     });
+  });
+
+  it('describes a recap with its kind and counts only: no month, climb or user', () => {
+    expect(recapPlayed({ kind: 'full', pagesViewed: 4, completed: false })).toEqual({
+      name: 'Recap Played',
+      properties: { kind: 'full', pages_viewed: 4, completed: false },
+    });
+    expect(recapShared({ kind: 'full', outcome: 'opened' })).toEqual({
+      name: 'Recap Shared',
+      properties: { kind: 'full', outcome: 'opened' },
+    });
+    expect(recapShared({ kind: 'soFar', outcome: 'failed' }).properties).toEqual({ kind: 'soFar', outcome: 'failed' });
   });
 });

@@ -24,6 +24,7 @@ const screen = vi.hoisted(() => ({
   menu: null as unknown,
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
   auroraAsked: 0,
+  pushed: [] as unknown[],
 }));
 
 function operationName(document: unknown): string {
@@ -120,7 +121,9 @@ vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
 vi.mock('../../../hooks/use-hide-on-scroll', () => ({ useHideOnScroll: (handler: unknown) => handler }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
 vi.mock('../../../lib/open-climb-in-play-drawer', () => ({ openClimbInPlayDrawer: vi.fn() }));
-vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: vi.fn() }) }));
+vi.mock('../../../lib/routing/scoped-navigation', () => ({
+  useScopedRouter: () => ({ push: (href: unknown) => screen.pushed.push(href) }),
+}));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useMoonBoardLogbookImportEnabled: () => false }));
 vi.mock('../../../lib/moonboard-import/use-moonboard-import-status', () => ({
@@ -160,12 +163,12 @@ const readyContent = () => {
 };
 const menuInput = () => screen.menu as UseProfileScopeMenuInput;
 
-function renderScreen() {
+function renderScreen(mode: 'self' | 'other' = 'self') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<ProfileScreen userId="climber-1" mode="self" topInset={0} />, { wrapper });
+  return render(<ProfileScreen userId="climber-1" mode={mode} topInset={0} />, { wrapper });
 }
 
 beforeEach(() => {
@@ -178,6 +181,7 @@ beforeEach(() => {
   screen.menu = null;
   screen.tracked = [];
   screen.auroraAsked = 0;
+  screen.pushed = [];
   onlineManager.setOnline(true);
   resetProfileScopes();
   clearProfileSummaryCache();
@@ -205,6 +209,18 @@ describe('ProfileScreen', () => {
       'GetUserAscentsFeed',
     ]);
     expect(screen.auroraAsked).toBe(0);
+  });
+
+  it("opens the recap story from your own profile, and offers no recap on anyone else's", async () => {
+    renderScreen();
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    act(() => readyContent().actions.onPlayRecap?.());
+    expect(screen.pushed).toEqual(['/profile-recap']);
+
+    cleanup();
+    renderScreen('other');
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    expect(readyContent().actions.onPlayRecap).toBeUndefined();
   });
 
   it('asks nothing for hidden Logbook and Sessions cards', async () => {

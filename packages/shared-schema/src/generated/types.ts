@@ -6131,6 +6131,8 @@ export type Mutation = {
   createOAuthClient: OAuthClientCredentials;
   /** Create a new playlist. */
   createPlaylist: Playlist;
+  /** Mint a 24-hour link to the signed-in climber's own recap share image. */
+  createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
   /** Create a new session with GPS coordinates for discovery. */
@@ -7148,6 +7150,11 @@ export type MutationCreateOAuthClientArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreatePlaylistArgs = {
   input: CreatePlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateProfileRecapShareLinkArgs = {
+  input: ProfileRecapShareLinkInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -9274,6 +9281,29 @@ export type ProfileRecapSession = {
   startedAt: Scalars['String']['output'];
   ticks: Scalars['Int']['output'];
   tiles: Array<ProfileRecapTile>;
+};
+
+/**
+ * A link to the recap share image (GET /og/profile-recap) that opens even when
+ * the profile is private. Signed over the climber, month, zone and board, and
+ * good for 24 hours; anyone holding it sees the image, nothing else.
+ */
+export type ProfileRecapShareLink = {
+  __typename?: 'ProfileRecapShareLink';
+  /** ISO 8601. Ask for another one after this. */
+  expiresAt: Scalars['String']['output'];
+  /** The image URL. Treat it as a share target, not something to store. */
+  url: Scalars['String']['output'];
+};
+
+/** The month a recap share image shows: the signed-in climber's own, read like ProfileSummaryInput. */
+export type ProfileRecapShareLinkInput = {
+  /** One board type. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** YYYY-MM, from 2000-01 to the current month in timeZone. */
+  month: Scalars['String']['input'];
+  /** IANA zone the month is read in. Defaults to UTC when absent or unrecognised. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** One send in a recap session. */
@@ -16778,6 +16808,8 @@ export type ResolversTypes = ResolversObject<{
   ProfileRecap: ResolverTypeWrapper<ProfileRecap>;
   ProfileRecapKind: ProfileRecapKind;
   ProfileRecapSession: ResolverTypeWrapper<ProfileRecapSession>;
+  ProfileRecapShareLink: ResolverTypeWrapper<ProfileRecapShareLink>;
+  ProfileRecapShareLinkInput: ProfileRecapShareLinkInput;
   ProfileRecapTile: ResolverTypeWrapper<ProfileRecapTile>;
   ProfileStats: ResolverTypeWrapper<ProfileStats>;
   ProfileSummary: ResolverTypeWrapper<ProfileSummary>;
@@ -17485,6 +17517,8 @@ export type ResolversParentTypes = ResolversObject<{
   ProfileMonthEntry: ProfileMonthEntry;
   ProfileRecap: ProfileRecap;
   ProfileRecapSession: ProfileRecapSession;
+  ProfileRecapShareLink: ProfileRecapShareLink;
+  ProfileRecapShareLinkInput: ProfileRecapShareLinkInput;
   ProfileRecapTile: ProfileRecapTile;
   ProfileStats: ProfileStats;
   ProfileSummary: ProfileSummary;
@@ -21160,6 +21194,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationCreatePlaylistArgs, 'input'>
   >;
+  createProfileRecapShareLink?: Resolver<
+    ResolversTypes['ProfileRecapShareLink'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateProfileRecapShareLinkArgs, 'input'>
+  >;
   createProposal?: Resolver<
     ResolversTypes['Proposal'],
     ParentType,
@@ -22911,6 +22951,15 @@ export type ProfileRecapSessionResolvers<
   startedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tiles?: Resolver<Array<ResolversTypes['ProfileRecapTile']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileRecapShareLinkResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecapShareLink'] = ResolversParentTypes['ProfileRecapShareLink'],
+> = ResolversObject<{
+  expiresAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26575,6 +26624,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ProfileMonthEntry?: ProfileMonthEntryResolvers<ContextType>;
   ProfileRecap?: ProfileRecapResolvers<ContextType>;
   ProfileRecapSession?: ProfileRecapSessionResolvers<ContextType>;
+  ProfileRecapShareLink?: ProfileRecapShareLinkResolvers<ContextType>;
   ProfileRecapTile?: ProfileRecapTileResolvers<ContextType>;
   ProfileStats?: ProfileStatsResolvers<ContextType>;
   ProfileSummary?: ProfileSummaryResolvers<ContextType>;

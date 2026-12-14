@@ -1,4 +1,4 @@
-import { buildProfileSummary, climbKeyOf } from '@boardsesh/profile-stats';
+import { climbKeyOf } from '@boardsesh/profile-stats';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type {
   ProfileSummary as ProfileSummaryResponse,
@@ -8,6 +8,7 @@ import { ProfileSummaryInputSchema } from '../../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { featuredSends } from './featured-sends';
 import { toProfileSummaryResponse } from './response';
+import { summarizeProfileFacts } from './summarize';
 import { hasImportedTicks, selectProfileTickFacts } from './tick-facts';
 import { loadTopSendArt } from './top-send-art';
 
@@ -48,13 +49,7 @@ export const profileSummaryQueries = {
 
     const rows = userId.trim() === '' ? [] : await selectProfileTickFacts(userId, viewerUserId);
     const facts = rows.map((row) => row.fact);
-    const summary = buildProfileSummary({
-      facts,
-      scope,
-      timeZone: scope.timeZone,
-      now: Date.now(),
-      perspective: isOwner ? 'self' : 'other',
-    });
+    const summary = summarizeProfileFacts(facts, scope, isOwner);
 
     const hiddenClimbKeys = new Set(rows.filter((row) => row.climbIsHidden).map((row) => climbKeyOf(row.fact)));
     const featured = featuredSends(summary, facts, hiddenClimbKeys);

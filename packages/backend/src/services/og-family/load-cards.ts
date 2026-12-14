@@ -20,6 +20,7 @@ import { loadCardAvatar, resetAvatarCache } from './load-avatar';
 import { runCardRead } from './card-read-limit';
 import { coalesceCardLoad, resetCardLoadsInFlight } from './coalesce-card-load';
 import { resetOgFamilyPlaceCaches } from './load-place-cards';
+import { resetProfileRecapCache } from './load-profile-recap';
 import { isSetterClimbListable, setterHasVisibleClimbs } from '../../graphql/resolvers/social/setter-follows';
 import {
   PLAYLIST_ART_PAGE_SIZE,
@@ -117,6 +118,7 @@ export function resetOgFamilyLoadCaches(): void {
   resetCardLoadsInFlight();
   resetAvatarCache();
   resetOgFamilyPlaceCaches();
+  resetProfileRecapCache();
 }
 
 /**

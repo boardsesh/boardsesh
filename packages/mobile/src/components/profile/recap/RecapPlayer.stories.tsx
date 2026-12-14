@@ -1,0 +1,46 @@
+import { ESTABLISHED, TYPICAL } from '../../../dev/fixtures/profile-summary-data';
+import { RecapStory, type RecapStoryOptions } from '../../../dev/fixtures/profile-recap-story';
+import type { ComponentStory, StoryModule } from '../../../dev/stories/types';
+
+// Every page of the December recap (14 sends: the full arc) while December is still running
+// (today is the 13th) and once it has ended, the "so far" arc (nothing in December, 8 sends all
+// time), and the states that change a page: no board art, a private profile, a share in flight,
+// a share error, and Reduce Motion. Shoot the XXXL text sizes on these same stories
+// with the simulator's content size set (`xcrun simctl ui <device> content_size`).
+function story(name: string, fixture: typeof ESTABLISHED, options: RecapStoryOptions): ComponentStory {
+  return {
+    name,
+    layout: 'fullscreen',
+    readiness: 'explicit',
+    render: (controls) => <RecapStory fixture={fixture} options={options} {...controls} />,
+  };
+}
+
+const stories: StoryModule = {
+  title: 'Profile / Recap player',
+  stories: {
+    title: story('December: 14 sends over the month', ESTABLISHED, { page: 'sends' }),
+    sessions: story('December: the days on the wall', ESTABLISHED, { page: 'sessions' }),
+    weeks: story('December so far: week by week, weeks to come marked', ESTABLISHED, { page: 'weeks' }),
+    weeksEnded: story('December after it ended: every week', ESTABLISHED, { page: 'weeks', today: '2027-01-04' }),
+    sessionsEnded: story('December after it ended: the calendar', ESTABLISHED, {
+      page: 'sessions',
+      today: '2027-01-04',
+    }),
+    topClimb: story('December: top send with its board art', ESTABLISHED, { page: 'topClimb' }),
+    grades: story('December: where the sends sit', ESTABLISHED, { page: 'grades' }),
+    closing: story('December: closing numbers and Share', ESTABLISHED, { page: 'share' }),
+    closingPrivate: story('December: closing on a private profile', ESTABLISHED, { page: 'share', isPrivate: true }),
+    sharing: story('December: making the image', ESTABLISHED, { page: 'share', sharing: true }),
+    shareError: story('December: share hit the rate limit', ESTABLISHED, { page: 'share', shareError: 'rateLimited' }),
+    noArt: story('December: top send without board art', ESTABLISHED, { page: 'topClimb', withoutArt: true }),
+    reduceMotion: story('December: Reduce Motion, still progress bars', ESTABLISHED, {
+      page: 'weeks',
+      reduceMotion: true,
+    }),
+    soFarTitle: story('So far: 8 sends all time', TYPICAL, { page: 'sends' }),
+    soFarGrades: story('So far: where the sends sit', TYPICAL, { page: 'grades' }),
+    soFarClosing: story('So far: closing, no share card', TYPICAL, { page: 'share' }),
+  },
+};
+export default stories;

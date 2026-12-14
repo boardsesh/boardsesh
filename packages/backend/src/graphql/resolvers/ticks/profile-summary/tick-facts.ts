@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, ne, sql, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { withSerialPlan } from '@boardsesh/db/queries';
 import type { ProfileTickFact } from '@boardsesh/profile-stats';
@@ -59,6 +59,19 @@ function finiteOrNull(value: number | string | null): number | null {
 }
 
 /**
+ * A `climbed_at` range, `[from, to)`, as naive UTC column strings. Only the
+ * recap share card passes one: it reads one month, and every tick that can land
+ * in a month in any zone is within two days of it (zones are at most 14 hours
+ * from UTC, a reported day must be the instant's own date in its zone, and
+ * MoonBoard rows sit at noon UTC on theirs). The resolver passes none.
+ */
+export type ProfileFactsWindow = { from: string; to: string };
+
+function windowConditions(window: ProfileFactsWindow | undefined): SQL[] {
+  return window ? [gte(ticks.climbedAt, window.from), lt(ticks.climbedAt, window.to)] : [];
+}
+
+/**
  * Every tick of `userId` the viewer may see, as slim facts, in ONE select.
  *
  * The row filters and the climb join are the `userTicks` ones
@@ -71,8 +84,12 @@ function finiteOrNull(value: number | string | null): number | null {
  * over one logbook with three LEFT JOINs plans as a parallel hash join that
  * exhausts /dev/shm under concurrent profile loads (#4528).
  */
-export async function selectProfileTickFacts(userId: string, viewerUserId: string | null): Promise<ProfileFactRow[]> {
-  const rows = await withSerialPlan(db, (tx) => profileTickFactsQuery(tx, userId, viewerUserId));
+export async function selectProfileTickFacts(
+  userId: string,
+  viewerUserId: string | null,
+  window?: ProfileFactsWindow,
+): Promise<ProfileFactRow[]> {
+  const rows = await withSerialPlan(db, (tx) => profileTickFactsQuery(tx, userId, viewerUserId, window));
   return rows.map(toFactRow);
 }
 
@@ -98,6 +115,7 @@ export function profileTickFactsQuery(
   executor: Pick<typeof db, 'select'>,
   userId: string,
   viewerUserId: string | null,
+  window?: ProfileFactsWindow,
 ) {
   return (
     executor
@@ -147,7 +165,7 @@ export function profileTickFactsQuery(
           eq(ticks.angle, dbSchema.boardClimbStats.angle),
         ),
       )
-      .where(and(...logbookTickRowConditions(userId, viewerUserId)))
+      .where(and(...logbookTickRowConditions(userId, viewerUserId), ...windowConditions(window)))
       .orderBy(desc(ticks.climbedAt))
       .limit(PROFILE_SUMMARY_MAX_TICKS)
   );

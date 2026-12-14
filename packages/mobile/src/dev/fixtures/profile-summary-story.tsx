@@ -42,8 +42,8 @@ const VISIBLE_CARDS = 2;
 const noop = () => {};
 const STORY_MONTH = PROFILE_STORY_TODAY.slice(0, 7);
 const READY: ProfileStoryBody = { kind: 'ready' };
-// What ProfileScreen wires today: no recap, and no See all on top sends, grades or days yet.
-// Logbook and Sessions open their full screens from your own profile only.
+// What ProfileScreen wires today: no See all on top sends, grades or days yet. Logbook, Sessions
+// and the recap open from your own profile only.
 const OTHER_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   onSocialPress: noop,
   onOpenTopSend: noop,
@@ -55,6 +55,7 @@ const OWN_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   ...OTHER_ACTIONS,
   onSeeAllLogbook: noop,
   onSeeAllSessions: noop,
+  onPlayRecap: noop,
 };
 
 /** A top-sends thumbnail that reports ready once every card has painted its board art. */

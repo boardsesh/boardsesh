@@ -112,6 +112,7 @@ describe('root modal routes and the launch update gate', () => {
       'onboarding',
       'play',
       'privacy-consent',
+      'profile-recap',
       'qa/brief',
       'qa/pick',
       'send-recovery',

@@ -1,98 +1,167 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileTickFact } from '../../summary/facts';
-import type { HeroSentence } from '../../summary/hero-sentence';
+import { buildMonthSeries } from '../../summary/month-series';
 import { buildRecap } from '../../summary/recap';
 import { buildRecapPages } from '../../summary/recap-pages';
 import { decemberSends, fact, prepare, utc } from './fixtures';
 
-const hero: HeroSentence = {
-  key: 'hero.self.month',
-  params: {
-    sends: 12,
-    sessions: 2,
-    climbingDays: 2,
-    month: '2026-12',
-    year: null,
-    hardest: { difficulty: 20, boardType: 'kilter' },
-  },
-};
-const summary = { hero, scope: { boardType: 'kilter', layoutId: 1 } };
+const scope = { boardType: 'kilter', layoutId: null };
+/** A viewer reading December 2026 in January: the whole month is behind them. */
+const JANUARY = '2027-01-04';
 
-function recapOf(facts: readonly ProfileTickFact[]) {
+function recapAndSummaryOf(facts: readonly ProfileTickFact[]) {
   const allTimeTicks = prepare(facts);
-  return buildRecap({
+  const recap = buildRecap({
     month: '2026-12',
     monthTicks: allTimeTicks.filter((tick) => tick.month === '2026-12'),
     allTimeTicks,
   });
+  return { recap, summary: { scope, monthSeries: buildMonthSeries(allTimeTicks) } };
+}
+
+function pagesOf(facts: readonly ProfileTickFact[], today = JANUARY) {
+  const { recap, summary } = recapAndSummaryOf(facts);
+  return buildRecapPages(recap, summary, today);
 }
 
 describe('buildRecapPages', () => {
   it('has no pages without a recap', () => {
-    expect(buildRecapPages(null, summary)).toEqual([]);
+    expect(buildRecapPages(null, { scope, monthSeries: [] }, JANUARY)).toEqual([]);
   });
 
-  it('gives a graded recap all six pages, in order', () => {
+  it('tells a full month in six pages: volume and consistency first, one grade page', () => {
     // 12 sends on 8 December (grades 14-20, four flashes), 2 attempts on the 9th.
     const facts = [
       ...decemberSends(12),
       fact({ climbUuid: 'project', status: 'attempt', climbedAt: utc(2026, 12, 9, 7) }),
       fact({ climbUuid: 'project', status: 'attempt', climbedAt: utc(2026, 12, 9, 8) }),
     ];
-    const pages = buildRecapPages(recapOf(facts), summary);
-    expect(pages.map((page) => page.kind)).toEqual(['sends', 'hardest', 'sessions', 'grades', 'topClimb', 'share']);
-    expect(pages[0]).toEqual({ kind: 'sends', month: '2026-12', recapKind: 'full', sends: 12, flashes: 4 });
-    expect(pages[1]).toEqual({
-      kind: 'hardest',
-      hardest: { difficulty: 20, boardType: 'kilter' },
-      sendsAtGrade: 3,
-      flashesAtGrade: 1,
+    const pages = pagesOf(facts);
+    expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'weeks', 'topClimb', 'grades', 'share']);
+    // Read in January, December is over: no day is still to come.
+    const days = { month: '2026-12', climbedDates: ['2026-12-08', '2026-12-09'], today: null };
+    expect(pages[0]).toEqual({
+      kind: 'sends',
+      month: '2026-12',
+      recapKind: 'full',
+      sends: 12,
+      climbingDays: 2,
+      days,
     });
-    expect(pages[2]).toEqual({ kind: 'sessions', sessions: 2, climbingDays: 2 });
-    expect(pages[3]).toMatchObject({
+    expect(pages[1]).toEqual({ kind: 'sessions', month: '2026-12', sessions: 2, climbingDays: 2, days });
+    expect(pages[3]).toMatchObject({ kind: 'topClimb', recapKind: 'full', climb: { difficulty: 20 } });
+    expect(pages[4]).toMatchObject({
       kind: 'grades',
+      recapKind: 'full',
       rows: [{ difficulty: 20 }, { difficulty: 18 }, { difficulty: 16 }, { difficulty: 14 }],
+      flashes: 4,
+      hardest: { difficulty: 20, boardType: 'kilter' },
     });
-    expect(pages[4]).toMatchObject({ kind: 'topClimb', climb: { difficulty: 20, climbUuid: 'dec-8-11' } });
-    expect(pages[5]).toEqual({ kind: 'share', hero, boardType: 'kilter', layoutId: 1 });
+    expect(pages[5]).toEqual({
+      kind: 'share',
+      month: '2026-12',
+      recapKind: 'full',
+      sends: 12,
+      climbingDays: 2,
+      sessions: 2,
+      flashes: 4,
+      hardest: { difficulty: 20, boardType: 'kilter' },
+      days,
+      boardType: 'kilter',
+      layoutId: null,
+      shareable: true,
+    });
   });
 
-  it('counts every board’s sends that read as the hardest grade, and no others', () => {
-    const tenEasy = Array.from({ length: 10 }, (_, index) =>
-      fact({ climbUuid: `easy-${index}`, difficulty: 14, climbedAt: utc(2026, 12, 2, 7, index) }),
-    );
-    const moonBoard = { boardType: 'moonboard', layoutId: 2 };
-    const pageOf = (facts: readonly ProfileTickFact[]) =>
-      buildRecapPages(recapOf([...tenEasy, ...facts]), summary).find((page) => page.kind === 'hardest');
+  it('never has a page of grade tiles, and never a second grade page', () => {
+    const kinds = pagesOf(decemberSends(12)).map((page) => page.kind);
+    expect(kinds.filter((kind) => kind === 'grades')).toHaveLength(1);
+    expect(kinds).not.toContain('hardest');
+  });
 
-    // A Kilter 6a is V3; two MoonBoard 6As are V2, so they are not "at" the hardest grade.
-    expect(
-      pageOf([
-        fact({ climbUuid: 'kilter-6a', difficulty: 16, climbedAt: utc(2026, 12, 3, 7) }),
-        fact({ ...moonBoard, climbUuid: 'moon-1', difficulty: 16, status: 'flash', climbedAt: utc(2026, 12, 3, 8) }),
-        fact({ ...moonBoard, climbUuid: 'moon-2', difficulty: 16, climbedAt: utc(2026, 12, 3, 9) }),
-      ]),
-    ).toEqual({
-      kind: 'hardest',
-      hardest: { difficulty: 16, boardType: 'kilter' },
-      sendsAtGrade: 1,
-      flashesAtGrade: 0,
+  it('cuts the month into its weeks, clipped to the month, and names the busiest day', () => {
+    // December 2026 starts on a Tuesday: the first week is 1-6 December, the last 28-31.
+    const facts = [
+      ...decemberSends(4, 2, 'sess-a'),
+      ...decemberSends(5, 12, 'sess-b'),
+      ...decemberSends(3, 29, 'sess-c'),
+      fact({ climbUuid: 'project', status: 'attempt', sessionId: 'sess-d', climbedAt: utc(2026, 12, 16, 7) }),
+    ];
+    const weeks = pagesOf(facts).find((page) => page.kind === 'weeks');
+    expect(weeks).toEqual({
+      kind: 'weeks',
+      month: '2026-12',
+      weeks: [
+        { firstDate: '2026-12-01', lastDate: '2026-12-06', sends: 4, sessions: 1, upcoming: false },
+        { firstDate: '2026-12-07', lastDate: '2026-12-13', sends: 5, sessions: 1, upcoming: false },
+        { firstDate: '2026-12-14', lastDate: '2026-12-20', sends: 0, sessions: 1, upcoming: false },
+        { firstDate: '2026-12-21', lastDate: '2026-12-27', sends: 0, sessions: 0, upcoming: false },
+        { firstDate: '2026-12-28', lastDate: '2026-12-31', sends: 3, sessions: 1, upcoming: false },
+      ],
+      busiestDay: { date: '2026-12-12', sends: 5 },
     });
+  });
 
-    // A 7A reads 7A/V6 on every board, so a MoonBoard and a Tension 7A count with a Kilter one.
-    expect(
-      pageOf([
-        fact({ climbUuid: 'kilter-7a', difficulty: 22, climbedAt: utc(2026, 12, 3, 7) }),
-        fact({ ...moonBoard, climbUuid: 'moon-7a', difficulty: 22, status: 'flash', climbedAt: utc(2026, 12, 3, 8) }),
-        fact({ boardType: 'tension', climbUuid: 'tension-7a', difficulty: 22, climbedAt: utc(2026, 12, 3, 9) }),
-      ]),
-    ).toMatchObject({ kind: 'hardest', hardest: { difficulty: 22 }, sendsAtGrade: 3, flashesAtGrade: 1 });
+  it('marks the weeks of a month in progress that have not started: never a week off', () => {
+    const facts = [...decemberSends(6, 2, 'sess-a'), ...decemberSends(5, 12, 'sess-b')];
+    const upcomingOn = (today: string) => {
+      const page = pagesOf(facts, today).find((candidate) => candidate.kind === 'weeks');
+      return page?.kind === 'weeks' ? page.weeks.map((week) => week.upcoming) : null;
+    };
+    // Sunday 13 December: the weeks from the 14th are still to come.
+    expect(upcomingOn('2026-12-13')).toEqual([false, false, true, true, true]);
+    // Monday 14 December: this week has started, and is drawn as one.
+    expect(upcomingOn('2026-12-14')).toEqual([false, false, false, true, true]);
+    // The last day of the month: nothing is still to come.
+    expect(upcomingOn('2026-12-31')).toEqual([false, false, false, false, false]);
+    const sunday = pagesOf(facts, '2026-12-13').find((page) => page.kind === 'weeks');
+    expect(sunday).toMatchObject({ weeks: [{ sends: 6 }, { sends: 5 }, { sends: 0 }, { sends: 0 }, { sends: 0 }] });
+  });
+
+  it('keeps today while the month is the current one, as the share card does', () => {
+    const facts = decemberSends(12);
+    const todayOn = (today: string) => pagesOf(facts, today).find((page) => page.kind === 'sessions');
+    expect(todayOn('2026-12-13')).toMatchObject({ days: { today: '2026-12-13' } });
+    expect(todayOn('2026-12-31')).toMatchObject({ days: { today: '2026-12-31' } });
+    expect(todayOn(JANUARY)).toMatchObject({ days: { today: null } });
+  });
+
+  it('does not offer a share card for a recap narrowed to one layout: the card reads the board type', () => {
+    const { recap } = recapAndSummaryOf(decemberSends(12));
+    const narrowed = buildRecapPages(recap, { scope: { boardType: 'kilter', layoutId: 1 }, monthSeries: [] }, JANUARY);
+    expect(narrowed.at(-1)).toMatchObject({ kind: 'share', recapKind: 'full', shareable: false });
+  });
+
+  it('gives a month under the minimum the shorter "so far" arc, with no share', () => {
+    const facts = [
+      fact({ climbUuid: 'older', difficulty: 18, climbedAt: utc(2026, 11, 3, 7) }),
+      fact({ climbUuid: 'recent', difficulty: 20, status: 'flash', climbedAt: utc(2026, 12, 3, 7) }),
+    ];
+    const pages = pagesOf(facts);
+    expect(pages.map((page) => page.kind)).toEqual(['sends', 'topClimb', 'grades', 'share']);
+    // "So far" is all time: both sends, over both days.
+    expect(pages[0]).toEqual({
+      kind: 'sends',
+      month: '2026-12',
+      recapKind: 'soFar',
+      sends: 2,
+      climbingDays: 2,
+      days: null,
+    });
+    expect(pages[3]).toMatchObject({ kind: 'share', recapKind: 'soFar', sends: 2, days: null, shareable: false });
   });
 
   it('drops the pages an ungraded recap has nothing for', () => {
-    const facts = [fact({ difficulty: null, climbedAt: utc(2026, 12, 3, 7) })];
-    const pages = buildRecapPages(recapOf(facts), summary);
-    expect(pages.map((page) => page.kind)).toEqual(['sends', 'sessions', 'share']);
+    const pages = pagesOf([fact({ difficulty: null, climbedAt: utc(2026, 12, 3, 7) })]);
+    expect(pages.map((page) => page.kind)).toEqual(['sends', 'share']);
     expect(pages[0]).toMatchObject({ recapKind: 'soFar', sends: 1 });
+  });
+
+  it('falls back to the session dates when the month series lacks the month', () => {
+    const { recap } = recapAndSummaryOf(decemberSends(12));
+    const sessions = buildRecapPages(recap, { scope, monthSeries: [] }, JANUARY).find(
+      (page) => page.kind === 'sessions',
+    );
+    expect(sessions).toMatchObject({ days: { climbedDates: ['2026-12-08'] } });
   });
 });

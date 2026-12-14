@@ -194,6 +194,8 @@ export const ProfileScreen = memo(function ProfileScreen({
             : { pathname: '/session/[sessionId]', params: { sessionId } },
         );
       },
+      // The recap story reads this scope's summary from the cache: the month and board on screen.
+      onPlayRecap: isSelf ? () => router.push('/profile-recap') : undefined,
       onImport,
       onDismissImportHint: onDismiss,
       onEditSections: () => setEditOpen(true),
