@@ -4,6 +4,13 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-14
+
+### Fixed
+
+- Warm-ups now stay below where your workout starts, so a ladder or pyramid gets a real warm-up ([#8675](https://github.com/boardsesh/boardsesh/pull/8675))
+  Warm-up climbs never come out harder than planned, even on boards with few climbs
+
 ## 2026-12-13
 
 ### New

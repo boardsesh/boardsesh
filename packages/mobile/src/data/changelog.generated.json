@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-14T00:01:41.542Z",
+  "generatedAt": "2026-12-14T02:19:10.365Z",
   "entries": [
+    {
+      "prNumber": 8675,
+      "category": "fixed",
+      "title": "Warm-ups now stay below where your workout starts, so a ladder or pyramid gets a real warm-up",
+      "mergedAt": "2026-12-14T02:14:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8675",
+      "body": "Warm-up climbs never come out harder than planned, even on boards with few climbs"
+    },
     {
       "prNumber": 8671,
       "category": "fixed",
