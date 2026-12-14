@@ -9230,7 +9230,7 @@ export type ProfileSummaryTotals = {
   flashes: Scalars['Int']['output'];
   /** The hardest graded send, the latest one on a tie. */
   hardest?: Maybe<ProfileGradeRef>;
-  /** Some tick in scope was imported rather than logged in Boardsesh. Null unless the viewer is the profile's owner. */
+  /** Some tick anywhere in the climber's logbook, on any board and date, was imported rather than logged in Boardsesh: the account's answer, the same whatever the scope. Null unless the viewer is the profile's owner. */
   hasImportedTicks?: Maybe<Scalars['Boolean']['output']>;
   /** Distinct climbs sent (flash or send), whatever the angle. */
   sends: Scalars['Int']['output'];

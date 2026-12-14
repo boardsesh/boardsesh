@@ -2881,7 +2881,7 @@ type ProfileSummaryTotals {
   climbingDays: Int!
   "The hardest graded send, the latest one on a tie."
   hardest: ProfileGradeRef
-  "Some tick in scope was imported rather than logged in Boardsesh. Null unless the viewer is the profile's owner."
+  "Some tick anywhere in the climber's logbook, on any board and date, was imported rather than logged in Boardsesh: the account's answer, the same whatever the scope. Null unless the viewer is the profile's owner."
   hasImportedTicks: Boolean
 }
 
