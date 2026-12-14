@@ -89,7 +89,11 @@ describe('one current opinion per climber, climb and angle', () => {
       difficultyUpdatedAt: first,
     });
     expect(await read(25)).toMatchObject({ angle: 25, quality: null, difficulty: null });
-    expect(await read(40, { ...owner, userId: 'other' })).toMatchObject({ quality: null, difficulty: null });
+    const other = { ...owner, userId: 'other' };
+    const emptyOpinion = { quality: null, difficulty: null, ratingUpdatedAt: null, difficultyUpdatedAt: null };
+    expect(await read(40, other)).toEqual({ ...route, ...emptyOpinion });
+    const unknown = { ...route, climbUuid: 'UNKNOWN-CLIMB' };
+    expect(await tickQueries.getMyClimbOpinion(undefined, unknown, other)).toEqual({ ...unknown, ...emptyOpinion });
     await expect(read(40, { ...owner, isAuthenticated: false, userId: undefined })).rejects.toThrow();
 
     await save({
