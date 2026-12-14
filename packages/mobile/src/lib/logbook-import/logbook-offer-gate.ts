@@ -10,7 +10,7 @@
 import { isLogbookImportBrand } from './logbook-import-model';
 
 /** The offer fields the gate reads. A structural subset of `LogbookImportOffer`. */
-export type LogbookOfferGateOffer = { boardType: string };
+export type LogbookOfferGateOffer = { boardType?: string | null };
 
 export type LogbookOfferGateInput = {
   /** `logbook-import-onboarding` is on for this climber. */

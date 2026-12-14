@@ -40,10 +40,12 @@ export const logbookImportTypeDefs = /* GraphQL */ `
     audience: LogbookImportAudience!
     """
     The board brand to offer: the one with the most ticks, else the board type
-    the app passed as activeBoardType. Always one Boardsesh can import from
-    (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
+    the app passed as activeBoardType. One Boardsesh can import from (kilter,
+    tension, decoy, touchstone, grasshopper, soill or moonboard). Null only when
+    the app asked with beforeFirstBoard and the climber has neither ticks nor a
+    board yet: the app then asks which app they logged on.
     """
-    boardType: String!
+    boardType: String
     "Every tick the climber has logged, attempts included. All native: the offer never exists once anything was imported."
     tickCount: Int!
     "Flashes and sends among those ticks."
@@ -128,9 +130,11 @@ export const logbookImportTypeDefs = /* GraphQL */ `
     anything already imported, any board account linked or MoonBoard import
     requested, the offer already shown once, no rule matching, or a main board
     Boardsesh cannot import from. activeBoardType is the app's current board
-    type, used only when the climber has no ticks.
+    type, used only when the climber has no ticks. beforeFirstBoard is set by
+    a new account that has not picked a board: with no ticks and no
+    activeBoardType it gets the offer with a null boardType instead of none.
     """
-    logbookImportOffer(activeBoardType: String): LogbookImportOffer
+    logbookImportOffer(activeBoardType: String, beforeFirstBoard: Boolean): LogbookImportOffer
     "One row per brand the climber linked, asked to import or imported into. Empty when signed out or none."
     logbookImports: [LogbookImportStatus!]!
     "The imported part of one brand's logbook. Null when signed out or nothing was imported for it."

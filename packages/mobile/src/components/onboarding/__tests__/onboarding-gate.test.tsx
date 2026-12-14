@@ -82,6 +82,10 @@ vi.mock('expo-router', () => ({
   router: { push: pushMock },
   useSegments: () => segmentsCtrl.segments,
 }));
+// The opener (and the logbook step it may open first) has its own suite; here it
+// is the picker push. Stable, like the real one, so the decision runs once.
+const openPicker = vi.hoisted(() => ({ open: async () => undefined as unknown }));
+vi.mock('../../../lib/onboarding/use-open-first-board', () => ({ useOpenFirstBoard: () => openPicker.open }));
 vi.mock('expo-linking', () => ({
   getInitialURL: getInitialURLMock,
 }));
@@ -164,6 +168,7 @@ describe('OnboardingGate', () => {
   beforeEach(() => {
     resetOnboardingGateProcessForTests();
     pushMock.mockClear();
+    openPicker.open = async () => pushMock({ pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } });
     trackGateMock.mockClear();
     hasSeenMock.mockReset();
     markSeenMock.mockReset();
@@ -874,19 +879,14 @@ describe('OnboardingGate', () => {
       }
     });
 
-    // The decision is what stops the watchdog, so it goes out before the push:
-    // a push that throws is an error report, not a false stall 15 s later.
-    it('reports the decision before it opens the picker, and reports a push that throws', async () => {
-      const pushError = new Error('navigator not ready');
-      pushMock.mockImplementationOnce(() => {
-        throw pushError;
-      });
+    // The decision is what stops the watchdog, so it goes out before the push
+    // (a push that throws is the opener's to report: use-open-first-board.test.ts).
+    it('reports the decision before it opens the picker', async () => {
       render(<OnboardingGate />);
 
       await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
       expect(trackGateMock.mock.invocationCallOrder[0]).toBeLessThan(pushMock.mock.invocationCallOrder[0]);
       expect(decisions()).toEqual([expect.objectContaining({ outcome: 'presented', step: 'first_board' })]);
-      expect(reportErrorMock).toHaveBeenCalledWith(pushError);
       await waitFor(() => expect(boardLookGateCtrl.lastProps?.tourDecided).toBe(true));
     });
 

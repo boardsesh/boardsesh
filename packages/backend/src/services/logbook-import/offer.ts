@@ -45,6 +45,15 @@ export type LogbookImportOfferFacts = {
   mainBoardType: string | null;
 };
 
+export type LogbookImportOfferOptions = {
+  /**
+   * A new account asking before its first board pick. With no main board and
+   * no active board the offer comes back brandless (a null boardType) rather
+   * than not at all, and the app asks which app the climber logged on.
+   */
+  beforeFirstBoard?: boolean;
+};
+
 /**
  * The offer rules, once the guards (signed in, nothing imported, nothing
  * linked, never shown) have passed. The first rule that matches wins.
@@ -53,9 +62,11 @@ export function decideLogbookImportOffer(
   facts: LogbookImportOfferFacts,
   activeBoardType: string | null | undefined,
   now: Date,
+  { beforeFirstBoard = false }: LogbookImportOfferOptions = {},
 ): LogbookImportOffer | null {
   const boardType = facts.mainBoardType ?? activeBoardType ?? null;
-  if (!isImportableBoardType(boardType)) {
+  const brandless = beforeFirstBoard && boardType === null;
+  if (!brandless && !isImportableBoardType(boardType)) {
     return null;
   }
   const firstLoggedMs = facts.firstLoggedAt ? Date.parse(facts.firstLoggedAt) : Number.NaN;
@@ -174,6 +185,7 @@ export async function getLogbookImportOffer(
   userId: string,
   activeBoardType: string | null | undefined,
   now: Date = new Date(),
+  options: LogbookImportOfferOptions = {},
 ): Promise<LogbookImportOffer | null> {
   const guard = await readOfferGuards(userId);
   if (!guard || guard.closed) {
@@ -184,7 +196,7 @@ export async function getLogbookImportOffer(
     return null;
   }
   if (oldest.length < OFFER_TICK_PAGE) {
-    return decideLogbookImportOffer(factsFromRows(oldest, guard.accountCreatedAt), activeBoardType, now);
+    return decideLogbookImportOffer(factsFromRows(oldest, guard.accountCreatedAt), activeBoardType, now, options);
   }
   if (!(await mayOfferToLongLogbook(userId, guard.accountCreatedAt, oldest, now))) {
     return null;
@@ -205,6 +217,7 @@ export async function getLogbookImportOffer(
     },
     activeBoardType,
     now,
+    options,
   );
 }
 

@@ -18,8 +18,8 @@ export type {
 
 /** The once-only "bring your logbook" offer, or null when there is none to show. */
 export const GET_LOGBOOK_IMPORT_OFFER = gql`
-  query GetLogbookImportOffer($activeBoardType: String) {
-    logbookImportOffer(activeBoardType: $activeBoardType) {
+  query GetLogbookImportOffer($activeBoardType: String, $beforeFirstBoard: Boolean) {
+    logbookImportOffer(activeBoardType: $activeBoardType, beforeFirstBoard: $beforeFirstBoard) {
       audience
       boardType
       tickCount
@@ -29,7 +29,7 @@ export const GET_LOGBOOK_IMPORT_OFFER = gql`
   }
 `;
 
-export type GetLogbookImportOfferQueryVariables = { activeBoardType: string | null };
+export type GetLogbookImportOfferQueryVariables = { activeBoardType: string | null; beforeFirstBoard?: boolean };
 export type GetLogbookImportOfferQueryResponse = { logbookImportOffer: LogbookImportOffer | null };
 
 /** What the climber did with the offer: shown, taken or put off. The server keeps the first SHOWN. */

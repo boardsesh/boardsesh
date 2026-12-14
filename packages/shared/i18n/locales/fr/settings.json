@@ -1043,7 +1043,9 @@
       "differentBoard": "Une autre board ?",
       "differentBoardDetail": "Voir toutes les boards depuis lesquelles nous pouvons copier",
       "bring": "Importer mon carnet {{boardName}}",
-      "notNow": "Plus tard"
+      "notNow": "Plus tard",
+      "titlePick": "Sur quelle app notiez-vous vos croix ?",
+      "bodyPick": "Importez les croix que vous notiez avant Boardsesh : votre pyramide part de votre vrai niveau."
     }
   }
 }

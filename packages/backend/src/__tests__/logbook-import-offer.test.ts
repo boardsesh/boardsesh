@@ -146,6 +146,20 @@ describe('NEW_ACCOUNT', () => {
       firstClimbedAt: null,
     });
   });
+
+  it('offers a brandless page before the first board pick', async () => {
+    const userId = await createClimber('no-board', { accountCreatedAt: daysBefore(1), tickCount: 0 });
+    expect(await getLogbookImportOffer(userId, null, NOW, { beforeFirstBoard: true })).toMatchObject({
+      audience: 'NEW_ACCOUNT',
+      boardType: null,
+      tickCount: 0,
+    });
+  });
+
+  it('offers nothing with no board unless the app says it is before the first pick', async () => {
+    const userId = await createClimber('no-board-old-app', { accountCreatedAt: daysBefore(1), tickCount: 0 });
+    expect(await getLogbookImportOffer(userId, null, NOW)).toBeNull();
+  });
 });
 
 describe('guards', () => {

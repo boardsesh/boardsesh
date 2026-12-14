@@ -2,7 +2,7 @@ import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { router, useSegments } from 'expo-router';
+import { useSegments } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { hasSeenOnboarding, markOnboardingSeen } from '../../lib/onboarding/onboarding-storage';
 import { DEEP_LINK_SEGMENTS } from '../../lib/deep-link-segments';
@@ -23,7 +23,7 @@ import {
   readFirstBoardPickerShowCount,
   recordFirstBoardPickerShown,
 } from '../../lib/onboarding/first-board-picker-store';
-import { FIRST_BOARD_PICKER_HREF } from '../../lib/boards/first-board-mode';
+import { useOpenFirstBoard } from '../../lib/onboarding/use-open-first-board';
 import { markBoardLookStepSeen } from '../../lib/board-render/board-look-step-seen';
 import { wasOpenedFromNotification } from '../../lib/onboarding/launch-notification';
 import { enrolInConnectStep } from '../../lib/onboarding/connect-step-enrolment';
@@ -171,6 +171,7 @@ export function OnboardingGate() {
   const uiVariant = useOptionalTheme()?.variant ?? null;
   const uiVariantRef = useRef(uiVariant);
   uiVariantRef.current = uiVariant;
+  const openFirstBoard = useOpenFirstBoard();
   const segments = useSegments();
   // Latest top-level segment for the async check, without re-running the effect
   // on every navigation — the gate decides once per app launch.
@@ -516,8 +517,8 @@ export function OnboardingGate() {
 
         if (pickerVerdict === 'presented') {
           // Decided before the push, like every other branch: the decision is
-          // what stops the watchdog, so a push that throws is reported as the
-          // error it is rather than as a stall 15 s later.
+          // what stops the watchdog. With "Bring your logbook" on, the logbook
+          // step may open first and continue to the picker; it never rejects.
           decide({
             outcome: 'presented',
             reason: 'new_account',
@@ -527,11 +528,7 @@ export function OnboardingGate() {
             pickerVerdict,
             pickerTimesShown,
           });
-          try {
-            router.push(FIRST_BOARD_PICKER_HREF);
-          } catch (error: unknown) {
-            reportError(error);
-          }
+          void openFirstBoard();
           return;
         }
 
@@ -573,7 +570,7 @@ export function OnboardingGate() {
     };
     // `userId` is here so the effect re-runs after an account switch resets
     // `decidedRef` above — the new account gets its own first-run evaluation.
-  }, [ready, boardResolved, profileReady, flagsResolved, userId]);
+  }, [ready, boardResolved, profileReady, flagsResolved, userId, openFirstBoard]);
 
   // The board-look step is evaluated and logged too, never presented (#5654).
   return (

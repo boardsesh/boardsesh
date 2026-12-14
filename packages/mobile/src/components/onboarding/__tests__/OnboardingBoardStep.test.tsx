@@ -92,11 +92,11 @@ vi.mock('../../../lib/onboarding/use-onboarding-copy', () => ({
 
 import { OnboardingBoardStep, type OnboardingBoardStepProps } from '../OnboardingBoardStep';
 
-function board(uuid: string, name: string): UserBoard {
+function board(uuid: string, name: string, boardType = 'kilter'): UserBoard {
   return {
     uuid,
     name,
-    boardType: 'kilter',
+    boardType,
     layoutId: 1,
     sizeId: 10,
     setIds: '20,1',
@@ -143,6 +143,12 @@ describe('OnboardingBoardStep', () => {
 
     expect(queryByTestId('carousel')).toBeTruthy();
     expect(carouselCtrl.items.map((item) => item.title)).toEqual(['Klimmuur', 'Sterk']);
+  });
+
+  // The logbook step before the pick names a brand; its boards lead the row.
+  it('puts the brand chosen on the logbook step first', () => {
+    renderStep({ boards: [...BOARDS, board('board-3', 'Spanplaat', 'tension')], preferredRow: 'tension' });
+    expect(carouselCtrl.items.map((item) => item.title)).toEqual(['Spanplaat', 'Klimmuur', 'Sterk']);
   });
 
   // No board is pre-selected: the tick on a card means "this is your active

@@ -160,8 +160,8 @@ describe('LogbookOfferRoute', () => {
     expect(routerMock.back).toHaveBeenCalledTimes(1);
   });
 
-  it('after the first board pick, "Not now" lands on Climbs', async () => {
-    paramsCtrl.params = { step: 'logbook', source: 'onboarding' };
+  it('with nothing to go back to, "Not now" lands on Climbs', async () => {
+    routerMock.canGoBack.mockReturnValue(false);
     renderRoute(offer('kilter'));
     await waitFor(() => expect(pageProps.current).not.toBeNull());
     act(() => pageProps.current?.onNotNow());

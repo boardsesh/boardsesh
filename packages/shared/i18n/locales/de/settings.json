@@ -1043,7 +1043,9 @@
       "differentBoard": "Anderes Board?",
       "differentBoardDetail": "Alle Boards, von denen wir kopieren können",
       "bring": "Mein {{boardName}}-Routenbuch rüberholen",
-      "notNow": "Jetzt nicht"
+      "notNow": "Jetzt nicht",
+      "titlePick": "In welcher App hast du geloggt?",
+      "bodyPick": "Hol die Begehungen rüber, die du vor Boardsesh geloggt hast, damit deine Pyramide da anfängt, wo du wirklich stehst."
     }
   }
 }

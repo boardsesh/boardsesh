@@ -5,6 +5,13 @@ active board opens `/boards?firstBoard=1`; the picker completes onboarding when
 activation binds a board. Restoring an active board must finish before deciding
 that first-board setup is required.
 
+With `logbook-import-onboarding` on, a signed-in, online new account is asked
+about its old logbook first when the server has an offer: "Which app did you
+log on?", then `/boards?firstBoard=1`. Without an offer the picker opens as
+before. The Settings replay runs framing card, the same logbook page as a
+preview that records nothing, the board step, then Climbs. See
+[Bring your logbook](../../product/logbook-import-onboarding.md).
+
 `packages/mobile/app/onboarding.tsx` hosts the replay flow opened from Settings:
 the framing card, board choice, optional manufacturer-account link, and board-look
 choice. The board step does not bypass `BoardLookStepGate`: that gate waits for a

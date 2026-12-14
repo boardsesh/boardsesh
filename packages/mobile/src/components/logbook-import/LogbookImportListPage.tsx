@@ -11,13 +11,12 @@ import {
   OTHER_AURORA_BRANDS,
   listIntroFor,
   statusForBrand,
-  statusForRow,
   type ListRowKey,
   type LogbookImportBrand,
 } from '../../lib/logbook-import/logbook-import-model';
 import { brandName, pillProps } from './logbook-import-copy';
 import { IconTile, ListFootnote, LogbookImportPage, logbookImportStyles } from './logbook-import-chrome';
-import { LogbookImportBrandArt } from './LogbookImportBrandArt';
+import { LogbookImportRowsList } from './LogbookImportRowsList';
 
 export type LogbookImportListPageProps = {
   /** In display order, the climber's main board first. */
@@ -47,17 +46,6 @@ export function LogbookImportListPage({
     }
     return intro === 'done' ? t('importLogbook.intro.done') : t('importLogbook.intro.fresh');
   };
-  const subtitleFor = (row: ListRowKey, linked: boolean): string => {
-    switch (row) {
-      case 'kilter':
-      case 'tension':
-        return linked ? t('importLogbook.rows.linkedKeepsComing') : t('importLogbook.rows.keepsComing');
-      case 'moonboard':
-        return t('importLogbook.rows.copiedOnce');
-      case 'other':
-        return t('importLogbook.rows.otherBrands');
-    }
-  };
   return (
     <LogbookImportPage
       testID="import-logbook-list"
@@ -74,25 +62,13 @@ export function LogbookImportListPage({
         </Text>
       </View>
       <View style={logbookImportStyles.list}>
-        <InsetGroupedList>
-          {rows.map((row) => {
-            const status = statusForRow(row, imports);
-            const linked = status !== null && status.pill.kind !== 'sign-in-again';
-            return (
-              <ArtRow
-                key={row}
-                testID={`import-logbook-row-${row}`}
-                art={<LogbookImportBrandArt row={row} size="regular" onArtReady={onArtReady} onArtError={onArtError} />}
-                artSize="regular"
-                title={row === 'other' ? t('importLogbook.rows.other') : brandName(row)}
-                subtitle={subtitleFor(row, linked)}
-                status={status ? <StatusPill {...pillProps(t, status.pill)} /> : undefined}
-                accessory="chevron"
-                onPress={() => onPressRow(row)}
-              />
-            );
-          })}
-        </InsetGroupedList>
+        <LogbookImportRowsList
+          rows={rows}
+          imports={imports}
+          onPressRow={onPressRow}
+          onArtReady={onArtReady}
+          onArtError={onArtError}
+        />
         <ListFootnote>{t('importLogbook.footer')}</ListFootnote>
       </View>
     </LogbookImportPage>

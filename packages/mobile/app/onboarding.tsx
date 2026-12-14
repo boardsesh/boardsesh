@@ -7,6 +7,14 @@ import { OnboardingPrompt } from '../src/components/onboarding/OnboardingPrompt'
 import { OnboardingBoardRoute } from '../src/components/onboarding/OnboardingBoardRoute';
 import { OnboardingLinkRoute } from '../src/components/onboarding/OnboardingLinkRoute';
 import { LogbookOfferRoute } from '../src/components/logbook-import/LogbookOfferRoute';
+import { LogbookPickRoute } from '../src/components/logbook-import/LogbookPickRoute';
+import { useLogbookImportOnboardingEnabled } from '../src/lib/logbook-import/logbook-import-flag';
+import {
+  hrefAfterFramingCard,
+  isReplayWalkthrough,
+  logbookBeforePickModeFor,
+  rowForBoardParam,
+} from '../src/lib/onboarding/logbook-before-pick';
 import { BoardLookStep } from '../src/components/board-look/BoardLookStep';
 import { useTheme } from '../src/providers/theme-provider';
 import { useVariantValue } from '../src/theme/variants';
@@ -23,11 +31,26 @@ import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until
  * Three mandatory steps, with optional account linking after the board pick:
  *
  *   `/onboarding`                  the framing card — why a named board matters
- *   `/onboarding?step=board`       pick one, and take it offline while you're here
+ *   `/onboarding?step=board`       pick one, and take it offline while you're here;
+ *                                  `brand=` puts that logbook brand's boards first
  *   `/onboarding?step=link`        optionally link that board account; Back declines
- *   `/onboarding?step=logbook`     once only: bring your logbook over (replaces `link`
- *                                  behind `logbook-import-onboarding`, and opens at launch)
+ *                                  (only with `logbook-import-onboarding` off)
+ *   `/onboarding?step=logbook`     once only: bring your logbook over. The launch gate
+ *                                  opens the branded page for a climber with a board
  *   `/onboarding?step=board-look`  the 2.4 "which drawing?" question
+ *
+ * Behind `logbook-import-onboarding` the logbook question comes BEFORE the board
+ * pick, on a brand-agnostic page ("Which app did you log on?"):
+ *
+ *   `?step=logbook&source=first-board`  a new account's first run: the launch gate
+ *                                       opens it when the server has an offer, and
+ *                                       it continues to `/boards?firstBoard=1`
+ *   `?replay=1`                         Settings' replay: card, then
+ *                                       `?step=logbook&replay=1` (a preview that
+ *                                       reads and records nothing), then the board step
+ *
+ * A brand row opens `/import-logbook` with `onboarding=`, which returns to the
+ * board pick when the import finishes or closes.
  *
  * They live behind one route so the app keeps a single launch-time interruption
  * rather than growing one per question.
@@ -48,7 +71,13 @@ import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until
  * active UI variant (Liquid Glass / HIG vs Material 3) and injects it.
  */
 function OnboardingScreen() {
-  const { step } = useLocalSearchParams<{ step?: string }>();
+  const { step, source, replay, brand } = useLocalSearchParams<{
+    step?: string;
+    source?: string;
+    replay?: string;
+    brand?: string;
+  }>();
+  const logbookEnabled = useLogbookImportOnboardingEnabled();
   const { systemColors } = useTheme();
   const paperTheme = usePaperTheme();
 
@@ -72,9 +101,11 @@ function OnboardingScreen() {
   // whenever there is no active board, so completion means a board is bound, and
   // `useActivateBoard` records it at the moment of the bind — on every path,
   // including the ones that never come back through this route.
-  const goToBoardStep = useCallback(() => {
-    router.replace({ pathname: '/onboarding', params: { step: 'board' } });
-  }, []);
+  // On a replay with "Bring your logbook" on, the logbook question comes first.
+  const isReplay = isReplayWalkthrough({ replay });
+  const continueFromCard = useCallback(() => {
+    router.replace(hrefAfterFramingCard({ replay: isReplay, logbookEnabled }));
+  }, [isReplay, logbookEnabled]);
 
   // Every step goes inside the ONE backing below. A new step is a branch here,
   // never an early `return`, which would put it on screen without the backing
@@ -83,18 +114,29 @@ function OnboardingScreen() {
   if (step === 'board-look') {
     stepContent = <BoardLookRoute bodyColor={bodyColor} backgroundColor={backgroundColor} />;
   } else if (step === 'logbook') {
-    stepContent = <LogbookOfferRoute backgroundColor={backgroundColor} />;
+    const pickMode = logbookBeforePickModeFor({ source, replay });
+    stepContent = pickMode ? (
+      <LogbookPickRoute mode={pickMode} backgroundColor={backgroundColor} />
+    ) : (
+      <LogbookOfferRoute backgroundColor={backgroundColor} />
+    );
   } else if (step === 'link') {
     stepContent = <OnboardingLinkRoute iconColor={iconColor} bodyColor={bodyColor} backgroundColor={backgroundColor} />;
   } else if (step === 'board') {
-    stepContent = <OnboardingBoardRoute bodyColor={bodyColor} backgroundColor={backgroundColor} />;
+    stepContent = (
+      <OnboardingBoardRoute
+        bodyColor={bodyColor}
+        backgroundColor={backgroundColor}
+        preferredRow={rowForBoardParam(brand)}
+      />
+    );
   } else {
     stepContent = (
       <OnboardingPrompt
         iconColor={iconColor}
         bodyColor={bodyColor}
         backgroundColor={backgroundColor}
-        onContinue={goToBoardStep}
+        onContinue={continueFromCard}
       />
     );
   }

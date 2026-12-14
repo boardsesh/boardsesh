@@ -7,7 +7,8 @@ import { isLogbookImportBrand, type LogbookImportBrand } from './logbook-import-
 /** The offer fields the copy reads. A structural subset of `LogbookImportOffer`. */
 export type LogbookOfferCopyInput = {
   audience: LogbookImportAudience;
-  boardType: string;
+  /** Null on the brandless offer a new account gets before its first pick; this page never shows that one. */
+  boardType?: string | null;
   sendCount: number;
   firstClimbedAt?: string | null;
 };

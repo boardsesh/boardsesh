@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
 import { BackHandler, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../providers/theme-provider';
@@ -11,6 +11,7 @@ import {
   initialFlow,
   logbookImportFlowReducer,
   orderListRows,
+  rowKeyForBrand,
   startedPillFor,
   statusForBrand,
   tapForBrand,
@@ -21,6 +22,12 @@ import {
 } from '../../lib/logbook-import/logbook-import-model';
 import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { useLogbookImports } from '../../lib/logbook-import/use-logbook-imports';
+import {
+  boardPickHref,
+  parseLogbookBeforePickMode,
+  rowForBoardParam,
+  type LogbookBeforePickMode,
+} from '../../lib/onboarding/logbook-before-pick';
 import { KilterForkPage } from './KilterForkPage';
 import { LogbookImportListPage, OtherBoardsPage } from './LogbookImportListPage';
 import { FileStep, OnTheirWayStep, SignInStep } from './logbook-import-steps';
@@ -33,6 +40,14 @@ function closeScreen(): void {
   }
 }
 
+/** Where the screen goes when it closes: back where it came from, or on to the board pick from onboarding. */
+function closerFor(onboarding: LogbookBeforePickMode | null, board: string | undefined): () => void {
+  if (onboarding === null) {
+    return closeScreen;
+  }
+  return () => router.replace(boardPickHref(onboarding, rowForBoardParam(board)));
+}
+
 /**
  * The `/import-logbook` route: one list of boards, each running a short path
  * (Kilter's two apps, a sign-in, a file) and coming back with where its copy
@@ -41,10 +56,16 @@ function closeScreen(): void {
  * The steps are this one screen's state, not routes: a route pushed from inside
  * a root modal would be a sheet on the sheet (docs/mobile/mobile-sheets-vs-routes.md).
  * The arrival replay for a brand that is in replaces this route.
+ *
+ * `?onboarding=first-run|replay` marks a visit from the logbook step before the
+ * first board pick: closing it (the list's close, Done, Android Back on the
+ * first step) goes on to that pick, with the chosen brand, instead of back.
  */
 export function LogbookImportScreen() {
   const { systemColors } = useTheme();
-  const params = useLocalSearchParams<{ board?: string }>();
+  const params = useLocalSearchParams<{ board?: string; onboarding?: string }>();
+  const onboarding = parseLogbookBeforePickMode(params.onboarding);
+  const close = useMemo(() => closerFor(onboarding, params.board), [onboarding, params.board]);
   const enabled = useLogbookImportOnboardingEnabled();
   const flagsResolved = useFeatureFlagsResolved();
   const moonBoardImportEnabled = useMoonBoardLogbookImportEnabled();
@@ -70,18 +91,30 @@ export function LogbookImportScreen() {
         dispatch({ type: 'back' });
         return true;
       }
+      if (onboarding !== null) {
+        close();
+        return true;
+      }
       return false;
     });
     return () => subscription.remove();
-  }, [stepCount]);
+  }, [stepCount, onboarding, close]);
 
-  const follow = useCallback((tap: ImportTap) => {
-    if (tap.kind === 'arrival') {
-      router.replace({ pathname: '/logbook-arrival', params: { board: tap.brand } });
-      return;
-    }
-    dispatch({ type: 'open', step: tap.step });
-  }, []);
+  const follow = useCallback(
+    (tap: ImportTap) => {
+      if (tap.kind === 'arrival') {
+        // From onboarding that logbook is already in: on to the pick, with its brand first.
+        router.replace(
+          onboarding === null
+            ? { pathname: '/logbook-arrival', params: { board: tap.brand } }
+            : boardPickHref(onboarding, rowKeyForBrand(tap.brand)),
+        );
+        return;
+      }
+      dispatch({ type: 'open', step: tap.step });
+    },
+    [onboarding],
+  );
   const handlePressRow = useCallback((row: ListRowKey) => follow(tapForRow(row, imports)), [follow, imports]);
   const handlePressBrand = useCallback(
     (brand: LogbookImportBrand) => follow(tapForBrand(brand, statusForBrand(brand, imports))),
@@ -101,7 +134,7 @@ export function LogbookImportScreen() {
           rows={orderListRows(params.board ?? activeBoard?.boardType)}
           imports={imports}
           onPressRow={handlePressRow}
-          onClose={closeScreen}
+          onClose={close}
         />
       );
     case 'other-boards':
@@ -140,7 +173,7 @@ export function LogbookImportScreen() {
           brand={step.brand}
           pill={startedPillFor(step.brand, imports)}
           onAddAnother={handleAddAnother}
-          onDone={closeScreen}
+          onDone={close}
         />
       );
   }

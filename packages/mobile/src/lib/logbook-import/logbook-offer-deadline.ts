@@ -4,7 +4,7 @@
 // board pick must always land somewhere, and the MoonBoard invite waits for
 // the launch gate's verdict, so that verdict must always come.
 
-/** The first-board path: after this it goes on to Climbs. */
+/** A new account before its first pick: after this it goes on to the board picker. */
 export const FIRST_BOARD_OFFER_TIMEOUT_MS = 4000;
 
 /** The launch gate: after this the page skips the launch, and the invite stops waiting. */

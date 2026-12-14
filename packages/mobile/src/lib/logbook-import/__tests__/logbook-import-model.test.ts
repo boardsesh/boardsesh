@@ -119,6 +119,10 @@ describe('flow', () => {
     ]);
   });
 
+  it('opens the "Other Aurora boards" sub-list for `other`', () => {
+    expect(initialFlow('other').steps).toEqual([{ kind: 'list' }, { kind: 'other-boards' }]);
+  });
+
   it('pushes, pops and never pops the list', () => {
     let flow = initialFlow(undefined);
     flow = logbookImportFlowReducer(flow, { type: 'open', step: { kind: 'kilter-fork' } });

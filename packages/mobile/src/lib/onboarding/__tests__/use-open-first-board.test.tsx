@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
+
+const pushMock = vi.hoisted(() => vi.fn());
+const requestMock = vi.hoisted(() => vi.fn());
+const reportErrorMock = vi.hoisted(() => vi.fn());
+const ctrl = vi.hoisted(() => ({ flag: true, signedIn: true, online: true }));
+
+vi.mock('expo-router', () => ({ router: { push: pushMock } }));
+vi.mock('@tanstack/react-query', () => ({ onlineManager: { isOnline: () => ctrl.online } }));
+vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: requestMock }) }));
+vi.mock('../../error-reporting', () => ({ reportError: reportErrorMock }));
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: ctrl.signedIn }) }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useFeatureFlag: (key: string) => (key === 'logbook-import-onboarding' ? ctrl.flag : undefined),
+}));
+
+import { FIRST_BOARD_OFFER_TIMEOUT_MS } from '../../logbook-import/logbook-offer-deadline';
+import {
+  resetLogbookOfferSessionForTests,
+  stashedLogbookOffer,
+  wasLogbookOfferOpenedThisLaunch,
+} from '../../logbook-import/logbook-offer-session';
+import { useOpenFirstBoard } from '../use-open-first-board';
+
+const PICKER = { pathname: '/boards', params: { source: 'onboarding', firstBoard: '1' } };
+const LOGBOOK = { pathname: '/onboarding', params: { step: 'logbook', source: 'first-board' } };
+const OFFER = { audience: 'NEW_ACCOUNT', boardType: null, tickCount: 0, sendCount: 0, firstClimbedAt: null };
+
+function opener() {
+  return renderHook(() => useOpenFirstBoard()).result.current;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetLogbookOfferSessionForTests();
+  Object.assign(ctrl, { flag: true, signedIn: true, online: true });
+  requestMock.mockResolvedValue({ logbookImportOffer: OFFER });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('useOpenFirstBoard', () => {
+  it('asks for a brandless offer and opens the logbook step when there is one', async () => {
+    await opener()();
+
+    expect(requestMock).toHaveBeenCalledWith(expect.anything(), { activeBoardType: null, beforeFirstBoard: true });
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(LOGBOOK);
+    // The page starts from this read and knows it opened this launch.
+    expect(stashedLogbookOffer()).toEqual(OFFER);
+    expect(wasLogbookOfferOpenedThisLaunch()).toBe(true);
+  });
+
+  it('opens the picker when the server has no offer', async () => {
+    requestMock.mockResolvedValue({ logbookImportOffer: null });
+    await opener()();
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+    expect(wasLogbookOfferOpenedThisLaunch()).toBe(false);
+  });
+
+  it('opens the picker when the read fails', async () => {
+    requestMock.mockRejectedValue(new Error('500'));
+    await opener()();
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+  });
+
+  it('opens the picker offline, without a request', async () => {
+    ctrl.online = false;
+    await opener()();
+    expect(requestMock).not.toHaveBeenCalled();
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+  });
+
+  it('opens the picker after the deadline when the read hangs', async () => {
+    vi.useFakeTimers();
+    requestMock.mockReturnValue(new Promise(() => {}));
+    const opened = opener()();
+    await vi.advanceTimersByTimeAsync(FIRST_BOARD_OFFER_TIMEOUT_MS);
+    await opened;
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+  });
+
+  // Flag off is today's app: the picker, and no read at all.
+  it('opens the picker with the flag off, without a request', async () => {
+    ctrl.flag = false;
+    await opener()();
+    expect(requestMock).not.toHaveBeenCalled();
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(PICKER);
+  });
+
+  it('reports a push that throws rather than rejecting', async () => {
+    ctrl.flag = false;
+    const pushError = new Error('navigator not ready');
+    pushMock.mockImplementationOnce(() => {
+      throw pushError;
+    });
+    await expect(opener()()).resolves.toBeUndefined();
+    expect(reportErrorMock).toHaveBeenCalledWith(pushError);
+  });
+});

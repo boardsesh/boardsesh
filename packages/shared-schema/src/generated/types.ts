@@ -5863,10 +5863,12 @@ export type LogbookImportOffer = {
   audience: LogbookImportAudience;
   /**
    * The board brand to offer: the one with the most ticks, else the board type
-   * the app passed as activeBoardType. Always one Boardsesh can import from
-   * (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
+   * the app passed as activeBoardType. One Boardsesh can import from (kilter,
+   * tension, decoy, touchstone, grasshopper, soill or moonboard). Null only when
+   * the app asked with beforeFirstBoard and the climber has neither ticks nor a
+   * board yet: the app then asks which app they logged on.
    */
-  boardType: Scalars['String']['output'];
+  boardType?: Maybe<Scalars['String']['output']>;
   /** ISO 8601. When the first of those ticks was climbed. Null with no ticks. */
   firstClimbedAt?: Maybe<Scalars['String']['output']>;
   /** Flashes and sends among those ticks. */
@@ -9939,7 +9941,9 @@ export type Query = {
    * anything already imported, any board account linked or MoonBoard import
    * requested, the offer already shown once, no rule matching, or a main board
    * Boardsesh cannot import from. activeBoardType is the app's current board
-   * type, used only when the climber has no ticks.
+   * type, used only when the climber has no ticks. beforeFirstBoard is set by
+   * a new account that has not picked a board: with no ticks and no
+   * activeBoardType it gets the offer with a null boardType instead of none.
    */
   logbookImportOffer?: Maybe<LogbookImportOffer>;
   /** One row per brand the climber linked, asked to import or imported into. Empty when signed out or none. */
@@ -11056,6 +11060,7 @@ export type QueryLogbookArrivalArgs = {
 /** Root query type for all read operations. */
 export type QueryLogbookImportOfferArgs = {
   activeBoardType?: InputMaybe<Scalars['String']['input']>;
+  beforeFirstBoard?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -20648,7 +20653,7 @@ export type LogbookImportOfferResolvers<
   ParentType extends ResolversParentTypes['LogbookImportOffer'] = ResolversParentTypes['LogbookImportOffer'],
 > = ResolversObject<{
   audience?: Resolver<ResolversTypes['LogbookImportAudience'], ParentType, ContextType>;
-  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   firstClimbedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

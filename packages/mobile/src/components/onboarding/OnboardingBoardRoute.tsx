@@ -16,6 +16,7 @@ import { trackNudgeAccepted, trackNudgeDismissed, trackNudgeShown } from '../../
 import type { NudgeEventContext } from '../../lib/offline-nudges/nudge-analytics';
 import { offlineBoardKeyForBoard } from '../../settings';
 import { reportError } from '../../lib/error-reporting';
+import type { ListRowKey } from '../../lib/logbook-import/logbook-import-model';
 
 // Module-level so an absent board list keeps a stable identity — a fresh `[]`
 // per render would rebuild the carousel's items on every commit.
@@ -28,7 +29,16 @@ const EMPTY_BOARDS: UserBoard[] = [];
  * list, the downloaded-scope index) mount only while this step is the one on
  * screen — the framing card must not pay for them.
  */
-export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor: string; backgroundColor: string }) {
+export function OnboardingBoardRoute({
+  bodyColor,
+  backgroundColor,
+  preferredRow = null,
+}: {
+  bodyColor: string;
+  backgroundColor: string;
+  /** The logbook brand the climber picked just before, whose boards go first. */
+  preferredRow?: ListRowKey | null;
+}) {
   const { isAuthenticated } = useAuth();
   // Who is looking, so viewer-owned boards lead the row. Same degraded-never-
   // blocked read as `/boards`: the stored id answers with no network, and a
@@ -163,6 +173,7 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
       offlineDownloadsEnabled={offlineDownloadsEnabled}
       currentUserId={currentUserId}
       onSkipUnusable={onSkipUnusable}
+      preferredRow={preferredRow}
       onSelect={onSelect}
       onFindBoard={onFindBoard}
     />

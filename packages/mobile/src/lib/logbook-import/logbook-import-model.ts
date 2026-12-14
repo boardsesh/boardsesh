@@ -172,9 +172,13 @@ const LIST_STEP: LogbookImportStep = { kind: 'list' };
 /**
  * The stack for a `?board=` deep link: straight to that brand's first step,
  * with the list (and for a smaller Aurora brand its sub-list) under it so Back
- * lands somewhere sensible. Anything else opens the list.
+ * lands somewhere sensible. `other` opens the "Other Aurora boards" sub-list.
+ * Anything else opens the list.
  */
 export function initialFlow(boardParam: unknown): LogbookImportFlow {
+  if (boardParam === 'other') {
+    return { steps: [LIST_STEP, { kind: 'other-boards' }] };
+  }
   if (!isLogbookImportBrand(boardParam)) {
     return { steps: [LIST_STEP] };
   }

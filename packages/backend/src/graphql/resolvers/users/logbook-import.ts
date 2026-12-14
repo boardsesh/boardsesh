@@ -29,7 +29,7 @@ const WRITE_RATE_LIMIT = 30;
 export const logbookImportQueries = {
   logbookImportOffer: async (
     _: unknown,
-    { activeBoardType }: { activeBoardType?: string | null },
+    { activeBoardType, beforeFirstBoard }: { activeBoardType?: string | null; beforeFirstBoard?: boolean | null },
     ctx: ConnectionContext,
   ): Promise<LogbookImportOffer | null> => {
     if (!ctx.isAuthenticated || !ctx.userId) {
@@ -38,7 +38,7 @@ export const logbookImportQueries = {
     await applyRateLimit(ctx, OFFER_READ_RATE_LIMIT, 'logbookImportOffer');
     const boardType =
       activeBoardType == null ? null : validateInput(BoardTypeSchema, activeBoardType, 'activeBoardType');
-    return getLogbookImportOffer(ctx.userId, boardType);
+    return getLogbookImportOffer(ctx.userId, boardType, new Date(), { beforeFirstBoard: beforeFirstBoard === true });
   },
 
   logbookImports: async (_: unknown, __: unknown, ctx: ConnectionContext): Promise<LogbookImportStatus[]> => {

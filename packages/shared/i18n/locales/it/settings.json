@@ -1043,7 +1043,9 @@
       "differentBoard": "Un altro pannello?",
       "differentBoardDetail": "Vedi tutti i pannelli da cui possiamo copiare",
       "bring": "Porta qui il mio diario {{boardName}}",
-      "notNow": "Non ora"
+      "notNow": "Non ora",
+      "titlePick": "Su quale app registravi?",
+      "bodyPick": "Porta qui le ripetizioni che registravi prima di Boardsesh, così la tua piramide parte da dove sei davvero."
     }
   }
 }
