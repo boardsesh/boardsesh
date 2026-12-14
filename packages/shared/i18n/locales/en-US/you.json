@@ -285,15 +285,15 @@
         "self": {
           "month": "{{sends}} over {{days}} in {{month}}",
           "year": "{{sends}} over {{days}} in {{year}}",
-          "allTime": "{{sends}} over {{sessions}}",
-          "soFar": "Nothing sent in {{period}} yet. {{sends}} over {{sessions}} so far",
+          "allTime": "{{sends}} over {{days}}",
+          "soFar": "Nothing sent in {{period}} yet. {{sends}} over {{days}} so far",
           "none": "No sends yet. Your first one lands here."
         },
         "other": {
           "month": "{{sends}} over {{days}} in {{month}}",
           "year": "{{sends}} over {{days}} in {{year}}",
-          "allTime": "{{sends}} over {{sessions}}",
-          "soFar": "No sends in {{period}} yet. {{sends}} over {{sessions}} so far",
+          "allTime": "{{sends}} over {{days}}",
+          "soFar": "No sends in {{period}} yet. {{sends}} over {{days}} so far",
           "none": "No sends logged yet."
         }
       },
@@ -301,9 +301,7 @@
         "sends_one": "{{count}} send",
         "sends_other": "{{count}} sends",
         "days_one": "{{count}} day",
-        "days_other": "{{count}} days",
-        "sessions_one": "{{count}} session",
-        "sessions_other": "{{count}} sessions"
+        "days_other": "{{count}} days"
       },
       "stats": {
         "sessions": "Sessions",
@@ -315,17 +313,15 @@
         "counts": "{{followers}} · {{following}}"
       },
       "weeks": {
-        "a11y": "Sends per week over the last {{count}} weeks. Busiest week: {{max}}. {{consistency}}.",
-        "current": "This week",
+        "a11y": "Sends per week over the last {{count}} weeks. Busiest week: {{max}}. This week: {{current}}. {{consistency}}.",
         "consistency": "Climbed {{active}} of the last {{total}} weeks",
-        "consistencyNone": "Quiet lately. The wall's still there.",
-        "consistencyBack": "Back on the wall this week",
+        "consistencyNone": "Nothing logged in the last {{total}} weeks",
+        "consistencyThisWeek": "On the wall this week",
         "consistencyOne": "One week on the wall lately"
       },
       "recap": {
         "playMonth": "Play your {{month}} recap",
-        "playSoFar": "Play your recap so far",
-        "share": "Share recap"
+        "playSoFar": "Play your recap so far"
       },
       "grades": {
         "title": "Grades",
@@ -343,7 +339,8 @@
         "title": "Month by month",
         "headline": "Busiest month: {{month}}, {{sends}}",
         "subline": "Sends per month",
-        "barA11y": "{{month}}: {{sends}}"
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: nothing logged"
       },
       "days": {
         "title": "Climbing days",
@@ -360,12 +357,7 @@
         "title": "Logbook",
         "metaFlash": "Flash · {{date}}",
         "metaTries_one": "{{count}} try · {{date}}",
-        "metaTries_other": "{{count}} tries · {{date}}",
-        "status": {
-          "flash": "Flash",
-          "send": "Send",
-          "attempt": "Attempt"
-        }
+        "metaTries_other": "{{count}} tries · {{date}}"
       },
       "sessions": {
         "title": "Sessions",

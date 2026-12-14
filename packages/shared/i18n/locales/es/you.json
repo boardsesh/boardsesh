@@ -285,15 +285,15 @@
         "self": {
           "month": "{{sends}} en {{days}} de {{month}}",
           "year": "{{sends}} en {{days}} de {{year}}",
-          "allTime": "{{sends}} en {{sessions}}",
-          "soFar": "Nada encadenado en {{period}} todavía. {{sends}} en {{sessions}} hasta ahora",
+          "allTime": "{{sends}} en {{days}}",
+          "soFar": "Nada encadenado en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
           "none": "Aún no hay encadenes. El primero aparecerá aquí."
         },
         "other": {
           "month": "{{sends}} en {{days}} de {{month}}",
           "year": "{{sends}} en {{days}} de {{year}}",
-          "allTime": "{{sends}} en {{sessions}}",
-          "soFar": "Sin encadenes en {{period}} todavía. {{sends}} en {{sessions}} hasta ahora",
+          "allTime": "{{sends}} en {{days}}",
+          "soFar": "Sin encadenes en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
           "none": "Aún no hay encadenes registrados."
         }
       },
@@ -301,9 +301,7 @@
         "sends_one": "{{count}} encadene",
         "sends_other": "{{count}} encadenes",
         "days_one": "{{count}} día",
-        "days_other": "{{count}} días",
-        "sessions_one": "{{count}} sesión",
-        "sessions_other": "{{count}} sesiones"
+        "days_other": "{{count}} días"
       },
       "stats": {
         "sessions": "Sesiones",
@@ -315,25 +313,23 @@
         "counts": "{{followers}} · {{following}}"
       },
       "weeks": {
-        "a11y": "Encadenes por semana en las últimas {{count}} semanas. Semana más activa: {{max}}. {{consistency}}.",
-        "current": "Esta semana",
+        "a11y": "Encadenes por semana en las últimas {{count}} semanas. Semana más activa: {{max}}. Esta semana: {{current}}. {{consistency}}.",
         "consistency": "Has escalado {{active}} de las últimas {{total}} semanas",
-        "consistencyNone": "Todo tranquilo últimamente. El plafón sigue ahí.",
-        "consistencyBack": "De vuelta al plafón esta semana",
+        "consistencyNone": "Nada registrado en las últimas {{total}} semanas",
+        "consistencyThisWeek": "En el plafón esta semana",
         "consistencyOne": "Una semana en el plafón últimamente"
       },
       "recap": {
         "playMonth": "Reproduce tu resumen de {{month}}",
-        "playSoFar": "Reproduce tu resumen hasta ahora",
-        "share": "Compartir resumen"
+        "playSoFar": "Reproduce tu resumen hasta ahora"
       },
       "grades": {
         "title": "Grados",
-        "headlineTwo": "La mayoría de tus encadenes son {{first}} y {{second}}",
-        "headlineOne": "La mayoría de tus encadenes son {{grade}}",
-        "headlineOtherTwo": "La mayoría de los encadenes de {{name}} son {{first}} y {{second}}",
-        "headlineOtherOne": "La mayoría de los encadenes de {{name}} son {{grade}}",
-        "at": "{{count}} en {{grade}}",
+        "headlineTwo": "La mayoría de tus encadenes son de {{first}} y {{second}}",
+        "headlineOne": "La mayoría de tus encadenes son de {{grade}}",
+        "headlineOtherTwo": "La mayoría de los encadenes de {{name}} son de {{first}} y {{second}}",
+        "headlineOtherOne": "La mayoría de los encadenes de {{name}} son de {{grade}}",
+        "at": "{{count}} de {{grade}}",
         "subline": "{{counts}}. Más duro: {{hardest}}.",
         "sublineFlat": "{{counts}}.",
         "rowA11y_one": "{{grade}}, {{count}} encadene",
@@ -343,7 +339,8 @@
         "title": "Mes a mes",
         "headline": "Mes más activo: {{month}}, {{sends}}",
         "subline": "Encadenes por mes",
-        "barA11y": "{{month}}: {{sends}}"
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: nada registrado"
       },
       "days": {
         "title": "Días de escalada",
@@ -360,12 +357,7 @@
         "title": "Historial",
         "metaFlash": "Flash · {{date}}",
         "metaTries_one": "{{count}} intento · {{date}}",
-        "metaTries_other": "{{count}} intentos · {{date}}",
-        "status": {
-          "flash": "Flash",
-          "send": "Encadene",
-          "attempt": "Intento"
-        }
+        "metaTries_other": "{{count}} intentos · {{date}}"
       },
       "sessions": {
         "title": "Sesiones",

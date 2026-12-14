@@ -284,16 +284,16 @@
       "hero": {
         "self": {
           "month": "{{sends}}, verteilt auf {{days}} im {{month}}",
-          "year": "{{sends}}, verteilt auf {{days}} in {{year}}",
-          "allTime": "{{sends}} in {{sessions}}",
-          "soFar": "Für {{period}} noch nichts getoppt. {{sends}} in {{sessions}} bisher",
+          "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
+          "allTime": "{{sends}}, verteilt auf {{days}}",
+          "soFar": "Für {{period}} noch nichts getoppt. Bisher {{sends}}, verteilt auf {{days}}",
           "none": "Noch keine Begehungen. Die erste landet hier."
         },
         "other": {
           "month": "{{sends}}, verteilt auf {{days}} im {{month}}",
-          "year": "{{sends}}, verteilt auf {{days}} in {{year}}",
-          "allTime": "{{sends}} in {{sessions}}",
-          "soFar": "Für {{period}} noch keine Begehungen. {{sends}} in {{sessions}} bisher",
+          "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
+          "allTime": "{{sends}}, verteilt auf {{days}}",
+          "soFar": "Für {{period}} noch keine Begehungen. Bisher {{sends}}, verteilt auf {{days}}",
           "none": "Noch keine Begehungen eingetragen."
         }
       },
@@ -301,9 +301,7 @@
         "sends_one": "{{count}} Begehung",
         "sends_other": "{{count}} Begehungen",
         "days_one": "{{count}} Tag",
-        "days_other": "{{count}} Tage",
-        "sessions_one": "{{count}} Session",
-        "sessions_other": "{{count}} Sessions"
+        "days_other": "{{count}} Tage"
       },
       "stats": {
         "sessions": "Sessions",
@@ -315,17 +313,15 @@
         "counts": "{{followers}} · {{following}}"
       },
       "weeks": {
-        "a11y": "Begehungen pro Woche in den letzten {{count}} Wochen. Stärkste Woche: {{max}}. {{consistency}}.",
-        "current": "Diese Woche",
+        "a11y": "Begehungen pro Woche in den letzten {{count}} Wochen. Stärkste Woche: {{max}}. Diese Woche: {{current}}. {{consistency}}.",
         "consistency": "In {{active}} der letzten {{total}} Wochen geklettert",
-        "consistencyNone": "In letzter Zeit ruhig. Das Board wartet auf dich.",
-        "consistencyBack": "Diese Woche zurück am Board",
+        "consistencyNone": "In den letzten {{total}} Wochen nichts eingetragen",
+        "consistencyThisWeek": "Diese Woche am Board",
         "consistencyOne": "Zuletzt eine Woche am Board"
       },
       "recap": {
-        "playMonth": "Spiele deinen Rückblick auf {{month}} ab",
-        "playSoFar": "Spiele deinen bisherigen Rückblick ab",
-        "share": "Rückblick teilen"
+        "playMonth": "Deinen {{month}}-Rückblick abspielen",
+        "playSoFar": "Deinen bisherigen Rückblick abspielen"
       },
       "grades": {
         "title": "Grade",
@@ -343,7 +339,8 @@
         "title": "Monat für Monat",
         "headline": "Stärkster Monat: {{month}}, {{sends}}",
         "subline": "Begehungen pro Monat",
-        "barA11y": "{{month}}: {{sends}}"
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: nichts eingetragen"
       },
       "days": {
         "title": "Klettertage",
@@ -360,12 +357,7 @@
         "title": "Routenbuch",
         "metaFlash": "Flash · {{date}}",
         "metaTries_one": "{{count}} Versuch · {{date}}",
-        "metaTries_other": "{{count}} Versuche · {{date}}",
-        "status": {
-          "flash": "Geflasht",
-          "send": "Getoppt",
-          "attempt": "Versucht"
-        }
+        "metaTries_other": "{{count}} Versuche · {{date}}"
       },
       "sessions": {
         "title": "Sessions",

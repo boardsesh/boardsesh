@@ -285,15 +285,15 @@
         "self": {
           "month": "{{sends}} sur {{days}} en {{month}}",
           "year": "{{sends}} sur {{days}} en {{year}}",
-          "allTime": "{{sends}} sur {{sessions}}",
-          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{sessions}} jusqu'ici",
+          "allTime": "{{sends}} sur {{days}}",
+          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{days}} jusqu'ici",
           "none": "Pas encore de croix. La première s'affichera ici."
         },
         "other": {
           "month": "{{sends}} sur {{days}} en {{month}}",
           "year": "{{sends}} sur {{days}} en {{year}}",
-          "allTime": "{{sends}} sur {{sessions}}",
-          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{sessions}} jusqu'ici",
+          "allTime": "{{sends}} sur {{days}}",
+          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{days}} jusqu'ici",
           "none": "Aucune croix enregistrée pour l'instant."
         }
       },
@@ -301,9 +301,7 @@
         "sends_one": "{{count}} croix",
         "sends_other": "{{count}} croix",
         "days_one": "{{count}} jour",
-        "days_other": "{{count}} jours",
-        "sessions_one": "{{count}} session",
-        "sessions_other": "{{count}} sessions"
+        "days_other": "{{count}} jours"
       },
       "stats": {
         "sessions": "Sessions",
@@ -311,21 +309,19 @@
         "hardest": "La plus dure"
       },
       "social": {
-        "crew": "Trouve ta crew",
+        "crew": "Trouve ton crew",
         "counts": "{{followers}} · {{following}}"
       },
       "weeks": {
-        "a11y": "Croix par semaine sur les {{count}} dernières semaines. Semaine la plus chargée : {{max}}. {{consistency}}.",
-        "current": "Cette semaine",
-        "consistency": "Grimpé {{active}} des {{total}} dernières semaines",
-        "consistencyNone": "Calme ces derniers temps. Le mur est toujours là.",
-        "consistencyBack": "De retour sur le mur cette semaine",
+        "a11y": "Croix par semaine sur les {{count}} dernières semaines. Semaine la plus chargée : {{max}}. Cette semaine : {{current}}. {{consistency}}.",
+        "consistency": "Tu as grimpé {{active}} semaines sur les {{total}} dernières",
+        "consistencyNone": "Rien de noté ces {{total}} dernières semaines",
+        "consistencyThisWeek": "Sur le mur cette semaine",
         "consistencyOne": "Une semaine sur le mur ces derniers temps"
       },
       "recap": {
-        "playMonth": "Lancer ton récap de {{month}}",
-        "playSoFar": "Lancer ton récap jusqu'ici",
-        "share": "Partager le récap"
+        "playMonth": "Revois ton {{month}} en récap",
+        "playSoFar": "Revois ton récap jusqu'ici"
       },
       "grades": {
         "title": "Cotations",
@@ -343,7 +339,8 @@
         "title": "Mois par mois",
         "headline": "Mois le plus chargé : {{month}}, {{sends}}",
         "subline": "Croix par mois",
-        "barA11y": "{{month}} : {{sends}}"
+        "barA11y": "{{month}} : {{sends}}",
+        "emptyA11y": "{{month}} : rien de noté"
       },
       "days": {
         "title": "Jours de grimpe",
@@ -360,12 +357,7 @@
         "title": "Carnet",
         "metaFlash": "Flash · {{date}}",
         "metaTries_one": "{{count}} essai · {{date}}",
-        "metaTries_other": "{{count}} essais · {{date}}",
-        "status": {
-          "flash": "Flash",
-          "send": "Enchaîné",
-          "attempt": "Essayé"
-        }
+        "metaTries_other": "{{count}} essais · {{date}}"
       },
       "sessions": {
         "title": "Sessions",

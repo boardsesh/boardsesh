@@ -285,15 +285,15 @@
         "self": {
           "month": "{{sends}} in {{days}} a {{month}}",
           "year": "{{sends}} in {{days}} nel {{year}}",
-          "allTime": "{{sends}} in {{sessions}}",
-          "soFar": "Per {{period}} ancora niente. {{sends}} in {{sessions}} finora",
+          "allTime": "{{sends}} in {{days}}",
+          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
           "none": "Ancora nessuna ripetizione. La prima apparirà qui."
         },
         "other": {
           "month": "{{sends}} in {{days}} a {{month}}",
           "year": "{{sends}} in {{days}} nel {{year}}",
-          "allTime": "{{sends}} in {{sessions}}",
-          "soFar": "Per {{period}} ancora niente. {{sends}} in {{sessions}} finora",
+          "allTime": "{{sends}} in {{days}}",
+          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
           "none": "Ancora nessuna ripetizione registrata."
         }
       },
@@ -301,9 +301,7 @@
         "sends_one": "{{count}} ripetizione",
         "sends_other": "{{count}} ripetizioni",
         "days_one": "{{count}} giorno",
-        "days_other": "{{count}} giorni",
-        "sessions_one": "{{count}} session",
-        "sessions_other": "{{count}} session"
+        "days_other": "{{count}} giorni"
       },
       "stats": {
         "sessions": "Session",
@@ -315,17 +313,15 @@
         "counts": "{{followers}} · {{following}}"
       },
       "weeks": {
-        "a11y": "Ripetizioni a settimana nelle ultime {{count}} settimane. Settimana più piena: {{max}}. {{consistency}}.",
-        "current": "Questa settimana",
+        "a11y": "Ripetizioni a settimana nelle ultime {{count}} settimane. Settimana più piena: {{max}}. Questa settimana: {{current}}. {{consistency}}.",
         "consistency": "Hai arrampicato {{active}} delle ultime {{total}} settimane",
-        "consistencyNone": "Un po’ di calma ultimamente. Il pannello è sempre lì.",
-        "consistencyBack": "Di nuovo sul pannello questa settimana",
+        "consistencyNone": "Niente registrato nelle ultime {{total}} settimane",
+        "consistencyThisWeek": "Sul pannello questa settimana",
         "consistencyOne": "Una settimana sul pannello ultimamente"
       },
       "recap": {
         "playMonth": "Guarda il tuo riepilogo di {{month}}",
-        "playSoFar": "Guarda il tuo riepilogo finora",
-        "share": "Condividi riepilogo"
+        "playSoFar": "Guarda il tuo riepilogo finora"
       },
       "grades": {
         "title": "Gradi",
@@ -343,12 +339,13 @@
         "title": "Mese per mese",
         "headline": "Mese più pieno: {{month}}, {{sends}}",
         "subline": "Ripetizioni al mese",
-        "barA11y": "{{month}}: {{sends}}"
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: niente registrato"
       },
       "days": {
         "title": "Giorni di arrampicata",
         "headline": "{{days}} sul pannello a {{month}}",
-        "gridA11y": "{{month}}. Hai arrampicato il: {{days}}."
+        "gridA11y": "{{month}}. Giorni di arrampicata: {{days}}."
       },
       "topSends": {
         "title": "Migliori ripetizioni",
@@ -360,12 +357,7 @@
         "title": "Diario",
         "metaFlash": "Flash · {{date}}",
         "metaTries_one": "{{count}} tentativo · {{date}}",
-        "metaTries_other": "{{count}} tentativi · {{date}}",
-        "status": {
-          "flash": "Flash",
-          "send": "Chiuso",
-          "attempt": "Tentativo"
-        }
+        "metaTries_other": "{{count}} tentativi · {{date}}"
       },
       "sessions": {
         "title": "Session",

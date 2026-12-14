@@ -278,22 +278,22 @@
       "seeAll": "查看全部",
       "scope": {
         "allTime": "全部时间",
-        "a11y": "时间范围和板子：{{label}}",
+        "a11y": "时间范围和训练板：{{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
       "hero": {
         "self": {
-          "month": "{{month}}完成 {{sends}}，涉及 {{days}}",
-          "year": "{{year}}年完成 {{sends}}，涉及 {{days}}",
-          "allTime": "共 {{sends}}，来自 {{sessions}}",
-          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，来自 {{sessions}}",
+          "month": "{{month}}共 {{sends}}，分布在 {{days}}",
+          "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
+          "allTime": "共 {{sends}}，分布在 {{days}}",
+          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，分布在 {{days}}",
           "none": "还没有完攀。第一条会出现在这里。"
         },
         "other": {
-          "month": "{{month}}完成 {{sends}}，涉及 {{days}}",
-          "year": "{{year}}年完成 {{sends}}，涉及 {{days}}",
-          "allTime": "共 {{sends}}，来自 {{sessions}}",
-          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，来自 {{sessions}}",
+          "month": "{{month}}共 {{sends}}，分布在 {{days}}",
+          "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
+          "allTime": "共 {{sends}}，分布在 {{days}}",
+          "soFar": "{{period}}还没有完攀。目前共 {{sends}}，分布在 {{days}}",
           "none": "还没有完攀记录。"
         }
       },
@@ -301,9 +301,7 @@
         "sends_one": "{{count}} 次完攀",
         "sends_other": "{{count}} 次完攀",
         "days_one": "{{count}} 天",
-        "days_other": "{{count}} 天",
-        "sessions_one": "{{count}} 次攀爬活动",
-        "sessions_other": "{{count}} 次攀爬活动"
+        "days_other": "{{count}} 天"
       },
       "stats": {
         "sessions": "攀爬活动",
@@ -311,21 +309,19 @@
         "hardest": "最高难度"
       },
       "social": {
-        "crew": "找到你的攀岩伙伴",
+        "crew": "找到你的岩友",
         "counts": "{{followers}} · {{following}}"
       },
       "weeks": {
-        "a11y": "最近 {{count}} 周每周的完攀数。最多的一周：{{max}}。{{consistency}}。",
-        "current": "本周",
+        "a11y": "最近 {{count}} 周每周的完攀数。最多的一周：{{max}}。本周：{{current}}。{{consistency}}。",
         "consistency": "最近 {{total}} 周中攀爬了 {{active}} 周",
-        "consistencyNone": "最近比较安静。岩板还在等你。",
-        "consistencyBack": "本周回到岩板了",
-        "consistencyOne": "最近有一周在岩板上"
+        "consistencyNone": "最近 {{total}} 周没有攀爬记录",
+        "consistencyThisWeek": "本周上了训练板",
+        "consistencyOne": "最近有一周在训练板上"
       },
       "recap": {
         "playMonth": "播放你的{{month}}回顾",
-        "playSoFar": "播放你目前为止的回顾",
-        "share": "分享回顾"
+        "playSoFar": "播放你目前为止的回顾"
       },
       "grades": {
         "title": "难度",
@@ -343,11 +339,12 @@
         "title": "逐月",
         "headline": "最活跃的月份：{{month}}，{{sends}}",
         "subline": "每月完攀数",
-        "barA11y": "{{month}}：{{sends}}"
+        "barA11y": "{{month}}：{{sends}}",
+        "emptyA11y": "{{month}}：没有记录"
       },
       "days": {
         "title": "攀爬天数",
-        "headline": "{{month}}在岩板上 {{days}}",
+        "headline": "{{month}}在训练板上 {{days}}",
         "gridA11y": "{{month}}。攀爬日：{{days}}。"
       },
       "topSends": {
@@ -360,12 +357,7 @@
         "title": "攀爬记录",
         "metaFlash": "Flash · {{date}}",
         "metaTries_one": "{{count}} 次尝试 · {{date}}",
-        "metaTries_other": "{{count}} 次尝试 · {{date}}",
-        "status": {
-          "flash": "Flash",
-          "send": "完攀",
-          "attempt": "尝试"
-        }
+        "metaTries_other": "{{count}} 次尝试 · {{date}}"
       },
       "sessions": {
         "title": "攀爬活动",
