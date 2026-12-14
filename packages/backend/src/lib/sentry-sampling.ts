@@ -114,6 +114,7 @@ const OG_CARD_PATHS: ReadonlySet<string> = new Set([
   '/og/playlist',
   '/og/session',
   '/og/profile',
+  '/og/profile-recap',
   '/og/setter',
   '/og/place',
 ]);

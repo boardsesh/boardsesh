@@ -392,7 +392,7 @@ passed and is built only after them, so a private wall's name never reaches a
 byte. Because it is drawn, it is in the in-process key with the climb text: a
 rename redraws the card. A Pango failure costs the words, not the card.
 
-## The share-card family (`/og/playlist`, `/og/session`, `/og/profile`, `/og/setter`, `/og/place`)
+## The share-card family (`/og/playlist`, `/og/session`, `/og/profile`, `/og/profile-recap`, `/og/setter`, `/og/place`)
 
 `packages/shared/board-render/src/og-family.ts` is the layout the other share
 cards render through, the climb card included. The surface supplies an art slot
@@ -486,6 +486,65 @@ most ticks and left the chart empty. Stats are held 10 minutes; the hardest send
 seconds, because it names one tick and a revoked tick should leave the card quickly.
 An unnamed climber reads `Climber` with no monogram; no sends reads `No sends logged
 yet` over an unlit Kilter. Grade bars draw only when clear of the text.
+
+**Profile recap (`/og/profile-recap?userId=&month=&timeZone=[&boardType=][&exp=&sig=]`).**
+One climber's month, the image the Profile's recap shares (epic #8682). `month` is
+`YYYY-MM`; `timeZone` and `boardType` are checked by `ProfileSummaryInputSchema`, as
+`profileSummary` checks them, so a zone over 64 characters is refused and an unknown
+one reads as UTC. The zone is then rewritten to the one spelling `Intl` gives it, and
+the month must lie between `2000-01` and the zone's current month. Every refusal,
+malformed values included, is the family's one 404; nothing answers 400. All of it
+runs before any database work.
+
+The gate is `OG_PROFILE_GATE` on every request: a missing or deleted account, and a
+private one without the owner's signature, stop there. The numbers are the
+`profileSummary` resolver's own: the same `selectProfileTickFacts` select and the same
+`buildProfileSummary` (through `summarizeProfileFacts`), with the read bounded to the
+month's `climbed_at` window plus two days either side (`recapFactsWindow`; no zone is
+more than 14 hours from UTC, and day-precision ticks sit at noon UTC on their day).
+Unsigned, the read is a stranger's (`viewerUserId` null), so the card counts what an
+anonymous `profileSummary` counts. Signed, it is the owner's, so it matches the recap
+the owner tapped Share on. A month with no visible send on the chosen board is the
+404. Under `RECAP_MIN_SENDS` sends the card still draws and its second line ends `so
+far`.
+
+The card is the `full` slot. The art is a calendar panel (`profile-recap-panel.ts`),
+drawn through the photo path: a Monday-first month, a climbed day a filled violet disc
+and any other day an empty ring, so shape tells them apart without colour; days after
+today are dimmed. A calendar rather than weekly bars, because a week across the
+month's edge would mix in another month's ticks. Under it are Sessions, Flashes and
+Hardest at one weight; the grade is white like the others and its colour is only a
+dot beside the label, and a long grade shrinks rather than cuts. The column is the
+avatar and name, the month, `14 sends` as the hero and `over 5 days` under it. No
+climb is named. The card is English only, like the rest of the family, and there is no
+portrait or story size, because the family has one size.
+
+What protects it: the family's IP and peer limits; parameters validated and the zone
+canonicalised before any read; the month cap; `runCardRead`, whose one slot also
+draws the panel, so a caller cycling months or zones queues behind it and is shed with
+a 503; the month's numbers and panel held 60 seconds per access level, climber,
+month, zone and board (64 entries); concurrent identical loads coalesced; and the byte
+cache keyed on what is drawn. An owner's read is never kept under a stranger's key.
+
+**The owner's link.** A private profile has no public card, so
+`createProfileRecapShareLink(input: { month, timeZone, boardType })` mints one for the
+signed-in climber only (there is no user argument), rate limited at 20 a minute. The
+URL carries `exp` (Unix seconds, 24 hours ahead) and `sig`: HMAC-SHA256, base64url,
+over the exact `userId`, `month`, `timeZone`, `boardType` and `exp` in the query. The
+key is HKDF-SHA256 from `NEXTAUTH_SECRET` with info
+`boardsesh-profile-recap-share-v1`, the derivation `integrations/state.ts` uses for
+OAuth state, so no new secret is deployed and the key signs nothing else. Without
+`NEXTAUTH_SECRET` the mutation answers `SERVICE_UNAVAILABLE` and every signed request
+is the 404: the feature is off, never unsigned. An altered value, a moved expiry, an
+expired link, half a signature, another climber's signature and an expiry more than a
+day ahead all answer the same 404. Rotating `NEXTAUTH_SECRET` ends every open link.
+
+Signed and unsigned answers both carry `Cache-Control: private, no-store` and
+`CDN-Cache-Control: no-store`, as every family card does. The zone's og cache rule
+(`OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION`, `edge_ttl: bypass_by_default`) caches only
+what the origin marks cacheable, so neither is ever held at the edge and no zone
+change is needed. A signed answer also carries `X-Robots-Tag: noindex, noimageindex`.
+No www page advertises this card in `og:image`; the app shares its URL.
 
 **Setter (`/og/setter?username=`).** One climb, the most sent, in its real LED colours,
 drawn with `resolveRenderBoard` on a board it fits. The hero is `SetterProfile.totalAscents`:
