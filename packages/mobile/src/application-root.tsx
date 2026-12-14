@@ -63,8 +63,7 @@ import { FavoritesProvider } from './providers/favorites-provider';
 import { PlaylistsProvider } from './providers/playlists-provider';
 import { BoardAdapterWrapper } from './providers/board-adapter';
 import { PlaylistsAdapterWrapper } from './providers/playlists-adapter';
-import { BoardProvider } from '@boardsesh/board-react';
-import { toBoardName } from '@boardsesh/board-config';
+import { ActiveBoardProvider } from './providers/active-board-provider';
 import { PersistentQueueBar } from './components/queue-control/persistent-queue-bar';
 import { TabBarVisibilityController } from './components/navigation/TabBarVisibilityController';
 import { UserDrawerProvider } from './components/user-drawer/UserDrawerProvider';
@@ -73,9 +72,6 @@ import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awa
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
 import { useMobileClimbActionsData } from './lib/graphql/hooks';
-import { useActiveBoard } from './lib/graphql/use-active-board';
-import { useActiveBoardSelfHeal } from './lib/boards/use-active-board-self-heal';
-import { useActiveBoardFollowHeal } from './lib/boards/use-active-board-follow-heal';
 import { ensurePlayDrawerSectionsLoaded } from './lib/play-drawer-sections-preference';
 import { ensureClimbRowLegacySynced } from './lib/climb-row-display-preference';
 import { reportError, reportHandledError } from './lib/error-reporting';
@@ -166,7 +162,6 @@ const layoutStyles = StyleSheet.create({
 
 const integrationSmoke = loadIntegrationSmoke();
 const IntegrationSmokeBoundary = integrationSmoke?.IntegrationSmokeBoundary ?? Fragment;
-const IntegrationBoardSetup = integrationSmoke?.IntegrationBoardSetup;
 const RuntimeConsentProvider = integrationSmoke?.IntegrationConsentBoundary ?? ConsentProvider;
 
 // Router 58 anchors external modal links over index so Back has a home route.
@@ -197,30 +192,6 @@ function ClimbActionsDataWrapper({ children }: { children: ReactNode }) {
     <FavoritesProvider {...favoritesProviderProps}>
       <PlaylistsProvider {...playlistsProviderProps}>{children}</PlaylistsProvider>
     </FavoritesProvider>
-  );
-}
-
-// Supplies the active board name to the shared BoardProvider. The API types
-// `boardType` as a loose string, so it's validated to a `BoardName | null`.
-// A null board keeps logbook fetches idle and makes mutations throw rather
-// than send an empty `boardType`.
-function BoardProviderWrapper({ children }: { children: ReactNode }) {
-  const { data: activeBoard } = useActiveBoard();
-  // Reconcile a stored active board that a server-side merge collapsed away
-  // after hydration and whenever the app returns to the foreground.
-  useActiveBoardSelfHeal();
-  // Follow the board the app launched on, once, if it isn't in Your boards: the
-  // repair for picks made before picks followed boards (#5654).
-  useActiveBoardFollowHeal();
-  return (
-    <BoardProvider
-      boardName={toBoardName(activeBoard?.boardType)}
-      boardUuid={activeBoard?.uuid}
-      layoutId={activeBoard?.layoutId}
-    >
-      {IntegrationBoardSetup ? <IntegrationBoardSetup /> : null}
-      {children}
-    </BoardProvider>
   );
 }
 
@@ -396,7 +367,7 @@ function RootLayout() {
                                       <QueueProvider>
                                         <BoardAdapterWrapper>
                                           <PlaylistsAdapterWrapper>
-                                            <BoardProviderWrapper>
+                                            <ActiveBoardProvider>
                                               {/* BottomSheetModalProvider sits inside the board
                                     providers (gorhom's BottomSheetModal portals
                                     PlayDrawer → QuickTickBar here, so the host
@@ -875,7 +846,7 @@ function RootLayout() {
                                                   </BottomSheetModalProvider>
                                                 </SheetPresentationProvider>
                                               </MobileBoardPresenceProvider>
-                                            </BoardProviderWrapper>
+                                            </ActiveBoardProvider>
                                           </PlaylistsAdapterWrapper>
                                         </BoardAdapterWrapper>
                                       </QueueProvider>
