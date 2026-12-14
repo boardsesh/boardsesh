@@ -163,6 +163,25 @@ describe('getLogbookImports', () => {
     ]);
   });
 
+  it('dates an Aurora copy by when it landed, not by the upstream log dates', async () => {
+    const userId = `${PREFIX}aurora-landed`;
+    await insertClimber(userId, daysBefore(30));
+    await insertClimb(climb('tension-climb'), 'tension');
+    await insertCredential(userId, 'tension', { lastSyncAt: daysBefore(0.1) });
+    await insertTicks(userId, [
+      {
+        climbUuid: climb('tension-climb'),
+        boardType: 'tension',
+        origin: 'aurora_pull',
+        climbedAt: daysBefore(800),
+        createdAt: daysBefore(800),
+        auroraSyncedAt: daysBefore(0.2),
+      },
+    ]);
+    const [row] = await getLogbookImports(userId);
+    expect(row).toMatchObject({ boardType: 'tension', state: 'DONE', finishedAt: daysBefore(0.2).toISOString() });
+  });
+
   it('is empty for a climber who never linked or imported', async () => {
     const userId = `${PREFIX}empty`;
     await insertClimber(userId, daysBefore(30));

@@ -29,6 +29,7 @@ const SWEEP_NOW = new Date('2031-06-01T12:00:00.000Z');
 const before = (days: number) => new Date(SWEEP_NOW.getTime() - days * DAY_MS);
 const KILTER_CLIMB = `${PREFIX}kilter-climb`;
 const MOON_CLIMB = `${PREFIX}moon-climb`;
+const TENSION_CLIMB = `${PREFIX}tension-climb`;
 const climber = (name: string) => `${PREFIX}${name}`;
 
 function fakeBoss(jobId: string | null = 'job-1') {
@@ -81,6 +82,7 @@ beforeAll(async () => {
   await removeLogbookFixtures(PREFIX);
   await insertClimb(KILTER_CLIMB, 'kilter');
   await insertClimb(MOON_CLIMB, 'moonboard');
+  await insertClimb(TENSION_CLIMB, 'tension');
 });
 
 afterEach(async () => {
@@ -89,6 +91,7 @@ afterEach(async () => {
   await removeLogbookFixtures(PREFIX);
   await insertClimb(KILTER_CLIMB, 'kilter');
   await insertClimb(MOON_CLIMB, 'moonboard');
+  await insertClimb(TENSION_CLIMB, 'tension');
 });
 
 afterAll(async () => {
@@ -122,6 +125,28 @@ describe('runLogbookArrivalSweep', () => {
       expect.objectContaining({ db: expect.anything() }),
     ]);
     expect(await arrivalMarks(userId)).toEqual([{ boardType: 'kilter', notifiedAt: SWEEP_NOW }]);
+  });
+
+  it('pushes a fresh Tension copy whose ticks carry their upstream log dates', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'logbook-import-onboarding');
+    const userId = climber('tension');
+    await insertClimber(userId, before(400));
+    await insertCredential(userId, 'tension', { createdAt: before(1), lastSyncAt: before(0.5) });
+    // An Aurora pull copies the upstream created_at; aurora_synced_at is when it landed.
+    await insertTicks(userId, [
+      {
+        climbUuid: TENSION_CLIMB,
+        boardType: 'tension',
+        origin: 'aurora_pull',
+        climbedAt: before(900),
+        createdAt: before(900),
+        auroraSyncedAt: before(0.9),
+      },
+    ]);
+    const { boss } = fakeBoss();
+
+    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({ candidates: 1, pushed: 1, failures: 0 });
+    expect(await arrivalMarks(userId)).toEqual([{ boardType: 'tension', notifiedAt: SWEEP_NOW }]);
   });
 
   it('pushes a fresh MoonBoard import, marking it even with no phone to reach', async () => {

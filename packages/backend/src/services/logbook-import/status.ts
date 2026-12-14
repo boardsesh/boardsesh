@@ -69,6 +69,15 @@ export function moonBoardJobState(status: string, attentionReason: string | null
 type ImportedTickTotals = { ticksAdded: number; sendsAdded: number; firstImportedAt: string | null };
 
 /**
+ * When an imported tick landed in Boardsesh. An Aurora pull or JSON import
+ * copies the upstream log's `created_at` (often years old), so its landing
+ * time is `aurora_synced_at`, stamped at insert and moved only when that row's
+ * content changes. Kilter and MoonBoard imports leave `created_at` at its
+ * insert default and never set `aurora_synced_at`.
+ */
+const importedTickLandedAt = sql`COALESCE(${boardseshTicks.auroraSyncedAt}, ${boardseshTicks.createdAt})`;
+
+/**
  * Imported ticks per board type, Aurora's duplicate twins counted once (the
  * same rows the logbook shows). `firstImportedAt` is when the first of them
  * landed in Boardsesh.
@@ -84,7 +93,7 @@ export async function readImportedTickTotals(
       boardType: boardseshTicks.boardType,
       ticksAdded: sql<number>`count(*)::int`,
       sendsAdded: sql<number>`(count(*) FILTER (WHERE ${boardseshTicks.status} IN ('flash', 'send')))::int`,
-      firstImportedAt: sql<string | null>`min(${boardseshTicks.createdAt})::text`,
+      firstImportedAt: sql<string | null>`min(${importedTickLandedAt})::text`,
     })
     .from(boardseshTicks)
     .where(

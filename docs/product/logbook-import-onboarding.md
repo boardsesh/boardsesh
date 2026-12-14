@@ -47,7 +47,7 @@ The guards are one row of primary-key and user-indexed lookups; the tick facts a
 | MoonBoard request `needs-attention` | `NEEDS_RELINK` when the reason is a rejected or unreadable login, else `FAILED` |
 | No login, imported ticks (a file import) | `DONE` |
 
-`ticksAdded` counts the brand's imported ticks, with Aurora's duplicate twins counted once, the same rows the logbook shows. `finishedAt` is when the logbook first arrived: the MoonBoard import's completion, else when the first imported tick landed. It is set only for `DONE` and `NEEDS_RELINK`, and routine syncs never move it, so the app can show the "your logbook is in" card only for a recent `finishedAt`. `arrivalSeenAt` is when the climber closed that brand's replay.
+`ticksAdded` counts the brand's imported ticks, with Aurora's duplicate twins counted once, the same rows the logbook shows. `finishedAt` is when the logbook first arrived: the MoonBoard import's completion, else when the first imported tick landed (an Aurora pull copies the upstream log's `created_at`, so its rows are dated by `aurora_synced_at`, stamped when the row is written). It is set only for `DONE` and `NEEDS_RELINK`, and routine syncs never move it, so the app can show the "your logbook is in" card only for a recent `finishedAt`. `arrivalSeenAt` is when the climber closed that brand's replay.
 
 ## The arrival
 
@@ -68,6 +68,8 @@ A pg-boss sweep (`logbook-arrival-sweep`, every 5 minutes, `services/logbook-imp
 
 - a MoonBoard import that completed in the last 2 days;
 - a board login created in the last 7 days whose copy finished, and whose first imported tick landed in the last 7 days. A climber who re-links an old login gets no push.
+
+Candidates are read newest first, 200 a run, so climbers skipped for now (flag off, no sends yet) cannot crowd out a fresh arrival.
 
 A brand with no imported sends gets no push. For the rest, the flag is asked last, then one transaction writes `user_logbook_imports.arrival_notified_at`, a `logbook_import_arrived` notification and one delivery per active device, and queues them on the shared push queue. The mark is written only where none exists, so each climber gets one push per brand, ever. A failed enqueue rolls the mark back and the next sweep tries again.
 

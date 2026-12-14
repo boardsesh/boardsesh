@@ -101,8 +101,10 @@ export type TickFixture = {
   difficulty?: number | null;
   angle?: number;
   climbedAt: Date;
-  /** When Boardsesh stored it; defaults to climbedAt. */
+  /** When Boardsesh stored it; defaults to climbedAt. An Aurora pull copies the upstream log's instead. */
   createdAt?: Date;
+  /** Stamped by an Aurora pull or JSON import when it writes the row. */
+  auroraSyncedAt?: Date;
 };
 
 export async function insertTicks(userId: string, ticks: readonly TickFixture[]): Promise<void> {
@@ -122,6 +124,7 @@ export async function insertTicks(userId: string, ticks: readonly TickFixture[])
       difficulty: tick.difficulty ?? null,
       climbedAt: tick.climbedAt.toISOString(),
       createdAt: (tick.createdAt ?? tick.climbedAt).toISOString(),
+      auroraSyncedAt: tick.auroraSyncedAt?.toISOString() ?? null,
     })),
   );
 }
