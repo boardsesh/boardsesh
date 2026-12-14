@@ -63,40 +63,44 @@ void test('a receipted waiting entry with no catalogue climb holds no tick', () 
   assert.deepEqual(matches, [{ action: 'link', tick: ticks[0] }]);
 });
 
-void test('a pending entry claims the exact tick held by a lone waiting entry with no catalogue climb', () => {
+void test('a pending entry claims an exact tick before a waiting entry with no catalogue climb', () => {
   // Native flash on climb A; a pending flash on A (entry 2) and, the same day,
   // a flash on problem 999 (entry 1) with no catalogue climb yet.
   const flash: ExistingTick = { ...tick('tick-a', 'climb-a', 1), status: 'flash' };
   const pending: ResolvedLogRow = { row: row(2, 10, { status: 'flash' }), canonical: 'climb-a' };
   const waiting: WaitingEntry[] = [{ row: row(1, 999, { status: 'flash' }) }];
-  // Entry 1 holds the flash in source order, then hands it to entry 2, which
-  // would otherwise insert the same status and count. The tick keeps its fields.
+  // 999 may become a new climb, so entry 2 claims the flash: one ascent, one tick.
   assert.deepEqual(matchExistingTicks([pending], [flash], new Map(), [pending], waiting), [
     { action: 'claim', tick: flash },
   ]);
-  // The retry: the claimed tick now has a receipt, so it is gone from the pool.
-  // 999 is climb A: it inserts a second flash, as entry 1 or 2 would in one run.
-  const aliased: ResolvedLogRow = { row: waiting[0].row, canonical: 'climb-a' };
-  assert.deepEqual(matchExistingTicks([aliased], [], new Map(), [pending, aliased]), [
-    { action: 'insert', reason: 'none' },
-  ]);
-  // 999 becomes climb B: it inserts its own flash and climb A keeps one.
-  const elsewhere: ResolvedLogRow = { row: waiting[0].row, canonical: 'climb-b' };
-  assert.deepEqual(matchExistingTicks([elsewhere], [], new Map(), [pending, elsewhere]), [
-    { action: 'insert', reason: 'none' },
-  ]);
-  assert.deepEqual(matchExistingTicks([pending], [flash], new Map()), [{ action: 'claim', tick: flash }]);
 });
 
-void test('the exact-tick hand-off needs a lone placeholder', () => {
-  // Two waiting flashes: the lower ids hold in source order and nothing is handed on.
-  const flash: ExistingTick = { ...tick('tick-a', 'climb-a', 1), status: 'flash' };
-  const pending: ResolvedLogRow = { row: row(3, 10, { status: 'flash' }), canonical: 'climb-a' };
-  const waiting: WaitingEntry[] = [
-    { row: row(1, 999, { status: 'flash' }) },
-    { row: row(2, 998, { status: 'flash' }) },
-  ];
-  assert.deepEqual(matchExistingTicks([pending], [flash], new Map(), [pending], waiting), [
+void test('a waiting entry with a known climb takes an exact tick in source order', () => {
+  // Native ×5 and ×3 on climb A; Projects (1) ×5, (2) ×1 and (3) ×5 that day.
+  const ticks = [tick('tick-5', 'climb-a', 5), tick('tick-3', 'climb-a', 3)];
+  const second: ResolvedLogRow = { row: row(2, 10, { attemptCount: 1 }), canonical: 'climb-a' };
+  const third: ResolvedLogRow = { row: row(3, 10, { attemptCount: 5 }), canonical: 'climb-a' };
+  const first = row(1, 999, { attemptCount: 5 });
+  // Entry 1's climb is known: it holds the ×5, so entry 2 links to the ×3 and
+  // entry 3 gets its own ×5. Its retry claims the ×5: 3 + 5 + 5 attempts.
+  const known: WaitingEntry[] = [{ row: first, canonical: 'climb-a' }];
+  assert.deepEqual(matchExistingTicks([second, third], ticks, new Map(), [second, third], known), [
+    { action: 'link', tick: ticks[1] },
     { action: 'insert', reason: 'repeat' },
+  ]);
+  const retry: ResolvedLogRow = { row: first, canonical: 'climb-a' };
+  assert.deepEqual(matchExistingTicks([retry], [ticks[0]], new Map(), [retry, second, third]), [
+    { action: 'claim', tick: ticks[0] },
+  ]);
+  // With no catalogue climb, entry 3 claims the ×5 first and entry 1 holds the
+  // ×3, so entry 2 gets its own ×1. If 999 is climb A, its retry links to the
+  // ×3 and keeps the climber's count: 1 + 3 + 5 attempts.
+  const uncatalogued: WaitingEntry[] = [{ row: first }];
+  assert.deepEqual(matchExistingTicks([second, third], ticks, new Map(), [second, third], uncatalogued), [
+    { action: 'insert', reason: 'repeat' },
+    { action: 'claim', tick: ticks[0] },
+  ]);
+  assert.deepEqual(matchExistingTicks([retry], [ticks[1]], new Map(), [retry, second, third]), [
+    { action: 'link', tick: ticks[1] },
   ]);
 });

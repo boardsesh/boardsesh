@@ -259,7 +259,7 @@ for (const aliasFirst of [true, false]) {
     assert.equal((await importRecording(entries)).result.inserted, 0);
   });
 
-  dbTest(`a waiting exact match takes its tick in source order, alias first: ${aliasFirst}`, async () => {
+  dbTest(`a pending exact match claims before an uncatalogued waiting entry, alias first: ${aliasFirst}`, async () => {
     await native('native-5', { status: 'attempt', attempts: 5 });
     await native('native-3', { status: 'attempt', attempts: 3 });
     // Problem 999 is not catalogued yet; it is later found to be problem 42.
@@ -271,20 +271,19 @@ for (const aliasFirst of [true, false]) {
     const alias = () =>
       sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
     if (!aliasFirst) {
-      // The lower-id waiting ×5 holds the native ×5, then hands it to entry 3,
-      // which matches it exactly; entry 2 links to the native ×3.
-      const first = await importRecording(entries);
-      assert.deepEqual([first.result.inserted, first.result.claimed], [0, 2]);
+      // 999 may become a new climb, so entry 3 claims the native ×5. The waiting
+      // ×5 then holds the native ×3, so entry 2 gets its own ×1.
+      assert.deepEqual((await importRecording(entries)).result.inserted, 1);
     }
     await alias();
     await importRecording(entries);
-    // Thirteen attempts either way: one native ×5 is claimed, entry 2 links to
-    // ×3 and the other ×5 is new (entry 1's when the alias came first, else the retry's).
-    assert.deepEqual(await attemptTotals(), [3, 5, 5]);
+    // In one run: entry 1 claims ×5, entry 2 links to ×3, entry 3 is a new ×5.
+    // After the gap: entry 1 links to ×3 and keeps its count, as any link does.
+    assert.deepEqual(await attemptTotals(), aliasFirst ? [3, 5, 5] : [1, 3, 5]);
     assert.equal((await importRecording(entries)).result.inserted, 0);
   });
 
-  dbTest(`a lone waiting flash hands its exact tick to the pending flash, aliased: ${aliasFirst}`, async () => {
+  dbTest(`a pending flash claims its exact tick before a lone uncatalogued flash, aliased: ${aliasFirst}`, async () => {
     await native('native');
     const before = (await climberFields())[0];
     // Problem 999 has no catalogue climb yet; it turns out to be problem 42 or a climb of its own.

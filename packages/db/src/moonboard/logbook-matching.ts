@@ -59,6 +59,8 @@ export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
  * entry, and before a pending entry links to a tick that disagrees on attempts,
  * each unreceipted waiting entry that could join takes, as a placeholder, the
  * tick it would take in a run with every entry, so the retry finds it free.
+ * One without a canonical climb takes an agreeing tick only after the pending
+ * entries have claimed theirs.
  * An entry lands on one climb, so one without a canonical climb holds a tick on
  * at most one of those days: the first, in canonical group order.
  * Only `resolved` (the pending entries) are matched and written. Returns one
@@ -130,9 +132,6 @@ export function matchExistingTicks(
     ];
     const pending = entryIndexes.map((index) => ({ row: resolved[index].row, index }));
     const taken = new Set<string>();
-    // The exact tick held by the group's only unreceipted placeholder, when that
-    // placeholder has no catalogue climb.
-    let reserved: ExistingTick | undefined;
     const take = (entries: readonly Candidate[], fits: Fits, action: 'claim' | 'link') => {
       const left: Candidate[] = [];
       for (const entry of [...entries].sort(bySourceId)) {
@@ -147,18 +146,23 @@ export function matchExistingTicks(
         }
         if (entry.dayWide) {
           heldDayWide.add(entry.row.entryId);
-          if (fits === agrees && placeholders.length === 1) {
-            reserved = tick;
-          }
         }
       }
       return left;
     };
     // Each pass runs over the whole group before the next, so a looser pair
     // never takes a tick a stricter pair elsewhere in the group needed.
-    // Placeholders take part in every pass in source-id order, as their entries
-    // would in a run with every entry, so a retry adds the same counts.
-    let unmatched = take(take([...pending, ...placeholders], agrees, 'claim'), sameStatus, 'link');
+    // A placeholder whose climb is known takes part in every pass in source-id
+    // order, as its entry would in a run with every entry, so a retry adds the
+    // same counts. A placeholder with no catalogue climb may never land on this
+    // climb, so it takes an agreeing tick only after the pending entries have
+    // claimed theirs: a tick that agrees exactly is never left native beside a
+    // pending entry's own copy of the same ascent. From the same-status pass on
+    // it takes part in source-id order too.
+    const sameDay = placeholders.filter(({ dayWide }) => !dayWide);
+    const anyDay = placeholders.filter(({ dayWide }) => dayWide);
+    const disagreeing = [...take([...pending, ...sameDay], agrees, 'claim'), ...take(anyDay, agrees, 'claim')];
+    let unmatched = take(disagreeing, sameStatus, 'link');
     // A flash and a send stand for each other only when the day has a single
     // entry, counting receipted ones and any waiting entry that may join it; in
     // a repeat group that would lose the flash or a send, in whichever run.
@@ -167,19 +171,6 @@ export function matchExistingTicks(
     // tick, never a lost flash.
     if (knownIds.get(key)?.size === 1 && !mayJoin.length) {
       unmatched = take(unmatched, sameKind, 'link');
-    }
-    // When the only unreceipted placeholder has no catalogue climb and holds an
-    // exact tick, the first pending entry that would otherwise insert with that
-    // status and count claims it instead. The placeholder still counts as
-    // holding a tick, so it holds none on a later day. If its problem turns out
-    // to be this climb, the retry inserts its own tick, so the totals match a
-    // run with every entry; if it becomes another climb, the day keeps one tick
-    // instead of a stray native duplicate beside the pending entry's own.
-    const exact = reserved;
-    const heir = exact && unmatched.find((entry) => entry.index !== undefined && agrees(exact, entry));
-    if (exact && heir?.index !== undefined) {
-      matches[heir.index] = { action: 'claim', tick: exact };
-      unmatched = unmatched.filter((entry) => entry !== heir);
     }
     for (const { index, row } of unmatched) {
       if (index === undefined) {
