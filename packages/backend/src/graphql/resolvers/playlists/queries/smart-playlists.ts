@@ -1,17 +1,14 @@
 import { tickPrivacyCondition } from '../../shared/activity-privacy';
 import { canViewUserActivity } from '../../../../services/privacy';
-import { eq, and, desc, not, sql, max, type SQL } from 'drizzle-orm';
+import { eq, and, desc, sql, max, type SQL } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import { GraphQLError } from 'graphql';
 import { type ConnectionContext, type Climb, type PlaylistClimbViewInput } from '@boardsesh/shared-schema';
 import {
-  climbDraftVisibilityCondition,
   climbReferenceReadableCondition,
   isRecommendationType,
   RECOMMENDATION_TYPES,
-  sprayClimbVisibilityCondition,
   unavailableCatalogClimbBoardCondition,
-  unavailableCatalogClimbCondition,
   withSerialPlan,
   type RecommendationType,
 } from '@boardsesh/db/queries';
@@ -28,6 +25,7 @@ import { applyRateLimit, requireAuthenticated, validateInput } from '../../share
 import { GetSmartPlaylistInputSchema } from '../../../../validation/schemas';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
 import { hydrateClimbsByRefs, type ClimbRef } from '../helpers/hydrate-climbs';
+import { playlistClimbVisibilityConditions } from '../helpers/playlist-climb-visibility';
 import { resolveRecommendationBoardTarget } from '../helpers/recommendation-board-target';
 import {
   selectRecommendationClimbRefs,
@@ -493,14 +491,7 @@ export function logbookViewSource(
       eq(climbs.boardType, smartRowsColumn('board_type')),
       eq(climbs.uuid, smartRowsColumn('climb_uuid')),
     )!,
-    where: and(
-      not(unavailableCatalogClimbCondition()),
-      climbDraftVisibilityCondition(
-        { boardType: climbs.boardType, userId: climbs.userId, isDraft: climbs.isDraft },
-        viewerUserId,
-      ),
-      sprayClimbVisibilityCondition({ boardType: climbs.boardType, layoutId: climbs.layoutId }, viewerUserId ?? null),
-    ),
+    where: and(...playlistClimbVisibilityConditions(viewerUserId)),
     refColumns: {
       climbUuid: sql<string>`${smartRowsColumn('climb_uuid')}`,
       playlistAngle: sql<number | null>`NULL::int`,
