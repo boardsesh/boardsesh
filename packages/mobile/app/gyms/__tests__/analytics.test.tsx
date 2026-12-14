@@ -111,18 +111,33 @@ vi.mock('../../../src/lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => mocks.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === mocks.generation,
 }));
-vi.mock('../../../src/lib/graphql/client', () => ({
-  getHttpClient: () => ({
-    request: (request: { document?: string } | string, variables?: unknown) => {
-      const document = typeof request === 'string' ? request : request.document;
-      return /(?:GymGradeComparison|GymGradeCollectionOptions|SetGymGradeCollection)/.test(document ?? '')
-        ? mocks.gradeRequest(request)
-        : variables === undefined
-          ? mocks.request(request)
-          : mocks.request(request, variables);
+vi.mock('../../../src/lib/graphql/client', () => {
+  return {
+    getHttpClient: () => {
+      return {
+        request: (
+          request:
+            | {
+                document?: string;
+              }
+            | string,
+          variables?: unknown,
+        ) => {
+          const document = typeof request === 'string' ? request : request.document;
+          if (/(?:GymGradeComparison|GymGradeCollectionOptions|SetGymGradeCollection)/.test(document ?? '')) {
+            return mocks.gradeRequest(request);
+          } else {
+            if (variables === undefined) {
+              return mocks.request(request);
+            } else {
+              return mocks.request(request, variables);
+            }
+          }
+        },
+      };
     },
-  }),
-}));
+  };
+});
 vi.mock('../../../src/hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGradeByDifficultyId: (grade: number) => 'V' + grade }),
 }));

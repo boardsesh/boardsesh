@@ -166,15 +166,31 @@ export function storeLinkId(placement: string, qrMedium?: string | null): string
 export function resolveStoreLinkAttribution(input: StoreLinkInput): StoreLinkAttribution {
   const inbound = input.inbound ?? null;
   const hasSource = Boolean(inbound?.utm_source);
-  const clickIdDefault = hasSource
-    ? undefined
-    : inbound?.gclid
-      ? { source: GOOGLE_ADS_SOURCE, medium: GOOGLE_ADS_MEDIUM }
-      : inbound?.rdt_cid
-        ? { source: REDDIT_ADS_SOURCE, medium: REDDIT_ADS_MEDIUM }
-        : inbound?.fbclid
-          ? { source: META_SOURCE, medium: META_MEDIUM }
-          : undefined;
+  const resolveClickIdDefault = () => {
+    if (hasSource) {
+      return undefined;
+    }
+    if (inbound?.gclid) {
+      return {
+        source: GOOGLE_ADS_SOURCE,
+        medium: GOOGLE_ADS_MEDIUM,
+      };
+    }
+    if (inbound?.rdt_cid) {
+      return {
+        source: REDDIT_ADS_SOURCE,
+        medium: REDDIT_ADS_MEDIUM,
+      };
+    }
+    if (inbound?.fbclid) {
+      return {
+        source: META_SOURCE,
+        medium: META_MEDIUM,
+      };
+    }
+    return undefined;
+  };
+  const clickIdDefault = resolveClickIdDefault();
 
   const inboundSource = inbound?.utm_source ?? clickIdDefault?.source;
   const taggedMedium =

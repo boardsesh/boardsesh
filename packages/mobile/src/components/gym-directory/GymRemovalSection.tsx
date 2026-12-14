@@ -84,17 +84,22 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
     return null;
   }
 
+  const removalHint = () => {
+    if (offer.kind === 'delete') {
+      return t('gymDelete.deleteHint');
+    }
+    if (offer.blocker === 'OTHER_BOARDS') {
+      return t('gymDelete.blockedOtherBoards');
+    }
+    return t('gymDelete.blockedClaimed');
+  };
   return (
     <View style={styles.section}>
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionLabel}>
         {t('gymDelete.section')}
       </Text>
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.description}>
-        {offer.kind === 'delete'
-          ? t('gymDelete.deleteHint')
-          : offer.blocker === 'OTHER_BOARDS'
-            ? t('gymDelete.blockedOtherBoards')
-            : t('gymDelete.blockedClaimed')}
+        {removalHint()}
       </Text>
       {offer.kind === 'delete' ? (
         <Button

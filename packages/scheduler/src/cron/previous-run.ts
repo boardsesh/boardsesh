@@ -79,12 +79,16 @@ export function createPreviousRunFinder(expression: CronExpression, timeZone: st
       matchMs = findLatestMatchMs(expression, timeZone, startMs, PREVIOUS_RUN_SEARCH_MINUTES);
     }
 
-    const answer =
-      matchMs === null
-        ? null
-        : matchMs === memo?.matchMs
-          ? memo.answer
-          : earliestInstantWithSameWallMinute(new Date(matchMs), timeZone);
+    const resolveAnswer = () => {
+      if (matchMs === null) {
+        return null;
+      }
+      if (matchMs === memo?.matchMs) {
+        return memo.answer;
+      }
+      return earliestInstantWithSameWallMinute(new Date(matchMs), timeZone);
+    };
+    const answer = resolveAnswer();
     memo = { startMs, matchMs, answer };
     return answer;
   };

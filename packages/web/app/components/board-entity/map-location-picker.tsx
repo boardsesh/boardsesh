@@ -273,6 +273,15 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
 
   const hasLocation = latitude != null && longitude != null;
 
+  const resolveHelperText = () => {
+    if (searchError === 'unavailable') {
+      return t('mapLocationPicker.searchUnavailable');
+    }
+    if (searchError === 'failed') {
+      return t('mapLocationPicker.searchFailed');
+    }
+    return undefined;
+  };
   return (
     <Accordion
       expanded={expanded}
@@ -314,13 +323,7 @@ export default function MapLocationPicker({ latitude, longitude, onChange }: Map
             value={searchQuery}
             onChange={(e) => handleAddressChange(e.target.value)}
             error={searchError !== null}
-            helperText={
-              searchError === 'unavailable'
-                ? t('mapLocationPicker.searchUnavailable')
-                : searchError === 'failed'
-                  ? t('mapLocationPicker.searchFailed')
-                  : undefined
-            }
+            helperText={resolveHelperText()}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault();

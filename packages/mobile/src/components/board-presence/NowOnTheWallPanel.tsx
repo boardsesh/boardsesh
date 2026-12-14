@@ -1069,26 +1069,32 @@ function NowOnTheWallPanelComponent(
     [currentClimb, systemColors, t],
   );
 
-  const listFooter = useMemo(
-    () =>
-      isLoadingOlder ? (
+  const listFooter = useMemo(() => {
+    if (isLoadingOlder) {
+      return (
         <View style={styles.historyFooter}>
           <ActivityIndicator size="small" accessibilityLabel={t('mobile.boardPresence.loadingMore')} />
         </View>
-      ) : hasMore ? (
-        <PressableSurface
-          onPress={loadOlder}
-          accessibilityRole="button"
-          accessibilityLabel={loadError ? t('mobile.boardPresence.retryHistory') : t('mobile.boardPresence.loadMore')}
-          style={styles.historyFooter}
-        >
-          <Text variant="subheadline" color={systemColors.accent}>
-            {loadError ? t('mobile.boardPresence.retryHistory') : t('mobile.boardPresence.loadMore')}
-          </Text>
-        </PressableSurface>
-      ) : null,
-    [isLoadingOlder, t, hasMore, loadOlder, loadError, brandColors.primary],
-  );
+      );
+    } else {
+      if (hasMore) {
+        return (
+          <PressableSurface
+            onPress={loadOlder}
+            accessibilityRole="button"
+            accessibilityLabel={loadError ? t('mobile.boardPresence.retryHistory') : t('mobile.boardPresence.loadMore')}
+            style={styles.historyFooter}
+          >
+            <Text variant="subheadline" color={systemColors.accent}>
+              {loadError ? t('mobile.boardPresence.retryHistory') : t('mobile.boardPresence.loadMore')}
+            </Text>
+          </PressableSurface>
+        );
+      } else {
+        return null;
+      }
+    }
+  }, [isLoadingOlder, t, hasMore, loadOlder, loadError, brandColors.primary]);
 
   const listContentContainerStyle = useMemo(
     () => ({ paddingBottom: spacing[4] + (variant === 'sheet' ? windowBottomInset : 0) }),

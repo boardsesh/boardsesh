@@ -236,23 +236,33 @@ export default function ManageBoards() {
     downloadFrame?.phase === 'downloading' &&
     downloadFrame.wireBytes === null &&
     downloadFrame.rowsProcessed !== undefined;
-  const currentTable =
-    downloadFrame?.phase === 'finishing'
-      ? null
-      : downloadFrame
-        ? isPagedFrame
-          ? `board_climbs:${downloadFrame.scopeKey}`
-          : downloadFrame.scopeKey
-        : null;
+  const resolveCurrentTable = () => {
+    if (downloadFrame?.phase === 'finishing') {
+      return null;
+    }
+    if (downloadFrame) {
+      if (isPagedFrame) {
+        return `board_climbs:${downloadFrame.scopeKey}`;
+      }
+      return downloadFrame.scopeKey;
+    }
+    return null;
+  };
+  const currentTable = resolveCurrentTable();
   const currentTableProcessed = downloadFrame?.rowsProcessed;
-  const currentPhase =
-    downloadFrame?.phase === 'finishing'
-      ? ('user_data' as const)
-      : downloadFrame
-        ? isPagedFrame
-          ? ('board_data' as const)
-          : ('bootstrap' as const)
-        : syncStatus.phase;
+  const resolveCurrentPhase = () => {
+    if (downloadFrame?.phase === 'finishing') {
+      return 'user_data' as const;
+    }
+    if (downloadFrame) {
+      if (isPagedFrame) {
+        return 'board_data' as const;
+      }
+      return 'bootstrap' as const;
+    }
+    return syncStatus.phase;
+  };
+  const currentPhase = resolveCurrentPhase();
   // Compatibility seam retained while the row API still accepts a boolean;
   // native snapshot progress is permanently enabled.
   const pendingUserStarted = useMemo(() => new Set(getPendingUserStartedDownloads()), [downloadActivity]);
@@ -661,12 +671,17 @@ export default function ManageBoards() {
   const navigation = useNavigation();
   const canAddBoards = isAuthenticated && !shouldUseOfflineList;
   useLayoutEffect(() => {
+    const resolveHeaderRight = () => {
+      if (canAddBoards) {
+        if (wizardEnabled) {
+          return () => <AddBoardButton onPress={onCreate} />;
+        }
+        return () => <AddBoardMenu onSelect={openAddRoute} />;
+      }
+      return undefined;
+    };
     navigation.setOptions({
-      headerRight: canAddBoards
-        ? wizardEnabled
-          ? () => <AddBoardButton onPress={onCreate} />
-          : () => <AddBoardMenu onSelect={openAddRoute} />
-        : undefined,
+      headerRight: resolveHeaderRight(),
     });
   }, [navigation, canAddBoards, openAddRoute, onCreate, wizardEnabled]);
 
@@ -855,6 +870,45 @@ export default function ManageBoards() {
     );
   }
 
+  const resolveListHeaderComponent = () => {
+    if (showOfflineList) {
+      const resolveBoardPickerNotice = () => {
+        if (noticeKey === 'pickerNoticeOfflineMode') {
+          return t('mobile.offline.pickerNoticeOfflineMode');
+        } else {
+          if (noticeKey === 'pickerNoticeUnreachable') {
+            return t('mobile.offline.pickerNoticeUnreachable');
+          } else {
+            return t('mobile.offline.pickerNotice');
+          }
+        }
+      };
+      return (
+        <View style={styles.listHeader}>
+          {/* Only a phone with no signal actually has "no signal" — Offline
+                  mode, a Boardsesh outage, the profile failure and the lying
+                  connection each read differently. Literal `t()` keys: the i18n
+                  linter rejects a computed one. */}
+          <Text tone="secondary" variant="subheadline">
+            {resolveBoardPickerNotice()}
+          </Text>
+        </View>
+      );
+    }
+    if (items.length > 0 && offlineStoragePaused && offlineDownloadsEnabled) {
+      return (
+        <View style={styles.listHeader}>
+          <View style={styles.pausedNotice}>
+            <Text variant="headline">{tCommon('mobile.settings.storage.downgradeTitle')}</Text>
+            <Text tone="secondary" variant="subheadline">
+              {tCommon('mobile.settings.storage.downgradeSubtitle')}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <FlashList
@@ -864,32 +918,7 @@ export default function ManageBoards() {
         getItemType={getItemType}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom }}
-        ListHeaderComponent={
-          showOfflineList ? (
-            <View style={styles.listHeader}>
-              {/* Only a phone with no signal actually has "no signal" — Offline
-                  mode, a Boardsesh outage, the profile failure and the lying
-                  connection each read differently. Literal `t()` keys: the i18n
-                  linter rejects a computed one. */}
-              <Text tone="secondary" variant="subheadline">
-                {noticeKey === 'pickerNoticeOfflineMode'
-                  ? t('mobile.offline.pickerNoticeOfflineMode')
-                  : noticeKey === 'pickerNoticeUnreachable'
-                    ? t('mobile.offline.pickerNoticeUnreachable')
-                    : t('mobile.offline.pickerNotice')}
-              </Text>
-            </View>
-          ) : items.length > 0 && offlineStoragePaused && offlineDownloadsEnabled ? (
-            <View style={styles.listHeader}>
-              <View style={styles.pausedNotice}>
-                <Text variant="headline">{tCommon('mobile.settings.storage.downgradeTitle')}</Text>
-                <Text tone="secondary" variant="subheadline">
-                  {tCommon('mobile.settings.storage.downgradeSubtitle')}
-                </Text>
-              </View>
-            </View>
-          ) : null
-        }
+        ListHeaderComponent={resolveListHeaderComponent()}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Icon name="boards" size={48} color={systemColors.tertiaryLabel} />

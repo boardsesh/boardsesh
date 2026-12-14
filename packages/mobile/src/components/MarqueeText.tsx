@@ -117,6 +117,59 @@ export const MarqueeText = memo(function MarqueeText({
     setContentWidth((previous) => (previous === width ? previous : width));
   }, []);
 
+  const resolveMarqueeText = () => {
+    if (shouldScroll) {
+      return (
+        <MarqueeScroller overflow={overflow}>
+          {/* Pin to the full measured width and clip (don't ellipsize): otherwise
+              RN measures numberOfLines=1 against the clip width and the scrolling
+              copy keeps a "…" at the edge while it slides. */}
+          <Text
+            variant={variant}
+            color={color}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={[
+              textStyle,
+              {
+                width: contentWidth,
+              },
+            ]}
+          >
+            {children}
+          </Text>
+        </MarqueeScroller>
+      );
+    }
+    if (shrinksToFit) {
+      return (
+        <Text
+          variant={variant}
+          color={color}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={shrinkToFitScale}
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
+          style={textStyle}
+        >
+          {children}
+        </Text>
+      );
+    }
+    return (
+      <Text
+        variant={variant}
+        color={color}
+        numberOfLines={fallbackNumberOfLines}
+        ellipsizeMode="tail"
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={textStyle}
+      >
+        {children}
+      </Text>
+    );
+  };
   return (
     <View style={[styles.clip, style]} onLayout={onClipLayout}>
       {/* Off-layout measurer: a row sizes its child to content width (the main
@@ -150,46 +203,7 @@ export const MarqueeText = memo(function MarqueeText({
           clip is always min(room, name width). */}
       {shrinkToFitScale !== undefined ? <View style={[styles.widthStrut, { width: contentWidth }]} /> : null}
 
-      {shouldScroll ? (
-        <MarqueeScroller overflow={overflow}>
-          {/* Pin to the full measured width and clip (don't ellipsize): otherwise
-              RN measures numberOfLines=1 against the clip width and the scrolling
-              copy keeps a "…" at the edge while it slides. */}
-          <Text
-            variant={variant}
-            color={color}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-            maxFontSizeMultiplier={maxFontSizeMultiplier}
-            style={[textStyle, { width: contentWidth }]}
-          >
-            {children}
-          </Text>
-        </MarqueeScroller>
-      ) : shrinksToFit ? (
-        <Text
-          variant={variant}
-          color={color}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={shrinkToFitScale}
-          maxFontSizeMultiplier={maxFontSizeMultiplier}
-          style={textStyle}
-        >
-          {children}
-        </Text>
-      ) : (
-        <Text
-          variant={variant}
-          color={color}
-          numberOfLines={fallbackNumberOfLines}
-          ellipsizeMode="tail"
-          maxFontSizeMultiplier={maxFontSizeMultiplier}
-          style={textStyle}
-        >
-          {children}
-        </Text>
-      )}
+      {resolveMarqueeText()}
     </View>
   );
 });

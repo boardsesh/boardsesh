@@ -213,12 +213,11 @@ export const climbMutations = {
     const storedDescription = usesAuroraNoMatchDescription(boardType)
       ? withNoMatch(validated.description ?? '', false)
       : (validated.description ?? '');
-    const storedCharacteristics =
+    const shouldStoreCharacteristics =
       authoring.knownCharacteristics ||
       nextCharacteristics.length > 0 ||
-      (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(storedDescription))
-        ? nextCharacteristics
-        : null;
+      (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(storedDescription));
+    const storedCharacteristics = shouldStoreCharacteristics ? nextCharacteristics : null;
 
     const now = new Date().toISOString();
     const publishedAt = validated.isDraft ? null : now;
@@ -862,12 +861,16 @@ export const climbMutations = {
       // description-derived no_match when there is no array yet) so writing an
       // explicit array for the first time carries the legacy flag forward instead
       // of quietly dropping it.
-      let nextCharacteristics =
-        existing.characteristics != null
-          ? [...existing.characteristics]
-          : usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(existing.description)
-            ? [CLIMB_CHARACTERISTICS.NO_MATCH as string]
-            : [];
+      const existingRules = (): string[] => {
+        if (existing.characteristics != null) {
+          return [...existing.characteristics];
+        }
+        if (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(existing.description)) {
+          return [CLIMB_CHARACTERISTICS.NO_MATCH];
+        }
+        return [];
+      };
+      let nextCharacteristics = existingRules();
       let characteristicsChanged = false;
       let nextDescription = existing.description ?? '';
 
@@ -934,12 +937,11 @@ export const climbMutations = {
       }
 
       // Woods persists `[]` where other boards persist NULL — see saveClimb.
-      const storedCharacteristics =
+      const shouldStoreCharacteristics =
         authoring.knownCharacteristics ||
         nextCharacteristics.length > 0 ||
-        (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(nextDescription))
-          ? nextCharacteristics
-          : null;
+        (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(nextDescription));
+      const storedCharacteristics = shouldStoreCharacteristics ? nextCharacteristics : null;
 
       // Both signatures are read off the row as it is and as it will be, not off
       // the request: the gate query computes its side from the stored columns, so

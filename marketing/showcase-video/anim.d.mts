@@ -49,6 +49,8 @@ export function footageAt(
   frameCount: number,
 ): number;
 
+export function storeSearchDefaultPhonePose(scene: { id: string }, index: number, count: number): Required<Pose>;
+
 export function searchPhonePose<T extends Pose>(
   takeId: string | undefined,
   phoneCount: number,

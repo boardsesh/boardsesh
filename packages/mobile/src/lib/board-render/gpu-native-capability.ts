@@ -12,11 +12,15 @@ function readApiVersion(): number {
     const { requireOptionalNativeModule } = require('expo-modules-core') as typeof import('expo-modules-core');
     const nativeModule = requireOptionalNativeModule<{ apiVersion?: unknown }>('ClimbOverlayGPU');
     const apiVersion = nativeModule?.apiVersion;
-    return typeof apiVersion === 'number' && Number.isSafeInteger(apiVersion) && apiVersion > 0
-      ? apiVersion
-      : nativeModule
-        ? 1
-        : 0;
+    if (typeof apiVersion === 'number' && Number.isSafeInteger(apiVersion) && apiVersion > 0) {
+      return apiVersion;
+    } else {
+      if (nativeModule) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
   } catch {
     return 0;
   }

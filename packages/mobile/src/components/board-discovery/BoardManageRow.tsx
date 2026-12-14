@@ -154,55 +154,91 @@ function BoardManageRowComponent({
   // dialog quoted. Falls back to the plain "Downloading board…" string whenever
   // there is no frame yet — first render, flag off, or a downloader that never
   // reports.
-  const bootstrapProgressStatus = downloadProgress
-    ? downloadProgress.phase === 'grades'
-      ? t('mobile.offline.bootstrapGrades')
-      : downloadProgress.phase === 'finishing'
-        ? (finishingRowsStatus ?? t('mobile.offline.finalizing'))
-        : downloadProgress.stage === 'manifest'
-          ? t('mobile.offline.bootstrapPreparing')
-          : downloadProgress.stage === 'import'
-            ? t('mobile.offline.bootstrapImporting')
-            : downloadProgress.bytesDone !== null && downloadProgress.bytesTotal !== null
-              ? t('mobile.offline.bootstrapDownloading', {
-                  done: formatBytes(downloadProgress.bytesDone, i18n.language),
-                  total: formatBytes(downloadProgress.bytesTotal, i18n.language),
-                })
-              : downloadProgress.rowsProcessed !== undefined
-                ? t('mobile.offline.downloadingCount', { count: downloadProgress.rowsProcessed })
-                : t('mobile.offline.bootstrapDownloadingUnknown', {
-                    total: formatBytes(downloadProgress.bytesTotal ?? 0, i18n.language),
-                  })
-    : null;
+  const resolveBootstrapProgressStatus = () => {
+    if (downloadProgress) {
+      if (downloadProgress.phase === 'grades') {
+        return t('mobile.offline.bootstrapGrades');
+      }
+      if (downloadProgress.phase === 'finishing') {
+        return finishingRowsStatus ?? t('mobile.offline.finalizing');
+      }
+      if (downloadProgress.stage === 'manifest') {
+        return t('mobile.offline.bootstrapPreparing');
+      }
+      if (downloadProgress.stage === 'import') {
+        return t('mobile.offline.bootstrapImporting');
+      }
+      if (downloadProgress.bytesDone !== null && downloadProgress.bytesTotal !== null) {
+        return t('mobile.offline.bootstrapDownloading', {
+          done: formatBytes(downloadProgress.bytesDone, i18n.language),
+          total: formatBytes(downloadProgress.bytesTotal, i18n.language),
+        });
+      }
+      if (downloadProgress.rowsProcessed !== undefined) {
+        return t('mobile.offline.downloadingCount', {
+          count: downloadProgress.rowsProcessed,
+        });
+      }
+      return t('mobile.offline.bootstrapDownloadingUnknown', {
+        total: formatBytes(downloadProgress.bytesTotal ?? 0, i18n.language),
+      });
+    }
+    return null;
+  };
+  const bootstrapProgressStatus = resolveBootstrapProgressStatus();
 
-  const offlineStatus =
-    effectiveDownloadNotice === 'snapshot-retrying'
-      ? t('mobile.offline.snapshotRetrying')
-      : effectiveDownloadNotice === 'paged-fallback'
-        ? showsPagedFallbackCount
-          ? t('mobile.offline.pagedFallbackActive')
-          : t('mobile.offline.pagedFallbackPending')
-        : downloadState === 'downloading'
-          ? (bootstrapProgressStatus ??
-            (isBootstrapping
-              ? (bootstrapProgressStatus ?? t('mobile.offline.bootstrapping'))
-              : t('mobile.offline.downloadingCount', { count: downloadCount ?? 0 })))
-          : downloadState === 'downloaded'
-            ? t('mobile.offline.available')
-            : downloadState === 'finalizing'
-              ? (finishingRowsStatus ?? t('mobile.offline.finalizing'))
-              : downloadState === 'pending'
-                ? t('mobile.offline.pending')
-                : null;
+  const resolveOfflineStatus = () => {
+    if (effectiveDownloadNotice === 'snapshot-retrying') {
+      return t('mobile.offline.snapshotRetrying');
+    }
+    if (effectiveDownloadNotice === 'paged-fallback') {
+      if (showsPagedFallbackCount) {
+        return t('mobile.offline.pagedFallbackActive');
+      }
+      return t('mobile.offline.pagedFallbackPending');
+    }
+    if (downloadState === 'downloading') {
+      return (
+        bootstrapProgressStatus ??
+        (isBootstrapping
+          ? (bootstrapProgressStatus ?? t('mobile.offline.bootstrapping'))
+          : t('mobile.offline.downloadingCount', {
+              count: downloadCount ?? 0,
+            }))
+      );
+    }
+    if (downloadState === 'downloaded') {
+      return t('mobile.offline.available');
+    }
+    if (downloadState === 'finalizing') {
+      return finishingRowsStatus ?? t('mobile.offline.finalizing');
+    }
+    if (downloadState === 'pending') {
+      return t('mobile.offline.pending');
+    }
+    return null;
+  };
+  const offlineStatus = resolveOfflineStatus();
 
-  const offlineStatusAccessibilityLabel =
-    effectiveDownloadNotice === 'snapshot-retrying'
-      ? t('mobile.offline.snapshotRetryingAria', { name: board.name })
-      : effectiveDownloadNotice === 'paged-fallback'
-        ? showsPagedFallbackCount
-          ? t('mobile.offline.pagedFallbackActiveAria', { name: board.name })
-          : t('mobile.offline.pagedFallbackPendingAria', { name: board.name })
-        : undefined;
+  const resolveOfflineStatusAccessibilityLabel = () => {
+    if (effectiveDownloadNotice === 'snapshot-retrying') {
+      return t('mobile.offline.snapshotRetryingAria', {
+        name: board.name,
+      });
+    }
+    if (effectiveDownloadNotice === 'paged-fallback') {
+      if (showsPagedFallbackCount) {
+        return t('mobile.offline.pagedFallbackActiveAria', {
+          name: board.name,
+        });
+      }
+      return t('mobile.offline.pagedFallbackPendingAria', {
+        name: board.name,
+      });
+    }
+    return undefined;
+  };
+  const offlineStatusAccessibilityLabel = resolveOfflineStatusAccessibilityLabel();
   const pagedFallbackProgress = showsPagedFallbackCount
     ? (finishingRowsStatus ?? t('mobile.offline.downloadingCount', { count: downloadCount ?? 0 }))
     : null;

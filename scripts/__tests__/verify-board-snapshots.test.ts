@@ -52,12 +52,16 @@ async function sqliteFixture(kind: 'main' | 'grades' | 'catalog', artifactShape:
   database.exec(
     `CREATE TABLE snapshot_meta (table_name TEXT PRIMARY KEY, row_count INTEGER, built_at TEXT, schema_version INTEGER, format_version INTEGER, watermark_updated_at TEXT, watermark_sync_seq TEXT)`,
   );
-  const tables =
-    kind === 'catalog'
-      ? CATALOG_SNAPSHOT_TABLES.map(({ name }) => name)
-      : kind === 'grades'
-        ? ['board_climb_grades']
-        : ['board_climbs', 'board_climb_stats'];
+  const resolveTables = () => {
+    if (kind === 'catalog') {
+      return CATALOG_SNAPSHOT_TABLES.map(({ name }) => name);
+    }
+    if (kind === 'grades') {
+      return ['board_climb_grades'];
+    }
+    return ['board_climbs', 'board_climb_stats'];
+  };
+  const tables = resolveTables();
   for (const tableName of tables) {
     if (kind === 'catalog') {
       database.exec(`CREATE TABLE ${tableName} (id INTEGER); INSERT INTO ${tableName} VALUES (1)`);
@@ -113,12 +117,16 @@ async function fixture(artifactShape: 1 | 2 = 1) {
       contentEncoding,
       cacheControl: 'public, max-age=31536000, immutable',
     });
-    const tableNames =
-      kind === 'catalog'
-        ? CATALOG_SNAPSHOT_TABLES.map(({ name }) => name)
-        : kind === 'grades'
-          ? ['board_climb_grades']
-          : ['board_climbs', 'board_climb_stats'];
+    const resolveTableNames = () => {
+      if (kind === 'catalog') {
+        return CATALOG_SNAPSHOT_TABLES.map(({ name }) => name);
+      }
+      if (kind === 'grades') {
+        return ['board_climb_grades'];
+      }
+      return ['board_climbs', 'board_climb_stats'];
+    };
+    const tableNames = resolveTableNames();
     return {
       key,
       url: `${BASE}/${key}`,

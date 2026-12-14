@@ -35,11 +35,14 @@ export async function getProfileData(
 ): Promise<UserProfile | null> {
   const publicOnly = options.publicOnly === true;
   const suppliedToken = options.authToken;
-  const authToken = publicOnly
-    ? undefined
-    : Object.hasOwn(options, 'authToken')
-      ? suppliedToken
-      : await getServerAuthToken();
+  let authToken: string | undefined;
+  if (!publicOnly) {
+    if (Object.hasOwn(options, 'authToken')) {
+      authToken = suppliedToken;
+    } else {
+      authToken = await getServerAuthToken();
+    }
+  }
   const { publicProfile: profile } = await executeAuthenticatedGraphQL<ProfileResponse>(
     `
     query WebProfile($userId: ID!) {

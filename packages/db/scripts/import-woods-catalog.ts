@@ -76,11 +76,16 @@ async function importWoodsCatalog() {
   // into packages/db. Falls back to process.cwd() when the script is run
   // directly (plain tsx), where the two are the same directory.
   const invocationCwd = process.env.INIT_CWD ?? process.cwd();
-  const catalogDir = positional
-    ? path.resolve(invocationCwd, positional)
-    : envDir
-      ? path.resolve(invocationCwd, envDir)
-      : DEFAULT_DIR;
+  const resolveCatalogDir = () => {
+    if (positional) {
+      return path.resolve(invocationCwd, positional);
+    }
+    if (envDir) {
+      return path.resolve(invocationCwd, envDir);
+    }
+    return DEFAULT_DIR;
+  };
+  const catalogDir = resolveCatalogDir();
 
   if (!fs.existsSync(catalogDir) || !fs.statSync(catalogDir).isDirectory()) {
     console.error(`❌ Catalog directory not found: ${catalogDir}`);

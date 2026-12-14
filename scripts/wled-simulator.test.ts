@@ -17,7 +17,16 @@ import {
 /** Route the real Boardsesh driver's HTTP calls into the simulator state. */
 function simulatedFetch(state: WledSimulatorState, clock: { now: number }): typeof fetch {
   return async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     const path = new URL(url).pathname;
     if (init?.method === 'POST') {
       if (typeof init.body !== 'string') {

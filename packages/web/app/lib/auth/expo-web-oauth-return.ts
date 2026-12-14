@@ -203,7 +203,15 @@ function responseErrorCode(response: Response): string | null {
   try {
     const candidate = new URL(location, 'https://auth.invalid');
     const error = candidate.searchParams.get('error');
-    return error && KNOWN_ERROR_CODES.has(error) ? error : error ? 'OAuthCallback' : null;
+    if (error && KNOWN_ERROR_CODES.has(error)) {
+      return error;
+    } else {
+      if (error) {
+        return 'OAuthCallback';
+      } else {
+        return null;
+      }
+    }
   } catch {
     return null;
   }

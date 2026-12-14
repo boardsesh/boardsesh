@@ -49,9 +49,13 @@ export default function GymOwnerPrompts(props: Props) {
       mounted = false;
     };
   }, [expectedViewerKey, session.status, attempt, props.canEdit]);
-  return Runtime ? (
-    <Runtime {...props} />
-  ) : failed ? (
-    <Button onClick={() => setAttempt((previous) => previous + 1)}>{t('actions.retry')}</Button>
-  ) : null;
+  if (Runtime) {
+    return <Runtime {...props} />;
+  } else {
+    if (failed) {
+      return <Button onClick={() => setAttempt((previous) => previous + 1)}>{t('actions.retry')}</Button>;
+    } else {
+      return null;
+    }
+  }
 }

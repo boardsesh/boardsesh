@@ -410,7 +410,16 @@ describe('selected physical iPhone runner', () => {
     evidence.secret('private-password');
     const calls: Array<{ method: string; path: string; body: Record<string, unknown> }> = [];
     const fetch = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
-      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const resolveUrl = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const url = new URL(resolveUrl());
       const method = options?.method ?? 'GET';
       if (options?.body && typeof options.body !== 'string') {
         throw new Error('Expected serialized JSON body');

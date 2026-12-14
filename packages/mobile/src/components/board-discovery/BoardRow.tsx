@@ -176,24 +176,47 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
   );
 
   const checkmark = selected ? <Icon name="check.small" size={17} color={selection.checkmark} /> : null;
-  const accessory = hasMenuRows ? (
-    <View style={styles.trailing}>
-      {checkmark}
-      <AppMenu
-        // A new board here gets a fresh ⋯, which closes a menu drawn for the last one.
-        key={item.key}
-        iconName="more"
-        iconAppearance="plain"
-        anchorSize={BOARD_MENU_BUTTON_SIZE}
-        accessibilityLabel={actionsLabel}
-        actions={menuActions}
-        onSelectIndex={selectFromMenuButton}
-      />
-    </View>
-  ) : selected ? (
-    'checkmark'
-  ) : undefined;
+  const resolveAccessory = () => {
+    if (hasMenuRows) {
+      return (
+        <View style={styles.trailing}>
+          {checkmark}
+          <AppMenu
+            // A new board here gets a fresh ⋯, which closes a menu drawn for the last one.
+            key={item.key}
+            iconName="more"
+            iconAppearance="plain"
+            anchorSize={BOARD_MENU_BUTTON_SIZE}
+            accessibilityLabel={actionsLabel}
+            actions={menuActions}
+            onSelectIndex={selectFromMenuButton}
+          />
+        </View>
+      );
+    }
+    if (selected) {
+      return 'checkmark' as const;
+    }
+    return undefined;
+  };
+  const accessory = resolveAccessory();
 
+  const resolveStatus = () => {
+    if ((item.openReportCount ?? 0) > 0) {
+      return <StatusPill label={t('reportReview.statusPill')} tone="warning" testID="board-row-reported" />;
+    }
+    if (item.badge) {
+      return <StatusPill label={item.badge} testID="board-row-badge" />;
+    }
+    if (item.accessLocked) {
+      return (
+        <View testID="board-row-locked">
+          <Icon name="lock" size={BOARD_SUBTITLE_GLYPH_SIZE} color={systemColors.secondaryLabel} />
+        </View>
+      );
+    }
+    return undefined;
+  };
   return (
     <ArtRow
       art={art}
@@ -203,17 +226,7 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
       titleVariant="body"
       subtitle={<BoardRowSubtitle item={item} copy={copy} />}
       // Beside the title, never on the art: a report waits on this climber.
-      status={
-        (item.openReportCount ?? 0) > 0 ? (
-          <StatusPill label={t('reportReview.statusPill')} tone="warning" testID="board-row-reported" />
-        ) : item.badge ? (
-          <StatusPill label={item.badge} testID="board-row-badge" />
-        ) : item.accessLocked ? (
-          <View testID="board-row-locked">
-            <Icon name="lock" size={BOARD_SUBTITLE_GLYPH_SIZE} color={systemColors.secondaryLabel} />
-          </View>
-        ) : undefined
-      }
+      status={resolveStatus()}
       accessory={accessory}
       selected={selected}
       onPress={handlePress}

@@ -170,10 +170,16 @@ function MiniPlayerFavoriteButton({
     bluetoothConnected,
     source: 'mini_player',
   });
+  const favoriteColor = () => {
+    if (isFavorited) {
+      return actionColors.favoriteSelected;
+    }
+    return wideLayout ? systemColors.secondaryLabel : undefined;
+  };
   return (
     <MiniPlayerIconButton
       iconName={isFavorited ? 'favorite.fill' : 'favorite'}
-      iconColor={isFavorited ? actionColors.favoriteSelected : wideLayout ? systemColors.secondaryLabel : undefined}
+      iconColor={favoriteColor()}
       iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
       accessibilityLabel={
         isFavorited ? t('playView.actionBar.removeFavoriteAria') : t('playView.actionBar.addFavoriteAria')
@@ -297,12 +303,18 @@ function MiniPlayerMirrorButton({
     [showsBadge, boardName, layoutId, climb.uuid, angle, holdsRevisionNumber],
   );
   const label = isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria');
+  const mirrorColor = () => {
+    if (isMirrored) {
+      return brandColors.primary;
+    }
+    return wideLayout ? systemColors.secondaryLabel : undefined;
+  };
   return (
     <MirrorBadgeStatus target={badgeTarget}>
       {(mirrorStatus) => (
         <MiniPlayerIconButton
           iconName={isMirrored ? 'mirror.fill' : 'mirror'}
-          iconColor={isMirrored ? brandColors.primary : wideLayout ? systemColors.secondaryLabel : undefined}
+          iconColor={mirrorColor()}
           iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
           selected={isMirrored}
           accessibilityLabel={mirrorToggleLabel(t, label, mirrorStatus)}

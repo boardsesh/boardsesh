@@ -71,22 +71,31 @@ export function OfflineDownloadPill() {
     boards.find((board) => offlineBoardKeyForBoard(board) === frame.scopeKey)?.name ??
     BOARD_NAMES[frame.scopeKey.split(':')[0]] ??
     t('mobile.offline.pill.board');
-  const phaseLabel =
-    activity.status === 'done'
-      ? t('mobile.offline.pill.done')
-      : activity.status === 'failed'
-        ? t('mobile.offline.pill.failed')
-        : activity.status === 'waiting'
-          ? t('mobile.offline.pill.waiting')
-          : frame.phase === 'preparing'
-            ? t('mobile.offline.bootstrapPreparing')
-            : frame.phase === 'unpacking'
-              ? t('mobile.offline.bootstrapImporting')
-              : frame.phase === 'grades'
-                ? t('mobile.offline.bootstrapGrades')
-                : frame.phase === 'finishing'
-                  ? t('mobile.offline.finalizing')
-                  : t('mobile.offline.bootstrapping');
+  const resolvePhaseLabel = () => {
+    if (activity.status === 'done') {
+      return t('mobile.offline.pill.done');
+    }
+    if (activity.status === 'failed') {
+      return t('mobile.offline.pill.failed');
+    }
+    if (activity.status === 'waiting') {
+      return t('mobile.offline.pill.waiting');
+    }
+    if (frame.phase === 'preparing') {
+      return t('mobile.offline.bootstrapPreparing');
+    }
+    if (frame.phase === 'unpacking') {
+      return t('mobile.offline.bootstrapImporting');
+    }
+    if (frame.phase === 'grades') {
+      return t('mobile.offline.bootstrapGrades');
+    }
+    if (frame.phase === 'finishing') {
+      return t('mobile.offline.finalizing');
+    }
+    return t('mobile.offline.bootstrapping');
+  };
+  const phaseLabel = resolvePhaseLabel();
   const percent = frame.fraction === null ? null : Math.round(frame.fraction * 100);
   return (
     <TabBarHideFollower zIndex={100}>

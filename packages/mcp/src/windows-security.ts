@@ -66,10 +66,13 @@ async function runPrivateAcl(
       windowsHide: true,
     });
   } catch (error) {
-    const stderr =
-      typeof error === 'object' && error !== null && 'stderr' in error && typeof error.stderr === 'string'
-        ? error.stderr
-        : '';
+    const resolveStderr = () => {
+      if (typeof error === 'object' && error !== null && 'stderr' in error && typeof error.stderr === 'string') {
+        return error.stderr;
+      }
+      return '' as const;
+    };
+    const stderr = resolveStderr();
     const reason = /mcp-acl:([a-z-]+)/.exec(stderr)?.[1] ?? 'powershell-failed';
     const failure = new McpError(
       'unsafe_permissions',

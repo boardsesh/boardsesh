@@ -114,12 +114,23 @@ export function GradeRangeRail({
   }, [centerOnEmpty, bound, grades, stops, sendDifficultyIds, lastUsedGradeId]);
 
   const stopAccessibilityLabel = useCallback(
-    (stop: GradeRailStop, state: RangeRailStopState) =>
-      state === 'end'
-        ? t('mobile.gradeRail.selectedFilterAria', { grade: stop.label })
-        : state === 'inRange'
-          ? t('mobile.gradeRail.rangeFilterAria', { grade: stop.label })
-          : t('mobile.gradeRail.setFilterAria', { grade: stop.label }),
+    (stop: GradeRailStop, state: RangeRailStopState) => {
+      if (state === 'end') {
+        return t('mobile.gradeRail.selectedFilterAria', {
+          grade: stop.label,
+        });
+      } else {
+        if (state === 'inRange') {
+          return t('mobile.gradeRail.rangeFilterAria', {
+            grade: stop.label,
+          });
+        } else {
+          return t('mobile.gradeRail.setFilterAria', {
+            grade: stop.label,
+          });
+        }
+      }
+    },
     [t],
   );
 
@@ -258,21 +269,39 @@ export function GradeSingleSelectRail({
         const gradeColor = getGradeColor(grade.name) ?? DEFAULT_GRADE_COLOR;
         const selected = grade.difficultyId === selectedDifficultyId;
         const consensus = !selected && grade.difficultyId === consensusDifficultyId;
+        const resolveTone = () => {
+          if (selected) {
+            return 'selected' as const;
+          }
+          if (consensus) {
+            return 'consensus' as const;
+          }
+          return 'neutral' as const;
+        };
+        const resolveAccessibilityLabel = () => {
+          if (selected) {
+            return t('mobile.gradeRail.selectedLogGradeAria', {
+              grade: label,
+            });
+          }
+          if (consensus) {
+            return t('mobile.gradeRail.consensusGradeAria', {
+              grade: label,
+            });
+          }
+          return t('mobile.gradeRail.setLogGradeAria', {
+            grade: label,
+          });
+        };
         return (
           <GradeChip
             key={grade.difficultyId}
             label={label}
-            tone={selected ? 'selected' : consensus ? 'consensus' : 'neutral'}
+            tone={resolveTone()}
             colorway={colorway}
             gradeColor={gradeColor}
             onPress={() => handleSelect(grade.difficultyId)}
-            accessibilityLabel={
-              selected
-                ? t('mobile.gradeRail.selectedLogGradeAria', { grade: label })
-                : consensus
-                  ? t('mobile.gradeRail.consensusGradeAria', { grade: label })
-                  : t('mobile.gradeRail.setLogGradeAria', { grade: label })
-            }
+            accessibilityLabel={resolveAccessibilityLabel()}
             accessibilityState={{ selected }}
             onLayout={({ nativeEvent }) => onChipLayout(grade.difficultyId, nativeEvent.layout)}
           />

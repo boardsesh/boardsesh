@@ -199,6 +199,157 @@ export default function BoardSetupChangesPanel() {
     }
   };
 
+  const renderSetupChangesResult = () => {
+    if (loading && changes.length === 0 && !tokenUnavailable) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 4,
+          }}
+        >
+          <CircularProgress />
+        </Box>
+      );
+    }
+    if (changes.length === 0 && !listFailed) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            py: 2,
+          }}
+        >
+          {t('boardReports.setupChanges.empty')}
+        </Typography>
+      );
+    }
+    return (
+      <Stack spacing={1.5}>
+        {changes.map((change) => (
+          <Paper
+            key={change.eventId}
+            variant="outlined"
+            sx={{
+              p: 2,
+            }}
+            data-testid={`setup-change-${change.eventId}`}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 1,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+              }}
+            >
+              <MuiLink
+                component={LocaleLink}
+                href={setupChangeBoardHref(change.board)}
+                sx={{
+                  ...linkSx,
+                  fontWeight: themeTokens.typography.fontWeight.semibold,
+                }}
+              >
+                {change.board.name}
+              </MuiLink>
+              {change.gym && (
+                <>
+                  <Typography component="span" color="text.secondary" aria-hidden>
+                    ·
+                  </Typography>
+                  <MuiLink component={LocaleLink} href={setupChangeGymHref(change.gym)} sx={linkSx}>
+                    {change.gym.name}
+                  </MuiLink>
+                </>
+              )}
+              <Chip
+                size="small"
+                variant={change.state === 'LIVE' ? 'filled' : 'outlined'}
+                color={change.state === 'LIVE' ? 'success' : 'default'}
+                label={stateLabel(change.state)}
+              />
+            </Box>
+
+            <Box
+              component="dl"
+              sx={{
+                m: 0,
+                mt: 1,
+                display: 'grid',
+                gridTemplateColumns: 'auto 1fr',
+                columnGap: 1.5,
+              }}
+            >
+              <Typography component="dt" variant="body2" color="text.secondary">
+                {t('boardReports.setupChanges.before')}
+              </Typography>
+              <Typography
+                component="dd"
+                variant="body2"
+                sx={{
+                  m: 0,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {boardSetupSummary(change.board.boardType, change.before)}
+              </Typography>
+              <Typography component="dt" variant="body2" color="text.secondary">
+                {t('boardReports.setupChanges.after')}
+              </Typography>
+              <Typography
+                component="dd"
+                variant="body2"
+                sx={{
+                  m: 0,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {boardSetupSummary(change.board.boardType, change.after)}
+              </Typography>
+            </Box>
+
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{
+                mt: 1,
+              }}
+            >
+              {t('boardReports.setupChanges.byLine', {
+                name: change.climberDisplayName || t('boardReports.reporterUnknown'),
+                when: relativeTime(change.createdAt),
+              })}
+            </Typography>
+
+            {canUndoSetupChange(change) && (
+              <Box
+                sx={{
+                  mt: 1.5,
+                }}
+              >
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setConfirm(change)}
+                  disabled={undoingEventId !== null}
+                  loading={undoingEventId === change.eventId}
+                  sx={{
+                    textTransform: 'none',
+                    minHeight: 44,
+                  }}
+                >
+                  {t('boardReports.setupChanges.undo')}
+                </Button>
+              </Box>
+            )}
+          </Paper>
+        ))}
+      </Stack>
+    );
+  };
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2, maxWidth: '68ch' }}>
@@ -219,87 +370,7 @@ export default function BoardSetupChangesPanel() {
         </Alert>
       )}
 
-      {loading && changes.length === 0 && !tokenUnavailable ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      ) : changes.length === 0 && !listFailed ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-          {t('boardReports.setupChanges.empty')}
-        </Typography>
-      ) : (
-        <Stack spacing={1.5}>
-          {changes.map((change) => (
-            <Paper key={change.eventId} variant="outlined" sx={{ p: 2 }} data-testid={`setup-change-${change.eventId}`}>
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                <MuiLink
-                  component={LocaleLink}
-                  href={setupChangeBoardHref(change.board)}
-                  sx={{ ...linkSx, fontWeight: themeTokens.typography.fontWeight.semibold }}
-                >
-                  {change.board.name}
-                </MuiLink>
-                {change.gym && (
-                  <>
-                    <Typography component="span" color="text.secondary" aria-hidden>
-                      ·
-                    </Typography>
-                    <MuiLink component={LocaleLink} href={setupChangeGymHref(change.gym)} sx={linkSx}>
-                      {change.gym.name}
-                    </MuiLink>
-                  </>
-                )}
-                <Chip
-                  size="small"
-                  variant={change.state === 'LIVE' ? 'filled' : 'outlined'}
-                  color={change.state === 'LIVE' ? 'success' : 'default'}
-                  label={stateLabel(change.state)}
-                />
-              </Box>
-
-              <Box
-                component="dl"
-                sx={{ m: 0, mt: 1, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5 }}
-              >
-                <Typography component="dt" variant="body2" color="text.secondary">
-                  {t('boardReports.setupChanges.before')}
-                </Typography>
-                <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>
-                  {boardSetupSummary(change.board.boardType, change.before)}
-                </Typography>
-                <Typography component="dt" variant="body2" color="text.secondary">
-                  {t('boardReports.setupChanges.after')}
-                </Typography>
-                <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: 'anywhere' }}>
-                  {boardSetupSummary(change.board.boardType, change.after)}
-                </Typography>
-              </Box>
-
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                {t('boardReports.setupChanges.byLine', {
-                  name: change.climberDisplayName || t('boardReports.reporterUnknown'),
-                  when: relativeTime(change.createdAt),
-                })}
-              </Typography>
-
-              {canUndoSetupChange(change) && (
-                <Box sx={{ mt: 1.5 }}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    onClick={() => setConfirm(change)}
-                    disabled={undoingEventId !== null}
-                    loading={undoingEventId === change.eventId}
-                    sx={{ textTransform: 'none', minHeight: 44 }}
-                  >
-                    {t('boardReports.setupChanges.undo')}
-                  </Button>
-                </Box>
-              )}
-            </Paper>
-          ))}
-        </Stack>
-      )}
+      {renderSetupChangesResult()}
 
       {nextCursor && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>

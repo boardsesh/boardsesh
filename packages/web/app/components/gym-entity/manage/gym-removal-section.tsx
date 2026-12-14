@@ -104,6 +104,12 @@ export default function GymRemovalSection({ gym, reportsEnabled }: { gym: Gym; r
   }
 
   const language = i18n.resolvedLanguage ?? i18n.language;
+  const removalHint = () => {
+    if (offer.kind === 'delete') {
+      return t('gymDelete.deleteHint');
+    }
+    return offer.blocker === 'OTHER_BOARDS' ? t('gymDelete.blockedOtherBoards') : t('gymDelete.blockedClaimed');
+  };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, alignItems: 'flex-start' }}>
@@ -111,11 +117,7 @@ export default function GymRemovalSection({ gym, reportsEnabled }: { gym: Gym; r
         {t('gymDelete.section')}
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        {offer.kind === 'delete'
-          ? t('gymDelete.deleteHint')
-          : offer.blocker === 'OTHER_BOARDS'
-            ? t('gymDelete.blockedOtherBoards')
-            : t('gymDelete.blockedClaimed')}
+        {removalHint()}
       </Typography>
       {offer.kind === 'delete' ? (
         <Button

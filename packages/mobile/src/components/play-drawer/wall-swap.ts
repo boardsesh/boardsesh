@@ -215,7 +215,15 @@ function easeInProgressFor(value: number, tuning: WallSwapTuning): number {
 
 function clampUnit(value: number): number {
   'worklet';
-  return value > 0 ? (value < 1 ? value : 1) : 0;
+  if (value > 0) {
+    if (value < 1) {
+      return value;
+    } else {
+      return 1;
+    }
+  } else {
+    return 0;
+  }
 }
 
 function mix(from: number, to: number, amount: number): number {
@@ -281,13 +289,18 @@ export function swapWeightsAt(
     return { outgoing: mix(startOutgoing, 0, progress), incoming: mix(startIncoming, 1, progress) };
   }
   const incomingSpan = timing.durationMs - timing.incomingStartMs;
+  const resolveIncoming = () => {
+    if (incomingSpan > 0) {
+      return easeOut((elapsed - timing.incomingStartMs) / incomingSpan, tuning);
+    }
+    if (elapsed > 0) {
+      return 1 as const;
+    }
+    return 0 as const;
+  };
   return {
     outgoing: startOutgoing * (1 - easeIn(elapsed / timing.outgoingEndMs, tuning)),
-    incoming: mix(
-      startIncoming,
-      1,
-      incomingSpan > 0 ? easeOut((elapsed - timing.incomingStartMs) / incomingSpan, tuning) : elapsed > 0 ? 1 : 0,
-    ),
+    incoming: mix(startIncoming, 1, resolveIncoming()),
   };
 }
 
@@ -424,7 +437,15 @@ export function wallSwapSharedWeight(
   }
   const brighter = state.outgoing > state.incoming ? state.outgoing : state.incoming;
   // Written so a non-finite weight lands on the floor, never on NaN.
-  return brighter > tuning.dimFloor ? (brighter < 1 ? brighter : 1) : tuning.dimFloor;
+  if (brighter > tuning.dimFloor) {
+    if (brighter < 1) {
+      return brighter;
+    } else {
+      return 1;
+    }
+  } else {
+    return tuning.dimFloor;
+  }
 }
 
 /**
@@ -457,7 +478,15 @@ export function nativeWallSwapFrame(frame: WallSwapFrame, apiVersion: number): N
 /** The side the board has been pulled toward: 1 the next climb, -1 the previous, 0 centred. */
 function sideOf(offset: number): number {
   'worklet';
-  return offset < 0 ? 1 : offset > 0 ? -1 : 0;
+  if (offset < 0) {
+    return 1;
+  } else {
+    if (offset > 0) {
+      return -1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 function settled(state: WallSwapState): WallSwapStep {
@@ -573,9 +602,18 @@ function skippedClimb(
   'worklet';
   const skipped = previous.swapFrom + previous.swapDir;
   const weight = shownWeight(previous, skipped);
+  const resolveOutgoing = () => {
+    if (weight > tuning.dimFloor) {
+      if (weight < 1) {
+        return weight;
+      }
+      return 1 as const;
+    }
+    return tuning.dimFloor;
+  };
   return {
     ...wallSwapRest(skipped, seen, tuning),
-    outgoing: weight > tuning.dimFloor ? (weight < 1 ? weight : 1) : tuning.dimFloor,
+    outgoing: resolveOutgoing(),
   };
 }
 

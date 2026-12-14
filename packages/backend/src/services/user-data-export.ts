@@ -165,26 +165,49 @@ function exportStatus(
   // contents. Do not advertise that object or issue another download link.
   const availableFiles = invalidArchive ? files.filter((file) => file.format !== 'boardsesh') : files;
   const complete = availableFiles.length === expectedFormats(payload.boardType).length;
-  const status =
-    invalidArchive || tooLarge
-      ? 'failed'
-      : latest && NON_TERMINAL.has(latest.status)
-        ? 'generating'
-        : complete
-          ? 'ready'
-          : latest
-            ? 'failed'
-            : 'not_requested';
+  const resolveStatus = () => {
+    if (invalidArchive || tooLarge) {
+      return 'failed' as const;
+    }
+    if (latest && NON_TERMINAL.has(latest.status)) {
+      return 'generating' as const;
+    }
+    if (complete) {
+      return 'ready' as const;
+    }
+    if (latest) {
+      return 'failed' as const;
+    }
+    return 'not_requested' as const;
+  };
+  const status = resolveStatus();
   const aurora = availableFiles.find((file) => file.format === 'aurora');
   const boardsesh = availableFiles.find((file) => file.format === 'boardsesh');
-  const retryAt =
-    status === 'failed'
-      ? invalidArchive || tooLarge || runs.length >= 2
-        ? refreshAt(payload.period)
-        : latest
-          ? new Date((latest.finishedAt ?? latest.createdAt).getTime() + USER_DATA_EXPORT_RETRY_MS).toISOString()
-          : undefined
-      : undefined;
+  const resolveRetryAt = () => {
+    if (status === 'failed') {
+      if (invalidArchive || tooLarge || runs.length >= 2) {
+        return refreshAt(payload.period);
+      }
+      if (latest) {
+        return new Date((latest.finishedAt ?? latest.createdAt).getTime() + USER_DATA_EXPORT_RETRY_MS).toISOString();
+      }
+      return undefined;
+    }
+    return undefined;
+  };
+  const retryAt = resolveRetryAt();
+  const resolveError = () => {
+    if (status === 'failed') {
+      if (invalidArchive) {
+        return INVALID_ARCHIVE_MESSAGE;
+      }
+      if (tooLarge) {
+        return TOO_LARGE_MESSAGE;
+      }
+      return FAILURE_MESSAGE;
+    }
+    return undefined;
+  };
   return {
     boardType: payload.boardType,
     period: payload.period,
@@ -194,14 +217,7 @@ function exportStatus(
     requestedAt: latest?.createdAt.toISOString(),
     completedAt: complete ? boardsesh?.exportedAt : undefined,
     retryAt,
-    error:
-      status === 'failed'
-        ? invalidArchive
-          ? INVALID_ARCHIVE_MESSAGE
-          : tooLarge
-            ? TOO_LARGE_MESSAGE
-            : FAILURE_MESSAGE
-        : undefined,
+    error: resolveError(),
     ...(failureCode ? { errorCode: failureCode } : {}),
     ...(aurora
       ? {

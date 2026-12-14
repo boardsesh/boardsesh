@@ -96,12 +96,16 @@ async function legacyWsAuthToken(request: NextRequest) {
     // jwt callback on every session read (auth-options.ts, `legacy_no_sid`).
     // Answer the same id, or the focus probe and the WebSocket token read this
     // login as another one until the session read has rewritten the cookie.
-    const authSessionId =
-      typeof decodedToken.authSessionId === 'string' && decodedToken.authSessionId.trim()
-        ? decodedToken.authSessionId
-        : typeof decodedToken.jti === 'string' && decodedToken.jti.trim()
-          ? decodedToken.jti
-          : undefined;
+    const resolveAuthSessionId = () => {
+      if (typeof decodedToken.authSessionId === 'string' && decodedToken.authSessionId.trim()) {
+        return decodedToken.authSessionId;
+      }
+      if (typeof decodedToken.jti === 'string' && decodedToken.jti.trim()) {
+        return decodedToken.jti;
+      }
+      return undefined;
+    };
+    const authSessionId = resolveAuthSessionId();
 
     return NextResponse.json(
       {

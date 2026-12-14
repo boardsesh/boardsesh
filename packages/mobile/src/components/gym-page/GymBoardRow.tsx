@@ -111,22 +111,29 @@ export const GymBoardRow = memo(function GymBoardRow({ item, position, menu, onP
   );
 
   const checkmark = selected ? <Icon name="check.small" size={17} color={selection.checkmark} /> : null;
-  const accessory = hasMenuRows ? (
-    <View style={styles.trailing}>
-      {checkmark}
-      <AppMenu
-        key={item.key}
-        iconName="more"
-        iconAppearance="plain"
-        anchorSize={BOARD_MENU_BUTTON_SIZE}
-        accessibilityLabel={actionsLabel}
-        actions={menuActions}
-        onSelectIndex={selectFromMenuButton}
-      />
-    </View>
-  ) : selected ? (
-    'checkmark'
-  ) : undefined;
+  const resolveAccessory = () => {
+    if (hasMenuRows) {
+      return (
+        <View style={styles.trailing}>
+          {checkmark}
+          <AppMenu
+            key={item.key}
+            iconName="more"
+            iconAppearance="plain"
+            anchorSize={BOARD_MENU_BUTTON_SIZE}
+            accessibilityLabel={actionsLabel}
+            actions={menuActions}
+            onSelectIndex={selectFromMenuButton}
+          />
+        </View>
+      );
+    }
+    if (selected) {
+      return 'checkmark' as const;
+    }
+    return undefined;
+  };
+  const accessory = resolveAccessory();
 
   return (
     <InsetGroupedCell position={position} separatorInset="compact" endGap={SHELF_SECTION_GAP}>

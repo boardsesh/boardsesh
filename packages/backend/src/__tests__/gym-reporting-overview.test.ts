@@ -118,7 +118,16 @@ async function tick(
   } = {},
 ) {
   const uuid = randomUUID();
-  const precision = opts.unknown ? null : opts.authorDate ? 'day' : 'instant';
+  const resolvePrecision = () => {
+    if (opts.unknown) {
+      return null;
+    }
+    if (opts.authorDate) {
+      return 'day' as const;
+    }
+    return 'instant' as const;
+  };
+  const precision = resolvePrecision();
   await db.execute(sql`
     INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, is_mirror, status, origin, climbed_at, board_id,
       reporting_board_id, reporting_gym_id, reporting_attribution, reporting_time_precision,

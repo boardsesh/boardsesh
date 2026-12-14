@@ -17,7 +17,10 @@ export function getChineseTerminologyFormUrl(configuredUrl: string | undefined):
     const isGoogleForm =
       (url.hostname === 'forms.gle' && url.pathname.length > 1) ||
       (url.hostname === 'docs.google.com' && url.pathname.startsWith('/forms/'));
-    return url.protocol === 'https:' && !url.username && !url.password && isGoogleForm ? url.href : null;
+    if (url.protocol === 'https:' && !url.username && !url.password && isGoogleForm) {
+      return url.href;
+    }
+    return null;
   } catch {
     return null;
   }

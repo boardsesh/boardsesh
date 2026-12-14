@@ -9,7 +9,21 @@ type Run = typeof backgroundJobRuns.$inferSelect;
 const fixtures = vi.hoisted(() => ({ live: true, enabled: true, queue: true, runs: [] as Run[] }));
 const databaseMocks = vi.hoisted(() => {
   const select = vi.fn((projection?: unknown) => {
-    const rows = () => (projection ? (fixtures.live ? [{ id: 'user-1' }] : []) : fixtures.runs);
+    const rows = () => {
+      if (projection) {
+        if (fixtures.live) {
+          return [
+            {
+              id: 'user-1',
+            },
+          ];
+        } else {
+          return [];
+        }
+      } else {
+        return fixtures.runs;
+      }
+    };
     const query = {
       from: () => query,
       where: () => query,

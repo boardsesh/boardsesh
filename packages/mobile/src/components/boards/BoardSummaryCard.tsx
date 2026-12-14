@@ -111,6 +111,35 @@ export function BoardSummaryCardView({
     );
   }
 
+  const resolveBoardAvailabilityLabel = () => {
+    if (isRestoreError) {
+      return tClimbs('mobile.emptyState.boardRestoreFailed.title');
+    }
+    if (hasNoBoard) {
+      return t('mobile.session.noBoardSelected');
+    }
+    return tCommon('actions.loading');
+  };
+  const renderBoardRecoveryActions = () => {
+    if (isRestoreError) {
+      return (
+        <View style={styles.actions}>
+          <Text variant="subheadline" color={systemColors.secondaryLabel}>
+            {tClimbs('mobile.emptyState.boardRestoreFailed.description')}
+          </Text>
+          <Button title={tCommon('actions.retry')} onPress={onRetry} variant="outlined" />
+        </View>
+      );
+    }
+    if (hasNoBoard) {
+      return (
+        <View style={styles.actions}>
+          <Button title={t('mobile.session.chooseBoard')} onPress={onChangeBoard} variant="outlined" />
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <Card>
       <View style={styles.row}>
@@ -120,26 +149,11 @@ export function BoardSummaryCardView({
             {t('mobile.session.preBoardLabel')}
           </Text>
           <Text variant="body" color={systemColors.label}>
-            {isRestoreError
-              ? tClimbs('mobile.emptyState.boardRestoreFailed.title')
-              : hasNoBoard
-                ? t('mobile.session.noBoardSelected')
-                : tCommon('actions.loading')}
+            {resolveBoardAvailabilityLabel()}
           </Text>
         </View>
       </View>
-      {isRestoreError ? (
-        <View style={styles.actions}>
-          <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {tClimbs('mobile.emptyState.boardRestoreFailed.description')}
-          </Text>
-          <Button title={tCommon('actions.retry')} onPress={onRetry} variant="outlined" />
-        </View>
-      ) : hasNoBoard ? (
-        <View style={styles.actions}>
-          <Button title={t('mobile.session.chooseBoard')} onPress={onChangeBoard} variant="outlined" />
-        </View>
-      ) : null}
+      {renderBoardRecoveryActions()}
     </Card>
   );
 }

@@ -332,10 +332,16 @@ describe('deleteBoard concurrent authorization changes', () => {
     const releaseWrite = createBarrier();
     const writer = db.transaction(async (tx) => {
       const [backend] = rowsFromResult<{ pid: number }>(await tx.execute(sql`SELECT pg_backend_pid() AS pid`));
-      await tx
-        .update(schema.userBoards)
-        .set({ gymId: change === 'unlink' ? null : change === 'move' ? otherGymId : gymId })
-        .where(eq(schema.userBoards.id, board.id));
+      const resolveGymId = () => {
+        if (change === 'unlink') {
+          return null;
+        }
+        if (change === 'move') {
+          return otherGymId;
+        }
+        return gymId;
+      };
+      await tx.update(schema.userBoards).set({ gymId: resolveGymId() }).where(eq(schema.userBoards.id, board.id));
       if (change === 'demote') {
         await tx
           .update(schema.gymMembers)

@@ -282,11 +282,18 @@ export default function DeveloperAppsContent() {
   const apps = appsQuery.data;
   const loading = tokenLoading || (Boolean(token) && appsQuery.isPending);
   // No token once loading is over: the sign-in could not be turned into one. A retry may help.
-  const listProblem: ConsoleProblem | null = appsQuery.error
-    ? classifyConsoleError(appsQuery.error)
-    : !loading && !token
-      ? { kind: 'failed' }
-      : null;
+  const resolveListProblem = (): ConsoleProblem | null => {
+    if (appsQuery.error) {
+      return classifyConsoleError(appsQuery.error);
+    }
+    if (!loading && !token) {
+      return {
+        kind: 'failed',
+      };
+    }
+    return null;
+  };
+  const listProblem: ConsoleProblem | null = resolveListProblem();
   // The count the delete dialog states, from the list a delete request has just refreshed.
   const pendingApp = pending ? (apps?.find((app) => app.clientId === pending.app.clientId) ?? pending.app) : null;
   const atAppLimit = (apps?.length ?? 0) >= APPS_PER_DEVELOPER;

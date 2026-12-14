@@ -16,13 +16,20 @@ export function mergeBugReportMessage(
   }
   return {
     ...previous,
-    pages: previous.pages.map((page, pageIndex) => ({
-      ...page,
-      messages: existing
-        ? page.messages.map((cached) => (cached.id === message.id ? message : cached))
-        : pageIndex === 0
-          ? [message, ...page.messages]
-          : page.messages,
-    })),
+    pages: previous.pages.map((page, pageIndex) => {
+      const resolveMessages = () => {
+        if (existing) {
+          return page.messages.map((cached) => (cached.id === message.id ? message : cached));
+        }
+        if (pageIndex === 0) {
+          return [message, ...page.messages];
+        }
+        return page.messages;
+      };
+      return {
+        ...page,
+        messages: resolveMessages(),
+      };
+    }),
   };
 }

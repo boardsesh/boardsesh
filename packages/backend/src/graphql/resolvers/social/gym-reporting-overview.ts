@@ -94,7 +94,16 @@ function scopedFirstCountsSql(scope: GymReportingScope, window: WindowKey, cutof
 }
 
 function reachCount(count: number, complete: boolean, observed: boolean): GymReachCount {
-  return { count, coverage: complete ? 'complete' : observed ? 'partial' : 'unavailable' };
+  const resolveCoverage = () => {
+    if (complete) {
+      return 'complete' as const;
+    }
+    if (observed) {
+      return 'partial' as const;
+    }
+    return 'unavailable' as const;
+  };
+  return { count, coverage: resolveCoverage() };
 }
 
 function hasFullTemporalCoverage(window: ReportingWindow, startedAt: string | null) {
@@ -110,10 +119,19 @@ function hasFullTemporalCoverage(window: ReportingWindow, startedAt: string | nu
 
 function returnCohort(returning: number, denominator: GymReachCount, numerator: GymReachCount): GymReachReturn {
   const complete = denominator.coverage === 'complete' && numerator.coverage === 'complete';
+  const resolveCoverage2 = () => {
+    if (denominator.count === 0) {
+      return 'unavailable' as const;
+    }
+    if (complete) {
+      return 'complete' as const;
+    }
+    return 'partial' as const;
+  };
   return {
     returning,
     previousClimbers: denominator.count,
-    coverage: denominator.count === 0 ? 'unavailable' : complete ? 'complete' : 'partial',
+    coverage: resolveCoverage2(),
   };
 }
 

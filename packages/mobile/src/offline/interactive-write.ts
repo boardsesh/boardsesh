@@ -55,11 +55,9 @@ export function runLocalWrite(
           throw injectedFault;
         }
       }
-      const timeoutMs = outboxOnly
-        ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS
-        : attempt === 1
-          ? OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS
-          : OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS;
+      const foregroundTimeout =
+        attempt === 1 ? OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS : OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS;
+      const timeoutMs = outboxOnly ? OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS : foregroundTimeout;
       // Queue only the transaction on the published handle. Retry sleeps
       // must release the turn.
       const site = outboxOnly ? 'tick-outbox-only' : tableName;

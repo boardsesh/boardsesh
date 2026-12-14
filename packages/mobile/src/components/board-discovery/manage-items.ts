@@ -48,9 +48,17 @@ export function archivedSprayWallSummaries(
     }
   }
   // ISO 8601 strings in one zone sort as text.
-  return archived.sort((left, right) =>
-    left.archivedAt < right.archivedAt ? 1 : left.archivedAt > right.archivedAt ? -1 : 0,
-  );
+  return archived.sort((left, right) => {
+    if (left.archivedAt < right.archivedAt) {
+      return 1;
+    } else {
+      if (left.archivedAt > right.archivedAt) {
+        return -1;
+      } else {
+        return 0;
+      }
+    }
+  });
 }
 
 /**

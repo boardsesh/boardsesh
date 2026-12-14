@@ -142,15 +142,9 @@ export const DumbbellByAngleChart = memo(function DumbbellByAngleChart({
             count: row.sends,
           });
 
-      return (
-        <PressableSurface
-          style={[styles.column, { width: slotWidth, height: CHART_HEIGHT }]}
-          onPress={() => setFocusedAngle((current) => (current === row.angle ? null : row.angle))}
-          accessibilityRole="button"
-          accessibilityLabel={markerAccessibilityLabel}
-        >
-          {/* Provisional whisker: gradeLow–gradeHigh span behind the diamond. */}
-          {isProvisional && row.gradeLow != null && row.gradeHigh != null && diamondY != null ? (
+      const resolveRenderMarker = () => {
+        if (isProvisional && row.gradeLow != null && row.gradeHigh != null && diamondY != null) {
+          return (
             <View
               pointerEvents="none"
               style={[
@@ -163,7 +157,19 @@ export const DumbbellByAngleChart = memo(function DumbbellByAngleChart({
                 },
               ]}
             />
-          ) : null}
+          );
+        }
+        return null;
+      };
+      return (
+        <PressableSurface
+          style={[styles.column, { width: slotWidth, height: CHART_HEIGHT }]}
+          onPress={() => setFocusedAngle((current) => (current === row.angle ? null : row.angle))}
+          accessibilityRole="button"
+          accessibilityLabel={markerAccessibilityLabel}
+        >
+          {/* Provisional whisker: gradeLow–gradeHigh span behind the diamond. */}
+          {resolveRenderMarker()}
 
           {/* Connector stem — only when the two markers disagree and both exist. */}
           {!row.agree && crowdY != null && diamondY != null ? (

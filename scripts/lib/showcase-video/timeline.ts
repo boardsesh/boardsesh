@@ -188,13 +188,19 @@ export function resolveTimeline(
   let frame = 0;
   const scenes = kept.map(({ scene, frames, plain }, index): ShowcaseScene => {
     const length = frames ?? scene.endFrame - scene.startFrame;
-    const background = plain
-      ? 'dark'
-      : index === kept.length - 1
-        ? scene.background
-        : index % 2 === 0
-          ? 'dark'
-          : 'light';
+    const resolveBackground = () => {
+      if (plain) {
+        return 'dark' as const;
+      }
+      if (index === kept.length - 1) {
+        return scene.background;
+      }
+      if (index % 2 === 0) {
+        return 'dark' as const;
+      }
+      return 'light' as const;
+    };
+    const background = resolveBackground();
     const moved = {
       ...scene,
       ...(plain ? { takes: scene.takes.filter((take) => available.has(take)) } : {}),

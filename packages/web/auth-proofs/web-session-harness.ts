@@ -85,17 +85,25 @@ export async function startWebSessionBackend(database: Database): Promise<WebSes
     preparedAt: new Date(),
   });
   const guards = { limits: createPasswordLoginLimiter({ redis: () => null }), gate: createPasswordCompareGate() };
-  const real = await listen((request, response) =>
-    request.url?.startsWith('/api/internal/auth/current-store/web-session/v1/')
-      ? handleCurrentStoreWebSession(request, response, database)
-      : request.url?.startsWith('/api/internal/auth/current-store/web-oauth/v1/')
-        ? handleCurrentStoreWebOAuth(request, response, database)
-        : request.url?.startsWith('/api/internal/auth/current-store/provider-security/v1/')
-          ? handleProviderSecurity(request, response, database)
-          : request.url?.startsWith('/api/internal/auth/current-store/first-password/v1/')
-            ? handleFirstPassword(request, response, database)
-            : handleCurrentStoreWebAuth(request, response, database, guards),
-  );
+  const real = await listen((request, response) => {
+    if (request.url?.startsWith('/api/internal/auth/current-store/web-session/v1/')) {
+      return handleCurrentStoreWebSession(request, response, database);
+    } else {
+      if (request.url?.startsWith('/api/internal/auth/current-store/web-oauth/v1/')) {
+        return handleCurrentStoreWebOAuth(request, response, database);
+      } else {
+        if (request.url?.startsWith('/api/internal/auth/current-store/provider-security/v1/')) {
+          return handleProviderSecurity(request, response, database);
+        } else {
+          if (request.url?.startsWith('/api/internal/auth/current-store/first-password/v1/')) {
+            return handleFirstPassword(request, response, database);
+          } else {
+            return handleCurrentStoreWebAuth(request, response, database, guards);
+          }
+        }
+      }
+    }
+  });
   const refusing = await listen((request, response) => {
     request.headers.origin = 'https://www.boardsesh.com';
     return handleCurrentStoreWebSession(request, response, database);

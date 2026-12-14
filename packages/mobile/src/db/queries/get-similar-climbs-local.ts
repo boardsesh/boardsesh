@@ -138,10 +138,19 @@ function compareRanked(
   left: { candidate: SimilarClimbCandidate; row: CandidateRow },
   right: { candidate: SimilarClimbCandidate; row: CandidateRow },
 ): number {
+  const compareClimbUuids = () => {
+    if (left.row.uuid < right.row.uuid) {
+      return -1;
+    }
+    if (left.row.uuid > right.row.uuid) {
+      return 1 as const;
+    }
+    return 0 as const;
+  };
   return (
     right.candidate.jaccard - left.candidate.jaccard ||
     (right.row.ascensionist_count ?? 0) - (left.row.ascensionist_count ?? 0) ||
-    (left.row.uuid < right.row.uuid ? -1 : left.row.uuid > right.row.uuid ? 1 : 0)
+    compareClimbUuids()
   );
 }
 

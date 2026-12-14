@@ -45,9 +45,21 @@ function storyModel(
   { crewName = 'Sam', driveMode = 'off' }: { crewName?: string; driveMode?: 'off' | 'arming' | 'live' } = {},
 ): WallControlModel {
   const selfHolds = holder === 'self';
+  const resolvePressAction = () => {
+    if (state === 'connect') {
+      return 'connect' as const;
+    }
+    if (state === 'crew') {
+      return 'relay' as const;
+    }
+    if (selfHolds) {
+      return 'disconnect' as const;
+    }
+    return 'noop' as const;
+  };
   return resolveWallControl({
     commitButton: state === 'put_on_wall' ? 'putOnWall' : null,
-    pressAction: state === 'connect' ? 'connect' : state === 'crew' ? 'relay' : selfHolds ? 'disconnect' : 'noop',
+    pressAction: resolvePressAction(),
     // A crewmate's face and name show only while their link is authoritative.
     holderIsAuthoritative: holder === 'crew',
     localConnected: selfHolds,

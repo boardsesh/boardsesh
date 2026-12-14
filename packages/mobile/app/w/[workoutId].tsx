@@ -141,10 +141,9 @@ export default function AppWorkoutRoute() {
     activatePartnerWorkout(workout.sessionId, workout);
     router.replace({ pathname: '/join/[sessionId]', params: { sessionId: workout.sessionId } });
   };
-  return (
-    <View style={styles.body}>
-      <Stack.Screen options={{ title: t('partnerWorkouts.routeTitle') }} />
-      {!enabled ? (
+  const renderWorkoutLaunchState = () => {
+    if (!enabled) {
+      return (
         <>
           <Text>{t('partnerWorkouts.unavailable')}</Text>
           {isAppWorkoutId(workoutId) ? (
@@ -153,15 +152,24 @@ export default function AppWorkoutRoute() {
               onPress={() => {
                 // An in-app browser avoids re-entering iOS's universal-link association.
                 void WebBrowser.openBrowserAsync(`https://www.boardsesh.com/w/${workoutId}`).catch((error: unknown) => {
-                  reportHandledError(error, { tags: { source: 'partner-workout', op: 'open-website' } });
+                  reportHandledError(error, {
+                    tags: {
+                      source: 'partner-workout',
+                      op: 'open-website',
+                    },
+                  });
                 });
               }}
             />
           ) : null}
         </>
-      ) : !isAppWorkoutId(workoutId) ? (
-        <Text>{t('partnerWorkouts.loadError')}</Text>
-      ) : isAccountMismatch(query.error) ? (
+      );
+    }
+    if (!isAppWorkoutId(workoutId)) {
+      return <Text>{t('partnerWorkouts.loadError')}</Text>;
+    }
+    if (isAccountMismatch(query.error)) {
+      return (
         <>
           <Text>{t('partnerWorkouts.wrongAccount')}</Text>
           <Button
@@ -171,9 +179,13 @@ export default function AppWorkoutRoute() {
             }}
           />
         </>
-      ) : isWorkoutGone(query.error) ? (
-        <Text>{t('partnerWorkouts.finished')}</Text>
-      ) : query.isError ? (
+      );
+    }
+    if (isWorkoutGone(query.error)) {
+      return <Text>{t('partnerWorkouts.finished')}</Text>;
+    }
+    if (query.isError) {
+      return (
         <>
           <Text>{t('partnerWorkouts.loadError')}</Text>
           <Button
@@ -183,13 +195,20 @@ export default function AppWorkoutRoute() {
             }}
           />
         </>
-      ) : query.data?.status === 'started' && query.data.sessionId ? (
-        <Button title={t('partnerWorkouts.resume')} onPress={resumeSession} />
-      ) : query.data && !['created', 'opened'].includes(query.data.status) ? (
-        <Text>{t('partnerWorkouts.finished')}</Text>
-      ) : (
-        <ActivityIndicator />
-      )}
+      );
+    }
+    if (query.data?.status === 'started' && query.data.sessionId) {
+      return <Button title={t('partnerWorkouts.resume')} onPress={resumeSession} />;
+    }
+    if (query.data && !['created', 'opened'].includes(query.data.status)) {
+      return <Text>{t('partnerWorkouts.finished')}</Text>;
+    }
+    return <ActivityIndicator />;
+  };
+  return (
+    <View style={styles.body}>
+      <Stack.Screen options={{ title: t('partnerWorkouts.routeTitle') }} />
+      {renderWorkoutLaunchState()}
     </View>
   );
 }

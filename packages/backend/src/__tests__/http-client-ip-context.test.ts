@@ -297,12 +297,16 @@ describe('Yoga HTTP request wiring', () => {
 
     function decode(response: { headers: IncomingHttpHeaders; body: Buffer }): unknown {
       const encoding = response.headers['content-encoding'];
-      const text =
-        encoding === 'gzip'
-          ? gunzipSync(response.body)
-          : encoding === 'br'
-            ? brotliDecompressSync(response.body)
-            : response.body;
+      const resolveText = () => {
+        if (encoding === 'gzip') {
+          return gunzipSync(response.body);
+        }
+        if (encoding === 'br') {
+          return brotliDecompressSync(response.body);
+        }
+        return response.body;
+      };
+      const text = resolveText();
       return JSON.parse(text.toString('utf8'));
     }
 

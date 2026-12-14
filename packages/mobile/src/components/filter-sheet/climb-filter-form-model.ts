@@ -281,17 +281,24 @@ function qualitySection(input: ClimbFilterFormInput): ClimbFilterFormSection {
         kind: 'select',
         key: 'popularity',
         label: t('mobile.filter.popularity'),
-        options: POPULARITY_KEYS.map((key) => ({
-          key,
-          label:
-            key === ANY
-              ? t('mobile.filter.anyAscents')
-              : key === 'projects'
-                ? t('mobile.filter.popularityUnrepeated')
-                : key === '2'
-                  ? t('mobile.filter.established2plus')
-                  : `${formatMinAscentsFilterCount(Number(key))}+`,
-        })),
+        options: POPULARITY_KEYS.map((key) => {
+          const resolveLabel = () => {
+            if (key === ANY) {
+              return t('mobile.filter.anyAscents');
+            }
+            if (key === 'projects') {
+              return t('mobile.filter.popularityUnrepeated');
+            }
+            if (key === '2') {
+              return t('mobile.filter.established2plus');
+            }
+            return `${formatMinAscentsFilterCount(Number(key))}+`;
+          };
+          return {
+            key,
+            label: resolveLabel(),
+          };
+        }),
         selectedKey: popularityKey(filters),
         onSelect: (key) => {
           if (key === 'projects') {

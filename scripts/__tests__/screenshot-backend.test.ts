@@ -213,7 +213,16 @@ describe('screenshot backend', () => {
     const socket = new WebSocket(`${backendOrigin.replace('http://', 'ws://')}/graphql`, 'graphql-transport-ws');
     const received: Array<Record<string, unknown>> = [];
     socket.on('message', (frame) => {
-      const bytes = Array.isArray(frame) ? Buffer.concat(frame) : Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
+      const resolveBytes = () => {
+        if (Array.isArray(frame)) {
+          return Buffer.concat(frame);
+        }
+        if (Buffer.isBuffer(frame)) {
+          return frame;
+        }
+        return Buffer.from(frame);
+      };
+      const bytes = resolveBytes();
       received.push(JSON.parse(bytes.toString('utf8')) as Record<string, unknown>);
     });
     await new Promise<void>((resolve, reject) => {
@@ -1633,12 +1642,22 @@ describe('screenshot backend', () => {
         'reports document and variable mismatches for a %s',
         async (kind) => {
           await recordSnapshots();
-          const request =
-            kind === 'query'
-              ? { operationName: 'SyncTicks', query: SYNC_TICKS_QUERY, variables: { cursor: null } }
-              : kind === 'mutation'
-                ? joinRequest
-                : queueRequest;
+          const resolveRequest = () => {
+            if (kind === 'query') {
+              return {
+                operationName: 'SyncTicks',
+                query: SYNC_TICKS_QUERY,
+                variables: {
+                  cursor: null,
+                },
+              };
+            }
+            if (kind === 'mutation') {
+              return joinRequest;
+            }
+            return queueRequest;
+          };
+          const request = resolveRequest();
           const client = await openGraphqlSocket();
           for (const payload of [
             { ...request, query: `${request.query} fragment Changed on Query { changed }` },

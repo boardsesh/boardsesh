@@ -214,13 +214,9 @@ function FrostedBokehComponent({
     return () => animation.stop();
   }, [layer, reduceMotion, fadeIn, GpuView]);
 
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.fill, styles.isolate, { backgroundColor: layer.surface.base }]}
-      testID={testID}
-    >
-      {SwapGpuView ? (
+  const renderBokehRenderer = () => {
+    if (SwapGpuView) {
+      return (
         <SwapGpuView
           ref={swapTarget}
           style={styles.fill}
@@ -240,7 +236,10 @@ function FrostedBokehComponent({
           onRenderError={handleRenderError}
           testID={`${testID}-gpu`}
         />
-      ) : GpuView ? (
+      );
+    }
+    if (GpuView) {
+      return (
         <GpuView
           style={styles.fill}
           blobs={gpuBlobs}
@@ -254,12 +253,22 @@ function FrostedBokehComponent({
           onRenderError={handleRenderError}
           testID={`${testID}-gpu`}
         />
-      ) : (
-        <>
-          {previous ? <BokehBlobs layer={previous} testID={testID} /> : null}
-          <BokehBlobs layer={layer} opacity={previous ? fadeIn : undefined} testID={testID} />
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        {previous ? <BokehBlobs layer={previous} testID={testID} /> : null}
+        <BokehBlobs layer={layer} opacity={previous ? fadeIn : undefined} testID={testID} />
+      </>
+    );
+  };
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.fill, styles.isolate, { backgroundColor: layer.surface.base }]}
+      testID={testID}
+    >
+      {renderBokehRenderer()}
       {beforeFrost}
       {layer.surface.frost ? <View style={[styles.fill, styles.frost]} testID={`${testID}-frost`} /> : null}
       <Image source={grainSource} resizeMode="repeat" style={[styles.fill, styles.grain]} />

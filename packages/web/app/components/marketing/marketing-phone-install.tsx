@@ -20,6 +20,15 @@ export default function MarketingPhoneInstall({ label }: { label: string }) {
   const badgeOnScreen = useStoreBadgeOnScreen(headerRef);
   const install = resolveHeroInstall(platform, nativeStore);
   const store = install.stores[0];
+  const resolveDatastorebadgeonscreen = () => {
+    if (badgeOnScreen === null) {
+      return undefined;
+    }
+    if (badgeOnScreen) {
+      return 'yes' as const;
+    }
+    return 'no' as const;
+  };
   return (
     <Box
       component="span"
@@ -30,7 +39,7 @@ export default function MarketingPhoneInstall({ label }: { label: string }) {
     >
       <Button
         className={styles.phoneInstall}
-        data-store-badge-on-screen={badgeOnScreen === null ? undefined : badgeOnScreen ? 'yes' : 'no'}
+        data-store-badge-on-screen={resolveDatastorebadgeonscreen()}
         href={buildStoreUrl(store, { placement: 'header', inbound })}
         target="_blank"
         rel="noopener noreferrer"

@@ -39,6 +39,15 @@ async function removeFixtures(): Promise<void> {
 }
 
 function publish(audience: string | null, name: string) {
+  const resolveFrames = () => {
+    if (audience === 'public') {
+      return 'p2r12' as const;
+    }
+    if (audience === null) {
+      return 'p3r12' as const;
+    }
+    return 'p1r12' as const;
+  };
   return climbMutations.saveClimb(
     {},
     {
@@ -48,7 +57,7 @@ function publish(audience: string | null, name: string) {
         name,
         description: '',
         isDraft: false,
-        frames: audience === 'public' ? 'p2r12' : audience === null ? 'p3r12' : 'p1r12',
+        frames: resolveFrames(),
         angle: 40,
         ...(audience ? { privacy: { audience, privacyRevision: 1 } } : {}),
       },

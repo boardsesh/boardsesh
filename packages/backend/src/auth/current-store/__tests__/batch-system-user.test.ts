@@ -179,15 +179,19 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
       ...(fault === 'wrong-method' ? { method: 'PUT' } : {}),
       ...(fault === 'content-type' ? { headers: { 'Content-Type': 'text/plain' } } : {}),
     });
-    expect(result.response.status).toBe(
-      fault === 'legacy-mode' || fault === 'query-path'
-        ? 404
-        : fault === 'bad-mode'
-          ? 503
-          : fault === 'wrong-method' || fault === 'content-type'
-            ? 400
-            : 401,
-    );
+    const resolveFaultStatus = () => {
+      if (fault === 'legacy-mode' || fault === 'query-path') {
+        return 404 as const;
+      }
+      if (fault === 'bad-mode') {
+        return 503 as const;
+      }
+      if (fault === 'wrong-method' || fault === 'content-type') {
+        return 400 as const;
+      }
+      return 401 as const;
+    };
+    expect(result.response.status).toBe(resolveFaultStatus());
     expect(await state()).toEqual(before);
   });
   it.each(['userId', 'email', 'kind', 'role', 'family'])(

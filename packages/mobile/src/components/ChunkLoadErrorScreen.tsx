@@ -88,20 +88,19 @@ export function ChunkLoadErrorScreen({ error }: { error: Error }) {
   const copy = COPY[stateKey];
   const showReloadButton = state.kind === 'settled' && state.outcome !== 'reloading';
 
+  const resolveName = () => {
+    if (stateKey === 'offline') {
+      return 'offline.unavailable' as const;
+    }
+    if (stateKey === 'unreachable') {
+      return 'server.unreachable' as const;
+    }
+    return 'refresh' as const;
+  };
   return (
     <View style={styles.container}>
       <View style={styles.iconContainer}>
-        <Icon
-          name={
-            stateKey === 'offline'
-              ? 'offline.unavailable'
-              : stateKey === 'unreachable'
-                ? 'server.unreachable'
-                : 'refresh'
-          }
-          size={48}
-          color={brandColorsDark.primary}
-        />
+        <Icon name={resolveName()} size={48} color={brandColorsDark.primary} />
       </View>
       <Text variant="title2" color={palette.label} style={styles.title}>
         {copy.title}

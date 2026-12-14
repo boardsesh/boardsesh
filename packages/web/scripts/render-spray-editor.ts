@@ -217,7 +217,16 @@ async function makeCard(layout: Layout, scene: Scene, index: number, count: numb
   const textX = 40;
   const titleLines = wrap(scene.title, Math.floor(layout.textWidth / (layout.titleSize * 0.57)));
   const bodyLines = wrap(scene.body, Math.floor(layout.textWidth / (layout.bodySize * 0.53)));
-  if (titleLines.length > 1 || bodyLines.length > (scene.kind === 'explanation' ? 8 : layout.width === 720 ? 4 : 8)) {
+  const resolveCanvasMargin = () => {
+    if (scene.kind === 'explanation') {
+      return 8 as const;
+    }
+    if (layout.width === 720) {
+      return 4 as const;
+    }
+    return 8 as const;
+  };
+  if (titleLines.length > 1 || bodyLines.length > resolveCanvasMargin()) {
     throw new Error(`${scene.id}: shorten captions to fit ${layout.name}`);
   }
   const body = bodyLines

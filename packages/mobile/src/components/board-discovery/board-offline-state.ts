@@ -202,8 +202,17 @@ export function boardDownloadProgress(input: BoardDownloadProgressInput): BoardD
   }
   if (input.download?.scopeKey === input.scopeKey) {
     const frame = input.download;
+    const resolveStage = () => {
+      if (frame.phase === 'preparing') {
+        return 'manifest' as const;
+      }
+      if (frame.phase === 'downloading') {
+        return 'download' as const;
+      }
+      return 'import' as const;
+    };
     return {
-      stage: frame.phase === 'preparing' ? 'manifest' : frame.phase === 'downloading' ? 'download' : 'import',
+      stage: resolveStage(),
       phase: frame.phase,
       rowsProcessed: frame.rowsProcessed,
       fraction: frame.fraction,

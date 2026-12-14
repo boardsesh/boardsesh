@@ -56,14 +56,19 @@ export default function LeaderboardRail({
   const showUnavailableState = !isSession && periodResult.isError && rows.length === 0;
   const showEmptyState = scopedBoards.length === 0 || rows.length < MIN_RANKED_CLIMBERS;
 
-  const periodTitle =
-    leaderboard.period === 'session'
-      ? t('leaderboard.periodSession')
-      : leaderboard.period === 'day'
-        ? t('leaderboard.periodLast24h')
-        : leaderboard.period === 'week'
-          ? t('leaderboard.periodWeek')
-          : t('leaderboard.periodMonth');
+  const resolvePeriodTitle = () => {
+    if (leaderboard.period === 'session') {
+      return t('leaderboard.periodSession');
+    }
+    if (leaderboard.period === 'day') {
+      return t('leaderboard.periodLast24h');
+    }
+    if (leaderboard.period === 'week') {
+      return t('leaderboard.periodWeek');
+    }
+    return t('leaderboard.periodMonth');
+  };
+  const periodTitle = resolvePeriodTitle();
 
   const scopeLabel =
     leaderboard.boardUuid !== null && scopedBoards.length === 1 ? scopedBoards[0].name : t('leaderboard.allBoards');
@@ -76,6 +81,47 @@ export default function LeaderboardRail({
           minute: '2-digit',
         });
 
+  const renderLeaderboardEntries = () => {
+    if (showUnavailableState) {
+      return (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>{t('leaderboard.unavailableTitle')}</p>
+          <p className={styles.emptyBody}>{t('leaderboard.unavailableBody')}</p>
+        </div>
+      );
+    }
+    if (showEmptyState) {
+      return (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>{t('leaderboard.emptyTitle')}</p>
+          <p className={styles.emptyBody}>{t('leaderboard.emptyBody')}</p>
+        </div>
+      );
+    }
+    return (
+      <ol className={styles.rows}>
+        {rows.map((row, index) => (
+          <LeaderboardRow key={row.key} rank={index + 1} row={row} />
+        ))}
+      </ol>
+    );
+  };
+  const renderLeaderboardFreshness = () => {
+    if (isSession) {
+      return (
+        <>
+          <span className={styles.liveDot} aria-hidden="true" />
+          {t('leaderboard.live')}
+        </>
+      );
+    }
+    if (updatedAtLabel !== null) {
+      return t('leaderboard.updatedAt', {
+        time: updatedAtLabel,
+      });
+    }
+    return null;
+  };
   return (
     <section className={styles.rail}>
       <header className={styles.header}>
@@ -83,34 +129,9 @@ export default function LeaderboardRail({
         <span className={styles.scope}>{scopeLabel}</span>
       </header>
 
-      {showUnavailableState ? (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>{t('leaderboard.unavailableTitle')}</p>
-          <p className={styles.emptyBody}>{t('leaderboard.unavailableBody')}</p>
-        </div>
-      ) : showEmptyState ? (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>{t('leaderboard.emptyTitle')}</p>
-          <p className={styles.emptyBody}>{t('leaderboard.emptyBody')}</p>
-        </div>
-      ) : (
-        <ol className={styles.rows}>
-          {rows.map((row, index) => (
-            <LeaderboardRow key={row.key} rank={index + 1} row={row} />
-          ))}
-        </ol>
-      )}
+      {renderLeaderboardEntries()}
 
-      <footer className={styles.footer}>
-        {isSession ? (
-          <>
-            <span className={styles.liveDot} aria-hidden="true" />
-            {t('leaderboard.live')}
-          </>
-        ) : updatedAtLabel !== null ? (
-          t('leaderboard.updatedAt', { time: updatedAtLabel })
-        ) : null}
-      </footer>
+      <footer className={styles.footer}>{renderLeaderboardFreshness()}</footer>
     </section>
   );
 }

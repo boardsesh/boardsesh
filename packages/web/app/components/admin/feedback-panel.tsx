@@ -374,6 +374,33 @@ export default function FeedbackPanel() {
             {reports.map((report) => {
               const isBug = BUG_SOURCES.has(report.source);
               const expanded = expandedId === report.id;
+              const resolveValue = () => {
+                if (report.boardName) {
+                  if (report.angle != null) {
+                    return `${report.boardName} @ ${report.angle}°`;
+                  }
+                  return report.boardName;
+                }
+                return null;
+              };
+              const resolveValue2 = () => {
+                if (report.context?.climbName) {
+                  if (report.context.difficulty) {
+                    return `${report.context.climbName} (${report.context.difficulty})`;
+                  }
+                  return report.context.climbName;
+                }
+                return report.context?.climbUuid;
+              };
+              const resolveCanaryState = (automaticCanary: unknown) => {
+                if (automaticCanary === true) {
+                  return t('feedback.detail.canaryYes');
+                }
+                if (automaticCanary === false) {
+                  return t('feedback.detail.canaryNo');
+                }
+                return t('feedback.detail.canaryUnknown');
+              };
               return (
                 <React.Fragment key={report.id}>
                   <TableRow hover>
@@ -544,26 +571,8 @@ export default function FeedbackPanel() {
                       <Collapse in={expanded} timeout="auto" unmountOnExit>
                         <Box sx={{ py: 2, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                           <DetailRow label={t('feedback.detail.comment')} value={report.comment} />
-                          <DetailRow
-                            label={t('feedback.detail.board')}
-                            value={
-                              report.boardName
-                                ? report.angle != null
-                                  ? `${report.boardName} @ ${report.angle}°`
-                                  : report.boardName
-                                : null
-                            }
-                          />
-                          <DetailRow
-                            label={t('feedback.detail.climb')}
-                            value={
-                              report.context?.climbName
-                                ? report.context.difficulty
-                                  ? `${report.context.climbName} (${report.context.difficulty})`
-                                  : report.context.climbName
-                                : report.context?.climbUuid
-                            }
-                          />
+                          <DetailRow label={t('feedback.detail.board')} value={resolveValue()} />
+                          <DetailRow label={t('feedback.detail.climb')} value={resolveValue2()} />
                           <DetailRow label={t('feedback.detail.session')} value={report.context?.sessionName} />
                           <DetailRow label={t('feedback.detail.url')} value={report.context?.url} />
                           <DetailRow label={t('feedback.detail.userAgent')} value={report.context?.userAgent} />
@@ -584,13 +593,7 @@ export default function FeedbackPanel() {
                               />
                               <DetailRow
                                 label={t('feedback.detail.automaticCanary')}
-                                value={
-                                  report.releaseContext.automaticCanary === true
-                                    ? t('feedback.detail.canaryYes')
-                                    : report.releaseContext.automaticCanary === false
-                                      ? t('feedback.detail.canaryNo')
-                                      : t('feedback.detail.canaryUnknown')
-                                }
+                                value={resolveCanaryState(report.releaseContext.automaticCanary)}
                               />
                               <DetailRow
                                 label={t('feedback.detail.canaryCheckedAt')}

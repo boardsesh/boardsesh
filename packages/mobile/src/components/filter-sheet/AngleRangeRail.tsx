@@ -76,11 +76,21 @@ export function AngleRangeRail({
     (stop: RangeRailStop, state: RangeRailStopState) => {
       // The plain number: a screen reader says "minus 5 degrees" for "-5".
       const angle = String(stop.minGradeId);
-      return state === 'end'
-        ? t('mobile.angleRail.selectedFilterAria', { angle })
-        : state === 'inRange'
-          ? t('mobile.angleRail.rangeFilterAria', { angle })
-          : t('mobile.angleRail.setFilterAria', { angle });
+      if (state === 'end') {
+        return t('mobile.angleRail.selectedFilterAria', {
+          angle,
+        });
+      } else {
+        if (state === 'inRange') {
+          return t('mobile.angleRail.rangeFilterAria', {
+            angle,
+          });
+        } else {
+          return t('mobile.angleRail.setFilterAria', {
+            angle,
+          });
+        }
+      }
     },
     [t],
   );

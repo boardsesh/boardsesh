@@ -102,6 +102,35 @@ export function WorkoutBlockFieldsView({
   const blockTypes = blockTypesProp ?? WORKOUT_BLOCK_TYPES;
   const selectedType = blockType(block);
 
+  const renderBlockFields = () => {
+    if (block.kind === 'setAngle') {
+      return <SetAngleFields angle={block.angle} boardName={boardName} onBlockChange={onBlockChange} />;
+    }
+    if (block.kind === 'warmUp') {
+      return (
+        <WarmUpFields
+          formatGradeByDifficultyId={presentation.formatGradeByDifficultyId}
+          block={block}
+          boardName={boardName}
+          railGrades={railGrades}
+          targetGrade={warmUpTargetGrade}
+          automaticGrade={warmUpAutomaticGrade}
+          targetBlockNumber={warmUpTargetBlockNumber}
+          coolDownFromGrade={coolDownFromGrade}
+          coolDownFromBlockNumber={coolDownFromBlockNumber}
+          onBlockChange={onBlockChange}
+        />
+      );
+    }
+    return (
+      <WorkoutFields
+        options={block.options}
+        boardName={boardName}
+        railGrades={railGrades}
+        onBlockChange={onBlockChange}
+      />
+    );
+  };
   return (
     <View style={styles.fields}>
       <View style={generatorControlStyles.chipRow}>
@@ -126,29 +155,7 @@ export function WorkoutBlockFieldsView({
         })}
       </View>
 
-      {block.kind === 'setAngle' ? (
-        <SetAngleFields angle={block.angle} boardName={boardName} onBlockChange={onBlockChange} />
-      ) : block.kind === 'warmUp' ? (
-        <WarmUpFields
-          formatGradeByDifficultyId={presentation.formatGradeByDifficultyId}
-          block={block}
-          boardName={boardName}
-          railGrades={railGrades}
-          targetGrade={warmUpTargetGrade}
-          automaticGrade={warmUpAutomaticGrade}
-          targetBlockNumber={warmUpTargetBlockNumber}
-          coolDownFromGrade={coolDownFromGrade}
-          coolDownFromBlockNumber={coolDownFromBlockNumber}
-          onBlockChange={onBlockChange}
-        />
-      ) : (
-        <WorkoutFields
-          options={block.options}
-          boardName={boardName}
-          railGrades={railGrades}
-          onBlockChange={onBlockChange}
-        />
-      )}
+      {renderBlockFields()}
 
       {/* A Set angle block picks no climbs, so it has no filters to set. */}
       {block.kind === 'setAngle' ? null : (

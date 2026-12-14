@@ -342,7 +342,16 @@ export function createWiring(
         const lastDistance = (last.x - entry.x) ** 2 + (last.y - entry.y) ** 2;
         path.push(...(lastDistance < firstDistance ? [...members].reverse() : members));
       } else {
-        path.push(...(members ? (backwards ? [...members].reverse() : members) : [id]));
+        const resolveGroupTraversal = () => {
+          if (members) {
+            if (backwards) {
+              return [...members].reverse();
+            }
+            return members;
+          }
+          return [id];
+        };
+        path.push(...resolveGroupTraversal());
       }
     }
   });

@@ -42,16 +42,22 @@ export function FriendBoardAccessSheet({
 }: FriendBoardAccessSheetProps) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
-  const errorText =
-    error === 'daily_cap'
-      ? t('mobile.friendBoards.rateLimited')
-      : error === 'rate_limited'
-        ? t('mobile.friendBoards.tooManyTries')
-        : error === 'offline'
-          ? t('mobile.friendBoards.askOffline')
-          : error === 'failed'
-            ? t('mobile.friendBoards.askFailed')
-            : null;
+  const resolveErrorText = () => {
+    if (error === 'daily_cap') {
+      return t('mobile.friendBoards.rateLimited');
+    }
+    if (error === 'rate_limited') {
+      return t('mobile.friendBoards.tooManyTries');
+    }
+    if (error === 'offline') {
+      return t('mobile.friendBoards.askOffline');
+    }
+    if (error === 'failed') {
+      return t('mobile.friendBoards.askFailed');
+    }
+    return null;
+  };
+  const errorText = resolveErrorText();
 
   return (
     <ModalSheet

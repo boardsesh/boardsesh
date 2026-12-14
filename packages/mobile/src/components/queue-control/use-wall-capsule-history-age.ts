@@ -57,13 +57,26 @@ export function useWallCapsuleHistoryAge(sentAt: string | null, enabled: boolean
   if (unit === 'now') {
     return { label: t('mobile.boardPresence.litAgoNow'), byline: t('mobile.boardPresence.litAgoBylineNow') };
   }
-  const label =
-    unit === 'minutes'
-      ? t('mobile.boardPresence.litAgoMinutes', { count })
-      : unit === 'hours'
-        ? t('mobile.boardPresence.litAgoHours', { count })
-        : unit === 'days'
-          ? t('mobile.boardPresence.litAgoDays', { count })
-          : t('mobile.boardPresence.litAgoWeeks', { count });
+  const resolveLabel = () => {
+    if (unit === 'minutes') {
+      return t('mobile.boardPresence.litAgoMinutes', {
+        count,
+      });
+    }
+    if (unit === 'hours') {
+      return t('mobile.boardPresence.litAgoHours', {
+        count,
+      });
+    }
+    if (unit === 'days') {
+      return t('mobile.boardPresence.litAgoDays', {
+        count,
+      });
+    }
+    return t('mobile.boardPresence.litAgoWeeks', {
+      count,
+    });
+  };
+  const label = resolveLabel();
   return { label, byline: t('mobile.boardPresence.litAgoByline', { age: label }) };
 }

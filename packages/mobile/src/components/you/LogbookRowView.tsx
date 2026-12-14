@@ -202,8 +202,16 @@ export const LogbookRowView = memo(function LogbookRowView({
   const deleteActionLabel = t('mobile.logbook.row.deleteAction');
   const { systemColors, brandColors: brand } = useTheme();
 
-  const statusColor =
-    ascent.status === 'flash' ? brand.warning : ascent.status === 'send' ? brand.success : systemColors.secondaryLabel;
+  const resolveStatusColor = () => {
+    if (ascent.status === 'flash') {
+      return brand.warning;
+    }
+    if (ascent.status === 'send') {
+      return brand.success;
+    }
+    return systemColors.secondaryLabel;
+  };
+  const statusColor = resolveStatusColor();
 
   // --- Grade column: the big grade is always the climber's effective grade
   // (their own, or the crowd grade when they never graded it — marked with the
@@ -264,14 +272,25 @@ export const LogbookRowView = memo(function LogbookRowView({
   // grouped rows (groupTries != null): a lone imported flash tick carrying a
   // contradictory attemptCount > 1 must not grow a tries suffix in flat views.
   const flashShowsTries = groupTries != null && triesShown > 1;
-  const attemptsLabel =
-    attemptsKind === 'flash'
-      ? flashShowsTries
-        ? `${t('mobile.logbook.status.flash')} · ${t('mobile.logbook.tries', { count: triesShown })}`
-        : t('mobile.logbook.status.flash')
-      : attemptsKind === 'send'
-        ? t('mobile.logbook.tries', { count: triesShown })
-        : `${t('mobile.logbook.row.project')} · ${t('mobile.logbook.tries', { count: triesShown })}`;
+  const resolveAttemptsLabel = () => {
+    if (attemptsKind === 'flash') {
+      if (flashShowsTries) {
+        return `${t('mobile.logbook.status.flash')} · ${t('mobile.logbook.tries', {
+          count: triesShown,
+        })}`;
+      }
+      return t('mobile.logbook.status.flash');
+    }
+    if (attemptsKind === 'send') {
+      return t('mobile.logbook.tries', {
+        count: triesShown,
+      });
+    }
+    return `${t('mobile.logbook.row.project')} · ${t('mobile.logbook.tries', {
+      count: triesShown,
+    })}`;
+  };
+  const attemptsLabel = resolveAttemptsLabel();
   const starsLabel = quality != null ? t('mobile.logbook.row.stars', { count: quality }) : null;
   const timeLabel = useMemo(
     () =>
@@ -426,19 +445,30 @@ export const LogbookRowView = memo(function LogbookRowView({
   // graded V7 community says V6, 3 tries, rated 3 of 5 stars, has note, ...")
   // and the swipe-only affordances are exposed as accessibility actions —
   // otherwise edit/delete are invisible to VoiceOver/TalkBack.
-  const statusA11y =
-    ascent.status === 'flash'
-      ? t('mobile.logbook.row.a11yFlashed')
-      : ascent.status === 'send'
-        ? t('mobile.logbook.row.a11ySent')
-        : t('mobile.logbook.row.project');
+  const resolveStatusA11y = () => {
+    if (ascent.status === 'flash') {
+      return t('mobile.logbook.row.a11yFlashed');
+    }
+    if (ascent.status === 'send') {
+      return t('mobile.logbook.row.a11ySent');
+    }
+    return t('mobile.logbook.row.project');
+  };
+  const statusA11y = resolveStatusA11y();
+  const resolveAccessibilityLabel = () => {
+    if (gradeLabel) {
+      if (gradeIsConsensus) {
+        return t('mobile.logbook.row.a11yCommunityGrade', {
+          grade: gradeLabel,
+        });
+      }
+      return gradeLabel;
+    }
+    return null;
+  };
   const accessibilityLabel = [
     `${statusA11y} ${ascent.climbName}`,
-    gradeLabel
-      ? gradeIsConsensus
-        ? t('mobile.logbook.row.a11yCommunityGrade', { grade: gradeLabel })
-        : gradeLabel
-      : null,
+    resolveAccessibilityLabel(),
     consensusGradeLabel
       ? t('mobile.logbook.row.a11yGradeDelta', { logged: gradeLabel, consensus: consensusGradeLabel })
       : null,

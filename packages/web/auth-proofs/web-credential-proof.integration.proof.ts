@@ -187,13 +187,16 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
         .where(eq(authEmailProjection.projectionId, projectionId));
     });
     server = createServer((request, response) => {
-      void (
-        request.url?.includes('/web-oauth/v1/')
-          ? handleCurrentStoreWebOAuth(request, response, environment.database)
-          : request.url?.endsWith('/signout')
-            ? handleCurrentStoreWebSignOut(request, response, environment.database)
-            : handleCurrentStoreWebAuth(request, response, environment.database)
-      ).catch(() => {
+      const dispatchCredentialRequest = () => {
+        if (request.url?.includes('/web-oauth/v1/')) {
+          return handleCurrentStoreWebOAuth(request, response, environment.database);
+        }
+        if (request.url?.endsWith('/signout')) {
+          return handleCurrentStoreWebSignOut(request, response, environment.database);
+        }
+        return handleCurrentStoreWebAuth(request, response, environment.database);
+      };
+      void dispatchCredentialRequest().catch(() => {
         response.writeHead(500);
         response.end();
       });
@@ -373,12 +376,16 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     const originalFetch = globalThis.fetch;
     vi.stubGlobal('fetch', async (...parameters: Parameters<typeof fetch>) => {
       const response = await originalFetch(...parameters);
-      const destination =
-        typeof parameters[0] === 'string'
-          ? parameters[0]
-          : parameters[0] instanceof URL
-            ? parameters[0].href
-            : parameters[0].url;
+      const resolveDestination = () => {
+        if (typeof parameters[0] === 'string') {
+          return parameters[0];
+        }
+        if (parameters[0] instanceof URL) {
+          return parameters[0].href;
+        }
+        return parameters[0].url;
+      };
+      const destination = resolveDestination();
       if (destination.endsWith('/set-password') && response.ok) {
         await environment.database.transaction(async (transaction) => {
           await lockEnforcedProjection(transaction, authority);

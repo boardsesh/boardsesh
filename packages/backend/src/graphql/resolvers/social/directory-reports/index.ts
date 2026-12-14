@@ -214,18 +214,27 @@ export const directoryReportMutations = {
     // The checks above read the report before this write, and the sweep can
     // move it to the admin queue in between. The creator and staff close it only
     // while the write still finds it out of that queue.
-    const resolved = await transactionWithAfterCommit((tx) =>
-      resolveWaitingReports(
+    const resolved = await transactionWithAfterCommit((tx) => {
+      const resolveRole = () => {
+        if (role === 'creator') {
+          return 'creator' as const;
+        }
+        if (role === 'gym_staff') {
+          return 'gym_staff' as const;
+        }
+        return 'admin' as const;
+      };
+      return resolveWaitingReports(
         tx,
         and(eq(dbSchema.directoryReports.id, report.id), viewer.isAdmin ? undefined : notInAdminQueue())!,
         {
           outcome: validated.outcome,
           resolvedBy: userId,
-          role: role === 'creator' ? 'creator' : role === 'gym_staff' ? 'gym_staff' : 'admin',
+          role: resolveRole(),
           note: normalizeReportNote(validated.note),
         },
-      ),
-    );
+      );
+    });
     if (resolved.length === 0) {
       const [current] = await db
         .select({ status: dbSchema.directoryReports.status, routedTo: dbSchema.directoryReports.routedTo })

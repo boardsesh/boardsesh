@@ -470,15 +470,21 @@ export function noteRestTimerTick(
     return;
   }
 
+  const resolveQualifyingTickTimestamp = () => {
+    if (isFresh && tickAction.tickRecorded && (state.stagePacing !== null || state.crew?.config?.source === 'stage')) {
+      return {
+        qualifyingTickAcceptedAtMs: nowMs,
+      };
+    }
+    return {};
+  };
   setState({
     ...state,
     lastTickAt: climbedAt,
     lastTick,
     advancedFromQueueItemUuid,
     anchorMs: anchorFromTick,
-    ...(isFresh && tickAction.tickRecorded && (state.stagePacing !== null || state.crew?.config?.source === 'stage')
-      ? { qualifyingTickAcceptedAtMs: nowMs }
-      : {}),
+    ...resolveQualifyingTickTimestamp(),
     isRunning: true,
     pausedElapsedSeconds: 0,
     cycleId: state.cycleId + 1,
@@ -920,12 +926,17 @@ export function adoptCrewCadence(
   const previous = !replaceLocal && state.crew !== null && state.crew.sessionId === crew.sessionId ? state.crew : null;
   const config = previous !== null && sameCrewTimerConfig(previous.config, crew.config) ? previous.config : crew.config;
   // A draft the crew's config now matches has landed; one for another session never will.
-  const crewPacingDraft =
-    state.crewPacingDraft === null ||
-    previous === null ||
-    (config !== null && sameCrewPacingFields(state.crewPacingDraft, config))
-      ? null
-      : state.crewPacingDraft;
+  const resolveCrewPacingDraft = () => {
+    if (
+      state.crewPacingDraft === null ||
+      previous === null ||
+      (config !== null && sameCrewPacingFields(state.crewPacingDraft, config))
+    ) {
+      return null;
+    }
+    return state.crewPacingDraft;
+  };
+  const crewPacingDraft = resolveCrewPacingDraft();
   if (config === null) {
     setState({ ...state, crew: { ...crew, config }, crewPacingDraft: null, cycleId: state.cycleId + 1 });
     return;
@@ -964,14 +975,29 @@ export function adoptCrewCadence(
     (state.invalidatedCrewAcceptance?.sessionId === crew.sessionId &&
       crew.qualifyingTickAcceptedAtServerMs != null &&
       crew.qualifyingTickAcceptedAtServerMs <= state.invalidatedCrewAcceptance.serverMs);
-  const lastTick = rejectsAcceptance ? null : serverTickHeld && state.armed ? state.lastTick : crew.lastTick;
-  const lastFiredDeadlineMs =
-    crewLastFiredBeatMs === null
-      ? state.lastFiredDeadlineMs
-      : lastFiredHeld && state.lastFiredDeadlineMs === previous.lastFiredBeatMs
-        ? // Nothing fired here since: follow the conversion.
-          crewLastFiredBeatMs
-        : Math.max(state.lastFiredDeadlineMs ?? crewLastFiredBeatMs, crewLastFiredBeatMs);
+  const resolveLastTick = () => {
+    if (rejectsAcceptance) {
+      return null;
+    }
+    if (serverTickHeld && state.armed) {
+      return state.lastTick;
+    }
+    return crew.lastTick;
+  };
+  const lastTick = resolveLastTick();
+  const resolveLastFiredDeadlineMs = () => {
+    if (crewLastFiredBeatMs === null) {
+      return state.lastFiredDeadlineMs;
+    }
+    if (lastFiredHeld && state.lastFiredDeadlineMs === previous.lastFiredBeatMs) {
+      return (
+        // Nothing fired here since: follow the conversion.
+        crewLastFiredBeatMs
+      );
+    }
+    return Math.max(state.lastFiredDeadlineMs ?? crewLastFiredBeatMs, crewLastFiredBeatMs);
+  };
+  const lastFiredDeadlineMs = resolveLastFiredDeadlineMs();
   const timerChanged =
     !state.armed ||
     state.armedForSessionId !== crew.sessionId ||

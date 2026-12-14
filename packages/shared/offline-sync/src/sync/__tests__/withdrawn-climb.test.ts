@@ -114,7 +114,12 @@ const SHAPES: Array<{ uuid: string; name: string; columns: TombstoneColumns; tom
   },
 ];
 
-const sqliteFlag = (flag: boolean | null) => (flag === null ? null : flag ? 1 : 0);
+const sqliteFlag = (flag: boolean | null) => {
+  if (flag === null) {
+    return null;
+  }
+  return flag ? 1 : 0;
+};
 
 describe('withdrawal tombstone predicate', () => {
   let db: TestSqliteDb;

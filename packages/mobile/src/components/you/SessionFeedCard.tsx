@@ -165,6 +165,36 @@ export const SessionFeedCard = memo(function SessionFeedCard({
     ? t('sessionFeedCard.openHardestClimb', { climb: hardestSend.climbName ?? t('sessionFeedCard.unknownClimb') })
     : compactJoin([title, metaLine]);
 
+  const resolveHero = () => {
+    if (featuredBeta && betaLink) {
+      return (
+        <PressableSurface
+          onPress={handleOpenBeta}
+          feedback="opacity"
+          accessibilityRole="link"
+          accessibilityLabel={t('mobile.home.betaCardLabel')}
+          style={styles.heroPressable}
+        >
+          <BetaHero betaLink={betaLink} tick={featuredBeta.tick} uploaderName={betaUploaderName} />
+        </PressableSurface>
+      );
+    }
+    if (hardestSend) {
+      return (
+        <ClimbActionsPressable
+          target={heroMenuTarget}
+          onPress={handleHeroPress}
+          accessibilityRole="button"
+          accessibilityLabel={heroClimbLabel}
+          accessibilityHint={t('sessionFeedCard.openHint')}
+          style={styles.heroPressable}
+        >
+          <HeroSend tick={hardestSend} />
+        </ClimbActionsPressable>
+      );
+    }
+    return null;
+  };
   return (
     <SessionFeedCardView
       session={session}
@@ -180,30 +210,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
           boardName={getSoleBoardType(session.boardTypes)}
         />
       }
-      hero={
-        featuredBeta && betaLink ? (
-          <PressableSurface
-            onPress={handleOpenBeta}
-            feedback="opacity"
-            accessibilityRole="link"
-            accessibilityLabel={t('mobile.home.betaCardLabel')}
-            style={styles.heroPressable}
-          >
-            <BetaHero betaLink={betaLink} tick={featuredBeta.tick} uploaderName={betaUploaderName} />
-          </PressableSurface>
-        ) : hardestSend ? (
-          <ClimbActionsPressable
-            target={heroMenuTarget}
-            onPress={handleHeroPress}
-            accessibilityRole="button"
-            accessibilityLabel={heroClimbLabel}
-            accessibilityHint={t('sessionFeedCard.openHint')}
-            style={styles.heroPressable}
-          >
-            <HeroSend tick={hardestSend} />
-          </ClimbActionsPressable>
-        ) : null
-      }
+      hero={resolveHero()}
       social={
         <FeedSocialRow
           entityId={session.socialEntityId}

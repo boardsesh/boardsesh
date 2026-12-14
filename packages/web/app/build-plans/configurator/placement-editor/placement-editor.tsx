@@ -215,11 +215,16 @@ export default function PlacementEditor({
   // What the rectangle says when there is no drawing in it: the buyer's own
   // words, the placeholder before they have typed any, or — for an upload whose
   // preview URL died with the tab — the name the artwork step gives it.
-  const artworkLabel = isUpload
-    ? t('configurator.artwork.upload.stored')
-    : item.text.length > 0
-      ? item.text
-      : t('configurator.artwork.editor.placeholder');
+  const resolveArtworkLabel = () => {
+    if (isUpload) {
+      return t('configurator.artwork.upload.stored');
+    }
+    if (item.text.length > 0) {
+      return item.text;
+    }
+    return t('configurator.artwork.editor.placeholder');
+  };
+  const artworkLabel = resolveArtworkLabel();
 
   const shapes: WallPanelShape[] = useMemo(
     () =>

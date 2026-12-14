@@ -82,6 +82,80 @@ export default function GymSetup({ initialGym }: { initialGym: Gym | null }) {
 
   const gymHref = gym?.slug ? `/gym/${gym.slug}` : `/gym/${gym?.uuid ?? ''}/manage`;
 
+  const renderSetupStep = () => {
+    if (step === 0) {
+      if (gym) {
+        return (
+          <EditGymForm
+            gym={gym}
+            submitLabel={t('create.continue')}
+            onSuccess={handleSaved}
+            onCancel={() => setStep(1)}
+          />
+        );
+      }
+      return (
+        <>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{
+              mb: 2,
+            }}
+          >
+            {t('create.managerHint')}
+          </Typography>
+          <CreateGymForm
+            submitLabel={t('create.continue')}
+            onSuccess={handleSaved}
+            onCancel={() => router.push('/gyms')}
+          />
+        </>
+      );
+    }
+    return (
+      gym && (
+        <>
+          <Alert
+            severity="success"
+            sx={{
+              mb: 3,
+            }}
+          >
+            {t('create.saved', {
+              name: gym.name,
+            })}
+          </Alert>
+          <GymBoardAssociation gym={gym} onAssociated={handleAssociated} />
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 1,
+              mt: 3,
+            }}
+          >
+            <Button onClick={() => setStep(0)}>{t('create.back')}</Button>
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 1,
+              }}
+            >
+              <Button component={LocaleLink} href={gymHref}>
+                {t('create.skip')}
+              </Button>
+              <Button component={LocaleLink} href={gymHref} variant="contained">
+                {t('create.finish')}
+              </Button>
+            </Box>
+          </Box>
+        </>
+      )
+    );
+  };
   return (
     <Box>
       <Stepper activeStep={step} sx={{ mb: 3 }}>
@@ -107,49 +181,7 @@ export default function GymSetup({ initialGym }: { initialGym: Gym | null }) {
         </Alert>
       )}
 
-      <PageCard>
-        {step === 0 ? (
-          gym ? (
-            <EditGymForm
-              gym={gym}
-              submitLabel={t('create.continue')}
-              onSuccess={handleSaved}
-              onCancel={() => setStep(1)}
-            />
-          ) : (
-            <>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                {t('create.managerHint')}
-              </Typography>
-              <CreateGymForm
-                submitLabel={t('create.continue')}
-                onSuccess={handleSaved}
-                onCancel={() => router.push('/gyms')}
-              />
-            </>
-          )
-        ) : (
-          gym && (
-            <>
-              <Alert severity="success" sx={{ mb: 3 }}>
-                {t('create.saved', { name: gym.name })}
-              </Alert>
-              <GymBoardAssociation gym={gym} onAssociated={handleAssociated} />
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mt: 3 }}>
-                <Button onClick={() => setStep(0)}>{t('create.back')}</Button>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  <Button component={LocaleLink} href={gymHref}>
-                    {t('create.skip')}
-                  </Button>
-                  <Button component={LocaleLink} href={gymHref} variant="contained">
-                    {t('create.finish')}
-                  </Button>
-                </Box>
-              </Box>
-            </>
-          )
-        )}
-      </PageCard>
+      <PageCard>{renderSetupStep()}</PageCard>
     </Box>
   );
 }

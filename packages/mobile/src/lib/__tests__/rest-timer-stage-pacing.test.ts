@@ -410,7 +410,16 @@ describe('native partner round rests', () => {
     const run = roundRun(withinRest);
     for (const [ordinal, uuid] of visits.entries()) {
       const roundEnd = ordinal % 4 === 3;
-      const expectedRest = ordinal === 15 ? 0 : roundEnd ? 180 : withinRest;
+      const resolveExpectedRest = () => {
+        if (ordinal === 15) {
+          return 0 as const;
+        }
+        if (roundEnd) {
+          return 180 as const;
+        }
+        return withinRest;
+      };
+      const expectedRest = resolveExpectedRest();
       expect(stageFor(uuid, { run, queue: visits, repsLogged: 1 })).toMatchObject({
         targetSeconds: expectedRest,
         advanceOn: 'tick',

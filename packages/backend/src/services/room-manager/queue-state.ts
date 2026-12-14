@@ -117,14 +117,19 @@ function rememberPostgresOnlyLine(
   const previousFresh = previous?.version === version - 1;
   const currentChangedAt =
     previousFresh && previous.currentUuid === currentUuid ? previous.currentChangedAt : new Date().toISOString();
-  const storedActor =
-    currentUuid === null
-      ? null
-      : previousFresh && previous.currentUuid === currentUuid
-        ? previous.currentChangedBy
-        : previousCurrentUuid !== currentUuid
-          ? currentChangedBy
-          : null;
+  const resolveStoredActor = () => {
+    if (currentUuid === null) {
+      return null;
+    }
+    if (previousFresh && previous.currentUuid === currentUuid) {
+      return previous.currentChangedBy;
+    }
+    if (previousCurrentUuid !== currentUuid) {
+      return currentChangedBy;
+    }
+    return null;
+  };
+  const storedActor = resolveStoredActor();
   // Delete first so the Map's insertion order is least recently written first.
   postgresOnlyLines.delete(sessionId);
   postgresOnlyLines.set(sessionId, {
@@ -572,6 +577,15 @@ export async function getQueueState(sessionId: string, redisStore: RedisSessionS
   const remembered = postgresOnlyLines.get(sessionId);
   const rememberedFresh = !redisStore && remembered !== undefined && remembered.version === row.version;
 
+  const resolveHistoryCount = () => {
+    if (rememberedFresh) {
+      return remembered.historyCount;
+    }
+    if (row.version === 1) {
+      return row.initialHistoryCount;
+    }
+    return null;
+  };
   return {
     queue: row.queue,
     currentClimbQueueItem: row.currentClimbQueueItem,
@@ -580,7 +594,7 @@ export async function getQueueState(sessionId: string, redisStore: RedisSessionS
     historyCount: historyLine({
       queue: row.queue,
       currentClimbQueueItem: row.currentClimbQueueItem,
-      historyCount: rememberedFresh ? remembered.historyCount : row.version === 1 ? row.initialHistoryCount : null,
+      historyCount: resolveHistoryCount(),
     }),
     currentChangedAt: rememberedFresh ? remembered.currentChangedAt : row.updatedAt.toISOString(),
     currentChangedBy: rememberedFresh && row.currentClimbQueueItem ? remembered.currentChangedBy : null,

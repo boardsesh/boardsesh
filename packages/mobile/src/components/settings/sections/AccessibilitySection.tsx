@@ -505,7 +505,16 @@ function HoldColorPickerSheet({
     wasOpenRef.current = role != null;
   }, [boardName, currentColor, currentShape, role]);
 
-  const previewColor = mode === 'user' ? userColor : role ? getDefaultHoldRoleColor(boardName, role) : '#000000';
+  const resolvePreviewColor = () => {
+    if (mode === 'user') {
+      return userColor;
+    }
+    if (role) {
+      return getDefaultHoldRoleColor(boardName, role);
+    }
+    return '#000000' as const;
+  };
+  const previewColor = resolvePreviewColor();
 
   const handleModeSelect = useCallback(
     (nextMode: ColorMode) => {

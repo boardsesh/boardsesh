@@ -825,11 +825,16 @@ describe('current-climb mover attribution (#7135)', () => {
     const current = wallItem('a');
     const intervening = wallItem('b');
     const target = { ...wallItem('c'), addedByUser: { id: 'alice-account', username: 'Alice' } };
-    const queue = insert
-      ? [current, intervening]
-      : mode === 'STEP'
-        ? [current, target, intervening]
-        : [current, intervening, target];
+    const resolveQueue = () => {
+      if (insert) {
+        return [current, intervening];
+      }
+      if (mode === 'STEP') {
+        return [current, target, intervening];
+      }
+      return [current, intervening, target];
+    };
+    const queue = resolveQueue();
     const room = makeRoom({ queue, current });
     const { events } = await placeClimb(room, target, {
       shouldAddToQueue: insert,

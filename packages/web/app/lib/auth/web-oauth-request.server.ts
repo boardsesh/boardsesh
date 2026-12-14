@@ -421,12 +421,16 @@ export async function withWebOAuthIdentity(
     const response = await invoke(current, delegated.options);
     const issued = delegated.issuedWebSession();
     const published = delegated.resolved() && delegated.publicationMatches(response);
-    const result =
-      delegated.unavailable() || (delegated.resolved() && !published) || (browserSession && published && !issued)
-        ? unavailableResponse(current, false, provider, state)
-        : browserSession && published && issued
-          ? publishProviderSignIn(response, current, browserSession, issued)
-          : response;
+    const resolveResult = () => {
+      if (delegated.unavailable() || (delegated.resolved() && !published) || (browserSession && published && !issued)) {
+        return unavailableResponse(current, false, provider, state);
+      }
+      if (browserSession && published && issued) {
+        return publishProviderSignIn(response, current, browserSession, issued);
+      }
+      return response;
+    };
+    const result = resolveResult();
     return finish(result);
   } catch {
     const response = unavailableResponse(current, json, provider, state);

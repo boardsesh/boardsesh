@@ -45,29 +45,39 @@ export function useBoardItemCopy(item: DiscoveryBoardItem): BoardItemCopy {
   const { t } = useTranslation('boards');
   const importCopy = item.sprayImport ? sprayImportCopy(item.sprayImport, item.importStatusStale) : null;
   const offlineState = item.offlineState;
+  const resolveOfflineLabel = () => {
+    if (offlineState === 'downloaded') {
+      return t('mobile.offline.available');
+    }
+    if (offlineState === 'downloading') {
+      return t('mobile.offline.bootstrapping');
+    }
+    if (offlineState === 'finalizing') {
+      return t('mobile.offline.finalizing');
+    }
+    if (offlineState === 'pending') {
+      return t('mobile.offline.pending');
+    }
+    return null;
+  };
+  const resolveOwnershipLabel = () => {
+    if (item.isViewerOwner === undefined) {
+      return null;
+    }
+    if (item.isViewerOwner) {
+      return t('mobile.discovery.ownedBadgeAria');
+    }
+    return t('mobile.discovery.followingBadgeAria');
+  };
   return {
     onItLabel: t('mobile.discovery.onIt'),
     offlineGlyph: offlineGlyphFor(offlineState),
-    offlineLabel:
-      offlineState === 'downloaded'
-        ? t('mobile.offline.available')
-        : offlineState === 'downloading'
-          ? t('mobile.offline.bootstrapping')
-          : offlineState === 'finalizing'
-            ? t('mobile.offline.finalizing')
-            : offlineState === 'pending'
-              ? t('mobile.offline.pending')
-              : null,
+    offlineLabel: resolveOfflineLabel(),
     importLabel: importCopy ? t(importCopy.textI18nKey, importCopy.params) : null,
     distanceLabel: item.distanceMeters != null ? formatDistance(item.distanceMeters) : null,
     // No glyph says owned or followed, so the composed label has to: otherwise
     // a screen-reader user cannot tell which board Unfollow removes.
-    ownershipLabel:
-      item.isViewerOwner === undefined
-        ? null
-        : item.isViewerOwner
-          ? t('mobile.discovery.ownedBadgeAria')
-          : t('mobile.discovery.followingBadgeAria'),
+    ownershipLabel: resolveOwnershipLabel(),
     pinnedLabel: item.isPinned === true ? t('mobile.discovery.pinnedBadgeAria') : null,
   };
 }

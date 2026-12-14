@@ -156,13 +156,17 @@ async function legacyLogin(claims: Partial<JWT> = {}) {
 
 const NORMALIZED = (claims: Record<string, unknown> | null) =>
   JSON.parse(
-    JSON.stringify(claims, (key, field: unknown) =>
-      ['userId', 'authSessionId'].includes(key)
-        ? '<id>'
-        : ['iat', 'exp', 'auth_time'].includes(key)
-          ? '<seconds>'
-          : field,
-    ),
+    JSON.stringify(claims, (key, field: unknown) => {
+      if (['userId', 'authSessionId'].includes(key)) {
+        return '<id>';
+      } else {
+        if (['iat', 'exp', 'auth_time'].includes(key)) {
+          return '<seconds>';
+        } else {
+          return field;
+        }
+      }
+    }),
   ) as unknown;
 
 /** What the app's browser gets from the callback after a password login, as comparable data. */

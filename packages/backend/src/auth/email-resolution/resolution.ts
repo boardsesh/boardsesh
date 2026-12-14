@@ -292,12 +292,14 @@ export async function buildResolutionPlan(
           .where(sql`${sqlNormalizedAccountEmail(users.email)} = ${address}`)
           .limit(2);
         const reference = digest(`${options.evidenceSha256}:standalone:${candidate.userId}`);
-        const status =
-          !address || /[^\x20-\x7e]/.test(address) || owners.length !== 1
-            ? 'skipped'
-            : (await hasLiveLinks(transaction, [candidate.email, address]))
-              ? 'deferred'
-              : 'ready';
+        let status: ResolutionGroup['status'];
+        if (!address || /[^\x20-\x7e]/.test(address) || owners.length !== 1) {
+          status = 'skipped';
+        } else if (await hasLiveLinks(transaction, [candidate.email, address])) {
+          status = 'deferred';
+        } else {
+          status = 'ready';
+        }
         groups.push({
           label: `S${groups.length + 1}`,
           reference,

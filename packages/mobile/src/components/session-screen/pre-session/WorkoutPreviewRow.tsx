@@ -155,27 +155,32 @@ export const WorkoutPreviewRowView = memo(function WorkoutPreviewRowView({
       })
     : null;
   // A borrowed row stacks the caption under the climb, starting under its name.
-  const climbContent = climbVisual ? (
-    borrowedCaption ? (
-      <View style={styles.borrowedStack}>
-        <View style={styles.climbLine}>{climbVisual}</View>
-        <Text
-          variant="caption1"
-          color={systemColors.secondaryLabel}
-          numberOfLines={1}
-          style={rowDisplay.thumbnail ? captionStyles.pastThumbnail : null}
-        >
-          {borrowedCaption}
-        </Text>
-      </View>
-    ) : (
-      climbVisual
-    )
-  ) : (
-    <Text variant="body" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.missingClimbText}>
-      {climbName}
-    </Text>
-  );
+  const resolveClimbContent = () => {
+    if (climbVisual) {
+      if (borrowedCaption) {
+        return (
+          <View style={styles.borrowedStack}>
+            <View style={styles.climbLine}>{climbVisual}</View>
+            <Text
+              variant="caption1"
+              color={systemColors.secondaryLabel}
+              numberOfLines={1}
+              style={rowDisplay.thumbnail ? captionStyles.pastThumbnail : null}
+            >
+              {borrowedCaption}
+            </Text>
+          </View>
+        );
+      }
+      return climbVisual;
+    }
+    return (
+      <Text variant="body" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.missingClimbText}>
+        {climbName}
+      </Text>
+    );
+  };
+  const climbContent = resolveClimbContent();
 
   return (
     <View>

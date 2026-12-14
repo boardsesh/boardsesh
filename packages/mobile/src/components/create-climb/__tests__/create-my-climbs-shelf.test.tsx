@@ -15,12 +15,12 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; angle?: number }) =>
-      options?.count !== undefined
-        ? `${key}:${options.count}`
-        : options?.angle !== undefined
-          ? `${options.angle}°`
-          : key,
+    t: (key: string, options?: { count?: number; angle?: number }) => {
+      if (options?.count !== undefined) {
+        return `${key}:${options.count}`;
+      }
+      return options?.angle !== undefined ? `${options.angle}°` : key;
+    },
   }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({

@@ -75,9 +75,13 @@ function takeLinkFromFragment(): Link | undefined {
   const token = fragment.get('token');
   const operation = fragment.get('operation');
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
-  return token && operation && /^[A-Za-z0-9_-]{43}$/.test(token) && /^[a-f0-9]{64}$/.test(operation)
-    ? { token, operation }
-    : undefined;
+  if (token && operation && /^[A-Za-z0-9_-]{43}$/.test(token) && /^[a-f0-9]{64}$/.test(operation)) {
+    return {
+      token,
+      operation,
+    };
+  }
+  return undefined;
 }
 
 export default function ConfirmFirstPasswordContent() {

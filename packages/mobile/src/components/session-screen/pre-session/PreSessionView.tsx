@@ -178,13 +178,16 @@ export function PreSessionView({
   const [isPublic, setIsPublic] = useState(true);
   const { data: privacySettings } = usePrivacySettings();
   const [sessionAudience, setSessionAudience] = useState<(typeof SESSION_AUDIENCES)[number] | null>(null);
-  const effectiveSessionAudience =
-    sessionAudience ??
-    (privacySettings?.defaultSessionAudience === 'invite_only'
-      ? 'invite_only'
-      : privacySettings?.defaultSessionAudience === 'followers'
-        ? 'followers'
-        : 'public');
+  const resolveEffectiveSessionAudience = () => {
+    if (privacySettings?.defaultSessionAudience === 'invite_only') {
+      return 'invite_only' as const;
+    }
+    if (privacySettings?.defaultSessionAudience === 'followers') {
+      return 'followers' as const;
+    }
+    return 'public' as const;
+  };
+  const effectiveSessionAudience = sessionAudience ?? resolveEffectiveSessionAudience();
   const handleVisibilityChange = useCallback(
     (next: boolean) => {
       // Start has already read the choice; a flip now would change nothing.
@@ -396,18 +399,25 @@ export function PreSessionView({
     hasPaneSlot,
     isFocused,
   });
-  const previewStateMessage =
-    previewItems.length > 0
-      ? null
-      : status === 'loading'
-        ? t('mobile.session.preWorkoutPreviewGenerating')
-        : status === 'error'
-          ? t('mobile.session.preWorkoutPreviewError')
-          : status === 'ready'
-            ? plannedCount === 0
-              ? t('mobile.session.preWorkoutPreviewNothingPlanned')
-              : t('mobile.session.preWorkoutPreviewEmpty')
-            : null;
+  const resolvePreviewStateMessage = () => {
+    if (previewItems.length > 0) {
+      return null;
+    }
+    if (status === 'loading') {
+      return t('mobile.session.preWorkoutPreviewGenerating');
+    }
+    if (status === 'error') {
+      return t('mobile.session.preWorkoutPreviewError');
+    }
+    if (status === 'ready') {
+      if (plannedCount === 0) {
+        return t('mobile.session.preWorkoutPreviewNothingPlanned');
+      }
+      return t('mobile.session.preWorkoutPreviewEmpty');
+    }
+    return null;
+  };
+  const previewStateMessage = resolvePreviewStateMessage();
   const shuffleDisabled = status !== 'ready' || isRefreshingAnyRow || isStartPending;
   const previewSection = useMemo(
     () => (
@@ -457,16 +467,24 @@ export function PreSessionView({
     });
   }, []);
 
-  const listHeader = useMemo(
-    () => (
+  const listHeader = useMemo(() => {
+    const resolvePartnerStartConfig = () => {
+      if (privacySettings === undefined) {
+        return null;
+      }
+      if (privacySettings.enabled) {
+        return {
+          audience: effectiveSessionAudience,
+          isPublic: effectiveSessionAudience === 'public',
+        };
+      }
+      return {
+        isPublic,
+      };
+    };
+    return (
       <PreSessionHeaderView
-        partnerStartConfig={
-          privacySettings === undefined
-            ? null
-            : privacySettings.enabled
-              ? { audience: effectiveSessionAudience, isPublic: effectiveSessionAudience === 'public' }
-              : { isPublic }
-        }
+        partnerStartConfig={resolvePartnerStartConfig()}
         tip={
           activeTip ? (
             <View style={styles.cardInset}>
@@ -522,34 +540,33 @@ export function PreSessionView({
         }
         preview={previewPlacement === 'inline' ? previewSection : null}
       />
-    ),
-    [
-      activeBoard,
-      activeTip,
-      dismissTip,
-      boardQuery.isError,
-      browseClimbs,
-      hasNoBoard,
-      openBoardSwitcher,
-      retryBoard,
-      handleVisibilityChange,
-      isPublic,
-      privacySettings?.enabled,
-      privacySettings === undefined,
-      effectiveSessionAudience,
-      isStartPending,
-      selection,
-      setSelection,
-      revealBlock,
-      previewPlacement,
-      previewSection,
-      showChrome,
-      nativeRootHeader,
-      t,
-      tCommon,
-      variant,
-    ],
-  );
+    );
+  }, [
+    activeBoard,
+    activeTip,
+    dismissTip,
+    boardQuery.isError,
+    browseClimbs,
+    hasNoBoard,
+    openBoardSwitcher,
+    retryBoard,
+    handleVisibilityChange,
+    isPublic,
+    privacySettings?.enabled,
+    privacySettings === undefined,
+    effectiveSessionAudience,
+    isStartPending,
+    selection,
+    setSelection,
+    revealBlock,
+    previewPlacement,
+    previewSection,
+    showChrome,
+    nativeRootHeader,
+    t,
+    tCommon,
+    variant,
+  ]);
 
   // In the phone split the preview fills the leading pane in place of the board;
   // the block cards and Start stay here. Same rows, same heading, same state.

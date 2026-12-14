@@ -53,12 +53,16 @@ export async function setWebPassword(
   const { requestId, issuedAt } = input;
   const { password, expectedUserId, expectedAuthSessionId } = input.payload;
   // The first form and a presented legacy cookie are the same request.
-  const legacyCredential =
-    'credential' in input.payload
-      ? input.payload.credential
-      : input.payload.presented.kind === 'legacy-jwe'
-        ? input.payload.presented.credential
-        : undefined;
+  const resolveLegacyCredential = () => {
+    if ('credential' in input.payload) {
+      return input.payload.credential;
+    }
+    if (input.payload.presented.kind === 'legacy-jwe') {
+      return input.payload.presented.credential;
+    }
+    return undefined;
+  };
+  const legacyCredential = resolveLegacyCredential();
   const canonicalToken =
     'presented' in input.payload && input.payload.presented.kind === 'canonical-token'
       ? input.payload.presented.token

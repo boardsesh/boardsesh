@@ -75,8 +75,13 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
   );
 
   const next = deriveNextButtonView(saveState, t, climbReady);
-  const statusColor =
-    status?.tone === 'error' ? brandColors.error : status?.tone === 'warning' ? brandColors.warning : undefined;
+  const resolveStatusColor = () => {
+    if (status?.tone === 'error') {
+      return brandColors.error;
+    }
+    return status?.tone === 'warning' ? brandColors.warning : undefined;
+  };
+  const statusColor = resolveStatusColor();
 
   const menu = (
     <AppMenu

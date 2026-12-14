@@ -573,15 +573,22 @@ describe('deriveBoardConnection is the Live Activity contract', () => {
               const key = Object.values(args)
                 .map((flag) => (flag ? '1' : '0'))
                 .join('');
-              expected[key] = localConnected
-                ? 'connectedByMe'
-                : !isSubscribedToBoardFeed
-                  ? isSessionWallLit
-                    ? 'heldByPeer'
-                    : 'disconnected'
-                  : sessionHolderPresent || (holderIsAnonymous && isSessionWallLit)
-                    ? 'heldByPeer'
-                    : 'disconnected';
+              const resolveExpectedConnectionState = () => {
+                if (localConnected) {
+                  return 'connectedByMe' as const;
+                }
+                if (!isSubscribedToBoardFeed) {
+                  if (isSessionWallLit) {
+                    return 'heldByPeer' as const;
+                  }
+                  return 'disconnected' as const;
+                }
+                if (sessionHolderPresent || (holderIsAnonymous && isSessionWallLit)) {
+                  return 'heldByPeer' as const;
+                }
+                return 'disconnected' as const;
+              };
+              expected[key] = resolveExpectedConnectionState();
               expect(deriveBoardConnection(args)).toBe(expected[key]);
             }
           }

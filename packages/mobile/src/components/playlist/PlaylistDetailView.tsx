@@ -351,6 +351,35 @@ function UnrenderablePlaylistClimbRow({
   const handleDelete = useCallback(() => onDelete?.(climb), [onDelete, climb]);
   const hasOwnButton = editMode || !!onDelete;
 
+  const renderRowAction = () => {
+    if (editMode) {
+      return (
+        <PressableSurface
+          onPress={handleRemove}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('editClimbs.removeAria', { name: climb.name })}
+          style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
+        >
+          <Icon name="minus.circle" size={24} color={systemColors.error} />
+        </PressableSurface>
+      );
+    }
+    if (onDelete) {
+      return (
+        <PressableSurface
+          onPress={handleDelete}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('climbs:mobile.climbActions.deleteDraft.row')}
+          style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
+        >
+          <Icon name="delete" size={22} color={systemColors.secondaryLabel} />
+        </PressableSurface>
+      );
+    }
+    return null;
+  };
   return (
     <View style={styles.unrenderableOuter}>
       <View
@@ -385,27 +414,7 @@ function UnrenderablePlaylistClimbRow({
             </Text>
           </View>
         </View>
-        {editMode ? (
-          <PressableSurface
-            onPress={handleRemove}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('editClimbs.removeAria', { name: climb.name })}
-            style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
-          >
-            <Icon name="minus.circle" size={24} color={systemColors.error} />
-          </PressableSurface>
-        ) : onDelete ? (
-          <PressableSurface
-            onPress={handleDelete}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('climbs:mobile.climbActions.deleteDraft.row')}
-            style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
-          >
-            <Icon name="delete" size={22} color={systemColors.secondaryLabel} />
-          </PressableSurface>
-        ) : null}
+        {renderRowAction()}
       </View>
       <View
         style={[

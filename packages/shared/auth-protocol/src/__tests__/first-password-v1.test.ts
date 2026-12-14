@@ -118,17 +118,21 @@ describe('UID-bound first-password private v1 protocol', () => {
     ['denied', 400],
     ['unavailable', 503],
   ] as const)('preserves exact %s refusal status', (outcome, status) => {
+    const resolveCode = () => {
+      if (outcome === 'unavailable') {
+        return 'authority_unavailable' as const;
+      }
+      if (outcome === 'canonical_session_required') {
+        return 'canonical_session_required' as const;
+      }
+      return 'invalid_proof' as const;
+    };
     const reply = firstPasswordReplySchema.parse({
       firstPasswordVersion: 1,
       requestId: metadata.requestId,
       operation: 'read',
       outcome,
-      code:
-        outcome === 'unavailable'
-          ? 'authority_unavailable'
-          : outcome === 'canonical_session_required'
-            ? 'canonical_session_required'
-            : 'invalid_proof',
+      code: resolveCode(),
     });
     expect(firstPasswordReplyStatus(reply)).toBe(status);
   });

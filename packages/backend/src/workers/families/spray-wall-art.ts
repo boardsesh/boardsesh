@@ -375,12 +375,16 @@ export const sprayWallArtFamily: BackgroundJobFamilyModule<Payload> = {
       }
       await render(context, request);
     } catch (error) {
-      const code =
-        error instanceof BackgroundJobError
-          ? error.code
-          : context.signal.aborted
-            ? 'SPRAY_ART_ABORTED'
-            : 'SPRAY_ART_RENDER_FAILED';
+      const resolveCode = () => {
+        if (error instanceof BackgroundJobError) {
+          return error.code;
+        }
+        if (context.signal.aborted) {
+          return 'SPRAY_ART_ABORTED' as const;
+        }
+        return 'SPRAY_ART_RENDER_FAILED' as const;
+      };
+      const code = resolveCode();
       logger.warn('[spray-wall-art] render failed', {
         runId: context.runId,
         versionId: request.versionId,

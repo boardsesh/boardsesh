@@ -93,7 +93,16 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
     return search.data?.pages.flatMap((page) => mapSearchResults(page.results)) ?? EMPTY_PEOPLE;
   }, [followers.data, following.data, mode, search.data]);
 
-  const activeQuery = mode === 'followers' ? followers : mode === 'following' ? following : search;
+  const resolveActiveQuery = () => {
+    if (mode === 'followers') {
+      return followers;
+    }
+    if (mode === 'following') {
+      return following;
+    }
+    return search;
+  };
+  const activeQuery = resolveActiveQuery();
   const showSearchHint = mode === 'search' && trimmedSearchQuery.length < 2;
   const canRefetchActiveQuery = mode !== 'search' || canUseSearchQuery;
   const isSearchDebouncing = mode === 'search' && searchIsDebouncing;
@@ -209,13 +218,38 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
     );
   }
 
+  const resolveListEmptyComponent = () => {
+    if (showOffline && offlineState.reason) {
+      return <OfflineState reason={offlineState.reason} onRetry={handleRefresh} />;
+    }
+    if (showInitialSpinner) {
+      return (
+        <View style={styles.stateBlock}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (showError) {
+      return <ClimberSearchErrorState onRetry={handleRefresh} />;
+    }
+    if (mode === 'search') {
+      return <ClimberSearchEmptyState query={trimmedSearchQuery} />;
+    }
+    return <SocialEmptyState mode={mode === 'followers' ? 'followers' : 'following'} />;
+  };
+  const resolveData = () => {
+    if (showInitialSpinner || showSearchHint || showError || showOffline) {
+      return EMPTY_PEOPLE;
+    }
+    return people;
+  };
   return (
     <ReadableColumn style={styles.flex}>
       {/* The signed-out branch above unmounts the list. */}
       <ScrollEdgeListReset edge={scrollEdge} />
       <FlashList
         ref={listRef}
-        data={showInitialSpinner || showSearchHint || showError || showOffline ? EMPTY_PEOPLE : people}
+        data={resolveData()}
         renderItem={renderItem}
         keyExtractor={(person) => person.id}
         {...scrollEdge?.listProps}
@@ -230,21 +264,7 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={brandColors.primary} />
         }
-        ListEmptyComponent={
-          showOffline && offlineState.reason ? (
-            <OfflineState reason={offlineState.reason} onRetry={handleRefresh} />
-          ) : showInitialSpinner ? (
-            <View style={styles.stateBlock}>
-              <ActivityIndicator size="large" />
-            </View>
-          ) : showError ? (
-            <ClimberSearchErrorState onRetry={handleRefresh} />
-          ) : mode === 'search' ? (
-            <ClimberSearchEmptyState query={trimmedSearchQuery} />
-          ) : (
-            <SocialEmptyState mode={mode === 'followers' ? 'followers' : 'following'} />
-          )
-        }
+        ListEmptyComponent={resolveListEmptyComponent()}
         ListFooterComponent={
           activeQuery.isFetchingNextPage ? (
             <View style={styles.footer}>

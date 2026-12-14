@@ -328,8 +328,16 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
           max: maxRadiusSV.value,
         });
         resizeScaleSV.value = result.r / startRadius;
-        const magnet =
-          result.magnet === 'median' ? MAGNET_MEDIAN : result.magnet === 'original' ? MAGNET_ORIGINAL : MAGNET_NONE;
+        const resolveMagnet = () => {
+          if (result.magnet === 'median') {
+            return MAGNET_MEDIAN;
+          }
+          if (result.magnet === 'original') {
+            return MAGNET_ORIGINAL;
+          }
+          return MAGNET_NONE;
+        };
+        const magnet = resolveMagnet();
         // Decided before the same-size bail-out: a bound that sits exactly on a
         // grid step is reached by a step that is not yet "at the bound", and the
         // next move only flips the flag — that flip still bumps.
@@ -507,14 +515,23 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
     return { opacity: 1, transform: [{ translateX: left }, { translateY: top }] };
   }, []);
 
-  const pillText =
-    pillLabel.magnet === MAGNET_MEDIAN
-      ? t('sprayEditor.resize.typical')
-      : pillLabel.percent === 0
-        ? t('sprayEditor.resize.original')
-        : pillLabel.percent > 0
-          ? t('sprayEditor.resize.bigger', { percent: pillLabel.percent })
-          : t('sprayEditor.resize.smaller', { percent: Math.abs(pillLabel.percent) });
+  const resolvePillText = () => {
+    if (pillLabel.magnet === MAGNET_MEDIAN) {
+      return t('sprayEditor.resize.typical');
+    }
+    if (pillLabel.percent === 0) {
+      return t('sprayEditor.resize.original');
+    }
+    if (pillLabel.percent > 0) {
+      return t('sprayEditor.resize.bigger', {
+        percent: pillLabel.percent,
+      });
+    }
+    return t('sprayEditor.resize.smaller', {
+      percent: Math.abs(pillLabel.percent),
+    });
+  };
+  const pillText = resolvePillText();
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>

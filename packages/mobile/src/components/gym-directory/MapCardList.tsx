@@ -324,12 +324,20 @@ export function MapCardList<Item>({
     [footerAtTail, footer],
   );
 
-  const contentStyle = useMemo(
-    () => ({
-      paddingBottom: footerPinned ? footerHeight + spacing[4] : keyboardUp ? spacing[4] : insets.bottom + spacing[6],
-    }),
-    [footerPinned, footerHeight, keyboardUp, insets.bottom],
-  );
+  const contentStyle = useMemo(() => {
+    const resolvePaddingBottom = () => {
+      if (footerPinned) {
+        return footerHeight + spacing[4];
+      }
+      if (keyboardUp) {
+        return spacing[4];
+      }
+      return insets.bottom + spacing[6];
+    };
+    return {
+      paddingBottom: resolvePaddingBottom(),
+    };
+  }, [footerPinned, footerHeight, keyboardUp, insets.bottom]);
 
   // A pinned card's locate button rides on the band, so a narrowed band keeps it.
   const locateButton =

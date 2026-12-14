@@ -554,13 +554,14 @@ export async function refreshClimbStoreIfStale(): Promise<void> {
     // the new URL table sits empty — and without this check the self-heal would
     // wait for the age threshold while every page request took the 51 s fallback.
     // One `LIMIT 1` probe closes that window on the first crawl.
-    const staleReason = !stored
-      ? 'empty'
-      : now - stored.computedAt.getTime() >= SITEMAP_CLIMB_STORE_MAX_AGE_MS
-        ? 'stale'
-        : !(await hasStoredClimbUrls())
-          ? 'missing URL rows'
-          : null;
+    let staleReason: string | null = null;
+    if (!stored) {
+      staleReason = 'empty';
+    } else if (now - stored.computedAt.getTime() >= SITEMAP_CLIMB_STORE_MAX_AGE_MS) {
+      staleReason = 'stale';
+    } else if (!(await hasStoredClimbUrls())) {
+      staleReason = 'missing URL rows';
+    }
     if (staleReason === null) {
       return;
     }

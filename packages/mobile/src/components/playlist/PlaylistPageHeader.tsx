@@ -93,7 +93,8 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
   const { render, onRenderError } = useCoverCandidate(candidates);
   // The plate's room comes from the first candidate's board, ready or not, so the range doesn't jump when it lands.
   const firstCandidate = candidates[0];
-  const aspect = firstCandidate ? coverBoardAspect(firstCandidate) : pending ? PAGE_HEADER_DEFAULT_ASPECT : null;
+  const fallbackAspect = pending ? PAGE_HEADER_DEFAULT_ASPECT : null;
+  const aspect = firstCandidate ? coverBoardAspect(firstCandidate) : fallbackAspect;
   const renderUuid = render?.climbUuid;
   // A climb that fails to draw hands the plate to the next candidate.
   const handleArtError = useCallback(() => {
@@ -101,7 +102,8 @@ export const PlaylistPageHeader = memo(function PlaylistPageHeader({
       onRenderError(renderUuid);
     }
   }, [renderUuid, onRenderError]);
-  const stampKind: PageHeaderStamp = stamp?.creatorName ? 'face' : stamp?.saveCount ? 'count' : 'none';
+  const fallbackStamp = stamp?.saveCount ? 'count' : 'none';
+  const stampKind: PageHeaderStamp = stamp?.creatorName ? 'face' : fallbackStamp;
   const hasStamp = stampKind !== 'none';
   const layout = useMemo(
     () =>

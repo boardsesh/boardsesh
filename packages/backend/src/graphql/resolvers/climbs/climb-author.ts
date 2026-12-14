@@ -68,11 +68,12 @@ async function resolveClaims(claims: AuthorClaim[], viewerId: string | null): Pr
 
   const fallbackAuthorIds = [
     ...new Set(
-      claims.flatMap(({ climbUuid, claimedAuthorId }) =>
-        claimedAuthorId && claimedAuthorId !== viewerId && !(climbUuid && publicAuthors.has(climbUuid))
-          ? [claimedAuthorId]
-          : [],
-      ),
+      claims.flatMap(({ climbUuid, claimedAuthorId }) => {
+        if (claimedAuthorId && claimedAuthorId !== viewerId && !(climbUuid && publicAuthors.has(climbUuid))) {
+          return [claimedAuthorId];
+        }
+        return [];
+      }),
     ),
   ];
   const visibleAuthors = new Set<string>();

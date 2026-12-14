@@ -413,11 +413,16 @@ export default function BoardSelection() {
   if (fromNoBoard && noBoardChoice === null && boardConnection !== undefined) {
     setNoBoardChoice(myBoards.length === 0);
   }
-  const firstBoardChoiceEntry: FirstBoardEntry | null = firstBoardMode
-    ? 'launch_gate'
-    : noBoardChoice === true
-      ? 'no_board'
-      : null;
+  const resolveFirstBoardChoiceEntry = (): FirstBoardEntry | null => {
+    if (firstBoardMode) {
+      return 'launch_gate' as const;
+    }
+    if (noBoardChoice === true) {
+      return 'no_board' as const;
+    }
+    return null;
+  };
+  const firstBoardChoiceEntry: FirstBoardEntry | null = resolveFirstBoardChoiceEntry();
   const showFirstBoardChoice = firstBoardChoiceEntry !== null;
   // Prompts that would stack on a first board pick (the MoonBoard import
   // invite) stand down for the rest of this launch.
@@ -970,23 +975,37 @@ export default function BoardSelection() {
   const nearbyTitle = nearbyListTitle(t, nearbyBoardType);
   // Show all while the list is narrowed to one type; otherwise the map, except
   // under "Where do you climb?", which has its own "Find your gym on the map".
-  const nearbyAction: ShelfHeaderAction | undefined = nearbyBoardType
-    ? { label: t('mobile.discovery.nearbyShowAll'), onPress: showAllNearby }
-    : showFirstBoardChoice
-      ? undefined
-      : { label: t('mobile.discovery.nearbyMap'), onPress: openGymMap };
+  const resolveNearbyAction = (): ShelfHeaderAction | undefined => {
+    if (nearbyBoardType) {
+      return {
+        label: t('mobile.discovery.nearbyShowAll'),
+        onPress: showAllNearby,
+      };
+    }
+    if (showFirstBoardChoice) {
+      return undefined;
+    }
+    return {
+      label: t('mobile.discovery.nearbyMap'),
+      onPress: openGymMap,
+    };
+  };
+  const nearbyAction: ShelfHeaderAction | undefined = resolveNearbyAction();
+  const resolveMenuCapabilities = () => {
+    if (showCardMenus) {
+      if (canReportBoards) {
+        return NEARBY_MENU_CAPABILITIES_WITH_REPORT;
+      }
+      return NEARBY_MENU_CAPABILITIES;
+    }
+    return undefined;
+  };
   const nearbyCarousel =
     nearbyItems.length > 0 ? (
       <BoardCarousel
         items={nearbyItems}
         onSelect={onSelectNearbyBoard}
-        menuCapabilities={
-          showCardMenus
-            ? canReportBoards
-              ? NEARBY_MENU_CAPABILITIES_WITH_REPORT
-              : NEARBY_MENU_CAPABILITIES
-            : undefined
-        }
+        menuCapabilities={resolveMenuCapabilities()}
         onMenuAction={showCardMenus ? onNearbyMenuAction : undefined}
       />
     ) : null;
@@ -1071,16 +1090,30 @@ export default function BoardSelection() {
         if (action === 'remove_from_gym') {
           const gymName = board.gymName ?? item.gymName ?? '';
           const gymUuid = board.gymUuid ?? null;
+          const resolveMessage = () => {
+            if (origin === 'own') {
+              return t('gymBoards.removeBodyOwn', {
+                gym: gymName,
+              });
+            }
+            if (origin === 'synced') {
+              return t('gymBoards.removeBodySynced', {
+                gym: gymName,
+              });
+            }
+            if (origin === 'climber') {
+              return t('gymBoards.removeBodyOther', {
+                name: creatorName,
+                gym: gymName,
+              });
+            }
+            return t('gymBoards.removeBodyOtherHidden', {
+              gym: gymName,
+            });
+          };
           const confirmed = await confirm({
             title: t('gymBoards.removeTitle', { board: board.name, gym: gymName }),
-            message:
-              origin === 'own'
-                ? t('gymBoards.removeBodyOwn', { gym: gymName })
-                : origin === 'synced'
-                  ? t('gymBoards.removeBodySynced', { gym: gymName })
-                  : origin === 'climber'
-                    ? t('gymBoards.removeBodyOther', { name: creatorName, gym: gymName })
-                    : t('gymBoards.removeBodyOtherHidden', { gym: gymName }),
+            message: resolveMessage(),
             confirmLabel: t('gymBoards.removeConfirm'),
             cancelLabel: t('mobile.manage.cancel'),
           });
@@ -1132,21 +1165,31 @@ export default function BoardSelection() {
           // "For everyone": delete takes the board from every climber who saved
           // it, which the old "Remove from your boards?" copy hid. Logged sends
           // are never touched.
+          const resolveMessage2 = () => {
+            if (board.boardType === 'spray') {
+              return t('mobile.manage.deleteWallMessage', {
+                name: board.name,
+              });
+            }
+            if (origin === 'own') {
+              return t('gymBoards.deleteBodyOwn');
+            }
+            if (origin === 'synced') {
+              return t('gymBoards.deleteBodySynced');
+            }
+            if (origin === 'climber') {
+              return t('gymBoards.deleteBodyOther', {
+                name: creatorName,
+              });
+            }
+            return t('gymBoards.deleteBodyOtherHidden');
+          };
           const confirmed = await confirm({
             title:
               board.boardType === 'spray'
                 ? t('mobile.manage.deleteWallTitle')
                 : t('gymBoards.deleteTitle', { board: board.name }),
-            message:
-              board.boardType === 'spray'
-                ? t('mobile.manage.deleteWallMessage', { name: board.name })
-                : origin === 'own'
-                  ? t('gymBoards.deleteBodyOwn')
-                  : origin === 'synced'
-                    ? t('gymBoards.deleteBodySynced')
-                    : origin === 'climber'
-                      ? t('gymBoards.deleteBodyOther', { name: creatorName })
-                      : t('gymBoards.deleteBodyOtherHidden'),
+            message: resolveMessage2(),
             confirmLabel: t('mobile.manage.deleteConfirm'),
             cancelLabel: t('mobile.manage.cancel'),
             destructive: true,
@@ -1515,8 +1558,13 @@ export default function BoardSelection() {
   const openAddRoute = useCallback(
     (kind: BoardPickerAddKind, surface: BoardPickerAddSurface) => {
       trackBoardPickerAddSelected({ kind, surface });
-      const wizardEntry =
-        kind === 'board' && wizardEnabled && (surface === 'picker' || surface === 'empty_state') ? surface : undefined;
+      const resolveWizardEntry = () => {
+        if (kind === 'board' && wizardEnabled && (surface === 'picker' || surface === 'empty_state')) {
+          return surface;
+        }
+        return undefined;
+      };
+      const wizardEntry = resolveWizardEntry();
       router.push(addBoardRoute(kind, { returnTo: boardReturnTo, source, fromPicker: true, wizardEntry }));
     },
     [router, boardReturnTo, source, wizardEnabled],
@@ -1532,12 +1580,17 @@ export default function BoardSelection() {
   const navigation = useNavigation();
   const canAddBoards = isAuthenticated && !isLocalOnly && !isError && !showFirstBoardChoice;
   useLayoutEffect(() => {
+    const resolveHeaderRight = () => {
+      if (canAddBoards) {
+        if (wizardEnabled) {
+          return () => <AddBoardButton onPress={onAddWizard} />;
+        }
+        return () => <AddBoardMenu onSelect={onAddFromMenu} />;
+      }
+      return undefined;
+    };
     navigation.setOptions({
-      headerRight: canAddBoards
-        ? wizardEnabled
-          ? () => <AddBoardButton onPress={onAddWizard} />
-          : () => <AddBoardMenu onSelect={onAddFromMenu} />
-        : undefined,
+      headerRight: resolveHeaderRight(),
     });
   }, [navigation, canAddBoards, onAddFromMenu, onAddWizard, wizardEnabled]);
 
@@ -1756,6 +1809,15 @@ export default function BoardSelection() {
   // No usable network list: offer what this device downloaded instead of In
   // range, Near you and the ways to add a board, which all need a connection.
   if (isLocalOnly) {
+    const resolveBoardPickerNotice = () => {
+      if (noticeKey === 'pickerNoticeOfflineMode') {
+        return t('mobile.offline.pickerNoticeOfflineMode');
+      }
+      if (noticeKey === 'pickerNoticeUnreachable') {
+        return t('mobile.offline.pickerNoticeUnreachable');
+      }
+      return t('mobile.offline.pickerNotice');
+    };
     return (
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
@@ -1767,11 +1829,7 @@ export default function BoardSelection() {
             Offline mode and a Boardsesh outage each get their own line — literal
             `t()` keys, because the i18n linter rejects a computed one. */}
         <Text variant="subheadline" tone="secondary" style={styles.offlineNotice}>
-          {noticeKey === 'pickerNoticeOfflineMode'
-            ? t('mobile.offline.pickerNoticeOfflineMode')
-            : noticeKey === 'pickerNoticeUnreachable'
-              ? t('mobile.offline.pickerNoticeUnreachable')
-              : t('mobile.offline.pickerNotice')}
+          {resolveBoardPickerNotice()}
         </Text>
         {offlineItems.length > 0 ? (
           <ShelfSection title={t('mobile.discovery.yourBoardsTitle')} action={manageAction}>

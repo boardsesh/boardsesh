@@ -27,8 +27,13 @@ export default function YouScreen() {
 
   const filterSheetRef = useRef<BottomSheet | null>(null);
   const { tab } = useLocalSearchParams<{ tab?: string | string[] }>();
-  const activeTab: ProfileTabKey =
-    tab === 'sessions' || tab === 'logbook' || tab === 'climbs' || tab === 'social' ? tab : 'progress';
+  const resolveActiveTab = (): ProfileTabKey => {
+    if (tab === 'sessions' || tab === 'logbook' || tab === 'climbs' || tab === 'social') {
+      return tab;
+    }
+    return 'progress' as const;
+  };
+  const activeTab: ProfileTabKey = resolveActiveTab();
 
   // The measured chrome height insets each sub-tab's scroll content; seed it to
   // the safe-area top plus the islands row + segmented control so the first paint

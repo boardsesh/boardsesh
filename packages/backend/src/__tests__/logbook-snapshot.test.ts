@@ -274,7 +274,15 @@ function delay(milliseconds: number): Promise<void> {
 }
 
 function byUuid(left: { uuid: string }, right: { uuid: string }): number {
-  return left.uuid < right.uuid ? -1 : left.uuid > right.uuid ? 1 : 0;
+  if (left.uuid < right.uuid) {
+    return -1;
+  } else {
+    if (left.uuid > right.uuid) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 /** The database's public view of a climber's logbook, independent of the code under test. */

@@ -330,7 +330,25 @@ export function RangeRail<Stop extends RangeRailStop>({
         {stops.map((stop) => {
           const end = isGradeStopEnd(bound, stop);
           const insideRange = isGradeStopInRange(bound, stop);
-          const tone = end ? 'selected' : insideRange ? 'range' : 'neutral';
+          const resolveTone = () => {
+            if (end) {
+              return 'selected' as const;
+            }
+            if (insideRange) {
+              return 'range' as const;
+            }
+            return 'neutral' as const;
+          };
+          const tone = resolveTone();
+          const resolveAccessibilityLabel = () => {
+            if (end) {
+              return 'end' as const;
+            }
+            if (insideRange) {
+              return 'inRange' as const;
+            }
+            return 'outside' as const;
+          };
           return (
             <GradeChip
               glass={glass}
@@ -341,7 +359,7 @@ export function RangeRail<Stop extends RangeRailStop>({
               onPress={() => handleTapStop(stop)}
               onLongPress={() => handleHoldStop(stop)}
               delayLongPress={HOLD_TO_EXTEND_MS}
-              accessibilityLabel={stopAccessibilityLabel(stop, end ? 'end' : insideRange ? 'inRange' : 'outside')}
+              accessibilityLabel={stopAccessibilityLabel(stop, resolveAccessibilityLabel())}
               accessibilityHint={selectedStop && stop !== selectedStop ? rangeHoldHint : undefined}
               accessibilityState={{ selected: end }}
               onLayout={({ nativeEvent }) => {

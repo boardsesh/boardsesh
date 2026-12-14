@@ -147,10 +147,13 @@ async function readRows<Row>(db: JobDatabase, query: SQLWrapper): Promise<Row[]>
 function describeQueryFailure(error: unknown): string {
   const name = error instanceof Error ? error.name : 'unknown error';
   const cause: unknown = error instanceof Error && error.cause !== undefined ? error.cause : error;
-  const code =
-    typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string'
-      ? cause.code
-      : 'none';
+  const resolveCode = () => {
+    if (typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string') {
+      return cause.code;
+    }
+    return 'none' as const;
+  };
+  const code = resolveCode();
   return `${name}, SQLSTATE ${code}`;
 }
 

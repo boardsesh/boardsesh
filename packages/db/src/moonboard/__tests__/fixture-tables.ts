@@ -10,27 +10,41 @@ import { getTableConfig, PgDialect, type PgTable } from 'drizzle-orm/pg-core';
 export async function createLooseTable(sql: postgres.Sql, table: PgTable): Promise<void> {
   const config = getTableConfig(table);
   const columns = config.columns.map((column) => {
-    const type =
-      column.name === 'id'
-        ? 'bigserial'
-        : column.name === 'origin'
-          ? 'tick_origin'
-          : column.dataType === 'number'
-            ? 'double precision'
-            : column.dataType === 'boolean'
-              ? 'boolean'
-              : column.dataType === 'date' || column.getSQLType().startsWith('timestamp')
-                ? 'timestamp'
-                : column.dataType === 'json'
-                  ? 'jsonb'
-                  : 'text';
-    const defaultValue = ['created_at', 'updated_at'].includes(column.name)
-      ? ' DEFAULT now()'
-      : column.name === 'origin'
-        ? " DEFAULT 'native'"
-        : column.name === 'attempt_count'
-          ? ' DEFAULT 1'
-          : '';
+    const resolveType = () => {
+      if (column.name === 'id') {
+        return 'bigserial' as const;
+      }
+      if (column.name === 'origin') {
+        return 'tick_origin' as const;
+      }
+      if (column.dataType === 'number') {
+        return 'double precision' as const;
+      }
+      if (column.dataType === 'boolean') {
+        return 'boolean' as const;
+      }
+      if (column.dataType === 'date' || column.getSQLType().startsWith('timestamp')) {
+        return 'timestamp' as const;
+      }
+      if (column.dataType === 'json') {
+        return 'jsonb' as const;
+      }
+      return 'text' as const;
+    };
+    const type = resolveType();
+    const resolveDefaultValue = () => {
+      if (['created_at', 'updated_at'].includes(column.name)) {
+        return ' DEFAULT now()' as const;
+      }
+      if (column.name === 'origin') {
+        return " DEFAULT 'native'" as const;
+      }
+      if (column.name === 'attempt_count') {
+        return ' DEFAULT 1' as const;
+      }
+      return '' as const;
+    };
+    const defaultValue = resolveDefaultValue();
     return `"${column.name}" ${type}${defaultValue}`;
   });
   await sql.unsafe(`CREATE TABLE "${config.name}" (${columns.join(',')})`);

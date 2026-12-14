@@ -22,12 +22,16 @@ const GLYPH_ICON: Record<GlyphKind, IconName> = {
 
 export const RepGlyph = memo(function RepGlyph({ kind }: { kind: GlyphKind }) {
   const { brandColors, systemColors } = useTheme();
-  const color =
-    kind === 'flash' || kind === 'send'
-      ? brandColors.primary
-      : kind === 'attempt'
-        ? systemColors.secondaryLabel
-        : systemColors.tertiaryLabel;
+  const resolveColor = () => {
+    if (kind === 'flash' || kind === 'send') {
+      return brandColors.primary;
+    }
+    if (kind === 'attempt') {
+      return systemColors.secondaryLabel;
+    }
+    return systemColors.tertiaryLabel;
+  };
+  const color = resolveColor();
   return <Icon name={GLYPH_ICON[kind]} size={GLYPH_SIZE} color={color} />;
 });
 

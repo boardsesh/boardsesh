@@ -74,12 +74,16 @@ describe('toggle order across retries', () => {
       kind === 'playlist'
         ? writePlaylistSaveLocal(db, 'viewer', 'target', true)
         : writeAuthorFollowLocal(db, 'viewer', kind, 'target', true);
-    const remove =
-      kind === 'playlist'
-        ? writePlaylistSaveLocal(db, 'viewer', 'target', false)
-        : kind === 'user'
-          ? useOfflineUnfollowUser(db, parkedGraphqlFetch)('target')
-          : writeAuthorFollowLocal(db, 'viewer', kind, 'target', false);
+    const startRemoval = () => {
+      if (kind === 'playlist') {
+        return writePlaylistSaveLocal(db, 'viewer', 'target', false);
+      }
+      if (kind === 'user') {
+        return useOfflineUnfollowUser(db, parkedGraphqlFetch)('target');
+      }
+      return writeAuthorFollowLocal(db, 'viewer', kind, 'target', false);
+    };
+    const remove = startRemoval();
     await vi.advanceTimersByTimeAsync(150);
     await Promise.all([add, remove]);
     expect(await db.getAllAsync<Row>('SELECT operation FROM pending_mutations')).toEqual([{ operation: 'delete' }]);

@@ -333,6 +333,15 @@ export const BoardseshGradeSection = memo(function BoardseshGradeSection({
     // either reporter of #4796/#4828 ever saw. Their own grade goes ABOVE the
     // "no community data" line, because on these boards it is the only grade
     // anyone has actually pulled on.
+    const resolveBoardseshGradeSection = () => {
+      if (view.boardName === 'woods') {
+        return t('boardseshGrade.woodsBody');
+      }
+      if (view.boardName === 'spray') {
+        return t('boardseshGrade.sprayBody');
+      }
+      return t('boardseshGrade.moonboardBody');
+    };
     return (
       <View style={styles.container}>
         <YourGradeBlock
@@ -347,11 +356,7 @@ export const BoardseshGradeSection = memo(function BoardseshGradeSection({
           <Icon name="info" size={20} color={systemColors.secondaryLabel} />
           <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.flexText}>
             {/* Literal keys per board — the i18n linter rejects a computed t() key. */}
-            {view.boardName === 'woods'
-              ? t('boardseshGrade.woodsBody')
-              : view.boardName === 'spray'
-                ? t('boardseshGrade.sprayBody')
-                : t('boardseshGrade.moonboardBody')}
+            {resolveBoardseshGradeSection()}
           </Text>
         </View>
       </View>
@@ -434,16 +439,148 @@ export const BoardseshGradeSection = memo(function BoardseshGradeSection({
   // The all-boards grade shows the two-grade span for a provisional read.
   const everywhereLabel = rangeLabel ?? heroGrade.label;
   // "About ½" for a provisional payoff; "½" when confirmed.
-  const amount = correction?.label
-    ? provisional
-      ? t('boardseshGrade.hero.approx', { amount: correction.label })
-      : correction.label
-    : null;
+  const resolveAmount = () => {
+    if (correction?.label) {
+      if (provisional) {
+        return t('boardseshGrade.hero.approx', {
+          amount: correction.label,
+        });
+      }
+      return correction.label;
+    }
+    return null;
+  };
+  const amount = resolveAmount();
 
   const seal = showConfirmedSeal ? (
     <Icon name="checkmark.seal.fill" size={22} color={iosSystemColors.systemGreen} />
   ) : null;
 
+  const resolveBoardseshGradeSection2 = () => {
+    if (!universal) {
+      return (
+        // Local-only: no cross-board number yet — one centred grade, no comparison.
+        <View style={styles.singleHero}>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {t('boardseshGrade.hero.thisBoardOnly')}
+          </Text>
+          <Text
+            emphasized
+            variant="largeTitle"
+            style={[
+              styles.gradeValue,
+              {
+                color: heroGrade.color,
+              },
+            ]}
+          >
+            {everywhereLabel}
+          </Text>
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.centered}>
+            {t('boardseshGrade.localOnlyNote')}
+          </Text>
+        </View>
+      );
+    }
+    if (correction && correction.direction === 'equal') {
+      return (
+        // Crowd rounds equal to the cross-board grade: drop the comparison, say so.
+        <View style={styles.singleHero}>
+          <View style={styles.everywhereValue}>
+            <Text
+              emphasized
+              variant="largeTitle"
+              style={[
+                styles.gradeValue,
+                {
+                  color: heroGrade.color,
+                },
+              ]}
+            >
+              {everywhereLabel}
+            </Text>
+            {seal}
+          </View>
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.centered}>
+            {t('boardseshGrade.matchesBoard')}
+          </Text>
+        </View>
+      );
+    }
+    if (!correction) {
+      return (
+        // No crowd grade at this angle: show the cross-board grade alone.
+        <View style={styles.singleHero}>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {t('boardseshGrade.hero.everywhere')}
+          </Text>
+          <View style={styles.everywhereValue}>
+            <Text
+              emphasized
+              variant="largeTitle"
+              style={[
+                styles.gradeValue,
+                {
+                  color: heroGrade.color,
+                },
+              ]}
+            >
+              {everywhereLabel}
+            </Text>
+            {seal}
+          </View>
+        </View>
+      );
+    }
+    return (
+      // Full correction: [THIS BOARD crowd] → [arrow] → [ALL BOARDS Boardsesh ✓].
+      // The grey→coloured grades + the single payoff sentence carry the delta.
+      <View style={styles.correctionRow}>
+        <View style={styles.correctionSide}>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {t('boardseshGrade.hero.thisBoard')}
+          </Text>
+          <Text
+            emphasized
+            variant="title1"
+            style={[
+              styles.gradeValue,
+              {
+                color: systemColors.secondaryLabel,
+              },
+            ]}
+          >
+            {correction.crowd.label}
+          </Text>
+        </View>
+
+        <View style={styles.correctionArrow}>
+          <Icon name="arrow.right" size={18} color={systemColors.secondaryLabel} />
+        </View>
+
+        <View style={styles.correctionSide}>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {t('boardseshGrade.hero.everywhere')}
+          </Text>
+          <View style={styles.everywhereValue}>
+            <Text
+              emphasized
+              variant="largeTitle"
+              style={[
+                styles.gradeValue,
+                {
+                  color: heroGrade.color,
+                },
+              ]}
+            >
+              {everywhereLabel}
+            </Text>
+            {seal}
+          </View>
+        </View>
+      </View>
+    );
+  };
   return (
     <View style={styles.container}>
       {/* YOUR GRADE — above the hero, because it is the number the rest of the
@@ -458,75 +595,7 @@ export const BoardseshGradeSection = memo(function BoardseshGradeSection({
         boardName={boardName}
       />
       {/* HERO — leads left→right with the cross-board correction. */}
-      {!universal ? (
-        // Local-only: no cross-board number yet — one centred grade, no comparison.
-        <View style={styles.singleHero}>
-          <Text variant="caption1" color={systemColors.secondaryLabel}>
-            {t('boardseshGrade.hero.thisBoardOnly')}
-          </Text>
-          <Text emphasized variant="largeTitle" style={[styles.gradeValue, { color: heroGrade.color }]}>
-            {everywhereLabel}
-          </Text>
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.centered}>
-            {t('boardseshGrade.localOnlyNote')}
-          </Text>
-        </View>
-      ) : correction && correction.direction === 'equal' ? (
-        // Crowd rounds equal to the cross-board grade: drop the comparison, say so.
-        <View style={styles.singleHero}>
-          <View style={styles.everywhereValue}>
-            <Text emphasized variant="largeTitle" style={[styles.gradeValue, { color: heroGrade.color }]}>
-              {everywhereLabel}
-            </Text>
-            {seal}
-          </View>
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.centered}>
-            {t('boardseshGrade.matchesBoard')}
-          </Text>
-        </View>
-      ) : !correction ? (
-        // No crowd grade at this angle: show the cross-board grade alone.
-        <View style={styles.singleHero}>
-          <Text variant="caption1" color={systemColors.secondaryLabel}>
-            {t('boardseshGrade.hero.everywhere')}
-          </Text>
-          <View style={styles.everywhereValue}>
-            <Text emphasized variant="largeTitle" style={[styles.gradeValue, { color: heroGrade.color }]}>
-              {everywhereLabel}
-            </Text>
-            {seal}
-          </View>
-        </View>
-      ) : (
-        // Full correction: [THIS BOARD crowd] → [arrow] → [ALL BOARDS Boardsesh ✓].
-        // The grey→coloured grades + the single payoff sentence carry the delta.
-        <View style={styles.correctionRow}>
-          <View style={styles.correctionSide}>
-            <Text variant="caption1" color={systemColors.secondaryLabel}>
-              {t('boardseshGrade.hero.thisBoard')}
-            </Text>
-            <Text emphasized variant="title1" style={[styles.gradeValue, { color: systemColors.secondaryLabel }]}>
-              {correction.crowd.label}
-            </Text>
-          </View>
-
-          <View style={styles.correctionArrow}>
-            <Icon name="arrow.right" size={18} color={systemColors.secondaryLabel} />
-          </View>
-
-          <View style={styles.correctionSide}>
-            <Text variant="caption1" color={systemColors.secondaryLabel}>
-              {t('boardseshGrade.hero.everywhere')}
-            </Text>
-            <View style={styles.everywhereValue}>
-              <Text emphasized variant="largeTitle" style={[styles.gradeValue, { color: heroGrade.color }]}>
-                {everywhereLabel}
-              </Text>
-              {seal}
-            </View>
-          </View>
-        </View>
-      )}
+      {resolveBoardseshGradeSection2()}
 
       {/* PAYOFF — softer/stiffer voice, in one line under the hero. Suppressed on
           the equal tier: the hero's "matches this board" note already says it, so

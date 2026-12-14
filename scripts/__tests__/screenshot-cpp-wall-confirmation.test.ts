@@ -258,7 +258,16 @@ describe('CPP local hardware confirmation replay', () => {
     const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/graphql`, 'graphql-transport-ws');
     const messages: Array<{ id?: string; type: string; payload?: unknown }> = [];
     socket.on('message', (frame) => {
-      const bytes = Array.isArray(frame) ? Buffer.concat(frame) : Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
+      const resolveBytes = () => {
+        if (Array.isArray(frame)) {
+          return Buffer.concat(frame);
+        }
+        if (Buffer.isBuffer(frame)) {
+          return frame;
+        }
+        return Buffer.from(frame);
+      };
+      const bytes = resolveBytes();
       messages.push(JSON.parse(bytes.toString('utf8')));
     });
     await new Promise<void>((resolve, reject) => {

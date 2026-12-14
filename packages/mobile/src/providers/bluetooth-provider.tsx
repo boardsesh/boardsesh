@@ -1552,20 +1552,31 @@ export function BluetoothProvider({
       if (presenceEnabledRef.current && boardType && layoutId != null && layoutId > 0 && sizeId != null && sizeId > 0) {
         pendingPresenceResolveRef.current = true;
         pendingPresenceResolveConnectionRef.current = connection;
-        const resolvePromise =
-          serial && serial.length > 0
-            ? resolveAndBindBoard({
-                serial,
-                boardType,
-                layoutId,
-                sizeId,
-                setIds,
-                advertisedBoardType,
-                selectedBoardUuid: selectedBoardUuid || null,
-              })
-            : selectedBoardUuid
-              ? resolveAndBindBoardByUuid({ boardUuid: selectedBoardUuid })
-              : resolveAndBindBoardByConfig({ boardType, layoutId, sizeId, setIds });
+        const resolveBoardBinding = () => {
+          if (serial && serial.length > 0) {
+            return resolveAndBindBoard({
+              serial,
+              boardType,
+              layoutId,
+              sizeId,
+              setIds,
+              advertisedBoardType,
+              selectedBoardUuid: selectedBoardUuid || null,
+            });
+          }
+          if (selectedBoardUuid) {
+            return resolveAndBindBoardByUuid({
+              boardUuid: selectedBoardUuid,
+            });
+          }
+          return resolveAndBindBoardByConfig({
+            boardType,
+            layoutId,
+            sizeId,
+            setIds,
+          });
+        };
+        const resolvePromise = resolveBoardBinding();
         void resolvePromise
           .then((resolved) => {
             if (!resolved) {
@@ -2533,11 +2544,18 @@ export function BluetoothProvider({
           decision.config.boardUuid &&
           activeBoardConfig.boardUuid !== decision.config.boardUuid,
         );
-        const mismatchWarning = differentSavedBoard
-          ? decision.entry.kind === 'saved' && decision.entry.board.name.trim().length > 0
-            ? t('boardConfigMismatch.mobileDifferentBoardNamedWarning', { name: decision.entry.board.name })
-            : t('boardConfigMismatch.mobileDifferentBoardWarning')
-          : t('boardConfigMismatch.mobileConnectAnywayWarning');
+        const resolveMismatchWarning = () => {
+          if (differentSavedBoard) {
+            if (decision.entry.kind === 'saved' && decision.entry.board.name.trim().length > 0) {
+              return t('boardConfigMismatch.mobileDifferentBoardNamedWarning', {
+                name: decision.entry.board.name,
+              });
+            }
+            return t('boardConfigMismatch.mobileDifferentBoardWarning');
+          }
+          return t('boardConfigMismatch.mobileConnectAnywayWarning');
+        };
+        const mismatchWarning = resolveMismatchWarning();
         const canSwitch =
           decision.entry.kind === 'saved' ||
           (decision.entry.kind === 'recorded' && decision.entry.config.boardUuid != null);

@@ -117,17 +117,19 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     [ensureCanSetActive, prepareClimb, commitClimb, connected, explicitSlots, reassertWall],
   );
 
-  const pressAction: PlayDrawerLightbulbPressAction = explicitSlots
-    ? connected
-      ? 'openControls'
-      : 'connect'
-    : bluetooth?.isConnected
-      ? 'disconnect'
-      : board.boardName === 'spray'
-        ? bluetooth?.virtualWallHeld
-          ? 'releaseWall'
-          : 'takeWall'
-        : 'connect';
+  const resolvePressAction = (): PlayDrawerLightbulbPressAction => {
+    if (explicitSlots) {
+      return connected ? 'openControls' : 'connect';
+    }
+    if (bluetooth?.isConnected) {
+      return 'disconnect';
+    }
+    if (board.boardName === 'spray') {
+      return bluetooth?.virtualWallHeld ? 'releaseWall' : 'takeWall';
+    }
+    return 'connect';
+  };
+  const pressAction = resolvePressAction();
   /**
    * The bulb's tap, now the wall button's link half. Returns true only when it
    * started a connect to a board with lights, so the button can put the climb

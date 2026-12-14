@@ -132,6 +132,30 @@ const GymRow = memo(function GymRow({
   const handleEdit = useCallback(() => onEditGym(gym), [onEditGym, gym]);
   const handleClaim = useCallback(() => onClaimGym?.(gym), [onClaimGym, gym]);
   const handleOpenGym = useCallback(() => onOpenGym?.(gym), [onOpenGym, gym]);
+  const resolveGymRow = () => {
+    if (expanded) {
+      if (boards.length > 0) {
+        return boards.map((board) => (
+          <BoardRow key={board.uuid} board={board} onActivateBoard={onActivateBoard} onEditBoard={onEditBoard} />
+        ));
+      }
+      if (boardsPending) {
+        return <ActivityIndicator style={styles.listSpinner} />;
+      }
+      return (
+        <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.noBoards}>
+          {noBoardsLabel}
+        </Text>
+      );
+    }
+    return null;
+  };
+  const resolveGymRow2 = () => {
+    if (expanded && gym.canClaim && gym.listingState !== 'RUN_BY_GYM' && onClaimGym) {
+      return <ClaimRow onPress={handleClaim} label={t('mobile.gymClaim.claimAction')} />;
+    }
+    return null;
+  };
   return (
     <View
       style={[
@@ -179,19 +203,7 @@ const GymRow = memo(function GymRow({
         {expanded ? <GymShareButton gym={gym} /> : null}
       </View>
 
-      {expanded ? (
-        boards.length > 0 ? (
-          boards.map((board) => (
-            <BoardRow key={board.uuid} board={board} onActivateBoard={onActivateBoard} onEditBoard={onEditBoard} />
-          ))
-        ) : boardsPending ? (
-          <ActivityIndicator style={styles.listSpinner} />
-        ) : (
-          <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.noBoards}>
-            {noBoardsLabel}
-          </Text>
-        )
-      ) : null}
+      {resolveGymRow()}
 
       {/* The gym's own page: who runs it, every board, its details and the claim. */}
       {expanded && onOpenGym ? (
@@ -206,9 +218,7 @@ const GymRow = memo(function GymRow({
           Boardsesh rights yet (canClaim true, canEdit false). Only inside the
           expanded row so it never clutters the collapsed finder list. Never on a
           gym its staff run: nobody can claim one, and the server says so too. */}
-      {expanded && gym.canClaim && gym.listingState !== 'RUN_BY_GYM' && onClaimGym ? (
-        <ClaimRow onPress={handleClaim} label={t('mobile.gymClaim.claimAction')} />
-      ) : null}
+      {resolveGymRow2()}
     </View>
   );
 });

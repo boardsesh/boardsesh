@@ -85,19 +85,27 @@ export function jobQueueErrorDiagnostics(error: unknown) {
   const queue = queueCandidate && QUEUE_NAMES.has(queueCandidate) ? queueCandidate : 'unknown';
   // pg-pool's acquisition timeout and pg's client-side read deadline (a worker
   // pool's `query_timeout`) have no code; retain their meaning without copying their text.
-  const failure =
-    code === 'CONNECT_TIMEOUT' ||
-    code === 'ETIMEDOUT' ||
-    message.startsWith('timeout exceeded when trying to connect') ||
-    message.startsWith('Connection terminated due to connection timeout')
-      ? 'connection_timeout'
-      : code === '57014'
-        ? 'query_canceled'
-        : message.startsWith('Query read timeout')
-          ? 'query_timeout'
-          : code === 'unknown'
-            ? 'unknown'
-            : 'driver_error';
+  const resolveFailure = () => {
+    if (
+      code === 'CONNECT_TIMEOUT' ||
+      code === 'ETIMEDOUT' ||
+      message.startsWith('timeout exceeded when trying to connect') ||
+      message.startsWith('Connection terminated due to connection timeout')
+    ) {
+      return 'connection_timeout' as const;
+    }
+    if (code === '57014') {
+      return 'query_canceled' as const;
+    }
+    if (message.startsWith('Query read timeout')) {
+      return 'query_timeout' as const;
+    }
+    if (code === 'unknown') {
+      return 'unknown' as const;
+    }
+    return 'driver_error' as const;
+  };
+  const failure = resolveFailure();
   return { code, errorType, queue, failure };
 }
 

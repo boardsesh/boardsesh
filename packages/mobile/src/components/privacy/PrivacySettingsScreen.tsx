@@ -279,10 +279,18 @@ export function PrivacySettingsScreen() {
       onReviewBoards: () => router.push('/boards/manage'),
       onAnalyticsChange: (next) => {
         hapticSelection();
-        void decideAnalyticsConsent(
-          next ? 'granted' : 'denied',
-          Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
-        ).catch((error: unknown) => reportHandledError(error));
+        const resolveOnAnalyticsChange = () => {
+          if (Platform.OS === 'ios') {
+            return 'ios' as const;
+          }
+          if (Platform.OS === 'android') {
+            return 'android' as const;
+          }
+          return 'web' as const;
+        };
+        void decideAnalyticsConsent(next ? 'granted' : 'denied', resolveOnAnalyticsChange()).catch((error: unknown) =>
+          reportHandledError(error),
+        );
       },
       onSessionRecordingChange: (next) => {
         hapticSelection();

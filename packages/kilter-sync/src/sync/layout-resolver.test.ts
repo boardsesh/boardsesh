@@ -12,14 +12,19 @@ function mockDb(seed: { layouts: Rows; products: Rows; aliases: Rows }) {
     select() {
       return {
         from(table: unknown) {
-          const rows =
-            table === boardLayouts
-              ? seed.layouts
-              : table === boardProducts
-                ? seed.products
-                : table === boardLayoutAliases
-                  ? seed.aliases
-                  : [];
+          const resolveRows = () => {
+            if (table === boardLayouts) {
+              return seed.layouts;
+            }
+            if (table === boardProducts) {
+              return seed.products;
+            }
+            if (table === boardLayoutAliases) {
+              return seed.aliases;
+            }
+            return [];
+          };
+          const rows = resolveRows();
           return { where: () => Promise.resolve(rows) };
         },
       };

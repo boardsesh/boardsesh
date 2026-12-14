@@ -82,14 +82,19 @@ describe('gym MCP image preparation admission', () => {
   it.each(['authorization', 'fetch', 'decode', 'storage'])(
     'releases the connection and global permits after %s failure',
     async (stage) => {
-      const failed =
-        stage === 'authorization'
-          ? fixtures.resolveGym
-          : stage === 'fetch'
-            ? fixtures.fetch
-            : stage === 'decode'
-              ? fixtures.encode
-              : fixtures.store;
+      const resolveFailed = () => {
+        if (stage === 'authorization') {
+          return fixtures.resolveGym;
+        }
+        if (stage === 'fetch') {
+          return fixtures.fetch;
+        }
+        if (stage === 'decode') {
+          return fixtures.encode;
+        }
+        return fixtures.store;
+      };
+      const failed = resolveFailed();
       failed.mockRejectedValueOnce(new Error(`${stage} unavailable`));
       await expect(prepare()).rejects.toBeDefined();
       await expect(prepare()).resolves.toMatchObject({ storedUrl });

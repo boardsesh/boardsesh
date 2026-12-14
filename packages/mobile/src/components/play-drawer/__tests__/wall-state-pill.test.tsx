@@ -78,12 +78,24 @@ vi.mock('react-native-reanimated', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { name?: string }) =>
-      key === 'mobile.boardPresence.drivenByA11y'
-        ? `${opts?.name} is lighting the wall.`
-        : opts?.name
-          ? `${key}:${JSON.stringify({ name: opts.name })}`
-          : key,
+    t: (
+      key: string,
+      opts?: {
+        name?: string;
+      },
+    ) => {
+      if (key === 'mobile.boardPresence.drivenByA11y') {
+        return `${opts?.name} is lighting the wall.`;
+      } else {
+        if (opts?.name) {
+          return `${key}:${JSON.stringify({
+            name: opts.name,
+          })}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 

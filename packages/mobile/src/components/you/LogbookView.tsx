@@ -69,6 +69,175 @@ export function LogbookView({
 }: LogbookViewProps) {
   const { t } = useTranslation('you');
   const { systemColors, brandColors } = useTheme();
+  const renderLogbookLoadState = () => {
+    if (!userId) {
+      return (
+        <View
+          style={[
+            styles.centered,
+            {
+              paddingTop: scrollHeaderInset,
+            },
+          ]}
+        >
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (offline.isBlocked && offline.reason) {
+      return (
+        <View
+          style={[
+            styles.centered,
+            {
+              paddingTop: scrollHeaderInset,
+            },
+          ]}
+        >
+          <OfflineStateView
+            effectiveOffline={offline.isOffline}
+            reason={offline.reason}
+            errorTitle={t('mobile.logbook.errorTitle')}
+            onRetry={handleRetry}
+          />
+        </View>
+      );
+    }
+    if (feed.isPending) {
+      return (
+        <View
+          style={[
+            styles.centered,
+            {
+              paddingTop: scrollHeaderInset,
+            },
+          ]}
+        >
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (feed.isError) {
+      return (
+        <View
+          style={[
+            styles.errorContainer,
+            {
+              paddingTop: scrollHeaderInset,
+            },
+          ]}
+        >
+          <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
+          <Text variant="headline" style={styles.errorTitle}>
+            {t('mobile.logbook.errorTitle')}
+          </Text>
+          <Text tone="secondary" variant="subheadline" style={styles.errorBody}>
+            {t('mobile.logbook.errorBody')}
+          </Text>
+          <PressableSurface
+            onPress={handleRetry}
+            disabled={feed.isRefetching}
+            accessibilityRole="button"
+            accessibilityLabel={t('mobile.logbook.retry')}
+            style={({ pressed }) => [
+              styles.retryButton,
+              {
+                borderColor: brandColors.primary,
+              },
+              feed.isRefetching && styles.retryButtonDisabled,
+              pressed &&
+                !feed.isRefetching && {
+                  backgroundColor: `${brandColors.primary}1A`,
+                },
+            ]}
+          >
+            <Text variant="footnote" color={systemColors.accent}>
+              {t('mobile.logbook.retry')}
+            </Text>
+          </PressableSurface>
+        </View>
+      );
+    }
+    const resolveTitle = () => {
+      if (isFiltered) {
+        return t('mobile.logbook.emptyFiltered');
+      } else {
+        if (viewerIsOwner) {
+          return t('mobile.logbook.empty');
+        } else {
+          return t('mobile.logbook.emptyOther');
+        }
+      }
+    };
+    return (
+      <>
+        <ScrollEdgeListReset edge={scrollEdge} />
+        <FlashList
+          testID="logbook-screen"
+          data={listRows}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          getItemType={getRowType}
+          {...scrollEdge?.listProps}
+          onScroll={handleScroll}
+          // The native controls are measured after this list mounts. Keeping
+          // a row anchored would scroll away the padding added for them.
+          maintainVisibleContentPosition={
+            hasComposedHeader && nativeRootHeader
+              ? {
+                  disabled: true,
+                }
+              : undefined
+          }
+          contentInsetAdjustmentBehavior={nativeRootHeader ? 'automatic' : 'never'}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.5}
+          contentContainerStyle={{
+            paddingTop: scrollHeaderInset,
+            paddingBottom,
+          }}
+          scrollIndicatorInsets={{
+            top: scrollHeaderInset,
+          }}
+          refreshControl={
+            <RefreshControl refreshing={feed.isRefetching} onRefresh={handleRefresh} tintColor={brandColors.primary} />
+          }
+          ListFooterComponent={
+            feed.isFetchingNextPage ? (
+              <View style={styles.footer}>
+                <ActivityIndicator size="small" />
+              </View>
+            ) : null
+          }
+          ListEmptyComponent={
+            <EmptyState
+              size="section"
+              style={{
+                paddingTop: 120,
+              }}
+              icon="tick.outline"
+              title={resolveTitle()}
+              actions={
+                <>
+                  {isFiltered ? (
+                    <Button
+                      title={t('mobile.logbook.clearFilters')}
+                      onPress={handleClearFilters}
+                      variant="tonal"
+                      size="medium"
+                    />
+                  ) : null}
+                  {/* Unfiltered only: a logbook emptied by a filter says nothing about
+                           whether a board account is linked. */}
+                  {boardLinkPrompt}
+                </>
+              }
+            />
+          }
+        />
+      </>
+    );
+  };
   return (
     <View style={styles.flex}>
       <ReadableColumn style={styles.flex}>
@@ -85,114 +254,7 @@ export function LogbookView({
             !headerMeasured && styles.unmeasuredContent,
           ]}
         >
-          {!userId ? (
-            <View style={[styles.centered, { paddingTop: scrollHeaderInset }]}>
-              <ActivityIndicator size="large" />
-            </View>
-          ) : offline.isBlocked && offline.reason ? (
-            <View style={[styles.centered, { paddingTop: scrollHeaderInset }]}>
-              <OfflineStateView
-                effectiveOffline={offline.isOffline}
-                reason={offline.reason}
-                errorTitle={t('mobile.logbook.errorTitle')}
-                onRetry={handleRetry}
-              />
-            </View>
-          ) : feed.isPending ? (
-            <View style={[styles.centered, { paddingTop: scrollHeaderInset }]}>
-              <ActivityIndicator size="large" />
-            </View>
-          ) : feed.isError ? (
-            <View style={[styles.errorContainer, { paddingTop: scrollHeaderInset }]}>
-              <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
-              <Text variant="headline" style={styles.errorTitle}>
-                {t('mobile.logbook.errorTitle')}
-              </Text>
-              <Text tone="secondary" variant="subheadline" style={styles.errorBody}>
-                {t('mobile.logbook.errorBody')}
-              </Text>
-              <PressableSurface
-                onPress={handleRetry}
-                disabled={feed.isRefetching}
-                accessibilityRole="button"
-                accessibilityLabel={t('mobile.logbook.retry')}
-                style={({ pressed }) => [
-                  styles.retryButton,
-                  { borderColor: brandColors.primary },
-                  feed.isRefetching && styles.retryButtonDisabled,
-                  pressed && !feed.isRefetching && { backgroundColor: `${brandColors.primary}1A` },
-                ]}
-              >
-                <Text variant="footnote" color={systemColors.accent}>
-                  {t('mobile.logbook.retry')}
-                </Text>
-              </PressableSurface>
-            </View>
-          ) : (
-            <>
-              <ScrollEdgeListReset edge={scrollEdge} />
-              <FlashList
-                testID="logbook-screen"
-                data={listRows}
-                renderItem={renderItem}
-                keyExtractor={keyExtractor}
-                getItemType={getRowType}
-                {...scrollEdge?.listProps}
-                onScroll={handleScroll}
-                // The native controls are measured after this list mounts. Keeping
-                // a row anchored would scroll away the padding added for them.
-                maintainVisibleContentPosition={hasComposedHeader && nativeRootHeader ? { disabled: true } : undefined}
-                contentInsetAdjustmentBehavior={nativeRootHeader ? 'automatic' : 'never'}
-                onEndReached={handleEndReached}
-                onEndReachedThreshold={0.5}
-                contentContainerStyle={{ paddingTop: scrollHeaderInset, paddingBottom }}
-                scrollIndicatorInsets={{ top: scrollHeaderInset }}
-                refreshControl={
-                  <RefreshControl
-                    refreshing={feed.isRefetching}
-                    onRefresh={handleRefresh}
-                    tintColor={brandColors.primary}
-                  />
-                }
-                ListFooterComponent={
-                  feed.isFetchingNextPage ? (
-                    <View style={styles.footer}>
-                      <ActivityIndicator size="small" />
-                    </View>
-                  ) : null
-                }
-                ListEmptyComponent={
-                  <EmptyState
-                    size="section"
-                    style={{ paddingTop: 120 }}
-                    icon="tick.outline"
-                    title={
-                      isFiltered
-                        ? t('mobile.logbook.emptyFiltered')
-                        : viewerIsOwner
-                          ? t('mobile.logbook.empty')
-                          : t('mobile.logbook.emptyOther')
-                    }
-                    actions={
-                      <>
-                        {isFiltered ? (
-                          <Button
-                            title={t('mobile.logbook.clearFilters')}
-                            onPress={handleClearFilters}
-                            variant="tonal"
-                            size="medium"
-                          />
-                        ) : null}
-                        {/* Unfiltered only: a logbook emptied by a filter says nothing about
-                  whether a board account is linked. */}
-                        {boardLinkPrompt}
-                      </>
-                    }
-                  />
-                }
-              />
-            </>
-          )}
+          {renderLogbookLoadState()}
         </View>
       </ReadableColumn>
 

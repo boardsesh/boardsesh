@@ -105,7 +105,15 @@ function textBytes(contents: string): number {
 }
 
 function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
+  if (left < right) {
+    return -1;
+  } else {
+    if (left > right) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 /**

@@ -394,6 +394,15 @@ function SmartPlaylistBody({
 
   // On My climbs › Drafts the header's Play and Play next / Play last walk the
   // drafts: one activation, fed whichever side is on screen.
+  const activationLabel = () => {
+    if (showingDrafts) {
+      return t('library.smart.createdClimbs.segment.drafts');
+    }
+    if (preset) {
+      return t(preset.titleI18nKey);
+    }
+    return meta?.userName;
+  };
   const playlistActivation = usePlaylistActivation({
     sourceId: showingDrafts
       ? `smart:${smartType}:${userId}:drafts`
@@ -402,11 +411,7 @@ function SmartPlaylistBody({
     allClimbs: showingDrafts ? drafts.climbs : allClimbs,
     fetchPage: showingDrafts ? drafts.fetchPage : fetchPage,
     // "From Projects · 4 of 23": the same name the list's own header shows.
-    label: showingDrafts
-      ? t('library.smart.createdClimbs.segment.drafts')
-      : preset
-        ? t(preset.titleI18nKey)
-        : meta?.userName,
+    label: activationLabel(),
     // Same rule as the playlist screen above: with a crew present a row tap is a
     // look, not a queue replacement plus a wall grab.
     previewOnly: isSharedSession,
@@ -491,7 +496,16 @@ function SmartPlaylistBody({
         }
       : undefined;
   }, [climbsFailed, emptyKind, emptyMessage, preset, t]);
-  const emptyIcon = climbsFailed ? 'error' : emptyKind ? 'filter' : undefined;
+  const resolveEmptyIcon = () => {
+    if (climbsFailed) {
+      return 'error' as const;
+    }
+    if (emptyKind) {
+      return 'filter' as const;
+    }
+    return undefined;
+  };
+  const emptyIcon = resolveEmptyIcon();
   const emptyAction = useMemo(() => {
     if (climbsFailed) {
       return { label: t('detail.errors.tryAgain'), onPress: () => void retryClimbs() };

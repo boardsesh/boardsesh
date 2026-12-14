@@ -126,13 +126,19 @@ export const LiveSessionsRail = memo(function LiveSessionsRail({
   );
   const followCountLoading =
     publicProfile.fetchStatus === 'fetching' || (viewerUserId == null && profileQuery.fetchStatus === 'fetching');
-  const followsNobody: boolean | null = followsSomeoneLive
-    ? false
-    : publicProfile.data !== undefined
-      ? publicProfile.data?.followingCount === 0
-      : followCountLoading
-        ? null
-        : false;
+  const resolveFollowsNobody = (): boolean | null => {
+    if (followsSomeoneLive) {
+      return false as const;
+    }
+    if (publicProfile.data !== undefined) {
+      return publicProfile.data?.followingCount === 0;
+    }
+    if (followCountLoading) {
+      return null;
+    }
+    return false as const;
+  };
+  const followsNobody: boolean | null = resolveFollowsNobody();
 
   const impressions = useStartPromptImpressions();
   const startCollapsed = impressions.loaded ? isStartPromptCollapsed(impressions.days, localDayKey(nowDate())) : null;
@@ -147,18 +153,25 @@ export const LiveSessionsRail = memo(function LiveSessionsRail({
   // Our server being down is not "no signal": it gets the retryable error row.
   const blockedError = offline.isBlocked && !blockedOffline;
   const isPending = !blockedError && !blockedOffline && (query.status === 'pending' || plan.pending);
-  const railState: LiveRailState | null =
-    !loaded || !expanded
-      ? null
-      : blockedOffline
-        ? 'offline'
-        : blockedError
-          ? 'error'
-          : isPending
-            ? null
-            : cards.length === 0
-              ? 'empty'
-              : 'loaded';
+  const resolveRailState = (): LiveRailState | null => {
+    if (!loaded || !expanded) {
+      return null;
+    }
+    if (blockedOffline) {
+      return 'offline' as const;
+    }
+    if (blockedError) {
+      return 'error' as const;
+    }
+    if (isPending) {
+      return null;
+    }
+    if (cards.length === 0) {
+      return 'empty' as const;
+    }
+    return 'loaded' as const;
+  };
+  const railState: LiveRailState | null = resolveRailState();
 
   const hasLiveCards = cards.length > 0;
   // Quiet sessions (nobody connected) are listed but neither pulse nor count as live.
@@ -313,6 +326,24 @@ export const LiveSessionsRail = memo(function LiveSessionsRail({
       />
     ) : null;
 
+  const resolveLiveSessionsRail = () => {
+    if (!loaded || !expanded) {
+      return null;
+    }
+    if (blockedOffline) {
+      return <LiveRailOfflineRow offlineMode={offline.reason === 'offline_mode'} />;
+    }
+    if (isPending) {
+      return <LiveRailSkeleton height={tileHeight} />;
+    }
+    return (
+      <View style={styles.body}>
+        {blockedError ? <LiveRailErrorRow onRetry={handleRetry} /> : null}
+        {railList}
+        {plan.compactStart ? <StartSessionRow onPress={handleStartCompactPress} /> : null}
+      </View>
+    );
+  };
   return (
     <View style={styles.section} testID="live-sessions-rail">
       {/* The whole heading row is one tap target (25pt + padding + hit slop ≥ 44pt). */}
@@ -335,17 +366,7 @@ export const LiveSessionsRail = memo(function LiveSessionsRail({
       </PressableSurface>
       {/* Nothing until the stored collapse state lands: rendering the default
           and then correcting it is the cold-start flash this avoids. */}
-      {!loaded || !expanded ? null : blockedOffline ? (
-        <LiveRailOfflineRow offlineMode={offline.reason === 'offline_mode'} />
-      ) : isPending ? (
-        <LiveRailSkeleton height={tileHeight} />
-      ) : (
-        <View style={styles.body}>
-          {blockedError ? <LiveRailErrorRow onRetry={handleRetry} /> : null}
-          {railList}
-          {plan.compactStart ? <StartSessionRow onPress={handleStartCompactPress} /> : null}
-        </View>
-      )}
+      {resolveLiveSessionsRail()}
     </View>
   );
 });

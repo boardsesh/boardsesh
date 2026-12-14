@@ -62,46 +62,65 @@ function HeatmapPanelBody({ heatmap, boardName }: { heatmap: HoldFilterHeatmap; 
   const { search, wholeBoard, toggleWholeBoard, mode, setMode, legend, climbCount } = heatmap;
   const showCaption = useHeatmapFirstRunCaption(heatmap.enabled);
 
-  const modeOptions = useMemo(
-    () =>
-      HEATMAP_MODES.map((key) => ({
+  const modeOptions = useMemo(() => {
+    return HEATMAP_MODES.map((key) => {
+      const resolveLabel = () => {
+        if (key === 'climbs') {
+          return t('mobile.heatmap.modes.climbs');
+        }
+        if (key === 'startsFinishes') {
+          return t('mobile.heatmap.modes.startsFinishes');
+        }
+        return t('mobile.heatmap.modes.grade');
+      };
+      return {
         key,
-        label:
-          key === 'climbs'
-            ? t('mobile.heatmap.modes.climbs')
-            : key === 'startsFinishes'
-              ? t('mobile.heatmap.modes.startsFinishes')
-              : t('mobile.heatmap.modes.grade'),
-      })),
-    [t],
-  );
+        label: resolveLabel(),
+      };
+    });
+  }, [t]);
   const handleSelectMode = useCallback((next: HeatmapMode) => setMode(next), [setMode]);
 
   const isGrade = mode === 'grade';
   const lowLabel = isGrade ? t('mobile.heatmap.legend.easier') : t('mobile.heatmap.legend.fewClimbs');
   const highLabel = isGrade ? t('mobile.heatmap.legend.harder') : t('mobile.heatmap.legend.manyClimbs');
   const scopeLabel = climbCount === null ? null : formatHeatmapClimbCount(t, climbCount, i18n?.language);
-  const caption = !showCaption
-    ? null
-    : isGrade
-      ? t('mobile.heatmap.firstRun.grade')
-      : mode === 'startsFinishes'
-        ? colorScheme === 'dark'
-          ? t('mobile.heatmap.firstRun.startsFinishesDark')
-          : t('mobile.heatmap.firstRun.startsFinishesLight')
-        : colorScheme === 'dark'
-          ? t('mobile.heatmap.firstRun.climbsDark')
-          : t('mobile.heatmap.firstRun.climbsLight');
+  const resolveCaption = () => {
+    if (!showCaption) {
+      return null;
+    }
+    if (isGrade) {
+      return t('mobile.heatmap.firstRun.grade');
+    }
+    if (mode === 'startsFinishes') {
+      if (colorScheme === 'dark') {
+        return t('mobile.heatmap.firstRun.startsFinishesDark');
+      }
+      return t('mobile.heatmap.firstRun.startsFinishesLight');
+    }
+    if (colorScheme === 'dark') {
+      return t('mobile.heatmap.firstRun.climbsDark');
+    }
+    return t('mobile.heatmap.firstRun.climbsLight');
+  };
+  const caption = resolveCaption();
 
-  const status = heatmap.filterUnsupported
-    ? t('mobile.heatmap.filterUnsupported')
-    : heatmap.isError
-      ? t('mobile.heatmap.loadFailed')
-      : heatmap.isUnavailable
-        ? t('mobile.heatmap.unavailable')
-        : heatmap.isEmpty
-          ? t('mobile.heatmap.empty')
-          : null;
+  const resolveStatus = () => {
+    if (heatmap.filterUnsupported) {
+      return t('mobile.heatmap.filterUnsupported');
+    }
+    if (heatmap.isError) {
+      return t('mobile.heatmap.loadFailed');
+    }
+    if (heatmap.isUnavailable) {
+      return t('mobile.heatmap.unavailable');
+    }
+    if (heatmap.isEmpty) {
+      return t('mobile.heatmap.empty');
+    }
+    return null;
+  };
+  const status = resolveStatus();
 
   return (
     <View style={styles.panel} testID="hold-filter-heatmap-legend">

@@ -352,12 +352,21 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
               </View>
             );
           }
-          const label =
-            item.count === null
-              ? t('mobile.climberLogs.sectionFollowing')
-              : angleOnly
-                ? t('mobile.climberLogs.sectionFollowingAtAngle', { count: item.count, angle })
-                : t('mobile.climberLogs.sectionFollowingCount', { count: item.count });
+          const resolveLabel = () => {
+            if (item.count === null) {
+              return t('mobile.climberLogs.sectionFollowing');
+            }
+            if (angleOnly) {
+              return t('mobile.climberLogs.sectionFollowingAtAngle', {
+                count: item.count,
+                angle,
+              });
+            }
+            return t('mobile.climberLogs.sectionFollowingCount', {
+              count: item.count,
+            });
+          };
+          const label = resolveLabel();
           return (
             <Text
               emphasized
@@ -395,14 +404,23 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
             />
           );
         case 'bareHeader': {
-          const label =
-            item.result === 'sent'
-              ? item.count === null
-                ? t('mobile.climberLogs.bareHeaderSent')
-                : t('mobile.climberLogs.bareHeaderSentCount', { count: item.count })
-              : item.count === null
-                ? t('mobile.climberLogs.bareHeaderTried')
-                : t('mobile.climberLogs.bareHeaderTriedCount', { count: item.count });
+          const resolveLabel2 = () => {
+            if (item.result === 'sent') {
+              if (item.count === null) {
+                return t('mobile.climberLogs.bareHeaderSent');
+              }
+              return t('mobile.climberLogs.bareHeaderSentCount', {
+                count: item.count,
+              });
+            }
+            if (item.count === null) {
+              return t('mobile.climberLogs.bareHeaderTried');
+            }
+            return t('mobile.climberLogs.bareHeaderTriedCount', {
+              count: item.count,
+            });
+          };
+          const label = resolveLabel2();
           return (
             <Text
               emphasized
@@ -587,11 +605,19 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   );
 
   const grade = climb ? formatGrade(climb.difficulty, boardName) : null;
-  const subtitle = climb
-    ? grade
-      ? t('mobile.climberLogs.sheetSubtitle', { name: climb.name, grade })
-      : climb.name
-    : null;
+  const resolveSubtitle = () => {
+    if (climb) {
+      if (grade) {
+        return t('mobile.climberLogs.sheetSubtitle', {
+          name: climb.name,
+          grade,
+        });
+      }
+      return climb.name;
+    }
+    return null;
+  };
+  const subtitle = resolveSubtitle();
 
   return (
     <ModalSheet

@@ -162,6 +162,23 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
     />
   );
 
+  const renderSaveFeedback = () => {
+    if (justSaved) {
+      return (
+        <Text variant="footnote" color={brandColors.success} style={styles.feedback}>
+          {t('detail.editSaved')}
+        </Text>
+      );
+    }
+    if (updateSession.isError) {
+      return (
+        <Text variant="footnote" color={brandColors.error} style={styles.feedback}>
+          {t('detail.editSaveFailed')}
+        </Text>
+      );
+    }
+    return null;
+  };
   return (
     <Sheet visible={visible} snapPoints={MEDIUM_LARGE_SNAP_POINTS} scrollable onClose={onClose} header={header}>
       <View style={styles.body}>
@@ -195,15 +212,7 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
           {t('summary.commentHelper', { count: recap.length, max: SESSION_NOTES_MAX_LENGTH })}
         </Text>
 
-        {justSaved ? (
-          <Text variant="footnote" color={brandColors.success} style={styles.feedback}>
-            {t('detail.editSaved')}
-          </Text>
-        ) : updateSession.isError ? (
-          <Text variant="footnote" color={brandColors.error} style={styles.feedback}>
-            {t('detail.editSaveFailed')}
-          </Text>
-        ) : null}
+        {renderSaveFeedback()}
       </View>
     </Sheet>
   );

@@ -545,12 +545,16 @@ describe('iOS campaign capture', () => {
     const nativeButton = new RegExp(selector);
     for (const count of [0, 1, 2, 123]) {
       const countLabel = labels.queueCountAria.replace('{{count}}', String(count));
-      const upNextTemplate =
-        count === 0
-          ? labels.queueUpNextAria_zero
-          : count === 1
-            ? labels.queueUpNextAria_one
-            : labels.queueUpNextAria_other;
+      const resolveUpNextTemplate = () => {
+        if (count === 0) {
+          return labels.queueUpNextAria_zero;
+        }
+        if (count === 1) {
+          return labels.queueUpNextAria_one;
+        }
+        return labels.queueUpNextAria_other;
+      };
+      const upNextTemplate = resolveUpNextTemplate();
       const upNextLabel = upNextTemplate.replace('{{count}}', String(count));
       expect(nativeButton.test(countLabel)).toBe(true);
       expect(nativeButton.test(upNextLabel)).toBe(true);

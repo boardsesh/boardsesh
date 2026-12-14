@@ -45,14 +45,19 @@ export function gymMcpConsentGuard(
             context.path === '/oauth2/consent' ||
             context.path === '/oauth2/consent-details',
           handler: createAuthMiddleware(async (context) => {
-            const query =
-              context.path === '/oauth2/authorize'
-                ? context.method === 'POST'
-                  ? context.body
-                  : context.query
-                : typeof context.body?.oauth_query === 'string'
-                  ? Object.fromEntries(new URLSearchParams(context.body.oauth_query))
-                  : undefined;
+            const resolveHandler = () => {
+              if (context.path === '/oauth2/authorize') {
+                if (context.method === 'POST') {
+                  return context.body;
+                }
+                return context.query;
+              }
+              if (typeof context.body?.oauth_query === 'string') {
+                return Object.fromEntries(new URLSearchParams(context.body.oauth_query));
+              }
+              return undefined;
+            };
+            const query = resolveHandler();
             const clientId: unknown = query?.client_id;
             if (typeof clientId !== 'string' || !isCimdClientIdUrlCandidate(clientId)) {
               return;

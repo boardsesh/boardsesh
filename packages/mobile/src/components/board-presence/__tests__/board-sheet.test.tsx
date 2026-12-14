@@ -139,12 +139,17 @@ vi.mock('react-native', () => ({
     // Surface the flattened paddingBottom so tests can assert the safe-area inset
     // reaches bottom-anchored controls (the switch-board footer). Recursive so a
     // nested style array (e.g. withSheetBottomInset output) flattens correctly.
-    const flattenStyle = (input: unknown): Record<string, unknown> =>
-      Array.isArray(input)
-        ? Object.assign({}, ...input.map(flattenStyle))
-        : input && typeof input === 'object'
-          ? (input as Record<string, unknown>)
-          : {};
+    const flattenStyle = (input: unknown): Record<string, unknown> => {
+      if (Array.isArray(input)) {
+        return Object.assign({}, ...input.map(flattenStyle));
+      } else {
+        if (input && typeof input === 'object') {
+          return input as Record<string, unknown>;
+        } else {
+          return {};
+        }
+      }
+    };
     const flat = flattenStyle(style);
     return createElement(
       'button',

@@ -171,6 +171,15 @@ export function wallCandidateItem(
     copy.stats({ climbers: board.uniqueClimbers ?? 0, sends: board.totalAscents ?? 0 }),
     showsOwner && board.ownerDisplayName ? copy.addedBy(board.ownerDisplayName) : null,
   ].filter((line): line is string => line !== null);
+  const resolveBadge = () => {
+    if (relation === 'owner') {
+      return copy.yourBoard;
+    }
+    if (relation === 'following') {
+      return copy.following;
+    }
+    return null;
+  };
   return {
     key: board.uuid,
     boardName,
@@ -180,7 +189,7 @@ export function wallCandidateItem(
     title: board.name,
     subtitle,
     detailLines,
-    badge: relation === 'owner' ? copy.yourBoard : relation === 'following' ? copy.following : null,
+    badge: resolveBadge(),
   };
 }
 

@@ -226,9 +226,18 @@ export type SprayWallArtView = {
 };
 
 function qualityView(quality: PhotoQuality): SprayWallArtView['quality'] {
+  const resolveVerdict = () => {
+    if (quality.verdict === 'good') {
+      return 'GOOD' as const;
+    }
+    if (quality.verdict === 'soft') {
+      return 'SOFT' as const;
+    }
+    return 'FAIL' as const;
+  };
   return {
     stretch: quality.stretch,
-    verdict: quality.verdict === 'good' ? 'GOOD' : quality.verdict === 'soft' ? 'SOFT' : 'FAIL',
+    verdict: resolveVerdict(),
     reason: quality.reason,
     frameShortEdge: quality.frameShortEdge,
   };

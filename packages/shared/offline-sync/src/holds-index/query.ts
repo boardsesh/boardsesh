@@ -302,12 +302,18 @@ export async function findSimilarClimbCandidates(
     }
   }
 
-  candidates.sort(
-    (left, right) =>
-      right.jaccard - left.jaccard ||
-      right.shared - left.shared ||
-      (left.uuid < right.uuid ? -1 : left.uuid > right.uuid ? 1 : 0),
-  );
+  candidates.sort((left, right) => {
+    const resolveUuidOrder = () => {
+      if (left.uuid < right.uuid) {
+        return -1;
+      }
+      if (left.uuid > right.uuid) {
+        return 1 as const;
+      }
+      return 0 as const;
+    };
+    return right.jaccard - left.jaccard || right.shared - left.shared || resolveUuidOrder();
+  });
   return candidates.slice(0, params.limit * 4);
 }
 

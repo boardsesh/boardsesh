@@ -67,12 +67,13 @@ export const CreateDraftStatusRow = memo(function CreateDraftStatusRow({
 }: CreateDraftStatusRowProps) {
   const { systemColors, brandColors } = useTheme();
 
-  const color =
-    status?.tone === 'error'
-      ? brandColors.error
-      : status?.tone === 'warning'
-        ? brandColors.warning
-        : systemColors.secondaryLabel;
+  const resolveColor = () => {
+    if (status?.tone === 'error') {
+      return brandColors.error;
+    }
+    return status?.tone === 'warning' ? brandColors.warning : systemColors.secondaryLabel;
+  };
+  const color = resolveColor();
 
   const statusText = useDraftStatusAnnouncement(status, announce);
 

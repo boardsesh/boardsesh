@@ -83,8 +83,17 @@ export function buildNewBenchmarksShelf(
   }
 
   const terms = new Set(shown.map(termOf));
+  const resolveTitleKind = () => {
+    if (terms.size > 1) {
+      return 'mixed' as const;
+    }
+    if (terms.has('verified')) {
+      return 'verified' as const;
+    }
+    return 'benchmark' as const;
+  };
   return {
-    titleKind: terms.size > 1 ? 'mixed' : terms.has('verified') ? 'verified' : 'benchmark',
+    titleKind: resolveTitleKind(),
     rows,
     totalNew: shown.reduce((total, shelf) => total + shelf.totalNew, 0),
     captionBoard: shown.length === 1 ? shown[0].boards[0] : null,

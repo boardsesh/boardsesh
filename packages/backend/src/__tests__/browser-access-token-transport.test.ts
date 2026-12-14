@@ -92,6 +92,15 @@ async function sessionWithToken(
   shape: { lineage?: 'bridge' | 'carried'; signedInAgoMs?: number; expiresInMs?: number; issuedAgoMs?: number } = {},
 ) {
   const sessionId = randomUUID();
+  const resolveLegacyLineageId = () => {
+    if (shape.lineage === 'bridge') {
+      return `session:${randomBytes(32).toString('hex')}`;
+    }
+    if (shape.lineage === 'carried') {
+      return `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sessionId}`;
+    }
+    return null;
+  };
   await db.insert(authSession).values({
     id: sessionId,
     token: sessionTokenDigest(randomBytes(32).toString('base64url')),
@@ -99,12 +108,7 @@ async function sessionWithToken(
     expiresAt: new Date(Date.now() + (shape.expiresInMs ?? 30 * 24 * 60 * MINUTE_MS)),
     updatedAt: new Date(),
     originalAuthenticatedAt: new Date(Date.now() - (shape.signedInAgoMs ?? 60_000)),
-    legacyLineageId:
-      shape.lineage === 'bridge'
-        ? `session:${randomBytes(32).toString('hex')}`
-        : shape.lineage === 'carried'
-          ? `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sessionId}`
-          : null,
+    legacyLineageId: resolveLegacyLineageId(),
     revocationGeneration: 0,
   });
   const session = (await selectLiveSessions(db, [sessionId], new Date())).get(sessionId);

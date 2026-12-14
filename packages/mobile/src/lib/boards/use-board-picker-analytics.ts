@@ -105,16 +105,22 @@ export function useBoardPickerAnalytics({
 }: PickerAnalyticsOptions) {
   const opened = useRef(false);
   const trackOpened = surface !== 'gym_finder_from_picker' && surface !== 'add_wizard_from_picker';
-  const source =
-    surface === 'gym_finder' || surface === 'add_wizard'
-      ? surface
-      : fromOnboarding
-        ? 'onboarding'
-        : fromNoBoard
-          ? 'no_board'
-          : returnTo === '/(tabs)/record'
-            ? 'session'
-            : 'board_picker';
+  const resolveSource = () => {
+    if (surface === 'gym_finder' || surface === 'add_wizard') {
+      return surface;
+    }
+    if (fromOnboarding) {
+      return 'onboarding' as const;
+    }
+    if (fromNoBoard) {
+      return 'no_board' as const;
+    }
+    if (returnTo === '/(tabs)/record') {
+      return 'session' as const;
+    }
+    return 'board_picker' as const;
+  };
+  const source = resolveSource();
   const analyticsReturnTo = boardReturnToRoute(returnTo);
 
   useEffect(() => {

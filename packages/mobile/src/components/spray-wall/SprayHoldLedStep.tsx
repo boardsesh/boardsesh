@@ -88,18 +88,26 @@ export function SprayHoldLedStep({
   };
   const selectedHoldId = selection && 'holdId' in selection ? selection.holdId : null;
   const selectedNutIndex = selection && 'holeIndex' in selection ? selection.holeIndex : null;
-  const entry =
-    selectedHoldId !== null
-      ? holdsById.get(selectedHoldId)
-      : selectedNutIndex !== null
-        ? effectiveNutEntry(selectedNutIndex)
-        : undefined;
-  const selectedNutIndices =
-    selectedHoldId !== null
-      ? (holdsById.get(selectedHoldId)?.holeIndices ?? [])
-      : selectedNutIndex === null
-        ? []
-        : [selectedNutIndex];
+  const resolveEntry = () => {
+    if (selectedHoldId !== null) {
+      return holdsById.get(selectedHoldId);
+    }
+    if (selectedNutIndex !== null) {
+      return effectiveNutEntry(selectedNutIndex);
+    }
+    return undefined;
+  };
+  const entry = resolveEntry();
+  const resolveSelectedNutIndices = () => {
+    if (selectedHoldId !== null) {
+      return holdsById.get(selectedHoldId)?.holeIndices ?? [];
+    }
+    if (selectedNutIndex === null) {
+      return [];
+    }
+    return [selectedNutIndex];
+  };
+  const selectedNutIndices = resolveSelectedNutIndices();
   const matchedHoldId = selectedHoldId ?? (selectedNutIndex === null ? null : mapping.holes[selectedNutIndex].holdId);
   const linkedByHand = Boolean(
     selectedNutIndices.some((index) => {
@@ -318,6 +326,43 @@ export function SprayHoldLedStep({
       </View>
     </View>
   );
+  const resolveLedSelectionMessage = () => {
+    if (focusIds.length && !entry) {
+      if (target === 'holds') {
+        return t(
+          focusIds.length === 2 ? 'sprayLedSetup.holdLedsFreePairSelected' : 'sprayLedSetup.holdLedsFreeLedSelected',
+        );
+      }
+      return t(
+        focusIds.length === 2
+          ? 'sprayLedSetup.holdLedsFreeTnutPairSelected'
+          : 'sprayLedSetup.holdLedsFreeTnutLedSelected',
+      );
+    }
+    if (entry) {
+      if (target === 'holds') {
+        return t(linkedByHand ? 'sprayLedSetup.holdLedsSelectedManual' : 'sprayLedSetup.holdLedsSelected', {
+          count: selectedLedIds.length,
+        });
+      }
+      return t(linkedByHand ? 'sprayLedSetup.holdLedsTnutSelectedManual' : 'sprayLedSetup.holdLedsTnutSelected', {
+        count: selectedLedIds.length,
+      });
+    }
+    if (target === 'holds') {
+      return t('sprayLedSetup.holdLedsNoHold');
+    }
+    return t('sprayLedSetup.holdLedsNoTnut');
+  };
+  const renderLightingAvailabilityNotice = () => {
+    if (!wired) {
+      return <Text variant="footnote">{t('sprayLedSetup.holdLedsNotWired')}</Text>;
+    }
+    if (!available) {
+      return <Text variant="footnote">{t('sprayLedSetup.lightingUnavailable')}</Text>;
+    }
+    return null;
+  };
   return (
     <View style={{ gap: spacing[3] }}>
       <Text>{layer === 'above' ? t('sprayLedSetup.holdLedsAboveHint') : t('sprayLedSetup.holdLedsHint')}</Text>
@@ -401,29 +446,7 @@ export function SprayHoldLedStep({
         }}
       />
       <Text variant="footnote" accessibilityLiveRegion="polite">
-        {focusIds.length && !entry
-          ? target === 'holds'
-            ? t(
-                focusIds.length === 2
-                  ? 'sprayLedSetup.holdLedsFreePairSelected'
-                  : 'sprayLedSetup.holdLedsFreeLedSelected',
-              )
-            : t(
-                focusIds.length === 2
-                  ? 'sprayLedSetup.holdLedsFreeTnutPairSelected'
-                  : 'sprayLedSetup.holdLedsFreeTnutLedSelected',
-              )
-          : entry
-            ? target === 'holds'
-              ? t(linkedByHand ? 'sprayLedSetup.holdLedsSelectedManual' : 'sprayLedSetup.holdLedsSelected', {
-                  count: selectedLedIds.length,
-                })
-              : t(linkedByHand ? 'sprayLedSetup.holdLedsTnutSelectedManual' : 'sprayLedSetup.holdLedsTnutSelected', {
-                  count: selectedLedIds.length,
-                })
-            : target === 'holds'
-              ? t('sprayLedSetup.holdLedsNoHold')
-              : t('sprayLedSetup.holdLedsNoTnut')}
+        {resolveLedSelectionMessage()}
       </Text>
       {entry ? (
         <Text variant="footnote">
@@ -443,11 +466,7 @@ export function SprayHoldLedStep({
           />
         </>
       ) : null}
-      {!wired ? (
-        <Text variant="footnote">{t('sprayLedSetup.holdLedsNotWired')}</Text>
-      ) : !available ? (
-        <Text variant="footnote">{t('sprayLedSetup.lightingUnavailable')}</Text>
-      ) : null}
+      {renderLightingAvailabilityNotice()}
     </View>
   );
 }

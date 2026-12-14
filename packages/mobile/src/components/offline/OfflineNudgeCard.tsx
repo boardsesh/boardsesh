@@ -44,6 +44,7 @@ function OfflineNudgeCardComponent({
 }: OfflineNudgeCardProps) {
   const { systemColors } = useTheme();
 
+  const hasDismissActions = Boolean((dismissLabel && onDismiss) || (neverLabel && onNever));
   return (
     <PromptCardShell icon="offline.download" title={title} style={style} testID={testID ?? 'offline-nudge-card'}>
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
@@ -53,7 +54,7 @@ function OfflineNudgeCardComponent({
       {secondaryLabel && onSecondary ? (
         <Button title={secondaryLabel} variant="tonal" onPress={onSecondary} style={styles.fill} />
       ) : null}
-      {(dismissLabel && onDismiss) || (neverLabel && onNever) ? (
+      {hasDismissActions ? (
         <View style={styles.dismissRow}>
           {dismissLabel && onDismiss ? (
             <Button title={dismissLabel} variant="text" size="small" onPress={onDismiss} />

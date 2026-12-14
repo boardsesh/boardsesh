@@ -91,13 +91,19 @@ function basisFor(
   return 'unknown';
 }
 export function evidenceHandleKind(platform: string): BleEvidenceDevice['handleKind'] {
-  return platform === 'android'
-    ? 'android_address'
-    : platform === 'ios'
-      ? 'ios_uuid'
-      : platform === 'web'
-        ? 'browser_origin'
-        : 'unknown';
+  if (platform === 'android') {
+    return 'android_address';
+  } else {
+    if (platform === 'ios') {
+      return 'ios_uuid';
+    } else {
+      if (platform === 'web') {
+        return 'browser_origin';
+      } else {
+        return 'unknown';
+      }
+    }
+  }
 }
 export function blePlxEvidencePacket(device: {
   id: string;

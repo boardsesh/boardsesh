@@ -96,11 +96,16 @@ function toCandidate(row: DuplicateCandidateRow): CanonicalGymCandidate {
 }
 
 function toMemberExtra(row: DuplicateCandidateRow): MemberExtra {
-  const claimStatus: GymClusterClaimStatus = row.hasApprovedClaim
-    ? 'approved'
-    : row.hasPendingClaim
-      ? 'pending'
-      : 'none';
+  const resolveClaimStatus = (): GymClusterClaimStatus => {
+    if (row.hasApprovedClaim) {
+      return 'approved' as const;
+    }
+    if (row.hasPendingClaim) {
+      return 'pending' as const;
+    }
+    return 'none' as const;
+  };
+  const claimStatus: GymClusterClaimStatus = resolveClaimStatus();
   return {
     ownerType: row.ownerId === SYSTEM_BOARD_OWNER_ID ? 'system' : 'user',
     claimStatus,

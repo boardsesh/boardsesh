@@ -127,11 +127,16 @@ export function LogAscentSheetView({
   // once the climber picks another one the subtitle names just the angle.
   // Another board's climb names its board instead of the consensus: which
   // logbook the tick lands in matters more than the crowd's grade there.
-  const subtitle = boardLabel
-    ? t('mobile.tick.boardAngleMeta', { board: boardLabel, angle: form.angle })
-    : consensusGradeName && baseAscensionistCount > 0 && form.angle === angle
-      ? t('mobile.tick.consensusMeta', { grade: consensusGradeName, angle: form.angle })
-      : t('mobile.tick.angleMeta', { angle: form.angle });
+  const resolveSubtitle = () => {
+    if (boardLabel) {
+      return t('mobile.tick.boardAngleMeta', { board: boardLabel, angle: form.angle });
+    }
+    if (consensusGradeName && baseAscensionistCount > 0 && form.angle === angle) {
+      return t('mobile.tick.consensusMeta', { grade: consensusGradeName, angle: form.angle });
+    }
+    return t('mobile.tick.angleMeta', { angle: form.angle });
+  };
+  const subtitle = resolveSubtitle();
 
   return (
     <ModalSheet

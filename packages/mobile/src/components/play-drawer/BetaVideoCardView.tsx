@@ -56,11 +56,20 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
 
   const platform = detectPlatform(link.link);
   const username = link.foreign_username?.trim();
-  const accessibilityLabel = uploaderName
-    ? t('mobile.betaVideos.cardLabelByUploader', { name: uploaderName })
-    : username
-      ? t('mobile.betaVideos.cardLabelWithUser', { username })
-      : t('mobile.betaVideos.cardLabel');
+  const resolveAccessibilityLabel = () => {
+    if (uploaderName) {
+      return t('mobile.betaVideos.cardLabelByUploader', {
+        name: uploaderName,
+      });
+    }
+    if (username) {
+      return t('mobile.betaVideos.cardLabelWithUser', {
+        username,
+      });
+    }
+    return t('mobile.betaVideos.cardLabel');
+  };
+  const accessibilityLabel = resolveAccessibilityLabel();
 
   const compact = size === 'compact';
   const cardWidth = compact ? BETA_CARD_COMPACT_WIDTH : BETA_CARD_WIDTH;
@@ -70,6 +79,44 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
   const fallbackIconSize = compact ? 20 : 28;
   const pillMaxWidth = cardWidth - spacing[2] * 2;
 
+  const resolveBetaVideoCardView = () => {
+    if (uploaderName) {
+      return (
+        <View
+          style={[
+            styles.usernamePill,
+            {
+              maxWidth: pillMaxWidth,
+            },
+            styles.uploaderPill,
+          ]}
+        >
+          <Avatar uri={uploaderAvatarUrl ?? undefined} name={uploaderName} size={16} />
+          <Text variant="caption2" color={iosSystemColors.white} numberOfLines={1} style={styles.uploaderName}>
+            {uploaderName}
+          </Text>
+        </View>
+      );
+    }
+    if (username) {
+      return (
+        <View
+          style={[
+            styles.usernamePill,
+            {
+              maxWidth: pillMaxWidth,
+            },
+            compact && styles.usernamePillCompact,
+          ]}
+        >
+          <Text variant="caption2" color={iosSystemColors.white} numberOfLines={1}>
+            @{username}
+          </Text>
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <PressableSurface
       onPress={onPress}
@@ -115,20 +162,7 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
         </View>
       )}
 
-      {uploaderName ? (
-        <View style={[styles.usernamePill, { maxWidth: pillMaxWidth }, styles.uploaderPill]}>
-          <Avatar uri={uploaderAvatarUrl ?? undefined} name={uploaderName} size={16} />
-          <Text variant="caption2" color={iosSystemColors.white} numberOfLines={1} style={styles.uploaderName}>
-            {uploaderName}
-          </Text>
-        </View>
-      ) : username ? (
-        <View style={[styles.usernamePill, { maxWidth: pillMaxWidth }, compact && styles.usernamePillCompact]}>
-          <Text variant="caption2" color={iosSystemColors.white} numberOfLines={1}>
-            @{username}
-          </Text>
-        </View>
-      ) : null}
+      {resolveBetaVideoCardView()}
     </PressableSurface>
   );
 });

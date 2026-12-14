@@ -1044,7 +1044,16 @@ function SprayHoldEditorSession({
    * The ring drawn full strength over its ghost, and the one the resize handle
    * sits on: the selection, or in add mode the hold just added.
    */
-  const focusedHold = tool === 'add' ? lastAddedHold : tool === 'refine' ? null : selectedHold;
+  const resolveFocusedHold = () => {
+    if (tool === 'add') {
+      return lastAddedHold;
+    }
+    if (tool === 'refine') {
+      return null;
+    }
+    return selectedHold;
+  };
+  const focusedHold = resolveFocusedHold();
   /**
    * Drawn as a faint ghost in the ring layer: the focused hold (its overlay
    * draws the real ring), or while refining the hold's ORIGINAL outline, under
@@ -2954,11 +2963,16 @@ function SprayHoldEditorSession({
           role: roleLabel(holdRole(cursorHold), t),
         })
       : t('sprayEditor.a11y.noHold');
-  const wallHint = modePicking
-    ? t('sprayEditor.a11y.pickHint')
-    : tool === 'join'
-      ? t('sprayEditor.a11y.joinHint')
-      : t('sprayEditor.a11y.hint');
+  const resolveWallHint = () => {
+    if (modePicking) {
+      return t('sprayEditor.a11y.pickHint');
+    }
+    if (tool === 'join') {
+      return t('sprayEditor.a11y.joinHint');
+    }
+    return t('sprayEditor.a11y.hint');
+  };
+  const wallHint = resolveWallHint();
   const holdToolsOpen = tool === 'edit' && canEdit;
   const selectedRole = selectedHold ? holdRole(selectedHold) : null;
   const canShrinkSelected = shrinkTo != null;
@@ -3336,34 +3350,39 @@ function SprayHoldEditorSession({
       }
       // On top of whichever surface the tool uses, so its own touch-down beats
       // both that surface and the zoomed board's pan.
-      const resizeHandle =
-        focusedHold && canEdit && (tool === 'edit' || tool === 'add') ? (
-          <SprayResizeHandle
-            key={gestureEpoch}
-            scaleSV={context.scaleSV}
-            translateXSV={context.translateXSV}
-            translateYSV={context.translateYSV}
-            containerWidthSV={context.containerWidthSV}
-            containerHeightSV={context.containerHeightSV}
-            viewportWidthSV={context.viewportWidthSV}
-            viewportHeightSV={context.viewportHeightSV}
-            isPinchingSV={context.isPinchingSV}
-            pinchRef={context.pinchRef}
-            boardScale={boardScale}
-            holdId={focusedHold.id}
-            reachRatio={focusedReachRatio}
-            selectedHoldSV={selectedHoldSV}
-            dragOffsetXSV={dragOffsetXSV}
-            dragOffsetYSV={dragOffsetYSV}
-            dragHoldIdSV={dragHoldIdSV}
-            resizeScaleSV={resizeScaleSV}
-            resizeHoldIdSV={resizeHoldIdSV}
-            medianRadius={medianRadius}
-            bounds={radiusBounds}
-            avoidTopSV={avoidTopSV}
-            onResizeEnd={handleResizeEnd}
-          />
-        ) : null;
+      const resolveResizeHandle = () => {
+        if (focusedHold && canEdit && (tool === 'edit' || tool === 'add')) {
+          return (
+            <SprayResizeHandle
+              key={gestureEpoch}
+              scaleSV={context.scaleSV}
+              translateXSV={context.translateXSV}
+              translateYSV={context.translateYSV}
+              containerWidthSV={context.containerWidthSV}
+              containerHeightSV={context.containerHeightSV}
+              viewportWidthSV={context.viewportWidthSV}
+              viewportHeightSV={context.viewportHeightSV}
+              isPinchingSV={context.isPinchingSV}
+              pinchRef={context.pinchRef}
+              boardScale={boardScale}
+              holdId={focusedHold.id}
+              reachRatio={focusedReachRatio}
+              selectedHoldSV={selectedHoldSV}
+              dragOffsetXSV={dragOffsetXSV}
+              dragOffsetYSV={dragOffsetYSV}
+              dragHoldIdSV={dragHoldIdSV}
+              resizeScaleSV={resizeScaleSV}
+              resizeHoldIdSV={resizeHoldIdSV}
+              medianRadius={medianRadius}
+              bounds={radiusBounds}
+              avoidTopSV={avoidTopSV}
+              onResizeEnd={handleResizeEnd}
+            />
+          );
+        }
+        return null;
+      };
+      const resizeHandle = resolveResizeHandle();
       if (tool === 'add' && addShape === 'corners') {
         return (
           <>
@@ -3631,25 +3650,43 @@ function SprayHoldEditorSession({
     ],
     [t],
   );
-  const bannerAccessory = holdsOnlyPreview ? null : tool === 'add' ? (
-    <SegmentedControl
-      options={addShapeOptions}
-      selectedKey={addShape}
-      onSelect={handleAddShapeChange}
-      accessibilityLabel={t('sprayEditor.addShape.label')}
-    />
-  ) : tool === 'refine' && !modePicking ? (
-    <SegmentedControl
-      options={refineModeOptions}
-      selectedKey={refineMode}
-      onSelect={handleRefineModeChange}
-      accessibilityLabel={t('sprayEditor.refine.mode')}
-    />
-  ) : null;
+  const resolveBannerAccessory = () => {
+    if (holdsOnlyPreview) {
+      return null;
+    }
+    if (tool === 'add') {
+      return (
+        <SegmentedControl
+          options={addShapeOptions}
+          selectedKey={addShape}
+          onSelect={handleAddShapeChange}
+          accessibilityLabel={t('sprayEditor.addShape.label')}
+        />
+      );
+    }
+    if (tool === 'refine' && !modePicking) {
+      return (
+        <SegmentedControl
+          options={refineModeOptions}
+          selectedKey={refineMode}
+          onSelect={handleRefineModeChange}
+          accessibilityLabel={t('sprayEditor.refine.mode')}
+        />
+      );
+    }
+    return null;
+  };
+  const bannerAccessory = resolveBannerAccessory();
   const boardShowing = !isLoading && wall != null && !isUnavailable && homography != null;
   // A hint only when nothing more urgent is on the line, the rings have finished
   // arriving, and the climber is free to act on it.
-  const hint = boardShowing && hints.hint && revealDone && !banner && tool === 'edit' && canEdit ? hints.hint : null;
+  const resolveHint = () => {
+    if (boardShowing && hints.hint && revealDone && !banner && tool === 'edit' && canEdit) {
+      return hints.hint;
+    }
+    return null;
+  };
+  const hint = resolveHint();
   const hintLine = hint ? hintText(hint, t) : null;
 
   // A tip slides in without taking focus, so a screen reader would never hear
@@ -3737,20 +3774,37 @@ function SprayHoldEditorSession({
       },
     );
   }, [holdAutosave.discardRecovery, t]);
-  const draftStatusMessage =
-    draftIdentity === null
-      ? t('sprayEditor.draft.loading')
-      : holdAutosave.status === 'changed'
-        ? t('sprayEditor.draft.changed')
-        : holdAutosave.status === 'failed'
-          ? t('sprayEditor.draft.failed')
-          : holdAutosave.status === 'loading'
-            ? t('sprayEditor.draft.loading')
-            : holdAutosave.status === 'saving'
-              ? t('sprayEditor.draft.saving')
-              : holdAutosave.status === 'saved'
-                ? t('sprayEditor.draft.saved')
-                : null;
+  const resolveDraftStatusMessage = () => {
+    if (draftIdentity === null) {
+      return t('sprayEditor.draft.loading');
+    }
+    if (holdAutosave.status === 'changed') {
+      return t('sprayEditor.draft.changed');
+    }
+    if (holdAutosave.status === 'failed') {
+      return t('sprayEditor.draft.failed');
+    }
+    if (holdAutosave.status === 'loading') {
+      return t('sprayEditor.draft.loading');
+    }
+    if (holdAutosave.status === 'saving') {
+      return t('sprayEditor.draft.saving');
+    }
+    if (holdAutosave.status === 'saved') {
+      return t('sprayEditor.draft.saved');
+    }
+    return null;
+  };
+  const draftStatusMessage = resolveDraftStatusMessage();
+  const resolveDraftStatusNode = () => {
+    if (holdAutosave.status === 'failed') {
+      return <Button title={t('sprayEditor.draft.retry')} variant="text" size="small" onPress={holdAutosave.retry} />;
+    }
+    if (holdAutosave.status === 'changed') {
+      return <Button title={t('sprayEditor.draft.useSaved')} variant="text" size="small" onPress={discardRecovery} />;
+    }
+    return null;
+  };
   const draftStatusNode =
     viewerCanEdit && (draftStatusMessage || showAddLaterHint) ? (
       <View style={styles.draftStatus}>
@@ -3760,11 +3814,7 @@ function SprayHoldEditorSession({
             {draftStatusMessage}
           </Text>
         ) : null}
-        {holdAutosave.status === 'failed' ? (
-          <Button title={t('sprayEditor.draft.retry')} variant="text" size="small" onPress={holdAutosave.retry} />
-        ) : holdAutosave.status === 'changed' ? (
-          <Button title={t('sprayEditor.draft.useSaved')} variant="text" size="small" onPress={discardRecovery} />
-        ) : null}
+        {resolveDraftStatusNode()}
       </View>
     ) : null;
   const undoToastNode =
@@ -3776,10 +3826,13 @@ function SprayHoldEditorSession({
         onDismiss={dismissUndoToast}
       />
     ) : null;
-  const cornersFinishNode =
-    tool === 'add' && addShape === 'corners' && cornerCount >= MIN_CORNERS && canEdit ? (
-      <SprayCornersChipBar onFinish={takeAndCloseCorners} />
-    ) : null;
+  const resolveCornersFinishNode = () => {
+    if (tool === 'add' && addShape === 'corners' && cornerCount >= MIN_CORNERS && canEdit) {
+      return <SprayCornersChipBar onFinish={takeAndCloseCorners} />;
+    }
+    return null;
+  };
+  const cornersFinishNode = resolveCornersFinishNode();
   // The reset-zoom control: top-right on a phone, across from the count
   // capsule; on iPad the top corner away from the rail. The banner and hints
   // keep a readable column in the middle there.
@@ -3818,6 +3871,49 @@ function SprayHoldEditorSession({
   // The editor's root is the keyboard and Pencil scope itself: the native view
   // has to be an ancestor of every view a touch lands on (see
   // `SprayEditorKeyScope`). Read-only, it registers no shortcut.
+  const resolveInspector = () => {
+    if (selectedHold && selectedRole && tool === 'edit' && canEdit) {
+      return (
+        <SprayHoldInspector
+          role={selectedRole}
+          source={selectedHold.source}
+          confidence={selectedHold.confidence}
+          canShrink={shrinkTo != null}
+          canGrow={growTo != null}
+          onShrink={handleShrink}
+          onGrow={handleGrow}
+          onTrace={handleStartTrace}
+          onRefine={handleStartRefine}
+          onJoin={handleStartJoin}
+          onSwitchOff={handleSwitchSelectedOff}
+          onSwitchOn={handleSwitchSelectedOn}
+          onDelete={handleDelete}
+          canStep={readingOrder.length > 1}
+          onPrevious={handleSelectPrevious}
+          onNext={handleSelectNext}
+          onClose={handlePutDown}
+        />
+      );
+    }
+    return null;
+  };
+  const resolveDock = () => {
+    if (selectedHold && selectedRole && tool === 'edit' && canEdit) {
+      return (
+        <SprayHoldChipBar
+          role={selectedRole}
+          canShrink={shrinkTo != null}
+          canGrow={growTo != null}
+          onShrink={handleShrink}
+          onGrow={handleGrow}
+          onSwitchOff={handleSwitchSelectedOff}
+          onSwitchOn={handleSwitchSelectedOn}
+          onDelete={handleDelete}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <SprayEditorView
       headerInset={headerInset}
@@ -3919,29 +4015,7 @@ function SprayHoldEditorSession({
                 />
               ) : null
             }
-            inspector={
-              selectedHold && selectedRole && tool === 'edit' && canEdit ? (
-                <SprayHoldInspector
-                  role={selectedRole}
-                  source={selectedHold.source}
-                  confidence={selectedHold.confidence}
-                  canShrink={shrinkTo != null}
-                  canGrow={growTo != null}
-                  onShrink={handleShrink}
-                  onGrow={handleGrow}
-                  onTrace={handleStartTrace}
-                  onRefine={handleStartRefine}
-                  onJoin={handleStartJoin}
-                  onSwitchOff={handleSwitchSelectedOff}
-                  onSwitchOn={handleSwitchSelectedOn}
-                  onDelete={handleDelete}
-                  canStep={readingOrder.length > 1}
-                  onPrevious={handleSelectPrevious}
-                  onNext={handleSelectNext}
-                  onClose={handlePutDown}
-                />
-              ) : null
-            }
+            inspector={resolveInspector()}
             dock={
               <>
                 {draftStatusNode}
@@ -3968,18 +4042,7 @@ function SprayHoldEditorSession({
                 {draftStatusNode}
                 {undoToastNode}
 
-                {selectedHold && selectedRole && tool === 'edit' && canEdit ? (
-                  <SprayHoldChipBar
-                    role={selectedRole}
-                    canShrink={shrinkTo != null}
-                    canGrow={growTo != null}
-                    onShrink={handleShrink}
-                    onGrow={handleGrow}
-                    onSwitchOff={handleSwitchSelectedOff}
-                    onSwitchOn={handleSwitchSelectedOn}
-                    onDelete={handleDelete}
-                  />
-                ) : null}
+                {resolveDock()}
 
                 {cornersFinishNode}
                 {refineBarNode}

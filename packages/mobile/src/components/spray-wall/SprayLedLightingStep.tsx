@@ -96,15 +96,22 @@ export function SprayLedLightingStep({
   const chasing = typeof preview.chaseIndex === 'number';
   const testingStrip = preview.allLit || preview.state === 'chasing';
   const chaseLedId = typeof preview.chaseIndex === 'number' ? ledIdByIndex.get(preview.chaseIndex) : undefined;
-  const litLedIds = preview.allLit
-    ? visibleWiredLeds.map(({ id }) => id)
-    : chasing
-      ? chaseLedId === undefined
-        ? []
-        : [chaseLedId]
-      : selectionLighting
-        ? (chosen?.ledIds ?? [])
-        : [];
+  const resolveLitLedIds = () => {
+    if (preview.allLit) {
+      return visibleWiredLeds.map(({ id }) => id);
+    }
+    if (chasing) {
+      if (chaseLedId === undefined) {
+        return [];
+      }
+      return [chaseLedId];
+    }
+    if (selectionLighting) {
+      return chosen?.ledIds ?? [];
+    }
+    return [];
+  };
+  const litLedIds = resolveLitLedIds();
   /** Light all and the row test replace the selection on the wall, so they clear it on screen too. */
   function clearSelection() {
     setSelectedId(null);
@@ -171,6 +178,15 @@ export function SprayLedLightingStep({
       {lightbulb}
     </View>
   );
+  const resolveLightingProgressLabel = () => {
+    if (preview.state === 'chasing') {
+      return t('sprayLedSetup.lightingChasing');
+    }
+    if (preview.state === 'lit') {
+      return t('sprayLedSetup.lightingSelected');
+    }
+    return t('sprayLed.sending');
+  };
   return (
     <View style={{ gap: spacing[3] }}>
       <Text variant="footnote">{t('sprayLedSetup.mappingHint')}</Text>
@@ -256,11 +272,7 @@ export function SprayLedLightingStep({
       />
       {preview.state !== 'idle' && !preview.allLit ? (
         <Text variant="footnote" accessibilityLiveRegion="polite">
-          {preview.state === 'chasing'
-            ? t('sprayLedSetup.lightingChasing')
-            : preview.state === 'lit'
-              ? t('sprayLedSetup.lightingSelected')
-              : t('sprayLed.sending')}
+          {resolveLightingProgressLabel()}
         </Text>
       ) : null}
       {preview.error ? (

@@ -141,14 +141,19 @@ export function GradeChip({
   }
 
   if (glass) {
-    const tintColor =
-      backgroundColor === systemColors.fill
-        ? undefined
-        : typeof backgroundColor === 'string'
-          ? selected
-            ? withAlpha(backgroundColor, 0.35)
-            : backgroundColor
-          : undefined;
+    const resolveTintColor = () => {
+      if (backgroundColor === systemColors.fill) {
+        return undefined;
+      }
+      if (typeof backgroundColor === 'string') {
+        if (selected) {
+          return withAlpha(backgroundColor, 0.35);
+        }
+        return backgroundColor;
+      }
+      return undefined;
+    };
+    const tintColor = resolveTintColor();
     return (
       <View onLayout={onLayout} style={[styles.glassCarrier, style]}>
         <GlassSurface

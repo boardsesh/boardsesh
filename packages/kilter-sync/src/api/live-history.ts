@@ -16,11 +16,16 @@ export class KilterLiveError extends KilterApiError {
     status: number,
     readonly retryAfterMs = 0,
   ) {
-    super(
-      status === 429 ? 'rate_limited' : status === 401 ? 'unauthorized' : 'http',
-      `Kilter live history returned HTTP ${status}`,
-      status,
-    );
+    const resolveHistoryErrorKind = () => {
+      if (status === 429) {
+        return 'rate_limited' as const;
+      }
+      if (status === 401) {
+        return 'unauthorized' as const;
+      }
+      return 'http' as const;
+    };
+    super(resolveHistoryErrorKind(), `Kilter live history returned HTTP ${status}`, status);
   }
 }
 
@@ -102,12 +107,16 @@ export async function fetchKilterLiveHistory(
   });
   if (response.status !== 200) {
     const retryAfter = response.headers.get('retry-after');
-    const delay =
-      retryAfter === null
-        ? 0
-        : /^\d+$/.test(retryAfter)
-          ? Number(retryAfter) * 1000
-          : Date.parse(retryAfter) - Date.now();
+    const resolveDelay = () => {
+      if (retryAfter === null) {
+        return 0 as const;
+      }
+      if (/^\d+$/.test(retryAfter)) {
+        return Number(retryAfter) * 1000;
+      }
+      return Date.parse(retryAfter) - Date.now();
+    };
+    const delay = resolveDelay();
     throw new KilterLiveError(response.status, Number.isFinite(delay) ? Math.max(0, delay) : 0);
   }
   return parseKilterLiveHistory(await response.json(), selection);

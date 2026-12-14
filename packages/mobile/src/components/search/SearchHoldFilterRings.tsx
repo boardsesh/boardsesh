@@ -170,10 +170,10 @@ const HoldFilterMarker = React.memo(function HoldFilterMarker({
   const outerShape = filters[0] ? (shapeByType.get(filters[0].type) ?? 'circle') : 'circle';
   const outerDiameter = baseRadius * 2;
 
-  return (
-    <>
-      {hasExclude ? (
-        outerShape === 'circle' ? (
+  const resolveHoldFilterMarker = () => {
+    if (hasExclude) {
+      if (outerShape === 'circle') {
+        return (
           <View
             pointerEvents="none"
             style={[
@@ -190,27 +190,34 @@ const HoldFilterMarker = React.memo(function HoldFilterMarker({
               },
             ]}
           />
-        ) : (
-          <HoldMarkerShapeSvg
-            pointerEvents="none"
-            shape={outerShape}
-            color="#000000"
-            diameter={outerDiameter}
-            strokeWidth={0}
-            fillOpacity={0.55}
-            equalArea={false}
-            style={[
-              styles.absolute,
-              {
-                left: `${leftPct}%`,
-                top: `${topPct}%`,
-                marginStart: -baseRadius,
-                marginTop: -baseRadius,
-              },
-            ]}
-          />
-        )
-      ) : null}
+        );
+      }
+      return (
+        <HoldMarkerShapeSvg
+          pointerEvents="none"
+          shape={outerShape}
+          color="#000000"
+          diameter={outerDiameter}
+          strokeWidth={0}
+          fillOpacity={0.55}
+          equalArea={false}
+          style={[
+            styles.absolute,
+            {
+              left: `${leftPct}%`,
+              top: `${topPct}%`,
+              marginStart: -baseRadius,
+              marginTop: -baseRadius,
+            },
+          ]}
+        />
+      );
+    }
+    return null;
+  };
+  return (
+    <>
+      {resolveHoldFilterMarker()}
       {filters.map((filter, index) => {
         const ringRadius = Math.max(1, baseRadius - index * ringStep);
         const ringDiameter = ringRadius * 2;

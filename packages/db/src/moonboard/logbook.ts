@@ -65,18 +65,26 @@ export function normalizeMoonBoardLogbook(snapshot: unknown): MoonLogRow[] {
     const date = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?$/.exec(String(row.dateClimbed));
     const parsedDate = date ? new Date(`${date[1]}T12:00:00Z`) : new Date(NaN);
     // These are the member's personal fields; grade/rating are community metadata.
-    const difficulty =
-      row.userGrade === null || (typeof row.userGrade === 'string' && !row.userGrade.trim())
-        ? null
-        : typeof row.userGrade === 'string'
-          ? moonBoardGradeToDifficultyId(row.userGrade)
-          : undefined;
-    const quality =
-      row.userRating === null || row.userRating === 0
-        ? null
-        : Number.isSafeInteger(row.userRating) && Number(row.userRating) >= 1 && Number(row.userRating) <= 5
-          ? Number(row.userRating)
-          : undefined;
+    const resolveDifficulty = () => {
+      if (row.userGrade === null || (typeof row.userGrade === 'string' && !row.userGrade.trim())) {
+        return null;
+      }
+      if (typeof row.userGrade === 'string') {
+        return moonBoardGradeToDifficultyId(row.userGrade);
+      }
+      return undefined;
+    };
+    const difficulty = resolveDifficulty();
+    const resolveQuality = () => {
+      if (row.userRating === null || row.userRating === 0) {
+        return null;
+      }
+      if (Number.isSafeInteger(row.userRating) && Number(row.userRating) >= 1 && Number(row.userRating) <= 5) {
+        return Number(row.userRating);
+      }
+      return undefined;
+    };
+    const quality = resolveQuality();
     const label = typeof row.tries === 'string' ? row.tries.trim().replace(/\s+/g, ' ').toLowerCase() : '';
     if (
       !Number.isSafeInteger(row.apiId) ||

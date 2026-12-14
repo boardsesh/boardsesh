@@ -283,6 +283,12 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               // different fixes. The reported error object and the `kind` tag are
               // the ORIGINAL ones on purpose, so the existing 90-day Sentry trend
               // stays comparable and does not fork on this change.
+              const fallbackErrorMessage = () => {
+                if (fallbackError === null) {
+                  return null;
+                }
+                return fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+              };
               reportHandledError(error, {
                 tags: {
                   source: 'offline-sync',
@@ -293,12 +299,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 },
                 extra: {
                   errorMessage: error instanceof Error ? error.message : String(error),
-                  fallbackErrorMessage:
-                    fallbackError === null
-                      ? null
-                      : fallbackError instanceof Error
-                        ? fallbackError.message
-                        : String(fallbackError),
+                  fallbackErrorMessage: fallbackErrorMessage(),
                 },
               });
               // Exactly one per failed local write, on both exits.

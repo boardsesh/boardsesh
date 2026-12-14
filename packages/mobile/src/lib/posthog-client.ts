@@ -175,11 +175,16 @@ export class ConsentPostHog extends PostHog {
           // consent answer, so a percentage rollout neither re-rolls every
           // launch nor flips on Allow (anonymous-install-id.ts). Signed in,
           // the account id: consented, the SDK has identified with it.
-          const distinctId = flagsIdentity
-            ? granted && 'distinct_id' in payload
-              ? payload.distinct_id
-              : flagsIdentity
-            : await getFlagsInstallDistinctId();
+          let distinctId: unknown;
+          if (flagsIdentity) {
+            if (granted && 'distinct_id' in payload) {
+              distinctId = payload.distinct_id;
+            } else {
+              distinctId = flagsIdentity;
+            }
+          } else {
+            distinctId = await getFlagsInstallDistinctId();
+          }
           // No secure id: fail closed. Flags keep their cached or shipped
           // defaults rather than bucketing on something guessable.
           if (distinctId === null) {
@@ -312,11 +317,15 @@ export function buildPostHogOptions(postHogHost: string): PostHogOptions {
     capturePushNotificationOpened: false,
     capturePushNotificationSubscriptions: false,
     disableSurveys: true,
-    before_send: (event) =>
-      isProductAnalyticsGranted() ||
-      (initializingIdentity && event?.event === '$identify' && isConsentAuthorityGranted())
-        ? event
-        : null,
+    before_send: (event) => {
+      if (
+        isProductAnalyticsGranted() ||
+        (initializingIdentity && event?.event === '$identify' && isConsentAuthorityGranted())
+      ) {
+        return event;
+      }
+      return null;
+    },
     // Every event builds a person, signed out included. The SDK default,
     // `identified_only`, sends signed-out events personless until something
     // identifies or sets a person property. The app never ran that way: its old

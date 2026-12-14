@@ -20,21 +20,31 @@ vi.mock('react-native', () => ({
   DynamicColorIOS: (colors: unknown) => colors,
 }));
 vi.mock('../use-effective-surface-mode', () => ({ useEffectiveSurfaceMode: () => appearance.mode }));
-vi.mock('../../providers/theme-provider', () => ({
-  useTheme: () => ({
-    variant: appearance.variant,
-    colorScheme: appearance.scheme,
-    systemColors: {
-      secondaryBackground:
-        appearance.variant === 'material'
-          ? materialSurfaces[appearance.scheme].secondaryBackground
-          : appearance.platform === 'ios'
-            ? { semantic: 'secondarySystemBackground' }
-            : androidFallbackColors[appearance.scheme].secondaryBackground,
+vi.mock('../../providers/theme-provider', () => {
+  return {
+    useTheme: () => {
+      const resolveSecondaryBackground = () => {
+        if (appearance.variant === 'material') {
+          return materialSurfaces[appearance.scheme].secondaryBackground;
+        }
+        if (appearance.platform === 'ios') {
+          return {
+            semantic: 'secondarySystemBackground',
+          };
+        }
+        return androidFallbackColors[appearance.scheme].secondaryBackground;
+      };
+      return {
+        variant: appearance.variant,
+        colorScheme: appearance.scheme,
+        systemColors: {
+          secondaryBackground: resolveSecondaryBackground(),
+        },
+        m3SurfaceContainers: materialSurfaceContainers[appearance.scheme],
+      };
     },
-    m3SurfaceContainers: materialSurfaceContainers[appearance.scheme],
-  }),
-}));
+  };
+});
 import {
   androidFallbackColors,
   materialSurfaces,

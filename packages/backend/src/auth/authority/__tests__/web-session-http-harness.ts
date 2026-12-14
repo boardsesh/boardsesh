@@ -197,7 +197,16 @@ export async function login(email: string, presented?: PresentedWebSession) {
 export async function bridge(credential: string) {
   const { status, body } = await post(WEB_SESSION_COMMAND_PATHS.bridge, command('bridge', { credential }));
   const reply = webSessionBridgeReplySchema.parse(body);
-  expect(status).toBe(reply.outcome === 'bridged' ? 200 : reply.outcome === 'denied' ? 401 : 503);
+  const resolveBridgeStatus = () => {
+    if (reply.outcome === 'bridged') {
+      return 200 as const;
+    }
+    if (reply.outcome === 'denied') {
+      return 401 as const;
+    }
+    return 503 as const;
+  };
+  expect(status).toBe(resolveBridgeStatus());
   return reply;
 }
 

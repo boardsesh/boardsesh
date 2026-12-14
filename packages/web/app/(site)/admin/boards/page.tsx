@@ -24,24 +24,41 @@ export async function generateMetadata() {
 export default async function AdminBoardsPage() {
   const access = await checkAdmin();
   const { t, locale } = await getServerTranslation('admin');
+  const renderAdminBoardAccess = () => {
+    if (!access.authenticated) {
+      return <Alert severity="warning">{t('auth.signInRequired')}</Alert>;
+    }
+    if (!access.isAdmin) {
+      return <Alert severity="error">{t(access.boardScopedOnly ? 'auth.boardScopedNoAccess' : 'auth.noAccess')}</Alert>;
+    }
+    return (
+      <>
+        <Typography
+          component="h1"
+          variant="h5"
+          sx={{
+            fontWeight: themeTokens.typography.fontWeight.bold,
+          }}
+        >
+          {t('boards.title')}
+        </Typography>
+        <Typography
+          color="text.secondary"
+          sx={{
+            mt: 1,
+            mb: 2,
+          }}
+        >
+          {t('boards.description')}
+        </Typography>
+        <AdminBoardsPanel viewerUserId={access.userId} />
+      </>
+    );
+  };
   return (
     <I18nProvider locale={locale} namespaces={['common', 'admin', 'boards']}>
       <Container maxWidth="lg" sx={{ py: 4, pt: 'calc(var(--global-header-height) + 32px)' }}>
-        {!access.authenticated ? (
-          <Alert severity="warning">{t('auth.signInRequired')}</Alert>
-        ) : !access.isAdmin ? (
-          <Alert severity="error">{t(access.boardScopedOnly ? 'auth.boardScopedNoAccess' : 'auth.noAccess')}</Alert>
-        ) : (
-          <>
-            <Typography component="h1" variant="h5" sx={{ fontWeight: themeTokens.typography.fontWeight.bold }}>
-              {t('boards.title')}
-            </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1, mb: 2 }}>
-              {t('boards.description')}
-            </Typography>
-            <AdminBoardsPanel viewerUserId={access.userId} />
-          </>
-        )}
+        {renderAdminBoardAccess()}
       </Container>
     </I18nProvider>
   );

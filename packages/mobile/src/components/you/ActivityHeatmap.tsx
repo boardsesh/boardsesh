@@ -258,16 +258,20 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
 
             <View style={{ width: gridWidth, height: gridHeight }}>
               <Svg width={gridWidth} height={gridHeight}>
-                {shown.map((week, columnIndex) =>
-                  week.map((day, rowIndex) => {
+                {shown.map((week, columnIndex) => {
+                  return week.map((day, rowIndex) => {
                     const cellX = columnIndex * pitch;
                     const cellY = rowIndex * pitch;
-                    const ringColor =
-                      day.date === selectedDay?.date
-                        ? chartColors.label
-                        : day.date === todayKey
-                          ? brandColors.accent
-                          : null;
+                    const resolveRingColor = () => {
+                      if (day.date === selectedDay?.date) {
+                        return chartColors.label;
+                      }
+                      if (day.date === todayKey) {
+                        return brandColors.accent;
+                      }
+                      return null;
+                    };
+                    const ringColor = resolveRingColor();
                     // Single pass: the base cell plus, only for today or the
                     // tapped day, an inset ring sibling — no second traversal.
                     return (
@@ -298,8 +302,8 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
                         ) : null}
                       </Fragment>
                     );
-                  }),
-                )}
+                  });
+                })}
               </Svg>
               {/* One hit area per week column: taps pick the row from
                   locationY, screen readers read the whole week. */}

@@ -72,15 +72,19 @@ describe('native artwork display handoff', () => {
       const originalA = latest(props.overlayUri);
       act(() => originalA.display?.());
       expect(queryByTestId(props.overlayTestID)).not.toBeNull();
+      const resolvePhysicalIdentity = () => {
+        if (physicalIdentity === 'overlayUri') {
+          return 'file:///undisplayed-b.png' as const;
+        }
+        if (physicalIdentity === 'overlayLoadKey') {
+          return 'b:0' as const;
+        }
+        return 'second' as const;
+      };
       rerender(
         createElement(LayeredClimbImage, {
           ...props,
-          [physicalIdentity]:
-            physicalIdentity === 'overlayUri'
-              ? 'file:///undisplayed-b.png'
-              : physicalIdentity === 'overlayLoadKey'
-                ? 'b:0'
-                : 'second',
+          [physicalIdentity]: resolvePhysicalIdentity(),
         }),
       );
       expect(queryByTestId(props.overlayTestID)).toBeNull();

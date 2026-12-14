@@ -8,12 +8,17 @@ const anchorCalls = vi.hoisted(() => ({ names: [] as string[], enabled: false })
 const stackFrame = vi.hoisted(() => ({ width: 402 }));
 
 type BoxProps = { style?: unknown; children?: ReactNode; onLayout?: unknown; pointerEvents?: string };
-const flatten = (style: unknown): Record<string, unknown> =>
-  Array.isArray(style)
-    ? Object.assign({}, ...style.map(flatten))
-    : typeof style === 'object' && style !== null
-      ? (style as Record<string, unknown>)
-      : {};
+const flatten = (style: unknown): Record<string, unknown> => {
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  } else {
+    if (typeof style === 'object' && style !== null) {
+      return style as Record<string, unknown>;
+    } else {
+      return {};
+    }
+  }
+};
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },

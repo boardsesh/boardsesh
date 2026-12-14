@@ -159,7 +159,17 @@ function bucketPins(pins: readonly MapPin[], cellDegrees: number): PinCluster[] 
       // punctuation differently across environments, so identical pins could
       // bucket into a different marker order on a server, in a browser and in
       // CI. Comparing two calls inside one process cannot catch that.
-      .sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
+      .sort((left, right) => {
+        if (left.key < right.key) {
+          return -1;
+        } else {
+          if (left.key > right.key) {
+            return 1;
+          } else {
+            return 0;
+          }
+        }
+      })
   );
 }
 

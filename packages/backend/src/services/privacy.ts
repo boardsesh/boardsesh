@@ -46,7 +46,16 @@ export function effectiveBoardAudience(
   policyAudience: PrivacyResourceAudience | null | undefined,
   board: { isPublic: boolean; isUnlisted: boolean },
 ): PrivacyResourceAudience {
-  return policyAudience ?? (board.isUnlisted ? 'unlisted' : board.isPublic ? 'public' : 'only_me');
+  const resolveBoardVisibility = () => {
+    if (board.isUnlisted) {
+      return 'unlisted' as const;
+    }
+    if (board.isPublic) {
+      return 'public' as const;
+    }
+    return 'only_me' as const;
+  };
+  return policyAudience ?? resolveBoardVisibility();
 }
 /**
  * Old full-form booleans may narrow, but cannot replace a newer restricted audience.

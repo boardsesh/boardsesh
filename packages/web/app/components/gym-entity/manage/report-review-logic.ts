@@ -49,21 +49,35 @@ export type ReviewRow = {
 export function reviewRows(reports: readonly DirectoryReport[]): ReviewRow[] {
   return reports
     .filter((report) => isOpenDirectoryReportStatus(report.status))
-    .map((report) => ({
-      uuid: report.uuid,
-      reason: report.reason,
-      reporterCount: report.reporterCount,
-      notes: report.notes
-        .map((note, index) => ({ key: `${note.createdAt}:${index}`, text: note.note }))
-        .filter((note) => note.text.trim().length > 0),
-      suggestions: groupSuggestedSetups(report.notes),
-      duplicateOfBoardName: report.duplicateOfBoardName ?? null,
-      // A report in the admin queue is `escalated` (routed there when it opened,
-      // or open 14 days). A gym editor can't close an open one either, but the
-      // owner and admins can, so that one still gets the date.
-      footnote: report.status === 'open' ? 'escalates' : report.viewerCanResolve ? null : 'team_queue',
-      escalatesAt: report.escalatesAt,
-    }));
+    .map((report) => {
+      const resolveFootnote = () => {
+        if (report.status === 'open') {
+          return 'escalates' as const;
+        }
+        if (report.viewerCanResolve) {
+          return null;
+        }
+        return 'team_queue' as const;
+      };
+      return {
+        uuid: report.uuid,
+        reason: report.reason,
+        reporterCount: report.reporterCount,
+        notes: report.notes
+          .map((note, index) => ({
+            key: `${note.createdAt}:${index}`,
+            text: note.note,
+          }))
+          .filter((note) => note.text.trim().length > 0),
+        suggestions: groupSuggestedSetups(report.notes),
+        duplicateOfBoardName: report.duplicateOfBoardName ?? null,
+        // A report in the admin queue is `escalated` (routed there when it opened,
+        // or open 14 days). A gym editor can't close an open one either, but the
+        // owner and admins can, so that one still gets the date.
+        footnote: resolveFootnote(),
+        escalatesAt: report.escalatesAt,
+      };
+    });
 }
 
 /** What "It's right as it is" closes: every waiting report the viewer may close as kept. */

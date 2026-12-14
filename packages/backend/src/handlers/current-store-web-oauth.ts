@@ -105,7 +105,12 @@ export async function handleCurrentStoreWebOAuth(
     return;
   }
   const paths = configuration.mode === 'pre-enforcement' ? PRE_ENFORCEMENT_WEB_OAUTH_PATHS : WEB_OAUTH_COMMAND_PATHS;
-  const operation = request.url === paths.intent ? 'intent' : request.url === paths.resolve ? 'resolve' : undefined;
+  let operation: 'intent' | 'resolve' | undefined;
+  if (request.url === paths.intent) {
+    operation = 'intent';
+  } else if (request.url === paths.resolve) {
+    operation = 'resolve';
+  }
   if (!operation) {
     sendJson(response, 404, { error: 'disabled' });
     return;

@@ -132,12 +132,16 @@ export const feedbackQueries = {
     const limit = validated.limit ?? 50;
     const offset = validated.offset ?? 0;
 
-    const typeCondition =
-      validated.type === 'bugs'
-        ? inArray(feedback.source, BUG_SOURCES)
-        : validated.type === 'ratings'
-          ? inArray(feedback.source, RATING_SOURCES)
-          : undefined;
+    const resolveAdminAppFeedback = () => {
+      if (validated.type === 'bugs') {
+        return inArray(feedback.source, BUG_SOURCES);
+      }
+      if (validated.type === 'ratings') {
+        return inArray(feedback.source, RATING_SOURCES);
+      }
+      return undefined;
+    };
+    const typeCondition = resolveAdminAppFeedback();
     const platformCondition = validated.platform ? eq(feedback.platform, validated.platform) : undefined;
     const searchCondition = validated.search ? ilike(feedback.comment, `%${escapeLike(validated.search)}%`) : undefined;
     const reporterCondition = validated.reporterId ? eq(feedback.userId, validated.reporterId) : undefined;

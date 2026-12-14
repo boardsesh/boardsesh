@@ -142,12 +142,16 @@ export function appleAdsDeliveryQuery(
   interval: 'total' | 'day' | 'week' = 'total',
   limit: number | null = 500,
 ) {
-  const period =
-    interval === 'total'
-      ? ''
-      : interval === 'day'
-        ? 'report_day AS period, '
-        : 'toStartOfWeek(toDate(report_day), 1) AS period, ';
+  const resolvePeriod = () => {
+    if (interval === 'total') {
+      return '' as const;
+    }
+    if (interval === 'day') {
+      return 'report_day AS period, ' as const;
+    }
+    return 'toStartOfWeek(toDate(report_day), 1) AS period, ' as const;
+  };
+  const period = resolvePeriod();
   return `WITH ${warehouseRows(sources)}
 SELECT ${period}daily_reports.campaign_id AS campaign_id, any(campaign_labels.campaign_name) AS campaign_name, currency, ${deliveryColumns()}
 FROM daily_reports LEFT ANY JOIN campaign_labels ON daily_reports.campaign_id = campaign_labels.campaign_id
@@ -212,7 +216,16 @@ export function appleAdsOutcomesQuery(
   window = APPLE_ADS_WINDOW,
   breakdown: 'campaign' | 'keyword' | 'country' = 'campaign',
 ) {
-  const dimension = breakdown === 'campaign' ? 'campaign_id' : breakdown === 'keyword' ? 'keyword_id' : 'country';
+  const resolveDimension = () => {
+    if (breakdown === 'campaign') {
+      return 'campaign_id' as const;
+    }
+    if (breakdown === 'keyword') {
+      return 'keyword_id' as const;
+    }
+    return 'country' as const;
+  };
+  const dimension = resolveDimension();
   return `WITH ${bounds(window)}, attributed_people AS (${sources.people}),
   newcomer_rows AS (${sources.newcomers}), activity AS (${sources.activity}),
   clean_cohort AS (

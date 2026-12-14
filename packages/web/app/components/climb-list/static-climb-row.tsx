@@ -127,29 +127,27 @@ const StaticClimbRow = ({
   showAngle = false,
 }: StaticClimbRowProps) => {
   const isCard = variant === 'card';
-  const href = useMemo(
-    () =>
-      unlinked
-        ? null
-        : // `resolveClimbDisplayName`, not the raw name. An unnamed climb's own
-          // canonical carries the `-{board} Climb-` slug, and so does its sitemap
-          // URL; a row anchor built from the raw null would be a THIRD URL for
-          // one page, splitting the signal three ways.
-          boardSlug
-          ? constructBoardSlugViewUrl(
-              encodeURIComponent(boardSlug),
-              climb.angle,
-              climb.uuid,
-              resolveClimbDisplayName(climb.name, boardDetails.board_name),
-            )
-          : buildCanonicalClimbViewUrl(
-              boardDetails,
-              climb.angle,
-              climb.uuid,
-              resolveClimbDisplayName(climb.name, boardDetails.board_name),
-            ),
-    [unlinked, boardSlug, boardDetails, climb.angle, climb.uuid, climb.name],
-  );
+  const href = useMemo(() => {
+    if (unlinked) {
+      return null;
+    } else {
+      if (boardSlug) {
+        return constructBoardSlugViewUrl(
+          encodeURIComponent(boardSlug),
+          climb.angle,
+          climb.uuid,
+          resolveClimbDisplayName(climb.name, boardDetails.board_name),
+        );
+      } else {
+        return buildCanonicalClimbViewUrl(
+          boardDetails,
+          climb.angle,
+          climb.uuid,
+          resolveClimbDisplayName(climb.name, boardDetails.board_name),
+        );
+      }
+    }
+  }, [unlinked, boardSlug, boardDetails, climb.angle, climb.uuid, climb.name]);
 
   const rowBody = (
     <Box sx={isCard ? cardRowSx : rowSx}>

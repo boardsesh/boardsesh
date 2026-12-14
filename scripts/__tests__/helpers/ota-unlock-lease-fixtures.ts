@@ -56,7 +56,16 @@ export function callerLeaseFixture() {
   const calls: string[] = [];
   const clock = { nowMs: lease.issuedAtMs, afterRead: undefined as ((path: string) => void) | undefined };
   const fetchImpl: typeof fetch = async (input) => {
-    const href = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
+    const resolveHref = () => {
+      if (input instanceof URL) {
+        return input.href;
+      }
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input.url;
+    };
+    const href = resolveHref();
     calls.push(href);
     clock.afterRead?.(href);
     return Response.json(href.includes('/actions/jobs/') ? job : run);

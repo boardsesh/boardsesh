@@ -370,12 +370,16 @@ export async function streamKilterPowerSync(args: {
       // Name the reason: "stalled" and "ran too long" call for different
       // responses, and the old single message made a size problem look like an
       // upstream outage.
-      const detail =
-        timeoutReason === 'max-duration'
-          ? `exceeded the ${Math.round(STREAM_MAX_DURATION_MS / 1000)}s ceiling`
-          : timeoutReason === 'idle'
-            ? `no progress for ${Math.round(STREAM_IDLE_TIMEOUT_MS / 1000)}s`
-            : 'aborted';
+      const resolveDetail = () => {
+        if (timeoutReason === 'max-duration') {
+          return `exceeded the ${Math.round(STREAM_MAX_DURATION_MS / 1000)}s ceiling`;
+        }
+        if (timeoutReason === 'idle') {
+          return `no progress for ${Math.round(STREAM_IDLE_TIMEOUT_MS / 1000)}s`;
+        }
+        return 'aborted' as const;
+      };
+      const detail = resolveDetail();
       throw new KilterApiError('timeout', `PowerSync stream ${detail} after ${elapsedSeconds}s`);
     }
     throw err;

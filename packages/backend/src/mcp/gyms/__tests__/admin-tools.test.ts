@@ -152,11 +152,21 @@ describe('gym MCP administrative repair tools', () => {
       expect(entry.inputSchema.shape).not.toHaveProperty('query');
       expect(entry.inputSchema.shape).not.toHaveProperty('document');
       expect(entry.inputSchema.shape).not.toHaveProperty('actorUserId');
-      const valid = entry.readOnly
-        ? entry.name === 'inspect_spray_wall_gym_links'
-          ? { gymUuid, boardUuids: [boardUuid] }
-          : { gymUuids: [gymUuid] }
-        : writeArguments[entry.name];
+      const resolveValid = () => {
+        if (entry.readOnly) {
+          if (entry.name === 'inspect_spray_wall_gym_links') {
+            return {
+              gymUuid,
+              boardUuids: [boardUuid],
+            };
+          }
+          return {
+            gymUuids: [gymUuid],
+          };
+        }
+        return writeArguments[entry.name];
+      };
+      const valid = resolveValid();
       for (const unexpected of [
         { actorUserId: 'another-admin' },
         { query: 'mutation { arbitrary }' },

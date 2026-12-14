@@ -68,15 +68,24 @@ function BoardsLayout() {
               title: t('mobile.nav.boards'),
               // A modal now, not a tab: give it an explicit close button (iOS
               // swipe-to-dismiss alone isn't discoverable for a primary entry point).
-              headerLeft: () => (
-                <HeaderLeadingButton
-                  kind="close"
-                  onPress={
-                    firstBoard ? closeFirstBoardPicker : entry === 'no_board' ? closeNoBoardPicker : () => router.back()
+              headerLeft: () => {
+                const resolveOnPress = () => {
+                  if (firstBoard) {
+                    return closeFirstBoardPicker;
                   }
-                  accessibilityLabel={firstBoard ? tBoards('mobile.firstBoard.notNow') : t('ariaLabels.close')}
-                />
-              ),
+                  if (entry === 'no_board') {
+                    return closeNoBoardPicker;
+                  }
+                  return () => router.back();
+                };
+                return (
+                  <HeaderLeadingButton
+                    kind="close"
+                    onPress={resolveOnPress()}
+                    accessibilityLabel={firstBoard ? tBoards('mobile.firstBoard.notNow') : t('ariaLabels.close')}
+                  />
+                );
+              },
             };
           }}
         />

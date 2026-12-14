@@ -79,7 +79,16 @@ function characteristicsByUuid(
   const write = byUuid.get(QUANTUM_WRITE_CHARACTERISTIC_UUID);
   const state = byUuid.get(QUANTUM_STATE_CHARACTERISTIC_UUID);
   const metadata = byUuid.get(QUANTUM_METADATA_CHARACTERISTIC_UUID);
-  return notify && write && state && metadata ? { serviceUuid, notify, write, state, metadata } : undefined;
+  if (notify && write && state && metadata) {
+    return {
+      serviceUuid,
+      notify,
+      write,
+      state,
+      metadata,
+    };
+  }
+  return undefined;
 }
 
 async function discoverQuantumCharacteristics(

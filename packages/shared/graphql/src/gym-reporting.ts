@@ -185,7 +185,16 @@ export function formatGymReportingObservationWindow(stats: GymStats, locale: str
 
 export function gymReportingCountDelta(current: number, previous: number) {
   const diff = current - previous;
-  return { diff, direction: diff > 0 ? ('up' as const) : diff < 0 ? ('down' as const) : ('flat' as const) };
+  const resolveDirection = () => {
+    if (diff > 0) {
+      return 'up' as const;
+    }
+    if (diff < 0) {
+      return 'down' as const;
+    }
+    return 'flat' as const;
+  };
+  return { diff, direction: resolveDirection() };
 }
 
 export function gymReportingAliasSources(boards: GymReportingBoard[]) {

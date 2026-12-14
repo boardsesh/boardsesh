@@ -77,7 +77,17 @@ export function lookalikesByPrototype(confusables: string): Map<string, number[]
 export function lookalikeTableDigest(table: Readonly<Record<string, readonly number[]>>): string {
   const entries = Object.entries(table)
     .map(([prototype, codePoints]) => [prototype, [...codePoints].sort((left, right) => left - right)] as const)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    });
   return createHash('sha256').update(JSON.stringify(entries)).digest('hex');
 }
 
@@ -87,7 +97,17 @@ function hex(codePoint: number): string {
 
 export function renderLookalikeModule(grouped: Map<string, number[]>): string {
   const entries = [...grouped.entries()]
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    })
     .map(([prototype, codePoints]) => {
       const sorted = [...codePoints].sort((left, right) => left - right);
       const rows: string[] = [];

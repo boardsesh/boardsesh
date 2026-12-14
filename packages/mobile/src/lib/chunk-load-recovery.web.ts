@@ -216,14 +216,19 @@ export async function recoverFromChunkLoadError(
   const probe = online && chunkUrl ? await probeChunk(chunkUrl, deps.fetchImpl) : null;
   const cause: ChunkLoadCause = !online ? 'offline' : (probe?.cause ?? 'transient');
 
-  const outcome: ChunkRecoveryOutcome =
-    cause === 'offline'
-      ? 'offline'
-      : cause === 'network'
-        ? 'unreachable'
-        : claimAutoReload(deps.storage(), deps.now())
-          ? 'reloading'
-          : 'exhausted';
+  const resolveOutcome = (): ChunkRecoveryOutcome => {
+    if (cause === 'offline') {
+      return 'offline' as const;
+    }
+    if (cause === 'network') {
+      return 'unreachable' as const;
+    }
+    if (claimAutoReload(deps.storage(), deps.now())) {
+      return 'reloading' as const;
+    }
+    return 'exhausted' as const;
+  };
+  const outcome: ChunkRecoveryOutcome = resolveOutcome();
 
   deps.report(error, {
     tags: { chunk_load_cause: cause, chunk_load_recovery: outcome },

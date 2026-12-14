@@ -214,6 +214,31 @@ function CollapsibleSectionInternal({
     transform: [{ rotate: `${chevronRotation.value * 180}deg` }],
   }));
 
+  const renderCollapsedSummary = () => {
+    if (expanded || !summary) {
+      return null;
+    }
+    if (typeof summary === 'string') {
+      if (summaryStyle) {
+        return (
+          <Animated.View style={[styles.summaryTextSlot, summaryStyle]}>
+            <Text tone="secondary" variant="footnote" style={styles.summaryText} numberOfLines={1}>
+              {summary}
+            </Text>
+          </Animated.View>
+        );
+      }
+      return (
+        <Text tone="secondary" variant="footnote" style={styles.summary} numberOfLines={1}>
+          {summary}
+        </Text>
+      );
+    }
+    if (summaryStyle) {
+      return <Animated.View style={[summarySlotStyle, summaryStyle]}>{summary}</Animated.View>;
+    }
+    return <View style={summarySlotStyle}>{summary}</View>;
+  };
   return (
     <View style={[styles.container, { backgroundColor: systemColors.tertiaryFill }]}>
       {/* `headerAction` sits BETWEEN two toggle targets rather than inside one.
@@ -234,23 +259,7 @@ function CollapsibleSectionInternal({
               {title}
             </Text>
           )}
-          {expanded || !summary ? null : typeof summary === 'string' ? (
-            summaryStyle ? (
-              <Animated.View style={[styles.summaryTextSlot, summaryStyle]}>
-                <Text tone="secondary" variant="footnote" style={styles.summaryText} numberOfLines={1}>
-                  {summary}
-                </Text>
-              </Animated.View>
-            ) : (
-              <Text tone="secondary" variant="footnote" style={styles.summary} numberOfLines={1}>
-                {summary}
-              </Text>
-            )
-          ) : summaryStyle ? (
-            <Animated.View style={[summarySlotStyle, summaryStyle]}>{summary}</Animated.View>
-          ) : (
-            <View style={summarySlotStyle}>{summary}</View>
-          )}
+          {renderCollapsedSummary()}
         </PressableSurface>
         {headerAction}
         <PressableSurface

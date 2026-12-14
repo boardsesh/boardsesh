@@ -95,7 +95,16 @@ function makeHeatmap(): RawActivityHeatmap {
   const cursor = new Date(2026, 8, 21);
   for (let index = 0; index < 28; index += 1) {
     const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
-    days.push({ date: key, count: key === '2026-10-13' ? 6 : key === '2026-10-15' ? 2 : 0 });
+    const resolveCount = () => {
+      if (key === '2026-10-13') {
+        return 6 as const;
+      }
+      if (key === '2026-10-15') {
+        return 2 as const;
+      }
+      return 0 as const;
+    };
+    days.push({ date: key, count: resolveCount() });
     cursor.setDate(cursor.getDate() + 1);
   }
   return { days, weeks: 4, maxCount: 6, startDate: '2026-09-21', endDate: '2026-10-18' };

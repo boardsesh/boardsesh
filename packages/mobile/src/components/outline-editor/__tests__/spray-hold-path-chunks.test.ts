@@ -83,12 +83,25 @@ describe('bounded native hold paths', () => {
   it.each(['move', 'resize', 'outline'] as const)('updates a %s even when the id is unchanged', (change) => {
     const holds = wall(64);
     const original = holds[2];
-    const replacement =
-      change === 'move'
-        ? { ...original, cx: original.cx + 5 }
-        : change === 'resize'
-          ? { ...original, r: original.r * 2 }
-          : { ...original, outline: [-1, -1, 2, -1, 1, 1, -1, 1] };
+    const resolveReplacement = () => {
+      if (change === 'move') {
+        return {
+          ...original,
+          cx: original.cx + 5,
+        };
+      }
+      if (change === 'resize') {
+        return {
+          ...original,
+          r: original.r * 2,
+        };
+      }
+      return {
+        ...original,
+        outline: [-1, -1, 2, -1, 1, 1, -1, 1],
+      };
+    };
+    const replacement = resolveReplacement();
     const initial = reconcileSprayHoldPathChunks(EMPTY_SPRAY_HOLD_PATH_CHUNKS, holds, null);
     const edited = reconcileSprayHoldPathChunks(
       initial,

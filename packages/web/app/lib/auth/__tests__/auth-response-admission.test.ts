@@ -24,9 +24,17 @@ beforeEach(async () => {
   admission.mockReset();
   credentialA = await encode({ secret, token: { sub: 'owner-a' } });
   credentialB = await encode({ secret, token: { sub: 'owner-b' } });
-  admission.mockImplementation(async (credential: string) =>
-    credential === credentialA ? 'owner-a' : credential === credentialB ? 'owner-b' : null,
-  );
+  admission.mockImplementation(async (credential: string) => {
+    if (credential === credentialA) {
+      return 'owner-a';
+    } else {
+      if (credential === credentialB) {
+        return 'owner-b';
+      } else {
+        return null;
+      }
+    }
+  });
 });
 afterEach(() => vi.unstubAllEnvs());
 

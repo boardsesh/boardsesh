@@ -84,9 +84,9 @@ export const SprayHoldChipBar = React.memo(function SprayHoldChipBar({
 }: SprayHoldChipBarProps) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
-  return (
-    <View pointerEvents="box-none" style={styles.row}>
-      {role === 'on' ? (
+  const resolveSprayHoldChipBar = () => {
+    if (role === 'on') {
+      return (
         <>
           <SprayHoldChip
             label={t('sprayEditor.a11y.actions.smaller')}
@@ -104,17 +104,26 @@ export const SprayHoldChipBar = React.memo(function SprayHoldChipBar({
           />
           <SprayHoldChip label={t('sprayEditor.chips.switchOff')} color={systemColors.label} onPress={onSwitchOff} />
         </>
-      ) : role === 'off' ? (
+      );
+    }
+    if (role === 'off') {
+      return (
         <>
           <SprayHoldChip label={t('sprayEditor.chips.switchOn')} color={systemColors.label} onPress={onSwitchOn} />
           <SprayHoldChip label={t('sprayEditor.chips.delete')} color={brandColors.error} onPress={onDelete} />
         </>
-      ) : (
-        <>
-          <SprayHoldChip label={t('sprayEditor.chips.keep')} color={systemColors.label} onPress={onSwitchOn} />
-          <SprayHoldChip label={t('sprayEditor.chips.switchOff')} color={systemColors.label} onPress={onSwitchOff} />
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        <SprayHoldChip label={t('sprayEditor.chips.keep')} color={systemColors.label} onPress={onSwitchOn} />
+        <SprayHoldChip label={t('sprayEditor.chips.switchOff')} color={systemColors.label} onPress={onSwitchOff} />
+      </>
+    );
+  };
+  return (
+    <View pointerEvents="box-none" style={styles.row}>
+      {resolveSprayHoldChipBar()}
     </View>
   );
 });

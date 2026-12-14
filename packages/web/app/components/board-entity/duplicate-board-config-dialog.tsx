@@ -41,6 +41,20 @@ export default function DuplicateBoardConfigDialog({
   onExited,
 }: DuplicateBoardConfigDialogProps) {
   const { t } = useTranslation('boards');
+  const resolveDuplicateDescription = () => {
+    if (duplicate?.name && duplicate.locationName) {
+      return t('boardForm.edit.duplicateBodyWithLocation', {
+        name: duplicate.name,
+        location: duplicate.locationName,
+      });
+    }
+    if (duplicate?.name) {
+      return t('boardForm.edit.duplicateBody', {
+        name: duplicate.name,
+      });
+    }
+    return t('boardForm.edit.duplicateBodyGeneric');
+  };
   return (
     <Dialog
       open={open}
@@ -55,16 +69,7 @@ export default function DuplicateBoardConfigDialog({
     >
       <DialogTitle>{t('boardForm.edit.duplicateTitle')}</DialogTitle>
       <DialogContent>
-        <DialogContentText>
-          {duplicate?.name && duplicate.locationName
-            ? t('boardForm.edit.duplicateBodyWithLocation', {
-                name: duplicate.name,
-                location: duplicate.locationName,
-              })
-            : duplicate?.name
-              ? t('boardForm.edit.duplicateBody', { name: duplicate.name })
-              : t('boardForm.edit.duplicateBodyGeneric')}
-        </DialogContentText>
+        <DialogContentText>{resolveDuplicateDescription()}</DialogContentText>
       </DialogContent>
       <DialogActions>
         <Button disabled={saving} onClick={onClose}>

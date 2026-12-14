@@ -196,24 +196,31 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
       bottom={bottomChrome.floatingControlBottom + spacing[2]}
     />
   ) : null;
+  const renderUndoSnackbarOverlay = () => {
+    if (snackbar) {
+      if (Platform.OS === 'ios') {
+        return (
+          <FullWindowOverlay>
+            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+              {snackbar}
+            </View>
+          </FullWindowOverlay>
+        );
+      }
+      return (
+        // Android: follows the nav bar down when it hides on scroll.
+        <Portal>
+          <TabBarHideFollower>{snackbar}</TabBarHideFollower>
+        </Portal>
+      );
+    }
+    return null;
+  };
   return (
     <ActionsContext value={actions}>
       <PendingContext value={hiddenUuids}>
         {children}
-        {snackbar ? (
-          Platform.OS === 'ios' ? (
-            <FullWindowOverlay>
-              <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-                {snackbar}
-              </View>
-            </FullWindowOverlay>
-          ) : (
-            // Android: follows the nav bar down when it hides on scroll.
-            <Portal>
-              <TabBarHideFollower>{snackbar}</TabBarHideFollower>
-            </Portal>
-          )
-        ) : null}
+        {renderUndoSnackbarOverlay()}
       </PendingContext>
     </ActionsContext>
   );

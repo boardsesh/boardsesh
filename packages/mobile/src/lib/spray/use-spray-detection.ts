@@ -58,10 +58,17 @@ export function useSprayDetection(wallUuid: string, versionId: string) {
       return requested.requestSprayWallDetection;
     },
     retry: false,
-    refetchInterval: (current) =>
-      !foreground || !focused || offline || (current.state.data && !isSprayDetectionPending(current.state.data.status))
-        ? false
-        : 2000,
+    refetchInterval: (current) => {
+      if (
+        !foreground ||
+        !focused ||
+        offline ||
+        (current.state.data && !isSprayDetectionPending(current.state.data.status))
+      ) {
+        return false;
+      }
+      return 2000;
+    },
     refetchIntervalInBackground: false,
   });
   const retry = useMutation({

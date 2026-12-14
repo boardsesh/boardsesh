@@ -87,7 +87,19 @@ export function rankNewBenchmarks<Candidate extends NewBenchmarkCandidate>(
 
   const ranked = fitting.map((candidate) => {
     const inGradeRange = inBand(candidate.difficultyId, gradeBand);
-    const gradeTier = gradeBand === null ? 0 : inBand(candidate.difficultyId, maxGradeBand) ? 0 : inGradeRange ? 1 : 2;
+    const resolveGradeTier = () => {
+      if (gradeBand === null) {
+        return 0 as const;
+      }
+      if (inBand(candidate.difficultyId, maxGradeBand)) {
+        return 0 as const;
+      }
+      if (inGradeRange) {
+        return 1 as const;
+      }
+      return 2 as const;
+    };
+    const gradeTier = resolveGradeTier();
     const distance = gradeBand === null || gradeTier < 2 ? 0 : distanceFromBand(candidate.difficultyId, gradeBand);
     return {
       candidate,
