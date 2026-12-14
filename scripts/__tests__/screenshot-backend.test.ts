@@ -1865,10 +1865,27 @@ describe('screenshot backend', () => {
     });
   });
 
-  // A viewport batch's id list is assembled from whatever rows had mounted when
-  // the batch flushed, so replay (which is instant) asks for subsets the
-  // recording never sent. These are the composed answers that fix it — see
-  // BATCHED_OPERATIONS in scripts/lib/screenshot-fixtures.ts.
+  it('composes recorded GetTicks subsets with the exact nullable opinion selection only', async () => {
+    const legacy = 'query GetTicks { ticks { climbUuid quality effectiveQuality } }';
+    const selection =
+      'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
+    const current = legacy.replace(' effectiveQuality', ` ${selection} effectiveQuality`);
+    const request = (query: string, climbUuids: string[]) =>
+      postGraphql({ operationName: 'GetTicks', query, variables: { input: { climbUuids } } });
+    const tick = { climbUuid: 'climb-a', quality: 4, effectiveQuality: 4 };
+    await start({ mode: 'record', fresh: true });
+    upstream.nextGraphqlResponse = { status: 200, body: { data: { ticks: [tick] } } };
+    await request(legacy, ['climb-a', 'climb-b']);
+    await stop();
+    await start({ mode: 'replay' });
+    expect(await (await request(current, ['climb-a'])).json()).toEqual({
+      data: { ticks: [{ ...tick, currentOpinion: null }] },
+    });
+    expect(await (await request(legacy, ['climb-a'])).json()).toEqual({ data: { ticks: [tick] } });
+    const drift = await request(current.replace('climbUuid', 'climbUuid comment'), ['climb-a']);
+    expect(await drift.json()).toMatchObject({ errors: [{ extensions: { code: 'SCREENSHOT_FIXTURE_MISS' } }] });
+  });
+
   describe('batched replay', () => {
     const CLIMB_STATS_QUERY =
       'query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {\n' +
@@ -1899,16 +1916,12 @@ describe('screenshot backend', () => {
 
     beforeEach(async () => {
       await start({ mode: 'record', fresh: true });
-      // One climb yields a row PER ANGLE, so an id maps to many items.
       await recordBatch(
         'kilter',
         ['climb-a', 'climb-b'],
         [statsRow('climb-a', 0), statsRow('climb-a', 20), statsRow('climb-b', 40)],
       );
-      // Recorded, and the backend genuinely had nothing for it. That is a fact,
-      // not a gap: it must compose to an empty list, never a miss.
       await recordBatch('kilter', ['climb-c'], []);
-      // Same climb, other board. Its rows must never answer a kilter request.
       await recordBatch('tension', ['climb-a'], [statsRow('climb-a', 10)]);
       await stop();
       await start({ mode: 'replay' });
@@ -1917,7 +1930,6 @@ describe('screenshot backend', () => {
     it('composes an unrecorded id subset, in request order, and logs it as a hit', async () => {
       const response = await replayBatch('kilter', ['climb-b', 'climb-a']);
       expect(response.status).toBe(200);
-      // Request order, and every angle row for each id.
       expect(await rowsOf(response)).toEqual([
         statsRow('climb-b', 40),
         statsRow('climb-a', 0),
@@ -1929,52 +1941,37 @@ describe('screenshot backend', () => {
     });
 
     it('treats an id recorded with no rows as recorded, contributing nothing rather than missing', async () => {
-      // climb-c was asked for and the backend had nothing for it. Composed
-      // alongside an id that does have rows, it must simply contribute none —
-      // if it counted as unrecorded, that climb would miss forever however
-      // often the set is re-recorded.
       const response = await replayBatch('kilter', ['climb-a', 'climb-c']);
       expect(await rowsOf(response)).toEqual([statsRow('climb-a', 0), statsRow('climb-a', 20)]);
       expect(hasLine('composed=2')).toBe(true);
     });
 
     it('never composes across the non-id variables: a kilter recording cannot answer a tension request', async () => {
-      // climb-b exists in the recorded set, but only under boardName kilter, so
-      // it stays uncovered here — and tension's own climb-a still answers.
       expect(await rowsOf(await replayBatch('tension', ['climb-a', 'climb-b']))).toEqual([statsRow('climb-a', 10)]);
       expect(hasLine('uncovered=1 ids=climb-b')).toBe(true);
 
-      // The same id under tension answers with TENSION's row, never kilter's.
       expect(await rowsOf(await replayBatch('tension', ['climb-a']))).toEqual([statsRow('climb-a', 10)]);
     });
 
     it('tolerates an id no recorded batch covers, answering with the rest', async () => {
-      // climb-z is a row the recording never mounted — draw distance, or a
-      // shuffled pool. Answering with no rows for it is a shape the real server
-      // produces too, and the list renders its own counts for that row.
       const response = await replayBatch('kilter', ['climb-a', 'climb-z']);
       expect(response.status).toBe(200);
       expect(await rowsOf(response)).toEqual([statsRow('climb-a', 0), statsRow('climb-a', 20)]);
       expect(hasLine('HIT graphql ClimbStatsForClimbs')).toBe(true);
       expect(hasLine('composed=1 uncovered=1 ids=climb-z')).toBe(true);
-      // Worth saying, never worth failing on.
       expect(findScreenshotBackendProblems(logLines.join('\n'), { mode: 'replay' })).toEqual([]);
       const [note] = findScreenshotBackendNotes(logLines.join('\n'));
       expect(note).toContain('ClimbStatsForClimbs answered 1 batch(es) with 1 uncovered id(s)');
     });
 
     it('answers an empty list when NOT ONE requested id was recorded under a recorded scope', async () => {
-      // Which chunk an uncovered id lands in is flush timing, so a chunk made
-      // only of them must answer like any other batch (Android run 37258958437).
       await replayBatch('kilter', ['climb-a']);
       const hitsBefore = backend?.stats().hits ?? 0;
       const response = await replayBatch('kilter', ['climb-y', 'climb-z']);
       expect(response.status).toBe(200);
       expect(await rowsOf(response)).toEqual([]);
       expect(hasLine('composed=0 uncovered=2 ids=climb-y,climb-z')).toBe(true);
-      // Answered, but with no recorded id behind it: not a hit.
       expect(backend?.stats().hits).toBe(hitsBefore);
-      // Tolerated because another batch of the operation WAS covered.
       expect(findScreenshotBackendProblems(logLines.join('\n'), { mode: 'replay' })).toEqual([]);
       const [note] = findScreenshotBackendNotes(logLines.join('\n'));
       expect(note).toContain('1 of them with no recorded id at all');
@@ -1987,8 +1984,6 @@ describe('screenshot backend', () => {
     });
 
     it('still misses a scope nothing was recorded under', async () => {
-      // No moonboard batch was ever recorded: that is a board the recording
-      // never reached, not draw distance, so nothing is composed for it.
       const response = await replayBatch('moonboard', ['climb-a']);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ errors: [{ extensions: { code: 'SCREENSHOT_FIXTURE_MISS' } }] });
@@ -2028,8 +2023,6 @@ describe('screenshot backend', () => {
 
     it('counts a composed hit as a graphql hit for the problem scanner', async () => {
       await replayBatch('kilter', ['climb-a']);
-      // A composed answer is the only graphql traffic here, so the "app never
-      // reached the replay backend" check must be satisfied by it alone.
       expect(findScreenshotBackendProblems(logLines.join('\n'), { mode: 'replay' })).toEqual([]);
     });
   });

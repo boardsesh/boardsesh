@@ -1,9 +1,9 @@
 import { expect, it } from 'vite-plus/test';
 import { replayCompatibleFixtureResponse, type GraphqlFixtureFile } from '../lib/screenshot-fixtures';
 
-const query = 'query GetTicks { ticks { uuid quality difficulty } }';
+const query = 'query GetTicks { ticks { uuid quality effectiveQuality difficulty } }';
 const selection = 'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
-const current = query.replace('quality difficulty', `quality ${selection} difficulty`);
+const current = query.replace('quality effectiveQuality', `quality ${selection} effectiveQuality`);
 
 function recording(ticks: unknown): GraphqlFixtureFile {
   return {
@@ -34,6 +34,10 @@ it('keeps other document drift, malformed snapshots and existing decisions visib
   expect(replayCompatibleFixtureResponse(current.replace('uuid', 'uuid comment'), recording([]))).toBeNull();
   expect(
     replayCompatibleFixtureResponse(current.replace(selection, `${selection} ${selection}`), recording([])),
+  ).toBeNull();
+  expect(replayCompatibleFixtureResponse(query.replace('ticks', `${selection} ticks`), recording([]))).toBeNull();
+  expect(
+    replayCompatibleFixtureResponse(current.replace('quality currentOpinion', 'qualitycurrentOpinion'), recording([])),
   ).toBeNull();
   expect(replayCompatibleFixtureResponse(current, recording([null]))).toBeNull();
   expect(replayCompatibleFixtureResponse(current, recording([{ currentOpinion: null }]))).toBeNull();

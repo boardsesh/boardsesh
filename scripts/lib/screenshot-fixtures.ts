@@ -197,14 +197,8 @@ export type ReplayCompatibilityEvidence = {
   getSessionFixtures?: () => readonly GraphqlFixtureFile[];
 };
 
-/**
- * The operations whose pinned recordings predate a tick's nullable
- * `characteristics` (#5245). Every tick object in them selects it straight
- * after `isNoMatch`, sometimes twice in one document (a session's highlights
- * and its grouped items), so the single-copy `matchesWithoutSelection` rule does
- * not fit. Replayed as null on every tick, which is what the drawer showed for
- * these climbs when the set was recorded. GetCrewFeed was recorded with the current fragment in the additive overlay.
- */
+// A session can contain several tick lists. Replay characteristics as null
+// after each isNoMatch (#5245). GetCrewFeed has a current recording.
 const TICK_CHARACTERISTICS_OPERATIONS = new Set([
   'GetSessionDetail',
   'GetSessionGroupedFeed',
@@ -212,27 +206,13 @@ const TICK_CHARACTERISTICS_OPERATIONS = new Set([
 ]);
 const TICK_CHARACTERISTICS_SELECTION = 'isNoMatch characteristics';
 
-/**
- * The operations whose pinned recordings predate each board's
- * `litByWallDevice`, selected straight after `hasLeds` on every board object.
- * The field is non-null, so it replays as `false`, never null: that is the
- * value the column (`NOT NULL DEFAULT false`) gave every board row that existed
- * when these sets were recorded, so it is a fact about the recorded boards, not
- * an invented one. A recording that already holds the field is not this case.
- */
+// Existing boards received the column default false when litByWallDevice
+// was introduced. Its selection follows hasLeds on every board.
 const BOARD_WALL_DEVICE_OPERATIONS = new Set(['GetBoard', 'GetMyBoards', 'GetGymBoardsForSwitcher']);
 const BOARD_WALL_DEVICE_SELECTION = 'hasLeds litByWallDevice';
 
-/**
- * The same three operations predate each board's `canDelete` and
- * `canRemoveFromGym` (#8043), which every board object now selects as a pair
- * (after `isPinnedByMe` in BOARD_FIELDS, after `canEdit` in GYM_BOARD_FIELDS).
- * Both are non-null and say what the viewer may do, which the recording cannot
- * tell us, so they replay as `false`: the conservative answer, under which a
- * screen offers no staff action the recording never showed. No capture opens a
- * board card's menu, so no shot changes. A recording that already holds either
- * field is not this case.
- */
+// The recordings predate the two staff permissions (#8043). Replay both as
+// false to preserve the original actions visible on each board.
 const BOARD_STAFF_ACTION_SELECTION = ' canDelete canRemoveFromGym';
 
 /**
@@ -311,7 +291,16 @@ export function replayCompatibleFixtureResponse(
     const selection =
       'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
     const response = fixture.response;
-    if (!matchesWithoutSelection(requestQuery, selection, fixture) || !isRecord(response) || !isRecord(response.data)) {
+    const requested = normalizeDocument(requestQuery);
+    const recorded = normalizeDocument(fixture.query);
+    const location = ' quality effectiveQuality ';
+    if (
+      recorded.split(location).length !== 2 ||
+      requested !== recorded.replace(location, ` quality ${selection} effectiveQuality `)
+    ) {
+      return null;
+    }
+    if (!isRecord(response) || !isRecord(response.data)) {
       return null;
     }
     const { ticks } = response.data;
