@@ -50,6 +50,9 @@ export const UPDATE_TICK_INPUT_FIELDS = [
   'attemptCount',
   'quality',
   'difficulty',
+  'qualityEdited',
+  'difficultyEdited',
+  'opinionAt',
   'isBenchmark',
   'comment',
   'climbedAt',
@@ -75,8 +78,9 @@ export const UPDATE_TICK_INPUT_FIELDS = [
  * precision; the original climbedAt still saves correctly on an older server.
  */
 const DROPPABLE_INPUT_FIELDS: Record<string, readonly string[]> = {
-  SaveTick: ['climbRevision', 'reportingTime'],
-  UpdateTick: ['reportingTime'],
+  // Older servers store the raw tick fields even if they cannot update a vote.
+  SaveTick: ['climbRevision', 'reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt'],
+  UpdateTick: ['reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt'],
 };
 
 /**

@@ -52,8 +52,29 @@ const TickReportingTimeInputSchema = z.object({
   timeZone: z.string().max(96).nullish(),
 });
 
+const tickOpinionIntent = {
+  qualityEdited: z.boolean().optional(),
+  difficultyEdited: z.boolean().optional(),
+  opinionAt: z.iso
+    .datetime({ offset: true })
+    .refine((date) => Number.isFinite(Date.parse(date)) && isAfterYearZero(date))
+    .optional(),
+};
+
+export const GetMyClimbOpinionSchema = z
+  .object({
+    boardType: BoardNameSchema,
+    climbUuid: ExternalUUIDSchema,
+    angle: z.number().int().min(-5).max(90),
+  })
+  .refine((input) => isBoardAngleSupported(input.boardType, input.angle), {
+    message: BOARD_ANGLE_VALIDATION_MESSAGE,
+    path: ['angle'],
+  });
+
 export const SaveTickInputSchema = z
   .object({
+    ...tickOpinionIntent,
     privacy: PrivacyPublicationInputSchema.optional(),
     uuid: z.string().uuid('Invalid UUID format').optional(),
     boardType: BoardNameSchema,
@@ -263,6 +284,7 @@ export const UserLoggedSettersInputSchema = z.object({
  */
 export const UpdateTickInputSchema = z
   .object({
+    ...tickOpinionIntent,
     privacy: PrivacyPublicationInputSchema.optional(),
     boardUuid: UUIDSchema.nullable().optional(),
     status: z.enum(['flash', 'send', 'attempt']).optional(),
