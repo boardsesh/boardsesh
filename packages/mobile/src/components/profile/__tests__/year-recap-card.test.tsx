@@ -77,7 +77,7 @@ describe('YearRecapCard', () => {
     expect(shown().title).toContain('yearRecap.thinTitle');
     expect(shown().actionLabel).toBe('mobile.profileSummary.yearRecap.importAction');
     shown().onAction();
-    expect(onImport).toHaveBeenCalledWith('kilter');
+    expect(onImport).toHaveBeenCalledTimes(1);
   });
 
   it("says the year isn't here yet when it has no sends at all", () => {

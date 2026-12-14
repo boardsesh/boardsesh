@@ -130,6 +130,8 @@ Progress shows it under the records card, and the one-scroll Profile (`profile-s
 
 The ✕ is one device-wide record (`dismissLogbookImportCard`), cleared at the sign-in boundary like the logbook's link card, so closing the card on either surface closes it on both, including a page already open underneath. Only the Profile sends events (`Import Hint`, POSTHOG_INVENTORY.md).
 
+The yearly recap uses the same hook for a year with fewer than 10 sends: the December and January year card and the hero's link offer the import instead of the story (`use-year-recap-entries.ts`). It passes `ownDismissal`, so the card's ✕ neither hides it nor is read. That entry closes on its own record, once per account and year (`profileYearRecapCardDismissed`). While the year card offers the import, the Profile drops its import card so only one invitation shows. It sends no events.
+
 ## Storage
 
 Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, `user_logbook_import_offers` (one row per climber: `shown_at`, `outcome`) and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`). Migration `0370_logbook_first_imported_at` adds the nullable `user_logbook_imports.first_imported_at`, with no default, so Postgres records it in the catalog without rewriting the table. The offer is not stored on `user_profiles` because the credential writer pins that table's shape (`packages/db/src/credential-writer-acl.ts`).

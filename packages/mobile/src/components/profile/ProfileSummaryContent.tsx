@@ -27,7 +27,7 @@ export type ProfileSummaryActions = {
   onPlayRecap?: (entry: RecapEntry) => void;
   /** The year card's actions: play the year, bring the logbook over, close it for the year. */
   onPlayYearRecap?: (year: number) => void;
-  onImportLogbook?: (boardType: string) => void;
+  onImportLogbook?: () => void;
   onDismissYearRecap?: (year: number) => void;
   onSeeAllTopSends?: () => void;
   onOpenTopSend: (item: TopSendCardItem) => void;

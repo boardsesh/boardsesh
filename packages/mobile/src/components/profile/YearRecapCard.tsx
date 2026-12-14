@@ -6,7 +6,8 @@ import { useProfileFormat } from './use-profile-format';
 export type YearRecapCardProps = {
   promo: YearRecapPromo;
   onPlay: (year: number) => void;
-  onImport: (boardType: string) => void;
+  /** Opens the logbook import on the board the promo names. */
+  onImport: () => void;
   onDismiss: (year: number) => void;
 };
 
@@ -21,12 +22,6 @@ export const YearRecapCard = memo(function YearRecapCard({ promo, onPlay, onImpo
   const { year } = promo;
   const dismiss = useCallback(() => onDismiss(year), [onDismiss, year]);
   const play = useCallback(() => onPlay(year), [onPlay, year]);
-  const boardType = promo.kind === 'import' ? promo.boardType : null;
-  const bringOver = useCallback(() => {
-    if (boardType) {
-      onImport(boardType);
-    }
-  }, [onImport, boardType]);
 
   if (promo.kind === 'import') {
     return (
@@ -39,7 +34,7 @@ export const YearRecapCard = memo(function YearRecapCard({ promo, onPlay, onImpo
         }
         body={t('mobile.profileSummary.yearRecap.thinBody')}
         actionLabel={t('mobile.profileSummary.yearRecap.importAction')}
-        onAction={bringOver}
+        onAction={onImport}
         dismissLabel={t('mobile.profileSummary.yearRecap.dismiss')}
         onDismiss={dismiss}
       />

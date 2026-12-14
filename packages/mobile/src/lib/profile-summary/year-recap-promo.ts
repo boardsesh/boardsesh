@@ -1,7 +1,5 @@
-import type { LogbookImportStatus } from '@boardsesh/graphql/operations';
 import { yearOf, type ProfileYearRecapResult } from '@boardsesh/profile-stats';
 import { getSetting, setSetting, useSetting } from '../../settings';
-import { isLogbookImportUnderWay } from '../logbook-import/logbook-import-state';
 import type { ProfileScopeRequest } from '../profile-scope-store';
 
 // The year recap card on your own Profile (#8682): from 1 December to 31 January, in the
@@ -55,20 +53,6 @@ export function yearRecapPromoOf(
     return { kind: 'play', year: result.year, sends: result.sends, climbingDays: result.recap.totals.climbingDays };
   }
   return importBoard ? { kind: 'import', year: result.year, sends: result.sends, boardType: importBoard } : null;
-}
-
-/**
- * The board a thin year's import opens on: the logbook import card's board, unless an import is
- * already queued or copying, or the import list has not answered yet (nothing flashes).
- */
-export function thinYearImportBoard(
-  eligibleBoard: string | null,
-  imports: readonly Pick<LogbookImportStatus, 'state'>[] | undefined,
-): string | null {
-  if (!eligibleBoard || imports === undefined || imports.some(isLogbookImportUnderWay)) {
-    return null;
-  }
-  return eligibleBoard;
 }
 
 function dismissalKey(userId: string, year: number): string {

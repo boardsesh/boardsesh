@@ -115,7 +115,7 @@ export const ProfileScreen = memo(function ProfileScreen({
   const following = publicProfile.data?.followingCount ?? 0;
 
   const importHint = useProfileImportHint({ mode, hasImportedTicks, boards: summary?.boards ?? EMPTY_BOARDS });
-  const yearRecap = useYearRecapEntries({ mode, userId, scope, summary, today });
+  const yearRecap = useYearRecapEntries({ mode, userId, scope, summary, hasImportedTicks, today });
 
   // A scope that fails drops the stand-in numbers, so the capsule's rows come from the last summary
   // shown for this climber: there is always a way back to a scope that loads.
@@ -212,7 +212,7 @@ export const ProfileScreen = memo(function ProfileScreen({
             if (entry.kind === 'year') {
               onPlayYear(entry.year);
             } else if (entry.kind === 'yearImport') {
-              onImportLogbook(entry.boardType);
+              onImportLogbook();
             } else {
               router.push('/profile-recap');
             }

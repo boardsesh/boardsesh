@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   everyBoardYearScope,
   scopeShowsYear,
-  thinYearImportBoard,
   withYearRecapCardDismissed,
   YEAR_RECAP_CARD_DISMISSED_LIMIT,
   yearRecapCardYear,
@@ -83,19 +82,5 @@ describe('yearRecapPromoOf', () => {
     expect(yearRecapPromoOf({ ...thin, sends: 0 }, 'kilter')).toMatchObject({ kind: 'import', sends: 0 });
     expect(yearRecapPromoOf(thin, null)).toBeNull();
     expect(yearRecapPromoOf(null, 'kilter')).toBeNull();
-  });
-});
-
-describe('thinYearImportBoard', () => {
-  it('offers the board once the import list says nothing is copying', () => {
-    expect(thinYearImportBoard('kilter', [])).toBe('kilter');
-    expect(thinYearImportBoard('kilter', [{ state: 'DONE' }])).toBe('kilter');
-  });
-
-  it('shows nothing while an import is queued or copying, or the list has not answered', () => {
-    expect(thinYearImportBoard('kilter', [{ state: 'QUEUED' }])).toBeNull();
-    expect(thinYearImportBoard('kilter', [{ state: 'COPYING' }])).toBeNull();
-    expect(thinYearImportBoard('kilter', undefined)).toBeNull();
-    expect(thinYearImportBoard(null, [])).toBeNull();
   });
 });

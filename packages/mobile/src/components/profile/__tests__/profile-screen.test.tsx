@@ -32,7 +32,7 @@ const screen = vi.hoisted(() => ({
     promo: null,
     importBoard: null,
     onPlayYear: (year: number) => screen.pushed.push(`year:${year}`),
-    onImport: (boardType: string) => screen.pushed.push(`import:${boardType}`),
+    onImport: () => screen.pushed.push('import'),
     onDismissPromo: () => {},
   },
 }));
@@ -263,7 +263,7 @@ describe('ProfileScreen', () => {
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'full', month: '2026-12' }));
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'year', year: 2026, soFar: false }));
     act(() => readyContent().actions.onPlayRecap?.({ kind: 'yearImport', year: 2026, boardType: 'kilter' }));
-    expect(screen.pushed).toEqual(['/profile-recap', 'year:2026', 'import:kilter']);
+    expect(screen.pushed).toEqual(['/profile-recap', 'year:2026', 'import']);
 
     cleanup();
     renderScreen('other');
