@@ -103,6 +103,12 @@
     "moreSentThan": "Mehr Boulder getoppt als {{value}}% der Kletterer*innen",
     "activity": "Aktivität",
     "gradeDistribution": "Gradverteilung",
+    "gradeDots": {
+      "summary_one": "{{count}} Begehung bisher · schwerste Begehung {{grade}}",
+      "summary_other": "{{count}} Begehungen bisher · schwerste Begehung {{grade}}",
+      "column_one": "{{grade}}: {{count}} Begehung",
+      "column_other": "{{grade}}: {{count}} Begehungen"
+    },
     "flashVsRedpoint": "Flash vs. Rotpunkt",
     "vPoints": "V-Punkte",
     "vPointsTotal": "{{value}} gesamt",

@@ -270,6 +270,11 @@
       "moonboardCta": "导入我的 MoonBoard 攀爬记录",
       "dismiss": "暂时不用"
     },
+    "logbookImport": {
+      "title": "用 Boardsesh 之前就在 {{boardName}} 上完攀过？",
+      "body": "把攀爬记录带过来，这些图表会从你的第一次完攀开始填满。",
+      "dismiss": "暂时不用"
+    },
     "loadError": {
       "sessions": "无法加载你的攀爬活动",
       "progress": "无法加载你的进展"

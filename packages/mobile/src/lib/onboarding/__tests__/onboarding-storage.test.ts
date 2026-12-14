@@ -31,6 +31,7 @@ import {
   setBoardRevealTipPending,
   suspendLinkEmptyDismissalWrites,
   dismissLinkEmptyPrompt,
+  dismissLogbookImportCard,
 } from '../onboarding-storage';
 
 describe('onboarding storage', () => {
@@ -85,6 +86,26 @@ describe('onboarding storage', () => {
     setMock.mockResolvedValue(undefined);
     await dismissLinkEmptyPrompt();
     expect(setMock).toHaveBeenLastCalledWith('onboarding_link_empty_dismissed', true);
+  });
+
+  it('persists the logbook import card dismissal and clears it at the account boundary', async () => {
+    setMock.mockResolvedValue(undefined);
+    removeMock.mockResolvedValue(undefined);
+    await dismissLogbookImportCard();
+    expect(setMock).toHaveBeenLastCalledWith('logbook_import_card_dismissed', true);
+
+    await clearLinkEmptyPromptDismissal();
+    expect(removeMock).toHaveBeenCalledWith('onboarding_link_empty_dismissed');
+    expect(removeMock).toHaveBeenCalledWith('logbook_import_card_dismissed');
+
+    suspendLinkEmptyDismissalWrites();
+    try {
+      setMock.mockClear();
+      await dismissLogbookImportCard();
+      expect(setMock).not.toHaveBeenCalled();
+    } finally {
+      resumeLinkEmptyDismissalWrites();
+    }
   });
 
   it('reports seen once the flag is true', async () => {

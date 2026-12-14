@@ -270,6 +270,11 @@
       "moonboardCta": "Importer mon carnet MoonBoard",
       "dismiss": "Pas maintenant"
     },
+    "logbookImport": {
+      "title": "Des croix sur {{boardName}} avant Boardsesh ?",
+      "body": "Importez votre carnet et ces graphiques se remplissent dès votre première croix.",
+      "dismiss": "Pas maintenant"
+    },
     "loadError": {
       "sessions": "Impossible de charger tes sessions",
       "progress": "Impossible de charger ta progression"

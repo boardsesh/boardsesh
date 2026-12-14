@@ -270,6 +270,11 @@
       "moonboardCta": "Mein MoonBoard-Routenbuch importieren",
       "dismiss": "Jetzt nicht"
     },
+    "logbookImport": {
+      "title": "Schon vor Boardsesh am {{boardName}} getoppt?",
+      "body": "Hol dein Routenbuch rüber, und diese Diagramme füllen sich ab deiner ersten Begehung.",
+      "dismiss": "Jetzt nicht"
+    },
     "loadError": {
       "sessions": "Deine Sessions konnten nicht geladen werden",
       "progress": "Dein Fortschritt konnte nicht geladen werden"

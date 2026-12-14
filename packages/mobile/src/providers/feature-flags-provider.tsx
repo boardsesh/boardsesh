@@ -235,6 +235,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'logbook-import-onboarding',
+    label: 'Bring your logbook',
+    description:
+      'The "Bring your logbook" onboarding: the import list, the launch invite, the Home progress card, the arrival replay and the "Sent on {Brand} before Boardsesh?" card on Progress. The grade dot strip under 12 sends ships without it. A POSITIVE rollout flag: unresolved or off is today\'s app.',
+    defaultEnabled: false,
+  },
+  {
     key: 'add-board-wizard',
     label: 'Add a board wizard',
     description:
@@ -567,18 +574,12 @@ export function useOfflineDownloadsEnabled(): boolean {
   return isOfflineDownloadsEnabled(undefined);
 }
 
-/**
- * Snapshot bootstrap is the permanent native download path. Keep this exported
- * hook while call sites migrate away from rollout terminology.
- */
+/** Snapshot bootstrap is the permanent native download path; kept while call sites migrate. */
 export function useSnapshotBootstrapEnabled(): boolean {
   return true;
 }
 
-/**
- * Real byte/percent progress is part of the permanent snapshot path. Keep this
- * exported hook until callers no longer need the compatibility seam.
- */
+/** Real byte/percent progress is part of the permanent snapshot path; a compatibility seam. */
 export function useOfflineDownloadProgressEnabled(): boolean {
   return true;
 }
@@ -688,9 +689,8 @@ export function useConnectivityBannerEnabled(): boolean {
 }
 
 /**
- * Kill switch for the Android phone nav bar's hide-on-scroll (and the overlay
- * bar it draws over tab roots). Unresolved reads as enabled; switched on, the
- * bar goes back to sitting in flow below every screen.
+ * Kill switch for the Android phone nav bar's hide-on-scroll (and its overlay bar over tab roots).
+ * Unresolved reads as enabled; switched on, the bar goes back to sitting in flow below every screen.
  */
 export function useTabBarHideOnScrollEnabled(): boolean {
   return useFeatureFlag('tab-bar-hide-on-scroll-kill') !== true;

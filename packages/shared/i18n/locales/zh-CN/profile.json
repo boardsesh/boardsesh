@@ -103,6 +103,12 @@
     "moreSentThan": "完攀线路数超过 {{value}}% 的攀爬者",
     "activity": "活动",
     "gradeDistribution": "难度分布",
+    "gradeDots": {
+      "summary_one": "目前已完攀 {{count}} 条 · 最高难度 {{grade}}",
+      "summary_other": "目前已完攀 {{count}} 条 · 最高难度 {{grade}}",
+      "column_one": "{{grade}}：完攀 {{count}} 条",
+      "column_other": "{{grade}}：完攀 {{count}} 条"
+    },
     "flashVsRedpoint": "Flash 与红点完攀",
     "vPoints": "V 积分",
     "vPointsTotal": "合计 {{value}}",

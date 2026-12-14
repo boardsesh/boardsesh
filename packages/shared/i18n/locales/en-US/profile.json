@@ -103,6 +103,12 @@
     "moreSentThan": "More problems sent than {{value}}% of climbers",
     "activity": "Activity",
     "gradeDistribution": "Grade Distribution",
+    "gradeDots": {
+      "summary_one": "{{count}} send so far · hardest {{grade}}",
+      "summary_other": "{{count}} sends so far · hardest {{grade}}",
+      "column_one": "{{grade}}: {{count}} send",
+      "column_other": "{{grade}}: {{count}} sends"
+    },
     "flashVsRedpoint": "Flash vs Redpoint",
     "vPoints": "V-Points",
     "vPointsTotal": "{{value}} total",

@@ -25,7 +25,14 @@ export {
   getLayoutDisplayName,
   parseLayoutKey,
   sortLayoutKeys,
+  mainBoardTypeOf,
 } from './layouts';
+export {
+  buildGradeDotStrip,
+  GRADE_DOT_STRIP_SEND_LIMIT,
+  type RawGradeDotColumn,
+  type RawGradeDotStrip,
+} from './grade-dot-strip';
 export {
   parseTickTime,
   tickTimeMs,

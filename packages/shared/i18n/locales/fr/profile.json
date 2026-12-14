@@ -103,6 +103,12 @@
     "moreSentThan": "Plus de blocs enchaînés que {{value}} % des grimpeurs",
     "activity": "Activité",
     "gradeDistribution": "Répartition par cotation",
+    "gradeDots": {
+      "summary_one": "{{count}} croix pour l'instant · la plus dure {{grade}}",
+      "summary_other": "{{count}} croix pour l'instant · la plus dure {{grade}}",
+      "column_one": "{{grade}} : {{count}} croix",
+      "column_other": "{{grade}} : {{count}} croix"
+    },
     "flashVsRedpoint": "Flash vs après-travail",
     "vPoints": "V-Points",
     "vPointsTotal": "{{value}} au total",

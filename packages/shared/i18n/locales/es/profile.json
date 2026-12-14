@@ -103,6 +103,12 @@
     "moreSentThan": "Más bloques encadenados que el {{value}}% de los escaladores",
     "activity": "Actividad",
     "gradeDistribution": "Distribución por grados",
+    "gradeDots": {
+      "summary_one": "{{count}} encadene hasta ahora · grado máximo {{grade}}",
+      "summary_other": "{{count}} encadenes hasta ahora · grado máximo {{grade}}",
+      "column_one": "{{grade}}: {{count}} encadene",
+      "column_other": "{{grade}}: {{count}} encadenes"
+    },
     "flashVsRedpoint": "Flash vs Trabajado",
     "vPoints": "V-Points",
     "vPointsTotal": "{{value}} en total",
