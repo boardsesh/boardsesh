@@ -84,7 +84,7 @@ export type ProfileSummaryScopeInput = {
   period: ProfilePeriod;
   /** `YYYY-MM`, read when `period` is `month`. Missing or malformed means the current local month. */
   month?: string | null;
-  /** Read when `period` is `year`. Missing or not a whole year means the current local year. */
+  /** Read when `period` is `year`. Missing, fractional or outside 1–9999 means the current local year. */
   year?: number | null;
   /** Null or missing means every board. */
   boardType?: string | null;
@@ -115,4 +115,17 @@ export function climbKeyOf(fact: Pick<ProfileTickFact, 'boardType' | 'climbUuid'
 /** One climb at one angle: the unit of the top-sends shelf, where each angle is its own board render. */
 export function climbAngleKeyOf(fact: Pick<ProfileTickFact, 'boardType' | 'climbUuid' | 'angle'>): string {
   return `${climbKeyOf(fact)}\u0000${fact.angle}`;
+}
+
+/**
+ * Orders strings by UTF-16 code unit, the same in every runtime. Tie-breaks use
+ * it rather than `localeCompare`, whose collation varies by locale and engine
+ * (upper- and lower-case uuids from Aurora and Boardsesh sort differently) and
+ * ignores the NUL separators in the keys above, so two different keys can tie.
+ */
+export function compareCodePoints(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
 }

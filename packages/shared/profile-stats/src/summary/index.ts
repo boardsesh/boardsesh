@@ -14,8 +14,11 @@ export {
   type ProfileTickStatus,
 } from './facts';
 export {
+  addDays,
   createLocalCalendar,
   isMonthKey,
+  isoWeekStartOf,
+  lastDateOfMonth,
   monthOfDate,
   resolveTimeZone,
   shiftMonth,
@@ -45,6 +48,14 @@ export {
 export { buildGradePyramid, type GradePyramidRow } from './grade-pyramid';
 export { buildTopSends, TOP_SENDS_LIMIT, type ProfileTopSend } from './top-sends';
 export { buildMonthSeries, type ProfileMonthEntry } from './month-series';
+export {
+  buildConsistency,
+  buildWeekSeries,
+  weekSeriesEndDate,
+  WEEK_SERIES_WEEKS,
+  type ProfileConsistency,
+  type ProfileWeekEntry,
+} from './week-series';
 export {
   buildRecap,
   RECAP_MIN_SENDS,

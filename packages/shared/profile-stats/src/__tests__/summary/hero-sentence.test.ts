@@ -50,7 +50,10 @@ describe('buildHeroSentence', () => {
       14,
       V6,
       'self',
-      { key: 'hero.self.month', params: { sends: 14, month: '2026-12', year: null, hardest: V6 } },
+      {
+        key: 'hero.self.month',
+        params: { sends: 14, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: V6 },
+      },
     ],
     [
       'the same, on someone else’s profile',
@@ -58,7 +61,10 @@ describe('buildHeroSentence', () => {
       14,
       V6,
       'other',
-      { key: 'hero.other.month', params: { sends: 14, month: '2026-12', year: null, hardest: V6 } },
+      {
+        key: 'hero.other.month',
+        params: { sends: 14, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: V6 },
+      },
     ],
     [
       'a year',
@@ -66,7 +72,10 @@ describe('buildHeroSentence', () => {
       120,
       V6,
       'self',
-      { key: 'hero.self.year', params: { sends: 120, month: null, year: 2026, hardest: V6 } },
+      {
+        key: 'hero.self.year',
+        params: { sends: 120, sessions: 4, climbingDays: 3, month: null, year: 2026, hardest: V6 },
+      },
     ],
     [
       'all time',
@@ -74,7 +83,10 @@ describe('buildHeroSentence', () => {
       540,
       V6,
       'other',
-      { key: 'hero.other.allTime', params: { sends: 540, month: null, year: null, hardest: V6 } },
+      {
+        key: 'hero.other.allTime',
+        params: { sends: 540, sessions: 4, climbingDays: 3, month: null, year: null, hardest: V6 },
+      },
     ],
     [
       'nothing this month yet, 540 so far',
@@ -82,7 +94,10 @@ describe('buildHeroSentence', () => {
       540,
       V6,
       'self',
-      { key: 'hero.self.soFar', params: { sends: 540, month: '2026-12', year: null, hardest: V6 } },
+      {
+        key: 'hero.self.soFar',
+        params: { sends: 540, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: V6 },
+      },
     ],
     [
       'nothing in 2025, 540 so far',
@@ -90,7 +105,10 @@ describe('buildHeroSentence', () => {
       540,
       V6,
       'other',
-      { key: 'hero.other.soFar', params: { sends: 540, month: null, year: 2025, hardest: V6 } },
+      {
+        key: 'hero.other.soFar',
+        params: { sends: 540, sessions: 4, climbingDays: 3, month: null, year: 2025, hardest: V6 },
+      },
     ],
     [
       'no sends yet',
@@ -98,7 +116,10 @@ describe('buildHeroSentence', () => {
       0,
       null,
       'self',
-      { key: 'hero.self.none', params: { sends: 0, month: '2026-12', year: null, hardest: null } },
+      {
+        key: 'hero.self.none',
+        params: { sends: 0, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: null },
+      },
     ],
     [
       'no sends yet, on someone else’s profile',
@@ -106,7 +127,10 @@ describe('buildHeroSentence', () => {
       0,
       null,
       'other',
-      { key: 'hero.other.none', params: { sends: 0, month: null, year: null, hardest: null } },
+      {
+        key: 'hero.other.none',
+        params: { sends: 0, sessions: 4, climbingDays: 3, month: null, year: null, hardest: null },
+      },
     ],
     [
       'sends with no grade',
@@ -114,7 +138,10 @@ describe('buildHeroSentence', () => {
       3,
       null,
       'self',
-      { key: 'hero.self.monthUngraded', params: { sends: 3, month: '2026-12', year: null, hardest: null } },
+      {
+        key: 'hero.self.monthUngraded',
+        params: { sends: 3, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: null },
+      },
     ],
     [
       'so far with no grade',
@@ -122,17 +149,42 @@ describe('buildHeroSentence', () => {
       3,
       null,
       'other',
-      { key: 'hero.other.soFarUngraded', params: { sends: 3, month: '2026-12', year: null, hardest: null } },
+      {
+        key: 'hero.other.soFarUngraded',
+        params: { sends: 3, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: null },
+      },
     ],
   ])('%s', (_label, scope, sends, hardest, perspective, expected) => {
-    expect(buildHeroSentence({ scope, totals: { sends, hardest }, perspective })).toEqual(expected);
+    const totals = { sends, sessions: 4, climbingDays: 3, hardest };
+    expect(buildHeroSentence({ scope, totals, perspective })).toEqual(expected);
   });
 
   it('never names a hardest grade without a send', () => {
-    const sentence = buildHeroSentence({ scope: monthScope, totals: { sends: 0, hardest: V6 }, perspective: 'self' });
+    const totals = { sends: 0, sessions: 4, climbingDays: 3, hardest: V6 };
+    const sentence = buildHeroSentence({ scope: monthScope, totals, perspective: 'self' });
     expect(sentence).toEqual({
       key: 'hero.self.none',
-      params: { sends: 0, month: '2026-12', year: null, hardest: null },
+      params: { sends: 0, sessions: 4, climbingDays: 3, month: '2026-12', year: null, hardest: null },
     });
+  });
+
+  // Every key the clients need a string for: perspective × kind × graded.
+  const scopesByKind = { month: monthScope, year: yearScope, allTime: allTimeScope, soFar: fellBackFromMonth };
+  const cases = (['self', 'other'] as const).flatMap((perspective) => [
+    ...Object.entries(scopesByKind).flatMap(([kind, scope]) => [
+      { perspective, scope, sends: 5, hardest: V6, key: `hero.${perspective}.${kind}` },
+      { perspective, scope, sends: 5, hardest: null, key: `hero.${perspective}.${kind}Ungraded` },
+    ]),
+    { perspective, scope: monthScope, sends: 0, hardest: null, key: `hero.${perspective}.none` },
+    { perspective, scope: yearScope, sends: 0, hardest: V6, key: `hero.${perspective}.none` },
+  ]);
+  it.each(cases)('picks $key', ({ perspective, scope, sends, hardest, key }) => {
+    const sentence = buildHeroSentence({
+      scope,
+      totals: { sends, sessions: 2, climbingDays: 2, hardest },
+      perspective,
+    });
+    expect(sentence.key).toBe(key);
+    expect(sentence.params).toMatchObject({ sends, sessions: 2, climbingDays: 2 });
   });
 });

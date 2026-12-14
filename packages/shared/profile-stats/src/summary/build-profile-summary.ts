@@ -21,13 +21,20 @@ import {
   type ProfileBoardCount,
   type ProfileTotals,
 } from './totals';
+import {
+  buildConsistency,
+  buildWeekSeries,
+  weekSeriesEndDate,
+  type ProfileConsistency,
+  type ProfileWeekEntry,
+} from './week-series';
 
 export type BuildProfileSummaryInput = {
   facts: readonly ProfileTickFact[];
   scope: ProfileSummaryScopeInput;
   /** The viewer's IANA time zone. Missing or unknown reads as UTC. */
   timeZone?: string | null;
-  /** The current instant, epoch milliseconds. Decides the default month and year. */
+  /** The current instant, epoch milliseconds. Decides the default month and year, and where the weekly series ends. */
   now: number;
   perspective: ProfilePerspective;
 };
@@ -45,6 +52,13 @@ export type ProfileSummary = {
   topSends: ProfileTopSend[];
   /** Chosen board, months in `seriesMonthRange(scope)`, only months with a tick. */
   monthSeries: ProfileMonthEntry[];
+  /**
+   * Chosen board, the 12 local ISO weeks ending with the week of
+   * `weekSeriesEndDate(scope, today)`, every week present. Not filtered by period.
+   */
+  weekSeries: ProfileWeekEntry[];
+  /** How many of `weekSeries`' weeks had any tick. */
+  consistency: ProfileConsistency;
   /**
    * The month the calendar and the recap describe: the requested month for a
    * month view (even after a fall-back), else the latest month with a send in
@@ -78,10 +92,11 @@ export function buildProfileSummary({
 }: BuildProfileSummaryInput): ProfileSummary {
   const calendar = createLocalCalendar(timeZone);
   const ticks = prepareTicks(facts, calendar);
+  const today = calendar.dateOf(now);
   const scope = resolveProfileScope({
     ticks,
     input: scopeInput,
-    currentMonth: monthOfDate(calendar.dateOf(now)),
+    currentMonth: monthOfDate(today),
     timeZone: calendar.timeZone,
   });
 
@@ -102,6 +117,7 @@ export function buildProfileSummary({
         allTimeTicks: boardTicks,
       })
     : null;
+  const weekSeries = buildWeekSeries(boardTicks, weekSeriesEndDate(scope, today));
 
   return {
     scope,
@@ -112,6 +128,8 @@ export function buildProfileSummary({
     gradePyramid: buildGradePyramid(scopeTicks),
     topSends: buildTopSends(scopeTicks),
     monthSeries: buildMonthSeries(seriesTicks),
+    weekSeries,
+    consistency: buildConsistency(weekSeries),
     focusMonth,
     recap,
   };

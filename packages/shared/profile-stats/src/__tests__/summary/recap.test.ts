@@ -72,7 +72,7 @@ describe('buildRecap', () => {
         totals: { ticks: 14, sends: 11, flashes: 5, sessions: 3, hardest: { difficulty: 26 } },
         topSend: { climbUuid: 'dec-2-1', difficulty: 26 },
       });
-      expect(recap?.grades[0]).toEqual({ difficulty: 26, sends: 1, flashes: 0 });
+      expect(recap?.grades[0]).toEqual({ difficulty: 26, boardType: 'kilter', sends: 1, flashes: 0 });
     });
   });
 

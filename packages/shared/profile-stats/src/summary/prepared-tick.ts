@@ -1,5 +1,5 @@
 import { tickTimeMs } from '../format-tick-time';
-import type { ProfileTickFact } from './facts';
+import { compareCodePoints, type ProfileTickFact } from './facts';
 import { monthOfDate, tickLocalDate, type LocalCalendar } from './month-bucket';
 import { sessionKeyOf } from './session-key';
 
@@ -29,7 +29,7 @@ function parseClimbedMs(climbedAt: string): number {
 
 /** Stable order: oldest first, the tick uuid breaking a tie. */
 export function compareTicks(left: PreparedTick, right: PreparedTick): number {
-  return left.climbedMs - right.climbedMs || left.fact.uuid.localeCompare(right.fact.uuid);
+  return left.climbedMs - right.climbedMs || compareCodePoints(left.fact.uuid, right.fact.uuid);
 }
 
 /**

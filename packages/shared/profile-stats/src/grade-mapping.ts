@@ -31,11 +31,18 @@ const moonBoardDifficultyMappings = buildDifficultyMappings('moonboard');
 export const difficultyMapping: Record<number, string> = sharedDifficultyMappings['v-grade'];
 
 /**
+ * Whether `boardName` labels difficulty ids on its own scale rather than the
+ * shared one. Only MoonBoard does, and it never reads above the shared scale at
+ * the same id: its 6A is V2 (shared V3) and its 6A+ is V3 (shared V3+).
+ */
+export const hasOwnGradeScale = (boardName: string | null | undefined): boolean => boardName === 'moonboard';
+
+/**
  * Difficulty-id → grade-label mapping for the requested display format, on
  * `boardName`'s scale (the shared one when the board is missing or unknown).
  */
 export const getDifficultyMapping = (format: GradeDisplayFormat, boardName?: string | null): Record<number, string> =>
-  (boardName === 'moonboard' ? moonBoardDifficultyMappings : sharedDifficultyMappings)[format];
+  (hasOwnGradeScale(boardName) ? moonBoardDifficultyMappings : sharedDifficultyMappings)[format];
 
 // Reverse mapping from grade string → numeric difficulty, for sorting.
 const buildGradeOrder = (mappings: readonly Record<number, string>[]): Map<string, number> => {

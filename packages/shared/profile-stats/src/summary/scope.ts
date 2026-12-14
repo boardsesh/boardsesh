@@ -94,9 +94,14 @@ function requestedMonthOf(input: ProfileSummaryScopeInput, currentMonth: string)
   return isMonthKey(input.month) ? input.month : currentMonth;
 }
 
+/** A year every `YYYY` key can hold. */
+const MIN_YEAR = 1;
+const MAX_YEAR = 9999;
+
 function requestedYearOf(input: ProfileSummaryScopeInput, currentMonth: string): number {
-  if (typeof input.year === 'number' && Number.isInteger(input.year)) {
-    return input.year;
+  const { year } = input;
+  if (typeof year === 'number' && Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR) {
+    return year;
   }
   return yearOf(currentMonth);
 }

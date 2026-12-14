@@ -2,7 +2,7 @@ import type { ProfileGradeRef, ProfilePerspective } from './facts';
 import type { ResolvedProfileScope } from './scope';
 import type { ProfileTotals } from './totals';
 
-// The sentence at the top of the Profile ("14 sends in December, hardest V6"),
+// The sentence at the top of the Profile ("14 sends in 6 sessions in December"),
 // as an i18n key plus its parameters, never as text: each client formats the
 // month in its own locale and the grade in the climber's grade format.
 
@@ -26,6 +26,10 @@ export type HeroSentenceKey =
 export type HeroSentenceParams = {
   /** Distinct climbs sent in what the summary covers. */
   sends: number;
+  /** Sessions in what the summary covers (`totals.sessions`), attempt-only ones included. */
+  sessions: number;
+  /** Local days with any tick in what the summary covers (`totals.climbingDays`). */
+  climbingDays: number;
   /** `YYYY-MM`: the summary's month, or for `soFar` the month that had no send. */
   month: string | null;
   /** The summary's year, or for `soFar` the year that had no send. */
@@ -40,7 +44,7 @@ export type HeroSentence = {
 
 type BuildHeroSentenceInput = {
   scope: ResolvedProfileScope;
-  totals: Pick<ProfileTotals, 'sends' | 'hardest'>;
+  totals: Pick<ProfileTotals, 'sends' | 'sessions' | 'climbingDays' | 'hardest'>;
   perspective: ProfilePerspective;
 };
 
@@ -58,6 +62,8 @@ export function buildHeroSentence({ scope, totals, perspective }: BuildHeroSente
   const kind = sentenceKind(scope, totals.sends);
   const params: HeroSentenceParams = {
     sends: totals.sends,
+    sessions: totals.sessions,
+    climbingDays: totals.climbingDays,
     month: kind === 'soFar' ? scope.requestedMonth : scope.month,
     year: kind === 'soFar' ? scope.requestedYear : scope.year,
     hardest: totals.sends === 0 ? null : totals.hardest,

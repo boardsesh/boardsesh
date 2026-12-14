@@ -1,5 +1,6 @@
 import type { ProfileGradeRef } from './facts';
 import type { GradePyramidRow } from './grade-pyramid';
+import { readsAsSameGrade } from './grade-scale';
 import type { HeroSentence } from './hero-sentence';
 import type { ProfileRecap, RecapKind } from './recap';
 import type { ResolvedProfileScope } from './scope';
@@ -36,13 +37,16 @@ export function buildRecapPages(recap: ProfileRecap | null, summary: RecapPagesS
   const pages: RecapPage[] = [
     { kind: 'sends', month: recap.month, recapKind: recap.kind, sends: totals.sends, flashes: totals.flashes },
   ];
-  if (totals.hardest) {
-    const hardestRow = recap.grades.find((row) => row.difficulty === totals.hardest?.difficulty);
+  const { hardest } = totals;
+  if (hardest) {
+    // Every board's row that reads as the hardest grade: a Tension 7A counts
+    // with a Kilter 7A, a MoonBoard 6A (V2) not with a Kilter 6a (V3).
+    const rowsAtGrade = recap.grades.filter((row) => readsAsSameGrade(row, hardest));
     pages.push({
       kind: 'hardest',
-      hardest: totals.hardest,
-      sendsAtGrade: hardestRow?.sends ?? 0,
-      flashesAtGrade: hardestRow?.flashes ?? 0,
+      hardest,
+      sendsAtGrade: rowsAtGrade.reduce((sum, row) => sum + row.sends, 0),
+      flashesAtGrade: rowsAtGrade.reduce((sum, row) => sum + row.flashes, 0),
     });
   }
   if (totals.sessions > 0) {
