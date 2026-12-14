@@ -1,5 +1,7 @@
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { climbOpinionWritesEnabled } from '../queries/climb-opinion-rollout.js';
+import { buildClimbOpinionValues, climbOpinionConflict } from '../queries/climb-opinions/index.js';
 import { boardClimbRatings } from '../schema/boards/unified.js';
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
@@ -18,6 +20,9 @@ export type AttemptRating = {
 };
 
 /**
+ * Opinion writers compare each entry's verified calendar day against the
+ * current stars or withdrawal. In legacy mode the following rules apply.
+ *
  * Keep the stars of rated attempts as the climber's rating of that climb and
  * angle in `board_climb_ratings`, since a Boardsesh attempt tick carries none.
  * The ascents feeds already read this table as the tick's `effectiveQuality`
@@ -62,6 +67,30 @@ export async function keepAttemptRatings(
   // a snapshot may carry 10,000 entries. Every chunk runs in the caller's transaction.
   for (let start = 0; start < unique.length; start += RATINGS_PER_INSERT) {
     const chunk = unique.slice(start, start + RATINGS_PER_INSERT);
+    if (climbOpinionWritesEnabled()) {
+      const votes = chunk
+        .map(({ canonical, angle, rating, climbedAt }) =>
+          buildClimbOpinionValues({
+            userId,
+            boardType: 'moonboard',
+            climbUuid: canonical,
+            angle,
+            rating,
+            origin: 'moonboard_import',
+            decidedAt: new Date(climbedAt.slice(0, 10)),
+          }),
+        )
+        .filter((vote) => vote.ratingUpdatedAt);
+      if (votes.length) {
+        const accepted = await db
+          .insert(boardClimbRatings)
+          .values(votes)
+          .onConflictDoUpdate(climbOpinionConflict())
+          .returning({ id: boardClimbRatings.id });
+        written += accepted.length;
+      }
+      continue;
+    }
     const writtenRows = await db
       .insert(boardClimbRatings)
       .values(
@@ -87,6 +116,7 @@ export async function keepAttemptRatings(
         set: { rating: sql`excluded.rating`, createdAt: sql`excluded.created_at`, updatedAt: sql`excluded.updated_at` },
         setWhere: and(
           eq(boardClimbRatings.boardType, 'moonboard'),
+          isNull(boardClimbRatings.ratingUpdatedAt),
           isNull(boardClimbRatings.kilterId),
           isNull(boardClimbRatings.auroraId),
           lt(boardClimbRatings.createdAt, sql`excluded.created_at`),
