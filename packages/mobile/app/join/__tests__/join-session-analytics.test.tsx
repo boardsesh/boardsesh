@@ -76,23 +76,30 @@ vi.mock('@boardsesh/board-config', async (importOriginal) => ({
   formatBoardDisplayName: boardConfig.formatBoardDisplayName,
 }));
 
-// The first Button rendered in the confirmation card is the Join action.
-vi.mock('../../../src/components/Button', () => ({
-  Button: ({
-    onPress,
-    title,
-    variant,
-    size,
+// Join is the top bar's trailing action; the close is its leading one.
+vi.mock('../../../src/components/SheetTopBar', () => ({
+  SheetTopBar: ({
+    leading,
+    trailing,
   }: {
-    onPress?: () => void;
-    title?: string;
-    variant?: string;
-    size?: string;
+    leading?: { kind: string; onPress: () => void };
+    trailing?: { label: string; onPress: () => void; prominent?: boolean };
   }) => {
-    if (buttons.joinPress === null && onPress) {
-      buttons.joinPress = onPress;
+    if (trailing?.label === 'mobileJoin.join') {
+      buttons.joinPress = trailing.onPress;
     }
-    return createElement('button', { 'data-variant': variant ?? 'filled', 'data-size': size ?? 'medium' }, title);
+    return createElement(
+      'header',
+      null,
+      leading ? createElement('button', { 'data-slot': 'leading' }, leading.kind) : null,
+      trailing
+        ? createElement(
+            'button',
+            { 'data-slot': 'trailing', 'data-prominent': String(Boolean(trailing.prominent)) },
+            trailing.label,
+          )
+        : null,
+    );
   },
 }));
 vi.mock('../../../src/components/Text', () => ({
@@ -302,18 +309,27 @@ describe('JoinSessionScreen live-session funnel', () => {
   });
 });
 
-// HIG Buttons: a dead-end screen's only way out is not a prominent call to
-// action, and "Cancel" means abandoning a task that no longer exists here.
+// HIG Modality: every state has an obvious way out in the top bar, and a dead
+// end offers nothing else: no body button, no Cancel for a task that is gone.
 describe('JoinSessionScreen ended session', () => {
-  it('offers a non-prominent Done instead of a large filled Cancel', () => {
+  it('offers only the top-bar close', () => {
     preview.data.endedAt = '2026-10-01T10:00:00Z';
     const { container } = render(createElement(JoinSessionScreen));
 
-    const exit = [...container.querySelectorAll('button')].find(
-      (button) => button.textContent === 'common:actions.done',
-    );
-    expect(exit?.getAttribute('data-variant')).toBe('outlined');
-    expect(exit?.getAttribute('data-size')).toBe('medium');
+    const buttonsShown = [...container.querySelectorAll('button')];
+    expect(buttonsShown.map((button) => button.getAttribute('data-slot'))).toEqual(['leading']);
+    expect(buttonsShown[0].textContent).toBe('close');
     expect(container.textContent).not.toContain('mobileJoin.cancel');
+  });
+});
+
+describe('JoinSessionScreen confirmation', () => {
+  it('puts a prominent Join in the top bar, across from the close', () => {
+    const { container } = render(createElement(JoinSessionScreen));
+
+    const trailing = container.querySelector('[data-slot="trailing"]');
+    expect(trailing?.textContent).toBe('mobileJoin.join');
+    expect(trailing?.getAttribute('data-prominent')).toBe('true');
+    expect(container.querySelector('[data-slot="leading"]')?.textContent).toBe('close');
   });
 });

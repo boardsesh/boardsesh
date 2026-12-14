@@ -402,10 +402,10 @@
       },
       "logbookImport": {
         "title": "Trae tu logbook, favoritos y listas de MoonBoard",
-        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Tus favoritos siguen siendo favoritos y tus listas pasan a ser listas de Boardsesh.",
+        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Los favoritos siguen siendo favoritos y las listas pasan a ser listas de Boardsesh.",
         "points": {
-          "login": "Inicia sesión con tu cuenta de MoonBoard para que copiemos tu logbook, favoritos y listas. La guardamos cifrada, no la usamos para nada más y borramos tu contraseña en cuanto esté todo copiado.",
-          "once": "Lo copiamos todo una sola vez. Puede tardar un rato y todo aparece en Boardsesh cuando termina.",
+          "login": "Guardamos tu cuenta cifrada, no la usamos para nada más y borramos la contraseña en cuanto esté todo copiado.",
+          "once": "Copiamos una sola vez. Puede tardar unas horas y todo aparece solo cuando termina.",
           "unlink": "Desvincula cuando quieras en Ajustes › Aplicaciones conectadas. Lo que ya copiamos se queda."
         },
         "fields": {
@@ -414,7 +414,7 @@
           "showPassword": "Mostrar contraseña",
           "hidePassword": "Ocultar contraseña"
         },
-        "connect": "Conectar MoonBoard",
+        "connect": "Conectar",
         "notNow": "Ahora no",
         "close": "Cerrar",
         "disclaimer": "Compatible con MoonBoard. Boardsesh no está hecho ni respaldado por Moon Climbing.",
@@ -443,9 +443,18 @@
           "title": "Tus bloques de MoonBoard ya están aquí",
           "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
           "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
-          "close": "Listo"
+          "close": "Listo",
+          "copied": {
+            "logbook": "Logbook",
+            "logbookDetail": "Tus encadenes, grados y notas",
+            "favorites": "Favoritos",
+            "favoritesDetail": "Siguen siendo favoritos",
+            "lists": "Listas",
+            "listsDetail": "Ahora son listas de Boardsesh"
+          }
         },
         "unlink": "Desvincular MoonBoard",
+        "unlinkFootnote": "Los bloques ya copiados se quedan en tu logbook.",
         "unlinkConfirm": {
           "title": "¿Desvincular MoonBoard?",
           "message": "Borramos tu cuenta de MoonBoard y paramos una copia que no haya terminado. Lo que ya copiamos se queda en Boardsesh.",

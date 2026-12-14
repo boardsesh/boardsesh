@@ -14,7 +14,7 @@ vi.mock('../PressableSurface', async () => {
 });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, useSyncExternalStore, type ReactNode } from 'react';
 
 // DeleteAccountScreen drives the App Store-required account-deletion flow, so
 // pin its risk areas: the confirm button gates on the exact "DELETE" phrase AND
@@ -156,14 +156,65 @@ vi.mock('../SwitchRow', () => ({
       label as string,
     ),
 }));
-vi.mock('../Button', () => ({
-  Button: ({ title, onPress, disabled }: AnyProps) =>
-    createElement(
-      'button',
-      { 'data-testid': title as string, disabled: disabled as boolean, onClick: onPress as () => void },
-      title as string,
-    ),
-}));
+// The confirm lives in the native header. The hook hands it to a store, and a
+// probe rendered beside the screen draws it as a button.
+type HeaderTrailing = {
+  label: string;
+  accessibilityLabel?: string;
+  destructive?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
+  onPress: () => void;
+};
+const header = vi.hoisted(() => {
+  let trailing: HeaderTrailing | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => trailing,
+    set: (next: HeaderTrailing | null) => {
+      trailing = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+vi.mock('../../hooks/use-header-actions', async () => {
+  const { useLayoutEffect } = await import('react');
+  return {
+    useHeaderActions: ({ trailing }: { trailing?: HeaderTrailing | null }) => {
+      useLayoutEffect(() => header.set(trailing ?? null));
+    },
+  };
+});
+
+function HeaderProbe() {
+  const trailing = useSyncExternalStore(header.subscribe, header.get);
+  if (!trailing) {
+    return null;
+  }
+  return createElement(
+    'button',
+    {
+      'data-testid': trailing.accessibilityLabel ?? trailing.label,
+      'data-destructive': String(Boolean(trailing.destructive)),
+      disabled: Boolean(trailing.disabled || trailing.loading),
+      onClick: trailing.onPress,
+    },
+    trailing.label,
+  );
+}
+
+function renderScreen() {
+  return render(
+    <>
+      <DeleteAccountScreen />
+      <HeaderProbe />
+    </>,
+  );
+}
 
 import { DeleteAccountScreen } from '../DeleteAccountScreen';
 
@@ -184,6 +235,7 @@ beforeEach(() => {
   ctrl.showToast.mockReset();
   ctrl.back.mockReset();
   ctrl.reportError.mockReset();
+  header.set(null);
 });
 
 function typeConfirm(getByPlaceholderText: (text: string) => HTMLElement, value: string) {
@@ -191,8 +243,15 @@ function typeConfirm(getByPlaceholderText: (text: string) => HTMLElement, value:
 }
 
 describe('DeleteAccountScreen', () => {
+  it('puts the red confirm in the header, not after the form', () => {
+    const { getByTestId } = renderScreen();
+    const confirm = getByTestId(CONFIRM_BTN);
+    expect(confirm.textContent).toBe('common:actions.delete');
+    expect(confirm.getAttribute('data-destructive')).toBe('true');
+  });
+
   it('uses header-offset iOS keyboard avoidance without double-counting keyboard insets', () => {
-    const { container } = render(<DeleteAccountScreen />);
+    const { container } = renderScreen();
     const avoiding = container.querySelector('[data-keyboard-avoiding]');
     expect(avoiding?.getAttribute('data-behavior')).toBe('padding');
     expect(avoiding?.getAttribute('data-offset')).toBe('96');
@@ -202,7 +261,7 @@ describe('DeleteAccountScreen', () => {
 
   it('adds and clears Android keyboard space while preserving bottom chrome', () => {
     keyboard.platform = 'android';
-    const { container, unmount } = render(<DeleteAccountScreen />);
+    const { container, unmount } = renderScreen();
     const padding = () => {
       const styles = JSON.parse(
         container.querySelector('[data-scroll-view]')?.getAttribute('data-content-style') ?? '[]',
@@ -219,13 +278,13 @@ describe('DeleteAccountScreen', () => {
   });
 
   it('has no Cancel button in the body: back is cancel', () => {
-    const { queryByTestId, getByTestId } = render(<DeleteAccountScreen />);
+    const { queryByTestId, getByTestId } = renderScreen();
     expect(queryByTestId('deleteAccount.dialog.cancel')).toBeNull();
     expect(getByTestId(CONFIRM_BTN)).not.toBeNull();
   });
 
   it('enables the confirm button only once "DELETE" is typed exactly', () => {
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
     const confirm = getByTestId(CONFIRM_BTN) as HTMLButtonElement;
 
     expect(confirm.disabled).toBe(true);
@@ -239,7 +298,7 @@ describe('DeleteAccountScreen', () => {
     // Regression guard for the slow-connection race: count reads as 0 (toggle
     // hidden) until the fetch resolves, so deletion must stay blocked meanwhile.
     ctrl.infoLoading = true;
-    const { getByTestId, getByPlaceholderText, queryByTestId } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText, queryByTestId } = renderScreen();
 
     typeConfirm(getByPlaceholderText, 'DELETE');
     expect((getByTestId(CONFIRM_BTN) as HTMLButtonElement).disabled).toBe(true);
@@ -248,18 +307,18 @@ describe('DeleteAccountScreen', () => {
 
   it('shows the setter-name toggle only when there are published climbs', () => {
     ctrl.infoData = 0;
-    const withoutClimbs = render(<DeleteAccountScreen />);
+    const withoutClimbs = renderScreen();
     expect(withoutClimbs.queryByTestId('setter-toggle')).toBeNull();
     withoutClimbs.unmount();
 
     ctrl.infoData = 3;
-    const withClimbs = render(<DeleteAccountScreen />);
+    const withClimbs = renderScreen();
     expect(withClimbs.queryByTestId('setter-toggle')).not.toBeNull();
   });
 
   it('deletes with the chosen setter-name option then signs out', async () => {
     ctrl.infoData = 2;
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
 
     fireEvent.click(getByTestId('setter-toggle')); // opt in to removing setter name
     typeConfirm(getByPlaceholderText, 'DELETE');
@@ -276,7 +335,7 @@ describe('DeleteAccountScreen', () => {
 
   it('does not sign out when the server did not confirm deletion', async () => {
     ctrl.mutateAsync.mockResolvedValue({ deleted: false });
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
     typeConfirm(getByPlaceholderText, 'DELETE');
     fireEvent.click(getByTestId(CONFIRM_BTN));
 
@@ -296,7 +355,7 @@ describe('DeleteAccountScreen', () => {
           finishDeletion = resolve;
         }),
     );
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
     typeConfirm(getByPlaceholderText, 'DELETE');
     fireEvent.click(getByTestId(CONFIRM_BTN));
     ctrl.credentialGeneration = 2;
@@ -319,7 +378,7 @@ describe('DeleteAccountScreen', () => {
           rejectDeletion = reject;
         }),
     );
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
     typeConfirm(getByPlaceholderText, 'DELETE');
     fireEvent.click(getByTestId(CONFIRM_BTN));
     ctrl.credentialGeneration = 2;
@@ -338,7 +397,7 @@ describe('DeleteAccountScreen', () => {
     // Deletion succeeded server-side; only local cleanup threw. Re-labelling that
     // as "deletion failed" (and re-enabling the form) would be misleading.
     ctrl.signOut.mockRejectedValue(new Error('keychain locked'));
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
 
     typeConfirm(getByPlaceholderText, 'DELETE');
     fireEvent.click(getByTestId(CONFIRM_BTN));
@@ -352,7 +411,7 @@ describe('DeleteAccountScreen', () => {
 
   it('surfaces a deletion failure as an error toast and stays signed in', async () => {
     ctrl.mutateAsync.mockRejectedValue(new Error('server exploded'));
-    const { getByTestId, getByPlaceholderText } = render(<DeleteAccountScreen />);
+    const { getByTestId, getByPlaceholderText } = renderScreen();
 
     typeConfirm(getByPlaceholderText, 'DELETE');
     fireEvent.click(getByTestId(CONFIRM_BTN));

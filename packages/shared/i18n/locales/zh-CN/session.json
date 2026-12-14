@@ -1233,6 +1233,7 @@
     "switchTitle": "离开当前活动？",
     "switchBody": "你会离开正在进行的活动，加入此活动。",
     "signInToJoin": "登录并加入",
+    "signIn": "登录",
     "joinError": "无法加入活动",
     "offlineError": "你处于离线状态，请重新联网以加入此活动",
     "hostFallback": "一位攀岩者"
