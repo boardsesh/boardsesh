@@ -6,6 +6,7 @@ import { setupWorkerDatabase } from './worker-db';
 import { db } from '../db/client';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
+import * as inferredSessions from '@boardsesh/db/queries/sessions/inferred';
 import { syncQueries } from '../graphql/resolvers/sync/queries';
 
 vi.mock('../utils/rate-limiter', () => ({ checkRateLimit: vi.fn(), resetAllRateLimits: vi.fn() }));
@@ -108,6 +109,28 @@ describe('one current opinion per climber, climb and angle', () => {
       { quality: 5, difficulty: 16, currentOpinion },
       { quality: 3, difficulty: 17, currentOpinion },
     ]);
+  });
+
+  it('rolls back the new tick and both decisions if a later step in the transaction fails', async () => {
+    const original = await save({ quality: 3, difficulty: 17 });
+    const reconciliation = vi
+      .spyOn(inferredSessions, 'reconcileInferredSessions')
+      .mockRejectedValueOnce(new Error('session assignment failed'));
+    try {
+      await expect(
+        save({ quality: 5, difficulty: null, qualityEdited: true, difficultyEdited: true, opinionAt: second }),
+      ).rejects.toThrow('session assignment failed');
+    } finally {
+      reconciliation.mockRestore();
+    }
+    expect(await read()).toMatchObject({
+      quality: 3,
+      difficulty: 17,
+      ratingUpdatedAt: first,
+      difficultyUpdatedAt: first,
+    });
+    const ticks = await tickQueries.ticks(undefined, { input: { boardType: route.boardType } }, owner);
+    expect(ticks).toMatchObject([{ uuid: original.uuid, quality: 3, difficulty: 17 }]);
   });
 
   it('updates only explicitly changed votes on older ticks, including withdrawals', async () => {
