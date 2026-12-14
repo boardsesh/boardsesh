@@ -167,3 +167,5 @@ export function useLogbookFeed({ userId, filters, sort, name, today, hydrated }:
     handleRefresh,
   };
 }
+
+export type LogbookFeed = ReturnType<typeof useLogbookFeed>;

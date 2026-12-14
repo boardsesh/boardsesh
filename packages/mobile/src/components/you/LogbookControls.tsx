@@ -2,7 +2,7 @@
 // an open Grade or Angle capsule drops below it, and the removable tokens for
 // active filters whose capsule isn't pinned. In flow (someone else's profile)
 // a heading sits above them; in a composed profile header the selected
-// Logbook tab already names the page.
+// Logbook tab already names the page, and on the Logbook screen its bar does.
 
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,10 +21,19 @@ import type { LogbookFilters } from './use-logbook-filters';
 import type { LogbookGradeScale } from './use-logbook-grade-scale';
 
 export type LogbookControlsProps = {
-  /** Inside a composed profile header: no heading and no top inset of its own. */
-  hasComposedHeader: boolean;
-  /** In flow, the measured chrome height the controls rest below. */
+  /**
+   * The Logbook heading above the capsules. Off where the page is already named
+   * (a composed profile header, the Logbook screen's bar): then no heading and
+   * no top inset of its own.
+   */
+  heading: boolean;
+  /** With the heading, the measured chrome height the controls rest below. */
   topInset: number;
+  /**
+   * The climb-name search lives in the navigation bar (the Logbook screen), so
+   * the term is neither a token nor counted on Filters: the bar shows it.
+   */
+  searchInBar?: boolean;
   viewerIsOwner: boolean;
   /** The filter state and its tracked per-surface handlers (`useLogbookFilters`). */
   logbookFilters: LogbookFilters;
@@ -36,8 +45,9 @@ export type LogbookControlsProps = {
 };
 
 export function LogbookControls({
-  hasComposedHeader,
+  heading,
   topInset,
+  searchInBar = false,
   viewerIsOwner,
   logbookFilters,
   surfaces,
@@ -50,7 +60,7 @@ export function LogbookControls({
   const {
     filters,
     sort,
-    name,
+    name: searchName,
     handleCapsuleFilters,
     handleCapsuleSort,
     handleRailFilters,
@@ -60,9 +70,10 @@ export function LogbookControls({
   } = logbookFilters;
   const { visibleRail, handleOpenFilters, handleOpenCustomDates, handleToggleRail, handleOpenSetters } = surfaces;
   const { grades, gradeStops } = gradeScale;
+  const name = searchInBar ? '' : searchName;
 
   // Removable tokens for active filters whose capsule isn't pinned, plus the
-  // name, so a filtered list always says why.
+  // name unless the bar already shows it, so a filtered list always says why.
   const filterTokens = useMemo(
     () =>
       buildLogbookFilterTokens(
@@ -99,18 +110,19 @@ export function LogbookControls({
 
   return (
     <ReadableColumn>
-      <View style={[styles.controls, { paddingTop: hasComposedHeader ? 0 : topInset }]}>
+      <View style={[styles.controls, { paddingTop: heading ? topInset : 0 }]}>
         {/* In a composed profile header the selected Logbook tab already names
-            the page. In flow (someone else's profile) the heading stays, and
-            its scope line names the board when one is picked. */}
-        {hasComposedHeader ? null : (
+            the page, and on the Logbook screen the bar does. In flow (someone
+            else's profile) the heading stays, and its scope line names the
+            board when one is picked. */}
+        {heading ? (
           <View style={styles.heading}>
             <ShelfHeader
               title={t('tabs.logbook')}
               caption={logbookBoardLabel(filters, boardOptions, t) ?? t('mobile.filter.allBoards')}
             />
           </View>
-        )}
+        ) : null}
         <LogbookChipRow
           pinned={pinned}
           filters={filters}
