@@ -30,6 +30,8 @@ import { isDevBuild } from '../lib/is-dev-build';
 import { climbOverlayGpuApiVersion } from '../lib/board-render/gpu-native-capability';
 import { useSetting } from '../settings';
 import { isOfflineDownloadsEnabled } from './offline-downloads-enabled';
+import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
+export { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 import {
   AURA_GPU_FLAG,
   DEFAULT_AURA_GPU_ROLLOUT,
@@ -332,6 +334,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'Swipe the wall button to drive',
     description:
       "Swipe the player's wall button left to drive the wall (#7113): connect, light the climb, and light every climb picked after it, in a crew too. With it on the button shows ‹‹ chevrons, the frost peeks in once (in up to 3 sessions), the screen-reader action \"Light every climb\" appears, and the board sheet gets a Light every climb row. It also gates Put on board's timed drive (2.7) and Always drive the wall's always-on drive: off, Put on board lights one climb, nothing drives the wall, and every pick is a preview. A POSITIVE rollout flag: unresolved or off is the button with no swipe. Dev builds read it as on unless it is set to off here.",
+  },
+  {
+    key: 'profile-summary',
+    label: 'One-scroll Profile',
+    description:
+      "Replaces the Profile tab's five sub-tabs with one scroll (#8682): a hero with this month's days and sends, top sends, grades, months, climbing days, and the latest logbook entries and sessions. One scope pop-up drives every number. Sections can be hidden and reordered. Off or unresolved keeps the sub-tabs exactly as they are. Other climbers' profiles are unchanged either way.",
+    defaultEnabled: false,
   },
   {
     key: 'wall-frost-motion',
@@ -906,32 +915,17 @@ export function useStaleCurrentHoldEnabled(): boolean {
   return useFeatureFlag('stale-current-hold-kill') !== true;
 }
 
-/**
- * The "Get updates early" switch (the `pr-beta` OTA branch).
- *
- * Three answers on purpose. A POSITIVE flag, because the feature ships hidden
- * and a `*-kill` switch reads unresolved as on. But "off" here does more than
- * hide a row: it moves a member back to the regular track. That must only
- * follow a flag bag that says off, never an empty one.
- *
- * What each answer actually is: `on` is exactly `true`. `off` is exactly
- * `false`, which PostHog gives for any key missing from a NON-EMPTY bag, fresh
- * or cached, so a flag that does not exist yet reads off. `unknown` is no value
- * at all: PostHog has never loaded flags on this install (first launch with no
- * network, analytics unavailable). A failed request does not produce it on an
- * install that has loaded flags before; that re-emits the cached bag.
- */
-export type EarlyUpdatesFlagState = 'on' | 'off' | 'unknown';
-
-export function earlyUpdatesFlagState(flagValue: boolean | string | undefined): EarlyUpdatesFlagState {
-  if (flagValue === true) {
-    return 'on';
-  }
-  return flagValue === false ? 'off' : 'unknown';
-}
-
+/** The "Get updates early" switch; the three-answer rule is in early-updates-flag-state.ts. */
 export function useEarlyUpdatesFlagState(): EarlyUpdatesFlagState {
   return earlyUpdatesFlagState(useFeatureFlag('early-updates'));
+}
+
+/**
+ * The one-scroll Profile tab (#8682). A POSITIVE rollout flag read `=== true`:
+ * unresolved or off keeps today's five sub-tabs exactly as they are.
+ */
+export function useProfileSummaryEnabled(): boolean {
+  return useFeatureFlag('profile-summary') === true;
 }
 
 function featureFlagsEqual(leftFlags: FeatureFlags, rightFlags: FeatureFlags): boolean {
