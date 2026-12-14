@@ -29,7 +29,7 @@ import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publis
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
 import { getInstagramMediaId, isInstagramUrl } from '../../../lib/instagram-meta';
-import { canonicalizeBetaVideoUrl, canonicalizeTickVideoUrl } from '../beta-videos/instagram-share-link';
+import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
 import {
   InstagramBetaValidationError,
   validateInstagramBetaLink,
@@ -1440,7 +1440,7 @@ export const tickMutations = {
     // fatal: the user explicitly chose this URL for this climb and should see
     // the "post a separate reel" message.
     const tickVideoUrl = videoUrlForTickStatus(validatedInput.status, validatedInput.videoUrl);
-    const attachedVideoUrl = tickVideoUrl ? await canonicalizeTickVideoUrl(ctx, tickVideoUrl) : tickVideoUrl;
+    const attachedVideoUrl = tickVideoUrl ? await canonicalizeBetaVideoUrl(ctx, tickVideoUrl) : tickVideoUrl;
     const betaPlan: BetaLinkInsertPlan = attachedVideoUrl
       ? await validateAndEnrichBetaLinkInsert(ctx, validatedInput.boardType, climbUuid, attachedVideoUrl, {
           onSameClimbDup: 'skip',

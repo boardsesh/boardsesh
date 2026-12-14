@@ -18,9 +18,22 @@ const RESOLVE_TIMEOUT_MS = 4000;
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+// One line per attempt, `outcome` = resolved | no-redirect | not-permalink | error,
+// so production logs give the share-link failure rate.
+const RESOLVE_LOG = '[instagram-share-link] resolve';
 
 const SHARE_LINK_UNRESOLVED_ERROR =
   "We couldn't open this Instagram share link. Try again in a minute, or open the reel in a browser and paste that address.";
+
+/** A fixed label for where a non-permalink redirect went, so no URL or share token reaches the logs. */
+function redirectKind(target: URL): 'unsupported-browser' | 'login' | 'share' | 'other' {
+  if (target.hostname === 'www.facebook.com' && target.pathname.startsWith('/unsupportedbrowser')) {
+    return 'unsupported-browser';
+  }
+  if (target.pathname.startsWith('/accounts/login')) return 'login';
+  if (target.pathname.startsWith('/share/')) return 'share';
+  return 'other';
+}
 
 /**
  * Follow one redirect from an Instagram share link and return the permalink it
@@ -44,11 +57,19 @@ export async function resolveInstagramShareUrl(url: string): Promise<string | nu
     // We only need the Location header; drop the body so the socket is freed.
     void res.body?.cancel().catch(() => {});
     const location = REDIRECT_STATUSES.has(res.status) ? res.headers.get('location') : null;
-    if (!location) return null;
-    const target = new URL(location, url).toString();
-    return INSTAGRAM_URL_REGEX.test(target) ? normalizeBetaVideoUrl(target) : null;
+    if (!location) {
+      logger.warn(RESOLVE_LOG, { outcome: 'no-redirect', status: res.status });
+      return null;
+    }
+    const target = new URL(location, url);
+    if (!INSTAGRAM_URL_REGEX.test(target.toString())) {
+      logger.warn(RESOLVE_LOG, { outcome: 'not-permalink', status: res.status, target: redirectKind(target) });
+      return null;
+    }
+    logger.info(RESOLVE_LOG, { outcome: 'resolved' });
+    return normalizeBetaVideoUrl(target.toString());
   } catch (err) {
-    logger.warn('[instagram-share-link] resolve failed:', err);
+    logger.warn(RESOLVE_LOG, { outcome: 'error', error: err instanceof Error ? err.name : 'unknown' });
     return null;
   }
 }
@@ -65,19 +86,4 @@ export async function canonicalizeBetaVideoUrl(ctx: ConnectionContext, url: stri
   const resolved = await resolveInstagramShareUrl(url);
   if (!resolved) throw new InstagramBetaValidationError(SHARE_LINK_UNRESOLVED_ERROR);
   return resolved;
-}
-
-/**
- * saveTick variant. The video is incidental to the tick, so a share link that
- * can't be resolved (Instagram down, login wall, rate limit) drops the beta link
- * and the tick still saves. Throwing here would also wedge an offline replay of
- * a tick that already committed behind an Instagram outage.
- */
-export async function canonicalizeTickVideoUrl(ctx: ConnectionContext, url: string): Promise<string | null> {
-  try {
-    return await canonicalizeBetaVideoUrl(ctx, url);
-  } catch (err) {
-    logger.warn('[instagram-share-link] dropping unresolved tick video link:', err);
-    return null;
-  }
 }

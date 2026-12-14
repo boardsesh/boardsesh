@@ -5,9 +5,9 @@ vi.mock('../graphql/resolvers/shared/helpers', () => ({ applyRateLimit: vi.fn() 
 
 import { applyRateLimit } from '../graphql/resolvers/shared/helpers';
 import { InstagramBetaValidationError } from '../utils/instagram-beta-validation';
+import { logger } from '../utils/logger';
 import {
   canonicalizeBetaVideoUrl,
-  canonicalizeTickVideoUrl,
   resolveInstagramShareUrl,
 } from '../graphql/resolvers/beta-videos/instagram-share-link';
 
@@ -29,6 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('resolveInstagramShareUrl', () => {
@@ -110,19 +111,48 @@ describe('canonicalizeBetaVideoUrl', () => {
   });
 });
 
-describe('canonicalizeTickVideoUrl', () => {
-  it('resolves a share link like the attach path', async () => {
+describe('resolve logging', () => {
+  const LOG = '[instagram-share-link] resolve';
+
+  it('logs one resolved line per successful attempt', async () => {
+    const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => logger);
     fetchMock.mockResolvedValue(redirect(REEL));
-    await expect(canonicalizeTickVideoUrl(ctx, SHARE)).resolves.toBe(REEL);
+    await resolveInstagramShareUrl(SHARE);
+    expect(infoSpy).toHaveBeenCalledWith(LOG, { outcome: 'resolved' });
   });
 
-  it('returns null instead of throwing when the share link cannot be resolved', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
-    await expect(canonicalizeTickVideoUrl(ctx, SHARE)).resolves.toBeNull();
+  it.each([
+    ['no-redirect', new Response(null, { status: 404 }), { status: 404 }],
+    [
+      'not-permalink',
+      redirect('https://www.instagram.com/accounts/login/?next=%2Freel%2Fabc%2F'),
+      { status: 302, target: 'login' },
+    ],
+    [
+      'not-permalink',
+      redirect('https://www.facebook.com/unsupportedbrowser'),
+      { status: 302, target: 'unsupported-browser' },
+    ],
+  ])('logs a %s failure as a fixed category', async (outcome, response, fields) => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    fetchMock.mockResolvedValue(response);
+    await resolveInstagramShareUrl(SHARE);
+    expect(warnSpy).toHaveBeenCalledWith(LOG, { outcome, ...fields });
   });
 
-  it('returns null instead of throwing when the rate limit rejects', async () => {
-    vi.mocked(applyRateLimit).mockRejectedValue(new Error('rate limited'));
-    await expect(canonicalizeTickVideoUrl(ctx, SHARE)).resolves.toBeNull();
+  it('never logs the share token of a redirect to another share link', async () => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    fetchMock.mockResolvedValue(redirect('https://www.instagram.com/share/SecretTok3n'));
+    await resolveInstagramShareUrl(SHARE);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(LOG, { outcome: 'not-permalink', status: 302, target: 'share' });
+    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('SecretTok3n');
+  });
+
+  it('logs a network failure by error name only', async () => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+    await resolveInstagramShareUrl(SHARE);
+    expect(warnSpy).toHaveBeenCalledWith(LOG, { outcome: 'error', error: 'TypeError' });
   });
 });

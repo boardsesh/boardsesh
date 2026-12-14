@@ -97,6 +97,7 @@ vi.mock('../graphql/resolvers/shared/helpers', async () => {
 });
 
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
+import { InstagramBetaValidationError } from '../utils/instagram-beta-validation';
 
 const ctx = { userId: 'user-1', isAuthenticated: true } as unknown as Parameters<
   typeof tickMutations.attachBetaLink
@@ -195,12 +196,14 @@ describe('save-side Instagram URL normalization', () => {
     expect(betaInsert.current).toMatchObject({ link: REEL_CLEAN, shortcode: 'DZlVfVhxKJZ' });
   });
 
-  it('saveTick still saves the tick, without beta, when a /share/ handle cannot be resolved', async () => {
+  it('saveTick fails like a /reel/ link would when a /share/ handle cannot be resolved', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(null, { status: 404 })),
     );
-    const tick = await tickMutations.saveTick(
+    // Same as an Instagram outage on a /reel/ link: the tick is rejected with a
+    // retryable message, so an offline replay keeps the video instead of dropping it.
+    const save = tickMutations.saveTick(
       undefined,
       {
         input: {
@@ -218,7 +221,7 @@ describe('save-side Instagram URL normalization', () => {
       },
       ctx,
     );
-    expect(tick).toBeTruthy();
+    await expect(save).rejects.toBeInstanceOf(InstagramBetaValidationError);
     expect(betaInsert.current).toBeNull();
   });
 });
