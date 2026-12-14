@@ -290,6 +290,9 @@ importers:
       '@boardsesh/privacy':
         specifier: workspace:*
         version: link:../shared/privacy
+      '@boardsesh/profile-stats':
+        specifier: workspace:*
+        version: link:../shared/profile-stats
       '@boardsesh/public-api':
         specifier: workspace:*
         version: link:../shared/public-api
