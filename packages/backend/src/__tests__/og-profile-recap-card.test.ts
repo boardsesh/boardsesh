@@ -146,7 +146,20 @@ describe('recap card text', () => {
     expect(text.content.hero.wrap).toBe(false);
   });
 
-  it('says "so far" for a month under the recap threshold', () => {
+  it('says "so far" for the running month under the recap threshold', () => {
+    const data = cardData(
+      [fact({ climbedAt: '2026-12-07 20:00:00' }), fact({ climbedAt: '2026-12-07 21:00:00' })],
+      '2026-12',
+    )!;
+    const text = columnText(data);
+
+    expect(data.kind).toBe('soFar');
+    expect(data.today).toBe('2026-12-14');
+    expect(text.hero).toBe('2 sends');
+    expect(text.rows).toEqual(['on 1 day so far']);
+  });
+
+  it('never says "so far" for a finished month, however few its sends', () => {
     const data = cardData(
       [fact({ climbedAt: '2026-11-07 20:00:00' }), fact({ climbedAt: '2026-11-07 21:00:00' })],
       '2026-11',
@@ -154,13 +167,36 @@ describe('recap card text', () => {
     const text = columnText(data);
 
     expect(data.kind).toBe('soFar');
-    expect(text.hero).toBe('2 sends');
-    expect(text.rows).toEqual(['on 1 day so far']);
+    expect(data.today).toBeNull();
+    expect(text.rows).toEqual(['on 1 day']);
+  });
+
+  it('reads the month as running in the climber’s zone, not the server’s', () => {
+    // 1 December 03:00 UTC is still 30 November in Los Angeles, already December in Sydney.
+    const firstOfDecemberUtc = Date.parse('2026-12-01T03:00:00Z');
+    const facts = [fact({ climbedAt: '2026-11-20 20:00:00' })];
+    const novemberIn = (timeZone: string) => {
+      const summary = buildProfileSummary({
+        facts,
+        scope: { period: 'month', month: '2026-11' },
+        timeZone,
+        now: firstOfDecemberUtc,
+        perspective: 'other',
+      });
+      return recapHeroLines(recapCardDataOf(summary, facts, firstOfDecemberUtc)!)[1];
+    };
+
+    expect(novemberIn(LOS_ANGELES)).toBe('on 1 day so far');
+    expect(novemberIn('Australia/Sydney')).toBe('on 1 day');
   });
 
   it('counts in singular and plural', () => {
-    expect(recapHeroLines({ kind: 'soFar', sends: 1, climbingDays: 1 })).toEqual(['1 send', 'on 1 day so far']);
-    expect(recapHeroLines({ kind: 'full', sends: 1204, climbingDays: 31 })).toEqual(['1,204 sends', 'over 31 days']);
+    const running = { kind: 'soFar', today: '2026-12-14' } as const;
+    expect(recapHeroLines({ ...running, sends: 1, climbingDays: 1 })).toEqual(['1 send', 'on 1 day so far']);
+    expect(recapHeroLines({ kind: 'full', today: null, sends: 1204, climbingDays: 31 })).toEqual([
+      '1,204 sends',
+      'over 31 days',
+    ]);
   });
 
   it('names no climb anywhere in the column or the panel', async () => {

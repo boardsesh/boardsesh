@@ -241,7 +241,8 @@ describe('/og/profile-recap answers', () => {
     expect(res.headers['Cache-Control']).toBe('private, no-store');
     expect(res.headers['CDN-Cache-Control']).toBe('no-store');
     expect(res.headers['X-Robots-Tag']).toBe('noindex, noimageindex');
-    expect(drawn()).toEqual({ hero: '3 sends', rows: ['over 3 days so far'] });
+    // November is over, so its thin month never says "so far".
+    expect(drawn()).toEqual({ hero: '3 sends', rows: ['over 3 days'] });
     expect(factReads).toEqual([
       { userId: PRIVATE_CLIMBER, viewerUserId: PRIVATE_CLIMBER, window: recapFactsWindow(NOVEMBER) },
     ]);
@@ -337,7 +338,7 @@ describe('/og/profile-recap numbers', () => {
     await insertTick('late-january', CLIMBER, 'og-recap-climb', { climbedAt: '2026-02-01 07:30:00' });
 
     await card(CLIMBER, '2026-01');
-    expect(drawn()).toEqual({ hero: '1 send', rows: ['on 1 day so far'] });
+    expect(drawn()).toEqual({ hero: '1 send', rows: ['on 1 day'] });
     renderFamily.mockClear();
     expectNotFound(await card(CLIMBER, '2026-02'));
   });
@@ -362,6 +363,32 @@ describe('/og/profile-recap cost', () => {
     await card(CLIMBER);
 
     expect(factReads.map((read) => read.viewerUserId)).toEqual([CLIMBER, null]);
+  });
+
+  it('keys the bytes on what is drawn: an owner’s numbers never answer a stranger', async () => {
+    await insertNovemberSends(CLIMBER, 4, 'bytes');
+    const lastRender = () => renderFamily.mock.calls.at(-1)?.[0] as { cacheKey: string; content: unknown };
+
+    // Same ticks visible to both: the same drawing, so sharing its bytes shows nothing new.
+    await card(CLIMBER);
+    const strangerSame = lastRender();
+    await request(signedQuery({ userId: CLIMBER }));
+    expect(lastRender().content).toEqual(strangerSame.content);
+    expect(lastRender().cacheKey).toBe(strangerSame.cacheKey);
+
+    // One tick only the owner sees: the numbers differ, and so must the bytes' key.
+    await db
+      .insert(dbSchema.contentPrivacy)
+      .values({ entityType: 'tick', entityId: 'bytes-0', ownerId: CLIMBER, audience: 'only_me' });
+    resetOgFamilyLoadCaches();
+    await request(signedQuery({ userId: CLIMBER }));
+    const owner = lastRender();
+    await card(CLIMBER);
+    const stranger = lastRender();
+
+    expect(drawn().hero).toBe('3 sends');
+    expect(stranger.cacheKey).not.toBe(owner.cacheKey);
+    expect(stranger.cacheKey).not.toBe(strangerSame.cacheKey);
   });
 
   it('stops serving a profile the moment it turns private, whatever is held', async () => {

@@ -42,7 +42,7 @@ const DAYS_PT = 36;
 export type ProfileRecapCardData = {
   /** `YYYY-MM`. */
   month: string;
-  /** `full` from `RECAP_MIN_SENDS` sends in the month; under it the gentler `soFar` wording. */
+  /** `full` from `RECAP_MIN_SENDS` sends in the month; under it the gentler `soFar` wording while the month runs. */
   kind: RecapKind;
   sends: number;
   /** Local days with any tick in the month, attempts included (`hero.params.climbingDays`). */
@@ -132,13 +132,17 @@ function plural(count: number, one: string, many: string): string {
 
 /**
  * The headline sentence in two lines: `14 sends` over `over 5 days`. A month
- * under `RECAP_MIN_SENDS` ends `so far`, the gentler wording the recap's
- * `soFar` kind asks for.
+ * under `RECAP_MIN_SENDS` that is still running in the climber's zone ends
+ * `so far`, the gentler wording the recap's `soFar` kind asks for. A finished
+ * month never says `so far`, however few its sends: nothing more is coming.
  */
-export function recapHeroLines(data: Pick<ProfileRecapCardData, 'kind' | 'sends' | 'climbingDays'>): [string, string] {
+export function recapHeroLines(
+  data: Pick<ProfileRecapCardData, 'kind' | 'sends' | 'climbingDays' | 'today'>,
+): [string, string] {
   const sends = plural(data.sends, 'send', 'sends');
   const days = data.climbingDays === 1 ? 'on 1 day' : `over ${plural(data.climbingDays, 'day', 'days')}`;
-  return [sends, data.kind === 'soFar' ? `${days} so far` : days];
+  const monthIsRunning = data.today !== null;
+  return [sends, data.kind === 'soFar' && monthIsRunning ? `${days} so far` : days];
 }
 
 /** The hardest send's grade as the family prints one (`7b/V8`), or null when nothing sent was graded. */

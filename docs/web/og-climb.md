@@ -505,8 +505,8 @@ more than 14 hours from UTC, and day-precision ticks sit at noon UTC on their da
 Unsigned, the read is a stranger's (`viewerUserId` null), so the card counts what an
 anonymous `profileSummary` counts. Signed, it is the owner's, so it matches the recap
 the owner tapped Share on. A month with no visible send on the chosen board is the
-404. Under `RECAP_MIN_SENDS` sends the card still draws and its second line ends `so
-far`.
+404. Under `RECAP_MIN_SENDS` sends the card still draws, and while the month is still
+running in the zone its second line ends `so far`; a finished month never says it.
 
 The card is the `full` slot. The art is a calendar panel (`profile-recap-panel.ts`),
 drawn through the photo path: a Monday-first month, a climbed day a filled violet disc
