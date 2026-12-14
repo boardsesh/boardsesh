@@ -106,6 +106,8 @@
     "gradeDots": {
       "summary_one": "{{count}} send so far · hardest {{grade}}",
       "summary_other": "{{count}} sends so far · hardest {{grade}}",
+      "summaryFiltered_one": "{{count}} send · hardest {{grade}}",
+      "summaryFiltered_other": "{{count}} sends · hardest {{grade}}",
       "column_one": "{{grade}}: {{count}} send",
       "column_other": "{{grade}}: {{count}} sends"
     },

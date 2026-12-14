@@ -106,6 +106,8 @@
     "gradeDots": {
       "summary_one": "{{count}} encadene hasta ahora · grado máximo {{grade}}",
       "summary_other": "{{count}} encadenes hasta ahora · grado máximo {{grade}}",
+      "summaryFiltered_one": "{{count}} encadene · grado máximo {{grade}}",
+      "summaryFiltered_other": "{{count}} encadenes · grado máximo {{grade}}",
       "column_one": "{{grade}}: {{count}} encadene",
       "column_other": "{{grade}}: {{count}} encadenes"
     },

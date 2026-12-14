@@ -51,7 +51,7 @@ function stacked(counts: Record<string, number>): RawStackedBars {
 describe('GradeDistributionSection', () => {
   it('draws one dot per send, grouped by grade, under 12 sends', () => {
     const { getByTestId, queryByTestId, container } = render(
-      <GradeDistributionSection stackedBars={stacked({ V3: 2, V4: 2, V5: 1, V6: 1 })} />,
+      <GradeDistributionSection stackedBars={stacked({ V3: 2, V4: 2, V5: 1, V6: 1 })} filtered={false} />,
     );
     expect(queryByTestId('stacked-bar-chart')).toBeNull();
     const strip = getByTestId('grade-dot-strip');
@@ -61,14 +61,23 @@ describe('GradeDistributionSection', () => {
     expect(['V3', 'V4', 'V5', 'V6'].every((grade) => container.textContent?.includes(grade))).toBe(true);
   });
 
+  it('drops "so far" when a board or time filter is on', () => {
+    const { getByTestId } = render(<GradeDistributionSection stackedBars={stacked({ V3: 2, V4: 3 })} filtered />);
+    const strip = getByTestId('grade-dot-strip');
+    expect(strip.textContent).toContain('stats.gradeDots.summaryFiltered:5:V4');
+    expect(strip.textContent).not.toContain('stats.gradeDots.summary:');
+  });
+
   it('keeps the regular chart at 12 sends', () => {
-    const { getByTestId, queryByTestId } = render(<GradeDistributionSection stackedBars={stacked({ V3: 6, V4: 6 })} />);
+    const { getByTestId, queryByTestId } = render(
+      <GradeDistributionSection stackedBars={stacked({ V3: 6, V4: 6 })} filtered={false} />,
+    );
     expect(queryByTestId('grade-dot-strip')).toBeNull();
     expect(getByTestId('stacked-bar-chart').getAttribute('data-bars')).toBe('2');
   });
 
   it('keeps the chart’s own empty state when there is nothing to draw', () => {
-    const { getByTestId } = render(<GradeDistributionSection stackedBars={null} />);
+    const { getByTestId } = render(<GradeDistributionSection stackedBars={null} filtered={false} />);
     expect(getByTestId('stacked-bar-chart').getAttribute('data-bars')).toBe('0');
   });
 });

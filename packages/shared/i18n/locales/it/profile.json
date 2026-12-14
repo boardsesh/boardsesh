@@ -106,6 +106,8 @@
     "gradeDots": {
       "summary_one": "{{count}} ripetizione finora · più duro {{grade}}",
       "summary_other": "{{count}} ripetizioni finora · più duro {{grade}}",
+      "summaryFiltered_one": "{{count}} ripetizione · più duro {{grade}}",
+      "summaryFiltered_other": "{{count}} ripetizioni · più duro {{grade}}",
       "column_one": "{{grade}}: {{count}} ripetizione",
       "column_other": "{{grade}}: {{count}} ripetizioni"
     },

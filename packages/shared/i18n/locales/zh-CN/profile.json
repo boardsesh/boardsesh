@@ -106,6 +106,8 @@
     "gradeDots": {
       "summary_one": "目前已完攀 {{count}} 条 · 最高难度 {{grade}}",
       "summary_other": "目前已完攀 {{count}} 条 · 最高难度 {{grade}}",
+      "summaryFiltered_one": "已完攀 {{count}} 条 · 最高难度 {{grade}}",
+      "summaryFiltered_other": "已完攀 {{count}} 条 · 最高难度 {{grade}}",
       "column_one": "{{grade}}：完攀 {{count}} 条",
       "column_other": "{{grade}}：完攀 {{count}} 条"
     },

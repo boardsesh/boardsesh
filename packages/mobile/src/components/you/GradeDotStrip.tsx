@@ -13,10 +13,20 @@ import { gradeBadgeColor } from './profile-chart-colors';
 const DOT = 12;
 const DOT_GAP = 6;
 
-export const GradeDotStrip = memo(function GradeDotStrip({ strip }: { strip: RawGradeDotStrip }) {
+export const GradeDotStrip = memo(function GradeDotStrip({
+  strip,
+  filtered,
+}: {
+  strip: RawGradeDotStrip;
+  /** A board or time filter is on: the count is that slice, so it drops "so far". */
+  filtered: boolean;
+}) {
   const { t } = useTranslation('profile');
   const { systemColors } = useTheme();
-  const summary = t('stats.gradeDots.summary', { count: strip.totalSends, grade: strip.hardestGrade });
+  const summaryOptions = { count: strip.totalSends, grade: strip.hardestGrade };
+  const summary = filtered
+    ? t('stats.gradeDots.summaryFiltered', summaryOptions)
+    : t('stats.gradeDots.summary', summaryOptions);
   const columnLabels = strip.columns.map((column) =>
     t('stats.gradeDots.column', { count: column.count, grade: column.grade }),
   );

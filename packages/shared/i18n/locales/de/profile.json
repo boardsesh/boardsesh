@@ -106,6 +106,8 @@
     "gradeDots": {
       "summary_one": "{{count}} Begehung bisher · schwerste Begehung {{grade}}",
       "summary_other": "{{count}} Begehungen bisher · schwerste Begehung {{grade}}",
+      "summaryFiltered_one": "{{count}} Begehung · schwerste Begehung {{grade}}",
+      "summaryFiltered_other": "{{count}} Begehungen · schwerste Begehung {{grade}}",
       "column_one": "{{grade}}: {{count}} Begehung",
       "column_other": "{{grade}}: {{count}} Begehungen"
     },

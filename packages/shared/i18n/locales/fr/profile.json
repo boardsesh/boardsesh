@@ -106,6 +106,8 @@
     "gradeDots": {
       "summary_one": "{{count}} croix pour l'instant · la plus dure {{grade}}",
       "summary_other": "{{count}} croix pour l'instant · la plus dure {{grade}}",
+      "summaryFiltered_one": "{{count}} croix · la plus dure {{grade}}",
+      "summaryFiltered_other": "{{count}} croix · la plus dure {{grade}}",
       "column_one": "{{grade}} : {{count}} croix",
       "column_other": "{{grade}} : {{count}} croix"
     },

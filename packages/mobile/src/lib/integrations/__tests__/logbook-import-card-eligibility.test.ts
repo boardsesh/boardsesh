@@ -10,7 +10,7 @@ const READY: LogbookImportCardInput = {
   viewerIsOwner: true,
   dismissed: false,
   credentials: [],
-  moonBoard: { linked: false, import: null },
+  moonBoard: { linked: false, import: null, importOpen: true },
   mainBoardType: 'kilter',
 };
 
@@ -39,11 +39,22 @@ describe('logbookImportCardBoard', () => {
   });
 
   it('stays hidden once MoonBoard is linked or imported, and while that is unknown', () => {
-    expect(logbookImportCardBoard({ ...READY, moonBoard: { linked: true, import: null } })).toBeNull();
     expect(
-      logbookImportCardBoard({ ...READY, moonBoard: { linked: false, import: { status: 'complete' } } }),
+      logbookImportCardBoard({ ...READY, moonBoard: { linked: true, import: null, importOpen: true } }),
+    ).toBeNull();
+    expect(
+      logbookImportCardBoard({
+        ...READY,
+        moonBoard: { linked: false, import: { status: 'complete' }, importOpen: true },
+      }),
     ).toBeNull();
     expect(logbookImportCardBoard({ ...READY, moonBoard: undefined })).toBeNull();
+  });
+
+  it('hides a MoonBoard offer while MoonBoard imports are closed, other boards unaffected', () => {
+    const closed = { linked: false, import: null, importOpen: false };
+    expect(logbookImportCardBoard({ ...READY, mainBoardType: 'moonboard', moonBoard: closed })).toBeNull();
+    expect(logbookImportCardBoard({ ...READY, mainBoardType: 'kilter', moonBoard: closed })).toBe('kilter');
   });
 
   it.each(['woods', 'spray', null, undefined])('stays hidden for a main board with no import path: %s', (board) => {

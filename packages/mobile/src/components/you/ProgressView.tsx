@@ -386,7 +386,7 @@ export const ProgressView = memo(function ProgressView({
             </>
           );
         case 'grades':
-          return <GradeDistributionSection stackedBars={data.aggregatedStackedBars} />;
+          return <GradeDistributionSection stackedBars={data.aggregatedStackedBars} filtered={data.hasActiveFilters} />;
         case 'flash':
           return data.aggregatedFlashRedpointBars ? (
             <>

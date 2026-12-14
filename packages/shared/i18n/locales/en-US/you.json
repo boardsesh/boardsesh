@@ -273,7 +273,7 @@
     "logbookImport": {
       "title": "Sent on {{boardName}} before Boardsesh?",
       "body": "Bring your logbook over and these charts fill in from your first send.",
-      "dismiss": "Not now"
+      "dismiss": "Hide"
     },
     "loadError": {
       "sessions": "Couldn't load your sessions",

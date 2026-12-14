@@ -273,7 +273,7 @@
     "logbookImport": {
       "title": "Schon vor Boardsesh am {{boardName}} getoppt?",
       "body": "Hol dein Routenbuch rüber, und diese Diagramme füllen sich ab deiner ersten Begehung.",
-      "dismiss": "Jetzt nicht"
+      "dismiss": "Ausblenden"
     },
     "loadError": {
       "sessions": "Deine Sessions konnten nicht geladen werden",

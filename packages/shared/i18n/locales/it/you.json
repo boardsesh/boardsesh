@@ -273,7 +273,7 @@
     "logbookImport": {
       "title": "Hai chiuso blocchi su {{boardName}} prima di Boardsesh?",
       "body": "Porta qui il tuo diario e questi grafici si riempiono dalla tua prima ripetizione.",
-      "dismiss": "Non ora"
+      "dismiss": "Nascondi"
     },
     "loadError": {
       "sessions": "Impossibile caricare le tue session",

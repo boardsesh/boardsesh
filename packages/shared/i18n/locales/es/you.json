@@ -273,7 +273,7 @@
     "logbookImport": {
       "title": "¿Encadenabas en {{boardName}} antes de Boardsesh?",
       "body": "Trae tu logbook y estas gráficas se llenan desde tu primer encadene.",
-      "dismiss": "Ahora no"
+      "dismiss": "Ocultar"
     },
     "loadError": {
       "sessions": "No se pudieron cargar tus sesiones",

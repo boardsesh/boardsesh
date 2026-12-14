@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   flags: {} as Record<string, unknown>,
   credentials: undefined as { boardType: string }[] | undefined,
   credentialsEnabled: undefined as boolean | undefined,
-  moonBoard: undefined as { linked: boolean; import: unknown } | undefined,
+  moonBoard: undefined as { linked: boolean; import: unknown; importOpen: boolean } | undefined,
   moonBoardEnabled: undefined as boolean | undefined,
   activeBoard: undefined as { boardType: string } | undefined,
   seenTip: vi.fn((_key: string) => Promise.resolve(false)),
@@ -104,7 +104,7 @@ describe('LogbookImportCard', () => {
     mocks.seenTip.mockReset().mockResolvedValue(false);
     mocks.flags = { 'logbook-import-onboarding': true };
     mocks.credentials = [];
-    mocks.moonBoard = { linked: false, import: null };
+    mocks.moonBoard = { linked: false, import: null, importOpen: true };
     mocks.activeBoard = { boardType: 'tension' };
     mocks.credentialsEnabled = undefined;
     mocks.moonBoardEnabled = undefined;
@@ -165,8 +165,16 @@ describe('LogbookImportCard', () => {
   });
 
   it('stays hidden once a MoonBoard import exists', async () => {
-    mocks.moonBoard = { linked: false, import: { status: 'complete' } };
+    mocks.moonBoard = { linked: false, import: { status: 'complete' }, importOpen: true };
     const { container } = renderCard();
+    await act(async () => {});
+    expect(card(container)).toBeNull();
+  });
+
+  it('stays hidden for a MoonBoard main board while MoonBoard imports are closed', async () => {
+    mocks.moonBoard = { linked: false, import: null, importOpen: false };
+    const moonBoardLayouts = KILTER_LAYOUTS.map((layout) => ({ ...layout, boardType: 'moonboard' }));
+    const { container } = renderCard(true, moonBoardLayouts);
     await act(async () => {});
     expect(card(container)).toBeNull();
   });

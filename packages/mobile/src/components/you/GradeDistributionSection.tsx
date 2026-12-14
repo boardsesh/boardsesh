@@ -16,8 +16,11 @@ import { StackedBarChart, type ChartLegendItem } from './YouCharts';
 
 export const GradeDistributionSection = memo(function GradeDistributionSection({
   stackedBars,
+  filtered,
 }: {
   stackedBars: RawStackedBars | null;
+  /** A board or time filter is on (`hasActiveFilters`). */
+  filtered: boolean;
 }) {
   const { t } = useTranslation('profile');
   const { colorScheme } = useTheme();
@@ -35,7 +38,7 @@ export const GradeDistributionSection = memo(function GradeDistributionSection({
       <SectionHeader title={t('stats.gradeDistribution')} />
       <Card style={styles.chartCard}>
         {strip ? (
-          <GradeDotStrip strip={strip} />
+          <GradeDotStrip strip={strip} filtered={filtered} />
         ) : (
           <StackedBarChart
             bars={stackedBars?.bars ?? null}

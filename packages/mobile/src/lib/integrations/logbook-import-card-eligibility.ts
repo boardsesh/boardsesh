@@ -16,7 +16,7 @@ export type LogbookImportCardInput = {
   /** Linked Aurora and Kilter accounts. `undefined` until the read succeeds. */
   credentials: readonly { boardType: string }[] | undefined;
   /** MoonBoard's `/status`. `undefined` until the read succeeds. */
-  moonBoard: { linked: boolean; import: unknown } | undefined;
+  moonBoard: { linked: boolean; import: unknown; importOpen: boolean } | undefined;
   /** The board type the climber has the most climbs on, else the active board. */
   mainBoardType: string | null | undefined;
 };
@@ -40,5 +40,13 @@ export function logbookImportCardBoard(input: LogbookImportCardInput): string | 
   if (!moonBoard || moonBoard.linked || moonBoard.import) {
     return null;
   }
-  return hasLogbookImportPath(mainBoardType) ? mainBoardType : null;
+  if (!hasLogbookImportPath(mainBoardType)) {
+    return null;
+  }
+  // The card opens the in-app import, which MoonBoard only takes while the
+  // backend accepts imports; a closed import has nothing to offer.
+  if (mainBoardType === 'moonboard' && !moonBoard.importOpen) {
+    return null;
+  }
+  return mainBoardType;
 }
