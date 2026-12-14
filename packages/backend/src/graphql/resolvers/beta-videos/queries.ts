@@ -14,6 +14,7 @@ import {
   normalizeBetaVideoUrl,
 } from '../../../lib/instagram-meta';
 import { fetchTikTokMeta, getTikTokCacheId, isTikTokUrl } from '../../../lib/tiktok-meta';
+import { resolveInstagramShareUrl } from './instagram-share-link';
 import {
   cacheInstagramThumbnail,
   cacheTikTokThumbnail,
@@ -668,9 +669,8 @@ export const betaLinkQueries = {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 30, 'beta-link-preview');
 
-    // Strip Instagram share-attribution params so the preview echoes the same
-    // clean URL we'd store, and the meta fetch keys off the canonical form.
-    const normalizedLink = normalizeBetaVideoUrl(link);
+    // Echo the URL we'd store (/share/ resolved, ?igsh= stripped) so the meta fetch keys off the permalink.
+    const normalizedLink = (await resolveInstagramShareUrl(link)) ?? normalizeBetaVideoUrl(link);
     const preview: BetaLinkPreviewResult = {
       link: normalizedLink,
       thumbnail: null,

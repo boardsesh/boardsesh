@@ -3,6 +3,7 @@ import {
   betaLinkIdentity as betaLinkIdentityShared,
   dedupeBetaLinks as dedupeBetaLinksShared,
   isBetaVideoUrl,
+  isInstagramShareUrl,
   isInstagramUrl,
   isTikTokUrl,
   mapBetaLinkRow as mapBetaLinkRowShared,
@@ -16,6 +17,7 @@ import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 export {
   BETA_VIDEO_URL_VALIDATION_MESSAGE,
   isBetaVideoUrl,
+  isInstagramShareUrl,
   isInstagramUrl,
   isTikTokUrl,
   betaLinkIdentityShared as betaLinkIdentity,

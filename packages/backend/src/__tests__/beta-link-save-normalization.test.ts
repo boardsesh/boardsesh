@@ -104,6 +104,16 @@ const ctx = { userId: 'user-1', isAuthenticated: true } as unknown as Parameters
 
 const REEL_WITH_PARAM = 'https://www.instagram.com/reel/DZlVfVhxKJZ/?igsh=NHB5ZXljZjV3bzB3';
 const REEL_CLEAN = 'https://www.instagram.com/reel/DZlVfVhxKJZ/';
+// What Instagram's "Copy link" gives: a redirect handle, not the reel shortcode.
+const SHARE_LINK = 'https://www.instagram.com/share/BAc2efKhvK';
+
+function stubShareRedirect(): void {
+  const response = new Response(null, { status: 302, headers: { location: `${REEL_CLEAN}?jplx=abc` } });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response),
+  );
+}
 
 describe('save-side Instagram URL normalization', () => {
   beforeEach(() => {
@@ -153,5 +163,62 @@ describe('save-side Instagram URL normalization', () => {
     );
 
     expect(betaInsert.current).toMatchObject({ link: REEL_CLEAN, shortcode: 'DZlVfVhxKJZ' });
+  });
+
+  it('attachBetaLink stores the reel permalink, not the /share/ handle', async () => {
+    stubShareRedirect();
+    const input = { boardType: 'kilter', climbUuid: '00000000-0000-0000-0000-000000000000', link: SHARE_LINK };
+    await expect(tickMutations.attachBetaLink(undefined, { input }, ctx)).resolves.toBe(true);
+    expect(betaInsert.current).toMatchObject({ link: REEL_CLEAN, shortcode: 'DZlVfVhxKJZ' });
+  });
+
+  it('saveTick stores the reel permalink when the video URL is a /share/ handle', async () => {
+    stubShareRedirect();
+    await tickMutations.saveTick(
+      undefined,
+      {
+        input: {
+          boardType: 'kilter',
+          climbUuid: '00000000-0000-0000-0000-000000000000',
+          angle: 40,
+          isMirror: false,
+          status: 'send',
+          attemptCount: 1,
+          isBenchmark: false,
+          comment: '',
+          climbedAt: new Date().toISOString(),
+          videoUrl: SHARE_LINK,
+        },
+      },
+      ctx,
+    );
+    expect(betaInsert.current).toMatchObject({ link: REEL_CLEAN, shortcode: 'DZlVfVhxKJZ' });
+  });
+
+  it('saveTick still saves the tick, without beta, when a /share/ handle cannot be resolved', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const tick = await tickMutations.saveTick(
+      undefined,
+      {
+        input: {
+          boardType: 'kilter',
+          climbUuid: '00000000-0000-0000-0000-000000000000',
+          angle: 40,
+          isMirror: false,
+          status: 'send',
+          attemptCount: 1,
+          isBenchmark: false,
+          comment: '',
+          climbedAt: new Date().toISOString(),
+          videoUrl: SHARE_LINK,
+        },
+      },
+      ctx,
+    );
+    expect(tick).toBeTruthy();
+    expect(betaInsert.current).toBeNull();
   });
 });
