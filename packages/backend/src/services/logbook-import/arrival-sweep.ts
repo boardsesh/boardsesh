@@ -144,10 +144,15 @@ async function examineCandidate(
   flagChecks: FlagChecks,
 ): Promise<'pushed' | 'skipped' | 'stop'> {
   // Freeze the arrival time before reading it, so no later sync can re-date it.
-  await recordFirstImportedTick(db, candidate.userId, candidate.boardType);
+  // A relinked logbook that first arrived long ago stops here, before the tick aggregate.
+  const firstImportedAt = await recordFirstImportedTick(db, candidate.userId, candidate.boardType);
+  const isMoonBoard = candidate.boardType === 'moonboard';
+  if (!isMoonBoard && firstImportedAt && now.getTime() - firstImportedAt.getTime() > LINK_WINDOW_MS) {
+    return 'skipped';
+  }
   const totals = (await readImportedTickTotals(candidate.userId, candidate.boardType)).get(candidate.boardType);
   const firstImportedMs = totals?.firstImportedAt ? Date.parse(totals.firstImportedAt) : Number.NaN;
-  const firstArrival = candidate.boardType === 'moonboard' || now.getTime() - firstImportedMs <= LINK_WINDOW_MS;
+  const firstArrival = isMoonBoard || now.getTime() - firstImportedMs <= LINK_WINDOW_MS;
   if (!totals || totals.sendsAdded === 0 || !firstArrival) {
     return 'skipped';
   }

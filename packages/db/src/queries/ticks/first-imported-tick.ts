@@ -10,7 +10,8 @@ type FirstImportDb = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
 const writableHandles = new WeakSet<object>();
 
 /**
- * Whether this login may read and write `user_logbook_imports.first_imported_at`.
+ * Whether this login may run the stamp below: read and write
+ * `user_logbook_imports.first_imported_at`, insert the key, touch `updated_at`.
  * A provider worker can start before the migrator has added the column or its
  * grants (docs/backend/background-workers.md), and a login outside the provider
  * roles may never get them. Either way the sync carries on without the stamp:
@@ -24,7 +25,10 @@ async function canRecordFirstImport(db: FirstImportDb): Promise<boolean> {
   const result = await db.execute(sql`
     SELECT has_column_privilege(a.attrelid, a.attnum, 'SELECT')
       AND has_column_privilege(a.attrelid, a.attnum, 'INSERT')
-      AND has_column_privilege(a.attrelid, a.attnum, 'UPDATE') AS writable
+      AND has_column_privilege(a.attrelid, a.attnum, 'UPDATE')
+      AND has_column_privilege(a.attrelid, 'user_id', 'INSERT')
+      AND has_column_privilege(a.attrelid, 'board_type', 'INSERT')
+      AND has_column_privilege(a.attrelid, 'updated_at', 'UPDATE') AS writable
     FROM pg_attribute a
     WHERE a.attrelid = to_regclass('user_logbook_imports')
       AND a.attname = 'first_imported_at'
@@ -54,12 +58,19 @@ async function canRecordFirstImport(db: FirstImportDb): Promise<boolean> {
  * Idempotent: the upsert writes only where the value is unset, so two writers
  * racing for the first stamp leave the first committed one.
  *
+ * Returns the stored time, or null when there is none to read: no imported
+ * tick yet, a login without the grants, or a racing writer that stamped first.
+ *
  * Raw SQL: drizzle's insert-from-select names every column of the table, and
  * the provider roles hold the INSERT grant on three of them.
  */
-export async function recordFirstImportedTick(db: FirstImportDb, userId: string, boardType: string): Promise<void> {
+export async function recordFirstImportedTick(
+  db: FirstImportDb,
+  userId: string,
+  boardType: string,
+): Promise<Date | null> {
   if (!(await canRecordFirstImport(db))) {
-    return;
+    return null;
   }
   const [stored] = await db
     .select({ firstImportedAt: userLogbookImports.firstImportedAt })
@@ -67,10 +78,10 @@ export async function recordFirstImportedTick(db: FirstImportDb, userId: string,
     .where(and(eq(userLogbookImports.userId, userId), eq(userLogbookImports.boardType, boardType)))
     .limit(1);
   if (stored?.firstImportedAt) {
-    return;
+    return stored.firstImportedAt;
   }
   // boardsesh_ticks stores UTC wall time without a zone.
-  await db.execute(sql`
+  const stamped = await db.execute(sql`
     INSERT INTO user_logbook_imports (user_id, board_type, first_imported_at)
     SELECT ${userId}, ${boardType}, min(COALESCE(t.aurora_synced_at, t.created_at)) AT TIME ZONE 'UTC'
     FROM boardsesh_ticks t
@@ -79,7 +90,10 @@ export async function recordFirstImportedTick(db: FirstImportDb, userId: string,
     ON CONFLICT (user_id, board_type) DO UPDATE
       SET first_imported_at = excluded.first_imported_at, updated_at = now()
       WHERE user_logbook_imports.first_imported_at IS NULL
+    RETURNING extract(epoch FROM first_imported_at) * 1000 AS "firstImportedMs"
   `);
+  const [row] = rowsOf<{ firstImportedMs: number | string }>(stamped);
+  return row ? new Date(Number(row.firstImportedMs)) : null;
 }
 
 /**
