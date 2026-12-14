@@ -37,7 +37,7 @@ import type {
   ConnectionContext,
 } from '@boardsesh/shared-schema';
 import { logger } from '../../../utils/logger';
-import { normalizeBetaThumbnailUrl } from '../../../lib/beta-link-thumbnails';
+import { featuredBetaRowsFromResult, mapBetaLinkRow, type FeaturedBetaRow } from './session-beta-rows';
 import { eligiblePartnerSessionCondition, recordedSessionDuration } from '../../../services/public-api/sessions';
 import {
   canViewBoardTickOverride,
@@ -121,38 +121,6 @@ type DailySessionId = {
   day: string;
   boardId?: number;
 };
-
-type BetaLinkRow = {
-  climbUuid: string;
-  link: string;
-  foreignUsername: string | null;
-  angle: number | null;
-  thumbnail: string | null;
-  isListed: boolean | null;
-  createdAt: string | null;
-  betaLinkTickUuid: string | null;
-  boardId: number | null;
-};
-
-type FeaturedBetaRow = BetaLinkRow & {
-  groupId: string;
-  tickUuid: string;
-};
-
-/** A featured-beta row as raw `execute` returns it: `bl.board_id` is a bigint, so it arrives as a string. */
-type RawFeaturedBetaRow = Omit<FeaturedBetaRow, 'boardId'> & { boardId: number | string | null };
-
-/**
- * Number the board id before `blankHiddenBetaBoards` looks it up: its visible
- * set holds numbers, so a string id never matched and every reader, the board's
- * owner included, lost the board.
- */
-function featuredBetaRowsFromResult(result: unknown): FeaturedBetaRow[] {
-  return rowsFromResult<RawFeaturedBetaRow>(result).map((row) => ({
-    ...row,
-    boardId: row.boardId == null ? null : Number(row.boardId),
-  }));
-}
 
 function parseDailySessionId(sessionId: string): DailySessionId | null {
   const match = /^daily:([^:]+):(\d{4}-\d{2}-\d{2})$/.exec(sessionId);
@@ -1997,20 +1965,6 @@ async function blankHiddenBetaBoards<T extends { boardId: number | null }>(
     viewerUserId,
   );
   return rows.map((row) => (row.boardId == null || visible.has(row.boardId) ? row : { ...row, boardId: null }));
-}
-
-function mapBetaLinkRow(row: BetaLinkRow): BetaLinksGqlRow {
-  return {
-    climbUuid: row.climbUuid,
-    link: row.link,
-    foreignUsername: row.foreignUsername,
-    angle: row.angle,
-    thumbnail: normalizeBetaThumbnailUrl(row.thumbnail),
-    isListed: row.isListed,
-    createdAt: row.createdAt,
-    tickUuid: row.betaLinkTickUuid ?? null,
-    boardId: row.boardId ?? null,
-  };
 }
 
 /**

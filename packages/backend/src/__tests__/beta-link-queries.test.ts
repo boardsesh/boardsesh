@@ -2,6 +2,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
+import { row, type Row } from './helpers/beta-link-fixture';
 
 const {
   selectMock,
@@ -179,35 +180,6 @@ import { resetSingleFlightForTests } from '../utils/single-flight';
  * rule is a no-op, so an anonymous reader is the honest caller to test as.
  */
 const ANON_CTX = { connectionId: 'test', isAuthenticated: false, userId: null } as unknown as ConnectionContext;
-
-type Row = {
-  boardType: string;
-  climbUuid: string;
-  link: string;
-  foreignUsername: string | null;
-  angle: number | null;
-  thumbnail: string | null;
-  isListed: boolean | null;
-  createdAt: string | null;
-  tickUuid: string | null;
-  boardId: number | null;
-};
-
-function row(overrides: Partial<Row>): Row {
-  return {
-    boardType: 'kilter',
-    climbUuid: 'climb-1',
-    link: 'https://www.instagram.com/p/ABC/',
-    foreignUsername: null,
-    angle: null,
-    thumbnail: null,
-    isListed: true,
-    createdAt: '2026-04-26T00:00:00Z',
-    tickUuid: null,
-    boardId: null,
-    ...overrides,
-  };
-}
 
 const OUR_S3_THUMB = 'https://bucket.example.com/beta-link-thumbnails/instagram/ABC.jpg';
 
