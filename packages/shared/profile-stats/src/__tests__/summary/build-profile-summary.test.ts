@@ -20,7 +20,14 @@ describe('buildProfileSummary', () => {
     expect(summary.scope).toMatchObject({ period: 'month', month: '2026-12', fellBackToAllTime: false });
     expect(summary.hero).toEqual({
       key: 'hero.self.month',
-      params: { sends: 6, month: '2026-12', year: null, hardest: { difficulty: 20, boardType: 'kilter' } },
+      params: {
+        sends: 6,
+        sessions: 2,
+        climbingDays: 2,
+        month: '2026-12',
+        year: null,
+        hardest: { difficulty: 20, boardType: 'kilter' },
+      },
     });
     expect(summary.totals).toMatchObject({ ticks: 11, sends: 6, flashes: 2, sessions: 2 });
     expect(summary.gradePyramid.map((row) => row.difficulty)).toEqual([20, 18, 16]);
@@ -80,13 +87,25 @@ describe('buildProfileSummary', () => {
         availableYears: [],
         timeZone: SYDNEY,
       },
-      hero: { key: 'hero.self.none', params: { sends: 0, month: '2026-12', year: null, hardest: null } },
+      hero: {
+        key: 'hero.self.none',
+        params: { sends: 0, sessions: 0, climbingDays: 0, month: '2026-12', year: null, hardest: null },
+      },
       totals: { ticks: 0, sends: 0, flashes: 0, sessions: 0, climbingDays: 0, hardest: null, hasImportedTicks: false },
       boards: [],
       angles: [],
       gradePyramid: [],
       topSends: [],
       monthSeries: [],
+      // Twelve empty weeks ending with this week (Monday 14 December in Sydney).
+      weekSeries: Array.from({ length: 12 }, (_, index) => ({
+        weekStart: new Date(Date.UTC(2026, 11, 14 - (11 - index) * 7)).toISOString().slice(0, 10),
+        sends: 0,
+        ticks: 0,
+        sessions: 0,
+        climbingDays: 0,
+      })),
+      consistency: { activeWeeks: 0, totalWeeks: 12 },
       focusMonth: '2026-12',
       recap: null,
     });
@@ -117,7 +136,14 @@ describe('buildProfileSummary', () => {
     expect(summary.scope).toMatchObject({ period: 'allTime', fellBackToAllTime: true, requestedMonth: '2026-12' });
     expect(summary.hero).toEqual({
       key: 'hero.other.soFar',
-      params: { sends: 2, month: '2026-12', year: null, hardest: { difficulty: 22, boardType: 'kilter' } },
+      params: {
+        sends: 2,
+        sessions: 3,
+        climbingDays: 3,
+        month: '2026-12',
+        year: null,
+        hardest: { difficulty: 22, boardType: 'kilter' },
+      },
     });
     expect(summary.totals).toMatchObject({ ticks: 3, sends: 2 });
     expect(summary.monthSeries.map((entry) => entry.month)).toEqual(['2026-06', '2026-11', '2026-12']);

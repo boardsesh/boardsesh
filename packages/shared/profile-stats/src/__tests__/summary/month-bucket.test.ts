@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   createLocalCalendar,
   isMonthKey,
+  isoWeekStartOf,
+  lastDateOfMonth,
   monthOfDate,
   resolveTimeZone,
   shiftMonth,
@@ -171,5 +174,37 @@ describe('month keys', () => {
 
   it('takes the month of a date', () => {
     expect(monthOfDate('2026-12-31')).toBe('2026-12');
+  });
+});
+
+describe('calendar dates', () => {
+  it.each([
+    ['2026-12-31', 1, '2027-01-01'],
+    ['2028-02-28', 1, '2028-02-29'],
+    ['2028-03-01', -1, '2028-02-29'],
+    ['2026-12-14', -77, '2026-09-28'],
+    // Years under 100 stay as written (Date.UTC would read 99 as 1999).
+    ['0099-12-31', 1, '0100-01-01'],
+  ])('addDays(%s, %i) is %s', (date, days, expected) => {
+    expect(addDays(date, days)).toBe(expected);
+  });
+
+  it.each([
+    ['2026-12-14', '2026-12-14'],
+    ['2026-12-20', '2026-12-14'],
+    ['2027-01-01', '2026-12-28'],
+    ['2026-11-01', '2026-10-26'],
+    ['1970-01-01', '1969-12-29'],
+  ])('the ISO week of %s starts on Monday %s', (date, expected) => {
+    expect(isoWeekStartOf(date)).toBe(expected);
+  });
+
+  it.each([
+    ['2026-12', '2026-12-31'],
+    ['2026-11', '2026-11-30'],
+    ['2028-02', '2028-02-29'],
+    ['2100-02', '2100-02-28'],
+  ])('the last date of %s is %s', (month, expected) => {
+    expect(lastDateOfMonth(month)).toBe(expected);
   });
 });

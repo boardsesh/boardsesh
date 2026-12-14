@@ -84,7 +84,7 @@ export type ProfileSummaryScopeInput = {
   period: ProfilePeriod;
   /** `YYYY-MM`, read when `period` is `month`. Missing or malformed means the current local month. */
   month?: string | null;
-  /** Read when `period` is `year`. Missing or not a whole year means the current local year. */
+  /** Read when `period` is `year`. Missing, fractional or outside 1–9999 means the current local year. */
   year?: number | null;
   /** Null or missing means every board. */
   boardType?: string | null;

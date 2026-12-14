@@ -120,3 +120,41 @@ export function shiftMonth(month: string, offset: number): string {
   const monthNumber = monthIndex - year * 12 + 1;
   return `${String(year).padStart(4, '0')}-${String(monthNumber).padStart(2, '0')}`;
 }
+
+// Calendar-date arithmetic on `YYYY-MM-DD` strings. The dates are already
+// local, so this counts whole days with no zone and no DST: a week that loses or
+// gains an hour is still seven dates.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function epochDayOf(date: string): number {
+  const utcDate = new Date(0);
+  // setUTCFullYear, unlike Date.UTC, keeps years 0-99 as written.
+  utcDate.setUTCFullYear(yearOf(date), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  return Math.round(utcDate.getTime() / DAY_MS);
+}
+
+function dateOfEpochDay(epochDay: number): string {
+  const utcDate = new Date(epochDay * DAY_MS);
+  const year = String(utcDate.getUTCFullYear()).padStart(4, '0');
+  const month = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}-${String(utcDate.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** `date` moved by `days` calendar days: `addDays('2026-12-31', 1)` is `2027-01-01`. */
+export function addDays(date: string, days: number): string {
+  return dateOfEpochDay(epochDayOf(date) + days);
+}
+
+/** The Monday of `date`'s ISO week (Monday to Sunday), the week `buildWeekSummary` and the heatmap use. */
+export function isoWeekStartOf(date: string): string {
+  const epochDay = epochDayOf(date);
+  // 1970-01-01, epoch day 0, was a Thursday: three days after a Monday.
+  const daysSinceMonday = (((epochDay + 3) % 7) + 7) % 7;
+  return dateOfEpochDay(epochDay - daysSinceMonday);
+}
+
+/** The last calendar date of a `YYYY-MM` month. */
+export function lastDateOfMonth(month: string): string {
+  return addDays(`${shiftMonth(month, 1)}-01`, -1);
+}

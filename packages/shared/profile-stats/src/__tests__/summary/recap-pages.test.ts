@@ -7,7 +7,14 @@ import { decemberSends, fact, prepare, utc } from './fixtures';
 
 const hero: HeroSentence = {
   key: 'hero.self.month',
-  params: { sends: 12, month: '2026-12', year: null, hardest: { difficulty: 20, boardType: 'kilter' } },
+  params: {
+    sends: 12,
+    sessions: 2,
+    climbingDays: 2,
+    month: '2026-12',
+    year: null,
+    hardest: { difficulty: 20, boardType: 'kilter' },
+  },
 };
 const summary = { hero, scope: { boardType: 'kilter', layoutId: 1 } };
 

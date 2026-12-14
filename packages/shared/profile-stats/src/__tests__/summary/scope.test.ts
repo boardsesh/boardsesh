@@ -83,6 +83,10 @@ describe('resolveProfileScope', () => {
     expect(resolve([novemberSend], { period: 'year', year: 2026.5 }).year).toBe(2026);
   });
 
+  it.each([0, -1, 20260, Number.NaN])('reads year %s, which no YYYY key can hold, as the current year', (year) => {
+    expect(resolve([novemberSend], { period: 'year', year })).toMatchObject({ year: 2026, requestedYear: 2026 });
+  });
+
   it('lists months and years with sends on the chosen board, newest first', () => {
     const facts = [
       lastYearSend,
