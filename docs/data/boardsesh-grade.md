@@ -769,6 +769,19 @@ Tension (offset 0) but read climbs ~1 V-grade softer on Kilter (offset
 ≈ −1.2, see above) — invisible on the board where reports usually start,
 systematic everywhere else.
 
+#### A blank MoonBoard grade borrows the estimate
+
+The "Show Boardsesh grades" preference is off by default, and with it off a
+row normally shows the board's own grade. On MoonBoard that left most rows
+blank: a problem graded only at 40° has no Moon grade at 25°. So a MoonBoard
+climb with no grade of its own at the browsed angle shows its Boardsesh grade
+whatever the preference says, in the list, the play drawer header and every
+other surface that goes through `resolveDisplayGrade`
+(`packages/mobile/src/lib/boardsesh-grade-display.ts`, `fillMissingGrade`).
+It is almost always a `moonboard_angle_estimate`, so it carries the `≈` prefix.
+It never replaces a grade Moon already has, it still skips `setter_only`, and
+the `boardsesh-grade` flag stays the kill switch. Other boards are unchanged.
+
 #### Search filter and sort
 
 Climb search can filter and sort on either of two grades: the upstream grade

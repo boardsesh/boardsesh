@@ -25,7 +25,8 @@ export function useBoardseshGradesActive(): boolean {
  * setting. Call this once per list/screen component (it's cheap, but
  * `resolveGrade` is meant to run per row, not be re-derived per row). Pass
  * the climb's board as `resolveGrade`'s second argument so MoonBoard climbs
- * read on MoonBoard's scale.
+ * read on MoonBoard's scale. A MoonBoard climb with no grade at this angle
+ * shows its Boardsesh estimate even with the preference off.
  */
 export function useDisplayGrade(): {
   boardseshActive: boolean;
@@ -34,13 +35,22 @@ export function useDisplayGrade(): {
     boardName?: string | null,
   ) => DisplayGrade;
 } {
-  const boardseshActive = useBoardseshGradesActive();
+  const flagEnabled = useBoardseshGradeEnabled();
+  const { enabled: preferenceEnabled } = useBoardseshGradesPreference();
+  const boardseshActive = flagEnabled && preferenceEnabled;
   const { gradeFormat } = useGradeFormat();
 
+  // The flag alone (not the preference) lets a MoonBoard climb with no grade at
+  // this angle show its estimate — see `resolveDisplayGrade`'s `fillMissingGrade`.
   const resolveGrade = useCallback(
     (climb: BoardseshGradeFields & { difficulty?: string | null }, boardName?: string | null): DisplayGrade =>
-      resolveDisplayGrade(climb, { useBoardseshGrades: boardseshActive, gradeFormat, boardName }),
-    [boardseshActive, gradeFormat],
+      resolveDisplayGrade(climb, {
+        useBoardseshGrades: boardseshActive,
+        gradeFormat,
+        boardName,
+        fillMissingGrade: flagEnabled,
+      }),
+    [boardseshActive, flagEnabled, gradeFormat],
   );
 
   return useMemo(() => ({ boardseshActive, resolveGrade }), [boardseshActive, resolveGrade]);
