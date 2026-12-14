@@ -20,6 +20,7 @@ import { TextAction } from '../TextAction';
 import { heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
 import { headlineTemplate } from './hero-headline-text';
 import { ProfileGradePill } from './ProfileGradePill';
+import { PROFILE_STALE_OPACITY } from './ProfileSummaryView';
 import { useProfileFormat } from './use-profile-format';
 import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
@@ -50,6 +51,8 @@ export type ProfileHeroViewProps = {
   onPlayRecap?: () => void;
   /** How far the wash reaches up behind the transparent bar and large title. */
   topBleed?: number;
+  /** The numbers are the scope before, standing in while the one picked loads: they fade. */
+  stale?: boolean;
 };
 
 // Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
@@ -75,6 +78,7 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   recap,
   onPlayRecap,
   topBleed = 0,
+  stale = false,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
   const { t, count, monthName, grade } = useProfileFormat();
@@ -138,58 +142,60 @@ export const ProfileHeroView = memo(function ProfileHeroView({
           maxWidth={SCOPE_MENU_MAX_WIDTH}
         />
       </View>
-      <Text variant={HEADLINE_VARIANT} emphasized accessibilityRole="header" style={styles.headline}>
-        {runs.map((run, index) => (
-          <Text
-            key={`${index}-${run.text}`}
-            variant={HEADLINE_VARIANT}
-            emphasized
-            color={run.tone === 'quiet' ? systemColors.secondaryLabel : undefined}
-          >
-            {run.text}
-          </Text>
-        ))}
-      </Text>
-      {isEmpty ? null : (
-        <>
-          <WeeklyVolumeBars weeks={weekSeries} consistency={consistency} />
-          {recap && onPlayRecap ? (
-            <View style={styles.recapRow}>
-              <TextAction
-                label={
-                  recap.kind === 'full'
-                    ? t('mobile.profileSummary.recap.playMonth', { month: monthName(recap.month) })
-                    : t('mobile.profileSummary.recap.playSoFar')
-                }
-                onPress={onPlayRecap}
-              />
-            </View>
-          ) : null}
-          <View style={styles.stats}>
-            <Stat label={t('mobile.profileSummary.stats.sessions')} first>
-              <Text variant="title2" emphasized numeric>
-                {totals.sessions}
-              </Text>
-            </Stat>
-            <Stat label={t('mobile.profileSummary.stats.flashes')}>
-              <Text variant="title2" emphasized numeric>
-                {totals.flashes}
-              </Text>
-            </Stat>
-            <Stat label={t('mobile.profileSummary.stats.hardest')}>
-              {hardestLabel ? (
-                <View style={styles.pillRow}>
-                  <ProfileGradePill grade={hardestLabel} />
-                </View>
-              ) : (
-                <Text variant="title2" emphasized tone="tertiary">
-                  –
+      <View style={stale ? styles.stale : null} accessibilityState={stale ? { busy: true } : undefined}>
+        <Text variant={HEADLINE_VARIANT} emphasized accessibilityRole="header" style={styles.headline}>
+          {runs.map((run, index) => (
+            <Text
+              key={`${index}-${run.text}`}
+              variant={HEADLINE_VARIANT}
+              emphasized
+              color={run.tone === 'quiet' ? systemColors.secondaryLabel : undefined}
+            >
+              {run.text}
+            </Text>
+          ))}
+        </Text>
+        {isEmpty ? null : (
+          <>
+            <WeeklyVolumeBars weeks={weekSeries} consistency={consistency} />
+            {recap && onPlayRecap ? (
+              <View style={styles.recapRow}>
+                <TextAction
+                  label={
+                    recap.kind === 'full'
+                      ? t('mobile.profileSummary.recap.playMonth', { month: monthName(recap.month) })
+                      : t('mobile.profileSummary.recap.playSoFar')
+                  }
+                  onPress={onPlayRecap}
+                />
+              </View>
+            ) : null}
+            <View style={styles.stats}>
+              <Stat label={t('mobile.profileSummary.stats.sessions')} first>
+                <Text variant="title2" emphasized numeric>
+                  {totals.sessions}
                 </Text>
-              )}
-            </Stat>
-          </View>
-        </>
-      )}
+              </Stat>
+              <Stat label={t('mobile.profileSummary.stats.flashes')}>
+                <Text variant="title2" emphasized numeric>
+                  {totals.flashes}
+                </Text>
+              </Stat>
+              <Stat label={t('mobile.profileSummary.stats.hardest')}>
+                {hardestLabel ? (
+                  <View style={styles.pillRow}>
+                    <ProfileGradePill grade={hardestLabel} />
+                  </View>
+                ) : (
+                  <Text variant="title2" emphasized tone="tertiary">
+                    –
+                  </Text>
+                )}
+              </Stat>
+            </View>
+          </>
+        )}
+      </View>
       {identity ? null : socialLine}
     </View>
   );
@@ -214,6 +220,7 @@ const styles = StyleSheet.create({
   identityText: { flex: 1, minWidth: 0 },
   scopeRow: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   headline: { marginTop: spacing[2] },
+  stale: { opacity: PROFILE_STALE_OPACITY },
   recapRow: { alignItems: 'flex-start', marginTop: spacing[1] },
   stats: { flexDirection: 'row', marginTop: spacing[4] },
   stat: { flex: 1, gap: 2, alignItems: 'flex-start', justifyContent: 'flex-end' },

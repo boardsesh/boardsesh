@@ -256,6 +256,8 @@ export const ProfileScreen = memo(function ProfileScreen({
         kind: 'ready',
         content: {
           summary,
+          // The scope before stands in while the one picked loads: drawn faded, never as this scope's.
+          stale: !isCurrent,
           perspective: mode,
           sections,
           scopeMenu,

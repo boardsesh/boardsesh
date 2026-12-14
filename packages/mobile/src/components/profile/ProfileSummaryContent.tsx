@@ -38,6 +38,12 @@ export type ProfileSummaryShelves = Partial<Record<'playlists' | 'betaVideos', R
 export type ProfileSummaryContentProps = {
   /** `buildProfileSummary`'s output, for the scope the climber resolved. */
   summary: ProfileSummary;
+  /**
+   * `summary` is the scope before, standing in while the one picked loads: the hero's numbers and
+   * the scoped cards fade so they never read as the new scope's. Logbook, Sessions and the
+   * shelves do not follow the scope, so they stay as they are.
+   */
+  stale?: boolean;
   perspective: 'self' | 'other';
   /** The switched-on sections, in order. A section not listed mounts nothing. */
   sections: readonly ProfileSectionId[];
@@ -73,8 +79,12 @@ export type ProfileSummaryContentProps = {
  * The one-scroll Profile for one resolved scope: every card below the hero describes the same
  * scope as the hero's sentence. Props only: the screen supplies the data and the callbacks.
  */
+/** The sections whose numbers come from the scoped summary. */
+const SCOPED_SECTIONS: ReadonlySet<ProfileSectionId> = new Set(['topSends', 'grades', 'climbingDays', 'months']);
+
 export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   summary,
+  stale = false,
   perspective,
   sections,
   scopeMenu,
@@ -197,12 +207,13 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     for (const sectionId of sections) {
       const row = draw(sectionId);
       if (row) {
-        list.push(row);
+        list.push(stale && SCOPED_SECTIONS.has(sectionId) ? { ...row, stale: true } : row);
       }
     }
     return list;
   }, [
     summary,
+    stale,
     sections,
     isOwn,
     importHint,
@@ -232,9 +243,10 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         recap={isOwn && summary.recap ? { kind: summary.recap.kind, month: summary.recap.month } : null}
         onPlayRecap={actions.onPlayRecap}
         topBleed={topBleed}
+        stale={stale}
       />
     ),
-    [summary, followers, following, actions, scopeMenu, identity, isOwn, topBleed],
+    [summary, stale, followers, following, actions, scopeMenu, identity, isOwn, topBleed],
   );
 
   const footer = useMemo(

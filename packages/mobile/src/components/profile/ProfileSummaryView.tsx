@@ -19,7 +19,12 @@ export type ProfileSummarySection = {
   key: string;
   node: ReactNode;
   rhythm?: ProfileSummaryRhythm;
+  /** Drawn faded: it shows the scope before while the one picked loads. */
+  stale?: boolean;
 };
+
+/** How far a card fades while it stands in for a scope that is still loading. */
+export const PROFILE_STALE_OPACITY = 0.4;
 
 export type ProfileSummaryViewProps = {
   topInset: number;
@@ -35,7 +40,7 @@ export type ProfileSummaryViewProps = {
   onRefresh?: () => void;
 };
 
-type Row = { key: string; node: ReactNode; rhythm: ProfileSummaryRhythm | 'hero' };
+type Row = { key: string; node: ReactNode; rhythm: ProfileSummaryRhythm | 'hero'; stale: boolean };
 
 const RHYTHM_STYLE = {
   hero: null,
@@ -45,7 +50,14 @@ const RHYTHM_STYLE = {
 } as const;
 
 const ProfileSummaryRow = memo(function ProfileSummaryRow({ row }: { row: Row }) {
-  return <View style={RHYTHM_STYLE[row.rhythm]}>{row.node}</View>;
+  return (
+    <View
+      style={[RHYTHM_STYLE[row.rhythm], row.stale ? styles.stale : null]}
+      accessibilityState={row.stale ? { busy: true } : undefined}
+    >
+      {row.node}
+    </View>
+  );
 });
 
 const renderRow: ListRenderItem<Row> = ({ item }) => <ProfileSummaryRow row={item} />;
@@ -67,8 +79,13 @@ export const ProfileSummaryView = memo(function ProfileSummaryView({
   const { brandColors } = useTheme();
   const rows = useMemo<Row[]>(
     () => [
-      { key: 'hero', node: hero, rhythm: 'hero' },
-      ...sections.map((section) => ({ key: section.key, node: section.node, rhythm: section.rhythm ?? 'shelf' })),
+      { key: 'hero', node: hero, rhythm: 'hero', stale: false },
+      ...sections.map((section) => ({
+        key: section.key,
+        node: section.node,
+        rhythm: section.rhythm ?? 'shelf',
+        stale: section.stale === true,
+      })),
     ],
     [hero, sections],
   );
@@ -98,4 +115,5 @@ export const ProfileSummaryView = memo(function ProfileSummaryView({
 
 const styles = StyleSheet.create({
   list: { overflow: 'visible' },
+  stale: { opacity: PROFILE_STALE_OPACITY },
 });

@@ -17,6 +17,7 @@ const server = vi.hoisted(() => ({
   calls: [] as string[],
   failSummary: null as Error | null,
   imported: true,
+  hold: null as Promise<void> | null,
 }));
 const screen = vi.hoisted(() => ({
   bodies: [] as unknown[],
@@ -51,6 +52,9 @@ vi.mock('../../../lib/graphql/client', () => ({
       server.calls.push(name);
       switch (name) {
         case 'GetProfileSummary':
+          if (server.hold) {
+            await server.hold;
+          }
           if (server.failSummary) {
             throw server.failSummary;
           }
@@ -147,6 +151,13 @@ import { setSetting } from '../../../settings';
 import { ProfileScreen } from '../ProfileScreen';
 
 const lastBody = () => screen.bodies.at(-1) as ProfileScreenBody;
+const readyContent = () => {
+  const body = lastBody();
+  if (body.kind !== 'ready') {
+    throw new Error(`expected a ready page, got ${body.kind}`);
+  }
+  return body.content;
+};
 const menuInput = () => screen.menu as UseProfileScopeMenuInput;
 
 function renderScreen() {
@@ -162,6 +173,7 @@ beforeEach(() => {
   server.calls = [];
   server.failSummary = null;
   server.imported = true;
+  server.hold = null;
   screen.bodies = [];
   screen.menu = null;
   screen.tracked = [];
@@ -210,6 +222,24 @@ describe('ProfileScreen', () => {
 
     await waitFor(() => expect(screen.auroraAsked).toBe(1));
     await waitFor(() => expect(screen.tracked).toContainEqual(['Import Hint', { action: 'shown' }]));
+  });
+
+  it('fades the scope before while the picked one loads, and only that scope', async () => {
+    renderScreen();
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    expect(readyContent().stale).toBe(false);
+
+    let release: () => void = () => undefined;
+    server.hold = new Promise<void>((resolve) => (release = resolve));
+    act(() => menuInput().onSelect({ period: 'year', month: null, year: 2025, boardType: null, layoutId: null }));
+
+    // December's numbers are still drawn, faded, under a capsule that already says 2025.
+    await waitFor(() => expect(readyContent().stale).toBe(true));
+    expect(readyContent().summary.scope.period).toBe('month');
+    expect(menuInput().selection).toMatchObject({ period: 'year', year: 2025 });
+
+    await act(async () => release());
+    await waitFor(() => expect(readyContent().stale).toBe(false));
   });
 
   it('shows the retry placard, with no capsule, when the first open fails', async () => {
