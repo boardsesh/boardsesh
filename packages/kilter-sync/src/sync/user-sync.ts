@@ -1,3 +1,4 @@
+import { mergeKilterRatings, ratingKey } from './managed-climb-ratings';
 import { randomUUID } from 'crypto';
 import { and, eq, exists, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -11,6 +12,7 @@ import {
   boardClimbAliases,
 } from '@boardsesh/db/schema';
 import {
+  climbOpinionWritesEnabled,
   resolveCanonicalClimbUuid,
   recomputeClimbStatsBulk,
   inferUserUtcOffsetSeconds,
@@ -1242,42 +1244,15 @@ export async function applyLogs(
   await reconcileImportedTicks(tx, userId, touchedClimbedAts, { logger: { warn: log } });
 }
 
-/**
- * Copy the climber's own Kilter grade onto their Kilter-linked ticks (#6182).
- *
- * A Kilter `logs` row has no grade column. The grade the climber picked when
- * they logged the send lives on their `climb_ratings` row for the same
- * (climb, angle) — `difficulty_grade_id`, on the same difficulty-id scale as
- * `boardsesh_ticks.difficulty` — which applyClimbRatings stores in
- * board_climb_ratings. Without this copy a pulled tick keeps `difficulty`
- * NULL, and every surface (logbook, feeds, sessions, the offline SQLite
- * mirror) falls back to the climb's consensus grade.
- *
- * Logs and ratings flush in separate transactions in either order, so both
- * phases call this for the keys they wrote. A tick is written only when:
- *   - it is a send or flash (attempts never carry a grade —
- *     docs/data/ascents-and-attempts.md);
- *   - it is linked to Kilter (`kilter_id` set) and has no local edit since
- *     its last sync (`COALESCE(edited_at, updated_at) <= kilter_synced_at`,
- *     applyLogs' guard) — a Boardsesh-side grade edit is never stomped;
- *   - it has no grade yet, or it came from a Kilter pull, so a grade changed
- *     on Kilter follows while a native tick's own grade stays;
- *   - the rating is live (not detached) and carries a grade (> 1, the same
- *     placeholder rule as catalog-sync). A NULL grade never clears one.
- *
- * kilter_synced_at is restamped with max(this host's clock, the DB's NOW()),
- * so it stays >= the updated_at the set_updated_at trigger writes (NOW()).
- * Otherwise the copy itself would read as a local edit.
- *
- * Returns the (climb, angle) keys whose ticks changed, for the caller's
- * board_climb_stats recompute.
- */
+/** Legacy tick projection for pre-cutover clients. Only matching Kilter
+ * sends are eligible. Return the changed keys for stats recomputation. */
 export async function applyRatingGradesToTicks(
   tx: DrizzleDb,
   userId: string,
   keys: ReadonlyArray<Pick<ClimbStatsKey, 'climbUuid' | 'angle'>>,
 ): Promise<ClimbStatsKey[]> {
-  if (keys.length === 0) {
+  // The new opinion belongs to this angle, not to every historical send.
+  if (climbOpinionWritesEnabled() || keys.length === 0) {
     return [];
   }
   const syncedAt = new Date().toISOString();
@@ -1369,14 +1344,8 @@ export async function applyClimbRatings(
     return new Map();
   }
 
-  // Serialize concurrent same-user ratings applies. The repoint below reads
-  // who owns each kilter_id and then writes based on that read, so without a
-  // lock a racing writer between the two turns the detach into a no-op and the
-  // upsert back into a duplicate-key abort. Reuses the per-user tick lock key
-  // rather than minting a ratings-specific one: a second key would create a
-  // lock-ordering hazard the day one writer touches both tables. This phase
-  // runs in its own transaction and takes the lock as its first statement, so
-  // it can't invert order against applyLogs.
+  // Share the user lock with log imports and tick edits across the entire repoint.
+  const changed: ClimbStatsKey[] = [];
   await acquireUserTickMutationLock(tx, userId);
 
   const removeIds: string[] = [];
@@ -1412,7 +1381,7 @@ export async function applyClimbRatings(
     //      upstream once the POST is wired.
     // On PowerSync snapshot re-delivery (REMOVE-before-PUT) the upsert below
     // re-adopts the row and clears the marker, so the round-trip is lossless.
-    await tx
+    const detach = tx
       .update(boardClimbRatings)
       .set({
         kilterId: null,
@@ -1422,9 +1391,17 @@ export async function applyClimbRatings(
         updatedAt: new Date(),
       })
       .where(and(eq(boardClimbRatings.userId, userId), inArray(boardClimbRatings.kilterId, removeIds)));
+    if (climbOpinionWritesEnabled()) {
+      changed.push(...(await detach.returning(ratingKey)));
+    } else {
+      await detach;
+    }
   }
 
   if (puts.length === 0) {
+    if (changed.length) {
+      await recompute(tx, changed);
+    }
     return new Map();
   }
 
@@ -1476,15 +1453,7 @@ export async function applyClimbRatings(
         // itself. Leave null for kilter-origin rows.
         weight: null,
         kilterId: raw.climb_rating_uuid,
-        // When the user actually rated the climb upstream. Without this the
-        // insert falls through to the column's defaultNow(), so created_at
-        // recorded when OUR sync first saw the row — every historical rating
-        // collapsed onto the day the Kilter sync started. Kilter sends an ISO
-        // string with an offset; Date.parse normalises it to UTC, matching the
-        // ::timestamptz-on-both-sides treatment applyLogs gives created_at.
-        // Unparseable input falls back to the column default rather than
-        // writing an Invalid Date (which Postgres rejects and which would abort
-        // the whole ratings batch).
+        // Only an upstream timestamp establishes when the climber voted.
         createdAt: parseKilterTimestamp(raw.created_at),
       },
     });
@@ -1696,6 +1665,9 @@ export async function applyClimbRatings(
     );
   }
   if (survivors.length === 0) {
+    if (changed.length) {
+      await recompute(tx, changed);
+    }
     return new Map();
   }
 
@@ -1787,10 +1759,15 @@ export async function applyClimbRatings(
     // The user_id term is redundant (the partition already dropped foreign-owned
     // ids) but is kept so the never-cross-users invariant is enforced at the
     // write, not only by the partition above.
-    await tx
+    const detach = tx
       .update(boardClimbRatings)
       .set({ kilterId: null, kilterDetachedAt: detachedAt, updatedAt: detachedAt })
       .where(and(eq(boardClimbRatings.userId, userId), inArray(boardClimbRatings.kilterId, staleKilterIds)));
+    if (climbOpinionWritesEnabled()) {
+      changed.push(...(await detach.returning(ratingKey)));
+    } else {
+      await detach;
+    }
   }
 
   // (e) Upsert, chunked. One refused row costs its chunk, not the buffer.
@@ -1803,6 +1780,7 @@ export async function applyClimbRatings(
       userId,
       log,
       skippedKilterIds,
+      changed,
     );
   }
 
@@ -1827,7 +1805,7 @@ export async function applyClimbRatings(
     userId,
     survivors.map((entry) => ({ climbUuid: entry.canonical, angle: entry.angle })),
   );
-  await recompute(tx, gradedKeys);
+  await recompute(tx, [...gradedKeys, ...changed]);
 
   return stagedClaims;
 }
@@ -1847,13 +1825,14 @@ async function upsertClimbRatingChunk(
   userId: string,
   log: (msg: string) => void,
   skippedKilterIds: Set<string>,
+  changed: ClimbStatsKey[],
 ): Promise<void> {
   if (chunk.length === 0) {
     return;
   }
   try {
     await tx.transaction(async (savepoint) => {
-      await writeClimbRatings(savepoint as unknown as DrizzleDb, chunk);
+      await writeClimbRatings(savepoint as unknown as DrizzleDb, chunk, changed);
     });
     return;
   } catch (batchError) {
@@ -1867,7 +1846,7 @@ async function upsertClimbRatingChunk(
   for (const row of chunk) {
     try {
       await tx.transaction(async (savepoint) => {
-        await writeClimbRatings(savepoint as unknown as DrizzleDb, [row]);
+        await writeClimbRatings(savepoint as unknown as DrizzleDb, [row], changed);
       });
     } catch (rowError) {
       if (row.kilterId) {
@@ -1883,7 +1862,15 @@ async function upsertClimbRatingChunk(
 }
 
 /** The ratings upsert statement itself. Conflict target is the natural key. */
-async function writeClimbRatings(tx: DrizzleDb, values: Array<typeof boardClimbRatings.$inferInsert>): Promise<void> {
+async function writeClimbRatings(
+  tx: DrizzleDb,
+  values: Array<typeof boardClimbRatings.$inferInsert>,
+  changed: ClimbStatsKey[],
+): Promise<void> {
+  if (climbOpinionWritesEnabled()) {
+    changed.push(...(await mergeKilterRatings(tx, values)));
+    return;
+  }
   await tx
     .insert(boardClimbRatings)
     .values(values)

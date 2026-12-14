@@ -23,6 +23,8 @@ import {
   mergeCatalogCharacteristicsSql,
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
+  syncImportedTickOpinions,
+  climbOpinionWritesEnabled,
   foreignPlaylistOwnerGuard,
   lockUserTicksForImport,
   type ClimbStatsKey,
@@ -55,41 +57,27 @@ const auroraExportAscentSchema = z.object({
   climb: z.string(),
   angle: z.number(),
   count: z.number(),
-  // The legacy Kilter export always carries stars + grade on an ascent. The
-  // live Aurora backend (Tension / TB2) instead delivers the WHOLE logbook in
-  // `ascents` and flags a bid the user never sent with `is_ascent: false` —
-  // those attempt-shaped rows can lack stars/grade, so both are optional. A
-  // missing/true `is_ascent` keeps the row an ascent (legacy path unchanged);
-  // an explicit false reroutes it to the attempt path. #3301
+  // Merged logbooks put bids in ascents with is_ascent=false (#3301).
   stars: z.number().optional(),
   climbed_at: z.string(),
   created_at: z.string(),
   grade: z.string().optional(),
   is_ascent: z.boolean().optional(),
   tries: z.number().optional(),
-  // Declared so zod stops silently stripping it: an undeclared key never
-  // reaches the row builder, which is why every imported tick was written
-  // non-mirrored (#3521). Typed `unknown` rather than `z.boolean()` on
-  // purpose — the export is a bespoke rendering, not the API shape, so we
-  // don't know how it encodes booleans. A strict boolean would reject the
-  // WHOLE import with a 400 if Aurora emits `1` / `"true"` / `null`, which
-  // is a far worse failure than the orientation bug. `readExportBool` does
-  // the coercion instead, exactly like the live pull's `toBool`.
+  // Provider encodings vary. Preserve the raw flag for readExportBool (#3521).
   is_mirror: z.unknown().optional(),
 });
 
 export type AuroraExportAscent = z.infer<typeof auroraExportAscentSchema>;
 
 const auroraExportAttemptSchema = z.object({
+  stars: z.number().optional(),
+  grade: z.string().optional(),
   climb: z.string(),
   angle: z.number(),
   count: z.number(),
   climbed_at: z.string(),
   created_at: z.string(),
-  // Same reasoning as the ascent schema above (#3521). Attempts matter as much
-  // as sends here: Tension/TB2 — the board where a quarter of live ticks are
-  // mirrored — delivers its bids inside `ascents` with `is_ascent: false`, and
-  // those records flow through `exportAscentToAttempt` into this shape.
   is_mirror: z.unknown().optional(),
 });
 
@@ -348,11 +336,7 @@ export function buildJsonImportAscentTickRow(
 }
 
 /**
- * An `ascents` entry that the current Aurora backend (Tension / TB2) marked as
- * a bid the user never sent. The legacy Kilter export splits sends and attempts
- * into separate top-level arrays and never sets this flag, so a missing or true
- * `is_ascent` stays an ascent — the legacy path is byte-for-byte unchanged. Only
- * an explicit `false` reroutes the record to the attempt path. #3301
+ * Missing flags in legacy logbooks still identify sends (#3301).
  */
 export function isExportAscentActuallyAttempt(ascent: AuroraExportAscent): boolean {
   return ascent.is_ascent === false;
@@ -368,11 +352,9 @@ export function exportAscentToAttempt(ascent: AuroraExportAscent): AuroraExportA
     climb: ascent.climb,
     angle: ascent.angle,
     count: ascent.tries ?? ascent.count,
+    ...(climbOpinionWritesEnabled() ? { stars: ascent.stars, grade: ascent.grade } : {}),
     climbed_at: ascent.climbed_at,
     created_at: ascent.created_at,
-    // Carry orientation across the reclassification, or every Tension/TB2 bid
-    // — the shape where mirrored logs actually concentrate — would lose it on
-    // the way into the attempt path. #3521
     is_mirror: ascent.is_mirror,
   };
 }
@@ -1461,8 +1443,8 @@ export async function importJsonExportData(
       isMirror: readExportBool(attempt.is_mirror),
       status: 'attempt',
       attemptCount: attempt.count,
-      quality: null,
-      difficulty: null,
+      quality: climbOpinionWritesEnabled() ? convertQuality(attempt.stars) : null,
+      difficulty: climbOpinionWritesEnabled() ? fontGradeToDifficultyId(attempt.grade ?? '') : null,
       isBenchmark: false,
       comment: '',
       climbedAt,
@@ -1488,10 +1470,7 @@ export async function importJsonExportData(
     result.ascents.imported = await batchInsertTicks(
       tx,
       ascentRows,
-      // `origin` is intentionally absent from both conflict sets below: it
-      // records where the row was FIRST created, so a native tick matched by a
-      // later re-import keeps origin='native' (else the recompute would stop
-      // counting it).
+      // Preserve native ownership on reimport.
       {
         climbUuid: sql`excluded.climb_uuid`,
         angle: sql`excluded.angle`,
@@ -1528,16 +1507,20 @@ export async function importJsonExportData(
       onProgress,
     );
 
-    // Remediation (#3301): flip any send a prior buggy import wrote for a record
-    // that is now correctly classified as an attempt. The dedup above already
-    // skips inserting a twin for these keys, so this UPDATE is what actually
-    // corrects the stale row. Never deletes.
+    // Repair prior misclassified attempts even when dedup skipped the row (#3301).
     healedMislabeledSends = await healMislabeledJsonImportAttempts(tx, boardType, userId, reclassifiedAttemptKeys, now);
 
-    // Remediation (#3521): set is_mirror on rows a pre-fix import wrote
-    // non-mirrored. Same reason as above — the dedup skips these keys, so the
-    // upsert never reaches them and this UPDATE is the only correction channel.
+    // Repair mirror flags even when dedup skipped the row (#3521).
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
+    if (climbOpinionWritesEnabled()) {
+      await syncImportedTickOpinions(
+        tx,
+        userId,
+        boardType,
+        'json_import',
+        [...ascentRows, ...attemptRows].flatMap((row) => row.auroraId ?? []),
+      );
+    }
 
     // Group the written ticks into sessions, once per window, in this transaction. An
     // upsert keeps climbed_at: aurora_id is derived from it. Never throws.
@@ -1576,7 +1559,7 @@ export async function importJsonExportData(
   // recompute keeps the materialized row consistent and demotes any stale
   // Boardsesh crown. Distinct (climb, angle) keys of the ascents we wrote.
   const importedAscentKeys = new Map<string, ClimbStatsKey>();
-  for (const row of ascentRows) {
+  for (const row of [...ascentRows, ...attemptRows]) {
     importedAscentKeys.set(`${row.climbUuid} ${row.angle}`, {
       boardType,
       climbUuid: row.climbUuid,
