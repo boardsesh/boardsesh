@@ -1,4 +1,9 @@
-import { buildProfileSummary, type ProfileSummary, type ProfileTickFact } from '@boardsesh/profile-stats';
+import {
+  buildProfileSummary,
+  type ProfileSummary,
+  type ProfileTickFact,
+  type ProfileTopSend,
+} from '@boardsesh/profile-stats';
 import type { LogbookPreviewEntry } from '../../components/profile/LogbookPreviewCard';
 import type { SessionPreviewEntry } from '../../components/profile/SessionsPreviewCard';
 import type { TopSendCardItem } from '../../components/profile/TopSendsShelf';
@@ -22,6 +27,8 @@ export type ProfileStoryFixture = {
   perspective: 'self' | 'other';
   summary: ProfileSummary;
   topSends: TopSendCardItem[];
+  /** The recap's top climb with board art, for the recap story. */
+  recapTopSend: TopSendCardItem | null;
   logbook: LogbookPreviewEntry[];
   sessions: SessionPreviewEntry[];
   followers: number;
@@ -43,10 +50,12 @@ function buildFixture(
     now: PROFILE_STORY_NOW,
     perspective,
   });
-  const topSends = summary.topSends.map((send, index): TopSendCardItem => {
+  const withArt = (send: ProfileTopSend, index: number): TopSendCardItem => {
     const art = ART_CLIMBS[index % ART_CLIMBS.length];
     return { ...send, frames: art.frames ?? '', sizeId: STORY_BOARD.sizeId, setIds: STORY_BOARD.setIds };
-  });
+  };
+  const topSends = summary.topSends.map(withArt);
+  const recapTopSend = summary.recap?.topSend ? withArt(summary.recap.topSend, 0) : null;
   const newestFirst = [...facts].sort((left, right) => right.climbedAt.localeCompare(left.climbedAt));
   const logbook = newestFirst.slice(0, 3).map((fact): LogbookPreviewEntry => ({
     key: fact.uuid,
@@ -57,7 +66,7 @@ function buildFixture(
     attemptCount: fact.attemptCount,
     date: dateOf(fact),
   }));
-  return { perspective, summary, topSends, logbook, sessions: sessionEntries(facts), ...extras };
+  return { perspective, summary, topSends, recapTopSend, logbook, sessions: sessionEntries(facts), ...extras };
 }
 
 function sessionEntries(facts: readonly ProfileTickFact[]): SessionPreviewEntry[] {

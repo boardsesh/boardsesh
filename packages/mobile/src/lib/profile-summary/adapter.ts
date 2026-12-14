@@ -168,26 +168,32 @@ export function toProfileSummary(data: ProfileSummaryData, perspective: ProfileP
   };
 }
 
-/**
- * The shelf's cards with what their board art needs. A send the server could
- * not join art for (no frames or board) keeps its card with a plain tile.
- */
+/** One top send with what its board art needs. One the server could not join art for keeps a plain tile. */
+function topSendCardOf(send: ResponseTopSend): TopSendCardItem {
+  const board = send.renderBoard;
+  const art = board && send.frames ? { frames: send.frames, board } : null;
+  return {
+    ...topSendOf(send),
+    layoutId: art ? art.board.layoutId : null,
+    frames: art?.frames ?? '',
+    sizeId: art?.board.sizeId ?? 0,
+    setIds: art ? art.board.setIds.join(',') : '',
+  };
+}
+
+/** The shelf's cards with what their board art needs. */
 export function toTopSendCards(data: ProfileSummaryData): TopSendCardItem[] {
-  return data.topSends.map((send) => {
-    const board = send.renderBoard;
-    const art = board && send.frames ? { frames: send.frames, board } : null;
-    return {
-      ...topSendOf(send),
-      layoutId: art ? art.board.layoutId : null,
-      frames: art?.frames ?? '',
-      sizeId: art?.board.sizeId ?? 0,
-      setIds: art ? art.board.setIds.join(',') : '',
-    };
-  });
+  return data.topSends.map(topSendCardOf);
+}
+
+/** The recap's top climb as a card, for the recap story's art page. Null when the recap has none. */
+export function toRecapTopSendCard(data: ProfileSummaryData): TopSendCardItem | null {
+  const send = data.recap?.topSend;
+  return send ? topSendCardOf(send) : null;
 }
 
 /**
- * Whether a kept answer can still be drawn by this build: both conversions the screen runs, on a
+ * Whether a kept answer can still be drawn by this build: every conversion the screen runs, on a
  * copy that a newer or older bundle wrote under the same record version (an OTA rollback or roll
  * forward). A blob this build cannot read is not an answer, and must never reach a render.
  */
@@ -198,6 +204,7 @@ export function isReadableProfileSummary(data: unknown): data is ProfileSummaryD
   try {
     toProfileSummary(data as ProfileSummaryData, 'self');
     toTopSendCards(data as ProfileSummaryData);
+    toRecapTopSendCard(data as ProfileSummaryData);
     return true;
   } catch {
     return false;
