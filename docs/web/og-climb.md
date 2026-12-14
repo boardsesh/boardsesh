@@ -537,7 +537,12 @@ OAuth state, so no new secret is deployed and the key signs nothing else. Withou
 `NEXTAUTH_SECRET` the mutation answers `SERVICE_UNAVAILABLE` and every signed request
 is the 404: the feature is off, never unsigned. An altered value, a moved expiry, an
 expired link, half a signature, another climber's signature and an expiry more than a
-day ahead all answer the same 404. Rotating `NEXTAUTH_SECRET` ends every open link.
+day ahead all answer the same 404. Rotating `NEXTAUTH_SECRET` ends every open link, but
+it also ends every app access token and NextAuth web session it signs, so it is no way
+to withdraw one link: a leaked link lives out its day. Deleting the account ends its links at once; turning the
+profile private does not, because the link exists to open a private profile. When the
+Better Auth migration retires `NEXTAUTH_SECRET`, this key needs a secret of its own,
+or the mutation answers `SERVICE_UNAVAILABLE` from then on.
 
 Signed and unsigned answers both carry `Cache-Control: private, no-store` and
 `CDN-Cache-Control: no-store`, as every family card does. The zone's og cache rule

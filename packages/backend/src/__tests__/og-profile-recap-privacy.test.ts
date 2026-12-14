@@ -53,6 +53,7 @@ vi.mock('../services/board-render', async (importOriginal) => ({
 vi.mock('../utils/redis-rate-limiter', () => ({ checkRateLimitRedis: vi.fn(async () => {}) }));
 
 import { handleOgProfileRecap, ogFamilyRouteFor } from '../handlers/og-family';
+import { profileRecapShareMutations } from '../graphql/resolvers/ticks/profile-summary/share-link';
 import { resetOgFamilyLoadCaches } from '../services/og-family/load-cards';
 import { createProfileRecapLink, type ProfileRecapLinkParams } from '../services/og-family/profile-recap-link';
 import { recapFactsWindow } from '../services/og-family/profile-recap-model';
@@ -266,6 +267,33 @@ describe('/og/profile-recap answers', () => {
     const theirs = signedQuery({ userId: OTHER_CLIMBER });
 
     expectRefusedUpfront(await request({ ...theirs, userId: PRIVATE_CLIMBER }));
+  });
+
+  it('opens the link the mutation mints, whatever spelling of the zone the app sent', async () => {
+    await insertNovemberSends(PRIVATE_CLIMBER, 3, 'minted');
+    const owner = { connectionId: 'og-recap-minted', isAuthenticated: true, userId: PRIVATE_CLIMBER };
+    const { url } = await profileRecapShareMutations.createProfileRecapShareLink(
+      undefined,
+      { input: { month: NOVEMBER, timeZone: 'america/los_angeles', boardType: 'kilter' } },
+      owner as ConnectionContext,
+    );
+
+    const res = await request(new URL(url).search.slice(1));
+    expect(res.statusCode).toBe(200);
+    expect(drawn().hero).toBe('3 sends');
+  });
+
+  it('reads the first of a repeated value, so a repeat cannot point a signature elsewhere', async () => {
+    await insertNovemberSends(PRIVATE_CLIMBER, 3, 'repeat');
+    const query = new URLSearchParams(signedQuery({ userId: PRIVATE_CLIMBER })).toString();
+
+    // A repeat after the signed value changes nothing: the signed card opens.
+    expect((await request(`${query}&userId=${OTHER_CLIMBER}&month=2026-10`)).statusCode).toBe(200);
+    renderFamily.mockClear();
+    documentsRun.length = 0;
+    factReads.length = 0;
+    // One before it is what the route reads, and the signature does not cover it.
+    expectRefusedUpfront(await request(`userId=${OTHER_CLIMBER}&${query}`));
   });
 
   it('answers the same 404 once a link has expired, and when no secret is configured', async () => {
