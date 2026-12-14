@@ -57,6 +57,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
   'Query.climbRevisions': 'retired with climb revision history: it always answers [] and reads no row',
 
   // --- user-shaped reads: aggregates and follow graphs ------------------------
+  'Query.getMyClimbOpinion':
+    "only echoes the supplied board, UUID and angle plus the caller's own votes and times. Owner isolation is covered by tick-opinions.test.ts",
   'Query.favorites': 'answers which of the uuids the CALLER sent they have favourited; nothing else',
   'Query.userTickCountsByBoard': "one count per board type, and the count is the climber's own",
   'Query.userClimbPercentile': 'a percentile over one climber; no climb is named',
