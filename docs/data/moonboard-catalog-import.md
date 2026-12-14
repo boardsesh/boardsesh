@@ -11,9 +11,8 @@ hand against a capture. `packages/moonboard-sync` covers gym locations only.
 
 A capture is a directory of seven JSON files, one per board, each shaped
 `{ count, holdsetup, problems[] }`, plus a separate beta-video JSON keyed by
-problem id. They come from the private capture tooling (see the
-`moonboard-scraper` repo). They are large — roughly 260 MB for the catalog — and
-are **not committed**.
+problem id. They come from the private capture tooling. They are large — roughly
+260 MB for the catalog — and are **not committed**.
 
 `HOLDSETUP_TO_LAYOUT` in `packages/db/src/moonboard-catalog/catalog-helpers.ts` maps
 the app's `holdsetup` ids onto our layout ids:
@@ -29,7 +28,7 @@ the app's `holdsetup` ids onto our layout ids:
 | 23 | MoonBoard 2010 | 1 | 40° |
 
 **Check the capture's own handoff notes before importing.** Captures are produced
-in stages and not every directory is finished; the scraper repo marks the ones
+in stages and not every directory is finished; the capture tooling marks the ones
 that must never be imported. A partial capture looks exactly like a complete one
 to these scripts.
 
@@ -249,7 +248,7 @@ separate repair. Do not force those problems through the importer guards.
 The audited September 7 capture has unchanged raw moves for every problem ID
 also present in the older `app-catalog` capture. That comparison rules out edits
 between those captures; it does not establish how the older database rows got
-their different holds. Captures marked incomplete in the scraper handoff remain
+their different holds. Captures marked incomplete in the capture handoff remain
 excluded. Snapshot and alias distribution follow the normal schedules below.
 
 ## Step 3: `required_set_ids`
