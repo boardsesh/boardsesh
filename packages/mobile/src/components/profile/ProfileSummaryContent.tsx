@@ -17,7 +17,6 @@ export type ProfileSummaryActions = {
   onScopePress: () => void;
   onSocialPress: () => void;
   onPlayRecap: () => void;
-  onShareRecap: () => void;
   onSeeAllTopSends: () => void;
   onOpenTopSend: (item: TopSendCardItem) => void;
   onSeeAllGrades?: () => void;
@@ -36,7 +35,7 @@ export type ProfileSummaryContentProps = {
   perspective: 'self' | 'other';
   /** Another climber's profile: avatar, name and Follow. */
   identity?: HeroIdentity;
-  /** The first name, for third-person copy. */
+  /** The first name, for third-person copy. Defaults to `identity.name`. */
   name?: string;
   followers: number;
   following: number;
@@ -85,6 +84,8 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     [summary.monthSeries, summary.focusMonth],
   );
 
+  const ownerName = name ?? identity?.name;
+  // A section with nothing to show is left out, so no empty gap stacks up between cards.
   const sections = useMemo(() => {
     const list: ProfileSummarySection[] = [];
     if (isOwn && importHint) {
@@ -100,8 +101,8 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         ),
       });
     }
-    list.push(
-      {
+    if (topSends.length > 0) {
+      list.push({
         key: 'top-sends',
         node: (
           <TopSendsShelf
@@ -111,23 +112,27 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
             Thumbnail={Thumbnail}
           />
         ),
-      },
-      {
+      });
+    }
+    if (summary.gradePyramid.length > 0) {
+      list.push({
         key: 'grades',
         node: (
           <GradePyramidCard
             rows={summary.gradePyramid}
             perspective={perspective}
-            name={name}
+            name={ownerName}
             onSeeAll={actions.onSeeAllGrades}
           />
         ),
-      },
-      {
+      });
+    }
+    if (summary.monthSeries.some((entry) => entry.sends > 0)) {
+      list.push({
         key: 'months',
         node: <MonthBarsCard months={summary.monthSeries} selectedMonth={summary.focusMonth} />,
-      },
-    );
+      });
+    }
     if (summary.focusMonth && focusEntry) {
       list.push({
         key: 'days',
@@ -141,9 +146,14 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         ),
       });
     }
-    list.push(
-      { key: 'logbook', node: <LogbookPreviewCard entries={logbook} onSeeAll={actions.onSeeAllLogbook} /> },
-      {
+    if (logbook.length > 0) {
+      list.push({
+        key: 'logbook',
+        node: <LogbookPreviewCard entries={logbook} onSeeAll={actions.onSeeAllLogbook} />,
+      });
+    }
+    if (sessions.length > 0) {
+      list.push({
         key: 'sessions',
         node: (
           <SessionsPreviewCard
@@ -152,8 +162,8 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
             onOpenSession={actions.onOpenSession}
           />
         ),
-      },
-    );
+      });
+    }
     return list;
   }, [
     isOwn,
@@ -162,9 +172,8 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     topSends,
     Thumbnail,
     summary,
-    scope.boardType,
     perspective,
-    name,
+    ownerName,
     focusEntry,
     today,
     logbook,
@@ -190,7 +199,6 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
           identity={identity}
           recap={isOwn && summary.recap ? { kind: summary.recap.kind, month: summary.recap.month } : null}
           onPlayRecap={actions.onPlayRecap}
-          onShareRecap={actions.onShareRecap}
           topBleed={topBleed}
         />
       }

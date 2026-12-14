@@ -9,7 +9,7 @@ import type {
   ResolvedProfileScope,
 } from '@boardsesh/profile-stats';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Fragment, memo, useMemo, type ReactNode } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
@@ -43,10 +43,12 @@ export type ProfileHeroViewProps = {
   onScopePress: () => void;
   /** Another climber's profile: avatar, name and Follow above the sentence. */
   identity?: HeroIdentity;
-  /** The month recap, when there is one. Own profile only; the action is a quiet text link. */
+  /**
+   * The month recap, when there is one. Own profile only; the action is one quiet text link.
+   * Sharing lives inside the recap it opens.
+   */
   recap?: { kind: RecapKind; month: string } | null;
   onPlayRecap?: () => void;
-  onShareRecap?: () => void;
   /** How far the wash reaches up behind the transparent bar and large title. */
   topBleed?: number;
 };
@@ -71,7 +73,6 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   identity,
   recap,
   onPlayRecap,
-  onShareRecap,
   topBleed = 0,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
@@ -154,15 +155,14 @@ export const ProfileHeroView = memo(function ProfileHeroView({
       </PressableSurface>
       <Text variant={HEADLINE_VARIANT} emphasized accessibilityRole="header" style={styles.headline}>
         {runs.map((run, index) => (
-          <Fragment key={`${index}-${run.text}`}>
-            <Text
-              variant={HEADLINE_VARIANT}
-              emphasized
-              color={run.tone === 'quiet' ? systemColors.secondaryLabel : undefined}
-            >
-              {run.text}
-            </Text>
-          </Fragment>
+          <Text
+            key={`${index}-${run.text}`}
+            variant={HEADLINE_VARIANT}
+            emphasized
+            color={run.tone === 'quiet' ? systemColors.secondaryLabel : undefined}
+          >
+            {run.text}
+          </Text>
         ))}
       </Text>
       {isEmpty ? null : (
@@ -178,9 +178,6 @@ export const ProfileHeroView = memo(function ProfileHeroView({
                 }
                 onPress={onPlayRecap}
               />
-              {onShareRecap ? (
-                <TextAction label={t('mobile.profileSummary.recap.share')} onPress={onShareRecap} />
-              ) : null}
             </View>
           ) : null}
           <View style={styles.stats}>
@@ -241,14 +238,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   headline: { marginTop: spacing[2] },
-  // Wraps at large text sizes rather than cutting "Share recap" off the edge.
-  recapRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: spacing[4],
-    marginTop: spacing[1],
-  },
+  recapRow: { alignItems: 'flex-start', marginTop: spacing[1] },
   stats: { flexDirection: 'row', marginTop: spacing[4] },
   stat: { flex: 1, gap: 2, alignItems: 'flex-start', justifyContent: 'flex-end' },
   statDivided: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: spacing[3] },

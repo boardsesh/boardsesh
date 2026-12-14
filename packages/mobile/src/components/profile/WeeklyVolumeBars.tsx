@@ -5,7 +5,7 @@ import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import type { ProfileConsistency, ProfileWeekEntry } from '@boardsesh/profile-stats';
 import { useProfileFormat } from './use-profile-format';
-import { buildWeekBars, consistencyLine } from './weekly-bars';
+import { buildWeekBars, consistencyLine, type WeekBar } from './weekly-bars';
 
 export type WeeklyVolumeBarsProps = {
   /** The trailing 12 weeks, oldest first; the last one is the current week. */
@@ -14,16 +14,18 @@ export type WeeklyVolumeBarsProps = {
 };
 
 const PLOT_HEIGHT = 64;
-// Room above the plot for the current week's value.
+// Room above the tallest bar for its count.
 const VALUE_ROOM = 18;
 const STUB_HEIGHT = 3;
 const BAR_WIDTH_SHARE = '62%';
+const LABEL_MAX_FONT_SCALE = 1.3;
 
 /**
  * Sends per week for the trailing 12 weeks, drawn straight on the hero (no card). Height carries
- * the value; the current week is the accent bar and prints its own count. A week with no send is
- * a short neutral stub on the baseline: a gap, never a mark of failure. The busiest week's count
- * is printed once as a quiet axis label, and the caption under the bars says how many of the
+ * the value; the current week is the accent bar. Two counts are printed above their bars, the
+ * current week's and the busiest week's, so the scale reads without an axis. A week with no send
+ * is a short neutral stub on the baseline: a gap, never a mark of failure. With no send in any of
+ * the weeks the plot is left out and only the caption stays. The caption says how many of the
  * weeks had climbing, in words that never mention a streak.
  */
 export const WeeklyVolumeBars = memo(function WeeklyVolumeBars({ weeks, consistency }: WeeklyVolumeBarsProps) {
@@ -31,19 +33,13 @@ export const WeeklyVolumeBars = memo(function WeeklyVolumeBars({ weeks, consiste
   const { t, count, monthShort } = useProfileFormat();
   const { bars, max } = useMemo(() => buildWeekBars(weeks), [weeks]);
   const line = consistencyLine(consistency, weeks);
-  const fillOf = (highlighted: boolean, hasValue: boolean) => {
-    if (highlighted) {
-      return systemColors.accent;
-    }
-    return hasValue ? systemColors.secondaryLabel : systemColors.tertiaryLabel;
-  };
 
   const caption = (() => {
     switch (line) {
       case 'none':
-        return t('mobile.profileSummary.weeks.consistencyNone');
-      case 'back':
-        return t('mobile.profileSummary.weeks.consistencyBack');
+        return t('mobile.profileSummary.weeks.consistencyNone', { total: consistency.totalWeeks });
+      case 'thisWeek':
+        return t('mobile.profileSummary.weeks.consistencyThisWeek');
       case 'one':
         return t('mobile.profileSummary.weeks.consistencyOne');
       case 'many':
@@ -54,68 +50,80 @@ export const WeeklyVolumeBars = memo(function WeeklyVolumeBars({ weeks, consiste
     }
   })();
   const currentSends = bars.length > 0 ? bars[bars.length - 1].sends : 0;
-  const summary = `${t('mobile.profileSummary.weeks.a11y', {
+  const summary = t('mobile.profileSummary.weeks.a11y', {
     count: bars.length,
     max: count('sends', max),
+    current: count('sends', currentSends),
     consistency: caption,
-  })} ${t('mobile.profileSummary.weeks.current')}: ${count('sends', currentSends)}.`;
+  });
 
   return (
     <View style={styles.root}>
-      <View accessible accessibilityRole="image" accessibilityLabel={summary}>
-        <View style={styles.axisRow}>
-          <Text variant="caption2" tone="tertiary" numeric maxFontSizeMultiplier={1.3}>
-            {max > 0 ? max : ''}
-          </Text>
+      {max > 0 ? (
+        <View accessible accessibilityRole="image" accessibilityLabel={summary}>
+          <View style={[styles.plot, { borderBottomColor: systemColors.separator }]}>
+            {bars.map((bar) => (
+              <WeekColumn key={bar.weekStart} bar={bar} />
+            ))}
+          </View>
+          <View style={styles.labelRow}>
+            {bars.map((bar) => (
+              <View key={bar.weekStart} style={styles.labelCell}>
+                {bar.monthLabel ? (
+                  <Text
+                    variant="caption2"
+                    tone="secondary"
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
+                    style={styles.label}
+                  >
+                    {monthShort(bar.monthLabel)}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
         </View>
-        <View style={[styles.plot, { borderBottomColor: systemColors.separator }]}>
-          {bars.map((bar) => (
-            <View key={bar.weekStart} style={styles.column}>
-              {bar.isCurrent && bar.sends > 0 ? (
-                <Text variant="caption2" emphasized numeric maxFontSizeMultiplier={1.3} style={styles.value}>
-                  {bar.sends}
-                </Text>
-              ) : null}
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    height: bar.share > 0 ? Math.round(bar.share * PLOT_HEIGHT) : STUB_HEIGHT,
-                    backgroundColor: fillOf(bar.isCurrent, bar.share > 0),
-                  },
-                ]}
-              />
-            </View>
-          ))}
-        </View>
-        <View style={styles.labelRow}>
-          {bars.map((bar) => (
-            <View key={bar.weekStart} style={styles.labelCell}>
-              {bar.monthLabel ? (
-                <Text
-                  variant="caption2"
-                  tone="secondary"
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={1.3}
-                  style={styles.label}
-                >
-                  {monthShort(bar.monthLabel)}
-                </Text>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      </View>
-      <Text variant="footnote" tone="secondary" style={styles.caption}>
+      ) : null}
+      <Text variant="footnote" tone="secondary" style={max > 0 ? styles.caption : null}>
         {caption}
       </Text>
     </View>
   );
 });
 
+const WeekColumn = memo(function WeekColumn({ bar }: { bar: WeekBar }) {
+  const { systemColors } = useTheme();
+  let fill = bar.share > 0 ? systemColors.secondaryLabel : systemColors.tertiaryLabel;
+  if (bar.isCurrent) {
+    fill = systemColors.accent;
+  }
+  return (
+    <View style={styles.column}>
+      {bar.labelled ? (
+        <Text
+          variant="caption2"
+          emphasized={bar.isCurrent}
+          tone={bar.isCurrent ? 'primary' : 'secondary'}
+          numeric
+          maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
+          style={styles.value}
+        >
+          {bar.sends}
+        </Text>
+      ) : null}
+      <View
+        style={[
+          styles.bar,
+          { height: bar.share > 0 ? Math.round(bar.share * PLOT_HEIGHT) : STUB_HEIGHT, backgroundColor: fill },
+        ]}
+      />
+    </View>
+  );
+});
+
 const styles = StyleSheet.create({
-  root: { marginTop: spacing[4] },
-  axisRow: { alignItems: 'flex-end', minHeight: spacing[4] },
+  root: { marginTop: spacing[3] },
   plot: {
     flexDirection: 'row',
     alignItems: 'flex-end',
