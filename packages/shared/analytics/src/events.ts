@@ -1051,7 +1051,6 @@ export const SHARED_EVENTS = {
   FirstRunExposed: 'First Run Exposed',
   FirstRunCardAction: 'First Run Card Action',
   BoardLightsDeclined: 'Board Lights Declined',
-
   // Mobile-only (#6002). `Favorite Toggle` gained `connected` (this phone's
   // Bluetooth link at the tap) on both live mobile sites (`mobile_play_drawer`,
   // `mobile_climb_actions`); always filter it on `action = 'added'`.
@@ -1074,7 +1073,6 @@ export const SHARED_EVENTS = {
   // unknown), crossBoard (true when the draft is on a different board type or
   // layout than the active board) }.
   ClimbDraftOpened: 'Climb Draft Opened',
-
   BetaVideoAdded: 'Beta Video Added',
   // Board ENTITY creation — adding a wall to your boards (distinct from the
   // board-presence events below, which are about being on one). Added with
@@ -2225,6 +2223,8 @@ export const SHARED_EVENTS = {
   // a query on the toggle tap. The queue depth is already on the drain and
   // offline-read events.
   OfflineModeToggled: 'Offline Mode Toggled',
+  ProfileTabSwitched: 'Profile Tab Switched',
+  ProfileChartInteracted: 'Profile Chart Interacted',
 } as const;
 
 export type SharedEventKey = keyof typeof SHARED_EVENTS;

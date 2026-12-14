@@ -31,8 +31,12 @@ vi.mock('../../SectionHeader', () => ({
   SectionHeader: ({ title }: { title: string }) => createElement('h2', {}, title),
 }));
 vi.mock('../YouCharts', () => ({
-  StackedBarChart: ({ bars }: { bars: unknown[] | null }) =>
-    createElement('div', { 'data-testid': 'stacked-bar-chart', 'data-bars': bars?.length ?? 0 }),
+  StackedBarChart: ({ bars, trackAs }: { bars: unknown[] | null; trackAs?: string }) =>
+    createElement('div', {
+      'data-testid': 'stacked-bar-chart',
+      'data-bars': bars?.length ?? 0,
+      'data-track-as': trackAs,
+    }),
 }));
 
 import { GradeDistributionSection } from '../GradeDistributionSection';
@@ -74,6 +78,8 @@ describe('GradeDistributionSection', () => {
     );
     expect(queryByTestId('grade-dot-strip')).toBeNull();
     expect(getByTestId('stacked-bar-chart').getAttribute('data-bars')).toBe('2');
+    // The chart reports `Profile Chart Interacted` under its Progress id.
+    expect(getByTestId('stacked-bar-chart').getAttribute('data-track-as')).toBe('grade_distribution');
   });
 
   it('keeps the chart’s own empty state when there is nothing to draw', () => {

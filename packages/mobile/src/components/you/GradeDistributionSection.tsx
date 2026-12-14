@@ -43,6 +43,7 @@ export const GradeDistributionSection = memo(function GradeDistributionSection({
           <StackedBarChart
             bars={stackedBars?.bars ?? null}
             colorBy="layout"
+            trackAs="grade_distribution"
             gradeAxis
             emptyLabel={t('empty.noAscentData')}
             legend={legend}

@@ -1,9 +1,11 @@
 import { Fragment, memo, useCallback, useMemo, useState } from 'react';
+import type { ProfileChartId } from '@boardsesh/analytics';
 import { View, Pressable, StyleSheet, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Rect } from 'react-native-svg';
 import type { RawActivityDay, RawActivityHeatmap } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
+import { useChartInteractionTracking } from './use-chart-interaction-tracking';
 import { useTheme } from '../../providers/theme-provider';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -41,6 +43,7 @@ const WEEK_START_OPTIONS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 
 
 type ActivityHeatmapProps = {
   heatmap: RawActivityHeatmap;
+  trackAs?: ProfileChartId;
 };
 
 /**
@@ -53,12 +56,13 @@ type ActivityHeatmapProps = {
  * reads out the days climbed in it. Single instance on a scroll screen, so the
  * SVG grid isn't subject to the list-virtualization rule.
  */
-export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ heatmap, trackAs }: ActivityHeatmapProps) {
   const { colorScheme, chartColors, brandColors } = useTheme();
   const { t, i18n } = useTranslation('profile');
   const locale = i18n.language;
   const [width, setWidth] = useState(0);
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const trackInteraction = useChartInteractionTracking(trackAs);
 
   const weeks = useMemo(() => chunkIntoWeeks(heatmap.days), [heatmap.days]);
 
@@ -194,8 +198,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
         return;
       }
       setSelectedDayKey((current) => (current === day.date ? null : day.date));
+      trackInteraction('tap');
     },
-    [shown, pitch],
+    [shown, pitch, trackInteraction],
   );
 
   const calendarAnchor = useShowcaseAnchor('activity-calendar');
