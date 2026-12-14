@@ -29,43 +29,9 @@ vi.mock('@sentry/nextjs', async (importOriginal) => ({
   captureMessage: vi.fn(),
 }));
 vi.mock('@auth/drizzle-adapter', () => ({ DrizzleAdapter: vi.fn(() => ({})) }));
-vi.mock('@/app/lib/db/db', () => {
-  function readRows(table: unknown): unknown[] {
-    const rows = databaseRows.get(table);
-    if (rows instanceof Error) {
-      throw rows;
-    }
-    return rows ?? [];
-  }
-  function query(table: unknown, joinedTables: unknown[]) {
-    const limit = async () =>
-      readRows(table).map((row) =>
-        joinedTables.reduce<object>(
-          (merged, joined) => ({ ...(readRows(joined)[0] as object | undefined), ...merged }),
-          row as object,
-        ),
-      );
-    return {
-      leftJoin: (joined: unknown) => query(table, [...joinedTables, joined]),
-      where: () => ({ orderBy: () => ({ limit }), limit }),
-    };
-  }
-  function insert() {
-    return {
-      values: (row: { identifier: string; token: string }) => ({
-        onConflictDoNothing: () => ({
-          returning: async () => {
-            if (insertedMarkers.has(row.identifier)) {
-              return [];
-            }
-            insertedMarkers.add(row.identifier);
-            return [{ token: row.token }];
-          },
-        }),
-      }),
-    };
-  }
-  return { getDb: () => ({ select: () => ({ from: (table: unknown) => query(table, []) }), insert }) };
+vi.mock('@/app/lib/db/db', async () => {
+  const { authClaimDatabase } = await import('./fixtures/auth-claim-database');
+  return authClaimDatabase(databaseRows, insertedMarkers);
 });
 // Most age tests isolate callbacks; transfer publication cases retain the real
 // response buffer and replace only the primary generation admission RPC.
