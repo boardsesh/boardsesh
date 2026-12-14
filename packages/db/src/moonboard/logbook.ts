@@ -6,7 +6,7 @@ import { v5 as uuidv5 } from 'uuid';
 import { classifyMoonBoardLogRow } from '@boardsesh/shared-schema/moonboard-import';
 import { boardseshTicks } from '../schema/app/ascents.js';
 import { boardClimbStats } from '../schema/boards/unified.js';
-import { acquireUserTickMutationLock } from '../queries/ticks/user-tick-mutation-lock.js';
+import { lockUserTicksForImport } from '../queries/ticks/first-imported-tick.js';
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
 import { catalogClimbUuid, terminalCanonicalUuid, HOLDSETUP_TO_LAYOUT } from './identity.js';
 import { moonBoardGradeToDifficultyId } from './identity.js';
@@ -289,7 +289,8 @@ export async function applyMoonBoardLogbook(
     await client.begin(async (connection) => {
       const db = drizzle(Object.assign(connection, { options: client.options }) as unknown as postgres.Sql);
       // This MUST precede candidate reads and row locks, matching edit/delete writers.
-      await acquireUserTickMutationLock(db, userId);
+      // It also freezes the first-import time before a claim relabels a native tick.
+      await lockUserTicksForImport(db, userId, 'moonboard');
       await connection`SELECT pg_advisory_xact_lock(hashtext(${`moonboard-logbook:${userId}`}))`;
       const receipts = await connection<{ entry_id: string }[]>`
         SELECT entry_id FROM moonboard_logbook_entries WHERE user_id = ${userId} AND account_id = ${accountId}`;

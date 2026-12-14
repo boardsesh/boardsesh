@@ -25,4 +25,5 @@ export const recentMigrationsSQL = `
   ${migration('0367_new_benchmark_marks')};
   DROP TABLE IF EXISTS user_logbook_imports, user_logbook_import_offers;
   ${withoutEnumChanges(migration('0369_logbook_import_onboarding'))};
+  ${migration('0370_logbook_first_imported_at')};
 `;

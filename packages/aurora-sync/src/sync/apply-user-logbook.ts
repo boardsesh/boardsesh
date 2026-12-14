@@ -9,7 +9,7 @@ import {
   adoptionMatchScoreSeconds,
   MAX_USER_UTC_OFFSET_SECONDS,
   NATURAL_KEY_TOLERANCE_SECONDS,
-  acquireUserTickMutationLock,
+  lockUserTicksForImport,
   type ClimbStatsKey,
   type ClimbStatsRecompute,
   type TickTimeSample,
@@ -1026,9 +1026,9 @@ export async function applyAuroraAscents(
     }
   }
 
-  // Shared with updateTick/deleteTick and Kilter log apply. The caller owns
-  // the transaction; take this before the first target/tombstone SELECT.
-  await acquireUserTickMutationLock(db, userId);
+  // The tick lock shared with updateTick/deleteTick and Kilter log apply, then
+  // the first-import stamp, both before the first target/tombstone SELECT.
+  await lockUserTicksForImport(db, userId, boardName);
 
   touchedKeys.push(...(await applyAuroraTombstones(db, boardName, userId, tombstoneIds)));
 
@@ -1082,7 +1082,7 @@ export async function applyAuroraBids(
     }
   }
 
-  await acquireUserTickMutationLock(db, userId);
+  await lockUserTicksForImport(db, userId, boardName);
 
   const unique = dedupeByAuroraId(live);
   for (const batch of chunk(unique, WRITE_CHUNK_SIZE)) {

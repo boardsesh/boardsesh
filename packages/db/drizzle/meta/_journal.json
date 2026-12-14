@@ -2591,6 +2591,13 @@
       "when": 1797251216353,
       "tag": "0369_logbook_import_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797273569607,
+      "tag": "0370_logbook_first_imported_at",
+      "breakpoints": true
     }
   ]
 }

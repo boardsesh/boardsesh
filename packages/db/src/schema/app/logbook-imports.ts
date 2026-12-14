@@ -11,10 +11,14 @@ import { users } from '../auth/users';
  *   same brand stays quiet.
  * - `arrival_seen_at` is set when the climber closes the arrival replay; the
  *   Home card stops offering it from then on.
+ * - `first_imported_at` is when the brand's first imported (non-native) tick
+ *   landed in Boardsesh. Written once, where unset, and never moved
+ *   (`recordFirstImportedTick` in queries/ticks/first-imported-tick.ts): a sync
+ *   that rewrites an imported row's `aurora_synced_at` cannot re-date the arrival.
  *
  * `board_type` is checked in code against the brands Boardsesh imports from,
  * not with a CHECK constraint (drizzle-kit does not diff those reliably).
- * A row exists only once one of the two marks is written.
+ * A row exists only once one of the marks is written.
  */
 export const userLogbookImports = pgTable(
   'user_logbook_imports',
@@ -25,6 +29,7 @@ export const userLogbookImports = pgTable(
     boardType: text('board_type').notNull(),
     arrivalNotifiedAt: timestamp('arrival_notified_at', { withTimezone: true }),
     arrivalSeenAt: timestamp('arrival_seen_at', { withTimezone: true }),
+    firstImportedAt: timestamp('first_imported_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

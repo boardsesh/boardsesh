@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
 import { notificationDeliveries, notifications, userLogbookImports } from '@boardsesh/db/schema';
 import { db } from '../db/client';
@@ -48,7 +48,7 @@ async function arrivalMarks(userId: string) {
   return db
     .select({ boardType: userLogbookImports.boardType, notifiedAt: userLogbookImports.arrivalNotifiedAt })
     .from(userLogbookImports)
-    .where(eq(userLogbookImports.userId, userId));
+    .where(and(eq(userLogbookImports.userId, userId), isNotNull(userLogbookImports.arrivalNotifiedAt)));
 }
 
 /** A Kilter link made `linkedDaysAgo`, its copy finished, and imported ticks stored `importedDaysAgo`. */
