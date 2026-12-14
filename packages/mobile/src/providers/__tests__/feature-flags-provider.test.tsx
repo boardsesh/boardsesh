@@ -4,6 +4,7 @@ import { renderHook, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  FEATURE_FLAG_DEFINITIONS,
   FeatureFlagsProvider,
   useAnonymousClimbViewEnabled,
   useBoardseshGradeEnabled,
@@ -263,5 +264,12 @@ describe('FeatureFlagsProvider', () => {
       result.current.clearOverride('kilter-oauth-linking');
     });
     expect(result.current.overrides).toEqual({});
+  });
+});
+
+describe('FEATURE_FLAG_DEFINITIONS', () => {
+  it('lists each flag once, so Developer settings shows one switch per flag', () => {
+    const keys = FEATURE_FLAG_DEFINITIONS.map((definition) => definition.key);
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
   });
 });
