@@ -132,7 +132,10 @@
     "requestTitle": "Solicitudes",
     "requestAnonymous": "Alguien",
     "followRequestBody": "{{name}} quiere seguirte",
-    "boardAccessRequestBody": "{{name}} quiere escalar en tu plafón"
+    "boardAccessRequestBody": "{{name}} quiere escalar en tu plafón",
+    "logbookArrivedTitle": "Tu logbook de {{brand}} ya está aquí",
+    "logbookArrivedBody_one": "Llegó {{count}} encadene.",
+    "logbookArrivedBody_other": "Llegaron {{count}} encadenes."
   },
   "setupChange": {
     "now": "Ahora {{setup}}",

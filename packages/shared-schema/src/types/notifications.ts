@@ -38,7 +38,8 @@ export type NotificationType =
   | 'gym_claim_denied'
   | 'board_setup_changed_by_climber'
   | 'board_access_requested'
-  | 'board_access_approved';
+  | 'board_access_approved'
+  | 'logbook_import_arrived';
 
 export type Notification = {
   uuid: string;

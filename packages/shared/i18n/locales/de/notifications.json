@@ -132,7 +132,10 @@
     "requestTitle": "Anfragen",
     "requestAnonymous": "Jemand",
     "followRequestBody": "{{name}} möchte dir folgen",
-    "boardAccessRequestBody": "{{name}} möchte an deinem Board klettern"
+    "boardAccessRequestBody": "{{name}} möchte an deinem Board klettern",
+    "logbookArrivedTitle": "Dein {{brand}}-Routenbuch ist da",
+    "logbookArrivedBody_one": "{{count}} Begehung ist angekommen.",
+    "logbookArrivedBody_other": "{{count}} Begehungen sind angekommen."
   },
   "setupChange": {
     "now": "Jetzt {{setup}}",

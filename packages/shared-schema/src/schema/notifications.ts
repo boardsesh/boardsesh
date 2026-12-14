@@ -45,6 +45,8 @@ export const notificationsTypeDefs = /* GraphQL */ `
     board_setup_changed_by_climber
     board_access_requested
     board_access_approved
+    "Push only: the feed never lists it (services/logbook-import/arrival-sweep.ts)."
+    logbook_import_arrived
   }
 
   """

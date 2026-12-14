@@ -132,7 +132,10 @@
     "requestTitle": "Richieste",
     "requestAnonymous": "Qualcuno",
     "followRequestBody": "{{name}} vuole seguirti",
-    "boardAccessRequestBody": "{{name}} vuole arrampicare sul tuo pannello"
+    "boardAccessRequestBody": "{{name}} vuole arrampicare sul tuo pannello",
+    "logbookArrivedTitle": "Il tuo diario {{brand}} è arrivato",
+    "logbookArrivedBody_one": "È arrivata {{count}} ripetizione.",
+    "logbookArrivedBody_other": "Sono arrivate {{count}} ripetizioni."
   },
   "setupChange": {
     "now": "Ora {{setup}}",

@@ -61,8 +61,14 @@ export const logbookImportTypeDefs = /* GraphQL */ `
     ticksAdded: Int!
     "ISO 8601. When the link or the import request was made. Null when unknown."
     startedAt: String
-    "ISO 8601. When the copy last finished. Null until it has."
+    """
+    ISO 8601. When this brand's logbook first arrived: the MoonBoard import's
+    completion, else when the first imported tick landed. Set only for DONE and
+    NEEDS_RELINK. Routine syncs after the first copy do not move it.
+    """
     finishedAt: String
+    "ISO 8601. When the climber closed this brand's arrival replay. Null until then."
+    arrivalSeenAt: String
   }
 
   "A climb from an imported logbook, with what is needed to draw it on the board."

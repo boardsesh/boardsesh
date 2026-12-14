@@ -132,7 +132,10 @@
     "requestTitle": "Demandes",
     "requestAnonymous": "Quelqu’un",
     "followRequestBody": "{{name}} veut te suivre",
-    "boardAccessRequestBody": "{{name}} veut grimper sur ta board"
+    "boardAccessRequestBody": "{{name}} veut grimper sur ta board",
+    "logbookArrivedTitle": "Ton carnet {{brand}} est arrivé",
+    "logbookArrivedBody_one": "{{count}} croix importée.",
+    "logbookArrivedBody_other": "{{count}} croix importées."
   },
   "setupChange": {
     "now": "Maintenant {{setup}}",

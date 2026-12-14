@@ -5902,9 +5902,15 @@ export type LogbookImportState =
 /** One board brand's import for the signed-in climber. */
 export type LogbookImportStatus = {
   __typename?: 'LogbookImportStatus';
+  /** ISO 8601. When the climber closed this brand's arrival replay. Null until then. */
+  arrivalSeenAt?: Maybe<Scalars['String']['output']>;
   /** kilter, tension, decoy, touchstone, grasshopper, soill or moonboard. */
   boardType: Scalars['String']['output'];
-  /** ISO 8601. When the copy last finished. Null until it has. */
+  /**
+   * ISO 8601. When this brand's logbook first arrived: the MoonBoard import's
+   * completion, else when the first imported tick landed. Set only for DONE and
+   * NEEDS_RELINK. Routine syncs after the first copy do not move it.
+   */
   finishedAt?: Maybe<Scalars['String']['output']>;
   /** ISO 8601. When the link or the import request was made. Null when unknown. */
   startedAt?: Maybe<Scalars['String']['output']>;
@@ -8374,6 +8380,8 @@ export type NotificationType =
   | 'gym_claimed_with_your_board'
   | 'gym_report_opened'
   | 'gym_report_resolved'
+  /** Push only: the feed never lists it (services/logbook-import/arrival-sweep.ts). */
+  | 'logbook_import_arrived'
   | 'new_climb'
   | 'new_climb_global'
   | 'new_climbs_synced'
@@ -20652,6 +20660,7 @@ export type LogbookImportStatusResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LogbookImportStatus'] = ResolversParentTypes['LogbookImportStatus'],
 > = ResolversObject<{
+  arrivalSeenAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   finishedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   startedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

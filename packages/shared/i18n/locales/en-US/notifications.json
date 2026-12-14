@@ -132,7 +132,10 @@
     "requestTitle": "Requests",
     "requestAnonymous": "Someone",
     "followRequestBody": "{{name}} wants to follow you",
-    "boardAccessRequestBody": "{{name}} wants to climb on your board"
+    "boardAccessRequestBody": "{{name}} wants to climb on your board",
+    "logbookArrivedTitle": "Your {{brand}} logbook is in",
+    "logbookArrivedBody_one": "{{count}} send landed.",
+    "logbookArrivedBody_other": "{{count}} sends landed."
   },
   "setupChange": {
     "now": "Now {{setup}}",
