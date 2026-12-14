@@ -822,7 +822,7 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | Event | Properties | When |
 | --- | --- | --- |
 | `Profile Scope Changed` | `period` (`month` / `year` / `allTime`), `board_filter` (a board type is picked), `own` | A row in the hero's scope pop-up that changes what is asked for. Picking the row already asked for fires nothing |
-| `Logbook Opened` | `source` (`profile_card`) | See all on the Logbook card |
+| `Logbook Opened` | `source` (`profile_card` here; the Logbook adds `profile_bar` / `deep_link` / `other`), `own` | See all on the Logbook card |
 | `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | `shown` once per Profile mount while the hint is up; `opened` on its button; `dismissed` on its close |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
 | `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social`), `own` | A top send, a session row or See all on Sessions, or the followers line |

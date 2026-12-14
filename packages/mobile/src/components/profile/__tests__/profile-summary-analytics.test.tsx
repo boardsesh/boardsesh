@@ -157,11 +157,11 @@ describe('scope, logbook and tap events', () => {
   });
 
   it('marks the logbook as opened from the profile card and names tapped sections', () => {
-    trackLogbookOpenedFromProfile();
+    trackLogbookOpenedFromProfile('self');
     trackProfileSectionTapped('sessions', 'other');
 
     expect(tracked.calls).toEqual([
-      ['Logbook Opened', { source: 'profile_card' }],
+      ['Logbook Opened', { source: 'profile_card', own: true }],
       ['Profile Section Tapped', { section: 'sessions', own: false }],
     ]);
   });

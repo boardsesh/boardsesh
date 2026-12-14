@@ -22,7 +22,11 @@ describe('profile summary events', () => {
       name: 'Profile Scope Changed',
       properties: { period: 'year', board_filter: true, own: true },
     });
-    expect(logbookOpenedFromProfile()).toEqual({ name: 'Logbook Opened', properties: { source: 'profile_card' } });
+    // The Logbook's own contract: `Logbook Opened { source, own }`, so the two PRs share one event.
+    expect(logbookOpenedFromProfile({ own: true })).toEqual({
+      name: 'Logbook Opened',
+      properties: { source: 'profile_card', own: true },
+    });
     expect(importHintEvent('dismissed')).toEqual({ name: 'Import Hint', properties: { action: 'dismissed' } });
     expect(profileSectionsEdited({ hiddenCount: 2, reordered: false })).toEqual({
       name: 'Profile Sections Edited',

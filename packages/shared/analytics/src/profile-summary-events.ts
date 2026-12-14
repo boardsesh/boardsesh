@@ -6,7 +6,10 @@
 //
 // Scope Changed { period, board_filter, own }: the climber picked a row in the
 // hero's scope pop-up that changed what was asked for.
-// Logbook Opened { source }: See all on the Profile's logbook card.
+// Logbook Opened { source, own }: See all on the Profile's logbook card. The
+// name and shape are the Logbook's own contract (source is one of
+// `profile_card`, `profile_bar`, `deep_link`, `other`); this screen only sends
+// `profile_card`, so the Logbook PR adds its sources without changing either.
 // Import Hint { action }: `shown` once per Profile mount, then `opened` or `dismissed`.
 // Sections Edited { hidden_count, reordered }: once when Edit sections closes
 // after a change, counting every hidden section and whether the order moved.
@@ -49,8 +52,9 @@ export function profileScopeChanged(input: {
   };
 }
 
-export function logbookOpenedFromProfile(): ProfileSummaryEventPayload {
-  return { name: PROFILE_SUMMARY_EVENTS.LogbookOpened, properties: { source: 'profile_card' } };
+/** `Logbook Opened` from the Profile's Logbook card. `own`: the viewer's own logbook, as on the Logbook events. */
+export function logbookOpenedFromProfile(input: { own: boolean }): ProfileSummaryEventPayload {
+  return { name: PROFILE_SUMMARY_EVENTS.LogbookOpened, properties: { source: 'profile_card', own: input.own } };
 }
 
 export function importHintEvent(action: ImportHintAction): ProfileSummaryEventPayload {

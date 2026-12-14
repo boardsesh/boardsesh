@@ -176,7 +176,7 @@ export const ProfileScreen = memo(function ProfileScreen({
       // The full Logbook and Sessions sit on pushed screens in this tab's stack.
       onSeeAllLogbook: isSelf
         ? () => {
-            trackLogbookOpenedFromProfile();
+            trackLogbookOpenedFromProfile(mode);
             router.push('/profile/logbook');
           }
         : undefined,
