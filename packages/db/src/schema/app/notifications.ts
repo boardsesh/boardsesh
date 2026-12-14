@@ -46,6 +46,10 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   // request, to the board's owner, and the yes, to the climber who asked.
   'board_access_requested',
   'board_access_approved',
+  // One per climber and board brand: the first time an import of that brand
+  // finishes with ticks in it (services/logbook-arrival-sweep.ts). Push only:
+  // the notifications feed never lists it.
+  'logbook_import_arrived',
 ]);
 
 export const notifications = pgTable(
@@ -114,4 +118,5 @@ export type NotificationType =
   | 'gym_report_resolved'
   | 'gym_claimed_with_your_board'
   | 'gym_claim_denied'
-  | 'board_setup_changed_by_climber';
+  | 'board_setup_changed_by_climber'
+  | 'logbook_import_arrived';

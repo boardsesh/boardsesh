@@ -171,6 +171,13 @@ const DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS = {
   retryDelay: 300,
 } as const;
 
+/**
+ * The backend's five-minute logbook arrival sweep (services/logbook-import/arrival-sweep.ts),
+ * which sends "Your {Brand} logbook is in" once per climber and brand. Exclusive like the
+ * sweeps above; the next run covers anything a failed one left.
+ */
+export const LOGBOOK_ARRIVAL_SWEEP_QUEUE = 'logbook-arrival-sweep';
+
 type TablePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
 /** One GRANT on a `public` table, optionally limited to some columns. */
@@ -1093,24 +1100,16 @@ export async function initializeJobQueueSchema(
       ...POSTHOG_PERSON_DELETION_QUEUE_OPTIONS,
     });
     await boss.updateQueue(POSTHOG_PERSON_DELETION_QUEUE, POSTHOG_PERSON_DELETION_QUEUE_OPTIONS);
-    await boss.createQueue(PARTNER_OAUTH_SWEEP_QUEUE, {
-      partition: false,
-      ...PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS,
-    });
-    const { policy: _partnerSweepPolicy, ...mutablePartnerSweepOptions } = PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS;
-    await boss.updateQueue(PARTNER_OAUTH_SWEEP_QUEUE, mutablePartnerSweepOptions);
-    await boss.createQueue(DIRECTORY_REPORT_SWEEP_QUEUE, {
-      partition: false,
-      ...DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS,
-    });
-    const { policy: _directorySweepPolicy, ...mutableDirectorySweepOptions } = DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS;
-    await boss.updateQueue(DIRECTORY_REPORT_SWEEP_QUEUE, mutableDirectorySweepOptions);
-    await boss.createQueue(PARTNER_CONNECTION_NOTICES_QUEUE, {
-      partition: false,
-      ...PARTNER_CONNECTION_NOTICES_OPTIONS,
-    });
-    const { policy: _connectionNoticePolicy, ...mutableNoticeOptions } = PARTNER_CONNECTION_NOTICES_OPTIONS;
-    await boss.updateQueue(PARTNER_CONNECTION_NOTICES_QUEUE, mutableNoticeOptions);
+    for (const [queue, options] of [
+      [PARTNER_OAUTH_SWEEP_QUEUE, PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS],
+      [DIRECTORY_REPORT_SWEEP_QUEUE, DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS],
+      [LOGBOOK_ARRIVAL_SWEEP_QUEUE, { policy: 'exclusive', expireInSeconds: 240, retryLimit: 1, retryDelay: 60 }],
+      [PARTNER_CONNECTION_NOTICES_QUEUE, PARTNER_CONNECTION_NOTICES_OPTIONS],
+    ] as const) {
+      await boss.createQueue(queue, { partition: false, ...options });
+      const { policy: _policy, ...mutableOptions } = options;
+      await boss.updateQueue(queue, mutableOptions);
+    }
     for (const queue of [APP_WORKOUT_EXPIRY_QUEUE, SESSION_INACTIVITY_QUEUE, PARTNER_WEBHOOK_MAINTENANCE_QUEUE]) {
       await boss.createQueue(queue, {
         partition: false,
