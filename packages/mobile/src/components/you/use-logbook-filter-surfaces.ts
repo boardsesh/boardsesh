@@ -3,6 +3,7 @@
 // picker route, whose picks come back through a handoff addressed to this
 // Logbook alone.
 
+import type { LogbookChangeSurface } from '@boardsesh/analytics';
 import type { LogbookFilterState } from '@boardsesh/logbook';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createFilterPickerHandoffId } from '../../lib/filter-picker-handoff-id';
@@ -10,7 +11,6 @@ import { hapticSelection } from '../../lib/haptics';
 import { subscribeToLogbookSetterSelection } from '../../lib/logbook-setter-handoff';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import type { LogbookRailKind } from './logbook-capsules';
-import type { LogbookChangeSurface } from './use-logbook-filters';
 
 // How long a setter push blocks another one if its picks never come back (a
 // push that didn't land). Longer than the native push animation.

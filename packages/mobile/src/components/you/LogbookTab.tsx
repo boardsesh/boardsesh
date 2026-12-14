@@ -66,7 +66,10 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   const today = useToday();
 
   // Only your own logbook saves its filters; someone else's keeps them for the visit.
-  const logbookFilters = useLogbookFilters({ persist: viewerIsOwner });
+  const logbookFilters = useLogbookFilters({
+    persist: viewerIsOwner,
+    source: viewerIsOwner ? 'own_profile' : 'public_profile',
+  });
   const { filters, sort, name, hydrated } = logbookFilters;
   const surfaces = useLogbookFilterSurfaces({ userId, filters, isPinned, changeFilters: logbookFilters.changeFilters });
   const logbookFeed = useLogbookFeed({ userId, filters, sort, name, today, hydrated });

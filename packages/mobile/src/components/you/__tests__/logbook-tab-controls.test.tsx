@@ -253,6 +253,11 @@ function capsule<K extends Capsule['kind']>(key: string, kind: K): Extract<Capsu
   return found as Extract<Capsule, { kind: K }>;
 }
 
+// Every logbook event names whose logbook it was; most suites here drive your own.
+function expectTracked(event: string, properties: Record<string, unknown>, source = 'own_profile') {
+  expect(analytics.track).toHaveBeenCalledWith(event, { ...properties, source });
+}
+
 async function renderTab(props: Partial<Parameters<typeof LogbookTab>[0]> = {}) {
   const view = render(createElement(LogbookTab, { userId: 'climber-1', ...props }));
   // Let the persisted prefs hydrate (a resolved promise) so the feed opens.
@@ -348,10 +353,7 @@ describe('LogbookTab controls', () => {
     await renderTab();
     act(() => capsule('status', 'menu').onSelect('sends'));
     expect(captured.feedInput).toMatchObject({ statusMode: 'send', flashOnly: false });
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Filter Changed', {
-      fields: 'flashOnly,includeAttempts,includeSends',
-      surface: 'capsule',
-    });
+    expectTracked('Logbook Filter Changed', { fields: 'flashOnly,includeAttempts,includeSends', surface: 'capsule' });
     expect((capsule('filters', 'sheet') as SheetCapsule).count).toBe(1);
   });
 
@@ -359,7 +361,7 @@ describe('LogbookTab controls', () => {
     await renderTab();
     act(() => capsule('sort', 'menu').onSelect('grade'));
     expect(captured.feedInput).toMatchObject({ sortBy: 'hardest', sortOrder: 'desc' });
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Sort Changed', {
+    expectTracked('Logbook Sort Changed', {
       preset: 'hardest',
       sortKey: 'grade',
       direction: 'desc',
@@ -404,7 +406,7 @@ describe('LogbookTab controls', () => {
       vi.advanceTimersByTime(300);
     });
     expect(captured.feedInput).toMatchObject({ climbName: 'crimp' });
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Searched', { length: 5 });
+    expectTracked('Logbook Searched', { length: 5 });
     expect(captured.tokens.map((token) => token.label)).toEqual(['mobile.logbook.capsules.nameToken:crimp']);
     expect((capsule('filters', 'sheet') as SheetCapsule).count).toBe(1);
     expect(captured.sheet?.name).toBe('crimp');
@@ -419,17 +421,11 @@ describe('LogbookTab controls', () => {
     act(() => capsule('filters', 'sheet').onPress());
     act(() => captured.sheet?.onChangeFilters({ benchmarkOnly: true }));
     expect(captured.feedInput).toMatchObject({ benchmarkOnly: true });
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Filter Changed', {
-      fields: 'benchmarkOnly',
-      surface: 'sheet',
-    });
+    expectTracked('Logbook Filter Changed', { fields: 'benchmarkOnly', surface: 'sheet' });
     expect(captured.tokens.map((token) => token.key)).toEqual(['benchmarks']);
     act(() => captured.tokens[0].clear());
     expect(captured.feedInput).not.toHaveProperty('benchmarkOnly');
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Filter Changed', {
-      fields: 'benchmarkOnly',
-      surface: 'token',
-    });
+    expectTracked('Logbook Filter Changed', { fields: 'benchmarkOnly', surface: 'token' });
   });
 
   it("hands the sheet the flat feed's entry total, and no count on the date feed", async () => {
@@ -498,10 +494,7 @@ describe('LogbookTab controls', () => {
 
     act(() => emitLogbookSetterSelection({ handoffId: params.handoffId, setterUsernames: ['alex'], apply: false }));
     expect(captured.feedInput).toMatchObject({ setterUsernames: ['alex'] });
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Filter Changed', {
-      fields: 'setterUsernames',
-      surface: 'setter_picker',
-    });
+    expectTracked('Logbook Filter Changed', { fields: 'setterUsernames', surface: 'setter_picker' });
     // Still open: the back chevron returns to the sheet.
     expect(captured.sheet).not.toBeNull();
 
@@ -512,10 +505,15 @@ describe('LogbookTab controls', () => {
     expect(captured.feedInput).toMatchObject({ setterUsernames: ['alex', 'sam'] });
   });
 
-  it("keeps filters on someone else's logbook to the visit: never reads or writes your saved set", async () => {
+  it("keeps filters on someone else's logbook to the visit and tags its events as theirs", async () => {
     await renderTab({ viewerIsOwner: false });
     act(() => capsule('status', 'menu').onSelect('sends'));
     expect(captured.feedInput).toMatchObject({ statusMode: 'send' });
+    expectTracked(
+      'Logbook Filter Changed',
+      { fields: 'flashOnly,includeAttempts,includeSends', surface: 'capsule' },
+      'public_profile',
+    );
     expect(loadLogbookPrefs).not.toHaveBeenCalled();
     expect(saveLogbookPrefs).not.toHaveBeenCalled();
   });
@@ -547,7 +545,7 @@ describe('LogbookTab controls', () => {
     expect(captured.sheet?.sort).toEqual(logbookSortFor('grade', 'desc'));
     expect(captured.feedInput).not.toHaveProperty('climbName');
     expect(captured.feedInput).toMatchObject({ sortBy: 'hardest', statusMode: 'both' });
-    expect(analytics.track).toHaveBeenCalledWith('Logbook Filter Changed', { fields: 'all', surface: 'empty_state' });
+    expectTracked('Logbook Filter Changed', { fields: 'all', surface: 'empty_state' });
   });
 
   it('says nothing about filters on an unfiltered empty logbook, and never "your" on someone else\'s', async () => {

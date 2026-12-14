@@ -191,6 +191,22 @@ export {
   type QueueSheetOpenedInput,
   type QueueSheetOpenedProps,
 } from './queue-navigation-events';
+// Logbook search, filter and sort (#6363), with `source` since #8682. Mobile-only call site.
+export {
+  logbookSearched,
+  logbookFilterChanged,
+  logbookSortChanged,
+  type LogbookEventSource,
+  type LogbookChangeSurface,
+  type LogbookSortPresetProperty,
+  type LogbookEventPayload,
+  type LogbookSearchedInput,
+  type LogbookSearchedProps,
+  type LogbookFilterChangedInput,
+  type LogbookFilterChangedProps,
+  type LogbookSortChangedInput,
+  type LogbookSortChangedProps,
+} from './logbook-events';
 export {
   PROFILE_TAB_IDS,
   PROFILE_CHART_IDS,

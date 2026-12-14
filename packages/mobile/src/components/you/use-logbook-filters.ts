@@ -3,7 +3,14 @@
 // debounce and one stable handler per control surface, each of which tracks
 // its change once before committing it.
 
-import { SHARED_EVENTS } from '@boardsesh/analytics';
+import {
+  logbookFilterChanged,
+  logbookSearched,
+  logbookSortChanged,
+  type AnalyticsEventProperties,
+  type LogbookChangeSurface,
+  type LogbookEventSource,
+} from '@boardsesh/analytics';
 import {
   DEFAULT_LOGBOOK_FILTERS,
   logbookSortKeyOf,
@@ -17,8 +24,10 @@ import { useLogbookSearch } from './use-logbook-search';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** Where a filter or sort change came from, for `Logbook Filter Changed` / `Logbook Sort Changed`. */
-export type LogbookChangeSurface = 'capsule' | 'rail' | 'sheet' | 'token' | 'setter_picker' | 'empty_state';
+/** Sends a `{ name, properties }` pair from `@boardsesh/analytics`' logbook builders. */
+function trackLogbookEvent({ name, properties }: { name: string; properties: AnalyticsEventProperties }) {
+  track(name, properties);
+}
 
 export type UseLogbookFiltersOptions = {
   /**
@@ -26,9 +35,11 @@ export type UseLogbookFiltersOptions = {
    * them for the visit. Read once at mount (see `useLogbookSearch`).
    */
   persist: boolean;
+  /** Whose logbook this is, sent with every logbook event. */
+  source: LogbookEventSource;
 };
 
-export function useLogbookFilters({ persist }: UseLogbookFiltersOptions) {
+export function useLogbookFilters({ persist, source }: UseLogbookFiltersOptions) {
   // Logbook search/filter/sort state. The name is typed in the filter sheet and
   // debounced before it commits to the query. Only your own logbook saves its
   // filters; someone else's keeps them for the visit.
@@ -42,23 +53,26 @@ export function useLogbookFilters({ persist }: UseLogbookFiltersOptions) {
   // the grade, date or setter values; `surface` says which control made it.
   const changeFilters = useCallback(
     (patch: Partial<LogbookFilterState>, surface: LogbookChangeSurface) => {
-      track(SHARED_EVENTS.LogbookFilterChanged, { fields: Object.keys(patch).sort().join(','), surface });
+      trackLogbookEvent(logbookFilterChanged({ fields: Object.keys(patch).sort().join(','), surface, source }));
       setFilters(patch);
     },
-    [setFilters],
+    [setFilters, source],
   );
   const changeSort = useCallback(
     (nextSort: LogbookSortState, surface: LogbookChangeSurface) => {
       const { key, direction } = logbookSortKeyOf(nextSort);
-      track(SHARED_EVENTS.LogbookSortChanged, {
-        preset: nextSort.mode === 'preset' ? nextSort.preset : 'custom',
-        sortKey: key,
-        direction,
-        surface,
-      });
+      trackLogbookEvent(
+        logbookSortChanged({
+          preset: nextSort.mode === 'preset' ? nextSort.preset : 'custom',
+          sortKey: key,
+          direction,
+          surface,
+          source,
+        }),
+      );
       setSort(nextSort);
     },
-    [setSort],
+    [setSort, source],
   );
   // One stable handler per surface, so the memo'd row, rail and sheet hold.
   const handleCapsuleFilters = useCallback(
@@ -93,11 +107,11 @@ export function useLogbookFilters({ persist }: UseLogbookFiltersOptions) {
       debounceTimerRef.current = setTimeout(() => {
         setName(nextName);
         if (nextName) {
-          track(SHARED_EVENTS.LogbookSearched, { length: nextName.length });
+          trackLogbookEvent(logbookSearched({ length: nextName.length, source }));
         }
       }, SEARCH_DEBOUNCE_MS);
     },
-    [setName],
+    [setName, source],
   );
   // The field's ×, the name token and Reset clear the committed term at once.
   const clearName = useCallback(() => {
@@ -111,19 +125,19 @@ export function useLogbookFilters({ persist }: UseLogbookFiltersOptions) {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
-    track(SHARED_EVENTS.LogbookFilterChanged, { fields: 'reset', surface: 'sheet' });
+    trackLogbookEvent(logbookFilterChanged({ fields: 'reset', surface: 'sheet', source }));
     reset();
-  }, [reset]);
+  }, [reset, source]);
 
   // The empty state's "Clear filters": every filter and the name, not the sort.
   const handleClearFilters = useCallback(() => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
-    track(SHARED_EVENTS.LogbookFilterChanged, { fields: 'all', surface: 'empty_state' });
+    trackLogbookEvent(logbookFilterChanged({ fields: 'all', surface: 'empty_state', source }));
     setName('');
     setFilters(DEFAULT_LOGBOOK_FILTERS);
-  }, [setName, setFilters]);
+  }, [setName, setFilters, source]);
 
   return {
     filters,
