@@ -66,7 +66,27 @@ export {
   type RecapTile,
 } from './recap';
 export { buildRecapPages, type RecapMonthDays, type RecapPage, type RecapPageKind } from './recap-pages';
-export { buildRecapWeeks, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
+export { buildRecapWeeks, busiestDateOf, busiestRecapDay, type RecapBusiestDay, type RecapWeek } from './recap-weeks';
+export {
+  buildYearRecap,
+  buildYearTopSends,
+  YEAR_RECAP_TOP_CLIMBS,
+  type ProfileYearRecap,
+  type ProfileYearRecapResult,
+  type YearRecapBoard,
+  type YearRecapMonth,
+} from './year-recap';
+export {
+  buildYearRecapPages,
+  isYearRecapSoFar,
+  yearRecapMonthBars,
+  yearRecapWeeks,
+  type YearRecapBusiestMonth,
+  type YearRecapDays,
+  type YearRecapMonthBar,
+  type YearRecapPage,
+  type YearRecapPageKind,
+} from './year-recap-pages';
 export {
   buildHeroSentence,
   heroPeriodIsOver,

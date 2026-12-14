@@ -9384,6 +9384,14 @@ export type ProfileRecap = {
   totals: ProfileSummaryTotals;
 };
 
+/** The day with the most climbs first sent. */
+export type ProfileRecapBusiestDay = {
+  __typename?: 'ProfileRecapBusiestDay';
+  /** YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
 /** A monthly recap built from the month's own ticks (full) or from the latest sends of all time (soFar). */
 export type ProfileRecapKind = 'full' | 'soFar';
 
@@ -9399,7 +9407,7 @@ export type ProfileRecapSession = {
 
 /**
  * A link to the recap share image (GET /og/profile-recap) that opens even when
- * the profile is private. Signed over the climber, month, zone and board, and
+ * the profile is private. Signed over the climber, month or year, zone and board, and
  * good for 24 hours; anyone holding it sees the image, nothing else.
  */
 export type ProfileRecapShareLink = {
@@ -9410,14 +9418,19 @@ export type ProfileRecapShareLink = {
   url: Scalars['String']['output'];
 };
 
-/** The month a recap share image shows: the signed-in climber's own, read like ProfileSummaryInput. */
+/**
+ * The month or year a recap share image shows: the signed-in climber's own,
+ * read like ProfileSummaryInput. Exactly one of month and year.
+ */
 export type ProfileRecapShareLinkInput = {
   /** One board type. Missing means every board. */
   boardType?: InputMaybe<Scalars['String']['input']>;
   /** YYYY-MM, from 2000-01 to the current month in timeZone. */
-  month: Scalars['String']['input'];
+  month?: InputMaybe<Scalars['String']['input']>;
   /** IANA zone the month is read in. Defaults to UTC when absent or unrecognised. */
   timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** A calendar year, from 2000 to the current year in timeZone. */
+  year?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** One send in a recap session. */
@@ -9461,6 +9474,11 @@ export type ProfileSummary = {
    * month or year in scope. Not filtered by period.
    */
   weekSeries: Array<ProfileWeekEntry>;
+  /**
+   * The requested year's recap, whenever period is year (a year that fell back
+   * to all time reads as one with no sends). Null for a month or all time.
+   */
+  yearRecap?: Maybe<ProfileYearRecapResult>;
 };
 
 export type ProfileSummaryInput = {
@@ -9563,6 +9581,55 @@ export type ProfileWeekEntry = {
   /** The week's Monday, YYYY-MM-DD. */
   weekStart: Scalars['String']['output'];
 };
+
+/** One local calendar year on the chosen board, built by buildYearRecap. */
+export type ProfileYearRecap = {
+  __typename?: 'ProfileYearRecap';
+  /** Sends per board type, most first. */
+  boards: Array<ProfileYearRecapBoard>;
+  busiestDay?: Maybe<ProfileRecapBusiestDay>;
+  /** The year's local dates with any tick, ascending (YYYY-MM-DD). */
+  climbedDates: Array<Scalars['String']['output']>;
+  grades: Array<ProfileGradePyramidRow>;
+  /** Exactly twelve, January first, empty months as zeros. */
+  months: Array<ProfileYearRecapMonth>;
+  /** Up to three different climbs, hardest first. */
+  topSends: Array<ProfileTopSend>;
+  totals: ProfileSummaryTotals;
+  year: Scalars['Int']['output'];
+};
+
+/** Sends on one board type in a year recap. Board types never share a climb, so these add up to the year's sends. */
+export type ProfileYearRecapBoard = {
+  __typename?: 'ProfileYearRecapBoard';
+  boardType: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
+/** One month of a year recap. */
+export type ProfileYearRecapMonth = {
+  __typename?: 'ProfileYearRecapMonth';
+  /** Local days with any tick that month, attempts included. */
+  climbingDays: Scalars['Int']['output'];
+  /** YYYY-MM. */
+  month: Scalars['String']['output'];
+  /** Climbs first sent that month, so the twelve months add up to the year's sends. */
+  sends: Scalars['Int']['output'];
+};
+
+/** What the requested year holds: its recap, or under 10 sends only how many it has. */
+export type ProfileYearRecapResult = {
+  __typename?: 'ProfileYearRecapResult';
+  /** Present only when status is ready. */
+  recap?: Maybe<ProfileYearRecap>;
+  /** Distinct climbs sent in the year on the chosen board. */
+  sends: Scalars['Int']['output'];
+  status: ProfileYearRecapStatus;
+  year: Scalars['Int']['output'];
+};
+
+/** Whether a year holds a recap: ready from 10 sends, belowThreshold under it. */
+export type ProfileYearRecapStatus = 'belowThreshold' | 'ready';
 
 /** A community proposal for changing a climb's grade, classic status, or benchmark status. */
 export type Proposal = {
@@ -19927,6 +19994,57 @@ export type GetProfileSummaryQuery = {
           boardType: string;
         }>;
       }>;
+    } | null;
+    yearRecap?: {
+      __typename?: 'ProfileYearRecapResult';
+      year: number;
+      status: ProfileYearRecapStatus;
+      sends: number;
+      recap?: {
+        __typename?: 'ProfileYearRecap';
+        year: number;
+        climbedDates: Array<string>;
+        totals: {
+          __typename?: 'ProfileSummaryTotals';
+          ticks: number;
+          sends: number;
+          flashes: number;
+          sessions: number;
+          climbingDays: number;
+          hasImportedTicks?: boolean | null;
+          hardest?: { __typename?: 'ProfileGradeRef'; difficulty: number; boardType: string } | null;
+        };
+        months: Array<{ __typename?: 'ProfileYearRecapMonth'; month: string; sends: number; climbingDays: number }>;
+        busiestDay?: { __typename?: 'ProfileRecapBusiestDay'; date: string; sends: number } | null;
+        boards: Array<{ __typename?: 'ProfileYearRecapBoard'; boardType: string; sends: number }>;
+        topSends: Array<{
+          __typename?: 'ProfileTopSend';
+          boardType: string;
+          layoutId?: number | null;
+          climbUuid: string;
+          climbName?: string | null;
+          angle: number;
+          isMirror: boolean;
+          difficulty: number;
+          status: TickStatus;
+          climbedAt: string;
+          date: string;
+          frames?: string | null;
+          renderBoard?: {
+            __typename?: 'RenderBoardConfig';
+            layoutId: number;
+            sizeId: number;
+            setIds: Array<number>;
+          } | null;
+        }>;
+        grades: Array<{
+          __typename?: 'ProfileGradePyramidRow';
+          difficulty: number;
+          boardType: string;
+          sends: number;
+          flashes: number;
+        }>;
+      } | null;
     } | null;
   };
 };
@@ -31120,6 +31238,99 @@ export const GetProfileSummaryDocument = {
                                   { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
                                   { kind: 'Field', name: { kind: 'Name', value: 'status' } },
                                   { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'yearRecap' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'year' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'recap' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'year' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'totals' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  {
+                                    kind: 'FragmentSpread',
+                                    name: { kind: 'Name', value: 'ProfileSummaryTotalsFields' },
+                                  },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'months' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'month' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'climbingDays' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'climbedDates' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'busiestDay' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'date' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'boards' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'sends' } },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'topSends' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ProfileTopSendFields' } },
+                                ],
+                              },
+                            },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'grades' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  {
+                                    kind: 'FragmentSpread',
+                                    name: { kind: 'Name', value: 'ProfileGradePyramidRowFields' },
+                                  },
                                 ],
                               },
                             },

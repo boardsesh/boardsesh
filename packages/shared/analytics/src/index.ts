@@ -347,5 +347,6 @@ export {
   type ProfileSummaryPeriodProperty,
   type ProfileSummaryTapSection,
   type RecapKindProperty,
+  type RecapPeriodProperty,
   type RecapShareOutcome,
 } from './profile-summary-events';

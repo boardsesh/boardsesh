@@ -109,7 +109,7 @@ describe('useRecapShare', () => {
       },
     ]);
     expect(result.current.error).toBeNull();
-    expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'opened' }]]);
+    expect(recapShared()).toEqual([['Recap Shared', { period: 'month', kind: 'full', outcome: 'opened' }]]);
     expect(fake.haptics).toBe(0);
   });
 
@@ -121,7 +121,7 @@ describe('useRecapShare', () => {
   it('passes on what the share sheet said', async () => {
     fake.outcome = 'dismissed';
     await shareOnce();
-    expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'dismissed' }]]);
+    expect(recapShared()).toEqual([['Recap Shared', { period: 'month', kind: 'full', outcome: 'dismissed' }]]);
   });
 
   it('says offline without asking the server', async () => {
@@ -130,7 +130,7 @@ describe('useRecapShare', () => {
     expect(fake.requests).toEqual([]);
     expect(result.current.error).toBe('offline');
     expect(fake.haptics).toBe(1);
-    expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'failed' }]]);
+    expect(recapShared()).toEqual([['Recap Shared', { period: 'month', kind: 'full', outcome: 'failed' }]]);
   });
 
   it('says rate limited after twenty a minute', async () => {
@@ -159,7 +159,7 @@ describe('useRecapShare', () => {
     const { result } = await shareOnce();
     expect(result.current.error).toBe('failed');
     expect(fake.reported).toBe(1);
-    expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'failed' }]]);
+    expect(recapShared()).toEqual([['Recap Shared', { period: 'month', kind: 'full', outcome: 'failed' }]]);
   });
 
   it('opens no share sheet once the recap has closed, and still sends one Recap Shared', async () => {
@@ -177,7 +177,9 @@ describe('useRecapShare', () => {
     expect(shouldOpen()).toBe(false);
     fake.outcome = 'dismissed';
     finishDownload();
-    await waitFor(() => expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'dismissed' }]]));
+    await waitFor(() =>
+      expect(recapShared()).toEqual([['Recap Shared', { period: 'month', kind: 'full', outcome: 'dismissed' }]]),
+    );
     expect(fake.haptics).toBe(0);
   });
 

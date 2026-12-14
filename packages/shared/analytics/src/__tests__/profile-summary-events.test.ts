@@ -48,14 +48,29 @@ describe('profile summary events', () => {
   });
 
   it('describes a recap with its kind and counts only: no month, climb or user', () => {
-    expect(recapPlayed({ kind: 'full', pagesViewed: 4, completed: false })).toEqual({
+    expect(recapPlayed({ period: 'month', kind: 'full', pagesViewed: 4, completed: false })).toEqual({
       name: 'Recap Played',
-      properties: { kind: 'full', pages_viewed: 4, completed: false },
+      properties: { period: 'month', kind: 'full', pages_viewed: 4, completed: false },
     });
-    expect(recapShared({ kind: 'full', outcome: 'opened' })).toEqual({
+    expect(recapPlayed({ period: 'year', kind: 'full', pagesViewed: 7, completed: true }).properties).toEqual({
+      period: 'year',
+      kind: 'full',
+      pages_viewed: 7,
+      completed: true,
+    });
+    expect(recapShared({ period: 'month', kind: 'full', outcome: 'opened' })).toEqual({
       name: 'Recap Shared',
-      properties: { kind: 'full', outcome: 'opened' },
+      properties: { period: 'month', kind: 'full', outcome: 'opened' },
     });
-    expect(recapShared({ kind: 'soFar', outcome: 'failed' }).properties).toEqual({ kind: 'soFar', outcome: 'failed' });
+    expect(recapShared({ period: 'year', kind: 'full', outcome: 'shared' }).properties).toEqual({
+      period: 'year',
+      kind: 'full',
+      outcome: 'shared',
+    });
+    expect(recapShared({ period: 'month', kind: 'soFar', outcome: 'failed' }).properties).toEqual({
+      period: 'month',
+      kind: 'soFar',
+      outcome: 'failed',
+    });
   });
 });

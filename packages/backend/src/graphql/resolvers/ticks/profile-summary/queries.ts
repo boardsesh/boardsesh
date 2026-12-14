@@ -31,7 +31,8 @@ export const profileSummaryQueries = {
    * the select applies their per-tick rules, so a private account shows a
    * stranger only the ticks its owner made public (often none, an empty
    * summary) rather than an error. `hasImportedTicks` and recap session ids are
-   * the owner's alone.
+   * the owner's alone. A year request also carries the year recap, built from
+   * the same ticks, so it cannot disagree with the year on screen.
    */
   profileSummary: async (
     _: unknown,
@@ -53,7 +54,11 @@ export const profileSummaryQueries = {
 
     const hiddenClimbKeys = new Set(rows.filter((row) => row.climbIsHidden).map((row) => climbKeyOf(row.fact)));
     const featured = featuredSends(summary, facts, hiddenClimbKeys);
-    const shown = featured.recapTopSend ? [...featured.topSends, featured.recapTopSend] : featured.topSends;
+    const shown = [
+      ...featured.topSends,
+      ...(featured.recapTopSend ? [featured.recapTopSend] : []),
+      ...featured.yearTopSends,
+    ];
     const art = await loadTopSendArt(userId, shown, rows);
     // The owner's alone, and about the whole account: never the scope's own totals.
     const imported = isOwner ? await hasImportedTicks(userId) : null;

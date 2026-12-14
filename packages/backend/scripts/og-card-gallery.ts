@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getLedPlacements } from '@boardsesh/board-constants/led-placements';
 import type { OgFamilyCardContent } from '@boardsesh/board-render/og-family';
-import type { OgFamilyArtSpec } from '../src/services/board-render';
+import type { OgFamilyArtSpec, OgFamilyPhotoArt } from '../src/services/board-render';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { RecapFeaturedTick, SessionRecapRead } from '../src/services/og-family/session-recap';
 
@@ -52,6 +52,10 @@ async function main() {
   const service = await import('../src/services/board-render');
   const cards = await import('../src/services/og-family/card-model');
   const places = await import('../src/services/og-family/place-card-model');
+  const recaps = await import('../src/services/og-family/profile-recap-model');
+  const recapPanels = await import('../src/services/og-family/profile-recap-panel');
+  const yearRecaps = await import('../src/services/og-family/profile-year-recap-model');
+  const yearPanels = await import('../src/services/og-family/profile-year-recap-panel');
   await service.initBoardRenderer();
   await service.waitForBoardRenderWarmup();
 
@@ -97,7 +101,54 @@ async function main() {
     ],
   };
 
-  const samples: { name: string; art: OgFamilyArtSpec | null; content: OgFamilyCardContent }[] = [
+  const monthRecap = {
+    month: '2026-11',
+    kind: 'full' as const,
+    sends: 46,
+    climbingDays: 9,
+    sessions: 10,
+    flashes: 12,
+    hardest: { difficulty: 27, boardType: 'kilter' },
+    climbedDates: ['03', '05', '10', '12', '17', '19', '24', '26', '28'].map((day) => `2026-11-${day}`),
+    today: null,
+  };
+  const yearRecap = {
+    year: 2026,
+    soFar: false,
+    sends: 312,
+    climbingDays: 96,
+    sessions: 104,
+    flashes: 71,
+    hardest: { difficulty: 27, boardType: 'kilter' },
+    months: [18, 22, 31, 12, 0, 26, 35, 41, 28, 33, 46, 20].map((sends, index) => ({
+      month: `2026-${String(index + 1).padStart(2, '0')}`,
+      sends,
+      upcoming: false,
+    })),
+  };
+  // A running year in March: the months after it are still to come.
+  const runningYear = {
+    ...yearRecap,
+    soFar: true,
+    sends: 14,
+    climbingDays: 4,
+    sessions: 4,
+    flashes: 3,
+    hardest: { difficulty: 18, boardType: 'kilter' },
+    months: yearRecap.months.map((entry, index) => ({
+      ...entry,
+      sends: [6, 0, 8][index] ?? 0,
+      upcoming: index > 2,
+    })),
+  };
+  const recapCard = { displayName: 'Marco', avatar: null, fontFamily: FONT };
+
+  const samples: {
+    name: string;
+    art: OgFamilyArtSpec | null;
+    photo?: OgFamilyPhotoArt;
+    content: OgFamilyCardContent;
+  }[] = [
     {
       name: 'session-recap',
       art: tensionArt,
@@ -209,6 +260,24 @@ async function main() {
         fontFamily: FONT,
       }),
     },
+    {
+      name: 'profile-recap',
+      art: null,
+      photo: await recapPanels.renderProfileRecapPanel(monthRecap, FONT),
+      content: recaps.buildProfileRecapCardContent({ ...recapCard, data: monthRecap }),
+    },
+    {
+      name: 'profile-year-recap',
+      art: null,
+      photo: await yearPanels.renderProfileYearRecapPanel(yearRecap, FONT),
+      content: yearRecaps.buildProfileYearRecapCardContent({ ...recapCard, data: yearRecap }),
+    },
+    {
+      name: 'profile-year-recap-running',
+      art: null,
+      photo: await yearPanels.renderProfileYearRecapPanel(runningYear, FONT),
+      content: yearRecaps.buildProfileYearRecapCardContent({ ...recapCard, data: runningYear }),
+    },
   ];
 
   await mkdir(outDir, { recursive: true });
@@ -216,6 +285,7 @@ async function main() {
     const result = await service.renderOgFamilyArt({
       cacheKey: service.buildOgFamilyByteKey('gallery', `${sample.name}-${Date.now()}`),
       art: sample.art,
+      photo: sample.photo ?? null,
       content: sample.content,
     });
     await writeFile(join(outDir, `${sample.name}.jpg`), result.buffer);

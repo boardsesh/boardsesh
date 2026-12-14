@@ -1,9 +1,16 @@
-import type { ProfileRecap, ProfileSummary, ProfileTopSend, ProfileTotals } from '@boardsesh/profile-stats';
+import type {
+  ProfileRecap,
+  ProfileSummary,
+  ProfileTopSend,
+  ProfileTotals,
+  ProfileYearRecapResult,
+} from '@boardsesh/profile-stats';
 import type {
   ProfileRecap as ProfileRecapResponse,
   ProfileSummary as ProfileSummaryResponse,
   ProfileSummaryTotals as ProfileTotalsResponse,
   ProfileTopSend as ProfileTopSendResponse,
+  ProfileYearRecapResult as ProfileYearRecapResultResponse,
 } from '@boardsesh/shared-schema/generated';
 import { artFor, type TopSendArt } from './top-send-art';
 import type { FeaturedSends } from './featured-sends';
@@ -48,6 +55,28 @@ function recapFor(recap: ProfileRecap, context: ResponseContext): ProfileRecapRe
   };
 }
 
+/**
+ * A year's recap, or only its count under the line. It carries no session id,
+ * so nothing in it is the owner's alone but `hasImportedTicks`, which
+ * `totalsFor` keeps theirs. Its top climbs leave out community-hidden climbs.
+ */
+function yearRecapFor(result: ProfileYearRecapResult, context: ResponseContext): ProfileYearRecapResultResponse {
+  const { year, status, sends } = result;
+  if (result.status !== 'ready') {
+    return { year, status, sends, recap: null };
+  }
+  return {
+    year,
+    status,
+    sends,
+    recap: {
+      ...result.recap,
+      totals: totalsFor(result.recap.totals, context.hasImportedTicks),
+      topSends: context.featured.yearTopSends.map((send) => topSendFor(send, context.art)),
+    },
+  };
+}
+
 /** The builders' summary as the `ProfileSummary` GraphQL type. */
 export function toProfileSummaryResponse(summary: ProfileSummary, context: ResponseContext): ProfileSummaryResponse {
   return {
@@ -55,5 +84,6 @@ export function toProfileSummaryResponse(summary: ProfileSummary, context: Respo
     totals: totalsFor(summary.totals, context.hasImportedTicks),
     topSends: context.featured.topSends.map((send) => topSendFor(send, context.art)),
     recap: summary.recap ? recapFor(summary.recap, context) : null,
+    yearRecap: summary.yearRecap ? yearRecapFor(summary.yearRecap, context) : null,
   };
 }

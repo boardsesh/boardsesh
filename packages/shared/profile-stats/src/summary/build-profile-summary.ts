@@ -13,6 +13,7 @@ import {
   type ResolvedProfileScope,
 } from './scope';
 import { buildTopSends, type ProfileTopSend } from './top-sends';
+import { buildYearRecap, type ProfileYearRecapResult } from './year-recap';
 import {
   buildAngleCounts,
   buildBoardCounts,
@@ -66,6 +67,13 @@ export type ProfileSummary = {
    */
   focusMonth: string | null;
   recap: ProfileRecap | null;
+  /**
+   * The yearly recap of the requested year on the chosen board, whenever a year
+   * was asked for (even one that fell back to all time, which reads as a year
+   * with no sends): ready from RECAP_MIN_SENDS sends, else the year's count.
+   * Null for a month or all-time request.
+   */
+  yearRecap: ProfileYearRecapResult | null;
 };
 
 function focusMonthOf(scope: ResolvedProfileScope): string | null {
@@ -117,6 +125,11 @@ export function buildProfileSummary({
         allTimeTicks: boardTicks,
       })
     : null;
+  const recapYear = scope.requestedYear;
+  const yearRecap =
+    recapYear === null
+      ? null
+      : buildYearRecap({ year: recapYear, yearTicks: boardTicks.filter((tick) => yearOf(tick.month) === recapYear) });
   const weekSeries = buildWeekSeries(boardTicks, weekSeriesEndDate(scope, today));
 
   return {
@@ -132,5 +145,6 @@ export function buildProfileSummary({
     consistency: buildConsistency(weekSeries),
     focusMonth,
     recap,
+    yearRecap,
   };
 }

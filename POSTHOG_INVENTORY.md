@@ -842,14 +842,16 @@ while the `profile-summary` flag is on. None carries a climb, a name, a month, a
 | `Import Hint` | `action` (`shown` / `opened` / `dismissed`) | The Profile's copy of Progress's "Sent on {Brand} before Boardsesh?" card (needs `logbook-import-onboarding`): `shown` once per Profile mount while it is up; `opened` on a tap on the card, which opens Bring your logbook; `dismissed` on its ✕, which also hides it on Progress. The Progress copy sends nothing |
 | `Profile Sections Edited` | `hidden_count` (sections hidden after the edit), `reordered` | Once when Edit sections closes, only if the layout differs from when it opened |
 | `Profile Section Tapped` | `section` (`topSends` / `sessions` / `social` / `grades` / `climbingDays` / `months`), `own` | A top send, a session row, the followers or the following count (or "Find your crew"), or See all on Sessions (your own and anyone else's), Top sends, Grades, Climbing days or Month by month (the last four open a detail screen). The "climbs created" link on someone else's profile sends nothing |
-| `Recap Played` | `kind` (`full` / `soFar`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when the monthly recap story closes: close button, swipe down or Android back. Own profile only |
-| `Recap Shared` | `kind` (`full` / `soFar`), `outcome` (`opened` / `shared` / `dismissed` / `failed`) | Once per tap on Share in the recap. The native image share sheet cannot say whether anything was sent, so the app sends `opened` when it came up; the browser app's Web Share sends `shared` or `dismissed`. `failed`: the link, the download or the sheet failed |
+| `Recap Played` | `period` (`month` / `year`), `kind` (`full` / `soFar`; a year is always `full`), `pages_viewed` (distinct pages shown), `completed` (the closing page was reached) | Once when a recap story closes: close button, swipe down or Android back. Own profile only |
+| `Recap Shared` | `period` (`month` / `year`), `kind` (`full` / `soFar`), `outcome` (`opened` / `shared` / `dismissed` / `failed`) | Once per tap on Share in the recap. The native image share sheet cannot say whether anything was sent, so the app sends `opened` when it came up; the browser app's Web Share sends `shared` or `dismissed`. `failed`: the link, the download or the sheet failed |
 
 Reading them: `Import Hint` `opened` over `shown` is the hint's click-through. The Logbook card, the
 Month by month rows and the Logbook bar button have no `Profile Section Tapped`: the Logbook screen
 counts those visits as `Logbook Opened` (see Logbook above; `source` says which way in). Builds
 before the cut-over sent it from the card itself, as `profile_card`, own profile only. `Recap Shared` over `Recap Played` with
 `kind = full` is the share rate; a `soFar` recap has no Share, so it never sends `Recap Shared`.
+Break both down by `period` to read the month and year stories apart. Events sent before the year
+story shipped have no `period`; they are all months.
 
 ## Support page clicks (www)
 

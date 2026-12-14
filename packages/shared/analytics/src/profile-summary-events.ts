@@ -17,10 +17,11 @@
 // card reports through Logbook Opened (`source: profile_card`) instead, so it has no section here. The Grades,
 // Climbing days, Month by month and Top sends cards open a detail screen with their See all
 // and report `grades`, `climbingDays`, `months` and `topSends`.
-// Recap Played { kind, pages_viewed, completed }: once when the recap story
-// closes. `pages_viewed` counts distinct pages shown; `completed` means the
-// closing page was reached.
-// Recap Shared { kind, outcome }: once per tap on Share. `opened` when the
+// Recap Played { period, kind, pages_viewed, completed }: once when the recap
+// story closes. `period` is `month` or `year`; a year recap is always `full`.
+// `pages_viewed` counts distinct pages shown; `completed` means the closing
+// page was reached.
+// Recap Shared { period, kind, outcome }: once per tap on Share. `opened` when the
 // share sheet came up but the platform cannot say whether anything was sent
 // (the native image sheet); `shared` / `dismissed` where it can (the browser's
 // Web Share); `failed` when no sheet came up.
@@ -53,8 +54,10 @@ export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[num
 
 export type ImportHintAction = 'shown' | 'opened' | 'dismissed';
 
-/** `full`: a month with enough sends; `soFar`: the shorter all-time story. */
+/** `full`: a month or year with enough sends; `soFar`: the shorter all-time story. */
 export type RecapKindProperty = 'full' | 'soFar';
+/** Which recap story: a month's, or a calendar year's. */
+export type RecapPeriodProperty = 'month' | 'year';
 export type RecapShareOutcome = 'shared' | 'dismissed' | 'opened' | 'failed';
 
 export type ProfileSummaryEventPayload = {
@@ -92,19 +95,29 @@ export function profileSectionTapped(input: {
 }
 
 export function recapPlayed(input: {
+  period: RecapPeriodProperty;
   kind: RecapKindProperty;
   pagesViewed: number;
   completed: boolean;
 }): ProfileSummaryEventPayload {
   return {
     name: PROFILE_SUMMARY_EVENTS.RecapPlayed,
-    properties: { kind: input.kind, pages_viewed: input.pagesViewed, completed: input.completed },
+    properties: {
+      period: input.period,
+      kind: input.kind,
+      pages_viewed: input.pagesViewed,
+      completed: input.completed,
+    },
   };
 }
 
 export function recapShared(input: {
+  period: RecapPeriodProperty;
   kind: RecapKindProperty;
   outcome: RecapShareOutcome;
 }): ProfileSummaryEventPayload {
-  return { name: PROFILE_SUMMARY_EVENTS.RecapShared, properties: { kind: input.kind, outcome: input.outcome } };
+  return {
+    name: PROFILE_SUMMARY_EVENTS.RecapShared,
+    properties: { period: input.period, kind: input.kind, outcome: input.outcome },
+  };
 }

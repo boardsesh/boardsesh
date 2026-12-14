@@ -72,14 +72,16 @@ export function isRecapMonthOpen(month: string, timeZone: string, now: number): 
 }
 
 /**
- * The `climbed_at` range that holds every tick which can land in `month` in
- * any zone: two days either side (see `ProfileFactsWindow`).
+ * The `climbed_at` range that holds every local day from `firstDate` up to
+ * `nextFirstDate` in any zone: two days either side (see `ProfileFactsWindow`).
  */
+export function recapFactsWindowBetween(firstDate: string, nextFirstDate: string): ProfileFactsWindow {
+  return { from: `${addDays(firstDate, -2)} 00:00:00`, to: `${addDays(nextFirstDate, 2)} 00:00:00` };
+}
+
+/** The `climbed_at` range that holds every tick which can land in `month` in any zone. */
 export function recapFactsWindow(month: string): ProfileFactsWindow {
-  return {
-    from: `${addDays(`${month}-01`, -2)} 00:00:00`,
-    to: `${addDays(`${shiftMonth(month, 1)}-01`, 2)} 00:00:00`,
-  };
+  return recapFactsWindowBetween(`${month}-01`, `${shiftMonth(month, 1)}-01`);
 }
 
 /**
@@ -126,7 +128,7 @@ export function recapMonthLabel(month: string): string {
   });
 }
 
-function plural(count: number, one: string, many: string): string {
+export function plural(count: number, one: string, many: string): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
 }
 
@@ -199,10 +201,25 @@ export function buildProfileRecapCardContent(params: {
   data: ProfileRecapCardData;
   fontFamily: string;
 }): OgFamilyCardContent {
-  const { displayName, avatar, data, fontFamily } = params;
+  const { data, ...rest } = params;
+  return recapCardColumn({ ...rest, eyebrow: recapMonthLabel(data.month), lines: recapHeroLines(data) });
+}
+
+/**
+ * A recap card's text column, month or year: the climber, the span, the sends
+ * as the hero and the days under them.
+ */
+export function recapCardColumn(params: {
+  displayName: string | null | undefined;
+  avatar: CardAvatar | null;
+  eyebrow: string;
+  lines: [string, string];
+  fontFamily: string;
+}): OgFamilyCardContent {
+  const { displayName, avatar, eyebrow, fontFamily } = params;
   const named = normalizeOgCardText(displayName ?? '', MAX_DRAWN_NAME_CODEPOINTS);
   const name = named || PROFILE_FALLBACK_NAME;
-  const [sendsLine, daysLine] = recapHeroLines(data);
+  const [sendsLine, daysLine] = params.lines;
   return {
     slot: 'full',
     fontFamily,
@@ -212,7 +229,7 @@ export function buildProfileRecapCardContent(params: {
       sizePt: IDENTITY_PT,
     },
     eyebrow: {
-      runs: [{ text: recapMonthLabel(data.month), color: OG_FAMILY_MUTED }],
+      runs: [{ text: eyebrow, color: OG_FAMILY_MUTED }],
       sizePt: MONTH_PT,
       weight: 600,
       gapBelow: 12,
