@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { and, eq, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { v5 as uuidv5 } from 'uuid';
-import { applyMoonBoardLogbook } from '@boardsesh/db/moonboard';
+import { applyMoonBoardLogbook, MOONBOARD_LOGBOOK_IMPORT_NOTES } from '@boardsesh/db/moonboard';
 import { findStaleClimbStatsKeys } from '@boardsesh/db/queries';
 import {
   boardClimbAliases,
@@ -415,9 +415,8 @@ describe('MoonBoard import against concurrent offline sync and the partner feed'
       expect(during.documents.ticks).toEqual([phone.tick]);
       expect(during.documents.stats).toEqual([`${NATIVE}:40`]);
 
-      // A different climber's tick can commit while the import holds statistics
-      // locks. Simulate their recompute being lost: the final import aggregate
-      // must read this send, rather than merely stamp its earlier aggregate.
+      // A different climber's tick can commit while the import holds statistics locks. Simulate their recompute being
+      // lost: the final import aggregate must read this send, rather than merely stamp its earlier aggregate.
       await db.insert(boardseshTicks).values({
         uuid: 'moonboard-sync-cursor-concurrent-send',
         userId: otherClimber,
@@ -527,6 +526,8 @@ describe('MoonBoard import against concurrent offline sync and the partner feed'
       count: 3,
       inserted: 2,
       claimed: 1,
+      unresolvedProblemIds: [],
+      notes: Object.fromEntries(MOONBOARD_LOGBOOK_IMPORT_NOTES.map((note) => [note, 0])),
       lists: { count: 2, favouritesAdded: 1, playlistsCreated: 1, playlistItemsAdded: 1, unmatched: 0 },
     });
 
@@ -552,11 +553,10 @@ describe('MoonBoard import against concurrent offline sync and the partner feed'
     expect(after.documents.playlistClimbs).toEqual([`${importedPlaylist}:${CLAIMED}`]);
     // The claim moved the climber's flash out of the Boardsesh count.
     expect(after.documents.stats).toContain(`${CLAIMED}:40`);
-    // The statistics row the import changed ends newer than the imported sends
-    // on it, so the hourly self-heal does not take them for a lost recompute.
-    // LOGGED's row did not change (imported ticks are already in MoonBoard's own
-    // count), so it keeps its old stamp and the self-heal re-derives it once,
-    // changing nothing, as it did before the import re-dated anything.
+    // The statistics row the import changed ends newer than the imported sends on it, so the hourly self-heal does not
+    // take them for a lost recompute. LOGGED's row did not change (imported ticks are already in MoonBoard's own
+    // count), so it keeps its old stamp and the self-heal re-derives it once, changing nothing, as it did before the
+    // import re-dated anything.
     const stale = await findStaleClimbStatsKeys(db);
     expect(stale.filter(({ boardType }) => boardType === 'moonboard')).toEqual([
       { boardType: 'moonboard', climbUuid: LOGGED, angle: 40 },

@@ -15,10 +15,39 @@ export type MoonLogRow = {
   isBenchmark: boolean;
 };
 
+/**
+ * Fixed codes for entries the import adjusted or left waiting, counted per run
+ * over entries without a receipt. Counts only: no entry, climb or climber data.
+ * - `attempt_rating_dropped`: an attempt's personal rating was not kept.
+ * - `attempt_count_from_label`: an explicit count contradicted its label; the label's count was used.
+ * - `catalogue_gap`: no catalogue climb on that setup and angle yet; left without a receipt.
+ * - `existing_tick_disagrees`: linked to the climber's own tick, which disagrees and was kept as it was.
+ * - `repeated_entry_new_tick`: every matching tick was taken by another entry; given its own tick.
+ */
+export const MOONBOARD_LOGBOOK_IMPORT_NOTES = [
+  'attempt_rating_dropped',
+  'attempt_count_from_label',
+  'catalogue_gap',
+  'existing_tick_disagrees',
+  'repeated_entry_new_tick',
+] as const;
+export type MoonBoardLogbookImportNote = (typeof MOONBOARD_LOGBOOK_IMPORT_NOTES)[number];
+export type MoonBoardLogbookImportNotes = Record<MoonBoardLogbookImportNote, number>;
+
+/** What the import found, handed to `beforeCommit` while its transaction is still open. */
+export type MoonBoardLogbookImportOutcome = {
+  /** See `MoonBoardLogbookImportResult.unresolvedProblemIds`; empty when every entry was placed. */
+  unresolvedProblemIds: number[];
+};
+
 export type MoonBoardLogbookImportOptions = {
   dryRun?: boolean;
-  /** Fence the explicit request and complete its job inside this same transaction. */
-  beforeCommit?: (tx: postgres.TransactionSql) => Promise<void>;
+  /**
+   * Fence the explicit request and settle its job inside this same transaction.
+   * A non-empty `unresolvedProblemIds` means some entries are still waiting for
+   * the catalogue, so the caller can keep the job open instead of finishing it.
+   */
+  beforeCommit?: (tx: postgres.TransactionSql, outcome: MoonBoardLogbookImportOutcome) => Promise<void>;
 };
 
 /** One problem saved in a MoonBoard list, in list order. */
@@ -51,8 +80,26 @@ export type MoonBoardListImportResult = {
 
 /** `lists` is present only when the snapshot carried lists. */
 export type MoonBoardLogbookImportResult = {
+  /** Entries the snapshot carried. */
   count: number;
+  /** New ticks written for entries without a receipt. */
   inserted: number;
+  /**
+   * Entries matched to a tick the climber already logged on that climb, angle
+   * and day. A tick that agrees on status and attempts is relabelled as
+   * imported; one that disagrees stays exactly as it was and only gets the
+   * receipt (`notes.existing_tick_disagrees`).
+   */
   claimed: number;
+  /**
+   * MoonBoard problem ids, unique and ascending, of entries left without a
+   * receipt because the catalogue has no climb for them on that board setup and
+   * angle yet. Empty means the snapshot imported fully. A retry of the same
+   * snapshot imports only entries without a receipt, so it picks these up once
+   * the catalogue has them.
+   */
+  unresolvedProblemIds: number[];
+  /** Every code in `MOONBOARD_LOGBOOK_IMPORT_NOTES`, zero when it did not occur. */
+  notes: MoonBoardLogbookImportNotes;
   lists?: MoonBoardListImportResult;
 };
