@@ -197,8 +197,8 @@ describe('the body action scanner', () => {
   });
 
   it('resolves a namespaced key and a label that starts with a commit word', () => {
-    expect(bodyActionLabels(`<Button title={t('settings:aurora.moonboard.logbookImport.connect')} />`)).toEqual([
-      'Connect MoonBoard',
+    expect(bodyActionLabels(`<Button title={t('settings:aurora.moonboard.logbookImport.relink.submit')} />`)).toEqual([
+      'Connect and copy',
     ]);
   });
 

@@ -8,8 +8,6 @@ import { AuthFieldset } from '../AuthFieldset';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { InlineSheetError } from '../InlineSheetError';
-import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
-import { InsetGroupedList } from '../InsetGroupedList';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -23,6 +21,12 @@ import {
   type MoonBoardImportStep,
 } from '../../lib/moonboard-import/moonboard-import-flow';
 import { moonBoardImportLeading, moonBoardImportTrailing } from './moonboard-import-top-bar';
+import {
+  MoonBoardImportCopiedList,
+  MoonBoardImportDoneHero,
+  MoonBoardImportUnlinkGroup,
+  type MoonBoardImportPlace,
+} from './MoonBoardImportDoneSections';
 
 /** Where the screen was opened from: the once-only invite, or the MoonBoard card in Connected apps. */
 export type MoonBoardImportSource = 'invite' | 'settings';
@@ -47,6 +51,8 @@ export type MoonBoardImportViewProps = {
   onRequest: () => void;
   onUnlink: () => void;
   onRetryLoad: () => void;
+  /** Done: open where the copy landed (logbook, favorites, playlists). */
+  onOpenCopied: (place: MoonBoardImportPlace) => void;
   onClose: () => void;
 };
 
@@ -147,7 +153,7 @@ const Point = memo(function Point({ icon, text }: { icon: IconName; text: string
   return (
     <View style={styles.point}>
       <View style={styles.pointIcon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Icon name={icon} size={22} color={systemColors.accent} textVariant="subheadline" />
+        <Icon name={icon} size={20} color={systemColors.accent} textVariant="subheadline" />
       </View>
       <Text variant="subheadline" color={systemColors.label} style={styles.pointText}>
         {text}
@@ -181,6 +187,7 @@ export function MoonBoardImportView({
   onRequest,
   onUnlink,
   onRetryLoad,
+  onOpenCopied,
   onClose,
 }: MoonBoardImportViewProps) {
   const { t } = useTranslation('settings');
@@ -264,12 +271,14 @@ export function MoonBoardImportView({
 
         {step === 'connect' ? (
           <>
-            <Text variant="title1" accessibilityRole="header">
-              {t('aurora.moonboard.logbookImport.title')}
-            </Text>
-            <Text variant="body" color={systemColors.secondaryLabel}>
-              {t('aurora.moonboard.logbookImport.intro')}
-            </Text>
+            <View style={styles.intro}>
+              <Text variant="title1" accessibilityRole="header">
+                {t('aurora.moonboard.logbookImport.title')}
+              </Text>
+              <Text variant="body" color={systemColors.secondaryLabel}>
+                {t('aurora.moonboard.logbookImport.intro')}
+              </Text>
+            </View>
             <View style={styles.points}>
               <Point icon="lock" text={t('aurora.moonboard.logbookImport.points.login')} />
               <Point icon="clock" text={t('aurora.moonboard.logbookImport.points.once')} />
@@ -322,34 +331,13 @@ export function MoonBoardImportView({
 
         {step === 'done' ? (
           <>
-            <View style={styles.statusIcon}>
-              <Icon name="checkmark.circle.fill" size={44} color={brandColors.success} />
-            </View>
-            <Text variant="title1" accessibilityRole="header">
-              {t('aurora.moonboard.logbookImport.done.title')}
-            </Text>
-            <Text variant="body" color={systemColors.secondaryLabel}>
-              {moonBoardImportDoneLogin(linked) === 'deleted'
-                ? t('aurora.moonboard.logbookImport.done.loginDeleted')
-                : t('aurora.moonboard.logbookImport.done.body')}
-            </Text>
+            <MoonBoardImportDoneHero loginDeleted={moonBoardImportDoneLogin(linked) === 'deleted'} />
+            <MoonBoardImportCopiedList onOpen={onOpenCopied} />
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
           </>
         ) : null}
 
-        {offersUnlink ? (
-          // Settings-style: the destructive action is a row at the end of the content.
-          <InsetGroupedList separatorInset="gutter">
-            <InsetGroupedActionRow
-              testID="moonboard-import-unlink"
-              label={t('aurora.moonboard.logbookImport.unlink')}
-              destructive
-              disabled={busy !== null}
-              loading={busy === 'unlink'}
-              onPress={onUnlink}
-            />
-          </InsetGroupedList>
-        ) : null}
+        {offersUnlink ? <MoonBoardImportUnlinkGroup busy={busy} onUnlink={onUnlink} /> : null}
       </ScrollView>
     </View>
   );
@@ -361,8 +349,12 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing[5],
-    paddingTop: spacing[2],
+    paddingTop: spacing[4],
     gap: spacing[4],
+  },
+  intro: {
+    gap: spacing[3],
+    paddingTop: spacing[2],
   },
   centered: {
     paddingVertical: spacing[16],
@@ -370,7 +362,7 @@ const styles = StyleSheet.create({
   },
   points: {
     gap: spacing[4],
-    marginVertical: spacing[2],
+    paddingVertical: spacing[2],
   },
   point: {
     flexDirection: 'row',
@@ -378,7 +370,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   pointIcon: {
-    width: 28,
+    width: 24,
     alignItems: 'center',
     paddingTop: 1,
   },

@@ -372,8 +372,8 @@
         "title": "Porta qui diario, preferiti e liste di MoonBoard",
         "intro": "Le tue ripetizioni, i gradi e le note arrivano nel tuo diario Boardsesh. I preferiti restano preferiti e le liste diventano playlist.",
         "points": {
-          "login": "Accedi con le tue credenziali MoonBoard così possiamo copiare diario, preferiti e liste. Le conserviamo cifrate, non le usiamo per nient'altro e cancelliamo la tua password appena è tutto copiato.",
-          "once": "Copiamo tutto una volta sola. Può volerci un po', e tutto compare in Boardsesh quando abbiamo finito.",
+          "login": "Conserviamo le tue credenziali cifrate, non le usiamo per nient'altro e cancelliamo la password appena è tutto copiato.",
+          "once": "Copiamo una volta sola. Può volerci qualche ora, e tutto compare da solo quando abbiamo finito.",
           "unlink": "Scollega quando vuoi in Impostazioni › App collegate. Quello che è già copiato resta."
         },
         "fields": {
@@ -382,10 +382,10 @@
           "showPassword": "Mostra password",
           "hidePassword": "Nascondi password"
         },
-        "connect": "Collega MoonBoard",
+        "connect": "Collega",
         "notNow": "Non ora",
         "close": "Chiudi",
-        "disclaimer": "Compatibile con MoonBoard. Boardsesh non è realizzato né approvato da Moon Climbing.",
+        "disclaimer": "Compatibile con MoonBoard. Non realizzato né approvato da Moon Climbing.",
         "loading": "Controllo del collegamento MoonBoard",
         "loadFailed": "Non siamo riusciti a controllare il collegamento MoonBoard.",
         "retry": "Riprova",
@@ -411,9 +411,18 @@
           "title": "I tuoi blocchi MoonBoard sono arrivati",
           "body": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
           "loginDeleted": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Abbiamo cancellato la tua password MoonBoard.",
-          "close": "Fine"
+          "close": "Fine",
+          "copied": {
+            "logbook": "Diario",
+            "logbookDetail": "Le tue ripetizioni, i gradi e le note",
+            "favorites": "Preferiti",
+            "favoritesDetail": "Restano preferiti",
+            "lists": "Liste",
+            "listsDetail": "Ora sono playlist"
+          }
         },
         "unlink": "Scollega MoonBoard",
+        "unlinkFootnote": "I blocchi già copiati restano nel tuo diario.",
         "unlinkConfirm": {
           "title": "Scollegare MoonBoard?",
           "message": "Cancelliamo le tue credenziali MoonBoard e fermiamo una copia non ancora finita. Quello che è già copiato resta in Boardsesh.",

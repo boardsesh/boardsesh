@@ -32,7 +32,10 @@ type TrailingHandlers = Pick<
   'busy' | 'canConnect' | 'onConnect' | 'onRequest' | 'onRetryLoad' | 'onClose'
 >;
 
-/** Each step's one primary action, in the top bar's trailing slot. Prominent when it commits. */
+/**
+ * Each step's one primary action, in the top bar's trailing slot. Prominent when
+ * it commits, and for Done, the copy steps' only way out.
+ */
 export function moonBoardImportTrailing(
   t: TFunction<'settings'>,
   step: MoonBoardImportStep,
@@ -74,6 +77,7 @@ export function moonBoardImportTrailing(
       return {
         testID: 'moonboard-import-close',
         kind: 'forward',
+        prominent: true,
         label: t('aurora.moonboard.logbookImport.done.close'),
         onPress: onClose,
       };

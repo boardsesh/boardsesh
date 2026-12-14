@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../providers/auth-provider';
@@ -29,12 +29,31 @@ import {
   useMoonBoardImportStatus,
 } from '../../lib/moonboard-import/use-moonboard-import-status';
 import { MoonBoardImportView, type MoonBoardImportSource } from './MoonBoardImportView';
+import type { MoonBoardImportPlace } from './MoonBoardImportDoneSections';
+import { smartPlaylistHref } from '../../lib/smart-playlists';
 
 function closeScreen(): void {
   if (router.canGoBack()) {
     router.back();
   } else {
     router.replace('/');
+  }
+}
+
+/** Where each "What came over" row opens: You › Logbook, Liked climbs, your own playlists. */
+const COPIED_PLACE_HREFS = {
+  logbook: { pathname: '/(tabs)/profile', params: { tab: 'logbook' } },
+  favorites: smartPlaylistHref('LIKED_CLIMBS', 'other'),
+  playlists: { pathname: '/(tabs)/discover/all', params: { source: 'owned' } },
+} as const satisfies Record<MoonBoardImportPlace, Href>;
+
+/** Closes this modal, then opens where the copy landed. */
+function openCopiedPlace(place: MoonBoardImportPlace): void {
+  if (router.canGoBack()) {
+    router.dismiss();
+    router.navigate(COPIED_PLACE_HREFS[place]);
+  } else {
+    router.replace(COPIED_PLACE_HREFS[place]);
   }
 }
 
@@ -231,6 +250,7 @@ export function MoonBoardImportScreen() {
       onRequest={handleRequest}
       onUnlink={handleUnlink}
       onRetryLoad={handleRetryLoad}
+      onOpenCopied={openCopiedPlace}
       onClose={closeScreen}
     />
   );

@@ -370,10 +370,10 @@
       },
       "logbookImport": {
         "title": "Bring your MoonBoard logbook, favorites and lists over",
-        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Your favorites stay favorites, and your lists become playlists.",
+        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Favorites stay favorites, and lists become playlists.",
         "points": {
-          "login": "Sign in with your MoonBoard login so we can copy your logbook, favorites and lists. We keep it encrypted, use it for nothing else, and delete your password once everything is copied.",
-          "once": "We copy them once. It can take a while, and everything shows up in Boardsesh when it's done.",
+          "login": "We keep your login encrypted, use it for nothing else, and delete the password once everything is copied.",
+          "once": "We copy once. It can take a few hours, and everything shows up by itself when it's done.",
           "unlink": "Unlink any time in Settings › Connected apps. Anything already copied stays."
         },
         "fields": {
@@ -382,10 +382,10 @@
           "showPassword": "Show password",
           "hidePassword": "Hide password"
         },
-        "connect": "Connect MoonBoard",
+        "connect": "Connect",
         "notNow": "Not now",
         "close": "Close",
-        "disclaimer": "Works with MoonBoard. Boardsesh isn't made or endorsed by Moon Climbing.",
+        "disclaimer": "Works with MoonBoard. Not made or endorsed by Moon Climbing.",
         "loading": "Checking your MoonBoard link",
         "loadFailed": "We couldn't check your MoonBoard link.",
         "retry": "Try again",
@@ -411,9 +411,18 @@
           "title": "Your MoonBoard climbs are in",
           "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
           "loginDeleted": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
-          "close": "Done"
+          "close": "Done",
+          "copied": {
+            "logbook": "Logbook",
+            "logbookDetail": "Your sends, grades and notes",
+            "favorites": "Favorites",
+            "favoritesDetail": "Still favorites",
+            "lists": "Lists",
+            "listsDetail": "Now playlists"
+          }
         },
         "unlink": "Unlink MoonBoard",
+        "unlinkFootnote": "Climbs already copied stay in your logbook.",
         "unlinkConfirm": {
           "title": "Unlink MoonBoard?",
           "message": "We delete your MoonBoard login and stop a copy that hasn't finished. Anything already copied stays in Boardsesh.",
