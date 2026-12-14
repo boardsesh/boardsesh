@@ -51,6 +51,7 @@ dbTest('a send with different attempts keeps the existing send as logged', async
 for (const [entryTries, tickStatus] of [
   ['2nd try', 'attempt'],
   ['Project', 'flash'],
+  ['Fail', 'send'],
 ] as const) {
   dbTest(`a ${entryTries} entry never links to a ${tickStatus} tick: it gets its own`, async () => {
     await native('native', { status: tickStatus, attempts: 1 });
@@ -62,7 +63,10 @@ for (const [entryTries, tickStatus] of [
       (await tickRows()).filter(({ uuid }) => uuid === 'native'),
       before,
     );
-    assert.notEqual((await links())[0][1], 'native');
+    const [[, ownTick]] = await links();
+    assert.notEqual(ownTick, 'native');
+    const own = (await tickRows()).find(({ uuid }) => uuid === ownTick);
+    assert.equal(own?.status, entryTries === '2nd try' ? 'send' : 'attempt');
   });
 }
 

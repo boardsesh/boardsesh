@@ -1,6 +1,6 @@
 /// <reference types="node" />
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { parse } from 'yaml';
 
@@ -42,6 +42,10 @@ describe('once-off MoonBoard CI coverage', () => {
     expect(step.run).toContain('vp exec node --import tsx --test');
     for (const suite of suites) {
       expect(step.run).toContain(suite);
+    }
+    // Every MoonBoard writer suite needs the test database, or its tests skip.
+    for (const file of readdirSync('packages/db/src/moonboard/__tests__').filter((name) => name.endsWith('.test.ts'))) {
+      expect(step.run).toContain(`packages/db/src/moonboard/__tests__/${file}`);
     }
     expect(step.run).not.toContain('--changed');
     expect(step.run).not.toContain('SKIP');
