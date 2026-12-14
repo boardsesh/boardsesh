@@ -22,13 +22,15 @@ import { spacing, borderRadius, opacity, materialElevationByLevel } from '../../
 import { useVariantValue } from '../../theme/variants';
 import { gradeChartColor, layoutChartColor, flashRedpointColor, type ColoredBar } from './profile-chart-colors';
 import {
+  buildCountAxis,
   createGroupedTooltipModel,
   createStackedTooltipModel,
+  formatThousands,
   getGroupedBarsMaxValue,
   getStackedBarsMaxValue,
   type ChartTooltipModel,
 } from './chart-model';
-import { computeBarTopLabelLayout, longestBarValue } from '../../lib/chart/bar-top-label';
+import { computeBarTopLabelLayout, longestBarValue, valueRangeWithLabelRoom } from '../../lib/chart/bar-top-label';
 import { buildGradeBarLabels, type GradeBarLabels } from '../../lib/chart/grade-bar-labels';
 import { useBarSelection } from './use-bar-selection';
 import { useChartInteractionTracking } from './use-chart-interaction-tracking';
@@ -127,10 +129,6 @@ function fitBars(width: number, count: number, minBar = 3): { barWidth: number; 
   const available = width - CHART_INITIAL_SPACING - spacing * (count - 1);
   const barWidth = Math.max(minBar, Math.floor(available / count));
   return { barWidth, spacing };
-}
-
-function formatThousands(value: number): string {
-  return value >= 1000 ? `${Math.round(value / 100) / 10}k` : `${Math.round(value)}`;
 }
 
 function clampZoomScale(value: number): number {
@@ -429,7 +427,9 @@ export const StackedBarChart = memo(function StackedBarChart({
       ),
     [bars, colorBy, colorScheme],
   );
-  const yAxisMaxValue = fitYAxisToData ? getStackedBarsMaxValue(bars) : undefined;
+  // A drawn scale counts climbs: whole-number ticks, topped just above the tallest stack.
+  const countAxis = showYAxisScale ? buildCountAxis(getStackedBarsMaxValue(bars)) : null;
+  const yAxisMaxValue = countAxis?.maxValue ?? (fitYAxisToData ? getStackedBarsMaxValue(bars) : undefined);
 
   const stackData = useMemo(
     () =>
@@ -524,6 +524,9 @@ export const StackedBarChart = memo(function StackedBarChart({
                 hideYAxisText={!showYAxisScale}
                 yAxisLabelWidth={axisGutter}
                 maxValue={yAxisMaxValue}
+                stepValue={countAxis?.stepValue}
+                noOfSections={countAxis?.noOfSections}
+                yAxisLabelTexts={countAxis?.labels}
                 yAxisThickness={0}
                 xAxisThickness={StyleSheet.hairlineWidth}
                 xAxisColor={chartColors.separator}
@@ -570,7 +573,6 @@ type GroupedBarsProps = {
   legend?: ChartLegendItem[];
   interactive?: boolean;
   zoomable?: boolean;
-  fitYAxisToData?: boolean;
   /** Which Progress chart this is, for `Profile Chart Interacted`. Omit it to track nothing. */
   trackAs?: ProfileChartId;
 };
@@ -588,7 +590,6 @@ export const GroupedBarChart = memo(function GroupedBarChart({
   legend,
   interactive = true,
   zoomable = true,
-  fitYAxisToData,
   trackAs,
 }: GroupedBarsProps) {
   const { colorScheme, chartColors } = useTheme();
@@ -601,7 +602,7 @@ export const GroupedBarChart = memo(function GroupedBarChart({
     () => (bars ?? []).map((bar) => createGroupedTooltipModel(bar, (key) => flashRedpointColor(key, colorScheme))),
     [bars, colorScheme],
   );
-  const yAxisMaxValue = fitYAxisToData ? getGroupedBarsMaxValue(bars) : undefined;
+  const maxCount = getGroupedBarsMaxValue(bars);
   // Size every count off the widest one so the whole row reads the same way.
   const longestCount = useMemo(
     () => longestBarValue((bars ?? []).flatMap((bar) => bar.values.map((value) => value.value))),
@@ -656,6 +657,9 @@ export const GroupedBarChart = memo(function GroupedBarChart({
             const pairWidth = barWidth * 2 + zoomedInnerGap;
             const gradeLabels = buildGradeBarLabels(grades, pairWidth, pairWidth + zoomedGroupGap);
             const axisLines = gradeLabels.stacked ? 2 : 1;
+            const plotHeight = height - 28 - (axisLines - 1) * GIFTED_AXIS_LINE_HEIGHT;
+            // Fit the range to the data (3 sends fill the plot like 300), with room for the top count.
+            const yAxisMaxValue = valueRangeWithLabelRoom(maxCount, plotHeight, labelLayout.extent);
             const data = list.flatMap((bar, barIndex) =>
               bar.values.map((value, valueIndex) => ({
                 value: value.value,
@@ -693,7 +697,7 @@ export const GroupedBarChart = memo(function GroupedBarChart({
               <BarChart
                 data={data}
                 width={chartWidth}
-                height={height - 28 - labelLayout.headroom - (axisLines - 1) * GIFTED_AXIS_LINE_HEIGHT}
+                height={plotHeight}
                 xAxisTextNumberOfLines={axisLines}
                 barWidth={barWidth}
                 initialSpacing={initial}
@@ -781,11 +785,7 @@ export const TotalAreaChart = memo(function TotalAreaChart({
     const totals = weekLabels.map((_, index) =>
       timeline.series.reduce((sum, series) => sum + (series.data[index] ?? 0), 0),
     );
-    const maxValue = Math.max(...totals, 1);
-    const sections = 4;
-    const yAxisLabelTexts = Array.from({ length: sections + 1 }, (_, index) =>
-      formatThousands((maxValue * index) / sections),
-    );
+    const { maxValue, noOfSections: sections, labels: yAxisLabelTexts } = buildCountAxis(Math.max(...totals, 1), 4);
     const latestTotal = totals[totals.length - 1] ?? 0;
     // Mark only the final datum: a coloured end dot + a value pill so the eye
     // lands on the current cumulative total. Interior points stay hidden.

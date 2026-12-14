@@ -11,6 +11,9 @@ import { APP_CONFIG_PATH, BOT_EMAIL, BOT_NAME, readMarketingVersion } from './li
 import { parseReleaseTag } from './lib/release-tags.ts';
 import {
   NATIVE_BASELINE_TAG,
+  ENVIRONMENT_KEYS,
+  EXPIRED_NATIVE_STAMP,
+  activeNativeStampSha,
   NATIVE_RESTORATION_MARKER,
   NATIVE_STAMP_PATTERN,
   NATIVE_WORKFLOWS,
@@ -40,18 +43,6 @@ import {
 
 const ROOT = resolve(process.env.NATIVE_RELEASE_ROOT ?? fileURLToPath(new URL('..', import.meta.url)));
 const MAIN_REF = 'refs/remotes/origin/main';
-const ENVIRONMENT_KEYS = [
-  'EXPO_PUBLIC_BACKEND_URL',
-  'EXPO_PUBLIC_WS_URL',
-  'EXPO_PUBLIC_WEB_URL',
-  'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID',
-  'EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID',
-  'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
-  'EXPO_PUBLIC_SENTRY_DSN',
-  'EXPO_PUBLIC_POSTHOG_KEY',
-  'EXPO_PUBLIC_SNAPSHOT_BASE_URL',
-  'EXPO_PUBLIC_USE_RN_FETCH',
-] as const;
 
 function execute(
   binary: string,
@@ -224,7 +215,13 @@ function latestStamp(mainSha: string, directory = ROOT, context = validationCont
     ['log', '--first-parent', '-1', '--format=%H', '--extended-regexp', `--grep=${NATIVE_STAMP_PATTERN}`, mainSha],
     { cwd: directory },
   );
-  return candidate ? validateStamp(candidate, mainSha, directory, context) : null;
+  if (!candidate) {
+    return null;
+  }
+  const active = activeNativeStampSha(candidate, () =>
+    readMarketingVersion(git(['show', `${mainSha}:${APP_CONFIG_PATH}`], { cwd: directory })),
+  );
+  return validateStamp(active, mainSha, directory, context);
 }
 
 function baseline(mainSha: string, directory = ROOT): NativeBaseline {
@@ -846,7 +843,7 @@ function resolveSource(): void {
   if (!ancestor(sourceSha, mainSha)) {
     throw new Error('Native source is not in current main history.');
   }
-  if (getSupersededNativeStampShas(ROOT, mainSha).includes(sourceSha)) {
+  if (sourceSha === EXPIRED_NATIVE_STAMP || getSupersededNativeStampShas(ROOT, mainSha).includes(sourceSha)) {
     throw new Error('Native source was explicitly superseded by a version restoration.');
   }
   const forced = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.FORCE_NATIVE === 'true';
@@ -886,7 +883,7 @@ export function nativePlatformBuildDecision(
 ): { shouldBuild: boolean; reason: string } {
   const { platform, sourceSha, fingerprint, version, forced } = input;
   const message = git(['show', '-s', '--format=%B', sourceSha], { cwd: directory });
-  if (getSupersededNativeStampShas(directory).includes(sourceSha)) {
+  if (sourceSha === EXPIRED_NATIVE_STAMP || getSupersededNativeStampShas(directory).includes(sourceSha)) {
     throw new Error('Native source was explicitly superseded by a version restoration.');
   }
   const stamp = nativeStampKind(message) ? validateNativeStampSource(sourceSha, undefined, directory) : null;

@@ -612,6 +612,25 @@ export type AppleAdsConsentInput = {
   version: Scalars['Int']['input'];
 };
 
+/** A climb from an imported logbook, with what is needed to draw it on the board. */
+export type ArrivalClimb = {
+  __typename?: 'ArrivalClimb';
+  /** The angle it was climbed at. */
+  angle: Scalars['Int']['output'];
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601. The send shown: the first send of the hardest climb, the latest send of the go-to climb. */
+  climbedAt: Scalars['String']['output'];
+  /** Difficulty id on the brand's scale: the climber's own grade, else the consensus. Null when neither exists. */
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  /** Encoded holds. Null when the climb is not in the catalogue. */
+  frames?: Maybe<Scalars['String']['output']>;
+  isMirror: Scalars['Boolean']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  name: Scalars['String']['output'];
+  /** Board configuration to draw the climb on. Null when it cannot be resolved. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+};
+
 /** Pagination input for ascent feeds. */
 export type AscentFeedInput = {
   /** When true, only include benchmark climbs */
@@ -5791,6 +5810,112 @@ export type LiveSessionUser = {
 
 export type LocationSyncEntityType = 'BOARD' | 'GYM';
 
+/**
+ * The imported part of one brand's logbook, for the arrival replay. Every number
+ * counts imported ticks only (not ticks logged in Boardsesh).
+ */
+export type LogbookArrival = {
+  __typename?: 'LogbookArrival';
+  boardType: Scalars['String']['output'];
+  /** ISO 8601. The oldest imported tick. */
+  firstClimbedAt?: Maybe<Scalars['String']['output']>;
+  flashCount: Scalars['Int']['output'];
+  /** The climb sent most often, only when sent at least 3 times. */
+  goToClimb?: Maybe<ArrivalClimb>;
+  /** Sends of goToClimb. Null when goToClimb is null. */
+  goToSendCount?: Maybe<Scalars['Int']['output']>;
+  /** Sends per difficulty, easiest first. Ungraded sends are left out. */
+  gradeCounts: Array<LogbookArrivalGradeCount>;
+  /** The hardest graded send. Ties go to the earliest. Null without a graded send. */
+  hardestSend?: Maybe<ArrivalClimb>;
+  /** ISO 8601. When the climber closed the replay. Null until then. */
+  seenAt?: Maybe<Scalars['String']['output']>;
+  /** Imported flashes and sends. */
+  sendCount: Scalars['Int']['output'];
+  /** Imported ticks, attempts included. */
+  tickCount: Scalars['Int']['output'];
+};
+
+/** Ticks at one difficulty. */
+export type LogbookArrivalGradeCount = {
+  __typename?: 'LogbookArrivalGradeCount';
+  /** Sends (flashes and sends) at this difficulty. */
+  count: Scalars['Int']['output'];
+  /** Difficulty id on the brand's scale. The app maps it to a grade name. */
+  difficulty: Scalars['Int']['output'];
+};
+
+/** Why a climber is offered a logbook import. The first rule that matches wins, in this order. */
+export type LogbookImportAudience =
+  /** At most 11 ticks in total, 0 included. */
+  | 'FEW_TICKS'
+  /** The account is at most 7 days old. */
+  | 'NEW_ACCOUNT'
+  /** First Boardsesh tick at least 60 days ago, on at least 5 different days. */
+  | 'STARTED_FROM_ZERO';
+
+/** The logbook import offer for the signed-in climber. */
+export type LogbookImportOffer = {
+  __typename?: 'LogbookImportOffer';
+  audience: LogbookImportAudience;
+  /**
+   * The board brand to offer: the one with the most ticks, else the board type
+   * the app passed as activeBoardType. Always one Boardsesh can import from
+   * (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
+   */
+  boardType: Scalars['String']['output'];
+  /** ISO 8601. When the first of those ticks was climbed. Null with no ticks. */
+  firstClimbedAt?: Maybe<Scalars['String']['output']>;
+  /** Flashes and sends among those ticks. */
+  sendCount: Scalars['Int']['output'];
+  /** Every tick the climber has logged, attempts included. All native: the offer never exists once anything was imported. */
+  tickCount: Scalars['Int']['output'];
+};
+
+/** What the climber did with the import offer. */
+export type LogbookImportOfferEvent =
+  /** The climber said not now. */
+  | 'DECLINED'
+  /** The offer was on screen. The first one is kept; later ones change nothing. */
+  | 'SHOWN'
+  /** The climber took the offer. */
+  | 'STARTED';
+
+/** Where one board brand's import stands. */
+export type LogbookImportState =
+  /** The copy is running. */
+  | 'COPYING'
+  /** The copy finished at least once. Ticks may still be 0 for an empty logbook. */
+  | 'DONE'
+  /** The copy stopped and the climber can try again. */
+  | 'FAILED'
+  /** The board no longer accepts the saved login. Linking again fixes it. */
+  | 'NEEDS_RELINK'
+  /** A link was made once, but there is nothing to copy with and nothing was copied. */
+  | 'NOT_LINKED'
+  /** Linked and waiting for the copy to start. */
+  | 'QUEUED';
+
+/** One board brand's import for the signed-in climber. */
+export type LogbookImportStatus = {
+  __typename?: 'LogbookImportStatus';
+  /** ISO 8601. When the climber closed this brand's arrival replay. Null until then. */
+  arrivalSeenAt?: Maybe<Scalars['String']['output']>;
+  /** kilter, tension, decoy, touchstone, grasshopper, soill or moonboard. */
+  boardType: Scalars['String']['output'];
+  /**
+   * ISO 8601. When this brand's logbook first arrived: the MoonBoard import's
+   * completion, else when the first imported tick landed. Set only for DONE and
+   * NEEDS_RELINK. Routine syncs after the first copy do not move it.
+   */
+  finishedAt?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601. When the link or the import request was made. Null when unknown. */
+  startedAt?: Maybe<Scalars['String']['output']>;
+  state: LogbookImportState;
+  /** Ticks on this brand that came from outside Boardsesh (account sync or file import), attempts included. */
+  ticksAdded: Scalars['Int']['output'];
+};
+
 /** A setter of climbs the user has logged. */
 export type LoggedSetter = {
   __typename?: 'LoggedSetter';
@@ -6227,6 +6352,8 @@ export type Mutation = {
    * Returns the number of notifications that were marked as read.
    */
   markGroupNotificationsRead: Scalars['Int']['output'];
+  /** Record that the climber closed the arrival replay for one brand. Requires sign-in. Returns true. */
+  markLogbookArrivalSeen: Scalars['Boolean']['output'];
   /** Mark a notification as read. */
   markNotificationRead: Scalars['Boolean']['output'];
   /**
@@ -6297,6 +6424,8 @@ export type Mutation = {
    * Returns null when a saved board already matches the connect (nothing to record).
    */
   recordBoardSerial?: Maybe<BoardSerialConfig>;
+  /** Record what the climber did with the import offer. Requires sign-in. Returns true. */
+  recordLogbookImportOffer: Scalars['Boolean']['output'];
   /** Private account-scoped delivery evidence, independent of product analytics consent. */
   recordOfflineWriteObservations: RecordOfflineWriteObservationsResult;
   /**
@@ -7254,6 +7383,11 @@ export type MutationMarkGroupNotificationsReadArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationMarkLogbookArrivalSeenArgs = {
+  boardType: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationMarkNotificationReadArgs = {
   notificationUuid: Scalars['ID']['input'];
 };
@@ -7321,6 +7455,11 @@ export type MutationRecordBoardOpenedArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRecordBoardSerialArgs = {
   input: RecordBoardSerialInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRecordLogbookImportOfferArgs = {
+  event: LogbookImportOfferEvent;
 };
 
 /** Root mutation type for all write operations. */
@@ -8238,6 +8377,7 @@ export type NotificationType =
   | 'gym_claimed_with_your_board'
   | 'gym_report_opened'
   | 'gym_report_resolved'
+  | 'logbook_import_arrived'
   | 'new_climb'
   | 'new_climb_global'
   | 'new_climbs_synced'
@@ -9789,6 +9929,18 @@ export type Query = {
    * Requires authentication.
    */
   isFollowing: Scalars['Boolean']['output'];
+  /** The imported part of one brand's logbook. Null when signed out or nothing was imported for it. */
+  logbookArrival?: Maybe<LogbookArrival>;
+  /**
+   * The logbook import offer, or null when there is none to show: signed out,
+   * anything already imported, any board account linked or MoonBoard import
+   * requested, the offer already shown once, no rule matching, or a main board
+   * Boardsesh cannot import from. activeBoardType is the app's current board
+   * type, used only when the climber has no ticks.
+   */
+  logbookImportOffer?: Maybe<LogbookImportOffer>;
+  /** One row per brand the climber linked, asked to import or imported into. Empty when signed out or none. */
+  logbookImports: Array<LogbookImportStatus>;
   /** Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete. */
   lookupGymAddressCoordinates?: Maybe<GymAddressCoordinates>;
   /** Current release context. Available without signing in. */
@@ -10891,6 +11043,16 @@ export type QueryIntegrationSessionPreviewArgs = {
 /** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogbookArrivalArgs = {
+  boardType: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogbookImportOfferArgs = {
+  activeBoardType?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -17572,6 +17734,115 @@ export type ClearLocationSyncFreezeMutation = {
   };
 };
 
+export type GetLogbookImportOfferQueryVariables = Exact<{
+  activeBoardType?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type GetLogbookImportOfferQuery = {
+  __typename?: 'Query';
+  logbookImportOffer?: {
+    __typename?: 'LogbookImportOffer';
+    audience: LogbookImportAudience;
+    boardType: string;
+    tickCount: number;
+    sendCount: number;
+    firstClimbedAt?: string | null;
+  } | null;
+};
+
+export type RecordLogbookImportOfferMutationVariables = Exact<{
+  event: LogbookImportOfferEvent;
+}>;
+
+export type RecordLogbookImportOfferMutation = { __typename?: 'Mutation'; recordLogbookImportOffer: boolean };
+
+export type GetLogbookImportsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetLogbookImportsQuery = {
+  __typename?: 'Query';
+  logbookImports: Array<{
+    __typename?: 'LogbookImportStatus';
+    boardType: string;
+    state: LogbookImportState;
+    ticksAdded: number;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+    arrivalSeenAt?: string | null;
+  }>;
+};
+
+export type GetLogbookArrivalQueryVariables = Exact<{
+  boardType: Scalars['String']['input'];
+}>;
+
+export type GetLogbookArrivalQuery = {
+  __typename?: 'Query';
+  logbookArrival?: {
+    __typename?: 'LogbookArrival';
+    boardType: string;
+    tickCount: number;
+    sendCount: number;
+    flashCount: number;
+    firstClimbedAt?: string | null;
+    goToSendCount?: number | null;
+    seenAt?: string | null;
+    hardestSend?: {
+      __typename?: 'ArrivalClimb';
+      climbUuid: string;
+      name: string;
+      angle: number;
+      isMirror: boolean;
+      difficulty?: number | null;
+      frames?: string | null;
+      layoutId?: number | null;
+      climbedAt: string;
+      renderBoard?: {
+        __typename?: 'RenderBoardConfig';
+        layoutId: number;
+        sizeId: number;
+        setIds: Array<number>;
+      } | null;
+    } | null;
+    goToClimb?: {
+      __typename?: 'ArrivalClimb';
+      climbUuid: string;
+      name: string;
+      angle: number;
+      isMirror: boolean;
+      difficulty?: number | null;
+      frames?: string | null;
+      layoutId?: number | null;
+      climbedAt: string;
+      renderBoard?: {
+        __typename?: 'RenderBoardConfig';
+        layoutId: number;
+        sizeId: number;
+        setIds: Array<number>;
+      } | null;
+    } | null;
+    gradeCounts: Array<{ __typename?: 'LogbookArrivalGradeCount'; difficulty: number; count: number }>;
+  } | null;
+};
+
+export type ArrivalClimbFieldsFragment = {
+  __typename?: 'ArrivalClimb';
+  climbUuid: string;
+  name: string;
+  angle: number;
+  isMirror: boolean;
+  difficulty?: number | null;
+  frames?: string | null;
+  layoutId?: number | null;
+  climbedAt: string;
+  renderBoard?: { __typename?: 'RenderBoardConfig'; layoutId: number; sizeId: number; setIds: Array<number> } | null;
+};
+
+export type MarkLogbookArrivalSeenMutationVariables = Exact<{
+  boardType: Scalars['String']['input'];
+}>;
+
+export type MarkLogbookArrivalSeenMutation = { __typename?: 'Mutation'; markLogbookArrivalSeen: boolean };
+
 export type GetNewBenchmarksForMeQueryVariables = Exact<{
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
   perBoard?: InputMaybe<Scalars['Int']['input']>;
@@ -21196,6 +21467,41 @@ export const LiveSessionFieldsFragmentDoc = {
     },
   ],
 } as unknown as DocumentNode<LiveSessionFieldsFragment, unknown>;
+export const ArrivalClimbFieldsFragmentDoc = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ArrivalClimbFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ArrivalClimb' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'renderBoard' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ArrivalClimbFieldsFragment, unknown>;
 export const PlaylistFieldsFragmentDoc = {
   kind: 'Document',
   definitions: [
@@ -25193,6 +25499,250 @@ export const ClearLocationSyncFreezeDocument = {
     },
   ],
 } as unknown as DocumentNode<ClearLocationSyncFreezeMutation, ClearLocationSyncFreezeMutationVariables>;
+export const GetLogbookImportOfferDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookImportOffer' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'activeBoardType' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logbookImportOffer' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'activeBoardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'activeBoardType' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'audience' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'tickCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sendCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstClimbedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLogbookImportOfferQuery, GetLogbookImportOfferQueryVariables>;
+export const RecordLogbookImportOfferDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RecordLogbookImportOffer' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'event' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'LogbookImportOfferEvent' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'recordLogbookImportOffer' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'event' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'event' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RecordLogbookImportOfferMutation, RecordLogbookImportOfferMutationVariables>;
+export const GetLogbookImportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookImports' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logbookImports' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'ticksAdded' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'startedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'finishedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'arrivalSeenAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLogbookImportsQuery, GetLogbookImportsQueryVariables>;
+export const GetLogbookArrivalDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookArrival' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logbookArrival' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'tickCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sendCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'flashCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstClimbedAt' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'hardestSend' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ArrivalClimbFields' } }],
+                  },
+                },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'goToClimb' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ArrivalClimbFields' } }],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'goToSendCount' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'gradeCounts' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ArrivalClimbFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ArrivalClimb' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'renderBoard' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLogbookArrivalQuery, GetLogbookArrivalQueryVariables>;
+export const MarkLogbookArrivalSeenDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'MarkLogbookArrivalSeen' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'markLogbookArrivalSeen' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MarkLogbookArrivalSeenMutation, MarkLogbookArrivalSeenMutationVariables>;
 export const GetNewBenchmarksForMeDocument = {
   kind: 'Document',
   definitions: [

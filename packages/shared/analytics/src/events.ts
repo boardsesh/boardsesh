@@ -1517,7 +1517,7 @@ export const SHARED_EVENTS = {
   OnboardingLinkPromptShown: 'Onboarding Link Prompt Shown',
   OnboardingLinkPromptResolved: 'Onboarding Link Prompt Resolved',
   // Board credentials stay separate from external Integration* events/person counts.
-  // Props: { boardType, source: 'integrations' | 'onboarding' | 'progress_empty' | 'logbook_empty' }.
+  // Props: { boardType, source: 'integrations' | 'onboarding' | 'progress_empty' | 'logbook_empty' | 'import_logbook' }.
   // Failed adds { reason: BoardAccountErrorCode }; settled submissions emit one terminal event.
   BoardAccountLinkStarted: 'Board Account Link Started',
   BoardAccountLinked: 'Board Account Linked',

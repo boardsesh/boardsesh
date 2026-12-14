@@ -15,13 +15,12 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type AppMenuAction } from '../../../src/components/AppMenu';
-import { AppStorePrompt } from '../../../src/components/AppStorePrompt';
 import { HomeTopChrome, TOP_ISLAND_BAND } from '../../../src/components/feed/HomeTopChrome';
 import { NewClimbFeedCard } from '../../../src/components/feed/NewClimbFeedCard';
 import { HomeCustomizeSheet } from '../../../src/components/home/HomeCustomizeSheet';
 import { HomeHeaderView } from '../../../src/components/home/HomeHeaderView';
 import { HomeSections } from '../../../src/components/home/HomeSections';
-import { HomeSupportCard } from '../../../src/components/home/HomeSupportCard';
+import { HomeNotices } from '../../../src/components/home/HomeNotices';
 import { HomeView } from '../../../src/components/home/HomeView';
 import { InviteSheet } from '../../../src/components/session-screen/InviteSheet';
 import { useSessionWorkoutHeadlines } from '../../../src/components/session/workout/use-session-workout-view';
@@ -530,12 +529,7 @@ export default function HomeTab() {
               }
             : undefined
         }
-        notices={
-          <>
-            <HomeSupportCard />
-            <AppStorePrompt surface="home" />
-          </>
-        }
+        notices={<HomeNotices />}
         sections={
           <HomeSections
             sectionIds={topSectionIds}

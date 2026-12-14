@@ -62,3 +62,7 @@ export const ONBOARDING_TIP_SPRAY_PENCIL_KEY = 'onboarding_tip_spray_pencil_seen
 // true condition rather than a one-time thing to teach, so only an explicit dismiss
 // hides it — it is not consumed on first render like the banners above.
 export const ONBOARDING_LINK_EMPTY_DISMISSED_KEY = 'onboarding_link_empty_dismissed';
+// Dismissal of the "Sent on {Brand} before Boardsesh?" card on Progress. Same
+// shape as the link card above: only the ✕ hides it, and the account boundary
+// clears it with the link card's dismissal.
+export const LOGBOOK_IMPORT_CARD_DISMISSED_KEY = 'logbook_import_card_dismissed';

@@ -16,7 +16,7 @@ import { borderRadius, spacing } from '../theme/tokens';
 import { reportError } from '../lib/error-reporting';
 import { Text, type TextVariant } from './Text';
 import { SwitchRow } from './SwitchRow';
-import { Button } from './Button';
+import { useHeaderActions } from '../hooks/use-header-actions';
 
 const CONFIRM_PHRASE = 'DELETE';
 
@@ -139,10 +139,25 @@ export function DeleteAccountScreen() {
     }
   };
 
+  // The confirm is the header's trailing action, in red: back is the way out,
+  // so there is no Cancel. It stays disabled until the typed confirmation
+  // matches. See docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
+  useHeaderActions({
+    trailing: {
+      kind: 'confirm',
+      destructive: true,
+      label: t('common:actions.delete'),
+      accessibilityLabel: t('deleteAccount.dialog.confirm'),
+      disabled: !isConfirmed || isDeleting || infoQuery.isLoading,
+      loading: isDeleting,
+      onPress: () => {
+        void handleDelete();
+      },
+    },
+  });
+
   // Grouped like the native settings pages: each control in a card, the prose as
-  // the footer under it. There is no Cancel: back is cancel. The destructive
-  // button stays in the body, below the typed confirmation it depends on (the
-  // documented exception in docs/mobile/mobile-sheets-vs-routes.md).
+  // the footer under it.
   return (
     <KeyboardAvoidingView
       keyboardVerticalOffset={headerHeight}
@@ -208,19 +223,6 @@ export function DeleteAccountScreen() {
             />
           </View>
         </View>
-
-        <View style={styles.actions}>
-          <Button
-            title={t('deleteAccount.dialog.confirm')}
-            variant="filled"
-            role="destructive"
-            onPress={() => {
-              void handleDelete();
-            }}
-            disabled={!isConfirmed || isDeleting || infoQuery.isLoading}
-            loading={isDeleting}
-          />
-        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -259,9 +261,6 @@ const createStyles = (textStyles: TypographyScale) =>
       paddingHorizontal: spacing[4],
       paddingVertical: spacing[3],
       fontSize: textStyles.body.fontSize,
-    },
-    actions: {
-      marginHorizontal: spacing[4],
     },
     bold: {
       fontWeight: '700',

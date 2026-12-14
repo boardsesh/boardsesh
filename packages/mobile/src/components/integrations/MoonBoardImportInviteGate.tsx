@@ -21,6 +21,8 @@ import { useSetting } from '../../settings';
 import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlagsResolved, useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-provider';
 import { useLaunchReady } from '../../providers/launch-ready-context';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
+import { logbookOfferVerdictFor, useLogbookOfferVerdict } from '../../lib/logbook-import/logbook-offer-session';
 
 // Once per JS session per account: a re-render must never push a second copy.
 let decidedForUser: string | null = null;
@@ -58,6 +60,8 @@ function MoonBoardImportInviteDecider() {
   const { data: profile } = useProfile();
   const userId = profile?.id;
   const activeBoardIsMoonboard = useActiveBoardIsMoonboard();
+  const logbookOfferEnabled = useLogbookImportOnboardingEnabled();
+  const logbookOffer = useLogbookOfferVerdict(userId, logbookOfferEnabled);
   const [seenBy] = useSetting('moonboardImportInviteSeenBy');
   const seen = userId !== undefined && hasSeenMoonBoardImportInvite(Array.isArray(seenBy) ? seenBy : [], userId);
   const segments = useSegments();
@@ -80,6 +84,7 @@ function MoonBoardImportInviteDecider() {
       activeBoardIsMoonboard,
       seen,
       onTabs,
+      logbookOffer,
     } satisfies Omit<
       MoonBoardImportInviteInput,
       'launchedByDeepLink' | 'onboardingSeen' | 'status' | 'firstBoardPickerShown'
@@ -135,6 +140,8 @@ function MoonBoardImportInviteDecider() {
         const decision = decideMoonBoardImportInvite({
           ...sharedInput,
           onTabs: onTabsRef.current,
+          // Read again: "bring your logbook" may have opened while the reads ran.
+          logbookOffer: logbookOfferVerdictFor(userId, logbookOfferEnabled),
           launchedByDeepLink: launchUrl !== null,
           // Read again: the picker may have opened while the reads ran.
           firstBoardPickerShown: wasFirstBoardPickerShownThisLaunch(),
@@ -160,7 +167,7 @@ function MoonBoardImportInviteDecider() {
       cancelled = true;
       interaction.cancel();
     };
-  }, [activeBoardIsMoonboard, onTabs, queryClient, ready, seen, userId]);
+  }, [activeBoardIsMoonboard, logbookOffer, logbookOfferEnabled, onTabs, queryClient, ready, seen, userId]);
 
   return null;
 }

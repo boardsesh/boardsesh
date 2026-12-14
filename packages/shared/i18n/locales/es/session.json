@@ -1233,6 +1233,7 @@
     "switchTitle": "¿Salir de tu sesión actual?",
     "switchBody": "Saldrás de tu sesión activa para unirte a esta.",
     "signInToJoin": "Inicia sesión para unirte",
+    "signIn": "Iniciar sesión",
     "joinError": "No se pudo unir a la sesión",
     "offlineError": "Sin conexión: vuelve a conectarte para unirte a esta sesión",
     "hostFallback": "un escalador"

@@ -23,34 +23,14 @@ export default defineConfig({
     singleQuote: true,
     semi: true,
     trailingComma: 'all',
-    // board-controller is a vendored third-party minified bundle —
-    // formatting it produces noise diffs every time `vp check --fix`
-    // runs without changing what ships, and the linter already ignores
-    // the same path. Keep them in lock-step.
-    // CHANGELOG.md is generated (and owned/pushed) by the mobile OTA pipeline
-    // from PR Release Notes — never hand-format it, or the bot's output and a
-    // formatted copy would drift (and the push-to-main `vp check` would flag it).
-    // NOTE: files ignored by NAME (e.g. *.generated.json like
-    // packages/mobile/src/data/changelog.generated.json) or by nested dir
-    // (drizzle/meta/) live in .prettierignore — this `ignore` glob list does not
-    // reliably match those forms in `vp check`, but .prettierignore does.
-    //
-    // Markdown is not formatted at all. The formatter rewrites emphasis spans,
-    // and its pairing does not follow CommonMark's intraword-underscore rule:
-    // on docs/backend/websocket-implementation.md it paired the `_` inside the bare
-    // identifier `NOT_FOUND` with a later `_signed-in_` and emitted
-    // `NOT*FOUND` + `\_signed-in*`, silently corrupting an identifier in prose.
-    // Reproducible on every run. Prose gains little from auto-formatting and
-    // has content the formatter can get wrong, so `.md` is out of scope —
-    // mirrored in .prettierignore because a full-repo `vp check` only honours
-    // that file for some path forms.
-    // ml/holds writes its JSON artefacts from Python (`json.dumps(indent=2)` in
-    // eval.py and the data/ scripts), so a formatted copy would be undone by the
-    // next regeneration and re-red CI. Mirrored in .prettierignore.
-    // The hold-detection parity fixtures are written by the same Python
-    // (`packages/shared/hold-detection/scripts/capture-fixture-outputs.py`,
-    // `json.dumps(indent=2)`), for the same reason: a formatted copy would be
-    // undone by the next regeneration and re-red CI. Mirrored in .prettierignore.
+    // Keep vendored board-controller aligned with the hook and lint exclusions.
+    // The OTA bot generates CHANGELOG.md from PR notes. Formatting would cause drift.
+    // .prettierignore also covers generated filenames, drizzle/meta, and paths
+    // that full-repo vp check misses. Keep both ignore lists aligned.
+    // Skip Markdown because the formatter treats intraword underscores as
+    // emphasis and corrupts identifiers such as NOT_FOUND in prose.
+    // Python generates ml/holds JSON and hold-detection parity fixtures.
+    // Formatting would invalidate byte-for-byte regeneration checks.
     ignore: [
       'design/**',
       '**/generated/**',
@@ -112,6 +92,15 @@ export default defineConfig({
       curly: ['error', 'all'],
     },
     overrides: [
+      {
+        // Expo hashes the exact config and plugin source. Restore curly with the next native release.
+        files: [
+          'packages/mobile/fingerprint.config.js',
+          'packages/mobile/plugins/with-android-lan-http.js',
+          'packages/mobile/plugins/with-sentry-native-privacy.js',
+        ],
+        rules: { curly: 'off' },
+      },
       {
         files: ['packages/mobile/**/*.{ts,tsx}', 'packages/shared/**/*.{ts,tsx}'],
         rules: {

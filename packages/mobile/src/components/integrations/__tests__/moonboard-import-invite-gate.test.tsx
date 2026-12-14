@@ -53,6 +53,8 @@ vi.mock('../../../providers/launch-ready-context', () => ({ useLaunchReady: () =
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useMoonBoardLogbookImportEnabled: () => ctrl.enabled,
   useFeatureFlagsResolved: () => ctrl.resolved,
+  // "Bring your logbook" off: the invite runs as it always has.
+  useFeatureFlag: () => undefined,
 }));
 
 import { getSetting, resetAllSettings } from '../../../settings';

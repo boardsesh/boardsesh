@@ -1,4 +1,4 @@
-import { and, eq, exists, isNotNull, isNull, ne, not, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull, not, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
@@ -16,6 +16,7 @@ import {
 import { playlistVisibilityCondition } from '../playlists/helpers/enrichment';
 import { gymVisibleCondition } from '../social/gym-visibility';
 import { DIRECTORY_NOTICE_TYPES } from '../social/directory-reports/notice-types';
+import { NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE } from './notification-feed-types';
 import {
   contentVisibilityCondition,
   entityOwnerCondition,
@@ -750,10 +751,7 @@ export function notificationPrivacyCondition(
       liveBoard(),
     ),
     and(
-      ne(notification.type, 'follow_request'),
-      ne(notification.type, 'app_feedback_reply'),
-      ne(notification.type, 'board_access_requested'),
-      ne(notification.type, 'board_access_approved'),
+      notInArray(notification.type, [...NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE]),
       or(
         isNull(notification.actorId),
         and(

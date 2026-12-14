@@ -98,6 +98,29 @@ function ShareStory({ onReady, onError }: StoryRenderControls) {
     />
   );
 }
+function SignedOutShareStory() {
+  return (
+    <ShareBetaView
+      isAuthenticated={false}
+      onSignIn={noop}
+      onClose={noop}
+      thumbnail={null}
+      caption={null}
+      link={clips[0].link}
+      previewLoading={false}
+      searchText=""
+      onSearchChange={noop}
+      attachError={null}
+      attaching={false}
+      loading={false}
+      loadingMore={false}
+      listItems={[]}
+      renderItem={() => null}
+      handleEndReached={noop}
+      isSearching={false}
+    />
+  );
+}
 function ShelfStory() {
   const [expanded, setExpanded] = useState(true);
   return (
@@ -127,6 +150,7 @@ const stories: StoryModule = {
       readiness: 'explicit',
       render: (controls) => <ShareStory {...controls} />,
     },
+    signedOut: { name: 'Shared beta while signed out', layout: 'fullscreen', render: () => <SignedOutShareStory /> },
     shelf: { name: 'Recent beta clips', layout: 'fullscreen', render: () => <ShelfStory /> },
   },
 };
