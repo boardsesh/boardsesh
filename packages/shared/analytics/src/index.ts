@@ -192,6 +192,15 @@ export {
   type QueueSheetOpenedProps,
 } from './queue-navigation-events';
 export {
+  PROFILE_TAB_IDS,
+  PROFILE_CHART_IDS,
+  type ProfileTabId,
+  type ProfileChartId,
+  type ProfileChartAction,
+  type ProfileTabSwitchedProps,
+  type ProfileChartInteractedProps,
+} from './profile-events';
+export {
   wallControlPreviewReason,
   type WallControlPreviewReason,
   type WallControlPreviewReasonInput,

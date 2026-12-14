@@ -17,6 +17,7 @@ import { ProgressTab } from '../../../src/components/you/ProgressTab';
 import { SessionsTab } from '../../../src/components/you/SessionsTab';
 import { LogbookTab } from '../../../src/components/you/LogbookTab';
 import { ProfileClimbsTab } from '../../../src/components/you/ProfileClimbsTab';
+import { trackProfileTabSwitch } from '../../../src/components/you/track-profile-tab-switch';
 import { useProfile, usePublicProfile, useYouProfileData } from '../../../src/lib/graphql/hooks';
 import { useTheme } from '../../../src/providers/theme-provider';
 import { spacing } from '../../../src/theme/tokens';
@@ -81,6 +82,14 @@ export default function PublicProfileScreen() {
       { key: 'climbs' as const, label: t('tabs.climbs') },
     ],
     [t],
+  );
+
+  const handleSelectSection = useCallback(
+    (next: ProfileSection) => {
+      trackProfileTabSwitch(activeSection, next, isSelf);
+      setActiveSection(next);
+    },
+    [activeSection, isSelf],
   );
 
   const handleRetry = useCallback(() => {
@@ -159,7 +168,7 @@ export default function PublicProfileScreen() {
         <SegmentedControl
           options={sectionOptions}
           selectedKey={activeSection}
-          onSelect={setActiveSection}
+          onSelect={handleSelectSection}
           trackColor={systemColors.fill}
           accessibilityLabel={displayName}
         />

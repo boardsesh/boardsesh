@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { textFontScale } from '../../theme/dynamic-type';
 import { BarChart, LineChart } from 'react-native-gifted-charts';
+import type { ProfileChartId } from '@boardsesh/analytics';
 import type { RawGroupedBar, RawVPointsTimeline } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
@@ -19,7 +20,6 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing, borderRadius, opacity, materialElevationByLevel } from '../../theme/tokens';
 import { useVariantValue } from '../../theme/variants';
-import { hapticSelection } from '../../lib/haptics';
 import { gradeChartColor, layoutChartColor, flashRedpointColor, type ColoredBar } from './profile-chart-colors';
 import {
   createGroupedTooltipModel,
@@ -30,6 +30,8 @@ import {
 } from './chart-model';
 import { computeBarTopLabelLayout, longestBarValue } from '../../lib/chart/bar-top-label';
 import { buildGradeBarLabels, type GradeBarLabels } from '../../lib/chart/grade-bar-labels';
+import { useBarSelection } from './use-bar-selection';
+import { useChartInteractionTracking } from './use-chart-interaction-tracking';
 
 const MAX_X_LABELS = 12;
 const AXIS_LABEL_SIZE = 11;
@@ -167,11 +169,12 @@ type FrameProps = {
   isEmpty?: boolean;
   zoomable?: boolean;
   onWidthChange?: (width: number) => void;
+  onZoom?: () => void;
   children: (width: number, zoomScale: number, scrollEnabled: boolean) => ReactNode;
 };
 
 /** Measures available width and renders loading / empty / chart states. */
-function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthChange, children }: FrameProps) {
+function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthChange, onZoom, children }: FrameProps) {
   const { systemColors, chartColors } = useTheme();
   // Material casts a shadow under the floating chrome; Liquid Glass stays flat
   // (its border carries the edge). Routed through the variant selector so the
@@ -211,8 +214,9 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
       }
       pinchStartDistanceRef.current = distance;
       pinchStartScaleRef.current = zoomScale;
+      onZoom?.();
     },
-    [zoomScale],
+    [onZoom, zoomScale],
   );
   const updatePinch = useCallback(
     (event: GestureResponderEvent) => {
@@ -379,6 +383,8 @@ type StackedBarsProps = {
    * accessibility so VoiceOver/TalkBack don't traverse the bars individually.
    */
   accessibilityLabel?: string;
+  /** Which Progress chart this is, for `Profile Chart Interacted`. Omit it to track nothing. */
+  trackAs?: ProfileChartId;
 };
 
 /** Stacked bars (weekly activity, grade distribution). */
@@ -398,12 +404,13 @@ export const StackedBarChart = memo(function StackedBarChart({
   showYAxisScale,
   minBarWidth = 4,
   accessibilityLabel,
+  trackAs,
 }: StackedBarsProps) {
   // gifted-charts colour props require plain strings (not PlatformColor); `chartColors`
   // is the matching string table per variant+scheme, resolved once by the provider.
   const { colorScheme, chartColors } = useTheme();
   const { t } = useTranslation('profile');
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const { selectedIndex, setSelectedIndex, handlePress, trackZoom } = useBarSelection(interactive, trackAs);
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const isEmpty = !bars || bars.length === 0;
 
@@ -423,16 +430,6 @@ export const StackedBarChart = memo(function StackedBarChart({
     [bars, colorBy, colorScheme],
   );
   const yAxisMaxValue = fitYAxisToData ? getStackedBarsMaxValue(bars) : undefined;
-  const handlePress = useCallback(
-    (index: number) => {
-      if (!interactive) {
-        return;
-      }
-      setSelectedIndex(index);
-      hapticSelection();
-    },
-    [interactive],
-  );
 
   const stackData = useMemo(
     () =>
@@ -485,6 +482,7 @@ export const StackedBarChart = memo(function StackedBarChart({
           isEmpty={isEmpty}
           emptyLabel={emptyLabel}
           zoomable={interactive && zoomable}
+          onZoom={trackZoom}
           onWidthChange={testID ? setMeasuredWidth : undefined}
         >
           {(width, zoomScale, scrollEnabled) => {
@@ -573,6 +571,8 @@ type GroupedBarsProps = {
   interactive?: boolean;
   zoomable?: boolean;
   fitYAxisToData?: boolean;
+  /** Which Progress chart this is, for `Profile Chart Interacted`. Omit it to track nothing. */
+  trackAs?: ProfileChartId;
 };
 
 /**
@@ -589,10 +589,11 @@ export const GroupedBarChart = memo(function GroupedBarChart({
   interactive = true,
   zoomable = true,
   fitYAxisToData,
+  trackAs,
 }: GroupedBarsProps) {
   const { colorScheme, chartColors } = useTheme();
   const { t } = useTranslation('profile');
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const { selectedIndex, setSelectedIndex, handlePress, trackZoom } = useBarSelection(interactive, trackAs);
   const isEmpty = !bars || bars.length === 0;
   const groupGap = 16;
   const innerGap = 3;
@@ -612,16 +613,6 @@ export const GroupedBarChart = memo(function GroupedBarChart({
     MAX_LABEL_FONT_SCALE,
   );
   const grades = useMemo(() => (bars ?? []).map((bar) => bar.label), [bars]);
-  const handlePress = useCallback(
-    (index: number) => {
-      if (!interactive) {
-        return;
-      }
-      setSelectedIndex(index);
-      hapticSelection();
-    },
-    [interactive],
-  );
   const selectedTooltip = selectedIndex == null ? undefined : tooltipModels[selectedIndex];
 
   return (
@@ -633,6 +624,7 @@ export const GroupedBarChart = memo(function GroupedBarChart({
           isEmpty={isEmpty}
           emptyLabel={emptyLabel}
           zoomable={interactive && zoomable}
+          onZoom={trackZoom}
         >
           {(width, zoomScale, scrollEnabled) => {
             const chartWidth = width - CHART_WIDTH_INSET;
@@ -754,6 +746,8 @@ type AreaProps = {
   /** Max x-axis labels before downsampling blanks the rest (default 6 here —
    *  week labels are wide, so fewer-but-readable beats a dense dotted axis). */
   maxXLabels?: number;
+  /** Which Progress chart this is, for `Profile Chart Interacted`. Omit it to track nothing. */
+  trackAs?: ProfileChartId;
 };
 
 /**
@@ -771,8 +765,11 @@ export const TotalAreaChart = memo(function TotalAreaChart({
   interactive = true,
   zoomable = true,
   maxXLabels = 6,
+  trackAs,
 }: AreaProps) {
   const { chartColors, colorScheme } = useTheme();
+  const trackInteraction = useChartInteractionTracking(trackAs);
+  const trackZoom = useCallback(() => trackInteraction('zoom'), [trackInteraction]);
   const isEmpty = !timeline || timeline.series.length === 0;
 
   // Data + axis labels are width-independent — memoize off the timeline.
@@ -830,6 +827,7 @@ export const TotalAreaChart = memo(function TotalAreaChart({
       isEmpty={isEmpty}
       emptyLabel={emptyLabel}
       zoomable={interactive && zoomable}
+      onZoom={trackZoom}
     >
       {(width, zoomScale, scrollEnabled) => {
         if (!model) {

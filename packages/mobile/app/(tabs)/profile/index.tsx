@@ -10,6 +10,7 @@ import { ProfileTopChrome, type ProfileTabKey } from '../../../src/components/yo
 import { ProgressTab } from '../../../src/components/you/ProgressTab';
 import { SessionsTab } from '../../../src/components/you/SessionsTab';
 import { SocialTab } from '../../../src/components/you/SocialTab';
+import { trackProfileTabSwitch } from '../../../src/components/you/track-profile-tab-switch';
 import { YouFilterSheet } from '../../../src/components/you/YouFilterSheet';
 import { useNativeRootHeader } from '../../../src/hooks/use-native-root-header';
 import { useScrollEdgeBackdrop } from '../../../src/hooks/use-scroll-edge-backdrop';
@@ -40,9 +41,13 @@ export default function YouScreen() {
   // already clears the chrome before onLayout reports the real height.
   const [chromeHeight, setChromeHeight] = useState(() => (nativeRootHeader ? 0 : insets.top + 96));
 
-  const handleSelectTab = useCallback((key: ProfileTabKey) => {
-    router.setParams({ tab: key });
-  }, []);
+  const handleSelectTab = useCallback(
+    (key: ProfileTabKey) => {
+      trackProfileTabSwitch(activeTab, key, true);
+      router.setParams({ tab: key });
+    },
+    [activeTab],
+  );
 
   // Whether the visible sub-tab's list is under the floating segmented control:
   // the blur behind it shows only then. A store the lists write and the blur
