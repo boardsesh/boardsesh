@@ -30,8 +30,12 @@ function redirectKind(target: URL): 'unsupported-browser' | 'login' | 'share' | 
   if (target.hostname === 'www.facebook.com' && target.pathname.startsWith('/unsupportedbrowser')) {
     return 'unsupported-browser';
   }
-  if (target.pathname.startsWith('/accounts/login')) return 'login';
-  if (target.pathname.startsWith('/share/')) return 'share';
+  if (target.pathname.startsWith('/accounts/login')) {
+    return 'login';
+  }
+  if (target.pathname.startsWith('/share/')) {
+    return 'share';
+  }
   return 'other';
 }
 
@@ -46,7 +50,9 @@ function redirectKind(target: URL): 'unsupported-browser' | 'login' | 'share' | 
  * another host.
  */
 export async function resolveInstagramShareUrl(url: string): Promise<string | null> {
-  if (!isInstagramShareUrl(url)) return null;
+  if (!isInstagramShareUrl(url)) {
+    return null;
+  }
   try {
     const res = await fetch(url, {
       method: 'GET',
@@ -81,9 +87,13 @@ export async function resolveInstagramShareUrl(url: string): Promise<string | nu
  * user-facing InstagramBetaValidationError when a share link can't be resolved.
  */
 export async function canonicalizeBetaVideoUrl(ctx: ConnectionContext, url: string): Promise<string> {
-  if (!isInstagramShareUrl(url)) return normalizeBetaVideoUrl(url);
+  if (!isInstagramShareUrl(url)) {
+    return normalizeBetaVideoUrl(url);
+  }
   await applyRateLimit(ctx, 30, 'beta-link-share-resolve');
   const resolved = await resolveInstagramShareUrl(url);
-  if (!resolved) throw new InstagramBetaValidationError(SHARE_LINK_UNRESOLVED_ERROR);
+  if (!resolved) {
+    throw new InstagramBetaValidationError(SHARE_LINK_UNRESOLVED_ERROR);
+  }
   return resolved;
 }
