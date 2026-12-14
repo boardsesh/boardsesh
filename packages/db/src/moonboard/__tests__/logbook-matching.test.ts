@@ -62,3 +62,18 @@ void test('a receipted waiting entry with no catalogue climb holds no tick', () 
   const matches = matchExistingTicks([pending], ticks, new Map(), [pending], [{ row: row(1, 999), receipted: true }]);
   assert.deepEqual(matches, [{ action: 'link', tick: ticks[0] }]);
 });
+
+void test('a lower-id waiting entry with no catalogue climb holds an exact tick: the known duplicate', () => {
+  // Native flash on climb A; a pending flash on A (entry 2) and, the same day,
+  // a flash on problem 999 (entry 1) with no catalogue climb yet.
+  const flash: ExistingTick = { ...tick('tick-a', 'climb-a', 1), status: 'flash' };
+  const pending: ResolvedLogRow = { row: row(2, 10, { status: 'flash' }), canonical: 'climb-a' };
+  const waiting: WaitingEntry[] = [{ row: row(1, 999, { status: 'flash' }) }];
+  // Entry 1 comes first in source order and holds the flash, as it would if 999
+  // turned out to be climb A. If 999 becomes a new climb instead, the native
+  // flash stays beside entry 2's own flash: the documented trade-off.
+  assert.deepEqual(matchExistingTicks([pending], [flash], new Map(), [pending], waiting), [
+    { action: 'insert', reason: 'repeat' },
+  ]);
+  assert.deepEqual(matchExistingTicks([pending], [flash], new Map()), [{ action: 'claim', tick: flash }]);
+});
