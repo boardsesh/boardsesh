@@ -41,7 +41,7 @@ export function recapTitle(kind: RecapKind, month: string, format: RecapFormat):
 }
 
 /** The title page's and the closing page's lead: "14", "sends", "over 9 days". */
-function sendsLead(sends: number, climbingDays: number, format: RecapFormat) {
+export function sendsLead(sends: number, climbingDays: number, format: RecapFormat) {
   const { t } = format;
   return {
     number: recapNumber(sends, format),
@@ -72,7 +72,7 @@ export function sessionsPageText(page: PageOf<'sessions'>, format: RecapFormat) 
 }
 
 /** "Friday, Dec 12": the busiest day reads as a day of the week. */
-function weekdayDate(date: string, language: string): string {
+export function weekdayDate(date: string, language: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return getCachedDateTimeFormat(language, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(year, month - 1, day)),

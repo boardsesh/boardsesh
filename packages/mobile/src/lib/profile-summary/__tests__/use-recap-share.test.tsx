@@ -57,10 +57,10 @@ import { resetRecapShareAvailability, useRecapShare, type RecapShareInput } from
 
 // The summary was read in Kiritimati; the device has since moved to Sydney.
 const DECEMBER: RecapShareInput = {
-  month: '2026-12',
+  span: { month: '2026-12' },
   timeZone: 'Pacific/Kiritimati',
   boardType: 'kilter',
-  kind: 'full',
+  story: { period: 'month', kind: 'full' },
   title: 'Your December recap',
 };
 const graphqlError = (code: string) => ({ response: { errors: [{ message: code, extensions: { code } }] } });
@@ -116,6 +116,12 @@ describe('useRecapShare', () => {
   it('leaves the board out for every board', async () => {
     await shareOnce({ ...DECEMBER, boardType: null });
     expect(fake.requests).toEqual([{ input: { month: '2026-12', timeZone: 'Pacific/Kiritimati' } }]);
+  });
+
+  it('asks for a year card by its year, and names the year story', async () => {
+    await shareOnce({ ...DECEMBER, span: { year: 2026 }, story: { period: 'year', kind: 'full' }, title: 'Your 2026' });
+    expect(fake.requests).toEqual([{ input: { year: 2026, timeZone: 'Pacific/Kiritimati', boardType: 'kilter' } }]);
+    expect(recapShared()).toEqual([['Recap Shared', { period: 'year', kind: 'full', outcome: 'opened' }]]);
   });
 
   it('passes on what the share sheet said', async () => {

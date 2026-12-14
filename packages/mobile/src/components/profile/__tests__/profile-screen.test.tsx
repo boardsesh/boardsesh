@@ -27,6 +27,14 @@ const screen = vi.hoisted(() => ({
   auroraAsked: 0,
   pushed: [] as unknown[],
   details: [] as unknown[],
+  // The year card's own hook has its tests; here it only records where its actions go.
+  yearRecap: {
+    promo: null,
+    importBoard: null,
+    onPlayYear: (year: number) => screen.pushed.push(`year:${year}`),
+    onImport: (boardType: string) => screen.pushed.push(`import:${boardType}`),
+    onDismissPromo: () => {},
+  },
 }));
 
 function operationName(document: unknown): string {
@@ -162,6 +170,7 @@ vi.mock('../detail/ProfileDetailView', () => ({
 }));
 vi.mock('../detail/ProfileDetailSkeleton', () => ({ ProfileDetailSkeleton: () => null }));
 vi.mock('../../OfflineStateView', () => ({ OfflineStateView: () => null }));
+vi.mock('../use-year-recap-entries', () => ({ useYearRecapEntries: () => screen.yearRecap }));
 vi.mock('../ProfileScreenView', () => ({
   ProfileScreenView: ({ body }: { body: unknown }) => {
     screen.bodies.push(body);
@@ -251,8 +260,10 @@ describe('ProfileScreen', () => {
   it("opens the recap story from your own profile, and offers no recap on anyone else's", async () => {
     renderScreen();
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    act(() => readyContent().actions.onPlayRecap?.());
-    expect(screen.pushed).toEqual(['/profile-recap']);
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'full', month: '2026-12' }));
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'year', year: 2026, soFar: false }));
+    act(() => readyContent().actions.onPlayRecap?.({ kind: 'yearImport', year: 2026, boardType: 'kilter' }));
+    expect(screen.pushed).toEqual(['/profile-recap', 'year:2026', 'import:kilter']);
 
     cleanup();
     renderScreen('other');

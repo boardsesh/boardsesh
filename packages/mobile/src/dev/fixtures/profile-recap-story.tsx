@@ -43,8 +43,11 @@ export function RecapStory({
   const pages = useMemo(() => buildRecapPages(summary.recap, summary, today), [summary, today]);
   const index = pages.findIndex((page) => page.kind === options.page);
   const player = useStoryPlayer({ pageCount: pages.length, initialIndex: Math.max(0, index), paused: true });
-  const art = options.withoutArt ? null : fixture.recapTopSend;
-  const paintsArt = pages[player.state.index]?.kind === 'topClimb' && art !== null;
+  const art = useMemo(
+    () => (options.withoutArt || !fixture.recapTopSend ? [] : [fixture.recapTopSend]),
+    [options.withoutArt, fixture.recapTopSend],
+  );
+  const paintsArt = pages[player.state.index]?.kind === 'topClimb' && art.length > 0;
 
   useEffect(() => {
     if (index === -1) {

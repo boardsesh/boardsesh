@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// The connected recap route: what a deep link does with the flag off, signed out or naming
-// another climber (closes, fetches nothing), that a refetch never restarts the story or sends a
-// second `Recap Played`, and that Share asks for the zone the summary was built in.
-import { buildProfileSummary, type ProfileSummary } from '@boardsesh/profile-stats';
+// The connected recap route: what a deep link does with the flag off, signed out, naming
+// another climber or a year it cannot cover (closes, fetches nothing), that a refetch never
+// restarts the story or sends a second `Recap Played`, that Share asks for the zone the summary
+// was built in, and that a year link plays the year on the scope it names.
+import { buildProfileSummary, type ProfileSummary, type ProfileSummaryScopeInput } from '@boardsesh/profile-stats';
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ const fake = vi.hoisted(() => ({
   profileId: 'me' as string | undefined,
   profileEnabled: [] as Array<boolean | undefined>,
   summaryEnabled: [] as boolean[],
+  summaryScopes: [] as unknown[],
   summary: null as unknown,
   isCurrent: true,
   isPending: false,
@@ -61,12 +63,15 @@ vi.mock('../../../../lib/profile-scope-store', () => ({
   useProfileScope: () => [{ period: 'month', boardType: null }],
 }));
 vi.mock('../../../../lib/profile-summary/use-profile-summary', () => ({
-  useProfileSummary: ({ enabled }: { enabled?: boolean }) => {
+  profileSummaryTimeZone: () => 'UTC',
+  useProfileSummary: ({ enabled, scope }: { enabled?: boolean; scope: unknown }) => {
     fake.summaryEnabled.push(enabled !== false);
+    fake.summaryScopes.push(scope);
     const live = enabled !== false;
     return {
       summary: live ? fake.summary : null,
       recapTopSend: null,
+      yearRecapTopSends: [],
       isCurrent: live && fake.isCurrent,
       query: { isPending: live ? fake.isPending : true, isFetching: false },
     };
@@ -104,10 +109,14 @@ vi.mock('../../../story-player/StoryStatusView', () => ({
 
 import { ProfileRecapPlayer } from '../ProfileRecapPlayer';
 
-function summaryOf(facts: ReturnType<typeof establishedFacts>, timeZone = 'UTC'): ProfileSummary {
+function summaryOf(
+  facts: ReturnType<typeof establishedFacts>,
+  timeZone = 'UTC',
+  scope: ProfileSummaryScopeInput = { period: 'month' },
+): ProfileSummary {
   return buildProfileSummary({
     facts,
-    scope: { period: 'month' },
+    scope,
     timeZone,
     now: PROFILE_STORY_NOW,
     perspective: 'self',
@@ -126,6 +135,7 @@ beforeEach(() => {
     profileId: 'me',
     profileEnabled: [],
     summaryEnabled: [],
+    summaryScopes: [],
     summary: summaryOf(establishedFacts()),
     isCurrent: true,
     isPending: false,
@@ -219,5 +229,39 @@ describe('ProfileRecapPlayer while playing', () => {
     fake.summary = summaryOf(establishedFacts(), 'Pacific/Kiritimati');
     render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} />);
     expect(fake.shareInputs.at(-1)).toMatchObject({ timeZone: 'Pacific/Kiritimati' });
+  });
+});
+
+describe('ProfileRecapPlayer with a year', () => {
+  it('closes on a year it cannot cover and fetches nothing', () => {
+    const onClose = vi.fn();
+    render(<ProfileRecapPlayer onClose={onClose} linkUserId={null} linkYear="2031" />);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(fake.summaryEnabled.every((enabled) => !enabled)).toBe(true);
+  });
+
+  it('plays the year on every board when the Profile shows a month, and shares that year', () => {
+    fake.summary = summaryOf(establishedFacts(), 'UTC', { period: 'year' });
+    const view = render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} linkYear="2026" />);
+    // The current year, asked the way the scope menu asks it: one cache entry for both.
+    expect(fake.summaryScopes.at(-1)).toEqual({
+      period: 'year',
+      month: null,
+      year: null,
+      boardType: null,
+      layoutId: null,
+    });
+    expect(lastView()?.pages[0]?.kind).toBe('yearSends');
+    expect(lastView()?.pages.at(-1)?.kind).toBe('yearShare');
+    expect(fake.shareInputs.at(-1)).toMatchObject({ span: { year: 2026 }, story: { period: 'year', kind: 'full' } });
+
+    view.unmount();
+    expect(recapPlayed()).toEqual([['Recap Played', expect.objectContaining({ period: 'year', kind: 'full' })]]);
+  });
+
+  it('says the recap is not ready when the year has none', () => {
+    fake.summary = summaryOf(establishedFacts(), 'UTC', { period: 'year', year: 2025 });
+    render(<ProfileRecapPlayer onClose={() => {}} linkUserId={null} linkYear="2025" />);
+    expect(fake.statusProps.at(-1)).toMatchObject({ message: 'mobile.profileSummary.recap.unavailable' });
   });
 });

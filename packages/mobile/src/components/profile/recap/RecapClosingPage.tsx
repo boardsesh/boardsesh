@@ -1,4 +1,4 @@
-import { RECAP_MIN_SENDS, type RecapPage } from '@boardsesh/profile-stats';
+import { RECAP_MIN_SENDS, type RecapPage, type YearRecapPage } from '@boardsesh/profile-stats';
 import { memo, useEffect, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { announceQueued } from '../../../lib/announce-queued';
@@ -11,8 +11,15 @@ import { heroStatsStack } from '../hero-layout';
 import { ProfileGradePill } from '../ProfileGradePill';
 import { RecapMonthCalendar, recapCalendarHeight } from './RecapMonthCalendar';
 import { sharePageText, type RecapFormat } from './recap-page-text';
+import { RecapYearMonthBars } from './RecapYearMonthBars';
+import { yearMonthMarks, yearSharePageText } from './year-recap-page-text';
 
 type PageOf<Kind extends RecapPage['kind']> = Extract<RecapPage, { kind: Kind }>;
+type YearSharePage = Extract<YearRecapPage, { kind: 'yearShare' }>;
+
+// The year's twelve bars in the card: as wide as the card, about a third as tall, within these.
+const YEAR_BARS_MIN = 72;
+const YEAR_BARS_MAX = 132;
 
 export type RecapShareControls = {
   available: boolean;
@@ -49,10 +56,11 @@ function ClosingStat({ label, stacked, children }: { label: string; stacked: boo
 }
 
 /**
- * The closing page: a card with the numbers the share image draws, in its order (the month,
- * the sends and days, the calendar, then sessions, flashes and the hardest send). Share is the
- * top bar's action; the private note and any error sit under the card. Errors show here, not in
- * a toast, because a toast draws behind this full-screen route.
+ * The closing page: a card with the numbers the share image draws, in its order (the month or
+ * year, the sends and days, the month's calendar or the year's twelve bars, then sessions,
+ * flashes and the hardest send). Share is the top bar's action; the private note and any error
+ * sit under the card. Errors show here, not in a toast, because a toast draws behind this
+ * full-screen route.
  */
 export const RecapClosingPage = memo(function RecapClosingPage({
   page,
@@ -60,14 +68,14 @@ export const RecapClosingPage = memo(function RecapClosingPage({
   isPrivate,
   format,
 }: {
-  page: PageOf<'share'>;
+  page: PageOf<'share'> | YearSharePage;
   /** Null for a "so far" recap: there is no card for it, so the page says how a month earns one. */
   share: RecapShareControls | null;
   isPrivate: boolean;
   format: RecapFormat;
 }) {
   const { t } = format;
-  const text = sharePageText(page, format);
+  const text = page.kind === 'share' ? sharePageText(page, format) : yearSharePageText(page, format);
   const stacked = heroStatsStack(useWindowDimensions().fontScale);
   const [slot, onLayout] = useStorySlot();
   const error = share?.error ? errorText(share.error, t) : null;
@@ -78,15 +86,20 @@ export const RecapClosingPage = memo(function RecapClosingPage({
     }
   }, [error]);
 
-  const { days } = page;
+  const days = page.kind === 'share' ? page.days : null;
+  const innerWidth = Math.max(0, slot.width - CARD_PADDING * 2);
   // As tall as the width allows, then the card shrinks it before any number moves off the page.
-  const calendarHeight = days
-    ? recapCalendarHeight(days, format.language, Math.max(0, slot.width - CARD_PADDING * 2))
-    : 0;
+  let pictureHeight = 0;
+  if (days) {
+    pictureHeight = recapCalendarHeight(days, format.language, innerWidth);
+  } else if (page.kind === 'yearShare' && innerWidth > 0) {
+    pictureHeight = Math.round(Math.max(YEAR_BARS_MIN, Math.min(YEAR_BARS_MAX, innerWidth / 3)));
+  }
+  const months = page.kind === 'yearShare' ? yearMonthMarks(page.months, format) : null;
 
   const notes = (
     <>
-      {!share ? (
+      {!share && page.kind === 'share' ? (
         <Text variant="footnote" color={storyColors.secondaryLabel}>
           {t('mobile.profileSummary.recap.soFarNote', { min: RECAP_MIN_SENDS })}
         </Text>
@@ -116,10 +129,24 @@ export const RecapClosingPage = memo(function RecapClosingPage({
         <Text variant="subheadline" color={storyColors.secondaryLabel}>
           {text.caption}
         </Text>
-        {days && calendarHeight > 0 ? (
-          <CalendarSlot height={calendarHeight}>
+        {days && pictureHeight > 0 ? (
+          <CalendarSlot height={pictureHeight}>
             {(size) => (
               <RecapMonthCalendar days={days} language={format.language} width={size.width} height={size.height} />
+            )}
+          </CalendarSlot>
+        ) : null}
+        {months && pictureHeight > 0 ? (
+          <CalendarSlot height={pictureHeight}>
+            {(size) => (
+              <RecapYearMonthBars
+                months={months}
+                width={size.width}
+                height={size.height}
+                counts={false}
+                notYet={t('mobile.profileSummary.recap.notYet')}
+                animate={false}
+              />
             )}
           </CalendarSlot>
         ) : null}

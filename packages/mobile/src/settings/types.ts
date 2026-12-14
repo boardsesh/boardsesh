@@ -373,6 +373,8 @@ export type AppSettings = {
   homeSectionsV1: SectionLayoutRecord | null;
   /** The one-scroll Profile's sections (#8682), as `homeSectionsV1`. Only `profileSectionsStore` reads or writes it. */
   profileSectionsV1: SectionLayoutRecord | null;
+  /** `userId:year` pairs whose year recap card was closed here, newest last, capped (`lib/profile-summary/year-recap-promo.ts`). */
+  profileYearRecapCardDismissed: string[];
   /**
    * Customize Home's "Your logbook import" switch: the card while an import
    * copies and once it lands. Only offered with `logbook-import-onboarding` on.

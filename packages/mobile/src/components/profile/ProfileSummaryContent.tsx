@@ -3,6 +3,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View, type ScrollViewProps } from 'react-native';
 import type { ScrollEdgeListProps } from '../../hooks/use-scroll-edge-backdrop';
 import type { ProfileSectionId } from '../../lib/profile-sections';
+import type { YearRecapPromo } from '../../lib/profile-summary/year-recap-promo';
 import { spacing } from '../../theme/tokens';
 import { BoardThumbnail, type BoardThumbnailBoard } from '../boards/BoardThumbnail';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
@@ -14,15 +15,20 @@ import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCa
 import { MonthBarsCard } from './MonthBarsCard';
 import { ProfileHeroView, type HeroIdentity, type HeroSocialList } from './ProfileHeroView';
 import { ProfileSummaryView, type ProfileSummarySection } from './ProfileSummaryView';
-import { recapEntryOf } from './recap/recap-entry';
+import { heroRecapEntryOf, type RecapEntry } from './recap/recap-entry';
 import { SessionsPreviewCard, type SessionPreviewEntry } from './SessionsPreviewCard';
 import { TopSendsShelf, type TopSendCardItem, type TopSendThumbnail } from './TopSendsShelf';
 import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
+import { YearRecapCard } from './YearRecapCard';
 
 export type ProfileSummaryActions = {
   onSocialPress: (list: HeroSocialList) => void;
-  /** Opens the recap story. Own profile only: leave out to hide the recap link. */
-  onPlayRecap?: () => void;
+  /** Opens what the hero's recap link names. Own profile only: leave out to hide the link. */
+  onPlayRecap?: (entry: RecapEntry) => void;
+  /** The year card's actions: play the year, bring the logbook over, close it for the year. */
+  onPlayYearRecap?: (year: number) => void;
+  onImportLogbook?: (boardType: string) => void;
+  onDismissYearRecap?: (year: number) => void;
   onSeeAllTopSends?: () => void;
   onOpenTopSend: (item: TopSendCardItem) => void;
   onSeeAllGrades?: () => void;
@@ -69,6 +75,10 @@ export type ProfileSummaryContentProps = {
   sessions: readonly SessionPreviewEntry[];
   /** Show the import card. Own profile only. */
   importHint: ProfileImportHint | null;
+  /** December and January's card for the year that just ran. Own profile only. */
+  yearRecapPromo?: YearRecapPromo | null;
+  /** The board a thin year's logbook import opens on, for the hero's link; null for none. */
+  recapImportBoard?: string | null;
   shelves?: ProfileSummaryShelves;
   /**
    * Someone else's profile: the quiet link to the climbs they set, where your own has Edit sections.
@@ -109,6 +119,8 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   logbook,
   sessions,
   importHint,
+  yearRecapPromo = null,
+  recapImportBoard = null,
   shelves,
   createdClimbs,
   actions,
@@ -210,7 +222,23 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
       }
     };
     const list: ProfileSummarySection[] = [];
-    if (isOwn && importHint) {
+    const { onPlayYearRecap, onImportLogbook, onDismissYearRecap } = actions;
+    if (isOwn && yearRecapPromo && onPlayYearRecap && onImportLogbook && onDismissYearRecap) {
+      list.push({
+        key: 'yearRecap',
+        rhythm: 'card',
+        node: (
+          <YearRecapCard
+            promo={yearRecapPromo}
+            onPlay={onPlayYearRecap}
+            onImport={onImportLogbook}
+            onDismiss={onDismissYearRecap}
+          />
+        ),
+      });
+    }
+    // A thin year's card already offers the import: one invitation at a time.
+    if (isOwn && importHint && yearRecapPromo?.kind !== 'import') {
       list.push({
         key: 'importHint',
         rhythm: 'card',
@@ -238,6 +266,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     sections,
     isOwn,
     importHint,
+    yearRecapPromo,
     actions,
     topSends,
     Thumbnail,
@@ -262,14 +291,26 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         perspective={perspective}
         scopeMenu={scopeMenu}
         identity={identity}
-        recap={recapEntryOf(summary.recap, perspective, { stale })}
+        recap={heroRecapEntryOf({ summary, perspective, stale, today, importBoard: recapImportBoard })}
         onPlayRecap={actions.onPlayRecap}
         topBleed={topBleed}
         stale={stale}
         today={today}
       />
     ),
-    [summary, stale, followers, following, actions, scopeMenu, identity, perspective, topBleed, today],
+    [
+      summary,
+      stale,
+      followers,
+      following,
+      actions,
+      scopeMenu,
+      identity,
+      perspective,
+      today,
+      recapImportBoard,
+      topBleed,
+    ],
   );
 
   const footer = useMemo(

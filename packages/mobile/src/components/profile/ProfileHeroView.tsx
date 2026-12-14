@@ -1,11 +1,5 @@
 import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
-import type {
-  HeroSentence,
-  ProfileConsistency,
-  ProfileTotals,
-  ProfileWeekEntry,
-  RecapKind,
-} from '@boardsesh/profile-stats';
+import type { HeroSentence, ProfileConsistency, ProfileTotals, ProfileWeekEntry } from '@boardsesh/profile-stats';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -23,6 +17,7 @@ import { headlineCaption, headlineTemplate } from './hero-headline-text';
 import { heroStatsStack } from './hero-layout';
 import { ProfileGradePill } from './ProfileGradePill';
 import { PROFILE_STALE_OPACITY } from './ProfileSummaryView';
+import type { RecapEntry } from './recap/recap-entry';
 import { useProfileFormat } from './use-profile-format';
 import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
@@ -60,11 +55,11 @@ export type ProfileHeroViewProps = {
   /** Another climber's profile: avatar, name and Follow above the sentence. */
   identity?: HeroIdentity;
   /**
-   * The month recap, when there is one. Own profile only; the action is one quiet text link.
-   * Sharing lives inside the recap it opens.
+   * The recap the scope has: a month's, a year's, or the logbook import for a thin year. Own
+   * profile only; the action is one quiet text link. Sharing lives inside the recap it opens.
    */
-  recap?: { kind: RecapKind; month: string } | null;
-  onPlayRecap?: () => void;
+  recap?: RecapEntry | null;
+  onPlayRecap?: (entry: RecapEntry) => void;
   /** How far the wash reaches up behind the transparent bar and large title. */
   topBleed?: number;
   /** The numbers are the scope before, standing in while the one picked loads: they fade. */
@@ -82,6 +77,26 @@ const HEADLINE_VARIANT = 'title1';
 const SCOPE_MENU_MAX_WIDTH = 300;
 /** The wash runs up behind the status bar, the bar and the large title. */
 export const PROFILE_HERO_TOP_BLEED = 260;
+
+/** The hero's recap link, in words. Each key is a literal so the catalog scan sees it. */
+function recapLinkLabel(
+  entry: RecapEntry,
+  t: ReturnType<typeof useProfileFormat>['t'],
+  monthName: (month: string) => string,
+): string {
+  switch (entry.kind) {
+    case 'full':
+      return t('mobile.profileSummary.recap.playMonth', { month: monthName(entry.month) });
+    case 'soFar':
+      return t('mobile.profileSummary.recap.playSoFar');
+    case 'year':
+      return entry.soFar
+        ? t('mobile.profileSummary.yearRecap.playYearSoFar', { year: entry.year })
+        : t('mobile.profileSummary.yearRecap.playYear', { year: entry.year });
+    case 'yearImport':
+      return t('mobile.profileSummary.yearRecap.importLink', { year: entry.year });
+  }
+}
 
 export const ProfileHeroView = memo(function ProfileHeroView({
   hero,
@@ -104,6 +119,8 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   const { t, count, monthName, grade } = useProfileFormat();
   const stacked = heroStatsStack(useWindowDimensions().fontScale);
   const isEmpty = hero.key.endsWith('.none');
+  // A climber with nothing logged still gets the way to bring a logbook in.
+  const recapShows = !isEmpty || recap?.kind === 'yearImport';
   const hardestLabel = grade(totals.hardest);
   const gradeColor = (hardestLabel ? getGradeColor(hardestLabel) : undefined) ?? DEFAULT_GRADE_COLOR;
 
@@ -211,21 +228,14 @@ export const ProfileHeroView = memo(function ProfileHeroView({
             </Text>
           ))}
         </Text>
+        {isEmpty ? null : <WeeklyVolumeBars weeks={weekSeries} consistency={consistency} />}
+        {recap && onPlayRecap && recapShows ? (
+          <View style={styles.recapRow}>
+            <TextAction label={recapLinkLabel(recap, t, monthName)} onPress={() => onPlayRecap(recap)} />
+          </View>
+        ) : null}
         {isEmpty ? null : (
           <>
-            <WeeklyVolumeBars weeks={weekSeries} consistency={consistency} />
-            {recap && onPlayRecap ? (
-              <View style={styles.recapRow}>
-                <TextAction
-                  label={
-                    recap.kind === 'full'
-                      ? t('mobile.profileSummary.recap.playMonth', { month: monthName(recap.month) })
-                      : t('mobile.profileSummary.recap.playSoFar')
-                  }
-                  onPress={onPlayRecap}
-                />
-              </View>
-            ) : null}
             <View style={stacked ? styles.statsStacked : styles.stats}>
               <Stat label={t('mobile.profileSummary.stats.sessions')} first stacked={stacked}>
                 <Text variant="title2" emphasized numeric>
