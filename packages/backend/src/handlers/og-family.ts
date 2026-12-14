@@ -23,6 +23,10 @@ import {
 import { loadBoardPlaceCard, loadGymPlaceCard } from '../services/og-family/load-place-cards';
 import { PlacePhotoTemporarilyUnavailableError } from '../services/og-family/place-photo';
 import type { LoadedOgFamilyCard } from '../services/og-family/card-model';
+import { loadProfileRecapCard, type ProfileRecapCardRequest } from '../services/og-family/load-profile-recap';
+import { canonicalTimeZone, isRecapMonthOpen } from '../services/og-family/profile-recap-model';
+import { verifyProfileRecapLink } from '../services/og-family/profile-recap-link';
+import { ProfileSummaryInputSchema } from '../validation/schemas';
 
 // The same limits as `/og/climb`: one image per crawl, and a card costs a render.
 const RATE_LIMIT_MAX = 120;
@@ -110,12 +114,24 @@ async function passRateLimit(req: IncomingMessage, res: ServerResponse): Promise
   }
 }
 
-/** Shared path after a surface has validated its params: load, gate, render, answer. */
+/**
+ * Shared path after a surface has validated its params: load, gate, render, answer.
+ * `extraHeaders` joins a 200 only; every refusal stays the one 404.
+ */
 async function serveOgFamilyCard(
   req: IncomingMessage,
   res: ServerResponse,
-  surface: 'playlist' | 'session-join' | 'session-recap' | 'profile' | 'setter' | 'place-gym' | 'place-board',
+  surface:
+    | 'playlist'
+    | 'session-join'
+    | 'session-recap'
+    | 'profile'
+    | 'profile-recap'
+    | 'setter'
+    | 'place-gym'
+    | 'place-board',
   load: () => Promise<LoadedOgFamilyCard | null>,
+  extraHeaders: Readonly<Record<string, string>> = {},
 ): Promise<void> {
   if (!(await passRateLimit(req, res))) {
     return;
@@ -175,6 +191,7 @@ async function serveOgFamilyCard(
     });
     res.writeHead(200, {
       ...headers,
+      ...extraHeaders,
       'Content-Length': buffer.length,
       'X-Content-Type-Options': 'nosniff',
     });
@@ -295,4 +312,102 @@ export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, u
     return;
   }
   await serveOgFamilyCard(req, res, 'place-board', () => loadBoardPlaceCard(slug, OG_FAMILY_FONT_FAMILY));
+}
+
+/**
+ * A signed card is a private profile's, opened by its owner for whoever holds the
+ * link. It is already `private, no-store` like every family card; it is also
+ * kept out of search and image indexes.
+ */
+const SIGNED_RECAP_HEADERS: Readonly<Record<string, string>> = { 'X-Robots-Tag': 'noindex, noimageindex' };
+
+/**
+ * The recap request, or null for the 404. Everything is checked before any
+ * database work: the values as `profileSummary` checks them, the owner's
+ * signature over the exact values when the link carries one, and the month
+ * against the zone's calendar. The zone is then canonicalised, so spellings of
+ * one zone share one cache entry and a caller cannot mint fresh work from them.
+ */
+function readProfileRecapRequest(url: URL, now: number): ProfileRecapCardRequest | null {
+  const { searchParams } = url;
+  const userId = searchParams.get('userId');
+  const month = searchParams.get('month');
+  const rawTimeZone = searchParams.get('timeZone');
+  const rawBoardType = searchParams.get('boardType');
+  const exp = searchParams.get('exp');
+  const sig = searchParams.get('sig');
+  if (!userId || !OG_USER_ID_PATTERN.test(userId) || !month) {
+    return null;
+  }
+  const parsed = ProfileSummaryInputSchema.safeParse({
+    period: 'month',
+    month,
+    timeZone: rawTimeZone,
+    boardType: rawBoardType,
+  });
+  if (!parsed.success) {
+    return null;
+  }
+
+  // Half a signature is no signature. Either way the answer is the one 404, so
+  // a caller learns nothing about the profile from a broken link.
+  const signed = exp !== null || sig !== null;
+  if (
+    signed &&
+    (exp === null ||
+      sig === null ||
+      rawTimeZone === null ||
+      !verifyProfileRecapLink({ userId, month, timeZone: rawTimeZone, boardType: rawBoardType }, exp, sig, now))
+  ) {
+    return null;
+  }
+
+  const timeZone = canonicalTimeZone(parsed.data.timeZone);
+  if (!isRecapMonthOpen(month, timeZone, now)) {
+    return null;
+  }
+  return { userId, month, timeZone, boardType: parsed.data.boardType ?? null, signedByOwner: signed };
+}
+
+/**
+ * GET/HEAD/OPTIONS /og/profile-recap?userId=…&month=YYYY-MM&timeZone=…[&boardType=…][&exp=…&sig=…]
+ *
+ * One climber's month (epic #8682). Unsigned, it is the card a stranger may see:
+ * a private profile, a missing or deleted account, a month with no visible send
+ * and every malformed value all answer the family's one 404. Signed by the owner
+ * (`createProfileRecapShareLink`), it also opens a private profile's card.
+ */
+export async function handleOgProfileRecap(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
+  const request = readProfileRecapRequest(url, Date.now());
+  if (!request) {
+    sendNotFound(req, res);
+    return;
+  }
+  await serveOgFamilyCard(
+    req,
+    res,
+    'profile-recap',
+    () => loadProfileRecapCard(request, OG_FAMILY_FONT_FAMILY),
+    request.signedByOwner ? SIGNED_RECAP_HEADERS : {},
+  );
+}
+
+type OgFamilyRoute = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<void>;
+
+/** Every family card by path. A Map, so no inherited name (`__proto__`, `constructor`) is ever a route. */
+const OG_FAMILY_ROUTES: ReadonlyMap<string, OgFamilyRoute> = new Map([
+  ['/og/playlist', handleOgPlaylist],
+  ['/og/session', handleOgSession],
+  ['/og/profile', handleOgProfile],
+  ['/og/profile-recap', handleOgProfileRecap],
+  ['/og/setter', handleOgSetter],
+  ['/og/place', handleOgPlace],
+]);
+
+/** The family handler for `pathname`, or undefined when it is not a family card. */
+export function ogFamilyRouteFor(pathname: string): OgFamilyRoute | undefined {
+  return OG_FAMILY_ROUTES.get(pathname);
 }

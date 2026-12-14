@@ -1,5 +1,10 @@
 import { gql } from 'graphql-request';
-import type { GetProfileSummaryQuery, GetProfileSummaryQueryVariables } from '../generated/graphql';
+import type {
+  CreateProfileRecapShareLinkMutation,
+  CreateProfileRecapShareLinkMutationVariables,
+  GetProfileSummaryQuery,
+  GetProfileSummaryQueryVariables,
+} from '../generated/graphql';
 
 export type { ProfileRecapKind, ProfileSummaryInput, ProfileSummaryPeriod } from '../generated/graphql';
 
@@ -156,3 +161,20 @@ export const GET_PROFILE_SUMMARY = gql`
 export type GetProfileSummaryQueryResponse = GetProfileSummaryQuery;
 export type GetProfileSummaryVariables = GetProfileSummaryQueryVariables;
 export type ProfileSummaryData = GetProfileSummaryQuery['profileSummary'];
+
+/**
+ * A 24-hour link to the signed-in climber's own recap share image
+ * (`/og/profile-recap`), which opens even when the profile is private. Mint it
+ * when the climber taps Share; never store it.
+ */
+export const CREATE_PROFILE_RECAP_SHARE_LINK = gql`
+  mutation CreateProfileRecapShareLink($input: ProfileRecapShareLinkInput!) {
+    createProfileRecapShareLink(input: $input) {
+      url
+      expiresAt
+    }
+  }
+`;
+
+export type CreateProfileRecapShareLinkMutationResponse = CreateProfileRecapShareLinkMutation;
+export type CreateProfileRecapShareLinkVariables = CreateProfileRecapShareLinkMutationVariables;

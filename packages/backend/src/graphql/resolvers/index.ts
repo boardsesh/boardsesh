@@ -24,6 +24,7 @@ import { sprayWallModerationMutations, sprayWallModerationQueries } from './boar
 import { sprayTrainingMutations, sprayTrainingQueries } from './board/spray-training';
 import { tickQueries } from './ticks/queries';
 import { profileSummaryQueries } from './ticks/profile-summary/queries';
+import { profileRecapShareMutations } from './ticks/profile-summary/share-link';
 import { tickBoardQueries } from './ticks/board-options';
 import { tickMutations } from './ticks/mutations';
 import { climbStatsSubscriptions } from './ticks/climb-stats-subscriptions';
@@ -282,6 +283,7 @@ export const resolvers = {
     ...appWorkoutMutations,
     ...connectedAppsMutations,
     ...cncPackMutations,
+    ...profileRecapShareMutations,
     ...cncComputationMutations,
   },
 
