@@ -1,0 +1,72 @@
+// The one-scroll Profile's event contract (#8682), mobile only. Ids, counts
+// and booleans: never a climb, a name, a month or a board a climber picked.
+//
+// Kept out of SHARED_EVENTS on purpose: events.ts is at its length ceiling.
+// Fold these names into it once it has room (#8603).
+//
+// Scope Changed { period, board_filter, own }: the climber picked a row in the
+// hero's scope pop-up that changed what was asked for.
+// Logbook Opened { source }: See all on the Profile's logbook card.
+// Import Hint { action }: `shown` once per Profile mount, then `opened` or `dismissed`.
+// Sections Edited { hidden_count, reordered }: once when Edit sections closes
+// after a change, counting every hidden section and whether the order moved.
+// Section Tapped { section, own }: a card's See all or a row in it. The logbook
+// card reports through Logbook Opened instead, so it has no section here.
+
+import type { AnalyticsPropertyValue } from './client';
+
+export const PROFILE_SUMMARY_EVENTS = {
+  ScopeChanged: 'Profile Scope Changed',
+  LogbookOpened: 'Logbook Opened',
+  ImportHint: 'Import Hint',
+  SectionsEdited: 'Profile Sections Edited',
+  SectionTapped: 'Profile Section Tapped',
+} as const;
+
+export type ProfileSummaryEventName = (typeof PROFILE_SUMMARY_EVENTS)[keyof typeof PROFILE_SUMMARY_EVENTS];
+
+export type ProfileSummaryPeriodProperty = 'month' | 'year' | 'allTime';
+
+/** The Profile sections a tap can come from; ids, never labels. */
+export const PROFILE_SUMMARY_TAP_SECTIONS = ['topSends', 'sessions', 'social'] as const;
+export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[number];
+
+export type ImportHintAction = 'shown' | 'opened' | 'dismissed';
+
+export type ProfileSummaryEventPayload = {
+  name: ProfileSummaryEventName;
+  properties: Record<string, AnalyticsPropertyValue>;
+};
+
+export function profileScopeChanged(input: {
+  period: ProfileSummaryPeriodProperty;
+  boardFilter: boolean;
+  own: boolean;
+}): ProfileSummaryEventPayload {
+  return {
+    name: PROFILE_SUMMARY_EVENTS.ScopeChanged,
+    properties: { period: input.period, board_filter: input.boardFilter, own: input.own },
+  };
+}
+
+export function logbookOpenedFromProfile(): ProfileSummaryEventPayload {
+  return { name: PROFILE_SUMMARY_EVENTS.LogbookOpened, properties: { source: 'profile_card' } };
+}
+
+export function importHintEvent(action: ImportHintAction): ProfileSummaryEventPayload {
+  return { name: PROFILE_SUMMARY_EVENTS.ImportHint, properties: { action } };
+}
+
+export function profileSectionsEdited(input: { hiddenCount: number; reordered: boolean }): ProfileSummaryEventPayload {
+  return {
+    name: PROFILE_SUMMARY_EVENTS.SectionsEdited,
+    properties: { hidden_count: input.hiddenCount, reordered: input.reordered },
+  };
+}
+
+export function profileSectionTapped(input: {
+  section: ProfileSummaryTapSection;
+  own: boolean;
+}): ProfileSummaryEventPayload {
+  return { name: PROFILE_SUMMARY_EVENTS.SectionTapped, properties: { section: input.section, own: input.own } };
+}

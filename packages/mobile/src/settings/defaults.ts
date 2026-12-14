@@ -62,6 +62,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerMirrorBadge: true,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
+  profileSectionsV1: null,
+  profileImportHintDismissedBy: [],
   discoverSectionsV1: null,
   discoverScopesV1: null,
   playlistSearchRecentsV1: null,

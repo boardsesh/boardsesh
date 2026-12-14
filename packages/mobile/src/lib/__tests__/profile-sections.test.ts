@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SettingsChange } from '../../settings/hooks';
+import type { ProfileSectionId } from '../profile-sections';
+
+const settings = vi.hoisted(() => ({
+  listeners: new Set<(change: SettingsChange) => void>(),
+  values: new Map<string, unknown>(),
+}));
+vi.mock('../../settings/hooks', () => ({
+  subscribeSettings: (listener: (change: SettingsChange) => void) => {
+    settings.listeners.add(listener);
+    return () => settings.listeners.delete(listener);
+  },
+  getSetting: (key: string) => settings.values.get(key) ?? null,
+  setSetting: (key: string, value: unknown) => {
+    settings.values.set(key, value);
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
+  },
+}));
+
+async function loadProfileSections() {
+  vi.resetModules();
+  return import('../profile-sections');
+}
+
+beforeEach(() => {
+  settings.listeners.clear();
+  settings.values.clear();
+});
+
+describe('Profile sections', () => {
+  it('defaults to every drawable section, all shown, in the agreed order', async () => {
+    const { PROFILE_SECTIONS, profileSectionsStore, visibleProfileSections, isDefaultProfileLayout } =
+      await loadProfileSections();
+    expect(PROFILE_SECTIONS.defaults.order).toEqual([
+      'topSends',
+      'grades',
+      'climbingDays',
+      'months',
+      'sessions',
+      'logbook',
+      'playlists',
+      'betaVideos',
+    ]);
+    const layout = profileSectionsStore.getLayout();
+    expect(visibleProfileSections(layout)).toEqual(PROFILE_SECTIONS.defaults.order);
+    expect(isDefaultProfileLayout(layout)).toBe(true);
+    expect(settings.values.get('profileSectionsV1')).toBeUndefined();
+  });
+
+  it('lists no section the screen cannot draw', async () => {
+    const { PROFILE_SECTION_IDS } = await loadProfileSections();
+    for (const undrawn of ['importHint', 'projects', 'climbsSet', 'boards', 'angles']) {
+      expect(PROFILE_SECTION_IDS as readonly string[]).not.toContain(undrawn);
+    }
+  });
+
+  it('hides, reorders and restores, storing null again once back on the defaults', async () => {
+    const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
+    profileSectionsStore.setVisible('grades', false);
+    profileSectionsStore.move('logbook', -1);
+    expect(visibleProfileSections(profileSectionsStore.getLayout())).toEqual([
+      'topSends',
+      'climbingDays',
+      'months',
+      'logbook',
+      'sessions',
+      'playlists',
+      'betaVideos',
+    ]);
+    expect(settings.values.get('profileSectionsV1')).toMatchObject({ version: 1 });
+
+    profileSectionsStore.restoreDefaults();
+    expect(visibleProfileSections(profileSectionsStore.getLayout())).toHaveLength(8);
+    expect(settings.values.get('profileSectionsV1')).toBeNull();
+  });
+
+  it('ignores ids it does not know and puts missing ones at their default place', async () => {
+    settings.values.set('profileSectionsV1', {
+      version: 1,
+      order: ['logbook', 'heatmap', 'grades', 'logbook'],
+      visible: { logbook: true, grades: false, heatmap: true },
+    });
+    const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
+    const layout = profileSectionsStore.getLayout();
+    expect(layout.order as readonly string[]).not.toContain('heatmap');
+    expect(layout.order.filter((sectionId) => sectionId === 'logbook')).toHaveLength(1);
+    expect(layout.order).toHaveLength(8);
+    expect(visibleProfileSections(layout)).not.toContain('grades');
+    expect(visibleProfileSections(layout)).toContain('topSends');
+  });
+
+  it('describes an edit by hidden count and whether the order moved', async () => {
+    const { PROFILE_SECTIONS, describeProfileSectionsEdit } = await loadProfileSections();
+    const before = PROFILE_SECTIONS.defaults;
+    expect(describeProfileSectionsEdit(before, before)).toEqual({ hiddenCount: 0, reordered: false });
+    const hidden = { order: before.order, visible: { ...before.visible, grades: false, months: false } };
+    expect(describeProfileSectionsEdit(before, hidden)).toEqual({ hiddenCount: 2, reordered: false });
+    const order: ProfileSectionId[] = ['grades', 'topSends', ...before.order.slice(2)];
+    const moved = { order, visible: before.visible };
+    expect(describeProfileSectionsEdit(before, moved)).toEqual({ hiddenCount: 0, reordered: true });
+  });
+});

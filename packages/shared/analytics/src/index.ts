@@ -300,3 +300,20 @@ export {
   type WebsiteNavTarget,
   type WebsiteJourneyEvent,
 } from './website-journey-events';
+
+// The one-scroll Profile (#8682), mobile only. Out of SHARED_EVENTS while
+// events.ts sits at its length ceiling.
+export {
+  PROFILE_SUMMARY_EVENTS,
+  PROFILE_SUMMARY_TAP_SECTIONS,
+  importHintEvent,
+  logbookOpenedFromProfile,
+  profileScopeChanged,
+  profileSectionTapped,
+  profileSectionsEdited,
+  type ImportHintAction,
+  type ProfileSummaryEventName,
+  type ProfileSummaryEventPayload,
+  type ProfileSummaryPeriodProperty,
+  type ProfileSummaryTapSection,
+} from './profile-summary-events';

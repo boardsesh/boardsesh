@@ -402,6 +402,10 @@ export type AppSettings = {
    * keeps its own snapshot. Per device; it survives sign-out.
    */
   homeSectionsV1: SectionLayoutRecord | null;
+  /** The one-scroll Profile's sections (#8682), as `homeSectionsV1`. Only `profileSectionsStore` reads or writes it. */
+  profileSectionsV1: SectionLayoutRecord | null;
+  /** Accounts that closed the Profile import hint here, newest last, capped (`lib/profile-summary/import-hint.ts`). */
+  profileImportHintDismissedBy: string[];
   /**
    * Which Discover shelves show, and in what order (#6726). `null` means the
    * defaults. In this store for the same reason as Home's: a hidden shelf never
