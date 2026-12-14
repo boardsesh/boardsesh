@@ -1,7 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { climbStatsKnown, isProjectClimb } from '../grade-display';
+import { climbStatsKnown, formatProjectGrade, isProjectClimb } from '../grade-display';
 
 describe('isProjectClimb (#5971)', () => {
+  it('keeps the project label on a Spraywall until a send, even after a grade', () => {
+    const graded = { boardName: 'spray', gradeLabel: 'V6', ascensionistCount: 0 };
+    expect(isProjectClimb(graded)).toBe(true);
+    expect(formatProjectGrade('Project', graded.gradeLabel)).toBe('Project · V6');
+    expect(formatProjectGrade('Project', '')).toBe('Project');
+    expect(isProjectClimb({ ...graded, ascensionistCount: 1 })).toBe(false);
+    expect(isProjectClimb({ ...graded, isDraft: true })).toBe(false);
+    expect(isProjectClimb({ ...graded, boardName: 'kilter' })).toBe(false);
+  });
+
   it('is a published climb with no grade to show', () => {
     expect(isProjectClimb({ gradeLabel: '' })).toBe(true);
     expect(isProjectClimb({ gradeLabel: null })).toBe(true);

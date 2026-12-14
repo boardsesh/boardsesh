@@ -78,7 +78,9 @@ vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => createE
 
 // The real chip reads the theme provider, which this suite does not stand up.
 vi.mock('../../DraftChip', () => ({ DraftChip: () => createElement('i', { 'data-chip': 'draft' }) }));
-vi.mock('../../ProjectChip', () => ({ ProjectChip: () => createElement('i', { 'data-chip': 'project' }) }));
+vi.mock('../../ProjectChip', () => ({
+  ProjectChip: ({ grade }: { grade: string }) => createElement('i', { 'data-chip': 'project' }, grade),
+}));
 
 import { PlayDrawerHeader } from '../PlayDrawerHeader';
 
@@ -98,8 +100,15 @@ describe('PlayDrawerHeader project chip (#5971)', () => {
     expect(chip(container)).not.toBeNull();
   });
 
-  it('shows the grade, not the chip, once the climb has one', () => {
-    const { container } = render(createElement(PlayDrawerHeader, { ...baseProps, difficulty: 'V4' }));
+  it('includes the attempt grade in the chip before the first send', () => {
+    const { container } = render(createElement(PlayDrawerHeader, { ...baseProps, difficulty: 'V6' }));
+    expect(chip(container)?.textContent).toBe('V6');
+  });
+
+  it('shows the grade alone after the first send', () => {
+    const { container } = render(
+      createElement(PlayDrawerHeader, { ...baseProps, ascensionistCount: 1, difficulty: 'V4' }),
+    );
     expect(chip(container)).toBeNull();
     expect(container.textContent).toContain('V4');
   });

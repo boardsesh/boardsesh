@@ -564,6 +564,7 @@ function subtitleView(
   return (
     <ClimbSubtitleView
       place={props.place}
+      hasProjectChip={props.boardName === 'spray' && numbers.ascensionistCount === 0 && !props.isDraft}
       isDraft={props.isDraft}
       ascensionistCount={numbers.ascensionistCount}
       qualityAverage={numbers.qualityAverage}
@@ -658,6 +659,7 @@ const LiveStatsSubtitle = React.memo(function LiveStatsSubtitle(props: ClimbRowS
 export type ClimbSubtitleViewProps = {
   /** See `ClimbRowSubtitlePlace`. On the name line the view draws the community grade and nothing else. */
   place: ClimbRowSubtitlePlace;
+  hasProjectChip?: boolean;
   isDraft: boolean;
   ascensionistCount: number;
   qualityAverage: string | null;
@@ -687,6 +689,7 @@ export type ClimbSubtitleViewProps = {
  */
 export const ClimbSubtitleView = React.memo(function ClimbSubtitleView({
   place,
+  hasProjectChip,
   isDraft,
   ascensionistCount,
   qualityAverage,
@@ -723,13 +726,9 @@ export const ClimbSubtitleView = React.memo(function ClimbSubtitleView({
   const rating = qualityAverage != null && parseFloat(qualityAverage) > 0 ? `${formatQuality(qualityAverage)}★` : null;
   const setter = setterUsername === '' ? null : setterUsername;
 
-  // "Project" is said of the climb: it has no sends, no rating, no setter and
-  // nothing about its grade for this line. It keys on that data, never on how
-  // many tokens ended up in the line, or a climber who hides every token would
-  // read "Project" on every climb. It stands in for the send count, so it goes
-  // when the climber switches sends off.
+  // Hide the fallback when the grade column already names the project.
   const nothingKnown = sends === null && rating === null && setter === null && !communityGrade && setAtAngle === null;
-  if (showSends && nothingKnown) {
+  if (showSends && nothingKnown && !hasProjectChip) {
     return (
       <Text tone="secondary" variant="footnote" numberOfLines={1}>
         {t('mobile.climbRow.projectFallback')}
@@ -812,9 +811,9 @@ const LiveClimbGrade = React.memo(function LiveClimbGrade({
     boardseshDifficulty: climb.boardseshDifficulty,
     boardseshConfidence: climb.boardseshConfidence,
   });
-  // Nobody has graded it yet (#5971): the grade's slot says so instead of
-  // standing empty.
   const isProject = isProjectClimb({
+    boardName,
+    ascensionistCount: liveStats.ascensionistCount,
     gradeLabel: grade.label,
     isDraft: climb.is_draft,
     statsKnown: climbStatsKnown(boardName, climb.statsAngle),
@@ -843,7 +842,7 @@ export type ClimbGradeViewProps = {
   color: string;
   /** One head beside the grade: it is the climber's own. */
   markedAsMine: boolean;
-  /** Nobody has graded it: the slot says Project instead of standing empty. */
+  /** Unsent spray climbs retain the project marker beside the grade. */
   isProject: boolean;
   /**
    * The other angle this grade was read at, drawn as a marker under it. Null
@@ -903,7 +902,7 @@ export const ClimbGradeView = React.memo(function ClimbGradeView({
       <View style={styles.iconGradeRow}>
         {markedAsMine ? <Icon name="person" size={13} color={systemColors.secondaryLabel} /> : null}
         {isProject ? (
-          <ProjectChip testID="climb-row-project-chip" />
+          <ProjectChip testID="climb-row-project-chip" grade={label} />
         ) : (
           <Text
             variant="title3"
