@@ -12,13 +12,14 @@ import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCa
 import { MonthBarsCard } from './MonthBarsCard';
 import { ProfileHeroView, type HeroIdentity } from './ProfileHeroView';
 import { ProfileSummaryView, type ProfileSummarySection } from './ProfileSummaryView';
+import { recapEntryOf } from './recap/recap-entry';
 import { SessionsPreviewCard, type SessionPreviewEntry } from './SessionsPreviewCard';
 import { TopSendsShelf, type TopSendCardItem, type TopSendThumbnail } from './TopSendsShelf';
 import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 
 export type ProfileSummaryActions = {
   onSocialPress: () => void;
-  /** Leave out to hide the recap link: there is no player for it yet. */
+  /** Opens the recap story. Own profile only: leave out to hide the recap link. */
   onPlayRecap?: () => void;
   onSeeAllTopSends?: () => void;
   onOpenTopSend: (item: TopSendCardItem) => void;
@@ -240,13 +241,13 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         onSocialPress={actions.onSocialPress}
         scopeMenu={scopeMenu}
         identity={identity}
-        recap={isOwn && summary.recap ? { kind: summary.recap.kind, month: summary.recap.month } : null}
+        recap={recapEntryOf(summary.recap, perspective)}
         onPlayRecap={actions.onPlayRecap}
         topBleed={topBleed}
         stale={stale}
       />
     ),
-    [summary, stale, followers, following, actions, scopeMenu, identity, isOwn, topBleed],
+    [summary, stale, followers, following, actions, scopeMenu, identity, perspective, topBleed],
   );
 
   const footer = useMemo(
