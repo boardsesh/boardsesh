@@ -264,8 +264,46 @@ describe('generateStagedPlan matches generateWorkoutPlan', () => {
     const warmUpGrades = staged.filter((slot) => slot.section === 'warmUp').map((slot) => slot.grade);
     const ladderGrades = staged.filter((slot) => slot.stageId === 'ladder').map((slot) => slot.grade);
 
+    // A descending ladder opens on its top grade, so the warm-up ramps to it.
     expect(warmUpGrades).toEqual([16, 17, 18, 19]);
     expect(ladderGrades).toEqual([20, 19, 18]);
+  });
+
+  it('keeps a warm-up below where an ascending ladder starts', () => {
+    const plan: WorkoutPlan = {
+      stages: [
+        { id: 'warm', kind: 'warmUp', warmUpType: 'standard' },
+        {
+          id: 'ladder',
+          kind: 'ladder',
+          options: { ...DEFAULT_LADDER_OPTIONS, warmUp: 'none', targetGrade: 20, numberOfSteps: 5, climbsPerStep: 2 },
+        },
+        { id: 'cool', kind: 'warmUp', warmUpType: 'standard' },
+      ],
+    };
+    const staged = generateStagedPlan(plan, DENSE_GRADES);
+    const gradesOf = (stageId: string) => staged.filter((slot) => slot.stageId === stageId).map((slot) => slot.grade);
+
+    expect(gradesOf('ladder')).toEqual([16, 16, 17, 17, 18, 18, 19, 19, 20, 20]);
+    expect(gradesOf('warm')).toEqual([12, 13, 14, 15]);
+    // The cool-down after it still eases off from where the ladder ends.
+    expect(gradesOf('cool')).toEqual([19, 18, 17, 16]);
+  });
+
+  it('keeps a warm-up below the base of a pyramid', () => {
+    const plan: WorkoutPlan = {
+      stages: [
+        { id: 'warm', kind: 'warmUp', warmUpType: 'standard' },
+        {
+          id: 'pyramid',
+          kind: 'pyramid',
+          options: { ...DEFAULT_PYRAMID_OPTIONS, warmUp: 'none', targetGrade: 20, numberOfSteps: 5, climbsPerStep: 1 },
+        },
+      ],
+    };
+    const staged = generateStagedPlan(plan, DENSE_GRADES);
+
+    expect(staged.map((slot) => slot.grade)).toEqual([14, 15, 16, 17, 18, 19, 20, 19, 18]);
     expect(staged.map((slot) => slot.index)).toEqual(staged.map((_, position) => position));
   });
 
@@ -323,7 +361,8 @@ describe('generateStagedPlan matches generateWorkoutPlan', () => {
       'ladder',
       'ladder',
     ]);
-    expect(staged.slice(2, 6).map((slot) => slot.grade)).toEqual([16, 17, 18, 19]);
+    // The ladder opens on 19, so the warm-up tops out at 18.
+    expect(staged.slice(2, 6).map((slot) => slot.grade)).toEqual([15, 16, 17, 18]);
   });
 });
 

@@ -885,7 +885,7 @@
       "preGeneratorMoveBlockUp": "Nach oben",
       "preGeneratorMoveBlockDown": "Nach unten",
       "preGeneratorRemoveBlock": "Entfernen",
-      "preGeneratorWarmUpTarget": "Steigert sich bis {{grade}}, dem Grad von Block {{position}}",
+      "preGeneratorWarmUpTarget": "Steigert sich bis {{grade}}, wo Block {{position}} beginnt",
       "preGeneratorWarmUpNoTarget": "Noch nichts zum Aufwärmen. Füg nach diesem Aufwärmen einen Block hinzu.",
       "preGeneratorBlockSummaryClimbs_one": "{{count}} Boulder",
       "preGeneratorBlockSummaryClimbs_other": "{{count}} Boulder",

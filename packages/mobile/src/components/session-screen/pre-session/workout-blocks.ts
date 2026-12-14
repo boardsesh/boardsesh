@@ -15,6 +15,8 @@ import {
   DEFAULT_PYRAMID_OPTIONS,
   DEFAULT_VOLUME_OPTIONS,
   TIMED_WORKOUT_TYPES,
+  planOpeningGrade,
+  type GeneratorGradeScale,
   type GeneratorOptions,
   type WorkoutBlockSpec,
   type WorkoutStageFilters,
@@ -166,14 +168,27 @@ function lastWorkoutOptions(blocks: readonly WorkoutBlockSpec[]): GeneratorOptio
 export type WarmUpGradeSource = { targetGrade: number; blockNumber: number };
 
 /**
+ * The block a warm-up ramps up to, plus `openingGrade`, the grade that block
+ * starts on (`planOpeningGrade`): a ladder's first step, not its target.
+ */
+export type WarmUpRampSource = WarmUpGradeSource & { openingGrade: number };
+
+/**
  * What the warm-up at `position` ramps to: the first workout block after it,
  * with its 1-based block number. Null when no workout block follows; the
- * warm-up then eases off from the block before it (`coolDownSource`).
+ * warm-up then eases off from the block before it (`coolDownSource`). Without
+ * `grades` the opening grade falls back to the block's target grade.
  */
-export function warmUpTarget(blocks: readonly WorkoutBlockSpec[], position: number): WarmUpGradeSource | null {
+export function warmUpTarget(
+  blocks: readonly WorkoutBlockSpec[],
+  position: number,
+  grades: GeneratorGradeScale = [],
+): WarmUpRampSource | null {
   for (let after = position + 1; after < blocks.length; after++) {
     const options = workoutOptionsAt(blocks, after);
-    if (options) return { targetGrade: options.targetGrade, blockNumber: after + 1 };
+    if (!options) continue;
+    const opening = grades.length > 0 ? planOpeningGrade(options, grades) : options.targetGrade;
+    return { targetGrade: options.targetGrade, blockNumber: after + 1, openingGrade: opening };
   }
   return null;
 }

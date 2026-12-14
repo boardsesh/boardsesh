@@ -885,7 +885,7 @@
       "preGeneratorMoveBlockUp": "上移",
       "preGeneratorMoveBlockDown": "下移",
       "preGeneratorRemoveBlock": "移除",
-      "preGeneratorWarmUpTarget": "逐步升至第 {{position}} 阶段的难度 {{grade}}",
+      "preGeneratorWarmUpTarget": "逐步升至第 {{position}} 阶段的起始难度 {{grade}}",
       "preGeneratorWarmUpNoTarget": "还没有热身目标，请在热身后添加一个训练阶段。",
       "preGeneratorBlockSummaryClimbs_one": "{{count}} 条线路",
       "preGeneratorBlockSummaryClimbs_other": "{{count}} 条线路",
