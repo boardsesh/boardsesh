@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   seenTip: vi.fn(() => Promise.resolve(false)),
   markTipSeen: vi.fn(() => Promise.resolve()),
   credentialsEnabled: undefined as boolean | undefined,
+  logbookImportEnabled: false,
 }));
 
 vi.mock('expo-router', () => ({ router: { push: mocks.push } }));
@@ -25,6 +26,10 @@ vi.mock('../../../lib/integrations/use-board-account-credentials', () => ({
 
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: mocks.activeBoard }),
+}));
+
+vi.mock('../../../lib/logbook-import/use-logbook-import-enabled', () => ({
+  useLogbookImportEnabled: () => mocks.logbookImportEnabled,
 }));
 
 vi.mock('../../../lib/onboarding/onboarding-storage', () => ({
@@ -77,6 +82,7 @@ describe('BoardLinkPrompt', () => {
     mocks.credentials = [];
     mocks.activeBoard = { boardType: 'tension' };
     mocks.credentialsEnabled = undefined;
+    mocks.logbookImportEnabled = false;
   });
 
   it('offers to link the board the climber is actually on', async () => {
@@ -147,6 +153,23 @@ describe('BoardLinkPrompt', () => {
     await waitFor(() => expect(button(container, 'mobile.boardLink.cta:Tension')).not.toBeNull());
     fireEvent.click(button(container, 'mobile.boardLink.cta:Tension')!);
     expect(mocks.push).toHaveBeenCalledWith('/settings/integrations');
+  });
+
+  it('opens "Bring your logbook" on the climber’s board while its flag is on', async () => {
+    mocks.logbookImportEnabled = true;
+    const { container } = render(<BoardLinkPrompt viewerIsOwner hasNoSends />);
+    await waitFor(() => expect(button(container, 'mobile.boardLink.cta:Tension')).not.toBeNull());
+    fireEvent.click(button(container, 'mobile.boardLink.cta:Tension')!);
+    expect(mocks.push).toHaveBeenCalledWith({ pathname: '/import-logbook', params: { board: 'tension' } });
+  });
+
+  it('opens the plain "Bring your logbook" list when no board is bound yet', async () => {
+    mocks.logbookImportEnabled = true;
+    mocks.activeBoard = undefined;
+    const { container } = render(<BoardLinkPrompt viewerIsOwner hasNoSends />);
+    await waitFor(() => expect(button(container, 'mobile.boardLink.ctaGeneric')).not.toBeNull());
+    fireEvent.click(button(container, 'mobile.boardLink.ctaGeneric')!);
+    expect(mocks.push).toHaveBeenCalledWith('/import-logbook');
   });
 
   it('dismisses immediately and persists the choice', async () => {

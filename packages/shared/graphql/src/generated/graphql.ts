@@ -17734,6 +17734,20 @@ export type ClearLocationSyncFreezeMutation = {
   };
 };
 
+export type GetLogbookImportsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetLogbookImportsQuery = {
+  __typename?: 'Query';
+  logbookImports: Array<{
+    __typename?: 'LogbookImportStatus';
+    boardType: string;
+    state: LogbookImportState;
+    ticksAdded: number;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+  }>;
+};
+
 export type GetNewBenchmarksForMeQueryVariables = Exact<{
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
   perBoard?: InputMaybe<Scalars['Int']['input']>;
@@ -25355,6 +25369,35 @@ export const ClearLocationSyncFreezeDocument = {
     },
   ],
 } as unknown as DocumentNode<ClearLocationSyncFreezeMutation, ClearLocationSyncFreezeMutationVariables>;
+export const GetLogbookImportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookImports' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logbookImports' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'ticksAdded' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'startedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'finishedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLogbookImportsQuery, GetLogbookImportsQueryVariables>;
 export const GetNewBenchmarksForMeDocument = {
   kind: 'Document',
   definitions: [

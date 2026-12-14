@@ -915,5 +915,121 @@
     "pending": "Wartet auf Veröffentlichung…",
     "failed": "Diese Antwort ist noch nicht in der Fehlerübersicht angekommen.",
     "retrySend": "Erneut senden"
+  },
+  "importLogbook": {
+    "title": "Hol dein Routenbuch rüber",
+    "close": "Schließen",
+    "intro": {
+      "fresh": "Wer sein Routenbuch rübergeholt hat, kam mit rund 200 Begehungen an. Wähl das Board, auf dem du bisher geloggt hast.",
+      "underWay": "Die meisten Kopien sind in ein paar Minuten da. MoonBoard-Kopien warten in einer Schlange und können ein paar Stunden dauern. Wir sagen dir Bescheid, sobald sie da sind.",
+      "done": "Tipp auf ein Board, das schon da ist, um zu sehen, was angekommen ist."
+    },
+    "footer": "Funktioniert mit Kilter, MoonBoard und Tension. Nicht von Aurora Climbing, Moon Climbing oder Tension Climbing entwickelt oder unterstützt.",
+    "rows": {
+      "keepsComing": "Anmelden · neue Begehungen kommen automatisch",
+      "linkedKeepsComing": "Verbunden · neue Begehungen kommen automatisch",
+      "copiedOnce": "Anmelden · einmal kopiert",
+      "other": "Andere Aurora-Boards",
+      "otherBrands": "Decoy, Touchstone, Grasshopper, Soill",
+      "signInOrFile": "Anmelden oder Datei nutzen"
+    },
+    "status": {
+      "queued": "In der Warteschlange",
+      "copying": "Wird kopiert",
+      "doneCount_one": "Da · {{count}} Eintrag",
+      "doneCount_other": "Da · {{count}} Einträge",
+      "done": "Da",
+      "signInAgain": "Neu anmelden"
+    },
+    "other": {
+      "title": "Andere Aurora-Boards",
+      "body": "Wähl das Board, auf dem du geloggt hast."
+    },
+    "kilterFork": {
+      "heading": "Wie meldest du dich bei Kilter an?",
+      "body": "Kilter hat zwei Apps. Wähl die, in der du deine Boulder geloggt hast.",
+      "email": "Mit meiner E-Mail",
+      "emailDetail": "Die Kilter-App · neue Begehungen kommen automatisch",
+      "username": "Mit einem Benutzernamen",
+      "usernameDetail": "Die alte Kilter-App · einmal eine Datei rüberholen",
+      "footer": "Nicht sicher? Öffne Kilter und schau dir den Anmeldebildschirm an. Fragt er nach deiner E-Mail, ist es die neue App."
+    },
+    "signIn": {
+      "copy": "Kopieren",
+      "heading": "Bei {{boardName}} anmelden",
+      "bodyKeepsComing": "Deine Begehungen und Versuche kommen rüber, neue folgen von selbst.",
+      "bodyMoonBoard": "Dein Routenbuch, deine Favoriten und Listen kommen einmal rüber.",
+      "email": "{{boardName}}-E-Mail",
+      "username": "{{boardName}}-Benutzername",
+      "emailOrUsername": "{{boardName}}-E-Mail oder -Benutzername",
+      "password": "{{boardName}}-Passwort",
+      "showPassword": "Passwort anzeigen",
+      "hidePassword": "Passwort verbergen",
+      "trust": {
+        "kilter": "Wir tauschen dein Passwort gegen einen Anmeldeschlüssel und speichern das Passwort nicht.",
+        "aurora": "Wir speichern dein Passwort verschlüsselt, um alle 5 Minuten neue Begehungen zu holen. Trenn die Verbindung, und es ist weg.",
+        "moonboard": "Wir speichern dein Passwort verschlüsselt, bis die Kopie fertig ist, und löschen es dann."
+      },
+      "worksWith": {
+        "kilter": "Funktioniert mit Kilter. Nicht von Aurora Climbing oder Kilter entwickelt oder unterstützt.",
+        "tension": "Funktioniert mit Tension. Nicht von Aurora Climbing oder Tension Climbing entwickelt oder unterstützt.",
+        "moonboard": "Funktioniert mit MoonBoard. Nicht von Moon Climbing entwickelt oder unterstützt.",
+        "aurora": "Funktioniert mit {{boardName}}. Nicht von Aurora Climbing oder dem Hersteller des Boards entwickelt oder unterstützt."
+      },
+      "useFile": "Stattdessen eine Datei nutzen",
+      "useFileDetail": "Importier die Exportdatei, die dir {{boardName}} per E-Mail schickt",
+      "errors": {
+        "wrongLogin": "{{boardName}} hat diese Anmeldedaten nicht angenommen. Prüf sie und versuch es noch mal.",
+        "wrongLoginUsername": "{{boardName}} hat das nicht angenommen. Es will deinen Benutzernamen, nicht deine E-Mail.",
+        "rateLimited": "Zu viele Anmeldeversuche. Versuch es in {{time}} noch mal.",
+        "unreachable": "{{boardName}} antwortet nicht. Versuch es in {{time}} noch mal.",
+        "notOpen": "Das Kopieren von MoonBoard ist noch nicht eingeschaltet. Deine Anmeldedaten wurden nirgendwohin geschickt.",
+        "kilterNotAllowed": "Die Kilter-Anmeldung ist für dich noch nicht offen. Hol stattdessen deine Datei rüber.",
+        "alreadyLinked": "Dieses {{boardName}}-Konto ist mit einem anderen Boardsesh-Konto verbunden.",
+        "signedOut": "Melde dich wieder bei Boardsesh an und versuch es dann noch mal.",
+        "network": "Keine Antwort. Prüf deinen Empfang und versuch es noch mal.",
+        "failed": "Das hat nicht geklappt. Versuch es noch mal."
+      }
+    },
+    "file": {
+      "heading": "Hol deine {{boardName}}-Datei rüber",
+      "body": "Aurora schickt dir eine Datei mit deinem Routenbuch per E-Mail. Fordere sie an und öffne sie dann hier.",
+      "bodyNoRequest": "Hast du eine Routenbuch-Datei von {{boardName}}? Öffne sie hier.",
+      "ask": "Datei bei Aurora anfordern",
+      "askDetail": "Öffnet eine fertige E-Mail",
+      "open": "E-Mail da? Öffne die Datei hier",
+      "pickAnother": "Andere Datei öffnen",
+      "openDetail": "Die .json-Datei aus der E-Mail",
+      "sends_one": "{{count}} Begehung",
+      "sends_other": "{{count}} Begehungen",
+      "attempts_one": "{{count}} Versuch",
+      "attempts_other": "{{count}} Versuche",
+      "circuits_one": "{{count}} Circuit",
+      "circuits_other": "{{count}} Circuits",
+      "draftClimbs_one": "{{count}} Boulder-Entwurf",
+      "draftClimbs_other": "{{count}} Boulder-Entwürfe",
+      "import": "Importieren",
+      "keepOpen": "Lass diesen Bildschirm offen, bis es fertig ist. Ein zweiter Durchlauf verdoppelt nie etwas.",
+      "starting": "Geht los",
+      "completeTitle": "Deine {{boardName}}-Boulder sind da",
+      "completeBody_one": "{{count}} Eintrag ist angekommen.",
+      "completeBody_other": "{{count}} Einträge sind angekommen.",
+      "partial": "Ein Teil ist angekommen. Importier dieselbe Datei noch mal, um den Rest zu holen; nichts wird doppelt."
+    },
+    "onTheirWay": {
+      "heading": "Deine {{boardName}}-Boulder sind unterwegs",
+      "body": "Die meisten sind in ein paar Minuten da. Klettere weiter, sie füllen sich von selbst auf.",
+      "bodyMoonBoard": "MoonBoard-Kopien warten in einer Schlange, deine kann also ein paar Stunden dauern. Wir sagen dir Bescheid, sobald sie da ist.",
+      "startedNow": "Gerade gestartet",
+      "notify": "Sag mir Bescheid, wenn es da ist",
+      "notifyDetail": "Eine Benachrichtigung, wenn deine Boulder da sind",
+      "addAnother": "Weiteres Board hinzufügen",
+      "addAnotherDetail": "Kilter, MoonBoard, Tension und andere Aurora-Boards",
+      "done": "Fertig"
+    },
+    "settingsRow": {
+      "title": "Hol dein Routenbuch rüber",
+      "detail": "Kilter, MoonBoard, Tension und andere Aurora-Boards"
+    }
   }
 }

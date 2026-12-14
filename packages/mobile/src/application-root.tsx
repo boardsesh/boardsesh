@@ -164,6 +164,9 @@ const layoutStyles = StyleSheet.create({
   root: { flex: 1 },
 });
 
+// A root modal that paints its own top bar.
+const PLAIN_MODAL = { presentation: 'modal', headerShown: false } as const;
+
 const integrationSmoke = loadIntegrationSmoke();
 const IntegrationSmokeBoundary = integrationSmoke?.IntegrationSmokeBoundary ?? Fragment;
 const IntegrationBoardSetup = integrationSmoke?.IntegrationBoardSetup;
@@ -673,10 +676,7 @@ function RootLayout() {
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="qa/brief"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
+                                                                                options={PLAIN_MODAL}
                                                                               />
                                                                               {/* One-time "sends we lost are on their way" notice
                                                       (#5335). A plain modal, like the QA screens: it paints
@@ -684,27 +684,23 @@ function RootLayout() {
                                                       way to close it. */}
                                                                               <Stack.Screen
                                                                                 name="send-recovery"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
+                                                                                options={PLAIN_MODAL}
                                                                               />
                                                                               {/* "Bring your MoonBoard logbook, favorites and lists over": the once-only
                                                                               invite and the MoonBoard card in Connected apps both
                                                                               open it. A plain modal with its own top bar. */}
                                                                               <Stack.Screen
                                                                                 name="moonboard-import"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
+                                                                                options={PLAIN_MODAL}
+                                                                              />
+                                                                              {/* "Bring your logbook": one list of boards to copy a logbook over from. */}
+                                                                              <Stack.Screen
+                                                                                name="import-logbook"
+                                                                                options={PLAIN_MODAL}
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="account"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
+                                                                                options={PLAIN_MODAL}
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="user-drawer"

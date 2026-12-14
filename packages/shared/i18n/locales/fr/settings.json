@@ -915,5 +915,121 @@
     "pending": "En attente de publication…",
     "failed": "Cette réponse n’est pas encore arrivée dans le suivi des bugs.",
     "retrySend": "Réessayer l’envoi"
+  },
+  "importLogbook": {
+    "title": "Importez votre carnet",
+    "close": "Fermer",
+    "intro": {
+      "fresh": "Les grimpeurs qui ont importé le leur sont arrivés avec environ 200 croix. Choisissez la board sur laquelle vous notiez avant.",
+      "underWay": "La plupart des copies arrivent en quelques minutes. Celles de MoonBoard attendent leur tour et peuvent prendre quelques heures. Nous vous prévenons à leur arrivée.",
+      "done": "Touchez une board déjà importée pour voir ce qui est arrivé."
+    },
+    "footer": "Compatible avec Kilter, MoonBoard et Tension. Ni conçu ni approuvé par Aurora Climbing, Moon Climbing ou Tension Climbing.",
+    "rows": {
+      "keepsComing": "Connexion · les nouvelles croix suivent",
+      "linkedKeepsComing": "Liée · les nouvelles croix suivent",
+      "copiedOnce": "Connexion · copié une fois",
+      "other": "Autres boards Aurora",
+      "otherBrands": "Decoy, Touchstone, Grasshopper, Soill",
+      "signInOrFile": "Connexion ou fichier"
+    },
+    "status": {
+      "queued": "En file d'attente",
+      "copying": "Copie en cours",
+      "doneCount_one": "Importé · {{count}} entrée",
+      "doneCount_other": "Importé · {{count}} entrées",
+      "done": "Importé",
+      "signInAgain": "Reconnectez-vous"
+    },
+    "other": {
+      "title": "Autres boards Aurora",
+      "body": "Choisissez la board sur laquelle vous notiez."
+    },
+    "kilterFork": {
+      "heading": "Comment vous connectez-vous à Kilter ?",
+      "body": "Kilter a deux apps. Choisissez celle où vous notiez vos blocs.",
+      "email": "Avec mon e-mail",
+      "emailDetail": "L'app Kilter · les nouvelles croix suivent",
+      "username": "Avec un identifiant",
+      "usernameDetail": "L'ancienne app Kilter · importez un fichier une fois",
+      "footer": "Pas sûr ? Ouvrez Kilter et regardez l'écran de connexion. S'il demande votre e-mail, c'est la nouvelle app."
+    },
+    "signIn": {
+      "copy": "Copier",
+      "heading": "Connectez-vous à {{boardName}}",
+      "bodyKeepsComing": "Vos croix et vos essais arrivent, puis les nouveaux suivent tout seuls.",
+      "bodyMoonBoard": "Votre carnet, vos favoris et vos listes arrivent en une fois.",
+      "email": "E-mail {{boardName}}",
+      "username": "Identifiant {{boardName}}",
+      "emailOrUsername": "E-mail ou identifiant {{boardName}}",
+      "password": "Mot de passe {{boardName}}",
+      "showPassword": "Afficher le mot de passe",
+      "hidePassword": "Masquer le mot de passe",
+      "trust": {
+        "kilter": "Nous échangeons votre mot de passe contre une clé de connexion et ne gardons pas le mot de passe.",
+        "aurora": "Nous gardons votre mot de passe chiffré pour récupérer vos nouvelles croix toutes les 5 minutes. Déliez le compte et il est supprimé.",
+        "moonboard": "Nous gardons votre mot de passe chiffré jusqu'à la fin de la copie, puis nous le supprimons."
+      },
+      "worksWith": {
+        "kilter": "Compatible avec Kilter. Ni conçu ni approuvé par Aurora Climbing ou Kilter.",
+        "tension": "Compatible avec Tension. Ni conçu ni approuvé par Aurora Climbing ou Tension Climbing.",
+        "moonboard": "Compatible avec MoonBoard. Ni conçu ni approuvé par Moon Climbing.",
+        "aurora": "Compatible avec {{boardName}}. Ni conçu ni approuvé par Aurora Climbing ou le fabricant de la board."
+      },
+      "useFile": "Utiliser un fichier",
+      "useFileDetail": "Importez le fichier d'export que {{boardName}} vous envoie",
+      "errors": {
+        "wrongLogin": "{{boardName}} n'a pas accepté ces identifiants. Vérifiez-les et réessayez.",
+        "wrongLoginUsername": "{{boardName}} n'a pas accepté. Il faut votre identifiant, pas votre e-mail.",
+        "rateLimited": "Trop de demandes. Réessayez dans {{time}}.",
+        "unreachable": "{{boardName}} ne répond pas. Réessayez dans {{time}}.",
+        "notOpen": "La copie MoonBoard n'est pas encore activée. Vos identifiants n'ont été envoyés nulle part.",
+        "kilterNotAllowed": "La connexion Kilter n'est pas encore ouverte pour vous. Importez plutôt votre fichier.",
+        "alreadyLinked": "Ce compte {{boardName}} est lié à un autre compte Boardsesh.",
+        "signedOut": "Reconnectez-vous à Boardsesh, puis réessayez.",
+        "network": "Aucune réponse. Vérifiez votre connexion et réessayez.",
+        "failed": "Ça n'a pas marché. Réessayez."
+      }
+    },
+    "file": {
+      "heading": "Importez votre fichier {{boardName}}",
+      "body": "Aurora vous envoie par e-mail un fichier avec votre carnet. Demandez-le, puis ouvrez-le ici.",
+      "bodyNoRequest": "Vous avez un fichier de carnet {{boardName}} ? Ouvrez-le ici.",
+      "ask": "Demander votre fichier à Aurora",
+      "askDetail": "Ouvre un e-mail prêt à envoyer",
+      "open": "E-mail reçu ? Ouvrez le fichier ici",
+      "pickAnother": "Ouvrir un autre fichier",
+      "openDetail": "Le fichier .json de l'e-mail",
+      "sends_one": "{{count}} croix",
+      "sends_other": "{{count}} croix",
+      "attempts_one": "{{count}} essai",
+      "attempts_other": "{{count}} essais",
+      "circuits_one": "{{count}} circuit",
+      "circuits_other": "{{count}} circuits",
+      "draftClimbs_one": "{{count}} bloc en brouillon",
+      "draftClimbs_other": "{{count}} blocs en brouillon",
+      "import": "Importer",
+      "keepOpen": "Gardez cet écran ouvert jusqu'à la fin. Relancer l'import ne crée jamais de doublon.",
+      "starting": "Démarrage",
+      "completeTitle": "Vos blocs {{boardName}} sont arrivés",
+      "completeBody_one": "{{count}} élément est arrivé.",
+      "completeBody_other": "{{count}} éléments sont arrivés.",
+      "partial": "Une partie est arrivée. Relancez le même fichier pour récupérer le reste ; rien n'est dupliqué."
+    },
+    "onTheirWay": {
+      "heading": "Vos blocs {{boardName}} sont en route",
+      "body": "La plupart arrivent en quelques minutes. Continuez à grimper, ils se remplissent tout seuls.",
+      "bodyMoonBoard": "Les copies MoonBoard attendent leur tour, la vôtre peut donc prendre quelques heures. Nous vous prévenons à son arrivée.",
+      "startedNow": "Lancé à l'instant",
+      "notify": "Prévenez-moi à l'arrivée",
+      "notifyDetail": "Une notification quand vos blocs arrivent",
+      "addAnother": "Ajouter une autre board",
+      "addAnotherDetail": "Kilter, MoonBoard, Tension et autres boards Aurora",
+      "done": "Terminé"
+    },
+    "settingsRow": {
+      "title": "Importez votre carnet",
+      "detail": "Kilter, MoonBoard, Tension et autres boards Aurora"
+    }
   }
 }

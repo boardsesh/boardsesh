@@ -915,5 +915,121 @@
     "pending": "Pendiente de publicación…",
     "failed": "Esta respuesta aún no ha llegado al seguimiento de errores.",
     "retrySend": "Volver a enviar"
+  },
+  "importLogbook": {
+    "title": "Trae tu logbook",
+    "close": "Cerrar",
+    "intro": {
+      "fresh": "Quienes trajeron el suyo llegaron con unos 200 encadenes. Elige el plafón en el que registrabas antes.",
+      "underWay": "La mayoría de las copias llegan en unos minutos. Las de MoonBoard esperan su turno y pueden tardar unas horas. Te avisamos cuando lleguen.",
+      "done": "Toca un plafón que ya está dentro para ver lo que llegó."
+    },
+    "footer": "Compatible con Kilter, MoonBoard y Tension. No está hecho ni respaldado por Aurora Climbing, Moon Climbing ni Tension Climbing.",
+    "rows": {
+      "keepsComing": "Inicia sesión · los encadenes nuevos siguen llegando",
+      "linkedKeepsComing": "Vinculado · los encadenes nuevos siguen llegando",
+      "copiedOnce": "Inicia sesión · se copia una vez",
+      "other": "Otros plafones Aurora",
+      "otherBrands": "Decoy, Touchstone, Grasshopper, Soill",
+      "signInOrFile": "Inicia sesión o usa un archivo"
+    },
+    "status": {
+      "queued": "Esperando turno",
+      "copying": "Copiando",
+      "doneCount_one": "Dentro · {{count}} registro",
+      "doneCount_other": "Dentro · {{count}} registros",
+      "done": "Dentro",
+      "signInAgain": "Vuelve a iniciar sesión"
+    },
+    "other": {
+      "title": "Otros plafones Aurora",
+      "body": "Elige el plafón en el que registrabas."
+    },
+    "kilterFork": {
+      "heading": "¿Cómo inicias sesión en Kilter?",
+      "body": "Kilter tiene dos apps. Elige la que usabas para registrar tus bloques.",
+      "email": "Con mi correo",
+      "emailDetail": "La app de Kilter · los encadenes nuevos siguen llegando",
+      "username": "Con un nombre de usuario",
+      "usernameDetail": "La app antigua de Kilter · trae un archivo una vez",
+      "footer": "¿No lo sabes? Abre Kilter y mira la pantalla de inicio de sesión. Si te pide el correo, es la app nueva."
+    },
+    "signIn": {
+      "copy": "Copiar",
+      "heading": "Inicia sesión en {{boardName}}",
+      "bodyKeepsComing": "Tus encadenes e intentos se copian y los nuevos llegan solos.",
+      "bodyMoonBoard": "Tu logbook, favoritos y listas se copian una vez.",
+      "email": "Correo de {{boardName}}",
+      "username": "Usuario de {{boardName}}",
+      "emailOrUsername": "Correo o usuario de {{boardName}}",
+      "password": "Contraseña de {{boardName}}",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "trust": {
+        "kilter": "Cambiamos tu contraseña por una clave de acceso y no guardamos la contraseña.",
+        "aurora": "Guardamos tu contraseña cifrada para traer encadenes nuevos cada 5 minutos. Si desvinculas, se borra.",
+        "moonboard": "Guardamos tu contraseña cifrada hasta que termine la copia y luego la borramos."
+      },
+      "worksWith": {
+        "kilter": "Compatible con Kilter. No está hecho ni respaldado por Aurora Climbing ni Kilter.",
+        "tension": "Compatible con Tension. No está hecho ni respaldado por Aurora Climbing ni Tension Climbing.",
+        "moonboard": "Compatible con MoonBoard. No está hecho ni respaldado por Moon Climbing.",
+        "aurora": "Compatible con {{boardName}}. No está hecho ni respaldado por Aurora Climbing ni por el fabricante del plafón."
+      },
+      "useFile": "Usa un archivo",
+      "useFileDetail": "Importa el archivo de exportación que te envía {{boardName}}",
+      "errors": {
+        "wrongLogin": "{{boardName}} no aceptó esos datos. Revísalos y vuelve a probar.",
+        "wrongLoginUsername": "{{boardName}} no lo aceptó. Pide tu nombre de usuario, no tu correo.",
+        "rateLimited": "Demasiadas pruebas de inicio de sesión. Vuelve a probar en {{time}}.",
+        "unreachable": "{{boardName}} no responde. Vuelve a probar en {{time}}.",
+        "notOpen": "La copia de MoonBoard aún no está activada. Tus datos de acceso no se enviaron a ningún sitio.",
+        "kilterNotAllowed": "El inicio de sesión de Kilter aún no está abierto para ti. Trae tu archivo.",
+        "alreadyLinked": "Esa cuenta de {{boardName}} está vinculada a otra cuenta de Boardsesh.",
+        "signedOut": "Vuelve a iniciar sesión en Boardsesh y prueba otra vez.",
+        "network": "No hubo respuesta. Revisa tu conexión y vuelve a probar.",
+        "failed": "No salió. Vuelve a probar."
+      }
+    },
+    "file": {
+      "heading": "Trae tu archivo de {{boardName}}",
+      "body": "Aurora te envía por correo un archivo con tu logbook. Pídelo y ábrelo aquí.",
+      "bodyNoRequest": "¿Tienes un archivo de logbook de {{boardName}}? Ábrelo aquí.",
+      "ask": "Pide tu archivo a Aurora",
+      "askDetail": "Abre un correo listo para enviar",
+      "open": "¿Te llegó el correo? Abre el archivo aquí",
+      "pickAnother": "Abrir otro archivo",
+      "openDetail": "El archivo .json del correo",
+      "sends_one": "{{count}} encadene",
+      "sends_other": "{{count}} encadenes",
+      "attempts_one": "{{count}} intento",
+      "attempts_other": "{{count}} intentos",
+      "circuits_one": "{{count}} circuito",
+      "circuits_other": "{{count}} circuitos",
+      "draftClimbs_one": "{{count}} bloque en borrador",
+      "draftClimbs_other": "{{count}} bloques en borrador",
+      "import": "Importar",
+      "keepOpen": "Deja esta pantalla abierta hasta que termine. Repetirlo nunca duplica nada.",
+      "starting": "Empezando",
+      "completeTitle": "Tus bloques de {{boardName}} ya están dentro",
+      "completeBody_one": "Llegó {{count}} elemento.",
+      "completeBody_other": "Llegaron {{count}} elementos.",
+      "partial": "Llegó una parte. Vuelve a importar el mismo archivo para traer el resto; nada se duplica."
+    },
+    "onTheirWay": {
+      "heading": "Tus bloques de {{boardName}} están en camino",
+      "body": "La mayoría llegan en unos minutos. Sigue escalando, se completan solos.",
+      "bodyMoonBoard": "Las copias de MoonBoard esperan su turno, así que la tuya puede tardar unas horas. Te avisamos cuando llegue.",
+      "startedNow": "Empezó ahora mismo",
+      "notify": "Avísame cuando llegue",
+      "notifyDetail": "Una notificación cuando lleguen tus bloques",
+      "addAnother": "Añadir otro plafón",
+      "addAnotherDetail": "Kilter, MoonBoard, Tension y otros plafones Aurora",
+      "done": "Listo"
+    },
+    "settingsRow": {
+      "title": "Trae tu logbook",
+      "detail": "Kilter, MoonBoard, Tension y otros plafones Aurora"
+    }
   }
 }

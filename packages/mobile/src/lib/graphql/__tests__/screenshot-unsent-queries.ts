@@ -81,6 +81,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Discover's quick grid, saved and own lists with their cover climbs (#8476): only the Discover
   // hub sends them, after its first focus, and no capture flow focuses Discover (see above).
   'GetLibraryPlaylistsWithCover',
+  'GetLogbookImports', // Only the flag-gated "Bring your logbook" route asks; no capture flow opens it.
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',

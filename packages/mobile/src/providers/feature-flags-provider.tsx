@@ -234,6 +234,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
       'The once-only "Bring your MoonBoard logbook, favorites and lists over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring it all over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
     defaultEnabled: false,
   },
+  { key: 'logbook-import-onboarding', label: 'Logbook import', description: "Bring your logbook. Off: today's app." },
   {
     key: 'logbook-import-onboarding',
     label: 'Bring your logbook',
@@ -452,7 +453,6 @@ export function FeatureFlagsProvider({
   // the subscription below asks PostHog to reload.
   const cachedRequestIdRef = useRef(readPosthogFeatureFlagsRequestId());
   const { overrides } = useFeatureFlagOverrides();
-
   useEffect(() => {
     let mounted = true;
     const refreshFlags = () => {

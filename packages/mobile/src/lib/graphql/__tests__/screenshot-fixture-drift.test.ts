@@ -53,6 +53,7 @@ import * as sharedGyms from '@boardsesh/graphql/operations/gyms';
 import * as sharedIntegrations from '@boardsesh/graphql/operations/integrations';
 import * as sharedConnectedApps from '@boardsesh/graphql/operations/connected-apps';
 import * as sharedLiveSessions from '@boardsesh/graphql/operations/live-sessions';
+import * as sharedLogbookImportStatus from '@boardsesh/graphql/operations/logbook-import-status';
 import * as sharedNewClimbFeed from '@boardsesh/graphql/operations/new-climb-feed';
 import * as sharedPlaylists from '@boardsesh/graphql/operations/playlists';
 import * as sharedProposals from '@boardsesh/graphql/operations/proposals';
@@ -158,11 +159,8 @@ const REQUIRED_STORE_FLOW_OPERATIONS = [
   'GetSessionGroupedFeed',
 ] as const;
 
-/**
- * The floor under the registry. Not a target — just enough that a resolution
- * change which silently emptied one of the three sources fails here instead of
- * turning the checks below into no-ops.
- */
+// The floor under the registry, not a target: a resolution change that emptied
+// one of the three sources fails here instead of making the checks below no-ops.
 const MINIMUM_REGISTRY_DOCUMENTS = 55;
 
 const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
@@ -188,6 +186,7 @@ const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
   '@boardsesh/graphql/operations/integrations': sharedIntegrations,
   '@boardsesh/graphql/operations/connected-apps': sharedConnectedApps,
   '@boardsesh/graphql/operations/live-sessions': sharedLiveSessions,
+  '@boardsesh/graphql/operations/logbook-import-status': sharedLogbookImportStatus,
   '@boardsesh/graphql/operations/new-climb-feed': sharedNewClimbFeed,
   '@boardsesh/graphql/operations/playlists': sharedPlaylists,
   '@boardsesh/graphql/operations/proposals': sharedProposals,
