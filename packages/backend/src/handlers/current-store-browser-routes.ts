@@ -4,7 +4,10 @@ import { handleCurrentStoreWebAuth } from './current-store-web-auth';
 import { handleCurrentStorePasswordLogin } from './current-store-password-login';
 import { handleCurrentStoreRegistration } from './current-store-registration';
 import { handleCurrentStoreNativeTransfer } from './current-store-native-transfer';
-import { NATIVE_TRANSFER_COMMAND_PATH } from '@boardsesh/auth-protocol/native-oauth-transfer';
+import {
+  NATIVE_TRANSFER_COMMAND_PATH,
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
+} from '@boardsesh/auth-protocol/native-oauth-transfer';
 import { handleCurrentStoreWebOAuth } from './current-store-web-oauth';
 
 /** Match browser commands before the separate native authentication endpoints. */
@@ -27,7 +30,7 @@ export function currentStoreBrowserHandler(pathname: string) {
   ) {
     return handleCurrentStoreWebOAuth;
   }
-  if (pathname === NATIVE_TRANSFER_COMMAND_PATH) {
+  if (pathname === NATIVE_TRANSFER_COMMAND_PATH || pathname === PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH) {
     return handleCurrentStoreNativeTransfer;
   }
   if (
