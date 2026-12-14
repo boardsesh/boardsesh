@@ -775,12 +775,24 @@ The "Show Boardsesh grades" preference is off by default, and with it off a
 row normally shows the board's own grade. On MoonBoard that left most rows
 blank: a problem graded only at 40° has no Moon grade at 25°. So a MoonBoard
 climb with no grade of its own at the browsed angle shows its Boardsesh grade
-whatever the preference says, in the list, the play drawer header and every
-other surface that goes through `resolveDisplayGrade`
-(`packages/mobile/src/lib/boardsesh-grade-display.ts`, `fillMissingGrade`).
+whatever the preference says, wherever the climb object carries its Boardsesh
+fields into `resolveDisplayGrade`
+(`packages/mobile/src/lib/boardsesh-grade-display.ts`, `fillMissingGrade`): the
+Climbs list, the play drawer header and the queue. The similar-climbs strip
+passes only the board's grade, so it still shows a blank there.
 It is almost always a `moonboard_angle_estimate`, so it carries the `≈` prefix.
 It never replaces a grade Moon already has, it still skips `setter_only`, and
 the `boardsesh-grade` flag stays the kill switch. Other boards are unchanged.
+
+The upstream difficulty sort follows the label. Online and offline, it keys on
+the board's grade, then (MoonBoard only, never `setter_only`) the Boardsesh
+grade, so an `≈V8` sorts among the V8s instead of with the ungraded climbs. A
+personal grade still comes first. The helper is `moonboardEstimateSortSql` in
+`packages/db/src/queries/climbs/sort-expressions.ts`, mirrored in
+`packages/mobile/src/db/queries/search-climbs-local.ts`. It reads the joined
+grade row's own board type, so the Climbs search and playlist views share it.
+The server cannot see the flag, so with the flag off these rows still sort by
+the estimate while their label stays blank.
 
 #### Search filter and sort
 

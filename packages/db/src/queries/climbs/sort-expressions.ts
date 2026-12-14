@@ -1,5 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { boardClimbs } from '../../schema/index';
+import { boardClimbGrades, boardClimbs } from '../../schema/index';
 import { effectiveDifficultySql, gradeValueSql } from './create-climb-filters';
 import { effectiveStatsColumn } from './effective-stats';
 import type { ClimbSearchParams } from './types';
@@ -33,11 +33,13 @@ export function climbSortColumns(options: ClimbSortColumnOptions): {
 
   // Under the Boardsesh source the sort keys on the grade the row is labelled
   // with, the same value the grade-range filter reads (issue #5643). The upstream
-  // sort is unchanged: no fallback, so stats-less climbs keep sorting last.
+  // sort keys on the board's own grade. Only a MoonBoard climb with no grade at
+  // this angle falls back, to the estimate its row now shows
+  // (`moonboardEstimateSortSql`); every other stats-less climb keeps sorting last.
   const crowdDifficultySort =
     options.gradeSource === 'boardsesh'
       ? gradeValueSql(statsCol('displayDifficulty'), 'boardsesh')
-      : sql`ROUND(${statsCol('displayDifficulty')}::numeric, 0)`;
+      : sql`COALESCE(ROUND(${statsCol('displayDifficulty')}::numeric, 0), ${moonboardEstimateSortSql()})`;
 
   return {
     ascents: sql`${statsCol('ascensionistCount')}`,
@@ -51,6 +53,22 @@ export function climbSortColumns(options: ClimbSortColumnOptions): {
     quality: sql`${statsCol('qualityAverage')}`,
     creation: sql`${boardClimbs.createdAt}`,
   };
+}
+
+/**
+ * The Boardsesh grade a MoonBoard row is labelled with when Moon has no grade
+ * at this angle, or NULL for any other row. With "Show Boardsesh grades" off the
+ * mobile app still fills that blank with the estimate (`resolveDisplayGrade`'s
+ * `fillMissingGrade`), so the upstream difficulty sort has to place the row by
+ * it too, or an `≈V8` sorts as ungraded beside a real V4. Mirrors the row label:
+ * MoonBoard only, and never a `setter_only` grade. Reads the joined
+ * `board_climb_grades` row's own board type, so it needs no board parameter and
+ * means the same thing in the Climbs search and in a playlist view. Mirrored by
+ * `moonboardEstimateSortSql` in packages/mobile/src/db/queries/search-climbs-local.ts.
+ */
+export function moonboardEstimateSortSql(): SQL {
+  return sql`CASE WHEN ${boardClimbGrades.boardType} = 'moonboard' AND ${boardClimbGrades.confidence} IS DISTINCT FROM 'setter_only'
+    THEN ROUND(COALESCE(${boardClimbGrades.universalGrade}, ${boardClimbGrades.localGrade})::numeric, 0) END`;
 }
 
 /**

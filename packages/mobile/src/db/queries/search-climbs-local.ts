@@ -339,6 +339,19 @@ export function gradeValueSql(displayDifficulty: string, gradeSource: ClimbSearc
   return `CAST(ROUND(${coalesced}) AS INTEGER)`;
 }
 
+/**
+ * The Boardsesh grade a MoonBoard row is labelled with when Moon has no grade at
+ * this angle (`resolveDisplayGrade`'s `fillMissingGrade`), or NULL for any other
+ * row, so the upstream difficulty sort places an `≈V8` among the V8s rather than
+ * with the ungraded climbs. Reads `g`'s own board type, so it holds for the
+ * Climbs search and a playlist view alike. Mirrors `moonboardEstimateSortSql` in
+ * packages/db/src/queries/climbs/sort-expressions.ts.
+ */
+export function moonboardEstimateSortSql(): string {
+  return `CASE WHEN g.board_type = 'moonboard' AND (g.confidence IS NULL OR g.confidence <> 'setter_only')
+    THEN COALESCE(g.universal_grade, g.local_grade) END`;
+}
+
 // Catalogue progress/ratings read the current holds (#6023). Playlist filters
 // follow their server contract, which counts the climber's ticks on any holds
 // revision. Personal grades below are revision-independent in both contexts.
@@ -785,14 +798,15 @@ export function sortColumnSql(
       return eff('ascensionist_count');
     case 'difficulty':
       // Spray sorts by its canonical grade or local first ascent. Catalogue
-      // boards retain their upstream sort without a grade-estimate fallback.
+      // boards keep their upstream sort; only a MoonBoard climb with no grade at
+      // this angle falls back to the estimate its row shows.
       const displayDifficulty = boardName
         ? effectiveDisplayDifficultySql(boardName, crossAngle)
         : eff('display_difficulty');
       const crowdSort =
         gradeSource === 'BOARDSESH' || boardName === 'spray'
           ? gradeValueSql(displayDifficulty, gradeSource)
-          : `CAST(ROUND(${eff('display_difficulty')}) AS INTEGER)`;
+          : `CAST(ROUND(COALESCE(${eff('display_difficulty')}, ${moonboardEstimateSortSql()})) AS INTEGER)`;
       // With personal grades on, a climb the climber re-graded to V10 sorts among
       // the V10s rather than staying with the V0s (#4828).
       //
