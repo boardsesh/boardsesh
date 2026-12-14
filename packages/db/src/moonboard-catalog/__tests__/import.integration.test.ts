@@ -21,6 +21,21 @@ import { acquireCatalogImportLock, releaseCatalogImportLock } from '../run-lock.
  */
 const adminUrl = process.env.MIGRATION_REPLAY_DB_URL;
 
+/**
+ * The fixture server with its port spelled out. A portless URL would let
+ * setup follow PGPORT while the importer pins 5432, so the two could reach
+ * different servers.
+ */
+const fixtureUrl = adminUrl === undefined ? undefined : withExplicitPort(adminUrl);
+
+function withExplicitPort(raw: string): string {
+  const parsed = new URL(raw);
+  if (parsed.port === '') {
+    parsed.port = '5432';
+  }
+  return parsed.toString();
+}
+
 const silent: CatalogImportLogger = { info: () => {}, warn: () => {}, error: () => {} };
 
 const BOARD_FILE: MoonBoardCatalogFile = {
@@ -53,12 +68,12 @@ const BOARD_FILE: MoonBoardCatalogFile = {
 };
 
 async function withScratchDatabase(run: (url: string) => Promise<void>): Promise<void> {
-  const admin = postgres(adminUrl!, { max: 1, onnotice: () => {} });
+  const admin = postgres(fixtureUrl!, { max: 1, onnotice: () => {} });
   const databaseName = `bs_moonboard_catalog_lib_${process.pid}`;
   try {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
     await admin.unsafe(`CREATE DATABASE ${databaseName}`);
-    const url = new URL(adminUrl!);
+    const url = new URL(fixtureUrl!);
     url.pathname = `/${databaseName}`;
     const setup = postgres(url.toString(), { max: 1, onnotice: () => {} });
     try {
@@ -205,7 +220,7 @@ void test(
         catalogDir,
         dryRun: true,
         reportPath,
-        databaseUrl: adminUrl!,
+        databaseUrl: fixtureUrl!,
         logger: silent,
       });
       assert.equal(result.outcome, 'failed');
@@ -340,6 +355,13 @@ async function climbCount(url: string): Promise<number> {
   }
 }
 
+/** `url` plus a `database` query parameter naming a database that does not exist. */
+function conflictingQueryUrl(url: string): string {
+  const conflict = new URL(url);
+  conflict.searchParams.set('database', 'bs_moonboard_catalog_lib_conflict_missing');
+  return conflict.toString();
+}
+
 void test(
   'a missing or partial URL is refused instead of writing to the PG* database',
   { skip: adminUrl ? false : 'MIGRATION_REPLAY_DB_URL not set' },
@@ -358,17 +380,18 @@ void test(
           `postgres://${scratch.host}`,
           `postgres://${scratch.host}/?dbname=${scratch.pathname.slice(1)}`,
           // A conflicting path/query pair: the query would win in the driver.
-          `${url}?database=postgres`,
+          conflictingQueryUrl(url),
         ] as unknown as string[];
-        for (const databaseUrl of missing) {
+        // Messages name the case by index: some cases hold the fixture's password.
+        for (const [index, databaseUrl] of missing.entries()) {
           const result = await runMoonBoardCatalogImport({ catalogDir, dryRun: false, databaseUrl, logger: silent });
-          assert.equal(result.outcome, 'failed', `import with ${String(databaseUrl)}`);
+          assert.equal(result.outcome, 'failed', `import, case ${index}`);
           assert.match(result.report.error ?? '', /databaseUrl/);
           assert.deepEqual(result.insertedClimbUuids, []);
           await assert.rejects(
             backfillMoonBoardRequiredSetIds({ databaseUrl, logger: silent }),
             /databaseUrl/,
-            `backfill with ${String(databaseUrl)}`,
+            `backfill, case ${index}`,
           );
         }
       });
@@ -380,7 +403,7 @@ void test(
 // Live only when the fixture is on 5432: anywhere else a portless URL would
 // reach whatever listens on 5432 with the fixture's login. The resolved
 // driver options are checked without connecting in database-url.test.ts.
-const fixtureOnDefaultPort = adminUrl !== undefined && ['', '5432'].includes(new URL(adminUrl).port);
+const fixtureOnDefaultPort = fixtureUrl !== undefined && new URL(fixtureUrl).port === '5432';
 
 void test(
   'a URL without a port means 5432, whatever PGPORT says',
