@@ -17734,6 +17734,28 @@ export type ClearLocationSyncFreezeMutation = {
   };
 };
 
+export type GetLogbookImportOfferQueryVariables = Exact<{
+  activeBoardType?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type GetLogbookImportOfferQuery = {
+  __typename?: 'Query';
+  logbookImportOffer?: {
+    __typename?: 'LogbookImportOffer';
+    audience: LogbookImportAudience;
+    boardType: string;
+    tickCount: number;
+    sendCount: number;
+    firstClimbedAt?: string | null;
+  } | null;
+};
+
+export type RecordLogbookImportOfferMutationVariables = Exact<{
+  event: LogbookImportOfferEvent;
+}>;
+
+export type RecordLogbookImportOfferMutation = { __typename?: 'Mutation'; recordLogbookImportOffer: boolean };
+
 export type GetLogbookImportsQueryVariables = Exact<{ [key: string]: never }>;
 
 export type GetLogbookImportsQuery = {
@@ -25477,6 +25499,85 @@ export const ClearLocationSyncFreezeDocument = {
     },
   ],
 } as unknown as DocumentNode<ClearLocationSyncFreezeMutation, ClearLocationSyncFreezeMutationVariables>;
+export const GetLogbookImportOfferDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLogbookImportOffer' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'activeBoardType' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logbookImportOffer' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'activeBoardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'activeBoardType' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'audience' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'tickCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'sendCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstClimbedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLogbookImportOfferQuery, GetLogbookImportOfferQueryVariables>;
+export const RecordLogbookImportOfferDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RecordLogbookImportOffer' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'event' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'LogbookImportOfferEvent' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'recordLogbookImportOffer' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'event' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'event' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RecordLogbookImportOfferMutation, RecordLogbookImportOfferMutationVariables>;
 export const GetLogbookImportsDocument = {
   kind: 'Document',
   definitions: [

@@ -1030,6 +1030,20 @@
     "settingsRow": {
       "title": "Trae tu logbook",
       "detail": "Kilter, MoonBoard, Tension y otros plafones Aurora"
+    },
+    "offer": {
+      "titleNewAccount": "¿Ya tienes un logbook de {{boardName}}?",
+      "titleFewSends_one": "{{count}} encadene aquí. Trae el resto.",
+      "titleFewSends_other": "{{count}} encadenes aquí. Trae el resto.",
+      "titleSendsSince_one": "{{count}} encadene desde {{since}}. ¿Y lo de antes?",
+      "titleSendsSince_other": "{{count}} encadenes desde {{since}}. ¿Y lo de antes?",
+      "titleClimbingSince": "Escalando aquí desde {{since}}. ¿Y lo de antes?",
+      "body": "Tus encadenes, intentos y circuitos se vienen contigo, así tu pirámide empieza donde de verdad estás.",
+      "bodyMoonBoard": "Tu logbook, favoritos y listas se vienen contigo, así tu pirámide empieza donde de verdad estás.",
+      "differentBoard": "¿Otro plafón?",
+      "differentBoardDetail": "Mira todos los plafones desde los que podemos copiar",
+      "bring": "Traer mi logbook de {{boardName}}",
+      "notNow": "Ahora no"
     }
   }
 }

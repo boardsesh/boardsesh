@@ -5,6 +5,12 @@ import { boardTypeLabel } from '@boardsesh/board-constants';
 import type { StatusPillProps } from '../StatusPill';
 import { formatCountdown, secondsUntil, type SignInError } from '../../lib/logbook-import/logbook-import-errors';
 import type { ImportPill, LogbookImportBrand } from '../../lib/logbook-import/logbook-import-model';
+import {
+  logbookOfferSinceFormat,
+  type LogbookOfferBody,
+  type LogbookOfferTitle,
+} from '../../lib/logbook-import/logbook-offer-copy';
+import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
 
 type T = TFunction<'settings'>;
 
@@ -99,4 +105,35 @@ export function signInErrorMessage(t: T, error: SignInError, brand: LogbookImpor
     case 'failed':
       return t('importLogbook.signIn.errors.failed');
   }
+}
+
+/** The offer page's title, from the audience the server picked. */
+export function offerTitle(
+  t: T,
+  brand: LogbookImportBrand,
+  title: LogbookOfferTitle,
+  locale: string,
+  now: Date,
+): string {
+  switch (title.kind) {
+    case 'new-account':
+      return t('importLogbook.offer.titleNewAccount', { boardName: brandName(brand) });
+    case 'few-sends':
+      return t('importLogbook.offer.titleFewSends', { count: title.sendCount });
+    case 'sends-since':
+      return t('importLogbook.offer.titleSendsSince', {
+        count: title.sendCount,
+        since: formatOfferSince(title.since, now, locale),
+      });
+    case 'climbing-since':
+      return t('importLogbook.offer.titleClimbingSince', { since: formatOfferSince(title.since, now, locale) });
+  }
+}
+
+function formatOfferSince(since: Date, now: Date, locale: string): string {
+  return getCachedDateTimeFormat(locale, logbookOfferSinceFormat(since, now)).format(since);
+}
+
+export function offerBody(t: T, body: LogbookOfferBody): string {
+  return body === 'moonboard' ? t('importLogbook.offer.bodyMoonBoard') : t('importLogbook.offer.body');
 }

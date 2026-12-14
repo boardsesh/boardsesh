@@ -1030,6 +1030,20 @@
     "settingsRow": {
       "title": "Bring your logbook",
       "detail": "Kilter, MoonBoard, Tension and other Aurora boards"
+    },
+    "offer": {
+      "titleNewAccount": "Got a {{boardName}} logbook already?",
+      "titleFewSends_one": "{{count}} send here. Bring the rest.",
+      "titleFewSends_other": "{{count}} sends here. Bring the rest.",
+      "titleSendsSince_one": "{{count}} send since {{since}}. What about before?",
+      "titleSendsSince_other": "{{count}} sends since {{since}}. What about before?",
+      "titleClimbingSince": "Climbing here since {{since}}. What about before?",
+      "body": "Your sends, attempts and circuits come with you, so your pyramid starts where you really are.",
+      "bodyMoonBoard": "Your logbook, favorites and lists come with you, so your pyramid starts where you really are.",
+      "differentBoard": "Different board?",
+      "differentBoardDetail": "See every board we can copy from",
+      "bring": "Bring my {{boardName}} logbook",
+      "notNow": "Not now"
     }
   }
 }

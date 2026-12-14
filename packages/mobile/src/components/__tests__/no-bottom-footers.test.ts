@@ -39,6 +39,10 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   'src/components/privacy/PrivacyConsentView.tsx',
   // Logging an ascent: Attempt / Save stay in thumb reach, Save emphasised.
   'src/components/LogAscentSheetView.tsx',
+  // "Bring your logbook", the once-only offer: one question, two answers (bring
+  // it, not now) and nothing to edit, so both sit at the bottom (owner decision,
+  // the E1 entry page).
+  'src/components/logbook-import/LogbookOfferPage.tsx',
 ]);
 
 /** Where BottomActionBar is defined: not a use of it. */

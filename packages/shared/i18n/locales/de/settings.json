@@ -1030,6 +1030,20 @@
     "settingsRow": {
       "title": "Hol dein Routenbuch rüber",
       "detail": "Kilter, MoonBoard, Tension und andere Aurora-Boards"
+    },
+    "offer": {
+      "titleNewAccount": "Hast du schon ein {{boardName}}-Routenbuch?",
+      "titleFewSends_one": "{{count}} Begehung hier. Hol den Rest rüber.",
+      "titleFewSends_other": "{{count}} Begehungen hier. Hol den Rest rüber.",
+      "titleSendsSince_one": "{{count}} Begehung seit {{since}}. Und davor?",
+      "titleSendsSince_other": "{{count}} Begehungen seit {{since}}. Und davor?",
+      "titleClimbingSince": "Hier am Klettern seit {{since}}. Und davor?",
+      "body": "Deine Begehungen, Versuche und Circuits kommen mit, damit deine Pyramide da anfängt, wo du wirklich stehst.",
+      "bodyMoonBoard": "Dein Routenbuch, deine Favoriten und Listen kommen mit, damit deine Pyramide da anfängt, wo du wirklich stehst.",
+      "differentBoard": "Anderes Board?",
+      "differentBoardDetail": "Alle Boards, von denen wir kopieren können",
+      "bring": "Mein {{boardName}}-Routenbuch rüberholen",
+      "notNow": "Jetzt nicht"
     }
   }
 }

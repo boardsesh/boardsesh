@@ -84,6 +84,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // "Bring your logbook": the Home card and the replay ask only with the
   // logbook-import-onboarding flag on, and it is off in every capture.
   'GetLogbookArrival',
+  'GetLogbookImportOffer',
   'GetLogbookImports',
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',

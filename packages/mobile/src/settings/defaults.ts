@@ -74,4 +74,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moonboardImportRefreshedRequestIds: [],
   moonboardImportUnderWayFor: [],
   playlistPublishNudgeV1: null,
+  logbookOfferNoneUntilV1: null,
 };
