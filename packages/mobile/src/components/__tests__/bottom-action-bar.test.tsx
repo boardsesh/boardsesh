@@ -94,6 +94,14 @@ describe('BottomActionBar, a decision screen', () => {
     expect(buttonStyle('Allow').height).toBe(BOTTOM_ACTION_HEIGHT);
   });
 
+  it('stacks an emphasised first answer filled over a tonal one, both full width', () => {
+    renderBar({ emphasis: 'first' });
+    expect(buttonCalls.props.map((props) => props.title)).toEqual(['Allow', 'No thanks']);
+    expect(buttonCalls.props.map((props) => props.variant)).toEqual(['filled', 'tonal']);
+    expect(buttonStyle('Allow')).toEqual(buttonStyle('No thanks'));
+    expect(buttonStyle('Allow').alignSelf).toBe('stretch');
+  });
+
   it('sits above the home indicator, with its own gutter', () => {
     const { container } = renderBar();
     const style = rootStyle(container);
@@ -162,6 +170,13 @@ describe('BottomActionBar, a sheet footer', () => {
     expect(buttonStyle('Attempt').flex).toBe(1);
     expect(buttonStyle('Save').flex).toBe(2);
     expect(buttonCalls.props[1].loading).toBe(true);
+  });
+
+  it('gives an emphasised first action the filled look and twice the width', () => {
+    renderBar({ placement: 'sheet', layout: 'row', emphasis: 'first', actions: [save, attempt] });
+    expect(buttonCalls.props.map((props) => props.variant)).toEqual(['filled', 'tonal']);
+    expect(buttonStyle('Save').flex).toBe(2);
+    expect(buttonStyle('Attempt').flex).toBe(1);
   });
 
   it('lets a lone action fill the row', () => {

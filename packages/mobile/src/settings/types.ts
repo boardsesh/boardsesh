@@ -491,6 +491,8 @@ export type AppSettings = {
    * `lib/playlists/playlist-publish-nudge.ts`. Kept through sign-out.
    */
   playlistPublishNudgeV1: { accounts: PlaylistPublishNudgeAccount[] } | null;
+  /** No logbook offer read for this account before `until` (epoch ms); see logbook-offer-snooze.ts. */
+  logbookOfferNoneUntilV1: { userId: string; until: number } | null;
 };
 
 export type SettingsKey = keyof AppSettings;

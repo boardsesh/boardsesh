@@ -115,7 +115,7 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
-import { MoonBoardImportInviteGate } from './components/integrations/MoonBoardImportInviteGate';
+import { ImportInviteGates } from './components/integrations/ImportInviteGates';
 import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
 import { BottomChromeDebugOverlay } from './components/BottomChromeDebugOverlay';
@@ -815,10 +815,10 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
-                                                                          {/* Once-only MoonBoard logbook invite, behind the
-                                                                          moonboard-logbook-import flag. Stands down on the QA
-                                                                          and recovery prompts' routes, and they on its. */}
-                                                                          <MoonBoardImportInviteGate />
+                                                                          {/* The once-only MoonBoard invite and "bring your logbook"
+                                                                          page, each behind its flag. They stand down on the QA
+                                                                          and recovery prompts' routes, and those on theirs. */}
+                                                                          <ImportInviteGates />
                                                                           {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}

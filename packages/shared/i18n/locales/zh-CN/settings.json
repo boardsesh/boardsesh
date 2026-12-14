@@ -1030,6 +1030,20 @@
     "settingsRow": {
       "title": "把攀爬记录搬过来",
       "detail": "Kilter、MoonBoard、Tension 和其他 Aurora 训练板"
+    },
+    "offer": {
+      "titleNewAccount": "已经有 {{boardName}} 攀爬记录了？",
+      "titleFewSends_one": "这里有 {{count}} 次完攀。把其余的也搬过来。",
+      "titleFewSends_other": "这里有 {{count}} 次完攀。把其余的也搬过来。",
+      "titleSendsSince_one": "自 {{since}} 以来 {{count}} 次完攀。那之前的呢？",
+      "titleSendsSince_other": "自 {{since}} 以来 {{count}} 次完攀。那之前的呢？",
+      "titleClimbingSince": "自 {{since}} 起在这里攀爬。那之前的呢？",
+      "body": "你的完攀、尝试和训练线路组都会跟着你过来，让你的难度金字塔从真实水平开始。",
+      "bodyMoonBoard": "你的攀爬记录、收藏和清单都会跟着你过来，让你的难度金字塔从真实水平开始。",
+      "differentBoard": "换一块训练板？",
+      "differentBoardDetail": "查看我们能复制记录的所有训练板",
+      "bring": "搬来我的 {{boardName}} 攀爬记录",
+      "notNow": "以后再说"
     }
   }
 }

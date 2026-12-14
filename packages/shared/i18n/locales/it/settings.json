@@ -1030,6 +1030,20 @@
     "settingsRow": {
       "title": "Porta qui il tuo diario",
       "detail": "Kilter, MoonBoard, Tension e altri pannelli Aurora"
+    },
+    "offer": {
+      "titleNewAccount": "Hai già un diario {{boardName}}?",
+      "titleFewSends_one": "{{count}} ripetizione qui. Porta il resto.",
+      "titleFewSends_other": "{{count}} ripetizioni qui. Porta il resto.",
+      "titleSendsSince_one": "{{count}} ripetizione da {{since}}. E prima?",
+      "titleSendsSince_other": "{{count}} ripetizioni da {{since}}. E prima?",
+      "titleClimbingSince": "Arrampichi qui da {{since}}. E prima?",
+      "body": "Le tue ripetizioni, i tentativi e i circuiti vengono con te, così la tua piramide parte da dove sei davvero.",
+      "bodyMoonBoard": "Il tuo diario, i preferiti e le liste vengono con te, così la tua piramide parte da dove sei davvero.",
+      "differentBoard": "Un altro pannello?",
+      "differentBoardDetail": "Vedi tutti i pannelli da cui possiamo copiare",
+      "bring": "Porta qui il mio diario {{boardName}}",
+      "notNow": "Non ora"
     }
   }
 }

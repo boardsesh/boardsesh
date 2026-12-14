@@ -1030,6 +1030,20 @@
     "settingsRow": {
       "title": "Importez votre carnet",
       "detail": "Kilter, MoonBoard, Tension et autres boards Aurora"
+    },
+    "offer": {
+      "titleNewAccount": "Vous avez déjà un carnet {{boardName}} ?",
+      "titleFewSends_one": "{{count}} croix ici. Importez le reste.",
+      "titleFewSends_other": "{{count}} croix ici. Importez le reste.",
+      "titleSendsSince_one": "{{count}} croix depuis {{since}}. Et avant ?",
+      "titleSendsSince_other": "{{count}} croix depuis {{since}}. Et avant ?",
+      "titleClimbingSince": "Vous grimpez ici depuis {{since}}. Et avant ?",
+      "body": "Vos croix, vos essais et vos circuits vous suivent : votre pyramide part de votre vrai niveau.",
+      "bodyMoonBoard": "Votre carnet, vos favoris et vos listes vous suivent : votre pyramide part de votre vrai niveau.",
+      "differentBoard": "Une autre board ?",
+      "differentBoardDetail": "Voir toutes les boards depuis lesquelles nous pouvons copier",
+      "bring": "Importer mon carnet {{boardName}}",
+      "notNow": "Plus tard"
     }
   }
 }
