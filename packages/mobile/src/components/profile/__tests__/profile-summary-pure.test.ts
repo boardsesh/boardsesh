@@ -7,7 +7,8 @@ import {
   todayNumberInMonth,
   weekdayOrder,
 } from '../calendar-grid';
-import { heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
+import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
+import { heroStatsStack } from '../hero-layout';
 import { mergeGradeRows, modalGrades } from '../modal-grades';
 import { MAX_MONTH_SLOTS, monthSlots } from '../month-slots';
 import type { HeroSentence } from '@boardsesh/profile-stats';
@@ -42,12 +43,15 @@ describe('hero templates', () => {
   const format = { count: (kind: string, value: number) => `${value} ${kind}`, month: (month: string) => `M${month}` };
 
   it.each([
-    ['hero.self.monthUngraded', 'hero.self.month'],
-    ['hero.other.soFarUngraded', 'hero.other.soFar'],
-    ['hero.self.none', 'hero.self.none'],
-    ['hero.other.allTime', 'hero.other.allTime'],
-  ] as const)('%s reads as %s', (key, expected) => {
+    ['hero.self.monthUngraded', 'hero.self.month', null],
+    // A fallen-back page: the all-time line, with the empty period as a caption over it.
+    ['hero.self.soFar', 'hero.self.allTime', 'hero.self.emptyPeriod'],
+    ['hero.other.soFarUngraded', 'hero.other.allTime', 'hero.other.emptyPeriod'],
+    ['hero.self.none', 'hero.self.none', null],
+    ['hero.other.allTime', 'hero.other.allTime', null],
+  ] as const)('%s reads as %s with caption %s', (key, expected, caption) => {
     expect(heroTemplateKey(key)).toBe(expected);
+    expect(heroCaptionKey(key)).toBe(caption);
   });
 
   it('wraps counts in the strong tag and names the period', () => {
@@ -312,5 +316,17 @@ describe('barShare and scope labels', () => {
     [{ period: 'allTime' as const, month: null, year: null }, 'All'],
   ])('periodLabel %j', (scope, expected) => {
     expect(periodLabel(scope, { monthWithYear: (month) => `M${month}`, allTime: 'All' })).toBe(expected);
+  });
+});
+
+describe('heroStatsStack', () => {
+  // Three columns until the labels would break mid-word; Dynamic Type's accessibility sizes stack.
+  it.each([
+    [1, false],
+    [1.29, false],
+    [1.3, true],
+    [3.12, true],
+  ])('font scale %d stacks: %s', (fontScale, expected) => {
+    expect(heroStatsStack(fontScale)).toBe(expected);
   });
 });

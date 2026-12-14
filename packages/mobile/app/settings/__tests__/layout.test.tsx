@@ -193,8 +193,22 @@ describe('the settings stack', () => {
   });
 
   it('registers Settings as a headerless nested stack inside the You tab', () => {
-    expect(screenNames(ProfileLayout)).toEqual(['index', 'session/[sessionId]', 'settings']);
+    expect(screenNames(ProfileLayout)).toEqual(['index', 'session/[sessionId]', 'logbook', 'sessions', 'settings']);
     expect(screens.options.get('settings')).toMatchObject({ headerShown: false });
+  });
+
+  it("puts the one-scroll Profile's Logbook and Sessions under an opaque titled bar", () => {
+    screenNames(ProfileLayout);
+    expect(screens.options.get('logbook')).toMatchObject({
+      headerShown: true,
+      headerTransparent: false,
+      title: 'tabs.logbook',
+    });
+    expect(screens.options.get('sessions')).toMatchObject({
+      headerShown: true,
+      headerTransparent: false,
+      title: 'tabs.sessions',
+    });
   });
 
   it('gives the first Settings screen a back button, since iOS draws none for it', () => {

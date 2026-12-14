@@ -1,4 +1,3 @@
-import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import { DEFAULT_GRADE_COLOR, getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import type {
   HeroSentence,
@@ -6,30 +5,31 @@ import type {
   ProfileTotals,
   ProfileWeekEntry,
   RecapKind,
-  ResolvedProfileScope,
 } from '@boardsesh/profile-stats';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
+import { AppMenu } from '../AppMenu';
 import { Avatar } from '../Avatar';
-import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
-import { heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
-import { headlineTemplate } from './hero-headline-text';
+import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
+import { headlineCaption, headlineTemplate } from './hero-headline-text';
+import { heroStatsStack } from './hero-layout';
 import { ProfileGradePill } from './ProfileGradePill';
+import { PROFILE_STALE_OPACITY } from './ProfileSummaryView';
 import { useProfileFormat } from './use-profile-format';
+import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 /** Another climber's profile only: the own profile's avatar is already in the bar. */
 export type HeroIdentity = { name: string; avatarUri?: string | null; action?: ReactNode };
 
 export type ProfileHeroViewProps = {
-  scope: ResolvedProfileScope;
   hero: HeroSentence;
   /** The scope's numbers. The hero shows sessions, flashes and the hardest grade. */
   totals: Pick<ProfileTotals, 'sessions' | 'flashes' | 'hardest'>;
@@ -40,7 +40,8 @@ export type ProfileHeroViewProps = {
   following: number;
   /** Opens the followers and following list. */
   onSocialPress: () => void;
-  onScopePress: () => void;
+  /** The scope capsule: what the page shows, opening the one scope pop-up. */
+  scopeMenu: ProfileScopeMenuModel;
   /** Another climber's profile: avatar, name and Follow above the sentence. */
   identity?: HeroIdentity;
   /**
@@ -51,6 +52,8 @@ export type ProfileHeroViewProps = {
   onPlayRecap?: () => void;
   /** How far the wash reaches up behind the transparent bar and large title. */
   topBleed?: number;
+  /** The numbers are the scope before, standing in while the one picked loads: they fade. */
+  stale?: boolean;
 };
 
 // Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
@@ -58,10 +61,12 @@ const WASH_TOP_ALPHA = 0.28;
 const WASH_MID_ALPHA = 0.1;
 const AVATAR_SIZE = 64;
 const HEADLINE_VARIANT = 'title1';
-const SCOPE_ICON_SIZE = 12;
+// Room for "September 2026 · Tension" at the default text size.
+const SCOPE_MENU_MAX_WIDTH = 300;
+/** The wash runs up behind the status bar, the bar and the large title. */
+export const PROFILE_HERO_TOP_BLEED = 260;
 
 export const ProfileHeroView = memo(function ProfileHeroView({
-  scope,
   hero,
   totals,
   weekSeries,
@@ -69,30 +74,29 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   followers,
   following,
   onSocialPress,
-  onScopePress,
+  scopeMenu,
   identity,
   recap,
   onPlayRecap,
   topBleed = 0,
+  stale = false,
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
-  const { t, count, monthName, scopeText, grade } = useProfileFormat();
+  const { t, count, monthName, grade } = useProfileFormat();
+  const stacked = heroStatsStack(useWindowDimensions().fontScale);
   const isEmpty = hero.key.endsWith('.none');
   const hardestLabel = grade(totals.hardest);
   const gradeColor = (hardestLabel ? getGradeColor(hardestLabel) : undefined) ?? DEFAULT_GRADE_COLOR;
 
-  const scopeLabel = useMemo(() => {
-    const period = scopeText(scope);
-    return scope.boardType === null
-      ? period
-      : t('mobile.profileSummary.scope.withBoard', { period, board: boardTypeLabel(scope.boardType) });
-  }, [scope, scopeText, t]);
-
-  const runs = useMemo(() => {
+  const { runs, caption } = useMemo(() => {
     const values = heroTemplateValues(hero, { count, month: monthName });
     // The key is a literal per template so the catalog scan sees every one.
     const template = headlineTemplate(heroTemplateKey(hero.key), t, values);
-    return splitEmphasis(template);
+    const captionKey = heroCaptionKey(hero.key);
+    return {
+      runs: splitEmphasis(template),
+      caption: captionKey ? headlineCaption(captionKey, t, values) : null,
+    };
   }, [hero, count, monthName, t]);
 
   const social = followers === 0 && following === 0 ? 'invite' : 'counts';
@@ -135,83 +139,100 @@ export const ProfileHeroView = memo(function ProfileHeroView({
           {identity.action}
         </View>
       ) : null}
-      <PressableSurface
-        onPress={onScopePress}
-        feedback="opacity"
-        accessibilityLabel={t('mobile.profileSummary.scope.a11y', { label: scopeLabel })}
-        style={styles.scopeTarget}
-      >
-        <View style={[styles.scope, { backgroundColor: systemColors.fill, borderColor: systemColors.separator }]}>
-          <Text variant="subheadline" emphasized>
-            {scopeLabel}
+      <View style={styles.scopeRow}>
+        <AppMenu
+          label={scopeMenu.label}
+          accessibilityLabel={scopeMenu.accessibilityLabel}
+          actions={scopeMenu.actions}
+          onSelectIndex={scopeMenu.onSelectIndex}
+          maxWidth={SCOPE_MENU_MAX_WIDTH}
+        />
+      </View>
+      <View style={stale ? styles.stale : null} accessibilityState={stale ? { busy: true } : undefined}>
+        {/* A fallen-back page: what the period asked for lacked, small, before the all-time line. */}
+        {caption ? (
+          <Text variant="subheadline" tone="secondary" style={styles.caption}>
+            {caption}
           </Text>
-          <Icon
-            name="chevron.up.down"
-            size={SCOPE_ICON_SIZE}
-            color={systemColors.secondaryLabel}
-            textVariant="subheadline"
-          />
-        </View>
-      </PressableSurface>
-      <Text variant={HEADLINE_VARIANT} emphasized accessibilityRole="header" style={styles.headline}>
-        {runs.map((run, index) => (
-          <Text
-            key={`${index}-${run.text}`}
-            variant={HEADLINE_VARIANT}
-            emphasized
-            color={run.tone === 'quiet' ? systemColors.secondaryLabel : undefined}
-          >
-            {run.text}
-          </Text>
-        ))}
-      </Text>
-      {isEmpty ? null : (
-        <>
-          <WeeklyVolumeBars weeks={weekSeries} consistency={consistency} />
-          {recap && onPlayRecap ? (
-            <View style={styles.recapRow}>
-              <TextAction
-                label={
-                  recap.kind === 'full'
-                    ? t('mobile.profileSummary.recap.playMonth', { month: monthName(recap.month) })
-                    : t('mobile.profileSummary.recap.playSoFar')
-                }
-                onPress={onPlayRecap}
-              />
-            </View>
-          ) : null}
-          <View style={styles.stats}>
-            <Stat label={t('mobile.profileSummary.stats.sessions')} first>
-              <Text variant="title2" emphasized numeric>
-                {totals.sessions}
-              </Text>
-            </Stat>
-            <Stat label={t('mobile.profileSummary.stats.flashes')}>
-              <Text variant="title2" emphasized numeric>
-                {totals.flashes}
-              </Text>
-            </Stat>
-            <Stat label={t('mobile.profileSummary.stats.hardest')}>
-              {hardestLabel ? (
-                <View style={styles.pillRow}>
-                  <ProfileGradePill grade={hardestLabel} />
-                </View>
-              ) : (
-                <Text variant="title2" emphasized tone="tertiary">
-                  –
+        ) : null}
+        <Text
+          variant={HEADLINE_VARIANT}
+          emphasized
+          accessibilityRole="header"
+          style={caption ? styles.headlineUnderCaption : styles.headline}
+        >
+          {runs.map((run, index) => (
+            <Text
+              key={`${index}-${run.text}`}
+              variant={HEADLINE_VARIANT}
+              emphasized
+              color={run.tone === 'quiet' ? systemColors.secondaryLabel : undefined}
+            >
+              {run.text}
+            </Text>
+          ))}
+        </Text>
+        {isEmpty ? null : (
+          <>
+            <WeeklyVolumeBars weeks={weekSeries} consistency={consistency} />
+            {recap && onPlayRecap ? (
+              <View style={styles.recapRow}>
+                <TextAction
+                  label={
+                    recap.kind === 'full'
+                      ? t('mobile.profileSummary.recap.playMonth', { month: monthName(recap.month) })
+                      : t('mobile.profileSummary.recap.playSoFar')
+                  }
+                  onPress={onPlayRecap}
+                />
+              </View>
+            ) : null}
+            <View style={stacked ? styles.statsStacked : styles.stats}>
+              <Stat label={t('mobile.profileSummary.stats.sessions')} first stacked={stacked}>
+                <Text variant="title2" emphasized numeric>
+                  {totals.sessions}
                 </Text>
-              )}
-            </Stat>
-          </View>
-        </>
-      )}
+              </Stat>
+              <Stat label={t('mobile.profileSummary.stats.flashes')} stacked={stacked}>
+                <Text variant="title2" emphasized numeric>
+                  {totals.flashes}
+                </Text>
+              </Stat>
+              <Stat label={t('mobile.profileSummary.stats.hardest')} stacked={stacked}>
+                {hardestLabel ? (
+                  <View style={styles.pillRow}>
+                    <ProfileGradePill grade={hardestLabel} />
+                  </View>
+                ) : (
+                  <Text variant="title2" emphasized tone="tertiary">
+                    –
+                  </Text>
+                )}
+              </Stat>
+            </View>
+          </>
+        )}
+      </View>
       {identity ? null : socialLine}
     </View>
   );
 });
 
-function Stat({ label, first = false, children }: { label: string; first?: boolean; children: ReactNode }) {
+type StatProps = { label: string; first?: boolean; stacked: boolean; children: ReactNode };
+
+/** One number over its label; stacked (large text) the number leads its label on one row. */
+function Stat({ label, first = false, stacked, children }: StatProps) {
   const { systemColors } = useTheme();
+  if (stacked) {
+    return (
+      <View style={styles.statRow}>
+        {children}
+        <Text variant="footnote" tone="secondary" style={styles.statRowLabel}>
+          {label}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={[styles.stat, first ? null : [styles.statDivided, { borderColor: systemColors.separator }]]}>
       {children}
@@ -227,21 +248,19 @@ const styles = StyleSheet.create({
   wash: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginBottom: spacing[4] },
   identityText: { flex: 1, minWidth: 0 },
-  scopeTarget: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  scope: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1] + 2,
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  scopeRow: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   headline: { marginTop: spacing[2] },
+  // Directly under the capsule, so it reads as what the capsule's period was missing.
+  caption: { marginTop: spacing[1] },
+  headlineUnderCaption: { marginTop: spacing[1] },
+  stale: { opacity: PROFILE_STALE_OPACITY },
   recapRow: { alignItems: 'flex-start', marginTop: spacing[1] },
   stats: { flexDirection: 'row', marginTop: spacing[4] },
   stat: { flex: 1, gap: 2, alignItems: 'flex-start', justifyContent: 'flex-end' },
   statDivided: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: spacing[3] },
+  statsStacked: { marginTop: spacing[4], gap: spacing[2] },
+  statRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing[2] },
+  statRowLabel: { flexShrink: 1 },
   // Sits on the line of the other two numbers, which are title2 tall.
   pillRow: { minHeight: 28, justifyContent: 'center' },
   // A 44pt target round one footnote line.

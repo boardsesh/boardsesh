@@ -28,7 +28,8 @@ export type TopSendThumbnail = ComponentType<ComponentProps<typeof ClimbListThum
 
 export type TopSendsShelfProps = {
   items: readonly TopSendCardItem[];
-  onSeeAll: () => void;
+  /** Leave out to drop See all: there is no full list of top sends yet. */
+  onSeeAll?: () => void;
   onOpen: (item: TopSendCardItem) => void;
   Thumbnail?: TopSendThumbnail;
 };
@@ -108,7 +109,7 @@ export const TopSendsShelf = memo(function TopSendsShelf({
     <View>
       <ShelfHeader
         title={t('mobile.profileSummary.topSends.title')}
-        action={{ label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll }}
+        action={onSeeAll ? { label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll } : undefined}
       />
       <View style={styles.list}>
         <FlashList

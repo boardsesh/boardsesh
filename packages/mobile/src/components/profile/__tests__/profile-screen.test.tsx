@@ -1,0 +1,272 @@
+// @vitest-environment jsdom
+// The connected one-scroll Profile (#8682): what it asks the server for on open, and which page it
+// shows for each answer. The view is a stand-in that records the body it was handed.
+import type { ProfileSummaryData } from '@boardsesh/graphql/operations';
+import { buildProfileSummary } from '@boardsesh/profile-stats';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { establishedFacts, PROFILE_STORY_NOW } from '../../../dev/fixtures/profile-summary-facts';
+import type { OfflineQueryInput } from '../../../hooks/use-offline-query-state';
+import type { ProfileScreenBody } from '../ProfileScreenView';
+import type { UseProfileScopeMenuInput } from '../use-profile-scope-menu';
+
+const net = vi.hoisted(() => ({ offline: false }));
+const server = vi.hoisted(() => ({
+  calls: [] as string[],
+  failSummary: null as Error | null,
+  imported: true,
+  hold: null as Promise<void> | null,
+}));
+const screen = vi.hoisted(() => ({
+  bodies: [] as unknown[],
+  menu: null as unknown,
+  tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
+  auroraAsked: 0,
+}));
+
+function operationName(document: unknown): string {
+  if (typeof document === 'string') {
+    return /(?:query|mutation)\s+(\w+)/.exec(document)?.[1] ?? 'unknown';
+  }
+  const definitions = (document as { definitions?: Array<{ name?: { value: string } }> }).definitions;
+  return definitions?.[0]?.name?.value ?? 'unknown';
+}
+
+function summaryData(): ProfileSummaryData {
+  const data = buildProfileSummary({
+    facts: establishedFacts(),
+    scope: { period: 'month' },
+    timeZone: 'Australia/Sydney',
+    now: PROFILE_STORY_NOW,
+    perspective: 'self',
+  });
+  return { ...data, totals: { ...data.totals, hasImportedTicks: server.imported } } as ProfileSummaryData;
+}
+
+vi.mock('../../../lib/graphql/client', () => ({
+  getHttpClient: () => ({
+    request: async (document: unknown) => {
+      const name = operationName(document);
+      server.calls.push(name);
+      switch (name) {
+        case 'GetProfileSummary':
+          if (server.hold) {
+            await server.hold;
+          }
+          if (server.failSummary) {
+            throw server.failSummary;
+          }
+          return { profileSummary: summaryData() };
+        case 'GetPublicProfile':
+          return {
+            publicProfile: {
+              id: 'climber-1',
+              displayName: 'Sam',
+              avatarUrl: null,
+              followerCount: 4,
+              followingCount: 2,
+              isFollowedByMe: false,
+            },
+          };
+        case 'GetUserAscentsFeed':
+          return { userAscentsFeed: { items: [], hasMore: false, totalCount: 0 } };
+        case 'GetSessionGroupedFeed':
+          return { sessionGroupedFeed: { sessions: [], hasMore: false, cursor: null } };
+        default:
+          throw new Error(`unexpected request ${name}`);
+      }
+    },
+  }),
+}));
+vi.mock('../../../lib/aurora-credentials', () => ({
+  getAuroraCredentials: async () => {
+    screen.auroraAsked += 1;
+    return { credentials: [] };
+  },
+}));
+vi.mock('../../../hooks/use-offline-query-state', async (importActual) => {
+  const actual = await importActual<typeof import('../../../hooks/use-offline-query-state')>();
+  return {
+    ...actual,
+    useOfflineQueryState: (queries: OfflineQueryInput) =>
+      actual.deriveOfflineQueryState([queries], {
+        effectiveOffline: net.offline,
+        reason: net.offline ? 'device_offline' : null,
+      }),
+  };
+});
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
+vi.mock('../../../lib/device-timezone', () => ({ getDeviceTimezone: () => 'Australia/Sydney' }));
+vi.mock('../../../lib/clock', () => ({ nowMs: () => PROFILE_STORY_NOW }));
+vi.mock('../../../lib/analytics', () => ({
+  track: (name: string, properties?: Record<string, unknown>) => {
+    screen.tracked.push([name, properties]);
+  },
+}));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios', select: (choices: { ios?: unknown; default?: unknown }) => choices.ios ?? choices.default },
+  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  View: () => null,
+}));
+vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
+  useBottomChromeMetrics: () => ({ scrollBottomPadding: 0 }),
+}));
+vi.mock('../../../hooks/use-hide-on-scroll', () => ({ useHideOnScroll: (handler: unknown) => handler }));
+vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
+vi.mock('../../../lib/open-climb-in-play-drawer', () => ({ openClimbInPlayDrawer: vi.fn() }));
+vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: vi.fn() }) }));
+vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ openPlayDrawer: vi.fn() }) }));
+vi.mock('../../../providers/feature-flags-provider', () => ({ useMoonBoardLogbookImportEnabled: () => false }));
+vi.mock('../../../lib/moonboard-import/use-moonboard-import-status', () => ({
+  useMoonBoardImportStatus: () => ({ data: undefined }),
+}));
+vi.mock('../../you/ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
+vi.mock('../../you/ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
+vi.mock('../../you/PublicProfileHeaderBlock', () => ({ FollowButton: () => null }));
+vi.mock('../ProfileSectionsSheet', () => ({ ProfileSectionsSheet: () => null }));
+vi.mock('../use-profile-scope-menu', () => ({
+  useProfileScopeMenu: (input: unknown) => {
+    screen.menu = input;
+    return { label: 'scope', accessibilityLabel: 'scope', actions: [], onSelectIndex: () => {} };
+  },
+}));
+vi.mock('../ProfileScreenView', () => ({
+  ProfileScreenView: ({ body }: { body: unknown }) => {
+    screen.bodies.push(body);
+    return null;
+  },
+}));
+
+import { onlineManager } from '@tanstack/react-query';
+import { profileSectionsStore } from '../../../lib/profile-sections';
+import { resetProfileScopes } from '../../../lib/profile-scope-store';
+import { clearProfileSummaryCache } from '../../../lib/profile-summary/cache';
+import { setSetting } from '../../../settings';
+import { ProfileScreen } from '../ProfileScreen';
+
+const lastBody = () => screen.bodies.at(-1) as ProfileScreenBody;
+const readyContent = () => {
+  const body = lastBody();
+  if (body.kind !== 'ready') {
+    throw new Error(`expected a ready page, got ${body.kind}`);
+  }
+  return body.content;
+};
+const menuInput = () => screen.menu as UseProfileScopeMenuInput;
+
+function renderScreen() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return render(<ProfileScreen userId="climber-1" mode="self" topInset={0} />, { wrapper });
+}
+
+beforeEach(() => {
+  net.offline = false;
+  server.calls = [];
+  server.failSummary = null;
+  server.imported = true;
+  server.hold = null;
+  screen.bodies = [];
+  screen.menu = null;
+  screen.tracked = [];
+  screen.auroraAsked = 0;
+  onlineManager.setOnline(true);
+  resetProfileScopes();
+  clearProfileSummaryCache();
+  profileSectionsStore.restoreDefaults();
+  setSetting('profileImportHintDismissedBy', []);
+});
+
+afterEach(() => {
+  cleanup();
+  clearProfileSummaryCache();
+});
+
+describe('ProfileScreen', () => {
+  it('asks for the summary, the follow counts and one page of each feed on open, and nothing else', async () => {
+    renderScreen();
+    expect(lastBody().kind).toBe('loading');
+
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    await waitFor(() => expect(server.calls).toHaveLength(4));
+
+    expect([...server.calls].sort()).toEqual([
+      'GetProfileSummary',
+      'GetPublicProfile',
+      'GetSessionGroupedFeed',
+      'GetUserAscentsFeed',
+    ]);
+    expect(screen.auroraAsked).toBe(0);
+  });
+
+  it('asks nothing for hidden Logbook and Sessions cards', async () => {
+    profileSectionsStore.setVisible('logbook', false);
+    profileSectionsStore.setVisible('sessions', false);
+    renderScreen();
+
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    expect([...server.calls].sort()).toEqual(['GetProfileSummary', 'GetPublicProfile']);
+  });
+
+  it('asks for linked board accounts only when nothing was imported', async () => {
+    server.imported = false;
+    renderScreen();
+
+    await waitFor(() => expect(screen.auroraAsked).toBe(1));
+    await waitFor(() => expect(screen.tracked).toContainEqual(['Import Hint', { action: 'shown' }]));
+  });
+
+  it('fades the scope before while the picked one loads, and only that scope', async () => {
+    renderScreen();
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+    expect(readyContent().stale).toBe(false);
+
+    let release: () => void = () => undefined;
+    server.hold = new Promise<void>((resolve) => (release = resolve));
+    act(() => menuInput().onSelect({ period: 'year', month: null, year: 2025, boardType: null, layoutId: null }));
+
+    // December's numbers are still drawn, faded, under a capsule that already says 2025.
+    await waitFor(() => expect(readyContent().stale).toBe(true));
+    expect(readyContent().summary.scope.period).toBe('month');
+    expect(menuInput().selection).toMatchObject({ period: 'year', year: 2025 });
+
+    await act(async () => release());
+    await waitFor(() => expect(readyContent().stale).toBe(false));
+  });
+
+  it('shows the retry placard, with no capsule, when the first open fails', async () => {
+    server.failSummary = new Error('GraphQL Error: bad input');
+    renderScreen();
+
+    await waitFor(() => expect(lastBody().kind).toBe('blocked'));
+    expect(lastBody()).toMatchObject({ kind: 'blocked', reason: 'error', scopeMenu: null });
+  });
+
+  it('keeps the capsule over the placard for a scope with no answer offline, and reports the pick once', async () => {
+    renderScreen();
+    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+
+    net.offline = true;
+    server.failSummary = new TypeError('Network request failed');
+    const year = { period: 'year', month: null, year: 2025, boardType: null, layoutId: null } as const;
+    act(() => menuInput().onSelect(year));
+    act(() => menuInput().onSelect(year));
+
+    await waitFor(() => expect(lastBody().kind).toBe('blocked'));
+    expect(lastBody()).toMatchObject({ kind: 'blocked', reason: 'offline', effectiveOffline: true });
+    expect((lastBody() as Extract<ProfileScreenBody, { kind: 'blocked' }>).scopeMenu).not.toBeNull();
+    // The capsule names what was asked for, not the month still in memory.
+    expect(menuInput().selection).toMatchObject({ period: 'year', year: 2025 });
+    expect(screen.tracked.filter(([name]) => name === 'Profile Scope Changed')).toEqual([
+      ['Profile Scope Changed', { period: 'year', board_filter: false, own: true }],
+    ]);
+  });
+});

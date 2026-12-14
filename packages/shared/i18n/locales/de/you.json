@@ -332,6 +332,8 @@
       "seeAll": "Alle anzeigen",
       "scope": {
         "allTime": "Gesamt",
+        "thisMonth": "Diesen Monat",
+        "thisYear": "Dieses Jahr",
         "a11y": "Zeitraum und Board: {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -340,14 +342,14 @@
           "month": "{{sends}}, verteilt auf {{days}} im {{month}}",
           "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
           "allTime": "{{sends}}, verteilt auf {{days}}",
-          "soFar": "Für {{period}} noch nichts getoppt. Bisher {{sends}}, verteilt auf {{days}}",
+          "emptyPeriod": "Für {{period}} noch nichts getoppt",
           "none": "Noch keine Begehungen. Die erste landet hier."
         },
         "other": {
           "month": "{{sends}}, verteilt auf {{days}} im {{month}}",
           "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
           "allTime": "{{sends}}, verteilt auf {{days}}",
-          "soFar": "Für {{period}} noch keine Begehungen. Bisher {{sends}}, verteilt auf {{days}}",
+          "emptyPeriod": "Für {{period}} noch keine Begehungen",
           "none": "Noch keine Begehungen eingetragen."
         }
       },
@@ -426,7 +428,8 @@
         "dismiss": "Karte ausblenden"
       },
       "edit": {
-        "sections": "Bereiche bearbeiten"
+        "sections": "Bereiche bearbeiten",
+        "description": "Wähle, was dein Profil zeigt und in welcher Reihenfolge."
       }
     }
   }

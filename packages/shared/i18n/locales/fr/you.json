@@ -332,6 +332,8 @@
       "seeAll": "Tout voir",
       "scope": {
         "allTime": "Depuis toujours",
+        "thisMonth": "Ce mois-ci",
+        "thisYear": "Cette année",
         "a11y": "Période et board : {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -340,14 +342,14 @@
           "month": "{{sends}} sur {{days}} en {{month}}",
           "year": "{{sends}} sur {{days}} en {{year}}",
           "allTime": "{{sends}} sur {{days}}",
-          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{days}} jusqu'ici",
+          "emptyPeriod": "Aucune croix en {{period}} pour l'instant",
           "none": "Pas encore de croix. La première s'affichera ici."
         },
         "other": {
           "month": "{{sends}} sur {{days}} en {{month}}",
           "year": "{{sends}} sur {{days}} en {{year}}",
           "allTime": "{{sends}} sur {{days}}",
-          "soFar": "Aucune croix en {{period}} pour l'instant. {{sends}} sur {{days}} jusqu'ici",
+          "emptyPeriod": "Aucune croix en {{period}} pour l'instant",
           "none": "Aucune croix enregistrée pour l'instant."
         }
       },
@@ -426,7 +428,8 @@
         "dismiss": "Masquer cette carte"
       },
       "edit": {
-        "sections": "Modifier les sections"
+        "sections": "Modifier les sections",
+        "description": "Choisis ce qu'affiche ton profil, et dans quel ordre."
       }
     }
   }

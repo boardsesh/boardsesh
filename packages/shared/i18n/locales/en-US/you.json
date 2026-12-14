@@ -332,6 +332,8 @@
       "seeAll": "See all",
       "scope": {
         "allTime": "All time",
+        "thisMonth": "This month",
+        "thisYear": "This year",
         "a11y": "Time range and board: {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -340,14 +342,14 @@
           "month": "{{sends}} over {{days}} in {{month}}",
           "year": "{{sends}} over {{days}} in {{year}}",
           "allTime": "{{sends}} over {{days}}",
-          "soFar": "Nothing sent in {{period}} yet. {{sends}} over {{days}} so far",
+          "emptyPeriod": "Nothing sent in {{period}} yet",
           "none": "No sends yet. Your first one lands here."
         },
         "other": {
           "month": "{{sends}} over {{days}} in {{month}}",
           "year": "{{sends}} over {{days}} in {{year}}",
           "allTime": "{{sends}} over {{days}}",
-          "soFar": "No sends in {{period}} yet. {{sends}} over {{days}} so far",
+          "emptyPeriod": "No sends in {{period}} yet",
           "none": "No sends logged yet."
         }
       },
@@ -426,7 +428,8 @@
         "dismiss": "Hide this card"
       },
       "edit": {
-        "sections": "Edit sections"
+        "sections": "Edit sections",
+        "description": "Choose what your profile shows, and in what order."
       }
     }
   }

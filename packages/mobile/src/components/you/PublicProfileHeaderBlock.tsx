@@ -104,7 +104,8 @@ export function PublicProfileHeaderBlock({ profile, instagramUrl, currentUserId 
   );
 }
 
-function FollowButton({
+/** Follow, Following or Requested for one climber; also the one-scroll Profile's hero action. */
+export function FollowButton({
   targetUserId,
   isFollowedByMe,
   currentUserId,

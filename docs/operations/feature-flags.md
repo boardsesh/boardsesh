@@ -303,6 +303,14 @@ diagnostic) applies on native. The whole surface lives in three files:
   says, and so does Reduce Motion. The view stops
   drawing in the background, off screen and, for the breathing, in Low Power
   Mode. Off, the button draws exactly what it drew before.
+  `profile-summary` is a POSITIVE flag (read through `useProfileSummaryEnabled`,
+  `=== true`, unresolved or off = off, default off) for the one-scroll Profile
+  tab (#8682): on, the climber's own Profile tab shows one scroll driven by the
+  `profileSummary` query, with the scope pop-up, editable sections and the
+  import hint; off, the five sub-tabs render exactly as before and none of the
+  new queries run. Other climbers' profiles are unchanged either way. A cold
+  open that lands on Profile before flags resolve shows the old tabs for that
+  first frame.
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the

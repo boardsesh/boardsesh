@@ -112,6 +112,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetPlaylistsForClimb',
   'GetPlaylistsForClimbs',
   'GetPopularBoardConfigs',
+  // The one-scroll Profile (#8682), behind profile-summary, off by default; captures shoot the tabs.
+  'GetProfileSummary',
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',
   // Strava session actions are gated off in native screenshot captures.

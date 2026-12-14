@@ -332,6 +332,8 @@
       "seeAll": "Vedi tutto",
       "scope": {
         "allTime": "Da sempre",
+        "thisMonth": "Questo mese",
+        "thisYear": "Quest'anno",
         "a11y": "Periodo e pannello: {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -340,14 +342,14 @@
           "month": "{{sends}} in {{days}} a {{month}}",
           "year": "{{sends}} in {{days}} nel {{year}}",
           "allTime": "{{sends}} in {{days}}",
-          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
+          "emptyPeriod": "Per {{period}} ancora nessun blocco chiuso",
           "none": "Ancora nessuna ripetizione. La prima apparirà qui."
         },
         "other": {
           "month": "{{sends}} in {{days}} a {{month}}",
           "year": "{{sends}} in {{days}} nel {{year}}",
           "allTime": "{{sends}} in {{days}}",
-          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
+          "emptyPeriod": "Per {{period}} ancora nessun blocco chiuso",
           "none": "Ancora nessuna ripetizione registrata."
         }
       },
@@ -426,7 +428,8 @@
         "dismiss": "Nascondi questa scheda"
       },
       "edit": {
-        "sections": "Modifica sezioni"
+        "sections": "Modifica sezioni",
+        "description": "Scegli cosa mostra il tuo profilo e in che ordine."
       }
     }
   }

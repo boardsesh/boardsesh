@@ -39,7 +39,6 @@ import {
 } from '../lib/auth';
 import { getAnalyticsIdentity, isAnalyticsPinnedToAPerson, reset as resetAnalytics, track } from '../lib/analytics';
 import { resetOfflineUsageSignal } from '../offline/offline-usage-signal';
-import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearRelayReceipt } from '../lib/relay-receipt';
 import { forgetRememberedBoardsOnSignOut } from '../lib/ble/remembered-boards-sign-out';
 import { reportError, reportHandledError } from '../lib/error-reporting';
@@ -73,8 +72,8 @@ import { clearSprayWallPrivateCaches } from '../lib/spray/spray-privacy-cleanup'
 import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/spray/spray-wall-loader';
 import { resetOfflineAccountSettings } from '../offline/account-boundary';
 import { getDownloadRequests, transitionDownload, setDownloadLifecycleOwner } from '../offline/download-lifecycle';
-import { clearSprayWallArchives, clearOwnedSprayWallPins } from '../settings';
-import { clearRecentPlaylistSearches } from '../lib/discover/playlist-search';
+import { clearOwnedSprayWallPins } from '../settings';
+import { clearAccountScopedCaches } from '../lib/account-scoped-caches';
 import { getOutboxSummary, setSigningOut } from '@boardsesh/offline-sync';
 import { drainMutationQueue, reportScopeDownloadAbandonedOnSignOut } from '../offline/offline-sync-adapter';
 import { reportAbandonedDownloadsOnSignOut } from '../offline/abandoned-download-terminals';
@@ -307,14 +306,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // has removed the shared key. The clear is queued behind any pre-existing
       // write and is awaited before account B is published.
       suspendLinkEmptyDismissalWrites();
-      // What the server last said about which walls are archived (the offline
-      // loader's copy). Some of it is per account: who replaced a wall is only
-      // shown to a viewer who may see the replacement.
-      clearSprayWallArchives();
-      clearDownloadRequestAttribution();
-      // Discover's recent playlist searches (#8387) can be climbers' names; a
-      // shared phone never shows the next climber what the last one looked up.
-      clearRecentPlaylistSearches();
+      // Archived-wall copy, download attribution, recent playlist searches and
+      // the kept Profile summary (lib/account-scoped-caches.ts).
+      clearAccountScopedCaches();
       return Promise.allSettled([
         clearUserDataExportDownloads(exportCredentialGeneration),
         clearStoredSessionId(owner),

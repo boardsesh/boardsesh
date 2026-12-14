@@ -332,6 +332,8 @@
       "seeAll": "Ver todo",
       "scope": {
         "allTime": "Todo el tiempo",
+        "thisMonth": "Este mes",
+        "thisYear": "Este año",
         "a11y": "Periodo y plafón: {{label}}",
         "withBoard": "{{period}} · {{board}}"
       },
@@ -340,14 +342,14 @@
           "month": "{{sends}} en {{days}} de {{month}}",
           "year": "{{sends}} en {{days}} de {{year}}",
           "allTime": "{{sends}} en {{days}}",
-          "soFar": "Nada encadenado en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
+          "emptyPeriod": "Nada encadenado en {{period}} todavía",
           "none": "Aún no hay encadenes. El primero aparecerá aquí."
         },
         "other": {
           "month": "{{sends}} en {{days}} de {{month}}",
           "year": "{{sends}} en {{days}} de {{year}}",
           "allTime": "{{sends}} en {{days}}",
-          "soFar": "Sin encadenes en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
+          "emptyPeriod": "Sin encadenes en {{period}} todavía",
           "none": "Aún no hay encadenes registrados."
         }
       },
@@ -426,7 +428,8 @@
         "dismiss": "Ocultar esta tarjeta"
       },
       "edit": {
-        "sections": "Editar secciones"
+        "sections": "Editar secciones",
+        "description": "Elige qué muestra tu perfil y en qué orden."
       }
     }
   }

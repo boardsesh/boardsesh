@@ -1,6 +1,7 @@
 import type { ProfileGradeRef } from '@boardsesh/profile-stats';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SESSIONS_PREVIEW_ROWS } from '../../lib/profile-summary/previews';
 import { spacing } from '../../theme/tokens';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
@@ -20,11 +21,10 @@ export type SessionPreviewEntry = {
 export type SessionsPreviewCardProps = {
   /** Newest first. The card shows the first three. */
   entries: readonly SessionPreviewEntry[];
-  onSeeAll: () => void;
+  /** Leave out to drop See all. */
+  onSeeAll?: () => void;
   onOpenSession: (key: string) => void;
 };
-
-export const SESSIONS_PREVIEW_ROWS = 3;
 
 export const SessionsPreviewCard = memo(function SessionsPreviewCard({
   entries,
@@ -39,7 +39,7 @@ export const SessionsPreviewCard = memo(function SessionsPreviewCard({
     <View>
       <ShelfHeader
         title={t('mobile.profileSummary.sessions.title')}
-        action={{ label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll }}
+        action={onSeeAll ? { label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll } : undefined}
       />
       <View style={styles.list}>
         <InsetGroupedList separatorInset="regular">

@@ -7,9 +7,12 @@ import { usePopToTopOnTabBlur } from '../../../src/hooks/use-pop-to-top-on-tab-b
 import { NativeTabContentInsetProbe } from '../../../src/components/navigation/NativeTabContentInsetProbe';
 import { BoardArtVisibilityProvider } from '../../../src/providers/board-art-visibility-provider';
 
+const pushedListOptions = { headerShown: true, headerTransparent: false, headerBlurEffect: undefined } as const;
+
 /** The You stack keeps profile drilling and direct Settings under its tab bar. */
 export default function ProfileLayout() {
   const { t } = useTranslation('common');
+  const { t: tYou } = useTranslation('you');
   const screenOptions = useStackScreenOptions();
   const nativeRootHeader = useNativeRootHeader();
   usePopToTopOnTabBlur('profile');
@@ -33,6 +36,10 @@ export default function ProfileLayout() {
           pushed-route accessory/queue chrome unmounts. It sets its own header
           title from the loaded session. */}
           <Stack.Screen name="session/[sessionId]" options={{ headerShown: true }} />
+          {/* The one-scroll Profile's See all screens. Opaque, like a pushed profile, so the
+          lists' own controls lay out below the bar instead of scrolling under it. */}
+          <Stack.Screen name="logbook" options={{ ...pushedListOptions, title: tYou('tabs.logbook') }} />
+          <Stack.Screen name="sessions" options={{ ...pushedListOptions, title: tYou('tabs.sessions') }} />
           <Stack.Screen name="settings" options={{ headerShown: false }} />
         </Stack>
       </NativeTabletContent>

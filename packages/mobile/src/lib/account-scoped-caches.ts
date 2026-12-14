@@ -1,0 +1,23 @@
+import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
+import { clearSprayWallArchives } from '../settings';
+import { clearRecentPlaylistSearches } from './discover/playlist-search';
+import { clearProfileSummaryCache } from './profile-summary/cache';
+
+/**
+ * The synchronous per-account caches `clearPersistedUserStores` (auth-provider)
+ * drops at every confirmed account boundary: manual and forced sign-out,
+ * expiry, remote sign-out, an authenticated identity change and a signed-out
+ * cold start. Each is a plain delete that cannot fail the boundary.
+ */
+export function clearAccountScopedCaches(): void {
+  // What the server last said about which walls are archived (the offline
+  // loader's copy). Some of it is per account: who replaced a wall is only
+  // shown to a viewer who may see the replacement.
+  clearSprayWallArchives();
+  clearDownloadRequestAttribution();
+  // Discover's recent playlist searches (#8387) can be climbers' names; a
+  // shared phone never shows the next climber what the last one looked up.
+  clearRecentPlaylistSearches();
+  // The owner's Profile summary kept for opening offline (#8682).
+  clearProfileSummaryCache();
+}

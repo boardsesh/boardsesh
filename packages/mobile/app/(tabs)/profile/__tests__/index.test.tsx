@@ -27,6 +27,11 @@ const ctrl = vi.hoisted(() => ({
   listScrollEdge: {} as Record<string, ScrollEdgeBackdrop | undefined>,
 }));
 
+const flags = vi.hoisted(() => ({ profileSummary: false }));
+const summaryScreen = vi.hoisted(() => ({
+  props: [] as Array<{ userId: string | undefined; mode: string; topInset: number }>,
+}));
+
 const rendered = vi.hoisted(() => ({
   progress: [] as Array<{ userId: string | undefined; topInset: number }>,
   sessions: [] as Array<{ userId: string | undefined }>,
@@ -74,6 +79,15 @@ vi.mock('../../../../src/lib/graphql/hooks', () => ({
     setTimeframe: vi.fn(),
   }),
 }));
+vi.mock('../../../../src/providers/feature-flags-provider', () => ({
+  useProfileSummaryEnabled: () => flags.profileSummary,
+}));
+vi.mock('../../../../src/components/profile/ProfileScreen', () => ({
+  ProfileScreen: (props: { userId: string | undefined; mode: string; topInset: number }) => {
+    summaryScreen.props.push({ userId: props.userId, mode: props.mode, topInset: props.topInset });
+    return createElement('div', { 'data-profile-summary': 'true' });
+  },
+}));
 vi.mock('../../../../src/providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { background: '#fff' } }),
 }));
@@ -88,7 +102,9 @@ vi.mock('../../../../src/components/you/ProfileTopChrome', () => ({
     children,
     opaqueControls,
     scrollEdge,
+    hideTabs,
   }: {
+    hideTabs?: boolean;
     activeTab: string;
     onSelectTab: (key: string) => void;
     onHeightChange: (height: number) => void;
@@ -97,6 +113,10 @@ vi.mock('../../../../src/components/you/ProfileTopChrome', () => ({
     scrollEdge?: ScrollEdgeBackdrop;
   }) => {
     ctrl.chromeScrollEdge = scrollEdge;
+    if (hideTabs) {
+      ctrl.measureProfile = onHeightChange;
+      return createElement('div', { 'data-chrome': 'true', 'data-hide-tabs': 'true' });
+    }
     if (activeTab === 'logbook') {
       ctrl.measureLogbook = onHeightChange;
     } else {
@@ -189,6 +209,8 @@ describe('YouScreen (own profile)', () => {
     ctrl.snapToIndex.mockClear();
     ctrl.chromeScrollEdge = undefined;
     ctrl.listScrollEdge = {};
+    flags.profileSummary = false;
+    summaryScreen.props = [];
     rendered.progress = [];
     rendered.sessions = [];
     rendered.logbook = [];
@@ -199,6 +221,32 @@ describe('YouScreen (own profile)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+  });
+
+  describe('the profile-summary flag', () => {
+    it('keeps the sub-tabs and mounts nothing new while the flag is off', () => {
+      const { container } = render(<YouScreen />);
+
+      expect(container.querySelector('[data-profile-summary]')).toBeNull();
+      expect(container.querySelector('[data-hide-tabs]')).toBeNull();
+      expect(container.querySelectorAll('[data-select-tab]')).toHaveLength(5);
+      expect(container.querySelector('[data-tab="progress"]')).not.toBeNull();
+      expect(container.querySelector('[data-filter-sheet]')).not.toBeNull();
+      expect(summaryScreen.props).toEqual([]);
+    });
+
+    it('shows your one-scroll profile under the chrome, with no segmented control', () => {
+      flags.profileSummary = true;
+      ctrl.tab = 'logbook';
+      const { container } = render(<YouScreen />);
+      act(() => ctrl.measureProfile?.(64));
+
+      expect(container.querySelector('[data-hide-tabs]')).not.toBeNull();
+      expect(container.querySelectorAll('[data-select-tab]')).toHaveLength(0);
+      expect(container.querySelector('[data-tab]')).toBeNull();
+      expect(container.querySelector('[data-filter-sheet]')).toBeNull();
+      expect(summaryScreen.props.at(-1)).toEqual({ userId: 'user-own-123', mode: 'self', topInset: 64 });
+    });
   });
 
   it('opens filters without telemetry outside screenshot mode', () => {

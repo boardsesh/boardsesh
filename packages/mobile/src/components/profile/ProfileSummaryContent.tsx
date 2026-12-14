@@ -1,5 +1,8 @@
-import { memo, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ProfileSummary } from '@boardsesh/profile-stats';
+import { memo, useMemo, type ReactNode } from 'react';
+import { StyleSheet, View, type ScrollViewProps } from 'react-native';
+import type { ScrollEdgeListProps } from '../../hooks/use-scroll-edge-backdrop';
+import type { ProfileSectionId } from '../../lib/profile-sections';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import { ClimbingDaysCard } from './ClimbingDaysCard';
 import { EditSectionsRow } from './EditSectionsRow';
@@ -7,32 +10,45 @@ import { GradePyramidCard } from './GradePyramidCard';
 import { ImportHintCard } from './ImportHintCard';
 import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCard';
 import { MonthBarsCard } from './MonthBarsCard';
-import type { ProfileSummary } from '@boardsesh/profile-stats';
 import { ProfileHeroView, type HeroIdentity } from './ProfileHeroView';
 import { ProfileSummaryView, type ProfileSummarySection } from './ProfileSummaryView';
 import { SessionsPreviewCard, type SessionPreviewEntry } from './SessionsPreviewCard';
 import { TopSendsShelf, type TopSendCardItem, type TopSendThumbnail } from './TopSendsShelf';
+import type { ProfileScopeMenuModel } from './use-profile-scope-menu';
 
 export type ProfileSummaryActions = {
-  onScopePress: () => void;
   onSocialPress: () => void;
-  onPlayRecap: () => void;
-  onSeeAllTopSends: () => void;
+  /** Leave out to hide the recap link: there is no player for it yet. */
+  onPlayRecap?: () => void;
+  onSeeAllTopSends?: () => void;
   onOpenTopSend: (item: TopSendCardItem) => void;
   onSeeAllGrades?: () => void;
   onSeeAllDays?: () => void;
-  onSeeAllLogbook: () => void;
-  onSeeAllSessions: () => void;
+  onSeeAllLogbook?: () => void;
+  onSeeAllSessions?: () => void;
   onOpenSession: (key: string) => void;
   onImport: () => void;
   onDismissImportHint: () => void;
   onEditSections: () => void;
 };
 
+/** Sections drawn by a connected shelf the screen supplies: they load their own data and hide when empty. */
+export type ProfileSummaryShelves = Partial<Record<'playlists' | 'betaVideos', ReactNode>>;
+
 export type ProfileSummaryContentProps = {
   /** `buildProfileSummary`'s output, for the scope the climber resolved. */
   summary: ProfileSummary;
+  /**
+   * `summary` is the scope before, standing in while the one picked loads: the hero's numbers and
+   * the scoped cards fade so they never read as the new scope's. Logbook, Sessions and the
+   * shelves do not follow the scope, so they stay as they are.
+   */
+  stale?: boolean;
   perspective: 'self' | 'other';
+  /** The switched-on sections, in order. A section not listed mounts nothing. */
+  sections: readonly ProfileSectionId[];
+  /** The hero's scope capsule and its pop-up. */
+  scopeMenu: ProfileScopeMenuModel;
   /** Another climber's profile: avatar, name and Follow. */
   identity?: HeroIdentity;
   /** The first name, for third-person copy. Defaults to `identity.name`. */
@@ -44,23 +60,34 @@ export type ProfileSummaryContentProps = {
   topSends: readonly TopSendCardItem[];
   logbook: readonly LogbookPreviewEntry[];
   sessions: readonly SessionPreviewEntry[];
-  /** Show the import invitation; the board brand when known. */
+  /** Show the import invitation; the board brand when known. Own profile only. */
   importHint: { boardType: string | null } | null;
+  shelves?: ProfileSummaryShelves;
   actions: ProfileSummaryActions;
   topInset: number;
   bottomInset: number;
   nativeRootHeader: boolean;
   topBleed?: number;
   Thumbnail?: TopSendThumbnail;
+  scrollEdgeProps?: ScrollEdgeListProps;
+  onScroll?: ScrollViewProps['onScroll'];
+  refreshing?: boolean;
+  onRefresh?: () => void;
 };
 
 /**
  * The one-scroll Profile for one resolved scope: every card below the hero describes the same
  * scope as the hero's sentence. Props only: the screen supplies the data and the callbacks.
  */
+/** The sections whose numbers come from the scoped summary. */
+const SCOPED_SECTIONS: ReadonlySet<ProfileSectionId> = new Set(['topSends', 'grades', 'climbingDays', 'months']);
+
 export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   summary,
+  stale = false,
   perspective,
+  sections,
+  scopeMenu,
   identity,
   name,
   followers,
@@ -70,27 +97,103 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   logbook,
   sessions,
   importHint,
+  shelves,
   actions,
   topInset,
   bottomInset,
   nativeRootHeader,
   topBleed,
   Thumbnail,
+  scrollEdgeProps,
+  onScroll,
+  refreshing,
+  onRefresh,
 }: ProfileSummaryContentProps) {
   const isOwn = perspective === 'self';
-  const { scope, totals } = summary;
-  const focusEntry = useMemo(
-    () => summary.monthSeries.find((entry) => entry.month === summary.focusMonth) ?? null,
-    [summary.monthSeries, summary.focusMonth],
-  );
-
   const ownerName = name ?? identity?.name;
+
   // A section with nothing to show is left out, so no empty gap stacks up between cards.
-  const sections = useMemo(() => {
+  const rows = useMemo(() => {
+    const focusEntry = summary.monthSeries.find((entry) => entry.month === summary.focusMonth) ?? null;
+    const draw = (sectionId: ProfileSectionId): ProfileSummarySection | null => {
+      switch (sectionId) {
+        case 'topSends':
+          return topSends.length > 0
+            ? {
+                key: sectionId,
+                node: (
+                  <TopSendsShelf
+                    items={topSends}
+                    onSeeAll={actions.onSeeAllTopSends}
+                    onOpen={actions.onOpenTopSend}
+                    Thumbnail={Thumbnail}
+                  />
+                ),
+              }
+            : null;
+        case 'grades':
+          return summary.gradePyramid.length > 0
+            ? {
+                key: sectionId,
+                node: (
+                  <GradePyramidCard
+                    rows={summary.gradePyramid}
+                    perspective={perspective}
+                    name={ownerName}
+                    onSeeAll={actions.onSeeAllGrades}
+                  />
+                ),
+              }
+            : null;
+        case 'climbingDays':
+          return summary.focusMonth && focusEntry
+            ? {
+                key: sectionId,
+                node: (
+                  <ClimbingDaysCard
+                    month={summary.focusMonth}
+                    climbingDays={focusEntry.climbingDays}
+                    today={today}
+                    onSeeAll={actions.onSeeAllDays}
+                  />
+                ),
+              }
+            : null;
+        case 'months':
+          return summary.monthSeries.some((entry) => entry.sends > 0)
+            ? {
+                key: sectionId,
+                node: <MonthBarsCard months={summary.monthSeries} selectedMonth={summary.focusMonth} />,
+              }
+            : null;
+        case 'sessions':
+          return sessions.length > 0
+            ? {
+                key: sectionId,
+                node: (
+                  <SessionsPreviewCard
+                    entries={sessions}
+                    onSeeAll={actions.onSeeAllSessions}
+                    onOpenSession={actions.onOpenSession}
+                  />
+                ),
+              }
+            : null;
+        case 'logbook':
+          return logbook.length > 0
+            ? { key: sectionId, node: <LogbookPreviewCard entries={logbook} onSeeAll={actions.onSeeAllLogbook} /> }
+            : null;
+        case 'playlists':
+        case 'betaVideos': {
+          const shelf = shelves?.[sectionId];
+          return shelf ? { key: sectionId, node: shelf, rhythm: 'bare' } : null;
+        }
+      }
+    };
     const list: ProfileSummarySection[] = [];
     if (isOwn && importHint) {
       list.push({
-        key: 'import',
+        key: 'importHint',
         rhythm: 'card',
         node: (
           <ImportHintCard
@@ -101,115 +204,73 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         ),
       });
     }
-    if (topSends.length > 0) {
-      list.push({
-        key: 'top-sends',
-        node: (
-          <TopSendsShelf
-            items={topSends}
-            onSeeAll={actions.onSeeAllTopSends}
-            onOpen={actions.onOpenTopSend}
-            Thumbnail={Thumbnail}
-          />
-        ),
-      });
-    }
-    if (summary.gradePyramid.length > 0) {
-      list.push({
-        key: 'grades',
-        node: (
-          <GradePyramidCard
-            rows={summary.gradePyramid}
-            perspective={perspective}
-            name={ownerName}
-            onSeeAll={actions.onSeeAllGrades}
-          />
-        ),
-      });
-    }
-    if (summary.monthSeries.some((entry) => entry.sends > 0)) {
-      list.push({
-        key: 'months',
-        node: <MonthBarsCard months={summary.monthSeries} selectedMonth={summary.focusMonth} />,
-      });
-    }
-    if (summary.focusMonth && focusEntry) {
-      list.push({
-        key: 'days',
-        node: (
-          <ClimbingDaysCard
-            month={summary.focusMonth}
-            climbingDays={focusEntry.climbingDays}
-            today={today}
-            onSeeAll={actions.onSeeAllDays}
-          />
-        ),
-      });
-    }
-    if (logbook.length > 0) {
-      list.push({
-        key: 'logbook',
-        node: <LogbookPreviewCard entries={logbook} onSeeAll={actions.onSeeAllLogbook} />,
-      });
-    }
-    if (sessions.length > 0) {
-      list.push({
-        key: 'sessions',
-        node: (
-          <SessionsPreviewCard
-            entries={sessions}
-            onSeeAll={actions.onSeeAllSessions}
-            onOpenSession={actions.onOpenSession}
-          />
-        ),
-      });
+    for (const sectionId of sections) {
+      const row = draw(sectionId);
+      if (row) {
+        list.push(stale && SCOPED_SECTIONS.has(sectionId) ? { ...row, stale: true } : row);
+      }
     }
     return list;
   }, [
+    summary,
+    stale,
+    sections,
     isOwn,
     importHint,
     actions,
     topSends,
     Thumbnail,
-    summary,
     perspective,
     ownerName,
-    focusEntry,
     today,
     logbook,
     sessions,
+    shelves,
   ]);
+
+  const hero = useMemo(
+    () => (
+      <ProfileHeroView
+        hero={summary.hero}
+        totals={summary.totals}
+        weekSeries={summary.weekSeries}
+        consistency={summary.consistency}
+        followers={followers}
+        following={following}
+        onSocialPress={actions.onSocialPress}
+        scopeMenu={scopeMenu}
+        identity={identity}
+        recap={isOwn && summary.recap ? { kind: summary.recap.kind, month: summary.recap.month } : null}
+        onPlayRecap={actions.onPlayRecap}
+        topBleed={topBleed}
+        stale={stale}
+      />
+    ),
+    [summary, stale, followers, following, actions, scopeMenu, identity, isOwn, topBleed],
+  );
+
+  const footer = useMemo(
+    () =>
+      isOwn ? (
+        <View style={styles.footer}>
+          <EditSectionsRow onPress={actions.onEditSections} />
+        </View>
+      ) : null,
+    [isOwn, actions],
+  );
 
   return (
     <ProfileSummaryView
       topInset={topInset}
       bottomInset={bottomInset}
       nativeRootHeader={nativeRootHeader}
-      hero={
-        <ProfileHeroView
-          scope={scope}
-          hero={summary.hero}
-          totals={totals}
-          weekSeries={summary.weekSeries}
-          consistency={summary.consistency}
-          followers={followers}
-          following={following}
-          onSocialPress={actions.onSocialPress}
-          onScopePress={actions.onScopePress}
-          identity={identity}
-          recap={isOwn && summary.recap ? { kind: summary.recap.kind, month: summary.recap.month } : null}
-          onPlayRecap={actions.onPlayRecap}
-          topBleed={topBleed}
-        />
-      }
-      sections={sections}
-      footer={
-        isOwn ? (
-          <View style={styles.footer}>
-            <EditSectionsRow onPress={actions.onEditSections} />
-          </View>
-        ) : null
-      }
+      hero={hero}
+      sections={rows}
+      footer={footer}
+      scrollEdgeProps={scrollEdgeProps}
+      onScroll={onScroll}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
     />
   );
 });

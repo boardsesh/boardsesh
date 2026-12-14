@@ -1,5 +1,6 @@
-// The Profile summary for stories, under the real Profile chrome. Props only: every number comes
-// from `buildProfileSummary` over tick-fact fixtures (see profile-summary-data.ts).
+// The one-scroll Profile for stories, under the real Profile chrome. Props only: every number comes
+// from `buildProfileSummary` over tick-fact fixtures (see profile-summary-data.ts). Every page state
+// goes through `ProfileScreenView`, the body the connected screen renders.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,12 +10,18 @@ import { GlassActionToolbar } from '../../components/chrome/GlassActionToolbar';
 import { barItemsFactory, symbolBarItem } from '../../components/chrome/root-bar-items';
 import type { ClimbListThumbnail } from '../../components/ClimbListThumbnail';
 import { GlassIconButton } from '../../components/GlassIconButton';
-import { ProfileSummaryContent, type ProfileSummaryActions } from '../../components/profile/ProfileSummaryContent';
+import type { ProfileScopeSelection } from '../../components/profile/profile-scope-menu';
+import { ProfileScreenView, type ProfileScreenBody } from '../../components/profile/ProfileScreenView';
+import type { ProfileSummaryActions } from '../../components/profile/ProfileSummaryContent';
+import { useProfileScopeMenu } from '../../components/profile/use-profile-scope-menu';
 import { ReadableColumn } from '../../components/ReadableColumn';
 import { UserAvatarToolbarActionView } from '../../components/user-drawer/UserAvatarToolbarActionView';
 import { ProfileTopChromeView } from '../../components/you/ProfileTopChromeView';
 import { useNativeRootBarItems } from '../../hooks/use-native-root-bar-items';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
+import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
+import { DEFAULT_PROFILE_SCOPE } from '../../lib/profile-scope-store';
+import { PROFILE_SECTION_IDS, type ProfileSectionId } from '../../lib/profile-sections';
 import { useTheme } from '../../providers/theme-provider';
 import { selectByVariant } from '../../theme/variants';
 import { StoryClimbThumbnail } from '../stories/StoryClimbRow';
@@ -23,24 +30,31 @@ import { useStoryBottomInset } from '../stories/use-story-bottom-inset';
 import { PROFILE_STORY_TODAY } from './profile-summary-facts';
 import type { ProfileStoryFixture } from './profile-summary-data';
 
+/** What the page under the hero shows. `ready` draws the fixture; the rest are the screen's other states. */
+export type ProfileStoryBody =
+  | { kind: 'ready'; sections?: readonly ProfileSectionId[] }
+  | { kind: 'loading' }
+  /** `scope`: the scope asked for. Leave it out for a first open with nothing to fall back to. */
+  | { kind: 'blocked'; reason: OfflineQueryReason; effectiveOffline: boolean; scope?: ProfileScopeSelection };
+
 // The shelf is virtualised: only the cards on screen paint their art.
 const VISIBLE_CARDS = 2;
 const noop = () => {};
-// The hero's wash runs up behind the status bar, the bar and the large title.
-const HERO_TOP_BLEED = 260;
-const ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
-  onScopePress: noop,
+const STORY_MONTH = PROFILE_STORY_TODAY.slice(0, 7);
+const READY: ProfileStoryBody = { kind: 'ready' };
+// What ProfileScreen wires today: no recap, and no See all on top sends, grades or days yet.
+// Logbook and Sessions open their full screens from your own profile only.
+const OTHER_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
   onSocialPress: noop,
-  onPlayRecap: noop,
-  onSeeAllTopSends: noop,
   onOpenTopSend: noop,
-  onSeeAllGrades: noop,
-  onSeeAllDays: noop,
-  onSeeAllLogbook: noop,
-  onSeeAllSessions: noop,
   onOpenSession: noop,
   onImport: noop,
   onEditSections: noop,
+};
+const OWN_ACTIONS: Omit<ProfileSummaryActions, 'onDismissImportHint'> = {
+  ...OTHER_ACTIONS,
+  onSeeAllLogbook: noop,
+  onSeeAllSessions: noop,
 };
 
 /** A top-sends thumbnail that reports ready once every card has painted its board art. */
@@ -97,11 +111,30 @@ function useStoryBarItems(isPublic: boolean, shareLabel: string, backLabel: stri
   return { nativeBarItems, shareItems, backItems };
 }
 
+/** The capsule the fixture's scope shows, or the scope a blocked page asked for. */
+function useStoryScopeMenu(fixture: ProfileStoryFixture, asked: ProfileScopeSelection | undefined) {
+  const { scope, boards } = fixture.summary;
+  const selection = useMemo(
+    () => asked ?? { period: scope.period, month: scope.month, year: scope.year, boardType: scope.boardType },
+    [asked, scope],
+  );
+  return useProfileScopeMenu({
+    selection,
+    requested: DEFAULT_PROFILE_SCOPE,
+    availableMonths: scope.availableMonths,
+    availableYears: scope.availableYears,
+    boards,
+    currentMonth: STORY_MONTH,
+    onSelect: noop,
+  });
+}
+
 export function ProfileSummaryStory({
   fixture,
+  body = READY,
   onReady,
   onError,
-}: { fixture: ProfileStoryFixture } & StoryRenderControls) {
+}: { fixture: ProfileStoryFixture; body?: ProfileStoryBody } & StoryRenderControls) {
   const { variant, systemColors } = useTheme();
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
@@ -114,8 +147,14 @@ export function ProfileSummaryStory({
   const { nativeBarItems, shareItems, backItems } = useStoryBarItems(isPublic, shareLabel, backLabel);
   const [topInset, setTopInset] = useState(insets.top + 96);
   const [hintVisible, setHintVisible] = useState(fixture.importHint);
-  const Thumbnail = useReadyThumbnail(fixture.topSends.length, { onReady, onError });
-  const actions = useMemo(() => ({ ...ACTIONS, onDismissImportHint: () => setHintVisible(false) }), []);
+  const sections = body.kind === 'ready' ? (body.sections ?? PROFILE_SECTION_IDS) : PROFILE_SECTION_IDS;
+  const paintsArt = body.kind === 'ready' && sections.includes('topSends');
+  const Thumbnail = useReadyThumbnail(paintsArt ? fixture.topSends.length : 0, { onReady, onError });
+  const actions = useMemo(
+    () => ({ ...(isPublic ? OTHER_ACTIONS : OWN_ACTIONS), onDismissImportHint: () => setHintVisible(false) }),
+    [isPublic],
+  );
+  const scopeMenu = useStoryScopeMenu(fixture, body.kind === 'blocked' ? body.scope : undefined);
 
   const accountAction = isPublic ? (
     <GlassIconButton
@@ -148,27 +187,49 @@ export function ProfileSummaryStory({
       }
     : undefined;
 
+  let screenBody: ProfileScreenBody;
+  if (body.kind === 'ready') {
+    screenBody = {
+      kind: 'ready',
+      content: {
+        summary: fixture.summary,
+        perspective: fixture.perspective,
+        sections,
+        scopeMenu,
+        identity,
+        name: fixture.identityName?.split(' ')[0],
+        followers: fixture.followers,
+        following: fixture.following,
+        today: PROFILE_STORY_TODAY,
+        topSends: fixture.topSends,
+        logbook: fixture.logbook,
+        sessions: fixture.sessions,
+        importHint: hintVisible ? { boardType: 'kilter' } : null,
+        actions,
+        Thumbnail,
+      },
+    };
+  } else if (body.kind === 'blocked') {
+    screenBody = {
+      kind: 'blocked',
+      reason: body.reason,
+      effectiveOffline: body.effectiveOffline,
+      onRetry: noop,
+      scopeMenu: body.scope ? scopeMenu : null,
+    };
+  } else {
+    screenBody = body;
+  }
+
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <ReadableColumn style={styles.fill}>
-        <ProfileSummaryContent
-          summary={fixture.summary}
-          perspective={fixture.perspective}
-          identity={identity}
-          name={fixture.identityName?.split(' ')[0]}
-          followers={fixture.followers}
-          following={fixture.following}
-          today={PROFILE_STORY_TODAY}
-          topSends={fixture.topSends}
-          logbook={fixture.logbook}
-          sessions={fixture.sessions}
-          importHint={hintVisible ? { boardType: 'kilter' } : null}
-          actions={actions}
+        <ProfileScreenView
+          body={screenBody}
+          errorTitle={t('mobile.profile.errorTitle')}
           topInset={topInset}
           bottomInset={bottomInset}
           nativeRootHeader={nativeRootHeader}
-          topBleed={HERO_TOP_BLEED}
-          Thumbnail={Thumbnail}
         />
       </ReadableColumn>
       <ProfileTopChromeView

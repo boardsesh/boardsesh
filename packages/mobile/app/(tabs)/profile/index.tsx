@@ -3,6 +3,7 @@ import type { BottomSheet } from '@expo/ui/community/bottom-sheet';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ProfileScreen } from '../../../src/components/profile/ProfileScreen';
 import { ReadableColumn } from '../../../src/components/ReadableColumn';
 import { LogbookTab } from '../../../src/components/you/LogbookTab';
 import { ProfileClimbsTab } from '../../../src/components/you/ProfileClimbsTab';
@@ -14,9 +15,47 @@ import { YouFilterSheet } from '../../../src/components/you/YouFilterSheet';
 import { useNativeRootHeader } from '../../../src/hooks/use-native-root-header';
 import { useScrollEdgeBackdrop } from '../../../src/hooks/use-scroll-edge-backdrop';
 import { useProfile, useYouProfileData } from '../../../src/lib/graphql/hooks';
+import { useProfileSummaryEnabled } from '../../../src/providers/feature-flags-provider';
 import { useTheme } from '../../../src/providers/theme-provider';
 
+/** The Profile tab: the one-scroll Profile behind the `profile-summary` flag, else the sub-tabs. */
 export default function YouScreen() {
+  const profileSummary = useProfileSummaryEnabled();
+  return profileSummary ? <ProfileSummaryTab /> : <ProfileTabsScreen />;
+}
+
+/**
+ * The one-scroll Profile (#8682): no segmented control. The full Logbook and Sessions are pushed
+ * screens in this stack (`logbook.tsx`, `sessions.tsx`), reached from each card's See all.
+ */
+function ProfileSummaryTab() {
+  const { systemColors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const nativeRootHeader = useNativeRootHeader();
+  const { data: profile } = useProfile();
+  // Seeded to the safe-area top plus the islands row, so the first paint clears the chrome.
+  const [chromeHeight, setChromeHeight] = useState(() => (nativeRootHeader ? 0 : insets.top + 56));
+  const scrollEdge = useScrollEdgeBackdrop();
+
+  return (
+    <View style={[styles.container, { backgroundColor: systemColors.background }]}>
+      <ReadableColumn style={styles.page}>
+        <ProfileScreen userId={profile?.id} mode="self" topInset={chromeHeight} scrollEdge={scrollEdge.list} />
+      </ReadableColumn>
+      <ProfileTopChrome
+        hideTabs
+        activeTab="progress"
+        onSelectTab={noop}
+        onHeightChange={setChromeHeight}
+        scrollEdge={scrollEdge.backdrop}
+      />
+    </View>
+  );
+}
+
+const noop = () => {};
+
+function ProfileTabsScreen() {
   const { systemColors } = useTheme();
   const insets = useSafeAreaInsets();
   const nativeRootHeader = useNativeRootHeader();

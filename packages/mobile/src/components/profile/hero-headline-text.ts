@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { HeroTemplateKey } from './hero-headline';
+import type { HeroCaptionKey, HeroTemplateKey } from './hero-headline';
 
 /**
  * The translated hero sentence for a template key, with its values filled in. One literal key per
@@ -13,8 +13,6 @@ export function headlineTemplate(key: HeroTemplateKey, t: TFunction, values: Rec
       return t('mobile.profileSummary.hero.self.year', values);
     case 'hero.self.allTime':
       return t('mobile.profileSummary.hero.self.allTime', values);
-    case 'hero.self.soFar':
-      return t('mobile.profileSummary.hero.self.soFar', values);
     case 'hero.self.none':
       return t('mobile.profileSummary.hero.self.none', values);
     case 'hero.other.month':
@@ -23,9 +21,17 @@ export function headlineTemplate(key: HeroTemplateKey, t: TFunction, values: Rec
       return t('mobile.profileSummary.hero.other.year', values);
     case 'hero.other.allTime':
       return t('mobile.profileSummary.hero.other.allTime', values);
-    case 'hero.other.soFar':
-      return t('mobile.profileSummary.hero.other.soFar', values);
     case 'hero.other.none':
       return t('mobile.profileSummary.hero.other.none', values);
+  }
+}
+
+/** The caption over a fallen-back page's sentence; `values.period` is the month or year with no send. */
+export function headlineCaption(key: HeroCaptionKey, t: TFunction, values: Record<string, string>): string {
+  switch (key) {
+    case 'hero.self.emptyPeriod':
+      return t('mobile.profileSummary.hero.self.emptyPeriod', values);
+    case 'hero.other.emptyPeriod':
+      return t('mobile.profileSummary.hero.other.emptyPeriod', values);
   }
 }
