@@ -93,15 +93,6 @@ export default defineConfig({
     },
     overrides: [
       {
-        // Expo hashes the exact config and plugin source. Restore curly with the next native release.
-        files: [
-          'packages/mobile/fingerprint.config.js',
-          'packages/mobile/plugins/with-android-lan-http.js',
-          'packages/mobile/plugins/with-sentry-native-privacy.js',
-        ],
-        rules: { curly: 'off' },
-      },
-      {
         files: ['packages/mobile/**/*.{ts,tsx}', 'packages/shared/**/*.{ts,tsx}'],
         rules: {
           'react/jsx-no-constructed-context-values': 'error',
