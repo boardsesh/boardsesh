@@ -48,15 +48,21 @@ function excluded(column: PgColumn): SQL {
   return sql`EXCLUDED.${sql.identifier(column.name)}`;
 }
 
-// The current row is locked by ON CONFLICT. Compare each field under that lock,
-// including withdrawals (a null value with a real clock). Pre-migration Kilter
-// rows have only created_at, a UTC timestamp without time zone. Allow the first
-// metadata stamp at that exact instant, and prefer native choices on ties.
-function wins(clock: PgColumn, origin: PgColumn, hasLegacyValue: SQL): SQL {
-  const incoming = excluded(clock);
-  const existing = sql`COALESCE(${clock},
+// Apply the same field-specific fallback to incoming votes and final withdrawals.
+// Only a legacy field with a value can borrow the provider's UTC created_at.
+function decisionClock(clock: PgColumn, hasLegacyValue: SQL): SQL {
+  return sql`COALESCE(${clock},
     CASE WHEN ${hasLegacyValue} THEN ${opinions.createdAt} AT TIME ZONE 'UTC' END,
     '-infinity'::timestamptz)`;
+}
+
+const ratingClock = decisionClock(opinions.ratingUpdatedAt, sql`${opinions.rating} IS NOT NULL`);
+const difficultyClock = decisionClock(opinions.difficultyUpdatedAt, sql`${opinions.difficultyGradeId} > 1`);
+
+// Compare under the ON CONFLICT row lock. Allow the first metadata stamp
+// at the same instant as created_at and prefer native decisions on ties.
+function wins(clock: PgColumn, origin: PgColumn, existing: SQL): SQL {
+  const incoming = excluded(clock);
   return sql`(${incoming} IS NOT NULL AND (
     ${incoming} > ${existing}
     OR (${incoming} = ${existing} AND (
@@ -71,8 +77,8 @@ function merged(column: PgColumn, newer: SQL): SQL {
 
 /** Providers may add their own SET assignments and OR their metadata guard into setWhere. */
 export function climbOpinionConflict() {
-  const stars = wins(opinions.ratingUpdatedAt, opinions.ratingOrigin, sql`${opinions.rating} IS NOT NULL`);
-  const grade = wins(opinions.difficultyUpdatedAt, opinions.difficultyOrigin, sql`${opinions.difficultyGradeId} > 1`);
+  const stars = wins(opinions.ratingUpdatedAt, opinions.ratingOrigin, ratingClock);
+  const grade = wins(opinions.difficultyUpdatedAt, opinions.difficultyOrigin, difficultyClock);
   return {
     target: [opinions.boardType, opinions.climbUuid, opinions.angle, opinions.userId],
     set: {
@@ -143,10 +149,10 @@ export async function withdrawClimbOpinionIfNoTicks(
       set: {
         rating: null,
         ratingOrigin: 'native',
-        ratingUpdatedAt: sql`GREATEST(${opinions.ratingUpdatedAt}, EXCLUDED.rating_updated_at)`,
+        ratingUpdatedAt: sql`GREATEST(${ratingClock}, EXCLUDED.rating_updated_at)`,
         difficulty: null,
         difficultyOrigin: 'native',
-        difficultyUpdatedAt: sql`GREATEST(${opinions.difficultyUpdatedAt}, EXCLUDED.difficulty_updated_at)`,
+        difficultyUpdatedAt: sql`GREATEST(${difficultyClock}, EXCLUDED.difficulty_updated_at)`,
         difficultyStatus: null,
         difficultyBoardId: null,
         updatedAt: sql`clock_timestamp() AT TIME ZONE 'UTC'`,

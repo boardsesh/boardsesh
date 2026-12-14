@@ -87,3 +87,30 @@ void test('legacy provider metadata survives edits and the final withdrawal', lo
     assert.equal(remaining.comment, 'memo');
   }, true);
 });
+
+void test('a withdrawal preserves each applicable legacy clock against out-of-order imports', local, async () => {
+  await inOpinionFixture(async (tx) => {
+    await tx.execute(sql`UPDATE board_climb_ratings SET updated_at = '2026-01-03'`);
+    await withdrawClimbOpinionIfNoTicks(tx, key, first);
+    const [withdrawn] = await tx.select().from(boardClimbRatings);
+    assert.deepEqual(withdrawn.ratingUpdatedAt, second);
+    assert.deepEqual(withdrawn.difficultyUpdatedAt, second);
+    const replay = { ...key, rating: 4, difficulty: 20, origin: 'kilter_pull' as const };
+    assert.equal(await upsertClimbOpinion(tx, { ...replay, decidedAt: new Date('2026-01-01T12:00:00Z') }), false);
+    assert.equal(await upsertClimbOpinion(tx, { ...replay, decidedAt: second }), false);
+    const [stillWithdrawn] = await tx.select().from(boardClimbRatings);
+    assert.equal(stillWithdrawn.rating, null);
+    assert.equal(stillWithdrawn.difficulty, null);
+    assert.equal(await upsertClimbOpinion(tx, { ...replay, decidedAt: third }), true);
+  }, true);
+});
+
+void test('legacy stars never move the withdrawal clock of an absent grade', local, async () => {
+  await inOpinionFixture(async (tx) => {
+    await tx.execute(sql`UPDATE board_climb_ratings SET difficulty_grade_id = NULL, updated_at = '2026-01-03'`);
+    await withdrawClimbOpinionIfNoTicks(tx, key, first);
+    const [withdrawn] = await tx.select().from(boardClimbRatings);
+    assert.deepEqual(withdrawn.ratingUpdatedAt, second);
+    assert.deepEqual(withdrawn.difficultyUpdatedAt, first);
+  }, true);
+});
