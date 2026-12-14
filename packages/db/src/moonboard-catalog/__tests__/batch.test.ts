@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stageCatalogBatch, type StageCatalogBatchArgs } from './moonboard-catalog-batch.js';
+import { stageCatalogBatch, type StageCatalogBatchArgs } from '../batch.js';
 import {
   catalogClimbUuid,
   catalogFingerprintKey,
@@ -10,7 +10,7 @@ import {
   type ExistingCatalogClimb,
   type MoonBoardCatalogConfiguration,
   type MoonBoardCatalogProblem,
-} from './moonboard-catalog-helpers.js';
+} from '../catalog-helpers.js';
 
 const LAYOUT_ID = 3;
 

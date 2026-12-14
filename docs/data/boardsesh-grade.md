@@ -156,7 +156,7 @@ Touchstone: fractional, and it moves as ascents accumulate.
   labels — the setter's `grade`. But the MoonBoard app separately exposes
   `userGrade`, its own community-voted grade, distinct from the setter's — the
   importer sources `difficulty_average` from `userGrade` when present, falling
-  back to the setter's grade otherwise (see `moonboard-catalog-helpers.ts`'s
+  back to the setter's grade otherwise (see `moonboard-catalog/catalog-helpers.ts`'s
   `userDifficultyId`). It is a real, independent crowd signal, confirmed
   against OCR'd app screenshots — but it is a **catalog snapshot**, refreshed
   only when a problem's page is re-imported, not a live per-ascent mean the way

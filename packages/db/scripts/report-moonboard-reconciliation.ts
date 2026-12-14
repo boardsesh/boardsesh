@@ -15,8 +15,12 @@ import { boardseshTicks } from '../src/schema/app/ascents.js';
 import { userFavorites } from '../src/schema/app/favorites.js';
 import { playlistClimbs } from '../src/schema/app/playlists.js';
 import { getScriptDatabaseUrl, describeDatabaseHost } from './db-connection.js';
-import { HOLDSETUP_TO_LAYOUT, terminalCanonicalUuid, type MoonBoardCatalogFile } from './moonboard-catalog-helpers.js';
-import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
+import {
+  HOLDSETUP_TO_LAYOUT,
+  terminalCanonicalUuid,
+  type MoonBoardCatalogFile,
+} from '../src/moonboard-catalog/catalog-helpers.js';
+import { fingerprintFromHolds } from '../src/moonboard-catalog/moonboard-2024-helpers.js';
 import {
   buildReconciliationReport,
   holdDifferences,

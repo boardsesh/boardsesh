@@ -10,8 +10,8 @@ import {
   angleFromFilename,
   mapMoonBoard2024Problem,
   type MoonBoard2024DumpFile,
-} from './moonboard-2024-helpers.js';
-import { moonBoardGradeConflictFields } from './moonboard-helpers.js';
+} from '../src/moonboard-catalog/moonboard-2024-helpers.js';
+import { moonBoardGradeConflictFields } from '../src/moonboard-catalog/moonboard-helpers.js';
 import { createScriptDb, getScriptDatabaseUrl, describeDatabaseHost } from './db-connection.js';
 import { assertMoonBoardImportAllowed } from './moonboard-import-guard.js';
 

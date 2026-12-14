@@ -11,8 +11,8 @@ import {
   resolveCatalogClimbUuid,
   terminalCanonicalUuid,
   type MoonBoardCatalogProblem,
-} from './moonboard-catalog-helpers.js';
-import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
+} from '../src/moonboard-catalog/catalog-helpers.js';
+import { fingerprintFromHolds } from '../src/moonboard-catalog/moonboard-2024-helpers.js';
 
 export type ReconciliationStats = { angle: number; upstream: number | null };
 export type ReconciliationClimb = {

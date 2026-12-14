@@ -11,7 +11,7 @@ import {
   catalogProblemToClimbs,
   legacyCatalogClimbUuid,
   type MoonBoardCatalogProblem,
-} from './moonboard-catalog-helpers.js';
+} from '../src/moonboard-catalog/catalog-helpers.js';
 
 const problem: MoonBoardCatalogProblem = {
   id: 5253,

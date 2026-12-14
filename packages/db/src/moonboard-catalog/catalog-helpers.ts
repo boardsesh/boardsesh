@@ -83,7 +83,7 @@ export type MappedCatalogClimbStats = {
   difficultyId: number | undefined;
   // The MoonBoard app's own community-voted grade (config.userGrade), distinct
   // from the setter's `grade`, falling back to `difficultyId` when userGrade
-  // is absent. See moonboard-catalog-batch.ts's use of this field for
+  // is absent. See batch.ts's use of this field for
   // difficulty_average.
   userDifficultyId: number | undefined;
   // The setter grade exactly as the catalog spelled it, kept so the importer can
@@ -133,7 +133,7 @@ export function catalogFingerprintKey(layoutId: number, holdFingerprint: string)
  * Batch-map keys for the importer's staged stats/holds rows. `resolveIncumbentReplacement`
  * reports the beaten incumbent's keys for deletion, so the importer's map keys
  * and those stale keys MUST use one format — both sides call these, and
- * moonboard-catalog-batch.test.ts pins the agreement.
+ * __tests__/batch.test.ts pins the agreement.
  */
 export function statsBatchKey(uuid: string, angle: number): string {
   return `${uuid}:${angle}`;
@@ -211,7 +211,7 @@ export function catalogAliasConflictUpdate() {
  * ascents across two listed rows and can point a legacy alias at whichever
  * row the tie-break happened to pick. Callers should treat `ambiguous: true`
  * as "skip this problem, don't write anything for it" rather than silently
- * trusting the returned uuid — see import-moonboard-catalog.ts.
+ * trusting the returned uuid — see import.ts.
  */
 export function resolveCatalogClimbUuid(
   mapped: MappedCatalogClimb,

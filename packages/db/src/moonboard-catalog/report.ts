@@ -4,9 +4,10 @@ import path from 'path';
 // =============================================================================
 // MoonBoard catalog import — machine-readable run report
 // =============================================================================
-// import-moonboard-catalog.ts is meant to also run unattended: a scheduler
-// invokes it with --report-json <path>, discards stdout/stderr, and reads this
-// file back afterward to decide whether the run did what was asked — in
+// The catalog import (import.ts) is meant to also run unattended: a scheduler
+// invokes the CLI with --report-json <path> (or the library with
+// `reportPath`), discards stdout/stderr, and reads this file back afterward
+// to decide whether the run did what was asked — in
 // particular, that `dryRun` in the report matches the --dry-run flag it
 // passed. A rehearsal that silently committed for real (or a real run that
 // silently rolled back) would be worse than a crash, so that field is not
@@ -31,7 +32,7 @@ import path from 'path';
 
 /**
  * Every counter the importer accumulates, named exactly as the console
- * output and the `totals` object in import-moonboard-catalog.ts already name
+ * output and the `totals` object in import.ts already name
  * them. This report is a machine-readable mirror of that printout, not a new
  * vocabulary — do not add or rename fields here without doing the same there.
  */

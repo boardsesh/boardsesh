@@ -15,7 +15,7 @@ problem id. They come from the MoonBoard iOS app's REST API (see the
 `moonboard-scraper` repo). They are large — roughly 260 MB for the catalog — and
 are **not committed**.
 
-`HOLDSETUP_TO_LAYOUT` in `packages/db/scripts/moonboard-catalog-helpers.ts` maps
+`HOLDSETUP_TO_LAYOUT` in `packages/db/src/moonboard-catalog/catalog-helpers.ts` maps
 the app's `holdsetup` ids onto our layout ids:
 
 | holdsetup | Board | Layout | Angles |
@@ -77,7 +77,8 @@ is registered at the root, so it takes the short form.
 
 ## Step 2: the catalog import
 
-`packages/db/scripts/import-moonboard-catalog.ts`. One climb row per problem
+`packages/db/scripts/import-moonboard-catalog.ts` parses the flags; the import
+itself is `packages/db/src/moonboard-catalog/import.ts`. One climb row per problem
 (angle-agnostic, like Kilter and Tension), one `board_climb_stats` row per graded
 angle. One transaction per board file, so a crash leaves completed boards
 committed and the whole thing is idempotent on re-run.
@@ -257,6 +258,39 @@ The importer leaves `required_set_ids` NULL. Until the backfill runs, new climbs
 are invisible to the search set filter — the "I don't own the wooden holds" case.
 The backfill is idempotent and reprocesses every MoonBoard climb, not just the new
 ones, so it is safe to run whenever you are unsure whether it happened.
+
+## From the packaged library
+
+The catalogue import can run from the packaged library as well as the repo
+script. `@boardsesh/db/moonboard-catalog` exports the same code the two scripts
+call, so the run lock, the report-directory write probe and the report are
+identical:
+
+```ts
+import { backfillMoonBoardRequiredSetIds, runMoonBoardCatalogImport } from '@boardsesh/db/moonboard-catalog';
+
+const { report, outcome, insertedClimbUuids } = await runMoonBoardCatalogImport({
+  catalogDir: '/path/to/catalog',
+  dryRun: true,
+  databaseUrl: process.env.DB_URL!, // or `client`, created with { max: 1, max_lifetime: null }
+  reportPath: '/tmp/moonboard-import-report.json', // optional; the report is returned either way
+});
+if (outcome === 'completed' && !report.dryRun) {
+  await backfillMoonBoardRequiredSetIds({ databaseUrl: process.env.DB_URL!, climbUuids: insertedClimbUuids });
+}
+```
+
+- `report` is the `--report-json` object described above.
+- `outcome` is `completed`, `failed` or `lock-busy`; the script maps them to exit
+  codes 0, 1 and 75.
+- `insertedClimbUuids` lists the climbs from committed boards that were new. Pass
+  it as `climbUuids` to recompute only those; omit `climbUuids` to recompute every
+  MoonBoard climb, as the script does.
+- A `client` you pass is refused unless it is a single connection that is never
+  recycled, because the session-scoped run lock depends on it. You close it; a
+  `databaseUrl` connection is opened and closed by the run.
+- The library does not load `.env` files or force TLS. Put `sslmode` in the URL,
+  or pass a client.
 
 ## Step 4: beta videos
 

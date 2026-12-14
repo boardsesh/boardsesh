@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { sql, type SQL } from 'drizzle-orm';
-import { boardClimbStats } from '../src/schema/boards/unified.js';
+import { boardClimbStats } from '../schema/boards/unified.js';
 
 // =============================================================================
 // Mapping constants
@@ -173,7 +173,7 @@ export function moveToHoldState(move: MoonBoardMove): string {
  * a re-run must never let an incoming `excluded.*` value overwrite a newer
  * stored grade with a stale-or-absent one. COALESCE keeps whichever side is
  * non-null, preferring the incoming value only when it actually has one.
- * Unlike import-moonboard-catalog.ts (the authoritative, currently-maintained
+ * Unlike the catalog import (import.ts, the authoritative, currently-maintained
  * source, where an incoming benchmark flag is trusted outright), these two
  * scripts are lower-trust snapshots, so all three fields are COALESCEd here,
  * including benchmarkDifficulty. See issue #3530.

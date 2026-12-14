@@ -17,7 +17,7 @@ import {
   formatUnmappedMoonBoardGrades,
   recordUnmappedMoonBoardGrade,
   type MoonBoardMove,
-} from './moonboard-helpers.js';
+} from '../src/moonboard-catalog/moonboard-helpers.js';
 import { createScriptDb, getScriptDatabaseUrl, describeDatabaseHost } from './db-connection.js';
 import { assertMoonBoardImportAllowed } from './moonboard-import-guard.js';
 // Import the dependency-free `./characteristics` subpath (not the package root,

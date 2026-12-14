@@ -262,3 +262,20 @@ export function getConnectionConfig(): ConnectionConfig {
 
   return { connectionString, readReplicaUrl, isLocal, isTest };
 }
+
+/**
+ * Host:port to show a human, e.g. in "Importing to: <host>" log lines. Uses
+ * `new URL()` rather than a naive `split('@')[1]?.split('/')[0]` — a
+ * password or path containing `@`/`/` can throw that off, which matters here
+ * because operators are meant to read this line and decide whether the
+ * target looks right. Falls back to 'unknown' on an unparseable URL (fails
+ * closed, like the scripts' isLocalDatabaseUrl: never claim a host that wasn't
+ * actually resolved).
+ */
+export function describeDatabaseHost(databaseUrl: string): string {
+  try {
+    return new URL(databaseUrl).host || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}

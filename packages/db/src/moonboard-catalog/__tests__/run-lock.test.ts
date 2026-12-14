@@ -11,7 +11,7 @@ import {
   MOONBOARD_CATALOG_IMPORT_LOCK_NAME,
   MOONBOARD_CATALOG_IMPORT_LOCK_KEY,
   type CatalogRunLockDb,
-} from './moonboard-catalog-run-lock.js';
+} from '../run-lock.js';
 
 const dialect = new PgDialect();
 
@@ -53,12 +53,12 @@ void test('the exported lock key has its known value', () => {
 // The dedup alias repair migration serialises with the importer by taking this
 // key; SQL cannot import it. Found through the journal so a renumber keeps it.
 void test('the dedup alias repair migration takes the same lock key', async () => {
-  const journal = JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8')) as {
+  const journal = JSON.parse(await readFile(new URL('../../../drizzle/meta/_journal.json', import.meta.url), 'utf8')) as {
     entries: { tag: string }[];
   };
   const tag = journal.entries.find((entry) => entry.tag.endsWith('_moonboard_dedup_alias_repair'))?.tag;
   assert.ok(tag, 'the migration is in the journal');
-  const migration = await readFile(new URL(`../drizzle/${tag}.sql`, import.meta.url), 'utf8');
+  const migration = await readFile(new URL(`../../../drizzle/${tag}.sql`, import.meta.url), 'utf8');
   assert.ok(migration.includes(`pg_try_advisory_xact_lock(${MOONBOARD_CATALOG_IMPORT_LOCK_KEY}::bigint)`));
 });
 

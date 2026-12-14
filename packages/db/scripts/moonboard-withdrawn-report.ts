@@ -1,4 +1,8 @@
-import { catalogClimbUuid, terminalCanonicalUuid, type MoonBoardCatalogProblem } from './moonboard-catalog-helpers.js';
+import {
+  catalogClimbUuid,
+  terminalCanonicalUuid,
+  type MoonBoardCatalogProblem,
+} from '../src/moonboard-catalog/catalog-helpers.js';
 
 // =============================================================================
 // Which listed MoonBoard climbs does the catalog no longer back?

@@ -2,17 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import {
-  acquireCatalogImportLock,
-  assertCatalogImportLockHeld,
-  releaseCatalogImportLock,
-} from './moonboard-catalog-run-lock.js';
+import { acquireCatalogImportLock, assertCatalogImportLockHeld, releaseCatalogImportLock } from '../run-lock.js';
 
 /**
  * Runs against a real Postgres server (CI's db-migrations job sets
  * MIGRATION_REPLAY_DB_URL) because the claims this module makes cannot be
  * exercised against the hermetic recording-DB double in
- * moonboard-catalog-run-lock.test.ts:
+ * run-lock.test.ts:
  *  - `pg_try_advisory_lock` genuinely blocks a second SESSION, not just a
  *    second call on the same connection.
  *  - The bigint lock key round-trips through postgres.js's real wire protocol
@@ -23,7 +19,7 @@ import {
  *    does catch it.
  *
  *   MIGRATION_REPLAY_DB_URL=postgres://postgres:password@localhost:5432/postgres \
- *     vp exec tsx --test scripts/moonboard-catalog-run-lock.integration.test.ts
+ *     vp exec tsx --test src/moonboard-catalog/__tests__/run-lock.integration.test.ts
  */
 const adminUrl = process.env.MIGRATION_REPLAY_DB_URL;
 
@@ -60,7 +56,7 @@ void test(
   'a lock check run on the transaction handle catches a connection recycled between staging and the transaction, and the transaction aborts',
   { skip: !adminUrl },
   async () => {
-    // Mirrors the real production shape: import-moonboard-catalog.ts runs a
+    // Mirrors the real production shape: the catalog import runs a
     // cheap lock check on `db` BEFORE staging a board's records, then opens
     // `db.transaction(async (tx) => ...)`. If the connection is silently
     // recycled in between — here forced with a short max_lifetime, standing

@@ -725,7 +725,7 @@ async function computeBoard(
           -- problem's non-graded fixed angle: 0 ascents, but display_difficulty
           -- and difficulty_average both populated from MoonBoard's own implied
           -- label for that angle (not from ascents -- see userDifficultyId in
-          -- moonboard-catalog-helpers.ts). Left in, that label reads as real
+          -- moonboard-catalog/catalog-helpers.ts). Left in, that label reads as real
           -- crowd evidence here and produces a fabricated setter_only grade,
           -- which then wins the upsert over the same-board transpose job's
           -- real moonboard_angle_estimate row for that angle (ON CONFLICT keys

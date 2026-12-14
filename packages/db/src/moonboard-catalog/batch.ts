@@ -1,4 +1,4 @@
-import type { boardClimbs, boardClimbStats, boardClimbHolds, boardClimbAliases } from '../src/schema/boards/unified.js';
+import type { boardClimbs, boardClimbStats, boardClimbHolds, boardClimbAliases } from '../schema/boards/unified.js';
 import {
   catalogAliasRows,
   catalogFingerprintKey,
@@ -15,7 +15,7 @@ import {
   type ExistingCatalogClimb,
   type MappedCatalogClimb,
   type MoonBoardCatalogProblem,
-} from './moonboard-catalog-helpers.js';
+} from './catalog-helpers.js';
 import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
 
 // =============================================================================
@@ -24,7 +24,7 @@ import { recordUnmappedMoonBoardGrade } from './moonboard-helpers.js';
 // Everything the importer decides per problem — merge target, the skip guards,
 // the same-holds collapse, and which climbs a withdrawn problem leaves behind —
 // happens here, so it can be exercised without a database.
-// import-moonboard-catalog.ts keeps the I/O: reading files, building the match
+// import.ts and board-writes.ts keep the I/O: reading files, building the match
 // index, and writing the rows this returns.
 // =============================================================================
 
@@ -393,7 +393,7 @@ export function stageCatalogBatch(args: StageCatalogBatchArgs): CatalogBatchStag
         // Sources difficulty_average from the community's userGrade instead of
         // duplicating the setter's grade, so MoonBoard gets a genuine (if
         // catalog-snapshot) crowd-mean-like signal. See userDifficultyId's
-        // doc comment in moonboard-catalog-helpers.ts.
+        // doc comment in catalog-helpers.ts.
         difficultyAverage: stat.userDifficultyId ?? stat.difficultyId ?? null,
         qualityAverage: stat.qualityAverage,
         // The manufacturer average also seeds upstream_quality_average (the
