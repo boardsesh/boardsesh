@@ -1137,10 +1137,12 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       return cached;
     }
     const scopes = new Map<string, BatchedScopeIndex>();
-    for (const entry of manifest.graphql) {
-      if (entry.operationName !== operationName) {
-        continue;
-      }
+    const entries = manifest.graphql.filter((entry) => entry.operationName === operationName);
+    // Exact recordings win, including empty rows. Preserve order within each group.
+    entries.sort(
+      (left, right) => Number(right.documentHash === documentHash) - Number(left.documentHash === documentHash),
+    );
+    for (const entry of entries) {
       if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) {
         continue;
       }
@@ -1148,9 +1150,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       try {
         fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
       } catch {
-        // The startup check already refuses to serve a set with an unreadable
-        // fixture, so this only happens to a file that went missing mid-run —
-        // reported by the request that asks for it directly.
+        // A file lost since startup is reported by its direct request.
         continue;
       }
       const recordedIds = batchRequestIds(spec, fixture.variables);
@@ -1175,9 +1175,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         scopes.set(scopeKey, { itemsById, templateResponse: response });
         continue;
       }
-      // FIRST RECORDING WINS per id, matching the recorder's own duplicate
-      // rule, so which fixture answers an id does not depend on manifest order
-      // changing under a re-record.
+      // Match the recorder's first-wins rule within a document.
       for (const [id, items] of itemsById) {
         if (!scope.itemsById.has(id)) {
           scope.itemsById.set(id, items);
