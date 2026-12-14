@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-14
 
+### App update
+
+A new version shipped to the Play Store.
+
 ### New
 
 - Pick the grade your warm-up ramps up to, or leave it on Automatic ([#8676](https://github.com/boardsesh/boardsesh/pull/8676))
