@@ -357,6 +357,8 @@ void test(
           'postgres://',
           `postgres://${scratch.host}`,
           `postgres://${scratch.host}/?dbname=${scratch.pathname.slice(1)}`,
+          // A conflicting path/query pair: the query would win in the driver.
+          `${url}?database=postgres`,
         ] as unknown as string[];
         for (const databaseUrl of missing) {
           const result = await runMoonBoardCatalogImport({ catalogDir, dryRun: false, databaseUrl, logger: silent });
@@ -375,50 +377,37 @@ void test(
   },
 );
 
+// Live only when the fixture is on 5432: anywhere else a portless URL would
+// reach whatever listens on 5432 with the fixture's login. The resolved
+// driver options are checked without connecting in database-url.test.ts.
+const fixtureOnDefaultPort = adminUrl !== undefined && ['', '5432'].includes(new URL(adminUrl).port);
+
 void test(
   'a URL without a port means 5432, whatever PGPORT says',
-  { skip: adminUrl ? false : 'MIGRATION_REPLAY_DB_URL not set' },
+  { skip: fixtureOnDefaultPort ? false : 'needs MIGRATION_REPLAY_DB_URL on port 5432' },
   async () => {
     await withScratchDatabase(async (url) => {
-      const scratch = new URL(url);
       const withoutPort = new URL(url);
       withoutPort.port = '';
       const { catalogDir } = catalogDirectory();
-      if (scratch.port === '' || scratch.port === '5432') {
-        // The server is on 5432: a bogus PGPORT/PGHOST/PGDATABASE must not
-        // stop the URL's own target from being used.
-        await withPgEnvironment({ PGHOST: 'ambient.invalid', PGPORT: '1', PGDATABASE: 'ambient_missing' }, async () => {
-          const result = await runMoonBoardCatalogImport({
-            catalogDir,
-            dryRun: false,
-            databaseUrl: withoutPort.toString(),
-            logger: silent,
-          });
-          assert.equal(result.outcome, 'completed', result.report.error);
-          const backfill = await backfillMoonBoardRequiredSetIds({
-            databaseUrl: withoutPort.toString(),
-            logger: silent,
-          });
-          assert.equal(backfill.processed, 1);
+      // Bogus PGPORT/PGHOST/PGDATABASE must not stop the URL's own target
+      // from being used.
+      await withPgEnvironment({ PGHOST: 'ambient.invalid', PGPORT: '1', PGDATABASE: 'ambient_missing' }, async () => {
+        const result = await runMoonBoardCatalogImport({
+          catalogDir,
+          dryRun: false,
+          databaseUrl: withoutPort.toString(),
+          logger: silent,
         });
-        assert.equal(await climbCount(url), 1);
-      } else {
-        // The server is elsewhere and PGPORT points at it: the portless URL
-        // must go to 5432 instead and never write here.
-        await withPgEnvironment(pgEnvironmentFor(scratch), async () => {
-          const result = await runMoonBoardCatalogImport({
-            catalogDir,
-            dryRun: false,
-            databaseUrl: withoutPort.toString(),
-            logger: silent,
-          });
-          assert.equal(result.outcome, 'failed');
-          await assert.rejects(
-            backfillMoonBoardRequiredSetIds({ databaseUrl: withoutPort.toString(), logger: silent }),
-          );
+        assert.equal(result.outcome, 'completed', result.report.error);
+        const backfill = await backfillMoonBoardRequiredSetIds({
+          databaseUrl: withoutPort.toString(),
+          climbUuids: result.insertedClimbUuids,
+          logger: silent,
         });
-        assert.equal(await climbCount(url), 0);
-      }
+        assert.equal(backfill.processed, 1);
+      });
+      assert.equal(await climbCount(url), 1);
     });
   },
 );
