@@ -14,7 +14,7 @@ import { LogbookDeleteProvider } from './providers/logbook-delete-provider';
 import { markStartup } from './lib/profiling/startup-profile';
 import { initializeUserDataExportDownloads } from './lib/user-data-export-download';
 import { startHoldShapeSystemDefaultSync } from './lib/hold-shape-system-default';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
