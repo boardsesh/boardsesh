@@ -92,15 +92,47 @@ void test('a waiting entry with a known climb takes an exact tick in source orde
   assert.deepEqual(matchExistingTicks([retry], [ticks[0]], new Map(), [retry, second, third]), [
     { action: 'claim', tick: ticks[0] },
   ]);
-  // With no catalogue climb, entry 3 claims the ×5 first and entry 1 holds the
-  // ×3, so entry 2 gets its own ×1. If 999 is climb A, its retry links to the
-  // ×3 and keeps the climber's count: 1 + 3 + 5 attempts.
+  // With no catalogue climb, entry 3 claims the ×5 first. Entry 1 still holds
+  // the ×5 it yielded and takes no other tick, so entry 2 links to the ×3. If
+  // 999 is climb A, its retry gets its own ×5: 3 + 5 + 5 attempts, as above. If
+  // it becomes a new climb, no native tick is left beside an imported copy.
   const uncatalogued: WaitingEntry[] = [{ row: first }];
   assert.deepEqual(matchExistingTicks([second, third], ticks, new Map(), [second, third], uncatalogued), [
-    { action: 'insert', reason: 'repeat' },
+    { action: 'link', tick: ticks[1] },
     { action: 'claim', tick: ticks[0] },
   ]);
-  assert.deepEqual(matchExistingTicks([retry], [ticks[1]], new Map(), [retry, second, third]), [
-    { action: 'link', tick: ticks[1] },
+  assert.deepEqual(matchExistingTicks([retry], [], new Map(), [retry, second, third]), [
+    { action: 'insert', reason: 'none' },
+  ]);
+});
+
+void test('a waiting entry with no catalogue climb that yields an exact tick holds no tick on a later climb', () => {
+  // Native attempt ×1 on climb A and ×2 on climb B; pending Project ×1 on A
+  // (entry 2) and ×3 on B (entry 3); a Project ×1 on problem 999 (entry 1)
+  // with no catalogue climb yet.
+  const ticks = [tick('tick-a', 'climb-a', 1), tick('tick-b', 'climb-b', 2)];
+  const pendingA: ResolvedLogRow = { row: row(2, 10), canonical: 'climb-a' };
+  const pendingB: ResolvedLogRow = { row: row(3, 11, { attemptCount: 3 }), canonical: 'climb-b' };
+  const waiting: WaitingEntry[] = [{ row: row(1, 999) }];
+  for (const resolved of [
+    [pendingA, pendingB],
+    [pendingB, pendingA],
+  ]) {
+    const matches = matchExistingTicks(resolved, ticks, new Map(), resolved, waiting);
+    const byEntry = new Map(resolved.map((entry, index) => [entry.row.entryId, matches[index]]));
+    // Entry 2 claims A's exact tick. Entry 1 would have taken it first, so it
+    // holds a tick on climb A and none on climb B, where entry 3 links.
+    assert.deepEqual(byEntry.get('2'), { action: 'claim', tick: ticks[0] });
+    assert.deepEqual(byEntry.get('3'), { action: 'link', tick: ticks[1] });
+  }
+  // A waiting entry with a higher id than entry 2 yields nothing: entry 2 would
+  // claim the tick in a run with every entry. So entry 4 may still hold B's
+  // tick ahead of a Project ×3 there with id 5.
+  const laterB: ResolvedLogRow = { row: row(5, 11, { attemptCount: 3 }), canonical: 'climb-b' };
+  const later: WaitingEntry[] = [{ row: row(4, 999) }];
+  const matches = matchExistingTicks([pendingA, laterB], ticks, new Map(), [pendingA, laterB], later);
+  assert.deepEqual(matches, [
+    { action: 'claim', tick: ticks[0] },
+    { action: 'insert', reason: 'repeat' },
   ]);
 });

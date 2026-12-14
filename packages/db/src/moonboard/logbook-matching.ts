@@ -60,9 +60,12 @@ export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
  * each unreceipted waiting entry that could join takes, as a placeholder, the
  * tick it would take in a run with every entry, so the retry finds it free.
  * One without a canonical climb takes an agreeing tick only after the pending
- * entries have claimed theirs.
+ * entries have claimed theirs; when a pending entry with a higher source id
+ * claimed the agreeing tick it would have taken first, it still counts as
+ * holding that tick and takes no other on that day.
  * An entry lands on one climb, so one without a canonical climb holds a tick on
- * at most one of those days: the first, in canonical group order.
+ * at most one of those days: the first, in canonical group order, where it
+ * takes or yields an agreeing tick or takes a tick with the same status.
  * Only `resolved` (the pending entries) are matched and written. Returns one
  * match per resolved entry, in the same order.
  */
@@ -132,6 +135,8 @@ export function matchExistingTicks(
     ];
     const pending = entryIndexes.map((index) => ({ row: resolved[index].row, index }));
     const taken = new Set<string>();
+    // Which candidate took each tick, so a yielded exact tick can be traced.
+    const holders = new Map<string, Candidate>();
     const take = (entries: readonly Candidate[], fits: Fits, action: 'claim' | 'link') => {
       const left: Candidate[] = [];
       for (const entry of [...entries].sort(bySourceId)) {
@@ -141,6 +146,7 @@ export function matchExistingTicks(
           continue;
         }
         taken.add(tick.uuid);
+        holders.set(tick.uuid, entry);
         if (entry.index !== undefined) {
           matches[entry.index] = { action, tick };
         }
@@ -157,11 +163,34 @@ export function matchExistingTicks(
     // same counts. A placeholder with no catalogue climb may never land on this
     // climb, so it takes an agreeing tick only after the pending entries have
     // claimed theirs: a tick that agrees exactly is never left native beside a
-    // pending entry's own copy of the same ascent. From the same-status pass on
-    // it takes part in source-id order too.
+    // pending entry's own copy of the same ascent. If a pending entry with a
+    // higher source id claimed the agreeing tick it would have taken first, it
+    // still holds that tick here, as in a run with every entry, so it takes no
+    // other tick in this group and none on a later day. Otherwise, from the
+    // same-status pass on, it takes part in source-id order too.
     const sameDay = placeholders.filter(({ dayWide }) => !dayWide);
     const anyDay = placeholders.filter(({ dayWide }) => dayWide);
-    const disagreeing = [...take([...pending, ...sameDay], agrees, 'claim'), ...take(anyDay, agrees, 'claim')];
+    const disagreeing = take([...pending, ...sameDay], agrees, 'claim');
+    const yielded = new Set<string>();
+    const yieldedTo = (entry: Candidate) =>
+      groupTicks.find((candidate) => {
+        const holder = holders.get(candidate.uuid);
+        return (
+          !yielded.has(candidate.uuid) &&
+          agrees(candidate, entry) &&
+          holder?.index !== undefined &&
+          bySourceId(entry, holder) < 0
+        );
+      });
+    for (const entry of take(anyDay, agrees, 'claim')) {
+      const tick = yieldedTo(entry);
+      if (!tick) {
+        disagreeing.push(entry);
+        continue;
+      }
+      yielded.add(tick.uuid);
+      heldDayWide.add(entry.row.entryId);
+    }
     let unmatched = take(disagreeing, sameStatus, 'link');
     // A flash and a send stand for each other only when the day has a single
     // entry, counting receipted ones and any waiting entry that may join it; in

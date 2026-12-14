@@ -272,14 +272,14 @@ for (const aliasFirst of [true, false]) {
       sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
     if (!aliasFirst) {
       // 999 may become a new climb, so entry 3 claims the native ×5. The waiting
-      // ×5 then holds the native ×3, so entry 2 gets its own ×1.
-      assert.deepEqual((await importRecording(entries)).result.inserted, 1);
+      // ×5 still holds the tick it yielded, so entry 2 links to the native ×3.
+      assert.deepEqual((await importRecording(entries)).result.inserted, 0);
     }
     await alias();
     await importRecording(entries);
     // In one run: entry 1 claims ×5, entry 2 links to ×3, entry 3 is a new ×5.
-    // After the gap: entry 1 links to ×3 and keeps its count, as any link does.
-    assert.deepEqual(await attemptTotals(), aliasFirst ? [3, 5, 5] : [1, 3, 5]);
+    // After the gap: entry 1 is the new ×5. Both record the same attempts.
+    assert.deepEqual(await attemptTotals(), [3, 5, 5]);
     assert.equal((await importRecording(entries)).result.inserted, 0);
   });
 
