@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BottomSheet } from '../../sheet-presentation';
+
+const translation = vi.hoisted(() => ({ t: (key: string) => key }));
+const drawer = vi.hoisted(() => ({ getClimbActions: vi.fn() }));
+const dialog = vi.hoisted(() => ({ confirm: vi.fn<(options: unknown) => Promise<boolean>>() }));
+const owner = vi.hoisted(() => ({
+  pending: new Set<string>(),
+  actions: { getDeleteScope: vi.fn(() => 'scope'), scheduleDelete: vi.fn((_request: unknown) => true) },
+}));
+const board = vi.hoisted(() => ({ tickToClimb: vi.fn(), renderBoardToPlaylistConfig: vi.fn() }));
+
+vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
+vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => drawer }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => dialog.confirm }));
+vi.mock('../../../providers/logbook-delete-provider', () => ({
+  usePendingLogbookDeletes: () => owner.pending,
+  useLogbookDeleteActions: () => owner.actions,
+}));
+vi.mock('../../../lib/tick-to-climb', () => ({ tickToClimb: board.tickToClimb }));
+vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
+  renderBoardToPlaylistConfig: board.renderBoardToPlaylistConfig,
+}));
+
+import type { LogbookGroupUnit } from '../logbook-list-rows';
+import { useLogbookEntryActions } from '../use-logbook-entry-actions';
+
+function tick(uuid: string): AscentFeedItem {
+  return { uuid, climbUuid: 'climb-1', boardType: 'kilter', layoutId: 1, angle: 40 } as AscentFeedItem;
+}
+
+const SOLO = tick('solo');
+const MORNING = tick('morning');
+const EVENING = tick('evening');
+const GROUP: LogbookGroupUnit = { ...EVENING, groupItems: [EVENING, MORNING], groupTries: 4 };
+
+function renderActions(viewerIsOwner = true) {
+  const rendered = renderHook((props: { viewerIsOwner: boolean }) => useLogbookEntryActions(props), {
+    initialProps: { viewerIsOwner },
+  });
+  const sheet = { snapToIndex: vi.fn() };
+  rendered.result.current.editSheetRef.current = sheet as unknown as BottomSheet;
+  return { ...rendered, sheet };
+}
+
+// The guarded delete awaits the dialog; a macrotask turn drains it.
+async function settle(action: () => void) {
+  await act(async () => {
+    action();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+beforeEach(() => {
+  drawer.getClimbActions.mockReset().mockReturnValue({ kind: 'actions' });
+  dialog.confirm.mockReset().mockResolvedValue(true);
+  owner.pending = new Set();
+  owner.actions.scheduleDelete.mockClear();
+  board.tickToClimb.mockReset().mockReturnValue({ uuid: 'climb-1' });
+  board.renderBoardToPlaylistConfig
+    .mockReset()
+    .mockReturnValue({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: [1, 2] });
+});
+
+describe('useLogbookEntryActions', () => {
+  it('opens the edit sheet at its first detent for a single entry', () => {
+    const { result, sheet } = renderActions();
+    act(() => result.current.handleEdit(SOLO));
+    expect(result.current.editAscent).toBe(SOLO);
+    expect(sheet.snapToIndex).toHaveBeenCalledWith(0);
+    expect(result.current.chooser).toBeNull();
+    act(() => result.current.closeEditSheet());
+    expect(result.current.editAscent).toBeNull();
+  });
+
+  it('asks which entry to edit on a row that holds several, then edits the pick', () => {
+    const { result, sheet } = renderActions();
+    act(() => result.current.handleEdit(GROUP));
+    expect(result.current.chooser).toMatchObject({ intent: 'edit', method: 'swipe' });
+    expect(result.current.visibleChooserEntries).toEqual([EVENING, MORNING]);
+    expect(sheet.snapToIndex).not.toHaveBeenCalled();
+    act(() => result.current.handleChooserPick(MORNING));
+    expect(result.current.chooser).toBeNull();
+    expect(result.current.editAscent).toBe(MORNING);
+  });
+
+  it('deletes a single entry only after the confirm, with the scope it started in', async () => {
+    const { result } = renderActions();
+    await settle(() => result.current.handleDeleteRequest(SOLO, 'a11y'));
+    expect(dialog.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'mobile.logbook.deleteTitle', destructive: true }),
+    );
+    expect(owner.actions.scheduleDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ originScope: 'scope', uuids: ['solo'], method: 'a11y', viaChooser: false }),
+    );
+  });
+
+  it('deletes nothing when the confirm is declined or rejects, and re-arms', async () => {
+    const { result } = renderActions();
+    dialog.confirm.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('host gone'));
+    await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+    await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+    expect(owner.actions.scheduleDelete).not.toHaveBeenCalled();
+    await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+    expect(dialog.confirm).toHaveBeenCalledTimes(3);
+    expect(owner.actions.scheduleDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes every entry still on the chooser behind one confirm', async () => {
+    const { result } = renderActions();
+    act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+    expect(result.current.chooser).toMatchObject({ intent: 'delete' });
+    expect(dialog.confirm).not.toHaveBeenCalled();
+    await settle(() => result.current.handleChooserDeleteAll());
+    expect(dialog.confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'mobile.logbook.deleteAllTitle', confirmLabel: 'mobile.logbook.deleteAll' }),
+    );
+    expect(owner.actions.scheduleDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ uuids: ['evening', 'morning'], viaChooser: true }),
+    );
+  });
+
+  it('closes the chooser once every entry waits out its Undo', () => {
+    const { result, rerender } = renderActions();
+    act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+    owner.pending = new Set(['morning']);
+    rerender({ viewerIsOwner: true });
+    expect(result.current.visibleChooserEntries).toEqual([EVENING]);
+    owner.pending = new Set(['morning', 'evening']);
+    rerender({ viewerIsOwner: true });
+    expect(result.current.chooser).toBeNull();
+  });
+
+  it("opens the climb's actions with an Edit entry row for the owner", () => {
+    const { result } = renderActions();
+    expect(result.current.handleOpenActions(SOLO)).toEqual({ kind: 'actions' });
+    const [, boardDetails, ownerActions] = drawer.getClimbActions.mock.calls[0] as [
+      unknown,
+      Record<string, unknown>,
+      { onEditEntry: () => void } | undefined,
+    ];
+    expect(boardDetails).toEqual({ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 });
+    act(() => ownerActions?.onEditEntry());
+    expect(result.current.editAscent).toBe(SOLO);
+  });
+
+  it("opens another climber's climb without Edit entry, and nothing when the board can't be drawn", () => {
+    const { result } = renderActions(false);
+    result.current.handleOpenActions(SOLO);
+    expect(drawer.getClimbActions.mock.calls[0][2]).toBeUndefined();
+    board.renderBoardToPlaylistConfig.mockReturnValueOnce(null);
+    expect(result.current.handleOpenActions(SOLO)).toBeUndefined();
+    expect(drawer.getClimbActions).toHaveBeenCalledTimes(1);
+  });
+});

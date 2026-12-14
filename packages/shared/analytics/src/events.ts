@@ -485,11 +485,7 @@ export const SHARED_EVENTS = {
   PlaylistHandoffClicked: 'Playlist Handoff Clicked',
   // Logbook search / filter usage — privacy-safe (counts, field names, and the
   // sort choice only; never the raw query text, grade, date or setter values).
-  // Drives the "which capsules earn a default pin" call. Props:
-  // Searched { length }; Filter Changed { fields (sorted, comma-joined field
-  // names, or 'reset' / 'all'), surface: 'capsule' | 'rail' | 'sheet' | 'token'
-  // | 'setter_picker' | 'empty_state' }; Sort Changed { preset ('recent' |
-  // 'hardest' | 'easiest' | 'custom'), sortKey, direction, surface }.
+  // Props, `own` and the builders: logbook-events.ts.
   LogbookSearched: 'Logbook Searched',
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',

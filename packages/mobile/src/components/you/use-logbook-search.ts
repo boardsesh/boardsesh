@@ -103,7 +103,7 @@ export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {
   }));
 
   // Hydrate persisted filter/sort once on mount. The feed waits on `hydrated`
-  // (see LogbookTab) so it fetches once with the restored prefs, not twice.
+  // (see use-logbook-feed.ts) so it fetches once with the restored prefs, not twice.
   useEffect(() => {
     if (!persistOnMount) {
       return;

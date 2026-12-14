@@ -785,14 +785,19 @@ PostHog dashboards or person properties.
 
 ## Logbook search and filters (mobile, #6363)
 
-Three events from `packages/mobile/src/components/you/LogbookTab.tsx`. None carries the typed
-text, a grade, a date or a setter name.
+Three events from `packages/mobile/src/components/you/use-logbook-filters.ts`, built by
+`packages/shared/analytics/src/logbook-events.ts`. None carries the typed text, a grade, a date or a
+setter name.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Logbook Searched` | `length` | 300 ms after the last keystroke in the filter sheet's Climb name field, when the term isn't empty |
-| `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`) | Every committed filter change |
-| `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`) | Every committed sort change |
+| `Logbook Searched` | `length`, `own` | 300 ms after the last keystroke in the filter sheet's Climb name field, when the term isn't empty |
+| `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`), `own` | Every committed filter change |
+| `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`), `own` | Every committed sort change |
+
+`own` (#8682) is `true` when the viewer owns the logbook (the Profile tab, or their own public
+profile page) and `false` on another climber's, matching `own` on the Profile events. Events from
+builds before it carry no `own`.
 
 `surface` is new with the capsule row; events from older builds have only `fields` (Filter Changed)
 or only `preset` (Sort Changed). The sheet applies live, so each tap in it is its own event; there is no
