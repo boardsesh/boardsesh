@@ -8,6 +8,7 @@ import {
   weekdayOrder,
 } from '../calendar-grid';
 import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from '../hero-headline';
+import { heroStatsStack } from '../hero-layout';
 import { mergeGradeRows, modalGrades } from '../modal-grades';
 import { MAX_MONTH_SLOTS, monthSlots } from '../month-slots';
 import type { HeroSentence } from '@boardsesh/profile-stats';
@@ -315,5 +316,17 @@ describe('barShare and scope labels', () => {
     [{ period: 'allTime' as const, month: null, year: null }, 'All'],
   ])('periodLabel %j', (scope, expected) => {
     expect(periodLabel(scope, { monthWithYear: (month) => `M${month}`, allTime: 'All' })).toBe(expected);
+  });
+});
+
+describe('heroStatsStack', () => {
+  // Three columns until the labels would break mid-word; Dynamic Type's accessibility sizes stack.
+  it.each([
+    [1, false],
+    [1.29, false],
+    [1.3, true],
+    [3.12, true],
+  ])('font scale %d stacks: %s', (fontScale, expected) => {
+    expect(heroStatsStack(fontScale)).toBe(expected);
   });
 });

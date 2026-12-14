@@ -8,7 +8,7 @@ import type {
 } from '@boardsesh/profile-stats';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
 import { spacing } from '../../theme/tokens';
@@ -19,6 +19,7 @@ import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import { heroCaptionKey, heroTemplateKey, heroTemplateValues, splitEmphasis } from './hero-headline';
 import { headlineCaption, headlineTemplate } from './hero-headline-text';
+import { heroStatsStack } from './hero-layout';
 import { ProfileGradePill } from './ProfileGradePill';
 import { PROFILE_STALE_OPACITY } from './ProfileSummaryView';
 import { useProfileFormat } from './use-profile-format';
@@ -82,6 +83,7 @@ export const ProfileHeroView = memo(function ProfileHeroView({
 }: ProfileHeroViewProps) {
   const { systemColors } = useTheme();
   const { t, count, monthName, grade } = useProfileFormat();
+  const stacked = heroStatsStack(useWindowDimensions().fontScale);
   const isEmpty = hero.key.endsWith('.none');
   const hardestLabel = grade(totals.hardest);
   const gradeColor = (hardestLabel ? getGradeColor(hardestLabel) : undefined) ?? DEFAULT_GRADE_COLOR;
@@ -185,18 +187,18 @@ export const ProfileHeroView = memo(function ProfileHeroView({
                 />
               </View>
             ) : null}
-            <View style={styles.stats}>
-              <Stat label={t('mobile.profileSummary.stats.sessions')} first>
+            <View style={stacked ? styles.statsStacked : styles.stats}>
+              <Stat label={t('mobile.profileSummary.stats.sessions')} first stacked={stacked}>
                 <Text variant="title2" emphasized numeric>
                   {totals.sessions}
                 </Text>
               </Stat>
-              <Stat label={t('mobile.profileSummary.stats.flashes')}>
+              <Stat label={t('mobile.profileSummary.stats.flashes')} stacked={stacked}>
                 <Text variant="title2" emphasized numeric>
                   {totals.flashes}
                 </Text>
               </Stat>
-              <Stat label={t('mobile.profileSummary.stats.hardest')}>
+              <Stat label={t('mobile.profileSummary.stats.hardest')} stacked={stacked}>
                 {hardestLabel ? (
                   <View style={styles.pillRow}>
                     <ProfileGradePill grade={hardestLabel} />
@@ -216,8 +218,21 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   );
 });
 
-function Stat({ label, first = false, children }: { label: string; first?: boolean; children: ReactNode }) {
+type StatProps = { label: string; first?: boolean; stacked: boolean; children: ReactNode };
+
+/** One number over its label; stacked (large text) the number leads its label on one row. */
+function Stat({ label, first = false, stacked, children }: StatProps) {
   const { systemColors } = useTheme();
+  if (stacked) {
+    return (
+      <View style={styles.statRow}>
+        {children}
+        <Text variant="footnote" tone="secondary" style={styles.statRowLabel}>
+          {label}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={[styles.stat, first ? null : [styles.statDivided, { borderColor: systemColors.separator }]]}>
       {children}
@@ -243,6 +258,9 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', marginTop: spacing[4] },
   stat: { flex: 1, gap: 2, alignItems: 'flex-start', justifyContent: 'flex-end' },
   statDivided: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: spacing[3] },
+  statsStacked: { marginTop: spacing[4], gap: spacing[2] },
+  statRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing[2] },
+  statRowLabel: { flexShrink: 1 },
   // Sits on the line of the other two numbers, which are title2 tall.
   pillRow: { minHeight: 28, justifyContent: 'center' },
   // A 44pt target round one footnote line.
