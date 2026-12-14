@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { climbOpinionReadsEnabled } from '../climb-opinion-rollout';
 
 /**
  * The grade rule for climbs whose grade comes from the people who climbed them,
@@ -10,7 +11,7 @@ import { sql, type SQL } from 'drizzle-orm';
  *     effect of an approved grade proposal). It is pinned: ticks do not move it
  *     until a newer proposal does;
  *  2. otherwise the climbers' vote: the average, over each climber, of the
- *     grade on their LATEST graded flash/send at the key. A climber who logs the
+ *     current grade at the key, including attempts after cutover. A climber who logs the
  *     climb five times still votes once. The first ascent is a vote of one, which
  *     is how "the first ascent sets the grade" works: there is no separate column;
  *  3. otherwise a grade the setter seeded before the first ascent graded it
@@ -124,6 +125,13 @@ export function climberVoteGradeArms(
     return { grade: sql``, gradedAt: sql`` };
   }
   const applies = climberVoteGradeAppliesSql(key.boardType);
+  if (climbOpinionReadsEnabled()) {
+    const decision = sql`COALESCE(${pinnedCommunityGradeSql(key)}, bq.avg_difficulty)`;
+    return {
+      grade: sql`WHEN ${applies} THEN COALESCE(${decision}, CASE WHEN s.tick_graded_at IS NULL THEN s.display_difficulty END)`,
+      gradedAt: sql`WHEN ${applies} THEN CASE WHEN ${decision} IS NOT NULL THEN now() AT TIME ZONE 'UTC' END`,
+    };
+  }
   return {
     grade: sql`WHEN ${applies} THEN ${climberVoteGradeSql(key, statsAlias)}`,
     gradedAt: sql`WHEN ${applies} THEN ${climberVoteGradedAtSql(key)}`,

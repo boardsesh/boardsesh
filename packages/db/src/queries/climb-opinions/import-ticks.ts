@@ -7,9 +7,10 @@ import {
   type NewBoardClimbRating,
 } from '../../schema/boards/unified';
 import { climbOpinionWritesEnabled } from '../climb-opinion-rollout';
-import { buildClimbOpinionValues, climbOpinionConflict } from './index';
+import { buildClimbOpinionValues, climbOpinionConflict, withdrawClimbOpinionIfNoTicks } from './index';
 
 type ImportDb = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'select' | 'insert'>;
+type PreviousKey = { climbUuid: string; angle: number };
 
 /** The caller holds the user's tick lock. Read only accepted provider-owned ticks,
  * excluding quarantined input, unrelated accounts and claimed native history. */
@@ -19,6 +20,7 @@ export async function syncImportedTickOpinions(
   boardType: string,
   source: 'aurora_pull' | 'json_import' | 'moonboard_import' | 'moonboard_csv',
   ids: readonly string[],
+  vacated: readonly PreviousKey[] = [],
 ) {
   if (!climbOpinionWritesEnabled()) {
     return [];
@@ -81,6 +83,37 @@ export async function syncImportedTickOpinions(
           .onConflictDoUpdate(climbOpinionConflict())
           .returning({ boardType: opinions.boardType, climbUuid: opinions.climbUuid, angle: opinions.angle })),
       );
+    }
+  }
+  // Re-check old keys only after all writes on this page, including moves
+  // into another tick's old angle. Retired UUIDs share a vote and a stats key.
+  const seen = new Set<string>();
+  for (let start = 0; start < vacated.length; start += 500) {
+    const batch = vacated.slice(start, start + 500);
+    const linked = await tx
+      .select({ alias: aliases.aliasUuid, canonical: aliases.canonicalUuid })
+      .from(aliases)
+      .where(
+        and(
+          eq(aliases.boardType, boardType),
+          inArray(
+            aliases.aliasUuid,
+            batch.map((key) => key.climbUuid),
+          ),
+        ),
+      );
+    const canonical = new Map(linked.map((row) => [row.alias, row.canonical]));
+    for (const previous of batch) {
+      const climbUuid = canonical.get(previous.climbUuid) ?? previous.climbUuid;
+      const identity = JSON.stringify([climbUuid, previous.angle]);
+      if (seen.has(identity)) {
+        continue;
+      }
+      seen.add(identity);
+      const key = { boardType, climbUuid, angle: previous.angle };
+      if (await withdrawClimbOpinionIfNoTicks(tx, { ...key, userId })) {
+        changed.push(key);
+      }
     }
   }
   return changed;

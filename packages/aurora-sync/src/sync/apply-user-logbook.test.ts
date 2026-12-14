@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
 
-// Stub only the stats recompute; keep the offset-inference helpers real so the
-// cross-source claim exercises the actual matching logic.
+// Keep the matching and offset inference real. Stub writes outside the simulated transaction.
 vi.mock('@boardsesh/db/queries', async (importActual) => {
   const actual = await importActual<typeof import('@boardsesh/db/queries')>();
-  return { ...actual, lockUserTicksForImport: vi.fn(), recomputeClimbStatsBulk: vi.fn() };
+  return {
+    ...actual,
+    lockUserTicksForImport: vi.fn(),
+    recomputeClimbStatsBulk: vi.fn(),
+    syncImportedTickOpinions: vi.fn().mockResolvedValue([]),
+  };
 });
 
-import { recomputeClimbStatsBulk } from '@boardsesh/db/queries';
-import { createTx, ascent, bid, type Row } from './__tests__/logbook-fixtures';
+import { recomputeClimbStatsBulk, syncImportedTickOpinions } from '@boardsesh/db/queries';
+import { createTx, ascent, bid, renderWhere, type Row } from './__tests__/logbook-fixtures';
 import { applyAuroraAscents, applyAuroraBids } from './apply-user-logbook';
 
 const recomputeMock = vi.mocked(recomputeClimbStatsBulk);
@@ -151,7 +153,7 @@ describe('applyAuroraAscents — cross-source claim', () => {
 
     const claimSelect = calls.filter((c) => c.kind === 'select')[1];
     expect(claimSelect).toBeDefined();
-    const rendered = new PgDialect().sqlToQuery(claimSelect.where as SQL);
+    const rendered = renderWhere(claimSelect);
 
     // Row-value tuple membership, not two independent column IN-lists.
     expect(rendered.sql).toContain('("boardsesh_ticks"."climb_uuid", "boardsesh_ticks"."angle") IN (');
@@ -169,7 +171,7 @@ describe('applyAuroraAscents — cross-source claim', () => {
     await applyAuroraAscents(tx as unknown as Db, 'kilter', 'user-1', [ascent()]);
 
     const claimSelect = calls.filter((c) => c.kind === 'select')[1];
-    const rendered = new PgDialect().sqlToQuery(claimSelect.where as SQL);
+    const rendered = renderWhere(claimSelect);
     const lower = rendered.sql.toLowerCase();
     // A row already carrying a real aurora_id must not be a claim candidate —
     // overwriting it would orphan the original upstream link.
@@ -429,12 +431,7 @@ describe('applyAuroraAscents — malformed-row isolation (#3520)', () => {
 
 describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
   it("does not abort the caller's transaction when Postgres refuses a row: rolls back to the savepoint and resolves", async () => {
-    // THE bug. applyAuroraAscents runs inside syncUserData's ONE transaction
-    // spanning every synced table plus the sync checkpoint, and ascents are
-    // applied BEFORE bids, tags and circuits. A throw here rolls all of them
-    // back and stops the watermark advancing, so the next cycle re-fetches the
-    // same row and re-crashes — forever. Resolving is what lets the rest of
-    // that loop run at all.
+    // The page checkpoint and later tables must survive one rejected row.
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const { tx, calls } = createTx({
@@ -459,6 +456,7 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
 
   it('replays the chunk row by row so only the refused row is lost', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
     try {
       const { tx, insertValues, calls } = createTx({
         selectResults: [[], []],
@@ -474,8 +472,10 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
       // Batched INSERT refused → three single-row INSERTs, two of which land.
       const landed = insertValues.flat().map((row) => row.auroraId);
       expect(landed).toEqual(['aur-ok-1', 'aur-ok-2']);
+      expect(syncImportedTickOpinions).toHaveBeenCalledWith(tx, 'user-1', 'kilter', 'aurora_pull', landed, []);
       expect(calls.filter((c) => c.kind === 'rollback')).toHaveLength(2); // batch + the one bad row
     } finally {
+      vi.unstubAllEnvs();
       warnSpy.mockRestore();
     }
   });
