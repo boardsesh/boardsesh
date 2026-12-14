@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { SheetTopBar } from '../SheetTopBar';
+import { BottomActionBar, type BottomAction } from '../BottomActionBar';
 import { Text } from '../Text';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { BoardCarousel } from '../board-discovery/BoardCarousel';
@@ -109,28 +109,31 @@ export function OnboardingBoardStep({
 
   const hasBoards = items.length > 0;
 
-  // The route hides the native header (a transparentModal), so the step draws
-  // its own top bar. With boards on screen, tapping a card is the answer and the
-  // picker is the alternative, so the trailing action is plain; with none,
-  // including a list that failed to load, the picker is the only way forward and
-  // is the prominent confirm. Never a dead end. The offline hatch is a decline,
-  // so it takes the leading slot, where iOS puts "Not Now".
+  // A decision screen, so its answers sit in large buttons at the bottom, in
+  // thumb reach (owner decision; docs/mobile/mobile-sheets-vs-routes.md, "Where
+  // actions go"). Finding a board leads: with boards on screen it is the way to
+  // one that isn't listed, and with none, including a list that failed to load,
+  // it is the only way forward. Never a dead end. The offline hatch is a decline
+  // and only exists when nothing can be shown, so it follows as the quiet second
+  // answer.
+  const actions = useMemo<BottomAction[]>(() => {
+    const findAction: BottomAction = {
+      title: hasBoards ? copy.findAnother : copy.findFirst,
+      onPress: onFindBoard,
+      testID: 'onboarding-board-find',
+    };
+    if (!onSkipUnusable) {
+      return [findAction];
+    }
+    return [findAction, { title: copy.offlineSkip, onPress: onSkipUnusable, testID: 'onboarding-board-skip' }];
+  }, [hasBoards, copy.findAnother, copy.findFirst, copy.offlineSkip, onFindBoard, onSkipUnusable]);
+
+  // The route hides the native header (a transparentModal) and the step has no
+  // top bar, so the top padding keeps the title clear of the status bar. The
+  // bottom bar adds the bottom safe area itself.
   return (
     <View style={[styles.root, { backgroundColor, paddingTop: insets.top }]} accessibilityViewIsModal>
-      <SheetTopBar
-        title=""
-        leading={onSkipUnusable ? { kind: 'cancel', label: copy.offlineSkip, onPress: onSkipUnusable } : undefined}
-        trailing={{
-          kind: 'forward',
-          label: hasBoards ? copy.findAnother : copy.findFirst,
-          onPress: onFindBoard,
-          prominent: !hasBoards,
-        }}
-      />
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, spacing[5]) }]}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView style={styles.root} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.copy}>
           <Text variant="title1">{copy.title}</Text>
           <Text variant="body" color={bodyColor} style={styles.description}>
@@ -160,6 +163,7 @@ export function OnboardingBoardStep({
           </>
         ) : null}
       </ScrollView>
+      <BottomActionBar placement="screen" emphasis="first" actions={actions} testID="onboarding-board-actions" />
     </View>
   );
 }

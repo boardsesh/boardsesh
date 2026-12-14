@@ -39,24 +39,21 @@ vi.mock('../../Text', () => ({
 vi.mock('../../ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('div', { 'data-testid': 'spinner' }),
 }));
-vi.mock('../../SheetTopBar', () => ({
-  // The top bar stub: its leading and trailing actions as clickable buttons.
-  SheetTopBar: ({
-    leading,
-    trailing,
+vi.mock('../../BottomActionBar', () => ({
+  // The bottom bar stub: its actions as clickable buttons, the emphasised one marked.
+  BottomActionBar: ({
+    actions,
+    emphasis,
+    placement,
   }: {
-    leading?: { label?: string; onPress: () => void };
-    trailing?: { label: string; onPress: () => void };
+    actions: { title: string; onPress: () => void }[];
+    emphasis?: string;
+    placement: string;
   }) =>
     createElement(
       'div',
-      null,
-      leading
-        ? createElement('button', { 'data-button': leading.label, onClick: leading.onPress }, leading.label)
-        : null,
-      trailing
-        ? createElement('button', { 'data-button': trailing.label, onClick: trailing.onPress }, trailing.label)
-        : null,
+      { 'data-testid': 'bottom-bar', 'data-emphasis': emphasis, 'data-placement': placement },
+      actions.map((action) => createElement('button', { key: action.title, onClick: action.onPress }, action.title)),
     ),
 }));
 vi.mock('../../board-discovery/BoardCarousel', () => ({
@@ -193,8 +190,11 @@ describe('OnboardingBoardStep', () => {
   });
 
   describe('with boards to choose from', () => {
-    it('keeps the full picker as the quiet alternative', () => {
-      const { container, props, getByText } = renderStep();
+    it('offers the full picker as the big button at the bottom', () => {
+      const { container, props, getByText, getByTestId } = renderStep();
+
+      expect(getByTestId('bottom-bar').getAttribute('data-placement')).toBe('screen');
+      expect(getByTestId('bottom-bar').getAttribute('data-emphasis')).toBe('first');
 
       expect(buttonTitles(container)).toEqual(['Find another board']);
       fireEvent.click(getByText('Find another board'));
@@ -233,8 +233,8 @@ describe('OnboardingBoardStep', () => {
       const onSkipUnusable = vi.fn();
       const { container, getByText } = renderStep({ boards: [], onSkipUnusable });
 
-      // Leading decline, then the trailing picker.
-      expect(buttonTitles(container)).toEqual(['Skip for now', 'Find my board']);
+      // The picker leads; the decline follows as the second answer.
+      expect(buttonTitles(container)).toEqual(['Find my board', 'Skip for now']);
       fireEvent.click(getByText('Skip for now'));
       expect(onSkipUnusable).toHaveBeenCalled();
     });

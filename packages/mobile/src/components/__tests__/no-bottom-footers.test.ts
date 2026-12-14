@@ -43,6 +43,10 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   // it, not now) and nothing to edit, so both sit at the bottom (owner decision,
   // the E1 entry page).
   'src/components/logbook-import/LogbookOfferPage.tsx',
+  // "Which board do you climb on?", the onboarding decision screen: the owner
+  // asked for Find my board (and the offline skip, when there is nothing to
+  // pick) as large buttons at the bottom instead of the top bar.
+  'src/components/onboarding/OnboardingBoardStep.tsx',
 ]);
 
 /** Where BottomActionBar is defined: not a use of it. */
