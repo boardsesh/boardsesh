@@ -524,7 +524,10 @@ canonicalised before any read; the month cap; `runCardRead`, whose one slot also
 draws the panel, so a caller cycling months or zones queues behind it and is shed with
 a 503; the month's numbers and panel held 60 seconds per access level, climber,
 month, zone and board (64 entries); concurrent identical loads coalesced; and the byte
-cache keyed on what is drawn. An owner's read is never kept under a stranger's key.
+cache keyed on what is drawn and on the access level. An owner's read or render is
+never kept under a stranger's key, not even when both draw the same picture: a shared
+byte entry would answer the stranger `Server-Timing: cache;desc=hit`, which says the
+owner hides nothing that month.
 
 **The owner's link.** A private profile has no public card, so
 `createProfileRecapShareLink(input: { month, timeZone, boardType })` mints one for the

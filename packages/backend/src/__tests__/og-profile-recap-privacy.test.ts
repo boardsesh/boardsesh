@@ -393,16 +393,18 @@ describe('/og/profile-recap cost', () => {
     expect(factReads.map((read) => read.viewerUserId)).toEqual([CLIMBER, null]);
   });
 
-  it('keys the bytes on what is drawn: an owner’s numbers never answer a stranger', async () => {
+  it('keys the bytes on the access level too: an owner’s render never answers a stranger', async () => {
     await insertNovemberSends(CLIMBER, 4, 'bytes');
     const lastRender = () => renderFamily.mock.calls.at(-1)?.[0] as { cacheKey: string; content: unknown };
 
-    // Same ticks visible to both: the same drawing, so sharing its bytes shows nothing new.
+    // Same ticks visible to both draw the same picture, and still never share an
+    // entry: a stranger's cache hit would say the owner hides nothing this month.
+    await request(signedQuery({ userId: CLIMBER }));
+    const ownerSame = lastRender();
     await card(CLIMBER);
     const strangerSame = lastRender();
-    await request(signedQuery({ userId: CLIMBER }));
-    expect(lastRender().content).toEqual(strangerSame.content);
-    expect(lastRender().cacheKey).toBe(strangerSame.cacheKey);
+    expect(strangerSame.content).toEqual(ownerSame.content);
+    expect(strangerSame.cacheKey).not.toBe(ownerSame.cacheKey);
 
     // One tick only the owner sees: the numbers differ, and so must the bytes' key.
     await db

@@ -85,13 +85,8 @@ export function loadProfileRecapCard(
   fontFamily: string,
 ): Promise<LoadedOgFamilyCard | null> {
   // The access level is part of every key: an owner's read never answers a stranger.
-  const key = [
-    request.signedByOwner ? 'owner' : 'public',
-    request.userId,
-    request.month,
-    request.timeZone,
-    request.boardType ?? '',
-  ].join('|');
+  const access = request.signedByOwner ? 'owner' : 'public';
+  const key = [access, request.userId, request.month, request.timeZone, request.boardType ?? ''].join('|');
   return coalesceCardLoad(`profile-recap:${key}`, async () => {
     const { publicProfile } = await runOgDocument<{
       publicProfile: { displayName: string | null; avatarUrl: string | null; isPrivate: boolean } | null;
@@ -115,7 +110,11 @@ export function loadProfileRecapCard(
       fontFamily,
     });
     return {
-      digest: digestDrawnData({ card: digestCard(null, content), panel: parts.panel.digest }),
+      // The access level is in the byte key as well. An owner's render and a
+      // stranger's draw the same picture whenever the owner hides nothing that
+      // month, and a shared entry would answer the stranger with
+      // `Server-Timing: cache;desc=hit`, saying so.
+      digest: digestDrawnData({ access, card: digestCard(null, content), panel: parts.panel.digest }),
       art: null,
       photo: parts.panel,
       content,
