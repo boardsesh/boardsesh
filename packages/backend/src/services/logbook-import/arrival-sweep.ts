@@ -49,7 +49,14 @@ import { readImportedTickTotals } from './status';
 export const LOGBOOK_ARRIVAL_SWEEP_CRON = '*/5 * * * *';
 const FRESH_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 const LINK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const CANDIDATES_PER_RUN = 200;
+const CANDIDATES_PER_RUN = 100;
+/**
+ * Time a run may spend waiting on PostHog. A flag answer is cached for 60 s
+ * and a miss can take 1.5 s, so 100 misses could outlast the queue's
+ * 240-second expiry. Once the budget is spent the run stops; the candidates
+ * left over are still candidates, read newest first, on the next run.
+ */
+const FLAG_CHECK_BUDGET_MS = 60_000;
 export const LOGBOOK_ARRIVED_NOTIFICATION_TYPE = 'logbook_import_arrived' as const;
 
 type Candidate = { userId: string; boardType: string };
@@ -165,12 +172,25 @@ async function enqueueArrivalPush(boss: PgBoss, candidate: Candidate, now: Date)
   });
 }
 
-export type LogbookArrivalSweepResult = { candidates: number; pushed: number; failures: number };
+export type LogbookArrivalSweepResult = {
+  candidates: number;
+  pushed: number;
+  failures: number;
+  /** Candidates left for the next run once the flag-check budget ran out. */
+  deferred: number;
+};
 
-export async function runLogbookArrivalSweep(boss: PgBoss, now: Date = new Date()): Promise<LogbookArrivalSweepResult> {
+export type LogbookArrivalSweepOptions = { flagCheckBudgetMs?: number };
+
+export async function runLogbookArrivalSweep(
+  boss: PgBoss,
+  now: Date = new Date(),
+  { flagCheckBudgetMs = FLAG_CHECK_BUDGET_MS }: LogbookArrivalSweepOptions = {},
+): Promise<LogbookArrivalSweepResult> {
   const candidates = await findArrivalCandidates(now);
-  const result: LogbookArrivalSweepResult = { candidates: candidates.length, pushed: 0, failures: 0 };
-  for (const candidate of candidates) {
+  const result: LogbookArrivalSweepResult = { candidates: candidates.length, pushed: 0, failures: 0, deferred: 0 };
+  let flagCheckMs = 0;
+  for (const [index, candidate] of candidates.entries()) {
     try {
       const totals = (await readImportedTickTotals(candidate.userId, candidate.boardType)).get(candidate.boardType);
       const firstImportedMs = totals?.firstImportedAt ? Date.parse(totals.firstImportedAt) : Number.NaN;
@@ -178,8 +198,16 @@ export async function runLogbookArrivalSweep(boss: PgBoss, now: Date = new Date(
       if (!totals || totals.sendsAdded === 0 || !firstArrival) {
         continue;
       }
-      // Asked last: it is the only step that leaves the database.
-      if (!(await logbookImportOnboardingFlag.isEnabledFor(candidate.userId))) {
+      // Asked last, only for a push that is otherwise due: it is the only step
+      // that leaves the database.
+      if (flagCheckMs >= flagCheckBudgetMs) {
+        result.deferred = candidates.length - index;
+        break;
+      }
+      const askedAt = performance.now();
+      const enabled = await logbookImportOnboardingFlag.isEnabledFor(candidate.userId);
+      flagCheckMs += performance.now() - askedAt;
+      if (!enabled) {
         continue;
       }
       if (await enqueueArrivalPush(boss, candidate, now)) {
@@ -200,7 +228,7 @@ export async function startLogbookArrivalSweep(boss: PgBoss): Promise<void> {
   await boss.schedule(LOGBOOK_ARRIVAL_SWEEP_QUEUE, LOGBOOK_ARRIVAL_SWEEP_CRON, null, { tz: 'UTC' });
   await boss.work(LOGBOOK_ARRIVAL_SWEEP_QUEUE, async () => {
     const result = await runLogbookArrivalSweep(boss);
-    if (result.pushed + result.failures > 0) {
+    if (result.pushed + result.failures + result.deferred > 0) {
       logger.info('[LogbookArrival] Sweep', result);
     }
   });

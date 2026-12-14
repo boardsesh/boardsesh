@@ -104,11 +104,17 @@ describe('runLogbookArrivalSweep', () => {
     const userId = await linkedKilterClimber('fresh', { sends: 3 });
     const { boss, send } = fakeBoss();
 
-    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({ candidates: 1, pushed: 1, failures: 0 });
+    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({
+      candidates: 1,
+      pushed: 1,
+      failures: 0,
+      deferred: 0,
+    });
     expect(await runLogbookArrivalSweep(boss, new Date(SWEEP_NOW.getTime() + 5 * 60 * 1000))).toEqual({
       candidates: 0,
       pushed: 0,
       failures: 0,
+      deferred: 0,
     });
 
     const notices = await arrivalNotices(userId);
@@ -145,7 +151,12 @@ describe('runLogbookArrivalSweep', () => {
     ]);
     const { boss } = fakeBoss();
 
-    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({ candidates: 1, pushed: 1, failures: 0 });
+    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({
+      candidates: 1,
+      pushed: 1,
+      failures: 0,
+      deferred: 0,
+    });
     expect(await arrivalMarks(userId)).toEqual([{ boardType: 'tension', notifiedAt: SWEEP_NOW }]);
   });
 
@@ -192,7 +203,12 @@ describe('runLogbookArrivalSweep', () => {
     ]);
     const { boss, send } = fakeBoss();
 
-    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({ candidates: 2, pushed: 0, failures: 0 });
+    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({
+      candidates: 2,
+      pushed: 0,
+      failures: 0,
+      deferred: 0,
+    });
     expect(send).not.toHaveBeenCalled();
     for (const userId of [attemptsOnly, relinked, oldLink, staleMoon]) {
       expect(await arrivalNotices(userId)).toEqual([]);
@@ -200,12 +216,42 @@ describe('runLogbookArrivalSweep', () => {
     }
   });
 
+  it('asks the flag only for a push that is otherwise due', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'logbook-import-onboarding');
+    await linkedKilterClimber('due', {});
+    await linkedKilterClimber('no-sends', { sends: 0, attempts: 2 });
+    const asked = vi.spyOn(logbookImportOnboardingFlag, 'isEnabledFor');
+
+    expect(await runLogbookArrivalSweep(fakeBoss().boss, SWEEP_NOW)).toMatchObject({ candidates: 2, pushed: 1 });
+    expect(asked.mock.calls).toEqual([[climber('due')]]);
+    asked.mockRestore();
+  });
+
+  it('leaves due pushes for the next run once the flag-check budget is spent', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'logbook-import-onboarding');
+    const userId = await linkedKilterClimber('over-budget', {});
+
+    expect(await runLogbookArrivalSweep(fakeBoss().boss, SWEEP_NOW, { flagCheckBudgetMs: 0 })).toEqual({
+      candidates: 1,
+      pushed: 0,
+      failures: 0,
+      deferred: 1,
+    });
+    expect(await arrivalMarks(userId)).toEqual([]);
+    expect(await runLogbookArrivalSweep(fakeBoss().boss, SWEEP_NOW)).toMatchObject({ pushed: 1, deferred: 0 });
+  });
+
   it('pushes nothing while the flag is off for the climber', async () => {
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'logbook-import-onboarding=false');
     const userId = await linkedKilterClimber('flag-off', {});
     const { boss, send } = fakeBoss();
 
-    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({ candidates: 1, pushed: 0, failures: 0 });
+    expect(await runLogbookArrivalSweep(boss, SWEEP_NOW)).toEqual({
+      candidates: 1,
+      pushed: 0,
+      failures: 0,
+      deferred: 0,
+    });
     expect(send).not.toHaveBeenCalled();
     expect(await arrivalMarks(userId)).toEqual([]);
   });
@@ -218,6 +264,7 @@ describe('runLogbookArrivalSweep', () => {
       candidates: 1,
       pushed: 0,
       failures: 1,
+      deferred: 0,
     });
     expect(await arrivalMarks(userId)).toEqual([]);
     expect(await arrivalNotices(userId)).toEqual([]);

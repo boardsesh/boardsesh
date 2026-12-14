@@ -28,13 +28,19 @@ Otherwise the first rule that matches picks the audience:
 | `NEW_ACCOUNT` | The account is 7 days old or less |
 | `FEW_TICKS` | 11 lifetime ticks or fewer, 0 included |
 
-The guards are one row of primary-key and user-indexed lookups; the tick facts are one aggregate over the climber's ticks. The app calls it at launch, so keep it that cheap.
+The app asks at every launch, so the reads go cheapest first and stop at the first answer (`services/logbook-import/offer.ts`, `offer-tick-probes.ts`). `boardsesh_ticks` has no index on `origin` or `created_at`, so a filter on either reads one heap page per tick; until an offer is likely, every tick read is a LIMIT or a few single-row index probes.
+
+1. One row: the offer row and the account by primary key, then the three link checks. Postgres runs each link check only when it gets to it, so a climber who saw the offer reads no link table.
+2. The 12 oldest ticks by climbed date, through (user_id, climbed_at). An imported tick in them ends it; imported history is usually older than anything logged here. Fewer than 12 rows is the whole logbook, and the rules run on it in memory.
+3. Twelve or more rules out `FEW_TICKS`. An account older than 7 days then needs `STARTED_FROM_ZERO`: 5 climbing days, found a day at a time with one (user_id, climbed_at) probe each, and a log 60 days old, found in the oldest page, from the least recent `updated_at` (one probe of the sync cursor index), or else by a scan that stops at the first old log. That last scan only runs when every tick was touched in the last 60 days, nearly always a climber in their first weeks here.
+4. The board types, one (user_id, board_type) probe each. All without an import path ends it; a mix counts ticks per type from that index alone.
+5. Only then the one aggregate over every tick, which also checks for any imported tick. The app records `SHOWN` when it paints the offer, so this runs about once per climber.
 
 `recordLogbookImportOffer(event)`: `SHOWN` stamps `user_logbook_import_offers.shown_at` once (the first write wins), so the offer shows once per account. `STARTED` and `DECLINED` store the answer in `outcome`; the latest answer wins.
 
 ## Import status per brand
 
-`logbookImports` returns one row per brand the climber linked, asked to import, or holds imported ticks for, in a fixed brand order. It is empty for everyone else.
+`logbookImports` returns one row per brand the climber linked (a board login or a board account mapping) or asked to import (a MoonBoard request), in a fixed brand order. It is empty for everyone else, and then reads only those three small per-user tables: the imported-tick count runs only for the linked brands. A file import with no link is not listed; the climber watched it finish in the app.
 
 | Source | State |
 | --- | --- |
@@ -45,7 +51,7 @@ The guards are one row of primary-key and user-indexed lookups; the tick facts a
 | Anything else with a login | `QUEUED` |
 | MoonBoard request `complete` / `running` / `pending` or `retryable` | `DONE` / `COPYING` / `QUEUED` |
 | MoonBoard request `needs-attention` | `NEEDS_RELINK` when the reason is a rejected or unreadable login, else `FAILED` |
-| No login, imported ticks (a file import) | `DONE` |
+| A mapping with no login, imported ticks | `DONE` |
 
 `ticksAdded` counts the brand's imported ticks, with Aurora's duplicate twins counted once, the same rows the logbook shows. `finishedAt` is when the logbook first arrived: the MoonBoard import's completion, else when the first imported tick landed (an Aurora pull copies the upstream log's `created_at`, so its rows are dated by `aurora_synced_at`, stamped when the row is written). It is set only for `DONE` and `NEEDS_RELINK`, and routine syncs never move it, so the app can show the "your logbook is in" card only for a recent `finishedAt`. `arrivalSeenAt` is when the climber closed that brand's replay.
 
@@ -69,7 +75,7 @@ A pg-boss sweep (`logbook-arrival-sweep`, every 5 minutes, `services/logbook-imp
 - a MoonBoard import that completed in the last 2 days;
 - a board login created in the last 7 days whose copy finished, and whose first imported tick landed in the last 7 days. A climber who re-links an old login gets no push.
 
-Candidates are read newest first, 200 a run, so climbers skipped for now (flag off, no sends yet) cannot crowd out a fresh arrival.
+Candidates are read newest first, 100 a run, so climbers skipped for now (flag off, no sends yet) cannot crowd out a fresh arrival. A run spends at most 60 seconds waiting on the flag, well inside the job's 240-second expiry; once that is spent it stops, and the rest are still candidates on the next run.
 
 A brand with no imported sends gets no push. For the rest, the flag is asked last, then one transaction writes `user_logbook_imports.arrival_notified_at`, a `logbook_import_arrived` notification and one delivery per active device, and queues them on the shared push queue. The mark is written only where none exists, so each climber gets one push per brand, ever. A failed enqueue rolls the mark back and the next sweep tries again.
 

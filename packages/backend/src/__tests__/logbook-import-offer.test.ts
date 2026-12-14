@@ -203,6 +203,46 @@ describe('guards', () => {
   });
 });
 
+describe('a logbook longer than one page', () => {
+  it('finds an imported tick the oldest page does not hold', async () => {
+    const userId = await createClimber('late-import', { accountCreatedAt: daysBefore(2), tickCount: 20 });
+    await insertTicks(userId, [{ climbUuid: CLIMB, origin: 'json_import', climbedAt: NOW }]);
+    expect(await getLogbookImportOffer(userId, null, NOW)).toBeNull();
+  });
+
+  it('counts a first log 60 days old even when its climb date is recent', async () => {
+    const userId = await createClimber('old-log-new-date', {
+      accountCreatedAt: OLD_ACCOUNT,
+      tickCount: 20,
+      firstTickDaysAgo: 10,
+      climbingDays: 5,
+    });
+    await insertTicks(userId, [{ climbUuid: CLIMB, climbedAt: NOW, createdAt: daysBefore(61) }]);
+    expect(await getLogbookImportOffer(userId, null, NOW)).toMatchObject({
+      audience: 'STARTED_FROM_ZERO',
+      tickCount: 21,
+    });
+  });
+
+  it('names the board with the most ticks when the climber also sprays', async () => {
+    const mostlySpray = await createClimber('mostly-spray', {
+      accountCreatedAt: daysBefore(2),
+      tickCount: 14,
+      boardType: 'spray',
+    });
+    await insertTicks(mostlySpray, [{ climbUuid: CLIMB, climbedAt: NOW }]);
+    expect(await getLogbookImportOffer(mostlySpray, 'kilter', NOW)).toBeNull();
+
+    const mostlyKilter = await createClimber('mostly-kilter', { accountCreatedAt: daysBefore(2), tickCount: 14 });
+    await insertTicks(mostlyKilter, [{ climbUuid: SPRAY_CLIMB, boardType: 'spray', climbedAt: NOW }]);
+    expect(await getLogbookImportOffer(mostlyKilter, null, NOW)).toMatchObject({
+      audience: 'NEW_ACCOUNT',
+      boardType: 'kilter',
+      tickCount: 15,
+    });
+  });
+});
+
 describe('recordLogbookImportOfferEvent', () => {
   it('keeps the first SHOWN time and records the answer', async () => {
     const userId = await createClimber('events', { accountCreatedAt: daysBefore(2), tickCount: 0 });

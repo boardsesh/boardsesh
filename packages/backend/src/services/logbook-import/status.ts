@@ -80,14 +80,17 @@ const importedTickLandedAt = sql`COALESCE(${boardseshTicks.auroraSyncedAt}, ${bo
 /**
  * Imported ticks per board type, Aurora's duplicate twins counted once (the
  * same rows the logbook shows). `firstImportedAt` is when the first of them
- * landed in Boardsesh.
+ * landed in Boardsesh. `boardTypes` limits the read to those brands, through
+ * (user_id, board_type); `boardsesh_ticks` has no index on `origin`, so an
+ * unlimited read visits every tick the climber logged.
  */
 export async function readImportedTickTotals(
   userId: string,
-  boardType?: string,
+  boardTypes?: string | readonly string[],
 ): Promise<Map<string, ImportedTickTotals>> {
+  const brands = typeof boardTypes === 'string' ? [boardTypes] : boardTypes;
   const scope = (ticks: typeof boardseshTicks) =>
-    boardType ? and(eq(ticks.userId, userId), eq(ticks.boardType, boardType))! : eq(ticks.userId, userId);
+    brands ? and(eq(ticks.userId, userId), inArray(ticks.boardType, [...brands]))! : eq(ticks.userId, userId);
   const rows = await db
     .select({
       boardType: boardseshTicks.boardType,
@@ -163,33 +166,47 @@ function iso(value: Date | null | undefined): string | null {
 }
 
 /**
- * One row per importable brand the climber linked, asked to import or holds
- * imported ticks for, in the order of IMPORTABLE_BOARD_TYPES.
+ * One row per importable brand the climber linked (a stored board login, a
+ * board account mapping) or asked to import (a MoonBoard request), in the
+ * order of IMPORTABLE_BOARD_TYPES. A climber with none gets an empty list from
+ * three small indexed reads; the imported-tick aggregate runs only for the
+ * linked brands. A file import with no link is not listed: the climber watched
+ * it finish in the app.
  *
  * `finishedAt` is when the brand's logbook first arrived: the MoonBoard import's
  * completion, else when the first imported tick of that brand landed, else (a
  * finished copy of an empty logbook) the link's latest sync.
  */
 export async function getLogbookImports(userId: string): Promise<LogbookImportStatus[]> {
-  const [credentials, mappings, moonBoardJob, tickTotals, marks] = await Promise.all([
+  const [credentials, mappings, moonBoardJob] = await Promise.all([
     readCredentials(userId),
     db
       .select({ boardType: userBoardMappings.boardType, linkedAt: userBoardMappings.linkedAt })
       .from(userBoardMappings)
       .where(eq(userBoardMappings.userId, userId)),
     readLatestMoonBoardJob(userId),
-    readImportedTickTotals(userId),
+  ]);
+  const credentialByBoard = new Map(credentials.map((credential) => [credential.boardType, credential]));
+  const mappingByBoard = new Map(mappings.map((mapping) => [mapping.boardType, mapping]));
+  const linkedBoards = IMPORTABLE_BOARD_TYPES.filter(
+    (boardType) =>
+      credentialByBoard.has(boardType) ||
+      mappingByBoard.has(boardType) ||
+      (boardType === 'moonboard' && moonBoardJob !== null),
+  );
+  if (linkedBoards.length === 0) {
+    return [];
+  }
+  const [tickTotals, marks] = await Promise.all([
+    readImportedTickTotals(userId, linkedBoards),
     db
       .select({ boardType: userLogbookImports.boardType, arrivalSeenAt: userLogbookImports.arrivalSeenAt })
       .from(userLogbookImports)
       .where(eq(userLogbookImports.userId, userId)),
   ]);
-  const credentialByBoard = new Map(credentials.map((credential) => [credential.boardType, credential]));
-  const mappingByBoard = new Map(mappings.map((mapping) => [mapping.boardType, mapping]));
   const seenByBoard = new Map(marks.map((mark) => [mark.boardType, mark.arrivalSeenAt]));
 
-  const rows: LogbookImportStatus[] = [];
-  for (const boardType of IMPORTABLE_BOARD_TYPES) {
+  return linkedBoards.map((boardType): LogbookImportStatus => {
     const totals = tickTotals.get(boardType) ?? null;
     const ticksAdded = totals?.ticksAdded ?? 0;
     const mapping = mappingByBoard.get(boardType);
@@ -210,25 +227,22 @@ export async function getLogbookImports(userId: string): Promise<LogbookImportSt
       });
       startedAt = iso(credential.createdAt);
       finishedAt = finishedAt ?? iso(credential.lastSyncAt);
-    } else if (mapping || ticksAdded > 0) {
-      // No login to sync with: a file import, or a link whose login is gone.
-      state = ticksAdded > 0 ? 'DONE' : 'NOT_LINKED';
     } else {
-      continue;
+      // A mapping with no login to sync with: the login is gone.
+      state = 'NOT_LINKED';
     }
     if (state === 'NOT_LINKED' && ticksAdded > 0) {
       state = 'DONE';
     }
-    rows.push({
+    return {
       boardType,
       state,
       ticksAdded,
       startedAt,
       finishedAt: state === 'DONE' || state === 'NEEDS_RELINK' ? finishedAt : null,
       arrivalSeenAt: iso(seenByBoard.get(boardType)),
-    });
-  }
-  return rows;
+    };
+  });
 }
 
 /** Store that the climber closed one brand's arrival replay. The first close is kept. */

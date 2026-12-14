@@ -68,7 +68,7 @@ describe('moonBoardJobState', () => {
 });
 
 describe('getLogbookImports', () => {
-  it('reports each brand the climber linked or imported, in a fixed order', async () => {
+  it('reports each brand the climber linked, in a fixed order, leaving out a file import with no link', async () => {
     const userId = `${PREFIX}mixed`;
     await insertClimber(userId, daysBefore(30));
     await insertClimb(climb('tension-climb'), 'tension');
@@ -121,14 +121,6 @@ describe('getLogbookImports', () => {
         startedAt: daysBefore(2).toISOString(),
         finishedAt: daysBefore(1.5).toISOString(),
         arrivalSeenAt: daysBefore(0.5).toISOString(),
-      },
-      {
-        boardType: 'decoy',
-        state: 'DONE',
-        ticksAdded: 1,
-        startedAt: null,
-        finishedAt: daysBefore(3).toISOString(),
-        arrivalSeenAt: null,
       },
       {
         boardType: 'moonboard',
