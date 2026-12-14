@@ -357,7 +357,9 @@
         "sends_one": "{{count}} croix",
         "sends_other": "{{count}} croix",
         "days_one": "{{count}} jour",
-        "days_other": "{{count}} jours"
+        "days_other": "{{count}} jours",
+        "flashes_one": "{{count}} flash",
+        "flashes_other": "{{count}} flashs"
       },
       "stats": {
         "sessions": "Sessions",
@@ -426,25 +428,41 @@
         "subline": "{{counts}}. La plus dure : {{hardest}}.",
         "sublineFlat": "{{counts}}.",
         "rowA11y_one": "{{grade}}, {{count}} croix",
-        "rowA11y_other": "{{grade}}, {{count}} croix"
+        "rowA11y_other": "{{grade}}, {{count}} croix",
+        "rowA11yFlashes": "{{grade}}, {{sends}}, {{flashes}}",
+        "legend": "La partie contourée de chaque barre : les flashs",
+        "anglesTitle": "Angles",
+        "anglesHeadline": "Croix par angle du board",
+        "angleRowA11y": "{{angle}} degrés, {{sends}}"
       },
       "months": {
         "title": "Mois par mois",
         "headline": "Mois le plus chargé : {{month}}, {{sends}}",
         "subline": "Croix par mois",
         "barA11y": "{{month}} : {{sends}}",
-        "emptyA11y": "{{month}} : rien de noté"
+        "emptyA11y": "{{month}} : rien de noté",
+        "rowA11y": "{{month}} : {{sends}}, {{days}}",
+        "emptyRow": "Rien de noté",
+        "detailSubline": "Croix et jours de grimpe par mois"
       },
       "days": {
         "title": "Jours de grimpe",
         "headline": "{{days}} sur le mur en {{month}}",
-        "gridA11y": "{{month}}. Jours grimpés : {{days}}."
+        "gridA11y": "{{month}}. Jours grimpés : {{days}}.",
+        "weeksTitle": "12 dernières semaines",
+        "monthHeadline": "{{days}} sur le mur",
+        "scopeLine": "{{days}} sur le mur · {{scope}}",
+        "weekReadout": "Semaine du {{date}} : {{sends}}, {{days}}"
       },
       "topSends": {
         "title": "Meilleures croix",
         "meta": "{{angle}}° · {{date}}",
         "untitled": "Bloc sans nom",
-        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}",
+        "detailHeadline_one": "Ta meilleure croix",
+        "detailHeadline_other": "Tes {{count}} meilleures croix",
+        "detailHeadlineOther_one": "La meilleure croix de {{name}}",
+        "detailHeadlineOther_other": "Les {{count}} meilleures croix de {{name}}"
       },
       "logbook": {
         "title": "Carnet",
@@ -467,6 +485,10 @@
       "edit": {
         "sections": "Modifier les sections",
         "description": "Choisis ce qu'affiche ton profil, et dans quel ordre."
+      },
+      "detail": {
+        "emptyTitle": "Rien ici pour l'instant",
+        "emptyBody": "Aucune croix sur cette période. Choisis une autre période sur le profil."
       }
     }
   }

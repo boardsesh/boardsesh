@@ -14,7 +14,9 @@
 // Sections Edited { hidden_count, reordered }: once when Edit sections closes
 // after a change, counting every hidden section and whether the order moved.
 // Section Tapped { section, own }: a card's See all or a row in it. The logbook
-// card reports through Logbook Opened instead, so it has no section here.
+// card reports through Logbook Opened instead, so it has no section here. The Grades,
+// Climbing days, Month by month and Top sends cards open a detail screen with their See all
+// and report `grades`, `climbingDays`, `months` and `topSends`.
 // Recap Played { kind, pages_viewed, completed }: once when the recap story
 // closes. `pages_viewed` counts distinct pages shown; `completed` means the
 // closing page was reached.
@@ -40,7 +42,14 @@ export type ProfileSummaryEventName = (typeof PROFILE_SUMMARY_EVENTS)[keyof type
 export type ProfileSummaryPeriodProperty = 'month' | 'year' | 'allTime';
 
 /** The Profile sections a tap can come from; ids, never labels. */
-export const PROFILE_SUMMARY_TAP_SECTIONS = ['topSends', 'sessions', 'social'] as const;
+export const PROFILE_SUMMARY_TAP_SECTIONS = [
+  'topSends',
+  'sessions',
+  'social',
+  'grades',
+  'climbingDays',
+  'months',
+] as const;
 export type ProfileSummaryTapSection = (typeof PROFILE_SUMMARY_TAP_SECTIONS)[number];
 
 export type ImportHintAction = 'shown' | 'opened' | 'dismissed';

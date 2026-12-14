@@ -4,6 +4,7 @@ import {
   importHintEvent,
   logbookOpenedFromProfile,
   PROFILE_SUMMARY_EVENTS,
+  PROFILE_SUMMARY_TAP_SECTIONS,
   profileScopeChanged,
   profileSectionTapped,
   profileSectionsEdited,
@@ -37,6 +38,18 @@ describe('profile summary events', () => {
       name: 'Profile Section Tapped',
       properties: { section: 'topSends', own: false },
     });
+    // The three cards that open a detail screen report by their own section id.
+    for (const section of ['grades', 'climbingDays', 'months'] as const) {
+      expect(profileSectionTapped({ section, own: true }).properties).toEqual({ section, own: true });
+    }
+    expect(PROFILE_SUMMARY_TAP_SECTIONS).toEqual([
+      'topSends',
+      'sessions',
+      'social',
+      'grades',
+      'climbingDays',
+      'months',
+    ]);
   });
 
   it('describes a recap with its kind and counts only: no month, climb or user', () => {

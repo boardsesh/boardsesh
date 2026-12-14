@@ -15,6 +15,7 @@ export type MonthBarsCardProps = {
   months: readonly ProfileMonthEntry[];
   /** The month to highlight (`ProfileSummary.focusMonth`), or null. */
   selectedMonth: string | null;
+  onSeeAll?: () => void;
 };
 
 const PLOT_HEIGHT = 88;
@@ -66,7 +67,7 @@ const keyOf = (item: MonthColumnItem) => item.month;
  * nothing logged between two that have ticks is an empty slot with no count, so a gap reads as a
  * gap. The selected month is the accent bar; the strip opens on it.
  */
-export const MonthBarsCard = memo(function MonthBarsCard({ months, selectedMonth }: MonthBarsCardProps) {
+export const MonthBarsCard = memo(function MonthBarsCard({ months, selectedMonth, onSeeAll }: MonthBarsCardProps) {
   const { t, monthName, monthShort, count } = useProfileFormat();
   const items = useMemo(
     () =>
@@ -104,6 +105,7 @@ export const MonthBarsCard = memo(function MonthBarsCard({ months, selectedMonth
   return (
     <ProfileCard
       title={t('mobile.profileSummary.months.title')}
+      action={onSeeAll ? { label: t('mobile.profileSummary.seeAll'), onPress: onSeeAll } : undefined}
       headline={t('mobile.profileSummary.months.headline', {
         month: monthName(busiest.month),
         sends: count('sends', busiest.sends),

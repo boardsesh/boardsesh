@@ -4,7 +4,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
 import { monthStartUtc } from './scope-label';
 
-export type CountKind = 'sends' | 'days';
+export type CountKind = 'sends' | 'days' | 'flashes';
 
 /**
  * Locale-aware text for the Profile summary views: counts with their plural form, months and
@@ -23,6 +23,8 @@ export function useProfileFormat() {
           return t('mobile.profileSummary.counts.sends', { count: value });
         case 'days':
           return t('mobile.profileSummary.counts.days', { count: value });
+        case 'flashes':
+          return t('mobile.profileSummary.counts.flashes', { count: value });
       }
     },
     [t],
