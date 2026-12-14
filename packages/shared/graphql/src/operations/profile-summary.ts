@@ -6,7 +6,8 @@ export type { ProfileRecapKind, ProfileSummaryInput, ProfileSummaryPeriod } from
 /**
  * The Profile tab summary for one scope (epic #8682): hero sentence, totals,
  * board and angle counts, grade pyramid, top sends with their board art, month
- * series and the monthly recap, all from `buildProfileSummary` on the server.
+ * series, the 12-week series with its consistency score and the monthly recap,
+ * all from `buildProfileSummary` on the server.
  * Readable without signing in; the server applies the `userTicks` privacy rules.
  */
 export const GET_PROFILE_SUMMARY = gql`
@@ -29,6 +30,7 @@ export const GET_PROFILE_SUMMARY = gql`
 
   fragment ProfileGradePyramidRowFields on ProfileGradePyramidRow {
     difficulty
+    boardType
     sends
     flashes
   }
@@ -72,6 +74,8 @@ export const GET_PROFILE_SUMMARY = gql`
         key
         params {
           sends
+          sessions
+          climbingDays
           month
           year
           hardest {
@@ -108,6 +112,17 @@ export const GET_PROFILE_SUMMARY = gql`
           ...ProfileGradeRefFields
         }
         climbingDays
+      }
+      weekSeries {
+        weekStart
+        sends
+        ticks
+        sessions
+        climbingDays
+      }
+      consistency {
+        activeWeeks
+        totalWeeks
       }
       focusMonth
       recap {

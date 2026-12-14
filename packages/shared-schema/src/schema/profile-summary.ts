@@ -66,6 +66,10 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
   type ProfileHeroParams {
     "Distinct climbs sent in what the summary covers."
     sends: Int!
+    "Sessions in what the summary covers (totals.sessions), attempt-only ones included."
+    sessions: Int!
+    "Local days with any tick in what the summary covers (totals.climbingDays)."
+    climbingDays: Int!
     "YYYY-MM: the summary's month, or for a soFar sentence the month that had no send."
     month: String
     year: Int
@@ -108,9 +112,15 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     ticks: Int!
   }
 
-  "Distinct climbs sent at one grade; flashes is the part of sends that was flashed."
+  """
+  Distinct climbs sent at one grade on one board; flashes is the part of sends
+  that was flashed. Label it on its board's scale: MoonBoard reads id 16 as
+  6A/V2 where every other board reads 6a/V3.
+  """
   type ProfileGradePyramidRow {
     difficulty: Int!
+    "The board the row's sends are on, which decides how its grade reads."
+    boardType: String!
     sends: Int!
     flashes: Int!
   }
@@ -148,6 +158,27 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     climbingDays: [String!]!
   }
 
+  "One local ISO week (Monday to Sunday) of the trailing weekly series."
+  type ProfileWeekEntry {
+    "The week's Monday, YYYY-MM-DD."
+    weekStart: String!
+    "Distinct climbs sent that week."
+    sends: Int!
+    "Every tick that week, attempts included."
+    ticks: Int!
+    "Distinct sessions that week. A session running past Sunday midnight counts in both weeks."
+    sessions: Int!
+    "Distinct local days with any tick."
+    climbingDays: Int!
+  }
+
+  "How many weeks of the weekly series had any tick, attempts included."
+  type ProfileConsistency {
+    activeWeeks: Int!
+    "Always 12, the length of weekSeries."
+    totalWeeks: Int!
+  }
+
   "One send in a recap session."
   type ProfileRecapTile {
     difficulty: Int
@@ -181,11 +212,18 @@ export const profileSummaryTypeDefs = /* GraphQL */ `
     "Every board and layout in the resolved period, whichever is chosen."
     boards: [ProfileBoardCount!]!
     angles: [ProfileAngleCount!]!
-    "Hardest grade first, only grades with a send."
+    "Hardest grade first, one row per grade and board, only grades with a send."
     gradePyramid: [ProfileGradePyramidRow!]!
     "At most 12, hardest first."
     topSends: [ProfileTopSend!]!
     monthSeries: [ProfileMonthEntry!]!
+    """
+    Exactly 12 local ISO weeks on the chosen board, oldest first, empty weeks
+    included. They end with the current week, or with the last week of a past
+    month or year in scope. Not filtered by period.
+    """
+    weekSeries: [ProfileWeekEntry!]!
+    consistency: ProfileConsistency!
     "The month the calendar and the recap describe (YYYY-MM)."
     focusMonth: String
     recap: ProfileRecap

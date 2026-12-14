@@ -9051,9 +9051,23 @@ export type ProfileBoardCount = {
   ticks: Scalars['Int']['output'];
 };
 
-/** Distinct climbs sent at one grade; flashes is the part of sends that was flashed. */
+/** How many weeks of the weekly series had any tick, attempts included. */
+export type ProfileConsistency = {
+  __typename?: 'ProfileConsistency';
+  activeWeeks: Scalars['Int']['output'];
+  /** Always 12, the length of weekSeries. */
+  totalWeeks: Scalars['Int']['output'];
+};
+
+/**
+ * Distinct climbs sent at one grade on one board; flashes is the part of sends
+ * that was flashed. Label it on its board's scale: MoonBoard reads id 16 as
+ * 6A/V2 where every other board reads 6a/V3.
+ */
 export type ProfileGradePyramidRow = {
   __typename?: 'ProfileGradePyramidRow';
+  /** The board the row's sends are on, which decides how its grade reads. */
+  boardType: Scalars['String']['output'];
   difficulty: Scalars['Int']['output'];
   flashes: Scalars['Int']['output'];
   sends: Scalars['Int']['output'];
@@ -9068,11 +9082,15 @@ export type ProfileGradeRef = {
 
 export type ProfileHeroParams = {
   __typename?: 'ProfileHeroParams';
+  /** Local days with any tick in what the summary covers (totals.climbingDays). */
+  climbingDays: Scalars['Int']['output'];
   hardest?: Maybe<ProfileGradeRef>;
   /** YYYY-MM: the summary's month, or for a soFar sentence the month that had no send. */
   month?: Maybe<Scalars['String']['output']>;
   /** Distinct climbs sent in what the summary covers. */
   sends: Scalars['Int']['output'];
+  /** Sessions in what the summary covers (totals.sessions), attempt-only ones included. */
+  sessions: Scalars['Int']['output'];
   year?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -9141,9 +9159,10 @@ export type ProfileSummary = {
   angles: Array<ProfileAngleCount>;
   /** Every board and layout in the resolved period, whichever is chosen. */
   boards: Array<ProfileBoardCount>;
+  consistency: ProfileConsistency;
   /** The month the calendar and the recap describe (YYYY-MM). */
   focusMonth?: Maybe<Scalars['String']['output']>;
-  /** Hardest grade first, only grades with a send. */
+  /** Hardest grade first, one row per grade and board, only grades with a send. */
   gradePyramid: Array<ProfileGradePyramidRow>;
   hero: ProfileHeroSentence;
   monthSeries: Array<ProfileMonthEntry>;
@@ -9152,6 +9171,12 @@ export type ProfileSummary = {
   /** At most 12, hardest first. */
   topSends: Array<ProfileTopSend>;
   totals: ProfileSummaryTotals;
+  /**
+   * Exactly 12 local ISO weeks on the chosen board, oldest first, empty weeks
+   * included. They end with the current week, or with the last week of a past
+   * month or year in scope. Not filtered by period.
+   */
+  weekSeries: Array<ProfileWeekEntry>;
 };
 
 export type ProfileSummaryInput = {
@@ -9238,6 +9263,21 @@ export type ProfileTopSend = {
   renderBoard?: Maybe<RenderBoardConfig>;
   /** flash or send. */
   status: TickStatus;
+};
+
+/** One local ISO week (Monday to Sunday) of the trailing weekly series. */
+export type ProfileWeekEntry = {
+  __typename?: 'ProfileWeekEntry';
+  /** Distinct local days with any tick. */
+  climbingDays: Scalars['Int']['output'];
+  /** Distinct climbs sent that week. */
+  sends: Scalars['Int']['output'];
+  /** Distinct sessions that week. A session running past Sunday midnight counts in both weeks. */
+  sessions: Scalars['Int']['output'];
+  /** Every tick that week, attempts included. */
+  ticks: Scalars['Int']['output'];
+  /** The week's Monday, YYYY-MM-DD. */
+  weekStart: Scalars['String']['output'];
 };
 
 /** A community proposal for changing a climb's grade, classic status, or benchmark status. */
@@ -16559,6 +16599,7 @@ export type ResolversTypes = ResolversObject<{
   PrivacySettings: ResolverTypeWrapper<PrivacySettings>;
   ProfileAngleCount: ResolverTypeWrapper<ProfileAngleCount>;
   ProfileBoardCount: ResolverTypeWrapper<ProfileBoardCount>;
+  ProfileConsistency: ResolverTypeWrapper<ProfileConsistency>;
   ProfileGradePyramidRow: ResolverTypeWrapper<ProfileGradePyramidRow>;
   ProfileGradeRef: ResolverTypeWrapper<ProfileGradeRef>;
   ProfileHeroParams: ResolverTypeWrapper<ProfileHeroParams>;
@@ -16575,6 +16616,7 @@ export type ResolversTypes = ResolversObject<{
   ProfileSummaryScope: ResolverTypeWrapper<ProfileSummaryScope>;
   ProfileSummaryTotals: ResolverTypeWrapper<ProfileSummaryTotals>;
   ProfileTopSend: ResolverTypeWrapper<ProfileTopSend>;
+  ProfileWeekEntry: ResolverTypeWrapper<ProfileWeekEntry>;
   Proposal: ResolverTypeWrapper<Proposal>;
   ProposalConnection: ResolverTypeWrapper<ProposalConnection>;
   ProposalReportReleaseContext: ResolverTypeWrapper<ProposalReportReleaseContext>;
@@ -17260,6 +17302,7 @@ export type ResolversParentTypes = ResolversObject<{
   PrivacySettings: PrivacySettings;
   ProfileAngleCount: ProfileAngleCount;
   ProfileBoardCount: ProfileBoardCount;
+  ProfileConsistency: ProfileConsistency;
   ProfileGradePyramidRow: ProfileGradePyramidRow;
   ProfileGradeRef: ProfileGradeRef;
   ProfileHeroParams: ProfileHeroParams;
@@ -17274,6 +17317,7 @@ export type ResolversParentTypes = ResolversObject<{
   ProfileSummaryScope: ProfileSummaryScope;
   ProfileSummaryTotals: ProfileSummaryTotals;
   ProfileTopSend: ProfileTopSend;
+  ProfileWeekEntry: ProfileWeekEntry;
   Proposal: Proposal;
   ProposalConnection: ProposalConnection;
   ProposalReportReleaseContext: ProposalReportReleaseContext;
@@ -22526,10 +22570,20 @@ export type ProfileBoardCountResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProfileConsistencyResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileConsistency'] = ResolversParentTypes['ProfileConsistency'],
+> = ResolversObject<{
+  activeWeeks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  totalWeeks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ProfileGradePyramidRowResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ProfileGradePyramidRow'] = ResolversParentTypes['ProfileGradePyramidRow'],
 > = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   flashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -22549,9 +22603,11 @@ export type ProfileHeroParamsResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ProfileHeroParams'] = ResolversParentTypes['ProfileHeroParams'],
 > = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   hardest?: Resolver<Maybe<ResolversTypes['ProfileGradeRef']>, ParentType, ContextType>;
   month?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessions?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   year?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -22628,6 +22684,7 @@ export type ProfileSummaryResolvers<
 > = ResolversObject<{
   angles?: Resolver<Array<ResolversTypes['ProfileAngleCount']>, ParentType, ContextType>;
   boards?: Resolver<Array<ResolversTypes['ProfileBoardCount']>, ParentType, ContextType>;
+  consistency?: Resolver<ResolversTypes['ProfileConsistency'], ParentType, ContextType>;
   focusMonth?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   gradePyramid?: Resolver<Array<ResolversTypes['ProfileGradePyramidRow']>, ParentType, ContextType>;
   hero?: Resolver<ResolversTypes['ProfileHeroSentence'], ParentType, ContextType>;
@@ -22636,6 +22693,7 @@ export type ProfileSummaryResolvers<
   scope?: Resolver<ResolversTypes['ProfileSummaryScope'], ParentType, ContextType>;
   topSends?: Resolver<Array<ResolversTypes['ProfileTopSend']>, ParentType, ContextType>;
   totals?: Resolver<ResolversTypes['ProfileSummaryTotals'], ParentType, ContextType>;
+  weekSeries?: Resolver<Array<ResolversTypes['ProfileWeekEntry']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22688,6 +22746,18 @@ export type ProfileTopSendResolvers<
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileWeekEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileWeekEntry'] = ResolversParentTypes['ProfileWeekEntry'],
+> = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessions?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  weekStart?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -26224,6 +26294,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   PrivacySettings?: PrivacySettingsResolvers<ContextType>;
   ProfileAngleCount?: ProfileAngleCountResolvers<ContextType>;
   ProfileBoardCount?: ProfileBoardCountResolvers<ContextType>;
+  ProfileConsistency?: ProfileConsistencyResolvers<ContextType>;
   ProfileGradePyramidRow?: ProfileGradePyramidRowResolvers<ContextType>;
   ProfileGradeRef?: ProfileGradeRefResolvers<ContextType>;
   ProfileHeroParams?: ProfileHeroParamsResolvers<ContextType>;
@@ -26237,6 +26308,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ProfileSummaryScope?: ProfileSummaryScopeResolvers<ContextType>;
   ProfileSummaryTotals?: ProfileSummaryTotalsResolvers<ContextType>;
   ProfileTopSend?: ProfileTopSendResolvers<ContextType>;
+  ProfileWeekEntry?: ProfileWeekEntryResolvers<ContextType>;
   Proposal?: ProposalResolvers<ContextType>;
   ProposalConnection?: ProposalConnectionResolvers<ContextType>;
   ProposalReportReleaseContext?: ProposalReportReleaseContextResolvers<ContextType>;

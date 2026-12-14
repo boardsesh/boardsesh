@@ -9,11 +9,12 @@ import { insertClimb, insertTick, insertUsers, profileSummaryFor } from './helpe
 
 const CLIMBER = 'profile-scope-climber';
 const NEWCOMER = 'profile-scope-newcomer';
+const WEEKLY = 'profile-scope-weekly';
 const SYDNEY = 'Australia/Sydney';
 const AUCKLAND = 'Pacific/Auckland';
 
 beforeAll(async () => {
-  await insertUsers(CLIMBER, NEWCOMER);
+  await insertUsers(CLIMBER, NEWCOMER, WEEKLY);
   await insertClimb('scope-late', { name: 'Late send' });
   await insertClimb('scope-early', { name: 'Early send' });
   await insertClimb('scope-moon', { boardType: 'moonboard', layoutId: 2 });
@@ -52,6 +53,18 @@ beforeAll(async () => {
     reportingDateTimeZone: AUCKLAND,
   });
   await insertTick('scope-t-newcomer-try', NEWCOMER, 'scope-late', { status: 'attempt', difficulty: null });
+
+  // Kilter ticks in two ISO weeks of early 2026, one Tension send between them,
+  // and one Kilter send long before the 12-week window.
+  await insertTick('scope-w-feb-send', WEEKLY, 'scope-late', { climbedAt: '2026-02-17 18:00:00' });
+  await insertTick('scope-w-feb-try', WEEKLY, 'scope-early', {
+    status: 'attempt',
+    difficulty: null,
+    climbedAt: '2026-02-18 18:00:00',
+  });
+  await insertTick('scope-w-mar-send', WEEKLY, 'scope-early', { climbedAt: '2026-03-10 18:00:00' });
+  await insertTick('scope-w-tension', WEEKLY, 'scope-day', { boardType: 'tension', climbedAt: '2026-03-03 18:00:00' });
+  await insertTick('scope-w-old', WEEKLY, 'scope-late', { climbedAt: '2025-06-01 18:00:00' });
 });
 
 describe('profileSummary months in the viewer’s zone', () => {
@@ -109,6 +122,26 @@ describe('profileSummary months in the viewer’s zone', () => {
     );
     expect(tension.topSends.map((send) => [send.climbUuid, send.date])).toEqual([['scope-day', '2026-03-31']]);
     expect(tension.scope.availableMonths).toEqual(['2026-04', '2026-03']);
+  });
+});
+
+describe('profileSummary weekly series', () => {
+  it('returns 12 weeks ending with the month in scope, ticks in two of them', async () => {
+    const summary = await profileSummaryFor(WEEKLY, { period: 'month', month: '2026-03', boardType: 'kilter' }, null);
+
+    // 31 March 2026 is a Tuesday, so the last week starts Monday 30 March.
+    expect(summary.weekSeries).toHaveLength(12);
+    expect(summary.weekSeries[0].weekStart).toBe('2026-01-12');
+    expect(summary.weekSeries[11].weekStart).toBe('2026-03-30');
+    const active = summary.weekSeries.filter((week) => week.ticks > 0);
+    // February is outside the month but inside the window: the period filter
+    // does not apply. The Tension send is off the chosen board.
+    expect(active).toEqual([
+      { weekStart: '2026-02-16', sends: 1, ticks: 2, sessions: 2, climbingDays: 2 },
+      { weekStart: '2026-03-09', sends: 1, ticks: 1, sessions: 1, climbingDays: 1 },
+    ]);
+    expect(summary.consistency).toEqual({ activeWeeks: 2, totalWeeks: 12 });
+    expect(summary.hero.params).toMatchObject({ sends: 1, sessions: 1, climbingDays: 1 });
   });
 });
 

@@ -157,7 +157,7 @@ describe('profileSummary visibility', () => {
   it('counts a climb the community hid but never puts it forward', async () => {
     for (const viewerId of [OWNER, FRIEND]) {
       const summary = await profileSummaryFor(OWNER, ALL_TIME, viewerId);
-      expect(summary.gradePyramid[0]).toMatchObject({ difficulty: 26, sends: 1 });
+      expect(summary.gradePyramid[0]).toMatchObject({ difficulty: 26, boardType: 'kilter', sends: 1 });
       expect(summary.topSends.map((send) => send.climbUuid)).not.toContain(COMMUNITY_HIDDEN);
       expect(summary.recap?.topSend?.climbUuid).toBe(HARD);
     }
