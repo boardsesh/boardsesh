@@ -15,8 +15,9 @@ const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 // quarter-hour boundary. Not every zone `Intl` accepts does: an offset zone
 // such as `+05:37`, or Newfoundland, whose clocks changed at 00:01 until 2011.
 // So a quarter hour is cached only when its first and last millisecond read the
-// same date; otherwise each instant in it is formatted on its own. That is
-// exact unless a zone's date changes twice within 15 minutes, which no zone does.
+// same date; otherwise each instant in it is formatted on its own. That misses
+// only a date that changes and changes back inside one quarter hour, which takes
+// an off-quarter midnight and a clock change in the same 15 minutes.
 const QUARTER_HOUR_MS = 15 * 60 * 1000;
 
 export type LocalCalendar = {
