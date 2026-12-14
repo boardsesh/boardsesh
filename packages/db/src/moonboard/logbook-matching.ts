@@ -130,6 +130,9 @@ export function matchExistingTicks(
     ];
     const pending = entryIndexes.map((index) => ({ row: resolved[index].row, index }));
     const taken = new Set<string>();
+    // The exact tick held by the group's only unreceipted placeholder, when that
+    // placeholder has no catalogue climb.
+    let reserved: ExistingTick | undefined;
     const take = (entries: readonly Candidate[], fits: Fits, action: 'claim' | 'link') => {
       const left: Candidate[] = [];
       for (const entry of [...entries].sort(bySourceId)) {
@@ -144,6 +147,9 @@ export function matchExistingTicks(
         }
         if (entry.dayWide) {
           heldDayWide.add(entry.row.entryId);
+          if (fits === agrees && placeholders.length === 1) {
+            reserved = tick;
+          }
         }
       }
       return left;
@@ -151,11 +157,7 @@ export function matchExistingTicks(
     // Each pass runs over the whole group before the next, so a looser pair
     // never takes a tick a stricter pair elsewhere in the group needed.
     // Placeholders take part in every pass in source-id order, as their entries
-    // would in a run with every entry, so a retry adds the same counts. This
-    // includes a placeholder with no catalogue climb: if its problem later
-    // becomes a new climb, the tick it held stays native beside the pending
-    // entry's own tick, so one ascent can show twice until the climber deletes
-    // the stray tick.
+    // would in a run with every entry, so a retry adds the same counts.
     let unmatched = take(take([...pending, ...placeholders], agrees, 'claim'), sameStatus, 'link');
     // A flash and a send stand for each other only when the day has a single
     // entry, counting receipted ones and any waiting entry that may join it; in
@@ -165,6 +167,19 @@ export function matchExistingTicks(
     // tick, never a lost flash.
     if (knownIds.get(key)?.size === 1 && !mayJoin.length) {
       unmatched = take(unmatched, sameKind, 'link');
+    }
+    // When the only unreceipted placeholder has no catalogue climb and holds an
+    // exact tick, the first pending entry that would otherwise insert with that
+    // status and count claims it instead. The placeholder still counts as
+    // holding a tick, so it holds none on a later day. If its problem turns out
+    // to be this climb, the retry inserts its own tick, so the totals match a
+    // run with every entry; if it becomes another climb, the day keeps one tick
+    // instead of a stray native duplicate beside the pending entry's own.
+    const exact = reserved;
+    const heir = exact && unmatched.find((entry) => entry.index !== undefined && agrees(exact, entry));
+    if (exact && heir?.index !== undefined) {
+      matches[heir.index] = { action: 'claim', tick: exact };
+      unmatched = unmatched.filter((entry) => entry !== heir);
     }
     for (const { index, row } of unmatched) {
       if (index === undefined) {

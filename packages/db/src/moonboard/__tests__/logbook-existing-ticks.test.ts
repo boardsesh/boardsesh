@@ -271,13 +271,42 @@ for (const aliasFirst of [true, false]) {
     const alias = () =>
       sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
     if (!aliasFirst) {
-      // The lower-id waiting ×5 holds the native ×5, so entry 3 gets its own tick.
-      assert.deepEqual((await importRecording(entries)).result.inserted, 1);
+      // The lower-id waiting ×5 holds the native ×5, then hands it to entry 3,
+      // which matches it exactly; entry 2 links to the native ×3.
+      const first = await importRecording(entries);
+      assert.deepEqual([first.result.inserted, first.result.claimed], [0, 2]);
     }
     await alias();
     await importRecording(entries);
-    // Entry 1 claims ×5, entry 2 links to ×3, entry 3 is a new ×5: thirteen attempts.
+    // Thirteen attempts either way: one native ×5 is claimed, entry 2 links to
+    // ×3 and the other ×5 is new (entry 1's when the alias came first, else the retry's).
     assert.deepEqual(await attemptTotals(), [3, 5, 5]);
+    assert.equal((await importRecording(entries)).result.inserted, 0);
+  });
+
+  dbTest(`a lone waiting flash hands its exact tick to the pending flash, aliased: ${aliasFirst}`, async () => {
+    await native('native');
+    const before = (await climberFields())[0];
+    // Problem 999 has no catalogue climb yet; it turns out to be problem 42 or a climb of its own.
+    const entries = [sourceRow(1, { itemId: 999 }), sourceRow(2)];
+    const first = await importRecording(entries);
+    assert.deepEqual([first.result.inserted, first.result.claimed, first.result.unresolvedProblemIds], [0, 1, [999]]);
+    assert.deepEqual(await links(), [['2', 'native']]);
+    if (aliasFirst) {
+      await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
+    } else {
+      await catalogue(999);
+    }
+    const retry = await importRecording(entries);
+    assert.deepEqual([retry.result.inserted, retry.result.claimed], [1, 0]);
+    // The native flash keeps what the climber wrote, and climb 42 shows two
+    // flashes only when 999 is that climb, as a single run would.
+    assert.deepEqual(
+      (await climberFields()).find(({ uuid }) => uuid === 'native'),
+      before,
+    );
+    const flashesOn42 = (await tickRows()).filter(({ climb_uuid }) => climb_uuid === canonical);
+    assert.equal(flashesOn42.length, aliasFirst ? 2 : 1);
     assert.equal((await importRecording(entries)).result.inserted, 0);
   });
 
