@@ -65,12 +65,12 @@ export type WaitingEntry = WaitingLogRow & { receipted?: boolean };
  * each unreceipted waiting entry that could join takes, as a placeholder, the
  * tick it would take in a run with every entry, so the retry finds it free.
  * One without a canonical climb takes an agreeing tick only after the pending
- * entries have claimed theirs. When pending entries with higher source ids
- * claimed the agreeing ticks it would have taken first, it takes the place in
- * the later passes of the one a run with every entry would push out of the
- * agreeing pass: the highest-id such claimer not already pushed out. The two
- * agree on status and attempts, so it takes the tick that entry would have taken
- * in a run with every entry, or none.
+ * entries have claimed theirs. When entries with higher source ids (pending, or
+ * waiting with a known canonical climb) claimed the agreeing ticks it would have
+ * taken first, it takes the place in the later passes of the one a run with
+ * every entry would push out of the agreeing pass: the highest-id such claimer
+ * not already pushed out. The two agree on status and attempts, so it takes the
+ * tick that entry would have taken in a run with every entry, or none.
  * An entry lands on one climb, so one without a canonical climb holds a tick on
  * at most one of those days: the first, in canonical group order, where it
  * takes or yields an agreeing tick or takes a tick with the same status.
@@ -171,9 +171,9 @@ export function matchExistingTicks(
     // same counts. A placeholder with no catalogue climb may never land on this
     // climb, so it takes an agreeing tick only after the pending entries have
     // claimed theirs: a tick that agrees exactly is never left native beside a
-    // pending entry's own copy of the same ascent. If pending entries with
-    // higher source ids claimed the agreeing ticks it would have taken first, a
-    // run with every entry would push the highest-id of them out of this pass.
+    // pending entry's own copy of the same ascent. If entries with higher
+    // source ids claimed the agreeing ticks it would have taken first, a run
+    // with every entry would push the highest-id of them out of this pass.
     // From the same-status pass on it runs in that entry's source-id slot, so it
     // takes exactly the tick that entry would have taken, or none. Either way it
     // holds this day and no later one. Otherwise, from the same-status pass on,
@@ -181,17 +181,20 @@ export function matchExistingTicks(
     const sameDay = placeholders.filter(({ dayWide }) => !dayWide);
     const anyDay = placeholders.filter(({ dayWide }) => dayWide);
     const disagreeing = take([...pending, ...sameDay], agrees, 'claim');
-    // Ticks whose pending claimer already gave its slot to a waiting entry.
+    // Ticks whose claimer already gave its slot to a waiting entry.
     const yielded = new Set<string>();
     // The claim a run with every entry would push out for this waiting entry:
-    // the highest-id pending claimer of an agreeing tick above it. Waiting
-    // entries arrive in source-id order, so several take those slots from the
-    // highest down, as the agreeing pass of a single run would.
+    // the highest-id claimer of an agreeing tick above it, pending or a
+    // placeholder whose climb is known. One with no catalogue climb only took a
+    // tick that was still free when every lower id had passed, so it never
+    // qualifies. Waiting entries arrive in source-id order, so several take
+    // those slots from the highest down, as the agreeing pass of a single run
+    // would.
     const yieldedTo = (entry: Candidate) => {
       const claims: { tick: ExistingTick; holder: Candidate }[] = [];
       for (const candidate of groupTicks) {
         const holder = holders.get(candidate.uuid);
-        if (yielded.has(candidate.uuid) || !agrees(candidate, entry) || holder?.index === undefined) {
+        if (yielded.has(candidate.uuid) || !agrees(candidate, entry) || !holder || holder.dayWide) {
           continue;
         }
         if (bySourceId(entry, holder) < 0) {
