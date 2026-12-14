@@ -34,10 +34,10 @@
 -- twin only became unambiguous afterwards.
 --
 -- Size and locks: one upsert keyed on the board_climb_aliases primary key,
--- touching only the rows selected here (a few hundred when verified against a
--- read-only copy). It takes ROW EXCLUSIVE on the table and row locks on those
--- rows, with no DDL and no index build, so the large-table CONCURRENTLY
--- guidance does not apply. The signature scan reads board_climb_holds for
+-- touching only the rows selected here (well under a thousand when verified
+-- against a read-only copy). It takes ROW EXCLUSIVE on the table and row
+-- locks on those rows, with no DDL and no index build, so the large-table
+-- CONCURRENTLY guidance does not apply. The signature scan reads board_climb_holds for
 -- MoonBoard without blocking writers. The deferred alias triggers (logbook and
 -- partner-session change logs) fan out only to ticks and workouts on the
 -- repaired uuids.
