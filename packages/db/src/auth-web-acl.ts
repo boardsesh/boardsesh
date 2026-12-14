@@ -6,9 +6,21 @@ import {
   sprayExposureTriggerIdentity,
   verifySprayExposureClosure,
 } from './auth-spray-exposure-acl';
+import { readFenceCatalog, WEB_ROLE, type FenceCatalog } from './auth-web-fence-catalog';
 
-export const WEB_ROLE = 'boardsesh_web';
+export { readFenceCatalog, WEB_ROLE, type FenceCatalog };
+export type { FenceRelation } from './auth-web-fence-catalog';
+
 export const quoteIdentifier = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
+/** Operator-written provenance; import/statistics readers use three alias tables. */
+const CONSOLIDATION_PROVENANCE_TABLES: readonly string[] = Object.freeze([
+  'account_consolidation_batches',
+  'account_consolidation_members',
+  'account_consolidation_tick_aliases',
+  'account_consolidation_import_aliases',
+  'account_consolidation_session_aliases',
+  'account_consolidation_group_audits',
+]);
 /** Partner state is served through backend APIs, never directly by the web database role. */
 export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_developer_emails',
@@ -28,6 +40,12 @@ export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_webhook_feed_state',
   'partner_webhook_debounce',
   'partner_webhook_endpoint_state',
+]);
+const WEB_UNREADABLE_IDENTITY_TABLES: readonly string[] = Object.freeze([
+  ...BACKEND_ONLY_PARTNER_TABLES,
+  'account_consolidation_batches',
+  'account_consolidation_session_aliases',
+  'account_consolidation_group_audits',
 ]);
 /** Identity tables outside the `auth_`/`oauth_` prefixes. The web role may read them, never write. */
 export const NAMED_IDENTITY_TABLES: readonly string[] = Object.freeze([
@@ -49,6 +67,7 @@ export const NAMED_IDENTITY_TABLES: readonly string[] = Object.freeze([
   // aurora_credentials as the trigger's owner, so a web write here would reach
   // a table the web may only read.
   'moonboard_import_jobs',
+  ...CONSOLIDATION_PROVENANCE_TABLES,
   ...BACKEND_ONLY_PARTNER_TABLES,
 ]);
 export function protectedIdentityTable(name: string): boolean {
@@ -69,63 +88,6 @@ export const WEB_WRITABLE_AUTH_SCHEMA_TABLES: Readonly<Record<string, string>> =
  * take it inside their transaction. The migration runner had no lock of its own.
  */
 export const WEB_FENCE_LOCK_SQL = 'SELECT pg_advisory_xact_lock(6975, 3)';
-export interface FenceRelation {
-  schema: string;
-  name: string;
-  kind: string;
-  columns: string[];
-  owner?: string;
-  /** For a sequence: the table whose serial or identity column owns it. */
-  sequenceOwner?: string | null;
-}
-export interface FenceCatalog {
-  webRoleExists?: boolean;
-  relations: FenceRelation[];
-  routines: string[];
-  routineOwners?: Readonly<Record<string, string>>;
-  owners: string[];
-  schemas: string[];
-  schemaOwners?: Readonly<Record<string, string>>;
-}
-
-/** Catalog only: no account, token or email rows are ever read. */
-export async function readFenceCatalog(client: postgres.Sql | postgres.TransactionSql): Promise<FenceCatalog> {
-  const [webRole] = await client<
-    { present: boolean }[]
-  >`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${WEB_ROLE}) AS present`;
-  const relations = await client<FenceRelation[]>`
-    SELECT namespace.nspname AS schema, relation.relname AS name, relation.relkind AS kind, pg_get_userbyid(relation.relowner) AS owner,
-      to_json(ARRAY(SELECT attname FROM pg_attribute WHERE attrelid = relation.oid AND attnum > 0 AND NOT attisdropped ORDER BY attnum)) AS columns,
-      (SELECT owning.relname FROM pg_depend dependency JOIN pg_class owning ON owning.oid = dependency.refobjid
-        WHERE relation.relkind = 'S' AND dependency.classid = 'pg_class'::regclass AND dependency.objid = relation.oid
-          AND dependency.refclassid = 'pg_class'::regclass AND dependency.deptype IN ('a','i') LIMIT 1) AS "sequenceOwner"
-    FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
-    WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema'
-      AND relation.relkind IN ('r','p','v','m','f','S') ORDER BY 1,2`;
-  const routines = await client<{ signature: string; owner: string }[]>`
-    SELECT procedure.oid::regprocedure::text AS signature, pg_get_userbyid(procedure.proowner) AS owner FROM pg_proc procedure
-    JOIN pg_namespace namespace ON namespace.oid = procedure.pronamespace
-    WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema' AND procedure.prosecdef
-      AND EXISTS (SELECT 1 FROM aclexplode(coalesce(procedure.proacl, acldefault('f',procedure.proowner))) acl
-        WHERE acl.grantee = 0 OR acl.grantee = (SELECT oid FROM pg_roles WHERE rolname = ${WEB_ROLE})) ORDER BY 1`;
-  const owners = await client<{ name: string }[]>`
-    SELECT DISTINCT role.rolname AS name FROM pg_roles role WHERE role.oid IN (
-      SELECT relowner FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
-      WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema'
-      UNION SELECT proowner FROM pg_proc routine JOIN pg_namespace namespace ON namespace.oid = routine.pronamespace WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema'
-      UNION SELECT defaclrole FROM pg_default_acl) ORDER BY 1`;
-  const schemas = await client<{ name: string; owner: string }[]>`
-    SELECT nspname AS name, pg_get_userbyid(nspowner) AS owner FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY 1`;
-  return {
-    webRoleExists: webRole?.present === true,
-    relations: [...relations],
-    routines: routines.map(({ signature }) => signature),
-    routineOwners: Object.fromEntries(routines.map(({ signature, owner }) => [signature, owner])),
-    owners: owners.map(({ name }) => name),
-    schemas: schemas.map(({ name }) => name),
-    schemaOwners: Object.fromEntries(schemas.map(({ name, owner }) => [name, owner])),
-  };
-}
 
 export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: string } = {}) {
   const role = quoteIdentifier(WEB_ROLE);
@@ -157,7 +119,7 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
       }
       // An identity table's own sequence stays closed: the web never inserts there.
       const identitySequence = !!relation.sequenceOwner && protectedIdentityTable(relation.sequenceOwner);
-      if (identitySequence && !BACKEND_ONLY_PARTNER_TABLES.includes(relation.sequenceOwner!)) {
+      if (identitySequence && !WEB_UNREADABLE_IDENTITY_TABLES.includes(relation.sequenceOwner!)) {
         rollback.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
       } else if (identitySequence) {
         continue;
@@ -175,7 +137,7 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
     const readable =
       relation.name !== 'auth_session' &&
       relation.name !== '__drizzle_migrations' &&
-      !BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) &&
+      !WEB_UNREADABLE_IDENTITY_TABLES.includes(relation.name) &&
       !GYM_INVENTORY_PRIVATE_TABLES.includes(relation.name) &&
       ['r', 'p'].includes(relation.kind);
     if (readable) {
@@ -184,7 +146,7 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
     if (!identity && readable) {
       apply.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
     }
-    if (identity && readable) {
+    if (identity && readable && !CONSOLIDATION_PROVENANCE_TABLES.includes(relation.name)) {
       rollback.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
     }
   }
@@ -403,7 +365,7 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     }
     if (
       (relation.name === 'auth_session' ||
-        BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) ||
+        WEB_UNREADABLE_IDENTITY_TABLES.includes(relation.name) ||
         ['v', 'm', 'f'].includes(relation.kind)) &&
       relation.reads
     ) {

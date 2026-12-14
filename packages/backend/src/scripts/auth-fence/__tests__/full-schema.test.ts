@@ -19,6 +19,7 @@ import {
 import { reconcileWebRuntimeAcl, quoteIdentifier } from '@boardsesh/db/auth-web-acl';
 import { runAuthAuthority } from '../../auth-authority';
 import { grantOwnedCredentialWriterCapabilities } from '../../../auth/authority/__tests__/fixtures/credential-writer-environment';
+import { sessionSyncDriftCases } from './session-sync-drift';
 
 const WRITER_ROLE = 'boardsesh_identity_writer';
 // The current canonical journal's reviewed credential profile (CI's provider proofs use it too).
@@ -198,6 +199,40 @@ ${triggers}`);
           throw error;
         }
       });
+    expect(await verifyFence(owner)).toMatchObject({ verified: true });
+  });
+  it('keeps consolidation operator tables private and rejects stale web read grants', async () => {
+    for (const name of [
+      'account_consolidation_members',
+      'account_consolidation_import_aliases',
+      'account_consolidation_tick_aliases',
+    ]) {
+      const [access] = await owner<{ reads: boolean; writes: boolean }[]>`
+        SELECT has_table_privilege('boardsesh_web',${name},'SELECT') AS reads,
+          has_table_privilege('boardsesh_web',${name},'INSERT,UPDATE,DELETE') AS writes`;
+      expect(access).toEqual({ reads: true, writes: false });
+    }
+    for (const name of [
+      'account_consolidation_batches',
+      'account_consolidation_session_aliases',
+      'account_consolidation_group_audits',
+    ]) {
+      const [access] = await owner<{ reads: boolean; writes: boolean }[]>`
+        SELECT has_table_privilege('boardsesh_web',${name},'SELECT') AS reads,
+          has_table_privilege('boardsesh_web',${name},'INSERT,UPDATE,DELETE') AS writes`;
+      expect(access).toEqual({ reads: false, writes: false });
+      await owner
+        .begin(async (transaction) => {
+          await transaction.unsafe(`GRANT SELECT ON ${quoteIdentifier(name)} TO boardsesh_web`);
+          await expect(verifyFence(transaction)).rejects.toThrow('UNREVIEWED_READ_PATH');
+          throw new Error('ROLLBACK_FIXTURE');
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
+        });
+    }
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
   });
   it('closes identity sequences and refuses TRIGGER, REFERENCES, TRUNCATE and setval grants', async () => {
@@ -830,7 +865,7 @@ ${triggers}`);
         expectedDatabase: databaseName,
         contract: WRITER_CONTRACT,
       });
-    async function drift(apply: string, restore: string, code: string) {
+    for (const [apply, restore, code] of await sessionSyncDriftCases(owner)) {
       await owner.unsafe(apply);
       try {
         await expect(qualify(), apply).rejects.toMatchObject({ code });
@@ -839,79 +874,5 @@ ${triggers}`);
       }
       await expect(qualify()).resolves.toMatchObject({ role: WRITER_ROLE });
     }
-    const [original] = await owner<
-      { definition: string; owner: string }[]
-    >`SELECT pg_get_functiondef(oid) AS definition,
-      pg_get_userbyid(proowner) AS owner FROM pg_proc WHERE oid='public.log_partner_session_from_workout()'::regprocedure`;
-    await drift(
-      "CREATE OR REPLACE FUNCTION public.log_partner_session_from_workout() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_catalog AS 'BEGIN RETURN NULL; END'",
-      original.definition,
-      'CREDENTIAL_WRITER_UNREVIEWED_PARTNER_REVOKE',
-    );
-    await drift(
-      'ALTER FUNCTION public.log_partner_session_from_workout() SET search_path=pg_catalog',
-      original.definition,
-      'CREDENTIAL_WRITER_UNREVIEWED_PARTNER_REVOKE',
-    );
-    await drift(
-      'ALTER FUNCTION public.log_partner_session_from_workout() OWNER TO boardsesh_sync_cutoff_owner',
-      `ALTER FUNCTION public.log_partner_session_from_workout() OWNER TO ${quoteIdentifier(original.owner)}`,
-      'CREDENTIAL_WRITER_UNREVIEWED_PARTNER_REVOKE',
-    );
-    await drift(
-      'ALTER TABLE public.app_workouts DISABLE TRIGGER trg_partner_session_app_workout',
-      'ALTER TABLE public.app_workouts ENABLE TRIGGER trg_partner_session_app_workout',
-      'CREDENTIAL_WRITER_UNREVIEWED_TRIGGER_PATH',
-    );
-    await drift(
-      'ALTER TABLE public.board_sessions ENABLE ROW LEVEL SECURITY',
-      'ALTER TABLE public.board_sessions DISABLE ROW LEVEL SECURITY',
-      'CREDENTIAL_WRITER_UNREVIEWED_SHAPE_PATH',
-    );
-    await drift(
-      'ALTER TABLE public.logbook_session_changes ENABLE ROW LEVEL SECURITY',
-      'ALTER TABLE public.logbook_session_changes DISABLE ROW LEVEL SECURITY',
-      'CREDENTIAL_WRITER_UNREVIEWED_SHAPE_PATH',
-    );
-    await drift(
-      'ALTER TABLE public.logbook_session_changes ALTER COLUMN created_at SET DEFAULT clock_timestamp()',
-      'ALTER TABLE public.logbook_session_changes ALTER COLUMN created_at SET DEFAULT now()',
-      'CREDENTIAL_WRITER_UNREVIEWED_RELATION_SHAPE',
-    );
-    await drift(
-      "ALTER TABLE public.logbook_session_changes ADD CONSTRAINT credential_session_check CHECK (current_setting('session_replication_role')='origin')",
-      'ALTER TABLE public.logbook_session_changes DROP CONSTRAINT credential_session_check',
-      'CREDENTIAL_WRITER_UNREVIEWED_RELATION_SHAPE',
-    );
-    await drift(
-      'CREATE TRIGGER credential_session_sink_probe BEFORE INSERT ON public.logbook_session_changes FOR EACH ROW EXECUTE FUNCTION public.log_partner_session_from_workout()',
-      'DROP TRIGGER credential_session_sink_probe ON public.logbook_session_changes',
-      'CREDENTIAL_WRITER_UNREVIEWED_TRIGGER_PATH',
-    );
-    await drift(
-      "CREATE FUNCTION public.credential_session_index_probe(text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT $1'; CREATE INDEX credential_session_index_probe ON public.board_sessions(public.credential_session_index_probe(id))",
-      'DROP INDEX public.credential_session_index_probe; DROP FUNCTION public.credential_session_index_probe(text)',
-      'CREDENTIAL_WRITER_UNREVIEWED_EXPRESSION_PATH',
-    );
-    await drift(
-      'ALTER SEQUENCE public.logbook_changes_seq_seq CACHE 2',
-      'ALTER SEQUENCE public.logbook_changes_seq_seq CACHE 1',
-      'CREDENTIAL_WRITER_UNREVIEWED_SESSION_SYNC_SEQUENCE',
-    );
-    await drift(
-      'GRANT SELECT ON public.board_sessions TO boardsesh_identity_writer',
-      'REVOKE SELECT ON public.board_sessions FROM boardsesh_identity_writer',
-      'CREDENTIAL_WRITER_EXCESS_RELATION_GRANT',
-    );
-    await drift(
-      'GRANT INSERT ON public.logbook_session_changes TO boardsesh_identity_writer',
-      'REVOKE INSERT ON public.logbook_session_changes FROM boardsesh_identity_writer',
-      'CREDENTIAL_WRITER_EXCESS_RELATION_GRANT',
-    );
-    await drift(
-      'GRANT USAGE ON SEQUENCE public.logbook_changes_seq_seq TO boardsesh_identity_writer',
-      'REVOKE USAGE ON SEQUENCE public.logbook_changes_seq_seq FROM boardsesh_identity_writer',
-      'CREDENTIAL_WRITER_UNREVIEWED_SEQUENCE_PATH',
-    );
   });
 });
