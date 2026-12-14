@@ -81,6 +81,15 @@ A brand with no imported sends gets no push. For the rest, the flag is asked las
 
 The push reads "Your {Brand} logbook is in" / "{n} sends landed." in the device's locale and opens `com.boardsesh.app://logbook-arrival?board={boardType}`. Its data carries `type`, `notificationUuid`, `boardType` and `url`. The notification row exists only for the deliveries: the feed never lists it.
 
+## The Home card and the replay (app)
+
+Code: `packages/mobile/src/lib/logbook-import/` (rules, tested) and `packages/mobile/src/components/logbook-arrival/` (views).
+
+- **Home card**, in Home's notices slot. While any brand is `QUEUED` or `COPYING` it reads "Copying your {Brand} logbook" with a thin indeterminate bar (held still under Reduce Motion); after 24 h queued it says "Still in the queue. Nothing to do on your side." Once a brand is `DONE` with `ticksAdded > 0`, `finishedAt` in the last 30 days and no `arrivalSeenAt`, it reads "{n} sends landed" over a still frost of the hardest send, and a tap opens the replay. Climbers can hide it in Customize Home (`homeLogbookImportCardShown`); the row shows only while the flag is on.
+- **Polling.** `logbookImports` is asked again every 45 s only while a copy is queued or copying, and never with the app in the background. The arrival is read only for the brand the card will show.
+- **Replay**, `/logbook-arrival?board=`: the count (900 ms count-up, none under Reduce Motion), the hardest send drawn on the board with its grade beside it, a grade pyramid of at most 8 bars (the easiest V-grades merge into one), then the go-to climb, or the flash count when no climb was sent 3 times. A page with nothing to say is left out. Closing it from any page, or swiping it down, calls `markLogbookArrivalSeen` and updates both cached reads at once.
+- **Push.** `logbook_import_arrived` opens the replay for its `boardType`.
+
 ## Storage
 
 Migration `0369_logbook_import_onboarding` adds the `logbook_import_arrived` notification type, `user_logbook_import_offers` (one row per climber: `shown_at`, `outcome`) and `user_logbook_imports` (primary key user and board type; `arrival_notified_at`, `arrival_seen_at`). The offer is not stored on `user_profiles` because the credential writer pins that table's shape (`packages/db/src/credential-writer-acl.ts`).

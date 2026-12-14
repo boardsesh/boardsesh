@@ -787,7 +787,8 @@
           "playlists": "A tu nivel",
           "climbingNow": "Escalando ahora",
           "beta": "Beta reciente",
-          "feed": "Feed"
+          "feed": "Feed",
+          "logbookImport": "Tu logbook importado"
         },
         "descriptions": {
           "week": "Sesiones, encadenes y semanas seguidas",
@@ -798,7 +799,8 @@
           "playlists": "Encuentra bloques que aún no has registrado",
           "climbingNow": "Sesiones en directo a las que unirte",
           "beta": "Vídeos de beta nuevos para tu plafón",
-          "feed": "Sesiones y bloques nuevos de tu crew. Siempre al final."
+          "feed": "Sesiones y bloques nuevos de tu crew. Siempre al final.",
+          "logbookImport": "Mientras se copia un logbook y cuando llega"
         },
         "presets": {
           "default": "Predeterminado",

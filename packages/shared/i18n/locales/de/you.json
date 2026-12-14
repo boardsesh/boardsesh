@@ -278,6 +278,55 @@
     "loadError": {
       "sessions": "Deine Sessions konnten nicht geladen werden",
       "progress": "Dein Fortschritt konnte nicht geladen werden"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "Dein {{brand}}-Routenbuch wird kopiert",
+        "copyingStarted": "Gestartet {{ago}}. Klettere einfach weiter, es füllt sich von selbst.",
+        "copyingNoTime": "Klettere einfach weiter, es füllt sich von selbst.",
+        "stillQueued": "Noch in der Warteschlange. Du musst nichts tun.",
+        "progressLabel": "Routenbuch wird kopiert",
+        "landedSends_one": "{{count}} Begehung ist da",
+        "landedSends_other": "{{count}} Begehungen sind da",
+        "landedTicks_one": "{{count}} Eintrag ist da",
+        "landedTicks_other": "{{count}} Einträge sind da",
+        "landedSince": "{{brand}} · seit {{date}}",
+        "openHint": "Spielt das Routenbuch ab, das du mitgebracht hast"
+      },
+      "replay": {
+        "pageOf": "Seite {{current}} von {{total}}",
+        "next": "Weiter",
+        "done": "Fertig",
+        "retry": "Erneut versuchen",
+        "loadFailed": "Dein Routenbuch konnte nicht geladen werden. Prüfe deine Verbindung und versuch es erneut.",
+        "nothingYet": "Von {{brand}} ist noch nichts angekommen. Wir sagen dir Bescheid, sobald es da ist.",
+        "countSends_one": "Begehung ist gerade angekommen",
+        "countSends_other": "Begehungen sind gerade angekommen",
+        "countTicks_one": "Eintrag ist gerade angekommen",
+        "countTicks_other": "Einträge sind gerade angekommen",
+        "sinceSends": "Jede {{brand}}-Begehung seit dem {{date}}.",
+        "sinceTicks": "Jeder {{brand}}-Eintrag seit dem {{date}}.",
+        "allSends": "Jede Begehung, die du auf {{brand}} eingetragen hast.",
+        "allTicks": "Jeder Eintrag aus deinem {{brand}}-Routenbuch.",
+        "years_one": "{{count}} Jahr am Board.",
+        "years_other": "{{count}} Jahre am Board.",
+        "hardestTitle": "Deine schwerste Begehung",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "Deine Pyramide",
+        "pyramidSubtitle_one": "{{count}} Begehung nach Grad",
+        "pyramidSubtitle_other": "{{count}} Begehungen nach Grad",
+        "peakOne": "Die meisten deiner Begehungen liegen bei {{grade}}.",
+        "peakTwo": "Die meisten deiner Begehungen liegen bei {{easier}} und {{harder}}.",
+        "goToTitle": "Dein Lieblingsboulder",
+        "goToSent_one": "{{count}}-mal getoppt",
+        "goToSent_other": "{{count}}-mal getoppt",
+        "lastSent": "Zuletzt getoppt am {{date}} · {{angle}}°",
+        "flashesTitle": "Deine Flashs",
+        "flashes_one": "Flash",
+        "flashes_other": "Flashs",
+        "flashesBody_one": "Im ersten Versuch getoppt, von {{count}} Begehung.",
+        "flashesBody_other": "Im ersten Versuch getoppt, von {{count}} Begehungen."
+      }
     }
   }
 }

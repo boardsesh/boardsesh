@@ -105,6 +105,7 @@ describe('root modal routes and the launch update gate', () => {
       'create-climb',
       'import-logbook',
       'join/[sessionId]',
+      'logbook-arrival',
       'moderation',
       'moderation/spray-walls',
       'moonboard-import',
