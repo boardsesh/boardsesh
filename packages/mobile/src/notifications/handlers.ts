@@ -108,7 +108,7 @@ export function resolveNotificationRoute(
     // and the flag itself (docs/product/logbook-import-onboarding.md).
     case 'logbook_import_arrived':
       return typeof payload.boardType === 'string' && /^[a-z]{2,20}$/.test(payload.boardType)
-        ? { path: '/logbook-arrival', params: { board: payload.boardType } }
+        ? { path: '/logbook-arrival', params: { board: payload.boardType, source: 'push' } }
         : null;
     case 'session_invite':
       return typeof payload.sessionId === 'string'

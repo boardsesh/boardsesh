@@ -1,0 +1,76 @@
+// "Bring your logbook" telemetry from the app. Every event goes through the
+// consent-gated `track`; the names and props are typed in
+// `@boardsesh/analytics` (logbook-import-events.ts). Callers only reach these
+// with the `logbook-import-onboarding` flag on: each surface renders nothing,
+// and so sends nothing, while it is off.
+
+import {
+  logbookFileImport,
+  logbookImportCardAction,
+  logbookImportOpened,
+  logbookReplayClosed,
+  type AnalyticsProperties,
+  type LogbookFileImportStage,
+  type LogbookImportCard,
+  type LogbookImportCardState,
+} from '@boardsesh/analytics';
+import { track } from '../analytics';
+
+function send({ name, properties }: { name: string; properties: AnalyticsProperties }): void {
+  track(name, properties);
+}
+
+export function trackLogbookImportOpened(entry: unknown, boardType: string | null | undefined): void {
+  send(logbookImportOpened({ entry, boardType }));
+}
+
+// One `shown` per card, state and board for the life of the app process, so a
+// re-render, a remount or a tab switch is not a second impression.
+const shownThisLaunch = new Set<string>();
+
+export function trackLogbookImportCardShown(
+  card: LogbookImportCard,
+  boardType: string,
+  state: LogbookImportCardState | null = null,
+): void {
+  const key = `${card}:${state ?? ''}:${boardType}`;
+  if (shownThisLaunch.has(key)) {
+    return;
+  }
+  shownThisLaunch.add(key);
+  send(logbookImportCardAction({ card, action: 'shown', boardType, state }));
+}
+
+export function trackLogbookImportCardTapped(
+  card: LogbookImportCard,
+  boardType: string,
+  state: LogbookImportCardState | null = null,
+): void {
+  send(logbookImportCardAction({ card, action: 'tapped', boardType, state }));
+}
+
+export function trackLogbookImportCardHidden(card: LogbookImportCard, boardType: string): void {
+  send(logbookImportCardAction({ card, action: 'hidden', boardType }));
+}
+
+export function trackLogbookReplayClosed(input: {
+  boardType: string;
+  source: unknown;
+  pageCount: number;
+  pagesSeen: number;
+  finished: boolean;
+}): void {
+  send(logbookReplayClosed(input));
+}
+
+export function trackLogbookFileImportStarted(boardType: string): void {
+  send(logbookFileImport({ boardType, outcome: 'started' }));
+}
+
+export function trackLogbookFileImportSucceeded(boardType: string, partial: boolean): void {
+  send(logbookFileImport({ boardType, outcome: 'succeeded', partial }));
+}
+
+export function trackLogbookFileImportFailed(boardType: string, stage: LogbookFileImportStage): void {
+  send(logbookFileImport({ boardType, outcome: 'failed', stage }));
+}

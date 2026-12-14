@@ -128,7 +128,34 @@ Code: `packages/mobile/src/lib/logbook-import/` (rules, tested) and `packages/mo
 
 Progress shows it under the records card, and the one-scroll Profile (`profile-summary`) at its top. Both decide through one rule, `logbookImportCardBoard` (`packages/mobile/src/lib/integrations/logbook-import-card-eligibility.ts`), and one hook, `useLogbookImportCard`: flag on, your own profile, not closed on this phone, no linked board account, no MoonBoard link or import, and a main board with an import path. The Profile adds one input Progress has no read for: the summary's account-wide `hasImportedTicks`, so a logbook that came over from a file hides it there too. A tap opens `/import-logbook` on that board.
 
-The ✕ is one device-wide record (`dismissLogbookImportCard`), cleared at the sign-in boundary like the logbook's link card, so closing the card on either surface closes it on both, including a page already open underneath. Only the Profile sends events (`Import Hint`, POSTHOG_INVENTORY.md).
+The ✕ is one device-wide record (`dismissLogbookImportCard`), cleared at the sign-in boundary like the logbook's link card, so closing the card on either surface closes it on both, including a page already open underneath. The Profile sends `Import Hint` (POSTHOG_INVENTORY.md); Progress sends `Logbook Import Card Action` (below).
+
+## Analytics
+
+The server rows are the primary measure and need no consent: `user_logbook_import_offers` (offer `shown_at` and `outcome`) and `user_logbook_imports` (per brand, `arrival_notified_at` and `arrival_seen_at`), plus each brand's import state from `logbookImports`. PostHog only fills in what those rows cannot say. Every event goes through the app's consent-gated `track`, and none is sent while the flag is off: each surface below renders nothing then.
+
+Signing in from the import list already sends `Board Account Link Started`, `Board Account Linked` and `Board Account Link Failed` with `source: 'import_logbook'`. Hiding the Home card is a Customize Home switch and sends `Setting Changed` (page `homeScreen`, key `logbookImport`). The four events below add the rest. Names and props are typed in `packages/shared/analytics/src/logbook-import-events.ts`; the app sends them from `packages/mobile/src/lib/logbook-import/logbook-import-analytics.ts`.
+
+| Event | Props | When |
+| --- | --- | --- |
+| `Logbook Import Opened` | `entry`: `offer`, `progress_card`, `profile_card`, `connected_apps`, `link_prompt` or `other`; `boardType` (the board it opened on, or null) | Once per visit to `/import-logbook`. Each door passes `?entry=`; a link without one reads `other`. |
+| `Logbook Import Card Action` | `card`: `progress` or `home`; `action`: `shown`, `tapped` or `hidden`; `boardType`; `state`: `copying`, `done` or null | `shown` once per card, state and board per app launch; `tapped` on each tap; `hidden` is the Progress card's ✕. The Profile's copy of the card sends `Import Hint` instead. |
+| `Logbook Replay Closed` | `boardType`; `source`: `home_card`, `push`, `import_list` or `other`; `pageCount`; `pagesSeen`; `finished` | Once, when the replay closes. `pageCount` 0 means it closed before it loaded; `finished` is Done on the last page. |
+| `Logbook File Import` | `boardType`; `outcome`: `started`, `succeeded` or `failed`; `stage`: `file` or `import` on `failed`; `partial` on `succeeded` | `started` on Import. Each start ends in one `succeeded` or `failed`, unless the app is closed mid-import. A file refused before Import is `failed` with stage `file`. |
+
+No event carries a name, an account id, a climb or a count of ticks. `boardType` is the closed list in `boardTypeProperty`.
+
+### Measurement plan
+
+Read two weeks after launch, on the native production population with the internal cohort left out ([growth metrics](../analytics/growth-metrics.md#populations)).
+
+1. **Offer.** From the offer table: SHOWN, then STARTED versus DECLINED, split by audience. No PostHog needed.
+2. **Doors.** `Logbook Import Opened` by `entry`: which door brings people to the list, and how many open it without the offer.
+3. **Import list to copy.** From each `Logbook Import Opened`, the share that reaches `Board Account Linked` (source `import_logbook`) or `Logbook File Import` `succeeded` within a day. The server's `logbookImports` state then says whether those copies reached `DONE`.
+4. **Cards.** Per card, `tapped` over `shown` people, and `hidden` (or the Home `Setting Changed`) over `shown`.
+5. **Replay.** From the server, how many arrivals were seen. From `Logbook Replay Closed`, `finished` over all closes and the `pagesSeen` spread, split by `source`.
+
+Consent means PostHog sees only part of the climbers, so read PostHog numbers as rates within that part and take totals from the server rows.
 
 The yearly recap uses the same hook for a year with fewer than 10 sends: the December and January year card and the hero's link offer the import instead of the story (`use-year-recap-entries.ts`). It passes `ownDismissal`, so the card's ✕ neither hides it nor is read. That entry closes on its own record, once per account and year (`profileYearRecapCardDismissed`). While the year card offers the import, the Profile drops its import card (it stands down from the moment the year card's year is loading or thin, so `Import Hint` `shown` is never sent for a card nobody saw), and while either card is up the hero's link stands down (`ProfileScreen`), so only one invitation shows. It sends no events.
 
