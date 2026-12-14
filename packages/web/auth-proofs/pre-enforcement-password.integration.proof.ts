@@ -37,10 +37,14 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/app/lib/db/db', () => ({
   getDb: () => {
     const database = holder.database as typeof environment.ownerDatabase;
-    if (!database) return database;
+    if (!database) {
+      return database;
+    }
     return new Proxy(database, {
       get: (target, property) => {
-        if (property !== 'select') return Reflect.get(target, property);
+        if (property !== 'select') {
+          return Reflect.get(target, property);
+        }
         return (...arguments_: Parameters<typeof database.select>) => {
           const fields = arguments_[0];
           if (fields && ('generation' in fields || 'passwordHash' in fields)) {
@@ -185,7 +189,9 @@ describe('default password route → strict RPC → restricted LOGIN → real JW
           holder.admissions.push(cutoff?.generation ?? 0);
           await yoga.handle(request, response);
         })().catch(() => {
-          if (!response.headersSent) response.writeHead(500);
+          if (!response.headersSent) {
+            response.writeHead(500);
+          }
           response.end();
         });
         return;
@@ -210,16 +216,22 @@ describe('default password route → strict RPC → restricted LOGIN → real JW
           ? handleCurrentStorePasswordLogin(request, response, undefined, guards)
           : handleCurrentStoreWebAuth(request, response)
       ).catch(() => {
-        if (!response.headersSent) response.writeHead(500);
+        if (!response.headersSent) {
+          response.writeHead(500);
+        }
         response.end();
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned HTTP binding missing');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned HTTP binding missing');
+    }
     origin = `http://127.0.0.1:${address.port}`;
     patchNextRequestIo();
-    if (!originalJwt || !authOptions.callbacks) throw new Error('Real JWT callback missing');
+    if (!originalJwt || !authOptions.callbacks) {
+      throw new Error('Real JWT callback missing');
+    }
     authOptions.callbacks.jwt = async (parameters) => {
       const claims = await originalJwt(parameters);
       holder.claims.push({ gen: claims.gen, auth_time: claims.auth_time, authSessionId: claims.authSessionId });
@@ -251,8 +263,9 @@ describe('default password route → strict RPC → restricted LOGIN → real JW
       EMAIL_VERIFICATION_ENABLED: 'false',
       PARTNER_OAUTH_MODE: 'off',
       DEBUG_SQL: 'false',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
     guards = {
       limits: createPasswordLoginLimiter({ redis: () => null, maxPendingRedisCommands: 4 }),
       gate: createPasswordCompareGate(),
@@ -265,16 +278,22 @@ describe('default password route → strict RPC → restricted LOGIN → real JW
   });
   afterEach(async () => {
     holdNext = undefined;
-    for (const held of heldResponses) held.release();
+    for (const held of heldResponses) {
+      held.release();
+    }
     await closeCredentialDatabase();
     vi.unstubAllEnvs();
   });
   afterAll(async () => {
-    if (authOptions.callbacks && originalJwt) authOptions.callbacks.jwt = originalJwt;
+    if (authOptions.callbacks && originalJwt) {
+      authOptions.callbacks.jwt = originalJwt;
+    }
     vi.restoreAllMocks();
     stopClientUsageReporter();
     server?.closeAllConnections();
-    if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
     await environment?.close();
     if (admin) {
       await admin.unsafe(`DROP DATABASE IF EXISTS "${copyName}"`);
@@ -285,10 +304,11 @@ describe('default password route → strict RPC → restricted LOGIN → real JW
     'publishes an actual generation-zero password cookie without a reset, prepared=%s',
     async (prepared) => {
       const userId = await seed();
-      if (prepared)
+      if (prepared) {
         await environment.ownerDatabase.transaction((transaction) =>
           prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() }),
         );
+      }
       const jar = new CookieJar();
       const response = await login(jar);
       expect(response.status).toBe(200);

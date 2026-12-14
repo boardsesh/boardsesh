@@ -135,8 +135,9 @@ export function stubQualifiedPasswordEnvironment(backendOrigin: string): void {
     AUTH_CUTOFF_ENFORCEMENT: 'enforce',
     EMAIL_VERIFICATION_ENABLED: 'false',
     DEBUG_SQL: 'false',
-  }))
+  })) {
     vi.stubEnv(name, content);
+  }
 }
 
 /** Both sides' variables for `better-auth`, on www and on the backend in this one process. */
