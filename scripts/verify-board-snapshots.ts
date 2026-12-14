@@ -4,35 +4,34 @@ import { createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { CATALOG_SNAPSHOT_TABLES } from '../packages/db/src/catalog-snapshot';
-import { ARTIFACT_SCHEMA_VERSION } from '../packages/shared/offline-sync/src/db/migrations';
 import {
   parseSnapshotManifest,
-  SNAPSHOT_MANIFEST_FORMAT_VERSION,
   type SnapshotManifest,
-  type SnapshotTableStats,
 } from '../packages/shared/offline-sync/src/sync/snapshot-manifest';
+import { requireCondition, timestampMicros, verifySqlite, type ArtifactToVerify } from './lib/verify-snapshot-artifact';
+
+export { timestampMicros, verifySqlite, type ArtifactToVerify };
 
 const PREFIXES = ['board-snapshots/v1', 'board-snapshots/v1-gzip', 'board-snapshots/v1-catalog'] as const;
 const PUBLIC_BASE_URL = 'https://snapshots.boardsesh.com';
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
+const MAX_COVERAGE_ENTRIES = 10_000;
 const REQUEST_TIMEOUT_MS = 300_000;
 const MAX_ARTIFACT_BYTES = 2 * 1024 ** 3;
-const CURSOR_COLUMNS = {
-  board_climbs: 'updated_at',
-  board_climb_stats: 'updated_at',
-  board_climb_grades: 'computed_at',
-} as const;
 
 export type VerificationOptions = {
-  expectedManifest: SnapshotManifest;
+  expectedManifest: SnapshotCoverageManifest;
   builtAfter: string;
+};
+export type SnapshotCoverageManifest = {
+  formatVersion: 1 | 2;
+  entries: { boardType: string; layoutId: number; grades?: object }[];
 };
 export type StoredObject = {
   body: AsyncIterable<Uint8Array>;
@@ -48,33 +47,6 @@ export type VerificationDependencies = {
   now: () => number;
   report: (message: Record<string, unknown>) => void;
 };
-export type ArtifactToVerify = {
-  key: string;
-  url: string;
-  bytes: number;
-  uncompressedBytes?: number;
-  contentEncoding: 'gzip' | 'identity';
-  builtAt: string;
-  schemaVersion: number;
-  tables: Record<string, { rowCount: number } | SnapshotTableStats>;
-  boardType?: string;
-  layoutId?: number;
-  /** Grades are checked against this verified main artifact, without loading UUIDs into memory. */
-  mainArtifactKey?: string;
-};
-
-function requireCondition(condition: unknown, message: string): asserts condition {
-  if (!condition) {
-    throw new Error(message);
-  }
-}
-
-/** Compare timestamp cursors without rounding their Postgres microseconds. */
-export function timestampMicros(timestamp: string): bigint {
-  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?Z$/.exec(timestamp);
-  requireCondition(match && Number.isFinite(Date.parse(timestamp)), `Invalid UTC timestamp: ${timestamp}`);
-  return BigInt(Date.parse(`${match[1]}Z`)) * 1000n + BigInt((match[2] ?? '').padEnd(6, '0'));
-}
 
 function layoutKey(entry: { boardType: string; layoutId: number }): string {
   requireCondition(
@@ -85,7 +57,7 @@ function layoutKey(entry: { boardType: string; layoutId: number }): string {
   return `${entry.boardType}:${entry.layoutId}`;
 }
 
-function validatedLayoutKeys(manifest: SnapshotManifest): Set<string> {
+function validatedLayoutKeys(manifest: Pick<SnapshotCoverageManifest, 'entries'>): Set<string> {
   const layoutKeys = manifest.entries.map(layoutKey);
   const uniqueLayoutKeys = new Set(layoutKeys);
   requireCondition(uniqueLayoutKeys.size === layoutKeys.length, 'Manifest contains duplicate layouts');
@@ -93,11 +65,49 @@ function validatedLayoutKeys(manifest: SnapshotManifest): Set<string> {
   return uniqueLayoutKeys;
 }
 
-export function assertCoverage(actual: SnapshotManifest, expected: SnapshotManifest): void {
+export function assertCoverage(actual: SnapshotManifest, expected: SnapshotCoverageManifest): void {
   const actualKeys = validatedLayoutKeys(actual);
   for (const expectedKey of validatedLayoutKeys(expected)) {
     requireCondition(actualKeys.has(expectedKey), `Missing expected layout: ${expectedKey}`);
   }
+}
+
+/** A trusted historical baseline supplies coverage only, never URLs or publishable artifacts. */
+export function parseTrustedCoverageManifest(input: unknown): SnapshotCoverageManifest {
+  requireCondition(
+    typeof input === 'object' && input !== null && !Array.isArray(input),
+    'Invalid trusted coverage manifest',
+  );
+  const manifest = input as Record<string, unknown>;
+  requireCondition(manifest.formatVersion === 1 || manifest.formatVersion === 2, 'Invalid trusted coverage format');
+  requireCondition(
+    Array.isArray(manifest.entries) && manifest.entries.length <= MAX_COVERAGE_ENTRIES,
+    'Invalid trusted coverage entries',
+  );
+  const entries = manifest.entries.map((inputEntry: unknown) => {
+    requireCondition(
+      typeof inputEntry === 'object' && inputEntry !== null && !Array.isArray(inputEntry),
+      'Invalid trusted coverage entry',
+    );
+    const entry = inputEntry as Record<string, unknown>;
+    requireCondition(
+      typeof entry.boardType === 'string' && typeof entry.layoutId === 'number',
+      'Invalid trusted layout scope',
+    );
+    requireCondition(
+      entry.grades === undefined ||
+        (typeof entry.grades === 'object' && entry.grades !== null && !Array.isArray(entry.grades)),
+      'Invalid trusted grades coverage',
+    );
+    return {
+      boardType: entry.boardType,
+      layoutId: entry.layoutId,
+      ...(entry.grades === undefined ? {} : { grades: {} }),
+    };
+  });
+  const coverage: SnapshotCoverageManifest = { formatVersion: manifest.formatVersion, entries };
+  validatedLayoutKeys(coverage);
+  return coverage;
 }
 
 function assertFresh(timestamp: string, builtAfter: string, now: number, label: string): void {
@@ -113,6 +123,9 @@ function assertArtifact(
   options: VerificationOptions,
   now: number,
 ) {
+  if (prefix !== 'board-snapshots/v1-catalog') {
+    requireCondition(artifact.privacyVersion === 1, `${artifact.key}: missing or unsupported privacy version`);
+  }
   requireCondition(
     artifact.key.startsWith(`${prefix}/`) &&
       /^[A-Za-z0-9/_.-]+$/.test(artifact.key) &&
@@ -300,153 +313,13 @@ export async function downloadDecoded(
   }
 }
 
-/** Required tables come only from code-owned allowlists; no remote table name enters SQL. */
-export function verifySqlite(
-  filePath: string,
-  artifact: ArtifactToVerify,
-  catalog: boolean,
-  mainArtifactPath?: string,
-): void {
-  const database = new DatabaseSync(filePath, { readOnly: true });
-  try {
-    const integrity = database.prepare('PRAGMA quick_check').all();
-    requireCondition(
-      integrity.length === 1 && integrity[0].quick_check === 'ok',
-      `${artifact.key}: SQLite quick_check failed`,
-    );
-    const resolveAllowedTables = () => {
-      if (catalog) {
-        return CATALOG_SNAPSHOT_TABLES.map(({ name }) => name);
-      }
-      if (artifact.key.endsWith('-grades.db')) {
-        return ['board_climb_grades'];
-      }
-      return ['board_climbs', 'board_climb_stats'];
-    };
-    const allowedTables = resolveAllowedTables();
-    const tableNames = database
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
-      .all()
-      .map((row) => String(row.name));
-    requireCondition(
-      tableNames.length === allowedTables.length + 1 &&
-        tableNames.includes('snapshot_meta') &&
-        allowedTables.every((name) => tableNames.includes(name)),
-      `${artifact.key}: unexpected/missing SQLite tables`,
-    );
-    const metaRows = database.prepare('SELECT * FROM snapshot_meta').all();
-    const expectedMetaRows =
-      allowedTables.length + (metaRows.some((row) => row.table_name === 'sync_deletions') ? 1 : 0);
-    requireCondition(metaRows.length === expectedMetaRows, `${artifact.key}: unexpected metadata tables`);
-    if (!catalog) {
-      requireCondition(
-        artifact.boardType !== undefined && artifact.layoutId !== undefined,
-        `${artifact.key}: missing layout scope`,
-      );
-      for (const tableName of allowedTables) {
-        const outsideBoard = database
-          .prepare(`SELECT count(*) AS count FROM ${tableName} WHERE board_type IS NULL OR board_type <> ?`)
-          .get(artifact.boardType)?.count;
-        requireCondition(outsideBoard === 0, `${artifact.key}: rows belong to another board`);
-      }
-      if (allowedTables.includes('board_climbs')) {
-        const outsideLayout = database
-          .prepare('SELECT count(*) AS count FROM board_climbs WHERE layout_id IS NULL OR layout_id <> ?')
-          .get(artifact.layoutId)?.count;
-        requireCondition(outsideLayout === 0, `${artifact.key}: rows belong to another layout`);
-        const missingClimbs = database
-          .prepare(
-            'SELECT count(*) AS count FROM board_climb_stats AS stats WHERE NOT EXISTS (SELECT 1 FROM board_climbs AS climbs WHERE climbs.uuid = stats.climb_uuid AND climbs.board_type = stats.board_type)',
-          )
-          .get()?.count;
-        requireCondition(missingClimbs === 0, `${artifact.key}: stats reference climbs outside this layout`);
-      } else {
-        requireCondition(mainArtifactPath, `${artifact.key}: missing verified main artifact for grades`);
-        database.prepare('ATTACH DATABASE ? AS layout_artifact').run(mainArtifactPath);
-        const missingClimbs = database
-          .prepare(
-            'SELECT count(*) AS count FROM board_climb_grades AS grades WHERE NOT EXISTS (SELECT 1 FROM layout_artifact.board_climbs AS climbs WHERE climbs.uuid = grades.climb_uuid AND climbs.board_type = grades.board_type)',
-          )
-          .get()?.count;
-        requireCondition(missingClimbs === 0, `${artifact.key}: grades reference climbs outside this layout`);
-      }
-    }
-    for (const tableName of allowedTables) {
-      const meta = metaRows.find((row) => row.table_name === tableName);
-      const expected = artifact.tables[tableName];
-      requireCondition(meta && expected, `${artifact.key}: missing metadata for ${tableName}`);
-      requireCondition(
-        meta.format_version === (catalog ? 1 : SNAPSHOT_MANIFEST_FORMAT_VERSION) &&
-          meta.schema_version === artifact.schemaVersion &&
-          timestampMicros(String(meta.built_at)) === timestampMicros(artifact.builtAt),
-        `${artifact.key}: format/schema/build mismatch for ${tableName}`,
-      );
-      requireCondition(
-        catalog || artifact.schemaVersion >= ARTIFACT_SCHEMA_VERSION,
-        `${artifact.key}: stale artifact schema`,
-      );
-      const actualCount = database.prepare(`SELECT count(*) AS count FROM ${tableName}`).get()?.count;
-      requireCondition(
-        actualCount === expected.rowCount && meta.row_count === expected.rowCount,
-        `${artifact.key}: row count mismatch for ${tableName}`,
-      );
-      if (!catalog) {
-        requireCondition('watermarkUpdatedAt' in expected, `${artifact.key}: missing table watermark`);
-        const expectedMicros = timestampMicros(expected.watermarkUpdatedAt);
-        requireCondition(
-          timestampMicros(String(meta.watermark_updated_at)) === expectedMicros &&
-            String(meta.watermark_sync_seq) === expected.watermarkSyncSeq,
-          `${artifact.key}: manifest/meta watermark mismatch for ${tableName}`,
-        );
-        const cursorColumn = CURSOR_COLUMNS[tableName as keyof typeof CURSOR_COLUMNS];
-        let maximumMicros = 0n;
-        let maximumSeq = 0n;
-        for (const row of database
-          .prepare(`SELECT ${cursorColumn} AS cursor, CAST(sync_seq AS TEXT) AS seq FROM ${tableName}`)
-          .iterate()) {
-          const micros = timestampMicros(String(row.cursor));
-          requireCondition(/^\d+$/.test(String(row.seq)), `${artifact.key}: invalid sync sequence`);
-          const syncSeq = BigInt(String(row.seq));
-          if (micros > maximumMicros || (micros === maximumMicros && syncSeq > maximumSeq)) {
-            maximumMicros = micros;
-            maximumSeq = syncSeq;
-          }
-        }
-        requireCondition(
-          maximumMicros === expectedMicros && maximumSeq === BigInt(expected.watermarkSyncSeq),
-          `${artifact.key}: watermark does not match actual ${tableName} rows`,
-        );
-      }
-    }
-    const replay = metaRows.find((row) => row.table_name === 'sync_deletions');
-    const liveMain = artifact.key.startsWith('board-snapshots/v1-gzip/') && !artifact.key.endsWith('-grades.db');
-    requireCondition(!liveMain || replay, `${artifact.key}: missing live deletion replay boundary`);
-    if (replay) {
-      requireCondition(
-        !catalog &&
-          allowedTables.includes('board_climbs') &&
-          replay.row_count === 0 &&
-          String(replay.watermark_sync_seq) === '0' &&
-          replay.format_version === SNAPSHOT_MANIFEST_FORMAT_VERSION &&
-          replay.schema_version === artifact.schemaVersion &&
-          timestampMicros(String(replay.built_at)) === timestampMicros(artifact.builtAt) &&
-          timestampMicros(String(replay.watermark_updated_at)) <= timestampMicros(artifact.builtAt),
-        `${artifact.key}: invalid deletion replay boundary`,
-      );
-    }
-  } finally {
-    database.close();
-  }
-}
-
 export async function verifySnapshots(
   options: VerificationOptions,
   dependencies: VerificationDependencies,
 ): Promise<void> {
   const base = PUBLIC_BASE_URL;
   timestampMicros(options.builtAfter);
-  requireCondition(parseSnapshotManifest(options.expectedManifest), 'Invalid trusted coverage manifest');
-  validatedLayoutKeys(options.expectedManifest);
+  const expectedManifest = parseTrustedCoverageManifest(options.expectedManifest);
   const workDirectory = await mkdtemp(join(tmpdir(), 'boardsesh-snapshot-verify-'));
   let artifactCount = 0;
   let identityManifest: SnapshotManifest | undefined;
@@ -497,11 +370,11 @@ export async function verifySnapshots(
       } else {
         const manifest = parseSnapshotManifest(parsed);
         requireCondition(manifest, `${key}: invalid shared manifest`);
-        assertCoverage(manifest, options.expectedManifest);
+        assertCoverage(manifest, expectedManifest);
         if (identityManifest) {
           assertCoverage(manifest, identityManifest);
           assertCoverage(identityManifest, manifest);
-          for (const expectedEntry of options.expectedManifest.entries.filter((entry) => entry.grades)) {
+          for (const expectedEntry of expectedManifest.entries.filter((entry) => entry.grades)) {
             requireCondition(
               manifest.entries.find((entry) => layoutKey(entry) === layoutKey(expectedEntry))?.grades,
               `${key}: missing expected grades for ${layoutKey(expectedEntry)}`,
@@ -657,10 +530,9 @@ async function main(): Promise<void> {
     expectedManifestFile.isFile() && expectedManifestFile.size > 0 && expectedManifestFile.size <= MAX_MANIFEST_BYTES,
     'Trusted coverage manifest exceeds the bounded JSON limit or is not a file',
   );
-  const expectedManifest = parseSnapshotManifest(
+  const expectedManifest = parseTrustedCoverageManifest(
     JSON.parse(await readFile(argumentsParsed.expectedManifestPath, 'utf8')),
   );
-  requireCondition(expectedManifest, 'Invalid trusted coverage manifest');
   const requiredEnvironment = (name: string): string => {
     const configured = process.env[name]?.trim();
     requireCondition(configured, `Missing environment variable: ${name}`);
