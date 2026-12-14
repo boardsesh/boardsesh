@@ -270,6 +270,11 @@
       "moonboardCta": "Import my MoonBoard logbook",
       "dismiss": "Not now"
     },
+    "logbookImport": {
+      "title": "Sent on {{boardName}} before Boardsesh?",
+      "body": "Bring your logbook over and these charts fill in from your first send.",
+      "dismiss": "Hide"
+    },
     "loadError": {
       "sessions": "Couldn't load your sessions",
       "progress": "Couldn't load your progress"

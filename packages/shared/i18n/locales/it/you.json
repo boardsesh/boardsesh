@@ -270,6 +270,11 @@
       "moonboardCta": "Importa il mio diario MoonBoard",
       "dismiss": "Non ora"
     },
+    "logbookImport": {
+      "title": "Hai chiuso blocchi su {{boardName}} prima di Boardsesh?",
+      "body": "Porta qui il tuo diario e questi grafici si riempiono dalla tua prima ripetizione.",
+      "dismiss": "Nascondi"
+    },
     "loadError": {
       "sessions": "Impossibile caricare le tue session",
       "progress": "Impossibile caricare i tuoi progressi"

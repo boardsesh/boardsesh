@@ -21,7 +21,8 @@ import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { PeriodComparisonCard } from './PeriodComparisonCard';
-import { flashRedpointColor, layoutChartColor } from './profile-chart-colors';
+import { GradeDistributionSection } from './GradeDistributionSection';
+import { flashRedpointColor } from './profile-chart-colors';
 import { ProfileBoardOverview, ProfileBoardRow } from './ProfileBoardOverview';
 import { StatsSummaryCard } from './StatsSummaryCard';
 import { GroupedBarChart, StackedBarChart, TotalAreaChart, type ChartLegendItem } from './YouCharts';
@@ -69,6 +70,8 @@ export type ProgressViewProps = {
   /** The climber's public playlists from every board (#8387). */
   playlistsShelf?: ReactNode;
   boardLinkPrompt?: ReactNode;
+  /** "Sent on {Brand} before Boardsesh?", under the records card. */
+  logbookImportCard?: ReactNode;
 };
 
 const dismissNothing = () => {};
@@ -83,6 +86,7 @@ type ProgressItem =
         | 'tip'
         | 'progress'
         | 'records'
+        | 'import'
         | 'comparison'
         | 'filtered-empty'
         | 'calendar'
@@ -103,6 +107,7 @@ export const ProgressView = memo(function ProgressView({
   betaShelf,
   playlistsShelf,
   boardLinkPrompt,
+  logbookImportCard,
   onOpenFilters,
   isOwnProfile = true,
   scrollEdge,
@@ -138,14 +143,6 @@ export const ProgressView = memo(function ProgressView({
     setBoardsExpanded(!boardsExpanded);
   }, [boardsExpanded, listTopOffset]);
 
-  const gradeDistLegend = useMemo<ChartLegendItem[] | undefined>(
-    () =>
-      data.aggregatedStackedBars?.legend.map((entry) => ({
-        label: entry.label,
-        color: layoutChartColor(entry.key, colorScheme),
-      })),
-    [colorScheme, data.aggregatedStackedBars],
-  );
   const flashRedpointLegend = useMemo<ChartLegendItem[] | undefined>(
     () =>
       data.aggregatedFlashRedpointBars?.[0]?.values.map((entry) => ({
@@ -196,6 +193,9 @@ export const ProgressView = memo(function ProgressView({
       if (data.hardestSend || data.hardestFlash || (data.selectedBoard === 'all' && data.percentile)) {
         result.push({ kind: 'records' });
       }
+      if (logbookImportCard && hasSends) {
+        result.push({ kind: 'import' });
+      }
       if (data.periodComparison) {
         result.push({ kind: 'comparison' });
       }
@@ -235,6 +235,7 @@ export const ProgressView = memo(function ProgressView({
     recordTipVisible,
     playlistsShelf,
     betaShelf,
+    logbookImportCard,
   ]);
 
   const renderItem = useCallback(
@@ -336,6 +337,8 @@ export const ProgressView = memo(function ProgressView({
               percentile={data.selectedBoard === 'all' ? data.percentile : null}
             />
           );
+        case 'import':
+          return logbookImportCard ? <>{logbookImportCard}</> : null;
         case 'comparison':
           return (
             <PeriodComparisonCard
@@ -383,22 +386,7 @@ export const ProgressView = memo(function ProgressView({
             </>
           );
         case 'grades':
-          return (
-            <>
-              <SectionHeader title={t('stats.gradeDistribution')} />
-              <Card style={styles.chartCard}>
-                <StackedBarChart
-                  bars={data.aggregatedStackedBars?.bars ?? null}
-                  colorBy="layout"
-                  gradeAxis
-                  emptyLabel={noAscentData}
-                  legend={gradeDistLegend}
-                  showYAxisScale
-                  accessibilityLabel={t('stats.gradeDistributionAria')}
-                />
-              </Card>
-            </>
-          );
+          return <GradeDistributionSection stackedBars={data.aggregatedStackedBars} filtered={data.hasActiveFilters} />;
         case 'flash':
           return data.aggregatedFlashRedpointBars ? (
             <>
@@ -446,7 +434,7 @@ export const ProgressView = memo(function ProgressView({
       betaShelf,
       playlistsShelf,
       boardLinkPrompt,
-      gradeDistLegend,
+      logbookImportCard,
       flashRedpointLegend,
       i18n.language,
     ],
