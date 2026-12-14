@@ -68,9 +68,13 @@ dbTest('gaps leave only those entries without a receipt; the job stays open unti
   assert.equal(await completions(), 1);
 
   // Nothing is left to import, and nothing is written twice.
+  // beforeCommit still runs for the worker's own check, and the job is
+  // completed exactly once.
   const third = await importRecording(rows);
   assert.deepEqual(third.result, { count: 4, inserted: 0, claimed: 0, unresolvedProblemIds: [], notes: notesWith() });
+  assert.deepEqual(third.outcomes, [[]]);
   assert.equal((await tickRows()).length, 4);
+  assert.equal(await completions(), 1);
 });
 
 dbTest('an entry on a board setup the climb is not catalogued for waits like a missing climb', async () => {

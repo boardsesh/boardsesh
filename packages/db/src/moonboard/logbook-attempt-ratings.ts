@@ -4,6 +4,9 @@ import { boardClimbRatings } from '../schema/boards/unified.js';
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
+/** Rows per insert, well below the driver's bound-parameter limit. */
+export const RATINGS_PER_INSERT = 1000;
+
 /** A rated attempt that joined a canonical climb in this run. */
 export type AttemptRating = {
   entryId: string;
@@ -53,36 +56,44 @@ export async function keepAttemptRatings(
     return { written: 0, alreadyRated: 0 };
   }
   const now = new Date();
-  const written = await db
-    .insert(boardClimbRatings)
-    .values(
-      [...newest.values()].map((rating) => ({
-        boardType: 'moonboard',
-        climbUuid: rating.canonical,
-        angle: rating.angle,
-        userId,
-        rating: rating.rating,
-        // The table stores Date-mode timestamps. created_at keeps when the
-        // climber rated: the entry's own calendar date at neutral noon.
-        createdAt: new Date(`${rating.climbedAt.slice(0, 10)}T12:00:00Z`),
-        updatedAt: now,
-      })),
-    )
-    .onConflictDoUpdate({
-      target: [
-        boardClimbRatings.boardType,
-        boardClimbRatings.climbUuid,
-        boardClimbRatings.angle,
-        boardClimbRatings.userId,
-      ],
-      set: { rating: sql`excluded.rating`, createdAt: sql`excluded.created_at`, updatedAt: sql`excluded.updated_at` },
-      setWhere: and(
-        eq(boardClimbRatings.boardType, 'moonboard'),
-        isNull(boardClimbRatings.kilterId),
-        isNull(boardClimbRatings.auroraId),
-        lt(boardClimbRatings.createdAt, sql`excluded.created_at`),
-      ),
-    })
-    .returning({ id: boardClimbRatings.id });
-  return { written: written.length, alreadyRated: ratings.length - written.length };
+  const unique = [...newest.values()];
+  let written = 0;
+  // Seven parameters a row; postgres rejects a query with 65,534 or more, and
+  // a snapshot may carry 10,000 entries. Every chunk runs in the caller's transaction.
+  for (let start = 0; start < unique.length; start += RATINGS_PER_INSERT) {
+    const chunk = unique.slice(start, start + RATINGS_PER_INSERT);
+    const writtenRows = await db
+      .insert(boardClimbRatings)
+      .values(
+        chunk.map((rating) => ({
+          boardType: 'moonboard',
+          climbUuid: rating.canonical,
+          angle: rating.angle,
+          userId,
+          rating: rating.rating,
+          // The table stores Date-mode timestamps. created_at keeps when the
+          // climber rated: the entry's own calendar date at neutral noon.
+          createdAt: new Date(`${rating.climbedAt.slice(0, 10)}T12:00:00Z`),
+          updatedAt: now,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [
+          boardClimbRatings.boardType,
+          boardClimbRatings.climbUuid,
+          boardClimbRatings.angle,
+          boardClimbRatings.userId,
+        ],
+        set: { rating: sql`excluded.rating`, createdAt: sql`excluded.created_at`, updatedAt: sql`excluded.updated_at` },
+        setWhere: and(
+          eq(boardClimbRatings.boardType, 'moonboard'),
+          isNull(boardClimbRatings.kilterId),
+          isNull(boardClimbRatings.auroraId),
+          lt(boardClimbRatings.createdAt, sql`excluded.created_at`),
+        ),
+      })
+      .returning({ id: boardClimbRatings.id });
+    written += writtenRows.length;
+  }
+  return { written, alreadyRated: ratings.length - written };
 }

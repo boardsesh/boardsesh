@@ -42,12 +42,18 @@ const sameKind = (tick: ExistingTick, { row }: ResolvedLogRow) =>
  * (flash, send or attempt), each pass in source-id order over the whole group.
  * A day with a single entry may also pair a flash with a send. Any entry left
  * gets a tick of its own, so a repeat is never merged or dropped.
- * Returns one match per resolved entry, in the same order.
+ *
+ * `known` is every entry of the snapshot the catalogue can place, including
+ * those already receipted in an earlier run. It decides whether a day has a
+ * single entry, so a retry after a catalogue gap closes decides the same as a
+ * run that had every entry at once. Only `resolved` (the pending entries) are
+ * matched and written. Returns one match per resolved entry, in the same order.
  */
 export function matchExistingTicks(
   resolved: readonly ResolvedLogRow[],
   ticks: readonly ExistingTick[],
   byAlias: ReadonlyMap<string, string>,
+  known: readonly ResolvedLogRow[] = resolved,
 ): TickMatch[] {
   const ticksByGroup = new Map<string, ExistingTick[]>();
   for (const tick of [...ticks].sort((left, right) => (left.uuid < right.uuid ? -1 : 1))) {
@@ -58,11 +64,17 @@ export function matchExistingTicks(
     const key = groupKey(canonical, tick.angle, tick.climbed_date);
     ticksByGroup.set(key, [...(ticksByGroup.get(key) ?? []), tick]);
   }
+  const entryKey = ({ row, canonical }: ResolvedLogRow) => groupKey(canonical, row.angle, row.climbedAt.slice(0, 10));
   const entriesByGroup = new Map<string, number[]>();
-  resolved.forEach(({ row, canonical }, index) => {
-    const key = groupKey(canonical, row.angle, row.climbedAt.slice(0, 10));
+  resolved.forEach((entry, index) => {
+    const key = entryKey(entry);
     entriesByGroup.set(key, [...(entriesByGroup.get(key) ?? []), index]);
   });
+  const knownIds = new Map<string, Set<string>>();
+  for (const entry of [...known, ...resolved]) {
+    const key = entryKey(entry);
+    knownIds.set(key, (knownIds.get(key) ?? new Set()).add(entry.row.entryId));
+  }
   const matches: TickMatch[] = resolved.map(() => ({ action: 'insert', reason: 'none' }));
   for (const [key, entryIndexes] of entriesByGroup) {
     const groupTicks = ticksByGroup.get(key) ?? [];
@@ -80,8 +92,9 @@ export function matchExistingTicks(
       [sameStatus, 'link'],
     ];
     // A flash and a send stand for each other only when the day has a single
-    // entry; in a repeat group that would lose the flash or a send.
-    if (sourceOrder.length === 1) {
+    // entry, counting receipted ones; in a repeat group that would lose the
+    // flash or a send.
+    if (knownIds.get(key)?.size === 1) {
       passes.push([sameKind, 'link']);
     }
     let unmatched = sourceOrder;

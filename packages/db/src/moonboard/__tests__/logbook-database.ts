@@ -117,7 +117,8 @@ export function useLogbookDatabase() {
   /**
    * Import as a gap-aware caller would: accept a partial import, record each
    * outcome `beforeCommit` was handed, and complete the job only when nothing
-   * is left waiting for the catalogue.
+   * is left waiting for the catalogue. Completion is an open-to-complete
+   * transition, as the worker's is: a job already complete is not completed again.
    */
   async function importRecording(rows: unknown[], options: MoonBoardLogbookImportOptions = {}, userId = 'user') {
     const outcomes: number[][] = [];
@@ -127,7 +128,7 @@ export function useLogbookDatabase() {
       beforeCommit: async (tx, outcome) => {
         outcomes.push(outcome.unresolvedProblemIds);
         if (!outcome.unresolvedProblemIds.length) {
-          await tx`INSERT INTO completion VALUES (true)`;
+          await tx`INSERT INTO completion SELECT true WHERE NOT EXISTS (SELECT 1 FROM completion)`;
         }
       },
     });

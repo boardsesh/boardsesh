@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import type postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { keepAttemptRatings, RATINGS_PER_INSERT } from '../logbook-attempt-ratings.js';
 import { canonical, notesWith, sourceRow, useLogbookDatabase } from './logbook-database.js';
 
 // A rated attempt's stars become the climber's rating of that climb and angle
@@ -91,4 +94,22 @@ dbTest('a send keeps its stars on the tick and writes no rating', async () => {
   await importRecording([sourceRow(1, { userRating: 4 })]);
   assert.deepEqual(await ratings(), []);
   assert.equal((await tickRows())[0].quality, 4);
+});
+
+dbTest('a full snapshot of rated attempts on distinct climbs writes in bounded inserts', async () => {
+  // 10,000 is the most entries a snapshot may carry; as one insert it would
+  // bind 70,000 parameters, past the driver's limit.
+  const many = Array.from({ length: 10_000 }, (_, index) => ({
+    entryId: String(index + 1),
+    canonical: `climb-${index}`,
+    angle: 40,
+    climbedAt: '2026-01-02 12:00:00',
+    rating: 3,
+  }));
+  assert.ok(many.length > RATINGS_PER_INSERT);
+  await sql!.begin(async (tx) => {
+    const db = drizzle(Object.assign(tx, { options: sql!.options }) as unknown as postgres.Sql);
+    assert.deepEqual(await keepAttemptRatings(db, 'user', many), { written: 10_000, alreadyRated: 0 });
+  });
+  assert.equal((await sql!`SELECT count(*)::int AS rows FROM board_climb_ratings`)[0].rows, 10_000);
 });

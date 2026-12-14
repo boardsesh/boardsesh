@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { notesWith, sourceRow, useLogbookDatabase } from './logbook-database.js';
+import { catalogClimbUuid } from '../identity.js';
+import { canonical, notesWith, sourceRow, useLogbookDatabase } from './logbook-database.js';
 
 // Entries meeting ticks the climber already logged on the same climb, angle and
 // day. A matched tick keeps every field the climber wrote and only moves its
@@ -154,6 +155,28 @@ for (const order of [
     assert.equal((await tickRows()).length, 4);
   });
 }
+
+dbTest('a flash that waited for the catalogue still keeps its own tick on the retry', async () => {
+  await native('send-a', { status: 'send', attempts: 2 });
+  await native('send-b', { status: 'send', attempts: 2 });
+  // Problem 999 is not catalogued yet; it is later found to be problem 42.
+  const entries = [sourceRow(1, { tries: '2nd try' }), sourceRow(2, { itemId: 999 })];
+  const first = await importRecording(entries);
+  assert.deepEqual([first.result.claimed, first.result.unresolvedProblemIds], [1, [999]]);
+  await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard',${catalogClimbUuid({ id: 999 })},${canonical})`;
+  const retry = await importRecording(entries);
+  // The day holds two entries across both runs, so the flash never stands in
+  // for the free send, as in the run that had both entries at once.
+  assert.deepEqual(retry.result.notes, notesWith({ repeated_entry_new_tick: 1 }));
+  assert.deepEqual([retry.result.inserted, retry.result.claimed, retry.result.unresolvedProblemIds], [1, 0, []]);
+  const ownFlash = (await links()).find(([entry]) => entry === '2')?.[1];
+  assert.equal((await tickRows()).find(({ uuid }) => uuid === ownFlash)?.status, 'flash');
+  assert.deepEqual(
+    (await tickRows()).filter(({ uuid }) => uuid === 'send-b').map(({ origin }) => origin),
+    ['native'],
+  );
+  assert.equal((await importRecording(entries)).result.inserted, 0);
+});
 
 dbTest('several disagreeing ticks: the entry links to the lowest uuid and the rest stay', async () => {
   await native('b-native', { status: 'send', attempts: 2 });

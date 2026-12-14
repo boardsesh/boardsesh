@@ -254,7 +254,18 @@ export async function applyMoonBoardLogbook(
         AND NOT EXISTS (SELECT 1 FROM moonboard_logbook_entries e WHERE e.tick_uuid = t.uuid)
         ORDER BY t.uuid FOR UPDATE`
         : [];
-      const matches = matchExistingTicks(resolved, candidates, byAlias);
+      // Receipted entries still count towards a day's group size, so a retry
+      // decides flash/send pairing as a single run with every entry would.
+      const receiptedKnown = resolved.length
+        ? (
+            await resolveCatalogueClimbs(
+              connection,
+              rows.filter((row) => received.has(row.entryId)),
+              byAlias,
+            )
+          ).resolved
+        : [];
+      const matches = matchExistingTicks(resolved, candidates, byAlias, [...receiptedKnown, ...resolved]);
       const usedTicks = new Set<string>();
       const plan = resolved.map((entry, index) => {
         const match = matches[index];
