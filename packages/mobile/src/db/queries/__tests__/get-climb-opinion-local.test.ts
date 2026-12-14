@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  enqueue,
+  markUserDataComplete,
+  runMigrations,
+  stampLocalUserId,
+  writeLocalClimbOpinion,
+} from '@boardsesh/offline-sync';
+import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
+import type { ClimbSearchInput } from '@boardsesh/shared-schema';
+import { mergeOpinions, readClimbOpinionLocal, readClimbOpinionState } from '../get-climb-opinion-local';
+import { getTicksLocal } from '../get-ticks-local';
+import { searchClimbsLocal } from '../search-climbs-local';
+
+let db: TestSqliteDb;
+const key = { boardType: 'kilter', climbUuid: 'problem', angle: 40 };
+const first = '2026-01-02T00:00:00Z';
+const next = '2026-01-03T00:00:00Z';
+const previous = { ...key, quality: 4, difficulty: 22, ratingUpdatedAt: first, difficultyUpdatedAt: first };
+
+beforeEach(async () => {
+  db = createTestDatabase();
+  await runMigrations(db);
+  await stampLocalUserId(db, 'owner');
+  await markUserDataComplete(db);
+  await writeLocalClimbOpinion(db, 'owner', { ...previous, qualityEdited: true, difficultyEdited: true }, first);
+});
+afterEach(() => db.close());
+
+describe('local vote', () => {
+  it('applies pending moves in order and respects an explicit read rollback', async () => {
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      'create',
+      { ...key, quality: 4, difficulty: 22, qualityEdited: true, difficultyEdited: true, opinionAt: first },
+      'created',
+    );
+    await enqueue(db, 'boardsesh_ticks', 'update', { ...key, angle: 45, vacatedAngle: 40, opinionAt: next }, 'moved');
+    expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({
+      quality: null,
+      difficulty: null,
+      ratingUpdatedAt: next,
+      difficultyUpdatedAt: next,
+    });
+    await db.execAsync("INSERT OR REPLACE INTO sync_meta (key,value) VALUES ('checkpoint:climb-opinions-mode','off')");
+    expect(await readClimbOpinionLocal(db, 'owner', key)).toBeNull();
+  });
+
+  it('keeps owner, board and angle independent', async () => {
+    expect(await readClimbOpinionLocal(db, 'owner', key)).toEqual(previous);
+    expect(await readClimbOpinionLocal(db, 'other', key)).toBeNull();
+    expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
+    expect(await readClimbOpinionLocal(db, 'owner', { ...key, boardType: 'tension' })).toBeNull();
+  });
+
+  it('honours an outbox-only withdrawal even if the raw tick has a prefilled grade', async () => {
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      'create',
+      {
+        ...key,
+        qualityEdited: true,
+        quality: null,
+        difficultyEdited: false,
+        difficulty: 20,
+        opinionAt: next,
+      },
+      'new-tick',
+    );
+    const pending = await readClimbOpinionLocal(db, 'owner', key);
+    expect(pending).toEqual({ ...previous, quality: null, ratingUpdatedAt: next });
+    const state = await readClimbOpinionState(db, 'owner', key);
+    expect(
+      mergeOpinions(state?.pending ?? null, { ...previous, difficulty: 26, difficultyUpdatedAt: next }),
+    ).toMatchObject({
+      quality: null,
+      difficulty: 26,
+    });
+  });
+
+  it('keeps historical tick values while filtering on a newer decision, including a clear', async () => {
+    await db.execAsync(`INSERT INTO boardsesh_ticks
+      (uuid, board_type, climb_uuid, user_id, angle, is_mirror, status, quality, difficulty, climbed_at)
+      VALUES ('send', 'kilter', 'problem', 'owner', 40, 1, 'send', 1, 17, '2026-02-01T00:00:00Z');
+      INSERT INTO board_climbs (uuid, board_type, layout_id, name, is_listed, is_draft, frames_count, compatible_size_ids)
+      VALUES ('problem', 'kilter', 1, 'Problem', 1, 0, 1, '[5]');
+      INSERT INTO board_climb_stats (board_type, climb_uuid, angle, display_difficulty, ascensionist_count)
+      VALUES ('kilter', 'problem', 40, 18, 1);`);
+    const ticks = await getTicksLocal(db, { boardType: 'kilter' }, 'owner');
+    expect(ticks?.ticks[0]).toMatchObject({ quality: 1, difficulty: 17, currentOpinion: previous });
+    const search = {
+      boardName: 'kilter',
+      layoutId: 1,
+      sizeId: 5,
+      setIds: '',
+      angle: 40,
+      page: 0,
+      pageSize: 20,
+      sortBy: 'ascents',
+      sortOrder: 'desc',
+      useMyGrades: true,
+      onlyRatedByMe: true,
+      minUserRating: 4,
+    } as ClimbSearchInput;
+    expect((await searchClimbsLocal(db, search)).climbs[0]).toMatchObject({ myDifficulty: 22 });
+    await writeLocalClimbOpinion(db, 'owner', { ...key, qualityEdited: true, difficultyEdited: true }, next);
+    expect((await searchClimbsLocal(db, search)).climbs).toHaveLength(0);
+    expect((await searchClimbsLocal(db, { ...search, onlyRatedByMe: false })).climbs[0]).toMatchObject({
+      myDifficulty: null,
+    });
+
+    // No vote at all (e.g. a tick moved to this angle) also has no clock.
+    await db.execAsync(`DELETE FROM board_climb_ratings;
+      INSERT INTO sync_meta (key, value) VALUES ('checkpoint:climb-opinions-mode', 'read');`);
+    const rated = { ...search, minUserRating: 1 };
+    expect((await searchClimbsLocal(db, rated)).climbs).toHaveLength(0);
+    expect((await searchClimbsLocal(db, { ...rated, onlyRatedByMe: false })).climbs[0]).toMatchObject({
+      myDifficulty: null,
+    });
+    const empty = await getTicksLocal(db, { boardType: 'kilter' }, 'owner');
+    expect(empty?.ticks[0]?.currentOpinion).toMatchObject({
+      quality: null,
+      difficulty: null,
+      difficultyUpdatedAt: null,
+    });
+    await db.execAsync("UPDATE sync_meta SET value = 'off' WHERE key = 'checkpoint:climb-opinions-mode'");
+    expect((await searchClimbsLocal(db, rated)).climbs[0]).toMatchObject({ myDifficulty: 17 });
+  });
+});

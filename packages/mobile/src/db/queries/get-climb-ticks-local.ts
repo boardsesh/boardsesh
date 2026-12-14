@@ -1,8 +1,15 @@
-import { canServeLocalUserData, getLocalUserId, type SqlExecutor } from '@boardsesh/offline-sync';
+import { canServeLocalUserData, getLocalUserId, OPINION_MODE_SQL, type SqlExecutor } from '@boardsesh/offline-sync';
 import { toLogbookEntry, type LogbookEntry, type TickStatus } from '@boardsesh/board-react';
 import { tickRevisionKnownLocalSql } from './climb-revisions-local';
 
+import type { ClimbOpinion } from '@boardsesh/shared-schema';
+
 export type LocalTickRow = {
+  opinion_mode: 'read' | 'off' | null;
+  current_quality: number | null;
+  current_difficulty: number | null;
+  rating_updated_at: string | null;
+  difficulty_updated_at: string | null;
   uuid: string;
   climb_uuid: string;
   angle: number;
@@ -17,6 +24,24 @@ export type LocalTickRow = {
   climb_revision: number | null;
   revision_known: number;
 };
+
+export function currentOpinionForTick(row: LocalTickRow, boardType: string): ClimbOpinion | undefined {
+  if (
+    row.opinion_mode === 'off' ||
+    (row.opinion_mode !== 'read' && !row.rating_updated_at && !row.difficulty_updated_at)
+  ) {
+    return undefined;
+  }
+  return {
+    boardType,
+    climbUuid: row.climb_uuid,
+    angle: row.angle,
+    quality: row.current_quality,
+    difficulty: row.current_difficulty,
+    ratingUpdatedAt: row.rating_updated_at,
+    difficultyUpdatedAt: row.difficulty_updated_at,
+  };
+}
 
 // Stay below SQLite's older 999-bound-parameter limit, including board/owner.
 const UUIDS_PER_STATEMENT = 400;
@@ -48,6 +73,8 @@ export async function readClimbTicksLocal(
         status: row.status,
         attemptCount: row.attempt_count ?? 1,
         quality: row.quality,
+        currentOpinion: currentOpinionForTick(row, boardName),
+        effectiveQuality: row.quality ?? row.current_quality,
         difficulty: row.difficulty,
         comment: row.comment ?? '',
         climbedAt: row.climbed_at,
@@ -92,16 +119,22 @@ export async function readTickRowsLocal(
     const rows = await db.getAllAsync<LocalTickRow>(
       `SELECT MIN(t.uuid) AS uuid, t.climb_uuid, t.angle, t.is_mirror, t.status, t.attempt_count,
          t.quality, t.difficulty, t.is_benchmark, t.comment, t.climbed_at,
+         ${OPINION_MODE_SQL} AS opinion_mode,
+         CASE WHEN ${OPINION_MODE_SQL} IS NOT 'off' THEN opinion.quality END AS current_quality,
+         opinion.difficulty AS current_difficulty,
+         opinion.rating_updated_at, opinion.difficulty_updated_at,
          MAX(t.climb_revision) AS climb_revision,
          MAX(CASE WHEN ${tickRevisionKnownLocalSql('t')} THEN 1 ELSE 0 END) AS revision_known
        FROM boardsesh_ticks t
+       LEFT JOIN board_climb_ratings opinion ON opinion.board_type = t.board_type
+         AND opinion.climb_uuid = t.climb_uuid AND opinion.angle = t.angle AND opinion.user_id = ?
        WHERE t.board_type = ? ${climbFilter}
          AND (t.user_id = ? OR t.user_id IS NULL)
          AND t.status IN ('flash', 'send', 'attempt')
          AND t.climb_uuid IS NOT NULL AND t.angle IS NOT NULL AND t.climbed_at IS NOT NULL
        GROUP BY t.climb_uuid, t.angle, t.climbed_at, t.is_mirror, t.status, t.attempt_count,
          t.quality, t.difficulty, t.is_benchmark, t.comment`,
-      [boardName, ...(chunk ?? []), ownerUserId],
+      [ownerUserId, boardName, ...(chunk ?? []), ownerUserId],
     );
     for (const row of rows) {
       tickRows.push(row);

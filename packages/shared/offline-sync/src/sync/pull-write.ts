@@ -49,6 +49,32 @@ export function buildMultiRowInsertSql(
   const columnList = columns.join(', ');
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   const valuesClause = Array.from({ length: rowCount }, () => rowPlaceholder).join(', ');
+  if (tableName === 'board_climb_ratings') {
+    // A phone's clock can be fast. Only a genuinely queued decision may
+    // override server state, and only for the field that was touched.
+    const merge = (field: 'quality' | 'difficulty', clock: string) => {
+      const pending = `board_climb_ratings.user_id = excluded.user_id AND EXISTS (
+        SELECT 1 FROM pending_mutations WHERE table_name = 'boardsesh_ticks' AND status = 'pending'
+          AND json_valid(payload)
+          AND json_extract(payload, '$.boardType') = excluded.board_type
+          AND json_extract(payload, '$.climbUuid') = excluded.climb_uuid
+          AND (json_extract(payload, '$.vacatedAngle') = excluded.angle OR
+            (json_extract(payload, '$.angle') = excluded.angle AND json_extract(payload, '$.${field}Edited') = 1)))`;
+      return `(${field}, ${clock}) = (SELECT ${field}, ${clock} WHERE ${pending}
+        UNION ALL SELECT excluded.${field}, excluded.${clock} LIMIT 1)`;
+    };
+    return `INSERT INTO board_climb_ratings (${columnList}) VALUES ${valuesClause}
+      ON CONFLICT (board_type, climb_uuid, angle) DO UPDATE SET
+        user_id = excluded.user_id, updated_at = excluded.updated_at,
+        ${merge('quality', 'rating_updated_at')}, ${merge('difficulty', 'difficulty_updated_at')}`;
+  }
+  if (tableName === 'boardsesh_ticks') {
+    const assignments = columns.filter((column) => column !== 'uuid').map((column) => `${column} = excluded.${column}`);
+    return `INSERT OR REPLACE INTO boardsesh_ticks (${columnList}) VALUES ${valuesClause}
+      ON CONFLICT (uuid) DO UPDATE SET ${assignments.join(', ')}
+      WHERE NOT EXISTS (SELECT 1 FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
+        AND operation = 'update' AND status = 'pending' AND entity_key = excluded.uuid)`;
+  }
   if (!preserveNewerRows) {
     return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;
   }

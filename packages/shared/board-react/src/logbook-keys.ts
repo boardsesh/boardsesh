@@ -1,4 +1,4 @@
-import type { BoardName } from '@boardsesh/shared-schema';
+import type { BoardName, ClimbOpinion } from '@boardsesh/shared-schema';
 
 // Tick status type matching the database enum.
 export type TickStatus = 'flash' | 'send' | 'attempt';
@@ -19,6 +19,7 @@ export type LogbookEntry = {
   // stays the raw per-tick value so edit-draft prefills don't adopt the synced
   // rating. 1-5 native (no rescaling); null when neither exists.
   effectiveQuality?: number | null;
+  currentOpinion?: ClimbOpinion | null;
   difficulty: number | null;
   comment: string;
   climbed_at: string;
@@ -66,6 +67,7 @@ export type LogbookSourceTick = {
   attemptCount: number;
   quality: number | null;
   effectiveQuality?: number | null;
+  currentOpinion?: ClimbOpinion | null;
   difficulty: number | null;
   comment: string;
   climbedAt: string;
@@ -87,6 +89,7 @@ export function toLogbookEntry(tick: LogbookSourceTick): LogbookEntry {
     // synced rating (e.g. saveTick mutation responses), so display stays
     // correct on optimistic writes.
     effectiveQuality: tick.effectiveQuality ?? tick.quality,
+    ...(tick.currentOpinion !== undefined ? { currentOpinion: tick.currentOpinion } : {}),
     difficulty: tick.difficulty,
     comment: tick.comment,
     climbed_at: tick.climbedAt,
@@ -181,12 +184,21 @@ export function mergeLogbookEntries(
       options?.refreshEffectiveQuality && later.quality === entry.quality && later.effectiveQuality !== undefined
         ? later.effectiveQuality
         : entry.effectiveQuality;
-    if (revision === entry.climb_revision && effectiveQuality === entry.effectiveQuality) {
+    const currentOpinion =
+      options?.refreshEffectiveQuality && later.currentOpinion !== undefined
+        ? later.currentOpinion
+        : entry.currentOpinion;
+    if (
+      revision === entry.climb_revision &&
+      effectiveQuality === entry.effectiveQuality &&
+      currentOpinion === entry.currentOpinion
+    ) {
       return entry;
     }
     upgraded = true;
     return {
       ...entry,
+      ...(currentOpinion === entry.currentOpinion ? {} : { currentOpinion }),
       ...(revision === entry.climb_revision ? {} : { climb_revision: revision }),
       ...(effectiveQuality === entry.effectiveQuality ? {} : { effectiveQuality }),
     };
