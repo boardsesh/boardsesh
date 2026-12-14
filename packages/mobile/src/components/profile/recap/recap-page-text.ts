@@ -22,12 +22,12 @@ export type RecapClimbText = {
   date: string;
 };
 
-function bigNumber(value: number, format: RecapFormat): string {
+export function recapNumber(value: number, format: RecapFormat): string {
   return getCachedNumberFormat(format.language).format(value);
 }
 
 /** "December" for a full recap, "So far" for the shorter one. */
-function eyebrowOf(kind: RecapKind, month: string, format: RecapFormat): string {
+export function eyebrowOf(kind: RecapKind, month: string, format: RecapFormat): string {
   const { t } = format;
   return kind === 'full' ? format.monthName(month) : t('mobile.profileSummary.recap.soFar');
 }
@@ -44,7 +44,7 @@ export function recapTitle(kind: RecapKind, month: string, format: RecapFormat):
 function sendsLead(sends: number, climbingDays: number, format: RecapFormat) {
   const { t } = format;
   return {
-    number: bigNumber(sends, format),
+    number: recapNumber(sends, format),
     noun: t('mobile.profileSummary.recap.sendsNoun', { count: sends }),
     caption: t('mobile.profileSummary.recap.overDays', { count: climbingDays }),
   };
@@ -60,7 +60,7 @@ export function sendsPageText(page: PageOf<'sends'>, format: RecapFormat) {
 export function sessionsPageText(page: PageOf<'sessions'>, format: RecapFormat) {
   const { t } = format;
   const month = format.monthName(page.month);
-  const days = page.climbedDates.map((date) => format.shortDate(date)).join(', ');
+  const days = page.days.climbedDates.map((date) => format.shortDate(date)).join(', ');
   return {
     headline: t('mobile.profileSummary.days.headline', {
       days: format.count('days', page.climbingDays),
@@ -84,15 +84,20 @@ export function weeksPageText(page: PageOf<'weeks'>, format: RecapFormat) {
   const { busiestDay } = page;
   return {
     eyebrow: t('mobile.profileSummary.recap.weeksTitle'),
-    weeks: page.weeks.map((week) => ({
-      key: week.firstDate,
-      label: format.shortDate(week.firstDate),
-      sends: week.sends,
-      accessibilityLabel: t('mobile.profileSummary.recap.weekA11y', {
-        count: week.sends,
-        date: format.shortDate(week.firstDate),
-      }),
-    })),
+    weeks: page.weeks.map((week) => {
+      const date = format.shortDate(week.firstDate);
+      return {
+        key: week.firstDate,
+        label: date,
+        sends: week.sends,
+        // A week still to come is "not yet", never a zero.
+        upcoming: week.upcoming,
+        count: week.upcoming ? t('mobile.profileSummary.recap.notYet') : recapNumber(week.sends, format),
+        accessibilityLabel: week.upcoming
+          ? t('mobile.profileSummary.recap.weekUpcomingA11y', { date })
+          : t('mobile.profileSummary.recap.weekA11y', { count: week.sends, date }),
+      };
+    }),
     busiest: busiestDay
       ? t('mobile.profileSummary.recap.busiestDay', {
           count: busiestDay.sends,
@@ -154,8 +159,8 @@ export function sharePageText(page: PageOf<'share'>, format: RecapFormat) {
   return {
     eyebrow: eyebrowOf(page.recapKind, page.month, format),
     ...sendsLead(page.sends, page.climbingDays, format),
-    sessions: bigNumber(page.sessions, format),
-    flashes: bigNumber(page.flashes, format),
+    sessions: recapNumber(page.sessions, format),
+    flashes: recapNumber(page.flashes, format),
     hardest: format.grade(page.hardest),
   };
 }

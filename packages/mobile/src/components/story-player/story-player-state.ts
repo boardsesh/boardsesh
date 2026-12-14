@@ -1,12 +1,12 @@
-// Where the recap story is: the page on screen, how far the climber got, and whether a
+// Where a story is: the page on screen, how far the viewer got, and whether a
 // long-press holds it. Pure, so the player's rules are tested without a renderer.
 
-export type RecapPlayerState = {
+export type StoryPlayerState = {
   index: number;
   pageCount: number;
   /** Pages seen so far: the furthest page reached, plus one. */
   viewed: number;
-  /** True once the closing page has been on screen. */
+  /** True once the last page has been on screen. */
   completed: boolean;
   /** A long-press is holding the page. */
   held: boolean;
@@ -14,8 +14,8 @@ export type RecapPlayerState = {
   pageGeneration: number;
 };
 
-export type RecapPlayerAction =
-  /** A tap on the right, or the next action. Does nothing on the last page. */
+export type StoryPlayerAction =
+  /** A tap on the right, Next, or the next action. Does nothing on the last page. */
   | { type: 'next' }
   /** A tap on the left, or the previous action. On the first page it starts the page over. */
   | { type: 'back' }
@@ -24,13 +24,13 @@ export type RecapPlayerAction =
   | { type: 'hold' }
   | { type: 'release' };
 
-export function initialRecapPlayerState({
+export function initialStoryPlayerState({
   pageCount,
   initialIndex = 0,
 }: {
   pageCount: number;
   initialIndex?: number;
-}): RecapPlayerState {
+}): StoryPlayerState {
   const index = Math.max(0, Math.min(initialIndex, pageCount - 1));
   return {
     index,
@@ -42,7 +42,7 @@ export function initialRecapPlayerState({
   };
 }
 
-function goTo(state: RecapPlayerState, index: number): RecapPlayerState {
+function goTo(state: StoryPlayerState, index: number): StoryPlayerState {
   return {
     ...state,
     index,
@@ -52,7 +52,7 @@ function goTo(state: RecapPlayerState, index: number): RecapPlayerState {
   };
 }
 
-export function recapPlayerReducer(state: RecapPlayerState, action: RecapPlayerAction): RecapPlayerState {
+export function storyPlayerReducer(state: StoryPlayerState, action: StoryPlayerAction): StoryPlayerState {
   switch (action.type) {
     case 'next':
     case 'pageEnded':

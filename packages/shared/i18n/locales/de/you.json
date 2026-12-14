@@ -336,6 +336,8 @@
         "weeksTitle": "Woche für Woche",
         "weekA11y_one": "Woche ab {{date}}: {{count}} Begehung",
         "weekA11y_other": "Woche ab {{date}}: {{count}} Begehungen",
+        "weekUpcomingA11y": "Woche ab {{date}}: noch nicht",
+        "notYet": "Noch nicht",
         "busiestDay_one": "Aktivster Tag: {{date}}, {{count}} Begehung",
         "busiestDay_other": "Aktivster Tag: {{date}}, {{count}} Begehungen",
         "topClimbMonth": "Top-Begehung im {{month}}",
@@ -356,6 +358,7 @@
         "close": "Rückblick schließen",
         "next": "Nächste Seite",
         "previous": "Vorherige Seite",
+        "nextAction": "Weiter",
         "page": "Seite {{index}} von {{total}}",
         "unavailable": "Dieser Rückblick ist noch nicht bereit."
       },

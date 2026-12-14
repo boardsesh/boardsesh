@@ -1,6 +1,5 @@
 import { buildRecapPages, createLocalCalendar, type ProfileSummary, type RecapPage } from '@boardsesh/profile-stats';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReduceMotion } from '../../../hooks/use-reduce-motion';
 import { useScreenReaderEnabled } from '../../../hooks/use-screen-reader-enabled';
 import { nowMs } from '../../../lib/clock';
@@ -9,35 +8,28 @@ import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import { profileScopeKey, useProfileScope } from '../../../lib/profile-scope-store';
 import { useProfileSummary } from '../../../lib/profile-summary/use-profile-summary';
 import { useRecapShare } from '../../../lib/profile-summary/use-recap-share';
-import { spacing } from '../../../theme/tokens';
-import { Button } from '../../Button';
-import { Text } from '../../Text';
+import { useAuth } from '../../../providers/auth-provider';
+import { useFeatureFlagsResolved, useProfileSummaryEnabled } from '../../../providers/feature-flags-provider';
+import { StoryStatusView } from '../../story-player/StoryStatusView';
+import { useAppActive } from '../../story-player/use-app-active';
+import { useStoryPlayer } from '../../story-player/use-story-player';
 import type { TopSendCardItem } from '../TopSendsShelf';
 import { useProfileFormat } from '../use-profile-format';
-import { recapColors } from './recap-palette';
+import { recapRouteGate } from './recap-route-gate';
 import { recapTitle } from './recap-page-text';
 import { RecapPlayerView } from './RecapPlayerView';
 import { useRecapPlayedOnExit } from './use-recap-played';
-import { useRecapPlayer } from './use-recap-player';
 
-function useAppActive(): boolean {
-  const [active, setActive] = useState(AppState.currentState === 'active');
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => setActive(state === 'active'));
-    return () => subscription.remove();
-  }, []);
-  return active;
-}
-
-type ReadyProps = {
+/** One recap as it opened: the story never changes under the climber watching it. */
+type RecapSnapshot = {
   summary: ProfileSummary;
   pages: RecapPage[];
   art: TopSendCardItem | null;
-  onClose: () => void;
 };
 
-/** One recap, played: the player, its share flow and its `Recap Played` on the way out. */
-function RecapPlayerReady({ summary, pages, art, onClose }: ReadyProps) {
+/** One recap, played: the player, its share flow and its one `Recap Played`. */
+function RecapPlayerReady({ snapshot, onClose }: { snapshot: RecapSnapshot; onClose: () => void }) {
+  const { summary, pages, art } = snapshot;
   const format = useProfileFormat();
   const recap = summary.recap;
   const kind = recap?.kind ?? 'soFar';
@@ -47,8 +39,14 @@ function RecapPlayerReady({ summary, pages, art, onClose }: ReadyProps) {
   const appActive = useAppActive();
   const isPrivate = usePrivacySettings().data?.isPrivate === true;
   const title = recapTitle(kind, month, format);
-  const share = useRecapShare({ month, boardType: summary.scope.boardType, kind, title });
-  const player = useRecapPlayer({
+  const share = useRecapShare({
+    month,
+    timeZone: summary.scope.timeZone,
+    boardType: summary.scope.boardType,
+    kind,
+    title,
+  });
+  const player = useStoryPlayer({
     pageCount: pages.length,
     paused: screenReader || !appActive || share.sharing,
   });
@@ -79,61 +77,74 @@ function RecapPlayerReady({ summary, pages, art, onClose }: ReadyProps) {
   );
 }
 
-/** A key for one set of pages: a refetch that changes them starts the story over. */
-function pagesKey(pages: readonly RecapPage[]): string {
-  return pages.map((page) => page.kind).join(',');
-}
+export type ProfileRecapPlayerProps = {
+  onClose: () => void;
+  /** The link's `userId` param, if it named one: the route only plays your own recap. */
+  linkUserId: string | null;
+};
 
 /**
  * The signed-in climber's recap for the scope the Profile shows: the same `profileSummary` answer
- * (same query key, so it comes from the cache), cut into story pages.
+ * (same query key, so it comes from the cache), cut into story pages. A deep link with the flag
+ * off, signed out or naming someone else closes before anything is fetched.
  */
-export function ProfileRecapPlayer({ onClose }: { onClose: () => void }) {
+export function ProfileRecapPlayer({ onClose, linkUserId }: ProfileRecapPlayerProps) {
   const { t } = useProfileFormat();
-  const { data: profile } = useProfile();
+  const flagsResolved = useFeatureFlagsResolved();
+  const enabled = useProfileSummaryEnabled();
+  const auth = useAuth();
+  const allowed = flagsResolved && enabled && !auth.isLoading && auth.isAuthenticated;
+  const { data: profile } = useProfile({ enabled: allowed });
   const userId = profile?.id;
+  const gate = recapRouteGate({
+    flagsResolved,
+    enabled,
+    authLoading: auth.isLoading,
+    authenticated: auth.isAuthenticated,
+    linkUserId,
+    ownUserId: userId ?? null,
+  });
   const [scope] = useProfileScope(profileScopeKey('self', userId ?? ''));
-  const { summary, recapTopSend, isCurrent, query } = useProfileSummary({ userId, scope, mode: 'self' });
-  const current = isCurrent ? summary : null;
-  // Today in the zone the summary was read in: a month in progress shows no weeks that have not started.
-  const pages = useMemo(
-    () =>
-      current
-        ? buildRecapPages(current.recap, current, createLocalCalendar(current.scope.timeZone).dateOf(nowMs()))
-        : [],
-    [current],
-  );
+  const { summary, recapTopSend, isCurrent, query } = useProfileSummary({
+    userId,
+    scope,
+    mode: 'self',
+    enabled: gate === 'open',
+  });
 
-  if (current && pages.length > 0) {
-    return (
-      <RecapPlayerReady key={pagesKey(pages)} summary={current} pages={pages} art={recapTopSend} onClose={onClose} />
-    );
+  const closed = useRef(false);
+  useEffect(() => {
+    if (gate === 'close' && !closed.current) {
+      closed.current = true;
+      onClose();
+    }
+  }, [gate, onClose]);
+
+  const live = useMemo<RecapSnapshot | null>(() => {
+    if (gate !== 'open' || !isCurrent || !summary) {
+      return null;
+    }
+    // Today in the zone the summary was read in: a month in progress marks its weeks to come.
+    const today = createLocalCalendar(summary.scope.timeZone).dateOf(nowMs());
+    const pages = buildRecapPages(summary.recap, summary, today);
+    return pages.length > 0 ? { summary, pages, art: recapTopSend } : null;
+  }, [gate, isCurrent, summary, recapTopSend]);
+  // The first answer that can play is kept: a refetch never restarts or reshapes the story.
+  const [snapshot, setSnapshot] = useState<RecapSnapshot | null>(null);
+  if (snapshot === null && live !== null) {
+    setSnapshot(live);
   }
-  const waiting = query.isPending || (query.isFetching && !isCurrent);
+  const playing = snapshot ?? live;
+
+  if (playing) {
+    return <RecapPlayerReady snapshot={playing} onClose={onClose} />;
+  }
+  const waiting = gate !== 'open' || query.isPending || (query.isFetching && !isCurrent);
   return (
-    <View style={styles.placeholder}>
-      {waiting ? (
-        <ActivityIndicator color={recapColors.label} />
-      ) : (
-        <>
-          <Text variant="title3" color={recapColors.label} style={styles.centred}>
-            {t('mobile.profileSummary.recap.unavailable')}
-          </Text>
-          <Button title={t('mobile.profileSummary.recap.close')} variant="tonal" onPress={onClose} />
-        </>
-      )}
-    </View>
+    <StoryStatusView
+      closeLabel={t('mobile.profileSummary.recap.close')}
+      onClose={onClose}
+      message={waiting ? null : t('mobile.profileSummary.recap.unavailable')}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  placeholder: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing[4],
-    padding: spacing[5],
-    backgroundColor: recapColors.ground,
-  },
-  centred: { textAlign: 'center' },
-});

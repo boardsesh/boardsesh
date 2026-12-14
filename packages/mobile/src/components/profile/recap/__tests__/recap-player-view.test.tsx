@@ -41,6 +41,7 @@ vi.mock('react-native-reanimated', () => ({
   useAnimatedStyle: (build: () => unknown) => build(),
   withTiming: (value: number) => value,
   withSpring: (value: number) => value,
+  withDelay: (_delay: number, value: number) => value,
   cancelAnimation: () => {},
   runOnJS:
     (fn: (...args: unknown[]) => void) =>
@@ -60,14 +61,20 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 vi.mock('../../../Text', () => ({ Text: ({ children }: HostProps) => createElement('span', null, children) }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
+vi.mock('../../../../providers/theme-provider', () => ({
+  useTheme: () => ({ variant: 'liquidGlass', motion: { emphasized: { duration: 1 } } }),
+}));
+vi.mock('../../../../theme/motion-config', () => ({ timingFor: () => ({ duration: 1 }) }));
+vi.mock('../../../SheetTopBar', () => ({ SHEET_TOP_BAR_HEIGHT: 56 }));
+vi.mock('../../../LargeContentViewer', () => ({ LargeContentViewer: ({ children }: HostProps) => children }));
+vi.mock('../../../ChromeIconButton', () => ({
+  ChromeIconButton: ({ onPress, accessibilityLabel }: HostProps) =>
+    createElement('button', { onClick: onPress as () => void, 'aria-label': accessibilityLabel as string }),
+}));
 vi.mock('../../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
 vi.mock('../../../PressableSurface', () => ({
   PressableSurface: ({ children, onPress, accessibilityLabel }: HostProps) =>
     createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel }, children),
-}));
-vi.mock('../../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
-    createElement('button', { onClick: onPress }, title),
 }));
 vi.mock('../../TopSendsShelf', () => ({ TOP_SEND_ART: { width: 148, height: 188 } }));
 vi.mock('../../ProfileGradePill', () => ({
@@ -81,7 +88,7 @@ vi.mock('../../../../lib/announce-queued', () => ({ announceQueued: () => {} }))
 
 import type { RecapFormat } from '../recap-page-text';
 import { RecapPlayerView } from '../RecapPlayerView';
-import { useRecapPlayer } from '../use-recap-player';
+import { useStoryPlayer } from '../../../story-player/use-story-player';
 
 const format: RecapFormat = {
   t: ((key: string, options?: Record<string, unknown>) =>
@@ -105,7 +112,7 @@ function pagesOf(facts: ReturnType<typeof establishedFacts>): RecapPage[] {
 }
 
 function Harness({ pages, shareable }: { pages: RecapPage[]; shareable: boolean }) {
-  const player = useRecapPlayer({ pageCount: pages.length, paused: true });
+  const player = useStoryPlayer({ pageCount: pages.length, paused: true });
   const share = shareable ? { available: true, sharing: false, error: null, onShare: () => {} } : null;
   return (
     <RecapPlayerView
@@ -189,6 +196,26 @@ describe('RecapPlayerView', () => {
     expect(screen.queryByText('mobile.profileSummary.recap.share')).toBeNull();
     expect(screen.queryByLabelText('mobile.profileSummary.recap.shareA11y')).toBeNull();
     expect(screen.getByText(/mobile\.profileSummary\.recap\.soFarNote/)).toBeTruthy();
+  });
+
+  it('moves on with Next in the top bar, and swaps it for Share on the last page', () => {
+    const pages = pagesOf(establishedFacts());
+    render(<Harness pages={pages} shareable />);
+    for (let step = 1; step < pages.length; step++) {
+      expect(screen.queryByLabelText('mobile.profileSummary.recap.shareA11y')).toBeNull();
+      act(() => screen.getByText('mobile.profileSummary.recap.nextAction').click());
+    }
+    expect(pageValue()).toContain(`"index":${pages.length}`);
+    expect(screen.queryByText('mobile.profileSummary.recap.nextAction')).toBeNull();
+    expect(screen.getByLabelText('mobile.profileSummary.recap.shareA11y')).toBeTruthy();
+    expect(screen.getByLabelText('mobile.profileSummary.recap.close')).toBeTruthy();
+  });
+
+  it('marks the weeks of a month in progress "not yet" for VoiceOver, never zero', () => {
+    render(<Harness pages={pagesOf(establishedFacts())} shareable />);
+    fireAction('next');
+    fireAction('next');
+    expect(pageValue()).toContain('mobile.profileSummary.recap.weekUpcomingA11y');
   });
 
   it('goes back with the previous action', () => {

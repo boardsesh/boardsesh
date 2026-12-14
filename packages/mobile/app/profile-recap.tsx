@@ -1,8 +1,10 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 import { ProfileRecapPlayer } from '../src/components/profile/recap/ProfileRecapPlayer';
-import { recapColors } from '../src/components/profile/recap/recap-palette';
+import { singleParam } from '../src/components/profile/recap/recap-route-gate';
+import { storyColors } from '../src/components/story-player/story-palette';
 import { scopedRouter as router } from '../src/lib/routing/scoped-navigation';
 
 /**
@@ -11,9 +13,11 @@ import { scopedRouter as router } from '../src/lib/routing/scoped-navigation';
  * NOT `fullScreenModal`, which snapshots the iOS 26 tab bar (hard rule 2,
  * docs/mobile/mobile-sheets-vs-routes.md). Not a sheet: a story needs the whole screen, and its
  * own pull-down closes it, so the stack's swipe gesture is off (rule 3: the page takes taps and
- * a hold).
+ * a hold). It plays only your own recap: any other param is ignored, and a `userId` naming
+ * someone else closes it.
  */
 function ProfileRecapScreen() {
+  const { userId } = useLocalSearchParams<{ userId?: string | string[] }>();
   const close = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
@@ -23,7 +27,7 @@ function ProfileRecapScreen() {
   }, []);
   return (
     <View style={styles.backing}>
-      <ProfileRecapPlayer onClose={close} />
+      <ProfileRecapPlayer onClose={close} linkUserId={singleParam(userId)} />
     </View>
   );
 }
@@ -31,5 +35,5 @@ function ProfileRecapScreen() {
 export default holdUntilLaunchReady(ProfileRecapScreen);
 
 const styles = StyleSheet.create({
-  backing: { flex: 1, backgroundColor: recapColors.ground },
+  backing: { flex: 1, backgroundColor: storyColors.ground },
 });

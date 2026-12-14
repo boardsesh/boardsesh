@@ -10,6 +10,8 @@ const fake = vi.hoisted(() => ({
   linkError: null as unknown,
   shareError: null as unknown,
   outcome: 'opened' as 'opened' | 'shared' | 'dismissed',
+  /** Holds the share open until the test resolves it. */
+  pending: null as Promise<void> | null,
   shared: [] as unknown[],
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
   haptics: 0,
@@ -30,6 +32,7 @@ vi.mock('../../graphql/client', () => ({
 vi.mock('../recap-share-image', () => ({
   shareRecapImage: async (input: unknown) => {
     fake.shared.push(input);
+    await fake.pending;
     if (fake.shareError) {
       throw fake.shareError;
     }
@@ -52,7 +55,14 @@ vi.mock('../../error-reporting', () => ({ reportHandledError: () => (fake.report
 
 import { resetRecapShareAvailability, useRecapShare, type RecapShareInput } from '../use-recap-share';
 
-const DECEMBER: RecapShareInput = { month: '2026-12', boardType: 'kilter', kind: 'full', title: 'Your December recap' };
+// The summary was read in Kiritimati; the device has since moved to Sydney.
+const DECEMBER: RecapShareInput = {
+  month: '2026-12',
+  timeZone: 'Pacific/Kiritimati',
+  boardType: 'kilter',
+  kind: 'full',
+  title: 'Your December recap',
+};
 const graphqlError = (code: string) => ({ response: { errors: [{ message: code, extensions: { code } }] } });
 const recapShared = () => fake.tracked.filter(([name]) => name === 'Recap Shared');
 
@@ -70,6 +80,7 @@ beforeEach(() => {
     linkError: null,
     shareError: null,
     outcome: 'opened',
+    pending: null,
     shared: [],
     tracked: [],
     haptics: 0,
@@ -83,11 +94,19 @@ afterEach(() => {
 });
 
 describe('useRecapShare', () => {
-  it('asks for the month in the device zone with the board filter, and shares the image', async () => {
+  it("asks for the month in the summary's zone with the board filter, and shares the image", async () => {
     const { result } = await shareOnce();
-    expect(fake.requests).toEqual([{ input: { month: '2026-12', timeZone: 'Australia/Sydney', boardType: 'kilter' } }]);
+    // The zone the recap was built in, not the device's zone now: the card must match the story.
+    expect(fake.requests).toEqual([
+      { input: { month: '2026-12', timeZone: 'Pacific/Kiritimati', boardType: 'kilter' } },
+    ]);
     expect(fake.shared).toEqual([
-      { url: 'https://api.example/og/profile-recap?sig=1', title: 'Your December recap', generation: 7 },
+      {
+        url: 'https://api.example/og/profile-recap?sig=1',
+        title: 'Your December recap',
+        generation: 7,
+        shouldOpen: expect.any(Function),
+      },
     ]);
     expect(result.current.error).toBeNull();
     expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'opened' }]]);
@@ -96,7 +115,7 @@ describe('useRecapShare', () => {
 
   it('leaves the board out for every board', async () => {
     await shareOnce({ ...DECEMBER, boardType: null });
-    expect(fake.requests).toEqual([{ input: { month: '2026-12', timeZone: 'Australia/Sydney' } }]);
+    expect(fake.requests).toEqual([{ input: { month: '2026-12', timeZone: 'Pacific/Kiritimati' } }]);
   });
 
   it('passes on what the share sheet said', async () => {
@@ -141,6 +160,25 @@ describe('useRecapShare', () => {
     expect(result.current.error).toBe('failed');
     expect(fake.reported).toBe(1);
     expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'failed' }]]);
+  });
+
+  it('opens no share sheet once the recap has closed, and still sends one Recap Shared', async () => {
+    let finishDownload: () => void = () => {};
+    fake.pending = new Promise<void>((resolve) => {
+      finishDownload = resolve;
+    });
+    const hook = renderHook(() => useRecapShare(DECEMBER));
+    act(() => hook.result.current.share());
+    await waitFor(() => expect(fake.shared).toHaveLength(1));
+    const { shouldOpen } = fake.shared[0] as { shouldOpen: () => boolean };
+    expect(shouldOpen()).toBe(true);
+
+    hook.unmount();
+    expect(shouldOpen()).toBe(false);
+    fake.outcome = 'dismissed';
+    finishDownload();
+    await waitFor(() => expect(recapShared()).toEqual([['Recap Shared', { kind: 'full', outcome: 'dismissed' }]]));
+    expect(fake.haptics).toBe(0);
   });
 
   it('runs one share at a time', async () => {

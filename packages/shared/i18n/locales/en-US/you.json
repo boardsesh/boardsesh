@@ -336,6 +336,8 @@
         "weeksTitle": "Week by week",
         "weekA11y_one": "Week of {{date}}: {{count}} send",
         "weekA11y_other": "Week of {{date}}: {{count}} sends",
+        "weekUpcomingA11y": "Week of {{date}}: not yet",
+        "notYet": "Not yet",
         "busiestDay_one": "Busiest day: {{date}}, {{count}} send",
         "busiestDay_other": "Busiest day: {{date}}, {{count}} sends",
         "topClimbMonth": "Top send in {{month}}",
@@ -356,6 +358,7 @@
         "close": "Close recap",
         "next": "Next page",
         "previous": "Previous page",
+        "nextAction": "Next",
         "page": "Page {{index}} of {{total}}",
         "unavailable": "This recap isn't ready yet."
       },

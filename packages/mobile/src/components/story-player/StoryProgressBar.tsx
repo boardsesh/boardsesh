@@ -7,14 +7,13 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { spacing } from '../../../theme/tokens';
-import { recapColors } from './recap-palette';
-import type { RecapClock } from './use-recap-player';
+import { storyColors } from './story-palette';
+import type { StoryClock } from './use-story-player';
 
-export type RecapProgressBarProps = {
+export type StoryProgressBarProps = {
   pageCount: number;
   index: number;
-  clock: RecapClock;
+  clock: StoryClock;
   /**
    * Reduce Motion or a screen reader: the current segment is drawn full and never fills. The
    * filled segments still say how far along the story is.
@@ -22,10 +21,12 @@ export type RecapProgressBarProps = {
   staticBars: boolean;
 };
 
+// The arrival replay's segments: 3pt high, 4pt apart, on the bar's 16pt margins.
 const SEGMENT_HEIGHT = 3;
+const SEGMENT_GAP = 4;
 
 /** The current page's segment, filling over the time the page has left. */
-function CurrentSegment({ clock, staticBars }: { clock: RecapClock; staticBars: boolean }) {
+function CurrentSegment({ clock, staticBars }: { clock: StoryClock; staticBars: boolean }) {
   const progress = useSharedValue(staticBars ? 1 : clock.fraction);
   useEffect(() => {
     cancelAnimation(progress);
@@ -46,13 +47,13 @@ function CurrentSegment({ clock, staticBars }: { clock: RecapClock; staticBars: 
   );
 }
 
-/** One segment per page across the top of the recap. Decorative: the page itself says "page 2 of 6". */
-export const RecapProgressBar = memo(function RecapProgressBar({
+/** One segment per page across the top of a story. Decorative: the page host says "page 2 of 6". */
+export const StoryProgressBar = memo(function StoryProgressBar({
   pageCount,
   index,
   clock,
   staticBars,
-}: RecapProgressBarProps) {
+}: StoryProgressBarProps) {
   return (
     <View style={styles.row} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: pageCount }, (_, segment) => {
@@ -71,14 +72,14 @@ export const RecapProgressBar = memo(function RecapProgressBar({
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing[1] },
+  row: { flexDirection: 'row', gap: SEGMENT_GAP },
   track: {
     flex: 1,
     height: SEGMENT_HEIGHT,
     borderRadius: SEGMENT_HEIGHT / 2,
-    backgroundColor: recapColors.progressTrack,
+    backgroundColor: storyColors.progressTrack,
     overflow: 'hidden',
   },
-  fill: { ...StyleSheet.absoluteFill, backgroundColor: recapColors.progress },
+  fill: { ...StyleSheet.absoluteFill, backgroundColor: storyColors.progress },
   fillFromLeft: { transformOrigin: 'left' },
 });

@@ -4,10 +4,10 @@
 import { buildRecapPages, type RecapPageKind } from '@boardsesh/profile-stats';
 import { useCallback, useEffect, useMemo, type ComponentProps } from 'react';
 import type { ClimbListThumbnail } from '../../components/ClimbListThumbnail';
-import type { RecapShareControls } from '../../components/profile/recap/RecapClosingFooter';
+import type { RecapShareControls } from '../../components/profile/recap/RecapClosingPage';
 import { recapTitle } from '../../components/profile/recap/recap-page-text';
 import { RecapPlayerView } from '../../components/profile/recap/RecapPlayerView';
-import { useRecapPlayer } from '../../components/profile/recap/use-recap-player';
+import { useStoryPlayer } from '../../components/story-player/use-story-player';
 import { useProfileFormat } from '../../components/profile/use-profile-format';
 import type { RecapShareError } from '../../lib/profile-summary/use-recap-share';
 import { StoryClimbThumbnail } from '../stories/StoryClimbRow';
@@ -18,6 +18,10 @@ import { PROFILE_STORY_TODAY } from './profile-summary-facts';
 export type RecapStoryOptions = {
   /** The page on screen. Missing from the arc fails the story. */
   page: RecapPageKind;
+  /** The viewer's local date; defaults to the fixtures' today (13 December, a month in progress). */
+  today?: string;
+  /** A share in flight: the top bar's Share shows its spinner. */
+  sharing?: boolean;
   /** Draws the top climb's words alone, as when its board art cannot be joined. */
   withoutArt?: boolean;
   reduceMotion?: boolean;
@@ -35,9 +39,10 @@ export function RecapStory({
 }: { fixture: ProfileStoryFixture; options: RecapStoryOptions } & StoryRenderControls) {
   const format = useProfileFormat();
   const { summary } = fixture;
-  const pages = useMemo(() => buildRecapPages(summary.recap, summary, PROFILE_STORY_TODAY), [summary]);
+  const today = options.today ?? PROFILE_STORY_TODAY;
+  const pages = useMemo(() => buildRecapPages(summary.recap, summary, today), [summary, today]);
   const index = pages.findIndex((page) => page.kind === options.page);
-  const player = useRecapPlayer({ pageCount: pages.length, initialIndex: Math.max(0, index), paused: true });
+  const player = useStoryPlayer({ pageCount: pages.length, initialIndex: Math.max(0, index), paused: true });
   const art = options.withoutArt ? null : fixture.recapTopSend;
   const paintsArt = pages[player.state.index]?.kind === 'topClimb' && art !== null;
 
@@ -61,9 +66,9 @@ export function RecapStory({
   const share = useMemo<RecapShareControls | null>(
     () =>
       recap?.kind === 'full'
-        ? { available: true, sharing: false, error: options.shareError ?? null, onShare: noop }
+        ? { available: true, sharing: options.sharing ?? false, error: options.shareError ?? null, onShare: noop }
         : null,
-    [recap, options.shareError],
+    [recap, options.sharing, options.shareError],
   );
 
   return (
@@ -76,6 +81,8 @@ export function RecapStory({
       Thumbnail={Thumbnail}
       reduceMotion={options.reduceMotion ?? false}
       screenReader={false}
+      // A capture shows each page as it lands: final numbers, bars at full length.
+      animate={false}
       share={share}
       isPrivate={options.isPrivate ?? false}
       onClose={noop}

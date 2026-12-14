@@ -20,6 +20,8 @@ export type ShareRecapImageInput = {
   title: string;
   /** The account the link was minted for: a sign-out mid-download shares nothing. */
   generation: number;
+  /** False once the climber has left the recap: the sheet stays shut and the share reads `dismissed`. */
+  shouldOpen: () => boolean;
 };
 
 // Android can resolve the chooser before the receiving app has read the file.
@@ -85,9 +87,10 @@ export async function shareRecapImage({
   url,
   title,
   generation,
+  shouldOpen,
 }: ShareRecapImageInput): Promise<RecapImageShareOutcome> {
   if (!(await isAvailableAsync())) {
-    return shareRecapLink(url, title);
+    return shouldOpen() ? shareRecapLink(url, title) : 'dismissed';
   }
   const file = new File(cardDirectory(), `recap-${randomUUID()}.png`);
   let opened = false;
@@ -95,6 +98,9 @@ export async function shareRecapImage({
     await File.downloadFileAsync(url, file, { idempotent: true });
     if (!isAuthCredentialGenerationCurrent(generation)) {
       throw new Error('Account changed while the recap card downloaded');
+    }
+    if (!shouldOpen()) {
+      return 'dismissed';
     }
     await shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: title });
     opened = true;

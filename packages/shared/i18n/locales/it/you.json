@@ -336,6 +336,8 @@
         "weeksTitle": "Settimana per settimana",
         "weekA11y_one": "Settimana del {{date}}: {{count}} ripetizione",
         "weekA11y_other": "Settimana del {{date}}: {{count}} ripetizioni",
+        "weekUpcomingA11y": "Settimana del {{date}}: non ancora",
+        "notYet": "Non ancora",
         "busiestDay_one": "Giorno più pieno: {{date}}, {{count}} ripetizione",
         "busiestDay_other": "Giorno più pieno: {{date}}, {{count}} ripetizioni",
         "topClimbMonth": "Migliore ripetizione di {{month}}",
@@ -356,6 +358,7 @@
         "close": "Chiudi riepilogo",
         "next": "Pagina successiva",
         "previous": "Pagina precedente",
+        "nextAction": "Avanti",
         "page": "Pagina {{index}} di {{total}}",
         "unavailable": "Questo riepilogo non è ancora pronto."
       },

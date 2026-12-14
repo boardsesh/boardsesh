@@ -5,7 +5,7 @@ import {
 } from '@boardsesh/graphql/operations';
 import { hasGraphqlErrorCode, isNetworkError } from '@boardsesh/offline-sync/error-classification';
 import type { RecapKind } from '@boardsesh/profile-stats';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureAuthCredentialGeneration } from '../auth-store';
 import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
 import { reportHandledError } from '../error-reporting';
@@ -14,7 +14,6 @@ import { isGraphqlRateLimitedError } from '../graphql/extract-error-message';
 import { hapticError } from '../haptics';
 import { trackRecapShared } from './profile-summary-analytics';
 import { shareRecapImage } from './recap-share-image';
-import { profileSummaryTimeZone } from './use-profile-summary';
 
 /** Why a share did not open. `unavailable`: the server cannot sign links; Share hides until relaunch. */
 export type RecapShareError = 'offline' | 'rateLimited' | 'unavailable' | 'failed';
@@ -22,6 +21,11 @@ export type RecapShareError = 'offline' | 'rateLimited' | 'unavailable' | 'faile
 export type RecapShareInput = {
   /** The recap's month, `YYYY-MM`. */
   month: string;
+  /**
+   * The zone the recap was built in (`summary.scope.timeZone`), never the device's zone at
+   * share time: a climber who has flown since would get a card with other days on it.
+   */
+  timeZone: string;
   /** The board filter on screen; null for every board. */
   boardType: string | null;
   kind: RecapKind;
@@ -63,11 +67,19 @@ function errorOf(error: unknown): RecapShareError {
  * board, download the card and open the share sheet with it. One share at a time. Every attempt
  * sends one `Recap Shared`.
  */
-export function useRecapShare({ month, boardType, kind, title }: RecapShareInput): RecapShare {
+export function useRecapShare({ month, timeZone, boardType, kind, title }: RecapShareInput): RecapShare {
   const [available, setAvailable] = useState(!unavailableThisLaunch);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<RecapShareError | null>(null);
   const inFlight = useRef(false);
+  // The player closed while the card downloaded: no share sheet over the screen underneath.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const share = useCallback(() => {
     if (inFlight.current || unavailableThisLaunch) {
@@ -86,9 +98,14 @@ export function useRecapShare({ month, boardType, kind, title }: RecapShareInput
         CreateProfileRecapShareLinkMutationResponse,
         CreateProfileRecapShareLinkVariables
       >(CREATE_PROFILE_RECAP_SHARE_LINK, {
-        input: { month, timeZone: profileSummaryTimeZone(), ...(boardType === null ? {} : { boardType }) },
+        input: { month, timeZone, ...(boardType === null ? {} : { boardType }) },
       });
-      return shareRecapImage({ url: response.createProfileRecapShareLink.url, title, generation });
+      return shareRecapImage({
+        url: response.createProfileRecapShareLink.url,
+        title,
+        generation,
+        shouldOpen: () => mounted.current,
+      });
     };
     run()
       .then((outcome) => trackRecapShared(kind, outcome))
@@ -101,16 +118,20 @@ export function useRecapShare({ month, boardType, kind, title }: RecapShareInput
         if (reason === 'failed') {
           reportHandledError(caught, { tags: { source: 'profile-recap', op: 'share' } });
         }
-        // An inline error, not a toast: a toast draws behind this full-screen route.
-        hapticError();
-        setError(reason);
         trackRecapShared(kind, 'failed');
+        if (mounted.current) {
+          // An inline error, not a toast: a toast draws behind this full-screen route.
+          hapticError();
+          setError(reason);
+        }
       })
       .finally(() => {
         inFlight.current = false;
-        setSharing(false);
+        if (mounted.current) {
+          setSharing(false);
+        }
       });
-  }, [month, boardType, kind, title]);
+  }, [month, timeZone, boardType, kind, title]);
 
   return { available, sharing, error, share };
 }

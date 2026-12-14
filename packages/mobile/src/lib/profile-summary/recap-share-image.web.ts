@@ -7,6 +7,7 @@ export type ShareRecapImageInput = {
   url: string;
   title: string;
   generation: number;
+  shouldOpen: () => boolean;
 };
 
 function isAbort(error: unknown): boolean {
@@ -35,6 +36,7 @@ export async function shareRecapImage({
   url,
   title,
   generation,
+  shouldOpen,
 }: ShareRecapImageInput): Promise<RecapImageShareOutcome> {
   if (typeof navigator === 'undefined' || typeof window === 'undefined') {
     throw new Error('Sharing needs a browser');
@@ -42,6 +44,9 @@ export async function shareRecapImage({
   const card = typeof navigator.canShare === 'function' ? await fetchCard(url) : null;
   if (!isAuthCredentialGenerationCurrent(generation)) {
     throw new Error('Account changed while the recap card downloaded');
+  }
+  if (!shouldOpen()) {
+    return 'dismissed';
   }
   const data: ShareData | null = card && navigator.canShare({ files: [card] }) ? { files: [card], title } : null;
   const share = data ?? (typeof navigator.share === 'function' ? { url, title } : null);

@@ -1,35 +1,35 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { initialRecapPlayerState, recapPlayerReducer, type RecapPlayerState } from './recap-player-state';
+import { initialStoryPlayerState, storyPlayerReducer, type StoryPlayerState } from './story-player-state';
 
 /** How long a page stays before the story moves on. */
-export const RECAP_PAGE_MS = 5000;
+export const STORY_PAGE_MS = 5000;
 
 /**
  * The current page's clock, for the progress bar. While `running`, the segment fills from
  * `fraction` to full over `remainingMs`; otherwise it stays at `fraction`.
  */
-export type RecapClock = {
+export type StoryClock = {
   pageGeneration: number;
   running: boolean;
   fraction: number;
   remainingMs: number;
 };
 
-export type UseRecapPlayerInput = {
+export type UseStoryPlayerInput = {
   pageCount: number;
   initialIndex?: number;
   pageMs?: number;
   /**
-   * Stops the clock without a long-press: a screen reader is running (the climber moves on
-   * with the next and previous actions), the app is in the background, a share is open, or
-   * a story holds one page still.
+   * Stops the clock without a long-press: a screen reader is running (the viewer moves on
+   * with Next and the previous and next actions), the app is in the background, a share
+   * sheet is open, or a capture holds one page still.
    */
   paused: boolean;
 };
 
-export type RecapPlayer = {
-  state: RecapPlayerState;
-  clock: RecapClock;
+export type StoryPlayer = {
+  state: StoryPlayerState;
+  clock: StoryClock;
   next: () => void;
   back: () => void;
   hold: () => void;
@@ -37,21 +37,21 @@ export type RecapPlayer = {
 };
 
 /**
- * The recap story's navigation and its auto-advance. The page timer runs on the JS clock and
- * keeps the time left across a hold or a pause, so a page resumes where it stopped instead of
- * starting over. The last page's clock runs out and stays: the story never closes itself.
+ * A story's navigation and its auto-advance. The page timer runs on the JS clock and keeps the
+ * time left across a hold or a pause, so a page resumes where it stopped instead of starting
+ * over. The last page's clock runs out and stays: the story never closes itself.
  */
-export function useRecapPlayer({
+export function useStoryPlayer({
   pageCount,
   initialIndex = 0,
-  pageMs = RECAP_PAGE_MS,
+  pageMs = STORY_PAGE_MS,
   paused,
-}: UseRecapPlayerInput): RecapPlayer {
-  const [state, dispatch] = useReducer(recapPlayerReducer, { pageCount, initialIndex }, initialRecapPlayerState);
+}: UseStoryPlayerInput): StoryPlayer {
+  const [state, dispatch] = useReducer(storyPlayerReducer, { pageCount, initialIndex }, initialStoryPlayerState);
   const running = !paused && !state.held && pageCount > 0;
   const { pageGeneration } = state;
   const remaining = useRef({ pageGeneration, ms: pageMs });
-  const [clock, setClock] = useState<RecapClock>({ pageGeneration, running: false, fraction: 0, remainingMs: pageMs });
+  const [clock, setClock] = useState<StoryClock>({ pageGeneration, running: false, fraction: 0, remainingMs: pageMs });
 
   useEffect(() => {
     const page = remaining.current;
