@@ -30,11 +30,13 @@ import { parseLogbookRouteScope, type LogbookRouteParams } from './logbook-route
  * decides what an edit may change.
  */
 function useLogbookOwnership(userId: string | undefined) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { data: profile } = useProfile({ enabled: isAuthenticated });
   const stored = useStoredUserId(isAuthenticated && !profile?.id);
   const viewerId = profile?.id ?? stored.userId;
-  const known = !isAuthenticated || !!profile?.id || !stored.isLoading;
+  // Not while the session is still restoring (a cold deep link): signed out
+  // until then would open your own logbook as a stranger's and report it so.
+  const known = !authLoading && (!isAuthenticated || !!profile?.id || !stored.isLoading);
   return { known, own: known && !!userId && viewerId === userId };
 }
 
