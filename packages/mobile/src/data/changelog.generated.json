@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-13T11:44:23.290Z",
+  "generatedAt": "2026-12-14T00:01:41.542Z",
   "entries": [
+    {
+      "prNumber": 8671,
+      "category": "fixed",
+      "title": "Interrupted board downloads can resume without reopening the app.",
+      "mergedAt": "2026-12-13T23:41:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8671"
+    },
     {
       "prNumber": 8668,
       "category": "fixed",

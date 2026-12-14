@@ -28,6 +28,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Interrupted board downloads can resume without reopening the app. ([#8671](https://github.com/boardsesh/boardsesh/pull/8671))
 - Log a tick while your board downloads with fewer interruptions. ([#8668](https://github.com/boardsesh/boardsesh/pull/8668))
   Interrupted downloads can recover on phones running low on space.
 - Help card screenshots keep their phone proportions. ([#8666](https://github.com/boardsesh/boardsesh/pull/8666))
