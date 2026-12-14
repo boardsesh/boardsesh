@@ -128,17 +128,25 @@ export function LogbookOfferRoute({ backgroundColor }: { backgroundColor: string
     }
   }, [answer, leave]);
 
-  // Android Back is "Not now", the same as the link step it replaces.
+  // Android Back is "Not now", the same as the link step it replaces, but only
+  // while the offer is on screen: Back over the blank wait records nothing, and
+  // Back while the page is already leaving is swallowed.
   useEffect(() => {
     if (!isFocused) {
       return;
     }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (leaving) {
+        return true;
+      }
+      if (copy === null) {
+        return false;
+      }
       notNow();
       return true;
     });
     return () => subscription.remove();
-  }, [isFocused, notNow]);
+  }, [copy, isFocused, leaving, notNow]);
 
   if (copy === null || leaving) {
     return <View style={{ flex: 1, backgroundColor }} />;

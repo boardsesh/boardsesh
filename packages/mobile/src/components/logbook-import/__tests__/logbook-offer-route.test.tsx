@@ -15,6 +15,8 @@ const paramsCtrl = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 const requestMock = vi.hoisted(() => vi.fn());
 const pageProps = vi.hoisted(() => ({ current: null as LogbookOfferPageProps | null }));
 const ctrl = vi.hoisted(() => ({ logbook: true }));
+// The latest Android Back listener, as the platform would call it.
+const backHandler = vi.hoisted(() => ({ current: null as (() => boolean) | null }));
 
 vi.mock('react-native-mmkv', () => {
   const createMockInstance = () => ({
@@ -26,7 +28,12 @@ vi.mock('react-native-mmkv', () => {
   return { createMMKV: vi.fn(() => createMockInstance()) };
 });
 vi.mock('react-native', () => ({
-  BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
+  BackHandler: {
+    addEventListener: (_event: string, listener: () => boolean) => {
+      backHandler.current = listener;
+      return { remove: vi.fn() };
+    },
+  },
   View: () => null,
 }));
 vi.mock('expo-router', () => ({
@@ -83,6 +90,7 @@ beforeEach(() => {
   requestMock.mockResolvedValue({ recordLogbookImportOffer: true });
   paramsCtrl.params = { step: 'logbook' };
   pageProps.current = null;
+  backHandler.current = null;
   ctrl.logbook = true;
 });
 
@@ -116,6 +124,38 @@ describe('LogbookOfferRoute', () => {
       notNow?.();
       notNow?.();
     });
+    expect(eventsSent()).toEqual(['SHOWN', 'DECLINED']);
+    expect(routerMock.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('Android Back sends DECLINED only while the offer is on screen', async () => {
+    requestMock.mockImplementation(() => new Promise(() => undefined));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LogbookOfferRoute backgroundColor="#000000" />
+      </QueryClientProvider>,
+    );
+    // Still reading: Back is the platform's, and nothing is recorded.
+    await waitFor(() => expect(backHandler.current).not.toBeNull());
+    expect(backHandler.current?.()).toBe(false);
+    expect(eventsSent()).toEqual([]);
+
+    requestMock.mockReset().mockResolvedValue({ recordLogbookImportOffer: true });
+    act(() => {
+      queryClient.setQueryData(['logbookImportOffer'], offer('kilter'));
+    });
+    await waitFor(() => expect(pageProps.current).not.toBeNull());
+    let handled: boolean | undefined;
+    act(() => {
+      handled = backHandler.current?.();
+    });
+    expect(handled).toBe(true);
+    // Leaving now: a second Back is swallowed and records nothing more.
+    act(() => {
+      handled = backHandler.current?.();
+    });
+    expect(handled).toBe(true);
     expect(eventsSent()).toEqual(['SHOWN', 'DECLINED']);
     expect(routerMock.back).toHaveBeenCalledTimes(1);
   });
