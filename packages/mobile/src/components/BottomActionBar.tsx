@@ -96,30 +96,9 @@ export const BottomActionBar = React.memo(function BottomActionBar({
 }: BottomActionBarProps) {
   const { brandColors, spacing } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const ridesKeyboard = placement === 'screen' && keyboardAware;
-  const keyboardHeight = useKeyboardHeight(ridesKeyboard);
   // Memoized: `Button` is a native host, so a fresh style object every render is
   // a fresh prop on every button.
   const buttonStyles = useMemo(() => actionButtonStyles(bottomActionHeight(fontScale)), [fontScale]);
-
-  const screenStyle = useMemo(() => {
-    if (placement !== 'screen') {
-      return null;
-    }
-    // Android reports the keyboard without the navigation bar, so an
-    // edge-to-edge screen adds the window inset back (see useKeyboardHeight).
-    const keyboardInset = keyboardHeight + (Platform.OS === 'android' ? insets.bottom : 0);
-    const bottom = keyboardHeight > 0 ? keyboardInset : insets.bottom;
-    return [
-      styles.screen,
-      {
-        paddingHorizontal: spacing[6],
-        paddingTop: spacing[3],
-        paddingBottom: Math.max(bottom, spacing[4]) + spacing[2],
-      },
-    ];
-  }, [placement, keyboardHeight, insets.bottom, spacing]);
 
   const showErrorSlot = reserveErrorSlot || Boolean(error);
   const lastIndex = actions.length - 1;
@@ -133,8 +112,8 @@ export const BottomActionBar = React.memo(function BottomActionBar({
     return buttonStyles.equal;
   };
 
-  return (
-    <View style={screenStyle} testID={testID}>
+  const content = (
+    <>
       {note ? (
         <View style={styles.noteRow} testID="bottom-action-note">
           {note}
@@ -183,9 +162,55 @@ export const BottomActionBar = React.memo(function BottomActionBar({
           />
         ))}
       </View>
-    </View>
+    </>
+  );
+
+  // A sheet's footer bar already owns the gutter, the insets and the keyboard,
+  // so the sheet path reads neither the safe area nor the keyboard.
+  if (placement === 'sheet') {
+    return <View testID={testID}>{content}</View>;
+  }
+  return (
+    <ScreenPin keyboardAware={keyboardAware} testID={testID}>
+      {content}
+    </ScreenPin>
   );
 });
+
+/** Pins the bar to the bottom of a full-screen route: gutter, safe area, optionally the keyboard. */
+function ScreenPin({
+  keyboardAware,
+  testID,
+  children,
+}: {
+  keyboardAware: boolean;
+  testID?: string;
+  children: ReactNode;
+}) {
+  const { spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight(keyboardAware);
+  // Android reports the keyboard without the navigation bar, so an
+  // edge-to-edge screen adds the window inset back (see useKeyboardHeight).
+  const keyboardInset = keyboardHeight + (Platform.OS === 'android' ? insets.bottom : 0);
+  const bottom = keyboardHeight > 0 ? keyboardInset : insets.bottom;
+  const style = useMemo(
+    () => [
+      styles.screen,
+      {
+        paddingHorizontal: spacing[6],
+        paddingTop: spacing[3],
+        paddingBottom: Math.max(bottom, spacing[4]) + spacing[2],
+      },
+    ],
+    [bottom, spacing],
+  );
+  return (
+    <View style={style} testID={testID}>
+      {children}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   screen: {

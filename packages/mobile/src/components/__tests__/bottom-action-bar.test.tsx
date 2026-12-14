@@ -6,7 +6,7 @@ import { flattenStyle } from '../../../test/flatten-style';
 import type { ButtonProps } from '../Button.types';
 
 const buttonCalls = vi.hoisted(() => ({ props: [] as ButtonProps[] }));
-const device = vi.hoisted(() => ({ fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34 }));
+const device = vi.hoisted(() => ({ fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34, insetReads: 0 }));
 
 vi.mock('react-native', () => ({
   Platform: {
@@ -23,7 +23,10 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: device.fontScale }),
 }));
 vi.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: device.bottomInset }),
+  useSafeAreaInsets: () => {
+    device.insetReads += 1;
+    return { top: 0, left: 0, right: 0, bottom: device.bottomInset };
+  },
 }));
 vi.mock('../../hooks/use-keyboard-height', () => ({
   useKeyboardHeight: (enabled: boolean) => (enabled ? device.keyboard : 0),
@@ -68,7 +71,7 @@ function rootStyle(container: HTMLElement): Record<string, unknown> {
 
 beforeEach(() => {
   buttonCalls.props.length = 0;
-  Object.assign(device, { fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34 });
+  Object.assign(device, { fontScale: 1, os: 'ios', keyboard: 0, bottomInset: 34, insetReads: 0 });
 });
 
 describe('BottomActionBar, a decision screen', () => {
@@ -128,6 +131,8 @@ describe('BottomActionBar, a sheet footer', () => {
   it('adds no padding of its own: the sheet footer applies it', () => {
     const { container } = renderBar({ placement: 'sheet', layout: 'row', actions: [attempt, save] });
     expect(container.firstElementChild?.getAttribute('data-style')).toBe('null');
+    // Nor does it read the safe area, so it renders wherever the sheet does.
+    expect(device.insetReads).toBe(0);
   });
 
   it('gives an emphasised last action the filled look and twice the width', () => {
