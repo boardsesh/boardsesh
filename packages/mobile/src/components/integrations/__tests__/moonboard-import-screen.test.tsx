@@ -278,6 +278,12 @@ describe('MoonBoardImportScreen', () => {
       { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'LIKED_CLIMBS', source: 'other' } },
       { pathname: '/(tabs)/discover/all', params: { source: 'owned' } },
     ]);
+    // Anchored, so Back from a Discover page reaches Discover's main page.
+    expect(routerMock.navigate.mock.calls.map(([, options]) => options)).toEqual([
+      { withAnchor: true },
+      { withAnchor: true },
+      { withAnchor: true },
+    ]);
   });
 
   it('unlinks only after the climber confirms', async () => {

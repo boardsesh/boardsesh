@@ -47,13 +47,17 @@ const COPIED_PLACE_HREFS = {
   playlists: { pathname: '/(tabs)/discover/all', params: { source: 'owned' } },
 } as const satisfies Record<MoonBoardImportPlace, Href>;
 
-/** Closes this modal, then opens where the copy landed. */
+/**
+ * Closes this modal, then opens where the copy landed. With its anchor, so Back
+ * from Liked climbs or the playlist library reaches Discover's main page even
+ * when Discover was never opened this launch (the JS tab bars mount tabs lazily).
+ */
 function openCopiedPlace(place: MoonBoardImportPlace): void {
   if (router.canGoBack()) {
     router.dismiss();
-    router.navigate(COPIED_PLACE_HREFS[place]);
+    router.navigate(COPIED_PLACE_HREFS[place], { withAnchor: true });
   } else {
-    router.replace(COPIED_PLACE_HREFS[place]);
+    router.replace(COPIED_PLACE_HREFS[place], { withAnchor: true });
   }
 }
 
