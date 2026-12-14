@@ -53,7 +53,9 @@ void test('the exported lock key has its known value', () => {
 // The dedup alias repair migration serialises with the importer by taking this
 // key; SQL cannot import it. Found through the journal so a renumber keeps it.
 void test('the dedup alias repair migration takes the same lock key', async () => {
-  const journal = JSON.parse(await readFile(new URL('../../../drizzle/meta/_journal.json', import.meta.url), 'utf8')) as {
+  const journal = JSON.parse(
+    await readFile(new URL('../../../drizzle/meta/_journal.json', import.meta.url), 'utf8'),
+  ) as {
     entries: { tag: string }[];
   };
   const tag = journal.entries.find((entry) => entry.tag.endsWith('_moonboard_dedup_alias_repair'))?.tag;

@@ -271,7 +271,8 @@ import { backfillMoonBoardRequiredSetIds, runMoonBoardCatalogImport } from '@boa
 const { report, outcome, insertedClimbUuids } = await runMoonBoardCatalogImport({
   catalogDir: '/path/to/catalog',
   dryRun: true,
-  databaseUrl: process.env.DB_URL!, // or `client`, created with { max: 1, max_lifetime: null }
+  databaseUrl: process.env.DB_URL!,
+  ssl: 'require', // optional; passed to postgres.js
   reportPath: '/tmp/moonboard-import-report.json', // optional; the report is returned either way
 });
 // Boards commit one at a time, so a run that failed later still committed these.
@@ -286,11 +287,14 @@ if (!report.dryRun && insertedClimbUuids.length > 0) {
 - `insertedClimbUuids` lists the climbs from committed boards that were new. Pass
   it as `climbUuids` to recompute only those; omit `climbUuids` to recompute every
   MoonBoard climb, as the script does.
-- A `client` you pass is refused unless it is a single connection that is never
-  recycled, because the session-scoped run lock depends on it. You close it; a
-  `databaseUrl` connection is opened and closed by the run.
-- The library does not load `.env` files or force TLS. Put `sslmode` in the URL,
-  or pass a client.
+- Each call opens one connection of its own and closes it when done. It takes
+  no client: the run lock lives on that session, and a shared pool would let a
+  second run take the same lock.
+- The library does not load `.env` files or force TLS. Put `sslmode` in the URL
+  or pass `ssl`.
+- `batchSize` for the backfill must be from 1 to 10,000.
+- If the scoped backfill fails, run it again without `climbUuids`. It
+  recomputes every MoonBoard climb and is safe to repeat.
 
 ## Step 4: beta videos
 

@@ -12,7 +12,6 @@
  *   DB_URL=<target> vp run db:backfill-moonboard-set-ids [-- --batch-size 5000 --dry-run]
  */
 
-import postgres from 'postgres';
 import { getScriptDatabaseUrl, scriptDatabaseConnectionOptions } from './db-connection.js';
 import { backfillMoonBoardRequiredSetIds } from '../src/moonboard-catalog/set-id-backfill.js';
 
@@ -23,12 +22,8 @@ const dryRun = args.includes('--dry-run');
 async function main() {
   // Same connection createScriptDb() opens: one connection, TLS forced for remote hosts.
   const databaseUrl = getScriptDatabaseUrl();
-  const client = postgres(databaseUrl, scriptDatabaseConnectionOptions(databaseUrl));
-  try {
-    await backfillMoonBoardRequiredSetIds({ client, batchSize, dryRun });
-  } finally {
-    await client.end();
-  }
+  const { ssl } = scriptDatabaseConnectionOptions(databaseUrl) as { ssl?: 'require' | { rejectUnauthorized: true } };
+  await backfillMoonBoardRequiredSetIds({ databaseUrl, ssl, batchSize, dryRun });
 }
 
 main().catch((err) => {

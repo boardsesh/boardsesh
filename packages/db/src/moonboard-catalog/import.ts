@@ -69,20 +69,22 @@ import { logCatalogRunSummary, logStagedBoard } from './summary.js';
 const DRY_RUN_ROLLBACK = new Error('__dry_run_rollback__');
 
 /**
- * Where the import writes. Exactly one of:
- *  - `databaseUrl`: the importer opens and closes ONE direct connection
- *    (`max: 1, max_lifetime: null`) for the whole run. A function is called
- *    inside the run, so a failure to resolve the URL still produces a report.
- *  - `client`: a postgres.js client the caller owns and closes. It must have
- *    been created with `{ max: 1, max_lifetime: null }` — the session-scoped
- *    run lock only covers the per-board transactions when they all share one
- *    connection that is never recycled (see run-lock.ts). Anything else is
- *    refused before the lock is taken.
- * Never point either at a transaction-pooling proxy.
+ * Where the import writes. The importer always opens and closes its OWN
+ * connection (`max: 1, max_lifetime: null`, no transforms) for the whole run:
+ * the session-scoped run lock only covers the per-board transactions when they
+ * all share one connection that nobody else uses and that is never recycled
+ * (see run-lock.ts). A caller's client is deliberately not accepted — a
+ * shared session would make the reentrant advisory lock pass for two runs at
+ * once, and Drizzle rewrites a borrowed client's codecs in place.
+ *  - `databaseUrl`: a direct connection string. A function is called inside
+ *    the run, so a failure to resolve the URL still produces a report.
+ *  - `ssl`: passed to postgres.js as is (the URL's `sslmode` works too).
+ * Never point it at a transaction-pooling proxy.
  */
-export type MoonBoardCatalogDatabase =
-  | { databaseUrl: string | (() => string); client?: undefined }
-  | { client: postgres.Sql; databaseUrl?: undefined };
+export type MoonBoardCatalogDatabase = {
+  databaseUrl: string | (() => string);
+  ssl?: postgres.Options<Record<string, never>>['ssl'];
+};
 
 export type MoonBoardCatalogImportOptions = MoonBoardCatalogDatabase & {
   /** Directory of board files (`*.json`, one per board). */
@@ -120,21 +122,8 @@ export type MoonBoardCatalogImportResult = {
   insertedClimbUuids: string[];
 };
 
-/** Opens (or checks) the run's one connection, logging the target first exactly as the CLI always has. */
-function resolveDatabase(
-  options: MoonBoardCatalogDatabase,
-  logger: CatalogImportLogger,
-): { client: postgres.Sql; owned: boolean } {
-  if (options.client !== undefined) {
-    const { max, max_lifetime: maxLifetime, host, port } = options.client.options;
-    if (max !== 1 || maxLifetime !== null) {
-      throw new Error(
-        'The MoonBoard catalog import needs a dedicated connection: create the client with { max: 1, max_lifetime: null }',
-      );
-    }
-    logger.info(`🔄 Importing MoonBoard catalog to: ${host[0] ?? 'unknown'}:${port[0] ?? ''}`);
-    return { client: options.client, owned: false };
-  }
+/** Opens the run's one connection, logging the target first exactly as the CLI always has. */
+function openConnection(options: MoonBoardCatalogDatabase, logger: CatalogImportLogger): postgres.Sql {
   const databaseUrl = typeof options.databaseUrl === 'function' ? options.databaseUrl() : options.databaseUrl;
   logger.info(`🔄 Importing MoonBoard catalog to: ${describeDatabaseHost(databaseUrl)}`);
   // ONE direct connection for the run's whole lifetime — every per-board
@@ -143,7 +132,11 @@ function resolveDatabase(
   // postgres.js's default 30-60 minute connection recycling, which would
   // otherwise silently swap this connection out mid-run and drop the lock
   // with it. See run-lock.ts.
-  return { client: postgres(databaseUrl, { max: 1, max_lifetime: null }), owned: true };
+  return postgres(databaseUrl, {
+    max: 1,
+    max_lifetime: null,
+    ...(options.ssl === undefined ? {} : { ssl: options.ssl }),
+  });
 }
 
 /** One problem path per counter; the board row mirrors the totals. */
@@ -231,7 +224,25 @@ export async function runMoonBoardCatalogImport(
     clearExistingCatalogReport(reportPath);
   }
 
-  if (!fs.existsSync(catalogDir) || !fs.statSync(catalogDir).isDirectory()) {
+  let catalogDirExists: boolean;
+  let files: string[] = [];
+  try {
+    catalogDirExists = fs.existsSync(catalogDir) && fs.statSync(catalogDir).isDirectory();
+    if (catalogDirExists) {
+      files = fs
+        .readdirSync(catalogDir)
+        .filter((name) => name.toLowerCase().endsWith('.json'))
+        .sort();
+    }
+  } catch (error) {
+    // An unreadable directory (EACCES and friends) is a failed run like any
+    // other: it still gets an outcome and a report.
+    runError = `Catalog directory could not be read: ${error instanceof Error ? error.message : String(error)}`;
+    logger.error(`❌ ${runError}`);
+    outcome = 'failed';
+    return finish();
+  }
+  if (!catalogDirExists) {
     logger.error(`❌ Catalog directory not found: ${catalogDir}`);
     if (options.cliWording !== undefined) {
       logger.error(options.cliWording.usageText);
@@ -241,10 +252,6 @@ export async function runMoonBoardCatalogImport(
     return finish();
   }
 
-  const files = fs
-    .readdirSync(catalogDir)
-    .filter((name) => name.toLowerCase().endsWith('.json'))
-    .sort();
   if (files.length === 0) {
     logger.error(`❌ No .json catalog files in ${catalogDir}`);
     runError = `No .json catalog files in ${catalogDir}`;
@@ -262,10 +269,9 @@ export async function runMoonBoardCatalogImport(
   // mid-run, a board's transaction failing) lands in the catch below, the
   // finally always attempts to close a connection this run opened, and
   // finish() always runs afterward.
-  let database: ReturnType<typeof resolveDatabase> | undefined;
+  let client: postgres.Sql | undefined;
   try {
-    database = resolveDatabase(options, logger);
-    const { client } = database;
+    client = openConnection(options, logger);
     const db = drizzle(client);
 
     const lockResult = await acquireCatalogImportLock(db);
@@ -367,11 +373,9 @@ export async function runMoonBoardCatalogImport(
             }
           }
 
+          // Recorded before anything else can throw: this board is committed,
+          // so its counters and new climbs must reach the report and the caller.
           const { climbs, stats, holds, counters } = staging;
-          logger.info(
-            `   ✓ climbs ${climbs.length}, stats ${stats.length}, holds ${holds.length}` +
-              `, unlisted ${unlistedThisFile}`,
-          );
           const boardCounters: CatalogRunCounters = {
             problems: dump.problems.length,
             matched: counters.matched,
@@ -399,6 +403,10 @@ export async function runMoonBoardCatalogImport(
             }
           }
           failedFile = undefined; // this board completed cleanly
+          logger.info(
+            `   ✓ climbs ${climbs.length}, stats ${stats.length}, holds ${holds.length}` +
+              `, unlisted ${unlistedThisFile}`,
+          );
         }
 
         logCatalogRunSummary(logger, totals, dryRun);
@@ -423,17 +431,16 @@ export async function runMoonBoardCatalogImport(
     }
   } catch (error) {
     // Anything before or around the lock dance itself lands here: the
-    // database URL failing to resolve, the database being unreachable, a
-    // caller's client that is not a dedicated connection, etc.
+    // database URL failing to resolve, the database being unreachable, etc.
     runError = runError ?? (error instanceof Error ? error.message : String(error));
     logger.error('❌ Import failed:', error);
     if (outcome === 'completed') {
       outcome = 'failed';
     }
   } finally {
-    if (database?.owned) {
+    if (client !== undefined) {
       try {
-        await database.client.end();
+        await client.end();
       } catch (endError) {
         logger.error('⚠️  Failed to close the database connection (log only):', endError);
       }

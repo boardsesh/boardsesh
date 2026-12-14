@@ -16,13 +16,18 @@ import type { CatalogImportLogger } from './logger.js';
 // climb, or only over the climbs a run inserted (`climbUuids`).
 // =============================================================================
 
-export type MoonBoardSetIdBackfillOptions = (
-  | { databaseUrl: string; client?: undefined }
-  | { client: postgres.Sql; databaseUrl?: undefined }
-) & {
+export type MoonBoardSetIdBackfillOptions = {
+  /**
+   * The backfill opens and closes its own single connection. A caller's
+   * client is not accepted: Drizzle rewrites a borrowed client's codecs in
+   * place, and an open transaction on it would be committed or rolled back.
+   */
+  databaseUrl: string;
+  /** Passed to postgres.js as is (the URL's `sslmode` works too). */
+  ssl?: postgres.Options<Record<string, never>>['ssl'];
   /** Recompute only these climbs. Omit to recompute every MoonBoard climb. */
   climbUuids?: readonly string[];
-  /** Climbs per UPDATE. Default 5000. */
+  /** Climbs per UPDATE: a positive integer, at most 10,000. Default 5000. */
   batchSize?: number;
   /** Count the eligible climbs and stop. */
   dryRun?: boolean;
@@ -40,6 +45,10 @@ export type MoonBoardSetIdBackfillResult = {
 };
 
 const DEFAULT_BATCH_SIZE = 5000;
+// Every uuid in a batch is one bind parameter of the recompute UPDATE, and
+// postgres.js refuses a statement with more than 65,535. Scoped counts and the
+// breakdown use the same bound.
+const MAX_BATCH_SIZE = 10_000;
 
 const ELIGIBLE = sql`board_type = 'moonboard' AND frames IS NOT NULL AND frames != ''`;
 
@@ -130,16 +139,14 @@ export async function backfillMoonBoardRequiredSetIds(
 ): Promise<MoonBoardSetIdBackfillResult> {
   const logger = options.logger ?? console;
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
-  // Only the scoped path needs a usable size up front (it chunks in memory).
-  // The full pass passes it straight to LIMIT, exactly as the script always has.
-  if (options.climbUuids !== undefined && (!Number.isInteger(batchSize) || batchSize <= 0)) {
-    throw new Error(`batchSize must be a positive integer, got ${batchSize}`);
-  }
-  const client = options.client !== undefined ? options.client : postgres(options.databaseUrl, { max: 1 });
+  const client = postgres(options.databaseUrl, {
+    max: 1,
+    ...(options.ssl === undefined ? {} : { ssl: options.ssl }),
+  });
   const db = drizzle(client);
-  // A scoped run is chunked by batchSize everywhere, so no statement ever
-  // carries more uuids than one batch.
-  const scopes = options.climbUuids === undefined ? undefined : chunked([...new Set(options.climbUuids)], batchSize);
+  const scopedUuids = options.climbUuids === undefined ? undefined : [...new Set(options.climbUuids)];
+  // Counting a scoped run never puts more than MAX_BATCH_SIZE uuids in one statement.
+  const scopes = scopedUuids === undefined ? undefined : chunked(scopedUuids, MAX_BATCH_SIZE);
 
   try {
     let eligible = 0;
@@ -157,6 +164,13 @@ export async function backfillMoonBoardRequiredSetIds(
       return { eligible, processed: 0, breakdown: [] };
     }
 
+    // Checked only once there is something to write, so a dry run behaves as
+    // the script always has. Zero would LIMIT 0 and report success with every
+    // eligible climb left untouched.
+    if (!Number.isInteger(batchSize) || batchSize <= 0 || batchSize > MAX_BATCH_SIZE) {
+      throw new Error(`batchSize must be an integer from 1 to ${MAX_BATCH_SIZE}, got ${batchSize}`);
+    }
+
     let processed = 0;
     const recompute = async (uuids: string[], climbsInBatch: number) => {
       await populateMoonBoardRequiredSetIds(db, uuids);
@@ -164,12 +178,12 @@ export async function backfillMoonBoardRequiredSetIds(
       const pct = eligible > 0 ? ((processed / eligible) * 100).toFixed(1) : '100';
       logger.info(`  ${processed.toLocaleString()} / ${eligible.toLocaleString()} (${pct}%)`);
     };
-    if (scopes === undefined) {
+    if (scopedUuids === undefined) {
       for await (const uuids of allEligibleBatches(db, batchSize)) {
         await recompute(uuids, uuids.length);
       }
     } else {
-      for (const scope of scopes) {
+      for (const scope of chunked(scopedUuids, batchSize)) {
         // populateMoonBoardRequiredSetIds skips holdless and non-MoonBoard
         // uuids itself; count only the eligible ones so progress adds up.
         await recompute(scope, await countEligible(db, scope));
@@ -192,8 +206,6 @@ export async function backfillMoonBoardRequiredSetIds(
     logger.info(`\nDone — ${processed.toLocaleString()} MoonBoard climbs recomputed.`);
     return { eligible, processed, breakdown };
   } finally {
-    if (options.client === undefined) {
-      await client.end();
-    }
+    await client.end();
   }
 }
