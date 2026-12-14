@@ -7,12 +7,17 @@ import { consensusDifficultyExpr } from '../../shared/sql-expressions';
 import { logbookClimbJoinVisibility, logbookTickRowConditions } from '../logbook-visibility';
 
 /**
- * Newest ticks read for one summary. Production's heaviest logbooks hold tens
- * of thousands of ticks (p99 is about 2,000), so this never bites today; it
- * bounds the response and the memory of one request if an import ever goes
- * wrong. Past it, "all time" means the newest 100,000 ticks.
+ * Newest ticks read for one summary. Past it, "all time" means the newest
+ * 20,000 ticks.
+ *
+ * The largest logbook in production held 10,915 ticks on 2026-12-14 (p99 2,090,
+ * p99.9 5,781), so this does not bite today. It bounds what one request costs
+ * when a logbook is far bigger, and anyone can make theirs bigger: one Aurora
+ * import accepts 200 MB. At 100,000 ticks a summary took 1.8 s on a warm local
+ * database, 1.1–1.4 s of it bucketing on the event loop, and about 200 MB of
+ * heap. A fifth of that is the most an anonymous reader can make it cost.
  */
-export const PROFILE_SUMMARY_MAX_TICKS = 100_000;
+export const PROFILE_SUMMARY_MAX_TICKS = 20_000;
 
 /** One visible tick: the builders' fact plus what the resolver needs beside it. */
 export type ProfileFactRow = {

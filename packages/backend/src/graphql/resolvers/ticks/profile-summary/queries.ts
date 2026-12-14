@@ -5,11 +5,21 @@ import type {
   QueryProfileSummaryArgs,
 } from '@boardsesh/shared-schema/generated';
 import { ProfileSummaryInputSchema } from '../../../../validation/schemas';
-import { validateInput } from '../../shared/helpers';
+import { applyRateLimit, validateInput } from '../../shared/helpers';
 import { featuredSends } from './featured-sends';
 import { toProfileSummaryResponse } from './response';
 import { selectProfileTickFacts } from './tick-facts';
 import { loadTopSendArt } from './top-send-art';
+
+/**
+ * Summaries per minute for one signed-in reader, or one IP when anonymous.
+ * Each call reads and buckets a whole logbook (`PROFILE_SUMMARY_MAX_TICKS` says
+ * what the largest costs), and the bucketing runs on the event loop. Each
+ * alias in a request counts on its own, so a document repeating the field
+ * cannot multiply that cost. A climber flipping months still gets a new
+ * summary every two seconds.
+ */
+export const PROFILE_SUMMARY_RATE_LIMIT = 30;
 
 export const profileSummaryQueries = {
   /**
@@ -27,6 +37,10 @@ export const profileSummaryQueries = {
     { userId, input }: QueryProfileSummaryArgs,
     ctx?: ConnectionContext,
   ): Promise<ProfileSummaryResponse> => {
+    // A real request always carries a context; direct calls in tests pass none.
+    if (ctx) {
+      await applyRateLimit(ctx, PROFILE_SUMMARY_RATE_LIMIT, 'profileSummary');
+    }
     const scope = validateInput(ProfileSummaryInputSchema, input, 'input');
     // Readable without signing in, so an absent context is an ANONYMOUS reader.
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
