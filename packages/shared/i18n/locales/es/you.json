@@ -327,6 +327,107 @@
         "flashesBody_one": "Encadenados al primer intento, de {{count}} encadene.",
         "flashesBody_other": "Encadenados al primer intento, de {{count}} encadenes."
       }
+    },
+    "profileSummary": {
+      "seeAll": "Ver todo",
+      "scope": {
+        "allTime": "Todo el tiempo",
+        "a11y": "Periodo y plafón: {{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{sends}} en {{days}} de {{month}}",
+          "year": "{{sends}} en {{days}} de {{year}}",
+          "allTime": "{{sends}} en {{days}}",
+          "soFar": "Nada encadenado en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
+          "none": "Aún no hay encadenes. El primero aparecerá aquí."
+        },
+        "other": {
+          "month": "{{sends}} en {{days}} de {{month}}",
+          "year": "{{sends}} en {{days}} de {{year}}",
+          "allTime": "{{sends}} en {{days}}",
+          "soFar": "Sin encadenes en {{period}} todavía. {{sends}} en {{days}} hasta ahora",
+          "none": "Aún no hay encadenes registrados."
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} encadene",
+        "sends_other": "{{count}} encadenes",
+        "days_one": "{{count}} día",
+        "days_other": "{{count}} días"
+      },
+      "stats": {
+        "sessions": "Sesiones",
+        "flashes": "Flashes",
+        "hardest": "Más duro"
+      },
+      "social": {
+        "crew": "Encuentra a tu crew",
+        "counts": "{{followers}} · {{following}}"
+      },
+      "weeks": {
+        "a11y": "Encadenes por semana en las últimas {{count}} semanas. Semana más activa: {{max}}. Esta semana: {{current}}. {{consistency}}.",
+        "consistency": "Has escalado {{active}} de las últimas {{total}} semanas",
+        "consistencyNone": "Nada registrado en las últimas {{total}} semanas",
+        "consistencyThisWeek": "En el plafón esta semana",
+        "consistencyOne": "Una semana en el plafón últimamente"
+      },
+      "recap": {
+        "playMonth": "Reproduce tu resumen de {{month}}",
+        "playSoFar": "Reproduce tu resumen hasta ahora"
+      },
+      "grades": {
+        "title": "Grados",
+        "headlineTwo": "La mayoría de tus encadenes son de {{first}} y {{second}}",
+        "headlineOne": "La mayoría de tus encadenes son de {{grade}}",
+        "headlineOtherTwo": "La mayoría de los encadenes de {{name}} son de {{first}} y {{second}}",
+        "headlineOtherOne": "La mayoría de los encadenes de {{name}} son de {{grade}}",
+        "at": "{{count}} de {{grade}}",
+        "subline": "{{counts}}. Más duro: {{hardest}}.",
+        "sublineFlat": "{{counts}}.",
+        "rowA11y_one": "{{grade}}, {{count}} encadene",
+        "rowA11y_other": "{{grade}}, {{count}} encadenes"
+      },
+      "months": {
+        "title": "Mes a mes",
+        "headline": "Mes más activo: {{month}}, {{sends}}",
+        "subline": "Encadenes por mes",
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: nada registrado"
+      },
+      "days": {
+        "title": "Días de escalada",
+        "headline": "{{days}} en el plafón en {{month}}",
+        "gridA11y": "{{month}}. Días escalados: {{days}}."
+      },
+      "topSends": {
+        "title": "Mejores encadenes",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "Bloque sin nombre",
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+      },
+      "logbook": {
+        "title": "Historial",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} intento · {{date}}",
+        "metaTries_other": "{{count}} intentos · {{date}}"
+      },
+      "sessions": {
+        "title": "Sesiones",
+        "metaHardest": "{{sends}} · más duro {{grade}}"
+      },
+      "import": {
+        "title": "Trae tu historial de {{board}}",
+        "titleGeneric": "Trae tu historial",
+        "body": "¿Ya registras en {{board}}? Trae tus encadenes para que cuenten todos.",
+        "bodyGeneric": "¿Registraste bloques antes de Boardsesh? Tráelos para que cada encadene cuente.",
+        "action": "Traer mi historial",
+        "dismiss": "Ocultar esta tarjeta"
+      },
+      "edit": {
+        "sections": "Editar secciones"
+      }
     }
   }
 }

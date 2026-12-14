@@ -327,6 +327,107 @@
         "flashesBody_one": "Im ersten Versuch getoppt, von {{count}} Begehung.",
         "flashesBody_other": "Im ersten Versuch getoppt, von {{count}} Begehungen."
       }
+    },
+    "profileSummary": {
+      "seeAll": "Alle anzeigen",
+      "scope": {
+        "allTime": "Gesamt",
+        "a11y": "Zeitraum und Board: {{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{sends}}, verteilt auf {{days}} im {{month}}",
+          "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
+          "allTime": "{{sends}}, verteilt auf {{days}}",
+          "soFar": "Für {{period}} noch nichts getoppt. Bisher {{sends}}, verteilt auf {{days}}",
+          "none": "Noch keine Begehungen. Die erste landet hier."
+        },
+        "other": {
+          "month": "{{sends}}, verteilt auf {{days}} im {{month}}",
+          "year": "{{sends}}, verteilt auf {{days}} im Jahr {{year}}",
+          "allTime": "{{sends}}, verteilt auf {{days}}",
+          "soFar": "Für {{period}} noch keine Begehungen. Bisher {{sends}}, verteilt auf {{days}}",
+          "none": "Noch keine Begehungen eingetragen."
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} Begehung",
+        "sends_other": "{{count}} Begehungen",
+        "days_one": "{{count}} Tag",
+        "days_other": "{{count}} Tage"
+      },
+      "stats": {
+        "sessions": "Sessions",
+        "flashes": "Flashes",
+        "hardest": "Schwerste"
+      },
+      "social": {
+        "crew": "Finde deine Crew",
+        "counts": "{{followers}} · {{following}}"
+      },
+      "weeks": {
+        "a11y": "Begehungen pro Woche in den letzten {{count}} Wochen. Stärkste Woche: {{max}}. Diese Woche: {{current}}. {{consistency}}.",
+        "consistency": "In {{active}} der letzten {{total}} Wochen geklettert",
+        "consistencyNone": "In den letzten {{total}} Wochen nichts eingetragen",
+        "consistencyThisWeek": "Diese Woche am Board",
+        "consistencyOne": "Zuletzt eine Woche am Board"
+      },
+      "recap": {
+        "playMonth": "Deinen {{month}}-Rückblick abspielen",
+        "playSoFar": "Deinen bisherigen Rückblick abspielen"
+      },
+      "grades": {
+        "title": "Grade",
+        "headlineTwo": "Die meisten deiner Begehungen sind {{first}} und {{second}}",
+        "headlineOne": "Die meisten deiner Begehungen sind {{grade}}",
+        "headlineOtherTwo": "Die meisten Begehungen von {{name}} sind {{first}} und {{second}}",
+        "headlineOtherOne": "Die meisten Begehungen von {{name}} sind {{grade}}",
+        "at": "{{count}} bei {{grade}}",
+        "subline": "{{counts}}. Schwerste: {{hardest}}.",
+        "sublineFlat": "{{counts}}.",
+        "rowA11y_one": "{{grade}}, {{count}} Begehung",
+        "rowA11y_other": "{{grade}}, {{count}} Begehungen"
+      },
+      "months": {
+        "title": "Monat für Monat",
+        "headline": "Stärkster Monat: {{month}}, {{sends}}",
+        "subline": "Begehungen pro Monat",
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: nichts eingetragen"
+      },
+      "days": {
+        "title": "Klettertage",
+        "headline": "{{days}} am Board im {{month}}",
+        "gridA11y": "{{month}}. Geklettert an: {{days}}."
+      },
+      "topSends": {
+        "title": "Top-Begehungen",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "Unbenannter Boulder",
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+      },
+      "logbook": {
+        "title": "Routenbuch",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} Versuch · {{date}}",
+        "metaTries_other": "{{count}} Versuche · {{date}}"
+      },
+      "sessions": {
+        "title": "Sessions",
+        "metaHardest": "{{sends}} · schwerste {{grade}}"
+      },
+      "import": {
+        "title": "Hol dein {{board}}-Routenbuch rüber",
+        "titleGeneric": "Hol dein Routenbuch rüber",
+        "body": "Schon auf {{board}} eingetragen? Hol deine Begehungen rüber, damit jede zählt.",
+        "bodyGeneric": "Vor Boardsesh schon Boulder eingetragen? Hol sie rüber, damit jede Begehung zählt.",
+        "action": "Mein Routenbuch holen",
+        "dismiss": "Karte ausblenden"
+      },
+      "edit": {
+        "sections": "Bereiche bearbeiten"
+      }
     }
   }
 }

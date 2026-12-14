@@ -327,6 +327,107 @@
         "flashesBody_one": "Chiusi in flash, su {{count}} ripetizione.",
         "flashesBody_other": "Chiusi in flash, su {{count}} ripetizioni."
       }
+    },
+    "profileSummary": {
+      "seeAll": "Vedi tutto",
+      "scope": {
+        "allTime": "Da sempre",
+        "a11y": "Periodo e pannello: {{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{sends}} in {{days}} a {{month}}",
+          "year": "{{sends}} in {{days}} nel {{year}}",
+          "allTime": "{{sends}} in {{days}}",
+          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
+          "none": "Ancora nessuna ripetizione. La prima apparirà qui."
+        },
+        "other": {
+          "month": "{{sends}} in {{days}} a {{month}}",
+          "year": "{{sends}} in {{days}} nel {{year}}",
+          "allTime": "{{sends}} in {{days}}",
+          "soFar": "Per {{period}} ancora niente. {{sends}} in {{days}} finora",
+          "none": "Ancora nessuna ripetizione registrata."
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} ripetizione",
+        "sends_other": "{{count}} ripetizioni",
+        "days_one": "{{count}} giorno",
+        "days_other": "{{count}} giorni"
+      },
+      "stats": {
+        "sessions": "Session",
+        "flashes": "Flash",
+        "hardest": "Più dura"
+      },
+      "social": {
+        "crew": "Trova la tua crew",
+        "counts": "{{followers}} · {{following}}"
+      },
+      "weeks": {
+        "a11y": "Ripetizioni a settimana nelle ultime {{count}} settimane. Settimana più piena: {{max}}. Questa settimana: {{current}}. {{consistency}}.",
+        "consistency": "Hai arrampicato {{active}} delle ultime {{total}} settimane",
+        "consistencyNone": "Niente registrato nelle ultime {{total}} settimane",
+        "consistencyThisWeek": "Sul pannello questa settimana",
+        "consistencyOne": "Una settimana sul pannello ultimamente"
+      },
+      "recap": {
+        "playMonth": "Guarda il tuo riepilogo di {{month}}",
+        "playSoFar": "Guarda il tuo riepilogo finora"
+      },
+      "grades": {
+        "title": "Gradi",
+        "headlineTwo": "La maggior parte delle tue ripetizioni è {{first}} e {{second}}",
+        "headlineOne": "La maggior parte delle tue ripetizioni è {{grade}}",
+        "headlineOtherTwo": "La maggior parte delle ripetizioni di {{name}} è {{first}} e {{second}}",
+        "headlineOtherOne": "La maggior parte delle ripetizioni di {{name}} è {{grade}}",
+        "at": "{{count}} a {{grade}}",
+        "subline": "{{counts}}. Più dura: {{hardest}}.",
+        "sublineFlat": "{{counts}}.",
+        "rowA11y_one": "{{grade}}, {{count}} ripetizione",
+        "rowA11y_other": "{{grade}}, {{count}} ripetizioni"
+      },
+      "months": {
+        "title": "Mese per mese",
+        "headline": "Mese più pieno: {{month}}, {{sends}}",
+        "subline": "Ripetizioni al mese",
+        "barA11y": "{{month}}: {{sends}}",
+        "emptyA11y": "{{month}}: niente registrato"
+      },
+      "days": {
+        "title": "Giorni di arrampicata",
+        "headline": "{{days}} sul pannello a {{month}}",
+        "gridA11y": "{{month}}. Giorni di arrampicata: {{days}}."
+      },
+      "topSends": {
+        "title": "Migliori ripetizioni",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "Blocco senza nome",
+        "cardA11y": "{{name}}, {{grade}}, {{meta}}"
+      },
+      "logbook": {
+        "title": "Diario",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} tentativo · {{date}}",
+        "metaTries_other": "{{count}} tentativi · {{date}}"
+      },
+      "sessions": {
+        "title": "Session",
+        "metaHardest": "{{sends}} · più dura {{grade}}"
+      },
+      "import": {
+        "title": "Porta qui il tuo diario {{board}}",
+        "titleGeneric": "Porta qui il tuo diario",
+        "body": "Registri già su {{board}}? Porta qui le tue ripetizioni, così contano tutte.",
+        "bodyGeneric": "Registravi blocchi prima di Boardsesh? Portali qui, così ogni ripetizione conta.",
+        "action": "Porta il mio diario",
+        "dismiss": "Nascondi questa scheda"
+      },
+      "edit": {
+        "sections": "Modifica sezioni"
+      }
     }
   }
 }
