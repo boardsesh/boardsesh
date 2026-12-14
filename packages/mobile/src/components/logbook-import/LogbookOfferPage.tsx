@@ -92,15 +92,15 @@ export function LogbookOfferPage({
       </ScrollView>
       <BottomActionBar
         placement="screen"
-        emphasis="last"
+        emphasis="first"
         testID="logbook-offer-answers"
         actions={[
-          { title: t('importLogbook.offer.notNow'), onPress: onNotNow, testID: 'logbook-offer-not-now' },
           {
             title: t('importLogbook.offer.bring', { boardName: brandName(brand) }),
             onPress: onBring,
             testID: 'logbook-offer-bring',
           },
+          { title: t('importLogbook.offer.notNow'), onPress: onNotNow, testID: 'logbook-offer-not-now' },
         ]}
       />
     </View>

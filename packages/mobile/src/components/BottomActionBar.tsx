@@ -50,15 +50,17 @@ export type BottomAction = {
 };
 
 export type BottomActionBarProps = {
-  /** One to three actions, in reading order. With `emphasis="last"` the last one is the primary. */
+  /** One to three actions, in reading order. `emphasis` names which one, if any, is the primary. */
   actions: readonly BottomAction[];
   /**
    * `equal` (the default): every action the same filled button at the same size,
    * for answers of equal standing (Allow / No thanks). `last`: the last action is
    * the filled primary and the others are tonal; side by side the primary takes
-   * twice the width (Attempt / Save).
+   * twice the width (Attempt / Save). `first`: the same with the first action as
+   * the primary, for a stacked decision whose main answer leads (Bring my
+   * logbook / Not now).
    */
-  emphasis?: 'equal' | 'last';
+  emphasis?: 'equal' | 'first' | 'last';
   /** `stack` (the default): one full-width button per line. `row`: side by side. */
   layout?: 'stack' | 'row';
   /**
@@ -102,13 +104,14 @@ export const BottomActionBar = React.memo(function BottomActionBar({
   const buttonStyles = useMemo(() => actionButtonStyles(bottomActionHeight(fontScale)), [fontScale]);
 
   const showErrorSlot = reserveErrorSlot || Boolean(error);
-  const lastIndex = actions.length - 1;
+  // The emphasised action's index, or null when every action has equal standing.
+  const primaryIndex = primaryActionIndex(emphasis, actions.length);
   const resolveButtonStyle = (index: number) => {
     if (layout === 'stack') {
       return buttonStyles.stacked;
     }
-    if (emphasis === 'last' && actions.length > 1) {
-      return index === lastIndex ? buttonStyles.primaryPaired : buttonStyles.secondary;
+    if (primaryIndex !== null && actions.length > 1) {
+      return index === primaryIndex ? buttonStyles.primaryPaired : buttonStyles.secondary;
     }
     return buttonStyles.equal;
   };
@@ -161,7 +164,7 @@ export const BottomActionBar = React.memo(function BottomActionBar({
             disabled={action.disabled}
             loading={action.loading}
             icon={action.icon}
-            variant={emphasis === 'last' && index !== lastIndex ? 'tonal' : 'filled'}
+            variant={primaryIndex !== null && index !== primaryIndex ? 'tonal' : 'filled'}
             size="large"
             maxFontSizeMultiplier={BOTTOM_ACTION_MAX_FONT_SCALE}
             style={resolveButtonStyle(index)}
@@ -248,6 +251,13 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
 });
+
+function primaryActionIndex(emphasis: 'equal' | 'first' | 'last', count: number): number | null {
+  if (emphasis === 'first') {
+    return 0;
+  }
+  return emphasis === 'last' ? count - 1 : null;
+}
 
 /**
  * One shared height for every button (see `bottomActionHeight`): a tonal and a
