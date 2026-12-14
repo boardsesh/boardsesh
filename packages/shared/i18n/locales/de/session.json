@@ -1233,6 +1233,7 @@
     "switchTitle": "Aktuelle Session verlassen?",
     "switchBody": "Du verlässt deine aktive Session, um dieser beizutreten.",
     "signInToJoin": "Zum Beitreten anmelden",
+    "signIn": "Anmelden",
     "joinError": "Der Session konnte nicht beigetreten werden",
     "offlineError": "Offline — verbinde dich neu, um dieser Session beizutreten",
     "hostFallback": "jemandem aus der Crew"

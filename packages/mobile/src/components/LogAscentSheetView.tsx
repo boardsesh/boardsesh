@@ -7,7 +7,8 @@ import { PublicationAudiencePicker } from './privacy/PublicationAudiencePicker';
 import { ModalSheet } from './ModalSheet';
 import { SheetPresentationContent } from './sheet-presentation-context';
 import { useCreateTickSnapPoints } from './use-create-tick-snap-points';
-import { TickActionBar, TickNoteField, TickSheetHeader, CREATE_TICK_SNAP_POINTS, useSwipeUpToOpen } from './tick';
+import { BottomActionBar } from './BottomActionBar';
+import { TickNoteField, TickSheetHeader, CREATE_TICK_SNAP_POINTS, useSwipeUpToOpen } from './tick';
 import type { ManagedSheetHandle, PresenterGroup } from '../providers/sheet-presentation-provider';
 import type { QuickTickForm } from './play-drawer/use-quick-tick-form';
 import type { QuickTickBarProps } from './play-drawer/QuickTickBar';
@@ -177,7 +178,13 @@ export function LogAscentSheetView({
       footer={
         <SheetPresentationContent>
           {({ supportsDetents }) => (
-            <TickActionBar
+            // Attempt / Save stay in thumb reach while logging: the bottom
+            // action bar, with Save emphasised and the error slot reserved.
+            <BottomActionBar
+              placement="sheet"
+              layout="row"
+              emphasis="last"
+              reserveErrorSlot
               note={
                 <TickNoteField
                   value={form.comment}
@@ -189,20 +196,22 @@ export function LogAscentSheetView({
                 />
               }
               error={form.lastError}
-              secondary={{
-                title: t('mobile.tick.attempt'),
-                onPress: form.onAttempt,
-                disabled: form.isPending,
-                accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns.attempt }),
-              }}
-              primary={{
-                title: form.saveLabel,
-                onPress: form.onSave,
-                loading: form.isPending,
-                disabled: form.saveBlockedByGrade,
-                icon: SAVE_ICON,
-                accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns[form.ascentType] }),
-              }}
+              actions={[
+                {
+                  title: t('mobile.tick.attempt'),
+                  onPress: form.onAttempt,
+                  disabled: form.isPending,
+                  accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns.attempt }),
+                },
+                {
+                  title: form.saveLabel,
+                  onPress: form.onSave,
+                  loading: form.isPending,
+                  disabled: form.saveBlockedByGrade,
+                  icon: SAVE_ICON,
+                  accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns[form.ascentType] }),
+                },
+              ]}
             />
           )}
         </SheetPresentationContent>

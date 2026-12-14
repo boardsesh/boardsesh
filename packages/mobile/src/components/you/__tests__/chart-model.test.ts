@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RawGroupedBar } from '@boardsesh/profile-stats';
 import type { ColoredBar } from '../profile-chart-colors';
 import {
+  buildCountAxis,
   createGroupedTooltipModel,
   createStackedTooltipModel,
   getGroupedBarsMaxValue,
@@ -27,6 +28,12 @@ describe('chart-model', () => {
       ],
     },
   ];
+
+  it('labels a count axis on whole numbers, thousands shortened', () => {
+    expect(buildCountAxis(1).labels).toEqual(['0', '1']);
+    expect(buildCountAxis(3).labels).toEqual(['0', '1', '2', '3']);
+    expect(buildCountAxis(1840, 4).labels).toEqual(['0', '500', '1k', '1.5k', '2k']);
+  });
 
   it('fits stacked y-axis max to the tallest rendered stack', () => {
     expect(getStackedBarsMaxValue(stackedBars)).toBe(5);

@@ -17,27 +17,14 @@ import {
   AURORA_CREDENTIALS_QUERY_KEY,
   AURORA_UNSYNCED_QUERY_KEY,
 } from '../../lib/integrations/board-account-query-keys';
-import { BoardAccountError, saveAuroraCredential, saveKilterCredentialViaPassword } from '../../lib/aurora-credentials';
+import { BoardAccountError } from '../../lib/aurora-credentials';
+import { failureReasonFor, saveBoardCredential } from '../../lib/integrations/save-board-credential';
 import {
   trackLinkFailed,
   trackLinkStarted,
   trackLinkSucceeded,
-  type BoardLinkFailureReason,
   type BoardLinkSource,
 } from '../../lib/integrations/board-link-analytics';
-
-// Kilter uses its password grant; other boards use the Aurora credential endpoint.
-async function saveBoardCredential(input: { boardType: AuroraBoardName; username: string; password: string }) {
-  if (input.boardType === 'kilter') {
-    await saveKilterCredentialViaPassword({ username: input.username, password: input.password });
-    return null;
-  }
-  return saveAuroraCredential(input);
-}
-
-function failureReasonFor(error: unknown): BoardLinkFailureReason {
-  return error instanceof BoardAccountError ? error.code : 'request_failed';
-}
 
 export function errorMessageFor(error: unknown, t: TFunction<'settings'>, isKilter = false): string {
   if (error instanceof BoardAccountError) {

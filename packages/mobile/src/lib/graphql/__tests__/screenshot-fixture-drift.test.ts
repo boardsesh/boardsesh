@@ -158,11 +158,8 @@ const REQUIRED_STORE_FLOW_OPERATIONS = [
   'GetSessionGroupedFeed',
 ] as const;
 
-/**
- * The floor under the registry. Not a target — just enough that a resolution
- * change which silently emptied one of the three sources fails here instead of
- * turning the checks below into no-ops.
- */
+// The floor under the registry, not a target: a resolution change that emptied
+// one of the three sources fails here instead of making the checks below no-ops.
 const MINIMUM_REGISTRY_DOCUMENTS = 55;
 
 const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {

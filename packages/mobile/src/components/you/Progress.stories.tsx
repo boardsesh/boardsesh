@@ -3,7 +3,7 @@ import { useStoryBottomInset } from '../../dev/stories/use-story-bottom-inset';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { profileStoryData } from '../../dev/fixtures/profile';
+import { profileFewSendsStoryData, profileStoryData } from '../../dev/fixtures/profile';
 import type { StoryModule } from '../../dev/stories/types';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { useTheme } from '../../providers/theme-provider';
@@ -11,13 +11,14 @@ import { ReadableColumn } from '../ReadableColumn';
 import { GlassActionToolbar } from '../chrome/GlassActionToolbar';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { ProfileTopChromeView } from './ProfileTopChromeView';
+import { LogbookImportCardView } from './LogbookImportCardView';
 import { ProgressView, type ProgressViewData } from './ProgressView';
 import type { DiscoverablePlaylist } from '@boardsesh/graphql/operations/playlists';
 import { useTranslation } from 'react-i18next';
 import { PublicPlaylistsShelf } from '../playlist/PublicPlaylistsShelf';
 
 const noop = () => {};
-type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error';
+type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error' | 'fewSends';
 function storyPublicPlaylists(): DiscoverablePlaylist[] {
   const base = { createdAt: '2026-11-01', updatedAt: '2026-11-20', creatorId: 'story-alex', creatorName: 'Alex' };
   return [
@@ -87,7 +88,7 @@ function ProgressStory({ state = 'ready', playlists = false }: { state?: State; 
   const nativeRootHeader = useNativeRootHeader();
   const [topInset, setTopInset] = useState(insets.top + 96);
   const [model] = useState<ProgressViewData>(() => {
-    const base = profileStoryData(state === 'empty');
+    const base = state === 'fewSends' ? profileFewSendsStoryData() : profileStoryData(state === 'empty');
     if (state === 'loading') {
       return { ...base, loading: true, totalsStatus: 'loading' };
     }
@@ -117,6 +118,11 @@ function ProgressStory({ state = 'ready', playlists = false }: { state?: State; 
           listTopOffset={0}
           onOpenFilters={noop}
           playlistsShelf={playlists ? <StoryPlaylistsShelf /> : undefined}
+          logbookImportCard={
+            state === 'fewSends' ? (
+              <LogbookImportCardView boardType="kilter" onOpen={noop} onDismiss={noop} />
+            ) : undefined
+          }
         />
       </ReadableColumn>
       <ProfileTopChromeView
@@ -140,6 +146,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'profile',
       render: () => <ProgressStory />,
+    },
+    fewSends: {
+      name: 'Six sends: grade dots and the bring-your-logbook card',
+      layout: 'fullscreen',
+      tab: 'profile',
+      render: () => <ProgressStory state="fewSends" />,
     },
     loading: {
       name: 'Loading the logbook',

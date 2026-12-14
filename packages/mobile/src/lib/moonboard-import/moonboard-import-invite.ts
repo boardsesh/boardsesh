@@ -8,6 +8,7 @@
 // asked for an import anywhere, is never invited again.
 
 import { getSetting, setSetting } from '../../settings';
+import type { LogbookOfferLaunchVerdict } from '../logbook-import/logbook-offer-session';
 import type { MoonBoardImportStatus } from './moonboard-import-api';
 
 /** How many accounts the record remembers. A shared install rarely has more than two. */
@@ -37,6 +38,11 @@ export type MoonBoardImportInviteInput = {
   onboardingSeen: boolean | undefined;
   /** `undefined` while it is read; `null` when it could not be read. */
   status: MoonBoardImportStatus | null | undefined;
+  /**
+   * The "bring your logbook" page's verdict this launch. It goes first: for a
+   * MoonBoard climber it offers the same copy, and one prompt per launch.
+   */
+  logbookOffer: LogbookOfferLaunchVerdict;
 };
 
 /**
@@ -62,6 +68,12 @@ export function decideMoonBoardImportInvite(input: MoonBoardImportInviteInput): 
   // The climber can switch to a MoonBoard later in this launch.
   if (!input.activeBoardIsMoonboard) {
     return 'wait';
+  }
+  if (input.logbookOffer === 'pending') {
+    return 'wait';
+  }
+  if (input.logbookOffer === 'shown') {
+    return 'none';
   }
   // Another prompt, the board picker or a deep link is on top: try again once
   // the climber is back on the tabs.

@@ -7,22 +7,30 @@ import {
   isDefaultHomeLayout,
   isFocusedHomeLayout,
   useHomeSectionLayout,
+  type HomeCustomizeRowId,
   type HomeSectionId,
 } from '../../lib/home-sections';
 import { canMoveSection, type SectionMoveDirection } from '../../lib/section-layout';
 import { hapticSelection } from '../../lib/haptics';
 import { trackSettingChanged } from '../../lib/settings-analytics';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
+import { useSetting } from '../../settings';
 import type { SectionLayoutRowModel } from '../section-layout/SectionLayoutList';
 
 // Every Home edit reports `Setting Changed` under this page, from the Customize
 // sheet and from Settings › Home alike. Values are section ids or preset
 // names, never labels.
 const ANALYTICS_PAGE = 'homeScreen';
+const LOGBOOK_IMPORT_ROW = 'logbookImport';
 
 /** Labels, rows and actions shared by the Customize Home sheet and Settings › Home. */
 export function useHomeSectionControls() {
   const { t } = useTranslation('common');
   const layout = useHomeSectionLayout();
+  const logbookImportOffered = useLogbookImportOnboardingEnabled();
+  const [logbookImportShown, setLogbookImportShown] = useSetting('homeLogbookImportCardShown');
+  const logbookImportLabel = t('mobile.settings.homeSections.sections.logbookImport');
+  const logbookImportDescription = t('mobile.settings.homeSections.descriptions.logbookImport');
   const customizeLabel = t('mobile.settings.homeSections.customize');
   const description = t('mobile.settings.homeSections.description');
   const footer = t('mobile.settings.homeSections.footer');
@@ -48,7 +56,7 @@ export function useHomeSectionControls() {
   const betaDescription = t('mobile.settings.homeSections.descriptions.beta');
   const feedDescription = t('mobile.settings.homeSections.descriptions.feed');
 
-  const rows = useMemo<SectionLayoutRowModel<HomeSectionId>[]>(() => {
+  const rows = useMemo<SectionLayoutRowModel<HomeCustomizeRowId>[]>(() => {
     const labels: Record<HomeSectionId, string> = {
       week: weekLabel,
       board: boardLabel,
@@ -72,15 +80,31 @@ export function useHomeSectionControls() {
       feed: feedDescription,
     };
     // The feed keeps its place at the bottom: a switch and no arrows, in its own group.
-    return layout.order.map((id) => ({
+    const sectionRows: SectionLayoutRowModel<HomeCustomizeRowId>[] = layout.order.map((id) => ({
       id,
       label: labels[id],
       description: descriptions[id],
       visible: layout.visible[id],
       movable: id !== HOME_SECTIONS.lockedLast,
     }));
+    if (!logbookImportOffered) {
+      return sectionRows;
+    }
+    // First, where the card draws on Home.
+    const logbookImportRow = {
+      id: LOGBOOK_IMPORT_ROW,
+      label: logbookImportLabel,
+      description: logbookImportDescription,
+      visible: logbookImportShown,
+      movable: false,
+    } as const;
+    return [logbookImportRow, ...sectionRows];
   }, [
     layout,
+    logbookImportOffered,
+    logbookImportShown,
+    logbookImportLabel,
+    logbookImportDescription,
     weekLabel,
     boardLabel,
     sessionLabel,
@@ -101,14 +125,24 @@ export function useHomeSectionControls() {
     feedDescription,
   ]);
 
-  const onVisibleChange = useCallback((sectionId: HomeSectionId, visible: boolean) => {
-    trackSettingChanged(ANALYTICS_PAGE, sectionId, visible);
-    homeSectionsStore.setVisible(sectionId, visible);
-  }, []);
+  const onVisibleChange = useCallback(
+    (rowId: HomeCustomizeRowId, visible: boolean) => {
+      trackSettingChanged(ANALYTICS_PAGE, rowId, visible);
+      if (rowId === LOGBOOK_IMPORT_ROW) {
+        setLogbookImportShown(visible);
+        return;
+      }
+      homeSectionsStore.setVisible(rowId, visible);
+    },
+    [setLogbookImportShown],
+  );
   // False when the section cannot go that way, so the list neither buzzes nor
   // announces a move that did not happen.
-  const onMove = useCallback((sectionId: HomeSectionId, direction: SectionMoveDirection): boolean => {
-    if (!canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)) {
+  const onMove = useCallback((sectionId: HomeCustomizeRowId, direction: SectionMoveDirection): boolean => {
+    if (
+      sectionId === LOGBOOK_IMPORT_ROW ||
+      !canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)
+    ) {
       return false;
     }
     trackSettingChanged(ANALYTICS_PAGE, direction === -1 ? 'moveUp' : 'moveDown', sectionId);
@@ -118,7 +152,9 @@ export function useHomeSectionControls() {
 
   const canShowAll = rows.some((row) => !row.visible);
   const canApplyFocused = !isFocusedHomeLayout(layout);
-  const canRestoreDefaults = !isDefaultHomeLayout(layout);
+  // The card's switch is on by default, so a hidden card is a change to restore.
+  const logbookImportHidden = logbookImportOffered && !logbookImportShown;
+  const canRestoreDefaults = !isDefaultHomeLayout(layout) || logbookImportHidden;
   const showAll = useCallback(() => {
     if (!canShowAll) {
       return;
@@ -126,7 +162,10 @@ export function useHomeSectionControls() {
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'showAll');
     homeSectionsStore.setAllVisible(true);
-  }, [canShowAll]);
+    if (logbookImportHidden) {
+      setLogbookImportShown(true);
+    }
+  }, [canShowAll, logbookImportHidden, setLogbookImportShown]);
   const applyFocused = useCallback(() => {
     if (!canApplyFocused) {
       return;
@@ -142,7 +181,10 @@ export function useHomeSectionControls() {
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'default');
     homeSectionsStore.restoreDefaults();
-  }, [canRestoreDefaults]);
+    if (logbookImportHidden) {
+      setLogbookImportShown(true);
+    }
+  }, [canRestoreDefaults, logbookImportHidden, setLogbookImportShown]);
 
   return {
     customizeLabel,
