@@ -30,7 +30,6 @@ import {
   isLogbookDateFilterActive,
   logbookSortFor,
   logbookSortKeyOf,
-  parseLocalIsoDate,
   statusSegmentFor,
   type LogbookDateWindow,
   type LogbookFilterState,
@@ -48,6 +47,10 @@ import { LOGBOOK_PINNABLE_CHIP_CATALOG, type LogbookPinnableChipKind } from '../
 import { countActiveLogbookFilters } from './use-logbook-search';
 import type { LogbookBoardOption } from './use-logbook-board-options';
 import { isVerifiedBoard } from '../../lib/benchmark-term';
+import { logbookDateLabel, logbookDateWindowLabel } from './logbook-date-label';
+
+// The When labels live in logbook-date-label.ts; the sheet imports this one from here.
+export { logbookDateWindowLabel };
 
 /** The inline rails a capsule can open under the row. */
 export type LogbookRailKind = 'grade' | 'angle';
@@ -61,7 +64,7 @@ export type LogbookLabelInput = {
   /** The grade rail's stops (`buildGradeRailStops`), so a grade reads as its chip does. Empty while grades load. */
   gradeStops: readonly NamedGradeStop[];
   boardOptions: readonly LogbookBoardOption[];
-  /** For the custom date range ("Jun 3 – Jun 30"). */
+  /** For a Custom window's label ("December 2026", "Jun 3 – Jun 30"). */
   locale: string | undefined;
 };
 
@@ -191,53 +194,6 @@ export function logbookStarsLabel(minQuality: number, t: YouT): string {
   return minQuality >= 5
     ? t('mobile.logbook.row.stars', { count: minQuality })
     : t('mobile.logbook.capsules.starsAtLeast', { count: minQuality });
-}
-
-export function logbookDateWindowLabel(window: LogbookDateWindow, t: YouT): string {
-  switch (window) {
-    case 'any':
-      return t('mobile.logbook.dateWindow.any');
-    case 'last7':
-      return t('mobile.logbook.dateWindow.last7');
-    case 'month':
-      return t('mobile.logbook.dateWindow.month');
-    case 'last3months':
-      return t('mobile.logbook.dateWindow.last3months');
-    case 'year':
-      return t('mobile.logbook.dateWindow.year');
-    case 'custom':
-      return t('mobile.logbook.dateWindow.custom');
-  }
-}
-
-function formatShortDate(iso: string, locale: string | undefined): string | null {
-  const date = parseLocalIsoDate(iso);
-  return date ? date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }) : null;
-}
-
-/**
- * The When label: the window's name, or for Custom the range itself ("Jun 3 –
- * Jun 30", "Since Jun 3", "Until Jun 30"). Null while the filter is off.
- */
-export function logbookDateLabel(filters: LogbookFilterState, t: YouT, locale: string | undefined): string | null {
-  if (!isLogbookDateFilterActive(filters)) {
-    return null;
-  }
-  if (filters.dateWindow !== 'custom') {
-    return logbookDateWindowLabel(filters.dateWindow, t);
-  }
-  const fromLabel = formatShortDate(filters.fromDate, locale);
-  const toLabel = formatShortDate(filters.toDate, locale);
-  if (fromLabel != null && toLabel != null) {
-    return `${fromLabel} – ${toLabel}`;
-  }
-  if (fromLabel != null) {
-    return t('mobile.logbook.dateSince', { date: fromLabel });
-  }
-  if (toLabel != null) {
-    return t('mobile.logbook.dateUntil', { date: toLabel });
-  }
-  return null;
 }
 
 /** "Kilter", the one layout's name ("Kilter Original"), or "Kilter · 2 layouts". Null with no board set. */
